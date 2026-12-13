@@ -1,0 +1,295 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
+import { setTimeout as pause } from 'node:timers/promises'
+import { readFileSync } from 'node:fs'
+
+const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
+export async function isolation() {
+  const { Client } = server('pg')
+  const { password } = JSON.parse(readFileSync('apps/server/.local/test/runtime.json'))
+  const db = new Client({
+    host: '127.0.0.1',
+    database: 'mingle',
+    port: 49851,
+    user: 'mingle_runtime',
+    password,
+  })
+  await db.connect()
+  try {
+    const count = async (text) => (await db.query(text)).rowCount
+    assert.equal(
+      await count('SELECT 1 FROM pg_roles WHERE rolname=current_user AND (rolsuper OR rolbypassrls)'),
+      0,
+    )
+    assert.equal(await count('SELECT * FROM teams'), 0)
+    assert.equal(
+      await count(`SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
+    WHERE n.nspname='public' AND c.relrowsecurity AND c.relforcerowsecurity`),
+      13,
+    )
+    for (const company of ['sand', 'moon']) {
+      await db.query('BEGIN')
+      await db.query("SELECT set_config('mingle.tenant',$1,true)", [company])
+      const { rows } = await db.query("SELECT tenant_id FROM teams WHERE id='product'")
+      assert.deepEqual(rows, [{ tenant_id: company }])
+      assert.equal(
+        await count(`UPDATE teams SET name='차단' WHERE tenant_id<>current_setting('mingle.tenant')`),
+        0,
+      )
+      await assert.rejects(
+        db.query("INSERT INTO teams (tenant_id,name) VALUES ($1,'차단')", [
+          company === 'sand' ? 'moon' : 'sand',
+        ]),
+        { code: '42501' },
+      )
+      await db.query('ROLLBACK')
+      assert.equal(await count('SELECT * FROM teams'), 0)
+    }
+    await assert.rejects(db.query('DELETE FROM audit'), { code: '42501' })
+    await assert.rejects(db.query("SELECT secure_table('accounts')"), { code: '42501' })
+  } finally {
+    await db.end()
+  }
+}
+
+export function api(origin, surface = 'app') {
+  let cookie = ''
+  let member
+  let csrf
+  const request = async (method, path, body, expected = 200, extra = {}) => {
+    const headers = {
+      Origin: origin,
+      ...(cookie ? { Cookie: cookie } : {}),
+      ...(member ? { 'X-Membership-Id': member } : {}),
+    }
+    if (method !== 'GET') {
+      if (!csrf) await request('GET', '/auth/csrf?surface=' + surface)
+      Object.assign(headers, { Cookie: cookie, 'X-CSRF-Token': csrf, 'Idempotency-Key': randomUUID() })
+      if (body !== undefined) headers['Content-Type'] = 'application/json'
+    }
+    Object.assign(headers, extra)
+    const res = await fetch(origin + '/v1' + path, {
+      method,
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10000),
+    })
+    assert.equal(
+      res.status,
+      expected,
+      `${method} ${path.split('?')[0]} expected ${expected}, got ${res.status}`,
+    )
+    assert.equal(res.headers.get('Cache-Control'), 'no-store')
+    const next = res.headers.get('set-cookie')
+    if (next) {
+      assert.ok(/; Secure/i.test(next))
+      assert.ok(/; HttpOnly/i.test(next))
+      assert.ok(/; SameSite=Lax/i.test(next))
+      assert.ok(!/Domain=/i.test(next))
+      cookie = next.split(';')[0]
+      csrf = null
+    }
+    if (expected === 204) return
+    const result = await res.json()
+    if (expected >= 400) {
+      assert.deepEqual(Object.keys(result).sort(), ['code', 'requestId'])
+      return result.code
+    }
+    if (path.startsWith('/auth/csrf')) csrf = result.token
+    if (path === '/auth/sessions') member = result.membership.membershipId
+    return result
+  }
+  const get = (path, status = 200, headers) => request('GET', path, undefined, status, headers)
+  const post = (path, body, status = 201, headers) => request('POST', path, body, status, headers)
+  const patch = (path, body, etag, status = 200, headers) =>
+    request('PATCH', path, body, status, { 'If-Match': etag, ...headers })
+  async function login(alias, password, company) {
+    const email = alias.includes('@') ? alias : alias + '@mingle.test'
+    if (surface === 'platform') return post('/platform/sessions', { email, password })
+    await post('/auth/login', { email, password }, 200)
+    const { items } = await get('/auth/memberships')
+    const id = items.find((m) => m.tenantId === company)?.membershipId
+    if (company) await post('/auth/sessions', { membershipId: id })
+    return items
+  }
+  return { get, post, patch, request, login }
+}
+
+export async function tokenFor(email, purpose, previous) {
+  const inbox = 'http://127.0.0.1:49852/api/v1'
+  for (let wait = 0; wait < 20; wait++) {
+    const { messages } = await fetch(inbox + '/messages').then((r) => r.json())
+    for (const m of messages.filter((m) => m.To.some((to) => to.Address === email))) {
+      const { Text } = await fetch(inbox + '/message/' + m.ID).then((r) => r.json())
+      const token = Text.split('/' + purpose + '#token=')[1]
+        ?.trim()
+        .split(/\s/)[0]
+      if (token && token !== previous) return token
+    }
+    await pause(100)
+  }
+  throw Error('Local mail not received')
+}
+
+export async function access(origin, keys) {
+  const admin = api(origin),
+    staff = api(origin),
+    owner = api(origin, 'platform')
+  const ids = await admin.login('min', keys.min, 'sand')
+  const sand = ids.find((r) => r.tenantId === 'sand').membershipId
+  const moon = ids.find((r) => r.tenantId === 'moon').membershipId
+  await staff.login('yun', keys.yun, 'sand')
+  await staff.get('/admin/members', 403)
+  await staff.get('/platform/tenants', 401)
+  await staff.post('/teams/product/projects', { name: '차단' }, 403)
+  await admin.get('/me', 409, { 'X-Membership-Id': moon })
+  await admin.post('/admin/teams', { name: '차단' }, 403, { 'X-CSRF-Token': 'invalid' })
+  await admin.post('/admin/teams', { name: '차단' }, 403, { Origin: 'https://example.invalid' })
+  await admin.post('/admin/teams', { name: '차단', tenantId: 'moon' }, 422)
+  const { items } = await staff.get('/members')
+  assert.equal(
+    items.some((m) => m.email || m.roles || m.status),
+    false,
+  )
+  const roles = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
+  const self = await admin.get('/admin/members/' + sand)
+  await admin.patch('/admin/members/' + sand, { roles }, self.etag, 409)
+  const key = { 'Idempotency-Key': randomUUID() }
+  const name = '자료팀 ' + randomUUID().slice(0, 6)
+  const team = await admin.post('/admin/teams', { name }, 201, key)
+  assert.equal((await admin.post('/admin/teams', { name }, 201, key)).id, team.id)
+  await admin.post('/admin/teams', { name: '변경' }, 409, key)
+  await admin.patch('/admin/teams/' + team.id, { parentId: team.id }, team.etag, 422)
+  await admin.patch('/admin/teams/' + team.id, { name: name + ' 수정' }, team.etag)
+  await admin.patch('/admin/teams/' + team.id, { name }, team.etag, 412)
+  const { nextCursor } = await admin.get('/teams?limit=1')
+  assert.ok(nextCursor)
+  await staff.get('/teams?limit=1&cursor=' + nextCursor, 400)
+  await admin.get('/teams?limit=1&cursor=' + nextCursor)
+  // The author may share a task with a team whose members cannot read the original conversation.
+  const sol = items.find((m) => m.displayName === '박솔')
+  const privateRoom = await admin.post('/rooms', { kind: 'direct', otherMemberIds: [sol.id] })
+  const roomPath = '/rooms/' + privateRoom.id + '/messages'
+  const source = await admin.post(roomPath, {
+    clientMessageId: randomUUID(),
+    body: '대화 참여자에게만 보이는 내용',
+  })
+  await staff.get(roomPath, 404)
+  const task = await admin.post('/teams/product/tasks', {
+    title: name,
+    sourceMessageId: source.id,
+    confirmedTeamId: 'product',
+  })
+  const shared = await staff.get('/tasks/' + task.id)
+  assert.equal(shared.title, name)
+  assert.ok(!('sourceMessageId' in shared))
+  await staff.get('/tasks/' + task.id + '/source', 404)
+  assert.equal((await admin.get('/tasks/' + task.id + '/source')).id, source.id)
+  await admin.post('/auth/sessions', { membershipId: moon })
+  await admin.get('/admin/overview', 403)
+  await admin.get('/tasks/' + task.id, 404)
+  await admin.get('/me', 409, { 'X-Membership-Id': sand })
+  assert.ok(!(await admin.get('/teams')).items.some((t) => t.id === team.id))
+  await admin.post('/auth/sessions', { membershipId: sand })
+
+  const email = randomUUID() + '@mingle.test'
+  const invite = await admin.post('/admin/invitations', { email, roles, teamIds: ['product'] })
+  assert.equal(invite.status, 'pending')
+  const first = await tokenFor(email, 'invite')
+  await admin.post('/admin/invitations/' + invite.id + '/reissue', undefined, 200, {
+    'If-Match': invite.etag,
+  })
+  const token = await tokenFor(email, 'invite', first)
+  const fresh = api(origin)
+  const register = { email, password: randomUUID(), token, displayName: '가상 구성원' }
+  await fresh.post('/auth/register-with-invitation', { ...register, token: first }, 422)
+  await fresh.post('/auth/register-with-invitation', register)
+  assert.equal((await fresh.get('/auth/memberships')).items.length, 0)
+  await fresh.post('/invitations/preview', { token }, 200)
+  await staff.post('/invitations/preview', { token }, 422)
+  const { membershipId } = await fresh.post('/invitations/accept', { token })
+  await fresh.post('/invitations/accept', { token }, 422)
+  await fresh.post('/auth/sessions', { membershipId })
+  const reset = api(origin)
+  await reset.post('/auth/password-resets', { email: 'none@mingle.test' }, 204)
+  await reset.post('/auth/password-resets', { email }, 204)
+  const change = { token: await tokenFor(email, 'reset'), newPassword: randomUUID() }
+  await reset.post('/auth/password-resets/confirm', change, 204)
+  await reset.post('/auth/password-resets/confirm', change, 422)
+  await fresh.get('/me', 401)
+  await fresh.login(email, change.newPassword, 'sand')
+  const current = await admin.get('/admin/members/' + membershipId)
+  const blocked = await admin.patch('/admin/members/' + membershipId, { status: 'suspended' }, current.etag)
+  await fresh.get('/me', 401)
+  await admin.patch(
+    '/admin/members/' + membershipId,
+    { status: 'active', teamIds: ['product'], roles },
+    blocked.etag,
+  )
+  await fresh.get('/me', 401)
+  await owner.login('owner', keys.owner)
+  const password = keys.owner,
+    reason = '업무 접근 범위 검증'
+  const { scopeId } = await owner.post('/platform/tenant-sessions', { tenantId: 'sand', password, reason })
+  const headers = { 'X-Tenant-Session': scopeId }
+  await owner.get('/platform/data/teams', 403)
+  await owner.get('/platform/data/tasks/' + task.id, 200, headers)
+  const audit = await owner.get('/platform/data/audit', 200, headers)
+  assert.ok(
+    audit.items.some(
+      ({ value }) => value.scopeId === scopeId && value.result === 'denied' && value.targetType === 'teams',
+    ),
+  )
+  assert.ok(
+    audit.items.some(
+      ({ value }) => value.scopeId === scopeId && value.action === 'viewed' && value.targetId === task.id,
+    ),
+  )
+  await owner.patch('/platform/tenants/moon', { state: 'suspended', reason }, '"v1"', 404, headers)
+  await owner.request('DELETE', '/platform/tenant-sessions/current', undefined, 204, headers)
+  await owner.get('/platform/data/teams', 403, headers)
+  const invitee = randomUUID() + '@mingle.test'
+  const company = await owner.post('/platform/tenants', {
+    firstAdminEmail: invitee,
+    name: '가상 세 번째 회사',
+    theme: 'forest',
+    timeZone: 'Asia/Seoul',
+    password,
+    reason,
+  })
+  assert.equal(company.state, 'provisioning')
+  const lead = api(origin)
+  const link = await tokenFor(invitee, 'invite')
+  await lead.post('/auth/register-with-invitation', {
+    email: invitee,
+    password: randomUUID(),
+    displayName: '첫 관리자',
+    token: link,
+  })
+  const initial = await lead.post('/invitations/accept', { token: link })
+  await lead.post('/auth/sessions', { membershipId: initial.membershipId })
+  await lead.get('/admin/overview')
+  const active = (await owner.get('/platform/tenants')).items.find((t) => t.id === company.id)
+  assert.equal(active.state, 'active')
+  const scope = await owner.post('/platform/tenant-sessions', { tenantId: company.id, password, reason })
+  const currentScope = { 'X-Tenant-Session': scope.scopeId }
+  await owner.get('/platform/data/tasks/' + task.id, 404, currentScope)
+  const paused = await owner.patch(
+    '/platform/tenants/' + company.id,
+    { state: 'suspended', reason },
+    active.etag,
+    200,
+    currentScope,
+  )
+  await lead.get('/me', 401)
+  await owner.get('/platform/data/teams', 403, currentScope)
+  await owner.patch(
+    '/platform/tenants/' + company.id,
+    { state: 'active', reason },
+    paused.etag,
+    200,
+    currentScope,
+  )
+  await lead.get('/me', 401)
+}

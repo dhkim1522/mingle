@@ -16,3 +16,4 @@ minimumReleaseAgeExclude:
 
 allowBuilds:
   esbuild: false
+  '@nestjs/core': false

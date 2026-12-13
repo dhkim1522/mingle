@@ -1,0 +1,47 @@
+name: Mingle application
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/server/**'
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'docs/architecture/openapi.yaml'
+      - 'tests/product/**'
+      - 'package.json'
+      - 'pnpm-*.yaml'
+      - 'tsconfig.json'
+      - 'biome.json'
+      - '.github/workflows/product.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  product:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          npm install --global --ignore-scripts --no-audit pnpm@12.29.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Check generated types
+        run: |
+          pnpm run contracts
+          git diff --exit-code -- packages/contracts/src/api.d.ts
+          pnpm run typecheck
+          pnpm run lint
+      - name: Run the application against disposable PostgreSQL and Mailpit
+        run: pnpm run test:app

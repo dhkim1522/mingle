@@ -2,7 +2,15 @@
 
 **대화에서 정한 일을 팀 보드와 캘린더로 연결하는 한국어 웹 그룹웨어.** 첫 도입은 한 고객사 약 40명이다. 첫 버전부터 고객사별 데이터와 권한을 분리하고, 실제 운영은 한 고객사에서 시작한다.
 
-> **Phase 1 · 디자인 시스템 검토**　가상 데이터로 공용 UI를 구현하고, 대표 화면 11개를 조작할 수 있게 연결했다. 업무 서버 연동과 실제 사용자 등록은 검토 후 진행한다.
+## Phase 2 · 로컬 업무 앱
+
+[실행 방법과 기능 범위](apps/server/README.md) · [로그인](http://127.0.0.1:49840/login) · [고객사 관리](http://127.0.0.1:49840/admin) · [플랫폼 운영](http://127.0.0.1:49840/platform) · [통합 검사](tests/product/check.mjs)
+
+루트에서 `pnpm install --frozen-lockfile` 후 Docker를 실행하고 `pnpm run app:up`을 사용한다. 테스트 계정은 `apps/server/.local/dev/accounts.md`에 생성된다. 김하늘로 로그인해 모래상자를 고르면 [대화](docs/design/phase-two/chat.png)에서 업무를 만들고 [캘린더](docs/design/phase-two/calendar.png)에서 날짜를 확인할 수 있다. 달빛정원으로 전환하면 [고객사 관리](docs/design/phase-two/admin.png) 권한이 사라진다.
+
+![가상 회사의 제품팀 보드](docs/design/phase-two/board.png)
+
+실제 회사 자료와 외부 발송은 사용하지 않는다. 전자결재, 근태·휴가, 정책, 인사·계약, 알림과 첨부는 [후속 구현 범위](docs/backlog.md)다.
 
 ## Phase 1 · 디자인 시스템
 
@@ -22,7 +30,7 @@
 
 [한 번에 검토하기](docs/design/review.html#decisions) · [첫 출시 확정 사항](docs/review.md) · [업무 정책](docs/product/policies.md) · [화면과 API](docs/design/contract-map.md) · [개발 표준안](docs/architecture/engineering.md) · [작업 분할표](docs/backlog.md)
 
-모바일 웹 출퇴근과 근태 정정 신청·검토를 첫 출시에 포함한다. 휴가 잔액은 담당 범위의 인사 담당자가 관리한다. 제품 구현은 별도 승인 뒤 시작한다.
+모바일 웹 출퇴근과 근태 정정 신청·검토를 첫 출시에 포함한다. 휴가 잔액은 담당 범위의 인사 담당자가 관리한다. 화면 승인 후 로컬 앱부터 구현하고 있다.
 
 ## 호스팅용 두 페이지
 

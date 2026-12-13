@@ -1,0 +1,110 @@
+import { type Context, fail, page } from './core'
+import { calendar, createEvent, getEvent, ownerEvents, updateEvent } from './work-calendar'
+import {
+  advanceRead,
+  listMessages,
+  openRoom,
+  ownerChatRows,
+  removeMessage,
+  replayChat,
+  rooms,
+  sendMessage,
+} from './work-chat'
+import {
+  createProject,
+  createTask,
+  getTask,
+  getTaskMessage,
+  listProjects,
+  listTasks,
+  ownerTeamRows,
+  updateTask,
+} from './work-team'
+
+export { canReceive } from './work-chat'
+
+export async function work(ctx: Context): Promise<{ status: number; body?: unknown }> {
+  switch (ctx.op) {
+    case 'listRooms':
+      return { status: 200, body: page(ctx, await rooms(ctx)) }
+    case 'openRoom':
+      return openRoom(ctx)
+    case 'listMessages':
+      return { status: 200, body: page(ctx, await listMessages(ctx)) }
+    case 'sendMessage':
+      return { status: 201, body: await sendMessage(ctx) }
+    case 'advanceRead':
+      return { status: 200, body: await advanceRead(ctx) }
+    case 'removeMessage':
+      return removeMessage(ctx)
+    case 'listProjects':
+      return { status: 200, body: page(ctx, await listProjects(ctx)) }
+    case 'createProject':
+      return { status: 201, body: await createProject(ctx) }
+    case 'listTasks':
+      return { status: 200, body: page(ctx, await listTasks(ctx)) }
+    case 'createTask':
+      return { status: 201, body: await createTask(ctx) }
+    case 'getTask':
+      return { status: 200, body: await getTask(ctx) }
+    case 'getTaskMessage':
+      return { status: 200, body: await getTaskMessage(ctx) }
+    case 'updateTask':
+      return { status: 200, body: await updateTask(ctx) }
+    case 'getCalendar':
+      return { status: 200, body: page(ctx, await calendar(ctx)) }
+    case 'createEvent':
+      return { status: 201, body: await createEvent(ctx) }
+    case 'getEvent':
+      return { status: 200, body: await getEvent(ctx) }
+    case 'updateEvent':
+      return { status: 200, body: await updateEvent(ctx) }
+    default:
+      return fail(404, 'NOT_FOUND')
+  }
+}
+
+export async function replayWork(ctx: Context, id: string): Promise<unknown> {
+  switch (ctx.op) {
+    case 'openRoom':
+    case 'sendMessage':
+    case 'advanceRead':
+      return replayChat(ctx, id)
+    case 'createProject':
+      return (await listProjects(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
+    case 'createTask':
+    case 'updateTask':
+      return getTask(ctx, id)
+    case 'createEvent':
+    case 'updateEvent':
+      return getEvent(ctx, id)
+    default:
+      return fail(404, 'NOT_FOUND')
+  }
+}
+
+// Only the audited platform route with an active tenant selection may call this projection.
+export async function ownerRows(
+  ctx: Context,
+  collection: string,
+  id?: string,
+): Promise<
+  Array<{
+    id: string
+    etag: string
+    value: unknown
+  }>
+> {
+  switch (collection) {
+    case 'rooms':
+    case 'messages':
+      return ownerChatRows(ctx, collection, id)
+    case 'projects':
+    case 'tasks':
+      return ownerTeamRows(ctx, collection, id)
+    case 'events':
+      return ownerEvents(ctx, id)
+    default:
+      return fail(404, 'NOT_FOUND')
+  }
+}

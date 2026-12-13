@@ -1,0 +1,286 @@
+import type { Schema } from '@mingle/contracts'
+import { type Context, check, emit, fail, tag } from './core'
+import { messageValue } from './work-chat'
+
+type Task = Schema['Task']
+type TaskRow = Omit<Task, 'etag' | 'sourceMessageId'> & { sourceMessageId: string | null }
+type Filters = { projectId?: string | null; assigneeId?: string | null }
+type Range = { from: string; to: string }
+
+export function nonblank(value: string) {
+  const result = value.trim()
+  if (!result) fail(422, 'INVALID_INPUT')
+  return result
+}
+
+// The team lock orders board writes so that two concurrent drops cannot claim the same rank.
+export async function teamAccess(ctx: Context, teamId: string, lockBoard = false) {
+  const result = await ctx.db.query(
+    `SELECT t.id FROM teams t JOIN team_members tm ON t.tenant_id=tm.tenant_id AND tm.team_id=t.id
+      WHERE t.tenant_id=$1 AND t.id=$2 AND tm.member_id=$3
+      ${lockBoard ? 'FOR NO KEY UPDATE OF t' : ''} FOR SHARE OF tm`,
+    [ctx.tenant, teamId, ctx.member],
+  )
+  if (!result.rowCount) fail(404, 'NOT_FOUND')
+}
+
+async function validateFilters(ctx: Context, teamId: string, { projectId, assigneeId }: Filters) {
+  if (projectId) {
+    const result = await ctx.db.query('SELECT 1 FROM projects WHERE tenant_id=$1 AND team_id=$2 AND id=$3', [
+      ctx.tenant,
+      teamId,
+      projectId,
+    ])
+    if (!result.rowCount) fail(422, 'INVALID_INPUT')
+  }
+  if (assigneeId) {
+    const result = await ctx.db.query(
+      `SELECT 1 FROM team_members tm JOIN members m ON m.tenant_id=tm.tenant_id AND m.id=tm.member_id
+        WHERE tm.tenant_id=$1 AND tm.team_id=$2 AND tm.member_id=$3 AND m.status='active' FOR SHARE OF tm,m`,
+      [ctx.tenant, teamId, assigneeId],
+    )
+    if (!result.rowCount) fail(422, 'INVALID_INPUT')
+  }
+}
+
+async function projectRows(ctx: Context, teamId?: string, id?: string, creatorId?: string) {
+  const { rows } = await ctx.db.query<Schema['Project']>(
+    `SELECT id,name,team_id AS "teamId" FROM projects
+      WHERE tenant_id=$1 AND ($2::text IS NULL OR team_id=$2) AND ($3::text IS NULL OR id=$3)
+        AND ($4::text IS NULL OR created_by=$4)
+      ORDER BY name,id`,
+    [ctx.tenant, teamId, id, creatorId],
+  )
+  return rows
+}
+
+export async function listProjects(ctx: Context, id?: string) {
+  await teamAccess(ctx, ctx.params.id)
+  return projectRows(ctx, ctx.params.id, id)
+}
+
+export async function createProject(ctx: Context) {
+  const teamId = ctx.params.id
+  await teamAccess(ctx, teamId)
+  if (!ctx.roles.leadTeamIds.includes(teamId)) fail(403, 'FORBIDDEN')
+  const { rows } = await ctx.db.query<Schema['Project']>(
+    `INSERT INTO projects (tenant_id,team_id,name,created_by) VALUES ($1,$2,$3,$4)
+     RETURNING id,name,team_id AS "teamId"`,
+    [ctx.tenant, teamId, nonblank((ctx.body as Schema['ProjectInput']).name), ctx.member],
+  )
+  await emit(ctx, 'task.changed', rows[0].id, 1, { teamId })
+  return rows[0]
+}
+
+// Recheck the source against the viewer on every projection, including calendar and command replay.
+async function taskRows(
+  ctx: Context,
+  options: {
+    teamId?: string
+    id?: string
+    filters?: Filters
+    range?: Range
+    owner?: boolean
+  },
+) {
+  const { teamId, id, filters, range, owner = false } = options
+  const { rows } = await ctx.db.query<TaskRow>(
+    `SELECT t.id,t.version,t.title,t.description,t.team_id AS "teamId",t.created_by AS "createdBy",
+            t.project_id AS "projectId",t.assignee_id AS "assigneeId",t.start_on::text AS "startOn",
+            t.due_on::text AS "dueOn",t.status,trim_scale(t.rank)::text AS rank,m.id AS "sourceMessageId"
+       FROM tasks t
+       LEFT JOIN task_sources s ON s.tenant_id=t.tenant_id AND s.task_id=t.id
+       LEFT JOIN messages m ON m.tenant_id=s.tenant_id AND m.id=s.message_id AND m.deleted_at IS NULL
+          AND ($2::boolean OR EXISTS (SELECT 1 FROM room_members rm WHERE rm.tenant_id=m.tenant_id
+               AND rm.member_id=$3 AND rm.room_id=m.room_id AND rm.first_seq<=m.seq))
+      WHERE t.tenant_id=$1 AND ($2 OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.tenant_id=t.tenant_id
+               AND tm.member_id=$3 AND tm.team_id=t.team_id))
+        AND ($4::text IS NULL OR t.team_id=$4) AND ($5::text IS NULL OR t.id=$5)
+        AND ($6::text IS NULL OR t.project_id=$6) AND ($7::text IS NULL OR t.assignee_id=$7)
+        AND ($8::date IS NULL OR (t.due_on >= $8 AND coalesce(t.start_on,t.due_on) < $9::date))
+        AND ($10::text IS NULL OR t.created_by=$10 OR t.assignee_id=$10)
+      ORDER BY CASE t.status WHEN 'todo' THEN 1 WHEN 'doing' THEN 2 ELSE 3 END,t.rank,t.id`,
+    [
+      ctx.tenant,
+      owner,
+      owner ? null : ctx.member,
+      teamId,
+      id,
+      filters?.projectId,
+      filters?.assigneeId,
+      range?.from,
+      range?.to,
+      owner ? ctx.query.memberId : null,
+    ],
+  )
+  return rows.map(({ sourceMessageId, rank, ...row }): Task => {
+    const [whole, decimal] = rank.split('.')
+    return {
+      ...row,
+      rank: whole.padStart(20, '0') + (decimal ? `.${decimal}` : ''),
+      etag: tag(row.version),
+      ...(sourceMessageId ? { sourceMessageId } : {}),
+    }
+  })
+}
+
+export async function listTasks(ctx: Context, range?: Range) {
+  const teamId = ctx.params.id
+  await teamAccess(ctx, teamId)
+  await validateFilters(ctx, teamId, ctx.query)
+  return taskRows(ctx, { teamId, filters: ctx.query, range })
+}
+
+export async function getTask(ctx: Context, id = ctx.params.id) {
+  return (await taskRows(ctx, { id }))[0] ?? fail(404, 'NOT_FOUND')
+}
+
+export async function getTaskMessage(ctx: Context) {
+  const { rows } = await ctx.db.query(
+    `SELECT m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at
+       FROM tasks t
+       JOIN team_members tm ON tm.tenant_id=t.tenant_id AND tm.team_id=t.team_id AND tm.member_id=$3
+       JOIN task_sources s ON s.tenant_id=t.tenant_id AND s.task_id=t.id
+       JOIN messages m ON m.tenant_id=s.tenant_id AND m.id=s.message_id AND m.deleted_at IS NULL
+       JOIN room_members rm ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id
+           AND rm.member_id=$3 AND rm.first_seq<=m.seq
+      WHERE t.tenant_id=$1 AND t.id=$2`,
+    [ctx.tenant, ctx.params.id, ctx.member],
+  )
+  return messageValue(rows[0] ?? fail(404, 'NOT_FOUND'))
+}
+
+function checkDates(startOn?: string | null, dueOn?: string | null) {
+  if (startOn && (!dueOn || startOn > dueOn)) fail(422, 'INVALID_INPUT')
+}
+
+async function verifySource(ctx: Context, teamId: string, input: Schema['TaskCreate']) {
+  if (!input.sourceMessageId && !input.confirmedTeamId) return
+  if (!input.sourceMessageId || input.confirmedTeamId !== teamId) fail(422, 'INVALID_INPUT')
+  const result = await ctx.db.query(
+    `SELECT 1 FROM messages m
+       JOIN room_members rm ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id
+      WHERE m.tenant_id=$1 AND m.id=$2 AND rm.member_id=$3 AND rm.first_seq<=m.seq
+        AND m.deleted_at IS NULL FOR SHARE OF rm,m`,
+    [ctx.tenant, input.sourceMessageId, ctx.member],
+  )
+  if (!result.rowCount) fail(404, 'NOT_FOUND')
+}
+
+// Numeric multiplication produces an exact midpoint even after repeated insertions in a gap.
+async function nextRank(
+  ctx: Context,
+  teamId: string,
+  status: Task['status'],
+  beforeId?: string | null,
+  excludeId?: string,
+) {
+  if (!beforeId) {
+    const { rows } = await ctx.db.query<{ rank: string }>(
+      `SELECT (coalesce(max(rank),0)+1)::text AS rank FROM tasks
+        WHERE tenant_id=$1 AND team_id=$2 AND status=$3 AND id IS DISTINCT FROM $4`,
+      [ctx.tenant, teamId, status, excludeId],
+    )
+    return rows[0].rank
+  }
+  if (beforeId === excludeId) fail(422, 'INVALID_INPUT')
+  const { rows } = await ctx.db.query<{ rank: string }>(
+    `SELECT ((anchor.rank+coalesce((SELECT max(t.rank) FROM tasks t WHERE t.tenant_id=anchor.tenant_id
+             AND t.team_id=anchor.team_id AND t.status=anchor.status AND t.rank<anchor.rank
+             AND t.id IS DISTINCT FROM $5),0))*0.5)::text AS rank
+       FROM tasks anchor WHERE tenant_id=$1 AND team_id=$2 AND status=$3 AND id=$4`,
+    [ctx.tenant, teamId, status, beforeId, excludeId],
+  )
+  return rows[0]?.rank ?? fail(422, 'INVALID_INPUT')
+}
+
+export async function createTask(ctx: Context) {
+  const teamId = ctx.params.id
+  const input = ctx.body as Schema['TaskCreate']
+  const title = nonblank(input.title)
+  checkDates(input.startOn, input.dueOn)
+  await teamAccess(ctx, teamId, true)
+  await validateFilters(ctx, teamId, input)
+  await verifySource(ctx, teamId, input)
+  const rank = await nextRank(ctx, teamId, 'todo')
+  const { rows } = await ctx.db.query<{ id: string }>(
+    `INSERT INTO tasks (tenant_id,team_id,created_by,title,description,project_id,assignee_id,start_on,due_on,rank)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+    [
+      ctx.tenant,
+      teamId,
+      ctx.member,
+      title,
+      input.description ?? '',
+      input.projectId,
+      input.assigneeId,
+      input.startOn,
+      input.dueOn,
+      rank,
+    ],
+  )
+  const id = rows[0].id
+  if (input.sourceMessageId) {
+    await ctx.db.query('INSERT INTO task_sources (tenant_id,task_id,message_id) VALUES ($1,$2,$3)', [
+      ctx.tenant,
+      id,
+      input.sourceMessageId,
+    ])
+  }
+  await emit(ctx, 'task.changed', id, 1, { teamId })
+  return getTask(ctx, id)
+}
+
+export async function updateTask(ctx: Context) {
+  const { id } = ctx.params
+  const input = ctx.body as Schema['TaskPatch']
+  const { teamId } = await getTask(ctx)
+  await teamAccess(ctx, teamId, true)
+  const current = await getTask(ctx)
+  if (
+    current.createdBy !== ctx.member &&
+    current.assigneeId !== ctx.member &&
+    !ctx.roles.leadTeamIds.includes(teamId)
+  )
+    fail(403, 'FORBIDDEN')
+  check(ctx, current.version)
+  const next = { ...current, ...input }
+  const title = nonblank(next.title)
+  checkDates(next.startOn, next.dueOn)
+  await validateFilters(ctx, teamId, input)
+  const rank =
+    input.beforeTaskId !== undefined || current.status !== next.status
+      ? await nextRank(ctx, teamId, next.status, input.beforeTaskId, id)
+      : current.rank
+  const change = await ctx.db.query(
+    `UPDATE tasks SET title=$3,description=$4,project_id=$5,assignee_id=$6,start_on=$7,due_on=$8,
+            status=$9,rank=$10,version=version+1 WHERE tenant_id=$1 AND id=$2 AND version=$11`,
+    [
+      ctx.tenant,
+      id,
+      title,
+      next.description,
+      next.projectId,
+      next.assigneeId,
+      next.startOn,
+      next.dueOn,
+      next.status,
+      rank,
+      current.version,
+    ],
+  )
+  if (!change.rowCount) fail(412, 'VERSION_CONFLICT')
+  await emit(ctx, 'task.changed', id, current.version + 1, { teamId })
+  return getTask(ctx, id)
+}
+
+export async function ownerTeamRows(ctx: Context, collection: string, id?: string) {
+  const teamId = ctx.query.teamId
+  if (collection === 'projects') {
+    const result = await projectRows(ctx, teamId, id, ctx.query.memberId)
+    return result.map((value) => ({ id: value.id, etag: tag(1), value }))
+  }
+  if (collection !== 'tasks') fail(404, 'NOT_FOUND')
+  const result = await taskRows(ctx, { owner: true, id, teamId })
+  return result.map((value) => ({ id: value.id, etag: value.etag, value }))
+}

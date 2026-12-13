@@ -1,0 +1,188 @@
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
+import type { Schema } from '@mingle/contracts'
+import type { PoolClient } from 'pg'
+import { appSecrets } from './config'
+
+export type Notice = {
+  tenant: string
+  type: 'room.changed' | 'task.changed' | 'calendar.changed'
+  eventId: string
+  resourceId: string
+  version: number
+  audience: { roomId: string } | { teamId: string } | { memberId: string }
+}
+export interface Context {
+  db: PoolClient
+  tenant: string
+  member: string
+  roles: Schema['Roles']
+  op: string
+  params: Record<string, string>
+  query: Record<string, string>
+  body: unknown
+  match?: string
+  requestId: string
+}
+export interface Access extends Context {
+  source: string
+  sid: string
+  auth: Login
+  surface: 'app' | 'platform'
+  scope?: string
+  events: Notice[]
+  cookie?: string
+}
+export interface Login {
+  account_id: string | null
+  tenant_id: string | null
+  member_id: string | null
+  permission_version: number | null
+  expires_at: Date
+  scope_id: string | null
+  scope_end: Date | null
+  scope_reason: string | null
+  last_scope: string | null
+  last_tenant: string | null
+}
+export type Reply = { status: number; body?: unknown }
+export class ApiFailure extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+  ) {
+    super(code)
+  }
+}
+export function fail(status: number, code: string): never {
+  throw new ApiFailure(status, code)
+}
+export const ok = (body: unknown, status = 200): Reply => ({ status, body })
+export const empty: Reply = { status: 204 }
+export const tag = (version: number) => `"v${version}"`
+export function check(ctx: Context, version: number) {
+  if (!ctx.match) fail(428, 'PRECONDITION_REQUIRED')
+  if (ctx.match !== tag(version)) fail(412, 'VERSION_CONFLICT')
+}
+export function clean(text: string, max = 100) {
+  const value = text.trim()
+  if (!value || [...value].length > max || value.includes('\0')) fail(422, 'INVALID_INPUT')
+  return value
+}
+let key: string
+export function seal(...parts: unknown[]) {
+  key ??= appSecrets().signing
+  return createHmac('sha256', key).update(JSON.stringify(parts)).digest('base64url')
+}
+export function same(a: string, b: string) {
+  const left = Buffer.from(a),
+    right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
+export function page<T>(ctx: Context, items: T[]) {
+  const { cursor, limit = '30', ...filters } = ctx.query
+  const { sid, scope, auth } = ctx as Access
+  const sign = (offset: number) =>
+    seal(
+      'cursor',
+      sid,
+      scope,
+      ctx.tenant,
+      ctx.member,
+      auth?.permission_version,
+      ctx.op,
+      ctx.params,
+      filters,
+      limit,
+      offset,
+    )
+  const start = cursor ? Number(cursor.split('.')[0]) : 0
+  if (cursor && (!Number.isSafeInteger(start) || start < 0 || cursor !== `${start}.${sign(start)}`))
+    fail(400, 'INVALID_CURSOR')
+  const end = start + Number(limit)
+  return { items: items.slice(start, end), nextCursor: end < items.length ? `${end}.${sign(end)}` : null }
+}
+export async function emit(
+  ctx: Context,
+  type: Notice['type'],
+  resourceId: string,
+  version: number,
+  audience: Notice['audience'],
+) {
+  const events = (ctx as Access).events
+  events.push({ tenant: ctx.tenant, type, resourceId, version, audience, eventId: randomUUID() })
+}
+export async function bind(ctx: Access, tenant: string, write = true) {
+  const sql = write
+    ? 'SELECT id FROM tenants WHERE id=$1 FOR UPDATE'
+    : 'SELECT id FROM tenants WHERE id=$1 FOR SHARE'
+  if (!(await ctx.db.query(sql, [tenant])).rowCount) fail(404, 'NOT_FOUND')
+  await ctx.db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])
+  ctx.tenant = tenant
+}
+export async function one<T>(db: PoolClient, query: string, params: unknown[] = []): Promise<T> {
+  return (await db.query(query, params)).rows[0] ?? fail(404, 'NOT_FOUND')
+}
+export async function tenant(ctx: Access) {
+  const row = await one<Omit<Schema['Tenant'], 'etag'>>(
+    ctx.db,
+    'SELECT id,name,state,theme,time_zone AS "timeZone",version FROM tenants WHERE id=$1',
+    [ctx.tenant],
+  )
+  return { ...row, etag: tag(row.version) }
+}
+export async function audit(
+  ctx: Access,
+  action: string,
+  target: string,
+  id?: string,
+  result = 'allowed',
+  reason?: string,
+) {
+  const owner = ctx.surface === 'platform'
+  await ctx.db.query(
+    `INSERT INTO audit(tenant_id,actor_type,actor_id,scope_id,action,target_type,target_id,reason,result,request_id)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [
+      ctx.tenant,
+      owner ? 'owner' : 'member',
+      owner ? ctx.auth.account_id : ctx.member,
+      owner ? ctx.scope : null,
+      action,
+      target,
+      id,
+      reason ?? (owner ? ctx.auth.scope_reason : null),
+      result,
+      ctx.requestId,
+    ],
+  )
+}
+export async function change(
+  ctx: Access,
+  category: Schema['ChangeCategory'],
+  action: Schema['AdminChange']['action'],
+  version: number,
+  id?: string,
+) {
+  const actor =
+    ctx.surface === 'platform'
+      ? { kind: 'owner', displayName: '플랫폼 운영자' }
+      : {
+          kind: 'member',
+          membershipId: ctx.member,
+          displayName: (
+            await one<{ display_name: string }>(
+              ctx.db,
+              'SELECT display_name FROM members WHERE tenant_id=$1 AND id=$2',
+              [ctx.tenant, ctx.member],
+            )
+          ).display_name,
+        }
+  await ctx.db.query('INSERT INTO changes(tenant_id,category,actor,action,version) VALUES($1,$2,$3,$4,$5)', [
+    ctx.tenant,
+    category,
+    actor,
+    action,
+    version,
+  ])
+  await audit(ctx, ctx.op, category, id)
+}

@@ -22,3 +22,6 @@ coverage/
 .storybook-cache/
 
 /apps/web/public/
+
+/apps/server/.local/
+/apps/web/dist-product/

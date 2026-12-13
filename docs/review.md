@@ -2,7 +2,7 @@
 
 ## 첫 출시 확정 사항
 
-2026년 12월 13일에 **1A · 2A · 3A**로 확정했다. 기존 8개 기능 안에 아래 항목을 포함한다. 기획·화면·기술 설계를 함께 검토하고 별도로 승인한 뒤에 제품 구현을 시작한다.
+2026년 12월 13일에 **1A · 2A · 3A**로 확정했다. 기존 8개 기능 안에 아래 항목을 포함한다. 기획·화면·기술 설계와 공용 UI를 승인하고 [제품 구현](../apps/server/README.md)에 착수했다.
 
 [HTML 검토본](design/review.html#decisions) · [114개 화면](design/review.html#gallery) · [업무 정책](product/policies.md) · [인수 계획](../tests/acceptance/README.md)
 

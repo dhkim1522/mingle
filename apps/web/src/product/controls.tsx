@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
+import type { Schema } from '@mingle/contracts'
+import { mark } from '@mingle/assets'
+import { themes, type Theme } from '@mingle/themes'
+import { Button, Input, Notice, ThemePicker } from '@mingle/ui'
+import { ApiError } from './api'
+
+export function errorMessage(error: unknown) {
+  return error instanceof ApiError
+    ? error.message
+    : '요청을 완료하지 못했어요. 연결 상태와 처리 결과를 확인해 주세요.'
+}
+
+export function useAction() {
+  const lock = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const run = useCallback(async (job: () => Promise<void>) => {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await job()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }, [])
+  return { run, busy, error, setError }
+}
+
+export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>) {
+  const [data, update] = useState<T>()
+  const [error, fail] = useState('')
+  const [serial, setSerial] = useState(0)
+  const reload = useCallback(() => setSerial((x) => x + 1), [])
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    fail('')
+    update(undefined)
+    void load(signal)
+      .then((result) => {
+        if (!signal.aborted) update(result)
+      })
+      .catch((e) => {
+        if (!signal.aborted) fail(errorMessage(e))
+      })
+    return () => controller.abort()
+  }, [load, serial])
+  return { data, error, reload }
+}
+
+export function Loading({ error, reload }: { error?: string; reload?: () => void }) {
+  return error ? (
+    <div className="mx-form">
+      <Notice tone="danger">{error}</Notice>
+      {reload && (
+        <Button variant="secondary" onClick={reload}>
+          다시 불러오기
+        </Button>
+      )}
+    </div>
+  ) : (
+    <p className="mx-muted" role="status">
+      불러오는 중…
+    </p>
+  )
+}
+
+export function Gate({
+  title,
+  children,
+  owner = false,
+}: {
+  title: string
+  children: ReactNode
+  owner?: boolean
+}) {
+  return (
+    <main className="mx-gate" data-owner={owner}>
+      <section className="mx-card">
+        <div className="mx-brand">
+          <img src={mark} width={52} height={52} alt="" />
+          <h1>{title}</h1>
+        </div>
+        {children}
+      </section>
+    </main>
+  )
+}
+
+export function alertFor(message: string) {
+  return message && <Notice tone="danger">{message}</Notice>
+}
+export function read(form: FormData, name: string) {
+  return String(form.get(name) ?? '').trim()
+}
+export function submitted(handler: (values: FormData) => void) {
+  return (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    handler(new FormData(event.currentTarget))
+  }
+}
+export function stamp(iso: string, timeZone?: string) {
+  return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone })
+}
+
+export function roleLabel(roles: Schema['Roles']) {
+  const result = []
+  if (roles.admin) result.push('고객사 관리자')
+  if (roles.leadTeamIds.length) result.push('팀장')
+  if (roles.hrAll) result.push('전체 인사 담당')
+  else if (roles.hrTeamIds.length) result.push('인사 담당')
+  return result.join(' · ') || '구성원'
+}
+
+export function SettingsFields({
+  theme,
+  onTheme,
+  zone,
+}: {
+  theme: Theme
+  onTheme: (theme: Theme) => void
+  zone: string
+}) {
+  return (
+    <>
+      <fieldset className="mx-options">
+        <legend>회사 테마</legend>
+        <ThemePicker value={theme} onChange={onTheme} />
+        <div data-theme={theme} className="mx-preview">
+          {themes[theme].name} · 업무 공간에 표시할 색상
+        </div>
+      </fieldset>
+      <label htmlFor="mx-zone">
+        시간대
+        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" required maxLength={80} />
+      </label>
+      <datalist id="mx-zones">
+        {Intl.supportedValuesOf('timeZone').map((value) => (
+          <option key={value} value={value} />
+        ))}
+      </datalist>
+    </>
+  )
+}
+
+export function Header({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <header className="mx-header">
+      <h1>{title}</h1>
+      <div className="mx-inline">{children}</div>
+    </header>
+  )
+}
+
+export function Metrics({ items }: { items: [string, string, () => void][] }) {
+  return (
+    <div className="mx-metrics">
+      {items.map(([label, value, onClick]) => (
+        <button type="button" key={label} onClick={onClick}>
+          <span>{label}</span>
+          <strong>{value}</strong>
+        </button>
+      ))}
+    </div>
+  )
+}

@@ -1,0 +1,149 @@
+import type { Schema } from '@mingle/contracts'
+type Options = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  etag?: string
+  key?: string
+  scope?: string
+  signal?: AbortSignal
+}
+export interface Client {
+  request<T>(path: string, options?: Options): Promise<T>
+  list<T>(path: string, options?: Options): Promise<T[]>
+  close(): void
+}
+
+const hints: Record<string, string> = {
+  INVALID_CREDENTIALS: '이메일과 비밀번호를 확인해 주세요.',
+  INVALID_TOKEN: '사용할 수 없는 링크예요. 새 링크를 요청해 주세요.',
+  ACCOUNT_EXISTS: '이미 등록된 이메일이에요. 로그인 후 초대를 수락해 주세요.',
+  LAST_ADMIN: '회사를 관리할 다른 관리자를 먼저 지정해 주세요.',
+  INVALID_TEAM: '팀 소속과 담당할 팀을 확인해 주세요.',
+  INVALID_TIME_ZONE: '시간대 이름을 확인해 주세요.',
+  PASSWORD_REJECTED: '쉽게 짐작하기 어려운 비밀번호를 입력해 주세요.',
+  SCOPE_EXPIRED: '열람 시간이 끝났어요. 회사를 다시 선택해 주세요.',
+  MEMBERSHIP_CHANGED: '다른 탭에서 회사를 바꿨거나 권한이 변경됐어요. 다시 선택해 주세요.',
+  DUPLICATE_INVITE: '이미 초대했거나 가입한 이메일이에요.',
+  401: '세션이 만료됐어요. 다시 로그인해 주세요.',
+  403: '이 작업에 필요한 권한이 없어요.',
+  404: '항목을 찾을 수 없거나 열람할 수 없어요.',
+  409: '이미 처리됐거나 현재 상태에서 진행할 수 없어요.',
+  412: '다른 사람이 먼저 수정했어요. 최신 내용을 확인해 주세요.',
+  422: '입력한 내용과 형식을 확인해 주세요.',
+  429: '요청이 많아요. 잠시 후 다시 시도해 주세요.',
+}
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+  ) {
+    super(hints[code] ?? hints[status] ?? '처리할 수 없어요. 연결을 확인하고 다시 시도해 주세요.')
+  }
+}
+
+export function createClient(
+  surface: 'app' | 'platform',
+  membership?: string,
+  onExpired?: () => void,
+): Client {
+  const life = new AbortController()
+  let pending: Promise<string> | undefined
+  async function request<T>(path: string, options: Options = {}): Promise<T> {
+    const { method = 'GET', etag, key, body, scope } = options
+    const signal = options.signal ? AbortSignal.any([life.signal, options.signal]) : life.signal
+    const headers = new Headers()
+    if (membership) headers.set('X-Membership-Id', membership)
+    if (scope) headers.set('X-Tenant-Session', scope)
+    if (etag) headers.set('If-Match', etag)
+    if (body !== undefined) headers.set('Content-Type', 'application/json')
+    if (method !== 'GET') {
+      pending ??= request<Schema['CsrfToken']>(`/auth/csrf?surface=${surface}`)
+        .then((result) => result.token)
+        .finally(() => {
+          pending = undefined
+        })
+      headers.set('X-CSRF-Token', await pending)
+      headers.set('Idempotency-Key', key ?? crypto.randomUUID())
+    }
+    const res = await fetch(`/v1${path}`, {
+      method,
+      headers,
+      body: JSON.stringify(body),
+      signal,
+      mode: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
+    })
+    if (!res.ok) {
+      const err: Partial<Schema['Error']> = await res.json().catch(() => ({}))
+      if (
+        (membership || surface === 'platform') &&
+        ((res.status === 401 && err.code !== 'INVALID_CREDENTIALS') || err.code === 'MEMBERSHIP_CHANGED')
+      )
+        onExpired?.()
+      throw new ApiError(res.status, err.code ?? 'SERVER_ERROR')
+    }
+    const result = res.status === 204 ? undefined : await res.json()
+    signal.throwIfAborted()
+    return result as T
+  }
+  return {
+    request,
+    async list<T>(path: string, options?: Options) {
+      const all: T[] = []
+      let next = path
+      while (next) {
+        const { items, nextCursor }: { items: T[]; nextCursor: string | null } = await request(next, options)
+        all.push(...items)
+        next = nextCursor
+          ? `${path}${path.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(nextCursor)}`
+          : ''
+      }
+      return all
+    },
+    close() {
+      life.abort()
+    },
+  }
+}
+
+export function live(client: Client, refresh: (type: string) => void) {
+  let socket: WebSocket | undefined
+  let timer: number | undefined
+  let retry = 500
+  const stop = new AbortController()
+  function reconnect() {
+    if (stop.signal.aborted) return
+    timer = window.setTimeout(connect, retry)
+    retry = Math.min(15000, retry * 2)
+  }
+  async function connect() {
+    try {
+      const { ticket } = await client.request<Schema['Ticket']>('/realtime/tickets', {
+        method: 'POST',
+        signal: stop.signal,
+      })
+      if (stop.signal.aborted) return
+      const ws = new WebSocket(
+        `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/v1/realtime`,
+      )
+      socket = ws
+      ws.onopen = () => ws.send(JSON.stringify({ type: 'authenticate', ticket }))
+      ws.onmessage = ({ data }) => {
+        if (stop.signal.aborted) return
+        const { type } = JSON.parse(data)
+        if (type === 'ready') retry = 500
+        refresh(type)
+      }
+      ws.onclose = reconnect
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) reconnect()
+    }
+  }
+  void connect()
+  return () => {
+    stop.abort()
+    window.clearTimeout(timer)
+    socket?.close()
+  }
+}
