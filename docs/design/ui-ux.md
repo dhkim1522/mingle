@@ -1,6 +1,6 @@
 # 밍글 디자인 원칙
 
-[컴포넌트와 색상](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=4-2) · [메신저](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=5-6) · [테마 비교](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=6-546) · [화면 명세](screen-spec.md)
+[컴포넌트와 색상](review.html#design) · [메신저](review.html#1) · [테마 비교](review.html#11) · [화면 명세](screen-spec.md)
 
 ## 브랜드와 화면의 중심
 
@@ -35,4 +35,4 @@
 
 본문은 `#232537`, 보조문은 `#64677D`, 경계는 `#E8E9F0`. 테마가 바뀌어도 오류·성공·부재의 의미와 텍스트는 유지한다. 관리자만 미리보기에서 선택 상태와 강조 버튼을 확인할 수 있다. 취소하면 이전 값이 유지된다. 적용할 때 허용된 키와 설정 버전을 확인하고 고객사 설정 한 건만 변경한다. 실패하면 기존 테마를 유지하고 재시도를 제시한다.
 
-Figma 원본의 디자인 시스템은 색상·여백·반경 변수, 글자 스타일, 버튼·상태·아바타·아이콘을 제공한다. 테마별 미리보기는 비교용 시안이다. 여러 테마를 실행 중 전환하고 동기화하는 작업은 구현 단계에 있다. 아이콘은 [Lucide](https://lucide.dev/)를 사용했다. [라이선스](lucide-license.txt)를 함께 보관한다.
+HTML 디자인 가이드에서 테마와 글자 스타일, 버튼·상태·아바타를 비교할 수 있다. 테마별 미리보기는 비교용 시안이다. 여러 테마를 실행 중 전환하고 동기화하는 작업은 구현 단계에 있다. 아이콘은 [Lucide](https://lucide.dev/)를 사용했다. [라이선스](lucide-license.txt)를 함께 보관한다.

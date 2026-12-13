@@ -6,16 +6,16 @@
 
 ## 먼저 사용 흐름 보기
 
-[기획·설계 보드](https://www.figma.com/board/AZlNjLxZ8Smven9YgI1qhR?node-id=1-6)　[디자인 시스템](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=4-2)　[메신저 시안](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=5-6)　[추가 시안](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=6-546)
+[제품 요구사항](docs/design/review.html#prd)　[디자인 시스템](docs/design/review.html#design)　[메신저 시안](docs/design/review.html#1)　[화면 모음](docs/design/review.html#gallery)
 
-[검토용 프로토타입](docs/design/review.html)을 내려받아 브라우저에서 열면 20개 상태 화면을 비교할 수 있다. 외부 연결이 필요 없다. 상단에서 **클릭 영역**을 켜거나 키보드 좌우 방향키를 사용한다. Figma는 정적 시안, HTML은 클릭 검토용이다.
+[검토용 프로토타입](docs/design/review.html)을 내려받아 브라우저에서 열면 48개 상태 화면을 비교할 수 있다. 외부 연결이 필요 없다. 화면 시안에서 **클릭 영역**을 켜거나 키보드 좌우 방향키를 사용한다. 제품 기획, 디자인 시스템, 확대 가능한 설계도와 실행 계획을 한 파일에서 확인한다.
 
 ![밍글 대화 시안](docs/design/conversation.png)
 
 | 검토할 질문 | 기획과 화면 | 서버의 책임 |
 | --- | --- | --- |
-| 대화 중 부탁받은 일을 다른 팀에 공개해도 되는가? | [공유 전 확인](docs/product/user-flow.md) · [업무 만들기](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=5-266) | [원문과 업무 접근 분리](docs/architecture/access.md) |
-| 보드에서 정한 마감일이 달력에도 반영되는가? | [칸반](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=5-597) · [달력](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=5-985) | [업무 원본과 독립 일정](docs/architecture/domain-model.md) |
+| 대화 중 부탁받은 일을 다른 팀에 공개해도 되는가? | [공유 전 확인](docs/product/user-flow.md) · [업무 만들기](docs/design/review.html#2) | [원문과 업무 접근 분리](docs/architecture/access.md) |
+| 보드에서 정한 마감일이 달력에도 반영되는가? | [칸반](docs/design/review.html#3) · [달력](docs/design/review.html#4) | [업무 원본과 독립 일정](docs/architecture/domain-model.md) |
 | 마지막 휴가 승인과 연차 차감이 일치하는가? | [신청자와 결재자 시점](docs/design/screen-spec.md) | [트랜잭션과 복구](docs/architecture/sequences.md) |
 
 ## 검토 문서
@@ -28,3 +28,9 @@
 ## 구현 승인 후 사용할 구조
 
 [apps/desktop](apps/desktop/README.md)은 데스크톱, [apps/server](apps/server/README.md)는 서버와 백그라운드 처리, [packages/contracts](packages/contracts/README.md)는 공용 계약을 맡는다. 현재 각 경로에는 책임과 검증 방법을 적은 문서만 있다. 웹과 모바일은 후속 출시 때 추가한다.
+
+## 검토 범위와 도입 준비
+
+[기능별 화면 대조표](docs/design/coverage.md) · [초대와 계정 관리](docs/architecture/provisioning.md) · [40명 시범 운영안](docs/product/pilot.md)
+
+HTML은 외부 계정, 서버, 별도 라이브러리 설치 없이 실행되는 검토본이다. 화면 번호로 예시를 다시 찾을 수 있다. 후속 수정은 Markdown 기준 문서와 HTML 검토본을 함께 갱신한다.

@@ -10,7 +10,7 @@
 | PM | Astra High, PRD는 XHigh | 조사, 요구사항과 예외·완료 기준 |
 | 시스템 설계 | Astra Max | 아키텍처·고객사 격리·권한 |
 | DB | Astra XHigh | 관계·상태·이전·트랜잭션 |
-| 디자인 | Astra High | Figma, 사용자 흐름, 테마와 접근성 |
+| 디자인 | Astra High | HTML 검토본, 사용자 흐름, 테마와 접근성 |
 | 데스크톱 UI | Astra Medium | 화면 구현, 한글 입력, 키보드 동선 |
 | 서버 | Astra High, 실시간 처리는 XHigh | API와 모듈, 명령 중복 방지 |
 | 인프라 | Astra High | 배포, 백업과 복구, 관측 |
