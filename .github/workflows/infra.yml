@@ -1,0 +1,79 @@
+name: Mingle infrastructure
+on:
+  push:
+    branches: [main, 'infra/**']
+    paths: ['infra/**', 'render.yaml', '.github/workflows/infra.yml', 'docs/architecture/openapi.yaml']
+  pull_request:
+    branches: [main]
+    paths: ['infra/**', 'render.yaml', '.github/workflows/infra.yml', 'docs/architecture/openapi.yaml']
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "Optional full SHA from main for staging rollback"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      revision: ${{ steps.target.outputs.revision }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: target
+        name: Select the revision to verify
+        env:
+          REVISION: ${{ inputs.revision || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$REVISION" "$GITHUB_SHA"
+          git checkout --detach "$REVISION"
+          echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - name: Check deployment restrictions
+        run: node --test infra/deploy.test.mjs
+      - name: Check OpenAPI
+        run: |
+          python3 -m venv "$RUNNER_TEMP/openapi"
+          source "$RUNNER_TEMP/openapi/bin/activate"
+          python3 -m pip install --disable-pip-version-check openapi-spec-validator==0.7.2
+          python3 -m openapi_spec_validator docs/architecture/openapi.yaml
+      - name: Start isolated services and verify TLS, WSS and mail
+        run: infra/local.sh up
+      - name: Rehearse failure, restore and rollback
+        run: infra/local.sh drill
+      - name: Stop test services
+        if: always()
+        run: infra/local.sh down
+  staging:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.MINGLE_STAGING_ENABLED == 'true'
+    environment: staging
+    concurrency: mingle-staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - name: Deploy verified SHA and wait for healthy staging
+        env:
+          TARGET_SHA: ${{ needs.verify.outputs.revision }}
+          STAGING_HOOK: ${{ secrets.MINGLE_STAGING_HOOK }}
+          STAGING_ORIGIN: ${{ vars.MINGLE_STAGING_ORIGIN }}
+        run: node infra/deploy.mjs
