@@ -1,4 +1,15 @@
-import { Badge, Button, EmptyState, IconButton, Input, Modal, Select, Tabs, Toast } from '@mingle/ui'
+import {
+  Badge,
+  Button,
+  EmptyState,
+  IconButton,
+  Input,
+  Modal,
+  SearchField,
+  Select,
+  Tabs,
+  Toast,
+} from '@mingle/ui'
 import { ScheduleItem, TaskCard, type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { CalendarPlus, ChevronLeft, ChevronRight, FolderPlus, Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -19,7 +30,18 @@ import {
 } from './workspace-data'
 import { EventEditor, TaskEditor, useCommand } from './workspace-editors'
 
+export type WorkDestination = {
+  teamId: string
+  projectId?: string
+  calendar?: boolean
+  day?: string
+  task?: Task
+  event?: Schedule
+}
 type WorkProps = {
+  initial?: WorkDestination
+  teamId: string
+  selectTeam: (id: string) => void
   directory: Directory
   revision: number
   refresh: (type: string) => void
@@ -28,7 +50,7 @@ type WorkProps = {
 
 export function TeamWork(props: WorkProps) {
   const { myTeams, session } = props.directory
-  const [selected, choose] = useState('')
+  const { teamId: selected, selectTeam: choose } = props
   const team = myTeams.find((team) => team.id === selected) ?? myTeams[0]
   return (
     <>
@@ -62,17 +84,19 @@ export function TeamWork(props: WorkProps) {
   )
 }
 
-function TeamPanel({ directory, revision, team, refresh, openSource }: WorkProps & { team: Team }) {
+function TeamPanel({ directory, revision, team, refresh, openSource, initial }: WorkProps & { team: Team }) {
   const { client, session } = directory
-  const [view, show] = useState('보드')
-  const [project, filterProject] = useState('')
+  const start = initial?.teamId === team.id ? initial : undefined
+  const [view, show] = useState(start?.calendar ? '캘린더' : '보드')
+  const [project, filterProject] = useState(start?.projectId ?? '')
+  const [query, search] = useState('')
   const [assignee, filterAssignee] = useState('')
-  const [task, edit] = useState<Task | 'new'>()
-  const [event, schedule] = useState<Schedule | 'new'>()
+  const [task, edit] = useState<Task | 'new' | undefined>(start?.task)
+  const [event, schedule] = useState<Schedule | 'new' | undefined>(start?.event)
   const [creatingProject, create] = useState(false)
   const [toast, notify] = useState('')
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
-  const [selected, move] = useState(today)
+  const [selected, move] = useState(start?.day ?? today)
   const first = monthAt(selected, 0)
   const { from, to, dates } = monthGrid(first)
   const params = new URLSearchParams()
@@ -92,8 +116,12 @@ function TeamPanel({ directory, revision, team, refresh, openSource }: WorkProps
   const people = directory.members.filter((m) => m.teamIds.includes(team.id))
   const action = useAction()
   const command = useCommand()
-  const filtered = !!project || !!assignee
+  const term = query.trim().toLocaleLowerCase()
+  const match = (task: Task) => [task.title, task.description].join(' ').toLocaleLowerCase().includes(term)
+  const results = tasks.rows?.filter(match)
+  const filtered = !!project || !!assignee || !!term
   function clear() {
+    search('')
     filterProject('')
     filterAssignee('')
   }
@@ -139,6 +167,11 @@ function TeamPanel({ directory, revision, team, refresh, openSource }: WorkProps
         </div>
       </header>
       <div className="msw-filters">
+        <SearchField
+          label="업무 제목 또는 설명 검색"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
         {projects.rows ? (
           <Select aria-label="프로젝트 필터" value={project} onChange={(e) => filterProject(e.target.value)}>
             <option value="">모든 프로젝트</option>
@@ -169,13 +202,13 @@ function TeamPanel({ directory, revision, team, refresh, openSource }: WorkProps
       {!creatingProject && alertFor(action.error)}
       {board ? (
         <div className="msw-board msw-scroll">
-          {!tasks.rows ? (
+          {!results ? (
             <Loading {...tasks} />
-          ) : tasks.rows.length === 0 ? (
+          ) : results.length === 0 ? (
             <EmptyState
               title={filtered ? '조건에 맞는 업무가 없어요' : '아직 등록된 업무가 없어요'}
               description={
-                filtered ? '다른 프로젝트나 담당자를 선택하세요.' : '팀과 함께할 첫 업무를 만들어 보세요.'
+                filtered ? '검색어를 바꾸거나 필터를 초기화하세요.' : '팀과 함께할 첫 업무를 만들어 보세요.'
               }
             >
               <Button onClick={() => (filtered ? clear() : edit('new'))}>
@@ -184,7 +217,7 @@ function TeamPanel({ directory, revision, team, refresh, openSource }: WorkProps
             </EmptyState>
           ) : (
             (Object.keys(taskLabels) as TaskStatus[]).map((status) => {
-              const group = tasks.rows?.filter((item) => item.status === status) ?? []
+              const group = results.filter((item) => item.status === status)
               return (
                 <section
                   key={status}
@@ -253,7 +286,7 @@ function TeamPanel({ directory, revision, team, refresh, openSource }: WorkProps
             <Calendar
               selected={selected}
               select={move}
-              items={items.rows}
+              items={items.rows.filter((item) => item.type !== 'task' || match(item.task))}
               dates={dates}
               today={today}
               month={first.slice(0, 7)}
@@ -274,10 +307,12 @@ function TeamPanel({ directory, revision, team, refresh, openSource }: WorkProps
           task={task === 'new' ? undefined : task}
           projectId={project}
           assigneeId={assignee}
+          dueOn={!board && task === 'new' ? selected : undefined}
           close={() => edit(undefined)}
           openSource={openSource}
           saved={(item) => {
             if ((assignee && assignee !== item.assigneeId) || (project && project !== item.projectId)) clear()
+            if (!match(item)) search('')
             if (!board && item.dueOn) move(item.dueOn)
             if (!board && !item.dueOn) show('보드')
             edit(undefined)
@@ -325,6 +360,7 @@ function TeamPanel({ directory, revision, team, refresh, openSource }: WorkProps
                   key: command(path, body),
                 })
                 create(false)
+                search('')
                 filterProject(row.id)
                 filterAssignee('')
                 refresh('task.changed')
@@ -392,6 +428,11 @@ function Calendar({
     }
     const value = item.type === 'event' ? item.event : item
     const start = wallClock(value.startsAt, zone)
+    const end = wallClock(value.endsAt, zone)
+    const period =
+      start.slice(0, 10) === end.slice(0, 10)
+        ? `${start.slice(11)}–${end.slice(11)}`
+        : `${start.slice(5).replace('T', ' ')}–${end.slice(5).replace('T', ' ')}`
     // Subtract a millisecond because midnight belongs to the following day.
     const through = wallClock(new Date(Date.parse(value.endsAt) - 1).toISOString(), zone).slice(0, 10)
     return {
@@ -406,7 +447,7 @@ function Calendar({
             onClick={() => schedule(item.event)}
           />
         ) : (
-          <ScheduleItem title={`${item.name} 부재`} kind="absence" />
+          <ScheduleItem title={`${item.name} 부재 · ${period}`} kind="absence" />
         ),
     }
   })
@@ -422,7 +463,12 @@ function Calendar({
           <b key={day}>{day}</b>
         ))}
         {days.map(({ date, entries }) => (
-          <section key={date} data-faded={!date.startsWith(month)} aria-label={date}>
+          <section
+            key={date}
+            data-selected={date === selected}
+            data-faded={!date.startsWith(month)}
+            aria-label={date}
+          >
             <button
               type="button"
               className="msw-pick-day"
@@ -434,9 +480,7 @@ function Calendar({
               {Number(date.slice(8))}
               {!!entries.length && <span />}
             </button>
-            <time dateTime={date} aria-current={today === date ? 'date' : undefined}>
-              {Number(date.slice(8))}
-            </time>
+
             {entries.map((span) => (
               <div key={span.id}>{span.entry}</div>
             ))}

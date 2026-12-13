@@ -1,0 +1,370 @@
+import type { Schema } from '@mingle/contracts'
+import { Button, Drawer, Input, Notice, Select, Textarea } from '@mingle/ui'
+import { useState } from 'react'
+import { ApiError } from './api'
+import {
+  type BusinessProps,
+  minutes,
+  period,
+  problem,
+  type Readers,
+  unitLabels,
+  useWrite,
+  workLabels,
+} from './business-common'
+import { alertFor, read, submitted, useAction } from './controls'
+import { dayAt, instant, wallClock } from './workspace-data'
+
+type DetailProps = BusinessProps & {
+  readers: Readers
+  close: () => void
+  created: (id: string) => void
+  previous?: Schema['Leave']
+}
+const weekdays = ['월', '화', '수', '목', '금', '토', '일']
+function minute(value: string) {
+  const [hours, minutes] = value.split(':').map(Number)
+  return hours * 60 + minutes
+}
+function clock(offset: number) {
+  return String(Math.floor(offset / 60) % 24).padStart(2, '0') + ':' + String(offset % 60).padStart(2, '0')
+}
+function localTime(date: string, offset: number) {
+  return dayAt(date, Math.floor(offset / 1440)) + 'T' + clock(offset)
+}
+// These choices are conveniences. The server verifies every submitted interval.
+function segments(schedule: Schema['Schedule'], parts: number) {
+  const start = minute(schedule.window.start)
+  const end = minute(schedule.window.end) + (schedule.window.endsNextDay ? 1440 : 0)
+  const breaks = schedule.breaks.map((b) => {
+    const offset = minute(b.start) < start ? 1440 : 0
+    return { start: minute(b.start) + offset, end: minute(b.end) + offset + (b.endsNextDay ? 1440 : 0) }
+  })
+  const slots = Array.from({ length: end - start }, (_, i) => start + i).filter(
+    (m) => !breaks.some((b) => m >= b.start && m < b.end),
+  )
+  if (!slots.length || slots.length % parts) return []
+  const duration = slots.length / parts
+  return Array.from({ length: parts }, (_, i) => ({
+    start: slots[i * duration],
+    end: slots[(i + 1) * duration - 1] + 1,
+    duration,
+  }))
+}
+
+export function LeaveForm({ client, session, readers: { policies }, close, created, previous }: DetailProps) {
+  const { work, leave } = policies
+  const old = previous?.period
+  const zone = session.timeZone
+  const previousStart = old ? wallClock(old.startsAt, zone) : ''
+  const previousEnd = old ? wallClock(old.endsAt, zone) : ''
+  const [selectedUnit, change] = useState(old?.unit)
+  const [selectedMode, selectMode] = useState(old?.workMode)
+  const unit =
+    selectedUnit && leave?.enabledUnits.includes(selectedUnit) ? selectedUnit : leave?.enabledUnits[0]
+  const schedule = work?.schedules.find((s) => s.mode === selectedMode) ?? work?.schedules[0]
+  const [from, setFrom] = useState(previousStart)
+  const [presetDate, changeDate] = useState(() => {
+    if (!previousStart || !schedule) return ''
+    const date = previousStart.slice(0, 10)
+    return schedule.window.endsNextDay && previousStart.slice(11) < schedule.window.start
+      ? dayAt(date, -1)
+      : date
+  })
+  const [to, setTo] = useState(() =>
+    old?.unit === 'day' && (previousEnd.endsWith('T00:00') || schedule?.window.endsNextDay)
+      ? dayAt(previousEnd.slice(0, 10), -1) + 'T00:00'
+      : previousEnd,
+  )
+  const [preview, setPreview] = useState<{ summary: Schema['Preview']; input: Schema['LeaveInput'] }>()
+  const send = useWrite(client)
+  const action = useAction()
+  if (!work || !leave || !unit || !schedule)
+    return (
+      <Drawer title="휴가 신청" open onOpenChange={close}>
+        <Notice tone="warning">현재 근무·휴가 정책을 확인할 수 없어요. 관리자에게 문의하세요.</Notice>
+      </Drawer>
+    )
+  const { window: hours, mode } = schedule
+  const split = unit === 'halfDay' ? 2 : unit === 'quarterDay' ? 4 : 0
+  const choices = split ? segments(schedule, split) : []
+  const full = unit === 'day'
+  const fresh =
+    preview &&
+    preview.summary.leavePolicyVersion === leave.version &&
+    preview.summary.workPolicyVersion === work.version
+  function submit(values: FormData) {
+    void action.run(async () => {
+      try {
+        if (fresh && preview) {
+          // Use a separate request so an interrupted draft save can still reuse
+          // its original command key after checking the balance a second time.
+          const summary = await client.request<Schema['Preview']>('/me/leave-preview', {
+            method: 'POST',
+            body: preview.input.period,
+          })
+          if (
+            summary.workPolicyVersion !== preview.input.workPolicyVersion ||
+            summary.leavePolicyVersion !== preview.input.leavePolicyVersion
+          ) {
+            setPreview(undefined)
+            action.setError('근무 또는 휴가 정책이 바뀌었어요. 새 기준으로 예상 시간을 다시 확인하세요.')
+            window.dispatchEvent(new Event('mingle:business'))
+            return
+          }
+          if (
+            summary.remainingAfter !== preview.summary.remainingAfter ||
+            summary.minutesToDebit !== preview.summary.minutesToDebit ||
+            summary.scheduledMinutes !== preview.summary.scheduledMinutes
+          ) {
+            setPreview({ ...preview, summary })
+            action.setError('휴가 내역이 변경됐어요. 갱신된 시간과 잔액을 확인한 뒤 초안을 만들어 주세요.')
+            return
+          }
+          const result = await send<Schema['Leave']>('/me/leaves', preview.input)
+          created(result.approvalId)
+          return
+        }
+        const firstDay = read(values, 'start')
+        const lastDay = read(values, 'end')
+        const startsAt = instant(full ? `${firstDay}T${hours.start}` : firstDay, zone)
+        const endsAt = instant(
+          full ? `${dayAt(lastDay, hours.endsNextDay ? 1 : 0)}T${hours.end}` : lastDay,
+          zone,
+        )
+        if (!unit || !startsAt || !endsAt || startsAt >= endsAt) {
+          action.setError('시작과 종료가 근무일 안에서 올바른 순서인지 확인해 주세요.')
+          return
+        }
+        const period: Schema['LeavePeriod'] = {
+          leaveType: read(values, 'type'),
+          unit,
+          workMode: mode,
+          startsAt,
+          endsAt,
+        }
+        const reason = read(values, 'reason')
+        const summary = await client.request<Schema['Preview']>('/me/leave-preview', {
+          method: 'POST',
+          body: period,
+        })
+        if (summary.workPolicyVersion !== work?.version || summary.leavePolicyVersion !== leave?.version)
+          window.dispatchEvent(new Event('mingle:business'))
+        setPreview({
+          summary,
+          input: {
+            period,
+            ...(reason ? { reason } : {}),
+            workPolicyVersion: summary.workPolicyVersion,
+            leavePolicyVersion: summary.leavePolicyVersion,
+          },
+        })
+      } catch (e) {
+        action.setError(problem(e))
+        if (e instanceof ApiError && [409, 412].includes(e.status)) {
+          setPreview(undefined)
+          window.dispatchEvent(new Event('mingle:business'))
+        }
+      }
+    })
+  }
+  return (
+    <Drawer
+      title="휴가 신청"
+      open
+      onOpenChange={() => {
+        if (!action.busy) close()
+      }}
+    >
+      <form className="biz-form" onSubmit={submitted(submit)}>
+        {previous && (
+          <Notice>
+            기존 신청은 유지해요. 새 신청은 현재 정책으로 다시 계산하며 첨부와 결재선을 새로 지정해 주세요.
+          </Notice>
+        )}
+        <fieldset disabled={!!fresh || action.busy} className="biz-stack">
+          <label htmlFor="biz-leave-type">
+            휴가 종류
+            <Select id="biz-leave-type" name="type" defaultValue={old?.leaveType} required>
+              {leave.leaveTypes.map((type) => (
+                <option key={type.code} value={type.code}>
+                  {type.name}
+                  {type.paid !== undefined && (type.paid ? ' · 유급' : ' · 무급')}
+                  {type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음'}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label htmlFor="biz-leave-unit">
+            신청 단위
+            <Select
+              id="biz-leave-unit"
+              value={unit}
+              onChange={(e) => {
+                change(e.target.value as Schema['LeaveUnit'])
+                setPreview(undefined)
+              }}
+            >
+              {leave.enabledUnits.map((key) => (
+                <option key={key} value={key}>
+                  {unitLabels[key]}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label htmlFor="biz-leave-shift">
+            기준 근무표
+            <Select
+              id="biz-leave-shift"
+              value={mode}
+              onChange={(e) => selectMode(e.target.value as Schema['WorkMode'])}
+            >
+              {work.schedules.map((s) => (
+                <option key={s.mode} value={s.mode}>
+                  {workLabels[s.mode]} · {s.window.start} – {s.window.endsNextDay ? '다음 날 ' : ''}
+                  {s.window.end}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <small>
+            {zone} 기준
+            {work.workdays &&
+              ` · 근무 요일 ${weekdays.filter((_, i) => work.workdays?.includes(i + 1)).join('·')}`}
+            {schedule.breaks.length > 0 &&
+              ` · 휴게 ${schedule.breaks.map((b) => b.start + '–' + b.end).join(', ')}`}
+          </small>
+          {split > 0 &&
+            (choices.length ? (
+              <div className="biz-stack">
+                <small>
+                  근무 시작일을 선택하면 휴게를 제외한 {minutes(choices[0].duration)} 구간을 채울 수 있어요.
+                </small>
+                <label htmlFor="biz-leave-date">
+                  근무 시작일
+                  <Input
+                    id="biz-leave-date"
+                    type="date"
+                    value={presetDate}
+                    onChange={(e) => {
+                      const date = e.target.value
+                      changeDate(date)
+                      setFrom(date ? localTime(date, choices[0].start) : '')
+                      setTo(date ? localTime(date, choices[0].end) : '')
+                    }}
+                  />
+                </label>
+                <div className="biz-slots">
+                  {choices.map((slot, i) => (
+                    <Button
+                      key={slot.start}
+                      aria-pressed={
+                        !!presetDate &&
+                        from === localTime(presetDate, slot.start) &&
+                        to === localTime(presetDate, slot.end)
+                      }
+                      variant="secondary"
+                      size="sm"
+                      disabled={!presetDate}
+                      onClick={() => {
+                        const date = presetDate
+                        setFrom(localTime(date, slot.start))
+                        setTo(localTime(date, slot.end))
+                      }}
+                    >
+                      <span>{i + 1}구간</span>
+                      <span>
+                        {slot.start >= 1440 ? '다음 날 ' : ''}
+                        {clock(slot.start)}–{slot.start < 1440 && slot.end >= 1440 ? '다음 날 ' : ''}
+                        {clock(slot.end)}
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <Notice tone="warning">
+                이 근무표의 예정 시간을 선택한 단위의 정수 분으로 나눌 수 없어요. 다른 단위를 선택하세요.
+              </Notice>
+            ))}
+          <label htmlFor="biz-leave-start">
+            {full ? '시작일' : '시작 시각'}
+            <Input
+              key={`from${full}`}
+              value={full ? from.slice(0, 10) : from}
+              onChange={(e) => {
+                const date = e.target.value
+                setFrom(full && date ? date + 'T' + hours.start : date)
+                if (full && date && (!to || date > to.slice(0, 10))) setTo(date + 'T' + hours.end)
+              }}
+              type={full ? 'date' : 'datetime-local'}
+              id="biz-leave-start"
+              name="start"
+              required
+            />
+          </label>
+          <label htmlFor="biz-leave-end">
+            {full ? '마지막 날' : '종료 시각'}
+            <Input
+              key={`to${full}`}
+              value={full ? to.slice(0, 10) : to}
+              min={full ? from.slice(0, 10) : undefined}
+              onChange={(e) =>
+                setTo(full && e.target.value ? e.target.value + 'T' + hours.end : e.target.value)
+              }
+              type={full ? 'date' : 'datetime-local'}
+              id="biz-leave-end"
+              name="end"
+              required
+            />
+          </label>
+          <small>
+            {full
+              ? '마지막 근무일을 포함해 신청해요. 야간 근무는 출근하는 날짜를 선택하세요.'
+              : '종료 시각은 포함하지 않고, 근무 중 휴게 시간을 빼서 계산해요.'}
+          </small>
+          <label htmlFor="biz-leave-reason">
+            신청 사유 (선택)
+            <Textarea id="biz-leave-reason" name="reason" defaultValue={previous?.reason} rows={3} />
+          </label>
+        </fieldset>
+        {fresh && preview && (
+          <Notice>
+            <div className="biz-stack">
+              <p>{period(preview.input.period.startsAt, preview.input.period.endsAt, zone)}</p>
+              {preview.summary.scheduledMinutes !== undefined && (
+                <strong>휴게 제외 신청 시간 · {minutes(preview.summary.scheduledMinutes)}</strong>
+              )}
+              <strong>예상 차감 시간 · {minutes(preview.summary.minutesToDebit)}</strong>
+              <p>
+                {preview.summary.remainingAfter === null
+                  ? '잔액을 차감하지 않는 휴가예요.'
+                  : `승인 후 예상 잔액 · ${minutes(preview.summary.remainingAfter)}`}
+              </p>
+              <p>초안에서 결재선을 확인하고 상신해야 신청이 완료돼요.</p>
+            </div>
+          </Notice>
+        )}
+        {preview && !fresh && <Notice tone="warning">기준이 바뀌었어요. 예상 시간을 다시 확인하세요.</Notice>}
+        {alertFor(action.error)}
+        <div className="biz-actions">
+          {fresh && (
+            <Button
+              variant="secondary"
+              disabled={action.busy}
+              onClick={() => {
+                setPreview(undefined)
+                action.setError('')
+              }}
+            >
+              입력 수정
+            </Button>
+          )}
+          <Button type="submit" loading={action.busy} disabled={split > 0 && !choices.length}>
+            {fresh ? '결재 초안 만들기' : '예상 시간 확인'}
+          </Button>
+        </div>
+      </form>
+    </Drawer>
+  )
+}

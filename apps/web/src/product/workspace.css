@@ -372,19 +372,31 @@
   color: var(--muted);
   text-align: center;
 }
-.msw-grid time {
-  min-width: 26px;
-  min-height: 26px;
-  border-radius: 50%;
+.msw-pick-day {
+  min-width: 28px;
+  min-height: 28px;
   align-self: start;
-  text-align: center;
-  line-height: 26px;
+  line-height: 28px;
+  font-weight: 600;
+}
+@media (min-width: 711px) {
+  .msw-pick-day {
+    border-radius: 50%;
+  }
+  .msw-grid [data-selected="true"] {
+    background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+  }
+  .msw-pick-day[aria-pressed="true"],
+  .msw-pick-day:hover {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
 }
 .msw-grid [data-faded="true"] {
   color: var(--muted);
   background: var(--canvas);
 }
-.msw-grid time[aria-current] {
+.msw-grid .msw-pick-day[aria-current] {
   background: var(--accent);
   color: white;
   font-weight: 700;
@@ -612,7 +624,6 @@
     grid-template-columns: 1fr;
   }
 }
-.msw-pick-day,
 .msw-agenda {
   display: none;
 }
@@ -639,7 +650,6 @@
     padding: 0;
     justify-content: center;
   }
-  .msw-grid time,
   .msw-grid section > div {
     display: none;
   }
@@ -666,6 +676,7 @@
     background: var(--accent);
     color: white;
   }
+  .msw-pick-day[aria-current] > span,
   .msw-pick-day[aria-pressed="true"] > span {
     background: white;
   }
@@ -689,5 +700,120 @@
   .msw-month small,
   .msw-filters small {
     font-size: 11px;
+  }
+}
+.msw-rooms :where(section) > button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.msw-history-control {
+  text-align: center;
+  margin-block: 8px;
+}
+.msw-divider {
+  display: flex;
+  gap: 12px;
+  margin: 16px auto;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.msw-divider::before,
+.msw-divider::after {
+  content: "";
+  height: 1px;
+  background: var(--accent-soft);
+  flex: 1;
+}
+.msw-link {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.msw-filters .mg-search {
+  flex: 1 1 210px;
+  max-width: 310px;
+}
+.msw-filters > select {
+  flex: 1 1 160px;
+}
+.msw-inbox .mx-row > select {
+  max-width: 190px;
+}
+.msw-notification {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: start;
+  border-radius: 8px;
+}
+.msw-notification > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.msw-notification > svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+.msw-notification:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--accent-ink);
+}
+.msw-inbox [data-read="true"] .msw-notification > svg,
+.msw-inbox [data-read="true"] .msw-notification strong {
+  color: var(--muted);
+  font-weight: 500;
+}
+.msw .msw-directory button,
+.msw .msw-rooms button,
+.msw .msw-contacts,
+.msw-top h1,
+.msw-fields,
+.msw-conflict {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .msw-filters > select {
+    flex-basis: 105px;
+  }
+  .msw-filters .mg-search {
+    max-width: 100%;
+  }
+  .msw-rail > .msw-self {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .msw-filters .mg-search {
+    flex-basis: 100%;
+  }
+  .msw-inbox .mx-list > div {
+    gap: 8px;
+    padding: 12px;
+  }
+  .msw-notification {
+    gap: 8px;
+    flex-basis: 120px;
+  }
+}
+@media (max-height: 580px) {
+  .msw-main:has(.msw-calendar, .msw-board) {
+    overflow: auto;
+  }
+  .msw-main:has(.msw-calendar, .msw-board) > * {
+    flex-shrink: 0;
+  }
+  .msw-main > .msw-calendar,
+  .msw-main > .msw-board {
+    min-height: 360px;
+  }
+  .msw-main > .msw-top {
+    flex-shrink: 0;
+  }
+  .msw-main > .msw-top h1 {
+    font-size: 16px;
   }
 }

@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from './api'
 import { Leave } from './business'
+import { useWrite } from './business-common'
 import { alertFor, Loading, read, stamp, submitted, useAction, useLoad } from './controls'
 import { instant, monthAt, wallClock } from './workspace-data'
 import {
@@ -70,6 +71,7 @@ function CorrectionEditor({
   close,
 }: { shift: Shift; saved: () => void; close: () => void } & StaffProps) {
   const action = useAction()
+  const write = useWrite(client)
   const zone = session.timeZone
   const before = start(shift),
     after = end(shift)
@@ -90,11 +92,11 @@ function CorrectionEditor({
           return
         }
         try {
-          await client.request('/me/shifts/' + shift.id + '/correction-requests', {
-            method: 'POST',
-            etag: shift.etag,
-            body: { requestedStart, requestedEnd, reason },
-          })
+          await write(
+            '/me/shifts/' + shift.id + '/correction-requests',
+            { requestedStart, requestedEnd, reason },
+            shift.etag,
+          )
           saved()
         } catch (e) {
           action.setError(problem(e))
@@ -248,7 +250,7 @@ function Hours(props: StaffProps) {
   const last = snapshot.latestCompleted
   const zone = session.timeZone
   const today = wallClock(snapshot.serverTime, zone).slice(0, 10)
-  const finished = last && wallClock(start(last), zone).startsWith(today) ? last : null
+  const finished = last && wallClock(end(last) ?? start(last), zone).startsWith(today) ? last : null
   const current = active ?? finished
   const enabledMode = mode && work?.enabledModes.includes(mode) ? mode : work?.enabledModes[0]
   const enabledLocation =

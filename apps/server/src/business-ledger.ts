@@ -145,6 +145,9 @@ function account(state: Ledger, period: Period, asOf = state.date) {
     untilDate: period.untilDate,
     grantedMinutes,
     carriedMinutes,
+    ...(expiry
+      ? { carryUntil: expiry, carryRemainingMinutes: unspent - expired, expiredMinutes: expired }
+      : {}),
     usedMinutes,
     adjustedMinutes,
     transferredOutMinutes,
@@ -266,7 +269,8 @@ export async function addEntry(ctx: Access) {
     const previous = account(state, source)
     if (input.sourceETag !== previous.value.etag) fail(412, 'VERSION_CONFLICT')
     const amount = Math.min(type.carryLimitMinutes, previous.value.remainingMinutes)
-    const expiry = addDays(input.fromDate, type.carryValidDays)
+    // A carry cannot outlive the target period, even with an unusually long configured window.
+    const expiry = [addDays(input.fromDate, Math.min(type.carryValidDays, 366)), input.untilDate].sort()[0]
     if (!amount || target.value.carriedMinutes || expiry <= state.date) fail(409, 'CARRY_CONFLICT')
     id = randomUUID()
     const transferId = randomUUID()

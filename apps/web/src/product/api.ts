@@ -29,6 +29,8 @@ const hints: Record<string, string> = {
   LAST_ADMIN: '회사를 관리할 다른 관리자를 먼저 지정해 주세요.',
   INVALID_TEAM: '팀 소속과 담당할 팀을 확인해 주세요.',
   INVALID_TIME_ZONE: '시간대 이름을 확인해 주세요.',
+  SCAN_UNAVAILABLE: '파일 검사를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  FILE_BLOCKED: '안전 검사를 통과한 파일만 열 수 있어요.',
   PASSWORD_REJECTED: '쉽게 짐작하기 어려운 비밀번호를 입력해 주세요.',
   SCOPE_EXPIRED: '열람 시간이 끝났어요. 회사를 다시 선택해 주세요.',
   MEMBERSHIP_CHANGED: '로그인 상태나 권한이 변경됐어요. 다시 로그인해 주세요.',
@@ -39,6 +41,8 @@ const hints: Record<string, string> = {
   409: '이미 처리됐거나 현재 상태에서 진행할 수 없어요.',
   412: '다른 사람이 먼저 수정했어요. 최신 내용을 확인해 주세요.',
   422: '입력한 내용과 형식을 확인해 주세요.',
+  RATE_LIMIT: '로그인 시도 한도를 초과했어요. 15분 후 다시 시도하세요.',
+  LOGIN_BUSY: '로그인 요청이 많아요. 잠시 후 다시 시도해 주세요.',
   429: '요청이 많아요. 잠시 후 다시 시도해 주세요.',
 }
 export class ApiError extends Error {

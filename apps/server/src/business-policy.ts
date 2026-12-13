@@ -63,13 +63,19 @@ export async function effectivePolicies(ctx: Access): Promise<Schema['Policies']
     work: work && {
       version: work.version,
       enabledModes: work.rules.enabledModes,
+      workdays: work.rules.workdays,
       enabledLocations: work.rules.enabledLocations,
       schedules: work.rules.schedules,
     },
     leave: leave && {
       version: leave.version,
       enabledUnits: leave.rules.enabledUnits,
-      leaveTypes: leave.rules.leaveTypes.map(({ code, name, usesBalance }) => ({ code, name, usesBalance })),
+      leaveTypes: leave.rules.leaveTypes.map(({ code, name, usesBalance, paid }) => ({
+        code,
+        name,
+        usesBalance,
+        paid,
+      })),
     },
     approval: approval && { version: approval.version, enabledModes: approval.rules.enabledModes },
   }

@@ -50,7 +50,7 @@ async function documentRows(ctx: Access, id?: string, internal = false, memberId
            FROM approval_steps s WHERE s.tenant_id=a.tenant_id AND s.approval_id=a.id),'[]'::jsonb),
        'leave',(SELECT jsonb_build_object('id',l.id,'approvalId',l.approval_id,'memberId',l.member_id,
           'minutesToDebit',l.minutes,'state',a.state,'reason',l.reason,
-          'period',jsonb_build_object('leaveType',l.leave_type,'unit',l.unit,'startsAt',l.starts_at,'endsAt',l.ends_at))
+          'period',jsonb_build_object('leaveType',l.leave_type,'unit',l.unit,'workMode',l.work_mode,'startsAt',l.starts_at,'endsAt',l.ends_at))
           FROM leave_requests l WHERE l.tenant_id=a.tenant_id AND l.approval_id=a.id))) AS document
       ${accessRows}
        AND ($5::text IS NULL OR a.author_id=$5 OR $5=ANY(a.reference_ids) OR EXISTS(

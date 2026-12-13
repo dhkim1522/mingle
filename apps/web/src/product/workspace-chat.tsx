@@ -1,4 +1,4 @@
-import { Avatar, Badge, Button, EmptyState, IconButton, Modal, Notice, SearchField } from '@mingle/ui'
+import { Avatar, Badge, Button, EmptyState, IconButton, Modal, Notice, SearchField, Tabs } from '@mingle/ui'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import { ArrowDown, ArrowLeft, ListPlus, MessageSquarePlus, Trash2, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
@@ -17,6 +17,8 @@ import {
 } from './workspace-data'
 
 import { Files } from './files'
+import type { WorkDestination } from './workspace-tasks'
+type Draft = { id: string; body: string; ids: string[]; scanning?: boolean }
 type Pending = {
   roomId: string
   attachmentIds?: string[]
@@ -28,6 +30,17 @@ type Pending = {
 
 export function useOutbox(client: Client, refresh: (type: string) => void, connection: number) {
   const [pending, update] = useState<Pending[]>([])
+  // Session-only state. The workspace unmounts on logout or permission change.
+  const [drafts, modify] = useState(new Map<string, Draft>())
+  function save(roomId: string, draft: Draft, update: (current: Draft) => Draft) {
+    modify((all) => {
+      const next = new Map(all)
+      const current = next.get(roomId)
+      if (current && current.id !== draft.id) return all
+      next.set(roomId, update(current ?? draft))
+      return next
+    })
+  }
   const discard = (id: string) => update((queue) => queue.filter((m) => m.clientMessageId !== id))
   async function send({ roomId, clientMessageId, body, attachmentIds }: Pending) {
     update((queue) => [
@@ -46,7 +59,11 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
       update((queue) =>
         queue.map((m) =>
           m.clientMessageId === clientMessageId
-            ? { ...m, error: errorMessage(e), retryable: !(e instanceof ApiError) || e.status === 503 }
+            ? {
+                ...m,
+                error: errorMessage(e),
+                retryable: !(e instanceof ApiError) || e.status >= 500 || e.status === 429,
+              }
             : m,
         ),
       )
@@ -58,7 +75,7 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
   useEffect(() => {
     if (connection > 0) retry()
   }, [connection])
-  return { pending, send, discard }
+  return { pending, send, discard, drafts, save }
 }
 
 type ChatProps = {
@@ -73,16 +90,22 @@ type ChatProps = {
   convert: (id: string) => void
   created?: Task
   showTask: () => void
+  showWork: (destination: WorkDestination) => void
   outbox: ReturnType<typeof useOutbox>
 }
 
 export function Chat(props: ChatProps) {
   const { directory, rooms, roomId, enter, newRoom, outbox } = props
   const [query, search] = useState('')
+  const [filter, choose] = useState('전체')
   const colleagues = directory.members.filter((member) => member.id !== directory.me).slice(0, 4)
   const room = rooms.rows?.find((item) => item.id === roomId)
   const filtered =
-    rooms.rows?.filter((item) => item.name.toLowerCase().includes(query.trim().toLowerCase())) ?? []
+    rooms.rows?.filter(
+      (item) =>
+        (filter === '전체' || item.unreadCount > 0) &&
+        item.name.toLowerCase().includes(query.trim().toLowerCase()),
+    ) ?? []
   return (
     <>
       <aside className="msw-side msw-rooms" data-chosen={!!room}>
@@ -94,6 +117,7 @@ export function Chat(props: ChatProps) {
           </Button>
         </div>
         <SearchField label="대화방 검색" value={query} onChange={(e) => search(e.target.value)} />
+        <Tabs label="대화 읽음 상태" items={['전체', '안 읽음']} active={filter} onChange={choose} />
         {!rooms.rows ? (
           <Loading {...rooms} />
         ) : (
@@ -117,6 +141,9 @@ export function Chat(props: ChatProps) {
                         <Avatar name={item.name} size={31} tone="mint" />
                       )}
                       <span>{item.name}</span>
+                      {item.id !== roomId &&
+                        (outbox.drafts.get(item.id)?.body.trim() ||
+                          !!outbox.drafts.get(item.id)?.ids.length) && <Badge tone="neutral">작성 중</Badge>}
                       {item.unreadCount > 0 && <Badge>{item.unreadCount}</Badge>}
                       {outbox.pending.some((m) => m.roomId === item.id && m.error) && (
                         <Badge tone="danger">실패</Badge>
@@ -127,13 +154,19 @@ export function Chat(props: ChatProps) {
               )
             })}
             {!filtered.length && (
-              <p>{query ? '일치하는 대화가 없어요.' : '아직 대화가 없어요. 동료와 대화를 시작해 보세요.'}</p>
+              <p>
+                {query
+                  ? '일치하는 대화가 없어요.'
+                  : filter !== '전체'
+                    ? '읽지 않은 대화가 없어요.'
+                    : '아직 대화가 없어요. 동료와 대화를 시작해 보세요.'}
+              </p>
             )}
           </>
         )}
       </aside>
       {room ? (
-        <Conversation key={room.id} {...props} room={room} />
+        <Conversation key={`${room.id}:${props.target ?? ''}`} {...props} room={room} />
       ) : (
         <main className="msw-main msw-intro">
           <section className="msw-start">
@@ -168,56 +201,112 @@ export function Chat(props: ChatProps) {
   )
 }
 
-// This hook lives under a keyed room. One append notification needs only
-// the unread tail. Deletions keep the sequence unchanged, so reconcile the
-// complete history on ambiguous updates, reconnects and skipped revisions.
-function useMessages(client: Client, room: Room, revision: number, connection: number) {
-  const snapshot = useRef<{ rows: Message[]; revision: number; connection: number }>(undefined)
-  const [rows, setRows] = useState<Message[]>()
+// Room versions count sends, deletes and read acknowledgements. An increase
+// fully explained by sends and our own read cursor cannot hide a deletion.
+// Otherwise refresh the loaded window, including tombstones, on reconnect.
+const windowSize = 60
+type History = {
+  rows: Message[]
+  after: number
+  through: number
+  connection: number
+  version?: number
+  read: number
+  last: number
+}
+function useMessages(client: Client, room: Room, connection: number, target?: number) {
+  const [{ after, until }, setRange] = useState(() => {
+    const focus = target ?? (room.unreadCount > 0 ? room.readSeq + 1 : room.lastSeq)
+    const old = focus <= room.lastSeq - windowSize
+    const start = Math.max(0, (old ? focus : room.lastSeq) - (old ? 10 : windowSize))
+    return { after: start, until: old ? start + windowSize : undefined }
+  })
+  const through = Math.min(until ?? room.lastSeq, room.lastSeq)
+  const snapshot = useRef<History>(undefined)
+  const [state, setState] = useState<History>()
   const [error, fail] = useState('')
   const [retry, again] = useState(0)
+  const { id, version, readSeq, lastSeq } = room
   useEffect(() => {
     const current = snapshot.current
-    const last = current?.rows.at(-1)?.seq ?? 0
-    const append =
-      current && current.revision + 1 === revision && current.connection === connection && room.lastSeq > last
+    const unchanged =
+      current &&
+      current.version !== undefined &&
+      version !== undefined &&
+      current.connection === connection &&
+      lastSeq >= current.last &&
+      version - current.version === lastSeq - current.last + Number(readSeq > current.read)
+    const append = unchanged && current.after === after && through >= current.through
+    const prepend = unchanged && current.after > after && through === current.through
     const controller = new AbortController()
     const { signal } = controller
-    void client
-      .list<Message>(`/rooms/${room.id}/messages?afterSeq=${append ? last : 0}`, { signal })
-      .then((page) => {
-        if (signal.aborted) return
-        const result = append ? [...current.rows, ...page] : page
-        snapshot.current = { rows: result, connection, revision }
-        setRows(result)
-        fail('')
-      })
-      .catch((e) => {
-        if (signal.aborted) return
-        snapshot.current = undefined
-        setRows(undefined)
-        fail(errorMessage(e))
-      })
+    async function load() {
+      const page: Message[] = []
+      const end = prepend ? current.after : through
+      let cursor = append ? current.through : after
+      while (cursor < end) {
+        const limit = Math.min(100, end - cursor)
+        const { items } = await client.request<{ items: Message[] }>(
+          `/rooms/${id}/messages?afterSeq=${cursor}&limit=${limit}`,
+          { signal },
+        )
+        const batch = items.filter((m) => m.seq > cursor && m.seq <= end)
+        const last = batch.at(-1)?.seq
+        if (!last) break
+        page.push(...batch)
+        cursor = last
+      }
+      if (signal.aborted) return
+      const rows = append ? [...current.rows, ...page] : prepend ? [...page, ...current.rows] : page
+      const result = { rows, after, through, connection, version, read: readSeq, last: lastSeq }
+      snapshot.current = result
+      setState(result)
+      fail('')
+    }
+    void load().catch((e) => {
+      if (signal.aborted) return
+      snapshot.current = undefined
+      setState(undefined)
+      fail(errorMessage(e))
+    })
     return () => controller.abort()
-  }, [client, room.id, room.lastSeq, revision, connection, retry])
-  return { rows, error, reload: () => again((n) => n + 1) }
+  }, [client, id, version, readSeq, lastSeq, after, through, connection, retry])
+  const rows = state?.rows
+  const busy = state?.after !== after || state?.through !== through
+  return {
+    rows,
+    error,
+    busy,
+    reload: () => again((n) => n + 1),
+    older:
+      after > 0 && rows?.[0]?.seq === after + 1
+        ? () => setRange({ after: Math.max(0, after - windowSize), until })
+        : undefined,
+    newer:
+      through < lastSeq
+        ? () => setRange({ after, until: through + windowSize >= lastSeq ? undefined : through + windowSize })
+        : undefined,
+    latest: () => setRange({ after: Math.max(0, lastSeq - windowSize), until: undefined }),
+  }
 }
 
 function Conversation({
   directory,
   room,
   connection,
-  rooms,
   refresh,
   target,
   enter,
   created,
   convert,
   showTask,
+  showWork,
   outbox,
 }: ChatProps & { room: Room }) {
   const { client, session, me } = directory
-  const messages = useMessages(client, room, rooms.revision, connection)
+  const messages = useMessages(client, room, connection, target)
+  const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
+  const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const jumped = useRef<number>(undefined)
@@ -225,9 +314,13 @@ function Conversation({
   const [participants, showPeople] = useState(false)
   const [removing, remove] = useState<string>()
   const deletion = useAction()
-  const [draftId, resetDraft] = useState(() => crypto.randomUUID())
-  const [fileIds, setFiles] = useState<string[]>([])
-  const [scanning, setScanning] = useState(false)
+  const [blank] = useState<Draft>(() => ({ id: crypto.randomUUID(), body: '', ids: [] }))
+  const draft = outbox.drafts.get(room.id) ?? blank
+  const { id: draftId, ids: fileIds } = draft
+  function setFiles(update: (ids: string[]) => string[]) {
+    outbox.save(room.id, draft, (current) => ({ ...current, ids: update(current.ids) }))
+  }
+  const scanning = draft.scanning ?? false
   const pending = outbox.pending.filter((m) => m.roomId === room.id)
   const last = messages.rows?.at(-1)?.seq ?? 0
   const read = useRef(room.readSeq)
@@ -253,29 +346,43 @@ function Conversation({
   function position() {
     const box = scroll.current
     if (!box) return
-    pinned.current = box.scrollHeight - box.clientHeight - box.scrollTop <= 24
+    pinned.current = !messages.newer && box.scrollHeight - box.clientHeight - box.scrollTop <= 24
     setBelow(!pinned.current)
     mark()
   }
   function latest() {
     const box = scroll.current
-    if (box) box.scrollTop = box.scrollHeight
-    position()
+    if (messages.newer) {
+      pinned.current = true
+      anchor.current = undefined
+      messages.latest()
+    } else {
+      if (box) box.scrollTop = box.scrollHeight
+      position()
+    }
   }
   useLayoutEffect(() => {
     const box = scroll.current
     if (!box || !messages.rows) return
-    if (target && target !== jumped.current) {
-      const entry = box.querySelector<HTMLElement>(`[data-seq="${target}"]`)
-      if (!entry) return
-      jumped.current = target
-      entry.scrollIntoView({ block: 'center' })
-      pinned.current = box.scrollHeight - box.clientHeight - box.scrollTop <= 24
+    const focus = target ?? firstUnread
+    const prior = anchor.current
+    if (prior && messages.rows[0]?.seq < prior.seq) {
+      const entry = box.querySelector<HTMLElement>(`[data-seq="${prior.seq}"]`)
+      if (entry) box.scrollTop += entry.getBoundingClientRect().top - prior.top
+      anchor.current = undefined
+    } else if (focus && !jumped.current) {
+      const entry = box.querySelector<HTMLElement>(`[data-seq="${focus}"]`)
+      jumped.current = focus
+      if (entry) entry.scrollIntoView({ block: target ? 'center' : 'start' })
+      else box.scrollTop = box.scrollHeight
+      pinned.current = !messages.newer && box.scrollHeight - box.clientHeight - box.scrollTop <= 24
       setBelow(!pinned.current)
-    } else if (pinned.current) box.scrollTop = box.scrollHeight
-    else setBelow(true)
+    } else if (pinned.current) {
+      box.scrollTop = box.scrollHeight
+      setBelow(false)
+    } else setBelow(true)
     mark()
-  }, [messages.rows, target, mark])
+  }, [messages.rows, target, firstUnread, !!messages.newer, mark])
   const canCreate = session.menus.includes('tasks') && directory.myTeams.length > 0
   const dated = messages.rows?.map((message) => ({
     message,
@@ -296,6 +403,24 @@ function Conversation({
         </Button>
       </header>
       <div className="msw-scroll msw-history" ref={scroll} onScroll={position}>
+        {dated && messages.older && (
+          <div className="msw-history-control">
+            <Button
+              disabled={messages.busy}
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                const entry = scroll.current?.querySelector<HTMLElement>('[data-seq]')
+                if (entry)
+                  anchor.current = { seq: Number(entry.dataset.seq), top: entry.getBoundingClientRect().top }
+                pinned.current = false
+                messages.older?.()
+              }}
+            >
+              이전 메시지 보기
+            </Button>
+          </div>
+        )}
         {!dated ? (
           <Loading {...messages} />
         ) : !dated.length ? (
@@ -304,7 +429,7 @@ function Conversation({
           dated.map(({ message: m, local }, i) => {
             if (m.deleted)
               return (
-                <p key={m.seq} className="msw-removed">
+                <p key={m.seq} data-seq={m.seq} className="msw-removed">
                   삭제된 메시지입니다.
                 </p>
               )
@@ -314,6 +439,7 @@ function Conversation({
                 {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
                   <div className="msw-day">{local.slice(0, 10)}</div>
                 )}
+                {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                 <MessageBubble
                   author={memberLabel(directory, m.senderId)}
                   mine={mine}
@@ -347,6 +473,13 @@ function Conversation({
             )
           })
         )}
+        {dated && messages.newer && (
+          <div className="msw-history-control">
+            <Button variant="secondary" size="sm" disabled={messages.busy} onClick={messages.newer}>
+              다음 메시지 보기
+            </Button>
+          </div>
+        )}
       </div>
       <footer>
         {below && (
@@ -362,6 +495,26 @@ function Conversation({
               <Button size="sm" variant="ghost" onClick={showTask}>
                 업무 보기
               </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  showWork({ teamId: created.teamId, projectId: created.projectId ?? undefined })
+                }
+              >
+                보드에서 보기
+              </Button>
+              {created.dueOn && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    showWork({ teamId: created.teamId, calendar: true, day: created.dueOn ?? undefined })
+                  }
+                >
+                  캘린더에서 보기
+                </Button>
+              )}
             </span>
           </Notice>
         )}
@@ -372,9 +525,23 @@ function Conversation({
               <p>{entry.error ? `전송 실패 · ${entry.error}` : '전송 중…'}</p>
               {entry.error && (
                 <>
-                  <Button size="sm" variant="secondary" onClick={() => outbox.send(entry)}>
-                    다시 보내기
-                  </Button>
+                  {entry.retryable && (
+                    <Button size="sm" variant="secondary" onClick={() => outbox.send(entry)}>
+                      다시 보내기
+                    </Button>
+                  )}
+                  {!entry.retryable && !draft.body && !scanning && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        outbox.save(room.id, draft, (current) => ({ ...current, body: entry.body }))
+                        outbox.discard(entry.clientMessageId)
+                      }}
+                    >
+                      본문 다시 작성
+                    </Button>
+                  )}
                   <Button size="sm" variant="ghost" onClick={() => outbox.discard(entry.clientMessageId)}>
                     대기열에서 지우기
                   </Button>
@@ -396,22 +563,31 @@ function Conversation({
         <Files
           client={directory.client}
           ids={fileIds}
-          onBusy={setScanning}
+          onBusy={(active) => outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))}
           upload={
-            fileIds.length < 5
+            fileIds.length < 5 && !scanning
               ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
               : undefined
           }
           onUploaded={(file) => setFiles((old) => [...old, file.id])}
           onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
         />
+        {scanning && <small role="status">첨부파일을 확인하고 있어요.</small>}
         <Composer
+          canSendEmpty={!!fileIds.length}
           disabled={!messages.rows || scanning}
+          draftText={draft.body}
+          onDraftChange={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
           onSend={(body) => {
             latest()
-            void outbox.send({ body, roomId: room.id, clientMessageId: draftId, attachmentIds: fileIds })
-            resetDraft(crypto.randomUUID())
-            setFiles([])
+            void outbox.send({
+              body: body || `첨부파일 ${fileIds.length}개`,
+              roomId: room.id,
+              clientMessageId: draftId,
+              attachmentIds: fileIds,
+            })
+            const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
+            outbox.save(room.id, draft, () => fresh)
           }}
         />
       </footer>

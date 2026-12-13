@@ -4,7 +4,8 @@ import { ArrowRightLeft, RefreshCw } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Loading, read, stamp, submitted, useAction, useLoad } from './controls'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
-import { wallClock } from './workspace-data'
+import { dayAt, wallClock } from './workspace-data'
+import { useWrite } from './business-common'
 
 type Balance = Schema['Balance']
 type Mode = Schema['PostLeaveEntry']['kind']
@@ -29,6 +30,7 @@ function EditBalance({
   saved: (result: Schema['LeaveEntry']) => void
 }) {
   const action = useAction()
+  const write = useWrite(client)
   const [input, setInput] = useState('')
   const carrying = kind === 'carry'
   const delta = Number(input)
@@ -64,13 +66,7 @@ function EditBalance({
           body = { ...base, kind, minutes: delta }
         }
         try {
-          saved(
-            await client.request<Schema['LeaveEntry']>('/hr/records/' + person.id + '/leave-entries', {
-              method: 'POST',
-              body,
-              etag,
-            }),
-          )
+          saved(await write<Schema['LeaveEntry']>('/hr/records/' + person.id + '/leave-entries', body, etag))
         } catch (e) {
           action.setError(problem(e))
         }
@@ -145,7 +141,7 @@ function EditBalance({
   )
 }
 
-function Entries({ client, session, person, target }: MemberProps & { target: Balance }) {
+function Entries({ client, session, person, actorName, target }: MemberProps & { target: Balance }) {
   const { data, error, reload } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
@@ -172,8 +168,7 @@ function Entries({ client, session, person, target }: MemberProps & { target: Ba
             <div className="staff-grow">
               <b>{labels[entry.kind]}</b>
               <small>
-                {stamp(entry.at, session.timeZone)} · 처리자{' '}
-                {entry.actorId === session.membership.membershipId ? '나' : entry.actorId}
+                {stamp(entry.at, session.timeZone)} · 처리자 {actorName(entry.actorId)}
               </small>
               {entry.reason && <p>{entry.reason}</p>}
               {entry.sourceFromDate && entry.sourceUntilDate && (
@@ -268,6 +263,14 @@ export function Ledger(props: MemberProps) {
                 ['다음 기간 이월', duration(target.transferredOutMinutes)],
               ]}
             />
+            {target.carryUntil && (
+              <small>
+                이월분 사용 기한 · {dayAt(target.carryUntil, -1)}까지 ·{' '}
+                {target.expiredMinutes
+                  ? `${duration(target.expiredMinutes)} 만료`
+                  : `남은 이월분 ${duration(target.carryRemainingMinutes ?? 0)}`}
+              </small>
+            )}
             {own ? (
               <Notice>본인의 잔액 변경은 다른 인사 담당자에게 요청하세요.</Notice>
             ) : (

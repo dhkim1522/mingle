@@ -5,6 +5,7 @@ import { PDFDocument } from 'pdf-lib'
 import { type Access, audit, emit, fail, ok, one, tag } from './core'
 import { approvalFile } from './business'
 import { contractFile } from './staff'
+import { safeContent } from './screening'
 import { getObject, putObject, removeObject } from './objects'
 
 type Upload = {
@@ -169,7 +170,7 @@ async function upload(ctx: Access) {
   if (type === 'messageDraft') await room(ctx, input.roomId ?? '')
   if (type === 'approval') await approvalFile(ctx, parent)
   if (type === 'contractVersion') await contractFile(ctx, parent)
-  const code = await inspect(input)
+  const code = (await inspect(input)) ?? ((await safeContent(input.file)) ? undefined : 'unsafe')
   const row = await one<Row>(
     ctx.db,
     `INSERT INTO attachments
@@ -238,6 +239,7 @@ export async function files(ctx: Access) {
   if (row.state !== 'clean') fail(409, 'FILE_BLOCKED')
   const bytes = await getObject(ctx.tenant, id)
   if (bytes.length !== row.bytes || digest(bytes) !== row.digest) fail(503, 'CORRUPT_OBJECT')
+  if (!(await safeContent(bytes))) fail(409, 'FILE_BLOCKED')
   await audit(ctx, 'downloaded', 'attachments', id)
   return { status: 200, download: { bytes, name: row.filename } }
 }

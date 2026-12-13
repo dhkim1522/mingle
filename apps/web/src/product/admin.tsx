@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { Avatar, Badge, Button, IconButton, Modal, Notice, SearchField } from '@mingle/ui'
+import { Avatar, Badge, Button, IconButton, Input, Select, Modal, Notice, SearchField } from '@mingle/ui'
 import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
 import {
   ChevronRight,
@@ -117,9 +117,9 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
           client.list<Schema['Team']>('/admin/teams', { signal }),
           client.list<Schema['AdminMember']>('/admin/members', { signal }),
           client.request<Schema['Settings']>('/admin/settings', { signal }),
-          client.list<Schema['AdminChange']>('/admin/change-history', { signal }),
+          client.request<Schema['AdminChangePage']>('/admin/change-history?limit=4', { signal }),
         ])
-        return { overview, teams, members, settings, changes }
+        return { overview, teams, members, settings, changes: changes.items }
       },
       [client],
     ),
@@ -165,27 +165,14 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
       .filter((t) => ids.includes(t.id))
       .map((t) => t.name)
       .join(' · ') || '소속 팀 없음'
-  const history = (entries: Schema['AdminChange'][]) =>
-    entries.length ? (
-      <div className="mx-list">
-        {entries.map((item) => (
-          <div key={item.id}>
-            <div className="mx-grow">
-              <b>
-                {categories[item.category]} {actions[item.action]}
-              </b>
-              <small>
-                {item.actor.displayName} · {stamp(item.at, session.timeZone)}
-                {item.effectiveFrom ? ' · ' + item.effectiveFrom + '부터' : ''}
-              </small>
-            </div>
-            {item.version && <Badge tone="neutral">버전 {item.version}</Badge>}
-          </div>
-        ))}
-      </div>
-    ) : (
-      <p className="mx-empty">아직 변경 이력이 없어요.</p>
-    )
+  const ownProfile = members.find((m) => m.id === me)
+  const missingPolicies = data
+    ? [
+        !data.overview.policyVersions.work && '근무',
+        !data.overview.policyVersions.leave && '휴가',
+        !data.overview.policyVersions.approval && '결재',
+      ].filter(Boolean)
+    : []
   const issue = (
     <div className="mx-inline">
       <Button variant="secondary" onClick={() => open({ kind: 'bulk' })}>
@@ -257,6 +244,39 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
                     ['현재 테마', themes[data.overview.theme].name, () => go('settings')],
                   ]}
                 />
+                {teams.length === 0 ? (
+                  <div className="mx-idcard">
+                    <strong>첫 팀을 만들어 보세요</strong>
+                    <p className="mx-muted">
+                      팀을 만들고 구성원에게 소속을 지정하면 보드와 캘린더를 함께 쓸 수 있어요.
+                    </p>
+                    <div>
+                      <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
+                        첫 팀 만들기
+                      </Button>
+                    </div>
+                  </div>
+                ) : ownProfile && !ownProfile.teamIds.length && session.owner ? (
+                  <div className="mx-idcard">
+                    <strong>내 소속 팀을 선택하세요</strong>
+                    <p className="mx-muted">함께 일할 팀과 담당 업무를 지정한 뒤 다시 로그인해 주세요.</p>
+                    <div>
+                      <Button onClick={() => open({ kind: 'member', member: ownProfile })}>
+                        내 소속 설정
+                      </Button>
+                    </div>
+                  </div>
+                ) : missingPolicies.length > 0 ? (
+                  <div className="mx-idcard">
+                    <strong>{missingPolicies.join(' · ')} 정책을 설정하세요</strong>
+                    <p className="mx-muted">정책을 발행하면 적용일부터 해당 기능을 이용할 수 있어요.</p>
+                    <div>
+                      <Button variant="secondary" onClick={() => go('policies')}>
+                        정책 설정 열기
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
                 <h3>빠른 관리</h3>
                 <div className="mx-list">
                   {sections.slice(1, 4).map((item) => (
@@ -283,7 +303,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
                     <ChevronRight size={15} />
                   </Button>
                 </div>
-                {history(changes.slice(0, 4))}
+                <History entries={changes} zone={session.timeZone} />
               </>
             )}
             {section === 'members' && (
@@ -417,7 +437,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
               <>
                 <h2>회사 변경 이력</h2>
                 <p className="mx-muted">확정된 변경만 표시합니다. {session.timeZone} 기준</p>
-                {history(changes)}
+                <ChangeHistory client={client} zone={session.timeZone} />
               </>
             )}
           </>
@@ -451,5 +471,125 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
         )}
       </Modal>
     </ManagementLayout>
+  )
+}
+
+function History({ entries, zone }: { entries: Schema['AdminChange'][]; zone: string }) {
+  return entries.length ? (
+    <div className="mx-list">
+      {entries.map((item) => (
+        <div key={item.id}>
+          <div className="mx-grow">
+            <b>
+              {categories[item.category]} {actions[item.action]}
+            </b>
+            <small>
+              {item.actor.displayName} · {stamp(item.at, zone)}
+              {item.effectiveFrom ? ' · ' + item.effectiveFrom + '부터' : ''}
+            </small>
+          </div>
+          {item.version && <Badge tone="neutral">버전 {item.version}</Badge>}
+        </div>
+      ))}
+    </div>
+  ) : (
+    <p className="mx-empty">표시할 변경 이력이 없어요.</p>
+  )
+}
+
+function ChangeHistory({ client, zone }: { client: Client; zone: string }) {
+  const [filters, filter] = useState('')
+  const [cursors, move] = useState<string[]>([])
+  const [issue, warn] = useState('')
+  const cursor = cursors.at(-1)
+  const load = useCallback(
+    (signal: AbortSignal) => {
+      const query = new URLSearchParams(filters)
+      if (cursor) query.set('cursor', cursor)
+      return client.request<Schema['AdminChangePage']>('/admin/change-history?' + query, { signal })
+    },
+    [filters, client, cursor],
+  )
+  const { data, error, reload } = useLoad(load)
+  function apply(settings: string) {
+    move([])
+    filter(settings)
+    warn('')
+    if (filters === settings && !cursor) reload()
+  }
+  return (
+    <>
+      <form
+        className="mx-change-filter"
+        onReset={() => apply('')}
+        onSubmit={(event) => {
+          event.preventDefault()
+          const values = new FormData(event.currentTarget)
+          const category = String(values.get('category') || '')
+          const from = String(values.get('from') || '')
+          const last = String(values.get('last') || '')
+          if (from && last && last < from) return warn('마지막 날은 시작일보다 빠를 수 없어요.')
+          const next = new URLSearchParams()
+          if (category) next.set('category', category)
+          if (from) next.set('from', from)
+          if (last) {
+            const until = new Date(last + 'T00:00:00Z')
+            until.setUTCDate(until.getUTCDate() + 1)
+            next.set('to', until.toISOString().slice(0, 10))
+          }
+          apply(next.toString())
+        }}
+      >
+        <label>
+          변경 분류
+          <Select name="category">
+            <option value="">전체</option>
+            {Object.entries(categories).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label>
+          시작일
+          <Input name="from" type="date" min="0001-01-01" max="9999-12-30" />
+        </label>
+        <label>
+          마지막 날<Input name="last" type="date" min="0001-01-01" max="9999-12-30" />
+        </label>
+        <div className="mx-inline">
+          <Button type="submit" disabled={!data && !error}>
+            조회
+          </Button>
+          <Button type="reset" variant="ghost">
+            초기화
+          </Button>
+        </div>
+      </form>
+      {issue && <Notice tone="danger">{issue}</Notice>}
+      {data ? (
+        <>
+          <History entries={data.items} zone={zone} />
+          {(data.nextCursor || cursors.length > 0) && (
+            <div className="mx-actions">
+              <Button variant="secondary" disabled={!cursor} onClick={() => move(cursors.slice(0, -1))}>
+                이전
+              </Button>
+              <span>{cursors.length + 1}쪽</span>
+              <Button
+                variant="secondary"
+                disabled={!data.nextCursor}
+                onClick={() => data.nextCursor && move([...cursors, data.nextCursor])}
+              >
+                다음
+              </Button>
+            </div>
+          )}
+        </>
+      ) : (
+        <Loading error={error} reload={reload} />
+      )}
+    </>
   )
 }

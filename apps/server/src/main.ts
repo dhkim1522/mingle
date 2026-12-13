@@ -13,7 +13,8 @@ import { host, origin, runtimeDb, pilot, port, root } from './config'
 import { multipart, expireDrafts } from './files'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, type Login, type Notice } from './core'
-import { connectSockets } from './realtime'
+import { loginSlot } from './throttle'
+import { connectSockets, persistEvents } from './realtime'
 
 const pool = new Pool({
   ...runtimeDb(),
@@ -83,7 +84,15 @@ class ApiController {
   }
   private async execute(req: Request, res: Response) {
     const definition = route(req)
-    const db = await pool.connect()
+    const release = ['login', 'loginOwner'].includes(definition.op) ? await loginSlot() : undefined
+    if ((req.destroyed && !req.complete) || res.destroyed) {
+      release?.()
+      return
+    }
+    const db = await pool.connect().catch((error) => {
+      release?.()
+      throw error
+    })
     const ctx: Access = {
       ...definition,
       db,
@@ -105,6 +114,7 @@ class ApiController {
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
       const response = authReply ?? (await run(ctx, req))
       definition.assertResult(response)
+      await persistEvents(db, ctx.tenant, ctx.events)
       await db.query('COMMIT')
       ctx.onRollback = undefined
       if (response.download) {
@@ -145,6 +155,7 @@ class ApiController {
       throw error
     } finally {
       db.release()
+      release?.()
     }
   }
 }
@@ -161,7 +172,8 @@ async function start() {
   server.disable('etag')
   server.get('/health/ready', async (_req: Request, res: Response) => {
     try {
-      await pool.query('SELECT domain FROM tenants LIMIT 1')
+      await pool.query(`SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
+        SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0`)
       res
         .set('Cache-Control', 'no-store')
         .json({ ready: true, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12) ?? 'local' })
@@ -216,6 +228,10 @@ async function start() {
       for (const { id } of (await db.query('SELECT id FROM tenants')).rows) {
         await db.query('BEGIN')
         await db.query("SELECT set_config('mingle.tenant',$1,true)", [id])
+        await db.query(
+          "DELETE FROM realtime_events WHERE tenant_id=$1 AND created_at<now()-interval '1 day'",
+          [id],
+        )
         await expireDrafts({ db, tenant: id })
         await db.query('COMMIT')
       }
@@ -229,6 +245,7 @@ async function start() {
   setInterval(async () => {
     try {
       await orm.execute(sql`DELETE FROM sessions WHERE expires_at<now() OR idle_until<now()`)
+      await orm.execute(sql`DELETE FROM login_attempts WHERE last_at<now()-interval '15 minutes'`)
       await orm.execute(sql`DELETE FROM tickets WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM commands WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM pilot_mail WHERE expires_at<now()`)

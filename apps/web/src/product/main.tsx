@@ -16,6 +16,7 @@ import '@mingle/ui/styles.css'
 const Admin = lazy(() => import('./admin').then(({ Admin }) => ({ default: Admin })))
 import { ApiError, createClient } from './api'
 import { alertFor, Gate, Loading, useAction } from './controls'
+import { AccountSecurity } from './account-security'
 import { Credentials } from './credentials'
 const Platform = lazy(() => import('./platform').then(({ Platform }) => ({ default: Platform })))
 const Workspace = lazy(() => import('./workspace').then(({ Workspace }) => ({ default: Workspace })))
@@ -41,6 +42,7 @@ function MemberApp({ message }: { message: string }) {
   const [info, setInfo] = useState(message)
   const [session, setSession] = useState<Session>()
   const [admin, setAdmin] = useState(location.pathname === '/admin')
+  const [security, showSecurity] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const account = useMemo(() => createClient('app'), [])
   // A tab can be invalidated while its initial membership probe is in flight.
@@ -53,7 +55,9 @@ function MemberApp({ message }: { message: string }) {
   const leave = useCallback(() => {
     setSession(undefined)
     sessionStorage.removeItem(lastKey)
+    sessionStorage.removeItem('mingle.lastRoom')
     setConfirm(false)
+    showSecurity(false)
     setPage('login')
     setInfo('접근이 종료되었어요. 다시 로그인해 주세요.')
     go('/login')
@@ -91,7 +95,7 @@ function MemberApp({ message }: { message: string }) {
     enter(value)
   }
 
-  async function openCompany() {
+  async function openCompany(afterLogin = false) {
     setPage('loading')
     sessionStorage.removeItem(lastKey)
     try {
@@ -101,7 +105,19 @@ function MemberApp({ message }: { message: string }) {
         setError('사용할 수 있는 소속을 확인하지 못했어요. 회사 관리자에게 문의하세요.')
         return
       }
-      await select(list[0].membershipId)
+      const id = list[0].membershipId
+      // Opening a fresh tab should not rotate an already active browser session.
+      if (afterLogin) return await select(id)
+      const probe = createClient('app', id)
+      try {
+        const active = await probe.request<Session>('/me')
+        if (active.membership.membershipId === id) return enter(active)
+      } catch (e) {
+        if (!(e instanceof ApiError && e.code === 'MEMBERSHIP_CHANGED')) throw e
+      } finally {
+        probe.close()
+      }
+      await select(id)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         setPage('login')
@@ -199,7 +215,7 @@ function MemberApp({ message }: { message: string }) {
   function loginDone() {
     setInfo('')
     announce()
-    void run(openCompany)
+    void run(() => openCompany(true))
   }
   function showAdmin(active: boolean) {
     setAdmin(active)
@@ -244,7 +260,20 @@ function MemberApp({ message }: { message: string }) {
             session={session}
             client={client}
             onAdmin={() => showAdmin(true)}
+            onAccount={() => showSecurity(true)}
             {...actions}
+          />
+        )}
+        {security && (
+          <AccountSecurity
+            client={client}
+            company={session.membership.tenantName}
+            onClose={() => showSecurity(false)}
+            onChanged={() => {
+              announce()
+              leave()
+              setInfo('비밀번호를 변경했어요. 새 비밀번호로 로그인하세요.')
+            }}
           />
         )}
         <Modal
@@ -298,6 +327,7 @@ function Root() {
     const drop = () => {
       if (!owner) {
         sessionStorage.removeItem(lastKey)
+        sessionStorage.removeItem('mingle.lastRoom')
         go('/login')
       }
       reset((n) => n + 1)

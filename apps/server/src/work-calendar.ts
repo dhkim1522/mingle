@@ -58,8 +58,8 @@ export async function calendar(ctx: Context) {
     ...tasks.map((task) => ({ type: 'task' as const, task })),
     ...events.map((event) => ({ type: 'event' as const, event })),
   ]
-  if (!ctx.query.projectId && !ctx.query.assigneeId)
-    items.push(...(await absences(ctx as Access, ctx.params.id, from, to)))
+  // People may be unavailable even when a project has no matching tasks.
+  items.push(...(await absences(ctx as Access, ctx.params.id, from, to)))
   return items
 }
 
