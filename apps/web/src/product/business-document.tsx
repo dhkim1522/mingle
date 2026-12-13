@@ -184,9 +184,7 @@ function DraftForm({
         본문
         <Textarea id="biz-body" name="body" rows={7} defaultValue={initial?.body} />
       </label>
-      <p className="biz-muted">
-        초안을 저장한 뒤 첨부 파일과 결재선을 추가하세요. 상신 전에는 본인만 볼 수 있어요.
-      </p>
+      <p className="biz-muted">초안은 나만 볼 수 있습니다. 저장 후 파일을 첨부하고 결재자를 지정하세요.</p>
       {conflict && (
         <Notice tone="warning">
           <div className="biz-stack">
@@ -202,7 +200,7 @@ function DraftForm({
                   setConflict(undefined)
                 }}
               >
-                최신 내용 확인 후 내 입력 유지
+                내가 작성한 내용 유지
               </Button>
             )}
           </div>
@@ -370,7 +368,9 @@ function SubmitRoute({
             </strong>
             <Route people={people} stages={preview.stages} refs={preview.referenceIds} />
           </div>
-          <p>상신 후 본문과 결재선은 바꿀 수 없어요. 첫 판단 전까지만 회수할 수 있어요.</p>
+          <p>
+            상신 후에는 본문과 결재선을 수정할 수 없습니다. 첫 결재자가 처리하기 전까지 회수할 수 있습니다.
+          </p>
         </>
       ) : (
         <fieldset className="biz-stack" disabled={flow.busy}>
@@ -383,7 +383,7 @@ function SubmitRoute({
             <PeoplePicker title="참조자" people={available} ids={references} onChange={setRefs} />
           )}
           {modes.includes('parallel') && (
-            <small>병렬 합의는 모두 승인해야 다음 단계로 넘어가요. 참조자는 읽기만 가능해요.</small>
+            <small>병렬 합의는 전원이 승인해야 완료됩니다. 참조자는 문서만 열람할 수 있습니다.</small>
           )}
         </fieldset>
       )}
@@ -524,10 +524,10 @@ function DecisionPanel({
       </div>
       {item.closedReason === 'approverSuspended' && (
         <Notice tone="warning">
-          미처리 결재자의 계정이 정지되어 종료됐어요. 새 결재선으로 다시 기안하세요.
+          결재자의 계정이 정지돼 결재가 종료됐습니다. 결재자를 바꿔 다시 기안하세요.
         </Notice>
       )}
-      {reference && <Notice>읽기 전용 참조 문서예요. 판단과 회수는 할 수 없어요.</Notice>}
+      {reference && <Notice>참조자는 문서만 열람할 수 있습니다.</Notice>}
       {item.steps.map((step) => {
         const actor = currentActor(step)
         const grant = actor?.grant
@@ -563,7 +563,7 @@ function DecisionPanel({
             {step.reason && <p className="biz-text">반려 사유 · {step.reason}</p>}
             {grant && (
               <Notice>
-                대결 권한으로 {nameOf(people, grant.grantorId)}님을 대신해 처리해요.{' '}
+                {nameOf(people, grant.grantorId)}님을 대신해 결재합니다.{' '}
                 {stamp(grant.toTime, session.timeZone)}에 끝나요.
               </Notice>
             )}

@@ -241,6 +241,7 @@
 }
 .mg-management nav button {
   color: var(--muted);
+  font-weight: 600;
 }
 .mg-management nav button svg {
   flex: none;
@@ -253,7 +254,6 @@
 .mg-management nav button[aria-current] {
   color: var(--accent-ink);
   background: var(--accent-soft);
-  font-weight: 700;
 }
 .mg-management-scope {
   background: var(--rail);

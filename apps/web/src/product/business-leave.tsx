@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, Notice } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconButton, Notice, Select } from '@mingle/ui'
 import { CalendarPlus, ChevronRight, RefreshCw } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import {
@@ -7,6 +7,7 @@ import {
   minutes,
   period,
   State,
+  stateLabels,
   unitLabels,
   useBusinessData,
   useReaders,
@@ -33,6 +34,9 @@ export function Leave(props: BusinessProps) {
   )
   const [apply, start] = useState(false)
   const [approvalId, show] = useState('')
+  const [status, filter] = useState('')
+  const history = ledger.data?.leaves ?? []
+  const matches = status ? history.filter((item) => item.state === status) : history
   const [notice, notify] = useState('')
   const reload = () => {
     readers.reload()
@@ -100,9 +104,7 @@ export function Leave(props: BusinessProps) {
                 </Button>
               )}
             </div>
-            <p className="biz-muted">
-              최종 승인된 시간만 잔액에서 차감돼요. 각 기간에 표시한 마지막 날까지 사용할 수 있어요.
-            </p>
+            <p className="biz-muted">최종 승인 후에만 차감됩니다. 표시된 마지막 날까지 사용할 수 있습니다.</p>
             {visible.length ? (
               <div className="biz-cards">
                 {visible.map((entry) => (
@@ -138,23 +140,43 @@ export function Leave(props: BusinessProps) {
                 ))}
               </div>
             ) : (
-              <p>현재 부여된 휴가가 없어요.</p>
+              <p>이 기간에 부여된 휴가가 없습니다.</p>
             )}
             {policy?.leave?.leaveTypes
               .filter((t) => !t.usesBalance)
               .map((t) => (
                 <p key={t.code}>
-                  <Badge tone="neutral">{t.name}</Badge> 잔액 차감 없이 신청할 수 있어요.
+                  <Badge tone="neutral">{t.name}</Badge> 남은 휴가에서 차감하지 않습니다.
                 </p>
               ))}
           </section>
           <section className="biz-card">
-            <h3>신청 내역</h3>
-            {!ledger.data.leaves.length ? (
-              <EmptyState title="신청한 휴가가 없어요" />
+            <div className="biz-history-filter">
+              <h3>
+                신청 내역 <Badge tone="neutral">{matches.length}건</Badge>
+              </h3>
+              {(history.length > 0 || status) && (
+                <Select aria-label="휴가 신청 상태" value={status} onChange={(e) => filter(e.target.value)}>
+                  <option value="">모든 상태</option>
+                  {Object.entries(stateLabels).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
+            {!matches.length ? (
+              <EmptyState title={status ? '해당하는 신청이 없습니다' : '신청한 휴가가 없습니다'}>
+                {status && (
+                  <Button variant="secondary" onClick={() => filter('')}>
+                    전체 내역 보기
+                  </Button>
+                )}
+              </EmptyState>
             ) : (
               <div className="biz-list">
-                {ledger.data.leaves.map((item) => (
+                {matches.map((item) => (
                   <button
                     type="button"
                     key={item.id}
@@ -208,8 +230,8 @@ export function Leave(props: BusinessProps) {
             show('')
             notify(
               item.state === 'withdrawn'
-                ? '휴가 신청을 회수했어요.'
-                : '휴가 신청을 상신했어요. 최종 승인 후 캘린더에 부재가 표시돼요.',
+                ? '휴가 신청을 회수했습니다.'
+                : '휴가를 신청했습니다. 최종 승인 후 캘린더에 부재로 표시됩니다.',
             )
             reload()
           }}

@@ -21,6 +21,7 @@ import { Credentials } from './credentials'
 const Platform = lazy(() => import('./platform').then(({ Platform }) => ({ default: Platform })))
 const Workspace = lazy(() => import('./workspace').then(({ Workspace }) => ({ default: Workspace })))
 import './product.css'
+import { Preferences } from './preferences'
 
 const owner = location.pathname === '/platform'
 const lastKey = 'mingle.lastMembership'
@@ -158,7 +159,6 @@ function MemberApp({ message }: { message: string }) {
   }, [run])
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = session?.theme ?? 'lilac'
     document.title =
       (session ? (admin ? '고객사 관리' : session.membership.tenantName) : '로그인') + ' · 밍글'
   }, [session, admin, page])
@@ -230,76 +230,82 @@ function MemberApp({ message }: { message: string }) {
     }
     const key = membership + ':' + session.permissionVersion
     return (
-      <Suspense fallback={<Loading />}>
-        {admin ? (
-          session.menus.includes('admin') || session.menus.includes('hr') ? (
-            <Admin
+      <Preferences
+        key={membership}
+        scope={JSON.stringify([session.membership.tenantId, membership])}
+        companyTheme={session.theme}
+      >
+        <Suspense fallback={<Loading />}>
+          {admin ? (
+            session.menus.includes('admin') || session.menus.includes('hr') ? (
+              <Admin
+                key={key}
+                session={session}
+                client={client}
+                onExit={() => showAdmin(false)}
+                onAccessChange={() => {
+                  announce()
+                  leave()
+                  setInfo('계정 권한을 변경했어요. 다시 로그인해 주세요.')
+                }}
+                onSettings={(settings) =>
+                  setSession({ ...session, theme: settings.theme, timeZone: settings.timeZone })
+                }
+                {...actions}
+              />
+            ) : (
+              <Gate title="고객사 관리">
+                <Notice tone="warning">이 회사의 관리자 권한이 필요합니다.</Notice>
+                <Button onClick={() => showAdmin(false)}>업무 공간으로</Button>
+              </Gate>
+            )
+          ) : (
+            <Workspace
               key={key}
               session={session}
               client={client}
-              onExit={() => showAdmin(false)}
-              onAccessChange={() => {
-                announce()
-                leave()
-                setInfo('계정 권한을 변경했어요. 다시 로그인해 주세요.')
-              }}
-              onSettings={(settings) =>
-                setSession({ ...session, theme: settings.theme, timeZone: settings.timeZone })
-              }
+              onAdmin={() => showAdmin(true)}
+              onAccount={() => showSecurity(true)}
               {...actions}
             />
-          ) : (
-            <Gate title="고객사 관리">
-              <Notice tone="warning">이 회사의 관리자 권한이 필요합니다.</Notice>
-              <Button onClick={() => showAdmin(false)}>업무 공간으로</Button>
-            </Gate>
-          )
-        ) : (
-          <Workspace
-            key={key}
-            session={session}
-            client={client}
-            onAdmin={() => showAdmin(true)}
-            onAccount={() => showSecurity(true)}
-            {...actions}
-          />
-        )}
-        {security && (
-          <AccountSecurity
-            client={client}
-            company={session.membership.tenantName}
-            onClose={() => showSecurity(false)}
-            onChanged={() => {
-              announce()
-              leave()
-              setInfo('비밀번호를 변경했어요. 새 비밀번호로 로그인하세요.')
+          )}
+          {security && (
+            <AccountSecurity
+              client={client}
+              company={session.membership.tenantName}
+              onClose={() => showSecurity(false)}
+              onChanged={() => {
+                announce()
+                leave()
+                setInfo('비밀번호를 변경했어요. 새 비밀번호로 로그인하세요.')
+              }}
+            />
+          )}
+          <Modal
+            open={!!confirm}
+            onOpenChange={(v) => {
+              if (!v && !busy) setConfirm(false)
             }}
-          />
-        )}
-        <Modal
-          open={!!confirm}
-          onOpenChange={(v) => {
-            if (!v && !busy) setConfirm(false)
-          }}
-          title="로그아웃"
-        >
-          <div className="mx-form">
-            <p>
-              {session.membership.tenantName}에서 작성 중인 내용과 보내지 않은 메시지는 사라집니다.
-              계속할까요?
-            </p>
-            {alertFor(error)}
-            <div className="mx-actions">
-              <Button variant="secondary" disabled={busy} onClick={() => setConfirm(false)}>
-                취소
-              </Button>
-              <Button loading={busy} onClick={() => void run(logout)}>
-                로그아웃
-              </Button>
+            title="로그아웃"
+          >
+            <div className="mx-form">
+              <p>
+                {session.membership.tenantName}에서 작성 중인 내용과 보내지 않은 메시지는 사라집니다.
+                계속할까요?
+              </p>
+              {alertFor(error)}
+              <div className="mx-actions">
+                <Button variant="secondary" disabled={busy} onClick={() => setConfirm(false)}>
+                  취소
+                </Button>
+                <Button loading={busy} onClick={() => void run(logout)}>
+                  로그아웃
+                </Button>
+              </div>
             </div>
-          </div>
-        </Modal>
-      </Suspense>
+          </Modal>
+        </Suspense>
+      </Preferences>
     )
   }
   if (page === 'login') return <Credentials client={account} onSuccess={loginDone} message={info} />
@@ -350,13 +356,6 @@ function Root() {
   )
 }
 
-document.documentElement.dataset.theme = 'lilac'
-const dark = window.matchMedia('(prefers-color-scheme: dark)')
-const setMode = () => {
-  document.documentElement.dataset.mode = dark.matches ? 'dark' : 'light'
-}
-dark.addEventListener('change', setMode)
-setMode()
 const root = document.getElementById('root')
 if (root)
   createRoot(root).render(

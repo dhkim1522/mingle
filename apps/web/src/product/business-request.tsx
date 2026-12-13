@@ -118,7 +118,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
             summary.scheduledMinutes !== preview.summary.scheduledMinutes
           ) {
             setPreview({ ...preview, summary })
-            action.setError('휴가 내역이 변경됐어요. 갱신된 시간과 잔액을 확인한 뒤 초안을 만들어 주세요.')
+            action.setError('휴가 내역이 바뀌었습니다. 신청 시간과 남은 휴가를 다시 확인하세요.')
             return
           }
           const result = await send<Schema['Leave']>('/me/leaves', preview.input)
@@ -133,7 +133,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
           zone,
         )
         if (!unit || !startsAt || !endsAt || startsAt >= endsAt) {
-          action.setError('시작과 종료가 근무일 안에서 올바른 순서인지 확인해 주세요.')
+          action.setError('근무 시간 안에서 시작 시각과 종료 시각을 순서대로 입력하세요.')
           return
         }
         const period: Schema['LeavePeriod'] = {
@@ -179,7 +179,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
       <form className="biz-form" onSubmit={submitted(submit)}>
         {previous && (
           <Notice>
-            기존 신청은 유지해요. 새 신청은 현재 정책으로 다시 계산하며 첨부와 결재선을 새로 지정해 주세요.
+            기존 신청은 그대로 두고 현재 정책으로 다시 계산합니다. 파일과 결재선을 다시 지정하세요.
           </Notice>
         )}
         <fieldset disabled={!!fresh || action.busy} className="biz-stack">
@@ -238,7 +238,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
             (choices.length ? (
               <div className="biz-stack">
                 <small>
-                  근무 시작일을 선택하면 휴게를 제외한 {minutes(choices[0].duration)} 구간을 채울 수 있어요.
+                  근무 시작일을 고른 뒤 휴게 시간을 뺀 {minutes(choices[0].duration)} 단위로 선택하세요.
                 </small>
                 <label htmlFor="biz-leave-date">
                   근무 시작일
@@ -284,7 +284,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
               </div>
             ) : (
               <Notice tone="warning">
-                이 근무표의 예정 시간을 선택한 단위의 정수 분으로 나눌 수 없어요. 다른 단위를 선택하세요.
+                이 근무표에서는 선택한 단위로 시간을 나눌 수 없습니다. 다른 신청 단위를 선택하세요.
               </Notice>
             ))}
           <label htmlFor="biz-leave-start">
@@ -320,8 +320,8 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
           </label>
           <small>
             {full
-              ? '마지막 근무일을 포함해 신청해요. 야간 근무는 출근하는 날짜를 선택하세요.'
-              : '종료 시각은 포함하지 않고, 근무 중 휴게 시간을 빼서 계산해요.'}
+              ? '마지막 날도 휴가에 포함됩니다. 야간 근무는 출근일을 선택하세요.'
+              : '종료 시각과 휴게 시간은 제외합니다.'}
           </small>
           <label htmlFor="biz-leave-reason">
             신청 사유 (선택)
@@ -341,7 +341,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
                   ? '잔액을 차감하지 않는 휴가예요.'
                   : `승인 후 예상 잔액 · ${minutes(preview.summary.remainingAfter)}`}
               </p>
-              <p>초안에서 결재선을 확인하고 상신해야 신청이 완료돼요.</p>
+              <p>다음 화면에서 결재선을 확인하고 상신하면 신청이 완료됩니다.</p>
             </div>
           </Notice>
         )}

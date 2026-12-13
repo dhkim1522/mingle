@@ -42,7 +42,7 @@
   border-radius: 18px;
   color: var(--muted);
   font-weight: 600;
-  font-size: 11px;
+  font-size: 12px;
   position: relative;
 }
 .msw-rail > .msw-more {
@@ -294,43 +294,8 @@
   font-size: 12px;
   margin: 4px 0;
 }
-.msw-filters,
 .msw-month {
-  padding: 14px 30px;
-  gap: 10px;
-}
-.msw-filters select {
-  max-width: min(230px, 42%);
-}
-.msw-board {
-  display: grid;
-  align-items: stretch;
-  grid-template-columns: repeat(3, minmax(216px, 1fr));
-  grid-template-rows: minmax(100%, auto);
-  gap: 18px;
-  padding: 8px 30px 24px;
-}
-.msw-board > section {
-  min-height: 100%;
-  background: var(--canvas);
-  border-radius: 18px;
-  padding: 18px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.msw-board h2 {
-  font-size: 16px;
-  padding: 0 4px 4px;
-}
-.msw-board > .mg-empty {
-  grid-column: 1 / -1;
-  position: sticky;
-  left: 0;
-  max-width: 100%;
-}
-.msw-month {
-  padding-top: 0;
+  padding: 0 30px 14px;
   gap: 6px;
 }
 .msw-month h2 {
@@ -451,7 +416,9 @@
 .msw-contacts b {
   margin-top: 4px;
 }
-.msw-contacts small {
+.msw-contacts small,
+.msw-teams > button small {
+  font-size: 12px;
   color: var(--muted);
 }
 .msw-rail > button:hover,
@@ -481,19 +448,11 @@
   }
   .msw-top,
   .msw-padded,
-  .msw-board,
   .msw-calendar,
   .msw-month,
-  .msw-filters,
   .msw-history,
   .msw-conversation footer {
     padding-inline: 17px;
-  }
-  .msw-board {
-    gap: 10px;
-  }
-  .msw-board > section {
-    padding: 12px 10px;
   }
 }
 @media (max-width: 900px) {
@@ -572,6 +531,7 @@
 @media (max-width: 620px) {
   .msw-rail {
     padding: 5px 4px;
+    gap: 2px;
   }
   .msw-rail > img,
   .msw-self {
@@ -579,12 +539,12 @@
   }
   .msw-rail > button {
     width: 100%;
-    font-size: 10px;
+    font-size: 12px;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
   }
   .msw-top,
   .msw-month,
-  .msw-filters,
-  .msw-board,
   .msw-history,
   .msw-calendar,
   .msw-conversation footer {
@@ -599,17 +559,6 @@
   .msw-row .mg-btn {
     padding-inline: 9px;
     font-size: 12px;
-  }
-  .msw-filters {
-    gap: 7px;
-    padding-block: 8px;
-  }
-  .msw-filters select {
-    max-width: calc(50% - 5px);
-    font-size: 13px;
-  }
-  .msw-board:has(.mg-empty) {
-    grid-template-columns: 1fr;
   }
   .msw-month small {
     font-size: 12px;
@@ -628,17 +577,6 @@
   display: none;
 }
 @media (max-width: 710px) {
-  .msw-board {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    align-content: start;
-  }
-  .msw-board > section {
-    min-height: 64px;
-  }
-  .msw-board .mg-task-card {
-    min-height: 125px;
-  }
   .msw-grid {
     min-width: 0;
     height: auto;
@@ -699,7 +637,7 @@
   }
   .msw-month small,
   .msw-filters small {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 .msw-rooms :where(section) > button[aria-pressed="true"] {
@@ -731,13 +669,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   overflow-wrap: anywhere;
-}
-.msw-filters .mg-search {
-  flex: 1 1 210px;
-  max-width: 310px;
-}
-.msw-filters > select {
-  flex: 1 1 160px;
 }
 .msw-inbox .mx-row > select {
   max-width: 190px;
@@ -776,20 +707,11 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 800px) {
-  .msw-filters > select {
-    flex-basis: 105px;
-  }
-  .msw-filters .mg-search {
-    max-width: 100%;
-  }
   .msw-rail > .msw-self {
     display: none;
   }
 }
 @media (max-width: 620px) {
-  .msw-filters .mg-search {
-    flex-basis: 100%;
-  }
   .msw-inbox .mx-list > div {
     gap: 8px;
     padding: 12px;

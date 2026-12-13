@@ -80,7 +80,7 @@ async function reviewWithReference(author, lead, reviewer, suffix) {
   await draft(author, title, true)
   await button(reviewer, '참조·열람').click()
   await row(reviewer, title).click()
-  await expect(doc(reviewer).getByText(/읽기 전용 참조/)).toBeVisible()
+  await expect(doc(reviewer).getByText('참조자는 문서만 열람할 수 있습니다.', { exact: true })).toBeVisible()
   await expect(button(doc(reviewer), '승인')).toHaveCount(0)
   await expect(button(doc(reviewer), '회수')).toHaveCount(0)
   await button(doc(reviewer), '닫기').click()
@@ -163,6 +163,12 @@ async function checkLeave(author, lead, suffix) {
   await expect(doc(lead)).toHaveCount(0)
   await button(author, '휴가 새로고침').click()
   await expect(row(author, date).first()).toContainText('승인 완료')
+  const filter = author.getByLabel('휴가 신청 상태')
+  await filter.selectOption('rejected')
+  await expect(row(author, date)).toHaveCount(0)
+  await filter.selectOption('approved')
+  await expect(row(author, date).first()).toContainText('승인 완료')
+  await filter.selectOption('')
 }
 
 export async function operations(browser, origin, keys) {

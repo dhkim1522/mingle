@@ -36,7 +36,7 @@
   border-bottom: 1px solid var(--line);
 }
 .staff-header h1 {
-  font-size: 20px;
+  font-size: 22px;
   letter-spacing: -0.04em;
 }
 .staff-stack,
@@ -71,6 +71,22 @@
 }
 .staff-root h3 svg {
   color: var(--accent-ink);
+}
+.staff-header + div > .staff-content,
+.staff-header ~ .biz-body {
+  width: min(100%, 1160px);
+  padding: clamp(20px, 3vw, 40px) clamp(18px, 4vw, 58px) 72px;
+  gap: 22px;
+}
+.staff-header ~ .biz-body h2,
+.staff-header + div .staff-row h2 {
+  font-size: 22px;
+  line-height: 1.45;
+  letter-spacing: -0.035em;
+}
+.staff-header + div .staff-row:has(> div > h2),
+.staff-header ~ .biz-body > .biz-between:first-child {
+  min-height: 56px;
 }
 .staff-content {
   width: min(100%, 1180px);
@@ -314,8 +330,17 @@
     min-height: 60px;
     padding: 10px 15px;
   }
+  .staff-header + div > .staff-content,
+  .staff-header ~ .biz-body {
+    padding: 18px 14px 46px;
+    gap: 16px;
+  }
+  .staff-header ~ .biz-body h2,
+  .staff-header + div .staff-row h2 {
+    font-size: 19px;
+  }
   .staff-header h1 {
-    font-size: 17px;
+    font-size: 18px;
   }
   .staff-content {
     padding: 20px 14px 46px;

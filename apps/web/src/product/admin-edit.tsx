@@ -443,7 +443,7 @@ export function Editor(props: EditorProps) {
         )}
       >
         <SettingsFields theme={theme} onTheme={setTheme} zone={settings.timeZone} />
-        <Notice>이 회사 구성원의 업무 공간에 적용돼요.</Notice>
+        <Notice>회사 전체의 기본 강조색입니다. 개인 설정에서 고른 색상이 우선합니다.</Notice>
         {submit('변경 적용')}
       </form>
     )

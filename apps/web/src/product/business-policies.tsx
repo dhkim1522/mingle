@@ -61,7 +61,8 @@ function differs(before: Rules, after: Rules) {
   return kinds.filter((kind) => JSON.stringify(before[kind]) !== JSON.stringify(after[kind]))
 }
 
-export function Policies({ client, session }: BusinessProps) {
+export function Policies({ client, session, initialKind = 'work' }: BusinessProps & { initialKind?: Kind }) {
+  const [kind, setKind] = useState<Kind>(initialKind)
   const [targets, select] = useState<string[]>([])
   const [notice, notify] = useState('')
   const [history, showHistory] = useState(false)
@@ -85,6 +86,8 @@ export function Policies({ client, session }: BusinessProps) {
         {state.data?.targets === targets ? (
           <Editor
             {...state.data}
+            kind={kind}
+            setKind={setKind}
             history={() => showHistory(true)}
             client={client}
             session={session}
@@ -107,6 +110,8 @@ export function Policies({ client, session }: BusinessProps) {
 }
 
 type EditorProps = BusinessProps & {
+  kind: Kind
+  setKind: (kind: Kind) => void
   versions: Versions
   people: Person[]
   teams: Team[]
@@ -115,8 +120,19 @@ type EditorProps = BusinessProps & {
   select: (targets: string[]) => void
   done: (message: string) => void
 }
-function Editor({ client, session, targets, versions, people, teams, select, done, history }: EditorProps) {
-  const [kind, setKind] = useState<Kind>('work')
+function Editor({
+  client,
+  session,
+  targets,
+  versions,
+  people,
+  teams,
+  select,
+  done,
+  history,
+  kind,
+  setKind,
+}: EditorProps) {
   const [base, rebase] = useState(versions)
   const [draft, setDraft] = useState<Rules>(() => formValues(base, targets))
   const [review, setReview] = useState(false)
@@ -136,7 +152,7 @@ function Editor({ client, session, targets, versions, people, teams, select, don
     .map((key) => ({
       kind: key,
       issue: mixed(base, key)
-        ? '대상 팀의 최신 버전이 달라 함께 발행할 수 없어요.'
+        ? '팀마다 정책 버전이 다릅니다. 한 팀씩 선택해 발행하세요.'
         : validation(draft[key], people),
     }))
     .filter((row) => row.issue)
@@ -202,9 +218,7 @@ function Editor({ client, session, targets, versions, people, teams, select, don
             적용 대상 변경
           </Button>
         </div>
-        <small>
-          팀별 예외가 있으면 회사 기준보다 먼저 적용해요. 결재 정책은 회사 전체에만 발행할 수 있어요.
-        </small>
+        <small>근무·휴가는 팀별 설정이 우선합니다. 결재 정책은 회사 전체에 적용됩니다.</small>
       </section>
       <section className="biz-card">
         <fieldset className="biz-tabs" aria-label="정책 종류">
@@ -246,7 +260,7 @@ function Editor({ client, session, targets, versions, people, teams, select, don
           <>
             {!current.rules && (
               <Notice tone="warning">
-                적용할 기준이 없어요. 정책을 발행하기 전까지 이 기준이 필요한 새 요청은 제한돼요.
+                아직 발행한 정책이 없습니다. 구성원이 신청할 수 있도록 기준을 정하고 발행하세요.
               </Notice>
             )}
             {kind === 'work' ? (
@@ -265,12 +279,11 @@ function Editor({ client, session, targets, versions, people, teams, select, don
       </section>
       <section className="biz-card">
         <div className="biz-between">
-          <h2>변경한 정책 함께 발행</h2>
+          <h2>정책 발행</h2>
           <Badge tone="neutral">{dirty.length}개 변경</Badge>
         </div>
         <small>
-          회사 시간대 {session.timeZone} 기준으로 적용해요. 이미 시작한 근무와 상신한 문서에는 기존 정책이
-          유지돼요.
+          {session.timeZone} 기준입니다. 이미 시작한 근무와 상신한 문서에는 기존 정책이 적용됩니다.
         </small>
         <div className="biz-columns">
           <label htmlFor="biz-effective">
@@ -294,7 +307,7 @@ function Editor({ client, session, targets, versions, people, teams, select, don
             />
           </label>
         </div>
-        {date && date < today && <Notice tone="warning">적용 시작일은 오늘보다 이를 수 없어요.</Notice>}
+        {date && date < today && <Notice tone="warning">오늘 또는 이후 날짜를 선택하세요.</Notice>}
         {issues.map((item) => (
           <Notice key={item.kind} tone="warning">
             {labels[item.kind]} · {item.issue}
@@ -331,12 +344,12 @@ function Editor({ client, session, targets, versions, people, teams, select, don
                     onChange={() => changeScope(toggle(scope, team.id))}
                   />
                 ))}
-                {!teams.length && <p>등록한 팀이 없어요.</p>}
+                {!teams.length && <p>등록된 팀이 없습니다.</p>}
               </div>
             </fieldset>
             <p>
-              팀을 선택하지 않으면 회사 전체 기본값을 편집해요. 겸임자의 같은 정책에 두 팀의 예외를 중복
-              적용할 수 없어요.
+              팀을 선택하지 않으면 회사 전체에 적용됩니다. 여러 팀에 속한 구성원에게는 정책별로 한 팀의 예외만
+              적용할 수 있습니다.
             </p>
             {dirty.length > 0 && (
               <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
@@ -359,15 +372,15 @@ function Editor({ client, session, targets, versions, people, teams, select, don
             </p>
             <p className="biz-text">변경 사유 · {reason}</p>
             {dirty.length > 1 && (
-              <Notice>하나라도 저장하지 못하면 함께 선택한 모든 정책이 기존 버전으로 유지돼요.</Notice>
+              <Notice>한 건이라도 저장에 실패하면 모든 정책을 기존 상태로 유지합니다.</Notice>
             )}
             {conflict && (
               <Notice tone="warning">
-                다른 관리자가 먼저 발행했어요. 변경하려는 정책의 최신 버전과 입력을 다시 비교하세요. 확인 후
-                발행하면 새 기준으로 교체돼요.
+                다른 관리자가 먼저 정책을 변경했습니다. 최신 정책과 비교한 뒤 내 수정안으로 교체할지
+                결정하세요.
               </Notice>
             )}
-            {!dirty.length && <Notice>최신 버전과 입력이 같아 새로 발행할 내용이 없어요.</Notice>}
+            {!dirty.length && <Notice>현재 정책과 달라진 내용이 없습니다.</Notice>}
             {dirty.map((key) => {
               const original = base[key][0]
               return (
@@ -376,7 +389,7 @@ function Editor({ client, session, targets, versions, people, teams, select, don
                     {labels[key]} · {key === 'approval' ? '회사 전체' : label}
                   </h3>
                   {mixed(base, key) ? (
-                    <Notice tone="warning">이제 팀별 기준이 달라졌어요. 대상을 다시 선택하세요.</Notice>
+                    <Notice tone="warning">팀별 정책이 변경됐습니다. 적용 대상을 다시 선택하세요.</Notice>
                   ) : (
                     <>
                       <div className="biz-inset">

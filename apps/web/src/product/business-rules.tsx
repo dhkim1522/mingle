@@ -471,7 +471,7 @@ export function LeaveFields({ rules, change }: Props<Leave>) {
         onChange={() => change({ ...rules, allowOverlap: !rules.allowOverlap })}
       />
       <p className="biz-muted">
-        휴가 코드는 잔액을 구분하는 고유값이에요. 사용 중인 코드를 바꾸면 기존 잔액과 연결되지 않아요.
+        휴가 코드를 바꾸면 기존 잔액이 연결되지 않습니다. 사용 중인 코드는 유지하세요.
       </p>
       {rules.leaveTypes.map((type, i) => {
         const title = `휴가 종류 ${i + 1}`

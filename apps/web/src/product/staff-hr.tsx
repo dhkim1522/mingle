@@ -126,7 +126,7 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
         {record && <DateField name="effectiveFrom" label="발령 적용일" />}
         <Reason label={record ? '변경 사유' : '등록 사유'} />
         <Notice>
-          인사 기록은 저장 즉시 반영돼요. 팀 접근 권한과 계정 정지는 회사 관리자가 따로 처리합니다.
+          저장하면 인사 기록이 바로 바뀝니다. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
         </Notice>
         <Submit label={record ? '변경 저장' : '인사 기록 등록'} {...action} refresh={close} />
       </form>
@@ -226,7 +226,7 @@ function Profile(props: MemberProps & { reload: () => void; saved: () => void })
       ) : !ready ? (
         <EmptyState
           title="인사 기록을 먼저 등록하세요"
-          description="인사 등록 후 발령 이력과 계약 문서를 관리할 수 있어요."
+          description="등록 후 발령 이력과 계약 문서를 관리할 수 있습니다."
         >
           <Button onClick={() => edit(true)}>인사 기록 등록</Button>
         </EmptyState>
@@ -282,8 +282,8 @@ function Decision({
           await write('/hr/shift-corrections/' + request.id + '/decisions', body, request.etag)
           done(
             approve
-              ? '정정 요청을 승인했어요. 원본은 그대로 보존됩니다.'
-              : '반려 사유를 기록했어요. 근무 시각은 유지됩니다.',
+              ? '정정을 승인했습니다. 기존 기록도 함께 보관합니다.'
+              : '정정 요청을 반려했습니다. 기존 근무 시각이 유지됩니다.',
           )
         } catch (e) {
           action.setError(problem(e))
@@ -382,7 +382,7 @@ function Reviews(props: StaffProps & { people: Person[]; actorName: MemberProps[
           })}
         </div>
       ) : (
-        <EmptyState title="해당하는 정정 요청이 없어요" />
+        <EmptyState title="정정 요청이 없습니다" />
       )}
       {editor && <Decision {...props} {...editor} done={done} />}
     </div>
@@ -459,7 +459,7 @@ export function HR(props: StaffProps) {
         <div className="staff-row">
           <div>
             <h2>{session.hrAll ? '회사 전체' : '담당 팀'} 인사</h2>
-            <p className="staff-muted">담당 범위 안에서만 열람·변경할 수 있어요.</p>
+            <p className="staff-muted">담당하는 구성원의 정보만 표시됩니다.</p>
           </div>
           <div className="staff-inline">
             {hasPeople && (
@@ -552,8 +552,8 @@ export function HR(props: StaffProps) {
                 />
               ) : (
                 <EmptyState
-                  title="해당하는 구성원이 없어요"
-                  description="검색어 또는 인사 담당 범위를 확인하세요."
+                  title="검색 결과가 없습니다"
+                  description={canRead ? '이름, 사번, 팀을 확인하세요.' : '이름이나 팀을 확인하세요.'}
                 />
               )}
             </div>

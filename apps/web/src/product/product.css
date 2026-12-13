@@ -12,7 +12,10 @@
   padding: clamp(12px, 4vw, 52px);
 }
 .mx-gate[data-owner="true"] {
-  background: #31295a;
+  background: var(--canvas);
+}
+.mx-gate[data-owner="true"] .mx-card {
+  border-top: 4px solid var(--accent);
 }
 .mx-card {
   display: grid;
@@ -114,7 +117,7 @@
   border-bottom: 1px solid var(--line);
 }
 .mx-header h1 {
-  font-size: 20px;
+  font-size: 22px;
   letter-spacing: -0.04em;
 }
 .mx-body {
@@ -135,6 +138,61 @@
 .mx-body h3 {
   font-size: 17px;
 }
+/* Keep the header outside the section's scroll container. A newly selected
+   page starts at its own top, while dialogs and refreshes preserve the offset. */
+.mg-management > main.mg-management-body {
+  --management-inset: max(32px, (100% - 1100px) / 2);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+.mg-management-body > .mx-header {
+  position: static;
+  padding-inline: var(--management-inset);
+}
+.mg-management-body > :is(.mx-body, .msw-section, .staff-root) {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  min-height: 0;
+}
+.mg-management-body > .mx-body {
+  width: 100%;
+  padding: 26px var(--management-inset) 40px;
+  align-content: start;
+}
+.mg-management-body > .mx-header h1 {
+  font-size: 21px;
+}
+.mg-management-body .mx-body h2 {
+  font-size: 23px;
+}
+.mx-tenants-heading {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(140px, 240px) auto;
+  align-items: center;
+  gap: 12px;
+}
+.mx-domain-link,
+.mx-access-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.mx-domain-link {
+  color: var(--muted);
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.mx-domain-link:hover,
+.mx-access-link {
+  color: var(--accent-ink);
+}
 .mx-metrics {
   display: grid;
   grid-auto-flow: column;
@@ -142,32 +200,90 @@
   gap: 14px;
 }
 .mx-metrics button {
-  text-align: start;
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 10px;
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 20px 22px;
+  min-width: 0;
+  min-height: 134px;
+  border-radius: 16px;
+  padding: 20px;
+  text-align: start;
+  background: color-mix(in srgb, #745bff 12%, var(--surface));
 }
-.mx-metrics button:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.mx-metrics button:nth-child(2) {
+  background: color-mix(in srgb, #558df0 15%, var(--surface));
+}
+.mx-metrics button:nth-child(3) {
+  background: color-mix(in srgb, #ea9d3d 18%, var(--surface));
+}
+.mx-metrics button:nth-child(4) {
+  background: color-mix(in srgb, #29b68c 15%, var(--surface));
+}
+.mx-metrics button:hover,
+.mx-links-list button:hover {
+  box-shadow: inset 0 0 0 1px var(--accent-ink);
 }
 .mx-metrics span {
-  color: var(--muted);
-  font-weight: 500;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 600;
+}
+.mx-metrics span::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-block-start: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin-inline-end: 3px;
 }
 .mx-metrics strong {
-  font-size: 24px;
+  font-size: 28px;
+  letter-spacing: -0.05em;
 }
 .mx-grow strong,
 .mx-grow b {
   font-size: 15px;
   font-weight: 600;
 }
-.mx-metrics button:first-child strong {
-  color: var(--accent-ink);
+.mx-links-list {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mx-links-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 16px;
+  align-items: center;
+  padding: 15px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  text-align: start;
+}
+.mx-links-list button .mx-glyph {
+  width: 44px;
+  height: 44px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.mx-links-list button .mx-grow b,
+.mx-links-list button .mx-grow strong {
+  font-size: 16px;
+}
+.mx-links-list button .mx-grow small {
+  font-size: 14px;
+}
+.mx-links-list button > svg {
+  color: var(--muted);
+}
+.mx-organization .mx-member-filter {
+  width: auto;
 }
 .mx-list {
   display: grid;
@@ -308,10 +424,14 @@
   background: var(--accent-soft);
 }
 @media (max-width: 1030px) {
+  .mg-management > main.mg-management-body {
+    --management-inset: 20px;
+  }
   .mx-metrics {
     gap: 10px;
   }
   .mx-metrics button {
+    min-height: 105px;
     padding: 15px;
   }
   .mx-metrics strong {
@@ -322,12 +442,45 @@
   }
 }
 @media (max-width: 640px) {
+  .mg-management > main.mg-management-body {
+    --management-inset: 15px;
+  }
+  .mg-management-body > .mx-body {
+    padding-block: 20px 36px;
+  }
+  .mx-tenants-heading {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+  .mx-tenants-heading .mg-btn {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .mx-links-list button {
+    padding: 14px 12px;
+    gap: 10px;
+  }
+  .mx-links-list button .mx-glyph {
+    width: 34px;
+    height: 34px;
+  }
+  .mx-links-list button .mx-grow b,
+  .mx-links-list button .mx-grow strong {
+    font-size: 15px;
+  }
+  .mx-links-list button .mx-grow small {
+    font-size: 12px;
+  }
+  .mx-access-link span {
+    display: none;
+  }
   .mx-header {
     padding: 10px 15px;
     gap: 8px;
     min-height: 60px;
   }
-  .mx-header h1 {
+  .mx-header h1,
+  .mg-management-body > .mx-header h1 {
     font-size: 17px;
   }
   .mx-header .mx-inline {
@@ -337,7 +490,8 @@
     padding: 22px 15px 48px;
     gap: 15px;
   }
-  .mx-body h2 {
+  .mx-body h2,
+  .mg-management-body .mx-body h2 {
     font-size: 21px;
   }
   .mx-body h3 {
@@ -348,14 +502,21 @@
     grid-auto-flow: row;
   }
   .mx-metrics button {
+    min-height: 0;
     font-size: 13px;
     gap: 5px;
   }
   .mx-metrics button:nth-child(3):last-child {
     grid-column: 1 / -1;
-    display: flex;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
+  }
+  .mx-metrics button:nth-child(3):last-child span {
+    width: auto;
+  }
+  .mx-metrics button:nth-child(3):last-child strong {
+    white-space: nowrap;
   }
   .mx-list > * {
     padding: 14px;

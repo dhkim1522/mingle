@@ -17,6 +17,8 @@ import { access, isolation } from './access.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { onboarding } from './onboarding.mjs'
 import { account } from './account.mjs'
+import { preferences } from './preferences.mjs'
+import { board } from './board.mjs'
 import { workspace } from './workspace.mjs'
 import { realtime } from './realtime.mjs'
 
@@ -59,6 +61,10 @@ try {
   )
   await workspace(browser, origin, keys)
   console.log('PASS · conversation, team board, conflicts and calendar')
+  await board(browser, origin, keys)
+  console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
+  await preferences(browser, origin, keys)
+  console.log('PASS · personal appearance, cross-account isolation, keyboard and default view settings')
   await staffTest(origin, keys)
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await operations(browser, origin, keys)

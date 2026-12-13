@@ -1,7 +1,6 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Dialog, Switch as RadixSwitch, Tooltip as Tip } from 'radix-ui'
 import {
-  LoaderCircle,
   X,
   Search,
   CircleCheck,
@@ -39,7 +38,6 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
     >
-      {loading && <LoaderCircle size={16} className="mg-spin" aria-hidden />}
       {children}
     </button>
   )

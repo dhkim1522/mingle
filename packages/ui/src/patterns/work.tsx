@@ -1,5 +1,5 @@
 import { type DragEvent, type ReactNode, useRef, useState } from 'react'
-import { CalendarDays, CircleCheck, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
+import { CalendarDays, CircleCheck, ChevronDown, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
 import { Avatar, IconButton } from '../primitives'
 import './work.css'
 
@@ -50,6 +50,7 @@ export interface ComposerProps {
   tools?: ReactNode
   disabled?: boolean
   canSendEmpty?: boolean
+  requireModifier?: boolean
 }
 
 export function Composer({
@@ -60,6 +61,7 @@ export function Composer({
   disabled = false,
   tools,
   canSendEmpty = false,
+  requireModifier = false,
 }: ComposerProps) {
   const [local, setLocal] = useState('')
   const text = draftText ?? local
@@ -123,6 +125,7 @@ export function Composer({
           if (
             e.key !== 'Enter' ||
             e.shiftKey ||
+            (requireModifier && !e.ctrlKey && !e.metaKey) ||
             e.nativeEvent.isComposing ||
             composing.current ||
             e.nativeEvent.keyCode === 229
@@ -174,6 +177,8 @@ export interface TaskCardProps {
   tone?: Tone
   projectTone?: Tone
   selected?: boolean
+  showStatus?: boolean
+  readOnly?: boolean
   onOpen?: () => void
   onStatusChange?: (status: TaskStatus) => void
   onDragStart?: (event: DragEvent<HTMLElement>) => void
@@ -188,6 +193,8 @@ export function TaskCard({
   tone,
   projectTone = 'lilac',
   selected,
+  showStatus,
+  readOnly,
   onOpen,
   onStatusChange,
   onDragStart,
@@ -207,9 +214,20 @@ export function TaskCard({
             {project}
           </span>
         )}
+        {readOnly && (
+          <span className="mg-task-locked" title="작성자, 담당자와 팀장만 수정할 수 있습니다">
+            읽기 전용
+          </span>
+        )}
         {onStatusChange && (
           <label className="mg-task-status" title={`현재 ${taskLabels[status]} · 상태 변경`}>
-            <Ellipsis size={18} aria-hidden />
+            {showStatus ? (
+              <>
+                {taskLabels[status]} <ChevronDown size={14} aria-hidden />
+              </>
+            ) : (
+              <Ellipsis size={18} aria-hidden />
+            )}
             <select
               aria-label={`${title} 상태 변경`}
               value={status}

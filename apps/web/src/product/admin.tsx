@@ -4,7 +4,10 @@ import { themes } from '@mingle/themes'
 import { Avatar, Badge, Button, IconButton, Input, Select, Modal, Notice, SearchField } from '@mingle/ui'
 import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
 import {
+  CalendarDays,
   ChevronRight,
+  Clock3,
+  Files,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -16,6 +19,7 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  Settings,
   UsersRound,
 } from 'lucide-react'
 import type { Client } from './api'
@@ -23,9 +27,11 @@ import { Editor, editTitles, type AdminEdit } from './admin-edit'
 import { Header, Loading, Metrics, roleLabel, stamp, useAction, useLoad } from './controls'
 
 import { IssuedAccounts } from './issued-accounts'
-import { CompanyDomain } from './account-policy'
+import { activeDomain, CompanyDomain } from './account-policy'
+import { usePreferences } from './preferences'
 import { HR } from './staff'
 import { Policies } from './business'
+const preferencesTab = { id: 'preferences', label: '개인 설정', icon: <Settings size={19} /> }
 const hrTab = { id: 'hr', label: '인사 관리', icon: <BookUser size={19} /> }
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={19} /> },
@@ -35,6 +41,12 @@ const adminTabs = [
   { id: 'policies', label: '정책 설정', icon: <SlidersHorizontal size={19} /> },
   { id: 'changes', label: '변경 이력', icon: <ListChecks size={19} /> },
 ]
+type PolicyKind = keyof Schema['AdminOverview']['policyVersions']
+const policyLinks = [
+  { id: 'work', title: '근무 형태', summary: '근무일 · 출퇴근 시간 · 근무 장소', icon: Clock3 },
+  { id: 'leave', title: '휴가 기준', summary: '휴가 종류 · 사용 단위 · 이월 한도', icon: CalendarDays },
+  { id: 'approval', title: '결재 정책', summary: '결재 방식 · 금액별 결재선 · 위임', icon: Files },
+] as const
 const categories: Record<Schema['ChangeCategory'], string> = {
   organization: '조직',
   invitation: '이전 초대',
@@ -66,15 +78,18 @@ type AdminProps = {
 }
 
 export function Admin(props: AdminProps) {
+  const { openPreferences } = usePreferences()
   if (!props.session.menus.includes('admin'))
     return (
       <ManagementLayout
         bodyElement="main"
         variant="admin"
         scope={props.session.membership.tenantName}
-        items={[hrTab]}
+        items={[hrTab, preferencesTab]}
         activeId="hr"
-        onSelect={() => {}}
+        onSelect={(id) => {
+          if (id === preferencesTab.id) openPreferences()
+        }}
         onExit={props.onExit}
       >
         <Header title="인사 관리">
@@ -88,21 +103,26 @@ export function Admin(props: AdminProps) {
   return <CompanyAdmin {...props} />
 }
 function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSettings }: AdminProps) {
-  const sections = session.menus.includes('hr') ? [...adminTabs, hrTab] : adminTabs
+  const { openPreferences } = usePreferences()
+  const sections = [...adminTabs, ...(session.menus.includes('hr') ? [hrTab] : []), preferencesTab]
   const [section, navigate] = useState('home')
+  const [policy, setPolicy] = useState<PolicyKind>('work')
   const [teamId, team] = useState('')
   const [query, search] = useState('')
-  const [pending, showPending] = useState(false)
+  const [memberFilter, filterMembers] = useState<'all' | 'active' | 'pending'>('all')
   const [edit, open] = useState<AdminEdit>()
   const [issued, share] = useState<Schema['IssuedBatch']>()
   const [feedback, notify] = useState('')
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
-  const go = (id: string) => {
+  const go = (id: string, kind: PolicyKind = 'work') => {
+    if (id === preferencesTab.id) return openPreferences()
+    if (section === 'policies' && id === 'home') reload()
+    setPolicy(kind)
     notify('')
     search('')
     team('')
-    showPending(false)
+    filterMembers('all')
     navigate(id)
   }
   const {
@@ -123,6 +143,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
       },
       [client],
     ),
+    { keepOnReload: true },
   )
   const close = () => {
     open(undefined)
@@ -142,7 +163,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
   const current = teams.find((t) => t.id === teamId)
   const filtered = members.filter(
     (m) =>
-      (!pending || (m.firstLogin && m.status === 'active')) &&
+      (memberFilter === 'all' || (m.status === 'active' && m.firstLogin === (memberFilter === 'pending'))) &&
       (!current || m.teamIds.includes(current.id)) &&
       [m.email, m.displayName].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
   )
@@ -166,13 +187,6 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
       .map((t) => t.name)
       .join(' · ') || '소속 팀 없음'
   const ownProfile = members.find((m) => m.id === me)
-  const missingPolicies = data
-    ? [
-        !data.overview.policyVersions.work && '근무',
-        !data.overview.policyVersions.leave && '휴가',
-        !data.overview.policyVersions.approval && '결재',
-      ].filter(Boolean)
-    : []
   const issue = (
     <div className="mx-inline">
       <Button variant="secondary" onClick={() => open({ kind: 'bulk' })}>
@@ -213,7 +227,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
         </IconButton>
       </Header>
       <div className={section === 'policies' || section === 'hr' ? 'msw-section' : 'mx-body'} key={section}>
-        {section === 'policies' && <Policies client={client} session={session} />}
+        {section === 'policies' && <Policies client={client} session={session} initialKind={policy} />}
         {section === 'hr' && session.menus.includes('hr') && <HR client={client} session={session} />}
         {feedback && <Notice tone="success">{feedback}</Notice>}
         {!data ? (
@@ -225,31 +239,38 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
                 <div className="mx-row">
                   <div>
                     <h2>{name} 관리</h2>
-                    <p className="mx-muted">구성원과 팀을 관리하고 회사 설정을 변경하세요.</p>
+                    <button type="button" className="mx-domain-link" onClick={() => go('domain')}>
+                      {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
+                    </button>
                   </div>
                   {issue}
                 </div>
                 <Metrics
                   items={[
-                    ['활성 구성원', data.overview.activeMembers + '명', () => go('members')],
+                    [
+                      '활성 구성원',
+                      data.overview.activeMembers + '명',
+                      () => {
+                        go('members')
+                        filterMembers('active')
+                      },
+                    ],
                     ['소속 팀', data.overview.teamCount + '개', () => go('members')],
                     [
                       '첫 로그인 대기',
                       data.overview.pendingAccounts + '명',
                       () => {
                         go('members')
-                        showPending(true)
+                        filterMembers('pending')
                       },
                     ],
-                    ['현재 테마', themes[data.overview.theme].name, () => go('settings')],
+                    ['회사 테마', themes[data.overview.theme].name, () => go('settings')],
                   ]}
                 />
                 {teams.length === 0 ? (
                   <div className="mx-idcard">
-                    <strong>첫 팀을 만들어 보세요</strong>
-                    <p className="mx-muted">
-                      팀을 만들고 구성원에게 소속을 지정하면 보드와 캘린더를 함께 쓸 수 있어요.
-                    </p>
+                    <strong>아직 등록된 팀이 없습니다</strong>
+                    <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어집니다.</p>
                     <div>
                       <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
                         첫 팀 만들기
@@ -259,51 +280,47 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
                 ) : ownProfile && !ownProfile.teamIds.length && session.owner ? (
                   <div className="mx-idcard">
                     <strong>내 소속 팀을 선택하세요</strong>
-                    <p className="mx-muted">함께 일할 팀과 담당 업무를 지정한 뒤 다시 로그인해 주세요.</p>
+                    <p className="mx-muted">소속을 변경하면 다시 로그인해야 합니다.</p>
                     <div>
                       <Button onClick={() => open({ kind: 'member', member: ownProfile })}>
                         내 소속 설정
                       </Button>
                     </div>
                   </div>
-                ) : missingPolicies.length > 0 ? (
-                  <div className="mx-idcard">
-                    <strong>{missingPolicies.join(' · ')} 정책을 설정하세요</strong>
-                    <p className="mx-muted">정책을 발행하면 적용일부터 해당 기능을 이용할 수 있어요.</p>
-                    <div>
-                      <Button variant="secondary" onClick={() => go('policies')}>
-                        정책 설정 열기
+                ) : null}
+                <h3>업무 정책</h3>
+                <div className="mx-links-list">
+                  {policyLinks.map(({ id, title, summary, icon: Icon }) => {
+                    const version = data.overview.policyVersions[id]
+                    return (
+                      <button type="button" key={id} onClick={() => go('policies', id)}>
+                        <span className="mx-glyph">
+                          <Icon size={20} aria-hidden />
+                        </span>
+                        <span className="mx-grow">
+                          <b>{title}</b>
+                          <small>{summary}</small>
+                        </span>
+                        <Badge tone={version ? 'accent' : 'warning'}>
+                          {version ? `최근 발행 v${version}` : '미설정'}
+                        </Badge>
+                        <ChevronRight size={18} aria-hidden />
+                      </button>
+                    )
+                  })}
+                </div>
+                {changes.length > 0 && (
+                  <>
+                    <div className="mx-row">
+                      <h3>최근 변경</h3>
+                      <Button variant="ghost" size="sm" onClick={() => go('changes')}>
+                        전체 보기
+                        <ChevronRight size={15} />
                       </Button>
                     </div>
-                  </div>
-                ) : null}
-                <h3>빠른 관리</h3>
-                <div className="mx-list">
-                  {sections.slice(1, 4).map((item) => (
-                    <button type="button" key={item.id} onClick={() => go(item.id)}>
-                      <span className="mx-glyph">{item.icon}</span>
-                      <div className="mx-grow">
-                        <b>{item.label}</b>
-                        <small>
-                          {item.id === 'members'
-                            ? '팀 편집과 역할 관리'
-                            : item.id === 'domain'
-                              ? (data.overview.customDomain ?? data.overview.domain)
-                              : themes[data.settings.theme].name + ' · ' + data.settings.timeZone}
-                        </small>
-                      </div>
-                      <ChevronRight size={17} />
-                    </button>
-                  ))}
-                </div>
-                <div className="mx-row">
-                  <h3>최근 변경</h3>
-                  <Button variant="ghost" size="sm" onClick={() => go('changes')}>
-                    전체 보기
-                    <ChevronRight size={15} />
-                  </Button>
-                </div>
-                <History entries={changes} zone={session.timeZone} />
+                    <History entries={changes} zone={session.timeZone} />
+                  </>
+                )}
               </>
             )}
             {section === 'members' && (
@@ -349,14 +366,16 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
                       <h3>
                         {current?.name ?? '전체 구성원'} · {filtered.length}명
                       </h3>
-                      <Button
-                        aria-pressed={pending}
-                        size="sm"
-                        variant={pending ? 'primary' : 'secondary'}
-                        onClick={() => showPending(!pending)}
+                      <Select
+                        aria-label="계정 상태"
+                        className="mx-member-filter"
+                        value={memberFilter}
+                        onChange={(e) => filterMembers(e.target.value as typeof memberFilter)}
                       >
-                        첫 로그인 대기만 보기
-                      </Button>
+                        <option value="all">모든 상태</option>
+                        <option value="active">활성 구성원</option>
+                        <option value="pending">첫 로그인 대기</option>
+                      </Select>
                     </div>
                     {filtered.length ? (
                       <div className="mx-list">
@@ -436,7 +455,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
             {section === 'changes' && (
               <>
                 <h2>회사 변경 이력</h2>
-                <p className="mx-muted">확정된 변경만 표시합니다. {session.timeZone} 기준</p>
+                <p className="mx-muted">{session.timeZone} 기준</p>
                 <ChangeHistory client={client} zone={session.timeZone} />
               </>
             )}

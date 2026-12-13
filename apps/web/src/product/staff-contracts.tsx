@@ -193,7 +193,7 @@ export function Contracts(props: MemberProps) {
             {row.status === 'pendingFile' && (
               <p className="staff-note">
                 검사를 통과한 파일만 등록됩니다.{' '}
-                {row.version > 1 ? '검사 전까지 이전 유효본을 유지해요.' : ''}
+                {row.version > 1 ? '파일 검사가 끝날 때까지 이전 계약서가 유효합니다.' : ''}
               </p>
             )}
             <Files
@@ -206,7 +206,7 @@ export function Contracts(props: MemberProps) {
               }
               onUploaded={() => {
                 refresh()
-                notify('파일 검사를 마치고 새 계약 버전을 등록했어요.')
+                notify('파일 검사를 마치고 새 계약서를 등록했습니다.')
               }}
             />
             {row.version > 1 && (
