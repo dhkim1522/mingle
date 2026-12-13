@@ -57,7 +57,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.36;letter-spacing:-.045em}h1{font-siz
 <p>전송량이 커지면 브라우저 → Worker → NestJS의 현재 사용자·원본 접근·검사 상태·감사 기록 확인 → 허용한 객체만 R2에서 브라우저로 스트리밍하는 경로를 검증해요. 매 요청마다 확인하고 승인 결과를 캐시하지 않아요. 계약 파일은 권한 회수 시험을 통과하기 전까지 원래 경로를 유지해요.</p>
 <p class="note"><a href="https://developers.cloudflare.com/r2/pricing/">R2 Standard</a>의 월 무료 범위는 10GB·월과 A형 100만, B형 1,000만 요청이에요. 인터넷 전송료는 무료지만 <a href="https://developers.cloudflare.com/r2/get-started/">구독 등록</a>과 초과 과금 확인이 필요해요. <a href="https://developers.cloudflare.com/r2/api/workers/workers-api-usage/">Worker 연동</a></p></div></section>
 <section id="verify"><h2>도입 전에 확인할 것</h2><div class="panel">
-<details open><summary>지금 검증한 범위</summary><p>로컬 Docker와 GitHub Linux에서 가상 DB와 객체 복원, 익명 다운로드 차단, HTTPS·WSS 연결, 테스트 메일, 저장소 장애와 버전 롤백을 점검했어요. 실제 앱·실인사 자료·클라우드 배포·40명 부하는 아직 시험하지 않았어요.</p></details>
+<details open><summary>지금 검증한 범위</summary><p>로컬 Docker와 GitHub Linux에서 가상 DB와 객체 복원, 익명 다운로드 차단, HTTPS·WSS 연결, 테스트 메일, 저장소 장애와 버전 롤백을 점검했어요. 싱가포르의 무료 시험 환경에서는 Render 서버에 HTTPS와 WSS로 접속하고 Supabase DB와 비공개 버킷 연결을 확인했어요. 제품 기능과 40명·120명 부하 시험, 운영 백업 복원은 남아 있어요. 실제 인사 자료는 사용하지 않았어요.</p></details>
 <details open><summary>9명 시범에서 기록할 값</summary><p>첫 접속과 평상시 지연을 나눠 측정해요. 실제 파일 크기와 반복 다운로드 수, API 응답량, 외부 DB 통신, 읽음·재접속 이벤트를 일별로 확인해요. 무료량의 70%에 도달할 것으로 보이면 시험 범위나 비용을 재검토하는 기준을 제안해요.</p></details>
 <details open><summary>40명 운영으로 전환할 조건</summary><p>가상 사용자 40명과 120명, 회사 두 곳으로 동시에 시험해요. 준비된 서버의 API 응답 95백분위 500ms와 메시지 표시 1초를 목표로 둬요. 권한 밖 노출, 메시지 유실, 중복 차감은 한 건도 허용하지 않아요. 상시 실행, 소유자 계정 보호, 담당자 알림, 독립 파일 백업과 회사별 복구를 검증해요.</p><p class="note"><a href="https://supabase.com/docs/guides/platform/backups">Supabase DB 백업</a>은 파일 원본을 포함하지 않아요. 운영용 로그와 복구 목표를 확정하고 복원 시간을 측정해요.</p></details>
 </div></section>
