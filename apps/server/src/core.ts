@@ -5,7 +5,7 @@ import { appSecrets } from './config'
 
 export type Notice = {
   tenant: string
-  type: 'room.changed' | 'task.changed' | 'calendar.changed'
+  type: Schema['PresenceEvent']['type']
   eventId: string
   resourceId: string
   version: number
@@ -31,6 +31,7 @@ export interface Access extends Context {
   scope?: string
   events: Notice[]
   cookie?: string
+  onRollback?: () => Promise<void>
 }
 export interface Login {
   account_id: string | null
@@ -44,7 +45,7 @@ export interface Login {
   last_scope: string | null
   last_tenant: string | null
 }
-export type Reply = { status: number; body?: unknown }
+export type Reply = { status: number; body?: unknown; download?: { bytes: Buffer; name: string } }
 export class ApiFailure extends Error {
   constructor(
     public status: number,
@@ -108,6 +109,18 @@ export async function emit(
   version: number,
   audience: Notice['audience'],
 ) {
+  if ((type === 'task.changed' || type === 'calendar.changed') && 'teamId' in audience) {
+    const { rows } = await ctx.db.query(
+      'SELECT member_id FROM team_members WHERE tenant_id=$1 AND team_id=$2 AND member_id<>$3',
+      [ctx.tenant, audience.teamId, ctx.member],
+    )
+    await notify(
+      ctx as Access,
+      type === 'task.changed' ? 'task' : 'calendar',
+      resourceId,
+      rows.map((r) => r.member_id),
+    )
+  }
   const events = (ctx as Access).events
   events.push({ tenant: ctx.tenant, type, resourceId, version, audience, eventId: randomUUID() })
 }
@@ -185,4 +198,30 @@ export async function change(
     version,
   ])
   await audit(ctx, ctx.op, category, id)
+}
+
+export async function notify(
+  ctx: Access,
+  kind: Schema['Notification']['kind'],
+  targetId: string,
+  members: string[],
+) {
+  if (!members.length) return
+  const { rows } = await ctx.db.query(
+    `INSERT INTO notices(tenant_id,member_id,kind,target_id)
+    SELECT tenant_id,id,$3,$4 FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'
+    RETURNING id,member_id`,
+    [ctx.tenant, members, kind, targetId],
+  )
+  if (['message', 'calendar', 'task'].includes(kind)) return
+  for (const row of rows) {
+    // A per-user invalidation carries no document or leave identifier.
+    await emit(
+      ctx,
+      kind === 'policy' ? 'settings.changed' : kind === 'approval' ? 'approval.changed' : 'leave.changed',
+      row.id,
+      1,
+      { memberId: row.member_id },
+    )
+  }
 }

@@ -1,0 +1,254 @@
+import { isDeepStrictEqual } from 'node:util'
+import type { Schema } from '@mingle/contracts'
+import { addDays, debit, debitCalculation, ledger, type Portion, periodFor } from './business-ledger'
+import { scheduleMinutes, workRules } from './business-policy'
+import { type Access, audit, emit, fail, ok, one } from './core'
+
+type Period = Schema['LeavePeriod']
+type Leave = Schema['Leave']
+type LeaveRow = { value: Leave; version: number }
+type StoredRequest = {
+  id: string
+  member_id: string
+  work_version: number
+  leave_version: number
+  minutes: number
+  portions: Portion[]
+  allow_overlap: boolean
+}
+
+export async function leaveRows(ctx: Access, member?: string, id?: string, approval?: string) {
+  const { rows } = await ctx.db.query<LeaveRow>(
+    `SELECT a.version,jsonb_strip_nulls(jsonb_build_object('id',l.id,'approvalId',l.approval_id,
+        'memberId',l.member_id,'state',a.state,'reason',l.reason,'minutesToDebit',l.minutes,
+        'period',jsonb_build_object('unit',l.unit,'leaveType',l.leave_type,'startsAt',l.starts_at,'endsAt',l.ends_at))) AS value
+       FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
+      WHERE l.tenant_id=$1 AND ($2::text IS NULL OR l.member_id=$2)
+        AND ($3::text IS NULL OR l.id=$3) AND ($4::text IS NULL OR l.approval_id=$4)
+      ORDER BY l.created_at DESC,l.id`,
+    [ctx.tenant, member, id, approval],
+  )
+  return rows
+}
+
+export async function ownLeave(ctx: Access, id: string) {
+  return (await leaveRows(ctx, ctx.member, id))[0]?.value ?? fail(404, 'NOT_FOUND')
+}
+
+async function noOverlap(ctx: Access, member: string, period: Period, except?: string) {
+  const result = await ctx.db.query(
+    `SELECT 1 FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
+      WHERE l.tenant_id=$1 AND l.member_id=$2 AND a.state IN ('approved','pending')
+        AND l.starts_at<$4 AND l.ends_at>$3 AND l.approval_id IS DISTINCT FROM $5 LIMIT 1`,
+    [ctx.tenant, member, period.startsAt, period.endsAt, except],
+  )
+  if (result.rowCount) fail(409, 'LEAVE_OVERLAP')
+}
+
+const dayMs = 86400000
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / dayMs
+const overlap = (a: number, b: number, x: number, y: number) => Math.max(0, Math.min(b, y) - Math.max(a, x))
+
+// Convert each instant once to the company's local wall clock. Schedules are wall-clock minutes.
+// A day selected with date inputs includes whole shifts starting on those dates, including overnight work.
+async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRules']) {
+  const start = Date.parse(period.startsAt),
+    end = Date.parse(period.endsAt)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end || start % 60000 || end % 60000)
+    fail(422, 'INVALID_LEAVE_PERIOD')
+  const window = await one<{ first: string; last: string; start: number; end: number }>(
+    ctx.db,
+    `SELECT x::date::text AS first,y::date::text AS last,
+          (extract(hour FROM x)*60+extract(minute FROM x))::int AS start,
+          (extract(hour FROM y)*60+extract(minute FROM y))::int AS end
+       FROM (SELECT $2::timestamptz AT TIME ZONE time_zone AS x,$3::timestamptz AT TIME ZONE time_zone AS y
+               FROM tenants WHERE id=$1) times`,
+    [ctx.tenant, period.startsAt, period.endsAt],
+  )
+  const first = dayNumber(window.first)
+  const count = dayNumber(window.last) - first
+  const full = period.unit === 'day' && window.start === 0 && window.end === 0
+  const until = window.end + count * 1440
+  if (count < 0 || (period.unit !== 'day' && count > 1)) fail(422, 'INVALID_LEAVE_PERIOD')
+  // LeavePeriod carries no mode. Prefer the regular schedule, then a matching
+  // shift. A 01:00 request can belong to the previous workday's night shift.
+  const schedules = [...rules.schedules].sort(
+    (a, b) => Number(b.mode === 'fixed') - Number(a.mode === 'fixed'),
+  )
+  const shift = schedules
+    .map(scheduleMinutes)
+    .find(
+      (s) =>
+        full ||
+        [0, 1440].some(
+          (offset) =>
+            window.start + offset >= s.start &&
+            window.start + offset < s.end &&
+            (period.unit === 'day' || until + offset <= s.end),
+        ),
+    )
+  if (!shift) fail(422, 'INVALID_LEAVE_PERIOD')
+  const days: Portion['days'] = []
+  for (let offset = full ? 0 : -1; offset <= (full ? count - 1 : count); offset++) {
+    const weekday = new Date((first + offset) * dayMs).getUTCDay() || 7
+    if (!rules.workdays.includes(weekday)) continue
+    let minutes = shift.duration
+    if (!full) {
+      const from = window.start - offset * 1440,
+        to = until - offset * 1440
+      minutes = overlap(from, to, shift.start, shift.end)
+      for (const pause of shift.breaks) minutes -= overlap(from, to, pause.start, pause.end)
+      if (!minutes) continue
+      if (period.unit === 'day' && minutes !== shift.duration) fail(422, 'INVALID_LEAVE_PERIOD')
+      if (period.unit !== 'day' && (from < shift.start || to > shift.end)) fail(422, 'INVALID_LEAVE_PERIOD')
+      if (period.unit === 'halfDay' && minutes * 2 !== shift.duration) fail(422, 'INVALID_LEAVE_PERIOD')
+      if (period.unit === 'quarterDay' && minutes * 4 !== shift.duration) fail(422, 'INVALID_LEAVE_PERIOD')
+      if (period.unit === 'hour' && minutes % 60) fail(422, 'INVALID_LEAVE_PERIOD')
+    }
+    days.push({ date: addDays(window.first, offset), minutes })
+  }
+  if (!days.length || (period.unit !== 'day' && days.length !== 1)) fail(422, 'INVALID_LEAVE_PERIOD')
+  return days
+}
+
+async function calculate(
+  ctx: Access,
+  period: Period,
+  expected?: { workPolicyVersion: number; leavePolicyVersion: number },
+) {
+  const state = await ledger(ctx, ctx.member, false)
+  const work = await workRules(ctx, ctx.member, state.date)
+  const leave = state.policy
+  if (!work || !leave) fail(409, 'POLICY_REQUIRED')
+  if (
+    expected &&
+    (expected.workPolicyVersion !== work.version || expected.leavePolicyVersion !== leave.version)
+  )
+    fail(409, 'POLICY_CHANGED')
+  const type = leave.rules.leaveTypes.find((t) => t.code === period.leaveType)
+  if (!type || !leave.rules.enabledUnits.includes(period.unit)) fail(422, 'INVALID_LEAVE_PERIOD')
+  const days = await scheduledDays(ctx, period, work.rules)
+  if (!leave.rules.allowOverlap) await noOverlap(ctx, ctx.member, period)
+  const grouped = new Map<string, Portion>()
+  if (type.usesBalance) {
+    for (const day of days) {
+      if (type.periodBasis === 'hireDate' && state.joined && day.date < state.joined)
+        fail(422, 'INVALID_LEAVE_PERIOD')
+      const range = periodFor(type, day.date, state.joined)
+      const section = grouped.get(range.fromDate) ?? { ...range, minutes: 0, days: [] }
+      section.minutes += day.minutes
+      section.days.push(day)
+      grouped.set(range.fromDate, section)
+    }
+  }
+  const portions = Array.from(grouped.values())
+  const preview: Schema['Preview'] = {
+    minutesToDebit: portions.reduce((sum, p) => sum + p.minutes, 0),
+    remainingAfter: type.usesBalance
+      ? portions.reduce((sum, p) => sum + debitCalculation(state, p).remaining, 0)
+      : null,
+    workPolicyVersion: work.version,
+    leavePolicyVersion: leave.version,
+  }
+  return { preview, portions, name: type.name, allowOverlap: leave.rules.allowOverlap }
+}
+
+export async function previewLeave(ctx: Access) {
+  return ok((await calculate(ctx, ctx.body as Period)).preview)
+}
+
+export async function requestLeave(ctx: Access) {
+  const input = ctx.body as Schema['LeaveInput']
+  const { period, reason } = input
+  const { preview, portions, name, allowOverlap } = await calculate(ctx, period, input)
+  const draft = await one<{ id: string }>(
+    ctx.db,
+    "INSERT INTO approvals (tenant_id,author_id,kind,title) VALUES ($1,$2,'leave',$3) RETURNING id",
+    [ctx.tenant, ctx.member, `${name} 신청`],
+  )
+  const { id } = await one<{ id: string }>(
+    ctx.db,
+    `INSERT INTO leave_requests (tenant_id,member_id,approval_id,leave_type,unit,starts_at,ends_at,reason,
+          minutes,work_version,leave_version,portions,allow_overlap)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+    [
+      ctx.tenant,
+      ctx.member,
+      draft.id,
+      period.leaveType,
+      period.unit,
+      period.startsAt,
+      period.endsAt,
+      reason?.trim() || null,
+      preview.minutesToDebit,
+      preview.workPolicyVersion,
+      preview.leavePolicyVersion,
+      JSON.stringify(portions),
+      allowOverlap,
+    ],
+  )
+  await audit(ctx, 'requested', 'leaves', id)
+  return ok(await ownLeave(ctx, id), 201)
+}
+
+async function stored(ctx: Access, approval: string) {
+  return one<StoredRequest>(
+    ctx.db,
+    `SELECT id,member_id,minutes,work_version,leave_version,portions,allow_overlap
+       FROM leave_requests WHERE tenant_id=$1 AND approval_id=$2`,
+    [ctx.tenant, approval],
+  )
+}
+
+export async function reviewLeave(ctx: Access, leave: Leave) {
+  const snapshot = await stored(ctx, leave.approvalId)
+  const next = await calculate(ctx, leave.period, {
+    workPolicyVersion: snapshot.work_version,
+    leavePolicyVersion: snapshot.leave_version,
+  })
+  if (
+    snapshot.minutes !== next.preview.minutesToDebit ||
+    !isDeepStrictEqual(snapshot.portions, next.portions)
+  )
+    fail(409, 'POLICY_CHANGED')
+}
+
+// Called in the final decision's own transaction. Never recompute minutes from a later policy.
+export async function finalizeLeave(ctx: Access, leave: Leave) {
+  const snapshot = await stored(ctx, leave.approvalId)
+  if (!snapshot.allow_overlap) await noOverlap(ctx, snapshot.member_id, leave.period, leave.approvalId)
+  await debit(ctx, snapshot.member_id, snapshot.id, snapshot.portions)
+  const { rows } = await ctx.db.query<{ team_id: string }>(
+    'SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=$2',
+    [ctx.tenant, snapshot.member_id],
+  )
+  for (const row of rows)
+    await emit(ctx, 'calendar.changed', row.team_id, Date.now(), { teamId: row.team_id })
+}
+
+export async function absences(
+  ctx: Access,
+  teamId: string,
+  from: string,
+  to: string,
+): Promise<Schema['CalendarItem'][]> {
+  const { rows } = await ctx.db.query<{ name: string; starts: Date; ends: Date }>(
+    `SELECT m.display_name AS name,l.starts_at AS starts,l.ends_at AS ends
+       FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
+       JOIN members m ON m.tenant_id=l.tenant_id AND m.id=l.member_id
+       JOIN team_members tm ON tm.tenant_id=m.tenant_id AND tm.member_id=m.id
+       JOIN tenants t ON t.id=m.tenant_id
+      WHERE l.tenant_id=$1 AND a.state='approved' AND tm.team_id=$2 AND m.status='active'
+        AND l.ends_at>($3::date::timestamp AT TIME ZONE t.time_zone)
+        AND l.starts_at<($4::date::timestamp AT TIME ZONE t.time_zone)
+        AND EXISTS(SELECT 1 FROM team_members me WHERE me.tenant_id=l.tenant_id AND me.member_id=$5 AND me.team_id=$2)
+      ORDER BY l.starts_at,l.id`,
+    [ctx.tenant, teamId, from, to, ctx.member],
+  )
+  return rows.map((row) => ({
+    type: 'absence',
+    name: row.name,
+    startsAt: row.starts.toISOString(),
+    endsAt: row.ends.toISOString(),
+  }))
+}

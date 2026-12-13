@@ -1,0 +1,374 @@
+import type { Schema } from '@mingle/contracts'
+import { workRules } from './business'
+import {
+  type Access,
+  audit,
+  check,
+  clean,
+  fail,
+  notify,
+  ok,
+  one,
+  page,
+  tag,
+  tenant,
+  type Reply,
+} from './core'
+import { hasHr } from './scope'
+import { requireHr, visibleIds } from './staff-scope'
+
+type Shift = Schema['Shift']
+type CorrectionRequest = Schema['CorrectionRequest']
+type ShiftRow = Omit<Shift, 'etag' | 'startedAt' | 'endedAt' | 'effectiveStartedAt' | 'effectiveEndedAt'> & {
+  startedAt: Date
+  endedAt: Date | null
+  effectiveStartedAt: Date
+  effectiveEndedAt: Date | null
+}
+
+const shiftColumns = `id, member_id AS "memberId", version, mode, location,
+  work_policy_version AS "workPolicyVersion", started_at AS "startedAt", ended_at AS "endedAt",
+  effective_start AS "effectiveStartedAt", effective_end AS "effectiveEndedAt", correction_id AS "correctionId"`
+
+function asShift(row: ShiftRow): Shift {
+  return {
+    id: row.id,
+    memberId: row.memberId,
+    version: row.version,
+    etag: tag(row.version),
+    mode: row.mode,
+    location: row.location,
+    workPolicyVersion: row.workPolicyVersion,
+    startedAt: row.startedAt.toISOString(),
+    endedAt: row.endedAt?.toISOString() ?? null,
+    ...(row.correctionId
+      ? {
+          correctionId: row.correctionId,
+          effectiveStartedAt: row.effectiveStartedAt.toISOString(),
+          effectiveEndedAt: row.effectiveEndedAt?.toISOString(),
+        }
+      : {}),
+  }
+}
+
+export async function shiftList(
+  ctx: Access,
+  memberId?: string,
+  id?: string,
+  range?: { from: string; to: string },
+) {
+  const { rows } = await ctx.db.query<ShiftRow>(
+    `SELECT ${shiftColumns} FROM staff_shifts
+    WHERE tenant_id=$1 AND ($2::text IS NULL OR member_id=$2) AND ($3::text IS NULL OR id=$3)
+      AND ($4::date IS NULL OR (work_date >= $4 AND work_date < $5))
+    ORDER BY effective_start DESC,id`,
+    [ctx.tenant, memberId, id, range?.from, range?.to],
+  )
+  return rows.map(asShift)
+}
+
+async function current(ctx: Access): Promise<Schema['CurrentShift']> {
+  const { rows } = await ctx.db.query<ShiftRow>(
+    `SELECT ${shiftColumns} FROM staff_shifts
+    WHERE tenant_id=$1 AND member_id=$2 ORDER BY effective_start DESC,id LIMIT 2`,
+    [ctx.tenant, ctx.member],
+  )
+  const active = rows.find((row) => !row.effectiveEndedAt)
+  const latest = rows.find((row) => row.effectiveEndedAt)
+  return {
+    active: active ? asShift(active) : null,
+    latestCompleted: latest ? asShift(latest) : null,
+    serverTime: new Date().toISOString(),
+  }
+}
+
+async function byId(ctx: Access, id: string, member = ctx.member) {
+  return (await shiftList(ctx, member, id))[0] ?? fail(404, 'NOT_FOUND')
+}
+
+// Caller holds the transaction's tenant write lock. Intervals are [start, end).
+async function checkInterval(
+  ctx: Access,
+  memberId: string,
+  start: string,
+  end: string | null,
+  except?: string,
+) {
+  if (end !== null && (Date.parse(start) >= Date.parse(end) || Date.parse(end) > Date.now()))
+    fail(422, 'INVALID_SHIFT')
+  const result = await ctx.db.query(
+    `SELECT 1 FROM staff_shifts
+    WHERE tenant_id=$1 AND member_id=$2 AND id IS DISTINCT FROM $3::text
+      AND tstzrange(effective_start,effective_end,'[)') && tstzrange($4::timestamptz,$5::timestamptz,'[)')
+    LIMIT 1`,
+    [ctx.tenant, memberId, except, start, end],
+  )
+  if (result.rowCount) fail(409, 'SHIFT_OVERLAP')
+}
+
+async function clockIn(ctx: Access) {
+  const { mode, location, workPolicyVersion } = ctx.body as Schema['ClockIn']
+  const { timeZone } = await tenant(ctx)
+  const now = new Date()
+  const local = new Intl.DateTimeFormat('sv-SE', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now)
+  const [date, time] = local.split(' ')
+  const policy = await workRules(ctx, ctx.member, date)
+  if (!policy || policy.version !== workPolicyVersion) fail(409, 'POLICY_CHANGED')
+  const { rules } = policy
+  const schedule = rules.schedules.find((s) => s.mode === mode)
+  if (!schedule || !rules.enabledModes.includes(mode) || !rules.enabledLocations.includes(location))
+    fail(422, 'INVALID_SHIFT')
+  if (
+    mode === 'flexible' &&
+    (!schedule.flexStartFrom ||
+      !schedule.flexStartTo ||
+      time < schedule.flexStartFrom ||
+      time > schedule.flexStartTo)
+  )
+    fail(422, 'FLEX_WINDOW')
+  await checkInterval(ctx, ctx.member, now.toISOString(), null)
+  const { id } = await one<{ id: string }>(
+    ctx.db,
+    `INSERT INTO staff_shifts
+    (tenant_id,member_id,mode,location,work_policy_version,policy,time_zone,work_date,started_at,effective_start)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id`,
+    [ctx.tenant, ctx.member, mode, location, policy.version, policy, timeZone, date, now],
+  )
+  await audit(ctx, ctx.op, 'shifts', id)
+  return ok(await byId(ctx, id), 201)
+}
+
+async function clockOut(ctx: Access) {
+  const row = await byId(ctx, ctx.params.id)
+  check(ctx, row.version)
+  if (row.endedAt || row.effectiveEndedAt) fail(409, 'SHIFT_CLOSED')
+  const now = new Date().toISOString()
+  await checkInterval(ctx, ctx.member, row.effectiveStartedAt ?? row.startedAt, now, row.id)
+  await ctx.db.query(
+    `UPDATE staff_shifts SET ended_at=$3,effective_end=$3,version=version+1
+    WHERE tenant_id=$1 AND id=$2`,
+    [ctx.tenant, row.id, now],
+  )
+  await audit(ctx, ctx.op, 'shifts', row.id)
+  return ok(await byId(ctx, row.id))
+}
+
+type RequestRow = Omit<
+  CorrectionRequest,
+  'etag' | 'originalStart' | 'originalEnd' | 'requestedStart' | 'requestedEnd' | 'requestedAt' | 'decidedAt'
+> & {
+  originalStart: Date
+  originalEnd: Date | null
+  requestedStart: Date
+  requestedEnd: Date
+  requestedAt: Date
+  decidedAt: Date | null
+}
+export async function requests(
+  ctx: Access,
+  memberId?: string,
+  id?: string,
+  allowed?: string[] | null,
+  status?: string,
+) {
+  const { rows } = await ctx.db.query<RequestRow>(
+    `SELECT id,member_id AS "memberId",version,shift_id AS "shiftId",
+    shift_version AS "shiftVersion",original_start AS "originalStart",original_end AS "originalEnd",
+    requested_start AS "requestedStart",requested_end AS "requestedEnd",reason,requested_at AS "requestedAt",status,
+    decided_at AS "decidedAt",decided_by AS "decidedBy",decision_reason AS "decisionReason"
+    FROM staff_requests WHERE tenant_id=$1 AND ($2::text IS NULL OR member_id=$2)
+    AND ($3::text IS NULL OR id=$3) AND ($4::text[] IS NULL OR member_id=ANY($4))
+    AND ($5::text IS NULL OR status=$5) ORDER BY requested_at DESC,id`,
+    [ctx.tenant, memberId, id, allowed, status],
+  )
+  return rows.map(
+    (row): CorrectionRequest => ({
+      ...row,
+      etag: tag(row.version),
+      originalStart: row.originalStart.toISOString(),
+      originalEnd: row.originalEnd?.toISOString() ?? null,
+      requestedStart: row.requestedStart.toISOString(),
+      requestedEnd: row.requestedEnd.toISOString(),
+      requestedAt: row.requestedAt.toISOString(),
+      decidedAt: row.decidedAt?.toISOString(),
+      decidedBy: row.decidedBy ?? undefined,
+      decisionReason: row.decisionReason ?? undefined,
+    }),
+  )
+}
+
+export async function corrections(ctx: Access, memberId?: string, id?: string) {
+  const { rows } = await ctx.db.query<Schema['Correction']>(
+    `SELECT c.id, c.shift_id AS "shiftId",c.actor_id AS "actorId",
+    c.reason,c.started_at AS "startedAt",c.ended_at AS "endedAt",c.request_id AS "requestId",
+    c.previous_start AS "previousStart",c.previous_end AS "previousEnd",c.decided_at AS "decidedAt"
+    FROM staff_corrections c JOIN staff_shifts s ON (s.tenant_id,s.id)=(c.tenant_id,c.shift_id)
+    WHERE c.tenant_id=$1 AND ($2::text IS NULL OR s.member_id=$2)
+    AND ($3::text IS NULL OR c.id=$3) ORDER BY c.decided_at DESC,c.id`,
+    [ctx.tenant, memberId, id],
+  )
+  return rows
+}
+
+export async function canSeeCorrection(ctx: Access, targetId: string) {
+  const {
+    rows: [row],
+  } = await ctx.db.query<{ member_id: string }>(
+    'SELECT member_id FROM staff_requests WHERE tenant_id=$1 AND id=$2',
+    [ctx.tenant, targetId],
+  )
+  return !!row && (row.member_id === ctx.member || (await hasHr(ctx, row.member_id)))
+}
+
+async function requestCorrection(ctx: Access) {
+  const input = ctx.body as Schema['RequestCorrection']
+  const shift = await byId(ctx, ctx.params.id)
+  check(ctx, shift.version)
+  const start = shift.effectiveStartedAt ?? shift.startedAt
+  const end = shift.effectiveEndedAt ?? shift.endedAt
+  if (!Number.isFinite(Date.parse(input.requestedStart)) || !Number.isFinite(Date.parse(input.requestedEnd)))
+    fail(422, 'INVALID_SHIFT')
+  const requestedStart = new Date(input.requestedStart).toISOString()
+  const requestedEnd = new Date(input.requestedEnd).toISOString()
+  if (start === requestedStart && end === requestedEnd) fail(422, 'NO_CHANGES')
+  await checkInterval(ctx, ctx.member, requestedStart, requestedEnd, shift.id)
+  const { id } = await one<{ id: string }>(
+    ctx.db,
+    `INSERT INTO staff_requests(tenant_id,member_id,shift_id,
+    shift_version,original_start,original_end,requested_start,requested_end,reason)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+    [
+      ctx.tenant,
+      ctx.member,
+      shift.id,
+      shift.version,
+      start,
+      end,
+      requestedStart,
+      requestedEnd,
+      clean(input.reason, 1000),
+    ],
+  )
+  const recipients = await ctx.db.query<{ id: string }>(
+    `SELECT id FROM members WHERE tenant_id=$1 AND id<>$2 AND status='active'
+    AND ((roles->>'hrAll')::boolean OR (roles->'hrTeamIds') ?| ARRAY(
+      SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=$2))`,
+    [ctx.tenant, ctx.member],
+  )
+  await notify(
+    ctx,
+    'correction',
+    id,
+    recipients.rows.map((r) => r.id),
+  )
+  await audit(ctx, ctx.op, 'correctionRequests', id)
+  return ok((await requests(ctx, ctx.member, id))[0], 201)
+}
+
+async function decision(ctx: Access) {
+  const row = (await requests(ctx, undefined, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND')
+  await requireHr(ctx, row.memberId)
+  if (ctx.member === row.memberId) fail(403, 'FORBIDDEN')
+  check(ctx, row.version)
+  if (row.status !== 'pending') fail(409, 'CONFLICT')
+  const input = ctx.body as Schema['ReviewCorrection']
+  const approve = input.decision === 'approve'
+  const note = input.reason !== undefined ? clean(input.reason, 1000) : null
+  if (!approve && !note) fail(422, 'INVALID_INPUT')
+  const shift = await byId(ctx, row.shiftId, row.memberId)
+  // A stale request may still be rejected with an explanation. Only an
+  // approval attempts to apply the requested times to the captured version.
+  if (approve) {
+    if (shift.version !== row.shiftVersion) fail(409, 'SHIFT_CHANGED')
+    await checkInterval(ctx, row.memberId, row.requestedStart, row.requestedEnd, shift.id)
+  }
+  const now = new Date()
+  await ctx.db.query(
+    `UPDATE staff_requests SET status=$3,version=version+1,decided_at=$4,
+    decided_by=$5,decision_reason=$6 WHERE tenant_id=$1 AND id=$2`,
+    [ctx.tenant, row.id, approve ? 'approved' : 'rejected', now, ctx.member, note],
+  )
+  if (approve) {
+    const { id } = await one<{ id: string }>(
+      ctx.db,
+      `INSERT INTO staff_corrections(tenant_id,shift_id,request_id,actor_id,
+      reason,previous_start,previous_end,started_at,ended_at,decided_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      [
+        ctx.tenant,
+        shift.id,
+        row.id,
+        ctx.member,
+        note ?? row.reason,
+        row.originalStart,
+        row.originalEnd,
+        row.requestedStart,
+        row.requestedEnd,
+        now,
+      ],
+    )
+    await ctx.db.query(
+      `UPDATE staff_shifts SET effective_start=$3,effective_end=$4,correction_id=$5,version=version+1
+      WHERE tenant_id=$1 AND id=$2`,
+      [ctx.tenant, row.shiftId, row.requestedStart, row.requestedEnd, id],
+    )
+    await audit(ctx, ctx.op, 'corrections', id)
+  }
+  await notify(ctx, 'correction', row.id, [row.memberId])
+  await audit(ctx, ctx.op, 'correctionRequests', row.id)
+  return ok((await requests(ctx, row.memberId, row.id))[0])
+}
+
+export async function hours(ctx: Access): Promise<Reply> {
+  switch (ctx.op) {
+    case 'listShifts': {
+      const { from, to } = ctx.query
+      if (from >= to) fail(422, 'INVALID_INPUT')
+      return ok(page(ctx, await shiftList(ctx, ctx.member, undefined, { from, to })))
+    }
+    case 'getShift':
+      return ok(await byId(ctx, ctx.params.id))
+    case 'getCurrentShift':
+      return ok(await current(ctx))
+    case 'clockIn':
+      return clockIn(ctx)
+    case 'clockOut':
+      return clockOut(ctx)
+    case 'requestCorrection':
+      return requestCorrection(ctx)
+    case 'decideCorrection':
+      return decision(ctx)
+    case 'listMyCorrections':
+      return ok(page(ctx, await requests(ctx, ctx.member)))
+    case 'listCorrections': {
+      const list = await requests(ctx, undefined, undefined, await visibleIds(ctx), ctx.query.status)
+      await audit(ctx, ctx.op, 'correctionRequests')
+      return ok(page(ctx, list))
+    }
+    default:
+      return fail(404, 'NOT_FOUND')
+  }
+}
+
+export async function replayHours(ctx: Access, id: string): Promise<Reply> {
+  if (ctx.op === 'clockIn' || ctx.op === 'clockOut')
+    return ok(await byId(ctx, id), ctx.op === 'clockIn' ? 201 : 200)
+  if (ctx.op === 'requestCorrection' || ctx.op === 'decideCorrection') {
+    const decision = ctx.op === 'decideCorrection'
+    const row = (await requests(ctx, decision ? undefined : ctx.member, id))[0] ?? fail(404, 'NOT_FOUND')
+    if (decision) {
+      await requireHr(ctx, row.memberId)
+      if (row.memberId === ctx.member) fail(403, 'FORBIDDEN')
+    }
+    return ok(row, decision ? 200 : 201)
+  }
+  return fail(404, 'NOT_FOUND')
+}

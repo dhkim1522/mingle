@@ -24,6 +24,8 @@ const hints: Record<string, string> = {
   SCOPE_EXPIRED: '열람 시간이 끝났어요. 회사를 다시 선택해 주세요.',
   MEMBERSHIP_CHANGED: '다른 탭에서 회사를 바꿨거나 권한이 변경됐어요. 다시 선택해 주세요.',
   DUPLICATE_INVITE: '이미 초대했거나 가입한 이메일이에요.',
+  PILOT_ADDRESS: '시범판에서는 .test로 끝나는 가상 주소를 입력해 주세요.',
+  413: '5MB 이하의 파일을 선택해 주세요.',
   401: '세션이 만료됐어요. 다시 로그인해 주세요.',
   403: '이 작업에 필요한 권한이 없어요.',
   404: '항목을 찾을 수 없거나 열람할 수 없어요.',
@@ -55,7 +57,7 @@ export function createClient(
     if (membership) headers.set('X-Membership-Id', membership)
     if (scope) headers.set('X-Tenant-Session', scope)
     if (etag) headers.set('If-Match', etag)
-    if (body !== undefined) headers.set('Content-Type', 'application/json')
+    if (body !== undefined && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
     if (method !== 'GET') {
       pending ??= request<Schema['CsrfToken']>(`/auth/csrf?surface=${surface}`)
         .then((result) => result.token)
@@ -68,7 +70,7 @@ export function createClient(
     const res = await fetch(`/v1${path}`, {
       method,
       headers,
-      body: JSON.stringify(body),
+      body: body instanceof FormData ? body : JSON.stringify(body),
       signal,
       mode: 'same-origin',
       cache: 'no-store',
@@ -83,7 +85,12 @@ export function createClient(
         onExpired?.()
       throw new ApiError(res.status, err.code ?? 'SERVER_ERROR')
     }
-    const result = res.status === 204 ? undefined : await res.json()
+    const result =
+      res.status === 204
+        ? undefined
+        : res.headers.get('content-type')?.startsWith('application/octet-stream')
+          ? await res.blob()
+          : await res.json()
     signal.throwIfAborted()
     return result as T
   }

@@ -1,7 +1,28 @@
+import { staff, staffRows } from './staff'
+import { business, businessRows } from './business'
+import { attachmentRows } from './files'
+import { noticeRows } from './notices'
+import { directory } from './directory'
+import { updateTask } from './work-team'
+import { updateEvent } from './work-calendar'
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import { logout, verify } from './auth'
-import { type Access, audit, bind, check, clean, empty, fail, ok, one, page, tag, tenant } from './core'
+import {
+  type Access,
+  type Reply,
+  audit,
+  bind,
+  check,
+  clean,
+  empty,
+  fail,
+  ok,
+  one,
+  page,
+  tag,
+  tenant,
+} from './core'
 import { members, profile, settings, teams, zone } from './directory'
 import { invitations, issue } from './invite'
 import { ownerRows } from './work'
@@ -54,7 +75,7 @@ async function activity(ctx: Access) {
     ),
   )
 }
-async function records(ctx: Access) {
+async function records(ctx: Access): Promise<Array<{ id: string; etag: string; value: unknown }>> {
   const { collection, id } = ctx.params
   const org = await tenant(ctx)
   if (org.state !== 'active') fail(403, 'FORBIDDEN')
@@ -72,6 +93,25 @@ async function records(ctx: Access) {
       return (await invitations(ctx, id)).map((value) => ({ id: value.id, etag: value.etag, value }))
     case 'settings':
       return [{ id: org.id, etag: org.etag, value: await settings(ctx) }]
+    case 'attachments':
+      return attachmentRows(ctx, id)
+    case 'notifications':
+      return noticeRows(ctx, id)
+    case 'shifts':
+    case 'corrections':
+    case 'correctionRequests':
+    case 'records':
+    case 'history':
+    case 'contracts':
+      return staffRows(ctx, collection, id)
+    case 'approvals':
+    case 'delegations':
+    case 'leaves':
+    case 'leaveEntries':
+    case 'workPolicies':
+    case 'leavePolicies':
+    case 'approvalPolicies':
+      return businessRows(ctx, collection, id)
     case 'audit': {
       const { rows } = await ctx.db.query(
         `SELECT id,tenant_id AS "tenantId",actor_type AS "actorType",actor_id AS "actorId",scope_id AS "scopeId",
@@ -166,6 +206,50 @@ export async function platform(ctx: Access) {
       const invite = await issue(ctx)
       await audit(ctx, 'modified', 'invitations', invite.id, 'allowed', reason)
       return ok(invite, 201)
+    }
+    case 'modifyTenantData': {
+      const edit = ctx.body as Schema['OwnerChange']
+      if (edit.collection !== params.collection || !ctx.scope) fail(422, 'INVALID_INPUT')
+      const reason = clean(edit.reason, 500)
+      const old = (await records(ctx)).find((r) => r.id === params.id) ?? fail(404, 'NOT_FOUND')
+      if (old.etag !== ctx.match) fail(412, 'VERSION_CONFLICT')
+      const patch = { ...ctx, body: edit.changes }
+      let result: Reply | undefined
+      switch (edit.collection) {
+        case 'records':
+        case 'contracts':
+          result = await staff(ctx)
+          break
+        case 'workPolicies':
+        case 'leavePolicies':
+        case 'approvalPolicies':
+          result = await business(ctx)
+          break
+        case 'tasks':
+          await updateTask(patch)
+          break
+        case 'events':
+          await updateEvent(patch)
+          break
+        case 'teams':
+        case 'members':
+        case 'settings':
+          await directory({
+            ...patch,
+            op:
+              edit.collection === 'teams'
+                ? 'editTeam'
+                : edit.collection === 'members'
+                  ? 'updateAdminMember'
+                  : 'applySettings',
+          })
+          break
+        default:
+          fail(422, 'INVALID_INPUT')
+      }
+      const changed = (await records(ctx)).find((r) => r.id === params.id)
+      await audit(ctx, 'modified', params.collection, params.id, 'allowed', reason)
+      return result ?? ok({ ...changed, collection: params.collection })
     }
     case 'getTenantData':
     case 'listTenantData': {

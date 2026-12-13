@@ -1,4 +1,8 @@
 import type { Request } from 'express'
+import { business, replayBusiness } from './business'
+import { staff, replayStaff } from './staff'
+import { files } from './files'
+import { notices } from './notices'
 import { identity } from './auth'
 import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { directory, members, settings, teams } from './directory'
@@ -6,7 +10,20 @@ import { invitations } from './invite'
 import { platform } from './platform'
 import { replayWork, work } from './work'
 
+function service(path: string) {
+  if (
+    /^\/v1\/(admin\/policies|me\/(policies|leave|delegations)|approvals|hr\/records\/[^/]+\/leave-)/.test(
+      path,
+    )
+  )
+    return business
+  if (/^\/v1\/(hr\/|me\/shift)/.test(path)) return staff
+}
 async function dispatch(ctx: Access, path: string): Promise<Reply> {
+  const handler = service(path)
+  if (handler) return handler(ctx)
+  if (path.startsWith('/v1/notifications')) return notices(ctx)
+  if (path.startsWith('/v1/attachments') || ctx.op === 'downloadAsOwner') return files(ctx)
   if (ctx.op === 'loginOwner' || /^\/v1\/(auth|invitations|me$|realtime)\b/.test(path)) return identity(ctx)
   if (path.startsWith('/v1/platform/')) return platform(ctx)
   if (/^\/v1\/(admin|members)\b/.test(path) || path === '/v1/teams') return directory(ctx)
@@ -14,6 +31,12 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
 }
 async function replay(ctx: Access, id: string, status: number) {
   switch (ctx.op) {
+    case 'upload':
+      return ok((await files({ ...ctx, op: 'getFileStatus', params: { id } })).body, 201)
+    case 'readNotification':
+      return notices(ctx)
+    case 'modifyTenantData':
+      return platform({ ...ctx, op: 'getTenantData', params: { ...ctx.params, id } })
     case 'issueSocketTicket':
     case 'selectTenant':
       return fail(409, 'ALREADY_USED')
@@ -44,7 +67,8 @@ async function replay(ctx: Access, id: string, status: number) {
   }
 }
 export async function run(ctx: Access, req: Request) {
-  if (req.method === 'GET' || ctx.op === 'previewInvitation') return dispatch(ctx, req.path)
+  if (req.method === 'GET' || ['previewInvitation', 'previewLeave', 'previewApprovalRoute'].includes(ctx.op))
+    return dispatch(ctx, req.path)
   const actor = ctx.member || ctx.auth.account_id || ctx.sid
   const digest = seal(
     'command',
@@ -55,7 +79,11 @@ export async function run(ctx: Access, req: Request) {
     req.path,
     req.get('Idempotency-Key'),
   )
-  const fingerprint = seal('input', ctx.match, ctx.body)
+  const fingerprint = seal(
+    'input',
+    ctx.match,
+    ctx.op === 'upload' ? { ...(ctx.body as object), file: undefined } : ctx.body,
+  )
   const { db } = ctx
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [digest])
   const {
@@ -63,16 +91,21 @@ export async function run(ctx: Access, req: Request) {
   } = await db.query('SELECT * FROM commands WHERE digest=$1', [digest])
   if (previous) {
     if (previous.fingerprint !== fingerprint) fail(409, 'KEY_CONFLICT')
+    const handler = service(req.path)
+    if (handler === staff) return replayStaff(ctx, previous.result_id)
+    if (handler === business) return replayBusiness(ctx, previous.result_id)
     return replay(ctx, previous.result_id, previous.status)
   }
   const result = await dispatch(ctx, req.path)
-  const value = result.body as { id?: string; membershipId?: string } | undefined
+  const value = result.body as
+    | { id?: string; membershipId?: string; versionId?: string; releaseId?: string }
+    | undefined
   if (ctx.cookie === undefined)
     await db.query('INSERT INTO commands(digest,fingerprint,status,result_id) VALUES($1,$2,$3,$4)', [
       digest,
       fingerprint,
       result.status,
-      value?.id ?? value?.membershipId ?? ctx.params.id,
+      value?.versionId ?? value?.releaseId ?? value?.id ?? value?.membershipId ?? ctx.params.id,
     ])
   return result
 }

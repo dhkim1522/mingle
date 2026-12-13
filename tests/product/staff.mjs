@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { api } from './access.mjs'
+
+const match = (item) => ({ 'If-Match': item.etag })
+const idempotent = () => ({ 'Idempotency-Key': randomUUID() })
+
+async function submitCorrection(user) {
+  const { work } = await user.get('/me/policies')
+  const clock = { mode: 'fixed', location: 'office', workPolicyVersion: work.version }
+  const firstKey = idempotent()
+  const now = await user.get('/me/shifts/current')
+  if (now.active) await user.post('/me/shifts/' + now.active.id + '/end', undefined, 200, match(now.active))
+  await user.post('/me/shifts', { ...clock, workPolicyVersion: work.version + 1 }, 409)
+  const [shift, duplicate] = await Promise.all([
+    user.post('/me/shifts', clock, 201, firstKey),
+    user.post('/me/shifts', clock, 201, firstKey),
+  ])
+  assert.equal(duplicate.id, shift.id)
+  await user.post('/me/shifts', clock, 409)
+  const url = '/me/shifts/' + shift.id
+  assert.equal((await user.get('/me/shifts/current')).active.id, shift.id)
+  const key = { ...match(shift), ...idempotent() }
+  const finished = await user.post(url + '/end', undefined, 200, key)
+  assert.equal((await user.post(url + '/end', undefined, 200, key)).endedAt, finished.endedAt)
+  assert.equal((await user.get('/me/shifts/current')).active, null)
+  assert.equal((await user.get('/me/shifts/current')).latestCompleted.id, shift.id)
+  const body = {
+    requestedStart: new Date(Date.parse(finished.startedAt) + 1).toISOString(),
+    requestedEnd: finished.endedAt,
+    reason: '단말기 기록 확인',
+  }
+  const target = url + '/correction-requests'
+  await user.post(target, body, 412, match(shift))
+  await user.post(target, { ...body, requestedStart: body.requestedEnd }, 422, match(finished))
+  const request = await user.post(target, body, 201, match(finished))
+  await user.post(target, body, 409, match(finished))
+  assert.equal(request.status, 'pending')
+  assert.equal((await user.get(url)).startedAt, finished.startedAt)
+  return { url, request, finished, decision: '/hr/shift-corrections/' + request.id + '/decisions' }
+}
+
+async function upload(hr, version) {
+  const form = new FormData()
+  form.set('parentType', 'contractVersion')
+  form.set('parentId', version.versionId)
+  form.set('file', new Blob(['가상 계약 문서 ' + version.version], { type: 'text/plain' }), 'example.txt')
+  let attachment = await hr.post('/attachments', form)
+  for (let i = 0; attachment.state === 'quarantined' && i < 20; i++) {
+    await delay(100)
+    attachment = await hr.get('/attachments/' + attachment.id)
+  }
+  assert.equal(attachment.state, 'clean')
+  return attachment.id
+}
+
+export async function staffTest(origin, keys) {
+  const hr = api(origin),
+    employee = api(origin)
+  await hr.login('min', keys.min, 'sand')
+  await employee.login('yun', keys.yun, 'sand')
+  const people = (await hr.get('/admin/members')).items
+  const sol = people.find((m) => m.email === 'sol@mingle.test')
+  const yun = people.find((m) => m.email === 'yun@mingle.test')
+  const setRole = '/admin/members/' + sol.id
+  const initial = await hr.patch(
+    setRole,
+    { roles: { ...sol.roles, hrAll: false, hrTeamIds: ['design'] } },
+    sol.etag,
+  )
+  try {
+    const restricted = api(origin)
+    await restricted.login('sol', keys.sol, 'sand')
+    const { url, request, finished, decision } = await submitCorrection(employee)
+    await hr.get(url, 404)
+    await employee.get('/hr/shift-corrections', 403)
+    assert.ok(!(await restricted.get('/hr/shift-corrections')).items.some((item) => item.id === request.id))
+    await restricted.post(decision, { decision: 'approve' }, 403, match(request))
+    const result = await hr.post(decision, { decision: 'approve' }, 200, match(request))
+    assert.equal(result.status, 'approved')
+    await hr.post(decision, { decision: 'approve' }, 412, match(request))
+    const updated = await employee.get(url)
+    assert.equal(updated.startedAt, finished.startedAt)
+    assert.equal(updated.endedAt, finished.endedAt)
+    assert.equal(updated.effectiveStartedAt, request.requestedStart)
+    assert.equal(updated.version, finished.version + 1)
+    assert.ok(
+      (await employee.get('/me/shift-corrections')).items.some(
+        (item) => item.id === request.id && item.status === 'approved',
+      ),
+    )
+    const work = (await employee.get('/me/policies')).work
+    const open = await employee.post('/me/shifts', {
+      mode: 'fixed',
+      location: 'office',
+      workPolicyVersion: work.version,
+    })
+    const current = await employee.get('/me/shifts/current')
+    const pathOpen = '/me/shifts/' + open.id
+    const stale = await employee.post(
+      pathOpen + '/correction-requests',
+      {
+        requestedStart: open.startedAt,
+        requestedEnd: current.serverTime,
+        reason: '퇴근 입력 누락',
+      },
+      201,
+      match(open),
+    )
+    const ended = await employee.post(pathOpen + '/end', undefined, 200, match(open))
+    const stalePath = '/hr/shift-corrections/' + stale.id + '/decisions'
+    await hr.post(stalePath, { decision: 'approve' }, 409, match(stale))
+    await hr.post(stalePath, { decision: 'reject', reason: '신청 이후 퇴근 기록 확인' }, 200, match(stale))
+    assert.equal((await employee.get(pathOpen)).endedAt, ended.endedAt)
+    await employee.post(
+      pathOpen + '/correction-requests',
+      {
+        requestedStart: finished.startedAt,
+        requestedEnd: ended.endedAt,
+        reason: '다른 근무와 겹치는 요청',
+      },
+      409,
+      match(ended),
+    )
+    const my = await submitCorrection(hr)
+    await hr.post(my.decision, { decision: 'approve' }, 403, match(my.request))
+    const rejected = await restricted.post(
+      my.decision,
+      { decision: 'reject', reason: '원본 일치' },
+      200,
+      match(my.request),
+    )
+    assert.equal(rejected.status, 'rejected')
+    assert.equal((await hr.get(my.url)).version, my.finished.version)
+
+    const records = '/hr/records'
+    const suffix = randomUUID().slice(0, 8)
+    const member = records + '/' + yun.id
+    const body = {
+      memberId: yun.id,
+      employeeNumber: 'T-' + suffix,
+      department: '제품',
+      position: '담당',
+      joinedOn: '2023-03-06',
+      endedOn: null,
+      reason: '신규 인사 등록',
+    }
+    await employee.get(records, 403)
+    const created =
+      (await hr.get(records)).items.find((item) => item.memberId === yun.id) ?? (await hr.post(records, body))
+    await hr.post(records, body, 409)
+    await restricted.get(member, 403)
+    assert.ok(!(await restricted.get(records)).items.some((item) => item.memberId === yun.id))
+    const edit = { position: '검토 ' + suffix, effectiveFrom: '2024-01-01', reason: '업무 변경' }
+    const changed = await hr.patch(member, edit, created.etag)
+    assert.equal(changed.position, edit.position)
+    await hr.patch(member, edit, created.etag, 412)
+    const log = (await hr.get(member + '/history')).items[0]
+    assert.equal(log.changes.find((c) => c.field === 'position').before, created.position)
+    assert.equal(log.effectiveFrom, edit.effectiveFrom)
+    const input = { title: '계약 ' + suffix, validFrom: '2023-03-06', validTo: null, reason: '계약 등록' }
+    const key = idempotent()
+    const pending = await hr.post(member + '/contracts', input, 201, key)
+    const path = '/hr/contracts/' + pending.id + '/versions'
+    assert.equal(pending.status, 'pendingFile')
+    await hr.post(path, input, 409, match(pending))
+    await restricted.get(path, 403)
+    const file = await upload(hr, pending)
+    const active = (await hr.get(path)).items[0]
+    assert.equal(active.status, 'active')
+    assert.equal(active.attachmentId, file)
+    assert.notEqual(active.etag, pending.etag)
+    await hr.post(path, input, 412, match(pending))
+    const next = await hr.post(path, { ...input, reason: '개정 문서 등록' }, 201, match(active))
+    assert.equal(next.version, 2)
+    assert.equal(next.status, 'pendingFile')
+    assert.equal((await hr.get(path)).items[1].status, 'active')
+    await restricted.get('/attachments/' + file, 403)
+    const invalid = new FormData()
+    invalid.set('parentType', 'contractVersion')
+    invalid.set('parentId', next.versionId)
+    invalid.set('file', new Blob(['파일 형식 오류'], { type: 'text/plain' }), 'invalid.csv')
+    const blocked = await hr.post('/attachments', invalid)
+    assert.equal(blocked.state, 'rejected')
+    await hr.get('/attachments/' + blocked.id + '/content', 409)
+    assert.deepEqual(
+      (await hr.get(path)).items.map((item) => item.status),
+      ['pendingFile', 'active'],
+    )
+    const second = await upload(hr, next)
+    const history = (await hr.get(path)).items
+    assert.equal(history[0].attachmentId, second)
+    assert.equal(history[1].attachmentId, file)
+    assert.equal(history[1].status, 'superseded')
+    assert.equal((await hr.post(member + '/contracts', input, 201, key)).versionId, pending.versionId)
+  } finally {
+    await hr.patch(setRole, { roles: sol.roles }, initial.etag)
+  }
+}

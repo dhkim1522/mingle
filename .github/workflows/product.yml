@@ -3,6 +3,9 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'infra/pilot.mjs'
       - 'apps/server/**'
       - 'apps/web/**'
       - 'packages/**'
@@ -45,3 +48,14 @@ jobs:
           pnpm run lint
       - name: Run the application against disposable PostgreSQL and Mailpit
         run: pnpm run test:app
+      - name: Verify pilot image
+        run: |
+          docker build -t mingle-web:pilot .
+          docker run --rm --network none mingle-web:pilot sh -ec '
+            test "$(id -u)" != 0
+            test -f apps/web/dist-product/product.html
+            test -f apps/server/dist/main.js
+            test ! -e apps/server/.local
+            test ! -e apps/server/dist/local.js
+            test ! -e apps/server/sample.sql
+          '

@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
-import { type Context, emit, fail, tag } from './core'
+import { type Access, type Context, emit, fail, tag, notify } from './core'
 
 type RoomRow = Schema['Room'] & { version: number }
 type MessageRow = {
@@ -9,6 +9,7 @@ type MessageRow = {
   seq: number
   sender_id: string
   body: string | null
+  file_ids?: string[]
   created_at: Date
 }
 
@@ -20,6 +21,7 @@ export function messageValue(row: MessageRow): Schema['Message'] {
     seq: row.seq,
     senderId: row.sender_id,
     body: row.body,
+    ...(row.file_ids?.length ? { attachmentIds: row.file_ids } : {}),
     createdAt: row.created_at.toISOString(),
     deleted: false,
   }
@@ -134,7 +136,7 @@ export async function listMessages(ctx: Context) {
   const after = Number(ctx.query.afterSeq ?? 0)
   if (!Number.isSafeInteger(after) || after < 0) fail(422, 'INVALID_INPUT')
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at FROM messages
+    `SELECT id,room_id,seq,sender_id,body,created_at,file_ids FROM messages
       WHERE tenant_id=$1 AND room_id=$2 AND seq>=$3 AND seq>$4::bigint ORDER BY seq`,
     [ctx.tenant, ctx.params.id, first_seq, after],
   )
@@ -149,28 +151,51 @@ export async function sendMessage(ctx: Context) {
     params: { id: roomId },
   } = ctx
   const { clientMessageId, body, attachmentIds } = ctx.body as Schema['Send']
-  if (!body.trim() || attachmentIds?.length) fail(422, 'INVALID_INPUT')
+  if (!body.trim() || (attachmentIds?.length ?? 0) > 5) fail(422, 'INVALID_INPUT')
   const access = await roomAccess(ctx, true)
   const existing = await db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at FROM messages
+    `SELECT id,room_id,seq,sender_id,body,created_at,file_ids FROM messages
       WHERE tenant_id=$1 AND room_id=$2 AND sender_id=$3 AND client_message_id=$4`,
     [tenant, roomId, member, clientMessageId],
   )
   const previous = existing.rows[0]
   if (previous) {
-    if (previous.seq < access.first_seq || (previous.body !== null && previous.body !== body))
+    if (
+      previous.seq < access.first_seq ||
+      (previous.body !== null &&
+        (previous.body !== body || (previous.file_ids ?? []).join() !== (attachmentIds ?? []).join()))
+    )
       fail(409, 'CONFLICT')
     return messageValue(previous)
   }
+  const ids = attachmentIds ?? []
   const next = access.last_seq + 1
   const { rows } = await db.query<MessageRow>(
-    `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body)
-     VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,room_id,seq,sender_id,body,created_at`,
-    [tenant, roomId, next, member, clientMessageId, body],
+    `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,file_ids)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id,room_id,seq,sender_id,body,created_at,file_ids`,
+    [tenant, roomId, next, member, clientMessageId, body, ids],
   )
   await db.query(
     'UPDATE rooms SET last_seq=$3,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
     [tenant, roomId, next],
+  )
+  if (ids.length) {
+    const result = await db.query(
+      `UPDATE attachments SET draft_key=NULL,room_id=NULL,message_id=$6 WHERE tenant_id=$1
+    AND room_id=$2 AND draft_key=$3 AND uploaded_by=$4 AND id=ANY($5::text[]) AND state='clean' AND created_at>now()-interval '1 day'`,
+      [tenant, roomId, clientMessageId, member, ids, rows[0].id],
+    )
+    if (result.rowCount !== ids.length) fail(409, 'FILE_BLOCKED')
+  }
+  const targets = await db.query(
+    'SELECT member_id FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id<>$3',
+    [tenant, roomId, member],
+  )
+  await notify(
+    ctx as Access,
+    'message',
+    rows[0].id,
+    targets.rows.map((r) => r.member_id),
   )
   await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
   return messageValue(rows[0])
@@ -230,7 +255,7 @@ export async function ownerChatRows(ctx: Context, collection: string, id?: strin
   }
   if (collection !== 'messages') fail(404, 'NOT_FOUND')
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at FROM messages
+    `SELECT id,room_id,seq,sender_id,body,created_at,file_ids FROM messages
       WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) AND ($3::text IS NULL OR room_id=$3)
         AND ($4::text IS NULL OR sender_id=$4) ORDER BY created_at DESC, id`,
     [ctx.tenant, id, ctx.query.roomId, ctx.query.memberId],
@@ -244,7 +269,7 @@ export async function replayChat(ctx: Context, id: string) {
   const access = await roomAccess(ctx, false)
   if (ctx.op === 'advanceRead') return { seq: access.read_seq }
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at FROM messages
+    `SELECT id,room_id,seq,sender_id,body,created_at,file_ids FROM messages
       WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND sender_id=$5 AND deleted_at IS NULL`,
     [ctx.tenant, ctx.params.id, id, access.first_seq, ctx.member],
   )

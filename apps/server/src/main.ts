@@ -9,12 +9,18 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import { Pool } from 'pg'
 import { authenticate, cookieName, none } from './auth'
 import { run } from './commands'
-import { appSecrets, host, origin, pgConfig, port, root } from './config'
+import { host, origin, runtimeDb, pilot, port, root } from './config'
+import { multipart, expireDrafts } from './files'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, type Login, type Notice } from './core'
 import { connectSockets } from './realtime'
 
-const pool = new Pool({ ...pgConfig, user: 'mingle_runtime', password: appSecrets().password, max: 16 })
+const pool = new Pool({
+  ...runtimeDb(),
+  onConnect: async (db) => {
+    if (pilot) await db.query('SET search_path=mingle_release,pg_temp')
+  },
+})
 pool.on('error', () => console.error('Database connection interrupted'))
 let notify: (events: Notice[]) => void
 function respondError(res: Response, error: unknown) {
@@ -32,7 +38,16 @@ function respondError(res: Response, error: unknown) {
   res.status(issue.status).json({ code: issue.code, requestId: res.locals.requestId })
 }
 async function denied(ctx: Access) {
-  if (ctx.surface !== 'platform' || !ctx.auth?.account_id) return
+  if (!ctx.auth?.account_id) return
+  if (ctx.surface !== 'platform') {
+    if (ctx.member && ctx.tenant && ctx.auth.member_id === ctx.member && ctx.auth.tenant_id === ctx.tenant) {
+      await ctx.db.query('BEGIN')
+      await bind(ctx, ctx.tenant, false)
+      await audit(ctx, ctx.op, 'authorization', ctx.params.id, 'denied')
+      await ctx.db.query('COMMIT')
+    }
+    return
+  }
   const { db, auth } = ctx
   if (ctx.op === 'selectTenant') {
     await db.query(
@@ -77,15 +92,34 @@ class ApiController {
       roles: none,
       requestId: res.locals.requestId,
       events: [],
-      source: req.socket.remoteAddress ?? host,
+      source:
+        (pilot ? req.get('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined) ??
+        req.socket.remoteAddress ??
+        host,
       sid: '',
       auth: undefined as unknown as Login,
     }
     try {
       await db.query('BEGIN')
-      const response = (await authenticate(ctx, req, definition.access)) ?? (await run(ctx, req))
+      const authReply = await authenticate(ctx, req, definition.access)
+      if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
+      const response = authReply ?? (await run(ctx, req))
       definition.assertResult(response)
       await db.query('COMMIT')
+      ctx.onRollback = undefined
+      if (response.download) {
+        res.set({
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition':
+            "attachment; filename*=UTF-8''" +
+            encodeURIComponent(response.download.name).replace(
+              /['()*]/g,
+              (c) => '%' + c.charCodeAt(0).toString(16),
+            ),
+        })
+        res.status(200).send(response.download.bytes)
+        return
+      }
       if (ctx.events.length) notify(ctx.events)
       if (ctx.cookie !== undefined)
         res.cookie(cookieName(ctx.surface), ctx.cookie, {
@@ -100,7 +134,9 @@ class ApiController {
       res.status(response.status).json(response.body)
     } catch (error) {
       await db.query('ROLLBACK')
-      if (error instanceof ApiFailure)
+      if (ctx.onRollback)
+        await ctx.onRollback().catch(() => console.error('Pending object cleanup', ctx.requestId))
+      if (error instanceof ApiFailure && (ctx.surface === 'platform' || error.status === 403))
         try {
           await denied(ctx)
         } catch {
@@ -123,6 +159,16 @@ async function start() {
   const server = app.getHttpAdapter().getInstance()
   server.disable('x-powered-by')
   server.disable('etag')
+  server.get('/health/ready', async (_req: Request, res: Response) => {
+    try {
+      await pool.query('SELECT id FROM tenants LIMIT 1')
+      res
+        .set('Cache-Control', 'no-store')
+        .json({ ready: true, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12) ?? 'local' })
+    } catch {
+      res.status(503).json({ ready: false })
+    }
+  })
   const web = resolve(root, '../web/dist-product')
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.locals.requestId = randomUUID()
@@ -130,12 +176,27 @@ async function start() {
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://${host}:${port}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+      'Content-Security-Policy': `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ${origin.replace(/^http/, 'ws')}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
     })
     if (req.get('Host') !== new URL(origin).host || (req.get('Origin') && req.get('Origin') !== origin))
       return respondError(res, new ApiFailure(403, 'FORBIDDEN'))
     next()
   })
+  let uploading = 0
+  server.post(
+    '/v1/attachments',
+    (req: Request, res: Response, next: NextFunction) => {
+      if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
+        return respondError(res, new ApiFailure(403, 'CSRF'))
+      if (uploading >= 3) return respondError(res, new ApiFailure(503, 'UPLOAD_BUSY'))
+      uploading++
+      res.once('close', () => {
+        uploading--
+      })
+      next()
+    },
+    express.raw({ type: 'multipart/form-data', limit: '5300kb', inflate: false }),
+  )
   app.use(express.json({ limit: '128kb' }))
   app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
     respondError(res, new ApiFailure(error.status === 413 ? 413 : 400, 'BAD_REQUEST'))
@@ -149,10 +210,28 @@ async function start() {
   await app.listen(port, host)
   console.log('Mingle', origin)
   setInterval(async () => {
+    const db = await pool.connect().catch(() => null)
+    if (!db) return
+    try {
+      for (const { id } of (await db.query('SELECT id FROM tenants')).rows) {
+        await db.query('BEGIN')
+        await db.query("SELECT set_config('mingle.tenant',$1,true)", [id])
+        await expireDrafts({ db, tenant: id })
+        await db.query('COMMIT')
+      }
+    } catch {
+      await db.query('ROLLBACK').catch(() => {})
+      console.error('Draft cleanup unavailable')
+    } finally {
+      db.release()
+    }
+  }, 3600000).unref()
+  setInterval(async () => {
     try {
       await orm.execute(sql`DELETE FROM sessions WHERE expires_at<now() OR idle_until<now()`)
       await orm.execute(sql`DELETE FROM tickets WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM commands WHERE expires_at<now()`)
+      await orm.execute(sql`DELETE FROM pilot_mail WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM resets WHERE expires_at<now()`)
     } catch {
       console.error('Expiry cleanup unavailable')

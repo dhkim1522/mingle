@@ -7,7 +7,7 @@ import { appSecrets, local, pgConfig, port, root, test } from './config'
 import { hashPassword, secret } from './password'
 
 const people = [
-  ['min', '김하늘', '모래상자 관리자 · 제품팀장 / 달빛정원 일반 구성원'],
+  ['min', '김하늘', '모래상자 관리자 · 인사 담당 · 제품팀장 / 달빛정원 일반 구성원'],
   ['yun', '이윤서', '모래상자 제품팀 구성원'],
   ['sol', '박솔', '모래상자 디자인팀 구성원'],
   ['jin', '최진', '달빛정원 관리자 · 제품팀장'],
@@ -48,7 +48,7 @@ async function seed(db: Client) {
     for (const who of accounts) {
       const roles = {
         admin: who === admin,
-        hrAll: false,
+        hrAll: who === 'min' && org === 'sand',
         leadTeamIds: who === admin ? ['product'] : [],
         hrTeamIds: [],
       }

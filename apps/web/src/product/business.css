@@ -1,0 +1,302 @@
+.biz-root {
+  background: var(--surface);
+  color: var(--ink);
+  min-height: 100%;
+}
+.biz-body,
+.biz-card,
+.biz-form,
+.biz-stack,
+.biz-inset,
+.biz-grow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  align-content: start;
+}
+.biz-form,
+.biz-stack,
+.biz-card,
+.biz-inset {
+  gap: 16px;
+}
+.biz-body {
+  margin-inline: auto;
+  width: min(100%, 1160px);
+  padding: clamp(20px, 3vw, 40px) clamp(18px, 4vw, 58px) 72px;
+  gap: 22px;
+}
+.biz-form {
+  margin-top: 20px;
+}
+.biz-stack,
+.biz-tabs,
+.biz-picker,
+.biz-choices {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.biz-inline,
+.biz-actions,
+.biz-between,
+.biz-tabs,
+.biz-choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+.biz-inline,
+.biz-choices {
+  column-gap: 18px;
+}
+.biz-between {
+  justify-content: space-between;
+}
+.biz-actions {
+  justify-content: flex-end;
+}
+.biz-body h2,
+.biz-form h3,
+.biz-body h3 {
+  font-size: 18px;
+  line-height: 1.45;
+  letter-spacing: -0.035em;
+}
+.biz-body h2 {
+  font-size: 21px;
+}
+.biz-body .biz-muted,
+.biz-body small,
+.biz-form small {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.biz-body .biz-total {
+  color: var(--accent-ink);
+  font-size: 24px;
+}
+.biz-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 48dvh;
+  overflow: auto;
+}
+.biz-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: clamp(18px, 2.2vw, 32px);
+  gap: 20px;
+}
+.biz-inset {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--canvas);
+  gap: 12px;
+}
+.biz-inset .biz-inset {
+  background: var(--surface);
+}
+.biz-inset.biz-next {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.biz-cards,
+.biz-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(238px, 100%), 1fr));
+  gap: 14px;
+}
+.biz-columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  align-items: center;
+  flex: 1 1 420px;
+}
+.biz-columns .mg-check {
+  margin-top: 23px;
+}
+.biz-grow {
+  gap: 4px;
+  flex: 1 1 140px;
+  text-align: left;
+}
+.biz-grow strong {
+  font-size: 15px;
+}
+.biz-separator {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 6px;
+}
+.biz-choices legend,
+.biz-picker legend,
+.biz-body label:not(.mg-check, .mf-pick),
+.biz-form label:not(.mg-check, .mf-pick) {
+  min-width: 0;
+  font-weight: 600;
+  padding: 0;
+}
+.biz-body label:not(.mg-check, .mf-pick),
+.biz-form label:not(.mg-check, .mf-pick) {
+  display: grid;
+  gap: 7px;
+}
+.biz-body .mg-field,
+.biz-form .mg-field {
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.biz-choices legend,
+.biz-picker legend {
+  margin-bottom: 10px;
+}
+.biz-picker > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
+  gap: 10px;
+  max-height: 178px;
+  overflow: auto;
+  padding: 8px 4px;
+}
+.biz-picker .mg-check {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+.biz-picker input[type="checkbox"] {
+  flex-shrink: 0;
+}
+.biz-tabs {
+  padding: 5px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+}
+.biz-tabs button {
+  min-height: 40px;
+  padding: 6px 17px;
+  color: var(--muted);
+  white-space: nowrap;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.biz-tabs .mg-badge {
+  margin-left: 6px;
+}
+.biz-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.biz-list > button,
+.biz-list > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 18px 12px;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+.biz-tabs button[aria-pressed="true"],
+.biz-tabs button:hover {
+  color: var(--accent-ink);
+  background: var(--surface);
+  font-weight: 700;
+  box-shadow: 0 2px 6px #20203610;
+}
+.biz-list > button:hover {
+  background: var(--canvas);
+}
+.biz-list > button > svg {
+  color: var(--muted);
+}
+.biz-body .mg-search {
+  max-width: 100%;
+}
+.biz-inset > .biz-stack,
+.biz-picker .mg-search {
+  min-width: 0;
+}
+.biz-body .mg-notice,
+.biz-form .mg-notice {
+  align-items: flex-start;
+}
+.biz-form button.mg-btn {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
+@media (max-width: 680px) {
+  .biz-body {
+    padding: 16px 12px 50px;
+    gap: 16px;
+  }
+  .biz-body h2 {
+    font-size: 18px;
+  }
+  .biz-body h3,
+  .biz-form h3 {
+    font-size: 16px;
+  }
+  .biz-card {
+    border-radius: 15px;
+    padding: 16px;
+    gap: 16px;
+  }
+  .biz-inset {
+    padding: 13px;
+  }
+  .biz-root .mx-header {
+    padding: 12px 14px;
+    min-height: 64px;
+  }
+  .biz-tabs {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .biz-body > .biz-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .biz-tabs > button {
+    padding: 5px 8px;
+    font-size: 13px;
+    flex: 1 1 auto;
+  }
+  .biz-list > button,
+  .biz-list > div {
+    gap: 8px;
+    padding: 14px 0;
+  }
+  .biz-list > .biz-grow,
+  .biz-list .biz-grow {
+    flex-basis: 90px;
+  }
+  .biz-choices {
+    gap: 10px 14px;
+  }
+  .biz-choices .mg-check {
+    justify-content: flex-start;
+  }
+  .biz-columns .mg-check {
+    margin-top: 0;
+  }
+  .biz-body .mg-search {
+    width: 100%;
+  }
+  .biz-body .mg-field,
+  .biz-form .mg-field {
+    font-size: 16px;
+  }
+}

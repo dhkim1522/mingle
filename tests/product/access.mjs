@@ -26,7 +26,9 @@ export async function isolation() {
     assert.equal(
       await count(`SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
     WHERE n.nspname='public' AND c.relrowsecurity AND c.relforcerowsecurity`),
-      13,
+      await count(
+        `SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND column_name='tenant_id' AND table_name NOT IN ('global_activity','sessions')`,
+      ),
     )
     for (const company of ['sand', 'moon']) {
       await db.query('BEGIN')
@@ -66,14 +68,15 @@ export function api(origin, surface = 'app') {
     if (method !== 'GET') {
       if (!csrf) await request('GET', '/auth/csrf?surface=' + surface)
       Object.assign(headers, { Cookie: cookie, 'X-CSRF-Token': csrf, 'Idempotency-Key': randomUUID() })
-      if (body !== undefined) headers['Content-Type'] = 'application/json'
+      if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json'
     }
     Object.assign(headers, extra)
     const res = await fetch(origin + '/v1' + path, {
       method,
       headers,
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10000),
+      body: body instanceof FormData ? body : JSON.stringify(body),
+      redirect: 'error',
+      signal: AbortSignal.timeout(origin.startsWith('https:') ? 30000 : 10000),
     })
     assert.equal(
       res.status,
@@ -91,6 +94,8 @@ export function api(origin, surface = 'app') {
       csrf = null
     }
     if (expected === 204) return
+    if (res.headers.get('content-type') === 'application/octet-stream')
+      return Buffer.from(await res.arrayBuffer())
     const result = await res.json()
     if (expected >= 400) {
       assert.deepEqual(Object.keys(result).sort(), ['code', 'requestId'])
@@ -113,7 +118,7 @@ export function api(origin, surface = 'app') {
     if (company) await post('/auth/sessions', { membershipId: id })
     return items
   }
-  return { get, post, patch, request, login }
+  return { get, post, patch, request, login, sessionCookie: () => cookie }
 }
 
 export async function tokenFor(email, purpose, previous) {

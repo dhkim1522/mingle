@@ -1,5 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { type Context, check, emit, fail, tag } from './core'
+import { absences } from './business'
+import type { Access } from './core'
 import { listTasks, nonblank, teamAccess } from './work-team'
 
 type EventRow = Omit<Schema['Event'], 'etag' | 'startsAt' | 'endsAt'> & { startsAt: Date; endsAt: Date }
@@ -56,11 +58,13 @@ export async function calendar(ctx: Context) {
     ...tasks.map((task) => ({ type: 'task' as const, task })),
     ...events.map((event) => ({ type: 'event' as const, event })),
   ]
+  if (!ctx.query.projectId && !ctx.query.assigneeId)
+    items.push(...(await absences(ctx as Access, ctx.params.id, from, to)))
   return items
 }
 
 export async function getEvent(ctx: Context, id = ctx.params.id) {
-  return (await eventRows(ctx, { id }))[0] ?? fail(404, 'NOT_FOUND')
+  return (await eventRows(ctx, { id, owner: ctx.op === 'modifyTenantData' }))[0] ?? fail(404, 'NOT_FOUND')
 }
 
 async function validateEvent(ctx: Context, input: Schema['EventInput']) {
@@ -88,10 +92,17 @@ export async function createEvent(ctx: Context) {
 
 export async function updateEvent(ctx: Context) {
   const { id } = ctx.params
-  const current = (await eventRows(ctx, { id, lock: true }))[0] ?? fail(404, 'NOT_FOUND')
+  const current =
+    (await eventRows(ctx, { id, lock: true, owner: ctx.op === 'modifyTenantData' }))[0] ??
+    fail(404, 'NOT_FOUND')
   const { teamId } = current
-  await teamAccess(ctx, teamId)
-  if (current.createdBy !== ctx.member && !ctx.roles.leadTeamIds.includes(teamId)) fail(403, 'FORBIDDEN')
+  if (ctx.op !== 'modifyTenantData') await teamAccess(ctx, teamId)
+  if (
+    ctx.op !== 'modifyTenantData' &&
+    current.createdBy !== ctx.member &&
+    !ctx.roles.leadTeamIds.includes(teamId)
+  )
+    fail(403, 'FORBIDDEN')
   check(ctx, current.version)
   const input = ctx.body as Schema['EventPatch']
   const title = await validateEvent(ctx, { ...current, ...input })

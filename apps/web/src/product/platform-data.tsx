@@ -3,6 +3,8 @@ import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
 import { Badge, Button } from '@mingle/ui'
 import { ApiError, type Client } from './api'
+import { downloadFile } from './files'
+import { OwnerEditor } from './platform-edit'
 import { Loading, roleLabel, stamp, useLoad } from './controls'
 
 const collections = {
@@ -16,8 +18,23 @@ const collections = {
   projects: '프로젝트',
   tasks: '업무',
   events: '일정',
+  approvals: '결재 문서',
+  delegations: '결재 위임',
+  shifts: '근무 기록',
+  correctionRequests: '정정 신청',
+  corrections: '정정 이력',
+  leaves: '휴가 신청',
+  leaveEntries: '휴가 원장',
+  records: '인사 정보',
+  history: '발령 이력',
+  contracts: '계약 문서',
+  attachments: '첨부 파일',
+  workPolicies: '근무 정책',
+  leavePolicies: '휴가 정책',
+  approvalPolicies: '결재 정책',
+  notifications: '알림',
   audit: '회사 감사',
-} satisfies Partial<Record<Schema['Collection'], string>>
+} satisfies Record<Schema['Collection'], string>
 type Collection = keyof typeof collections
 const labels: Partial<Record<Schema['Collection'], string>> = collections
 const activityLabels = {
@@ -86,6 +103,14 @@ export function Activity({
   )
 }
 
+const phase = {
+  draft: '임시 저장',
+  pending: '검토 중',
+  approved: '승인',
+  rejected: '반려',
+  withdrawn: '회수',
+  systemClosed: '종료',
+}
 function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string | undefined)[]] {
   const when = (value: string) => stamp(value, zone)
   switch (row.collection) {
@@ -129,6 +154,76 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
       ]
     case 'events':
       return [row.value.title, when(row.value.startsAt) + ' – ' + when(row.value.endsAt)]
+    case 'approvals':
+      return [row.value.title, phase[row.value.state], row.value.body]
+    case 'delegations':
+      return [
+        row.value.revoked ? '철회된 위임' : '결재 위임',
+        when(row.value.fromTime) + ' – ' + when(row.value.toTime),
+      ]
+    case 'shifts':
+      return [
+        '출근 ' + when(row.value.effectiveStartedAt ?? row.value.startedAt),
+        row.value.endedAt ? '퇴근 ' + when(row.value.effectiveEndedAt ?? row.value.endedAt) : '근무 중',
+        row.value.memberId,
+      ]
+    case 'corrections':
+      return ['근태 정정 · ' + when(row.value.decidedAt), row.value.reason]
+    case 'correctionRequests':
+      return [phase[row.value.status] + ' · ' + when(row.value.requestedAt), row.value.reason]
+    case 'leaves':
+      return [
+        phase[row.value.state] + ' · ' + row.value.period.leaveType,
+        when(row.value.period.startsAt) + ' – ' + when(row.value.period.endsAt),
+        row.value.reason,
+      ]
+    case 'leaveEntries':
+      return [
+        row.value.leaveType + ' · ' + row.value.minutes + '분',
+        row.value.fromDate + ' – ' + row.value.untilDate,
+        row.value.reason,
+      ]
+    case 'records':
+      return [
+        row.value.employeeNumber + ' · ' + row.value.department,
+        row.value.position,
+        '입사 ' + row.value.joinedOn,
+      ]
+    case 'history':
+      return [
+        row.value.effectiveFrom + ' · ' + row.value.changes.length + '개 항목 변경',
+        row.value.reason,
+        when(row.value.at),
+      ]
+    case 'contracts':
+      return [
+        row.value.title + ' · v' + row.value.version,
+        row.value.validFrom + ' – ' + (row.value.validTo ?? '종료일 없음'),
+        row.value.reason,
+      ]
+    case 'attachments':
+      return [
+        row.value.name,
+        Math.ceil(row.value.sizeBytes / 1024) + ' KB',
+        { clean: '다운로드 가능', quarantined: '확인 중', rejected: '차단됨' }[row.value.state],
+      ]
+    case 'workPolicies':
+    case 'leavePolicies':
+    case 'approvalPolicies':
+      return [collections[row.collection] + ' · v' + row.value.version, '적용일 ' + row.value.effectiveFrom]
+    case 'notifications':
+      return [
+        {
+          message: '대화',
+          task: '업무',
+          approval: '전자결재',
+          calendar: '일정',
+          policy: '정책',
+          correction: '근태 정정',
+        }[row.value.kind],
+        when(row.value.createdAt),
+        row.value.read ? '읽음' : '읽지 않음',
+      ]
     case 'audit':
       return [
         row.value.action + ' · ' + results[row.value.result],
@@ -169,9 +264,29 @@ function Records({
       [client, collection, scope, roomId, expired],
     ),
   )
+  const [edit, selectEdit] = useState<Schema['OwnerRecord']>()
+  const [issue, report] = useState('')
+  const [feedback, tell] = useState('')
   if (!data) return <Loading error={error} reload={reload} />
   return (
     <>
+      {edit && (
+        <OwnerEditor
+          row={edit}
+          title={collections[collection]}
+          client={client}
+          scope={scope}
+          expired={expired}
+          close={() => selectEdit(undefined)}
+          saved={() => {
+            selectEdit(undefined)
+            tell('변경을 반영하고 운영 기록에 남겼어요.')
+            reload()
+          }}
+        />
+      )}
+      {issue && <p role="alert">{issue}</p>}
+      {feedback && <p role="status">{feedback}</p>}
       <div className="mx-row">
         <h3>
           {collections[collection]} · {data.length}건
@@ -195,6 +310,45 @@ function Records({
                     <pre>{JSON.stringify(item.value, null, 2)}</pre>
                   </details>
                 </div>
+                {item.collection === 'attachments' && item.value.state === 'clean' && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      report('')
+                      void downloadFile(client, item.value, scope).catch((e) => {
+                        if (e instanceof ApiError && e.code === 'SCOPE_EXPIRED') expired()
+                        else report(e.message)
+                      })
+                    }}
+                  >
+                    다운로드
+                  </Button>
+                )}
+                {[
+                  'members',
+                  'teams',
+                  'tasks',
+                  'events',
+                  'settings',
+                  'records',
+                  'contracts',
+                  'workPolicies',
+                  'leavePolicies',
+                  'approvalPolicies',
+                ].includes(collection) && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={collection.endsWith('Policies') && item.id !== data[0]?.id}
+                    onClick={() => {
+                      tell('')
+                      selectEdit(item)
+                    }}
+                  >
+                    수정
+                  </Button>
+                )}
                 {collection === 'rooms' && (
                   <Button variant="secondary" size="sm" onClick={() => openRoom(item.id)}>
                     메시지 보기

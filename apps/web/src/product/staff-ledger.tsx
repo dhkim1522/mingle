@@ -1,0 +1,306 @@
+import type { Schema } from '@mingle/contracts'
+import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice, Select } from '@mingle/ui'
+import { ArrowRightLeft, RefreshCw } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { Loading, read, stamp, submitted, useAction, useLoad } from './controls'
+import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
+import { wallClock } from './workspace-data'
+
+type Balance = Schema['Balance']
+type Mode = Schema['PostLeaveEntry']['kind']
+const labels = { grant: '부여', adjustment: '정정', carry: '이월', debit: '사용' }
+function key(row: Balance) {
+  return [row.leaveType, row.fromDate, row.untilDate].join('|')
+}
+
+function EditBalance({
+  client,
+  person,
+  target,
+  source,
+  kind,
+  close,
+  saved,
+}: MemberProps & {
+  kind: Mode
+  target: Balance
+  source?: Balance
+  close: () => void
+  saved: (result: Schema['LeaveEntry']) => void
+}) {
+  const action = useAction()
+  const [input, setInput] = useState('')
+  const carrying = kind === 'carry'
+  const delta = Number(input)
+  const negative = delta + target.remainingMinutes < 0
+  const submit = submitted(
+    (values) =>
+      void action.run(async () => {
+        const reason = read(values, 'reason')
+        if (!reason) {
+          action.setError('처리 사유를 입력하세요.')
+          return
+        }
+        const { leaveType, fromDate, untilDate, etag } = target
+        const base = { leaveType, fromDate, untilDate, reason }
+        let body: Schema['PostLeaveEntry']
+        if (kind === 'carry') {
+          if (!source) {
+            action.setError('이월할 앞 기간이 없어요.')
+            return
+          }
+          body = {
+            ...base,
+            kind,
+            sourceETag: source.etag,
+            sourceFromDate: source.fromDate,
+            sourceUntilDate: source.untilDate,
+          }
+        } else {
+          if (!Number.isSafeInteger(delta) || !delta || negative || (kind === 'grant' && delta < 0)) {
+            action.setError('잔액이 음수가 되지 않는 정수 분을 입력하세요.')
+            return
+          }
+          body = { ...base, kind, minutes: delta }
+        }
+        try {
+          saved(
+            await client.request<Schema['LeaveEntry']>('/hr/records/' + person.id + '/leave-entries', {
+              method: 'POST',
+              body,
+              etag,
+            }),
+          )
+        } catch (e) {
+          action.setError(problem(e))
+        }
+      }),
+  )
+  return (
+    <Modal
+      open
+      title={'휴가 ' + labels[kind]}
+      onOpenChange={(v) => {
+        if (!v && !action.busy) close()
+      }}
+    >
+      <form className="staff-form" onSubmit={submit}>
+        <p>
+          <strong>{person.name}</strong> · {target.leaveType}
+        </p>
+        {carrying && source && (
+          <>
+            <p>
+              출발 · {dates(source.fromDate, source.untilDate)}
+              <br />
+              잔액 {duration(source.remainingMinutes)}
+            </p>
+            <ArrowRightLeft size={18} />
+          </>
+        )}
+        <p>
+          {carrying ? '도착' : '대상'} · {dates(target.fromDate, target.untilDate)}
+          <br />
+          잔액 {duration(target.remainingMinutes)}
+        </p>
+        {carrying ? (
+          <Notice>
+            서버가 출발 기간의 잔액과 회사 이월 상한 중 작은 값을 계산합니다. 출발 기간 차감과 도착 기간
+            가산이 함께 기록돼요.
+          </Notice>
+        ) : (
+          <>
+            <label htmlFor="staff-minutes">
+              {kind === 'grant' ? '부여할 시간 (분)' : '증감 시간 (분)'}
+              <Input
+                id="staff-minutes"
+                name="minutes"
+                type="number"
+                step={1}
+                min={kind === 'grant' ? 1 : -target.remainingMinutes}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                required
+              />
+            </label>
+            {kind === 'adjustment' && <small>차감하려면 음수를 입력하세요. 기존 사용 기록은 유지돼요.</small>}
+            {negative ? (
+              <Notice tone="warning">현재 잔액을 초과할 수 없어요.</Notice>
+            ) : (
+              input && (
+                <p className="staff-note">변경 후 잔액 · {duration(target.remainingMinutes + delta)}</p>
+              )
+            )}
+          </>
+        )}
+        <Reason label="처리 사유" limit={500} />
+        <Submit
+          label={labels[kind] + ' 확정'}
+          {...action}
+          refresh={close}
+          disabled={!carrying && (!delta || negative || !Number.isSafeInteger(delta))}
+        />
+      </form>
+    </Modal>
+  )
+}
+
+function Entries({ client, session, person, target }: MemberProps & { target: Balance }) {
+  const { data, error, reload } = useLoad(
+    useCallback(
+      async (signal: AbortSignal) => {
+        const entries = await client.list<Schema['LeaveEntry']>(
+          '/hr/records/' + person.id + '/leave-entries?from=' + target.fromDate + '&to=' + target.untilDate,
+          { signal },
+        )
+        return entries.filter(
+          (r) =>
+            r.leaveType === target.leaveType &&
+            r.fromDate === target.fromDate &&
+            r.untilDate === target.untilDate,
+        )
+      },
+      [client, person.id, target],
+    ),
+  )
+  if (!data) return <Loading error={error} reload={reload} />
+  return (
+    <div className="staff-list">
+      {data.length ? (
+        data.map((entry) => (
+          <div className="staff-row" key={entry.id}>
+            <div className="staff-grow">
+              <b>{labels[entry.kind]}</b>
+              <small>
+                {stamp(entry.at, session.timeZone)} · 처리자{' '}
+                {entry.actorId === session.membership.membershipId ? '나' : entry.actorId}
+              </small>
+              {entry.reason && <p>{entry.reason}</p>}
+              {entry.sourceFromDate && entry.sourceUntilDate && (
+                <small>연결 기간 · {dates(entry.sourceFromDate, entry.sourceUntilDate)}</small>
+              )}
+            </div>
+            <Badge tone={entry.minutes < 0 ? 'neutral' : 'success'}>
+              {entry.minutes > 0 ? '+' : ''}
+              {duration(entry.minutes)}
+            </Badge>
+          </div>
+        ))
+      ) : (
+        <p className="staff-muted">선택한 기간의 원장 내역이 없어요.</p>
+      )}
+    </div>
+  )
+}
+
+export function Ledger(props: MemberProps) {
+  const { client, person, session } = props
+  const { data, error, reload } = useLoad(
+    useCallback(
+      (signal: AbortSignal) =>
+        client.list<Balance>('/hr/records/' + person.id + '/leave-balances', { signal }),
+      [client, person.id],
+    ),
+  )
+  const [selection, choose] = useState('')
+  const [mode, edit] = useState<Mode>()
+  const [feedback, notify] = useState('')
+  const own = session.membership.membershipId === person.id
+  const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
+  const target =
+    data?.find((b) => key(b) === selection) ??
+    data?.find((b) => b.fromDate <= today && b.untilDate > today) ??
+    data?.[0]
+  const source = data?.find(
+    (b) => target && b.leaveType === target.leaveType && b.untilDate === target.fromDate,
+  )
+  const refresh = () => {
+    edit(undefined)
+    notify('')
+    reload()
+  }
+  return (
+    <section className="staff-stack">
+      <div className="staff-row">
+        <h3>휴가 원장</h3>
+        <IconButton label="휴가 원장 새로고침" onClick={refresh}>
+          <RefreshCw size={17} />
+        </IconButton>
+      </div>
+      {feedback && <Notice tone="success">{feedback}</Notice>}
+      {!data ? (
+        <Loading error={error} reload={reload} />
+      ) : !target ? (
+        <EmptyState
+          title="사용 기간이 없어요"
+          description="적용 중인 휴가 정책과 입사일 등록 여부를 확인하세요."
+        />
+      ) : (
+        <>
+          <label htmlFor="staff-period">
+            휴가 종류와 사용 기간
+            <Select
+              id="staff-period"
+              value={key(target)}
+              onChange={(e) => {
+                choose(e.target.value)
+                notify('')
+              }}
+            >
+              {data.map((row) => (
+                <option key={key(row)} value={key(row)}>
+                  {row.leaveType} · {dates(row.fromDate, row.untilDate)}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <div className="staff-panel">
+            <div>
+              <small>남은 휴가</small>
+              <h2 className="staff-accent">{duration(target.remainingMinutes)}</h2>
+            </div>
+            <Readout
+              items={[
+                ['부여', duration(target.grantedMinutes)],
+                ['이월받음', duration(target.carriedMinutes)],
+                ['정정', duration(target.adjustedMinutes)],
+                ['사용', duration(target.usedMinutes)],
+                ['다음 기간 이월', duration(target.transferredOutMinutes)],
+              ]}
+            />
+            {own ? (
+              <Notice>본인의 잔액 변경은 다른 인사 담당자에게 요청하세요.</Notice>
+            ) : (
+              <div className="staff-inline">
+                <Button onClick={() => edit('grant')}>휴가 부여</Button>
+                <Button variant="secondary" onClick={() => edit('adjustment')}>
+                  잔액 정정
+                </Button>
+                {source && source.remainingMinutes > 0 && !target.carriedMinutes && (
+                  <Button variant="secondary" onClick={() => edit('carry')}>
+                    이전 기간에서 이월
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+          <h3>원장 변경 내역</h3>
+          <Entries key={key(target)} {...props} target={target} />
+          {!own && mode && (
+            <EditBalance
+              {...props}
+              source={source}
+              target={target}
+              kind={mode}
+              close={refresh}
+              saved={(entry) => {
+                refresh()
+                notify(labels[entry.kind] + ' 내역을 기록했어요. ' + duration(entry.minutes))
+              }}
+            />
+          )}
+        </>
+      )}
+    </section>
+  )
+}

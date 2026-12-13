@@ -2,7 +2,13 @@
 
 **대화에서 정한 일을 팀 보드와 캘린더로 연결하는 한국어 웹 그룹웨어.** 첫 도입은 한 고객사 약 40명이다. 첫 버전부터 고객사별 데이터와 권한을 분리하고, 실제 운영은 한 고객사에서 시작한다.
 
-## Phase 2 · 로컬 업무 앱
+## 웹 시범판
+
+[밍글 로그인](https://mingle-staging-probe.onrender.com/login) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform) · [시범 환경 안내](infra/pilot.md)
+
+두 가상 회사에서 대화, 주소록, 업무·프로젝트, 캘린더, 전자결재, 근태·휴가, 인사, 관리자 설정을 사용한다. 김하늘로 모래상자를 선택하면 관리자와 인사 담당자 화면이 열린다. 다른 브라우저 프로필에서 이윤서로 접속하면 같은 팀에서 대화와 결재를 주고받을 수 있다. 계정과 암호는 설치한 기기의 `apps/server/.local/pilot/accounts.md`에만 보관한다.
+
+## 로컬 업무 앱
 
 [실행 방법과 기능 범위](apps/server/README.md) · [로그인](http://127.0.0.1:49840/login) · [고객사 관리](http://127.0.0.1:49840/admin) · [플랫폼 운영](http://127.0.0.1:49840/platform) · [통합 검사](tests/product/check.mjs)
 
@@ -10,7 +16,7 @@
 
 ![가상 회사의 제품팀 보드](docs/design/phase-two/board.png)
 
-실제 회사 자료와 외부 발송은 사용하지 않는다. 전자결재, 근태·휴가, 정책, 인사·계약, 알림과 첨부는 [후속 구현 범위](docs/backlog.md)다.
+실제 회사 자료와 외부 발송은 사용하지 않는다. 운영 전 점검은 [분할표](docs/backlog.md)와 [인수 시험](tests/acceptance/README.md)에서 추적한다.
 
 ## Phase 1 · 디자인 시스템
 
@@ -24,7 +30,7 @@
 
 [인프라 비교와 사용량 계산](docs/architecture/infra-review.html) · [로컬 실행과 복원 훈련](infra/README.md) · [자동 검사](.github/workflows/infra.yml) · [시험 환경 설정](render.yaml) · [배포 설계](docs/architecture/delivery.md)
 
-로컬과 GitHub에서 가상 자료 복원, 장애 대응과 롤백을 시험했다. [시험 서버 상태](https://mingle-staging-probe.onrender.com/health/ready)에서 DB와 비공개 버킷 연결 결과를 확인한다. 무료 서버가 쉬는 동안에는 첫 응답이 느릴 수 있다. 루트 주소는 404로 응답한다. 운영 배포는 별도 승인을 받는다.
+로컬과 GitHub에서 가상 자료 복원, 장애 대응과 롤백을 시험했다. [시험 서버 상태](https://mingle-staging-probe.onrender.com/health/ready)에서 배포 버전과 DB 연결을 확인한다. 비공개 파일 검증은 로그인 후 수행한다. 무료 서버가 쉬는 동안에는 첫 응답이 느릴 수 있다. 운영 배포는 별도 승인을 받는다.
 
 ## 구현 전 통합 검토
 

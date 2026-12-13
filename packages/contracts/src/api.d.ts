@@ -1649,6 +1649,8 @@ export interface components {
             /** @enum {string} */
             theme: "lilac" | "forest" | "ocean" | "terracotta";
             timeZone: string;
+            hrAll: boolean;
+            hrTeamIds: components["schemas"]["Id"][];
             leadTeamIds: components["schemas"]["Id"][];
             menus: ("chat" | "tasks" | "directory" | "approvals" | "attendance" | "hr" | "admin")[];
         };
@@ -1700,7 +1702,7 @@ export interface components {
         Notification: {
             id: components["schemas"]["Id"];
             /** @enum {string} */
-            kind: "message" | "task" | "approval" | "calendar" | "policy";
+            kind: "message" | "task" | "approval" | "calendar" | "policy" | "correction";
             targetId: components["schemas"]["Id"];
             /** Format: date-time */
             createdAt: string;
@@ -1921,7 +1923,14 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "accepted" | "revoked" | "expired";
         };
+        DirectoryCard: {
+            title?: string;
+            workPhone?: string;
+            /** Format: email */
+            workEmail?: string;
+        };
         AdminMember: {
+            contact?: components["schemas"]["DirectoryCard"];
             id: components["schemas"]["Id"];
             version: number;
             etag: components["schemas"]["ETag"];
@@ -1934,6 +1943,7 @@ export interface components {
             status: "active" | "suspended";
         };
         MemberPatch: {
+            contact?: components["schemas"]["DirectoryCard"];
             roles?: components["schemas"]["Roles"];
             teamIds?: components["schemas"]["Id"][];
             /** @enum {string} */

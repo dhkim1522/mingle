@@ -13,7 +13,21 @@ import {
   Tabs,
 } from '@mingle/ui'
 import { type OrgNode, OrgTree } from '@mingle/ui/patterns/people'
-import { Building2, Columns3, ContactRound, LogOut, MessageCircle, Settings } from 'lucide-react'
+import { Approvals } from './business'
+import { Attendance } from './staff'
+import { Inbox } from './inbox'
+import {
+  Ellipsis,
+  Bell,
+  ClipboardCheck,
+  Clock3,
+  Building2,
+  Columns3,
+  ContactRound,
+  LogOut,
+  MessageCircle,
+  Settings,
+} from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { type Client, live } from './api'
 import { alertFor, Loading, read, submitted, useAction } from './controls'
@@ -49,21 +63,27 @@ export function Workspace(props: WorkspaceProps) {
 const views = [
   { id: 'chat', text: '대화', icon: MessageCircle },
   { id: 'tasks', text: '업무', icon: Columns3 },
+  { id: 'approvals', text: '결재', icon: ClipboardCheck },
+  { id: 'attendance', text: '근태·휴가', icon: Clock3 },
   { id: 'directory', text: '주소록', icon: ContactRound },
 ] as const
 
 function MemberWorkspace({ client, session, onAdmin, onLogout, onSwitch }: WorkspaceProps) {
   const active = views.filter((view) => session.menus.includes(view.id))
-  const [area, setArea] = useState(active[0]?.id)
+  const [area, setArea] = useState<(typeof views)[number]['id'] | 'inbox'>(active[0]?.id)
+  const [more, showMore] = useState(false)
   const [roomId, setRoomId] = useState('')
   const [target, setTarget] = useState<number>()
   const [roomDialog, setRoomDialog] = useState<Member | 'new'>()
   const [convert, setConvert] = useState<string>()
   const [created, setCreated] = useState<Schema['Task']>()
-  const [version, update] = useState({ directory: 0, chat: 0, work: 0 })
+  const [version, update] = useState({ directory: 0, chat: 0, work: 0, notices: 0 })
   const refresh = useCallback((type: string) => {
+    if (['ready', 'approval.changed', 'leave.changed', 'settings.changed'].includes(type))
+      window.dispatchEvent(new Event('mingle:business'))
     const all = ['ready', 'permissions.changed', 'settings.changed'].includes(type)
     update((v) => ({
+      notices: v.notices + 1,
       directory: v.directory + Number(all),
       chat: v.chat + Number(all || type === 'room.changed'),
       work:
@@ -118,28 +138,120 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onSwitch }: Works
             {id === 'chat' && !!unread && <span aria-hidden="true" className="msw-dot" />}
           </button>
         ))}
-        {session.menus.includes('admin') && (
-          <button type="button" onClick={onAdmin}>
+        <button
+          type="button"
+          className="msw-more"
+          aria-haspopup="dialog"
+          aria-current={area === 'inbox' ? 'page' : undefined}
+          onClick={() => showMore(true)}
+        >
+          <Ellipsis size={22} />
+          더보기
+        </button>
+        <button
+          className="msw-account"
+          type="button"
+          aria-current={area === 'inbox' ? 'page' : undefined}
+          onClick={() => setArea('inbox')}
+        >
+          <Bell size={22} />
+          알림
+        </button>
+        {(session.menus.includes('admin') || session.menus.includes('hr')) && (
+          <button className="msw-account" type="button" onClick={onAdmin}>
             <Settings size={23} />
-            고객사 관리
+            {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
           </button>
         )}
         <div className="msw-self">{self && <Avatar name={self.displayName} size={38} />}</div>
-        <button type="button" title={session.membership.tenantName} onClick={onSwitch}>
+        <button
+          className="msw-account"
+          type="button"
+          title={session.membership.tenantName}
+          onClick={onSwitch}
+        >
           <Building2 size={20} />
           회사 전환
         </button>
-        <button type="button" onClick={onLogout}>
+        <button className="msw-account" type="button" onClick={onLogout}>
           <LogOut size={20} />
           로그아웃
         </button>
       </nav>
+      {more && (
+        <Modal open onOpenChange={showMore} title="더보기">
+          <div className="msw-form">
+            <div className="mx-inline">
+              {self && <Avatar name={self.displayName} size={40} />}
+              <strong>{self?.displayName}</strong>
+              {session.membership.tenantName}
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                showMore(false)
+                setArea('inbox')
+              }}
+            >
+              <Bell size={18} />
+              알림
+            </Button>
+            {(session.menus.includes('admin') || session.menus.includes('hr')) && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  showMore(false)
+                  onAdmin()
+                }}
+              >
+                <Settings size={18} />
+                {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => {
+                showMore(false)
+                onSwitch()
+              }}
+            >
+              <Building2 size={18} />
+              회사 전환
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                showMore(false)
+                onLogout()
+              }}
+            >
+              <LogOut size={18} />
+              로그아웃
+            </Button>
+          </div>
+        </Modal>
+      )}
       {!directory ? (
         <main className="msw-padded">
           <Loading error={members.error || teams.error} reload={() => refresh('ready')} />
         </main>
       ) : (
         <>
+          {area === 'approvals' && (
+            <main className="msw-section">
+              <Approvals client={client} session={session} />
+            </main>
+          )}
+          {area === 'attendance' && (
+            <main className="msw-section">
+              <Attendance client={client} session={session} />
+            </main>
+          )}
+          {area === 'inbox' && (
+            <main className="msw-section">
+              <Inbox client={client} revision={version.notices} />
+            </main>
+          )}
           {area === 'directory' && (
             <AddressBook directory={directory} start={(person) => setRoomDialog(person)} />
           )}

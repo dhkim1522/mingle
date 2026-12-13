@@ -1,0 +1,463 @@
+import type { Schema } from '@mingle/contracts'
+import { Badge, Button, Checkbox, EmptyState, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
+import { Check, ChevronRight, History, UsersRound } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { ApiError, type Client } from './api'
+import { type BusinessProps, type Person, problem, toggle, useWrite } from './business-common'
+import {
+  ApprovalFields,
+  initial,
+  LeaveFields,
+  type Rules,
+  Summary,
+  validation,
+  WorkFields,
+} from './business-rules'
+import { alertFor, Loading, stamp, useAction, useLoad } from './controls'
+import { wallClock } from './workspace-data'
+
+type Kind = keyof Rules
+const kinds: Kind[] = ['work', 'leave', 'approval']
+const labels = { work: '근무 정책', leave: '휴가 정책', approval: '결재 정책' }
+type Team = Schema['Team']
+type Versions = {
+  work: Schema['WorkSetup'][]
+  leave: Schema['LeaveSetup'][]
+  approval: Schema['ApprovalSetup'][]
+}
+const endpoint = '/admin/policies/'
+async function fetchLatest(client: Client, targets: string[], signal?: AbortSignal): Promise<Versions> {
+  const scopes = targets.length ? targets.map((id) => `?teamId=${encodeURIComponent(id)}`) : ['']
+  const [work, leave, approval] = await Promise.all([
+    Promise.all(
+      scopes.map((scope) => client.request<Schema['WorkSetup']>(`${endpoint}work${scope}`, { signal })),
+    ),
+    Promise.all(
+      scopes.map((scope) => client.request<Schema['LeaveSetup']>(`${endpoint}leave${scope}`, { signal })),
+    ),
+    client.request<Schema['ApprovalSetup']>(`${endpoint}approval`, { signal }),
+  ])
+  return { work, leave, approval: [approval] }
+}
+function mixed(versions: Versions, kind: Kind) {
+  return versions[kind].some((row) => row.etag !== versions[kind][0].etag)
+}
+function formValues(versions: Versions, targets: string[]): Rules {
+  return {
+    work: { ...(versions.work[0].rules ?? initial.work), targetTeamIds: targets },
+    leave: { ...(versions.leave[0].rules ?? initial.leave), targetTeamIds: targets },
+    approval: versions.approval[0].rules ?? initial.approval,
+  }
+}
+function scopeLabel(teams: Team[], ids: string[]) {
+  return ids.length
+    ? teams
+        .filter((team) => ids.includes(team.id))
+        .map((team) => team.name)
+        .join(', ')
+    : '회사 전체'
+}
+function differs(before: Rules, after: Rules) {
+  return kinds.filter((kind) => JSON.stringify(before[kind]) !== JSON.stringify(after[kind]))
+}
+
+export function Policies({ client, session }: BusinessProps) {
+  const [targets, select] = useState<string[]>([])
+  const [notice, notify] = useState('')
+  const [history, showHistory] = useState(false)
+  const state = useLoad(
+    useCallback(
+      async (signal: AbortSignal) => {
+        const [teams, people, versions] = await Promise.all([
+          client.list<Team>('/admin/teams', { signal }),
+          client.list<Person>('/members', { signal }),
+          fetchLatest(client, targets, signal),
+        ])
+        return { teams, people, versions, targets }
+      },
+      [client, targets],
+    ),
+  )
+  return (
+    <div className="biz-root">
+      <div className="biz-body">
+        {notice && <Notice tone="success">{notice}</Notice>}
+        {state.data?.targets === targets ? (
+          <Editor
+            {...state.data}
+            history={() => showHistory(true)}
+            client={client}
+            session={session}
+            select={(ids) => {
+              select(ids)
+              notify('')
+            }}
+            done={(message) => {
+              notify(message)
+              state.reload()
+            }}
+          />
+        ) : (
+          <Loading {...state} />
+        )}
+      </div>
+      {history && <HistoryDialog client={client} session={session} close={() => showHistory(false)} />}
+    </div>
+  )
+}
+
+type EditorProps = BusinessProps & {
+  versions: Versions
+  people: Person[]
+  teams: Team[]
+  targets: string[]
+  history: () => void
+  select: (targets: string[]) => void
+  done: (message: string) => void
+}
+function Editor({ client, session, targets, versions, people, teams, select, done, history }: EditorProps) {
+  const [kind, setKind] = useState<Kind>('work')
+  const [base, rebase] = useState(versions)
+  const [draft, setDraft] = useState<Rules>(() => formValues(base, targets))
+  const [review, setReview] = useState(false)
+  const [conflict, warn] = useState(false)
+  const [scope, changeScope] = useState<string[]>()
+  const [date, setDate] = useState('')
+  const [reason, setReason] = useState('')
+  const save = useAction()
+  const write = useWrite(client)
+  const before = formValues(base, targets)
+  const dirty = differs(before, draft)
+  const current = base[kind][0]
+  const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
+  const label = scopeLabel(teams, targets)
+  const disabled = mixed(base, kind)
+  const issues = dirty
+    .map((key) => ({
+      kind: key,
+      issue: mixed(base, key)
+        ? '대상 팀의 최신 버전이 달라 함께 발행할 수 없어요.'
+        : validation(draft[key], people),
+    }))
+    .filter((row) => row.issue)
+  const publishable = !!dirty.length && !issues.length && !!date && date >= today && !!reason.trim()
+  function publish() {
+    if (!publishable) return
+    void save.run(async () => {
+      const attributes = { effectiveFrom: date, reason: reason.trim() }
+      const payload: Schema['PublishBatch'] = {}
+      if (dirty.includes('work'))
+        payload.work = { expectedTag: base.work[0].etag, policy: { ...attributes, rules: draft.work } }
+      if (dirty.includes('leave'))
+        payload.leave = { expectedTag: base.leave[0].etag, policy: { ...attributes, rules: draft.leave } }
+      if (dirty.includes('approval'))
+        payload.approval = {
+          expectedTag: base.approval[0].etag,
+          policy: { ...attributes, rules: draft.approval },
+        }
+      const first = dirty[0]
+      const one = payload[first]
+      if (!one) return
+      try {
+        if (dirty.length === 1) await write(endpoint + first, one.policy, one.expectedTag, 'PUT')
+        else await write(`${endpoint}publish`, payload)
+        done(`${dirty.map((key) => labels[key]).join(' · ')}을 발행했어요. 적용 시작일은 ${date}입니다.`)
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 412) {
+          const latest = await fetchLatest(client, targets)
+          const next = formValues(latest, targets)
+          // Keep user changes for review, but never write an untouched policy.
+          rebase(latest)
+          setDraft({
+            work: dirty.includes('work') ? draft.work : next.work,
+            leave: dirty.includes('leave') ? draft.leave : next.leave,
+            approval: dirty.includes('approval') ? draft.approval : next.approval,
+          })
+          warn(true)
+        } else save.setError(problem(e))
+      }
+    })
+  }
+  const target = kind === 'approval' ? '회사 전체' : label
+  const inherited =
+    kind !== 'approval' &&
+    !!targets.length &&
+    current.rules &&
+    'targetTeamIds' in current.rules &&
+    !current.rules.targetTeamIds.length
+  return (
+    <>
+      <section className="biz-card">
+        <div className="biz-between">
+          <div className="biz-grow">
+            <h2>근무·휴가 적용 대상</h2>
+            <p>{label}</p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={history}>
+            <History size={16} />
+            발행 이력
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => changeScope(targets)}>
+            <UsersRound size={16} />
+            적용 대상 변경
+          </Button>
+        </div>
+        <small>
+          팀별 예외가 있으면 회사 기준보다 먼저 적용해요. 결재 정책은 회사 전체에만 발행할 수 있어요.
+        </small>
+      </section>
+      <section className="biz-card">
+        <fieldset className="biz-tabs" aria-label="정책 종류">
+          {kinds.map((key) => (
+            <button type="button" key={key} aria-pressed={key === kind} onClick={() => setKind(key)}>
+              {labels[key]}
+              {dirty.includes(key) && <Badge>변경</Badge>}
+            </button>
+          ))}
+        </fieldset>
+        <div className="biz-between">
+          <b>{target}</b>
+          {!disabled && (
+            <div className="biz-inline">
+              {current.rules ? (
+                <Badge tone="neutral">
+                  {inherited ? '회사 기본' : '최신 발행'} v{current.version} · {current.effectiveFrom}부터
+                </Badge>
+              ) : (
+                <Badge tone="warning">미설정</Badge>
+              )}
+              {dirty.includes(kind) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDraft({ ...draft, [kind]: before[kind] })}
+                >
+                  이 정책 변경 취소
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+        {disabled ? (
+          <Notice tone="warning">
+            대상 팀의 기준 버전이 달라요. 같은 버전인 팀만 선택하거나 팀별로 설정하세요.
+          </Notice>
+        ) : (
+          <>
+            {!current.rules && (
+              <Notice tone="warning">
+                적용할 기준이 없어요. 정책을 발행하기 전까지 이 기준이 필요한 새 요청은 제한돼요.
+              </Notice>
+            )}
+            {kind === 'work' ? (
+              <WorkFields rules={draft.work} change={(work) => setDraft({ ...draft, work })} />
+            ) : kind === 'leave' ? (
+              <LeaveFields rules={draft.leave} change={(leave) => setDraft({ ...draft, leave })} />
+            ) : (
+              <ApprovalFields
+                rules={draft.approval}
+                people={people}
+                change={(approval) => setDraft({ ...draft, approval })}
+              />
+            )}
+          </>
+        )}
+      </section>
+      <section className="biz-card">
+        <div className="biz-between">
+          <h2>변경한 정책 함께 발행</h2>
+          <Badge tone="neutral">{dirty.length}개 변경</Badge>
+        </div>
+        <small>
+          회사 시간대 {session.timeZone} 기준으로 적용해요. 이미 시작한 근무와 상신한 문서에는 기존 정책이
+          유지돼요.
+        </small>
+        <div className="biz-columns">
+          <label htmlFor="biz-effective">
+            적용 시작일
+            <Input
+              id="biz-effective"
+              type="date"
+              value={date}
+              min={today}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
+          <label htmlFor="biz-policy-reason">
+            변경 사유
+            <Textarea
+              id="biz-policy-reason"
+              value={reason}
+              rows={2}
+              maxLength={500}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+        </div>
+        {date && date < today && <Notice tone="warning">적용 시작일은 오늘보다 이를 수 없어요.</Notice>}
+        {issues.map((item) => (
+          <Notice key={item.kind} tone="warning">
+            {labels[item.kind]} · {item.issue}
+          </Notice>
+        ))}
+        {dirty.length > 0 && <p>발행 대상 · {dirty.map((key) => labels[key]).join(', ')}</p>}
+        <div className="biz-actions">
+          <Button
+            disabled={!publishable}
+            onClick={() => {
+              save.setError('')
+              setReview(true)
+            }}
+          >
+            변경 검토
+            <ChevronRight size={16} />
+          </Button>
+        </div>
+      </section>
+      {scope && (
+        <Modal open title="근무·휴가 적용 대상" onOpenChange={() => changeScope(undefined)}>
+          <div className="biz-form">
+            <Button variant={scope.length ? 'secondary' : 'primary'} onClick={() => changeScope([])}>
+              회사 전체 기본값
+            </Button>
+            <fieldset className="biz-picker">
+              <legend>팀별 예외 · {scope.length}개 팀</legend>
+              <div>
+                {teams.map((team) => (
+                  <Checkbox
+                    key={team.id}
+                    label={team.name}
+                    checked={scope.includes(team.id)}
+                    onChange={() => changeScope(toggle(scope, team.id))}
+                  />
+                ))}
+                {!teams.length && <p>등록한 팀이 없어요.</p>}
+              </div>
+            </fieldset>
+            <p>
+              팀을 선택하지 않으면 회사 전체 기본값을 편집해요. 겸임자의 같은 정책에 두 팀의 예외를 중복
+              적용할 수 없어요.
+            </p>
+            {dirty.length > 0 && (
+              <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
+            )}
+            <Button onClick={() => select([...scope])}>선택한 기준 불러오기</Button>
+          </div>
+        </Modal>
+      )}
+      {review && (
+        <Modal
+          open
+          title="발행 전 확인"
+          onOpenChange={() => {
+            if (!save.busy) setReview(false)
+          }}
+        >
+          <div className="biz-form">
+            <p>
+              적용 시작일 · {date} ({session.timeZone})
+            </p>
+            <p className="biz-text">변경 사유 · {reason}</p>
+            {dirty.length > 1 && (
+              <Notice>하나라도 저장하지 못하면 함께 선택한 모든 정책이 기존 버전으로 유지돼요.</Notice>
+            )}
+            {conflict && (
+              <Notice tone="warning">
+                다른 관리자가 먼저 발행했어요. 변경하려는 정책의 최신 버전과 입력을 다시 비교하세요. 확인 후
+                발행하면 새 기준으로 교체돼요.
+              </Notice>
+            )}
+            {!dirty.length && <Notice>최신 버전과 입력이 같아 새로 발행할 내용이 없어요.</Notice>}
+            {dirty.map((key) => {
+              const original = base[key][0]
+              return (
+                <section className="biz-stack biz-separator" key={key}>
+                  <h3>
+                    {labels[key]} · {key === 'approval' ? '회사 전체' : label}
+                  </h3>
+                  {mixed(base, key) ? (
+                    <Notice tone="warning">이제 팀별 기준이 달라졌어요. 대상을 다시 선택하세요.</Notice>
+                  ) : (
+                    <>
+                      <div className="biz-inset">
+                        <strong>
+                          최신 발행{' '}
+                          {original.rules ? `v${original.version} · ${original.effectiveFrom}부터` : ''}
+                        </strong>
+                        <Summary rules={original.rules} people={people} />
+                      </div>
+                      <div className="biz-inset biz-next">
+                        <strong>변경 후</strong>
+                        <Summary rules={draft[key]} people={people} />
+                      </div>
+                    </>
+                  )}
+                </section>
+              )
+            })}
+            {alertFor(save.error)}
+            <div className="biz-actions">
+              <Button variant="secondary" disabled={save.busy} onClick={() => setReview(false)}>
+                편집으로
+              </Button>
+              <Button loading={save.busy} onClick={publish} disabled={!publishable}>
+                <Check size={16} />
+                {conflict ? '재확인 후 발행' : '정책 발행'}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+function HistoryDialog({ client, session, close }: BusinessProps & { close: () => void }) {
+  const [kind, choose] = useState('')
+  const history = useLoad(
+    useCallback(
+      (signal: AbortSignal) => client.list<Schema['AdminChange']>('/admin/change-history', { signal }),
+      [client],
+    ),
+  )
+  const groups = new Map<string, Schema['AdminChange'][]>()
+  for (const row of history.data ?? []) {
+    if (!kinds.some((k) => row.category === `${k}Policy`) || (kind && row.category !== `${kind}Policy`))
+      continue
+    const id = row.releaseId ?? row.id
+    groups.set(id, [...(groups.get(id) ?? []), row])
+  }
+  return (
+    <Modal open title="정책 발행 이력" onOpenChange={close}>
+      <div className="biz-form">
+        <Select value={kind} onChange={(e) => choose(e.target.value)} aria-label="발행 종류">
+          <option value="">모든 정책</option>
+          {kinds.map((k) => (
+            <option value={k} key={k}>
+              {labels[k]}
+            </option>
+          ))}
+        </Select>
+        {!history.data ? (
+          <Loading {...history} />
+        ) : !groups.size ? (
+          <EmptyState title="발행 이력이 없어요" />
+        ) : (
+          Array.from(groups, ([id, rows]) => (
+            <div key={id} className="biz-inset">
+              <strong>
+                {rows[0].actor.displayName} · {stamp(rows[0].at, session.timeZone)}
+              </strong>
+              {rows.map((row) => (
+                <p key={row.id}>
+                  {labels[row.category.replace('Policy', '') as Kind]} v{row.version} · {row.effectiveFrom}
+                  부터
+                </p>
+              ))}
+            </div>
+          ))
+        )}
+      </div>
+    </Modal>
+  )
+}

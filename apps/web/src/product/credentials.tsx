@@ -88,6 +88,12 @@ export function Credentials({
   )
   return (
     <Gate title={owner ? '플랫폼 운영자 로그인' : titles[panel]} owner={owner}>
+      {location.hostname.endsWith('.onrender.com') && (
+        <p className="mx-muted">
+          시범 환경입니다. 가상 계정과 예시 자료만 사용해 주세요. 초대와 재설정은 .test 전용 메일함으로
+          전달돼요.
+        </p>
+      )}
       {message && (choosing || panel === 'login') && <Notice tone="warning">{message}</Notice>}
       {owner && (
         <p className="mx-lead">
@@ -109,7 +115,10 @@ export function Credentials({
         <>
           {panel === 'sent' ? (
             <Notice>
-              <MailCheck size={18} /> 가입된 주소라면 비밀번호 재설정 링크를 보냈어요. 스팸함도 확인해 주세요.
+              <MailCheck size={18} />{' '}
+              {location.hostname.endsWith('.onrender.com')
+                ? '가입한 가상 주소라면 시범 메일함에서 링크를 확인할 수 있어요.'
+                : '가입된 주소라면 비밀번호 재설정 링크를 보냈어요. 스팸함도 확인해 주세요.'}
             </Notice>
           ) : (
             <Notice tone="success">새 비밀번호로 다시 로그인해 주세요.</Notice>

@@ -1,0 +1,91 @@
+.mf-files {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 0;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+.mf-files > span,
+.mf-files button,
+.mf-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
+  background: none;
+  border: none;
+  font: inherit;
+}
+.mf-files button,
+.mf-pick {
+  padding: 5px 7px;
+  min-height: 32px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.mf-files button:hover,
+.mf-pick:hover,
+.mf-files > span {
+  background: var(--rail);
+}
+.mf-files b {
+  max-width: min(42vw, 240px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mf-files small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mf-pick {
+  position: relative;
+  flex-wrap: wrap;
+}
+.mf-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.mf-pick:focus-within {
+  outline: 2px solid currentColor;
+}
+.mf-files [role="alert"] {
+  white-space: normal;
+  color: var(--danger);
+}
+.msw-rail {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.msw-rail > button {
+  flex-shrink: 0;
+}
+.msw-section {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  .msw-rail > button {
+    min-width: 60px;
+    max-width: 72px;
+    flex: 1 0 60px;
+  }
+}
+@media (max-width: 620px) {
+  .msw-rail > button {
+    min-width: 55px;
+    flex-basis: 55px;
+    max-width: 65px;
+  }
+}
