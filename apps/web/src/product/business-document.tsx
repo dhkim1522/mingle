@@ -21,15 +21,18 @@ import {
   State,
   stageProblem,
   unitLabels,
+  workLabels,
   useBusinessData,
   useWrite,
 } from './business-common'
 import { alertFor, Loading, read, stamp, submitted, useAction } from './controls'
 import { Files } from './files'
+import { LeaveForm } from './business-request'
 
 type DocumentProps = BusinessProps & {
   readers: Readers
   id: string
+  openLeaveDraft: (id: string) => void
   close: () => void
   saved: (item: Approval) => void
 }
@@ -46,16 +49,29 @@ export function DocumentDrawer(props: DocumentProps) {
   )
   const item = doc.data
   const [editing, edit] = useState(false)
+  const [copying, copy] = useState(false)
   const [busy, setBusy] = useState(false)
-  const title = creating
-    ? '새 기안'
-    : editing
-      ? '초안 편집'
-      : item?.state === 'draft'
-        ? '초안 검토'
-        : '결재 상세'
+  const canCopy =
+    item?.authorId === props.session.membership.membershipId &&
+    (['rejected', 'systemClosed', 'withdrawn'].includes(item.state) ||
+      (item.state === 'draft' && !!item.leave))
+  if (copying && canCopy && item?.leave) {
+    return (
+      <LeaveForm {...props} previous={item.leave} close={() => copy(false)} created={props.openLeaveDraft} />
+    )
+  }
+  const title = copying
+    ? '다시 기안'
+    : creating
+      ? '새 기안'
+      : editing
+        ? '초안 편집'
+        : item?.state === 'draft'
+          ? '초안 검토'
+          : '결재 상세'
   function saved(next: Approval) {
     edit(false)
+    copy(false)
     props.saved(next)
     if (!creating) doc.reload()
   }
@@ -72,17 +88,38 @@ export function DocumentDrawer(props: DocumentProps) {
           <DraftForm {...props} lock={setBusy} saved={saved} />
         ) : !item ? (
           <Loading {...doc} />
+        ) : copying && canCopy ? (
+          <>
+            <Notice>제목, 본문과 금액을 새 초안에 복사했어요. 첨부와 결재선은 다시 지정해 주세요.</Notice>
+            <DraftForm {...props} lock={setBusy} template={item} saved={saved} cancel={() => copy(false)} />
+          </>
         ) : editing && item.state === 'draft' ? (
           <DraftForm {...props} lock={setBusy} item={item} saved={saved} cancel={() => edit(false)} />
         ) : (
-          <DocumentBody
-            {...props}
-            item={item}
-            reload={doc.reload}
-            edit={() => edit(true)}
-            saved={saved}
-            lock={setBusy}
-          />
+          <>
+            <DocumentBody
+              {...props}
+              item={item}
+              reload={doc.reload}
+              edit={() => edit(true)}
+              saved={saved}
+              lock={setBusy}
+            />
+            {canCopy && (
+              <Button
+                disabled={busy}
+                variant={item.state === 'draft' ? 'secondary' : 'primary'}
+                onClick={() => copy(true)}
+              >
+                <RotateCcw size={16} />
+                {item.state === 'draft'
+                  ? '휴가를 다시 계산해 새 초안 작성'
+                  : item.leave
+                    ? '휴가 다시 신청'
+                    : '다시 기안'}
+              </Button>
+            )}
+          </>
         )}
       </div>
     </Drawer>
@@ -93,13 +130,16 @@ type Lock = { lock: (busy: boolean) => void }
 function DraftForm({
   client,
   item,
+  template,
   saved,
   lock,
   cancel,
-}: BusinessProps & Lock & { item?: Approval; saved: (item: Approval) => void; cancel?: () => void }) {
+}: BusinessProps &
+  Lock & { item?: Approval; template?: Approval; saved: (item: Approval) => void; cancel?: () => void }) {
   const action = useAction()
   const send = useWrite(client)
   const [base, reset] = useState(item)
+  const initial = base ?? template
   const [conflict, setConflict] = useState<Approval>()
   function save(form: FormData) {
     const body: Schema['Draft'] = { title: read(form, 'title'), body: read(form, 'body') }
@@ -127,7 +167,7 @@ function DraftForm({
     <form className="biz-stack" onSubmit={submitted(save)}>
       <label htmlFor="biz-title">
         문서 제목
-        <Input id="biz-title" name="title" required maxLength={500} defaultValue={base?.title} />
+        <Input id="biz-title" name="title" required maxLength={500} defaultValue={initial?.title} />
       </label>
       <label htmlFor="biz-amount">
         금액 (원, 선택)
@@ -137,12 +177,12 @@ function DraftForm({
           type="number"
           min={0}
           max={Number.MAX_SAFE_INTEGER}
-          defaultValue={base?.amountKrw}
+          defaultValue={initial?.amountKrw}
         />
       </label>
       <label htmlFor="biz-body">
         본문
-        <Textarea id="biz-body" name="body" rows={7} defaultValue={base?.body} />
+        <Textarea id="biz-body" name="body" rows={7} defaultValue={initial?.body} />
       </label>
       <p className="biz-muted">
         초안을 저장한 뒤 첨부 파일과 결재선을 추가하세요. 상신 전에는 본인만 볼 수 있어요.
@@ -211,6 +251,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
         <div className="biz-inset">
           <strong>
             {type?.name ?? leave.period.leaveType} · {unitLabels[leave.period.unit]}
+            {leave.period.workMode && ' · ' + workLabels[leave.period.workMode]}
           </strong>
           <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>
           <small>
@@ -275,7 +316,9 @@ function SubmitRoute({
   const candidates = people.filter((p) => p.id !== item.authorId)
   const blocked = new Set(auto ? [] : stages.flatMap((stage) => stage.approverIds))
   const available = candidates.filter((p) => !blocked.has(p.id))
-  const references = refs.filter((id) => available.some((person) => person.id === id))
+  const references = modes.includes('reference')
+    ? refs.filter((id) => available.some((person) => person.id === id))
+    : []
   const body: Schema['Submit'] = {
     policyVersion: policy.version,
     ...(auto ? {} : { stages }),

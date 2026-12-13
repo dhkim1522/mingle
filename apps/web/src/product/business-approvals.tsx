@@ -30,12 +30,12 @@ const boxes = {
   delegations: '위임 관리',
 }
 type Box = keyof typeof boxes
-export function Approvals(props: BusinessProps) {
+export function Approvals(props: BusinessProps & { initialApprovalId?: string }) {
   const { client, session } = props
   const readers = useReaders(client)
   const [box, switchBox] = useState<Box>('inbox')
   const [query, search] = useState('')
-  const [id, open] = useState('')
+  const [id, open] = useState(props.initialApprovalId ?? '')
   const [notice, notify] = useState('')
   const documents = useBusinessData(
     useCallback(
@@ -149,6 +149,11 @@ export function Approvals(props: BusinessProps) {
             {...props}
             readers={readers.data}
             id={id}
+            openLeaveDraft={(id) => {
+              select('drafts')
+              open(id)
+              update()
+            }}
             close={() => open('')}
             saved={(item) => {
               const own = item.authorId === session.membership.membershipId

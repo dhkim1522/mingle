@@ -164,6 +164,8 @@ export async function staffTest(origin, keys) {
     const pending = await hr.post(member + '/contracts', input, 201, key)
     const path = '/hr/contracts/' + pending.id + '/versions'
     assert.equal(pending.status, 'pendingFile')
+    assert.equal(pending.actorId, people.find((person) => person.email === 'min@sand.mingle.test').id)
+    assert.ok(Number.isFinite(Date.parse(pending.createdAt)))
     await hr.post(path, input, 409, match(pending))
     await restricted.get(path, 403)
     const file = await upload(hr, pending)
@@ -192,6 +194,9 @@ export async function staffTest(origin, keys) {
     const history = (await hr.get(path)).items
     assert.equal(history[0].attachmentId, second)
     assert.equal(history[1].attachmentId, file)
+    assert.equal(history[1].actorId, pending.actorId)
+    assert.equal(history[1].createdAt, pending.createdAt)
+    assert.equal((await hr.get('/attachments/' + file + '/content')).toString(), '가상 계약 문서 1')
     assert.equal(history[1].status, 'superseded')
     assert.equal((await hr.post(member + '/contracts', input, 201, key)).versionId, pending.versionId)
   } finally {

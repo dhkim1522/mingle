@@ -106,6 +106,21 @@ export async function realtime(origin, keys) {
     assert.equal(frame.type, 'room.changed')
     assert.equal(frame.resourceId, room.id)
     assert.deepEqual(sender.frames[0], frame)
+    const note = (await team.request('GET', '/notifications')).items.find(
+      (row) => row.targetId === message.id,
+    )
+    assert.ok(note)
+    assert.equal(note.roomId, room.id)
+    assert.equal(note.seq, message.seq)
+    assert.equal(note.subject, '김하늘')
+    assert.ok(!JSON.stringify(note).includes(payload.body))
+    assert.equal((await team.request('PUT', `/notifications/${note.id}/read`)).read, true)
+    const before = (await team.request('GET', '/rooms')).items.find((row) => row.id === room.id)
+    assert.ok(before.readSeq < message.seq)
+    assert.equal(before.version, frame.version)
+    assert.ok(
+      !(await other.request('GET', '/notifications')).items.some((row) => row.targetId === message.id),
+    )
     await team.request('PUT', `${base}/read`, { seq: message.seq })
     await until(() => receiver.frames.length === 2, '읽은 위치 동기화')
     assert.equal(receiver.frames[1].version, frame.version + 1)

@@ -2,8 +2,9 @@ import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice } from '@mingle/ui'
 import { Files as Copies, FileText, Plus, RefreshCw } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { Loading, read, submitted, useAction, useLoad } from './controls'
+import { Loading, read, stamp, submitted, useAction, useLoad } from './controls'
 import { Files } from './files'
+import { useWrite } from './business-common'
 import { DateField, type MemberProps, problem, Reason, Submit } from './staff-common'
 
 type Contract = Schema['Contract']
@@ -18,6 +19,7 @@ function Editor({
   saved,
 }: MemberProps & { previous?: Contract; close: () => void; saved: () => void }) {
   const action = useAction()
+  const write = useWrite(client)
   const submit = submitted(
     (values) =>
       void action.run(async () => {
@@ -36,11 +38,12 @@ function Editor({
           return
         }
         try {
-          await client.request<Contract>(
+          await write<Contract>(
             previous
               ? '/hr/contracts/' + previous.id + '/versions'
               : '/hr/records/' + person.id + '/contracts',
-            { method: 'POST', body, etag: previous?.etag },
+            body,
+            previous?.etag,
           )
           saved()
         } catch (e) {
@@ -79,7 +82,8 @@ function Editor({
   )
 }
 
-function VersionInfo({ row }: { row: Contract }) {
+type Registration = Pick<MemberProps, 'session' | 'actorName'>
+function VersionInfo({ row, session, actorName }: Registration & { row: Contract }) {
   return (
     <div className="staff-stack staff-tight">
       <div className="staff-row">
@@ -91,12 +95,22 @@ function VersionInfo({ row }: { row: Contract }) {
       <small>
         {row.validFrom} – {row.validTo ?? '종료일 미정'}
       </small>
+      {row.createdAt && row.actorId && (
+        <small>
+          등록 · {actorName(row.actorId)} · {stamp(row.createdAt, session.timeZone)}
+        </small>
+      )}
       <p>{row.reason}</p>
     </div>
   )
 }
 
-function Versions({ client, contract }: Pick<MemberProps, 'client'> & { contract: Contract }) {
+function Versions({
+  client,
+  contract,
+  session,
+  actorName,
+}: Registration & Pick<MemberProps, 'client'> & { contract: Contract }) {
   const { data, error, reload } = useLoad(
     useCallback(
       (signal: AbortSignal) =>
@@ -110,7 +124,7 @@ function Versions({ client, contract }: Pick<MemberProps, 'client'> & { contract
     <div className="staff-list">
       {previous.map((row) => (
         <div className="staff-stack" key={row.versionId}>
-          <VersionInfo row={row} />
+          <VersionInfo row={row} session={session} actorName={actorName} />
           {row.attachmentId && <Files client={client} ids={[row.attachmentId]} />}
         </div>
       ))}
@@ -121,7 +135,7 @@ function Versions({ client, contract }: Pick<MemberProps, 'client'> & { contract
 }
 
 export function Contracts(props: MemberProps) {
-  const { person, client } = props
+  const { person, client, session, actorName } = props
   const { data, error, reload } = useLoad(
     useCallback(
       (signal: AbortSignal) => client.list<Contract>('/hr/records/' + person.id + '/contracts', { signal }),
@@ -175,7 +189,7 @@ export function Contracts(props: MemberProps) {
                 </Button>
               )}
             </div>
-            <VersionInfo row={row} />
+            <VersionInfo row={row} session={session} actorName={actorName} />
             {row.status === 'pendingFile' && (
               <p className="staff-note">
                 검사를 통과한 파일만 등록됩니다.{' '}
@@ -208,7 +222,9 @@ export function Contracts(props: MemberProps) {
                     {open === row.id ? '이전 버전 닫기' : '이전 버전 보기'}
                   </Button>
                 </div>
-                {open === row.id && <Versions contract={row} client={client} />}
+                {open === row.id && (
+                  <Versions contract={row} client={client} session={session} actorName={actorName} />
+                )}
               </>
             )}
           </article>

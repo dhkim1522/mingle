@@ -21,7 +21,7 @@ export async function leaveRows(ctx: Access, member?: string, id?: string, appro
   const { rows } = await ctx.db.query<LeaveRow>(
     `SELECT a.version,jsonb_strip_nulls(jsonb_build_object('id',l.id,'approvalId',l.approval_id,
         'memberId',l.member_id,'state',a.state,'reason',l.reason,'minutesToDebit',l.minutes,
-        'period',jsonb_build_object('unit',l.unit,'leaveType',l.leave_type,'startsAt',l.starts_at,'endsAt',l.ends_at))) AS value
+        'period',jsonb_build_object('unit',l.unit,'workMode',l.work_mode,'leaveType',l.leave_type,'startsAt',l.starts_at,'endsAt',l.ends_at))) AS value
        FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
       WHERE l.tenant_id=$1 AND ($2::text IS NULL OR l.member_id=$2)
         AND ($3::text IS NULL OR l.id=$3) AND ($4::text IS NULL OR l.approval_id=$4)
@@ -70,11 +70,12 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
   const full = period.unit === 'day' && window.start === 0 && window.end === 0
   const until = window.end + count * 1440
   if (count < 0 || (period.unit !== 'day' && count > 1)) fail(422, 'INVALID_LEAVE_PERIOD')
-  // LeavePeriod carries no mode. Prefer the regular schedule, then a matching
-  // shift. A 01:00 request can belong to the previous workday's night shift.
-  const schedules = [...rules.schedules].sort(
-    (a, b) => Number(b.mode === 'fixed') - Number(a.mode === 'fixed'),
-  )
+  // Existing drafts have no selected mode. Preserve the historical preference
+  // for regular hours only for those requests. A 01:00 request can belong to
+  // the previous workday's overnight shift.
+  const schedules = rules.schedules
+    .filter((s) => !period.workMode || s.mode === period.workMode)
+    .sort((a, b) => Number(b.mode === 'fixed') - Number(a.mode === 'fixed'))
   const shift = schedules
     .map(scheduleMinutes)
     .find(
@@ -88,6 +89,13 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
         ),
     )
   if (!shift) fail(422, 'INVALID_LEAVE_PERIOD')
+  if (
+    period.workMode &&
+    period.unit === 'day' &&
+    !full &&
+    (window.start !== shift.start || until % 1440 !== shift.end % 1440)
+  )
+    fail(422, 'INVALID_LEAVE_PERIOD')
   const days: Portion['days'] = []
   for (let offset = full ? 0 : -1; offset <= (full ? count - 1 : count); offset++) {
     const weekday = new Date((first + offset) * dayMs).getUTCDay() || 7
@@ -143,6 +151,7 @@ async function calculate(
   }
   const portions = Array.from(grouped.values())
   const preview: Schema['Preview'] = {
+    scheduledMinutes: days.reduce((sum, d) => sum + d.minutes, 0),
     minutesToDebit: portions.reduce((sum, p) => sum + p.minutes, 0),
     remainingAfter: type.usesBalance
       ? portions.reduce((sum, p) => sum + debitCalculation(state, p).remaining, 0)
@@ -169,8 +178,8 @@ export async function requestLeave(ctx: Access) {
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO leave_requests (tenant_id,member_id,approval_id,leave_type,unit,starts_at,ends_at,reason,
-          minutes,work_version,leave_version,portions,allow_overlap)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+          minutes,work_version,leave_version,portions,allow_overlap,work_mode)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
     [
       ctx.tenant,
       ctx.member,
@@ -185,6 +194,7 @@ export async function requestLeave(ctx: Access) {
       preview.leavePolicyVersion,
       JSON.stringify(portions),
       allowOverlap,
+      period.workMode,
     ],
   )
   await audit(ctx, 'requested', 'leaves', id)

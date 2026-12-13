@@ -3,7 +3,6 @@ import type { Pool, PoolClient } from 'pg'
 import { type RawData, WebSocket, WebSocketServer } from 'ws'
 import { origin } from './config'
 import { type Notice, seal } from './core'
-import { canReceive } from './work'
 
 type Identity = { tenant: string; member: string; version: number; account: string }
 type Peer = {
@@ -11,8 +10,7 @@ type Peer = {
   digest: string
   identity: Identity
   alive: boolean
-  pending: number
-  tail: Promise<void>
+  cursor: bigint
 }
 
 const host = new URL(origin).host
@@ -73,24 +71,6 @@ async function identity(db: PoolClient, digest: string, expected?: Identity) {
   if (member.rowCount) return current
 }
 
-async function targeted(db: PoolClient, who: Identity, notice: Notice) {
-  const { tenant, member } = who
-  if (notice.tenant !== tenant) return false
-  const target = notice.audience
-  if ('memberId' in target && target.memberId !== member) return false
-  if (notice.type === 'room.changed') {
-    if ('teamId' in target || ('roomId' in target && target.roomId !== notice.resourceId)) return false
-    return canReceive(db, tenant, member, notice.resourceId)
-  }
-  if ('memberId' in target) return true
-  if (!('teamId' in target)) return false
-  const result = await db.query(
-    'SELECT 1 FROM team_members WHERE tenant_id=$1 AND team_id=$2 AND member_id=$3 FOR SHARE',
-    [tenant, target.teamId, member],
-  )
-  return result.rowCount === 1
-}
-
 async function transaction<T>(pool: Pool, action: (db: PoolClient) => Promise<T>) {
   const db = await pool.connect()
   let discard = false
@@ -119,38 +99,125 @@ async function authenticate(pool: Pool, digest: string, ticket: string) {
       'DELETE FROM tickets WHERE digest=$1 AND session_digest=$2 AND expires_at>clock_timestamp()',
       [seal('ticket', ticket), digest],
     )
-    if (used.rowCount === 1) return who
+    if (used.rowCount !== 1) return
+    const result = await db.query(
+      'SELECT coalesce(max(position),0) AS pos FROM realtime_events WHERE tenant_id=$1',
+      [who.tenant],
+    )
+    return { who, cursor: BigInt(result.rows[0].pos) }
   })
 }
 
-async function verify(pool: Pool, peer: Peer, event?: Notice) {
-  if (peer.socket.readyState !== WebSocket.OPEN) return
-  await transaction(pool, async (db) => {
-    const who = await identity(db, peer.digest, peer.identity)
-    if (!who) return peer.socket.close(1008)
-    if (!event || !(await targeted(db, who, event))) return
-    // Queue the frame while the authorization rows remain locked. Only public notice fields leave here.
-    const { type, eventId, resourceId, version } = event
-    if (peer.socket.readyState === WebSocket.OPEN)
-      peer.socket.send(JSON.stringify({ type, eventId, resourceId, version }))
-  })
+// A write and all its change notices are atomic. Never put the message body,
+// document title or login details into the outbox or a socket frame.
+export async function persistEvents(db: PoolClient, tenant: string, events: Notice[]) {
+  if (!events.length) return
+  if (events.some((e) => e.tenant !== tenant)) throw Error('Unexpected event scope')
+  await db.query(
+    `INSERT INTO realtime_events(tenant_id,event_id,topic,resource_id,revision,audience)
+    SELECT $1,e."eventId",e.type,e."resourceId",e.version,e.audience
+    FROM jsonb_to_recordset($2::jsonb) AS e("eventId" uuid,type text,"resourceId" text,version bigint,audience jsonb)`,
+    [tenant, JSON.stringify(events)],
+  )
+}
+
+type Scope = Identity & { digest: string; rooms: string[]; teams: string[] }
+function allowed(who: Scope, event: Notice) {
+  const target = event.audience
+  if ('memberId' in target && target.memberId !== who.member) return false
+  if (event.type === 'room.changed')
+    return (
+      !('teamId' in target) &&
+      (!('roomId' in target) || target.roomId === event.resourceId) &&
+      who.rooms.includes(event.resourceId)
+    )
+  return 'memberId' in target || ('teamId' in target && who.teams.includes(target.teamId))
+}
+
+// Refresh authorization in one batch while holding the same tenant lock as
+// writers. Different workers have independent cursors, never a destructive pop.
+async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat: boolean) {
+  await db.query('SELECT id FROM tenants WHERE id=$1 FOR SHARE', [tenant])
+  await db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])
+  const after = peers.reduce((n, p) => (p.cursor < n ? p.cursor : n), peers[0].cursor)
+  const events = await db.query<Notice & { position: string }>(
+    `SELECT position, event_id AS "eventId",topic AS type,
+    resource_id AS "resourceId",revision::float8 AS version,audience FROM realtime_events
+    WHERE tenant_id=$1 AND position>$2 ORDER BY position LIMIT 128`,
+    [tenant, after.toString()],
+  )
+  if (!events.rowCount && !heartbeat) return false
+  const result = await db.query<Scope>(
+    `SELECT s.digest,s.tenant_id AS tenant,s.member_id AS member,
+    s.permission_version AS version,s.account_id AS account,
+    ARRAY(SELECT room_id FROM room_members WHERE tenant_id=$1 AND member_id=m.id) AS rooms,
+    ARRAY(SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=m.id) AS teams
+    FROM sessions s JOIN tenants t ON t.id=s.tenant_id
+    JOIN members m ON m.tenant_id=t.id AND m.id=s.member_id AND m.account_id=s.account_id
+    WHERE s.digest=ANY($2::text[]) AND s.tenant_id=$1 AND s.managed AND s.surface='app' AND t.state='active'
+      AND s.expires_at>clock_timestamp() AND s.idle_until>clock_timestamp()
+      AND m.version=s.permission_version AND m.status='active'
+    ORDER BY s.digest FOR SHARE OF s,t`,
+    [tenant, peers.map((p) => p.digest)],
+  )
+  const scopes = new Map(result.rows.map((r) => [r.digest, r]))
+  for (const peer of peers) {
+    const who = scopes.get(peer.digest)
+    const { socket, identity } = peer
+    if (
+      !who ||
+      who.account !== identity.account ||
+      who.member !== identity.member ||
+      who.version !== identity.version
+    ) {
+      socket.close(1008)
+      continue
+    }
+    for (const event of events.rows) {
+      const pos = BigInt(event.position)
+      if (pos <= peer.cursor) continue
+      peer.cursor = pos
+      if (socket.readyState !== WebSocket.OPEN) break
+      if (!allowed(who, event)) continue
+      if (socket.bufferedAmount > 65536) {
+        socket.close(1013)
+        break
+      }
+      const { type, eventId, resourceId, version } = event
+      socket.send(JSON.stringify({ type, eventId, resourceId, version }))
+    }
+  }
+  return events.rowCount === 128
 }
 
 export function connectSockets(server: Server, pool: Pool): (events: Notice[]) => void {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false })
   const peers = new Set<Peer>()
-  function enqueue(peer: Peer, notice?: Notice) {
-    if (peer.socket.readyState !== WebSocket.OPEN) return
-    if (peer.pending >= 64 || peer.socket.bufferedAmount > 65536) {
-      peer.socket.close(1013)
+  const running = new Set<string>()
+  const pending = new Set<string>()
+  const recheck = new Set<string>()
+  function wake(tenant: string, heartbeat = false) {
+    if (heartbeat) recheck.add(tenant)
+    if (running.has(tenant)) {
+      pending.add(tenant)
       return
     }
-    peer.pending++
-    peer.tail = peer.tail
-      .then(() => verify(pool, peer, notice))
-      .catch(() => peer.socket.close(1011))
+    const group = Array.from(peers).filter(
+      (p) => p.identity.tenant === tenant && p.socket.readyState === WebSocket.OPEN,
+    )
+    const verifyNow = recheck.delete(tenant)
+    if (!group.length) return
+    running.add(tenant)
+    void transaction(pool, (db) => deliver(db, tenant, group, verifyNow))
+      .then((more) => {
+        if (more) pending.add(tenant)
+      })
+      .catch(() => {
+        for (const peer of group) peer.socket.close(1011)
+      })
       .finally(() => {
-        peer.pending--
+        running.delete(tenant)
+        if (pending.delete(tenant)) wake(tenant)
       })
   }
   function connect(socket: WebSocket, digest: string) {
@@ -172,11 +239,12 @@ export function connectSockets(server: Server, pool: Pool): (events: Notice[]) =
       const ticket = firstFrame(data)
       if (!ticket) return socket.close(1008)
       void authenticate(pool, digest, ticket)
-        .then((who) => {
+        .then((authenticated) => {
           if (socket.readyState !== WebSocket.OPEN) return
-          if (!who) return socket.close(1008)
+          if (!authenticated) return socket.close(1008)
+          const { who, cursor } = authenticated
           clearTimeout(deadline)
-          peer = { socket, digest, identity: who, alive: true, pending: 0, tail: Promise.resolve() }
+          peer = { socket, digest, identity: who, alive: true, cursor }
           peers.add(peer)
           socket.send(JSON.stringify({ type: 'ready' }))
         })
@@ -199,17 +267,25 @@ export function connectSockets(server: Server, pool: Pool): (events: Notice[]) =
     const digest = seal('session', raw)
     ws.handleUpgrade(req, socket, head, (client) => connect(client, digest))
   })
+  // Local commits wake immediately. Remote commits and missed wakeups are
+  // recovered by polling only companies with active sockets.
+  let tick = 0
   const heartbeat = setInterval(() => {
+    const verifyNow = ++tick % 5 === 0
+    const tenants = new Set<string>()
     for (const peer of peers) {
-      if (!peer.alive) {
-        peer.socket.terminate()
-        continue
+      if (verifyNow) {
+        if (!peer.alive) {
+          peer.socket.terminate()
+          continue
+        }
+        peer.alive = false
+        if (peer.socket.readyState === WebSocket.OPEN) peer.socket.ping()
       }
-      peer.alive = false
-      peer.socket.ping()
-      enqueue(peer)
+      tenants.add(peer.identity.tenant)
     }
-  }, 10000)
+    for (const tenant of tenants) wake(tenant, verifyNow)
+  }, 2000)
   heartbeat.unref()
   server.once('close', () => {
     clearInterval(heartbeat)
@@ -217,12 +293,6 @@ export function connectSockets(server: Server, pool: Pool): (events: Notice[]) =
     ws.close()
   })
   return (events) => {
-    for (const event of events) {
-      for (const peer of peers) {
-        if (peer.identity.tenant !== event.tenant) continue
-        if ('memberId' in event.audience && peer.identity.member !== event.audience.memberId) continue
-        enqueue(peer, event)
-      }
-    }
+    for (const tenant of new Set(events.map((e) => e.tenant))) wake(tenant)
   }
 }

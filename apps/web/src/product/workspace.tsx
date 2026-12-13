@@ -26,6 +26,7 @@ import {
   LogOut,
   MessageCircle,
   Settings,
+  UserRound,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { type Client, live } from './api'
@@ -41,7 +42,7 @@ import {
   useRows,
 } from './workspace-data'
 import { TaskEditor, useCommand } from './workspace-editors'
-import { TeamWork } from './workspace-tasks'
+import { TeamWork, type WorkDestination } from './workspace-tasks'
 import './workspace.css'
 
 type WorkspaceProps = {
@@ -49,6 +50,7 @@ type WorkspaceProps = {
   session: Schema['Session']
   onLogout: () => void
   onAdmin: () => void
+  onAccount: () => void
 }
 
 export function Workspace(props: WorkspaceProps) {
@@ -66,12 +68,23 @@ const views = [
   { id: 'directory', text: '주소록', icon: ContactRound },
 ] as const
 
-function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps) {
+function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: WorkspaceProps) {
   const active = views.filter((view) => session.menus.includes(view.id))
   const [area, setArea] = useState<(typeof views)[number]['id'] | 'inbox'>(active[0]?.id)
   const [more, showMore] = useState(false)
-  const [roomId, setRoomId] = useState('')
+  const roomScope = JSON.stringify([
+    session.membership.membershipId,
+    session.permissionVersion,
+    session.expiresAt,
+  ])
+  const [roomId, setRoomId] = useState(() => {
+    const stored = sessionStorage.getItem('mingle.lastRoom')
+    return stored?.startsWith(roomScope) ? stored.slice(roomScope.length) : ''
+  })
   const [target, setTarget] = useState<number>()
+  const [work, setWork] = useState<WorkDestination>()
+  const [approval, setApproval] = useState<string>()
+  const [team, setTeam] = useState('')
   const [roomDialog, setRoomDialog] = useState<Member | 'new'>()
   const [convert, setConvert] = useState<string>()
   const [created, setCreated] = useState<Schema['Task']>()
@@ -94,6 +107,14 @@ function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps)
   const members = useRows<Member>(client, '/members', version.directory)
   const teams = useRows<Team>(client, '/teams', version.directory)
   const rooms = useRows<Room>(client, session.menus.includes('chat') ? '/rooms' : '', version.chat)
+  // Persist only the room pointer for this tab and active login. Do not
+  // restore drafts, messages or a room outside the current room list.
+  useEffect(() => {
+    if (!rooms.rows) return
+    if (roomId && rooms.rows.some((room) => room.id === roomId))
+      sessionStorage.setItem('mingle.lastRoom', roomScope + roomId)
+    else sessionStorage.removeItem('mingle.lastRoom')
+  }, [rooms.rows, roomId, roomScope])
   const me = session.membership.membershipId
   const self = members.rows?.find((person) => person.id === me)
   const directory =
@@ -113,6 +134,11 @@ function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps)
         }
       : undefined
   const unread = rooms.rows?.reduce((n, room) => n + room.unreadCount, 0)
+  function showWork(next: WorkDestination) {
+    setTeam(next.teamId)
+    setWork(next)
+    setArea('tasks')
+  }
   function enter(id: string, seq?: number) {
     setArea('chat')
     setRoomId(id)
@@ -129,7 +155,13 @@ function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps)
             type="button"
             key={id}
             aria-current={id === area ? 'page' : undefined}
-            onClick={() => setArea(id)}
+            onClick={() => {
+              if (area === id) return
+              setWork(undefined)
+              setApproval(undefined)
+              setTarget(undefined)
+              setArea(id)
+            }}
           >
             <Icon size={24} />
             {text}
@@ -161,9 +193,15 @@ function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps)
             {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
           </button>
         )}
-        <div className="msw-self" title={session.membership.tenantName}>
-          {self && <Avatar name={self.displayName} size={38} />}
-        </div>
+        <button
+          type="button"
+          className="msw-self msw-account"
+          aria-label="내 계정"
+          title={session.membership.tenantName}
+          onClick={onAccount}
+        >
+          {self ? <Avatar name={self.displayName} size={34} /> : <UserRound size={20} />}내 계정
+        </button>
 
         <button className="msw-account" type="button" onClick={onLogout}>
           <LogOut size={20} />
@@ -202,6 +240,15 @@ function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps)
             )}
 
             <Button
+              variant="secondary"
+              onClick={() => {
+                showMore(false)
+                onAccount()
+              }}
+            >
+              <UserRound size={18} />내 계정
+            </Button>
+            <Button
               variant="ghost"
               onClick={() => {
                 showMore(false)
@@ -222,7 +269,12 @@ function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps)
         <>
           {area === 'approvals' && (
             <main className="msw-section">
-              <Approvals client={client} session={session} />
+              <Approvals
+                key={approval ?? 'default'}
+                client={client}
+                session={session}
+                initialApprovalId={approval}
+              />
             </main>
           )}
           {area === 'attendance' && (
@@ -232,7 +284,17 @@ function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps)
           )}
           {area === 'inbox' && (
             <main className="msw-section">
-              <Inbox client={client} revision={version.notices} />
+              <Inbox
+                directory={directory}
+                revision={version.notices}
+                openRoom={enter}
+                showWork={showWork}
+                onAdmin={onAdmin}
+                openApproval={(id) => {
+                  setApproval(id)
+                  setArea('approvals')
+                }}
+              />
             </main>
           )}
           {area === 'directory' && (
@@ -252,10 +314,22 @@ function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps)
               convert={setConvert}
               created={created}
               showTask={() => setConvert('')}
+              showWork={showWork}
             />
           )}
           {area === 'tasks' && (
-            <TeamWork directory={directory} revision={version.work} refresh={refresh} openSource={enter} />
+            <TeamWork
+              directory={directory}
+              revision={version.work}
+              refresh={refresh}
+              openSource={enter}
+              initial={work}
+              teamId={team}
+              selectTeam={(id) => {
+                setWork(undefined)
+                setTeam(id)
+              }}
+            />
           )}
           {!area && (
             <EmptyState
@@ -365,8 +439,25 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
               {person.displayName} {person.title}
             </h2>
             <p>{groupsOf(directory, person) || '소속 팀 없음'}</p>
-            {person.workEmail && <p>이메일 · {person.workEmail}</p>}
-            {person.workPhone && <p>연락처 · {person.workPhone}</p>}
+            {person.workEmail && (
+              <p>
+                이메일 ·{' '}
+                <a
+                  className="msw-link"
+                  href={`mailto:${encodeURIComponent(person.workEmail).replace('%40', '@')}`}
+                >
+                  {person.workEmail}
+                </a>
+              </p>
+            )}
+            {person.workPhone && (
+              <p>
+                연락처 ·{' '}
+                <a className="msw-link" href={`tel:${person.workPhone.replace(/[^\d+]/g, '')}`}>
+                  {person.workPhone}
+                </a>
+              </p>
+            )}
             {person.id !== me && session.menus.includes('chat') && (
               <Button
                 onClick={() => {

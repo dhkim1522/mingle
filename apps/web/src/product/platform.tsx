@@ -27,6 +27,7 @@ import {
   useLoad,
 } from './controls'
 import { AccountName, IssuedAccounts } from './issued-accounts'
+import { AccountSecurity } from './account-security'
 import { Credentials } from './credentials'
 import { Activity, ScopedData } from './platform-data'
 
@@ -99,6 +100,7 @@ function Console({
   const [section, navigate] = useState('list')
   const [panel, show] = useState<Dialog>()
   const [tenant, choose] = useState<Tenant>()
+  const [security, showSecurity] = useState(false)
   const [access, activate] = useState<Access>()
   const [previous, remember] = useState<string>()
   const [feedback, notify] = useState('')
@@ -286,6 +288,11 @@ function Console({
     >
       <Header title="플랫폼 운영">
         <Badge tone="warning">슈퍼 관리자</Badge>
+        {!access && (
+          <Button variant="ghost" size="sm" onClick={() => showSecurity(true)}>
+            내 계정
+          </Button>
+        )}
         {access ? (
           <Button variant="secondary" onClick={end} loading={busy}>
             접근 종료
@@ -296,6 +303,9 @@ function Console({
           </IconButton>
         )}
       </Header>
+      {security && (
+        <AccountSecurity client={client} onClose={() => showSecurity(false)} onChanged={onLogout} />
+      )}
       <div className="mx-body">
         {feedback && <Notice tone="success">{feedback}</Notice>}
         {!panel && alertFor(error)}

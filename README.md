@@ -2,6 +2,12 @@
 
 **대화에서 정한 일을 팀 보드와 캘린더로 연결하는 한국어 웹 그룹웨어.** 첫 도입은 한 고객사 약 40명이다. 첫 버전부터 고객사별 데이터와 권한을 분리하고, 실제 운영은 한 고객사에서 시작한다.
 
+## 웹 출시 후보 검수
+
+[검수 노트 17개 항목](tests/acceptance/feedback.html) · [동시 사용과 복구 시험](tests/acceptance/recovery.md) · [현재 동작과 화면](docs/design/screen-spec.md) · [DB 변경 009](apps/server/sql/009-release.sql)
+
+시범 서비스에서 첫 출시 기능 8개를 검수한다. 검수 노트는 파일로 열면 같은 브라우저에만 기록을 보관한다. ‘피드백 모아 복사’로 의견을 한 번에 정리하거나 ‘전체 기록 저장’으로 Markdown을 내려받을 수 있다. 비밀번호·인증 코드와 실제 직원 정보는 남기지 않는다. 직원 도입과 실사용 환경 전환은 검수 이후 판단한다.
+
 ## 웹 시범판
 
 [밍글 로그인](https://mingle-staging-probe.onrender.com/login) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform) · [시범 환경 안내](infra/pilot.md)

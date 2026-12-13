@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { suspended as revokeApprovals, validateMembership, policyVersions } from './business'
 import { none } from './auth'
-import { type Access, change, check, clean, fail, ok, page, tag, tenant } from './core'
+import { type Access, change, check, clean, fail, ok, page, seal, same, tag, tenant } from './core'
 import {
   validateTeams,
   requireOwner,
@@ -214,26 +214,48 @@ export async function directory(ctx: Access) {
     case 'getAdminOverview':
       return overview(ctx)
     case 'listAdminChanges': {
-      const { category, from, to } = ctx.query
+      const { category, from, to, cursor } = ctx.query
       if (from && to && from >= to) fail(422, 'INVALID_INPUT')
+      const limit = Number(ctx.query.limit ?? 30)
+      const zone = (await tenant(ctx)).timeZone
+      const token = (id: string) =>
+        id +
+        '.' +
+        seal(
+          'changes',
+          ctx.sid,
+          ctx.tenant,
+          ctx.member,
+          ctx.auth.permission_version,
+          zone,
+          category,
+          from,
+          to,
+          limit,
+          id,
+        )
+      const before = cursor?.split('.')[0]
+      if (cursor && (!before || !same(cursor, token(before)))) fail(400, 'INVALID_CURSOR')
+      // The audit rows are immutable. Keyset pagination stays aligned even if
+      // a new change arrives while reading an older page.
       const { rows } = await ctx.db.query(
         `SELECT id,at,actor,category,action,version,release_id AS "releaseId",effective_from::text AS "effectiveFrom" FROM changes
      WHERE tenant_id=$1 AND ($2::text IS NULL OR category=$2)
      AND ($3::date IS NULL OR at>=($3::date::timestamp AT TIME ZONE $5))
-     AND ($4::date IS NULL OR at<($4::date::timestamp AT TIME ZONE $5)) ORDER BY at DESC,id`,
-        [ctx.tenant, category, from, to, (await tenant(ctx)).timeZone],
+     AND ($4::date IS NULL OR at<($4::date::timestamp AT TIME ZONE $5))
+     AND ($6::text IS NULL OR (at,id)<(SELECT at,id FROM changes WHERE tenant_id=$1 AND id=$6))
+     ORDER BY at DESC,id DESC LIMIT $7`,
+        [ctx.tenant, category, from, to, zone, before, limit + 1],
       )
-      return ok(
-        page(
-          ctx,
-          rows.map((row) => ({
-            ...row,
-            effectiveFrom: row.effectiveFrom ?? undefined,
-            releaseId: row.releaseId ?? undefined,
-            version: row.version ?? undefined,
-          })),
-        ),
-      )
+      return ok({
+        items: rows.slice(0, limit).map((row) => ({
+          ...row,
+          effectiveFrom: row.effectiveFrom ?? undefined,
+          releaseId: row.releaseId ?? undefined,
+          version: row.version ?? undefined,
+        })),
+        nextCursor: rows.length > limit ? token(rows[limit - 1].id) : null,
+      })
     }
     default:
       return fail(404, 'NOT_FOUND')

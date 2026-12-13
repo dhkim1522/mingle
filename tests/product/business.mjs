@@ -82,6 +82,15 @@ async function decisions(admin, employee, peer, adminId, peerId, version, title)
   await act(peer, doc, 'decisions', decision, 403)
   const recalled = await act(employee, doc, 'withdraw')
   assert.equal(recalled.state, 'withdrawn')
+  const contested = await submit(employee, await make(), version, [seq(adminId)])
+  const outcomes = await Promise.all([
+    act(employee, contested, 'withdraw', undefined, [200, 412]),
+    act(admin, contested, 'decisions', { stepId: contested.steps[0].id, decision: 'approve' }, [200, 412]),
+  ])
+  assert.equal(outcomes.filter((value) => value === 'VERSION_CONFLICT').length, 1)
+  const winner = outcomes.find((value) => value.state)
+  assert.equal((await employee.get(path(contested))).state, winner.state)
+  assert.ok(['approved', 'withdrawn'].includes(winner.state))
 
   const grant = await admin.post('/me/delegations', {
     delegateId: peerId,
@@ -164,6 +173,52 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
     200,
   )
   assert.equal(partial.minutesToDebit, 120)
+  assert.equal(partial.scheduledMinutes, 120)
+  const configured = await employee.get('/me/policies')
+  assert.deepEqual(configured.work.workdays, [1, 2, 3, 4, 5])
+  assert.equal(configured.leave.leaveTypes.find((type) => type.code === 'personal').paid, false)
+  const night = {
+    ...period,
+    workMode: 'shiftNight',
+    startsAt: `${begin}T22:00:00+09:00`,
+    endsAt: `${end}T06:00:00+09:00`,
+  }
+  const overnight = await employee.post('/me/leave-preview', night, 200)
+  assert.equal(overnight.scheduledMinutes, 420)
+  assert.equal(overnight.minutesToDebit, 420)
+  const free = await employee.post('/me/leave-preview', { ...night, leaveType: 'personal' }, 200)
+  assert.equal(free.scheduledMinutes, 420)
+  assert.equal(free.minutesToDebit, 0)
+  const applied = await employee.post('/me/leaves', {
+    period: night,
+    workPolicyVersion: overnight.workPolicyVersion,
+    leavePolicyVersion: overnight.leavePolicyVersion,
+  })
+  assert.equal(applied.period.workMode, 'shiftNight')
+  const nightDraft = await employee.get(`/approvals/${applied.approvalId}`)
+  assert.equal(nightDraft.leave.period.workMode, 'shiftNight')
+  const nightDoc = await submit(employee, nightDraft, version, [seq(adminId)])
+  assert.equal(nightDoc.leave.minutesToDebit, 420)
+  await act(employee, nightDoc, 'withdraw')
+  assert.equal((await account()).remainingMinutes, before.remainingMinutes)
+  await employee.post('/me/leave-preview', { ...night, workMode: 'fixed' }, 422)
+  const half = await employee.post(
+    '/me/leave-preview',
+    { ...night, unit: 'halfDay', endsAt: `${end}T01:30:00+09:00` },
+    200,
+  )
+  assert.equal(half.minutesToDebit, 210)
+  const quarter = await employee.post(
+    '/me/leave-preview',
+    { ...night, unit: 'quarterDay', startsAt: `${end}T03:00:00+09:00`, endsAt: `${end}T04:45:00+09:00` },
+    200,
+  )
+  assert.equal(quarter.minutesToDebit, 105)
+  await employee.post(
+    '/me/leave-preview',
+    { ...night, unit: 'quarterDay', endsAt: `${end}T00:00:00+09:00` },
+    422,
+  )
   const estimate = await employee.post('/me/leave-preview', period, 200)
   assert.equal(estimate.minutesToDebit, 480)
   const leave = await employee.post('/me/leaves', {
@@ -195,6 +250,8 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   const calendar = await employee.get(`/teams/product/calendar${range}`)
   const absence = calendar.items.find((item) => item.type === 'absence' && item.name === '이윤서')
   assert.deepEqual(Object.keys(absence).sort(), ['endsAt', 'name', 'startsAt', 'type'])
+  const filtered = await employee.get(`/teams/product/calendar${range}&assigneeId=${employeeId}`)
+  assert.ok(filtered.items.some((item) => item.type === 'absence' && item.name === '이윤서'))
   const debits = (await admin.get(`${base}/leave-entries${range}`)).items.filter(
     (e) => e.kind === 'debit' && e.leaveType === 'manual',
   )
@@ -223,7 +280,54 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   const after = await account()
   assert.equal(after.remainingMinutes, source.remainingMinutes - 480)
   assert.equal((await next()).carriedMinutes, 480)
+  assert.equal((await next()).carryRemainingMinutes, 480)
+  assert.equal((await next()).expiredMinutes, 0)
+  assert.equal((await next()).carryUntil, date(new Date(Date.parse(target.fromDate) + 90 * 86400000)))
   await admin.post(`${base}/leave-entries`, { ...carry, sourceETag: after.etag }, 409, match(await next()))
+}
+
+async function amountBoundaries(admin, employee, adminId, peerId) {
+  const url = '/admin/policies/approval'
+  const current = await admin.get(url)
+  const effectiveFrom = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
+  const routes = [
+    { minKrw: 0, maxExclusiveKrw: 1_000_000, stages: [seq(adminId)] },
+    { minKrw: 1_000_000, maxExclusiveKrw: null, stages: [seq(adminId), seq(peerId)] },
+  ]
+  const publish = (amountRoutes, expected, status = 200) =>
+    admin.request(
+      'PUT',
+      url,
+      {
+        effectiveFrom,
+        reason: '결재선 경계 검증',
+        rules: { ...current.rules, amountRoutes },
+      },
+      status,
+      match(expected),
+    )
+  await publish([routes[0], { ...routes[1], minKrw: 1_000_001 }], current, 422)
+  const active = await publish(routes, current)
+  const preview = async (amountKrw, stages) => {
+    const draft = await employee.post('/approvals', { title: '금액 기준 결재', body: '검토', amountKrw })
+    const outcome = await act(employee, draft, 'route-preview', { policyVersion: active.version })
+    assert.equal(outcome.source, 'policy')
+    assert.deepEqual(outcome.stages, stages)
+    return draft
+  }
+  const low = await preview(999_999, routes[0].stages)
+  const high = await preview(1_000_000, routes[1].stages)
+  await act(employee, high, 'submit', { policyVersion: active.version, stages: routes[0].stages }, 422)
+  const document = await submit(employee, high, active.version)
+  await publish(current.rules.amountRoutes, active)
+  await act(employee, low, 'submit', { policyVersion: active.version }, 409)
+  const original = await employee.get(path(document))
+  assert.equal(original.policyVersion, active.version)
+  assert.deepEqual(
+    original.steps.map((step) => step.approverId),
+    [adminId, peerId],
+  )
+  await act(employee, original, 'withdraw')
 }
 
 export async function businessTest(origin, keys) {
@@ -238,4 +342,5 @@ export async function businessTest(origin, keys) {
   const version = await publication(admin, employee, adminId, token)
   await leaveApproval(admin, employee, peer, adminId, employeeId, peerId, version)
   await decisions(admin, employee, peer, adminId, peerId, version, `결재 확인 ${token}`)
+  await amountBoundaries(admin, employee, adminId, peerId)
 }

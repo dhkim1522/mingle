@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>밍글 · 웹 QA 노트</title>
+<style>
+*{box-sizing:border-box}
+:root{--text:#22213b;--ink:#5240bb;--muted:#605f76;--line:#e1e1ee;--surface:white;--soft:#efecff;--page:#f7f7fc}
+body{margin:0;background:var(--page);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.015em}
+header,main{max-width:1110px;margin:auto;padding:0 30px}
+header,nav,.flex,.brand,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding-top:24px;padding-bottom:36px;justify-content:space-between}
+.brand{font-size:19px;font-weight:750}.brand svg{width:34px;height:34px}
+a{text-decoration:none;color:var(--ink);font-weight:650;padding:6px 8px}h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em}
+h2{font-size:18px}p,small{color:var(--muted)}small{font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 294px;gap:24px;padding-bottom:65px}
+#intro{grid-column:1/-1}#intro p{margin-top:6px}
+aside{grid-column:2;grid-row:2;align-self:start;position:sticky;top:18px;background:var(--surface);border-radius:20px;border:1px solid var(--line);padding:22px}
+aside h2,.title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+progress{width:100%;height:10px;border:none;accent-color:var(--ink);margin:16px 0 6px;background:var(--soft);border-radius:9px;overflow:hidden}
+progress::-webkit-progress-bar{background:var(--soft)}progress::-webkit-progress-value{background:#6753ce;border-radius:9px}
+aside label{display:grid;gap:5px;margin-top:20px;font-size:13px;color:var(--muted)}
+button,input,textarea,select{font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;padding:9px 12px;max-width:100%;min-width:0}
+input,textarea{width:100%;color:var(--text);background:var(--page);font-size:14px}
+textarea{resize:vertical;display:block;margin-top:13px;min-height:68px}
+button,select{cursor:pointer;font-weight:600;font-size:14px}
+button:hover,select:hover{border-color:var(--ink)}:focus-visible{outline:3px solid #a196ed;outline-offset:2px}
+button.primary{color:white;background:#5c48c6;border-color:#5c48c6}
+aside button{width:100%;margin-top:10px}
+aside p{font-size:13px;margin-top:12px}
+#status{min-height:22px;color:var(--ink)}
+#filters{margin:0 0 14px;gap:6px}#filters button{border-radius:50px;padding:7px 14px}
+[aria-pressed=true]{color:var(--ink);background:var(--soft);border-color:transparent}
+article{padding:22px 24px;margin-bottom:12px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+article p{font-size:14px;margin-top:6px}
+article small{font-weight:650;color:var(--ink)}
+h2 span{color:var(--ink)}.flex{gap:13px}
+article[data-result="수정 필요"]{border-color:#d28865}
+article[data-result="통과"] select{color:#147257}
+#empty{padding:65px 16px;text-align:center}
+dialog{width:min(620px,94vw);border:none;border-radius:15px;color:inherit;padding:24px}dialog textarea{min-height:250px}dialog button{margin-top:12px}
+@media(max-width:830px){main{display:flex;flex-direction:column;gap:16px}aside{position:static;width:100%;padding:18px}header,main{padding-inline:16px}header{padding-bottom:16px}article{padding:16px}nav{gap:2px}aside label{margin-top:8px}#filters button{font-size:13px;padding:6px 9px}.title{flex-wrap:wrap}h2{font-size:16px}aside button{width:auto;margin-right:4px}input,textarea{font-size:16px}aside p{margin-top:7px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#6451ce"/><path d="M10 27V13v4q1-4 5-4 5 0 5 5v9-9q0-5 5-5t5 5v9q0 3 3 4" stroke="white" stroke-linecap="round" fill="none" stroke-width="3.5"/></svg>밍글 <small>웹 QA 노트</small></div>
+<nav aria-label="시범 서비스"><a target="_blank" rel="noopener" href="https://mingle-staging-probe.onrender.com/login">업무 공간 ↗</a><a target="_blank" rel="noopener" href="https://mingle-staging-probe.onrender.com/admin">고객사 관리 ↗</a><a target="_blank" rel="noopener" href="https://mingle-staging-probe.onrender.com/platform">플랫폼 운영 ↗</a></nav>
+</header>
+<main>
+<section id="intro"><h1>밍글을 써 보며 남기는 메모</h1><p>원하는 항목부터 확인해 보세요. 메모와 수정이 필요한 항목은 한 번에 복사할 수 있어요.</p></section>
+<aside>
+<h2>확인한 항목 <span id="count"></span></h2>
+<progress aria-label="검수 진행률" id="bar"></progress>
+<p id="summary"></p>
+<label>기기와 브라우저 <input id="device" placeholder="예) Mac · Chrome"></label>
+<label>전체 의견<textarea rows="3" id="note" placeholder="가장 먼저 개선할 점을 적어주세요."></textarea></label>
+<button id="copy" class="primary">피드백 모아 복사</button><button id="download">전체 기록 저장</button>
+<p id="status" role="status"></p>
+<p>이 브라우저에만 저장해요. 다른 기기에서 보거나 브라우저 데이터를 지우기 전에는 파일로 저장해 주세요.</p>
+<p>가상 자료만 사용하세요. 비밀번호, 인증 코드, 개인정보는 입력하지 마세요.</p>
+</aside>
+<section><nav id="filters" aria-label="결과로 보기"></nav><div id="list"></div><p id="empty" hidden>해당하는 항목이 없어요.</p></section>
+</main>
+<dialog><h2>피드백 직접 복사</h2><textarea readonly aria-label="피드백"></textarea><button>닫기</button></dialog>
+<script>
+const items=[
+ ['구성원','로그인과 내 계정','회사 아이디로 로그인한 뒤 내 계정에서 다른 로그인 수를 확인해 보세요. 휴대폰에서는 더보기에 있어요.'],
+ ['구성원','주소록에서 대화 시작','이름이나 부서로 동료를 찾아 연락처를 열고, 같은 동료와 1:1 대화를 두 번 시작해 보세요.'],
+ ['구성원','채팅과 파일 전송','두 브라우저 프로필에서 대화를 주고받고, 다른 방으로 옮겼다가 돌아와 작성하던 메시지와 첨부를 확인해 보세요.'],
+ ['구성원','메시지를 팀 업무로 전환','개인 대화에서 요청을 골라 담당자와 날짜를 지정해 보세요. 저장 전에 누구에게 어떤 내용이 보일지 알 수 있나요?'],
+ ['구성원 · 조직장','프로젝트와 보드','업무를 프로젝트에 묶고 진행 상태를 바꿔 보세요. 날짜가 없는 업무도 찾아보세요.'],
+ ['구성원','캘린더','보드에 있는 업무의 마감일을 달력에서 옮기고 별도 회의를 추가해 보세요. 다시 보드로 돌아와 결과를 확인하세요.'],
+ ['구성원','알림과 원문','안 읽은 알림을 종류별로 거르고 해당 메시지나 업무를 열어 보세요. 읽음 표시도 따로 확인하세요.'],
+ ['구성원 · 결재자','전자결재','일반 기안을 작성해 상신하고 다른 프로필에서 검토해 보세요. 반려나 회수 후 내용을 고쳐 다시 올려 보세요.'],
+ ['구성원 · 결재자','휴가 신청과 승인','근무표와 휴가 단위를 바꾸며 예상 차감 시간을 비교하세요. 최종 승인 후 잔액과 팀 캘린더를 확인하세요.'],
+ ['구성원 · 모바일','외근과 근태 정정','휴대폰에서 출근하고 다른 기기에서 같은 기록을 확인하세요. 퇴근 후 기존 기록의 정정을 신청해 보세요.'],
+ ['기능 담당자','인사 기록과 계약','담당하는 직원의 발령 이력과 가상 계약을 등록해 보세요. 교체한 계약의 이전 버전도 열어 보세요.'],
+ ['기능 담당자','근태 검토와 휴가 원장','다른 사람의 근태 정정을 검토하고 휴가 잔액·이월 기한을 확인하세요. 본인의 신청을 처리할 수 없는지도 살펴보세요.'],
+ ['조직 관리자','팀과 계정 발급','가상 팀을 만들고 직원 아이디를 개별 또는 일괄 발급해 보세요. 발급한 가상 계정으로 첫 로그인을 확인하세요.'],
+ ['최고관리자','권한과 계정 상태','별도로 발급한 연습 계정에 담당 기능과 팀을 지정하세요. 계정을 정지하면 열어 둔 화면의 접근도 종료되는지 확인하세요.'],
+ ['조직 관리자','테마와 사내 정책','회사 테마를 미리 보고 근무·휴가·결재 정책의 적용일과 대상을 확인하세요. 변경 이력을 분류와 기간으로 찾아보세요.'],
+ ['플랫폼 운영자','회사 분리와 접근 기록','회사 선택 후 열람 범위와 남은 시간을 확인하세요. 접근을 종료하고 직전 접근 기록이 어떻게 남는지 살펴보세요.'],
+ ['전체','사용 환경과 디자인','화면을 좁히거나 글자를 확대해 보세요. 한글 입력, 키보드 이동, 읽기 불편한 부분을 기록해 주세요.']
+]
+const $=s=>document.querySelector(s), key='mingle-web-009-feedback', options=['미확인','통과','수정 필요','보류'],statusEl=$('#status')
+let state={},filter='전체'
+try{state=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+const rows=items.map(([role,title,how],i)=>{
+ const row=document.createElement('article')
+ row.innerHTML=`<small>${String(i+1).padStart(2,'0')}　${role}</small><div class="title"><h2>${title}</h2><select aria-label="${title} 결과">${options.map(x=>'<option>'+x+'</option>').join('')}</select></div><p>${how}</p><textarea rows="2" aria-label="${title} 메모" placeholder="어떤 동작에서 무엇을 기대했고 실제로 어땠나요?"></textarea>`
+ const choice=row.querySelector('select'),memo=row.querySelector('textarea')
+ choice.value=state[i]?.result||options[0]
+ memo.value=state[i]?.memo||''
+ row.dataset.result=choice.value
+ function record(){state[i]={result:choice.value,memo:memo.value};row.dataset.result=choice.value;save()}
+ memo.oninput=record
+ choice.onchange=()=>{record();render()}
+ $('#list').append(row)
+ return row
+})
+for(const name of ['device','note']){
+ const el=$('#'+name)
+ el.value=state[name]||''
+ el.oninput=()=>{state[name]=el.value;save()}
+}
+for(const label of ['전체','미확인','수정 필요','보류','메모 있음']){
+ const button=document.createElement('button')
+ button.textContent=label
+ button.onclick=()=>{filter=label;render()}
+ $('#filters').append(button)
+}
+function render(){
+ let visible=0
+ rows.forEach((row,i)=>{
+ row.hidden=!(filter==='전체'||filter===row.dataset.result||(filter==='메모 있음'&&state[i]?.memo?.trim()))
+ if(!row.hidden)visible++
+ })
+ $('#empty').hidden=!!visible
+ for(const button of $('#filters').children)button.setAttribute('aria-pressed',String(filter===button.textContent))
+ totals()
+}
+function totals(){
+ const count=options.map(result=>rows.filter(row=>row.dataset.result===result).length)
+ $('#count').textContent=(items.length-count[0])+' / '+items.length
+ $('#bar').max=items.length;$('#bar').value=items.length-count[0]
+ $('#summary').textContent='통과 '+count[1]+'　수정 필요 '+count[2]+'　보류 '+count[3]
+}
+function save(){
+ totals()
+ try{localStorage.setItem(key,JSON.stringify(state));statusEl.textContent='이 브라우저에 저장했어요.'}
+ catch{statusEl.textContent='자동 저장이 안 돼요. 전체 기록을 저장하세요.'}
+}
+function report(all){
+ const lines=['# 밍글 웹 검수 의견',state.device||'',$('#summary').textContent,state.note||'']
+ items.forEach(([role,title],i)=>{
+ const result=rows[i].dataset.result, memo=state[i]?.memo?.trim()
+ if(all||memo||result==='수정 필요'||result==='보류')lines.push('## ['+result+'] '+title+' · '+role,memo||'')
+ })
+ return lines.filter(Boolean).join('\n\n')
+}
+$('#copy').onclick=async()=>{
+ const txt=report(false)
+ try{await navigator.clipboard.writeText(txt);statusEl.textContent='피드백을 복사했어요.'}
+ catch{const d=$('dialog');d.querySelector('textarea').value=txt;d.showModal();d.querySelector('textarea').select()}
+}
+$('dialog button').onclick=()=>$('dialog').close()
+$('#download').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([report(true)],{type:'text/markdown;charset=utf-8'}))
+ a.download='mingle-qa.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
+render()
+</script>
+</html>

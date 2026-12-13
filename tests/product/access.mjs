@@ -77,7 +77,11 @@ export function api(origin, surface = 'app') {
       body: body instanceof FormData ? body : JSON.stringify(body),
       redirect: 'error',
       signal: AbortSignal.timeout(
-        path === '/admin/accounts' ? 60000 : origin.startsWith('https:') ? 30000 : 10000,
+        path === '/admin/accounts' || (path === '/auth/login' && process.env.MINGLE_CAPACITY === '1')
+          ? 60000
+          : origin.startsWith('https:')
+            ? 30000
+            : 10000,
       ),
     })
     assert.ok(

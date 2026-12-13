@@ -118,14 +118,25 @@ async function inspect(){
      if(!company.owned||!company.bound)throw Error('Company account binding failed')
    }
    console.log('Single owner and matching account bindings verified for each company.')
+   await client.query('SELECT work_mode FROM leave_requests LIMIT 0')
+   await client.query('SELECT last_at FROM login_attempts LIMIT 0')
+   const {rows:[status]}=await client.query(`SELECT
+     (SELECT count(*)::int FROM realtime_events) AS unscoped,
+     relrowsecurity AND relforcerowsecurity AS rls,
+     has_table_privilege(current_user,oid,'UPDATE') AS rewritable
+     FROM pg_class WHERE oid='realtime_events'::regclass`)
+   if(!status.rls||status.rewritable||status.unscoped)throw Error('Unexpected realtime access')
+   console.log('PASS · 009 work mode, shared sign-in window, isolated event outbox')
  }finally{await client.end()}
 }
 function upgrade(){
- const name='008-managed.sql'
+ const managed=process.argv[3]==='008'
+ const name=managed?'008-managed.sql':'009-release.sql'
+ const previous=managed?7:8
  const source=readFileSync(resolve(root,'sql',name),'utf8')
  const checksum=createHash('sha256').update(source).digest('hex')
- const prior=readdirSync(resolve(root,'sql')).filter(f=>/^00[1-7]-.*[.]sql$/.test(f)).sort()
- if(prior.length!==7)throw Error('Missing prerequisites')
+ const prior=readdirSync(resolve(root,'sql')).filter(f=>/^\d{3}-.*[.]sql$/.test(f)&&Number(f.slice(0,3))<=previous).sort()
+ if(prior.length!==previous)throw Error('Missing prerequisites')
  const expected=prior.map(file=>`(${q(file)},${q(createHash('sha256').update(readFileSync(resolve(root,'sql',file))).digest('hex'))})`).join(',\n')
  const migration=`BEGIN;
 SET LOCAL search_path=mingle_release,pg_temp;
@@ -133,16 +144,16 @@ SET LOCAL lock_timeout='5s';
 SELECT pg_advisory_xact_lock(92171);
 DO $precheck$
 BEGIN
- IF (SELECT count(*) FROM migrations)<>7 OR EXISTS (
+ IF (SELECT count(*) FROM migrations)<>${previous} OR EXISTS (
     (VALUES ${expected}) EXCEPT SELECT name,checksum FROM migrations
- ) THEN RAISE EXCEPTION 'Expected migrations 001-007'; END IF;
+ ) THEN RAISE EXCEPTION 'Expected migrations through 00${previous}'; END IF;
 END $precheck$;
 ${source}
 INSERT INTO migrations(name,checksum) VALUES (${q(name)},${q(checksum)});
 SET CONSTRAINTS ALL IMMEDIATE;
 COMMIT;
-SELECT count(*) AS applied, 'managed-accounts' AS release FROM mingle_release.migrations;`
- write('upgrade-008.sql',migration)
+SELECT count(*) AS applied, '${name}' AS release FROM mingle_release.migrations;`
+ write('upgrade-'+name.slice(0,3)+'.sql',migration)
  console.log('Migration prepared locally for the existing pilot. Review and apply once as schema owner.')
 }
 try{

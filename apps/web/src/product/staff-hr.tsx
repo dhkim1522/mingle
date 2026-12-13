@@ -17,6 +17,7 @@ import { useCallback, useState } from 'react'
 import { Loading, read, stamp, submitted, useAction, useLoad } from './controls'
 import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
+import { useWrite } from './business-common'
 import {
   type Correction,
   DateField,
@@ -39,6 +40,7 @@ const labels: Record<string, string> = {
 }
 function Editor({ person, client, saved, close }: MemberProps & { saved: () => void; close: () => void }) {
   const action = useAction()
+  const write = useWrite(client)
   const record = person.record
   const submit = submitted(
     (values) =>
@@ -62,10 +64,10 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
         try {
           if (record) {
             const body: Schema['HRPatch'] = { ...params, effectiveFrom: read(values, 'effectiveFrom') }
-            await client.request('/hr/records/' + person.id, { method: 'PATCH', body, etag: record.etag })
+            await write('/hr/records/' + person.id, body, record.etag, 'PATCH')
           } else {
             const body: Schema['InitialHR'] = { ...params, memberId: person.id }
-            await client.request('/hr/records', { method: 'POST', body })
+            await write('/hr/records', body)
           }
           saved()
         } catch (e) {
@@ -132,13 +134,7 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
   )
 }
 
-function RecordInfo({
-  client,
-  session,
-  person,
-  people,
-  edit,
-}: MemberProps & { people: Person[]; edit: () => void }) {
+function RecordInfo({ client, session, person, actorName, edit }: MemberProps & { edit: () => void }) {
   const { data, error, reload } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
@@ -183,8 +179,7 @@ function RecordInfo({
                 <div className="staff-row">
                   <strong>{item.effectiveFrom} 적용</strong>
                   <small>
-                    {stamp(item.at, session.timeZone)} ·{' '}
-                    {people.find((p) => p.id === item.actorId)?.name ?? '처리자 ' + item.actorId}
+                    {stamp(item.at, session.timeZone)} · {actorName(item.actorId)}
                   </small>
                 </div>
                 <p>{item.reason}</p>
@@ -205,8 +200,8 @@ function RecordInfo({
   )
 }
 
-function Profile(props: MemberProps & { people: Person[]; reload: () => void; saved: () => void }) {
-  const { person, people, reload, saved } = props
+function Profile(props: MemberProps & { reload: () => void; saved: () => void }) {
+  const { person, reload, saved } = props
   const canRead = props.session.hrPermissions.includes('records')
   const canLeave = props.session.hrPermissions.includes('leave')
   const tabs = [...(canRead ? ['인사 정보', '계약 문서'] : []), ...(canLeave ? ['휴가 원장'] : [])]
@@ -238,7 +233,7 @@ function Profile(props: MemberProps & { people: Person[]; reload: () => void; sa
       ) : tab === '계약 문서' ? (
         <Contracts {...props} />
       ) : (
-        <RecordInfo {...props} people={people} edit={() => edit(true)} />
+        <RecordInfo {...props} edit={() => edit(true)} />
       )}
       {editor && (
         <Editor
@@ -271,6 +266,7 @@ function Decision({
   done: (message?: string) => void
 }) {
   const action = useAction()
+  const write = useWrite(client)
   const submit = submitted(
     (values) =>
       void action.run(async () => {
@@ -283,11 +279,7 @@ function Decision({
           ? { decision: 'approve', reason: reason || undefined }
           : { decision: 'reject', reason }
         try {
-          await client.request('/hr/shift-corrections/' + request.id + '/decisions', {
-            method: 'POST',
-            body,
-            etag: request.etag,
-          })
+          await write('/hr/shift-corrections/' + request.id + '/decisions', body, request.etag)
           done(
             approve
               ? '정정 요청을 승인했어요. 원본은 그대로 보존됩니다.'
@@ -320,7 +312,7 @@ function Decision({
   )
 }
 
-function Reviews(props: StaffProps & { people: Person[] }) {
+function Reviews(props: StaffProps & { people: Person[]; actorName: MemberProps['actorName'] }) {
   const { session, client, people } = props
   const { data, error, reload } = useLoad(
     useCallback(
@@ -367,7 +359,13 @@ function Reviews(props: StaffProps & { people: Person[] }) {
             const person = people.find((p) => p.id === request.memberId)
             const name = person?.name ?? '이전 구성원'
             return (
-              <RequestCard key={request.id} request={request} zone={session.timeZone} person={name}>
+              <RequestCard
+                key={request.id}
+                request={request}
+                zone={session.timeZone}
+                person={name}
+                actorName={props.actorName}
+              >
                 {request.status === 'pending' &&
                   (session.membership.membershipId === request.memberId ? (
                     <Notice>본인 요청은 다른 인사 담당자가 처리해야 합니다.</Notice>
@@ -401,11 +399,7 @@ export function HR(props: StaffProps) {
   const [query, search] = useState('')
   const [message, notify] = useState('')
   const teamScope = session.hrTeamIds.join('|')
-  const {
-    data: people,
-    error,
-    reload,
-  } = useLoad(
+  const { data, error, reload } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
         const [members, teams, records] = await Promise.all([
@@ -435,11 +429,18 @@ export function HR(props: StaffProps) {
               record,
             })
           }
-        return rows
+        const names = new Map(members.map((m) => [m.id, m.displayName]))
+        return { rows, names }
       },
       [client, session.hrAll, teamScope, canRead],
     ),
   )
+  const people = data?.rows
+  const actorName = (id: string) => {
+    if (id === 'platform') return '플랫폼 운영자'
+    if (id === 'system') return '시스템'
+    return data?.names.get(id) ?? people?.find((person) => person.id === id)?.name ?? '이전 구성원'
+  }
   const list =
     people?.filter((p) =>
       [p.name, p.teams, p.record?.employeeNumber, p.record?.position]
@@ -486,7 +487,7 @@ export function HR(props: StaffProps) {
         {!people ? (
           <Loading error={error} reload={reload} />
         ) : tab === '정정' ? (
-          <Reviews {...props} people={people} />
+          <Reviews {...props} people={people} actorName={actorName} />
         ) : (
           <>
             {message && <Notice tone="success">{message}</Notice>}
@@ -540,7 +541,7 @@ export function HR(props: StaffProps) {
                   key={person.id}
                   {...props}
                   person={person}
-                  people={people}
+                  actorName={actorName}
                   reload={refresh}
                   saved={() => {
                     select(person.id)

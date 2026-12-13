@@ -7,7 +7,7 @@ import { dayAt, wallClock } from './workspace-data'
 
 export type StaffProps = { client: Client; session: Schema['Session'] }
 export type Person = { id: string; name: string; teams: string; record?: Schema['HRRecord'] }
-export type MemberProps = StaffProps & { person: Person }
+export type MemberProps = StaffProps & { person: Person; actorName: (id: string) => string }
 export type Correction = Schema['CorrectionRequest']
 export type Shift = Schema['Shift']
 
@@ -138,11 +138,13 @@ export function RequestCard({
   request,
   zone,
   person,
+  actorName,
   children,
 }: {
   request: Correction
   zone: string
   person?: string
+  actorName?: (id: string) => string
   children?: ReactNode
 }) {
   const r = request
@@ -169,6 +171,7 @@ export function RequestCard({
       <small>
         신청 {stamp(r.requestedAt, zone)}
         {r.decidedAt ? ' · 처리 ' + stamp(r.decidedAt, zone) : ''}
+        {r.decidedBy && actorName && ' · ' + actorName(r.decidedBy)}
       </small>
       {children}
     </article>

@@ -44,6 +44,8 @@ export function MessageBubble({ author, time, mine, tone, children, actions }: M
 
 export interface ComposerProps {
   onSend: (value: string) => void
+  draftText?: string
+  onDraftChange?: (value: string) => void
   placeholder?: string
   tools?: ReactNode
   disabled?: boolean
@@ -52,12 +54,19 @@ export interface ComposerProps {
 
 export function Composer({
   onSend,
+  draftText,
+  onDraftChange,
   placeholder = '메시지 보내기',
   disabled = false,
   tools,
   canSendEmpty = false,
 }: ComposerProps) {
-  const [text, setText] = useState('')
+  const [local, setLocal] = useState('')
+  const text = draftText ?? local
+  function setText(value: string) {
+    if (draftText === undefined) setLocal(value)
+    onDraftChange?.(value)
+  }
   const [emojis, setEmojis] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
@@ -65,8 +74,8 @@ export function Composer({
 
   function send() {
     if (!ready || composing.current) return
-    onSend(text.trim())
     setText('')
+    onSend(text.trim())
     setEmojis(false)
     field.current?.focus()
   }

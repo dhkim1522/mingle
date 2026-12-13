@@ -54,11 +54,24 @@ export async function workspace(browser, origin, keys) {
     await button(member, '업무 보기').click()
     await expect(button(dialog, '원문 열기')).toBeVisible()
     await button(dialog, '닫기').click()
-    await button(member, '업무').click()
+    // Open the same task from the confirmation, then find it by keyword on the board.
+    await button(member, '캘린더에서 보기').click()
+    await expect(button(member, `업무 · ${title}`)).toBeVisible()
+    await button(member, '보드').click()
+    const keyword = member.getByLabel('업무 제목 또는 설명 검색')
+    await keyword.fill('검색 결과 없음 ' + suffix)
+    await expect(member.getByText('조건에 맞는 업무가 없어요')).toBeVisible()
+    await button(member, '필터 초기화').click()
+    await expect(keyword).toHaveValue('')
     await expect(button(member, '새 프로젝트')).toHaveCount(0)
     await button(member, title).click()
     await dialog.getByLabel('설명').fill(`수정본 ${suffix}`)
-    await button(lead, '업무').click()
+    // Opening a notification must reauthorize and land on its team + item.
+    await button(lead, '알림').click()
+    await lead.getByLabel('알림 종류').selectOption('task')
+    await lead.getByRole('button', { name: new RegExp(title) }).click()
+    await expect(lead.getByRole('dialog').getByLabel('업무 제목')).toHaveValue(title)
+    await button(lead.getByRole('dialog'), '닫기').click()
     await lead
       .getByRole('complementary')
       .getByRole('button', { name: /제품팀/ })
@@ -81,10 +94,23 @@ export async function workspace(browser, origin, keys) {
     await button(member, '보드').click()
     await expect(button(member, title)).toBeVisible()
     await expect(button(member, meeting)).toHaveCount(0)
+    await button(lead, '알림').click()
+    await lead.getByLabel('알림 종류').selectOption('calendar')
+    await lead.getByRole('button', { name: new RegExp(meeting) }).click()
+    await expect(lead.getByRole('dialog').getByLabel('일정 제목')).toHaveValue(meeting)
+    await button(lead.getByRole('dialog'), '닫기').click()
     await button(member, title).click()
     await expect(dialog.getByLabel('설명')).toHaveValue(`수정본 ${suffix}`)
     await button(dialog, '원문 열기').click()
     await expect(received).toBeVisible()
+    // A chat draft is private to its room, even across area changes.
+    const draft = `작성 중 ${suffix}`
+    await member.getByLabel('메시지 보내기').fill(draft)
+    await button(member, '알림').click()
+    await member.getByLabel('알림 종류').selectOption('message')
+    await member.getByRole('button', { name: /김하늘.*새 메시지/ }).click()
+    await expect(member.locator('[data-source=true]').filter({ hasText: message })).toBeVisible()
+    await expect(member.getByLabel('메시지 보내기')).toHaveValue(draft)
     // Deleting the chat message must revoke the link while retaining the team's draft.
     await button(lead, '대화').click()
     const original = lead.getByRole('article').filter({ hasText: message })
@@ -115,6 +141,26 @@ export async function workspace(browser, origin, keys) {
     await expect(button(lead, '참여자 3명')).toBeVisible()
     await button(member, '대화').click()
     await expect(button(member, groupName)).toBeVisible()
+    await button(member, groupName).click()
+    await expect(member.getByLabel('메시지 보내기')).toHaveValue('')
+    const attachment = `그룹자료-${suffix}.txt`
+    await member.getByLabel('파일 첨부', { exact: true }).setInputFiles({
+      name: attachment,
+      mimeType: 'text/plain',
+      buffer: Buffer.from('그룹 대화용 가상 자료'),
+    })
+    await expect(button(member, attachment + ' 제거')).toBeVisible()
+    await button(member, '메시지 전송').click()
+    await expect(lead.getByText(attachment, { exact: true })).toBeVisible()
+    await expect(lead.getByRole('article').filter({ hasText: '첨부파일 1개' })).toHaveCount(1)
+    await member
+      .getByRole('complementary')
+      .getByRole('button', { name: /김하늘.*작성 중/ })
+      .click()
+    await expect(member.getByLabel('메시지 보내기')).toHaveValue(draft)
+    await member.reload()
+    await expect(member.getByRole('heading', { name: '김하늘' })).toBeVisible()
+    await expect(member.getByLabel('메시지 보내기')).toHaveValue('')
     expect(errors).toEqual([])
   } finally {
     await Promise.all(contexts.map((context) => context.close()))

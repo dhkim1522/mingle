@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { Client } from './api'
 import { errorMessage } from './controls'
 
@@ -39,6 +39,7 @@ export function useRows<T>(client: Client, path: string, revision: number) {
     revision: number
   }>()
   const [retry, setRetry] = useState(0)
+  const reload = useCallback(() => setRetry((n) => n + 1), [])
   useEffect(() => {
     if (!path) return
     const controller = new AbortController()
@@ -58,7 +59,7 @@ export function useRows<T>(client: Client, path: string, revision: number) {
     revision: result?.revision ?? 0,
     rows: path ? result?.rows : [],
     error: result?.error,
-    reload: () => setRetry((n) => n + 1),
+    reload,
   }
 }
 

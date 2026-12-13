@@ -60,7 +60,8 @@ export async function shiftList(
   const { rows } = await ctx.db.query<ShiftRow>(
     `SELECT ${shiftColumns} FROM staff_shifts
     WHERE tenant_id=$1 AND ($2::text IS NULL OR member_id=$2) AND ($3::text IS NULL OR id=$3)
-      AND ($4::date IS NULL OR (work_date >= $4 AND work_date < $5))
+      AND ($4::date IS NULL OR ((effective_start AT TIME ZONE time_zone)::date >= $4
+        AND (effective_start AT TIME ZONE time_zone)::date < $5))
     ORDER BY effective_start DESC,id`,
     [ctx.tenant, memberId, id, range?.from, range?.to],
   )
@@ -86,7 +87,7 @@ async function byId(ctx: Access, id: string, member = ctx.member) {
   return (await shiftList(ctx, member, id))[0] ?? fail(404, 'NOT_FOUND')
 }
 
-// Caller holds the transaction's tenant write lock. Intervals are [start, end).
+// Caller holds the member row or tenant write lock. Intervals are [start, end).
 async function checkInterval(
   ctx: Access,
   memberId: string,

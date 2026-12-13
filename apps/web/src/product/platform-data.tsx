@@ -40,6 +40,8 @@ const labels: Partial<Record<Schema['Collection'], string>> = collections
 const activityLabels = {
   login: '로그인',
   logout: '로그아웃',
+  passwordChanged: '비밀번호 변경',
+  otherSessionsEnded: '다른 기기 로그아웃',
   tenantCreated: '고객사 등록',
   tenantSelectionDenied: '회사 선택 거부',
   accessStarted: '접근 시작',

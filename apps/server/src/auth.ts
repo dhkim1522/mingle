@@ -1,30 +1,20 @@
+import { reserve } from './throttle'
 import { origin } from './config'
 import { randomBytes } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
-import { type Access, type Login, bind, empty, fail, ok, one, page, same, seal, tenant } from './core'
+import { type Access, type Login, audit, bind, empty, fail, ok, one, page, same, seal, tenant } from './core'
 import { matches, hashPassword, secret, weak } from './password'
 import { checkCode, enrollmentKey, protect, recover } from './totp'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
-const attempts = new Map<string, number[]>()
-function rate(key: string, limit: number) {
-  const now = Date.now()
-  const entries = (attempts.get(key) ?? []).filter((n) => n > now - 900000)
-  if (entries.length >= limit) fail(429, 'RATE_LIMIT')
-  attempts.set(key, [...entries, now])
-}
-setInterval(() => {
-  for (const [k, list] of attempts) if (list[list.length - 1] < Date.now() - 900000) attempts.delete(k)
-}, 900000).unref()
-
 // Reauthentication is only for an already authenticated principal. Never use
 // this path to start a session or authenticate a caller-supplied account ID.
 export async function verify(ctx: Access, password: string) {
   if (!ctx.auth.account_id) fail(401, 'UNAUTHENTICATED')
   const key = seal('reauth', ctx.surface, ctx.auth.account_id)
-  rate(`login:${ctx.source}`, 300)
-  rate(key, 5)
+  await reserve(`login:${ctx.source}`, 300)
+  const clear = await reserve(key, 5)
   const {
     rows: [row],
   } = await ctx.db.query(
@@ -32,7 +22,7 @@ export async function verify(ctx: Access, password: string) {
     [ctx.surface, ctx.auth.account_id],
   )
   if (!(await matches(password, row?.password_hash))) fail(401, 'INVALID_CREDENTIALS')
-  attempts.delete(key)
+  await clear()
 }
 
 type CredentialRow = Schema['Account'] & {
@@ -46,8 +36,8 @@ type CredentialRow = Schema['Account'] & {
 async function credentials(ctx: Access, input: Schema['Credentials']) {
   const email = input.email.toLowerCase()
   const key = seal('attempt', ctx.surface, email)
-  rate(`login:${ctx.source}`, 300)
-  rate(key, 5)
+  await reserve(`login:${ctx.source}`, 300)
+  const clear = await reserve(key, 5)
   // Company membership and credential updates share the same lock order.
   // The first lookup can only select a lock, never establish authorization.
   if (ctx.surface === 'app') {
@@ -67,7 +57,7 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
     [ctx.surface, email],
   )
   if (!(await matches(input.password, row?.password_hash))) fail(401, 'INVALID_CREDENTIALS')
-  attempts.delete(key)
+  await clear()
   let version: number | undefined
   let requiresOtp = ctx.surface === 'platform' || !!row.totp_secret
   if (ctx.surface === 'app') {
@@ -125,7 +115,7 @@ async function login(ctx: Access, input: Schema['Credentials']) {
       ])
       return challenge(ctx, { step: 'enroll', secret: enrollmentKey(key) })
     }
-    rate(otpKey, 5)
+    const clearOtp = await reserve(otpKey, 5)
     const session = ctx.auth as Login & { totp_pending: string | null; totp_for: string | null }
     const key = row.totp_secret
       ? recover(row.totp_secret, finalBinding)
@@ -139,7 +129,7 @@ async function login(ctx: Access, input: Schema['Credentials']) {
       accepted,
       row.totp_secret ?? protect(key, finalBinding),
     ])
-    attempts.delete(otpKey)
+    await clearOtp()
   }
 
   // No password or enrollment change is committed until every required factor
@@ -200,7 +190,12 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
         "SELECT tenant_id FROM sessions WHERE digest=$1 AND surface='app'",
         [ctx.sid],
       )
-      if (candidate.rows[0]?.tenant_id) await bind(ctx, candidate.rows[0].tenant_id, req.method !== 'GET')
+      // Attendance writers share the company policy snapshot. current() locks
+      // just their own membership, so colleagues can clock in concurrently.
+      const exclusive =
+        req.method !== 'GET' &&
+        !['clockIn', 'clockOut', 'issueSocketTicket', 'selectMembership'].includes(ctx.op)
+      if (candidate.rows[0]?.tenant_id) await bind(ctx, candidate.rows[0].tenant_id, exclusive)
     }
     ctx.auth = (
       await ctx.db.query(
@@ -212,7 +207,7 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
   }
   if (ctx.op === 'getCsrf') {
     if (!ctx.auth) {
-      rate(`csrf:${ctx.source}`, 500)
+      await reserve(`csrf:${ctx.source}`, 500)
       await rotate(ctx)
     }
     return ok({ token: seal('csrf', ctx.surface, ctx.cookie ?? raw) })
@@ -262,7 +257,7 @@ async function current(ctx: MemberContext, id: string) {
     `SELECT m.roles,m.version,m.is_owner AS owner FROM members m JOIN tenants t ON t.id=m.tenant_id
  JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id AND a.surface='app' AND NOT a.archived
  WHERE m.tenant_id=$1 AND m.id=$2 AND m.account_id=$3 AND m.status='active' AND t.state='active'
- AND a.temporary_until IS NULL`,
+ AND a.temporary_until IS NULL ${['clockIn', 'clockOut'].includes(ctx.op) ? 'FOR UPDATE OF m' : ''}`,
     [ctx.tenant, id, ctx.auth.account_id],
   )
   ctx.member = id
@@ -302,6 +297,46 @@ export async function logout(ctx: Access) {
   ctx.cookie = ''
   return empty
 }
+export async function security(ctx: Access) {
+  const { db, sid, surface, auth } = ctx
+  if (!auth.account_id) fail(401, 'UNAUTHENTICATED')
+  const info = await one<Schema['AccountSecurity']>(
+    db,
+    `SELECT email, totp_secret IS NOT NULL AS "mfaEnabled",
+      (SELECT count(*)::int FROM sessions WHERE account_id=$1 AND surface=$2 AND digest<>$3
+       AND managed AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()) AS "otherSessions"
+      FROM accounts WHERE id=$1 AND surface=$2 AND NOT archived AND temporary_until IS NULL`,
+    [auth.account_id, surface, sid],
+  )
+  if (ctx.op.startsWith('get')) return ok(info)
+  const input = ctx.body as Schema['SecurityAction']
+  await verify(ctx, input.password)
+  const changing = input.action === 'password'
+  if (changing) {
+    if (!input.newPassword || input.newPassword === input.password || weak(input.newPassword, info.email))
+      fail(422, 'PASSWORD_REJECTED')
+    await db.query('UPDATE accounts SET password_hash=$2 WHERE id=$1', [
+      auth.account_id,
+      await hashPassword(input.newPassword),
+    ])
+  }
+  await db.query('DELETE FROM sessions WHERE account_id=$1 AND surface=$2 AND ($3 OR digest<>$4)', [
+    auth.account_id,
+    surface,
+    changing,
+    sid,
+  ])
+  const action = changing ? 'passwordChanged' : 'otherSessionsEnded'
+  if (surface === 'platform')
+    await db.query("INSERT INTO global_activity(owner_id,action,result) VALUES($1,$2,'allowed')", [
+      auth.account_id,
+      action,
+    ])
+  else await audit(ctx, action, 'membership', ctx.member)
+  if (changing) ctx.cookie = ''
+  return empty
+}
+
 export async function identity(ctx: Access) {
   const { db, body } = ctx
   switch (ctx.op) {

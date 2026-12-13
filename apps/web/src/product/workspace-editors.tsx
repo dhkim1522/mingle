@@ -22,6 +22,7 @@ type EditorProps = { directory: Directory; close: () => void }
 type TaskProps = EditorProps & {
   revision: number
   initialTeam: string
+  dueOn?: string
   projectId?: string
   assigneeId?: string
   task?: Task
@@ -55,6 +56,7 @@ export function TaskEditor({
   directory,
   revision,
   initialTeam,
+  dueOn,
   projectId,
   assigneeId,
   task,
@@ -259,7 +261,7 @@ export function TaskEditor({
                 name="due"
                 required={!!start}
                 min={start}
-                defaultValue={task?.dueOn ?? ''}
+                defaultValue={task?.dueOn ?? dueOn ?? ''}
               />
             </label>
           </div>

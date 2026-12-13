@@ -34,12 +34,13 @@ async function record(ctx: Access, memberId: string) {
 
 export async function history(ctx: Access, memberId?: string, id?: string) {
   const { rows } = await ctx.db.query<History>(
-    `SELECT h.id,h.actor_id AS "actorId",h.at,h.reason,h.changes,
+    `SELECT h.id,CASE WHEN h.actor_type='owner' AND NOT $4::boolean THEN 'platform' ELSE h.actor_id END AS "actorId",
+    h.at,h.reason,h.changes,
     h.effective_from::text AS "effectiveFrom" FROM hr_history h JOIN hr_records r
     ON (r.tenant_id,r.id)=(h.tenant_id,h.record_id) WHERE h.tenant_id=$1
     AND ($2::text IS NULL OR r.member_id=$2) AND ($3::text IS NULL OR h.id=$3)
     ORDER BY h.at DESC,h.version DESC,h.id`,
-    [ctx.tenant, memberId, id],
+    [ctx.tenant, memberId, id, ctx.surface === 'platform'],
   )
   return rows
 }
@@ -107,20 +108,22 @@ function revision(contract: Pick<Contract, 'version' | 'status'>) {
 }
 
 export async function versions(ctx: Access, memberId?: string, id?: string, versionId?: string) {
-  const { rows } = await ctx.db.query<Contract>(
+  const { rows } = await ctx.db.query<Omit<Contract, 'createdAt'> & { createdAt: Date }>(
     `SELECT c.id,c.version_id AS "versionId",c.member_id AS "memberId",
     c.title,c.valid_from::text AS "validFrom",c.valid_to::text AS "validTo",c.reason,c.version,
-    c.attachment_id AS "attachmentId",
+    c.attachment_id AS "attachmentId", c.created_at AS "createdAt",
+    CASE WHEN c.actor_type='owner' AND NOT $5::boolean THEN 'platform' ELSE c.actor_id END AS "actorId",
     CASE WHEN c.status='active' AND c.valid_to < (now() AT TIME ZONE t.time_zone)::date
       THEN 'ended' ELSE c.status END AS status
     FROM hr_contract_versions c JOIN tenants t ON t.id=c.tenant_id WHERE c.tenant_id=$1
     AND ($2::text IS NULL OR c.member_id=$2) AND ($3::text IS NULL OR c.id=$3)
     AND ($4::text IS NULL OR c.version_id=$4) ORDER BY c.created_at DESC,c.version DESC,c.version_id`,
-    [ctx.tenant, memberId, id, versionId],
+    [ctx.tenant, memberId, id, versionId, ctx.surface === 'platform'],
   )
   return rows.map((row) => ({
     ...row,
     attachmentId: row.attachmentId ?? undefined,
+    createdAt: row.createdAt.toISOString(),
     etag: tag(revision(row)),
   }))
 }

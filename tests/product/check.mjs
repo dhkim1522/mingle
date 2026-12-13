@@ -6,6 +6,10 @@ import { chromium } from '@playwright/test'
 import { migrateLegacy } from './migration.mjs'
 import { capacity } from './capacity.mjs'
 import { boundaries } from './boundaries.mjs'
+import { screening } from './screening.mjs'
+import { restore } from './restore.mjs'
+import { securityTest } from './security.mjs'
+import { office } from './office.mjs'
 import { operations } from './operations.mjs'
 import { staffTest } from './staff.mjs'
 import { businessTest } from './business.mjs'
@@ -30,6 +34,8 @@ async function start() {
   throw Error('Test app did not start')
 }
 try {
+  await screening()
+  console.log('PASS · local denylist and antivirus interface, unavailable and rejected responses')
   local('up')
   await migrateLegacy(origin)
   console.log('PASS · legacy account split, conflicting signup, owner migration and author retention')
@@ -55,14 +61,19 @@ try {
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await operations(browser, origin, keys)
   console.log('PASS · policies, approval, attachment, delegation and mobile half-day')
+  await office(browser, origin, keys)
+  console.log('PASS · work schedules, leave applications and document resubmission')
   await businessTest(origin, keys)
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
+  await securityTest(browser, origin, keys)
+  console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await managedAccounts(origin, keys)
   console.log(
     'PASS · closed signup, batch rollback, TOTP, functional role scoping, departure and ownership transfer',
   )
+  await restore()
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 } finally {
   await browser?.close()

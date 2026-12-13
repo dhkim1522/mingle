@@ -37,6 +37,12 @@ try {
     ['sand'],
   )
   const me = await user.get('/me')
+  const security = await user.get('/auth/security')
+  assert.equal(security.email, 'yun@sand.mingle.test')
+  assert.ok(Number.isSafeInteger(security.otherSessions))
+  assert.equal(typeof security.mfaEnabled, 'boolean')
+  await user.get('/platform/security', 401)
+  console.log('PASS · account details and separate platform authentication')
   assert.ok(!me.owner && !me.menus.includes('admin') && !me.menus.includes('hr'))
   const tasks = await user.get('/teams/product/tasks')
   assert.ok(tasks.items.length)

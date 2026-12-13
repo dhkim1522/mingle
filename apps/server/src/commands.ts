@@ -3,7 +3,7 @@ import { business, replayBusiness } from './business'
 import { staff, replayStaff } from './staff'
 import { files } from './files'
 import { notices } from './notices'
-import { identity } from './auth'
+import { identity, security } from './auth'
 import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { directory, members, settings, teams } from './directory'
 import { platform } from './platform'
@@ -19,6 +19,7 @@ function service(path: string) {
   if (/^\/v1\/(hr\/|me\/shift)/.test(path)) return staff
 }
 async function dispatch(ctx: Access, path: string): Promise<Reply> {
+  if (path === '/v1/auth/security' || path === '/v1/platform/security') return security(ctx)
   const handler = service(path)
   if (handler) return handler(ctx)
   if (path.startsWith('/v1/notifications')) return notices(ctx)

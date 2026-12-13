@@ -72,7 +72,7 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
 }
 
 export async function rooms(ctx: Context, id?: string) {
-  return (await roomRows(ctx, id)).map(({ version: _version, ...value }) => value)
+  return roomRows(ctx, id)
 }
 
 export async function openRoom(ctx: Context) {
@@ -137,8 +137,15 @@ export async function listMessages(ctx: Context) {
   if (!Number.isSafeInteger(after) || after < 0) fail(422, 'INVALID_INPUT')
   const { rows } = await ctx.db.query<MessageRow>(
     `SELECT id,room_id,seq,sender_id,body,created_at,file_ids FROM messages
-      WHERE tenant_id=$1 AND room_id=$2 AND seq>=$3 AND seq>$4::bigint ORDER BY seq`,
-    [ctx.tenant, ctx.params.id, first_seq, after],
+      WHERE tenant_id=$1 AND room_id=$2 AND seq>=$3 AND seq>$4::bigint ORDER BY seq LIMIT $5`,
+    // First-page and tail reads only need one extra record to signal a cursor.
+    [
+      ctx.tenant,
+      ctx.params.id,
+      first_seq,
+      after,
+      ctx.query.cursor ? null : Number(ctx.query.limit ?? 30) + 1,
+    ],
   )
   return rows.map(messageValue)
 }

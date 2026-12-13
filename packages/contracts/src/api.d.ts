@@ -143,6 +143,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 본인 아이디와 2단계 인증 여부, 다른 로그인 수 */
+        get: operations["getMemberSecurity"];
+        put?: never;
+        /** 현재 비밀번호 확인 후 비밀번호 변경 또는 다른 기기에서 로그아웃 */
+        post: operations["changeMemberSecurity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 본인 아이디와 2단계 인증 여부, 다른 로그인 수 */
+        get: operations["getOperatorSecurity"];
+        put?: never;
+        /** 현재 비밀번호 확인 후 비밀번호 변경 또는 다른 기기에서 로그아웃 */
+        post: operations["changeOperatorSecurity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/account": {
         parameters: {
             query?: never;
@@ -1602,6 +1638,20 @@ export interface components {
                 code: string;
             }[];
         };
+        AccountSecurity: {
+            /** Format: email */
+            email: string;
+            mfaEnabled: boolean;
+            otherSessions: number;
+        };
+        SecurityAction: {
+            /** Format: password */
+            password: string;
+            /** @enum {string} */
+            action: "password" | "signOutOthers";
+            /** Format: password */
+            newPassword?: string;
+        };
         Credentials: {
             /** Format: email */
             email: string;
@@ -1676,6 +1726,11 @@ export interface components {
             nextCursor: string | null;
         };
         Notification: {
+            roomId?: components["schemas"]["Id"];
+            seq?: number;
+            teamId?: components["schemas"]["Id"];
+            subject?: string;
+            project?: boolean;
             id: components["schemas"]["Id"];
             /** @enum {string} */
             kind: "message" | "task" | "approval" | "calendar" | "policy" | "correction";
@@ -1700,6 +1755,7 @@ export interface components {
             name: string;
         };
         Room: {
+            version?: number;
             id: components["schemas"]["Id"];
             /** @enum {string} */
             kind: "direct" | "group";
@@ -2015,6 +2071,7 @@ export interface components {
             work: {
                 version: number;
                 enabledModes: components["schemas"]["WorkMode"][];
+                workdays?: number[];
                 enabledLocations: components["schemas"]["Location"][];
                 schedules: components["schemas"]["Schedule"][];
             } | null;
@@ -2024,6 +2081,7 @@ export interface components {
                 leaveTypes: {
                     code: components["schemas"]["Id"];
                     name: string;
+                    paid?: boolean;
                     usesBalance: boolean;
                 }[];
             } | null;
@@ -2087,9 +2145,17 @@ export interface components {
             adjustedMinutes: number;
             version: number;
             etag: components["schemas"]["ETag"];
+            /**
+             * Format: date
+             * @description 이월분을 더 이상 사용할 수 없는 첫날
+             */
+            carryUntil?: string;
+            carryRemainingMinutes?: number;
+            expiredMinutes?: number;
             transferredOutMinutes: number;
         };
         LeavePeriod: {
+            workMode?: components["schemas"]["WorkMode"];
             leaveType: components["schemas"]["Id"];
             unit: components["schemas"]["LeaveUnit"];
             /** Format: date-time */
@@ -2098,6 +2164,7 @@ export interface components {
             endsAt: string;
         };
         Preview: {
+            scheduledMinutes?: number;
             minutesToDebit: number;
             remainingAfter: number | null;
             workPolicyVersion: number;
@@ -2296,6 +2363,9 @@ export interface components {
         };
         /** @description 계약 버전은 검사 전 pendingFile이다. 파일이 반려되면 기존 유효본은 active로 두고 대기 버전에 새 파일을 검사한다. 활성화하면 이전 버전을 보존한다. 계약 등록은 서명이 아니다. */
         Contract: {
+            actorId?: components["schemas"]["Id"];
+            /** Format: date-time */
+            createdAt?: string;
             id: components["schemas"]["Id"];
             version: number;
             etag: components["schemas"]["ETag"];
@@ -2921,7 +2991,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            action: "login" | "logout" | "tenantCreated" | "tenantSelectionDenied";
+            action: "login" | "logout" | "tenantCreated" | "tenantSelectionDenied" | "passwordChanged" | "otherSessionsEnded";
             /** @enum {string} */
             result: "allowed" | "denied" | "failed";
             tenantId?: components["schemas"]["Id"];
@@ -4509,6 +4579,125 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getMemberSecurity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 계정의 보안 정보 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecurity"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    changeMemberSecurity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityAction"];
+            };
+        };
+        responses: {
+            /** @description 비밀번호 변경 시 본인을 포함한 모든 로그인 종료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getOperatorSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 계정의 보안 정보 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecurity"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    changeOperatorSecurity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityAction"];
+            };
+        };
+        responses: {
+            /** @description 비밀번호 변경 시 본인을 포함한 모든 로그인 종료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

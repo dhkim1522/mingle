@@ -1,3 +1,4 @@
+import { listed } from './screening'
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 
 export function secret(bytes = 32) {
@@ -33,6 +34,8 @@ export function weak(pw: string, email: string) {
   const normalized = pw.normalize('NFKC').trim().toLowerCase()
   const [name] = email.split('@')
   return (
+    listed(pw) ||
+    listed(normalized) ||
     new Set(normalized).size < 4 ||
     normalized === email ||
     normalized === name ||

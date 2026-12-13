@@ -360,6 +360,125 @@ paths:
             schema:
               $ref: "#/components/schemas/Credentials"
       description: 발급 여부·소속을 숨긴 동일한 401을 반환한다. 과도한 시도는 429로 제한한다.
+  /auth/security:
+    get:
+      tags: [계정]
+      operationId: getMemberSecurity
+      summary: 본인 아이디와 2단계 인증 여부, 다른 로그인 수
+      x-access: member
+      security:
+      - Session: []
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      responses:
+        '200':
+          description: 현재 계정의 보안 정보
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountSecurity'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags: [계정]
+      operationId: changeMemberSecurity
+      summary: 현재 비밀번호 확인 후 비밀번호 변경 또는 다른 기기에서 로그아웃
+      x-access: member
+      security:
+      - Session: []
+        Csrf: []
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecurityAction'
+      responses:
+        '204':
+          description: 비밀번호 변경 시 본인을 포함한 모든 로그인 종료
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /platform/security:
+    get:
+      tags: [계정]
+      operationId: getOperatorSecurity
+      summary: 본인 아이디와 2단계 인증 여부, 다른 로그인 수
+      x-access: owner
+      security:
+      - Owner: []
+      responses:
+        '200':
+          description: 현재 계정의 보안 정보
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountSecurity'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags: [계정]
+      operationId: changeOperatorSecurity
+      summary: 현재 비밀번호 확인 후 비밀번호 변경 또는 다른 기기에서 로그아웃
+      x-access: owner
+      security:
+      - Owner: []
+        Csrf: []
+      parameters:
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecurityAction'
+      responses:
+        '204':
+          description: 비밀번호 변경 시 본인을 포함한 모든 로그인 종료
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
   /auth/account:
     get:
       tags:
@@ -4356,6 +4475,47 @@ components:
       required:
       - code
       - requestId
+    AccountSecurity:
+      type: object
+      additionalProperties: false
+      required: [email, mfaEnabled, otherSessions]
+      properties:
+        email:
+          type: string
+          format: email
+        mfaEnabled:
+          type: boolean
+        otherSessions:
+          type: integer
+          minimum: 0
+    SecurityAction:
+      type: object
+      additionalProperties: false
+      required: [action, password]
+      properties:
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 1
+        action:
+          type: string
+          enum: [password, signOutOthers]
+        newPassword:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 15
+          maxLength: 128
+      if:
+        properties:
+          action:
+            const: password
+      then:
+        required: [newPassword]
+      else:
+        not:
+          required: [newPassword]
     Credentials:
       type: object
       additionalProperties: false
@@ -4611,6 +4771,17 @@ components:
       type: object
       additionalProperties: false
       properties:
+        roomId:
+          $ref: '#/components/schemas/Id'
+        seq:
+          type: integer
+          minimum: 1
+        teamId:
+          $ref: '#/components/schemas/Id'
+        subject:
+          type: string
+        project:
+          type: boolean
         id:
           $ref: '#/components/schemas/Id'
         kind:
@@ -4695,6 +4866,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        version:
+          type: integer
+          minimum: 1
         id:
           $ref: '#/components/schemas/Id'
         kind:
@@ -5700,6 +5874,14 @@ components:
                   $ref: '#/components/schemas/WorkMode'
                 minItems: 1
                 uniqueItems: true
+              workdays:
+                type: array
+                items:
+                  type: integer
+                  minimum: 1
+                  maximum: 7
+                minItems: 1
+                uniqueItems: true
               enabledLocations:
                 type: array
                 items:
@@ -5742,6 +5924,8 @@ components:
                     name:
                       type: string
                       minLength: 1
+                    paid:
+                      type: boolean
                     usesBalance:
                       type: boolean
                   required:
@@ -5885,6 +6069,16 @@ components:
           minimum: 0
         etag:
           $ref: '#/components/schemas/ETag'
+        carryUntil:
+          type: string
+          format: date
+          description: 이월분을 더 이상 사용할 수 없는 첫날
+        carryRemainingMinutes:
+          type: integer
+          minimum: 0
+        expiredMinutes:
+          type: integer
+          minimum: 0
         transferredOutMinutes:
           type: integer
           minimum: 0
@@ -5917,6 +6111,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        workMode:
+          $ref: '#/components/schemas/WorkMode'
         leaveType:
           $ref: '#/components/schemas/Id'
         unit:
@@ -5936,6 +6132,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        scheduledMinutes:
+          type: integer
+          minimum: 0
         minutesToDebit:
           type: integer
           minimum: 0
@@ -6488,6 +6687,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        actorId:
+          $ref: '#/components/schemas/Id'
+        createdAt:
+          type: string
+          format: date-time
         id:
           $ref: '#/components/schemas/Id'
         version:
@@ -8070,6 +8274,8 @@ components:
             - logout
             - tenantCreated
             - tenantSelectionDenied
+            - passwordChanged
+            - otherSessionsEnded
           result:
             type: string
             enum:
