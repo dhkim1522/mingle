@@ -5,15 +5,25 @@
       "apps/web/src/**",
       "apps/web/tools/**",
       "apps/web/vite.config.ts",
+      "apps/web/vite.product.ts",
+      "apps/server/src/**",
+      "tests/product/**",
       "apps/storybook/.storybook/**",
       "apps/storybook/stories/**",
       "packages/*/src/**",
       "tests/design/**",
       "scripts/**",
       "!!packages/design-tokens/src/base.css",
-      "!!packages/themes/src/themes.css"
+      "!!packages/themes/src/themes.css",
+      "!!packages/contracts/src/api.d.ts"
     ]
   },
+  "overrides": [
+    {
+      "includes": ["apps/server/src/**"],
+      "javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } }
+    }
+  ],
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
   "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
   "linter": {

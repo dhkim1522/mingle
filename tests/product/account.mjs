@@ -1,0 +1,79 @@
+import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
+
+export async function account(browser, origin, keys) {
+  const context = await browser.newContext({ viewport: { width: 1260, height: 860 } })
+  const page = await context.newPage()
+  const failures = []
+  page.on('pageerror', (error) => failures.push(error.name))
+  page.setDefaultTimeout(10_000)
+  const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog')
+  const login = async (path, user) => {
+    await page.goto(new URL(path, origin).href)
+    await page.locator('input[name=email]').fill(user + '@mingle.test')
+    await page.locator('input[name=password]').fill(keys[user])
+    await button('로그인').click()
+  }
+  try {
+    await login('/login', 'min')
+    await button('달빛정원').click()
+    await expect(page.getByRole('navigation', { name: '업무 공간' })).toBeVisible()
+    await expect(button('고객사 관리')).toHaveCount(0)
+    await page.reload()
+    await expect(button('회사 전환')).toBeVisible()
+    // A second tab inherits the same current company on opening.
+    const [other] = await Promise.all([
+      context.waitForEvent('page'),
+      page.evaluate(() => {
+        window.open('/app', '_blank')
+      }),
+    ])
+    await expect(other.getByRole('navigation', { name: '업무 공간' })).toBeVisible()
+    await page.bringToFront()
+    await button('회사 전환').click()
+    await button('회사 선택', dialog).click()
+    await button('모래상자').click()
+    await expect(other.getByRole('heading', { name: '밍글 로그인' })).toBeVisible()
+    await expect(other.getByRole('navigation', { name: '업무 공간' })).toHaveCount(0)
+    await other.close()
+    await button('고객사 관리').click()
+    await expect(page).toHaveURL(new URL('/admin', origin).href)
+    await expect(page.getByRole('heading', { name: '모래상자 관리' })).toBeVisible()
+
+    await button('조직·계정').click()
+    await button('팀 만들기').click()
+    const name = '검증팀 ' + randomUUID().slice(0, 8)
+    await dialog.getByLabel('팀 이름').fill(name)
+    await button('팀 만들기', dialog).click()
+    await expect(page.getByText(name, { exact: true })).toBeVisible()
+    await page.reload()
+    await button('조직·계정').click()
+    await expect(page.getByText(name, { exact: true })).toBeVisible()
+    await button('변경 이력').click()
+    await expect(page.getByText('조직 등록', { exact: true }).first()).toBeVisible()
+
+    await login('/platform', 'owner')
+    await page.getByRole('button', { name: /모래상자/ }).click()
+    await dialog.locator('input[name=reason]').fill('회사별 팀 등록 결과 확인')
+    await dialog.locator('input[name=password]').fill(keys.owner)
+    await button('운영 세션 열기', dialog).click()
+    await button('팀').click()
+    await expect(page.getByText(name, { exact: true })).toBeVisible()
+    await button('접근 종료').click()
+    await expect(page.getByRole('heading', { name: '직전 회사 접근 기록' })).toBeVisible()
+    await expect(page.getByText(name, { exact: true })).toHaveCount(0)
+    await expect(page.getByText('접근 종료', { exact: true }).first()).toBeVisible()
+    await button('운영 종료').click()
+    await button('운영 종료', dialog).click()
+    await expect(page.getByRole('heading', { name: '플랫폼 운영자 로그인' })).toBeVisible()
+    await page.goto(new URL('/admin', origin).href)
+    await expect(page.getByRole('heading', { name: '모래상자 관리' })).toBeVisible()
+    await button('로그아웃').click()
+    await button('로그아웃', dialog).click()
+    await expect(page.getByRole('heading', { name: '밍글 로그인' })).toBeVisible()
+    expect(failures).toEqual([])
+  } finally {
+    await context.close()
+  }
+}

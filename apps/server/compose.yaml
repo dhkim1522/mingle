@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    environment:
+      POSTGRES_DB: mingle
+      POSTGRES_PASSWORD: ${MINGLE_LOCAL_ADMIN:?}
+    ports:
+      - "127.0.0.1:${MINGLE_DB_PORT:?}:5432"
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "mingle", "-h", "127.0.0.1"]
+      interval: 1s
+      retries: 40
+      timeout: 3s
+  mail:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "127.0.0.1:${MINGLE_MAIL_PORT:?}:8025"
+volumes:
+  database:

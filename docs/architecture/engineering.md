@@ -4,7 +4,7 @@
 
 **확정한 방향**　웹부터 제공하고 Windows, macOS 순으로 확장한다. OpenAPI를 먼저 작성하고 NestJS, PostgreSQL, Drizzle과 SQL을 사용한다. GitHub Actions로 검증하고 운영 배포는 별도 승인을 받는다.
 
-**이번 검토에서 정할 내용**　아래 버전, 작업 공간, 이름 규칙과 병합 방식은 제안이다. 2026년 12월 13일 기준 공식 배포 기록과 패키지의 실행 환경·동반 패키지 요구 조건을 대조했다. Phase 1에서 웹, TypeScript, Storybook, Playwright와 pnpm 워크스페이스를 [실제 빌드와 UI 검사](../design/design-system.md)로 확인했다. 서버·DB 제품 구현용 의존성은 후속 검증 대상이다.
+**이번 검토에서 정할 내용**　아래 버전, 작업 공간, 이름 규칙과 병합 방식은 제안이다. 2026년 12월 13일 기준 공식 배포 기록과 패키지의 실행 환경·동반 패키지 요구 조건을 대조했다. Phase 1에서 웹, TypeScript, Storybook, Playwright와 pnpm 워크스페이스를 [실제 빌드와 UI 검사](../design/design-system.md)로 확인했다. Phase 2 [로컬 앱](../../apps/server/README.md)에서는 NestJS와 Express, PostgreSQL 17, Drizzle, pg, openapi-typescript를 함께 빌드한다. 소켓은 HTTP 서버에서 ws로 직접 처리한다. SQL 파일로 스키마를 관리하고 Node와 Playwright로 통합 검사한다. 아래 표에서 구현과 다른 도구는 검토 후보로 유지한다.
 
 ## 첫 웹 버전의 조합
 

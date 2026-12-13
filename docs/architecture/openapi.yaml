@@ -4427,6 +4427,11 @@ components:
         timeZone:
           type: string
           minLength: 1
+        leadTeamIds:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
         menus:
           type: array
           items:
@@ -4446,6 +4451,7 @@ components:
       - theme
       - timeZone
       - menus
+      - leadTeamIds
     Ticket:
       type: object
       additionalProperties: false

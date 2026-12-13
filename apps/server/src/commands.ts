@@ -1,0 +1,78 @@
+import type { Request } from 'express'
+import { identity } from './auth'
+import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
+import { directory, members, settings, teams } from './directory'
+import { invitations } from './invite'
+import { platform } from './platform'
+import { replayWork, work } from './work'
+
+async function dispatch(ctx: Access, path: string): Promise<Reply> {
+  if (ctx.op === 'loginOwner' || /^\/v1\/(auth|invitations|me$|realtime)\b/.test(path)) return identity(ctx)
+  if (path.startsWith('/v1/platform/')) return platform(ctx)
+  if (/^\/v1\/(admin|members)\b/.test(path) || path === '/v1/teams') return directory(ctx)
+  return work(ctx)
+}
+async function replay(ctx: Access, id: string, status: number) {
+  switch (ctx.op) {
+    case 'issueSocketTicket':
+    case 'selectTenant':
+      return fail(409, 'ALREADY_USED')
+    case 'createTeam':
+    case 'editTeam':
+      return ok((await teams(ctx)).find((r) => r.id === id) ?? fail(404, 'NOT_FOUND'), status)
+    case 'updateAdminMember':
+      return ok((await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND'))
+    case 'applySettings':
+      return ok(await settings(ctx))
+    case 'inviteMember':
+    case 'revokeInvitation':
+    case 'reissueInvitation':
+    case 'reissueBootstrap':
+      return ok((await invitations(ctx, id))[0] ?? fail(404, 'NOT_FOUND'), status)
+    case 'changeTenant':
+    case 'bootstrapTenant':
+      if (ctx.op === 'bootstrapTenant') ctx.tenant = id
+      return ok(await tenant(ctx), status)
+    case 'acceptInvitation': {
+      const {
+        rows: [membership],
+      } = await ctx.db.query('SELECT * FROM login_routes($1) WHERE "membershipId"=$2', [ctx.sid, id])
+      return ok(membership ?? fail(404, 'NOT_FOUND'), 201)
+    }
+    default:
+      return status === 204 ? empty : ok(await replayWork(ctx, id), status)
+  }
+}
+export async function run(ctx: Access, req: Request) {
+  if (req.method === 'GET' || ctx.op === 'previewInvitation') return dispatch(ctx, req.path)
+  const actor = ctx.member || ctx.auth.account_id || ctx.sid
+  const digest = seal(
+    'command',
+    actor,
+    ctx.tenant,
+    ctx.scope,
+    req.method,
+    req.path,
+    req.get('Idempotency-Key'),
+  )
+  const fingerprint = seal('input', ctx.match, ctx.body)
+  const { db } = ctx
+  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [digest])
+  const {
+    rows: [previous],
+  } = await db.query('SELECT * FROM commands WHERE digest=$1', [digest])
+  if (previous) {
+    if (previous.fingerprint !== fingerprint) fail(409, 'KEY_CONFLICT')
+    return replay(ctx, previous.result_id, previous.status)
+  }
+  const result = await dispatch(ctx, req.path)
+  const value = result.body as { id?: string; membershipId?: string } | undefined
+  if (ctx.cookie === undefined)
+    await db.query('INSERT INTO commands(digest,fingerprint,status,result_id) VALUES($1,$2,$3,$4)', [
+      digest,
+      fingerprint,
+      result.status,
+      value?.id ?? value?.membershipId ?? ctx.params.id,
+    ])
+  return result
+}

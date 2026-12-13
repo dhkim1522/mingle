@@ -1,3 +1,5 @@
 # 공용 계약
 
-[OpenAPI 초안](../../docs/architecture/openapi.yaml)과 [계약 안내](../../docs/architecture/api.md)의 요청·응답, 오류, 버전과 실시간 이벤트를 관리할 위치다. 구현 승인 후 웹·데스크톱과 서버가 공유할 스키마와 예시를 둔다. DB 행이나 비공개 인사 모델을 그대로 노출하지 않는다. 변경 시 이전 클라이언트 호환성과 허용 필드 목록을 양쪽에서 검증한다.
+[OpenAPI](../../docs/architecture/openapi.yaml)에서 `pnpm run contracts`로 [HTTP 타입](src/api.d.ts)을 생성한다. 생성 파일과 원본을 함께 커밋한다. 웹과 서버에서는 `import type { Schema } from '@mingle/contracts'`로 가져온다. 예를 들어 로그인 후 소속을 선택하면 `Schema['Session']`을 받는다.
+
+서버는 [같은 원본으로 요청과 응답을 검증](../../apps/server/src/contract.ts)한다. [계약 안내](../../docs/architecture/api.md)는 첫 출시 전체 범위를 설명한다. 현재 구현한 기능과 실행 방법은 [로컬 앱](../../apps/server/README.md)에서 확인한다.

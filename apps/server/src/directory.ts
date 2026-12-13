@@ -1,0 +1,191 @@
+import type { Schema } from '@mingle/contracts'
+import { none } from './auth'
+import { type Access, change, check, clean, fail, ok, page, tag, tenant } from './core'
+import { invitations, issue, validateTeams } from './invite'
+
+export function zone(input: string) {
+  try {
+    new Intl.DateTimeFormat('ko', { timeZone: input })
+  } catch {
+    fail(422, 'INVALID_TIME_ZONE')
+  }
+  return input
+}
+export async function teams(ctx: Access): Promise<Schema['Team'][]> {
+  const { rows } = await ctx.db.query(
+    `SELECT id,name,parent_id AS "parentId",version FROM teams WHERE tenant_id=$1 ORDER BY name,id`,
+    [ctx.tenant],
+  )
+  return rows.map((r) => ({ ...r, etag: tag(r.version) }))
+}
+async function editTeam(ctx: Access) {
+  const list = await teams(ctx)
+  const input = ctx.body as Schema['EditTeam']
+  const old = ctx.params.id ? (list.find((t) => t.id === ctx.params.id) ?? fail(404, 'NOT_FOUND')) : undefined
+  if (old) check(ctx, old.version)
+  const value = clean(input.name ?? old?.name ?? '')
+  const parent = input.parentId === undefined ? (old?.parentId ?? null) : input.parentId
+  let ancestor = parent
+  while (ancestor) {
+    if (ancestor === old?.id) fail(422, 'INVALID_TEAM')
+    const team = list.find((t) => t.id === ancestor) ?? fail(422, 'INVALID_TEAM')
+    ancestor = team.parentId
+  }
+  const {
+    rows: [{ id, version }],
+  } = old
+    ? await ctx.db.query(
+        'UPDATE teams SET name=$2,parent_id=$3,version=version+1 WHERE tenant_id=$1 AND id=$4 RETURNING id,version',
+        [ctx.tenant, value, parent, old.id],
+      )
+    : await ctx.db.query(
+        'INSERT INTO teams(tenant_id,name,parent_id) VALUES($1,$2,$3) RETURNING id,version',
+        [ctx.tenant, value, parent],
+      )
+  await change(ctx, 'organization', old ? 'updated' : 'created', version, id)
+  return ok({ id, name: value, parentId: parent, version, etag: tag(version) }, old ? 200 : 201)
+}
+
+export async function members(ctx: Access, id?: string): Promise<Schema['AdminMember'][]> {
+  const { teamId, q } = ctx.query
+  const { rows } = await ctx.db.query(
+    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,
+ ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY team_id) AS "teamIds"
+ FROM members m JOIN accounts a ON a.id=m.account_id
+ WHERE m.tenant_id=$1 AND ($2::text IS NULL OR m.id=$2)
+ AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id AND tm.team_id=$3))
+ AND ($4::text IS NULL OR strpos(lower(m.display_name),lower($4))>0 OR EXISTS (
+ SELECT 1 FROM team_members tm JOIN teams t ON tm.team_id=t.id AND tm.tenant_id=t.tenant_id
+ WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id AND strpos(lower(t.name),lower($4))>0))
+ ORDER BY m.display_name,m.id`,
+    [ctx.tenant, id, teamId, q],
+  )
+  return rows.map((r) => ({ ...r, etag: tag(r.version) }))
+}
+export function profile({ id, displayName, teamIds }: Schema['AdminMember']): Schema['PublicMember'] {
+  return { id, displayName, teamIds }
+}
+async function editMember(ctx: Access) {
+  const {
+    db,
+    tenant: org,
+    params: { id },
+  } = ctx
+  const list = await members(ctx)
+  const old = list.find((m) => m.id === id) ?? fail(404, 'NOT_FOUND')
+  check(ctx, old.version)
+  const patch = ctx.body as Schema['MemberPatch']
+  const status = patch.status ?? old.status
+  const suspended = status === 'suspended'
+  if (old.status === 'suspended' && (suspended || !patch.roles || !patch.teamIds)) fail(422, 'INVALID_INPUT')
+  const roles = suspended ? none : (patch.roles ?? old.roles)
+  const teamIds = patch.teamIds ?? old.teamIds
+  if (
+    (!roles.admin || suspended) &&
+    old.roles.admin &&
+    !list.some((m) => m.id !== id && m.status === 'active' && m.roles.admin)
+  )
+    fail(409, 'LAST_ADMIN')
+  if (
+    id === ctx.member &&
+    (suspended ||
+      roles.admin !== old.roles.admin ||
+      roles.hrAll !== old.roles.hrAll ||
+      [...roles.hrTeamIds].sort().join() !== [...old.roles.hrTeamIds].sort().join())
+  )
+    fail(403, 'FORBIDDEN')
+  await validateTeams(ctx, teamIds, roles)
+  await db.query('UPDATE members SET roles=$3,status=$4,version=version+1 WHERE tenant_id=$1 AND id=$2', [
+    org,
+    id,
+    roles,
+    status,
+  ])
+  await db.query('DELETE FROM team_members WHERE tenant_id=$1 AND member_id=$2', [org, id])
+  await db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [org, teamIds, id])
+  await db.query(
+    "DELETE FROM sessions WHERE surface='app' AND tenant_id=$1 AND member_id=$2 AND digest<>$3",
+    [org, id, ctx.sid],
+  )
+  if (id === ctx.member)
+    await db.query('UPDATE sessions SET permission_version=$2 WHERE digest=$1', [ctx.sid, old.version + 1])
+  const action = suspended ? 'suspended' : old.status === 'suspended' ? 'reactivated' : 'updated'
+  await change(ctx, patch.roles && action === 'updated' ? 'role' : 'membership', action, old.version + 1, id)
+  return ok((await members(ctx, id))[0])
+}
+export async function settings(ctx: Access) {
+  const { theme, timeZone, version, etag } = await tenant(ctx)
+  return { theme, timeZone, version, etag }
+}
+async function editSettings(ctx: Access) {
+  const old = await settings(ctx)
+  check(ctx, old.version)
+  const { theme = old.theme, timeZone = old.timeZone } = ctx.body as Schema['SettingsPatch']
+  zone(timeZone)
+  if (!(await ctx.db.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [timeZone])).rowCount)
+    fail(422, 'INVALID_TIME_ZONE')
+  await ctx.db.query('UPDATE tenants SET theme=$2,time_zone=$3,version=version+1 WHERE id=$1', [
+    ctx.tenant,
+    theme,
+    timeZone,
+  ])
+  if (theme !== old.theme) await change(ctx, 'theme', 'updated', old.version + 1)
+  if (timeZone !== old.timeZone) await change(ctx, 'timeZone', 'updated', old.version + 1)
+  return ok(await settings(ctx))
+}
+export async function directory(ctx: Access) {
+  switch (ctx.op) {
+    case 'listTeams':
+    case 'listAdminTeams':
+      return ok(page(ctx, await teams(ctx)))
+    case 'createTeam':
+    case 'editTeam':
+      return editTeam(ctx)
+    case 'listMembers':
+      return ok(page(ctx, (await members(ctx)).filter((m) => m.status === 'active').map(profile)))
+    case 'getMember':
+      return ok(
+        profile(
+          (await members(ctx, ctx.params.id)).find((m) => m.status === 'active') ?? fail(404, 'NOT_FOUND'),
+        ),
+      )
+    case 'listAdminMembers':
+      return ok(page(ctx, await members(ctx)))
+    case 'getAdminMember':
+      return ok((await members(ctx, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND'))
+    case 'updateAdminMember':
+      return editMember(ctx)
+    case 'listInvitations':
+      return ok(page(ctx, await invitations(ctx)))
+    case 'inviteMember':
+    case 'reissueInvitation':
+    case 'revokeInvitation':
+      return ok(await issue(ctx), ctx.op === 'inviteMember' ? 201 : 200)
+    case 'getSettings':
+      return ok(await settings(ctx))
+    case 'applySettings':
+      return editSettings(ctx)
+    case 'getAdminOverview':
+      return ok({
+        activeMembers: (await members(ctx)).filter((m) => m.status === 'active').length,
+        teamCount: (await teams(ctx)).length,
+        pendingInvitations: (await invitations(ctx)).filter((i) => i.status === 'pending').length,
+        theme: (await settings(ctx)).theme,
+        policyVersions: { work: null, leave: null, approval: null },
+      })
+    case 'listAdminChanges': {
+      const { category, from, to } = ctx.query
+      if (from && to && from >= to) fail(422, 'INVALID_INPUT')
+      const { rows } = await ctx.db.query(
+        `SELECT id,at,actor,category,action,version FROM changes
+     WHERE tenant_id=$1 AND ($2::text IS NULL OR category=$2)
+     AND ($3::date IS NULL OR at>=($3::date::timestamp AT TIME ZONE $5))
+     AND ($4::date IS NULL OR at<($4::date::timestamp AT TIME ZONE $5)) ORDER BY at DESC,id`,
+        [ctx.tenant, category, from, to, (await tenant(ctx)).timeZone],
+      )
+      return ok(page(ctx, rows))
+    }
+    default:
+      return fail(404, 'NOT_FOUND')
+  }
+}

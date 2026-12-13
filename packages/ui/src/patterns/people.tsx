@@ -254,6 +254,7 @@ export function AttendanceCard({
 
 export type ManagementItem = { id: string; label: string; icon?: ReactNode }
 export type ManagementLayoutProps = {
+  bodyElement?: 'main' | 'section'
   variant: 'admin' | 'platform'
   scope: string
   items: readonly ManagementItem[]
@@ -264,6 +265,7 @@ export type ManagementLayoutProps = {
 }
 
 export function ManagementLayout({
+  bodyElement: Body = 'section',
   variant,
   scope,
   items,
@@ -328,9 +330,9 @@ export function ManagementLayout({
           </button>
         </nav>
       </aside>
-      <section className="mg-management-body" aria-label={title + ' 본문'}>
+      <Body className="mg-management-body" aria-label={title + ' 본문'}>
         {children}
-      </section>
+      </Body>
     </div>
   )
 }

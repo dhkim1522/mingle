@@ -1,0 +1,181 @@
+import { randomUUID } from 'node:crypto'
+import type { Schema } from '@mingle/contracts'
+import { logout, verify } from './auth'
+import { type Access, audit, bind, check, clean, empty, fail, ok, one, page, tag, tenant } from './core'
+import { members, profile, settings, teams, zone } from './directory'
+import { invitations, issue } from './invite'
+import { ownerRows } from './work'
+
+async function closeScope(ctx: Access) {
+  const auth = ctx.auth
+  if (auth.tenant_id && auth.scope_id) {
+    if (ctx.tenant !== auth.tenant_id) await bind(ctx, auth.tenant_id)
+    ctx.scope = auth.scope_id
+    await audit(ctx, 'accessEnded', 'tenant', ctx.tenant)
+  }
+  await ctx.db.query(
+    `UPDATE sessions SET last_scope=scope_id,last_tenant=tenant_id,
+   tenant_id=NULL,scope_id=NULL,scope_end=NULL,scope_reason=NULL WHERE digest=$1`,
+    [ctx.sid],
+  )
+  ctx.scope = undefined
+}
+async function activity(ctx: Access) {
+  const { from, to, scopeId } = ctx.query
+  const { account_id: owner, last_tenant, last_scope } = ctx.auth
+  if (from >= to) fail(422, 'INVALID_INPUT')
+  if (!scopeId) {
+    const { rows } = await ctx.db.query(
+      `SELECT id,at,owner_id AS "ownerId",action,result,tenant_id AS "tenantId" FROM global_activity
+   WHERE owner_id=$1 AND at>=$2::date AND at<$3::date ORDER BY at DESC,id`,
+      [owner, from, to],
+    )
+    return ok(
+      page(
+        ctx,
+        rows.map((r) => (r.tenantId ? r : { ...r, tenantId: undefined })),
+      ),
+    )
+  }
+  if (!last_tenant || scopeId !== last_scope || ctx.auth.scope_id) fail(403, 'FORBIDDEN')
+  await bind(ctx, last_tenant, false)
+  const { rows } = await ctx.db.query(
+    `SELECT id,at,actor_id AS "ownerId",scope_id AS "scopeId",tenant_id AS "tenantId",result,
+   CASE WHEN action IN ('accessStarted','accessEnded','listed','viewed','downloaded') THEN action ELSE 'modified' END AS action,
+   CASE WHEN action IN ('listed','viewed') THEN target_type END AS collection
+   FROM audit WHERE tenant_id=$1 AND actor_type='owner' AND actor_id=$2 AND scope_id=$3 AND at>=$4::date AND at<$5::date
+   ORDER BY at DESC,id`,
+    [last_tenant, owner, scopeId, from, to],
+  )
+  return ok(
+    page(
+      ctx,
+      rows.map((r) => ({ ...r, collection: r.collection ?? undefined })),
+    ),
+  )
+}
+async function records(ctx: Access) {
+  const { collection, id } = ctx.params
+  const org = await tenant(ctx)
+  if (org.state !== 'active') fail(403, 'FORBIDDEN')
+  switch (collection) {
+    case 'teams':
+      return (await teams(ctx)).map((value) => ({ id: value.id, etag: value.etag, value }))
+    case 'profiles':
+    case 'members':
+      return (await members(ctx, id ?? ctx.query.memberId)).map((m) => ({
+        id: m.id,
+        etag: m.etag,
+        value: collection === 'members' ? m : profile(m),
+      }))
+    case 'invitations':
+      return (await invitations(ctx, id)).map((value) => ({ id: value.id, etag: value.etag, value }))
+    case 'settings':
+      return [{ id: org.id, etag: org.etag, value: await settings(ctx) }]
+    case 'audit': {
+      const { rows } = await ctx.db.query(
+        `SELECT id,tenant_id AS "tenantId",actor_type AS "actorType",actor_id AS "actorId",scope_id AS "scopeId",
+     action,target_type AS "targetType",target_id AS "targetId",reason,result,request_id AS "requestId",at FROM audit
+     WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) ORDER BY at DESC,id`,
+        [ctx.tenant, id],
+      )
+      return rows.map((r) => ({
+        id: r.id,
+        etag: tag(1),
+        value: Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null)),
+      }))
+    }
+    default:
+      return ownerRows(ctx, collection, id)
+  }
+}
+
+export async function platform(ctx: Access) {
+  const { db, auth, params } = ctx
+  switch (ctx.op) {
+    case 'logoutOwner':
+      await closeScope(ctx)
+      await db.query("INSERT INTO global_activity(owner_id,action,result) VALUES ($1,'logout','allowed')", [
+        auth.account_id,
+      ])
+      return logout(ctx)
+    case 'listTenants': {
+      const { rows } = await db.query(
+        'SELECT id,name,theme,time_zone AS "timeZone",state,version FROM tenants ORDER BY name,id',
+      )
+      return ok(
+        page(
+          ctx,
+          rows.map((r) => ({ ...r, etag: tag(r.version) })),
+        ),
+      )
+    }
+    case 'bootstrapTenant': {
+      const input = ctx.body as Schema['Bootstrap']
+      await verify(ctx, input.password)
+      const reason = clean(input.reason, 500)
+      if (!(await db.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [zone(input.timeZone)])).rowCount)
+        fail(422, 'INVALID_TIME_ZONE')
+      const { id } = await one<{ id: string }>(
+        db,
+        `INSERT INTO tenants(name,theme,time_zone,state) VALUES($1,$2,$3,'provisioning') RETURNING id`,
+        [clean(input.name), input.theme, input.timeZone],
+      )
+      await bind(ctx, id)
+      await issue(ctx, input.firstAdminEmail)
+      await db.query(
+        "INSERT INTO global_activity(owner_id,action,result,tenant_id) VALUES ($1,'tenantCreated','allowed',$2)",
+        [auth.account_id, id],
+      )
+      await audit(ctx, 'tenantCreated', 'tenant', id, 'allowed', reason)
+      return ok(await tenant(ctx), 201)
+    }
+    case 'selectTenant': {
+      const { password, reason, tenantId } = ctx.body as Schema['ScopeInput']
+      await verify(ctx, password)
+      if (auth.scope_id) await closeScope(ctx)
+      await bind(ctx, tenantId)
+      ctx.scope = randomUUID()
+      const row = await one(
+        db,
+        `UPDATE sessions SET scope_id=$2,tenant_id=$3,scope_reason=$4,scope_end=now()+interval '10 minutes',
+    last_tenant=NULL,last_scope=NULL WHERE digest=$1
+    RETURNING scope_id AS "scopeId",tenant_id AS "tenantId",account_id AS "ownerId",scope_end AS "expiresAt"`,
+        [ctx.sid, ctx.scope, tenantId, clean(reason, 500)],
+      )
+      await audit(ctx, 'accessStarted', 'tenant', ctx.tenant, 'allowed', clean(reason, 500))
+      return ok(row, 201)
+    }
+    case 'closeTenant':
+      await closeScope(ctx)
+      return empty
+    case 'platformAudit':
+      return activity(ctx)
+    case 'changeTenant': {
+      const { state, reason } = ctx.body as Schema['TenantState']
+      const old = await tenant(ctx)
+      check(ctx, old.version)
+      if (old.state === 'provisioning' || state === old.state) fail(409, 'CONFLICT')
+      await db.query('UPDATE tenants SET state=$1,version=version+1 WHERE id=$2', [state, ctx.tenant])
+      await db.query("DELETE FROM sessions WHERE tenant_id=$1 AND surface='app'", [ctx.tenant])
+      await audit(ctx, 'modified', 'tenant', ctx.tenant, 'allowed', clean(reason, 500))
+      return ok(await tenant(ctx))
+    }
+    case 'reissueBootstrap': {
+      const reason = clean((ctx.body as Schema['Reason']).reason, 500)
+      const invite = await issue(ctx)
+      await audit(ctx, 'modified', 'invitations', invite.id, 'allowed', reason)
+      return ok(invite, 201)
+    }
+    case 'getTenantData':
+    case 'listTenantData': {
+      const { id, collection } = params
+      const rows = (await records(ctx)).map((r) => ({ ...r, collection }))
+      const data = id ? (rows.find((r) => r.id === id) ?? fail(404, 'NOT_FOUND')) : page(ctx, rows)
+      await audit(ctx, id ? 'viewed' : 'listed', collection, id)
+      return ok(data)
+    }
+    default:
+      return fail(404, 'NOT_FOUND')
+  }
+}

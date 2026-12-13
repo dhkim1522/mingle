@@ -20,7 +20,12 @@
     "check": "pnpm run lint && pnpm run test:coverage && pnpm run build && pnpm run test:ui",
     "assets": "node scripts/tokens.mjs --check && node apps/web/tools/assets.mjs",
     "capture": "node scripts/capture.mjs",
-    "lint": "biome lint --diagnostic-level=error && biome format"
+    "lint": "biome lint --diagnostic-level=error && biome format",
+    "contracts": "openapi-typescript docs/architecture/openapi.yaml -o packages/contracts/src/api.d.ts",
+    "build:app": "pnpm --filter @mingle/server build && vite build apps/web --config apps/web/vite.product.ts",
+    "app:up": "pnpm run build:app && node apps/server/dist/local.js up && pnpm --filter @mingle/server start",
+    "app:down": "node apps/server/dist/local.js down",
+    "test:app": "pnpm run build:app && node tests/product/check.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
@@ -33,6 +38,7 @@
     "tailwindcss": "4.3.5",
     "@playwright/test": "1.66.0",
     "@axe-core/playwright": "4.14.1",
-    "@biomejs/biome": "2.6.11"
+    "@biomejs/biome": "2.6.11",
+    "openapi-typescript": "7.13.0"
   }
 }
