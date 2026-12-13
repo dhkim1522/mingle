@@ -10,6 +10,12 @@
 
 각 폴더의 index.html을 브라우저로 열 수 있다. 향후 공개할 때는 선택한 사이트 폴더만 올린다. 전체 검토본과 아래 설계 문서는 내부용이다.
 
+## 초기 통합 페이지 보관본
+
+[초기 통합 페이지 · 48개 화면](docs/design/archive/integrated/index.html)에는 서비스 소개, 화면 시안, 기획, 디자인, 기술 설계와 실행 계획이 한 파일에 담겨 있다. 랜딩과 포트폴리오를 나누기 전 버전(`8b216d5`)을 원본 그대로 보관한다. [최초 데스크톱 시안 · 20개 화면](docs/design/archive/desktop/index.html)도 첫 버전(`a492181`) 그대로 열 수 있다.
+
+두 파일은 서버 없이 열 수 있는 내부 기록이다. 공개용 두 사이트의 배포 폴더와 분리하고, 이후 설계 변경은 [최신 검토본](docs/design/review.html)에만 반영한다.
+
 ## 먼저 사용 흐름 보기
 
 [제품 요구사항](docs/design/review.html#prd)　[디자인 시스템](docs/design/review.html#design)　[메신저 시안](docs/design/review.html#1)　[화면 모음](docs/design/review.html#gallery)
