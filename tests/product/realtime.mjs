@@ -1,3 +1,4 @@
+import { api } from './access.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -14,40 +15,19 @@ async function until(predicate, label, ms = 4000) {
 }
 
 async function signIn(origin, alias, password, tenantId) {
-  let cookie = ''
-  let membershipId
-  async function request(method, path, body) {
-    const headers = { Origin: origin }
-    if (method !== 'GET') {
-      const { token } = await request('GET', '/auth/csrf?surface=app')
-      headers['X-CSRF-Token'] = token
-      headers['Idempotency-Key'] = randomUUID()
-    }
-    if (cookie) headers.Cookie = cookie
-    if (membershipId) headers['X-Membership-Id'] = membershipId
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
-    const response = await fetch(`${origin}/v1${path}`, {
+  const client = api(origin)
+  const [{ membershipId }] = await client.login(alias, password, tenantId)
+  const request = (method, path, body) =>
+    client.request(
       method,
-      headers,
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
-      redirect: 'error',
-    })
-    assert.ok(response.ok, `${method} ${path} · HTTP ${response.status}`)
-    const next = response.headers.getSetCookie().find((value) => value.startsWith('__Host-mingle='))
-    if (next) cookie = next.split(';')[0]
-    if (response.status !== 204) return response.json()
-  }
-  await request('POST', '/auth/login', { email: `${alias}@mingle.test`, password })
-  const { items } = await request('GET', '/auth/memberships')
-  const choice = items.find((row) => row.tenantId === tenantId)
-  assert.ok(choice, '테스트 회사 소속 선택')
-  await request('POST', '/auth/sessions', { membershipId: choice.membershipId })
-  membershipId = choice.membershipId
+      path,
+      body,
+      method === 'DELETE' ? 204 : path === '/rooms' ? [200, 201] : method === 'POST' ? 201 : 200,
+    )
   return {
     request,
     membershipId,
-    cookie,
+    cookie: client.sessionCookie(),
     ticket: async () => (await request('POST', '/realtime/tickets')).ticket,
   }
 }

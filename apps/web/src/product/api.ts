@@ -15,18 +15,23 @@ export interface Client {
 
 const hints: Record<string, string> = {
   CSRF: '로그인 상태가 바뀌었어요. 새로고침 후 다시 시도해 주세요.',
-  PILOT_RESET: '시범 환경에서는 .test 주소만 비밀번호를 재설정할 수 있어요.',
-  INVALID_CREDENTIALS: '이메일과 비밀번호를 확인해 주세요.',
-  INVALID_TOKEN: '사용할 수 없는 링크예요. 새 링크를 요청해 주세요.',
-  ACCOUNT_EXISTS: '이미 등록된 이메일이에요. 로그인해 주세요.',
+  INVALID_CREDENTIALS: '아이디와 비밀번호를 확인해 주세요.',
+  INVALID_OTP: '인증 코드를 확인해 주세요. 사용한 코드는 다음 코드로 다시 시도하세요.',
+  TEMP_EXPIRED: '임시 비밀번호가 만료됐어요. 관리자에게 재발급을 요청하세요.',
+  INVALID_DOMAIN: '도메인 이름을 확인하세요. 사이트 주소나 이메일 대신 회사 보유 도메인을 입력하세요.',
+  DOMAIN_UNVERIFIED: 'DNS에서 확인 값을 찾지 못했어요. TXT 레코드를 확인하고 잠시 후 다시 시도하세요.',
+  HANDOVER_REQUIRED: '미완료 업무가 있어요. 같은 팀의 인계 대상을 지정해 주세요.',
+  INVALID_HANDOVER: '모든 미완료 업무를 맡을 수 있는 같은 팀의 구성원을 선택하세요.',
+  MFA_REQUIRED: '후임 관리자가 먼저 인증 앱을 연결해야 해요.',
+  OWNER_REQUIRED: '최고관리자만 처리할 수 있어요.',
+  ALREADY_USED: '이미 처리된 요청이에요. 최신 목록을 확인하세요.',
+  ACCOUNT_EXISTS: '이미 사용 중인 회사 아이디예요. 다른 아이디를 입력하세요.',
   LAST_ADMIN: '회사를 관리할 다른 관리자를 먼저 지정해 주세요.',
   INVALID_TEAM: '팀 소속과 담당할 팀을 확인해 주세요.',
   INVALID_TIME_ZONE: '시간대 이름을 확인해 주세요.',
   PASSWORD_REJECTED: '쉽게 짐작하기 어려운 비밀번호를 입력해 주세요.',
   SCOPE_EXPIRED: '열람 시간이 끝났어요. 회사를 다시 선택해 주세요.',
-  MEMBERSHIP_CHANGED: '다른 탭에서 회사를 바꿨거나 권한이 변경됐어요. 다시 선택해 주세요.',
-  DUPLICATE_INVITE: '이미 초대했거나 가입한 이메일이에요.',
-  PILOT_ADDRESS: '시범판에서는 .test로 끝나는 가상 주소를 입력해 주세요.',
+  MEMBERSHIP_CHANGED: '로그인 상태나 권한이 변경됐어요. 다시 로그인해 주세요.',
   413: '5MB 이하의 파일을 선택해 주세요.',
   401: '세션이 만료됐어요. 다시 로그인해 주세요.',
   403: '이 작업에 필요한 권한이 없어요.',
@@ -82,7 +87,8 @@ export function createClient(
       const err: Partial<Schema['Error']> = await res.json().catch(() => ({}))
       if (
         (membership || surface === 'platform') &&
-        ((res.status === 401 && err.code !== 'INVALID_CREDENTIALS') || err.code === 'MEMBERSHIP_CHANGED')
+        ((res.status === 401 && !['INVALID_CREDENTIALS', 'INVALID_OTP'].includes(err.code ?? '')) ||
+          err.code === 'MEMBERSHIP_CHANGED')
       )
         onExpired?.()
       throw new ApiError(res.status, err.code ?? 'SERVER_ERROR')

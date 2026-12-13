@@ -1,16 +1,18 @@
 import { useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { Avatar, Badge, Button, IconButton, Input, Modal, Notice, SearchField } from '@mingle/ui'
+import { Avatar, Badge, Button, IconButton, Modal, Notice, SearchField } from '@mingle/ui'
 import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
 import {
-  Building2,
   ChevronRight,
   LayoutDashboard,
   ListChecks,
   LogOut,
-  Mail,
-  MailPlus,
+  Globe2,
+  UserPlus,
+  BookUser,
+  SlidersHorizontal,
+  FileSpreadsheet,
   Palette,
   Plus,
   RefreshCw,
@@ -20,22 +22,23 @@ import type { Client } from './api'
 import { Editor, editTitles, type AdminEdit } from './admin-edit'
 import { Header, Loading, Metrics, roleLabel, stamp, useAction, useLoad } from './controls'
 
+import { IssuedAccounts } from './issued-accounts'
+import { CompanyDomain } from './account-policy'
 import { HR } from './staff'
 import { Policies } from './business'
-import { BookUser, SlidersHorizontal } from 'lucide-react'
 const hrTab = { id: 'hr', label: '인사 관리', icon: <BookUser size={19} /> }
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={19} /> },
   { id: 'members', label: '조직·계정', icon: <UsersRound size={19} /> },
-  { id: 'invitations', label: '초대 관리', icon: <Mail size={19} /> },
+  { id: 'domain', label: '회사 도메인', icon: <Globe2 size={19} /> },
   { id: 'settings', label: '테마·시간대', icon: <Palette size={19} /> },
   { id: 'policies', label: '정책 설정', icon: <SlidersHorizontal size={19} /> },
   { id: 'changes', label: '변경 이력', icon: <ListChecks size={19} /> },
 ]
 const categories: Record<Schema['ChangeCategory'], string> = {
   organization: '조직',
-  invitation: '초대',
-  membership: '회사 소속',
+  invitation: '이전 초대',
+  membership: '계정',
   role: '역할',
   theme: '테마',
   timeZone: '시간대',
@@ -49,16 +52,16 @@ const actions = {
   revoked: '취소',
   reissued: '재발급',
   suspended: '정지',
+  departed: '퇴사',
   reactivated: '재활성화',
   published: '적용',
 }
-const inviteStages = { pending: '대기 중', expired: '만료', accepted: '수락 완료', revoked: '취소' }
 type AdminProps = {
   session: Schema['Session']
   client: Client
   onExit: () => void
   onLogout: () => void
-  onSwitch: () => void
+  onAccessChange: () => void
   onSettings: (settings: Schema['Settings']) => void
 }
 
@@ -75,9 +78,6 @@ export function Admin(props: AdminProps) {
         onExit={props.onExit}
       >
         <Header title="인사 관리">
-          <IconButton label="회사 전환" onClick={props.onSwitch}>
-            <Building2 size={18} />
-          </IconButton>
           <IconButton label="로그아웃" onClick={props.onLogout}>
             <LogOut size={17} />
           </IconButton>
@@ -87,72 +87,14 @@ export function Admin(props: AdminProps) {
     )
   return <CompanyAdmin {...props} />
 }
-function ShareInvitation({
-  email,
-  url,
-  expires,
-  close,
-}: {
-  email: string
-  url: string
-  expires: string
-  close: () => void
-}) {
-  const [status, report] = useState('')
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url)
-      report('초대 링크를 복사했어요.')
-    } catch {
-      report('링크를 선택해 직접 복사해 주세요.')
-    }
-  }
-  return (
-    <Modal
-      open
-      title="초대 링크 전달"
-      onOpenChange={(open) => {
-        if (!open) close()
-      }}
-    >
-      <div className="mx-form">
-        <p>
-          <strong>{email}</strong> 계정으로 로그인한 사람이 초대를 수락할 수 있어요. 본인에게만 링크를
-          전달하세요.
-        </p>
-        <label htmlFor="mx-issued">
-          초대 링크
-          <Input
-            id="mx-issued"
-            value={url}
-            readOnly
-            autoComplete="off"
-            spellCheck={false}
-            onFocus={(e) => e.target.select()}
-          />
-        </label>
-        <p className="mx-muted">
-          {expires}까지 유효해요. 이 창을 닫으면 링크를 다시 발급해야 해요. 시범 환경에서는 외부 메일을
-          발송하지 않아요.
-        </p>
-        {status && <p role="status">{status}</p>}
-        <div className="mx-actions">
-          <Button variant="secondary" onClick={close}>
-            완료
-          </Button>
-          <Button onClick={copy}>초대 링크 복사</Button>
-        </div>
-      </div>
-    </Modal>
-  )
-}
-function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings }: AdminProps) {
+function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSettings }: AdminProps) {
   const sections = session.menus.includes('hr') ? [...adminTabs, hrTab] : adminTabs
   const [section, navigate] = useState('home')
   const [teamId, team] = useState('')
   const [query, search] = useState('')
+  const [pending, showPending] = useState(false)
   const [edit, open] = useState<AdminEdit>()
-  const [issued, share] = useState<Schema['Invitation']>()
+  const [issued, share] = useState<Schema['IssuedBatch']>()
   const [feedback, notify] = useState('')
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
@@ -160,6 +102,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
     notify('')
     search('')
     team('')
+    showPending(false)
     navigate(id)
   }
   const {
@@ -169,15 +112,14 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
   } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
-        const [overview, teams, members, invitations, settings, changes] = await Promise.all([
+        const [overview, teams, members, settings, changes] = await Promise.all([
           client.request<Schema['AdminOverview']>('/admin/overview', { signal }),
           client.list<Schema['Team']>('/admin/teams', { signal }),
           client.list<Schema['AdminMember']>('/admin/members', { signal }),
-          client.list<Schema['Invitation']>('/admin/invitations', { signal }),
           client.request<Schema['Settings']>('/admin/settings', { signal }),
           client.list<Schema['AdminChange']>('/admin/change-history', { signal }),
         ])
-        return { overview, teams, members, invitations, settings, changes }
+        return { overview, teams, members, settings, changes }
       },
       [client],
     ),
@@ -190,28 +132,25 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
     void run(async () => {
       const result = await job()
       close()
-      if (edit?.kind === 'invite') go('invitations')
-      if (
-        (edit?.kind === 'invite' || edit?.kind === 'reissue') &&
-        result &&
-        typeof result === 'object' &&
-        'inviteUrl' in result &&
-        result.inviteUrl
-      )
-        share(result as Schema['Invitation'])
+      if (result && typeof result === 'object' && 'accounts' in result) share(result as Schema['IssuedBatch'])
       notify(message)
       reload()
     })
   const name = session.membership.tenantName
   const me = session.membership.membershipId
-  const { teams = [], members = [], changes = [], invitations = [] } = data ?? {}
+  const { teams = [], members = [], changes = [] } = data ?? {}
   const current = teams.find((t) => t.id === teamId)
   const filtered = members.filter(
     (m) =>
+      (!pending || (m.firstLogin && m.status === 'active')) &&
       (!current || m.teamIds.includes(current.id)) &&
       [m.email, m.displayName].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
   )
-  const last = members.filter((m) => m.status === 'active' && m.roles.admin).length === 1
+  const editable = (m: Schema['AdminMember']) =>
+    m.status !== 'departed' &&
+    (m.id === me ||
+      session.owner ||
+      (!m.owner && !m.roles.admin && !m.roles.hrAll && !m.roles.hrTeamIds.length))
   const tree = (parentId: string | null): OrgNode[] =>
     teams
       .filter((t) => t.parentId === parentId)
@@ -247,11 +186,17 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
     ) : (
       <p className="mx-empty">아직 변경 이력이 없어요.</p>
     )
-  const invite = (
-    <Button onClick={() => open({ kind: 'invite', teamId: current?.id ?? '' })}>
-      <MailPlus size={17} />
-      구성원 초대
-    </Button>
+  const issue = (
+    <div className="mx-inline">
+      <Button variant="secondary" onClick={() => open({ kind: 'bulk' })}>
+        <FileSpreadsheet size={16} />
+        일괄 발급
+      </Button>
+      <Button onClick={() => open({ kind: 'issue', teamId: current?.id ?? '' })}>
+        <UserPlus size={17} />
+        계정 발급
+      </Button>
+    </div>
   )
   return (
     <ManagementLayout
@@ -275,9 +220,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
             <RefreshCw size={17} />
           </IconButton>
         )}
-        <IconButton label="회사 전환" onClick={onSwitch}>
-          <Building2 size={18} />
-        </IconButton>
+
         <IconButton label="로그아웃" onClick={onLogout}>
           <LogOut size={17} />
         </IconButton>
@@ -297,13 +240,20 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
                     <h2>{name} 관리</h2>
                     <p className="mx-muted">구성원과 팀을 관리하고 회사 설정을 변경하세요.</p>
                   </div>
-                  {invite}
+                  {issue}
                 </div>
                 <Metrics
                   items={[
                     ['활성 구성원', data.overview.activeMembers + '명', () => go('members')],
                     ['소속 팀', data.overview.teamCount + '개', () => go('members')],
-                    ['초대 대기', data.overview.pendingInvitations + '건', () => go('invitations')],
+                    [
+                      '첫 로그인 대기',
+                      data.overview.pendingAccounts + '명',
+                      () => {
+                        go('members')
+                        showPending(true)
+                      },
+                    ],
                     ['현재 테마', themes[data.overview.theme].name, () => go('settings')],
                   ]}
                 />
@@ -317,8 +267,8 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
                         <small>
                           {item.id === 'members'
                             ? '팀 편집과 역할 관리'
-                            : item.id === 'invitations'
-                              ? '초대 상태 확인과 재발급'
+                            : item.id === 'domain'
+                              ? (data.overview.customDomain ?? data.overview.domain)
                               : themes[data.settings.theme].name + ' · ' + data.settings.timeZone}
                         </small>
                       </div>
@@ -347,7 +297,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
                     >
                       <Plus size={16} />팀 만들기
                     </Button>
-                    {invite}
+                    {issue}
                   </div>
                 </div>
                 <div className="mx-organization">
@@ -364,15 +314,30 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
                     )}
                   </div>
                   <div className="mx-form">
+                    {!session.owner && (
+                      <p className="mx-muted">
+                        관리자와 인사·근태·휴가 담당자의 계정은 최고관리자만 변경할 수 있어요.
+                      </p>
+                    )}
                     <SearchField
                       label="구성원 검색"
                       value={query}
-                      placeholder="이름 또는 이메일 검색"
+                      placeholder="이름 또는 아이디 검색"
                       onChange={(e) => search(e.target.value)}
                     />
-                    <h3>
-                      {current?.name ?? '전체 구성원'} · {filtered.length}명
-                    </h3>
+                    <div className="mx-row">
+                      <h3>
+                        {current?.name ?? '전체 구성원'} · {filtered.length}명
+                      </h3>
+                      <Button
+                        aria-pressed={pending}
+                        size="sm"
+                        variant={pending ? 'primary' : 'secondary'}
+                        onClick={() => showPending(!pending)}
+                      >
+                        첫 로그인 대기만 보기
+                      </Button>
+                    </div>
                     {filtered.length ? (
                       <div className="mx-list">
                         {filtered.map((m) => (
@@ -380,33 +345,43 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
                             <Avatar name={m.displayName} />
                             <div className="mx-grow">
                               <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
+                              {m.owner && <Badge>최고관리자</Badge>}
                               {m.status === 'suspended' && <Badge tone="warning">정지</Badge>}
+                              {m.status === 'departed' && <Badge tone="neutral">퇴사</Badge>}
+                              {m.status === 'active' && m.firstLogin && (
+                                <Badge tone="warning">첫 로그인 대기</Badge>
+                              )}
                               <small>{m.email}</small>
                               <small>
                                 {names(m.teamIds)} · {roleLabel(m.roles)}
                               </small>
-                              {last && m.roles.admin && m.status === 'active' && (
-                                <small>마지막 활성 관리자</small>
-                              )}
                             </div>
-                            <div className="mx-inline">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => open({ kind: 'member', member: m })}
-                              >
-                                {m.status === 'active' ? '역할 관리' : '재활성화'}
-                              </Button>
-                              {m.id !== me && m.status === 'active' && !(last && m.roles.admin) && (
+                            {editable(m) && (
+                              <div className="mx-inline">
                                 <Button
                                   size="sm"
-                                  variant="ghost"
-                                  onClick={() => open({ kind: 'suspend', member: m })}
+                                  variant="secondary"
+                                  onClick={() => open({ kind: 'member', member: m })}
                                 >
-                                  정지
+                                  {m.id === me
+                                    ? session.owner
+                                      ? '내 정보·역할'
+                                      : '내 정보'
+                                    : m.status === 'active'
+                                      ? '역할 관리'
+                                      : '재활성화'}
                                 </Button>
-                              )}
-                            </div>
+                                {m.id !== me && !m.owner && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => open({ kind: 'access', member: m })}
+                                  >
+                                    계정 관리
+                                  </Button>
+                                )}
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -417,53 +392,8 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
                 </div>
               </>
             )}
-            {section === 'invitations' && (
-              <>
-                <div className="mx-row">
-                  <h2>초대 내역</h2>
-                  {invite}
-                </div>
-                {invitations.length ? (
-                  <div className="mx-list">
-                    {invitations.map((item) => (
-                      <div key={item.id}>
-                        <div className="mx-grow">
-                          <b>{item.email}</b>
-                          <small>
-                            {names(item.teamIds)} · {roleLabel(item.roles)}
-                          </small>
-                          <small>만료 {stamp(item.expiresAt, session.timeZone)}</small>
-                        </div>
-                        <Badge tone={item.status === 'pending' ? 'accent' : 'neutral'}>
-                          {inviteStages[item.status]}
-                        </Badge>
-                        <div className="mx-inline">
-                          {(item.status === 'pending' || item.status === 'expired') && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => open({ kind: 'reissue', invitation: item })}
-                            >
-                              재발급
-                            </Button>
-                          )}
-                          {item.status === 'pending' && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => open({ kind: 'revoke', invitation: item })}
-                            >
-                              초대 취소
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="mx-empty">아직 초대 내역이 없어요.</p>
-                )}
-              </>
+            {section === 'domain' && (
+              <CompanyDomain overview={data.overview} client={client} reload={reload} owner={session.owner} />
             )}
             {section === 'settings' && (
               <>
@@ -493,14 +423,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
           </>
         )}
       </div>
-      {issued?.inviteUrl && (
-        <ShareInvitation
-          email={issued.email}
-          url={issued.inviteUrl}
-          expires={stamp(issued.expiresAt, session.timeZone)}
-          close={() => share(undefined)}
-        />
-      )}
+      {issued && <IssuedAccounts batch={issued} close={() => share(undefined)} />}
       <Modal
         open={!!edit}
         onOpenChange={(v) => {
@@ -512,6 +435,8 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
           <Editor
             edit={edit}
             me={me}
+            owner={session.owner}
+            onAccessChange={onAccessChange}
             client={client}
             {...data}
             save={save}

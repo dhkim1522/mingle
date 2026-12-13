@@ -18,7 +18,6 @@ interface Settings {
   signing: string
   dbHost?: string
   project?: string
-  mailKey?: string
 }
 export function appSecrets(): Settings {
   return JSON.parse(

@@ -2,17 +2,17 @@
 
 [114개 화면](../design/review.html#gallery) · [업무 정책](policies.md) · [사용자 흐름](user-flow.md) · [화면 명세](../design/screen-spec.md)
 
-**업무는 대화에서 시작한다.** 회사 설정, 인사 업무, 개발자의 운영 작업은 각각 권한을 확인하고 별도 공간에서 연다. 계정 선택과 오류·복구 화면은 필요한 시점에만 보여준다.
+**업무는 대화에서 시작한다.** 회사 설정, 인사 업무, 개발자의 운영 작업은 각각 권한을 확인하고 별도 공간에서 연다. 비밀번호 설정과 오류·복구 화면은 필요한 시점에만 보여준다.
 
 ## 공통 진입과 내 계정
 
 | 상황 | 화면과 이동 |
 | --- | --- |
-| 자유 가입 | 로그인에서 회원가입을 열거나 `/signup`으로 이동한다. 가입 후 소속이 없으면 조직 초대 대기 화면에서 초대 링크를 입력할 수 있다. |
-| 첫 초대 | [신규 계정](../design/review.html#22) 또는 [기존 계정](../design/review.html#105)으로 진입한다. [유효하지 않은 초대](../design/review.html#24)에는 소속 정보를 감춘다. |
-| 로그인 | [이메일·비밀번호](../design/review.html#46)로 로그인한다. [로그인 실패](../design/review.html#90)에서 재시도하거나 [비밀번호 찾기](../design/review.html#63)를 연다. |
-| 소속 확인 | [소속 없음](../design/review.html#69)에서는 초대를 안내한다. 하나면 바로 시작하고 여럿이면 [회사 선택](../design/review.html#68)을 연다. |
-| 사용 중 | [내 계정](../design/review.html#72)에서 [회사 전환](../design/review.html#70), 비밀번호 재설정, 이 기기 로그아웃을 제공한다. |
+| 계정 발급 | 관리자가 [개별 발급](../design/managed-accounts.html#2) 또는 [일괄 발급](../design/managed-accounts.html#3)을 마치고 당사자에게 최초 로그인 정보를 전달한다. |
+| 첫 로그인 | `/login`에서 발급된 아이디와 임시 비밀번호로 [새 비밀번호 설정](../design/managed-accounts.html#5)을 진행한다. 관리자와 기능 담당자는 [인증 앱 등록](../design/managed-accounts.html#6)이 필요하다. |
+| 로그인 | 회사 아이디와 비밀번호를 사용하고 2단계 인증이 필요한 계정은 6자리 코드를 입력한다. 성공하면 해당 회사에 바로 진입한다. |
+| 로그인 정보 분실 | 회사 담당자에게 재발급을 요청한다. 최고관리자의 복구는 별도 플랫폼 운영 절차를 따른다. |
+| 사용 중 | 현재 계정에서 로그아웃할 수 있다. 다른 회사는 그 회사에서 받은 아이디로 다시 로그인한다. |
 | 다시 진입 | [세션 만료](../design/review.html#106)는 재로그인 후 권한 확인, [접근 종료](../design/review.html#71)는 현재 소속 확인으로 연결한다. |
 
 ## 구성원 업무 · `/app`
@@ -48,17 +48,18 @@
 
 | 역할 | 메뉴와 상세 화면 |
 | --- | --- |
-| 고객사 관리자 | [관리 홈](../design/review.html#49)에서 활성 구성원, 팀, 대기 초대, 현재 테마와 정책을 확인한다. |
-| 고객사 관리자 | [조직·계정](../design/review.html#20)에서 팀 생성·편집, [초대 관리](../design/review.html#73), 계정 정지로 이동한다. [역할 관리](../design/review.html#25)에서 팀장·인사·관리 범위를 지정한다. |
+| 고객사 관리자 | [관리 홈](../design/review.html#49)에서 활성 구성원, 팀, 첫 로그인 대기 인원, 현재 테마와 정책을 확인한다. |
+| 조직 관리자 | 팀 생성·편집, 계정 발급·재발급·정지와 [퇴사 처리](../design/managed-accounts.html#8)를 담당한다. 조직장·기능별 담당자와 부서 범위를 지정한다. |
+| 최고관리자 | [도메인 확인](../design/managed-accounts.html#1), 본인 팀·담당 역할 설정, 관리자 지정·복구와 [최고관리자 이관](../design/managed-accounts.html#7)을 담당한다. |
 | 고객사 관리자 | [근무 형태](../design/review.html#50), [휴가 기준](../design/review.html#51), [결재 정책](../design/review.html#52)에서 허용 항목과 세부 기준을 정하고 [변경 검토](../design/review.html#62)로 모은다. |
 | 고객사 관리자 | [테마](../design/review.html#11)에서 미리 보고 적용한다. [변경 이력](../design/review.html#54)에는 회사 설정과 조직·권한 등의 확정 내역만 표시한다. [가져오기](../design/review.html#60)는 이관 가능성 검토 예시다. |
-| 인사 담당자 | [인사 기록](../design/review.html#10)에서 최초 등록·이력 추가, [계약 문서](../design/review.html#53)에서 버전 등록으로 이동한다. 담당 범위 내 다른 구성원의 [휴가 잔액](../design/review.html#83)을 조정하고 [근태 정정 요청](../design/review.html#108)을 검토한다. |
+| 기능 담당자 | 허용된 메뉴에서 [인사 기록](../design/review.html#10)·[계약 문서](../design/review.html#53)를 관리하거나 담당 범위 내 다른 직원의 [휴가 잔액](../design/review.html#83)을 조정하고 [근태 정정 요청](../design/review.html#108)을 검토한다. 세 기능을 별도로 부여할 수 있다. |
 
 ## 플랫폼 운영 · `/platform`
 
-[개발자 전용 로그인](../design/review.html#101) 후 [고객사 목록](../design/review.html#55)을 연다. 일반 계정의 메뉴나 고객사 역할 관리에서 이 권한을 부여할 수 없다.
+[개발자 전용 로그인](../design/review.html#101)과 2단계 인증 후 [고객사 목록](../design/review.html#55)을 연다. 일반 계정의 메뉴나 고객사 역할 관리에서 이 권한을 부여할 수 없다.
 
-- **회사 관리**　[첫 관리자 초대](../design/review.html#56)와 [고객사 이용 정지](../design/review.html#102)는 운영자가 대상과 영향을 확인하는 별도 작업이다.
+- **회사 관리**　[회사 개설과 최고관리자 발급](../design/managed-accounts.html#0)와 [고객사 이용 정지](../design/review.html#102)는 운영자가 대상과 영향을 확인하는 별도 작업이다.
 - **자료 접근**　[대상 회사와 사유](../design/review.html#57), 비밀번호 재확인 → [접근 범위](../design/review.html#58) → [회사 자료](../design/review.html#61) 순이다. 고객사 승인 없이 개인 대화·인사 기록·계약까지 접근한다. 선택한 회사와 운영자 신분을 계속 표시한다.
 - **작업 종료**　[정정 검토](../design/review.html#103)에서 사유와 변경 전후를 확인한다. 회사 접근을 종료한 뒤 [운영 기록](../design/review.html#59)에서 직전 작업을 확인한다. 원문을 다시 열려면 회사를 새로 선택한다.
 
@@ -66,4 +67,4 @@
 
 첫 대화가 없으면 ‘동료 찾기’를, [보드가 비어 있으면](../design/review.html#89) ‘업무 만들기’를 제시한다. 필터 결과만 비었다면 ‘필터 초기화’를 제공한다. 소속 팀이 없으면 팀 배정을 안내한다. [정책 미설정](../design/review.html#113) 상태에서는 구성원에게 해당 기능이 준비 중임을 알리고 관리자에게 설정 화면을 제공한다. [열 수 없는 항목](../design/review.html#32)은 제목과 미리보기를 지운 뒤 접근 가능한 목록으로 돌아간다.
 
-[제품 요구사항](prd.md) · [계정과 초대](../architecture/provisioning.md) · [권한 기준](../architecture/access.md)
+[제품 요구사항](prd.md) · [직원 계정 발급과 인증](../architecture/provisioning.md) · [권한 기준](../architecture/access.md)

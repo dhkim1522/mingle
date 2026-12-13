@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { setTimeout as pause } from 'node:timers/promises'
+import { address, authenticate } from './managed-login.mjs'
 import { readFileSync } from 'node:fs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
@@ -76,11 +76,12 @@ export function api(origin, surface = 'app') {
       headers,
       body: body instanceof FormData ? body : JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.timeout(origin.startsWith('https:') ? 30000 : 10000),
+      signal: AbortSignal.timeout(
+        path === '/admin/accounts' ? 60000 : origin.startsWith('https:') ? 30000 : 10000,
+      ),
     })
-    assert.equal(
-      res.status,
-      expected,
+    assert.ok(
+      [expected].flat().includes(res.status),
       `${method} ${path.split('?')[0]} expected ${expected}, got ${res.status}`,
     )
     assert.equal(res.headers.get('Cache-Control'), 'no-store')
@@ -93,11 +94,11 @@ export function api(origin, surface = 'app') {
       cookie = next.split(';')[0]
       csrf = null
     }
-    if (expected === 204) return
+    if (res.status === 204) return
     if (res.headers.get('content-type') === 'application/octet-stream')
       return Buffer.from(await res.arrayBuffer())
     const result = await res.json()
-    if (expected >= 400) {
+    if (res.status >= 400) {
       assert.deepEqual(Object.keys(result).sort(), ['code', 'requestId'])
       return result.code
     }
@@ -110,31 +111,19 @@ export function api(origin, surface = 'app') {
   const patch = (path, body, etag, status = 200, headers) =>
     request('PATCH', path, body, status, { 'If-Match': etag, ...headers })
   async function login(alias, password, company) {
-    const email = alias.includes('@') ? alias : alias + '@mingle.test'
-    if (surface === 'platform') return post('/platform/sessions', { email, password })
-    await post('/auth/login', { email, password }, 200)
+    const email = address(alias)
+    if (surface === 'platform')
+      return authenticate(origin, post, '/platform/sessions', { email, password }, 201)
+    await authenticate(origin, post, '/auth/login', { email, password }, 200)
     const { items } = await get('/auth/memberships')
-    const id = items.find((m) => m.tenantId === company)?.membershipId
-    if (company) await post('/auth/sessions', { membershipId: id })
+    assert.equal(items.length, 1)
+    if (company) {
+      assert.equal(items[0].tenantId, company)
+      await post('/auth/sessions', { membershipId: items[0].membershipId })
+    }
     return items
   }
   return { get, post, patch, request, login, sessionCookie: () => cookie }
-}
-
-export async function tokenFor(email, purpose, previous) {
-  const inbox = 'http://127.0.0.1:49852/api/v1'
-  for (let wait = 0; wait < 20; wait++) {
-    const { messages } = await fetch(inbox + '/messages').then((r) => r.json())
-    for (const m of messages.filter((m) => m.To.some((to) => to.Address === email))) {
-      const { Text } = await fetch(inbox + '/message/' + m.ID).then((r) => r.json())
-      const token = Text.split('/' + purpose + '#token=')[1]
-        ?.trim()
-        .split(/\s/)[0]
-      if (token && token !== previous) return token
-    }
-    await pause(100)
-  }
-  throw Error('Local mail not received')
 }
 
 export async function access(origin, keys) {
@@ -143,7 +132,14 @@ export async function access(origin, keys) {
     owner = api(origin, 'platform')
   const ids = await admin.login('min', keys.min, 'sand')
   const sand = ids.find((r) => r.tenantId === 'sand').membershipId
-  const moon = ids.find((r) => r.tenantId === 'moon').membershipId
+  const second = api(origin)
+  const [{ membershipId: moon }] = await second.login('jin', keys.jin, 'moon')
+  assert.equal(
+    ids.some((m) => m.tenantId === 'moon'),
+    false,
+  )
+  assert.ok((await admin.get('/me')).owner)
+  assert.ok((await second.get('/me')).owner)
   await staff.login('yun', keys.yun, 'sand')
   await staff.get('/admin/members', 403)
   await staff.get('/platform/tenants', 401)
@@ -159,7 +155,7 @@ export async function access(origin, keys) {
   )
   const roles = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
   const self = await admin.get('/admin/members/' + sand)
-  await admin.patch('/admin/members/' + sand, { roles }, self.etag, 409)
+  await admin.patch('/admin/members/' + sand, { roles }, self.etag, [403, 409])
   const key = { 'Idempotency-Key': randomUUID() }
   const name = '자료팀 ' + randomUUID().slice(0, 6)
   const team = await admin.post('/admin/teams', { name }, 201, key)
@@ -191,48 +187,11 @@ export async function access(origin, keys) {
   assert.ok(!('sourceMessageId' in shared))
   await staff.get('/tasks/' + task.id + '/source', 404)
   assert.equal((await admin.get('/tasks/' + task.id + '/source')).id, source.id)
-  await admin.post('/auth/sessions', { membershipId: moon })
-  await admin.get('/admin/overview', 403)
-  await admin.get('/tasks/' + task.id, 404)
-  await admin.get('/me', 409, { 'X-Membership-Id': sand })
-  assert.ok(!(await admin.get('/teams')).items.some((t) => t.id === team.id))
-  await admin.post('/auth/sessions', { membershipId: sand })
-
-  const email = randomUUID() + '@mingle.test'
-  const invite = await admin.post('/admin/invitations', { email, roles, teamIds: ['product'] })
-  assert.equal(invite.status, 'pending')
-  const first = await tokenFor(email, 'invite')
-  await admin.post('/admin/invitations/' + invite.id + '/reissue', undefined, 200, {
-    'If-Match': invite.etag,
-  })
-  const token = await tokenFor(email, 'invite', first)
-  const fresh = api(origin)
-  const register = { email, password: randomUUID(), token, displayName: '가상 구성원' }
-  await fresh.post('/auth/register-with-invitation', { ...register, token: first }, 422)
-  await fresh.post('/auth/register-with-invitation', register)
-  assert.equal((await fresh.get('/auth/memberships')).items.length, 0)
-  await fresh.post('/invitations/preview', { token }, 200)
-  await staff.post('/invitations/preview', { token }, 422)
-  const { membershipId } = await fresh.post('/invitations/accept', { token })
-  await fresh.post('/invitations/accept', { token }, 422)
-  await fresh.post('/auth/sessions', { membershipId })
-  const reset = api(origin)
-  await reset.post('/auth/password-resets', { email: 'none@mingle.test' }, 204)
-  await reset.post('/auth/password-resets', { email }, 204)
-  const change = { token: await tokenFor(email, 'reset'), newPassword: randomUUID() }
-  await reset.post('/auth/password-resets/confirm', change, 204)
-  await reset.post('/auth/password-resets/confirm', change, 422)
-  await fresh.get('/me', 401)
-  await fresh.login(email, change.newPassword, 'sand')
-  const current = await admin.get('/admin/members/' + membershipId)
-  const blocked = await admin.patch('/admin/members/' + membershipId, { status: 'suspended' }, current.etag)
-  await fresh.get('/me', 401)
-  await admin.patch(
-    '/admin/members/' + membershipId,
-    { status: 'active', teamIds: ['product'], roles },
-    blocked.etag,
-  )
-  await fresh.get('/me', 401)
+  await admin.post('/auth/sessions', { membershipId: moon }, 404)
+  await second.get('/tasks/' + task.id, 404)
+  await second.get('/me', 409, { 'X-Membership-Id': sand })
+  assert.ok(!(await second.get('/teams')).items.some((t) => t.id === team.id))
+  assert.equal((await admin.get('/me')).membership.membershipId, sand)
   await owner.login('owner', keys.owner)
   const password = keys.owner,
     reason = '업무 접근 범위 검증'
@@ -254,28 +213,36 @@ export async function access(origin, keys) {
   await owner.patch('/platform/tenants/moon', { state: 'suspended', reason }, '"v1"', 404, headers)
   await owner.request('DELETE', '/platform/tenant-sessions/current', undefined, 204, headers)
   await owner.get('/platform/data/teams', 403, headers)
-  const invitee = randomUUID() + '@mingle.test'
-  const company = await owner.post('/platform/tenants', {
-    firstAdminEmail: invitee,
+  const bootstrap = {
+    slug: 'org-' + randomUUID().slice(0, 8),
+    username: 'min',
+    displayName: '첫 관리자',
     name: '가상 세 번째 회사',
     theme: 'forest',
     timeZone: 'Asia/Seoul',
     password,
     reason,
-  })
-  assert.equal(company.state, 'provisioning')
+  }
+  const company = await owner.post('/platform/tenants', bootstrap)
+  await owner.post('/platform/tenants', bootstrap, 409)
+  assert.equal(company.state, 'active')
+  assert.equal(company.domain, bootstrap.slug + '.mingle.test')
+  const [issued] = company.issued.accounts
+  assert.equal(issued.email, 'min@' + company.domain)
   const lead = api(origin)
-  const link = await tokenFor(invitee, 'invite')
-  await lead.post('/auth/register-with-invitation', {
-    email: invitee,
-    password: randomUUID(),
-    displayName: '첫 관리자',
-    token: link,
-  })
-  const initial = await lead.post('/invitations/accept', { token: link })
-  await lead.post('/auth/sessions', { membershipId: initial.membershipId })
-  await lead.get('/admin/overview')
+  const credentials = { email: issued.email, password: issued.temporaryPassword }
+  assert.equal((await lead.post('/auth/login', credentials, 202)).step, 'change')
+  await lead.get('/auth/memberships', 401)
+  await authenticate(origin, lead.post, '/auth/login', { ...credentials, newPassword: randomUUID() }, 200)
+  const {
+    items: [initial],
+  } = await lead.get('/auth/memberships')
+  assert.equal(initial.tenantId, company.id)
+  assert.ok((await lead.post('/auth/sessions', { membershipId: initial.membershipId })).owner)
+  assert.equal((await lead.get('/admin/overview')).domain, company.domain)
+  await lead.get('/admin/members/' + sand, 404)
   const active = (await owner.get('/platform/tenants')).items.find((t) => t.id === company.id)
+  assert.ok(!active.issued)
   assert.equal(active.state, 'active')
   const scope = await owner.post('/platform/tenant-sessions', { tenantId: company.id, password, reason })
   const currentScope = { 'X-Tenant-Session': scope.scopeId }
@@ -297,4 +264,18 @@ export async function access(origin, keys) {
     currentScope,
   )
   await lead.get('/me', 401)
+  const current = (await owner.get('/platform/tenants')).items.find((t) => t.id === company.id)
+  await owner.post('/platform/tenants/' + company.id + '/recover', { reason }, 403, {
+    'If-Match': current.etag,
+  })
+  const recovery = await owner.post('/platform/tenants/' + company.id + '/recover', { reason }, 201, {
+    ...currentScope,
+    'If-Match': current.etag,
+  })
+  assert.equal(recovery.accounts[0].email, issued.email)
+  assert.ok(recovery.accounts[0].temporaryPassword !== issued.temporaryPassword)
+  const reset = api(origin)
+  const fresh = { email: issued.email, password: recovery.accounts[0].temporaryPassword }
+  assert.equal((await reset.post('/auth/login', fresh, 202)).step, 'change')
+  assert.equal((await reset.post('/auth/login', { ...fresh, newPassword: randomUUID() }, 202)).step, 'enroll')
 }

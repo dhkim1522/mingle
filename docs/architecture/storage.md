@@ -2,22 +2,24 @@
 
 [논리 모델·ERD](domain-model.md) · [권한](access.md) · [계정](provisioning.md) · [동시성 처리](sequences.md)
 
-**설계 초안**　Drizzle로 테이블·관계·일반 인덱스를 선언하고, 검토가 필요한 권한·행 보안·이관 쿼리는 [별도 SQL 마이그레이션](https://orm.drizzle.team/docs/kit-custom-migrations)으로 관리한다. 이 문서는 구현할 제약과 검증 순서를 정한다.
+[마이그레이션 SQL](../../apps/server/sql)이 시범판의 실제 스키마다. 아래 계정 관련 제약은 [008-managed.sql](../../apps/server/sql/008-managed.sql)을 기준으로 한다. 나머지 표에는 정식 출시를 위한 제안도 포함한다.
 
 ## 키와 소유권
 
-- 전역 영역은 로그인과 회사 선택에 필요한 정보로 제한한다. `account`와 `platform_owner`는 각각 UUID 기본 키, 정규화 이메일 고유 키, 비밀번호 해시, 상태를 갖는다. `tenant`는 ID·표시명·운영 상태를 가진다. 인증용 세션과 재설정 토큰은 용도·주체·토큰 해시·만료·폐기 시각을 저장한다. 일반 세션과 운영자 세션은 구분한다.
-- 회사 선택 전에는 인증 전용 경로에서 검증된 본인의 활성 소속 목록 또는 초대 토큰에 대응하는 회사 한 곳만 찾는다. 이 경로에 업무 원문 권한을 주지 않는다. 선택 후에는 현재 소속·정지 상태를 원본에서 재검증한다. 전역 감사에는 로그인·회사 생성 같은 전역 사건만 남긴다.
-- 아래 표는 회사별 테이블이다. 기본 키는 `(tenant_id uuid, id uuid)`이고 **회사 데이터의 고유 키·인덱스·복합 외래 키 앞에는 `tenant_id`가 붙는다**. 표에서는 이 열을 생략했다. 시간은 `timestamptz`, 조직 기준 날짜는 `date`, 수량은 분 단위 정수, 금액은 통화와 고정 소수점으로 저장한다. 수정 가능한 자원은 `version bigint`를 조건으로 갱신한다.
-- 표기에서 `U`는 회사별 고유 인덱스, `I`는 조회 인덱스다. 필터가 붙은 제약은 [부분 인덱스](https://www.postgresql.org/docs/current/indexes-partial.html)로 표현한다. 예외로 서버가 발급한 `membership.id`에는 전역 고유 제약도 둔다. 같은 계정이 A·B에 속해도 두 ID가 달라 이전 탭의 `X-Membership-Id`를 거부할 수 있다. 소속 참조는 여전히 회사 ID를 포함한 복합 외래 키다.
+- `accounts.surface`로 업무 계정과 플랫폼 전용 계정을 구분한다. 업무 계정은 `company_id`를 가진다. 회사가 없는 과거 미소속 계정은 `archived=true`로 보관하고 로그인과 아이디 중복 검사에서 제외한다. 플랫폼 전용 계정의 회사 ID는 비어 있다.
+- `tenants.domain`은 고유한 기본 도메인이다. `custom_domain`은 DNS TXT 확인 후에만 고유 도메인으로 사용한다. `check_login_domain` 트리거는 회사와 아이디의 도메인 일치를 검사한다. 로그인 아이디는 소문자이며 보관 계정을 제외하고 `(surface, email)`이 고유하다.
+- `members.tenant_id, account_id`와 `accounts.company_id, id`를 복합 외래 키로 양방향 연결한다. 커밋 시 업무 계정에는 반드시 그 회사의 소속이 하나만 있어야 한다. 소속의 계정 ID와 소속 ID에 각각 전역 고유 제약을 둔다. 업무 요청의 `X-Membership-Id`는 서버 세션의 소속과 대조한다.
+- `members.is_owner`이면 활성 관리자여야 한다. 이때만 생성 열 `owner_tenant`에 회사 ID를 채운다. 고유 제약으로 복수 최고관리자를 차단하고 `tenants.id`에서 해당 열로 지연 외래 키를 걸어 최고관리자 누락을 막는다. 이관은 현재 최고관리자 해제와 후임 지정을 한 트랜잭션에서 처리한다.
+- 회사별 업무 자료는 `tenant_id`를 포함한 복합 키로 연결한다. 아래 표의 `U`는 회사별 고유 인덱스, `I`는 조회 인덱스다. 표에서는 공통 회사 키를 생략한다.
 
 ## 주요 테이블과 제약
 
 | 소속·정책·인사 | 열과 제약 |
 | --- | --- |
-| membership · invitation | 소속은 U(account_id), 상태·권한 버전. 초대는 대상 이메일·토큰 해시·발급자·만료일, 대기 중인 이메일에 U(email_key). 만료·재발급 전에 이전 행을 종료한다. |
+| accounts · sessions | `password_hash`, 임시 비밀번호 기한 `temporary_until`, 암호화된 `totp_secret`과 마지막 인증 단계 번호 `totp_last`를 저장한다. 등록 대기 중에는 세션의 `totp_pending`과 `totp_for`만 사용한다. 인증된 세션은 `managed=true`여야 한다. |
+| members | `active`·`suspended`·`departed` 상태와 역할·권한 버전·최고관리자 여부를 관리한다. 퇴사 후에도 작성자 참조를 보존한다. |
 | owner_context · tenant_actor | 운영 세션·운영자·사유·재확인·만료·종료 시각. I(owner_session_id, closed_at). 행위자는 member_id 또는 owner_id 중 하나만 가지며 각각 U(member_id), U(owner_id). 운영자 작업마다 선택 기록 ID도 남긴다. |
-| team · team_member · role_grant | 상위 팀은 동일 회사 팀을 참조한다. U(team_id, member_id), I(member_id, team_id). 역할은 대상·범위·부여자·만료·회수 시각으로 추적한다. 휴가 원장과 근태 정정 검토는 동일한 인사 역할의 회사·팀 범위를 참조한다. |
+| teams · team_members · members.roles | 상위 팀은 동일 회사 팀을 참조한다. U(team_id, member_id). 조직장 권한, 기능별 허용 목록과 전사·부서별 담당 범위를 분리한다. |
 | settings · policy_release | 설정은 회사당 한 행. 정책 묶음은 발행 ID, 행위자, 시각, 변경 사유를 기록한다. 검토한 모든 종류의 버전이 일치해야 한 번에 발행한다. |
 | policy_version · policy_target | 버전은 U(kind, version), 발행 ID와 검증한 규칙(JSONB)을 보존한다. 회사 기본은 팀 ID가 비어 있을 때 U(kind, effective_at), 근무·휴가의 팀 예외는 U(kind, team_id, effective_at)로 같은 날 다른 팀 발행을 허용한다. 결재 정책에는 팀 ID를 허용하지 않는다. |
 | profile · hr_record · hr_change | 앞 두 테이블 각각 U(member_id). 공개 이름·직책과 비공개 사번·재직 이력을 분리한다. 인사 이력 I(record_id, changed_at, id). |
@@ -50,21 +52,21 @@
 
 ## 변경·감사 기록의 조회 범위
 
-- **회사 변경 이력**　관리자에게는 확정한 조직·계정 상태·초대·역할·테마·정책의 변경 종류, 처리자와 시각을 제공한다. 정책은 적용일·버전과 발행 ID를 포함한다. 운영자 작업은 ‘플랫폼 운영자’로만 표시한다. 미리보기와 저장 전 취소는 기록하지 않는다.
+- **회사 변경 이력**　관리자에게는 확정한 조직·계정 발급·상태·역할·테마·정책의 변경 종류, 처리자와 시각을 제공한다. 정책은 적용일·버전과 발행 ID를 포함한다. 운영자 작업은 ‘플랫폼 운영자’로만 표시한다. 미리보기와 저장 전 취소는 기록하지 않는다.
 - **운영자 접근 기록**　회사 선택·자료 열람·조치·선택 종료는 해당 회사의 감사 행에만 남긴다. 운영자 로그인 세션에는 직전 선택의 회사 ID와 선택 ID만 잠시 유지한다. 명시적 선택 해제 뒤 같은 로그인에서 그 선택의 시작·조치·종료 요약만 회사별 RLS 안에서 조회한다. 새 선택 또는 로그아웃 시 참조를 지운다. 전역에 접근 기록을 복제하지 않는다.
 
 ## 한 요청을 한 회사에 묶는 절차
 
 1. NestJS가 일반 세션의 활성 소속 또는 운영 세션의 재확인된 선택 기록을 확인한다. 워커도 회사 한 곳씩 처리한다. URL에서 받은 회사 ID를 곧바로 DB에 전달하지 않는다.
-2. [Drizzle 트랜잭션](https://orm.drizzle.team/docs/transactions) 안에서 동일한 연결에 `set_config('app.tenant_id', 값, true)`로 [현재 트랜잭션에만](https://www.postgresql.org/docs/current/functions-admin.html) 범위를 지정한다. 이후 모든 모듈 호출에 이 트랜잭션을 넘긴다.
-3. 모든 회사별 테이블에 [행 수준 보안](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)을 활성화하고 강제한다. 읽기·삭제·수정 대상의 USING과 입력·수정 결과의 WITH CHECK에 같은 조건 `tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid`를 둔다. 누락·빈 값은 허용되지 않는다. 권한이 추가될 때도 회사 경계를 넓히는 정책을 허용하지 않는다.
+2. [요청 트랜잭션](../../apps/server/src/main.ts) 안에서 동일한 연결에 `set_config('mingle.tenant', 값, true)`로 [현재 트랜잭션에만](https://www.postgresql.org/docs/current/functions-admin.html) 범위를 지정한다. 이후 모든 모듈 호출에 이 트랜잭션을 넘긴다.
+3. 모든 회사별 테이블에 [행 수준 보안](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)을 활성화하고 강제한다. 읽기·삭제·수정 대상의 USING과 입력·수정 결과의 WITH CHECK에 같은 조건 `tenant_id = NULLIF(current_setting('mingle.tenant', true), '')`를 둔다. 누락·빈 값은 허용되지 않는다. 권한이 추가될 때도 회사 경계를 넓히는 정책을 허용하지 않는다.
 4. 마이그레이션 소유자와 API·워커 실행 계정을 분리한다. 운영자도 API 계정으로 처리한다. DB에 BYPASSRLS·소유자 권한을 주지 않는다. 조회 뷰는 [호출자 권한](https://www.postgresql.org/docs/current/sql-createview.html)을 사용한다. RLS로 같은 회사 안의 역할을 구분할 수 없으므로 서비스가 문서 참여·팀·인사 범위를 따로 확인한다.
 
 ## 마이그레이션과 시험
 
-**적용 순서**　인증·회사 → 소속·설정·역할·감사 → 대화·업무 → 정책·결재·근태 → 인사·계약·첨부 순으로 참조 대상을 먼저 만든다. 테이블과 RLS를 같이 배포하고 검사 후 실행 계정에 권한을 연다. 기존 데이터 변경은 새 열 추가 → 회사별 소량 이관 → 건수·고아 참조·원장 합계 대조 → 읽기 전환 → 구버전 종료 후 정리 순서다. 실패 시 전환을 멈추고 이전 읽기 경로로 되돌린다.
+**회사 계정 이전**　008 이전에는 회사별 활성 관리자와 아이디 충돌을 확인한다. 활성 관리자가 한 명으로 확정되지 않으면 이전을 멈춘다. 이전 트랜잭션에서 기존 세션·재설정 자격을 폐기하고 대기 초대를 취소한다. 여러 회사에 속한 계정은 소속별로 분리하고 추가 계정에는 기존 비밀번호를 복사하지 않는다. 해당 회사에서 재발급한다. 업무와 인사 기록의 소속 ID가 유지되는지 대조한다. 커밋 전 실패하면 전체를 롤백한다. 커밋 후에는 구버전 서버 단독으로 되돌리지 않는다.
 
-**GitHub Actions 검증안**　빈 DB와 직전 버전 DB에 각각 이전을 적용한다. 같은 ID를 가진 두 회사와 회사 전용 ID를 섞어 실제 실행 계정으로 아래를 확인한다. 성공 후 운영 승인 단계로 넘긴다.
+**GitHub Actions 검증안**　빈 DB와 직전 버전 DB에 각각 이전을 적용한다. 같은 자원 ID를 각각 가진 두 회사와 회사 전용 ID를 섞어 실제 실행 계정으로 아래를 확인한다. 성공 후 운영 승인 단계로 넘긴다.
 
 | 시험 | 통과 조건 |
 | --- | --- |
@@ -77,4 +79,4 @@
 | 이월을 두 번 요청하고 도착 계정 쓰기 실패를 유도 | 성공은 한 쌍만 기록하고 실패한 거래는 양쪽 잔액과 버전을 모두 보존 |
 | 정정 판단 전에 근무 버전이 변경된 경우 | 과거 요청의 적용을 막고 원본·승인 이력을 유지 |
 
-위 표는 구현 후 실행할 시험이다. 실시간·첨부·역할별 시나리오는 [통합 시험](access.md)에서 함께 확인한다.
+위 표는 정식 출시 검증 범위다. 실시간·첨부·역할별 시나리오는 [통합 시험](access.md)에서 함께 확인한다.

@@ -61,8 +61,8 @@ export async function staffTest(origin, keys) {
   await hr.login('min', keys.min, 'sand')
   await employee.login('yun', keys.yun, 'sand')
   const people = (await hr.get('/admin/members')).items
-  const sol = people.find((m) => m.email === 'sol@mingle.test')
-  const yun = people.find((m) => m.email === 'yun@mingle.test')
+  const sol = people.find((m) => m.email === 'sol@sand.mingle.test')
+  const yun = people.find((m) => m.email === 'yun@sand.mingle.test')
   const setRole = '/admin/members/' + sol.id
   const initial = await hr.patch(
     setRole,

@@ -138,7 +138,7 @@ export async function one<T>(db: PoolClient, query: string, params: unknown[] = 
 export async function tenant(ctx: Access) {
   const row = await one<Omit<Schema['Tenant'], 'etag'>>(
     ctx.db,
-    'SELECT id,name,state,theme,time_zone AS "timeZone",version FROM tenants WHERE id=$1',
+    'SELECT id,name,state,theme,domain,time_zone AS "timeZone",version FROM tenants WHERE id=$1',
     [ctx.tenant],
   )
   return { ...row, etag: tag(row.version) }

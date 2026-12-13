@@ -11,7 +11,7 @@ const collections = {
   members: '구성원',
   profiles: '프로필',
   teams: '팀',
-  invitations: '초대',
+  invitations: '이전 초대 기록',
   settings: '회사 설정',
   rooms: '대화방',
   messages: '메시지',
@@ -118,7 +118,15 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
       return [
         row.value.displayName,
         row.value.email + ' · ' + roleLabel(row.value.roles),
-        row.value.status === 'active' ? '활성' : '정지',
+        row.value.status === 'departed'
+          ? '퇴사'
+          : row.value.status === 'suspended'
+            ? '정지'
+            : row.value.firstLogin
+              ? '첫 로그인 대기'
+              : row.value.owner
+                ? '최고관리자'
+                : '활성',
       ]
     case 'profiles':
       return [row.value.displayName, row.value.title, row.value.workEmail]
@@ -340,7 +348,11 @@ function Records({
                   <Button
                     variant="secondary"
                     size="sm"
-                    disabled={collection.endsWith('Policies') && item.id !== data[0]?.id}
+                    disabled={
+                      (collection.endsWith('Policies') && item.id !== data[0]?.id) ||
+                      (item.collection === 'members' &&
+                        (item.value.owner || item.value.status === 'departed'))
+                    }
                     onClick={() => {
                       tell('')
                       selectEdit(item)

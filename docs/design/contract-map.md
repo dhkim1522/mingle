@@ -1,47 +1,45 @@
 # 화면과 API 대조표
 
-[작업 번호](../backlog.md)를 기준으로 주된 담당 업무에 매핑한 [계약 원본](../architecture/openapi.yaml)이다. 웹 API의 공통 접두어는 `/v1`이다. 같은 요청을 여러 화면에서 다시 사용할 수 있다. 실제 통신은 구현 이후에 검증한다.
+[작업 번호](../backlog.md)를 기준으로 주된 담당 업무에 매핑한 [계약 원본](../architecture/openapi.yaml)이다. 웹 API의 공통 접두어는 `/v1`이다. 같은 요청을 여러 화면에서 다시 사용할 수 있다. 동작별 실제 검증 범위는 [서버 문서](../../apps/server/README.md)에서 확인한다.
 
-총 84개 경로와 109개 동작에 첫 출시 근태 정정 신청·검토 동작 4개가 포함된다. 이관 화면 60은 후속 검토용이며 실제 실행 경로를 열지 않는다.
+총 82개 경로, 106개 동작이다. [회사 계정 정책](../product/managed-accounts.md)과 [계정 화면 9종](managed-accounts.html)이 과거 시안에 우선한다. 이관 화면 60은 후속 검토용이다.
 
 ## M1 · 웹 공통 기반
 
 | 작업 | 경로 | 동작과 관련 시안 |
 | --- | --- | --- |
-| 03 인증과 비밀번호 복구 | `/auth/csrf` | GET　[46](review.html#46) · [101](review.html#101) |
-| 03 인증과 비밀번호 복구 | `/auth/login` | POST　[46](review.html#46) · [90](review.html#90) · [106](review.html#106) |
-| 03 인증과 비밀번호 복구 | `/auth/password-resets` | POST　[63](review.html#63) · [64](review.html#64) |
-| 03 인증과 비밀번호 복구 | `/auth/password-resets/confirm` | POST　[65](review.html#65) · [66](review.html#66) · [67](review.html#67) |
-| 04 초대 수락과 회사 전환 | `/auth/register-with-invitation` | POST　[22](review.html#22) |
-| 04 초대 수락과 회사 전환 | `/auth/memberships` | GET　[68](review.html#68) · [69](review.html#69) · [71](review.html#71) |
-| 04 초대 수락과 회사 전환 | `/auth/sessions` | POST　[68](review.html#68) · [70](review.html#70) · [106](review.html#106) |
-| 04 초대 수락과 회사 전환 | `/auth/sessions/current` | DELETE　[72](review.html#72) |
-| 04 초대 수락과 회사 전환 | `/invitations/preview` | POST　[105](review.html#105) · [24](review.html#24) |
-| 04 초대 수락과 회사 전환 | `/invitations/accept` | POST　[22](review.html#22) · [105](review.html#105) |
-| 04 초대 수락과 회사 전환 | `/me` | GET　[1](review.html#1) · [23](review.html#23) · [72](review.html#72) |
+| 03 회사 계정 인증 | `/auth/csrf` | GET　[46](review.html#46) · [101](review.html#101) |
+| 03 회사 계정 인증 | `/auth/login` | POST　[첫 로그인](managed-accounts.html#5) · [인증 앱](managed-accounts.html#6) · [실패](review.html#90) |
+| 03 회사 계정 인증 | `/auth/account` | GET　[내 계정](review.html#72) |
+| 04 회사 세션과 접근 회수 | `/auth/memberships` | GET　[첫 로그인](managed-accounts.html#5) · [권한 회수](review.html#71) |
+| 04 회사 세션과 접근 회수 | `/auth/sessions` | POST　[첫 로그인](managed-accounts.html#5) · [세션 만료](review.html#106) |
+| 04 회사 세션과 접근 회수 | `/auth/sessions/current` | DELETE　[72](review.html#72) |
+| 04 회사 세션과 접근 회수 | `/me` | GET　[1](review.html#1) · [23](review.html#23) · [72](review.html#72) |
 
 ## M2 · 도입과 역할
 
 | 작업 | 경로 | 동작과 관련 시안 |
 | --- | --- | --- |
-| 05 플랫폼 운영과 회사 등록 | `/platform/sessions` | POST　[101](review.html#101) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/sessions` | POST　[전용 로그인](review.html#101) · [인증 앱](managed-accounts.html#6) |
 | 05 플랫폼 운영과 회사 등록 | `/platform/sessions/current` | DELETE　[101](review.html#101) · [55](review.html#55) |
-| 05 플랫폼 운영과 회사 등록 | `/platform/tenants` | GET · POST　[55](review.html#55) · [56](review.html#56) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/tenants` | GET · POST　[목록](review.html#55) · [회사 개설](managed-accounts.html#0) |
 | 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}` | PATCH　[102](review.html#102) |
-| 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}/first-admin-invitation` | POST　[56](review.html#56) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}/recover` | POST　[회사 선택](review.html#57) · [재발급 결과](managed-accounts.html#4) |
 | 06 운영 세션과 정정 감사 | `/platform/tenant-sessions` | POST　[57](review.html#57) · [58](review.html#58) |
 | 06 운영 세션과 정정 감사 | `/platform/audit` | GET　[59](review.html#59) |
 | 06 운영 세션과 정정 감사 | `/platform/tenant-sessions/current` | DELETE　[58](review.html#58) · [61](review.html#61) · [59](review.html#59) |
 | 06 운영 세션과 정정 감사 | `/platform/data/{collection}` | GET　[58](review.html#58) · [61](review.html#61) |
 | 06 운영 세션과 정정 감사 | `/platform/data/{collection}/{id}` | GET · PATCH　[61](review.html#61) · [103](review.html#103) |
 | 06 운영 세션과 정정 감사 | `/platform/attachments/{id}/content` | GET　[61](review.html#61) |
-| 07 조직과 초대, 마지막 관리자 | `/admin/invitations` | GET · POST　[21](review.html#21) · [73](review.html#73) |
-| 07 조직과 초대, 마지막 관리자 | `/admin/invitations/{id}/revoke` | POST　[73](review.html#73) |
-| 07 조직과 초대, 마지막 관리자 | `/admin/invitations/{id}/reissue` | POST　[73](review.html#73) · [24](review.html#24) |
-| 07 조직과 초대, 마지막 관리자 | `/admin/teams` | GET · POST　[20](review.html#20) · [26](review.html#26) |
-| 07 조직과 초대, 마지막 관리자 | `/admin/teams/{id}` | PATCH　[76](review.html#76) |
-| 07 조직과 초대, 마지막 관리자 | `/admin/members` | GET　[20](review.html#20) |
-| 07 조직과 초대, 마지막 관리자 | `/admin/members/{id}` | GET · PATCH　[25](review.html#25) · [74](review.html#74) · [75](review.html#75) |
+| 07 회사 계정과 최고관리자 | `/admin/accounts` | POST　[개별 발급](managed-accounts.html#2) · [일괄 발급](managed-accounts.html#3) · [발급 결과](managed-accounts.html#4) |
+| 07 회사 계정과 최고관리자 | `/admin/members/{id}/temporary-password` | POST　[재발급 결과](managed-accounts.html#4) |
+| 07 회사 계정과 최고관리자 | `/admin/members/{id}/transfer` | POST　[권한 이관](managed-accounts.html#7) |
+| 07 회사 계정과 최고관리자 | `/admin/domain` | POST　[도메인 등록](managed-accounts.html#1) |
+| 07 회사 계정과 최고관리자 | `/admin/domain/verify` | POST　[소유권 확인](managed-accounts.html#1) |
+| 07 회사 계정과 최고관리자 | `/admin/teams` | GET · POST　[20](review.html#20) · [26](review.html#26) |
+| 07 회사 계정과 최고관리자 | `/admin/teams/{id}` | PATCH　[76](review.html#76) |
+| 07 회사 계정과 최고관리자 | `/admin/members` | GET　[20](review.html#20) |
+| 07 회사 계정과 최고관리자 | `/admin/members/{id}` | GET · PATCH　[25](review.html#25) · [74](review.html#74) · [퇴사](managed-accounts.html#8) |
 | 08 주소록과 첫 사용 | `/teams` | GET　[9](review.html#9) |
 | 08 주소록과 첫 사용 | `/members` | GET　[9](review.html#9) · [84](review.html#84) |
 | 08 주소록과 첫 사용 | `/members/{id}` | GET　[9](review.html#9) · [16](review.html#16) |

@@ -4,26 +4,28 @@ import { Button, Checkbox, Input, Notice, Select } from '@mingle/ui'
 import type { Client } from './api'
 import { alertFor, read, SettingsFields, submitted } from './controls'
 
+import { AccountName } from './issued-accounts'
+import { BulkAccounts } from './bulk-accounts'
+import { AccountChange, activeDomain } from './account-policy'
+
 type Team = Schema['Team']
 type Member = Schema['AdminMember']
-type Invitation = Schema['Invitation']
 export type AdminEdit =
   | { kind: 'create-team'; parentId: string }
   | { kind: 'team'; team: Team }
-  | { kind: 'invite'; teamId: string }
+  | { kind: 'issue'; teamId: string }
+  | { kind: 'bulk' }
   | { kind: 'member'; member: Member }
-  | { kind: 'suspend'; member: Member }
-  | { kind: 'reissue' | 'revoke'; invitation: Invitation }
+  | { kind: 'access'; member: Member }
   | { kind: 'settings' }
 
 export const editTitles: Record<AdminEdit['kind'], string> = {
   'create-team': '팀 만들기',
   team: '팀 편집',
-  invite: '구성원 초대',
+  issue: '새 계정 발급',
+  bulk: '일괄 발급',
   member: '소속·역할 관리',
-  suspend: '계정 정지',
-  reissue: '초대 재발급',
-  revoke: '초대 취소',
+  access: '계정 관리',
   settings: '테마·시간대 변경',
 }
 type EditorProps = {
@@ -32,6 +34,9 @@ type EditorProps = {
   teams: Team[]
   members: Member[]
   me: string
+  owner: boolean
+  onAccessChange: () => void
+  overview: Schema['AdminOverview']
   settings: Schema['Settings']
   onSettings: (settings: Schema['Settings']) => void
   save: (job: () => Promise<unknown>, message: string) => void
@@ -39,7 +44,7 @@ type EditorProps = {
   error: string
   refresh: () => void
 }
-function toggle(ids: string[], id: string) {
+function toggle<T extends string>(ids: T[], id: T) {
   return ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]
 }
 function descendants(teams: Team[], id: string) {
@@ -49,25 +54,28 @@ function descendants(teams: Team[], id: string) {
   }
   return excluded
 }
+const permissions = { records: '인사 기록', attendance: '근태 정정', leave: '휴가 원장' }
+const hrKeys = Object.keys(permissions) as (keyof typeof permissions)[]
 function MemberEditor({
   edit,
   me,
+  owner,
+  overview,
   teams,
   members,
   save,
   client,
   submit,
+  onAccessChange,
 }: EditorProps & { submit: (label: string) => React.ReactNode }) {
   const member = edit.kind === 'member' ? edit.member : undefined
   const self = member?.id === me
+  const selfRestricted = self && !owner
   const restoring = member?.status === 'suspended'
-  const last =
-    member?.roles.admin &&
-    members.filter((m) => m.status === 'active' && m.roles.admin).length === 1 &&
-    !restoring
+  const domain = activeDomain(overview)
   const initial = member && !restoring ? member.roles : undefined
   const [teamIds, setTeams] = useState(
-    member?.teamIds ?? (edit.kind === 'invite' && edit.teamId ? [edit.teamId] : []),
+    member?.teamIds ?? (edit.kind === 'issue' && edit.teamId ? [edit.teamId] : []),
   )
   const [leadTeamIds, setLeads] = useState(initial?.leadTeamIds ?? [])
   const [hrTeamIds, setHr] = useState(initial?.hrTeamIds ?? [])
@@ -80,19 +88,67 @@ function MemberEditor({
       .filter(([, v]) => v?.trim())
       .map(([k, v]) => [k, v.trim()]),
   )
-  const [email, setEmail] = useState(member?.email ?? '')
+  const [username, update] = useState('')
+  const [displayName, setName] = useState(member?.displayName ?? '')
+  const originalPermissions =
+    initial?.hrAll || initial?.hrTeamIds.length ? (initial.hrPermissions ?? hrKeys) : []
+  const [hrPermissions, setPermissions] = useState(originalPermissions)
+  const email = member?.email ?? username + '@' + domain
+  const duplicate = !member && members.some((m) => m.email === email)
+  const scoped = hrAll || hrTeamIds.length > 0
+  const incomplete = scoped && !hrPermissions.length
   const names = (ids: string[]) =>
     teams
       .filter((t) => ids.includes(t.id))
       .map((t) => t.name)
       .join(' · ') || '없음'
-  const body = { teamIds, roles: { admin, leadTeamIds, hrAll, hrTeamIds: hrAll ? [] : hrTeamIds } }
-  const action = restoring ? '계정 재활성화' : member ? '변경 적용' : '초대 링크 만들기'
+  const body = {
+    displayName: displayName.trim(),
+    contact,
+    teamIds,
+    roles: {
+      admin,
+      leadTeamIds,
+      hrAll,
+      hrTeamIds: hrAll ? [] : hrTeamIds,
+      hrPermissions: scoped ? hrPermissions : undefined,
+    },
+  }
+  const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id))
+  const reauth = !!(
+    member &&
+    self &&
+    owner &&
+    (!sameIds(member.teamIds, teamIds) ||
+      !sameIds(member.roles.leadTeamIds, leadTeamIds) ||
+      member.roles.hrAll !== hrAll ||
+      !sameIds(member.roles.hrTeamIds, body.roles.hrTeamIds) ||
+      !sameIds(originalPermissions, scoped ? hrPermissions : []))
+  )
+  async function apply() {
+    if (!member)
+      return client.request('/admin/accounts', {
+        method: 'POST',
+        body: { accounts: [{ ...body, username }] },
+      })
+    const patch: Schema['MemberPatch'] =
+      self && !reauth
+        ? { displayName: displayName.trim(), contact }
+        : restoring
+          ? { ...body, status: 'active' }
+          : body
+    await client.request('/admin/members/' + member.id, { method: 'PATCH', etag: member.etag, body: patch })
+    if (reauth) onAccessChange()
+  }
+  const action = restoring ? '계정 재활성화' : member ? '변경 적용' : '계정 발급'
   if (review)
     return (
       <div className="mx-form">
         <p>
-          <b>{email}</b>에 적용할 소속과 역할을 확인하세요.
+          <b>
+            {displayName.trim()} · {email}
+          </b>{' '}
+          계정의 소속과 역할을 확인하세요.
         </p>
         <dl className="mx-facts">
           <div>
@@ -104,41 +160,41 @@ function MemberEditor({
             <dd>{names(leadTeamIds)}</dd>
           </div>
           <div>
-            <dt>인사 담당</dt>
+            <dt>담당 범위</dt>
             <dd>{hrAll ? '회사 전체' : names(hrTeamIds)}</dd>
           </div>
+          {scoped && (
+            <div>
+              <dt>담당 기능</dt>
+              <dd>{hrPermissions.map((p) => permissions[p]).join(' · ')}</dd>
+            </div>
+          )}
           <div>
             <dt>관리자</dt>
             <dd>{admin ? '부여' : '미부여'}</dd>
           </div>
-          {member && (
+          {Object.values(contact).length > 0 && (
             <div>
               <dt>주소록 공개</dt>
               <dd>{Object.values(contact).join(' · ') || '공개할 정보 없음'}</dd>
             </div>
           )}
         </dl>
-        {admin && <Notice tone="warning">관리자는 이 회사의 구성원과 역할, 테마를 변경할 수 있어요.</Notice>}
+        {!member && (
+          <Notice>
+            임시 비밀번호는 발급 직후 한 번만 표시돼요. 발급 후 72시간 안에 새 비밀번호를 설정해야 해요.
+          </Notice>
+        )}
+        {reauth && <Notice tone="warning">변경하면 현재 계정의 모든 기기에서 로그아웃됩니다.</Notice>}
+        {(admin || scoped) && !member?.mfaEnabled && (
+          <Notice>다음 로그인 시 인증 앱으로 2단계 인증을 설정해야 해요.</Notice>
+        )}
+        {admin && !self && (
+          <Notice tone="warning">관리자는 이 회사의 구성원과 역할, 테마를 변경할 수 있어요.</Notice>
+        )}
         <form
           className="mx-form"
-          onSubmit={submitted(() =>
-            save(
-              () =>
-                member
-                  ? client.request('/admin/members/' + member.id, {
-                      method: 'PATCH',
-                      etag: member.etag,
-                      body: restoring ? { ...body, contact, status: 'active' } : { ...body, contact },
-                    })
-                  : client.request('/admin/invitations', {
-                      method: 'POST',
-                      body: { ...body, email: email.trim() },
-                    }),
-              member
-                ? '구성원 정보를 저장했어요.'
-                : '초대를 만들었어요. 초대받은 분에게 링크를 전달해 주세요.',
-            ),
-          )}
+          onSubmit={submitted(() => save(apply, member ? '구성원 정보를 저장했어요.' : '계정을 발급했어요.'))}
         >
           {submit(action)}
           <Button variant="ghost" onClick={() => confirm(false)}>
@@ -148,57 +204,64 @@ function MemberEditor({
       </div>
     )
   return (
-    <form className="mx-form" onSubmit={submitted(() => confirm(true))}>
+    <form
+      className="mx-form"
+      onSubmit={submitted(() => {
+        if (!duplicate && !incomplete) confirm(true)
+      })}
+    >
+      <label htmlFor="mx-name">
+        이름
+        <Input
+          id="mx-name"
+          required
+          name="displayName"
+          value={displayName}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={100}
+          pattern=".*\S.*"
+          autoComplete="off"
+        />
+      </label>
       {member ? (
-        <>
-          <p>
-            <strong>{member.displayName}</strong> · {member.email}
-          </p>
-          <fieldset className="mx-form">
-            <legend>주소록에 공개할 업무 정보</legend>
-            <small className="mx-muted">
-              기입한 항목은 이 회사의 모든 구성원이 볼 수 있어요. 비워 두면 공개하지 않아요.
-            </small>
-            {(
-              [
-                ['title', '직책', 60],
-                ['workEmail', '업무 이메일', 160],
-                ['workPhone', '업무 전화', 40],
-              ] as const
-            ).map(([key, label, max]) => (
-              <label key={key} htmlFor={'mx-' + key}>
-                {label}
-                <Input
-                  id={'mx-' + key}
-                  maxLength={max}
-                  type={key === 'workEmail' ? 'email' : 'text'}
-                  value={card[key] ?? ''}
-                  onChange={(e) => editCard({ ...card, [key]: e.target.value })}
-                />
-              </label>
-            ))}
-          </fieldset>
-        </>
+        <strong>{member.email}</strong>
       ) : (
-        <label htmlFor="mx-invite">
-          초대할 이메일
-          <Input
-            id="mx-invite"
-            name="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            maxLength={254}
-          />
-        </label>
+        <AccountName username={username} update={update} domain={domain} />
       )}
+      {duplicate && <Notice tone="danger">이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.</Notice>}
+      <details open={!!member}>
+        <summary>주소록에 공개할 업무 정보</summary>
+        <fieldset className="mx-form">
+          <legend>선택 정보</legend>
+          <small className="mx-muted">
+            기입한 항목은 이 회사의 모든 구성원이 볼 수 있어요. 비워 두면 공개하지 않아요.
+          </small>
+          {(
+            [
+              ['title', '직책', 60],
+              ['workEmail', '업무 이메일', 160],
+              ['workPhone', '업무 전화', 40],
+            ] as const
+          ).map(([key, label, max]) => (
+            <label key={key} htmlFor={'mx-' + key}>
+              {label}
+              <Input
+                id={'mx-' + key}
+                maxLength={max}
+                type={key === 'workEmail' ? 'email' : 'text'}
+                value={card[key] ?? ''}
+                onChange={(e) => editCard({ ...card, [key]: e.target.value })}
+              />
+            </label>
+          ))}
+        </fieldset>
+      </details>
       {restoring && (
         <Notice>소속과 권한을 다시 확인하세요. 관리자·인사 권한은 직접 선택해야 부여돼요.</Notice>
       )}
       {teams.length ? (
         <>
-          <fieldset className="mx-options">
+          <fieldset className="mx-options" disabled={selfRestricted}>
             <legend>소속 팀</legend>
             {teams.map((t) => (
               <Checkbox
@@ -213,7 +276,7 @@ function MemberEditor({
             ))}
           </fieldset>
           {!!teamIds.length && (
-            <fieldset className="mx-options">
+            <fieldset className="mx-options" disabled={selfRestricted}>
               <legend>팀장으로 지정할 팀</legend>
               {teams
                 .filter((t) => teamIds.includes(t.id))
@@ -237,12 +300,16 @@ function MemberEditor({
           label="고객사 관리자"
           checked={admin}
           onChange={() => setAdmin(!admin)}
-          disabled={self || last}
+          disabled={self || !owner}
         />
-        {last && <span className="mx-muted">마지막 활성 관리자입니다. 다른 관리자를 먼저 지정하세요.</span>}
+        {!owner && (
+          <span className="mx-muted">
+            관리자 및 인사·근태·휴가 담당 권한은 최고관리자만 지정할 수 있어요.
+          </span>
+        )}
       </fieldset>
-      <fieldset className="mx-options" disabled={self}>
-        <legend>인사 담당 범위</legend>
+      <fieldset className="mx-options" disabled={!owner}>
+        <legend>인사·근태·휴가 담당 범위</legend>
         <Checkbox label="회사 전체" checked={hrAll} onChange={() => setAll(!hrAll)} />
         {!hrAll &&
           teams.map((t) => (
@@ -254,8 +321,25 @@ function MemberEditor({
             />
           ))}
       </fieldset>
-      {self && <p className="mx-muted">본인의 관리·인사 역할은 다른 관리자에게 변경을 요청하세요.</p>}
-      <Button type="submit">{member ? '변경 내용 확인' : '초대 내용 확인'}</Button>
+      {scoped && (
+        <fieldset className="mx-options" disabled={!owner}>
+          <legend>담당 기능</legend>
+          {hrKeys.map((key) => (
+            <Checkbox
+              key={key}
+              label={permissions[key]}
+              checked={hrPermissions.includes(key)}
+              onChange={() => setPermissions(toggle(hrPermissions, key))}
+            />
+          ))}
+        </fieldset>
+      )}
+      {incomplete && <Notice tone="warning">담당 기능을 한 가지 이상 선택하세요.</Notice>}
+      {selfRestricted && <p className="mx-muted">본인의 팀과 권한은 직접 변경할 수 없어요.</p>}
+      {self && owner && <p className="mx-muted">소속이나 담당 권한을 바꾸면 다시 로그인해야 해요.</p>}
+      <Button type="submit" disabled={duplicate || incomplete}>
+        {member ? '변경 내용 확인' : '발급 내용 확인'}
+      </Button>
     </form>
   )
 }
@@ -276,7 +360,9 @@ export function Editor(props: EditorProps) {
       </Button>
     </>
   )
-  if (edit.kind === 'member' || edit.kind === 'invite') return <MemberEditor {...props} submit={submit} />
+  if (edit.kind === 'bulk') return <BulkAccounts {...props} domain={activeDomain(props.overview)} />
+  if (edit.kind === 'access') return <AccountChange {...props} member={edit.member} />
+  if (edit.kind === 'member' || edit.kind === 'issue') return <MemberEditor {...props} submit={submit} />
   if (edit.kind === 'team' || edit.kind === 'create-team') {
     const team = edit.kind === 'team' ? edit.team : undefined
     const hidden = team ? descendants(teams, team.id) : new Set<string>()
@@ -364,51 +450,5 @@ export function Editor(props: EditorProps) {
         {submit('변경 적용')}
       </form>
     )
-  if (edit.kind === 'suspend')
-    return (
-      <form
-        className="mx-form"
-        onSubmit={submitted(() =>
-          save(
-            () =>
-              client.request('/admin/members/' + edit.member.id, {
-                method: 'PATCH',
-                etag: edit.member.etag,
-                body: { status: 'suspended' },
-              }),
-            '계정을 정지했어요.',
-          ),
-        )}
-      >
-        <p>
-          <strong>{edit.member.displayName}</strong> · {edit.member.email}
-        </p>
-        <Notice tone="warning">
-          현재 회사 접근을 즉시 중단합니다. 진행 중인 업무의 담당자를 먼저 확인하세요.
-        </Notice>
-        {submit('계정 정지', true)}
-      </form>
-    )
-  const reissue = edit.kind === 'reissue'
-  return (
-    <form
-      className="mx-form"
-      onSubmit={submitted(() =>
-        save(
-          () =>
-            client.request('/admin/invitations/' + edit.invitation.id + '/' + edit.kind, {
-              method: 'POST',
-              etag: edit.invitation.etag,
-            }),
-          reissue ? '초대 링크를 다시 발급했어요.' : '초대를 취소했어요.',
-        ),
-      )}
-    >
-      <strong>{edit.invitation.email}</strong>
-      <p>
-        {reissue ? '이전 링크를 폐기하고 새 링크를 만듭니다.' : '초대 링크를 더 이상 사용할 수 없게 됩니다.'}
-      </p>
-      {submit(reissue ? '새 링크 만들기' : '초대 취소', !reissue)}
-    </form>
-  )
+  return null
 }

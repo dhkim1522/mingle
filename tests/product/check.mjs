@@ -3,14 +3,15 @@ import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { setTimeout as pause } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
+import { migrateLegacy } from './migration.mjs'
 import { capacity } from './capacity.mjs'
 import { boundaries } from './boundaries.mjs'
 import { operations } from './operations.mjs'
 import { staffTest } from './staff.mjs'
 import { businessTest } from './business.mjs'
 import { access, isolation } from './access.mjs'
-import { signup } from './signup.mjs'
-import { onboarding } from './mail.mjs'
+import { managedAccounts, schema } from './managed-accounts.mjs'
+import { onboarding } from './onboarding.mjs'
 import { account } from './account.mjs'
 import { workspace } from './workspace.mjs'
 import { realtime } from './realtime.mjs'
@@ -30,19 +31,24 @@ async function start() {
 }
 try {
   local('up')
+  await migrateLegacy(origin)
+  console.log('PASS · legacy account split, conflicting signup, owner migration and author retention')
   await isolation()
-  console.log('PASS · company row policies')
+  await schema(origin)
+  console.log('PASS · tenant isolation, login domain, owner and membership constraints')
   await start()
   const keys = JSON.parse(readFileSync('apps/server/.local/test/accounts.json', 'utf8'))
   await access(origin, keys)
-  console.log('PASS · session, invitation, reset, tenant isolation, access and audit')
+  console.log('PASS · sessions, company provisioning and recovery, tenant isolation and audit')
   await realtime(origin, keys)
   console.log('PASS · live subscription and invalidation')
   browser = await chromium.launch()
   await account(browser, origin, keys)
-  console.log('PASS · sign-in, company switch, manager and operator')
+  console.log('PASS · two-factor sign-in, multi-tab logout, manager and operator')
   await onboarding(browser, origin, keys)
-  console.log('PASS · invitation, mail links and password recovery on mobile')
+  console.log(
+    'PASS · single issuance, XLSX preview, CSV validation and issuance, mandatory mobile password change and re-login',
+  )
   await workspace(browser, origin, keys)
   console.log('PASS · conversation, team board, conflicts and calendar')
   await staffTest(origin, keys)
@@ -53,8 +59,10 @@ try {
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
-  await signup(browser, origin, keys)
-  console.log('PASS · open signup, no-organization isolation, admin invitation and acceptance')
+  await managedAccounts(origin, keys)
+  console.log(
+    'PASS · closed signup, batch rollback, TOTP, functional role scoping, departure and ownership transfer',
+  )
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 } finally {
   await browser?.close()

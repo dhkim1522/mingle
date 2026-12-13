@@ -21,7 +21,6 @@ import {
   Bell,
   ClipboardCheck,
   Clock3,
-  Building2,
   Columns3,
   ContactRound,
   LogOut,
@@ -48,7 +47,6 @@ import './workspace.css'
 type WorkspaceProps = {
   client: Client
   session: Schema['Session']
-  onSwitch: () => void
   onLogout: () => void
   onAdmin: () => void
 }
@@ -68,7 +66,7 @@ const views = [
   { id: 'directory', text: '주소록', icon: ContactRound },
 ] as const
 
-function MemberWorkspace({ client, session, onAdmin, onLogout, onSwitch }: WorkspaceProps) {
+function MemberWorkspace({ client, session, onAdmin, onLogout }: WorkspaceProps) {
   const active = views.filter((view) => session.menus.includes(view.id))
   const [area, setArea] = useState<(typeof views)[number]['id'] | 'inbox'>(active[0]?.id)
   const [more, showMore] = useState(false)
@@ -163,16 +161,10 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onSwitch }: Works
             {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
           </button>
         )}
-        <div className="msw-self">{self && <Avatar name={self.displayName} size={38} />}</div>
-        <button
-          className="msw-account"
-          type="button"
-          title={session.membership.tenantName}
-          onClick={onSwitch}
-        >
-          <Building2 size={20} />
-          회사 전환
-        </button>
+        <div className="msw-self" title={session.membership.tenantName}>
+          {self && <Avatar name={self.displayName} size={38} />}
+        </div>
+
         <button className="msw-account" type="button" onClick={onLogout}>
           <LogOut size={20} />
           로그아웃
@@ -208,16 +200,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onSwitch }: Works
                 {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
               </Button>
             )}
-            <Button
-              variant="secondary"
-              onClick={() => {
-                showMore(false)
-                onSwitch()
-              }}
-            >
-              <Building2 size={18} />
-              회사 전환
-            </Button>
+
             <Button
               variant="ghost"
               onClick={() => {

@@ -113,8 +113,11 @@ export function roleLabel(roles: Schema['Roles']) {
   const result = []
   if (roles.admin) result.push('고객사 관리자')
   if (roles.leadTeamIds.length) result.push('팀장')
-  if (roles.hrAll) result.push('전체 인사 담당')
-  else if (roles.hrTeamIds.length) result.push('인사 담당')
+  if (roles.hrAll || roles.hrTeamIds.length) {
+    const labels = { records: '인사', attendance: '근태', leave: '휴가' }
+    const functions = roles.hrPermissions?.map((permission) => labels[permission]) ?? Object.values(labels)
+    result.push((roles.hrAll ? '전사 ' : '지정 팀 ') + functions.join('·') + ' 담당')
+  }
   return result.join(' · ') || '구성원'
 }
 

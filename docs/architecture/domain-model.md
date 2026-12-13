@@ -4,7 +4,7 @@
 
 ## 식별자와 소속
 
-`account`는 밍글 전용 이메일과 비밀번호로 인증하는 계정이다. 개발자 슈퍼계정 `platform_owner`는 회사 역할과 분리한다. `tenant`는 고객사, `membership`은 그 안의 구성원이다. 한 계정이 두 고객사에 소속돼도 프로필, 팀, 역할, 세션과 인사 기록은 분리한다. 사번과 이메일은 다른 고객사 데이터를 찾는 키로 쓰지 않는다.
+`account`는 한 회사에서 발급한 업무 계정이다. `tenant`는 고객사이고 `membership`은 해당 회사에서 계정이 가진 유일한 소속이다. 같은 직원도 다른 회사에서는 독립 계정으로 로그인한다. `platform_owner`는 회사 소속을 갖지 않는 플랫폼 전용 계정이다. 회사 최고관리자와 구분한다. 미소속 구 가입 기록은 보관만 하며 활성 계정 모델에 포함하지 않는다.
 
 아래는 주요 관계만 그린 논리 모델이다. 인증·회사 목록 등 전역 레코드의 범위는 [저장 구조](storage.md)에 한정한다. 모든 회사 업무 행에는 `tenant_id`가 필수다. 일반 엔터티 기본 키는 `(tenant_id, id)`이며, 자식도 [동일한 테넌트를 포함한 복합 외래 키](https://www.postgresql.org/docs/current/ddl-constraints.html)로 연결한다. 아래 표의 키에는 공통 접두사 `tenant_id`를 생략했다.
 
@@ -12,8 +12,10 @@
 erDiagram
     PLATFORM_OWNER ||--o{ OWNER_CONTEXT : selects
     TENANT ||--o{ OWNER_CONTEXT : scopes
-    ACCOUNT ||--o{ MEMBERSHIP : joins
-    TENANT ||--o{ MEMBERSHIP : includes
+    TENANT ||--|{ ACCOUNT : issues
+    ACCOUNT ||--|| MEMBERSHIP : identifies
+    TENANT ||--|{ MEMBERSHIP : includes
+    TENANT o|--|| MEMBERSHIP : designates_owner
     TENANT ||--|| SETTINGS : configures
     TENANT ||--o{ POLICY_RELEASE : publishes
     POLICY_RELEASE ||--|{ POLICY_VERSION : groups
@@ -34,7 +36,7 @@ erDiagram
 | 원본 | 핵심 필드와 제약 |
 | --- | --- |
 | owner_context | 재인증한 운영자, 선택한 회사, 접근 사유, 만료·종료 시각. 일반 구성원으로 가장하지 않는다. |
-| membership · role_grant | 회사 내 계정별 소속 하나. 소속 ID는 전체에서 유일하고 회사별로 분리한다. 상태, 권한 버전, 역할 부여자와 만료일을 기록한다. 소속 정지는 이력의 작성자 연결을 보존한다. |
+| account · membership · role_grant | 업무 계정과 소속은 1대1이며 회사 ID가 일치한다. 소속 ID는 전역에서 유일하다. 한 회사의 활성 관리자 한 명만 최고관리자로 지정한다. 상태, 역할과 권한 버전을 저장하고 변경 주체를 기록한다. 퇴사 후에도 문서 작성자 연결을 보존한다. |
 | team · team_member | 상위 팀은 선택 사항이며 순환을 거부한다. 팀과 구성원 조합은 유일하다. 팀장 여부는 팀별로 지정한다. |
 | profile · hr_record | 공개 이름·업무 연락처·직책과 사번·재직 정보·발령 이력을 분리한다. 공개 응답을 만들 때 비공개 열을 읽지 않는다. |
 | contract · contract_version | 계약별 시작·종료일, 원본 첨부와 개정 사유를 기록한다. 교체 파일이 검사를 통과한 뒤에만 새 버전을 활성화하며 실패 시 기존 유효본을 유지한다. 등록·교체는 서명으로 처리하지 않는다. |

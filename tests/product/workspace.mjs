@@ -1,3 +1,4 @@
+import { loginPage } from './managed-login.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -13,11 +14,7 @@ export async function workspace(browser, origin, keys) {
       const page = await context.newPage()
       page.setDefaultTimeout(10000)
       page.on('pageerror', (error) => errors.push(error.name))
-      await page.goto(`${origin}/login`)
-      await page.locator('input[name=email]').fill(`${alias}@mingle.test`)
-      await page.locator('input[name=password]').fill(keys[alias])
-      await button(page, '로그인').click()
-      if (alias === 'min') await page.getByRole('button', { name: /모래상자/ }).click()
+      await loginPage(page, origin, keys, alias)
       await expect(page).toHaveURL(/\/app$/)
       await expect(button(page, '새 대화')).toBeVisible()
       return page
@@ -101,7 +98,7 @@ export async function workspace(browser, origin, keys) {
     await button(dialog, '닫기').click()
     await lead.setViewportSize({ width: 390, height: 844 })
     await button(lead, '더보기').click()
-    await expect(button(lead.getByRole('dialog'), '회사 전환')).toBeVisible()
+    await expect(button(lead.getByRole('dialog'), '회사 전환')).toHaveCount(0)
     await expect(button(lead.getByRole('dialog'), '로그아웃')).toBeVisible()
     await lead.keyboard.press('Escape')
     await button(lead, '대화 목록').click()

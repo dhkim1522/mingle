@@ -24,7 +24,8 @@ import {
   tenant,
 } from './core'
 import { members, profile, settings, teams, zone } from './directory'
-import { invitations, issue } from './invite'
+import { invitations } from './invite'
+import { issueAccounts, reissue } from './managed'
 import { ownerRows } from './work'
 
 async function closeScope(ctx: Access) {
@@ -141,7 +142,7 @@ export async function platform(ctx: Access) {
       return logout(ctx)
     case 'listTenants': {
       const { rows } = await db.query(
-        'SELECT id,name,theme,time_zone AS "timeZone",state,version FROM tenants ORDER BY name,id',
+        'SELECT id,name,theme,domain,time_zone AS "timeZone",state,version FROM tenants ORDER BY name,id',
       )
       return ok(
         page(
@@ -158,17 +159,28 @@ export async function platform(ctx: Access) {
         fail(422, 'INVALID_TIME_ZONE')
       const { id } = await one<{ id: string }>(
         db,
-        `INSERT INTO tenants(name,theme,time_zone,state) VALUES($1,$2,$3,'provisioning') RETURNING id`,
-        [clean(input.name), input.theme, input.timeZone],
+        `INSERT INTO tenants(name,theme,time_zone,state,domain) VALUES($1,$2,$3,'active',$4) RETURNING id`,
+        [clean(input.name), input.theme, input.timeZone, input.slug + '.mingle.test'],
       )
       await bind(ctx, id)
-      await issue(ctx, input.firstAdminEmail)
+      const issued = await issueAccounts(
+        ctx,
+        [
+          {
+            username: input.username,
+            displayName: input.displayName,
+            teamIds: [],
+            roles: { admin: true, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
+          },
+        ],
+        true,
+      )
       await db.query(
         "INSERT INTO global_activity(owner_id,action,result,tenant_id) VALUES ($1,'tenantCreated','allowed',$2)",
         [auth.account_id, id],
       )
       await audit(ctx, 'tenantCreated', 'tenant', id, 'allowed', reason)
-      return ok(await tenant(ctx), 201)
+      return ok({ ...(await tenant(ctx)), issued }, 201)
     }
     case 'selectTenant': {
       const { password, reason, tenantId } = ctx.body as Schema['ScopeInput']
@@ -201,11 +213,16 @@ export async function platform(ctx: Access) {
       await audit(ctx, 'modified', 'tenant', ctx.tenant, 'allowed', clean(reason, 500))
       return ok(await tenant(ctx))
     }
-    case 'reissueBootstrap': {
+    case 'recoverTenant': {
       const reason = clean((ctx.body as Schema['Reason']).reason, 500)
-      const invite = await issue(ctx)
-      await audit(ctx, 'modified', 'invitations', invite.id, 'allowed', reason)
-      return ok(invite, 201)
+      const company = await tenant(ctx)
+      check(ctx, company.version)
+      if (company.state !== 'active') fail(409, 'CONFLICT')
+      const owner = (await members(ctx)).find((m) => m.owner) ?? fail(409, 'OWNER_REQUIRED')
+      const issued = await reissue(ctx, owner, true)
+      await db.query('UPDATE tenants SET version=version+1 WHERE id=$1', [ctx.tenant])
+      await audit(ctx, 'recoverTenant', 'membership', owner.id, 'allowed', reason)
+      return ok(issued, 201)
     }
     case 'modifyTenantData': {
       const edit = ctx.body as Schema['OwnerChange']

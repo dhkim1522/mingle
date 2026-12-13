@@ -4,16 +4,18 @@
   "version": "0.1.0",
   "type": "module",
   "dependencies": {
+    "@fontsource-variable/noto-sans-kr": "5.3.2",
+    "@mingle/assets": "workspace:*",
+    "@mingle/contracts": "workspace:*",
+    "@mingle/design-tokens": "workspace:*",
+    "@mingle/icons": "workspace:*",
+    "@mingle/themes": "workspace:*",
+    "@mingle/ui": "workspace:*",
+    "lucide-react": "1.91.0",
+    "qrcode.react": "4.2.0",
+    "radix-ui": "1.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "lucide-react": "1.91.0",
-    "radix-ui": "1.8.4",
-    "@mingle/assets": "workspace:*",
-    "@mingle/design-tokens": "workspace:*",
-    "@mingle/themes": "workspace:*",
-    "@mingle/icons": "workspace:*",
-    "@mingle/ui": "workspace:*",
-    "@fontsource-variable/noto-sans-kr": "5.3.2",
-    "@mingle/contracts": "workspace:*"
+    "read-excel-file": "9.3.26"
   }
 }

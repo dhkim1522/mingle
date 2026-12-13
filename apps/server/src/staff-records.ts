@@ -166,6 +166,8 @@ async function createContract(
 }
 
 export async function contractFile(ctx: Access, versionId: string, attachId?: string): Promise<void> {
+  if (ctx.surface === 'app' && ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes('records'))
+    fail(403, 'FORBIDDEN')
   const version = (await versions(ctx, undefined, undefined, versionId))[0] ?? fail(404, 'NOT_FOUND')
   await requireHr(ctx, version.memberId)
   if (!attachId) return
