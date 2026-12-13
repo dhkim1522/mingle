@@ -19,11 +19,15 @@
 - `members.is_owner`이면 활성 관리자여야 한다. 이때만 생성 열 `owner_tenant`에 회사 ID를 채운다. 고유 제약으로 복수 최고관리자를 차단하고 `tenants.id`에서 해당 열로 지연 외래 키를 걸어 최고관리자 누락을 막는다. 이관은 현재 최고관리자 해제와 후임 지정을 한 트랜잭션에서 처리한다.
 - 회사별 업무 자료는 `tenant_id`를 포함한 복합 키로 연결한다. 아래 표의 `U`는 회사별 고유 인덱스, `I`는 조회 인덱스다. 표에서는 공통 회사 키를 생략한다.
 
+## 기존 인증 앱 정보
+
+[008](../../apps/server/sql/008-managed.sql)의 `accounts.totp_secret`(암호화된 키)과 `totp_last`, `sessions.totp_pending`과 `totp_for`는 비활성 열로 남겨 둔다. 기존 등록 여부는 로그인과 권한 이관에 영향을 주지 않는다. 비밀번호 재발급이나 최고관리자 복구로도 등록 정보를 변경하지 않으며 API로 노출하지 않는다. 퇴사 처리 때는 기존 절차에 따라 해당 계정의 키와 마지막 인증 기록을 지운다.
+
 ## 주요 테이블과 제약
 
 | 소속·정책·인사 | 열과 제약 |
 | --- | --- |
-| accounts · sessions | `password_hash`, 임시 비밀번호 기한 `temporary_until`, 암호화된 `totp_secret`과 마지막 인증 단계 번호 `totp_last`를 저장한다. 등록 대기 중에는 세션의 `totp_pending`과 `totp_for`만 사용한다. 인증된 세션은 `managed=true`여야 한다. |
+| accounts · sessions | 비밀번호 해시 `password_hash`와 임시 비밀번호 기한 `temporary_until`을 확인한다. 인증된 세션은 `managed=true`여야 한다. |
 | members | `active`·`suspended`·`departed` 상태와 역할·권한 버전·최고관리자 여부를 관리한다. 퇴사 후에도 작성자 참조를 보존한다. |
 | owner_context · tenant_actor | 운영 세션·운영자·사유·재확인·만료·종료 시각. I(owner_session_id, closed_at). 행위자는 member_id 또는 owner_id 중 하나만 가지며 각각 U(member_id), U(owner_id). 운영자 작업마다 선택 기록 ID도 남긴다. |
 | teams · team_members · members.roles | 상위 팀은 동일 회사 팀을 참조한다. U(team_id, member_id). 조직장 권한, 기능별 허용 목록과 전사·부서별 담당 범위를 분리한다. |

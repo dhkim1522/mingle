@@ -227,22 +227,28 @@ export async function restore() {
         const incident = performance.now()
         await isolated(db, load, async (backup) => {
           assert.deepEqual(await fingerprint(backup, tables, 'sand'), expected)
-          const factors = await backup.query(
-            'SELECT id,surface,totp_secret FROM accounts WHERE totp_secret IS NOT NULL',
-          )
-          execFileSync(process.execPath, ['tests/product/restore-factors.mjs'], {
-            input: JSON.stringify(factors.rows),
-            env: { MINGLE_INSTANCE: 'test' },
-            timeout: 5000,
-          })
+          // Compare hashes of dormant registration data without opening any legacy keys.
+          const dormant = async (client) =>
+            digest(
+              (
+                await client.query(
+                  'SELECT id,surface,totp_secret,totp_last FROM accounts WHERE totp_secret IS NOT NULL ORDER BY id',
+                )
+              ).rows
+                .map((row) => JSON.stringify(row))
+                .join('\n'),
+            )
+          const registrations = await dormant(db)
+          assert.equal(await dormant(backup), registrations)
           const [id] = objects.keys()
           const invalid = new Map(objects).set(id, Buffer.from('손상'))
           await assert.rejects(recover(target, backup, invalid, dir, verify), /attachment digest mismatch/)
           assert.equal((await target.query("SELECT 1 FROM tasks WHERE tenant_id='sand'")).rowCount, 0)
           const count = await recover(target, backup, objects, dir, verify)
+          assert.equal(await dormant(target), registrations)
           const now = performance.now()
           console.log(
-            `PASS · isolated tenant recovery, ${count} files, MFA bindings, permissions and RLS, no replay, unchanged peer. Snapshot age ${Math.ceil(incident - started)} ms, recovery ${Math.ceil(now - incident)} ms, 0 lost fixture rows`,
+            `PASS · isolated tenant recovery, ${count} files, unchanged legacy registrations, permissions and RLS, no replay, unchanged peer. Snapshot age ${Math.ceil(incident - started)} ms, recovery ${Math.ceil(now - incident)} ms, 0 lost fixture rows`,
           )
         })
       })

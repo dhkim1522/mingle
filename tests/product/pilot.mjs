@@ -40,7 +40,7 @@ try {
   const security = await user.get('/auth/security')
   assert.equal(security.email, 'yun@sand.mingle.test')
   assert.ok(Number.isSafeInteger(security.otherSessions))
-  assert.equal(typeof security.mfaEnabled, 'boolean')
+  assert.deepEqual(Object.keys(security).sort(), ['email', 'otherSessions'])
   await user.get('/platform/security', 401)
   console.log('PASS · account details and separate platform authentication')
   assert.ok(!me.owner && !me.menus.includes('admin') && !me.menus.includes('hr'))
@@ -66,22 +66,13 @@ try {
   await member.get('/platform/tenants', 401)
   await member.get('/teams/product/tasks', 404)
   console.log('PASS · member, team and administrator boundaries')
-  // Optional, already enrolled fixtures. Never enroll the user's device for them.
-  for (const [alias, surface, otp] of [
-    ['min', 'app', process.env.MINGLE_PILOT_ADMIN_OTP],
-    ['owner', 'platform', process.env.MINGLE_PILOT_OWNER_OTP],
+  for (const [alias, surface] of [
+    ['min', 'app'],
+    ['owner', 'platform'],
   ]) {
-    if (!otp) continue
     const admin = api(origin, surface)
     const consoleSession = surface === 'platform'
-    const path = consoleSession ? '/platform/sessions' : '/auth/login'
-    const credentials = {
-      email: consoleSession ? 'owner@mingle.test' : 'min@sand.mingle.test',
-      password: keys[alias],
-    }
-    const challenge = await admin.post(path, credentials, 202)
-    assert.equal(challenge.step, 'verify')
-    await admin.post(path, { ...credentials, otp }, consoleSession ? 201 : 200)
+    await admin.login(alias, keys[alias])
     try {
       if (consoleSession) {
         const tenants = await admin.get('/platform/tenants')
@@ -98,7 +89,7 @@ try {
         await admin.get('/admin/overview')
         await admin.get('/hr/records')
       }
-      console.log('PASS · two-factor ' + surface + ' administration')
+      console.log('PASS · password-only ' + surface + ' administration')
     } finally {
       await admin.request(
         'DELETE',

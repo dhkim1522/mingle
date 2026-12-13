@@ -12,7 +12,7 @@
 
 [밍글 로그인](https://mingle-staging-probe.onrender.com/login) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform) · [시범 환경 안내](infra/pilot.md)
 
-[회사 발급 계정](docs/product/managed-accounts.md)으로 로그인한다. 조직 관리자는 직원에게 회사 아이디와 임시 비밀번호를 전달한다. 직원은 처음 로그인할 때 비밀번호를 변경하고, 관리자와 기능 담당자는 인증 앱까지 연결한다. [계정 화면 9종](docs/design/managed-accounts.html)에서 과정을 확인할 수 있다.
+[회사 발급 계정](docs/product/managed-accounts.md)으로 로그인한다. 조직 관리자는 직원에게 회사 아이디와 임시 비밀번호를 전달한다. 임시 비밀번호는 첫 로그인 때 교체한다. 플랫폼 운영자를 포함해 모든 역할이 아이디와 비밀번호로 로그인한다. [2단계 인증](docs/roadmap.md#2단계-인증-확장)은 후속 계획이다. [계정 화면 9종](docs/design/managed-accounts.html)에서 과정을 확인할 수 있다.
 
 두 가상 회사에서 대화, 주소록, 업무·프로젝트, 캘린더, 전자결재, 근태·휴가, 인사, 관리자 설정을 사용한다. 김하늘은 모래상자 최고관리자와 인사 담당자를 겸한다. 다른 브라우저 프로필에서 이윤서로 접속하면 같은 팀에서 대화와 결재를 주고받을 수 있다. 시범판 접근 정보는 설치 기기의 `apps/server/.local/pilot/`에서만 확인한다.
 

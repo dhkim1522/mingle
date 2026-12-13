@@ -13,7 +13,7 @@ flowchart TB
     P["/platform · 개발자 슈퍼계정"]
     U -->|HTTPS · WSS| G
     A -->|HTTPS| G
-    P -->|전용 2단계 인증 · 비밀번호 재확인| O
+    P -->|전용 로그인 · 회사 접근 시 비밀번호 재확인| O
     subgraph S["NestJS · TypeScript 단일 배포"]
         G["회사 발급 계정 · 단일 소속 · 역할"]
         O["운영자 세션 · 선택한 회사 한 곳"]

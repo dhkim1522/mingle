@@ -86,7 +86,7 @@ export async function securityTest(browser, origin, keys) {
   await client.post('/auth/sessions', { membershipId })
   await remoteEvent(origin, client, membershipId)
   const path = '/auth/security'
-  assert.deepEqual(await client.get(path), { email, mfaEnabled: false, otherSessions: 0 })
+  assert.deepEqual(await client.get(path), { email, otherSessions: 0 })
   await client.post(path, { action: 'password', password }, 422)
   await client.post(path, { action: 'password', password: 'wrong', newPassword: randomUUID() }, 401)
   await client.post(path, { action: 'password', password, newPassword: password }, 422)
@@ -122,7 +122,7 @@ export async function securityTest(browser, origin, keys) {
   }
   const owner = api(origin, 'platform')
   await owner.login('owner', keys.owner)
-  assert.equal((await owner.get('/platform/security')).mfaEnabled, true)
+  assert.deepEqual(Object.keys(await owner.get('/platform/security')).sort(), ['email', 'otherSessions'])
   await owner.post('/platform/security', { action: 'signOutOthers', password: keys.owner }, 204)
   await owner.get('/platform/security')
 }

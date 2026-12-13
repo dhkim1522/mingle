@@ -150,7 +150,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 본인 아이디와 2단계 인증 여부, 다른 로그인 수 */
+        /** 본인 아이디와 다른 로그인 수 */
         get: operations["getMemberSecurity"];
         put?: never;
         /** 현재 비밀번호 확인 후 비밀번호 변경 또는 다른 기기에서 로그아웃 */
@@ -168,7 +168,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 본인 아이디와 2단계 인증 여부, 다른 로그인 수 */
+        /** 본인 아이디와 다른 로그인 수 */
         get: operations["getOperatorSecurity"];
         put?: never;
         /** 현재 비밀번호 확인 후 비밀번호 변경 또는 다른 기기에서 로그아웃 */
@@ -1590,8 +1590,7 @@ export interface components {
     schemas: {
         LoginStep: {
             /** @enum {string} */
-            step: "change" | "enroll" | "verify";
-            secret?: string;
+            step: "change";
         };
         StaffAccount: {
             username: string;
@@ -1617,7 +1616,6 @@ export interface components {
         ReissueInput: {
             /** Format: password */
             password: string;
-            resetMfa: boolean;
         };
         TransferInput: {
             /** Format: password */
@@ -1641,7 +1639,6 @@ export interface components {
         AccountSecurity: {
             /** Format: email */
             email: string;
-            mfaEnabled: boolean;
             otherSessions: number;
         };
         SecurityAction: {
@@ -1659,7 +1656,6 @@ export interface components {
             password: string;
             /** Format: password */
             newPassword?: string;
-            otp?: string;
         };
         CsrfToken: {
             token: string;
@@ -1968,7 +1964,6 @@ export interface components {
             status: "active" | "suspended" | "departed";
             owner: boolean;
             firstLogin: boolean;
-            mfaEnabled: boolean;
         };
         MemberPatch: {
             contact?: components["schemas"]["DirectoryCard"];
@@ -4564,7 +4559,7 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["AccountResult"];
-            /** @description 추가 확인이 필요하다. 세션 권한은 부여되지 않는다. */
+            /** @description 임시 비밀번호를 변경해야 한다. 변경 전에는 세션 권한을 부여하지 않는다. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -6877,7 +6872,7 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["OwnerSessionCreated"];
-            /** @description 추가 확인이 필요하다. 세션 권한은 부여되지 않는다. */
+            /** @description 임시 비밀번호를 변경해야 한다. 변경 전에는 세션 권한을 부여하지 않는다. */
             202: {
                 headers: {
                     [name: string]: unknown;

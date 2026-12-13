@@ -7,13 +7,13 @@ const screens=[
 ['개별 발급','조직 관리자','새 계정 발급','이름|이윤서,아이디|yun,회사 도메인|@sand.mingle.test,부서|제품팀,권한|일반 구성원','계정 발급','희망 아이디와 소속을 검토한다. 조직장 범위는 따로 지정한다. 인사·근태·휴가 역할은 최고관리자가 부여한다. 중복 발생 시 값을 유지한다.'],
 ['일괄 발급','조직 관리자','직원 명단 확인','파일|입사자.xlsx,첫 행|yun · 이윤서 · 제품팀,두 번째 행|sol · 박솔 · 디자인팀,결과|2명 발급 가능','2명 계정 발급','CSV 또는 엑셀. 아이디·이름·부서 열을 확인한다. 오류 행을 수정할 때까지 전체 발급을 보류한다.'],
 ['발급 결과','관리자','임시 비밀번호를 전달하세요','아이디|yun@sand.mingle.test,임시 비밀번호|일회 표시 예시,유효 기간|발급 후 72시간','확인하고 닫기','지금만 복사할 수 있다. 수신자 확인 후 직접 전달한다. 창을 닫으면 재발급이 필요하다.'],
-['첫 로그인','직원','새 비밀번호 설정','회사 아이디|yun@sand.mingle.test,새 비밀번호|•••••••••••••••,비밀번호 확인|•••••••••••••••','비밀번호 설정','발급된 임시 비밀번호로 로그인한 직후 표시한다. 만료 시 회사 담당자에게 재발급을 요청한다. 일반 구성원은 업무 공간에 바로 진입한다.'],
-['2단계 인증','관리자','인증 앱 연결','처음에만 표시하는 설정 키|설계 예시,인증 앱의 6자리 코드|000 000','인증하고 시작','관리자는 인증을 완료해야 진입한다. 재로그인 시에는 코드만 받는다. 등록 오류와 만료를 구분해 안내한다.'],
-['권한 이관','최고관리자','최고관리자 변경','현재 담당자|김하늘,후임|이윤서 · 2단계 인증 완료,본인 비밀번호|••••••••','확인 후 이관','후임은 활성 관리자 중에서 선택한다. 기존 관리자와 후임의 로그인 세션을 종료하고 변경 이력을 남긴다.'],
+['첫 로그인','직원','새 비밀번호 설정','회사 아이디|yun@sand.mingle.test,새 비밀번호|•••••••••••••••,비밀번호 확인|•••••••••••••••','비밀번호 설정','발급된 임시 비밀번호로 로그인한 직후 표시한다. 만료 시 회사 담당자에게 재발급을 요청한다. 비밀번호를 바꾸면 관리자와 기능 담당자도 업무 공간에 바로 진입한다.'],
+['내 계정','모든 사용자','내 계정','아이디|yun@sand.mingle.test,다른 로그인|1건','비밀번호 변경','비밀번호를 변경하거나 다른 기기에서 로그아웃할 때 현재 비밀번호를 확인한다. 비밀번호 변경 시 모든 기기에서 다시 로그인한다. 운영자는 회사 접근을 종료한 뒤 내 계정을 연다.'],
+['권한 이관','최고관리자','최고관리자 변경','현재 담당자|김하늘,후임|이윤서 · 첫 로그인 완료,본인 비밀번호|••••••••','확인 후 이관','첫 로그인을 완료한 다른 활성 조직 관리자를 후임으로 지정한다. 기존 관리자와 후임의 로그인 세션을 종료하고 변경 이력을 남긴다.'],
 ['퇴사 처리','조직 관리자','접근 회수와 업무 인계','대상|박솔 · 디자인팀,인계 대상|같은 팀의 재직자,처리|계정 비활성화 및 세션 종료','퇴사 처리','일시정지와 구분한다. 후임이 맡을 수 없는 업무가 있으면 처리를 보류한다. 기존 문서 작성자는 유지한다.']
 ]
 function draw(){const n=Math.max(0,Math.min(screens.length-1,Math.trunc(Number(location.hash.slice(1)))||0)),[label,actor,title,fields,next,help]=screens[n]
 document.querySelector('nav').innerHTML=screens.map(([name],i)=>'<button aria-current="'+(i===n)+'" onclick="location.hash='+i+'">'+name+'</button>').join('')
-document.querySelector('article').innerHTML='<h2>'+title+'</h2>'+fields.split(',').map(x=>x.split('|')).map(([a,b])=>'<label>'+a+'<input readonly value="'+b+'"></label>').join('')+'<button onclick="location.hash='+(n+1)%screens.length+'">'+next+' →</button>'
+document.querySelector('article').innerHTML='<h2>'+title+'</h2>'+fields.split(',').map(x=>x.split('|')).map(([a,b])=>'<label>'+a+'<input readonly value="'+b+'"></label>').join('')+'<button onclick="location.hash='+(n+1)%screens.length+'">'+next+' →</button>'+(n===6?'<button onclick="location.hash=7">다른 기기 로그아웃 →</button>':'')
 document.querySelector('aside').innerHTML='<b>0'+(n+1)+' / '+actor+'</b><h2>'+label+'</h2><p>'+help+'</p><small>버튼을 누르면 다음 시안으로 이동합니다.</small>'}onhashchange=draw;draw()
 </script></html>

@@ -186,9 +186,6 @@ function MemberEditor({
           </Notice>
         )}
         {reauth && <Notice tone="warning">변경하면 현재 계정의 모든 기기에서 로그아웃됩니다.</Notice>}
-        {(admin || scoped) && !member?.mfaEnabled && (
-          <Notice>다음 로그인 시 인증 앱으로 2단계 인증을 설정해야 해요.</Notice>
-        )}
         {admin && !self && (
           <Notice tone="warning">관리자는 이 회사의 구성원과 역할, 테마를 변경할 수 있어요.</Notice>
         )}

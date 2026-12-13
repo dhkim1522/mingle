@@ -111,7 +111,7 @@ export function AccountSecurity({ client, company, onClose, onChanged }: Props) 
             <strong>{data.email}</strong>
             <span className="mx-inline">
               <ShieldCheck size={16} />
-              {data.mfaEnabled ? '2단계 인증 사용 중' : '비밀번호로 로그인'}
+              비밀번호로 로그인
             </span>
           </div>
           {message && <Notice tone="success">{message}</Notice>}

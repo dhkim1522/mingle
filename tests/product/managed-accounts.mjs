@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
 import { openLive } from './capacity.mjs'
-import { fixture, otp } from './managed-login.mjs'
+import { address, fixture } from './managed-login.mjs'
 
 const member = { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] }
 const make = (username, roles = member) => ({
@@ -102,7 +102,7 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   assert.ok(issued.temporaryPassword !== second.temporaryPassword)
   assert.ok(Math.abs(Date.parse(issued.expiresAt) - Date.now() - 72 * 3600000) < 60000)
   const initial = await admin.get(path(issued.id))
-  assert.ok(initial.firstLogin && !initial.owner && !initial.mfaEnabled)
+  assert.ok(initial.firstLogin && !initial.owner && !('mfaEnabled' in initial))
   assert.equal(initial.temporaryPassword, undefined)
   assert.ok((await admin.get('/admin/overview')).pendingAccounts >= 2)
   const newcomer = api(origin)
@@ -124,7 +124,7 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   const current = await admin.get(path(issued.id))
   assert.ok(!current.firstLogin)
   const temporary = path(issued.id) + '/temporary-password'
-  const reissue = { resetMfa: false, password: keys.min }
+  const reissue = { password: keys.min }
   await admin.post(temporary, reissue, 428)
   await admin.post(temporary, { ...reissue, password: randomUUID() }, 401, match(current))
   const replaced = await admin.post(temporary, reissue, 201, match(current))
@@ -210,44 +210,71 @@ async function delegatedAccess(origin, admin, keys, ownerId) {
   const [issued] = (await admin.post(accounts, batch(grant))).accounts
   const account = api(origin)
   const credentials = { email: issued.email, password: issued.temporaryPassword, newPassword: randomUUID() }
-  const setup = await account.post(signIn, credentials, 202)
-  assert.equal(setup.step, 'enroll')
+  const prompt = await account.post(signIn, { email: issued.email, password: issued.temporaryPassword }, 202)
+  assert.deepEqual(prompt, { step: 'change' })
   await account.get('/auth/memberships', 401)
-  const value = otp(setup.secret)
-  const other = api(origin)
-  await other.post(signIn, { ...credentials, otp: value }, 401)
-  const invalid = String((Number(value) + 1) % 1000000).padStart(6, '0')
-  assert.equal(await account.post(signIn, { ...credentials, otp: invalid }, 401), 'INVALID_OTP')
-  await account.post(signIn, { ...credentials, otp: value }, 200)
+  await account.post(signIn, credentials, 200)
   const session = await account.post('/auth/sessions', { membershipId: issued.id })
   assert.deepEqual(session.hrPermissions, ['attendance'])
   const attempt = { email: issued.email, password: credentials.newPassword }
-  const challenge = await other.post(signIn, attempt, 202)
-  assert.equal(challenge.step, 'verify')
-  assert.ok(!challenge.secret)
-  await other.post(signIn, { ...attempt, otp: value }, 401)
+  const other = api(origin)
+  await other.post(signIn, { ...attempt, otp: '000000' }, 422)
   await other.get('/auth/memberships', 401)
+  await other.post(signIn, attempt, 200)
   await account.get('/hr/shift-corrections')
   await account.get('/hr/records', 403)
   await account.get('/hr/records/' + ownerId + '/leave-balances', 403)
   await account.get('/admin/members', 403)
   const view = await admin.get(path(issued.id))
-  assert.ok(view.mfaEnabled)
-  const {
-    rows: [stored],
-  } = await fixture(origin, (db) =>
-    db.query('SELECT totp_secret FROM accounts WHERE email=$1', [issued.email]),
-  )
-  assert.ok(stored.totp_secret && stored.totp_secret !== setup.secret)
-  await admin.post(
-    path(issued.id) + '/temporary-password',
-    { password: keys.min, resetMfa: true },
-    201,
-    match(view),
-  )
+  assert.ok(!('mfaEnabled' in view))
+  const reset = path(issued.id) + '/temporary-password'
+  await admin.post(reset, { password: keys.min, resetMfa: true }, 422, match(view))
+  await admin.post(reset, { password: keys.min }, 201, match(view))
   await account.get('/me', 401)
-  const revoked = await admin.get(path(issued.id))
-  assert.ok(!revoked.mfaEnabled && revoked.firstLogin)
+  await other.get('/auth/memberships', 401)
+  assert.ok((await admin.get(path(issued.id))).firstLogin)
+}
+
+// A previous release stored opaque values for these accounts. Even an unreadable
+// legacy value must not trigger a challenge, change on login or reach the client.
+export async function legacyLogin(origin, keys) {
+  await fixture(origin, async (db) => {
+    const marker = randomUUID()
+    const { rowCount } = await db.query(
+      "UPDATE accounts SET totp_secret=$1,totp_last=42 WHERE email IN ('owner@mingle.test','min@sand.mingle.test','yun@sand.mingle.test')",
+      [marker],
+    )
+    assert.equal(rowCount, 3)
+    for (const alias of ['owner', 'min', 'yun']) {
+      const platform = alias === 'owner'
+      const session = api(origin, platform ? 'platform' : 'app')
+      const action = platform ? '/platform/sessions' : '/auth/login'
+      const email = address(alias)
+      await session.post(action, { email, password: randomUUID() }, 401)
+      await session.post(action, { email, password: keys[alias], otp: '000000' }, 422)
+      await session.get(platform ? '/platform/tenants' : '/auth/memberships', 401)
+      const auth = await session.post(action, { email, password: keys[alias] }, platform ? 201 : 200)
+      assert.deepEqual(Object.keys(auth).sort(), platform ? ['expiresAt', 'ownerId'] : ['accountId', 'email'])
+      if (!platform) {
+        const {
+          items: [membership],
+        } = await session.get('/auth/memberships')
+        await session.post('/auth/sessions', { membershipId: membership.membershipId })
+      }
+      const info = await session.get(platform ? '/platform/security' : '/auth/security')
+      assert.deepEqual(info, { email, otherSessions: 0 })
+      await session.request(
+        'DELETE',
+        platform ? '/platform/sessions/current' : '/auth/sessions/current',
+        undefined,
+        204,
+      )
+    }
+    assert.equal(
+      (await db.query('SELECT id FROM accounts WHERE totp_secret=$1 AND totp_last=42', [marker])).rowCount,
+      3,
+    )
+  })
 }
 
 async function ownership(origin, keys) {
@@ -258,23 +285,12 @@ async function ownership(origin, keys) {
   const target = path(issued.id)
   const transfer = target + '/transfer'
   const before = await first.get(target)
-  await first.post(transfer, { password: keys.jin }, [409, 422], match(before))
+  assert.equal(await first.post(transfer, { password: keys.jin }, 409, match(before)), 'SUCCESSOR_NOT_READY')
   const after = api(origin)
   const password = randomUUID()
-  const challenge = await after.post(
-    signIn,
-    { email: issued.email, password: issued.temporaryPassword, newPassword: password },
-    202,
-  )
-  assert.equal(challenge.step, 'enroll')
   await after.post(
     signIn,
-    {
-      email: issued.email,
-      password: issued.temporaryPassword,
-      newPassword: password,
-      otp: otp(challenge.secret),
-    },
+    { email: issued.email, password: issued.temporaryPassword, newPassword: password },
     200,
   )
   assert.ok(!(await after.post('/auth/sessions', { membershipId: issued.id })).owner)
@@ -284,21 +300,14 @@ async function ownership(origin, keys) {
   await after.post('/admin/domain', { domain: 'example.org' }, 403)
   const owner = await after.get(path(membershipId))
   await after.patch(path(membershipId), { status: 'suspended' }, owner.etag, [403, 409])
-  await after.post(
-    path(membershipId) + '/temporary-password',
-    { password, resetMfa: true },
-    403,
-    match(owner),
-  )
+  await after.post(path(membershipId) + '/temporary-password', { password }, 403, match(owner))
   const eligible = await first.get(target)
+  await first.post(transfer, { password: randomUUID() }, 401, match(eligible))
   await first.post(transfer, { password: keys.jin }, 204, match(eligible))
   await first.get('/me', 401)
   await after.get('/me', 401)
   const successor = api(origin)
-  const verify = await successor.post(signIn, { email: issued.email, password }, 202)
-  assert.equal(verify.step, 'verify')
-  await fixture(origin, (db) => db.query('UPDATE accounts SET totp_last=NULL WHERE email=$1', [issued.email]))
-  await successor.post(signIn, { email: issued.email, password, otp: otp(challenge.secret) }, 200)
+  await successor.post(signIn, { email: issued.email, password }, 200)
   assert.ok((await successor.post('/auth/sessions', { membershipId: issued.id })).owner)
   const owners = (await successor.get('/admin/members')).items.filter((m) => m.owner)
   assert.deepEqual(

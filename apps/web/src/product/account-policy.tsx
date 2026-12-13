@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Checkbox, Input, Notice, Select } from '@mingle/ui'
+import { Badge, Button, Input, Notice, Select } from '@mingle/ui'
 import { useState } from 'react'
 import { Globe2, KeyRound, ShieldCheck, PauseCircle, UserMinus } from 'lucide-react'
 import { alertFor, read, submitted, useAction } from './controls'
@@ -168,7 +168,6 @@ export function AccountChange({
         </Badge>
       </div>
       <span>{member.email}</span>
-      <small className="mx-muted">{member.mfaEnabled ? '인증 앱 연결 완료' : '인증 앱 미연결'}</small>
     </div>
   )
   if (!action)
@@ -183,18 +182,12 @@ export function AccountChange({
             </Button>
             {transfer && (
               <>
-                <Button
-                  variant="secondary"
-                  onClick={() => choose('transfer')}
-                  disabled={!member.mfaEnabled || member.firstLogin}
-                >
+                <Button variant="secondary" onClick={() => choose('transfer')} disabled={member.firstLogin}>
                   <ShieldCheck size={17} />
                   {labels.transfer}
                 </Button>
-                {(!member.mfaEnabled || member.firstLogin) && (
-                  <small className="mx-muted">
-                    후임 관리자가 첫 로그인과 2단계 인증을 완료해야 이관할 수 있어요.
-                  </small>
+                {member.firstLogin && (
+                  <small className="mx-muted">후임 관리자가 첫 로그인을 마쳐야 이관할 수 있어요.</small>
                 )}
               </>
             )}
@@ -220,7 +213,7 @@ export function AccountChange({
           client.request(path + '/temporary-password', {
             method: 'POST',
             etag,
-            body: { password, resetMfa: data.has('resetMfa') },
+            body: { password },
           }),
         '임시 비밀번호를 재발급했어요.',
       )
@@ -275,12 +268,9 @@ export function AccountChange({
         </Notice>
       )}
       {action === 'reissue' && (
-        <>
-          <Notice tone="warning">
-            이전 비밀번호가 무효화되고 모든 기기에서 로그아웃돼요. 본인을 확인한 후에만 재발급하세요.
-          </Notice>
-          {owner && member.mfaEnabled && <Checkbox name="resetMfa" label="기존 인증 앱 연결도 해제" />}
-        </>
+        <Notice tone="warning">
+          이전 비밀번호가 무효화되고 모든 기기에서 로그아웃돼요. 본인을 확인한 후에만 재발급하세요.
+        </Notice>
       )}
       {(action === 'transfer' || action === 'reissue') && (
         <label htmlFor="mx-password">

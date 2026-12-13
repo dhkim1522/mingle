@@ -501,8 +501,8 @@ function Console({
             )}
             {panel === 'reissue' && access && (
               <Notice tone="warning">
-                {access.tenant.name} 최고관리자의 기존 비밀번호와 인증 앱 연결을 초기화하고 열려 있는 세션을
-                종료해요. 본인임을 확인한 뒤 진행하세요.
+                {access.tenant.name} 최고관리자의 비밀번호를 초기화하고 모든 기기에서 로그아웃해요. 본인임을
+                확인한 뒤 진행하세요.
               </Notice>
             )}
             {panel !== 'logout' && (

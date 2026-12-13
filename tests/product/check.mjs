@@ -14,7 +14,7 @@ import { operations } from './operations.mjs'
 import { staffTest } from './staff.mjs'
 import { businessTest } from './business.mjs'
 import { access, isolation } from './access.mjs'
-import { managedAccounts, schema } from './managed-accounts.mjs'
+import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { onboarding } from './onboarding.mjs'
 import { account } from './account.mjs'
 import { workspace } from './workspace.mjs'
@@ -44,13 +44,15 @@ try {
   console.log('PASS · tenant isolation, login domain, owner and membership constraints')
   await start()
   const keys = JSON.parse(readFileSync('apps/server/.local/test/accounts.json', 'utf8'))
+  await legacyLogin(origin, keys)
+  console.log('PASS · password-only sign-in for previously enrolled platform, admin and member accounts')
   await access(origin, keys)
   console.log('PASS · sessions, company provisioning and recovery, tenant isolation and audit')
   await realtime(origin, keys)
   console.log('PASS · live subscription and invalidation')
   browser = await chromium.launch()
   await account(browser, origin, keys)
-  console.log('PASS · two-factor sign-in, multi-tab logout, manager and operator')
+  console.log('PASS · password sign-in, multi-tab logout, manager and operator')
   await onboarding(browser, origin, keys)
   console.log(
     'PASS · single issuance, XLSX preview, CSV validation and issuance, mandatory mobile password change and re-login',
@@ -71,7 +73,7 @@ try {
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await managedAccounts(origin, keys)
   console.log(
-    'PASS · closed signup, batch rollback, TOTP, functional role scoping, departure and ownership transfer',
+    'PASS · closed signup, batch rollback, functional role scoping, departure and ownership transfer',
   )
   await restore()
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
