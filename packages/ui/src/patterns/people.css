@@ -1,0 +1,325 @@
+.mg-org-tree,
+.mg-org-tree ul,
+.mg-approval-line {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.mg-org-tree ul {
+  margin-inline-start: 18px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--line);
+}
+.mg-org-row {
+  margin-block: 3px;
+  border-radius: 10px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+}
+.mg-org-row:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.mg-org-row[data-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.mg-org-expand {
+  width: 34px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.mg-org-expand[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.mg-org-select {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 600;
+  padding: 10px 12px 10px 6px;
+  min-height: 44px;
+}
+.mg-org-select svg,
+.mg-org-select small {
+  flex: none;
+}
+.mg-org-select span {
+  overflow-wrap: anywhere;
+}
+.mg-org-select small {
+  margin-inline-start: auto;
+  font-size: 12px;
+}
+.mg-org-empty {
+  padding: 18px;
+  color: var(--muted);
+}
+.mg-approval-line {
+  container-type: inline-size;
+}
+.mg-approval-line li {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 12px;
+  padding: 12px 0;
+}
+.mg-approval-line li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(50% + 20px);
+  left: 17px;
+  height: calc(100% - 40px);
+  border-left: 1px solid var(--line);
+}
+.mg-approval-person {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+  gap: 3px 10px;
+  overflow-wrap: anywhere;
+}
+.mg-approval-person span,
+.mg-approval-time {
+  font-size: 13px;
+  color: var(--muted);
+}
+.mg-approval-time {
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 400px) {
+  .mg-approval-line li {
+    gap: 8px;
+  }
+  .mg-approval-person {
+    flex-direction: column;
+  }
+  .mg-approval-time {
+    font-size: 12px;
+  }
+}
+
+.mg-attendance {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  min-height: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.mg-attendance-label,
+.mg-attendance dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mg-attendance-label h2 {
+  font-size: 21px;
+}
+.mg-attendance-clock {
+  display: grid;
+  text-align: center;
+  gap: 14px;
+  margin: 20px 0;
+  color: var(--accent-ink);
+  border-radius: 22px;
+  background: var(--accent-soft);
+  padding: 36px 12px;
+}
+.mg-attendance[data-status="checking"] .mg-attendance-clock {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+}
+.mg-attendance-clock span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.mg-attendance-clock strong {
+  font-size: 48px;
+  line-height: 1.2;
+  letter-spacing: -1.5px;
+  color: var(--ink);
+}
+.mg-attendance-clock b {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  align-items: center;
+  font-size: 16px;
+}
+.mg-attendance p,
+.mg-attendance dt {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.mg-attendance dl {
+  margin: 10px 0 0;
+}
+.mg-attendance dl div {
+  padding: 12px 0;
+}
+.mg-attendance dd {
+  font-weight: 700;
+  font-size: 15px;
+  margin: 0;
+  text-align: end;
+}
+.mg-attendance-actions {
+  display: grid;
+  gap: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.mg-attendance-actions > button {
+  min-height: 44px;
+}
+.mg-attendance-actions > button:first-child {
+  min-height: 54px;
+}
+
+.mg-management {
+  background: var(--surface);
+  color: var(--ink);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(222px, 20vw, 278px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.mg-management > aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--canvas);
+  padding: 24px 18px;
+}
+.mg-management-brand,
+.mg-management-scope,
+.mg-management nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--radius);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.mg-management-brand {
+  font-size: 19px;
+  padding: 4px 10px;
+  letter-spacing: -0.4px;
+}
+.mg-management-toggle {
+  margin-inline-start: auto;
+  width: 40px;
+  height: 40px;
+  display: none;
+}
+.mg-management nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+.mg-management nav button,
+.mg-management-scope {
+  min-height: 44px;
+  padding: 10px 14px;
+  font-weight: 500;
+  font-size: 15px;
+}
+.mg-management nav button {
+  color: var(--muted);
+}
+.mg-management nav button svg {
+  flex: none;
+}
+.mg-management nav button:hover,
+.mg-management nav button.mg-management-exit {
+  color: var(--ink);
+  background: var(--surface);
+}
+.mg-management nav button[aria-current] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.mg-management-scope {
+  background: var(--rail);
+  margin-bottom: 16px;
+  font-weight: 700;
+  min-height: 50px;
+}
+.mg-management-exit {
+  margin-block-start: auto;
+}
+.mg-management[data-variant="platform"] > aside {
+  background: #31295a;
+  color: white;
+}
+.mg-management[data-variant="platform"] nav button {
+  color: white;
+}
+.mg-management[data-variant="platform"] nav button:hover {
+  background: #443a70;
+}
+.mg-management[data-variant="platform"] .mg-management-scope,
+.mg-management[data-variant="platform"] .mg-management-exit {
+  color: #31295a;
+  background: #eeebff;
+}
+.mg-management[data-variant="platform"] .mg-management-exit:hover {
+  background: white;
+}
+.mg-management[data-variant="platform"] nav button[aria-current] {
+  color: #5540bd;
+  background: white;
+}
+.mg-management[data-variant="platform"] aside button:focus-visible {
+  outline-color: #edebff;
+}
+.mg-management-body {
+  min-width: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 800px) {
+  .mg-management {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .mg-management > aside {
+    padding: 8px 14px;
+    gap: 8px;
+    max-height: 75dvh;
+  }
+  .mg-management-brand {
+    padding: 0 4px;
+    font-size: 17px;
+  }
+  .mg-management-brand img {
+    width: 30px;
+    height: 30px;
+  }
+  .mg-management-toggle {
+    display: grid;
+    place-items: center;
+  }
+  .mg-management nav[data-open="false"] {
+    display: none;
+  }
+  .mg-management-scope {
+    margin-bottom: 2px;
+  }
+}

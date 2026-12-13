@@ -1,0 +1,255 @@
+.mg-bubble {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  color: var(--ink);
+}
+.mg-bubble-main {
+  min-width: 0;
+  max-width: min(76%, 720px);
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.mg-bubble-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+.mg-bubble-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 22px;
+}
+.mg-bubble-author time {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mg-bubble-body {
+  max-width: 100%;
+  padding: 13px 18px;
+  border-radius: 16px;
+  background: var(--soft);
+  font-size: 16px;
+  line-height: 1.56;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.mg-bubble[data-mine] {
+  justify-content: flex-end;
+}
+.mg-bubble[data-mine] .mg-bubble-main {
+  justify-items: end;
+  max-width: min(88%, 720px);
+}
+.mg-bubble[data-mine] .mg-bubble-line {
+  flex-direction: row;
+  align-items: center;
+}
+.mg-bubble[data-mine] .mg-bubble-body {
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+}
+.mg-mention {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  padding: 0 3px;
+  border-radius: 5px;
+}
+.mg-composer {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 13px 16px;
+  position: relative;
+  color: var(--ink);
+}
+.mg-composer:focus-within {
+  border-color: var(--accent);
+}
+.mg-composer textarea {
+  display: block;
+  background: none;
+  color: inherit;
+  width: 100%;
+  resize: none;
+  outline: none;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  line-height: 24px;
+  margin-bottom: 4px;
+}
+.mg-composer textarea::placeholder {
+  color: var(--muted);
+}
+.mg-composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -6px;
+}
+.mg-composer-emoji {
+  position: absolute;
+  left: 8px;
+  bottom: 60px;
+  padding: 5px;
+  box-shadow: var(--shadow);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+}
+.mg-composer-emoji button {
+  font-size: 18px;
+  padding: 5px;
+}
+.mg-composer-emoji button:hover {
+  background: var(--soft);
+  border-radius: 8px;
+}
+.mg-composer-send {
+  border-radius: 10px;
+  background: var(--accent);
+  color: white;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+}
+.mg-composer-send:disabled {
+  background: var(--accent-soft);
+  color: var(--muted);
+  cursor: default;
+}
+.mg-task-card {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 159px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  gap: 10px;
+}
+.mg-task-card[data-selected],
+.mg-task-card:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--surface));
+}
+.mg-task-card[draggable="true"] {
+  cursor: grab;
+}
+.mg-task-card[draggable="true"]:hover {
+  box-shadow: 0 3px 12px #2521450a;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+.mg-task-head,
+.mg-task-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mg-task-project,
+.mg-schedule-item {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 7px;
+  line-height: 20px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mg-task-project[data-tone="peach"],
+.mg-schedule-item[data-kind="absence"] {
+  background: color-mix(in srgb, var(--warning) 13%, var(--surface));
+  color: var(--warning);
+}
+.mg-task-project[data-tone="blue"],
+.mg-schedule-item[data-kind="event"] {
+  background: color-mix(in srgb, #488aff 15%, var(--surface));
+  color: light-dark(#225fc1, #9ac2ff);
+}
+.mg-task-project[data-tone="mint"],
+.mg-schedule-item[data-kind="done"] {
+  background: color-mix(in srgb, var(--success) 13%, var(--surface));
+  color: var(--success);
+}
+.mg-task-project[data-tone="rose"] {
+  background: color-mix(in srgb, var(--danger) 13%, var(--surface));
+  color: var(--danger);
+}
+.mg-task-title {
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+button.mg-task-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+.mg-task-status {
+  position: relative;
+  z-index: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.mg-task-status:focus-within,
+.mg-task-status:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.mg-task-status select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.mg-task-meta {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 30px;
+}
+.mg-task-meta > span {
+  margin-left: auto;
+}
+.mg-schedule-item {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 3px 6px;
+  line-height: 19px;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+button.mg-schedule-item:hover {
+  text-decoration: underline;
+}

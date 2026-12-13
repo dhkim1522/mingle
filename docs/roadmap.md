@@ -1,6 +1,6 @@
 # 밍글 실행 계획
 
-**현재는 기획·설계 검토 단계다.** 구현은 승인 후 시작한다. 첫 고객사 약 40명에게 한국어 웹을 우선 제공한다. [첫 출시 8개 기능](product/prd.md)과 후속 7개, 제외 2개 구분을 유지한다.
+**현재는 [공용 UI와 대표 화면 검토](design/design-system.md) 단계다.** 제품 기능 개발은 화면 승인 후 시작한다. 첫 고객사 약 40명에게 한국어 웹을 우선 제공한다. [첫 출시 8개 기능](product/prd.md)과 후속 7개, 제외 2개 구분을 유지한다.
 
 [통합 검토와 확정 사항](review.md) · [업무 정책](product/policies.md) · [개발 표준안](architecture/engineering.md) · [작업 분할표](backlog.md) · [화면과 API 대조표](design/contract-map.md)
 

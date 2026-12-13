@@ -14,3 +14,11 @@ coverage/
 
 # Generated for local infrastructure only
 /infra/.local/
+
+# Local UI checks
+/test-results/
+/playwright-report/
+*.tsbuildinfo
+.storybook-cache/
+
+/apps/web/public/

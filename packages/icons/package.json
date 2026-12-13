@@ -1,0 +1,11 @@
+{
+  "name": "@mingle/icons",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "lucide-react": "1.91.0",
+    "react": "19.3.1"
+  }
+}

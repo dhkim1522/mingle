@@ -2,7 +2,15 @@
 
 **대화에서 정한 일을 팀 보드와 캘린더로 연결하는 한국어 웹 그룹웨어.** 첫 도입은 한 고객사 약 40명이다. 첫 버전부터 고객사별 데이터와 권한을 분리하고, 실제 운영은 한 고객사에서 시작한다.
 
-> **설계 완료 · 시험 인프라 연결 확인**　가상 자료 전용 환경에서 점검 서버를 배포했다. 그룹웨어 기능 개발과 운영 배포, 실제 사용자 등록은 아직 시작하지 않았다.
+> **Phase 1 · 디자인 시스템 검토**　가상 데이터로 공용 UI를 구현하고, 대표 화면 11개를 조작할 수 있게 연결했다. 업무 서버 연동과 실제 사용자 등록은 검토 후 진행한다.
+
+## Phase 1 · 디자인 시스템
+
+[검토 순서와 실행법](docs/design/design-system.md) · [구성 요소 31개](apps/storybook/stories) · [114개 화면 대조표](packages/ui/src/coverage.ts) · [브라우저 검사](tests/design/studio.spec.ts)
+
+로컬 서버에서 [대화 → 업무](http://127.0.0.1:49832/#preview/1), [디자인 토큰](http://127.0.0.1:49832/#tokens), [에셋](http://127.0.0.1:49832/#assets), [Storybook](http://127.0.0.1:49832/storybook/)을 확인한다. 아래는 구현한 대화 화면의 캡처다.
+
+![밍글 대화 UI](docs/design/phase-one/1.png)
 
 ## Phase 0 · 배포 인프라
 
@@ -32,7 +40,7 @@
 
 [제품 요구사항](docs/design/review.html#prd)　[디자인 시스템](docs/design/review.html#design)　[메신저 시안](docs/design/review.html#1)　[화면 모음](docs/design/review.html#gallery)
 
-[검토용 프로토타입](docs/design/review.html)을 내려받아 브라우저에서 열면 114개 상태 화면을 비교할 수 있다. 외부 연결이 필요 없다. 화면 시안에서 **클릭 영역**을 켜거나 키보드 좌우 방향키를 사용한다. 제품 기획, 디자인 원칙, 확대 가능한 설계도와 실행 계획을 한 파일에서 확인한다. 현재 테마와 화면은 검토용이며 제품용 디자인 토큰과 공용 React 컴포넌트는 후속 개발 범위다.
+[검토용 프로토타입](docs/design/review.html)을 내려받아 브라우저에서 열면 114개 상태 화면을 비교할 수 있다. 외부 연결이 필요 없다. 화면 시안에서 **클릭 영역**을 켜거나 키보드 좌우 방향키를 사용한다. 제품 기획, 디자인 원칙, 확대 가능한 설계도와 실행 계획을 한 파일에서 확인한다. 기존 검토본을 보존하고 공용 UI와 조작 가능한 화면은 위 디자인 시스템에서 별도로 관리한다.
 
 [고객사 관리](docs/design/review.html#49)는 조직, 정책, 인사와 계약을 다룬다. [플랫폼 운영](docs/design/review.html#55)은 개발자 전용이다. 고객사를 한 곳 선택하고 비밀번호를 다시 확인해 전체 데이터에 접근하는 흐름을 시연한다.
 
@@ -52,9 +60,9 @@
 - **디자인**　[브랜드와 테마](docs/design/ui-ux.md) · [화면 명세](docs/design/screen-spec.md)
 - **진행**　[단계와 병렬 작업](docs/roadmap.md) · [모델·역할 배정안](AGENTS.md) · [출시 인수 계획](tests/acceptance/README.md)
 
-## 구현 승인 후 사용할 구조
+## 제품 구조
 
-[apps/web](apps/web/README.md)은 첫 출시 웹, [apps/desktop](apps/desktop/README.md)은 후속 설치형 앱, [apps/server](apps/server/README.md)는 서버와 백그라운드 처리, [packages/contracts](packages/contracts/README.md)는 공용 계약을 맡는다. 현재 각 경로에는 책임과 검증 방법을 적은 문서만 있다. 웹 다음에 Windows, 이후 macOS를 준비한다.
+[apps/web](apps/web/README.md)은 첫 출시 웹, [apps/desktop](apps/desktop/README.md)은 후속 설치형 앱, [apps/server](apps/server/README.md)는 서버와 백그라운드 처리, [packages/contracts](packages/contracts/README.md)는 공용 계약을 맡는다. 웹은 UI 검토본까지 구현했고 나머지 경로에는 책임과 검증 방법을 기록했다. 웹 다음에 Windows, 이후 macOS를 준비한다.
 
 ## 검토 범위와 도입 준비
 

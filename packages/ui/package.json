@@ -1,0 +1,22 @@
+{
+  "name": "@mingle/ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/ui.css",
+    "./patterns/*": "./src/patterns/*.tsx",
+    "./coverage": "./src/coverage.ts"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "lucide-react": "1.91.0",
+    "radix-ui": "1.8.4",
+    "@mingle/assets": "workspace:*",
+    "@mingle/themes": "workspace:*",
+    "@mingle/icons": "workspace:*",
+    "@mingle/design-tokens": "workspace:*"
+  }
+}

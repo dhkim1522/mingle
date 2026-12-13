@@ -1,6 +1,6 @@
 # 밍글 웹 디자인 원칙
 
-[전체 화면](review.html#gallery) · [업무 공간](review.html#1) · [고객사 관리](review.html#49) · [플랫폼 운영](review.html#55) · [화면 명세](screen-spec.md)
+[실제 디자인 시스템과 시안 비교](design-system.md) · [전체 화면](review.html#gallery) · [업무 공간](review.html#1) · [고객사 관리](review.html#49) · [플랫폼 운영](review.html#55) · [화면 명세](screen-spec.md)
 
 ## 대화와 업무의 관계
 
