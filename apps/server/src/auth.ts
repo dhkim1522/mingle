@@ -1,11 +1,9 @@
 import { reserve } from './throttle'
 import { origin } from './config'
-import { randomBytes } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
 import { type Access, type Login, audit, bind, empty, fail, ok, one, page, same, seal, tenant } from './core'
 import { matches, hashPassword, secret, weak } from './password'
-import { checkCode, enrollmentKey, protect, recover } from './totp'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
 // Reauthentication is only for an already authenticated principal. Never use
@@ -29,8 +27,6 @@ type CredentialRow = Schema['Account'] & {
   password_hash: string
   company_id: string | null
   temporary_until: Date | null
-  totp_secret: string | null
-  totp_last: string | null
 }
 
 async function credentials(ctx: Access, input: Schema['Credentials']) {
@@ -52,44 +48,39 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
   const {
     rows: [row],
   } = await ctx.db.query<CredentialRow>(
-    `SELECT id AS "accountId", email,password_hash,company_id,temporary_until,totp_secret,totp_last
+    `SELECT id AS "accountId", email,password_hash,company_id,temporary_until
      FROM accounts WHERE surface=$1 AND email=$2 AND NOT archived FOR UPDATE`,
     [ctx.surface, email],
   )
   if (!(await matches(input.password, row?.password_hash))) fail(401, 'INVALID_CREDENTIALS')
   await clear()
   let version: number | undefined
-  let requiresOtp = ctx.surface === 'platform' || !!row.totp_secret
   if (ctx.surface === 'app') {
     if (!row.company_id || row.company_id !== ctx.tenant) fail(401, 'INVALID_CREDENTIALS')
     const {
       rows: [membership],
-    } = await ctx.db.query<{ roles: Schema['Roles']; version: number; owner: boolean }>(
-      `SELECT m.version,m.roles,m.is_owner AS owner FROM members m JOIN tenants t ON t.id=m.tenant_id
+    } = await ctx.db.query<{ version: number }>(
+      `SELECT m.version FROM members m JOIN tenants t ON t.id=m.tenant_id
        WHERE m.tenant_id=$1 AND m.account_id=$2 AND t.state='active' AND m.status='active'`,
       [ctx.tenant, row.accountId],
     )
     if (!membership) fail(401, 'INVALID_CREDENTIALS')
     version = membership.version
-    const { admin, hrAll, hrTeamIds } = membership.roles
-    requiresOtp ||= membership.owner || admin || hrAll || hrTeamIds.length > 0
   }
   if (row.temporary_until && row.temporary_until.getTime() <= Date.now()) fail(403, 'TEMP_EXPIRED')
-  return { row, version, requiresOtp }
-}
-
-async function challenge(ctx: Access, body: Schema['LoginStep']) {
-  if (ctx.auth.account_id) await rotate(ctx)
-  return ok(body, 202)
+  return { row, version }
 }
 
 async function login(ctx: Access, input: Schema['Credentials']) {
-  const { row, version, requiresOtp } = await credentials(ctx, input)
+  const { row, version } = await credentials(ctx, input)
   const { db } = ctx
   const { accountId, email } = row
-  const { newPassword, otp } = input
+  const { newPassword } = input
   if (row.temporary_until) {
-    if (!newPassword) return challenge(ctx, { step: 'change' })
+    if (!newPassword) {
+      if (ctx.auth.account_id) await rotate(ctx)
+      return ok({ step: 'change' } satisfies Schema['LoginStep'], 202)
+    }
     if (
       [...newPassword].length < 15 ||
       [...newPassword].length > 128 ||
@@ -99,41 +90,7 @@ async function login(ctx: Access, input: Schema['Credentials']) {
       fail(422, 'PASSWORD_REJECTED')
   } else if (newPassword !== undefined) fail(422, 'PASSWORD_REJECTED')
 
-  if (requiresOtp) {
-    const otpKey = seal('otp-attempt', ctx.surface, accountId)
-    const finalBinding = seal('account-factor', ctx.surface, accountId)
-    if (ctx.auth.account_id) await rotate(ctx)
-    // A password reset, account change, role change or browser change invalidates the enrollment.
-    const enrollment = seal('pending-factor', ctx.sid, ctx.surface, accountId, row.password_hash, version)
-    if (!otp) {
-      if (row.totp_secret) return challenge(ctx, { step: 'verify' })
-      const key = randomBytes(20)
-      await db.query('UPDATE sessions SET totp_pending=$2,totp_for=$3 WHERE digest=$1', [
-        ctx.sid,
-        protect(key, enrollment),
-        enrollment,
-      ])
-      return challenge(ctx, { step: 'enroll', secret: enrollmentKey(key) })
-    }
-    const clearOtp = await reserve(otpKey, 5)
-    const session = ctx.auth as Login & { totp_pending: string | null; totp_for: string | null }
-    const key = row.totp_secret
-      ? recover(row.totp_secret, finalBinding)
-      : session.totp_pending && session.totp_for === enrollment
-        ? recover(session.totp_pending, enrollment)
-        : fail(401, 'INVALID_OTP')
-    const accepted = checkCode(key, otp, Number(row.totp_last ?? -1))
-    if (accepted === undefined) fail(401, 'INVALID_OTP')
-    await db.query('UPDATE accounts SET totp_last=$2,totp_secret=coalesce(totp_secret,$3) WHERE id=$1', [
-      accountId,
-      accepted,
-      row.totp_secret ?? protect(key, finalBinding),
-    ])
-    await clearOtp()
-  }
-
-  // No password or enrollment change is committed until every required factor
-  // succeeds. Neither challenge tokens nor the temporary password grant a session.
+  // A temporary password cannot grant a session until it has been replaced.
   if (row.temporary_until && newPassword) {
     const changed = await db.query(
       'UPDATE accounts SET password_hash=$2,temporary_until=NULL WHERE id=$1 AND temporary_until>clock_timestamp()',
@@ -302,7 +259,7 @@ export async function security(ctx: Access) {
   if (!auth.account_id) fail(401, 'UNAUTHENTICATED')
   const info = await one<Schema['AccountSecurity']>(
     db,
-    `SELECT email, totp_secret IS NOT NULL AS "mfaEnabled",
+    `SELECT email,
       (SELECT count(*)::int FROM sessions WHERE account_id=$1 AND surface=$2 AND digest<>$3
        AND managed AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()) AS "otherSessions"
       FROM accounts WHERE id=$1 AND surface=$2 AND NOT archived AND temporary_until IS NULL`,

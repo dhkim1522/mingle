@@ -14,14 +14,14 @@
 | --- | --- | --- | --- |
 | 01 저장소 구성과 품질 검사 | 승인 | 공통 | 기술 표준의 버전으로 설치·타입·계약 검사와 웹·서버 빌드를 반복 실행한다. |
 | 02 회사별 저장과 권한 경계 | 01 | [32](design/review.html#32) · [71](design/review.html#71) | 회사 둘에 같은 자원 ID를 두고 읽기·쓰기·백그라운드 처리 시 교차 접근을 거부한다. |
-| 03 회사 계정 인증 | 01 | [첫 로그인](design/managed-accounts.html#5) · [인증 앱](design/managed-accounts.html#6) | 임시 비밀번호를 기한 내 변경하고 관리자·기능 담당자는 추가 인증을 거친다. 인증 단계가 남으면 업무 자료를 볼 수 없다. |
+| 03 회사 계정 인증 | 01 | [첫 로그인](design/managed-accounts.html#5) · [내 계정](design/managed-accounts.html#6) | 모든 역할이 아이디와 비밀번호로 로그인한다. 임시 비밀번호를 변경하기 전까지 업무 자료를 볼 수 없다. ‘내 계정’에서 비밀번호를 변경하면 모든 기기에서 로그아웃한다. |
 | 04 회사 세션과 접근 회수 | 02,03 | [대화](design/review.html#1) · [접근 종료](design/review.html#71) | 발급한 회사 한 곳으로 자동 진입한다. 이전 계정의 요청·캐시·알림을 새 계정으로 넘기지 않는다. |
 
 ## M2 · 도입과 역할
 
 | 작업 | 선행 | 대표 시안 | 완료 판단 |
 | --- | --- | --- | --- |
-| 05 플랫폼 운영과 회사 등록 | 02,03 | [회사 개설](design/managed-accounts.html#0) · [인증 앱](design/managed-accounts.html#6) · [회사 정지](design/review.html#102) | 플랫폼 운영자는 회사와 최고관리자 계정을 함께 만든다. 정지된 회사의 접근을 끊고 활성 회사에서만 최고관리자 복구를 허용한다. |
+| 05 플랫폼 운영과 회사 등록 | 02,03 | [전용 로그인](design/review.html#101) · [회사 개설](design/managed-accounts.html#0) · [회사 정지](design/review.html#102) | 플랫폼 운영자는 회사와 최고관리자 계정을 함께 만든다. 정지된 회사의 접근을 끊고 활성 회사에서만 최고관리자 복구를 허용한다. |
 | 06 운영 세션과 정정 감사 | 05 | [57](design/review.html#57) · [58](design/review.html#58) · [61](design/review.html#61) · [103](design/review.html#103) · [59](design/review.html#59) | 선택한 회사의 자료만 열고 타인 명의 결재를 거부한다. 접근 종료 후에는 직전 제한 기록만 보인다. |
 | 07 회사 계정과 최고관리자 | 04,05 | [도메인](design/managed-accounts.html#1) · [개별](design/managed-accounts.html#2) · [일괄](design/managed-accounts.html#3) · [결과](design/managed-accounts.html#4) · [이관](design/managed-accounts.html#7) · [퇴사](design/managed-accounts.html#8) | [계정 정책](product/managed-accounts.md)에 따라 발급과 재발급을 처리한다. 회사마다 활성 최고관리자를 한 명 유지한다. 팀 이동과 권한 회수, 업무 인계 후 접근을 확인한다. |
 | 08 주소록과 첫 사용 | 07 | [9](design/review.html#9) · [23](design/review.html#23) · [16](design/review.html#16) | 같은 이름의 동료를 소속으로 구분하고 인사 정보 없이 대화를 연다. |

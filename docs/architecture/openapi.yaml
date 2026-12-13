@@ -327,7 +327,7 @@ paths:
         "200":
           $ref: "#/components/responses/AccountResult"
         "202":
-          description: 추가 확인이 필요하다. 세션 권한은 부여되지 않는다.
+          description: 임시 비밀번호를 변경해야 한다. 변경 전에는 세션 권한을 부여하지 않는다.
           content:
             application/json:
               schema:
@@ -364,7 +364,7 @@ paths:
     get:
       tags: [계정]
       operationId: getMemberSecurity
-      summary: 본인 아이디와 2단계 인증 여부, 다른 로그인 수
+      summary: 본인 아이디와 다른 로그인 수
       x-access: member
       security:
       - Session: []
@@ -425,7 +425,7 @@ paths:
     get:
       tags: [계정]
       operationId: getOperatorSecurity
-      summary: 본인 아이디와 2단계 인증 여부, 다른 로그인 수
+      summary: 본인 아이디와 다른 로그인 수
       x-access: owner
       security:
       - Owner: []
@@ -3130,7 +3130,7 @@ paths:
         "201":
           $ref: "#/components/responses/OwnerSessionCreated"
         "202":
-          description: 추가 확인이 필요하다. 세션 권한은 부여되지 않는다.
+          description: 임시 비밀번호를 변경해야 한다. 변경 전에는 세션 권한을 부여하지 않는다.
           content:
             application/json:
               schema:
@@ -4328,11 +4328,6 @@ components:
           type: string
           enum:
           - change
-          - enroll
-          - verify
-        secret:
-          type: string
-          minLength: 1
       required:
       - step
       additionalProperties: false
@@ -4413,11 +4408,8 @@ components:
           format: password
           writeOnly: true
           minLength: 1
-        resetMfa:
-          type: boolean
       required:
       - password
-      - resetMfa
       additionalProperties: false
     TransferInput:
       type: object
@@ -4478,13 +4470,11 @@ components:
     AccountSecurity:
       type: object
       additionalProperties: false
-      required: [email, mfaEnabled, otherSessions]
+      required: [email, otherSessions]
       properties:
         email:
           type: string
           format: email
-        mfaEnabled:
-          type: boolean
         otherSessions:
           type: integer
           minimum: 0
@@ -4534,10 +4524,6 @@ components:
           writeOnly: true
           minLength: 15
           maxLength: 128
-        otp:
-          type: string
-          pattern: ^[0-9]{6}$
-          writeOnly: true
       required:
       - email
       - password
@@ -5515,8 +5501,6 @@ components:
           type: boolean
         firstLogin:
           type: boolean
-        mfaEnabled:
-          type: boolean
       required:
       - id
       - version
@@ -5528,7 +5512,6 @@ components:
       - status
       - owner
       - firstLogin
-      - mfaEnabled
     MemberPatch:
       type: object
       additionalProperties: false

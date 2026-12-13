@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { address, authenticate } from './managed-login.mjs'
+import { address } from './managed-login.mjs'
 import { readFileSync } from 'node:fs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
@@ -116,9 +116,8 @@ export function api(origin, surface = 'app') {
     request('PATCH', path, body, status, { 'If-Match': etag, ...headers })
   async function login(alias, password, company) {
     const email = address(alias)
-    if (surface === 'platform')
-      return authenticate(origin, post, '/platform/sessions', { email, password }, 201)
-    await authenticate(origin, post, '/auth/login', { email, password }, 200)
+    if (surface === 'platform') return post('/platform/sessions', { email, password }, 201)
+    await post('/auth/login', { email, password }, 200)
     const { items } = await get('/auth/memberships')
     assert.equal(items.length, 1)
     if (company) {
@@ -237,7 +236,7 @@ export async function access(origin, keys) {
   const credentials = { email: issued.email, password: issued.temporaryPassword }
   assert.equal((await lead.post('/auth/login', credentials, 202)).step, 'change')
   await lead.get('/auth/memberships', 401)
-  await authenticate(origin, lead.post, '/auth/login', { ...credentials, newPassword: randomUUID() }, 200)
+  await lead.post('/auth/login', { ...credentials, newPassword: randomUUID() }, 200)
   const {
     items: [initial],
   } = await lead.get('/auth/memberships')
@@ -281,5 +280,7 @@ export async function access(origin, keys) {
   const reset = api(origin)
   const fresh = { email: issued.email, password: recovery.accounts[0].temporaryPassword }
   assert.equal((await reset.post('/auth/login', fresh, 202)).step, 'change')
-  assert.equal((await reset.post('/auth/login', { ...fresh, newPassword: randomUUID() }, 202)).step, 'enroll')
+  await reset.get('/auth/memberships', 401)
+  await reset.post('/auth/login', { ...fresh, newPassword: randomUUID() }, 200)
+  assert.ok((await reset.post('/auth/sessions', { membershipId: initial.membershipId })).owner)
 }

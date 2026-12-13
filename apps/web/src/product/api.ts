@@ -16,13 +16,12 @@ export interface Client {
 const hints: Record<string, string> = {
   CSRF: '로그인 상태가 바뀌었어요. 새로고침 후 다시 시도해 주세요.',
   INVALID_CREDENTIALS: '아이디와 비밀번호를 확인해 주세요.',
-  INVALID_OTP: '인증 코드를 확인해 주세요. 사용한 코드는 다음 코드로 다시 시도하세요.',
   TEMP_EXPIRED: '임시 비밀번호가 만료됐어요. 관리자에게 재발급을 요청하세요.',
   INVALID_DOMAIN: '도메인 이름을 확인하세요. 사이트 주소나 이메일 대신 회사 보유 도메인을 입력하세요.',
   DOMAIN_UNVERIFIED: 'DNS에서 확인 값을 찾지 못했어요. TXT 레코드를 확인하고 잠시 후 다시 시도하세요.',
   HANDOVER_REQUIRED: '미완료 업무가 있어요. 같은 팀의 인계 대상을 지정해 주세요.',
   INVALID_HANDOVER: '모든 미완료 업무를 맡을 수 있는 같은 팀의 구성원을 선택하세요.',
-  MFA_REQUIRED: '후임 관리자가 먼저 인증 앱을 연결해야 해요.',
+  SUCCESSOR_NOT_READY: '첫 로그인을 마친 활성 관리자에게만 이관할 수 있어요.',
   OWNER_REQUIRED: '최고관리자만 처리할 수 있어요.',
   ALREADY_USED: '이미 처리된 요청이에요. 최신 목록을 확인하세요.',
   ACCOUNT_EXISTS: '이미 사용 중인 회사 아이디예요. 다른 아이디를 입력하세요.',
@@ -91,8 +90,7 @@ export function createClient(
       const err: Partial<Schema['Error']> = await res.json().catch(() => ({}))
       if (
         (membership || surface === 'platform') &&
-        ((res.status === 401 && !['INVALID_CREDENTIALS', 'INVALID_OTP'].includes(err.code ?? '')) ||
-          err.code === 'MEMBERSHIP_CHANGED')
+        ((res.status === 401 && err.code !== 'INVALID_CREDENTIALS') || err.code === 'MEMBERSHIP_CHANGED')
       )
         onExpired?.()
       throw new ApiError(res.status, err.code ?? 'SERVER_ERROR')

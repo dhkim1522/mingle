@@ -2,15 +2,16 @@
 
 [작업 번호](../backlog.md)를 기준으로 주된 담당 업무에 매핑한 [계약 원본](../architecture/openapi.yaml)이다. 웹 API의 공통 접두어는 `/v1`이다. 같은 요청을 여러 화면에서 다시 사용할 수 있다. 동작별 실제 검증 범위는 [서버 문서](../../apps/server/README.md)에서 확인한다.
 
-총 82개 경로, 106개 동작이다. [회사 계정 정책](../product/managed-accounts.md)과 [계정 화면 9종](managed-accounts.html)이 과거 시안에 우선한다. 이관 화면 60은 후속 검토용이다.
+총 84개 경로, 110개 동작이다. [회사 계정 정책](../product/managed-accounts.md)과 [계정 화면 9종](managed-accounts.html)이 과거 시안에 우선한다. 이관 화면 60은 후속 검토용이다.
 
 ## M1 · 웹 공통 기반
 
 | 작업 | 경로 | 동작과 관련 시안 |
 | --- | --- | --- |
 | 03 회사 계정 인증 | `/auth/csrf` | GET　[46](review.html#46) · [101](review.html#101) |
-| 03 회사 계정 인증 | `/auth/login` | POST　[첫 로그인](managed-accounts.html#5) · [인증 앱](managed-accounts.html#6) · [실패](review.html#90) |
+| 03 회사 계정 인증 | `/auth/login` | POST　[첫 로그인](managed-accounts.html#5) · [실패](review.html#90) |
 | 03 회사 계정 인증 | `/auth/account` | GET　[내 계정](review.html#72) |
+| 03 회사 계정 인증 | `/auth/security` | GET · POST　[내 계정](managed-accounts.html#6) |
 | 04 회사 세션과 접근 회수 | `/auth/memberships` | GET　[첫 로그인](managed-accounts.html#5) · [권한 회수](review.html#71) |
 | 04 회사 세션과 접근 회수 | `/auth/sessions` | POST　[첫 로그인](managed-accounts.html#5) · [세션 만료](review.html#106) |
 | 04 회사 세션과 접근 회수 | `/auth/sessions/current` | DELETE　[72](review.html#72) |
@@ -20,7 +21,8 @@
 
 | 작업 | 경로 | 동작과 관련 시안 |
 | --- | --- | --- |
-| 05 플랫폼 운영과 회사 등록 | `/platform/sessions` | POST　[전용 로그인](review.html#101) · [인증 앱](managed-accounts.html#6) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/sessions` | POST　[전용 로그인](review.html#101) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/security` | GET · POST　[내 계정](managed-accounts.html#6) |
 | 05 플랫폼 운영과 회사 등록 | `/platform/sessions/current` | DELETE　[101](review.html#101) · [55](review.html#55) |
 | 05 플랫폼 운영과 회사 등록 | `/platform/tenants` | GET · POST　[목록](review.html#55) · [회사 개설](managed-accounts.html#0) |
 | 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}` | PATCH　[102](review.html#102) |

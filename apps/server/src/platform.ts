@@ -219,7 +219,7 @@ export async function platform(ctx: Access) {
       check(ctx, company.version)
       if (company.state !== 'active') fail(409, 'CONFLICT')
       const owner = (await members(ctx)).find((m) => m.owner) ?? fail(409, 'OWNER_REQUIRED')
-      const issued = await reissue(ctx, owner, true)
+      const issued = await reissue(ctx, owner)
       await db.query('UPDATE tenants SET version=version+1 WHERE id=$1', [ctx.tenant])
       await audit(ctx, 'recoverTenant', 'membership', owner.id, 'allowed', reason)
       return ok(issued, 201)

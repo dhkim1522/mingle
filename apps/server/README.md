@@ -14,7 +14,7 @@ pnpm run app:up
 | 열어 볼 곳 | 확인할 내용 |
 | --- | --- |
 | [로그인](http://127.0.0.1:49840/login) | 실행할 때 생성한 `apps/server/.local/dev/accounts.md`에 가상 계정별 초기 비밀번호가 있다. 이 파일과 로컬 키는 공유하지 않는다. |
-| [업무 공간](http://127.0.0.1:49840/app) | 김하늘의 모래상자 아이디로 로그인하고 인증 앱의 시간 기반 코드를 입력한다. 그룹 대화에서 업무를 만들고 제품팀 보드와 캘린더에 같은 마감일이 나타나는지 본다. 다른 브라우저 프로필에서 이윤서로 로그인하면 실시간 수신을 볼 수 있다. |
+| [업무 공간](http://127.0.0.1:49840/app) | 김하늘의 모래상자 아이디와 비밀번호로 로그인한다. 그룹 대화에서 업무를 만들고 제품팀 보드와 캘린더에 같은 마감일이 나타나는지 본다. 다른 브라우저 프로필에서 이윤서로 로그인하면 실시간 수신을 볼 수 있다. |
 | [고객사 관리](http://127.0.0.1:49840/admin) | 김하늘은 모래상자에서 계정 발급·부서·역할·테마·변경 이력을 관리한다. 달빛정원에는 최진의 아이디로 따로 로그인한다. |
 | [플랫폼 운영](http://127.0.0.1:49840/platform) | 운영자 전용 계정으로 고객사를 만들고 최고관리자의 임시 비밀번호를 발급한다. 회사별 자료를 열 때 비밀번호와 사유를 입력한다. 접근 종료 후 직전 기록을 확인한다. |
 
@@ -22,7 +22,7 @@ pnpm run app:up
 
 ## 구현 경계
 
-- [OpenAPI](../../docs/architecture/openapi.yaml)에서 타입을 생성하고 [요청과 응답](src/contract.ts)을 검증한다. `/v1`의 실제 동작은 [계정](src/auth.ts), [인증 앱](src/totp.ts), [회사 계정 발급·권한 이관](src/managed.ts), [조직](src/directory.ts), [운영자](src/platform.ts), [협업](src/work.ts)에서 확인한다. [결재·정책·휴가](src/business.ts), [인사·근태](src/staff.ts), [첨부](src/files.ts), [알림](src/notices.ts)을 같은 인증 계층에서 처리한다.
+- [OpenAPI](../../docs/architecture/openapi.yaml)에서 타입을 생성하고 [요청과 응답](src/contract.ts)을 검증한다. `/v1`의 실제 동작은 [계정](src/auth.ts), [회사 계정 발급·권한 이관](src/managed.ts), [조직](src/directory.ts), [운영자](src/platform.ts), [협업](src/work.ts)에서 확인한다. [결재·정책·휴가](src/business.ts), [인사·근태](src/staff.ts), [첨부](src/files.ts), [알림](src/notices.ts)을 같은 인증 계층에서 처리한다.
 - 쿠키 세션과 운영자 세션을 분리한다. 세션을 교체하면 CSRF 토큰을 새로 받는다. 계정 비밀번호는 [OWASP의 scrypt 권고](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt)를 참고해 임의 소금값과 N=131072, r=8, p=1로 계산한다. 새 비밀번호는 15~128자이며 로컬에서 일부 흔한 패턴을 거른다.
 - [마이그레이션](sql)은 관리자 계정으로 한 번씩 트랜잭션 안에서 적용하고 체크섬을 보관한다. 변경은 새 번호의 SQL로 추가한다. 업무 서버는 `mingle_runtime` 역할만 쓴다. [PostgreSQL 행 수준 보안](https://www.postgresql.org/docs/17/ddl-rowsecurity.html)과 복합 외래 키로 회사별 자료를 분리한다. [회사별 계정 제약](sql/008-managed.sql)은 업무 계정 하나가 여러 회사에 소속되거나 최고관리자가 사라지는 것을 차단한다. [계정 발급과 인증 절차](../../docs/architecture/provisioning.md)를 먼저 확인한다.
 - 회사 자료는 요청 트랜잭션 안에서만 범위를 설정한다. 팀, 대화방, 원문 권한은 별도로 확인한다. 중복 명령에는 기존 결과를 현재 권한으로 다시 조회한다. 임시 비밀번호와 같은 일회성 발급 정보는 다시 제공하지 않는다. 편집 충돌은 HTTP 412로 돌려준다. 소켓은 일회권과 세션을 대조하고 변경 커밋 후 권한이 있는 연결에만 식별자와 버전을 보낸다.
@@ -43,7 +43,7 @@ pnpm run test:app
 ## 운영 환경 설정과 검증
 
 - [웹 시범판](../../infra/pilot.md)은 가상 자료와 .test 전용이다. `MINGLE_CAPACITY=1 pnpm run test:app`으로 로컬 40명·120명 동시 연결 및 중복 전송 시험을 추가한다.
-- [009](sql/009-release.sql)에서 회사별 실시간 변경 기록과 로그인 제한을 DB에 저장한다. [동시 사용과 복구 검증](../../tests/acceptance/recovery.md)은 가상 회사의 업무·권한·인증 앱 키 연결과 파일 복구를 포함한다.
+- [009](sql/009-release.sql)에서 회사별 실시간 변경 기록과 로그인 제한을 DB에 저장한다. [동시 사용과 복구 검증](../../tests/acceptance/recovery.md)은 가상 회사의 업무·파일 복구와 기존 권한·비활성 등록 정보의 보존 검사를 포함한다.
 - [로컬 추가 검사](src/screening.ts)는 선택 설정이다. `MINGLE_BLOCKLIST`에 읽기 전용 SHA-256 지문 파일의 절대 경로를 지정한다. 한 줄당 64자리 16진수, 최대 8 MiB다. 형식이 틀리면 시작하지 않는다. 새 비밀번호 전체와 정규화한 전체 값을 대조한다. 기존 로그인에는 적용하지 않는다. [NIST 차단 목록 지침](https://pages.nist.gov/800-63-4/sp800-63b.html)을 참고했다.
 - `MINGLE_CLAMD_SOCKET`에 [ClamD](https://docs.clamav.net/manual/Usage/ClamdProtocol.html)의 로컬 Unix 소켓 경로를 설정하면 저장 전과 다운로드 시 추가 검사한다. 검사기 오류·응답 지연은 503으로 중단하며 검출 파일을 배포하지 않는다. 현재 가상 시범 서버는 두 설정이 비어 있어 기본 패턴 검사와 파일 형식·크기·PDF 동작·해시 검사를 사용한다. 추가 검사기는 합성 지문 및 모의 소켓으로 시험했다. 실제 도입 시 최신 차단 목록과 검사기를 연결하고 실제 사양에서 장시간 검증한다.
 - 실제 회사 자료를 사용하기 전에는 [인수 계획](../../tests/acceptance/README.md)과 [배포 계획](../../docs/architecture/delivery.md)을 따로 확인한다.

@@ -504,17 +504,6 @@
   flex: none;
   color: var(--accent-ink);
 }
-.mx-form .mx-otp {
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  letter-spacing: 0.35em;
-  font-size: 21px;
-}
-.mx-form .mx-secret {
-  font-family: ui-monospace, monospace;
-  font-size: 14px;
-  letter-spacing: 0;
-}
 .mx-stack .mx-password {
   margin-top: 0;
 }
@@ -553,37 +542,6 @@
   }
 }
 
-.mx-enroll > svg {
-  max-width: 100%;
-  height: auto;
-  justify-self: center;
-  border-radius: 8px;
-}
-.mx-enroll label {
-  display: block;
-  margin-top: 8px;
-}
-.mx-card:has(.mx-enroll) {
-  padding-block: 20px;
-  gap: 11px;
-}
-.mx-card:has(.mx-enroll) .mx-brand {
-  gap: 6px;
-  padding-block: 0;
-}
-.mx-card:has(.mx-enroll) .mx-brand img {
-  width: 38px;
-  height: 38px;
-}
-.mx-card:has(.mx-enroll) .mx-form {
-  gap: 12px;
-}
-.mx-gate:has(.mx-enroll) {
-  padding-block: 14px;
-}
-.mx-card:has(.mx-enroll) p {
-  font-weight: 500;
-}
 .mx-idcard {
   min-width: 0;
   padding: 18px;

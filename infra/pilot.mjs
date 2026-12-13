@@ -44,7 +44,7 @@ async function prepare(){
    ['owner','플랫폼 운영자','운영자 전용']
  ]
  const passwords=JSON.parse(read('accounts.json'))
- const lines=['# 밍글 웹 시범판 테스트 계정','','[밍글 로그인](https://mingle-staging-probe.onrender.com/login) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform)','','김하늘로 모래상자에 로그인하고 다른 브라우저 프로필에서 이윤서로 로그인하면 두 사람의 결재와 대화를 확인할 수 있어요. 운영자 계정은 플랫폼 운영에서만 사용합니다. 관리자 첫 접속에는 인증 앱을 등록합니다.','','가상 자료 전용입니다. 접근 정보는 본인만 보관하세요. 비밀번호를 직접 변경하면 이 파일은 갱신되지 않아요.','']
+ const lines=['# 밍글 웹 시범판 테스트 계정','','[밍글 로그인](https://mingle-staging-probe.onrender.com/login) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform)','','김하늘로 모래상자에 로그인하고 다른 브라우저 프로필에서 이윤서로 로그인하면 두 사람의 결재와 대화를 확인할 수 있어요. 운영자 계정은 플랫폼 운영에서만 사용합니다. 시범 계정은 모두 아이디와 비밀번호로 로그인합니다.','','가상 자료 전용입니다. 접근 정보는 본인만 보관하세요. 비밀번호를 직접 변경하면 이 파일은 갱신되지 않아요.','']
  const common=`SELECT pg_advisory_xact_lock(92171);
  SET LOCAL search_path=mingle_release,pg_temp;
  CREATE TABLE IF NOT EXISTS migrations(name text PRIMARY KEY,checksum text NOT NULL);`

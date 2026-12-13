@@ -159,20 +159,19 @@ export async function invalidate(ctx: Access, id: string, keepCaller = false) {
     [ctx.tenant, id, keepCaller, ctx.sid],
   )
 }
-export async function reissue(ctx: Access, member: Member, resetMfa: boolean): Promise<Batch> {
+export async function reissue(ctx: Access, member: Member): Promise<Batch> {
   if (member.status !== 'active') fail(409, 'CONFLICT')
   if (ctx.surface === 'app') {
     if (member.id === ctx.member || member.owner) fail(403, 'FORBIDDEN')
-    if (privileged(member.roles) || resetMfa) await requireOwner(ctx)
+    if (privileged(member.roles)) await requireOwner(ctx)
     await verify(ctx, (ctx.body as Schema['ReissueInput']).password)
   } else if (!ctx.scope || !member.owner) fail(403, 'FORBIDDEN')
   const password = secret(18)
   const row = await one<{ temporary_until: Date }>(
     ctx.db,
-    `UPDATE accounts a SET password_hash=$3,temporary_until=clock_timestamp()+interval '72 hours',
- totp_secret=CASE WHEN $4 THEN NULL ELSE totp_secret END,totp_last=CASE WHEN $4 THEN NULL ELSE totp_last END
+    `UPDATE accounts a SET password_hash=$3,temporary_until=clock_timestamp()+interval '72 hours'
  FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id RETURNING a.temporary_until`,
-    [ctx.tenant, member.id, await hashPassword(password), resetMfa],
+    [ctx.tenant, member.id, await hashPassword(password)],
   )
   await invalidate(ctx, member.id)
   await ctx.db.query('UPDATE members SET version=version+1 WHERE tenant_id=$1 AND id=$2', [
@@ -180,7 +179,6 @@ export async function reissue(ctx: Access, member: Member, resetMfa: boolean): P
     member.id,
   ])
   await change(ctx, 'membership', 'updated', member.version + 1, member.id)
-  if (resetMfa) await audit(ctx, 'resetSecondFactor', 'membership', member.id)
   return {
     accounts: [
       {
@@ -194,17 +192,10 @@ export async function reissue(ctx: Access, member: Member, resetMfa: boolean): P
 }
 export async function manageCredentials(ctx: Access, member: Member) {
   check(ctx, member.version)
-  if (ctx.op === 'resetManagedPassword')
-    return ok(await reissue(ctx, member, (ctx.body as Schema['ReissueInput']).resetMfa), 201)
+  if (ctx.op === 'resetManagedPassword') return ok(await reissue(ctx, member), 201)
   await requireOwner(ctx)
-  if (
-    member.id === ctx.member ||
-    member.status !== 'active' ||
-    !member.roles.admin ||
-    member.firstLogin ||
-    !member.mfaEnabled
-  )
-    fail(409, 'MFA_REQUIRED')
+  if (member.id === ctx.member || member.status !== 'active' || !member.roles.admin || member.firstLogin)
+    fail(409, 'SUCCESSOR_NOT_READY')
   await verify(ctx, (ctx.body as Schema['TransferInput']).password)
   for (const id of [ctx.member, member.id]) {
     const updated = await one<{ version: number }>(
