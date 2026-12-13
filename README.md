@@ -1,0 +1,30 @@
+# 밍글 · Mingle
+
+**대화에서 정한 일을 팀 보드와 캘린더로 연결하는 한국어 데스크톱 그룹웨어.** 첫 도입은 한 고객사 약 40명이다. 첫 버전부터 고객사별 데이터와 권한을 분리하고, 실제 운영은 한 고객사에서 시작한다.
+
+> **검토 대기** · 기획과 설계 시안이다. 제품 구현, 배포, 실제 계정 등록은 시작하지 않았다.
+
+## 먼저 사용 흐름 보기
+
+[기획·설계 보드](https://www.figma.com/board/AZlNjLxZ8Smven9YgI1qhR?node-id=1-6)　[디자인 시스템](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=4-2)　[메신저 시안](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=5-6)　[추가 시안](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=6-546)
+
+[검토용 프로토타입](docs/design/review.html)을 내려받아 브라우저에서 열면 20개 상태 화면을 비교할 수 있다. 외부 연결이 필요 없다. 상단에서 **클릭 영역**을 켜거나 키보드 좌우 방향키를 사용한다. Figma는 정적 시안, HTML은 클릭 검토용이다.
+
+![밍글 대화 시안](docs/design/conversation.png)
+
+| 검토할 질문 | 기획과 화면 | 서버의 책임 |
+| --- | --- | --- |
+| 대화 중 부탁받은 일을 다른 팀에 공개해도 되는가? | [공유 전 확인](docs/product/user-flow.md) · [업무 만들기](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=5-266) | [원문과 업무 접근 분리](docs/architecture/access.md) |
+| 보드에서 정한 마감일이 달력에도 반영되는가? | [칸반](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=5-597) · [달력](https://www.figma.com/design/FTG0W5Dmc0jgLDDXWtfqLU?node-id=5-985) | [업무 원본과 독립 일정](docs/architecture/domain-model.md) |
+| 마지막 휴가 승인과 연차 차감이 일치하는가? | [신청자와 결재자 시점](docs/design/screen-spec.md) | [트랜잭션과 복구](docs/architecture/sequences.md) |
+
+## 검토 문서
+
+- **제품**　[PRD·네이버웍스 비교](docs/product/prd.md) · [메뉴 구조](docs/product/ia.md) · [사용자 흐름](docs/product/user-flow.md)
+- **설계**　[기술 선택과 운영](docs/architecture/system-design.md) · [ERD](docs/architecture/domain-model.md) · [시퀀스](docs/architecture/sequences.md) · [API 계약](docs/architecture/api.md) · [권한과 격리](docs/architecture/access.md)
+- **디자인**　[브랜드와 테마](docs/design/ui-ux.md) · [화면 명세](docs/design/screen-spec.md)
+- **진행**　[단계와 병렬 작업](docs/roadmap.md) · [모델·역할 배정안](AGENTS.md) · [출시 인수 계획](tests/acceptance/README.md)
+
+## 구현 승인 후 사용할 구조
+
+[apps/desktop](apps/desktop/README.md)은 데스크톱, [apps/server](apps/server/README.md)는 서버와 백그라운드 처리, [packages/contracts](packages/contracts/README.md)는 공용 계약을 맡는다. 현재 각 경로에는 책임과 검증 방법을 적은 문서만 있다. 웹과 모바일은 후속 출시 때 추가한다.
