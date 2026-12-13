@@ -4,7 +4,7 @@
 const screens=[
 ['회사 개설','플랫폼 운영자','고객사 만들기','회사명|모래상자,회사 코드|sand,최고관리자|김하늘,로그인 아이디|min@sand.mingle.test,개설 사유|신규 도입,비밀번호|••••••••','회사와 계정 만들기','회사 코드는 중복 불가. 기본 도메인을 자동 생성하고 최초 최고관리자 한 명을 발급한다. 최고관리자 복구는 회사 선택과 재인증 후 별도로 진행한다.'],
 ['도메인','최고관리자','회사 도메인 확인','기본 도메인|sand.mingle.test,회사 보유 도메인|sand.example,TXT 이름|_mingle.sand.example,확인 값|mingle-verification=예시','인증 확인','회사 DNS에 등록할 값을 안내한다. 확인 전까지 기본 주소로만 발급한다. 기존 계정은 유지한다.'],
-['개별 발급','조직 관리자','새 계정 발급','이름|이윤서,아이디|yun,회사 도메인|@sand.mingle.test,부서|제품팀,권한|일반 구성원','계정 발급','희망 아이디와 소속을 검토한다. 조직장·인사·근태·휴가 담당 범위는 별도 지정한다. 중복 발생 시 값을 유지한다.'],
+['개별 발급','조직 관리자','새 계정 발급','이름|이윤서,아이디|yun,회사 도메인|@sand.mingle.test,부서|제품팀,권한|일반 구성원','계정 발급','희망 아이디와 소속을 검토한다. 조직장 범위는 따로 지정한다. 인사·근태·휴가 역할은 최고관리자가 부여한다. 중복 발생 시 값을 유지한다.'],
 ['일괄 발급','조직 관리자','직원 명단 확인','파일|입사자.xlsx,첫 행|yun · 이윤서 · 제품팀,두 번째 행|sol · 박솔 · 디자인팀,결과|2명 발급 가능','2명 계정 발급','CSV 또는 엑셀. 아이디·이름·부서 열을 확인한다. 오류 행을 수정할 때까지 전체 발급을 보류한다.'],
 ['발급 결과','관리자','임시 비밀번호를 전달하세요','아이디|yun@sand.mingle.test,임시 비밀번호|일회 표시 예시,유효 기간|발급 후 72시간','확인하고 닫기','지금만 복사할 수 있다. 수신자 확인 후 직접 전달한다. 창을 닫으면 재발급이 필요하다.'],
 ['첫 로그인','직원','새 비밀번호 설정','회사 아이디|yun@sand.mingle.test,새 비밀번호|•••••••••••••••,비밀번호 확인|•••••••••••••••','비밀번호 설정','발급된 임시 비밀번호로 로그인한 직후 표시한다. 만료 시 회사 담당자에게 재발급을 요청한다. 일반 구성원은 업무 공간에 바로 진입한다.'],
@@ -12,7 +12,7 @@ const screens=[
 ['권한 이관','최고관리자','최고관리자 변경','현재 담당자|김하늘,후임|이윤서 · 2단계 인증 완료,본인 비밀번호|••••••••','확인 후 이관','후임은 활성 관리자 중에서 선택한다. 기존 관리자와 후임의 로그인 세션을 종료하고 변경 이력을 남긴다.'],
 ['퇴사 처리','조직 관리자','접근 회수와 업무 인계','대상|박솔 · 디자인팀,인계 대상|같은 팀의 재직자,처리|계정 비활성화 및 세션 종료','퇴사 처리','일시정지와 구분한다. 후임이 맡을 수 없는 업무가 있으면 처리를 보류한다. 기존 문서 작성자는 유지한다.']
 ]
-function draw(){const n=Math.max(0,Math.min(screens.length-1,Number(location.hash.slice(1))||0)),[label,actor,title,fields,next,help]=screens[n]
+function draw(){const n=Math.max(0,Math.min(screens.length-1,Math.trunc(Number(location.hash.slice(1)))||0)),[label,actor,title,fields,next,help]=screens[n]
 document.querySelector('nav').innerHTML=screens.map(([name],i)=>'<button aria-current="'+(i===n)+'" onclick="location.hash='+i+'">'+name+'</button>').join('')
 document.querySelector('article').innerHTML='<h2>'+title+'</h2>'+fields.split(',').map(x=>x.split('|')).map(([a,b])=>'<label>'+a+'<input readonly value="'+b+'"></label>').join('')+'<button onclick="location.hash='+(n+1)%screens.length+'">'+next+' →</button>'
 document.querySelector('aside').innerHTML='<b>0'+(n+1)+' / '+actor+'</b><h2>'+label+'</h2><p>'+help+'</p><small>버튼을 누르면 다음 시안으로 이동합니다.</small>'}onhashchange=draw;draw()

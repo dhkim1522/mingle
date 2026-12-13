@@ -22,7 +22,7 @@ pnpm run app:up
 
 ## 구현 경계
 
-- [OpenAPI](../../docs/architecture/openapi.yaml)에서 타입을 생성하고 [요청과 응답](src/contract.ts)을 검증한다. `/v1`의 실제 동작은 [계정](src/auth.ts), [인증 앱](src/totp.ts), [조직](src/directory.ts), [운영자](src/platform.ts), [협업](src/work.ts)에서 확인한다. [결재·정책·휴가](src/business.ts), [인사·근태](src/staff.ts), [첨부](src/files.ts), [알림](src/notices.ts)을 같은 인증 계층에서 처리한다.
+- [OpenAPI](../../docs/architecture/openapi.yaml)에서 타입을 생성하고 [요청과 응답](src/contract.ts)을 검증한다. `/v1`의 실제 동작은 [계정](src/auth.ts), [인증 앱](src/totp.ts), [회사 계정 발급·권한 이관](src/managed.ts), [조직](src/directory.ts), [운영자](src/platform.ts), [협업](src/work.ts)에서 확인한다. [결재·정책·휴가](src/business.ts), [인사·근태](src/staff.ts), [첨부](src/files.ts), [알림](src/notices.ts)을 같은 인증 계층에서 처리한다.
 - 쿠키 세션과 운영자 세션을 분리한다. 세션을 교체하면 CSRF 토큰을 새로 받는다. 계정 비밀번호는 [OWASP의 scrypt 권고](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt)를 참고해 임의 소금값과 N=131072, r=8, p=1로 계산한다. 새 비밀번호는 15~128자이며 로컬에서 일부 흔한 패턴을 거른다.
 - [마이그레이션](sql)은 관리자 계정으로 한 번씩 트랜잭션 안에서 적용하고 체크섬을 보관한다. 변경은 새 번호의 SQL로 추가한다. 업무 서버는 `mingle_runtime` 역할만 쓴다. [PostgreSQL 행 수준 보안](https://www.postgresql.org/docs/17/ddl-rowsecurity.html)과 복합 외래 키로 회사별 자료를 분리한다. [회사별 계정 제약](sql/008-managed.sql)은 업무 계정 하나가 여러 회사에 소속되거나 최고관리자가 사라지는 것을 차단한다. [계정 발급과 인증 절차](../../docs/architecture/provisioning.md)를 먼저 확인한다.
 - 회사 자료는 요청 트랜잭션 안에서만 범위를 설정한다. 팀, 대화방, 원문 권한은 별도로 확인한다. 중복 명령에는 기존 결과를 현재 권한으로 다시 조회한다. 임시 비밀번호와 같은 일회성 발급 정보는 다시 제공하지 않는다. 편집 충돌은 HTTP 412로 돌려준다. 소켓은 일회권과 세션을 대조하고 변경 커밋 후 권한이 있는 연결에만 식별자와 버전을 보낸다.
@@ -43,5 +43,5 @@ pnpm run test:app
 ## 남은 범위
 
 - [웹 시범판](../../infra/pilot.md)은 가상 자료와 .test 전용이다. `MINGLE_CAPACITY=1 pnpm run test:app`으로 로컬 40명·120명 동시 연결 및 중복 전송 시험을 추가한다.
-- 실사용 전에는 유출 비밀번호 대조, 분산 시도 제한, 메일 발송 대기열, 서버 간 알림 전달, 장애 복구와 부하 시험이 필요하다. 현재 소켓 전달과 시도 제한은 한 프로세스에서 동작한다. 목록은 접근 가능한 행을 모아 페이지로 나누며 큰 데이터에 대한 성능 검증은 남아 있다.
+- 실사용 전에는 유출 비밀번호 대조, 분산 시도 제한, 인증 앱 키 복구 훈련, 서버 간 알림 전달, 장애 복구와 부하 시험이 필요하다. 현재 소켓 전달과 시도 제한은 한 프로세스에서 동작한다. 목록은 접근 가능한 행을 모아 페이지로 나누며 큰 데이터에 대한 성능 검증은 남아 있다.
 - 실제 회사 자료를 사용하기 전에는 [인수 계획](../../tests/acceptance/README.md)과 [배포 계획](../../docs/architecture/delivery.md)을 따로 확인한다.

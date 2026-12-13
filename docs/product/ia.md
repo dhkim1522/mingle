@@ -49,8 +49,8 @@
 | 역할 | 메뉴와 상세 화면 |
 | --- | --- |
 | 고객사 관리자 | [관리 홈](../design/review.html#49)에서 활성 구성원, 팀, 첫 로그인 대기 인원, 현재 테마와 정책을 확인한다. |
-| 조직 관리자 | 팀 생성·편집, 계정 발급·재발급·정지와 [퇴사 처리](../design/managed-accounts.html#8)를 담당한다. 조직장·기능별 담당자와 부서 범위를 지정한다. |
-| 최고관리자 | [도메인 확인](../design/managed-accounts.html#1), 본인 팀·담당 역할 설정, 관리자 지정·복구와 [최고관리자 이관](../design/managed-accounts.html#7)을 담당한다. |
+| 조직 관리자 | 팀 생성·편집, 계정 발급·재발급·정지와 [퇴사 처리](../design/managed-accounts.html#8)를 담당한다. 일반 구성원과 조직장의 소속을 관리한다. |
+| 최고관리자 | [도메인 확인](../design/managed-accounts.html#1), 본인 팀·담당 역할 설정, 관리자와 기능별 담당자의 권한 지정·복구와 [최고관리자 이관](../design/managed-accounts.html#7)을 담당한다. |
 | 고객사 관리자 | [근무 형태](../design/review.html#50), [휴가 기준](../design/review.html#51), [결재 정책](../design/review.html#52)에서 허용 항목과 세부 기준을 정하고 [변경 검토](../design/review.html#62)로 모은다. |
 | 고객사 관리자 | [테마](../design/review.html#11)에서 미리 보고 적용한다. [변경 이력](../design/review.html#54)에는 회사 설정과 조직·권한 등의 확정 내역만 표시한다. [가져오기](../design/review.html#60)는 이관 가능성 검토 예시다. |
 | 기능 담당자 | 허용된 메뉴에서 [인사 기록](../design/review.html#10)·[계약 문서](../design/review.html#53)를 관리하거나 담당 범위 내 다른 직원의 [휴가 잔액](../design/review.html#83)을 조정하고 [근태 정정 요청](../design/review.html#108)을 검토한다. 세 기능을 별도로 부여할 수 있다. |
