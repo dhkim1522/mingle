@@ -9,6 +9,7 @@ import {
   State,
   stateLabels,
   unitLabels,
+  RefreshNotice,
   useBusinessData,
   useReaders,
 } from './business-common'
@@ -72,6 +73,7 @@ export function Leave(props: BusinessProps) {
           </Button>
         </div>
       </div>
+      <RefreshNotice retry={readers.retryRefresh} />
       {!readers.data ? (
         <Loading {...readers} />
       ) : (

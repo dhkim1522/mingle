@@ -348,6 +348,7 @@ function Conversation({
   const [participants, showPeople] = useState(false)
   const [removing, remove] = useState<string>()
   const deletion = useAction()
+  const afterMenu = useRef<(() => void) | undefined>(undefined)
   const [blank] = useState<Draft>(() => ({ id: crypto.randomUUID(), body: '', ids: [] }))
   const draft = outbox.drafts.get(room.id) ?? blank
   const { id: draftId, ids: fileIds } = draft
@@ -515,12 +516,22 @@ function Conversation({
                           <DropdownMenu.Portal>
                             <DropdownMenu.Content
                               className="msw-message-menu"
+                              onCloseAutoFocus={() => {
+                                // Let Radix return focus to the message before opening a dialog.
+                                const next = afterMenu.current
+                                afterMenu.current = undefined
+                                if (next) queueMicrotask(next)
+                              }}
                               sideOffset={4}
                               collisionPadding={8}
                               align={mine ? 'start' : 'end'}
                             >
                               {canCreate && (
-                                <DropdownMenu.Item onSelect={() => convert(m.id)}>
+                                <DropdownMenu.Item
+                                  onSelect={() => {
+                                    afterMenu.current = () => convert(m.id)
+                                  }}
+                                >
                                   <ListPlus size={17} />
                                   업무 만들기
                                 </DropdownMenu.Item>
@@ -528,8 +539,10 @@ function Conversation({
                               {mine && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
-                                    deletion.setError('')
-                                    remove(m.id)
+                                    afterMenu.current = () => {
+                                      deletion.setError('')
+                                      remove(m.id)
+                                    }
                                   }}
                                 >
                                   <Trash2 size={16} />

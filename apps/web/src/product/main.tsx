@@ -43,6 +43,7 @@ function MemberApp({ message }: { message: string }) {
   const [info, setInfo] = useState(message)
   const [session, setSession] = useState<Session>()
   const [admin, setAdmin] = useState(location.pathname === '/admin')
+  const [correctionId, setCorrectionId] = useState<string>()
   const [security, showSecurity] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const account = useMemo(() => createClient('app'), [])
@@ -55,6 +56,7 @@ function MemberApp({ message }: { message: string }) {
   const membership = session?.membership.membershipId
   const leave = useCallback(() => {
     setSession(undefined)
+    setCorrectionId(undefined)
     sessionStorage.removeItem(lastKey)
     sessionStorage.removeItem('mingle.lastRoom')
     setConfirm(false)
@@ -217,7 +219,8 @@ function MemberApp({ message }: { message: string }) {
     announce()
     void run(() => openCompany(true))
   }
-  function showAdmin(active: boolean) {
+  function showAdmin(active: boolean, target?: string) {
+    setCorrectionId(target)
     setAdmin(active)
     go(active ? '/admin' : '/app')
   }
@@ -240,6 +243,7 @@ function MemberApp({ message }: { message: string }) {
             session.menus.includes('admin') || session.menus.includes('hr') ? (
               <Admin
                 key={key}
+                correctionId={correctionId}
                 session={session}
                 client={client}
                 onExit={() => showAdmin(false)}
@@ -264,7 +268,7 @@ function MemberApp({ message }: { message: string }) {
               key={key}
               session={session}
               client={client}
-              onAdmin={() => showAdmin(true)}
+              onAdmin={(id) => showAdmin(true, id)}
               onAccount={() => showSecurity(true)}
               {...actions}
             />

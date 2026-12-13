@@ -12,7 +12,7 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { alertFor, Loading, read, submitted, useAction } from './controls'
+import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import {
   type Directory,
   type Item,
@@ -104,6 +104,8 @@ function TeamPanel({
   const [initialStatus, setInitialStatus] = useState<TaskStatus>('todo')
   const [event, schedule] = useState<Schedule | 'new' | undefined>(start?.event)
   const [creatingProject, create] = useState(false)
+  const [projectName, setProjectName] = useState('')
+  const projectGuard = useDiscardGuard()
   const [toast, notify] = useState('')
   useEffect(() => {
     if (!toast) return
@@ -143,6 +145,7 @@ function TeamPanel({
     edit('new')
   }
   function newProject() {
+    setProjectName('')
     action.setError('')
     create(true)
   }
@@ -360,12 +363,14 @@ function TeamPanel({
             title="새 프로젝트"
             open
             onOpenChange={() => {
-              if (!action.busy) {
-                create(false)
-                action.setError('')
-              }
+              if (!action.busy)
+                projectGuard.request(() => {
+                  create(false)
+                  action.setError('')
+                }, !!projectName.trim())
             }}
           >
+            {projectGuard.dialog}
             <form
               className="msw-form"
               onSubmit={submitted((values) =>
@@ -388,7 +393,13 @@ function TeamPanel({
             >
               <label htmlFor="msw-project-name">
                 프로젝트 이름
-                <Input id="msw-project-name" required name="name" />
+                <Input
+                  id="msw-project-name"
+                  required
+                  name="name"
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                />
               </label>
               {alertFor(action.error)}
               <Button loading={action.busy} type="submit">

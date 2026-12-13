@@ -66,9 +66,10 @@ const actions = {
   suspended: '정지',
   departed: '퇴사',
   reactivated: '재활성화',
-  published: '적용',
+  published: '발행',
 }
 type AdminProps = {
+  correctionId?: string
   session: Schema['Session']
   client: Client
   onExit: () => void
@@ -97,17 +98,32 @@ export function Admin(props: AdminProps) {
             <LogOut size={17} />
           </IconButton>
         </Header>
-        <HR session={props.session} client={props.client} />
+        <HR session={props.session} client={props.client} correctionId={props.correctionId} />
       </ManagementLayout>
     )
   return <CompanyAdmin {...props} />
 }
-function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSettings }: AdminProps) {
+function CompanyAdmin({
+  session,
+  client,
+  correctionId,
+  onExit,
+  onLogout,
+  onAccessChange,
+  onSettings,
+}: AdminProps) {
   const { openPreferences } = usePreferences()
   const sections = [...adminTabs, ...(session.menus.includes('hr') ? [hrTab] : []), preferencesTab]
-  const [section, navigate] = useState('home')
+  const [target, setTarget] = useState(
+    correctionId && session.menus.includes('hr') && session.hrPermissions.includes('attendance')
+      ? correctionId
+      : undefined,
+  )
+  const [section, navigate] = useState(target ? 'hr' : 'home')
   const [unsaved, setUnsaved] = useState(false)
   const guard = useDiscardGuard('policy')
+  const editorGuard = useDiscardGuard()
+  const [historyRevision, refreshHistory] = useState(0)
   const [policy, setPolicy] = useState<PolicyKind>('work')
   const [teamId, team] = useState('')
   const [query, search] = useState('')
@@ -125,6 +141,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
     search('')
     team('')
     filterMembers('all')
+    setTarget(undefined)
     navigate(id)
   }
   const {
@@ -148,6 +165,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
     { keepOnReload: true },
   )
   const close = () => {
+    editorGuard.reset()
     open(undefined)
     setError('')
   }
@@ -221,7 +239,8 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
             label="새로고침"
             onClick={() => {
               notify('')
-              reload()
+              if (section === 'changes') refreshHistory((v) => v + 1)
+              else reload()
             }}
           >
             <RefreshCw size={17} />
@@ -236,7 +255,9 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
         {section === 'policies' && (
           <Policies client={client} session={session} initialKind={policy} onDirtyChange={setUnsaved} />
         )}
-        {section === 'hr' && session.menus.includes('hr') && <HR client={client} session={session} />}
+        {section === 'hr' && session.menus.includes('hr') && (
+          <HR client={client} session={session} correctionId={target} />
+        )}
         {feedback && <Notice tone="success">{feedback}</Notice>}
         {!data ? (
           <Loading error={problem} reload={reload} />
@@ -464,7 +485,7 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
               <>
                 <h2>회사 변경 이력</h2>
                 <p className="mx-muted">{session.timeZone} 기준</p>
-                <ChangeHistory client={client} zone={session.timeZone} />
+                <ChangeHistory client={client} zone={session.timeZone} revision={historyRevision} />
               </>
             )}
           </>
@@ -474,27 +495,36 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
       <Modal
         open={!!edit}
         onOpenChange={(v) => {
-          if (!v && !busy) close()
+          if (!v && !busy) editorGuard.request(close)
         }}
         title={edit ? editTitles[edit.kind] : ''}
       >
+        {editorGuard.dialog}
         {edit && data && (
-          <Editor
-            edit={edit}
-            me={me}
-            owner={session.owner}
-            onAccessChange={onAccessChange}
-            client={client}
-            {...data}
-            save={save}
-            busy={busy}
-            error={error}
-            onSettings={onSettings}
-            refresh={() => {
-              close()
-              reload()
-            }}
-          />
+          <div
+            onChangeCapture={
+              edit.kind === 'issue' || edit.kind === 'create-team' || edit.kind === 'team'
+                ? editorGuard.markEdited
+                : undefined
+            }
+          >
+            <Editor
+              edit={edit}
+              me={me}
+              owner={session.owner}
+              onAccessChange={onAccessChange}
+              client={client}
+              {...data}
+              save={save}
+              busy={busy}
+              error={error}
+              onSettings={onSettings}
+              refresh={() => {
+                close()
+                reload()
+              }}
+            />
+          </div>
         )}
       </Modal>
     </ManagementLayout>
@@ -524,7 +554,7 @@ function History({ entries, zone }: { entries: Schema['AdminChange'][]; zone: st
   )
 }
 
-function ChangeHistory({ client, zone }: { client: Client; zone: string }) {
+function ChangeHistory({ client, zone, revision }: { client: Client; zone: string; revision: number }) {
   const [filters, filter] = useState('')
   const [cursors, move] = useState<string[]>([])
   const [issue, warn] = useState('')
@@ -537,7 +567,7 @@ function ChangeHistory({ client, zone }: { client: Client; zone: string }) {
     },
     [filters, client, cursor],
   )
-  const { data, error, reload } = useLoad(load)
+  const { data, error, reload } = useLoad(load, { revision: String(revision), keepOnReload: true })
   function apply(settings: string) {
     move([])
     filter(settings)

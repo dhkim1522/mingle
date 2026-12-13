@@ -15,6 +15,7 @@ import {
   period,
   problem,
   type Readers,
+  RefreshNotice,
   Route,
   type Stage,
   StageBuilder,
@@ -47,6 +48,7 @@ export function DocumentDrawer(props: DocumentProps) {
         creating ? null : client.request<Approval>(`/approvals/${id}`, { signal }),
       [client, id, creating],
     ),
+    { keepEditor: true },
   )
   const item = doc.data
   const [editing, edit] = useState(false)
@@ -86,6 +88,8 @@ export function DocumentDrawer(props: DocumentProps) {
       }}
     >
       {guard.dialog}
+      <RefreshNotice retry={props.readers.retryRefresh} />
+      <RefreshNotice retry={doc.retryRefresh} />
       <div
         className="biz-form"
         onChangeCapture={creating || editing || copying ? guard.markEdited : undefined}
@@ -252,7 +256,7 @@ function DraftForm({
 function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const {
     item,
-    readers: { people, policies },
+    readers: { people },
     session,
     client,
     reload,
@@ -263,7 +267,6 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const draft = item.state === 'draft' && author
   const zone = session.timeZone
   const leave = item.leave
-  const type = policies.leave?.leaveTypes.find((t) => t.code === leave?.period.leaveType)
   return (
     <>
       <div className="biz-between">
@@ -276,7 +279,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
       {leave ? (
         <div className="biz-inset">
           <strong>
-            {type?.name ?? leave.period.leaveType} · {unitLabels[leave.period.unit]}
+            {unitLabels[leave.period.unit]}
             {leave.period.workMode && ' · ' + workLabels[leave.period.workMode]}
           </strong>
           <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>

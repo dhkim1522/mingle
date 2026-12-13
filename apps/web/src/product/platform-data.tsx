@@ -57,10 +57,12 @@ export function Activity({
   client,
   scope,
   tenants,
+  revision,
 }: {
   client: Client
   scope?: string
   tenants: Schema['Tenant'][]
+  revision: number
 }) {
   const { data, error, reload } = useLoad(
     useCallback(
@@ -73,7 +75,7 @@ export function Activity({
       },
       [client, scope],
     ),
-    { keepOnReload: true },
+    { keepOnReload: true, revision: String(revision) },
   )
   const [result, filter] = useState('')
   const visible = data?.filter((item) => !result || item.result === result)

@@ -25,6 +25,7 @@ import {
   stamp,
   submitted,
   useAction,
+  useDiscardGuard,
   useLoad,
 } from './controls'
 import { AccountName, IssuedAccounts } from './issued-accounts'
@@ -103,6 +104,8 @@ function Console({
 }) {
   const { openPreferences } = usePreferences()
   const [section, navigate] = useState('list')
+  const [activityRevision, refreshActivity] = useState(0)
+  const registrationGuard = useDiscardGuard()
   const [panel, show] = useState<Dialog>()
   const [tenant, choose] = useState<Tenant>()
   const [security, showSecurity] = useState(false)
@@ -134,6 +137,7 @@ function Console({
     notify('')
   }
   const close = () => {
+    registrationGuard.reset()
     show(undefined)
     setError('')
     choose(undefined)
@@ -303,7 +307,13 @@ function Console({
             접근 종료
           </Button>
         ) : (
-          <IconButton label="새로고침" onClick={reload}>
+          <IconButton
+            label="새로고침"
+            onClick={() => {
+              if (section === 'list') reload()
+              else refreshActivity((v) => v + 1)
+            }}
+          >
             <RefreshCw size={18} />
           </IconButton>
         )}
@@ -326,7 +336,8 @@ function Console({
                   {access.tenant.name} · {states[access.tenant.state]}
                 </h2>
                 <p className="mx-muted">
-                  {stamp(access.scope.expiresAt)}까지 열람 · 회사 시간대 {access.tenant.timeZone}
+                  {stamp(access.scope.expiresAt, access.tenant.timeZone)}까지 열람 · 회사 시간대{' '}
+                  {access.tenant.timeZone}
                 </p>
               </div>
               <div className="mx-inline">
@@ -427,6 +438,7 @@ function Console({
             key={section}
             client={client}
             tenants={tenants}
+            revision={activityRevision}
             scope={section === 'recent' ? previous : undefined}
           />
         )}
@@ -435,11 +447,24 @@ function Console({
         open={!!panel}
         title={panel ? titles[panel] : ''}
         onOpenChange={(v) => {
-          if (!v && !busy) close()
+          if (!v && !busy) registrationGuard.request(close)
         }}
       >
+        {registrationGuard.dialog}
         {panel && (
-          <form key={panel} onSubmit={submit} className="mx-form">
+          <form
+            key={panel}
+            onSubmit={submit}
+            className="mx-form"
+            onChangeCapture={
+              panel === 'new'
+                ? (event) => {
+                    if (event.target instanceof HTMLInputElement && event.target.type !== 'password')
+                      registrationGuard.markEdited()
+                  }
+                : undefined
+            }
+          >
             {panel === 'logout' && <p>고객사 접근을 종료하고 로그아웃할까요?</p>}
             {panel === 'scope' && tenant && (
               <>
@@ -492,7 +517,14 @@ function Console({
                   update={setUsername}
                 />
                 <Notice>최고관리자 임시 비밀번호는 회사 등록 직후 한 번만 표시됩니다.</Notice>
-                <SettingsFields theme={theme} onTheme={pick} zone="Asia/Seoul" />
+                <SettingsFields
+                  theme={theme}
+                  onTheme={(value) => {
+                    if (theme !== value) registrationGuard.markEdited()
+                    pick(value)
+                  }}
+                  zone="Asia/Seoul"
+                />
               </>
             )}
             {panel === 'state' && access && (

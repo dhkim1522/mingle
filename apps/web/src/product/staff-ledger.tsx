@@ -2,7 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice, Select } from '@mingle/ui'
 import { ArrowRightLeft, RefreshCw } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { Loading, read, stamp, submitted, useAction, useLoad } from './controls'
+import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
 import { dayAt, wallClock } from './workspace-data'
 import { useWrite } from './business-common'
@@ -29,6 +29,7 @@ function EditBalance({
   close: () => void
   saved: (result: Schema['LeaveEntry']) => void
 }) {
+  const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
   const [input, setInput] = useState('')
@@ -79,10 +80,11 @@ function EditBalance({
       open
       title={'휴가 ' + labels[kind]}
       onOpenChange={(v) => {
-        if (!v && !action.busy) close()
+        if (!v && !action.busy) guard.request(close)
       }}
     >
-      <form className="staff-form" onSubmit={submit}>
+      {guard.dialog}
+      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
         <p>
           <strong>{person.name}</strong> · {target.leaveType}
         </p>

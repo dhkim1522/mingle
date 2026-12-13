@@ -33,7 +33,7 @@ type Props = {
   openRoom: (id: string, seq: number) => void
   openApproval: (id: string) => void
   showWork: (destination: WorkDestination) => void
-  onAdmin: () => void
+  onAdmin: (correctionId: string) => void
 }
 type Info = { id: string } & ({ policy: Schema['Policies'] } | { correction: Schema['CorrectionRequest'] })
 
@@ -230,7 +230,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                 zone={session.timeZone}
               >
                 {detail.correction.memberId !== me && detail.correction.status === 'pending' && (
-                  <Button variant="secondary" onClick={onAdmin}>
+                  <Button variant="secondary" onClick={() => onAdmin(detail.correction.id)}>
                     인사 관리에서 검토하기
                   </Button>
                 )}

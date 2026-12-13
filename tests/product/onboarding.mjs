@@ -45,6 +45,9 @@ export async function onboarding(browser, origin, keys) {
       .getByRole('checkbox', { name: '제품팀', exact: true })
       .check()
     await button(dialog, '발급 내용 확인').click()
+    await admin.keyboard.press('Escape')
+    await button(admin, '계속 작성').click()
+    await expect(dialog.getByText(new RegExp(username))).toBeVisible()
     await button(dialog, '계정 발급').click()
     const temporary = await field(dialog, 'temporaryPassword').inputValue()
     assert.ok(temporary.length >= 15)
@@ -86,9 +89,10 @@ export async function onboarding(browser, origin, keys) {
     await file.setInputFiles({
       name: 'duplicates.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('아이디,이름,부서\r\nfresh,신입,제품팀\r\nFRESH,중복,제품팀'),
+      buffer: Buffer.from('아이디,이름,부서\r\nfresh,신입,제품팀\r\n\r\nFRESH,중복,제품팀'),
     })
     await expect(dialog.getByText('명단에 중복된 아이디')).toBeVisible()
+    await expect(dialog.getByText(/4행\s+중복/)).toBeVisible()
     await expect(button(dialog, '2명 계정 발급')).toBeDisabled()
     const prefix = randomUUID().slice(0, 8)
     await file.setInputFiles({
