@@ -1,16 +1,25 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import { Building2, ChevronRight } from 'lucide-react'
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Notice } from '@mingle/ui'
 import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
-import { Admin } from './admin'
+const Admin = lazy(() => import('./admin').then(({ Admin }) => ({ default: Admin })))
 import { ApiError, createClient } from './api'
 import { alertFor, Gate, Loading, roleLabel, stamp, useAction } from './controls'
 import { Credentials } from './credentials'
-import { Platform } from './platform'
-import { Workspace } from './workspace'
+const Platform = lazy(() => import('./platform').then(({ Platform }) => ({ default: Platform })))
+const Workspace = lazy(() => import('./workspace').then(({ Workspace }) => ({ default: Workspace })))
 import './product.css'
 
 const owner = location.pathname === '/platform'
@@ -257,9 +266,9 @@ function MemberApp({ message }: { message: string }) {
     }
     const key = membership + ':' + session.permissionVersion
     return (
-      <>
+      <Suspense fallback={<Loading />}>
         {admin ? (
-          session.menus.includes('admin') ? (
+          session.menus.includes('admin') || session.menus.includes('hr') ? (
             <Admin
               key={key}
               session={session}
@@ -320,7 +329,7 @@ function MemberApp({ message }: { message: string }) {
             </div>
           </div>
         </Modal>
-      </>
+      </Suspense>
     )
   }
   if (page === 'login')
@@ -487,4 +496,9 @@ const setMode = () => {
 dark.addEventListener('change', setMode)
 setMode()
 const root = document.getElementById('root')
-if (root) createRoot(root).render(<Root />)
+if (root)
+  createRoot(root).render(
+    <Suspense fallback={<Loading />}>
+      <Root />
+    </Suspense>,
+  )

@@ -1,3 +1,4 @@
+import { validateMembership } from './business'
 import type { Schema } from '@mingle/contracts'
 import { mail, newPassword } from './auth'
 import { type Access, ApiFailure, bind, change, check, clean, fail, ok, one, seal, tag, tenant } from './core'
@@ -96,7 +97,7 @@ export async function issue(ctx: Access, firstEmail?: string) {
     item.version,
     id,
   )
-  if (ctx.op !== 'revokeInvitation') await mail(item.email, 'invite', token)
+  if (ctx.op !== 'revokeInvitation') await mail(ctx, item.email, 'invite', token)
   return item
 }
 
@@ -162,6 +163,7 @@ export async function redeem(ctx: Access) {
   ])
   if (invite.first_admin)
     await db.query("UPDATE tenants SET state='active',version=version+1 WHERE id=$1", [ctx.tenant])
+  await validateMembership(ctx, ctx.member)
   await change(ctx, 'membership', 'created', 1, ctx.member)
   return ok({ tenantName: name, tenantId: ctx.tenant, membershipId: ctx.member }, 201)
 }

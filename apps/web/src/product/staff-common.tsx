@@ -1,0 +1,176 @@
+import type { Schema } from '@mingle/contracts'
+import { Badge, Button, Input, Notice, Textarea } from '@mingle/ui'
+import type { ReactNode } from 'react'
+import { ApiError, type Client } from './api'
+import { errorMessage, stamp } from './controls'
+import { dayAt, wallClock } from './workspace-data'
+
+export type StaffProps = { client: Client; session: Schema['Session'] }
+export type Person = { id: string; name: string; teams: string; record?: Schema['HRRecord'] }
+export type MemberProps = StaffProps & { person: Person }
+export type Correction = Schema['CorrectionRequest']
+export type Shift = Schema['Shift']
+
+const messages: Record<string, string> = {
+  FLEX_WINDOW: '유연근무 출근 가능 시간이 아니에요. 허용된 출근 시간대를 확인하세요.',
+  POLICY_CHANGED: '근무 정책이 바뀌었어요. 최신 근무 형태와 장소를 다시 확인하세요.',
+  SHIFT_OVERLAP: '이미 기록된 근무와 겹쳐요. 최근 근무와 입력 시각을 확인해 주세요.',
+  SHIFT_CHANGED: '신청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 새 신청을 요청하세요.',
+  INVALID_SHIFT: '근무 형태와 장소, 시각 순서를 확인하세요. 미래 시각은 기록할 수 없어요.',
+  SHIFT_CLOSED: '이미 종료된 근무입니다. 현재 근무를 다시 확인하세요.',
+  CONTRACT_PENDING: '파일을 기다리는 버전이 있어요. 대기 중인 버전의 파일을 먼저 등록하세요.',
+  CONTRACT_CLOSED: '이미 파일을 등록한 버전이에요. 최신 버전을 확인하세요.',
+  INVALID_DATES: '종료일은 시작일과 같거나 이후여야 해요.',
+  NO_CHANGES: '변경된 내용이 없어요. 수정할 항목을 확인하세요.',
+  INSUFFICIENT_BALANCE: '현재 잔액을 초과합니다. 사용 기간과 분을 다시 확인하세요.',
+  CARRY_CONFLICT: '이월 기한과 이미 처리한 이월 기록을 확인하세요.',
+  INVALID_LEAVE_PERIOD: '대상 기간과 이월 가능 여부를 확인하세요.',
+  CONFLICT: '이미 등록된 정보이거나 현재 상태에서 처리할 수 없어요. 최신 내용을 확인하세요.',
+}
+export function problem(e: unknown) {
+  return (e instanceof ApiError && messages[e.code]) || errorMessage(e)
+}
+export function duration(value: number) {
+  const n = Math.abs(value)
+  return (
+    (value < 0 ? '−' : '') +
+    [n >= 60 ? Math.floor(n / 60).toLocaleString('ko-KR') + '시간' : '', n % 60 || !n ? (n % 60) + '분' : '']
+      .filter(Boolean)
+      .join(' ')
+  )
+}
+export function dates(from: string, until: string) {
+  return from + ' – ' + dayAt(until, -1)
+}
+export function shiftTimes(start: string, end: string | null, zone: string) {
+  const a = wallClock(start, zone)
+  const b = end ? wallClock(end, zone) : ''
+  return (
+    a.replace('T', ' ') +
+    ' – ' +
+    (b ? (a.slice(0, 10) === b.slice(0, 10) ? b.slice(11) : b.replace('T', ' ')) : '근무 중')
+  )
+}
+export function Readout({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <dl className="staff-facts">
+      {items.map(([label, v]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+export function Reason({
+  label = '변경 사유',
+  optional = false,
+  limit = 1000,
+}: {
+  label?: string
+  optional?: boolean
+  limit?: number
+}) {
+  return (
+    <label htmlFor="staff-reason">
+      {label}
+      {optional ? ' (선택)' : ''}
+      <Textarea
+        id="staff-reason"
+        name="reason"
+        rows={3}
+        required={!optional}
+        maxLength={limit}
+        placeholder="처리 근거를 적어 주세요."
+      />
+    </label>
+  )
+}
+export function DateField({
+  label,
+  name,
+  value,
+  required = true,
+}: {
+  label: string
+  name: string
+  value?: string | null
+  required?: boolean
+}) {
+  return (
+    <label htmlFor={'staff-' + name}>
+      {label}
+      <Input id={'staff-' + name} name={name} type="date" required={required} defaultValue={value ?? ''} />
+    </label>
+  )
+}
+export function Submit({
+  label,
+  error,
+  busy,
+  refresh,
+  danger = false,
+  disabled = false,
+}: {
+  label: string
+  error: string
+  busy: boolean
+  refresh?: () => void
+  danger?: boolean
+  disabled?: boolean
+}) {
+  return (
+    <>
+      {error && <Notice tone="danger">{error}</Notice>}
+      {error && refresh && (
+        <Button variant="secondary" onClick={refresh}>
+          닫고 최신 기록 확인
+        </Button>
+      )}
+      <Button type="submit" disabled={disabled} variant={danger ? 'danger' : 'primary'} loading={busy}>
+        {label}
+      </Button>
+    </>
+  )
+}
+export function RequestCard({
+  request,
+  zone,
+  person,
+  children,
+}: {
+  request: Correction
+  zone: string
+  person?: string
+  children?: ReactNode
+}) {
+  const r = request
+  return (
+    <article className="staff-panel staff-request">
+      <div className="staff-row">
+        <strong>{person ?? '근무 시각 정정'}</strong>
+        <Badge tone={r.status === 'pending' ? 'warning' : r.status === 'approved' ? 'success' : 'danger'}>
+          {{ pending: '검토 대기', approved: '승인', rejected: '반려' }[r.status]}
+        </Badge>
+      </div>
+      <Readout
+        items={[
+          ['신청 당시', shiftTimes(r.originalStart, r.originalEnd, zone)],
+          ['정정 요청', shiftTimes(r.requestedStart, r.requestedEnd, zone)],
+          ['신청 사유', r.reason],
+        ]}
+      />
+      {r.decisionReason && (
+        <p className="staff-note">
+          {r.status === 'rejected' ? '반려 사유' : '처리 의견'} · {r.decisionReason}
+        </p>
+      )}
+      <small>
+        신청 {stamp(r.requestedAt, zone)}
+        {r.decidedAt ? ' · 처리 ' + stamp(r.decidedAt, zone) : ''}
+      </small>
+      {children}
+    </article>
+  )
+}

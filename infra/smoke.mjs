@@ -7,6 +7,16 @@ assert(base.protocol === 'https:' && base.origin === origin && expected)
 assert(['ready','outage'].includes(mode))
 const outage = mode === 'outage'
 async function check() {
+  if(base.hostname.endsWith('.onrender.com')){
+    const options={redirect:'error',signal:AbortSignal.timeout(8000)}
+    const res=await fetch(origin+'/health/ready',options)
+    assert.equal(res.status,200)
+    assert.deepEqual(await res.json(),{ready:true,release:expected.slice(0,12)})
+    const signIn=await fetch(origin+'/login',options)
+    assert.equal(signIn.status,200)
+    assert.match(signIn.headers.get('content-type')??'',/^text\/html/)
+    return
+  }
   for (const path of ['/health/live','/health/ready','/','/docs/design/review.html','/.env']) {
     const result = await fetch(origin + path, { signal:AbortSignal.timeout(5000), redirect:'error' })
     if (!path.startsWith('/health/')) {
@@ -32,7 +42,7 @@ const max = base.hostname === 'localhost' ? 12 : 75
 for (let attempt=1; attempt<=max; attempt++) {
   try {
     await check()
-    console.log('PASS HTTPS, WSS, release, private paths and ' + mode + ' state')
+    console.log(base.hostname.endsWith('.onrender.com')?'PASS pilot HTTPS, release, database and login page':'PASS HTTPS, WSS, release, private paths and ' + mode + ' state')
     break
   } catch (err) {
     if (attempt===max) throw err

@@ -1,4 +1,5 @@
 import type { Schema } from '@mingle/contracts'
+import { suspended as revokeApprovals, validateMembership, policyVersions } from './business'
 import { none } from './auth'
 import { type Access, change, check, clean, fail, ok, page, tag, tenant } from './core'
 import { invitations, issue, validateTeams } from './invite'
@@ -49,7 +50,7 @@ async function editTeam(ctx: Access) {
 export async function members(ctx: Access, id?: string): Promise<Schema['AdminMember'][]> {
   const { teamId, q } = ctx.query
   const { rows } = await ctx.db.query(
-    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,
+    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,
  ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY team_id) AS "teamIds"
  FROM members m JOIN accounts a ON a.id=m.account_id
  WHERE m.tenant_id=$1 AND ($2::text IS NULL OR m.id=$2)
@@ -62,8 +63,20 @@ export async function members(ctx: Access, id?: string): Promise<Schema['AdminMe
   )
   return rows.map((r) => ({ ...r, etag: tag(r.version) }))
 }
-export function profile({ id, displayName, teamIds }: Schema['AdminMember']): Schema['PublicMember'] {
-  return { id, displayName, teamIds }
+export function profile({
+  id,
+  displayName,
+  teamIds,
+  contact,
+}: Schema['AdminMember']): Schema['PublicMember'] {
+  return {
+    id,
+    displayName,
+    teamIds,
+    title: contact?.title,
+    workEmail: contact?.workEmail,
+    workPhone: contact?.workPhone,
+  }
 }
 async function editMember(ctx: Access) {
   const {
@@ -95,18 +108,18 @@ async function editMember(ctx: Access) {
   )
     fail(403, 'FORBIDDEN')
   await validateTeams(ctx, teamIds, roles)
-  await db.query('UPDATE members SET roles=$3,status=$4,version=version+1 WHERE tenant_id=$1 AND id=$2', [
-    org,
-    id,
-    roles,
-    status,
-  ])
+  await db.query(
+    'UPDATE members SET roles=$3,status=$4,contact=coalesce($5::jsonb,contact),version=version+1 WHERE tenant_id=$1 AND id=$2',
+    [org, id, roles, status, patch.contact],
+  )
   await db.query('DELETE FROM team_members WHERE tenant_id=$1 AND member_id=$2', [org, id])
   await db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [org, teamIds, id])
   await db.query(
     "DELETE FROM sessions WHERE surface='app' AND tenant_id=$1 AND member_id=$2 AND digest<>$3",
     [org, id, ctx.sid],
   )
+  if (suspended) await revokeApprovals(ctx, id)
+  else await validateMembership(ctx, id)
   if (id === ctx.member)
     await db.query('UPDATE sessions SET permission_version=$2 WHERE digest=$1', [ctx.sid, old.version + 1])
   const action = suspended ? 'suspended' : old.status === 'suspended' ? 'reactivated' : 'updated'
@@ -171,19 +184,29 @@ export async function directory(ctx: Access) {
         teamCount: (await teams(ctx)).length,
         pendingInvitations: (await invitations(ctx)).filter((i) => i.status === 'pending').length,
         theme: (await settings(ctx)).theme,
-        policyVersions: { work: null, leave: null, approval: null },
+        policyVersions: await policyVersions(ctx),
       })
     case 'listAdminChanges': {
       const { category, from, to } = ctx.query
       if (from && to && from >= to) fail(422, 'INVALID_INPUT')
       const { rows } = await ctx.db.query(
-        `SELECT id,at,actor,category,action,version FROM changes
+        `SELECT id,at,actor,category,action,version,release_id AS "releaseId",effective_from::text AS "effectiveFrom" FROM changes
      WHERE tenant_id=$1 AND ($2::text IS NULL OR category=$2)
      AND ($3::date IS NULL OR at>=($3::date::timestamp AT TIME ZONE $5))
      AND ($4::date IS NULL OR at<($4::date::timestamp AT TIME ZONE $5)) ORDER BY at DESC,id`,
         [ctx.tenant, category, from, to, (await tenant(ctx)).timeZone],
       )
-      return ok(page(ctx, rows))
+      return ok(
+        page(
+          ctx,
+          rows.map((row) => ({
+            ...row,
+            effectiveFrom: row.effectiveFrom ?? undefined,
+            releaseId: row.releaseId ?? undefined,
+            version: row.version ?? undefined,
+          })),
+        ),
+      )
     }
     default:
       return fail(404, 'NOT_FOUND')

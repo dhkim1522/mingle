@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { setTimeout as pause } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
+import { capacity } from './capacity.mjs'
+import { boundaries } from './boundaries.mjs'
+import { operations } from './operations.mjs'
+import { staffTest } from './staff.mjs'
+import { businessTest } from './business.mjs'
 import { access, isolation } from './access.mjs'
 import { onboarding } from './mail.mjs'
 import { account } from './account.mjs'
@@ -39,6 +44,15 @@ try {
   console.log('PASS · invitation, mail links and password recovery on mobile')
   await workspace(browser, origin, keys)
   console.log('PASS · conversation, team board, conflicts and calendar')
+  await staffTest(origin, keys)
+  console.log('PASS · attendance, correction, HR scope and contract versions')
+  await operations(browser, origin, keys)
+  console.log('PASS · policies, approval, attachment, delegation and mobile half-day')
+  await businessTest(origin, keys)
+  console.log('PASS · leave accounting, policy versions and concurrent decisions')
+  await boundaries(origin, keys)
+  console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
+  if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 } finally {
   await browser?.close()
   if (server?.exitCode === null && server.signalCode === null) {

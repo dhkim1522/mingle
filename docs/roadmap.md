@@ -1,6 +1,6 @@
 # 밍글 실행 계획
 
-**[공용 UI와 대표 화면](design/design-system.md)을 승인하고 [로컬 업무 앱](../apps/server/README.md)을 구현 중이다.** 회사 선택과 권한 검사, 관리자 화면과 대화·업무·캘린더 흐름을 가상 회사 두 곳에서 시험한다. 첫 고객사 약 40명에게 한국어 웹을 우선 제공한다. [첫 출시 8개 기능](product/prd.md)과 후속 7개, 제외 2개 구분을 유지한다.
+**[웹 시범판](../infra/pilot.md)에서 8개 기능을 가상 회사 두 곳으로 시험한다.** [공용 UI와 대표 화면](design/design-system.md)을 사용하며 [로컬 앱](../apps/server/README.md)에서 회사별 권한, 관리자 설정, 협업과 인사 업무를 검증한다. 첫 고객사 약 40명에게 한국어 웹을 우선 제공한다. [첫 출시 8개 기능](product/prd.md)과 후속 7개, 제외 2개 구분을 유지한다.
 
 [통합 검토와 확정 사항](review.md) · [업무 정책](product/policies.md) · [개발 표준안](architecture/engineering.md) · [작업 분할표](backlog.md) · [화면과 API 대조표](design/contract-map.md)
 

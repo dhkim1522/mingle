@@ -132,12 +132,12 @@ export async function listTasks(ctx: Context, range?: Range) {
 }
 
 export async function getTask(ctx: Context, id = ctx.params.id) {
-  return (await taskRows(ctx, { id }))[0] ?? fail(404, 'NOT_FOUND')
+  return (await taskRows(ctx, { id, owner: ctx.op === 'modifyTenantData' }))[0] ?? fail(404, 'NOT_FOUND')
 }
 
 export async function getTaskMessage(ctx: Context) {
   const { rows } = await ctx.db.query(
-    `SELECT m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at
+    `SELECT m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.file_ids
        FROM tasks t
        JOIN team_members tm ON tm.tenant_id=t.tenant_id AND tm.team_id=t.team_id AND tm.member_id=$3
        JOIN task_sources s ON s.tenant_id=t.tenant_id AND s.task_id=t.id
@@ -235,9 +235,10 @@ export async function updateTask(ctx: Context) {
   const { id } = ctx.params
   const input = ctx.body as Schema['TaskPatch']
   const { teamId } = await getTask(ctx)
-  await teamAccess(ctx, teamId, true)
+  if (ctx.op !== 'modifyTenantData') await teamAccess(ctx, teamId, true)
   const current = await getTask(ctx)
   if (
+    ctx.op !== 'modifyTenantData' &&
     current.createdBy !== ctx.member &&
     current.assigneeId !== ctx.member &&
     !ctx.roles.leadTeamIds.includes(teamId)

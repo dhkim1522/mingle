@@ -6,6 +6,8 @@ DECLARE
   designer_id text := (SELECT id FROM members WHERE account_id='sol' AND tenant_id='sand');
   daily date := (now() AT TIME ZONE 'Asia/Seoul')::date;
 BEGIN
+  UPDATE members SET contact=jsonb_build_object('workEmail',account_id||'@sand.test','title',CASE WHEN account_id='min' THEN '제품팀장' WHEN account_id='yun' THEN '기획자' ELSE '디자이너' END)
+  WHERE tenant_id='sand' AND account_id IN ('min','yun','sol');
   INSERT INTO rooms(tenant_id,id,kind,name,last_seq,version) VALUES ('sand','launch','group','신규 서비스 출시 준비',5,6);
   INSERT INTO room_members(tenant_id,room_id,member_id)
     SELECT 'sand','launch',id FROM members WHERE tenant_id='sand';

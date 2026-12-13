@@ -82,6 +82,7 @@ async function targeted(db: PoolClient, who: Identity, notice: Notice) {
     if ('teamId' in target || ('roomId' in target && target.roomId !== notice.resourceId)) return false
     return canReceive(db, tenant, member, notice.resourceId)
   }
+  if ('memberId' in target) return true
   if (!('teamId' in target)) return false
   const result = await db.query(
     'SELECT 1 FROM team_members WHERE tenant_id=$1 AND team_id=$2 AND member_id=$3 FOR SHARE',

@@ -1,0 +1,196 @@
+import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
+
+const button = (parent, name) => parent.getByRole('button', { name, exact: true })
+const doc = (page) => page.getByRole('dialog')
+const row = (parent, text) => parent.getByRole('button').filter({ hasText: text })
+const localTime = (offset) =>
+  new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+    .format(Date.now() + offset * 60_000)
+    .replace(' ', 'T')
+
+async function checkPolicyReview(page) {
+  let writes = 0
+  const observe = (request) => {
+    if (request.url().includes('/v1/admin/policies/') && request.method() !== 'GET') writes++
+  }
+  page.on('request', observe)
+  try {
+    await button(page, '고객사 관리').click()
+    await button(page, '정책 설정').click()
+    await expect(button(page, '변경 검토')).toBeDisabled()
+    await page.getByRole('checkbox', { name: '재택', exact: true }).click()
+    await button(page, '휴가 정책').click()
+    await page.getByRole('checkbox', { name: '같은 시간에 여러 휴가 신청 허용' }).click()
+    await button(page, '결재 정책').click()
+    await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
+    await page.getByLabel('변경 사유').fill('변경 전후 확인 후 취소')
+    await button(page, '변경 검토').click()
+    await expect(doc(page).getByText('변경 후', { exact: true })).toHaveCount(2)
+    await button(doc(page), '편집으로').click()
+    expect(writes).toBe(0)
+    await button(page, '업무 공간으로').click()
+  } finally {
+    page.off('request', observe)
+  }
+}
+
+async function submit(page, reference = false) {
+  const panel = doc(page)
+  await panel.getByLabel('1단계 결재자', { exact: true }).selectOption({ label: '김하늘' })
+  if (reference) await panel.getByRole('checkbox', { name: /박솔/ }).check()
+  await button(panel, '결재선 검토').click()
+  await expect(panel.getByRole('heading', { name: '상신 전 확인' })).toBeVisible()
+  await button(panel, '상신하기').click()
+  await expect(panel).toHaveCount(0)
+}
+
+async function draft(page, title, edit = false) {
+  const panel = doc(page)
+  await button(page, '새 기안').click()
+  await panel.getByLabel('문서 제목').fill(title)
+  await panel.getByLabel('본문').fill('공개 전 초안')
+  await button(panel, '초안 저장').click()
+  if (edit) {
+    await button(panel, '초안 편집').click()
+    await panel.getByLabel('본문').fill('기안자가 검토한 내용')
+    await button(panel, '초안 저장').click()
+    await expect(panel.getByText('기안자가 검토한 내용')).toBeVisible()
+    await panel.getByLabel('파일 첨부').setInputFiles({
+      name: 'review.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Synthetic review fixture'),
+    })
+    await expect(panel.getByText('review.txt', { exact: true })).toBeVisible()
+  }
+  await submit(page, edit)
+}
+
+async function reviewWithReference(author, lead, reviewer, suffix) {
+  const title = `문서 검토 ${suffix}`
+  await draft(author, title, true)
+  await button(reviewer, '참조·열람').click()
+  await row(reviewer, title).click()
+  await expect(doc(reviewer).getByText(/읽기 전용 참조/)).toBeVisible()
+  await expect(button(doc(reviewer), '승인')).toHaveCount(0)
+  await expect(button(doc(reviewer), '회수')).toHaveCount(0)
+  await button(doc(reviewer), '닫기').click()
+  await button(lead, '결재함 새로고침').click()
+  await row(lead, title).click()
+  await expect(doc(lead).getByText('review.txt', { exact: true })).toBeVisible()
+  await expect(doc(lead).getByText('기안자가 검토한 내용')).toBeVisible()
+  await button(doc(lead), '승인').click()
+  await button(doc(lead), '승인 확정').click()
+  await expect(doc(lead)).toHaveCount(0)
+  await button(author, '결재함 새로고침').click()
+  await expect(row(author, title)).toContainText('승인 완료')
+}
+
+async function reviewWithDelegate(author, lead, delegate, suffix) {
+  await button(lead, '위임 관리').click()
+  await button(lead, '위임 등록').click()
+  const form = doc(lead)
+  await form.getByLabel('대결자').selectOption({ label: '박솔' })
+  await form.getByLabel('위임 범위').selectOption('general')
+  await form.getByLabel('위임 시작').fill(localTime(-3))
+  await form.getByLabel('위임 종료').fill(localTime(30))
+  await button(form, '위임 저장').click()
+  await expect(form).toHaveCount(0)
+  try {
+    const title = `위임 검토 ${suffix}`
+    await draft(author, title)
+    await button(delegate, '결재 대기').click()
+    await button(delegate, '결재함 새로고침').click()
+    await row(delegate, title).click()
+    const panel = doc(delegate)
+    await expect(button(panel, '대결 승인')).toBeVisible()
+    await button(panel, '반려').click()
+    await panel.getByLabel('반려 사유').fill('수정 후 검토')
+    await button(panel, '반려 확정').click()
+    await expect(panel).toHaveCount(0)
+    await button(author, '결재함 새로고침').click()
+    await expect(row(author, title)).toContainText('반려')
+    await row(author, title).click()
+    await expect(doc(author).getByText('대결자 · 박솔')).toBeVisible()
+    await expect(doc(author).getByText('반려 사유 · 수정 후 검토')).toBeVisible()
+    await button(doc(author), '닫기').click()
+  } finally {
+    await button(lead, '철회').click()
+    await button(form, '철회 확정').click()
+    await expect(form).toHaveCount(0)
+  }
+}
+
+async function checkLeave(author, lead, suffix) {
+  const day = new Date(`${localTime(0).slice(0, 10)}T00:00:00Z`)
+  await author.setViewportSize({ width: 390, height: 844 })
+  await button(author, '근태·휴가').click()
+  await button(author, '휴가').click()
+  await author.getByRole('heading', { name: '신청 내역' }).waitFor()
+  const previous = await author.getByRole('button').allTextContents()
+  day.setUTCDate(day.getUTCDate() + 30)
+  while (
+    [0, 6].includes(day.getUTCDay()) ||
+    previous.some((label) => label.includes(day.toISOString().slice(0, 10)))
+  )
+    day.setUTCDate(day.getUTCDate() + 1)
+  const date = day.toISOString().slice(0, 10)
+  await button(author, '휴가 신청').click()
+  const panel = doc(author)
+  await panel.getByLabel('휴가 종류').selectOption('personal')
+  await panel.getByLabel('신청 단위').selectOption('halfDay')
+  await panel.getByLabel('시작 시각').fill(`${date}T09:00`)
+  await panel.getByLabel('종료 시각').fill(`${date}T14:00`)
+  await panel.getByLabel('신청 사유').fill(`반차 검토 ${suffix}`)
+  await button(panel, '예상 시간 확인').click()
+  await expect(panel.getByText('잔액을 차감하지 않는 휴가예요.')).toBeVisible()
+  await button(panel, '결재 초안 만들기').click()
+  await submit(author)
+  await button(lead, '결재 대기').click()
+  await row(lead, date).filter({ hasText: '개인 휴가 신청' }).first().click()
+  await expect(doc(lead).getByText(`사유 · 반차 검토 ${suffix}`)).toBeVisible()
+  await button(doc(lead), '승인').click()
+  await button(doc(lead), '승인 확정').click()
+  await expect(doc(lead)).toHaveCount(0)
+  await button(author, '휴가 새로고침').click()
+  await expect(row(author, date).first()).toContainText('승인 완료')
+}
+
+export async function operations(browser, origin, keys) {
+  const contexts = await Promise.all(['yun', 'min', 'sol'].map(() => browser.newContext()))
+  const errors = []
+  async function signIn(context, alias) {
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    page.on('pageerror', (error) => errors.push(error.name))
+    await page.goto(new URL('/login', origin).href)
+    await page.locator('input[name=email]').fill(`${alias}@mingle.test`)
+    await page.locator('input[name=password]').fill(keys[alias])
+    await button(page, '로그인').click()
+    if (alias === 'min') await button(page, '모래상자').click()
+    await button(page, '결재').waitFor()
+    return page
+  }
+  try {
+    const [author, lead, reviewer] = await Promise.all(
+      contexts.map((context, i) => signIn(context, ['yun', 'min', 'sol'][i])),
+    )
+    const suffix = randomUUID().slice(0, 8)
+    await checkPolicyReview(lead)
+    for (const page of [author, lead, reviewer]) await button(page, '결재').click()
+    await reviewWithReference(author, lead, reviewer, suffix)
+    await reviewWithDelegate(author, lead, reviewer, suffix)
+    await checkLeave(author, lead, suffix)
+    expect(errors).toEqual([])
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()))
+  }
+}

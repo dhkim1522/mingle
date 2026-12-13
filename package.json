@@ -25,6 +25,7 @@
     "build:app": "pnpm --filter @mingle/server build && vite build apps/web --config apps/web/vite.product.ts",
     "app:up": "pnpm run build:app && node apps/server/dist/local.js up && pnpm --filter @mingle/server start",
     "app:down": "node apps/server/dist/local.js down",
+    "pilot:mail": "node infra/pilot.mjs mail",
     "test:app": "pnpm run build:app && node tests/product/check.mjs"
   },
   "devDependencies": {

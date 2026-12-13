@@ -6,10 +6,13 @@ services:
     branch: main
     region: singapore
     plan: free
-    rootDir: infra/probe
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     autoDeployTrigger: checksPass
     healthCheckPath: /health/ready
     envVars:
+      - key: MINGLE_WEB
+        sync: false
       - key: APP_ENV
         value: staging
       - key: DATABASE_URL

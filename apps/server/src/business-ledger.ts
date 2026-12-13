@@ -1,0 +1,320 @@
+import { randomUUID } from 'node:crypto'
+import type { Schema } from '@mingle/contracts'
+import { leaveRules, today } from './business-policy'
+import { type Access, audit, check, clean, emit, fail, ok, page, tag } from './core'
+import { hasHr } from './scope'
+
+export type Period = { leaveType: string; fromDate: string; untilDate: string }
+export type Portion = Period & { minutes: number; days: { date: string; minutes: number }[] }
+type LeaveType = Schema['LeaveType']
+type Entry = Schema['LeaveEntry']
+type Internal = Entry & { carryUntil?: string; carrySpent: number; periodic: boolean }
+export type Ledger = {
+  member: string
+  date: string
+  joined?: string
+  policy: Schema['LeavePolicy'] | null
+  entries: Internal[]
+}
+
+export const isoDay = (date: Date) => date.toISOString().slice(0, 10)
+export function addDays(date: string, days: number) {
+  const value = new Date(`${date}T00:00:00Z`)
+  value.setUTCDate(value.getUTCDate() + days)
+  return isoDay(value)
+}
+
+// A leap-day hire anniversary falls on the last day of February in shorter years.
+export function periodFor(type: LeaveType, date: string, joined?: string): Period {
+  if (type.periodBasis === 'hireDate' && !joined) fail(409, 'HIRE_DATE_REQUIRED')
+  const month =
+    type.periodBasis === 'fiscalYear' ? Number(type.fiscalStartMonth) : Number(joined?.slice(5, 7))
+  const day = type.periodBasis === 'fiscalYear' ? Number(type.fiscalStartDay) : Number(joined?.slice(8, 10))
+  const anniversary = (year: number) =>
+    isoDay(
+      new Date(Date.UTC(year, month - 1, Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate()))),
+    )
+  const y = Number(date.slice(0, 4))
+  const start = date < anniversary(y) ? y - 1 : y
+  return { leaveType: type.code, fromDate: anniversary(start), untilDate: anniversary(start + 1) }
+}
+
+function samePeriod(a: Period, b: Period) {
+  return a.leaveType === b.leaveType && a.fromDate === b.fromDate && a.untilDate === b.untilDate
+}
+
+export async function entries(ctx: Access, member?: string, id?: string) {
+  const { rows } = await ctx.db.query<{ value: Internal }>(
+    `SELECT jsonb_strip_nulls(jsonb_build_object(
+       'id',id,'memberId',member_id,'leaveType',leave_type,'fromDate',from_date,'untilDate',until_date,
+       'kind',kind,'minutes',minutes,'actorId',actor_id,'at',at,'reason',reason,'transferId',transfer_id,
+       'sourceFromDate',source_from,'sourceUntilDate',source_until,'carryUntil',carry_until,
+       'carrySpent',carry_spent,'periodic',periodic)) AS value
+       FROM leave_entries WHERE tenant_id=$1 AND ($2::text IS NULL OR member_id=$2) AND ($3::text IS NULL OR id=$3)
+      ORDER BY at DESC,id`,
+    [ctx.tenant, member, id],
+  )
+  return rows.map((row) => row.value)
+}
+
+export function entryValue({
+  carryUntil: _until,
+  carrySpent: _spent,
+  periodic: _automatic,
+  ...value
+}: Internal): Entry {
+  return value
+}
+
+// The due grant is shown immediately. A preview does not create ledger rows.
+// A unique partial index makes the periodic posting safe on concurrent balance reads.
+export async function ledger(ctx: Access, member: string, postDue: boolean): Promise<Ledger> {
+  const date = await today(ctx)
+  const policy = await leaveRules(ctx, member, date)
+  const joined = (
+    await ctx.db.query<{ joined: string }>(
+      'SELECT joined_on::text AS joined FROM hr_records WHERE tenant_id=$1 AND member_id=$2',
+      [ctx.tenant, member],
+    )
+  ).rows[0]?.joined
+  const due: Internal[] = []
+  for (const type of policy?.rules.leaveTypes ?? []) {
+    if (
+      type.grantMode !== 'periodic' ||
+      !type.periodGrantMinutes ||
+      (type.periodBasis === 'hireDate' && (!joined || date < joined))
+    )
+      continue
+    const period = periodFor(type, date, joined)
+    if (postDue) {
+      await ctx.db.query(
+        `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,periodic)
+          VALUES ($1,$2,$3,$4,$5,'grant',$6,'system','정기 부여',true) ON CONFLICT DO NOTHING`,
+        [ctx.tenant, member, type.code, period.fromDate, period.untilDate, type.periodGrantMinutes],
+      )
+    } else {
+      due.push({
+        ...period,
+        id: 'preview',
+        kind: 'grant',
+        minutes: type.periodGrantMinutes,
+        actorId: 'system',
+        memberId: member,
+        carrySpent: 0,
+        periodic: true,
+        at: date,
+      })
+    }
+  }
+  const rows = await entries(ctx, member)
+  for (const item of due) if (!rows.some((r) => r.periodic && samePeriod(r, item))) rows.push(item)
+  return { member, date, policy, joined, entries: rows }
+}
+
+function account(state: Ledger, period: Period, asOf = state.date) {
+  let grantedMinutes = 0,
+    carriedMinutes = 0,
+    usedMinutes = 0,
+    adjustedMinutes = 0,
+    transferredOutMinutes = 0,
+    version = 0,
+    spent = 0
+  let expiry: string | undefined
+  for (const e of state.entries) {
+    if (!samePeriod(e, period)) continue
+    version++
+    spent += e.carrySpent
+    if (e.kind === 'grant') grantedMinutes += e.minutes
+    if (e.kind === 'debit') usedMinutes -= e.minutes
+    if (e.kind === 'adjustment') adjustedMinutes += e.minutes
+    if (e.kind === 'carry' && e.minutes < 0) transferredOutMinutes -= e.minutes
+    if (e.kind === 'carry' && e.minutes > 0) {
+      carriedMinutes += e.minutes
+      expiry = e.carryUntil
+    }
+  }
+  const unspent = Math.max(0, carriedMinutes - spent)
+  const expired = expiry && expiry <= asOf ? unspent : 0
+  const remainingMinutes = Math.max(
+    0,
+    grantedMinutes + carriedMinutes + adjustedMinutes - usedMinutes - transferredOutMinutes - expired,
+  )
+  const value: Schema['Balance'] = {
+    leaveType: period.leaveType,
+    fromDate: period.fromDate,
+    untilDate: period.untilDate,
+    grantedMinutes,
+    carriedMinutes,
+    usedMinutes,
+    adjustedMinutes,
+    transferredOutMinutes,
+    remainingMinutes,
+    version,
+    etag: tag(version),
+  }
+  return { value, unspent: unspent - expired, expiry }
+}
+
+export function debitCalculation(state: Ledger, portion: Portion) {
+  const { value, unspent, expiry } = account(state, portion, portion.days[0].date)
+  const eligible = expiry
+    ? portion.days.filter((d) => d.date < expiry).reduce((sum, d) => sum + d.minutes, 0)
+    : 0
+  const carrySpent = Math.min(eligible, unspent)
+  const usable = value.remainingMinutes - (expiry && portion.days[0].date < expiry ? unspent - carrySpent : 0)
+  if (usable < portion.minutes) fail(409, 'INSUFFICIENT_BALANCE')
+  return { carrySpent, remaining: value.remainingMinutes - portion.minutes }
+}
+
+export async function debit(ctx: Access, member: string, requestId: string, portions: Portion[]) {
+  if (!portions.length) return
+  const state = await ledger(ctx, member, true)
+  for (const part of portions) {
+    const { carrySpent } = debitCalculation(state, part)
+    await ctx.db.query(
+      `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,request_id,carry_spent)
+       VALUES($1,$2,$3,$4,$5,'debit',$6,$7,$8,$9)`,
+      [
+        ctx.tenant,
+        member,
+        part.leaveType,
+        part.fromDate,
+        part.untilDate,
+        -part.minutes,
+        ctx.member,
+        requestId,
+        carrySpent,
+      ],
+    )
+  }
+  await audit(ctx, 'debited', 'leaveEntries', requestId)
+  await emit(ctx, 'leave.changed', requestId, 1, { memberId: member })
+}
+
+async function managedMember(ctx: Access, write = false) {
+  const member = ctx.params.memberId
+  if ((write && ctx.member === member) || !(await hasHr(ctx, member))) fail(403, 'FORBIDDEN')
+  return member
+}
+
+export async function balances(ctx: Access) {
+  const managed = ctx.op === 'getManagedBalances'
+  const member = managed ? await managedMember(ctx) : ctx.member
+  const state = await ledger(ctx, member, true)
+  const periods = new Map<string, Period>()
+  const add = (p: Period) => periods.set([p.leaveType, p.fromDate, p.untilDate].join(':'), p)
+  for (const e of state.entries) add(e)
+  for (const type of state.policy?.rules.leaveTypes ?? []) {
+    if (!type.usesBalance || (type.periodBasis === 'hireDate' && !state.joined)) continue
+    const current = periodFor(type, state.date, state.joined)
+    const prior = periodFor(type, addDays(current.fromDate, -1), state.joined)
+    const next = periodFor(type, current.untilDate, state.joined)
+    for (const period of [prior, current, next]) {
+      if (type.periodBasis !== 'hireDate' || (state.joined && state.joined <= period.fromDate)) add(period)
+    }
+  }
+  const rows = Array.from(periods.values()).map((p) => account(state, p).value)
+  const active = (row: Period) => Number(row.fromDate <= state.date && state.date < row.untilDate)
+  rows.sort(
+    (a, b) =>
+      active(b) - active(a) || b.fromDate.localeCompare(a.fromDate) || a.leaveType.localeCompare(b.leaveType),
+  )
+  if (managed) await audit(ctx, 'viewed', 'leaveBalances', member)
+  return ok(page(ctx, rows))
+}
+
+export async function listEntries(ctx: Access) {
+  const member = await managedMember(ctx)
+  const { from, to } = ctx.query
+  if (from >= to) fail(422, 'INVALID_INPUT')
+  const state = await ledger(ctx, member, true)
+  await audit(ctx, 'listed', 'leaveEntries', member)
+  const rows = state.entries.filter((e) => e.fromDate < to && e.untilDate > from)
+  return ok(page(ctx, rows.map(entryValue)))
+}
+
+export async function replayEntry(ctx: Access, id: string) {
+  const member = await managedMember(ctx, true)
+  const row = (await entries(ctx, member, id))[0] ?? fail(404, 'NOT_FOUND')
+  return ok(entryValue(row), 201)
+}
+
+export async function addEntry(ctx: Access) {
+  const member = await managedMember(ctx, true)
+  const state = await ledger(ctx, member, true)
+  const input = ctx.body as Schema['PostLeaveEntry']
+  const reason = clean(input.reason, 500)
+  const type = state.policy?.rules.leaveTypes.find((t) => t.code === input.leaveType && t.usesBalance)
+  if (!type) fail(422, 'INVALID_INPUT')
+  if (
+    !samePeriod(input, periodFor(type, input.fromDate, state.joined)) ||
+    (type.periodBasis === 'hireDate' && state.joined && input.fromDate < state.joined)
+  )
+    fail(422, 'INVALID_LEAVE_PERIOD')
+  const target = account(state, input)
+  check(ctx, target.value.version)
+  let id: string
+  if (input.kind === 'carry') {
+    const source = periodFor(type, addDays(input.fromDate, -1), state.joined)
+    if (
+      !type.carryLimitMinutes ||
+      !type.carryValidDays ||
+      input.sourceFromDate !== source.fromDate ||
+      input.sourceUntilDate !== source.untilDate
+    )
+      fail(422, 'INVALID_LEAVE_PERIOD')
+    const previous = account(state, source)
+    if (input.sourceETag !== previous.value.etag) fail(412, 'VERSION_CONFLICT')
+    const amount = Math.min(type.carryLimitMinutes, previous.value.remainingMinutes)
+    const expiry = addDays(input.fromDate, type.carryValidDays)
+    if (!amount || target.value.carriedMinutes || expiry <= state.date) fail(409, 'CARRY_CONFLICT')
+    id = randomUUID()
+    const transferId = randomUUID()
+    await ctx.db.query(
+      `INSERT INTO leave_entries (tenant_id,id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,
+        reason,transfer_id,source_from,source_until,carry_until,carry_spent) VALUES
+       ($1,gen_random_uuid()::text,$2,$3,$4::date,$5::date,'carry',-$6::int,$7,$8,$9,$4,$5,NULL,$13),
+       ($1,$10,$2,$3,$5,$11,'carry',$6,$7,$8,$9,$4,$5,$12,0)`,
+      [
+        ctx.tenant,
+        member,
+        type.code,
+        source.fromDate,
+        source.untilDate,
+        amount,
+        ctx.member,
+        reason,
+        transferId,
+        id,
+        input.untilDate,
+        expiry,
+        Math.min(amount, previous.unspent),
+      ],
+    )
+  } else {
+    if (!Number.isSafeInteger(input.minutes) || Math.abs(input.minutes) > 2147483647)
+      fail(422, 'INVALID_INPUT')
+    if (input.minutes + target.value.remainingMinutes < 0) fail(409, 'INSUFFICIENT_BALANCE')
+    const spent = input.minutes < 0 ? Math.min(-input.minutes, target.unspent) : 0
+    const inserted = await ctx.db.query<{ id: string }>(
+      `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,carry_spent)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      [
+        ctx.tenant,
+        member,
+        type.code,
+        input.fromDate,
+        input.untilDate,
+        input.kind,
+        input.minutes,
+        ctx.member,
+        reason,
+        spent,
+      ],
+    )
+    id = inserted.rows[0].id
+  }
+  await audit(ctx, input.kind, 'leaveEntries', id, 'allowed', reason)
+  await emit(ctx, 'leave.changed', id, 1, { memberId: member })
+  return replayEntry(ctx, id)
+}

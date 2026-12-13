@@ -16,21 +16,29 @@ import {
   wallClock,
 } from './workspace-data'
 
-type Pending = { roomId: string; clientMessageId: string; body: string; error?: string; retryable?: boolean }
+import { Files } from './files'
+type Pending = {
+  roomId: string
+  attachmentIds?: string[]
+  clientMessageId: string
+  body: string
+  error?: string
+  retryable?: boolean
+}
 
 export function useOutbox(client: Client, refresh: (type: string) => void, connection: number) {
   const [pending, update] = useState<Pending[]>([])
   const discard = (id: string) => update((queue) => queue.filter((m) => m.clientMessageId !== id))
-  async function send({ roomId, clientMessageId, body }: Pending) {
+  async function send({ roomId, clientMessageId, body, attachmentIds }: Pending) {
     update((queue) => [
       ...queue.filter((m) => m.clientMessageId !== clientMessageId),
-      { roomId, clientMessageId, body },
+      { roomId, clientMessageId, body, attachmentIds },
     ])
     try {
       await client.request<Message>(`/rooms/${roomId}/messages`, {
         method: 'POST',
         key: clientMessageId,
-        body: { body, clientMessageId },
+        body: { body, clientMessageId, attachmentIds },
       })
       discard(clientMessageId)
       refresh('room.changed')
@@ -217,6 +225,9 @@ function Conversation({
   const [participants, showPeople] = useState(false)
   const [removing, remove] = useState<string>()
   const deletion = useAction()
+  const [draftId, resetDraft] = useState(() => crypto.randomUUID())
+  const [fileIds, setFiles] = useState<string[]>([])
+  const [scanning, setScanning] = useState(false)
   const pending = outbox.pending.filter((m) => m.roomId === room.id)
   const last = messages.rows?.at(-1)?.seq ?? 0
   const read = useRef(room.readSeq)
@@ -331,6 +342,7 @@ function Conversation({
                 >
                   {m.body}
                 </MessageBubble>
+                {m.attachmentIds?.length ? <Files client={directory.client} ids={m.attachmentIds} /> : null}
               </div>
             )
           })
@@ -381,11 +393,25 @@ function Conversation({
             </span>
           </Notice>
         )}
+        <Files
+          client={directory.client}
+          ids={fileIds}
+          onBusy={setScanning}
+          upload={
+            fileIds.length < 5
+              ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
+              : undefined
+          }
+          onUploaded={(file) => setFiles((old) => [...old, file.id])}
+          onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
+        />
         <Composer
-          disabled={!messages.rows}
+          disabled={!messages.rows || scanning}
           onSend={(body) => {
             latest()
-            void outbox.send({ body, roomId: room.id, clientMessageId: crypto.randomUUID() })
+            void outbox.send({ body, roomId: room.id, clientMessageId: draftId, attachmentIds: fileIds })
+            resetDraft(crypto.randomUUID())
+            setFiles([])
           }}
         />
       </footer>

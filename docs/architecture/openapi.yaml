@@ -4427,6 +4427,13 @@ components:
         timeZone:
           type: string
           minLength: 1
+        hrAll:
+          type: boolean
+        hrTeamIds:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
         leadTeamIds:
           type: array
           uniqueItems: true
@@ -4451,6 +4458,8 @@ components:
       - theme
       - timeZone
       - menus
+      - hrAll
+      - hrTeamIds
       - leadTeamIds
     Ticket:
       type: object
@@ -4604,6 +4613,7 @@ components:
           - approval
           - calendar
           - policy
+          - correction
         targetId:
           $ref: '#/components/schemas/Id'
         createdAt:
@@ -5294,10 +5304,30 @@ components:
       - roles
       - expiresAt
       - status
+    DirectoryCard:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '\S'
+        workPhone:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: '\S'
+        workEmail:
+          type: string
+          format: email
+          maxLength: 160
     AdminMember:
       type: object
       additionalProperties: false
       properties:
+        contact:
+          $ref: '#/components/schemas/DirectoryCard'
         id:
           $ref: '#/components/schemas/Id'
         version:
@@ -5336,6 +5366,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        contact:
+          $ref: '#/components/schemas/DirectoryCard'
         roles:
           $ref: '#/components/schemas/Roles'
         teamIds:

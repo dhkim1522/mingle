@@ -10,4 +10,4 @@
 
 회사 변경과 로그아웃 때 열린 자료와 미리보기를 지운다. 화면을 새로 열거나 직접 링크를 사용해도 서버가 접근 범위를 다시 판단한다. 첫 출시부터 외근자도 모바일 웹에서 출퇴근을 기록하고 오늘의 내역을 확인할 수 있다.
 
-위 표는 첫 출시 목표다. [현재 제품 앱](../server/README.md)은 `product.html`과 `src/product`에서 빌드해 계정·회사 관리, 주소록·대화와 업무·일정을 API에 연결한다. [디자인 검토본](../../docs/design/design-system.md)은 `index.html`로 별도 빌드하며 실제 요청을 보내지 않는다. [첫 시범 과제](../../docs/product/pilot.md)와 [인수 계획](../../tests/acceptance/README.md)을 구분한다.
+[현재 제품 앱](../server/README.md)은 `product.html`과 `src/product`에서 빌드해 계정·회사 관리, 주소록·대화, 업무·일정, 결재, 근태·휴가 및 인사·계약을 API에 연결한다. 모바일에서는 더보기에서 알림과 관리 메뉴를 연다. [디자인 검토본](../../docs/design/design-system.md)은 `index.html`로 별도 빌드하며 실제 요청을 보내지 않는다. [첫 시범 과제](../../docs/product/pilot.md)와 [인수 계획](../../tests/acceptance/README.md)을 구분한다.

@@ -74,6 +74,12 @@ function MemberEditor({
   const [hrAll, setAll] = useState(initial?.hrAll ?? false)
   const [admin, setAdmin] = useState(initial?.admin ?? false)
   const [review, confirm] = useState(false)
+  const [card, editCard] = useState(member?.contact ?? {})
+  const contact = Object.fromEntries(
+    Object.entries(card)
+      .filter(([, v]) => v?.trim())
+      .map(([k, v]) => [k, v.trim()]),
+  )
   const [email, setEmail] = useState(member?.email ?? '')
   const names = (ids: string[]) =>
     teams
@@ -105,6 +111,12 @@ function MemberEditor({
             <dt>관리자</dt>
             <dd>{admin ? '부여' : '미부여'}</dd>
           </div>
+          {member && (
+            <div>
+              <dt>주소록 공개</dt>
+              <dd>{Object.values(contact).join(' · ') || '공개할 정보 없음'}</dd>
+            </div>
+          )}
         </dl>
         {admin && <Notice tone="warning">관리자는 이 회사의 구성원과 역할, 테마를 변경할 수 있어요.</Notice>}
         <form
@@ -116,7 +128,7 @@ function MemberEditor({
                   ? client.request('/admin/members/' + member.id, {
                       method: 'PATCH',
                       etag: member.etag,
-                      body: restoring ? { ...body, status: 'active' } : body,
+                      body: restoring ? { ...body, contact, status: 'active' } : { ...body, contact },
                     })
                   : client.request('/admin/invitations', {
                       method: 'POST',
@@ -136,9 +148,35 @@ function MemberEditor({
   return (
     <form className="mx-form" onSubmit={submitted(() => confirm(true))}>
       {member ? (
-        <p>
-          <strong>{member.displayName}</strong> · {member.email}
-        </p>
+        <>
+          <p>
+            <strong>{member.displayName}</strong> · {member.email}
+          </p>
+          <fieldset className="mx-form">
+            <legend>주소록에 공개할 업무 정보</legend>
+            <small className="mx-muted">
+              기입한 항목은 이 회사의 모든 구성원이 볼 수 있어요. 비워 두면 공개하지 않아요.
+            </small>
+            {(
+              [
+                ['title', '직책', 60],
+                ['workEmail', '업무 이메일', 160],
+                ['workPhone', '업무 전화', 40],
+              ] as const
+            ).map(([key, label, max]) => (
+              <label key={key} htmlFor={'mx-' + key}>
+                {label}
+                <Input
+                  id={'mx-' + key}
+                  maxLength={max}
+                  type={key === 'workEmail' ? 'email' : 'text'}
+                  value={card[key] ?? ''}
+                  onChange={(e) => editCard({ ...card, [key]: e.target.value })}
+                />
+              </label>
+            ))}
+          </fieldset>
+        </>
       ) : (
         <label htmlFor="mx-invite">
           초대할 이메일

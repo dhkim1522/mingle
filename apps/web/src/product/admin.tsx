@@ -20,11 +20,16 @@ import type { Client } from './api'
 import { Editor, editTitles, type AdminEdit } from './admin-edit'
 import { Header, Loading, Metrics, roleLabel, stamp, useAction, useLoad } from './controls'
 
-const sections = [
+import { HR } from './staff'
+import { Policies } from './business'
+import { BookUser, SlidersHorizontal } from 'lucide-react'
+const hrTab = { id: 'hr', label: '인사 관리', icon: <BookUser size={19} /> }
+const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={19} /> },
   { id: 'members', label: '조직·계정', icon: <UsersRound size={19} /> },
   { id: 'invitations', label: '초대 관리', icon: <Mail size={19} /> },
   { id: 'settings', label: '테마·시간대', icon: <Palette size={19} /> },
+  { id: 'policies', label: '정책 설정', icon: <SlidersHorizontal size={19} /> },
   { id: 'changes', label: '변경 이력', icon: <ListChecks size={19} /> },
 ]
 const categories: Record<Schema['ChangeCategory'], string> = {
@@ -57,7 +62,33 @@ type AdminProps = {
   onSettings: (settings: Schema['Settings']) => void
 }
 
-export function Admin({ session, client, onExit, onLogout, onSwitch, onSettings }: AdminProps) {
+export function Admin(props: AdminProps) {
+  if (!props.session.menus.includes('admin'))
+    return (
+      <ManagementLayout
+        bodyElement="main"
+        variant="admin"
+        scope={props.session.membership.tenantName}
+        items={[hrTab]}
+        activeId="hr"
+        onSelect={() => {}}
+        onExit={props.onExit}
+      >
+        <Header title="인사 관리">
+          <IconButton label="회사 전환" onClick={props.onSwitch}>
+            <Building2 size={18} />
+          </IconButton>
+          <IconButton label="로그아웃" onClick={props.onLogout}>
+            <LogOut size={17} />
+          </IconButton>
+        </Header>
+        <HR session={props.session} client={props.client} />
+      </ManagementLayout>
+    )
+  return <CompanyAdmin {...props} />
+}
+function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings }: AdminProps) {
+  const sections = session.menus.includes('hr') ? [...adminTabs, hrTab] : adminTabs
   const [section, navigate] = useState('home')
   const [teamId, team] = useState('')
   const [query, search] = useState('')
@@ -165,15 +196,17 @@ export function Admin({ session, client, onExit, onLogout, onSwitch, onSettings 
       onExit={onExit}
     >
       <Header title={selected?.label ?? '고객사 관리'}>
-        <IconButton
-          label="새로고침"
-          onClick={() => {
-            notify('')
-            reload()
-          }}
-        >
-          <RefreshCw size={17} />
-        </IconButton>
+        {section !== 'policies' && section !== 'hr' && (
+          <IconButton
+            label="새로고침"
+            onClick={() => {
+              notify('')
+              reload()
+            }}
+          >
+            <RefreshCw size={17} />
+          </IconButton>
+        )}
         <IconButton label="회사 전환" onClick={onSwitch}>
           <Building2 size={18} />
         </IconButton>
@@ -181,7 +214,9 @@ export function Admin({ session, client, onExit, onLogout, onSwitch, onSettings 
           <LogOut size={17} />
         </IconButton>
       </Header>
-      <div className="mx-body" key={section}>
+      <div className={section === 'policies' || section === 'hr' ? 'msw-section' : 'mx-body'} key={section}>
+        {section === 'policies' && <Policies client={client} session={session} />}
+        {section === 'hr' && session.menus.includes('hr') && <HR client={client} session={session} />}
         {feedback && <Notice tone="success">{feedback}</Notice>}
         {!data ? (
           <Loading error={problem} reload={reload} />

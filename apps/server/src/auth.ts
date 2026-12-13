@@ -1,7 +1,8 @@
 import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
 import { type Access, type Login, bind, empty, fail, ok, one, page, same, seal, tenant } from './core'
-import { host, port, origin } from './config'
+import { host, port, origin, pilot } from './config'
+import { deliver } from './pilot-mail'
 import { matches, hashPassword, secret, weak } from './password'
 import { redeem } from './invite'
 
@@ -18,7 +19,8 @@ setInterval(() => {
   for (const [k, list] of attempts) if (list[list.length - 1] < Date.now() - 900000) attempts.delete(k)
 }, 900000).unref()
 
-export async function mail(email: string, route: 'reset' | 'invite', token: string) {
+export async function mail(ctx: Access, email: string, route: 'reset' | 'invite', token: string) {
+  if (pilot) return deliver(ctx, email, route, token)
   const subject = route === 'invite' ? '밍글 회사 초대' : '밍글 비밀번호 재설정'
   const response = await fetch(`http://${host}:${port + 2}/api/v1/send`, {
     method: 'POST',
@@ -89,7 +91,7 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
     ctx.sid = seal('session', raw)
     // Lock the company before the session. Suspending a member uses the same order.
     // This lookup only chooses a lock. The locked session and membership decide access below.
-    if (access === 'member' || access === 'admin') {
+    if (access === 'member' || access === 'admin' || access === 'hr') {
       const candidate = await ctx.db.query(
         "SELECT tenant_id FROM sessions WHERE digest=$1 AND surface='app'",
         [ctx.sid],
@@ -118,13 +120,14 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
   )
     fail(403, 'CSRF')
   if (access !== 'public' && !ctx.auth.account_id) fail(401, 'UNAUTHENTICATED')
-  if (access === 'member' || access === 'admin') {
+  if (access === 'member' || access === 'admin' || access === 'hr') {
     const { tenant_id, member_id } = ctx.auth
     if (!tenant_id || !member_id || req.get('X-Membership-Id') !== member_id) fail(409, 'MEMBERSHIP_CHANGED')
     if (ctx.tenant !== tenant_id) fail(409, 'MEMBERSHIP_CHANGED')
     const member = await current(ctx, member_id)
     if (member.version !== ctx.auth.permission_version) fail(409, 'MEMBERSHIP_CHANGED')
     if (access === 'admin' && !member.roles.admin) fail(403, 'FORBIDDEN')
+    if (access === 'hr' && !member.roles.hrAll && !member.roles.hrTeamIds.length) fail(403, 'FORBIDDEN')
   } else if (access === 'tenantOwner') {
     const auth = ctx.auth
     if (
@@ -172,7 +175,17 @@ async function session(ctx: Access): Promise<Schema['Session']> {
     timeZone: company.timeZone,
     theme: company.theme,
     leadTeamIds: ctx.roles.leadTeamIds,
-    menus: ctx.roles.admin ? ['chat', 'tasks', 'directory', 'admin'] : ['chat', 'tasks', 'directory'],
+    hrAll: ctx.roles.hrAll,
+    hrTeamIds: ctx.roles.hrTeamIds,
+    menus: [
+      'chat',
+      'tasks',
+      'directory',
+      'approvals',
+      'attendance',
+      ...(ctx.roles.admin ? ['admin' as const] : []),
+      ...(ctx.roles.hrAll || ctx.roles.hrTeamIds.length ? ['hr' as const] : []),
+    ],
   }
 }
 export async function logout(ctx: Access) {
@@ -232,7 +245,7 @@ export async function identity(ctx: Access) {
        ON CONFLICT(account_id) DO UPDATE SET digest=excluded.digest,expires_at=excluded.expires_at`,
         [email, seal('reset', token)],
       )
-      if (result.rowCount) await mail(email, 'reset', token)
+      if (result.rowCount) await mail(ctx, email, 'reset', token)
       return empty
     }
     case 'confirmReset': {
