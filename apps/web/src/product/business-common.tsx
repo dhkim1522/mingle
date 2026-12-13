@@ -27,7 +27,7 @@ export const stateLabels = {
   approved: '승인 완료',
   rejected: '반려',
   withdrawn: '회수',
-  systemClosed: '시스템 종료',
+  systemClosed: '결재 종료',
 }
 const stateTones = {
   draft: 'neutral',

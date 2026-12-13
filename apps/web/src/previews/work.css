@@ -32,7 +32,6 @@
 }
 .mw-rail {
   flex: 0 0 94px;
-  background: var(--rail);
   padding: 20px 10px;
   align-items: center;
   gap: 8px;
@@ -49,17 +48,8 @@
   min-height: 60px;
   height: 70px;
   gap: 5px;
-  border-radius: 18px;
-  font-size: 11px;
-  color: var(--muted);
-  font-weight: 550;
+  font-size: var(--font-4);
 }
-.mw-rail > button[aria-current] {
-  background: var(--surface);
-  color: var(--accent-ink);
-  font-weight: 700;
-}
-.mw-rail > button:hover,
 .mw-list button:hover,
 .mw-tools button:hover,
 .mw-pop button:hover {

@@ -35,6 +35,20 @@ export async function board(browser, origin, keys) {
     await loginPage(page, origin, keys, 'min')
     await open()
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
+    await expect(page.getByLabel('프로젝트 필터')).toBeHidden()
+    await button(page, '캘린더').click()
+    await button(page, '다음 달').click()
+    const month = page.locator('.msw-month h2')
+    const selected = await month.innerText()
+    await side
+      .locator('button[aria-pressed=false]')
+      .filter({ has: page.locator('svg.lucide-users') })
+      .first()
+      .click()
+    await expect(month).toHaveText(selected)
+    await side.getByRole('button', { name: /제품팀/ }).click()
+    await expect(month).toHaveText(selected)
+    await button(page, '보드').click()
     await button(side, '새 프로젝트').click()
     await dialog.getByLabel('프로젝트 이름').fill(project)
     await button(dialog, '프로젝트 만들기').click()
@@ -105,6 +119,7 @@ export async function board(browser, origin, keys) {
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.msw-board')).toBeVisible()
+    await expect(page.getByLabel('프로젝트 필터')).toBeVisible()
     assert.ok(
       await page.locator('.msw-board').evaluate((el) => {
         const lanes = [...el.querySelectorAll('[data-column]')].map((lane) => lane.getBoundingClientRect())

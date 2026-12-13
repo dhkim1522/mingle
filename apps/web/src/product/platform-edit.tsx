@@ -98,12 +98,13 @@ type Props = {
   client: Client
   scope: string
   row: Row
+  target: string
   title: string
   expired: () => void
   saved: () => void
   close: () => void
 }
-export function OwnerEditor({ client, scope, row, title, expired, saved, close }: Props) {
+export function OwnerEditor({ client, scope, row, target, title, expired, saved, close }: Props) {
   const inputs = fields(row)
   const { collection, id, etag } = row
   const [review, check] = useState<{
@@ -171,9 +172,14 @@ export function OwnerEditor({ client, scope, row, title, expired, saved, close }
       }}
     >
       <div className="mx-form">
-        <small className="mx-muted">
-          대상 {id} · {etag.replaceAll('"', '')} · 변경 사유와 작업자를 기록합니다.
-        </small>
+        <strong>{target}</strong>
+        <small className="mx-muted">변경 사유와 작업자를 운영 기록에 남깁니다.</small>
+        <details>
+          <summary>식별자와 버전</summary>
+          <small>
+            {id} · {etag.replaceAll('"', '')}
+          </small>
+        </details>
         {collection === 'members' && (
           <Notice tone="warning">
             변경하면 해당 구성원은 다시 로그인해야 해요. 정지 시 권한이 회수되고 진행 중인 결재에 영향을 줄 수

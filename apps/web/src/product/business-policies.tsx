@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Checkbox, EmptyState, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
 import { Check, ChevronRight, History, UsersRound } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type BusinessProps, type Person, problem, toggle, useWrite } from './business-common'
 import {
@@ -61,7 +61,12 @@ function differs(before: Rules, after: Rules) {
   return kinds.filter((kind) => JSON.stringify(before[kind]) !== JSON.stringify(after[kind]))
 }
 
-export function Policies({ client, session, initialKind = 'work' }: BusinessProps & { initialKind?: Kind }) {
+export function Policies({
+  client,
+  session,
+  initialKind = 'work',
+  onDirtyChange,
+}: BusinessProps & { initialKind?: Kind; onDirtyChange: (dirty: boolean) => void }) {
   const [kind, setKind] = useState<Kind>(initialKind)
   const [targets, select] = useState<string[]>([])
   const [notice, notify] = useState('')
@@ -86,6 +91,7 @@ export function Policies({ client, session, initialKind = 'work' }: BusinessProp
         {state.data?.targets === targets ? (
           <Editor
             {...state.data}
+            onDirtyChange={onDirtyChange}
             kind={kind}
             setKind={setKind}
             history={() => showHistory(true)}
@@ -111,6 +117,7 @@ export function Policies({ client, session, initialKind = 'work' }: BusinessProp
 
 type EditorProps = BusinessProps & {
   kind: Kind
+  onDirtyChange: (dirty: boolean) => void
   setKind: (kind: Kind) => void
   versions: Versions
   people: Person[]
@@ -132,6 +139,7 @@ function Editor({
   history,
   kind,
   setKind,
+  onDirtyChange,
 }: EditorProps) {
   const [base, rebase] = useState(versions)
   const [draft, setDraft] = useState<Rules>(() => formValues(base, targets))
@@ -144,6 +152,11 @@ function Editor({
   const write = useWrite(client)
   const before = formValues(base, targets)
   const dirty = differs(before, draft)
+  const unsaved = !!(dirty.length || date || reason)
+  useEffect(() => {
+    onDirtyChange(unsaved)
+    return () => onDirtyChange(false)
+  }, [unsaved, onDirtyChange])
   const current = base[kind][0]
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
   const label = scopeLabel(teams, targets)
@@ -206,19 +219,21 @@ function Editor({
       <section className="biz-card">
         <div className="biz-between">
           <div className="biz-grow">
-            <h2>근무·휴가 적용 대상</h2>
-            <p>{label}</p>
+            <h2>{kind === 'approval' ? '결재 적용 대상' : '근무·휴가 적용 대상'}</h2>
+            <p>{target}</p>
           </div>
           <Button size="sm" variant="ghost" onClick={history}>
             <History size={16} />
             발행 이력
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => changeScope(targets)}>
-            <UsersRound size={16} />
-            적용 대상 변경
-          </Button>
+          {kind !== 'approval' && (
+            <Button size="sm" variant="secondary" onClick={() => changeScope(targets)}>
+              <UsersRound size={16} />
+              적용 대상 변경
+            </Button>
+          )}
         </div>
-        <small>근무·휴가는 팀별 설정이 우선합니다. 결재 정책은 회사 전체에 적용됩니다.</small>
+        {kind !== 'approval' && <small>팀에 별도 정책이 있으면 회사 기본 정책보다 먼저 적용됩니다.</small>}
       </section>
       <section className="biz-card">
         <fieldset className="biz-tabs" aria-label="정책 종류">
@@ -351,7 +366,7 @@ function Editor({
               팀을 선택하지 않으면 회사 전체에 적용됩니다. 여러 팀에 속한 구성원에게는 정책별로 한 팀의 예외만
               적용할 수 있습니다.
             </p>
-            {dirty.length > 0 && (
+            {unsaved && (
               <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
             )}
             <Button onClick={() => select([...scope])}>선택한 기준 불러오기</Button>

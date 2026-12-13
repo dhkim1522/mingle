@@ -459,7 +459,7 @@ export function WorkPreview({ id, go }: { id: number; go: (id: number) => void }
         }
       }}
     >
-      <nav className="mw-rail" aria-label="업무 공간">
+      <nav className="mw-rail mg-sidebar mg-navigation" aria-label="업무 공간">
         <img src={mark} width="42" height="42" alt="밍글" />
         {navigation.map(({ name, Icon, target }) => (
           <button

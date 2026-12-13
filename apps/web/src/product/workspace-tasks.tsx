@@ -51,8 +51,22 @@ type WorkProps = {
 export function TeamWork(props: WorkProps) {
   const { myTeams } = props.directory
   const team = myTeams.find((t) => t.id === props.teamId) ?? myTeams[0]
+  const { options } = usePreferences()
+  const start = props.initial?.teamId === team?.id ? props.initial : undefined
+  const today = wallClock(new Date().toISOString(), props.directory.session.timeZone).slice(0, 10)
+  const [view, show] = useState((start ? start.calendar : options.calendar) ? '캘린더' : '보드')
+  const [selected, move] = useState(start?.day ?? today)
   return team ? (
-    <TeamPanel {...props} key={team.id} team={team} />
+    <TeamPanel
+      {...props}
+      key={team.id}
+      team={team}
+      today={today}
+      view={view}
+      show={show}
+      selected={selected}
+      move={move}
+    />
   ) : (
     <main className="msw-main msw-intro">
       <EmptyState title="소속 팀이 없습니다" description="회사 관리자에게 팀 배정을 요청하세요." />
@@ -68,11 +82,21 @@ function TeamPanel({
   openSource,
   initial,
   selectTeam,
-}: WorkProps & { team: Team }) {
+  today,
+  view,
+  show,
+  selected,
+  move,
+}: WorkProps & {
+  team: Team
+  today: string
+  view: string
+  show: (view: string) => void
+  selected: string
+  move: (date: string) => void
+}) {
   const { client, session } = directory
   const start = initial?.teamId === team.id ? initial : undefined
-  const { options } = usePreferences()
-  const [view, show] = useState((start ? start.calendar : options.calendar) ? '캘린더' : '보드')
   const [project, filterProject] = useState(start?.projectId ?? '')
   const [query, search] = useState('')
   const [assignee, filterAssignee] = useState('')
@@ -86,8 +110,6 @@ function TeamPanel({
     const timer = window.setTimeout(() => notify(''), 3000)
     return () => clearTimeout(timer)
   }, [toast])
-  const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
-  const [selected, move] = useState(start?.day ?? today)
   const first = monthAt(selected, 0)
   const { from, to, dates } = monthGrid(first)
   const params = new URLSearchParams()
@@ -142,7 +164,9 @@ function TeamPanel({
             type="button"
             key={t.id}
             aria-pressed={team.id === t.id}
-            onClick={() => (team.id === t.id ? clear() : selectTeam(t.id))}
+            onClick={() => {
+              if (team.id !== t.id) selectTeam(t.id)
+            }}
           >
             <Users size={17} />
             <span>{t.name}</span>
@@ -207,6 +231,7 @@ function TeamPanel({
             onChange={(e) => search(e.target.value)}
           />
           <Select
+            className="msw-project-filter"
             aria-label="프로젝트 필터"
             value={project}
             disabled={!projects.rows}

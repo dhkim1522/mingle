@@ -252,7 +252,7 @@ export function AttendanceCard({
   )
 }
 
-export type ManagementItem = { id: string; label: string; icon?: ReactNode }
+export type ManagementItem = { id: string; label: string; icon?: ReactNode; utility?: boolean }
 export type ManagementLayoutProps = {
   bodyElement?: 'main' | 'section'
   variant: 'admin' | 'platform'
@@ -286,6 +286,7 @@ export function ManagementLayout({
   return (
     <div className="mg-management" data-variant={variant}>
       <aside
+        className="mg-sidebar"
         onKeyDown={(e) => {
           if (e.key === 'Escape') close()
         }}
@@ -305,15 +306,16 @@ export function ManagementLayout({
             {open ? <X aria-hidden /> : <Menu aria-hidden />}
           </button>
         </div>
-        <nav id={menuId} data-open={open} aria-label={title}>
+        <nav className="mg-navigation" id={menuId} data-open={open} aria-label={title}>
           <div className="mg-management-scope">
             {owner ? <ShieldCheck size={20} aria-hidden /> : <Building2 size={20} aria-hidden />}
             {scope}
           </div>
-          {items.map(({ id, label, icon }) => (
+          {items.map(({ id, label, icon, utility }) => (
             <button
               type="button"
               key={id}
+              data-utility={utility || undefined}
               aria-current={activeId === id ? 'page' : undefined}
               onClick={() => {
                 close()

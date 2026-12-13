@@ -317,6 +317,9 @@
   .staff-attendance {
     grid-template-columns: minmax(0, 1fr);
   }
+  .staff-people h2[tabindex] {
+    scroll-margin-block-start: 24px;
+  }
   .staff-person-list {
     max-height: 172px;
   }

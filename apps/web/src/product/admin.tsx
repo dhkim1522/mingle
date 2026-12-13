@@ -24,14 +24,14 @@ import {
 } from 'lucide-react'
 import type { Client } from './api'
 import { Editor, editTitles, type AdminEdit } from './admin-edit'
-import { Header, Loading, Metrics, roleLabel, stamp, useAction, useLoad } from './controls'
+import { Header, Loading, Metrics, roleLabel, stamp, useAction, useDiscardGuard, useLoad } from './controls'
 
 import { IssuedAccounts } from './issued-accounts'
 import { activeDomain, CompanyDomain } from './account-policy'
 import { usePreferences } from './preferences'
 import { HR } from './staff'
 import { Policies } from './business'
-const preferencesTab = { id: 'preferences', label: '개인 설정', icon: <Settings size={19} /> }
+const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={19} /> }
 const hrTab = { id: 'hr', label: '인사 관리', icon: <BookUser size={19} /> }
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={19} /> },
@@ -106,6 +106,8 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
   const { openPreferences } = usePreferences()
   const sections = [...adminTabs, ...(session.menus.includes('hr') ? [hrTab] : []), preferencesTab]
   const [section, navigate] = useState('home')
+  const [unsaved, setUnsaved] = useState(false)
+  const guard = useDiscardGuard('policy')
   const [policy, setPolicy] = useState<PolicyKind>('work')
   const [teamId, team] = useState('')
   const [query, search] = useState('')
@@ -206,9 +208,13 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
       scope={name}
       items={sections}
       activeId={section}
-      onSelect={go}
-      onExit={onExit}
+      onSelect={(id) => {
+        if (id === section) return
+        guard.request(() => go(id), unsaved && id !== preferencesTab.id)
+      }}
+      onExit={() => guard.request(onExit, unsaved)}
     >
+      {guard.dialog}
       <Header title={selected?.label ?? '고객사 관리'}>
         {section !== 'policies' && section !== 'hr' && (
           <IconButton
@@ -227,7 +233,9 @@ function CompanyAdmin({ session, client, onExit, onLogout, onAccessChange, onSet
         </IconButton>
       </Header>
       <div className={section === 'policies' || section === 'hr' ? 'msw-section' : 'mx-body'} key={section}>
-        {section === 'policies' && <Policies client={client} session={session} initialKind={policy} />}
+        {section === 'policies' && (
+          <Policies client={client} session={session} initialKind={policy} onDirtyChange={setUnsaved} />
+        )}
         {section === 'hr' && session.menus.includes('hr') && <HR client={client} session={session} />}
         {feedback && <Notice tone="success">{feedback}</Notice>}
         {!data ? (

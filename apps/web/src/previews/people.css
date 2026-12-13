@@ -138,7 +138,6 @@
 .mg-pp-rail {
   align-items: center;
   padding: 20px 9px;
-  background: var(--rail);
   gap: 8px;
 }
 .mg-pp-rail > img {
@@ -154,14 +153,7 @@
   width: 100%;
   gap: 6px;
   padding: 12px 0;
-  border-radius: 16px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-.mg-pp-rail > button:is([aria-current], :hover):not(.mg-icon) {
-  background: var(--surface);
-  color: var(--accent-ink);
+  font-size: var(--font-4);
 }
 .mg-pp-mailboxes {
   padding: 26px 16px;

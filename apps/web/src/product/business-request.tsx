@@ -12,7 +12,7 @@ import {
   useWrite,
   workLabels,
 } from './business-common'
-import { alertFor, read, submitted, useAction } from './controls'
+import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
 import { dayAt, instant, wallClock } from './workspace-data'
 
 type DetailProps = BusinessProps & {
@@ -78,6 +78,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
   )
   const [preview, setPreview] = useState<{ summary: Schema['Preview']; input: Schema['LeaveInput'] }>()
   const send = useWrite(client)
+  const guard = useDiscardGuard()
   const action = useAction()
   if (!work || !leave || !unit || !schedule)
     return (
@@ -173,10 +174,11 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
       title="휴가 신청"
       open
       onOpenChange={() => {
-        if (!action.busy) close()
+        if (!action.busy) guard.request(close)
       }}
     >
-      <form className="biz-form" onSubmit={submitted(submit)}>
+      {guard.dialog}
+      <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
         {previous && (
           <Notice>
             기존 신청은 그대로 두고 현재 정책으로 다시 계산합니다. 파일과 결재선을 다시 지정하세요.
@@ -320,8 +322,9 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
           </label>
           <small>
             {full
-              ? '마지막 날도 휴가에 포함됩니다. 야간 근무는 출근일을 선택하세요.'
-              : '종료 시각과 휴게 시간은 제외합니다.'}
+              ? '마지막 날도 휴가에 포함됩니다.' +
+                (schedule.window.endsNextDay ? ' 야간 근무는 출근일을 선택하세요.' : '')
+              : '휴게 시간은 신청 시간에서 빠집니다.'}
           </small>
           <label htmlFor="biz-leave-reason">
             신청 사유 (선택)
@@ -341,7 +344,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
                   ? '잔액을 차감하지 않는 휴가예요.'
                   : `승인 후 예상 잔액 · ${minutes(preview.summary.remainingAfter)}`}
               </p>
-              <p>다음 화면에서 결재선을 확인하고 상신하면 신청이 완료됩니다.</p>
+              <p>초안을 만든 뒤 결재자를 선택하고 상신하세요.</p>
             </div>
           </Notice>
         )}

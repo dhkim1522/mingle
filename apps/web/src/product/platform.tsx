@@ -45,10 +45,9 @@ const titles = {
   logout: '플랫폼 운영 종료',
 }
 const states = { active: '운영 중', suspended: '정지', provisioning: '개설 중' }
-const preferencesTab = { id: 'preferences', label: '개인 설정', icon: <Settings size={19} /> }
+const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={19} /> }
 const menu = [
   { id: 'list', label: '고객사 목록', icon: <LayoutDashboard size={19} /> },
-  { id: 'new', label: '고객사 등록', icon: <Plus size={19} /> },
   { id: 'audit', label: '운영 기록', icon: <ListChecks size={19} /> },
 ]
 
@@ -163,10 +162,7 @@ function Console({
   const nextState = access?.tenant.state === 'suspended' ? 'active' : 'suspended'
   function go(id: string) {
     if (id === preferencesTab.id) return openPreferences()
-    if (id === 'new') {
-      open('new')
-      return
-    }
+    if (id === section) return
     navigate(id)
     filter(undefined)
     search('')
@@ -276,7 +272,7 @@ function Console({
   )
   if (!tenants)
     return (
-      <Gate owner title="플랫폼 운영">
+      <Gate title="플랫폼 운영">
         <Loading error={problem} reload={reload} />
       </Gate>
     )
@@ -295,7 +291,7 @@ function Console({
       onExit={() => open('logout')}
       scope={access?.tenant.name ?? '플랫폼 운영자'}
     >
-      <Header title="플랫폼 운영">
+      <Header title={nav.find((item) => item.id === section)?.label ?? '플랫폼 운영'}>
         <Badge tone="warning">슈퍼 관리자</Badge>
         {!access && (
           <Button variant="ghost" size="sm" onClick={() => showSecurity(true)}>
@@ -425,11 +421,6 @@ function Console({
             <Notice tone="warning">
               고객사 승인 없이 자료를 열람할 수 있습니다. 접근 사유와 조회·변경 내역을 운영 기록에 남깁니다.
             </Notice>
-            <div>
-              <Button variant="secondary" onClick={() => go('audit')}>
-                운영 기록 보기
-              </Button>
-            </div>
           </>
         ) : (
           <Activity

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { Button, Input, Modal, Notice } from '@mingle/ui'
 import { Copy, Check, Eye, EyeOff } from 'lucide-react'
-import { stamp } from './controls'
+import { stamp, useDiscardGuard } from './controls'
 
 export const usernamePattern = '[a-zA-Z0-9](?:[a-zA-Z0-9_\\-]|\\.(?!\\.|$)){0,47}'
 export function AccountName({
@@ -91,14 +91,16 @@ function Issued({ item }: { item: Schema['IssuedBatch']['accounts'][number] }) {
 }
 
 export function IssuedAccounts({ batch, close }: { batch: Schema['IssuedBatch']; close: () => void }) {
+  const guard = useDiscardGuard('issued')
   return (
     <Modal
       title="계정 발급 완료"
       open
       onOpenChange={(v) => {
-        if (!v) close()
+        if (!v) guard.request(close)
       }}
     >
+      {guard.dialog}
       <div className="mx-form">
         <Notice tone="warning">
           닫으면 임시 비밀번호를 다시 볼 수 없어요. 본인 확인 후 개별 전달하세요.

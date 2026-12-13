@@ -64,6 +64,33 @@ textarea:disabled {
 svg {
   flex-shrink: 0;
 }
+/* Shared navigation for the workspace, company administration and the operator console. */
+.mg-sidebar {
+  background: var(--canvas);
+  color: var(--ink);
+  box-shadow: inset -1px 0 var(--line);
+  scrollbar-width: thin;
+}
+.mg-navigation > button {
+  color: var(--muted);
+  border-radius: var(--radius);
+  font-weight: 600;
+}
+.mg-navigation > button svg {
+  flex: none;
+  stroke-width: 1.8;
+}
+.mg-navigation > button:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.mg-navigation > button[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.mg-navigation > button:focus-visible {
+  outline-offset: -2px;
+}
 button svg {
   vertical-align: middle;
 }

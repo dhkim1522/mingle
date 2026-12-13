@@ -43,7 +43,7 @@
 }
 .msw-filters {
   display: grid;
-  grid-template-columns: auto 1fr minmax(100px, 154px) minmax(100px, 144px) 32px;
+  grid-template-columns: auto 1fr minmax(100px, 144px) 32px;
   padding: 22px var(--edge) 18px;
   position: relative;
   gap: 10px;
@@ -266,7 +266,7 @@
     font-size: 15px;
   }
   .msw-filters {
-    grid-template-columns: auto 1fr minmax(105px, 20%) minmax(105px, 20%) 32px;
+    grid-template-columns: auto 1fr minmax(105px, 20%) 32px;
     gap: 7px;
   }
   .msw-filters .mg-tabs button {
@@ -274,7 +274,15 @@
     gap: 5px;
   }
 }
+@media (min-width: 901px) {
+  .msw-filters .msw-project-filter {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
+  .msw-filters {
+    grid-template-columns: auto 1fr minmax(105px, 20%) minmax(105px, 20%) 32px;
+  }
   .msw-team-panel .msw-compact-project {
     display: inline-flex;
   }
