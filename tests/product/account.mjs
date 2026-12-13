@@ -12,7 +12,11 @@ export async function account(browser, origin, keys) {
   const dialog = page.getByRole('dialog')
   const login = (path, alias) => loginPage(page, origin, keys, alias, path)
   try {
+    const request = page.waitForRequest(origin + '/v1/auth/login')
     await login('/login', 'yun')
+    const loginRequest = await request
+    expect(await loginRequest.headerValue('origin')).toBe(origin)
+    expect(await loginRequest.headerValue('referer')).toBe(origin + '/')
     await expect(page.getByRole('navigation', { name: '업무 공간' })).toBeVisible()
     await expect(button('고객사 관리')).toHaveCount(0)
     await page.reload()

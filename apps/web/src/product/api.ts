@@ -83,6 +83,9 @@ export function createClient(
       body: body instanceof FormData ? body : JSON.stringify(body),
       signal,
       mode: 'same-origin',
+      // WebKit can send an opaque origin on same-site writes under the document's
+      // no-referrer policy. Supply just the origin for this same-origin client.
+      referrerPolicy: 'strict-origin',
       cache: 'no-store',
       redirect: 'error',
     })
