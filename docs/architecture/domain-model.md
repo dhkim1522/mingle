@@ -1,18 +1,21 @@
 # 도메인 모델과 ERD
 
-[시스템 설계](system-design.md) · [처리 순서](sequences.md) · [권한](access.md)
+[시스템 설계](system-design.md) · [처리 순서](sequences.md) · [권한](access.md) · [물리 설계](storage.md)
 
 ## 식별자와 소속
 
-`account`는 [인증 발급자와 사용자 식별자 조합](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability)으로 찾는 로그인 주체다. `tenant`는 고객사, `membership`은 그 안의 구성원이다. 한 계정이 두 고객사에 소속돼도 프로필, 팀, 역할, 세션과 인사 기록은 분리한다. 사번과 이메일은 다른 고객사 데이터를 찾는 키로 쓰지 않는다.
+`account`는 밍글 전용 이메일과 비밀번호로 인증하는 계정이다. 개발자 슈퍼계정 `platform_owner`는 회사 역할과 분리한다. `tenant`는 고객사, `membership`은 그 안의 구성원이다. 한 계정이 두 고객사에 소속돼도 프로필, 팀, 역할, 세션과 인사 기록은 분리한다. 사번과 이메일은 다른 고객사 데이터를 찾는 키로 쓰지 않는다.
 
-아래는 주요 관계만 그린 논리 모델이다. `account`와 `tenant`를 제외한 모든 행은 필수 `tenant_id`를 가진다. 일반 엔터티 기본 키는 `(tenant_id, id)`이며, 자식도 [동일한 테넌트를 포함한 복합 외래 키](https://www.postgresql.org/docs/current/ddl-constraints.html)로 연결한다. 아래 표의 키에는 공통 접두사 `tenant_id`를 생략했다.
+아래는 주요 관계만 그린 논리 모델이다. 인증·회사 목록 등 전역 레코드의 범위는 [저장 구조](storage.md)에 한정한다. 모든 회사 업무 행에는 `tenant_id`가 필수다. 일반 엔터티 기본 키는 `(tenant_id, id)`이며, 자식도 [동일한 테넌트를 포함한 복합 외래 키](https://www.postgresql.org/docs/current/ddl-constraints.html)로 연결한다. 아래 표의 키에는 공통 접두사 `tenant_id`를 생략했다.
 
 ```mermaid
 erDiagram
+    PLATFORM_OWNER ||--o{ OWNER_CONTEXT : selects
+    TENANT ||--o{ OWNER_CONTEXT : scopes
     ACCOUNT ||--o{ MEMBERSHIP : joins
     TENANT ||--o{ MEMBERSHIP : includes
     TENANT ||--|| SETTINGS : configures
+    TENANT ||--o{ POLICY_VERSION : publishes
     TENANT ||--o{ TEAM : contains
     TEAM o|--o{ TEAM : parent
     MEMBERSHIP ||--o{ TEAM_MEMBER : belongs
@@ -21,14 +24,18 @@ erDiagram
     MEMBERSHIP ||--|| PROFILE : publishes
     MEMBERSHIP ||--o| HR_RECORD : holds
     HR_RECORD ||--o{ HR_CHANGE : records
+    HR_RECORD ||--o{ CONTRACT : holds
+    CONTRACT ||--o{ CONTRACT_VERSION : archives
 ```
 
 | 원본 | 핵심 필드와 제약 |
 | --- | --- |
+| owner_context | 재인증한 운영자, 선택한 회사, 접근 사유, 만료·종료 시각. 일반 구성원으로 가장하지 않는다. |
 | membership · role_grant | 테넌트 내 계정별 소속 하나. 상태, 권한 버전, 역할 부여자와 만료일을 기록한다. 소속 정지는 이력의 작성자 연결을 보존한다. |
 | team · team_member | 상위 팀은 선택 사항이며 순환을 거부한다. 팀과 구성원 조합은 유일하다. 팀장 여부는 팀별로 지정한다. |
 | profile · hr_record | 공개 이름·업무 연락처·직책과 사번·재직 정보·발령 이력을 분리한다. 공개 응답을 만들 때 비공개 열을 읽지 않는다. |
-| settings | 테넌트별 한 행에 시간대, 테마 키, 버전을 둔다. |
+| contract · contract_version | 계약별 시작·종료일, 원본 첨부와 개정 이력을 따로 기록한다. 파일 등록이나 교체로 계약에 서명한 사실을 만들 수 없다. |
+| settings · policy_version | 회사별 시간대와 테마를 저장한다. 근무·휴가·결재 정책은 종류별 버전, 적용 시작일, 허용 항목, 설정자와 변경 사유를 남긴다. |
 
 ## 대화와 업무
 
@@ -37,7 +44,7 @@ erDiagram
     MEMBERSHIP ||--o{ ROOM_MEMBER : joins
     ROOM ||--o{ ROOM_MEMBER : includes
     ROOM ||--o{ MESSAGE : orders
-    MEMBERSHIP ||--o{ MESSAGE : writes
+    TENANT_ACTOR ||--o{ MESSAGE : writes
     MESSAGE ||--o{ TASK_SOURCE : references
     TASK ||--o| TASK_SOURCE : links
     TEAM ||--o{ PROJECT : owns
@@ -57,8 +64,13 @@ erDiagram
 ```mermaid
 erDiagram
     MEMBERSHIP ||--o{ APPROVAL : requests
-    APPROVAL ||--o{ APPROVAL_STEP : orders
-    MEMBERSHIP ||--o{ APPROVAL_STEP : decides
+    APPROVAL ||--o{ APPROVAL_STAGE : orders
+    APPROVAL_STAGE ||--|{ APPROVAL_STEP : requires
+    APPROVAL ||--o{ APPROVAL_READER : informs
+    MEMBERSHIP ||--o{ APPROVAL_STEP : assigned
+    APPROVAL_STEP ||--o| DECISION : receives
+    MEMBERSHIP ||--o{ DECISION : decides
+    DELEGATION o|--o{ DECISION : authorizes
     APPROVAL ||--o| LEAVE_REQUEST : specifies
     MEMBERSHIP ||--o{ LEAVE_ACCOUNT : holds
     LEAVE_ACCOUNT ||--o{ LEAVE_ENTRY : records
@@ -69,17 +81,24 @@ erDiagram
 
 | 원본 | 상태와 불변 조건 |
 | --- | --- |
-| approval · approval_step | 작성 중 → 결재 중 → 승인·반려·회수·시스템 종료. 시스템 종료는 미처리 결재자 정지로 인해 진행할 수 없는 경우에만 허용한다. 상신 때 문서와 1인 이상의 순차 결재선을 고정한다. 문서별 단계 번호는 유일하다. 첫 판단 전에만 회수하고 반려 후에는 새 문서로 다시 쓴다. |
-| leave_request · leave_account | 휴가 문서당 신청 한 건. 신청자와 계정 소유자가 같아야 한다. 신청 기간, 적용한 근무일 기준과 차감량을 남긴다. 잔액은 구성원·휴가 종류·사용 기간별 원장 증감의 합이다. |
-| leave_entry | 부여·사용·정정 내역을 추가 기록한다. 승인 차감은 신청 ID당 한 번으로 제한한다. 기간 경계를 넘는 신청은 기간별로 나눠 받는 안이다. 승인된 부재는 원본 신청을 조회해 표시한다. |
-| shift · shift_correction | 한 구성원당 종료되지 않은 근무 한 건만 허용한다. 서버가 기록한 출퇴근 원본과 정정 전후 값·사유·처리자는 분리한다. 자정을 넘어도 같은 근무 ID로 종료한다. |
+| approval · approval_stage · approval_step | 작성 중 → 결재 중 → 승인·반려·회수·시스템 종료. 상신 시 정책 버전과 금액 구간으로 결재선을 확정한다. 순차 단계는 1명, 병렬 단계는 여러 명의 판단을 받는다. 첫 판단 전만 회수하고 반려 후에는 새 문서를 쓴다. |
+| decision · delegation · approval_reader | 병렬은 전원 승인 시 다음 단계로 이동하고 한 명의 반려로 종결하는 안이다. 대결·위임은 원 결재자와 실제 판단자, 유효 범위·기간을 남긴다. 참조·열람자는 판단 수에 포함하지 않는다. |
+| leave_request · leave_account | 휴가 문서당 신청 한 건. 신청자와 계정 소유자가 같아야 한다. 적용 정책·근무 구간·차감 분을 고정한다. 잔액은 구성원·종류·사용 기간별 원장 증감의 합이다. |
+| leave_entry | 부여·사용·정정을 추가 기록한다. 승인 차감은 신청 ID당 한 번이다. 기간 경계를 넘는 신청은 기간별로 나눠 받는 안이다. 승인된 부재는 신청 원본에서 읽는다. |
+| shift · shift_correction | 한 구성원당 열린 근무는 최대 한 건이다. 서버 출퇴근 시각과 정정 전후 값·사유·처리자를 분리한다. 야간 근무는 자정을 넘어도 같은 근무 ID로 종료한다. |
 
-시각은 UTC 기준으로 저장하고 근무일과 휴가 날짜는 조직 시간대로 해석한다. 근무일 산정·차감 단위는 운영 정책으로 확정한다.
+## 회사별 정책
+
+`/admin`에서 관리자가 각 항목을 허용하거나 끈다. 저장한 버전을 덮어쓰지 않고 새 버전을 발행한다. 출근 시 근무, 상신 시 휴가·결재 정책을 고정한다. 미리보기 이후 조건이 바뀌면 다시 확인한다.
+
+- **근무**　고정 출퇴근, 시차·유연근무, 교대·야간, 재택·외근을 제공한다. 근무 시간표와 장소는 조합할 수 있다. 시각은 UTC로 저장하고 근무일은 조직 시간대와 근무 시작일로 결정한다.
+- **휴가**　하루·반차·반반차·시간 단위를 선택한다. 해당 근무일의 휴게 제외 예정 시간에 따라 분으로 환산한다. 예를 들어 8시간 근무의 반반차는 120분이다. 나누어떨어지지 않는 일정은 환산 기준을 정한 뒤 허용한다.
+- **결재**　순차 결재·병렬 합의·대결 및 위임·참조 및 열람·금액별 결재선을 조합한다. 금액 구간은 하한 포함, 상한 제외로 두고 중복이나 빈 구간을 검사한다. 미처리 지정 결재자가 정지된 문서는 시스템 종료하고 재상신한다.
 
 ## 작성자와 이력
 
-업무와 일정의 `created_by`는 서버가 인증한 소속 ID를 기록하고 변경을 허용하지 않는다. 같은 테넌트 소속을 참조한다. 구성원이 퇴사해도 작성 이력을 유지하고 새 편집은 현재 권한에 따른다.
+업무·일정의 `created_by`와 메시지의 `sender_id`는 서버가 확인한 회사별 행위자 `tenant_actor`를 참조한다. 일반 사용자는 소속 ID, 운영자는 운영자 ID와 작업 당시의 회사 선택 기록으로 추적한다. 작성자와 실제 결재·근태 이력은 변경하지 않는다. 운영자가 수정하면 실제 수정자와 사유를 별도로 남긴다.
 
 ## 공통 기록
 
-`attachment`는 테넌트별 객체 키·버전·해시·검사 상태를 담고, 메시지 또는 결재 문서와 전용 연결 테이블로 묶는다. 부모 하나에만 귀속한다. `outbox`는 이벤트 ID·자원 ID·버전·재시도 시각, `audit_log`는 행위자·대상·행위·결과·시각·요청 ID를 기록한다. 명령 중복 방지 키와 이벤트 소비 기록도 고객별로 구분한다.
+`attachment`는 테넌트별 객체 키·버전·해시·검사 상태를 담고, 메시지·결재 문서·계약 버전 중 하나에 복합 외래 키로 연결한다. 부모 하나에만 귀속한다. `outbox`는 이벤트 ID·자원 ID·버전·재시도 시각, `audit_log`는 행위자·대상·행위·결과·시각·요청 ID를 기록한다. 명령 중복 방지 키와 이벤트 소비 기록도 고객별로 구분한다.

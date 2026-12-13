@@ -1,6 +1,6 @@
 # 밍글 작업 지침
 
-[요구사항](docs/product/prd.md), [시스템 설계](docs/architecture/system-design.md), [화면 명세](docs/design/screen-spec.md), [로드맵](docs/roadmap.md)을 기준으로 한다. 새 사용자 결정이 있으면 해당 문서의 기준을 갱신한다. 초기 기획·디자인 검토에 대한 사용자 승인 후 제품 개발을 시작한다.
+[요구사항](docs/product/prd.md), [시스템 설계](docs/architecture/system-design.md), [화면 명세](docs/design/screen-spec.md), [로드맵](docs/roadmap.md)을 기준으로 한다. 새 사용자 결정이 있으면 해당 문서의 기준을 갱신한다. 초기 기획·디자인 검토에 대한 사용자 승인 후 제품 개발을 시작한다. 웹을 먼저 제공하고 Windows와 macOS를 순차 지원한다. 공개용 [소개 페이지](sites/README.md) 두 곳에는 내부 검토본과 운영 정보를 넣지 않는다.
 
 ## 모델과 역할 배정안
 
@@ -11,7 +11,7 @@
 | 시스템 설계 | Astra Max | 아키텍처·고객사 격리·권한 |
 | DB | Astra XHigh | 관계·상태·이전·트랜잭션 |
 | 디자인 | Astra High | HTML 검토본, 사용자 흐름, 테마와 접근성 |
-| 데스크톱 UI | Astra Medium | 화면 구현, 한글 입력, 키보드 동선 |
+| 웹·데스크톱 UI | Astra Medium | 화면 구현, 한글 입력, 키보드 동선 |
 | 서버 | Astra High, 실시간 처리는 XHigh | API와 모듈, 명령 중복 방지 |
 | 인프라 | Astra High | 배포, 백업과 복구, 관측 |
 | QA | Astra Medium, 통합 검증은 High | 두 고객사 시나리오, 실패 재현 |
