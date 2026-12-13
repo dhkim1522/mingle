@@ -125,19 +125,53 @@
 .msw-thread .mg-bubble-body {
   min-width: 0;
 }
-.msw-thread .msw-tools .mg-btn {
-  color: var(--muted);
-  padding-inline: 8px;
+.msw-thread .mg-bubble-main {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: min(90%, 760px);
 }
-.msw-thread .mg-bubble:is(:hover, :focus-within) .msw-tools .mg-btn {
+.msw-thread .mg-bubble[data-mine] .mg-bubble-main {
+  flex-direction: row-reverse;
+}
+.msw-thread .mg-bubble-line {
+  min-width: 0;
+}
+.msw-thread .msw-message-trigger {
+  color: var(--muted);
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.msw-thread .msw-message-trigger:is(:hover, :focus-visible, [data-state="open"]) {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
-@media (pointer: coarse) {
-  .msw-thread .msw-tools :is(.mg-btn, .mg-icon) {
-    min-height: 40px;
-    min-width: 40px;
-  }
+.msw-message-menu {
+  z-index: 50;
+  min-width: 158px;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+}
+.msw-message-menu [role="menuitem"] {
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.msw-message-menu [data-highlighted] {
+  outline: none;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 .msw-thread [data-mine="true"] > .mf-files {
   justify-content: flex-end;

@@ -25,7 +25,7 @@ import {
   useBusinessData,
   useWrite,
 } from './business-common'
-import { alertFor, Loading, read, stamp, submitted, useAction } from './controls'
+import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { Files } from './files'
 import { LeaveForm } from './business-request'
 
@@ -39,6 +39,7 @@ type DocumentProps = BusinessProps & {
 type ContentProps = Omit<DocumentProps, 'id'> & { item: Approval; reload: () => void }
 export function DocumentDrawer(props: DocumentProps) {
   const { client, id, close } = props
+  const guard = useDiscardGuard()
   const creating = id === 'new'
   const doc = useBusinessData(
     useCallback(
@@ -70,6 +71,7 @@ export function DocumentDrawer(props: DocumentProps) {
           ? '초안 검토'
           : '결재 상세'
   function saved(next: Approval) {
+    guard.reset()
     edit(false)
     copy(false)
     props.saved(next)
@@ -80,10 +82,14 @@ export function DocumentDrawer(props: DocumentProps) {
       title={title}
       open
       onOpenChange={() => {
-        if (!busy) close()
+        if (!busy) guard.request(close)
       }}
     >
-      <div className="biz-form">
+      {guard.dialog}
+      <div
+        className="biz-form"
+        onChangeCapture={creating || editing || copying ? guard.markEdited : undefined}
+      >
         {creating ? (
           <DraftForm {...props} lock={setBusy} saved={saved} />
         ) : !item ? (
@@ -91,10 +97,32 @@ export function DocumentDrawer(props: DocumentProps) {
         ) : copying && canCopy ? (
           <>
             <Notice>제목, 본문과 금액을 새 초안에 복사했어요. 첨부와 결재선은 다시 지정해 주세요.</Notice>
-            <DraftForm {...props} lock={setBusy} template={item} saved={saved} cancel={() => copy(false)} />
+            <DraftForm
+              {...props}
+              lock={setBusy}
+              template={item}
+              saved={saved}
+              cancel={() =>
+                guard.request(() => {
+                  guard.reset()
+                  copy(false)
+                })
+              }
+            />
           </>
         ) : editing && item.state === 'draft' ? (
-          <DraftForm {...props} lock={setBusy} item={item} saved={saved} cancel={() => edit(false)} />
+          <DraftForm
+            {...props}
+            lock={setBusy}
+            item={item}
+            saved={saved}
+            cancel={() =>
+              guard.request(() => {
+                guard.reset()
+                edit(false)
+              })
+            }
+          />
         ) : (
           <>
             <DocumentBody
@@ -382,9 +410,10 @@ function SubmitRoute({
           {modes.includes('reference') && (
             <PeoplePicker title="참조자" people={available} ids={references} onChange={setRefs} />
           )}
-          {modes.includes('parallel') && (
-            <small>병렬 합의는 전원이 승인해야 완료됩니다. 참조자는 문서만 열람할 수 있습니다.</small>
+          {!auto && stages.some((step) => step.mode === 'parallel') && (
+            <small>병렬 합의는 전원이 승인해야 완료됩니다.</small>
           )}
+          {references.length > 0 && <small>참조자는 문서만 열람할 수 있습니다.</small>}
         </fieldset>
       )}
       {alertFor(flow.error)}
@@ -524,7 +553,7 @@ function DecisionPanel({
       </div>
       {item.closedReason === 'approverSuspended' && (
         <Notice tone="warning">
-          결재자의 계정이 정지돼 결재가 종료됐습니다. 결재자를 바꿔 다시 기안하세요.
+          결재자의 계정이 정지돼 결재가 종료됐습니다.{author && ' 결재자를 바꿔 다시 기안하세요.'}
         </Notice>
       )}
       {reference && <Notice>참조자는 문서만 열람할 수 있습니다.</Notice>}

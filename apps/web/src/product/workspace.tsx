@@ -29,7 +29,7 @@ import {
   Building2,
   UserRound,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Client, live } from './api'
 import { alertFor, Loading, read, submitted, useAction } from './controls'
 import { Chat, useOutbox } from './workspace-chat'
@@ -78,6 +78,11 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
   const active = views.filter((view) => session.menus.includes(view.id))
   const [area, setArea] = useState<(typeof views)[number]['id'] | 'inbox'>(active[0]?.id)
   const [more, showMore] = useState(false)
+  const afterMore = useRef<(() => void) | undefined>(undefined)
+  function openFromMenu(next: () => void) {
+    afterMore.current = next
+    showMore(false)
+  }
   const roomScope = JSON.stringify([
     session.membership.membershipId,
     session.permissionVersion,
@@ -155,7 +160,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
   }
   return (
     <div className="msw">
-      <nav className="msw-rail" aria-label="업무 공간">
+      <nav className="msw-rail mg-sidebar mg-navigation" aria-label="업무 공간">
         <img src={mark} width={42} height={42} alt="밍글" />
         {active.map(({ id, text, icon: Icon }) => (
           <button
@@ -219,7 +224,16 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
         </button>
       </nav>
       {more && (
-        <Modal open onOpenChange={showMore} title="더보기">
+        <Modal
+          open
+          onOpenChange={showMore}
+          title="더보기"
+          onAfterClose={() => {
+            const next = afterMore.current
+            afterMore.current = undefined
+            next?.()
+          }}
+        >
           <div className="msw-form">
             <div className="mx-inline">
               {self && <Avatar name={self.displayName} tone={avatarTone(me)} size={40} />}
@@ -249,32 +263,14 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
               </Button>
             )}
 
-            <Button
-              variant="secondary"
-              onClick={() => {
-                showMore(false)
-                openPreferences()
-              }}
-            >
+            <Button variant="secondary" onClick={() => openFromMenu(openPreferences)}>
               <Settings size={18} />
               개인 설정
             </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                showMore(false)
-                onAccount()
-              }}
-            >
+            <Button variant="secondary" onClick={() => openFromMenu(onAccount)}>
               <UserRound size={18} />내 계정
             </Button>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                showMore(false)
-                onLogout()
-              }}
-            >
+            <Button variant="ghost" onClick={() => openFromMenu(onLogout)}>
               <LogOut size={18} />
               로그아웃
             </Button>

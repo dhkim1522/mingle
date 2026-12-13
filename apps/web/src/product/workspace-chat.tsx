@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowLeft,
   Hash,
+  Ellipsis,
   ListPlus,
   MessageSquarePlus,
   Paperclip,
@@ -12,6 +13,7 @@ import {
   Trash2,
   UsersRound,
 } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
@@ -501,25 +503,43 @@ function Conversation({
                     tone={avatarTone(m.senderId)}
                     time={timeLabel(local)}
                     actions={
-                      <div className="msw-tools">
-                        {canCreate && (
-                          <Button size="sm" variant="ghost" onClick={() => convert(m.id)}>
-                            <ListPlus size={16} />
-                            업무 만들기
-                          </Button>
-                        )}
-                        {mine && (
-                          <IconButton
-                            label="메시지 삭제"
-                            onClick={() => {
-                              deletion.setError('')
-                              remove(m.id)
-                            }}
+                      (canCreate || mine) && (
+                        <DropdownMenu.Root modal={false}>
+                          <DropdownMenu.Trigger
+                            type="button"
+                            className="mg-icon msw-message-trigger"
+                            aria-label="메시지 메뉴"
                           >
-                            <Trash2 size={15} />
-                          </IconButton>
-                        )}
-                      </div>
+                            <Ellipsis size={18} />
+                          </DropdownMenu.Trigger>
+                          <DropdownMenu.Portal>
+                            <DropdownMenu.Content
+                              className="msw-message-menu"
+                              sideOffset={4}
+                              collisionPadding={8}
+                              align={mine ? 'start' : 'end'}
+                            >
+                              {canCreate && (
+                                <DropdownMenu.Item onSelect={() => convert(m.id)}>
+                                  <ListPlus size={17} />
+                                  업무 만들기
+                                </DropdownMenu.Item>
+                              )}
+                              {mine && (
+                                <DropdownMenu.Item
+                                  onSelect={() => {
+                                    deletion.setError('')
+                                    remove(m.id)
+                                  }}
+                                >
+                                  <Trash2 size={16} />
+                                  메시지 삭제
+                                </DropdownMenu.Item>
+                              )}
+                            </DropdownMenu.Content>
+                          </DropdownMenu.Portal>
+                        </DropdownMenu.Root>
+                      )
                     }
                   >
                     {m.body}

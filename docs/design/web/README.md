@@ -1,5 +1,7 @@
 # 밍글 웹 디자인 검토
 
+[2차 검수와 남은 항목](review-2.md) · [구성원 업무](board.png) · [고객사 관리](company.png) · [플랫폼 운영](platform.png) · [메시지 메뉴](message.png)
+
 [관리 홈](admin.png) · [개인 설정](settings.png) · [모바일 설정](settings-mobile.png) · [업무 보드](board.png) · [모바일 보드](board-mobile.png) · [근태](attendance.png) · [화면 명세](../screen-spec.md)
 
 첨부한 예시는 로컬 가상 회사의 웹 실행 화면이다. 초기 시안에는 변경된 계정 정책과 같은 화면의 여러 상태가 함께 포함되어 있다. 현재 기준은 [회사 발급 계정](../../product/managed-accounts.md)과 [웹 동작 명세](../screen-spec.md)다.

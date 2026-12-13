@@ -3,6 +3,7 @@ import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
 import { Badge, Button, Select } from '@mingle/ui'
 import { ApiError, type Client } from './api'
+import { dates, duration } from './staff-common'
 import { downloadFile } from './files'
 import { OwnerEditor } from './platform-edit'
 import { Loading, roleLabel, stamp, useLoad } from './controls'
@@ -206,8 +207,8 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
       ]
     case 'leaveEntries':
       return [
-        row.value.leaveType + ' · ' + row.value.minutes + '분',
-        row.value.fromDate + ' – ' + row.value.untilDate,
+        row.value.leaveType + ' · ' + duration(row.value.minutes),
+        dates(row.value.fromDate, row.value.untilDate),
         row.value.reason,
       ]
     case 'records':
@@ -300,6 +301,11 @@ function Records({
       {edit && (
         <OwnerEditor
           row={edit}
+          target={
+            edit.collection === 'members'
+              ? edit.value.displayName + ' · ' + edit.value.email
+              : project(edit, zone)[0]
+          }
           title={collections[collection]}
           client={client}
           scope={scope}

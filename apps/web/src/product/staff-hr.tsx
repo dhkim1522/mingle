@@ -13,7 +13,7 @@ import {
   Tabs,
 } from '@mingle/ui'
 import { BriefcaseBusiness, ChevronRight, Clock3, PencilLine, RefreshCw, UsersRound } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState, type RefObject } from 'react'
 import { Loading, read, stamp, submitted, useAction, useLoad } from './controls'
 import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
@@ -200,7 +200,13 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
   )
 }
 
-function Profile(props: MemberProps & { reload: () => void; saved: () => void }) {
+function Profile(
+  props: MemberProps & {
+    reload: () => void
+    saved: () => void
+    heading: RefObject<HTMLHeadingElement | null>
+  },
+) {
   const { person, reload, saved } = props
   const canRead = props.session.hrPermissions.includes('records')
   const canLeave = props.session.hrPermissions.includes('leave')
@@ -213,7 +219,9 @@ function Profile(props: MemberProps & { reload: () => void; saved: () => void })
       <div className="staff-inline">
         <Avatar name={person.name} size={44} />
         <div className="staff-grow">
-          <h2>{person.name}</h2>
+          <h2 ref={props.heading} tabIndex={-1}>
+            {person.name}
+          </h2>
           <small>{person.teams}</small>
         </div>
         {canRead && (
@@ -396,6 +404,7 @@ export function HR(props: StaffProps) {
   const hasPeople = canRead || session.hrPermissions.includes('leave')
   const [tab, chooseTab] = useState(hasPeople ? '기록' : '정정')
   const [selection, select] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
   const [query, search] = useState('')
   const [message, notify] = useState('')
   const teamScope = session.hrTeamIds.join('|')
@@ -520,6 +529,12 @@ export function HR(props: StaffProps) {
                         onClick={() => {
                           select(p.id)
                           notify('')
+                          if (window.matchMedia('(max-width: 870px)').matches) {
+                            requestAnimationFrame(() => {
+                              heading.current?.focus({ preventScroll: true })
+                              heading.current?.scrollIntoView({ block: 'start' })
+                            })
+                          }
                         }}
                       >
                         <Avatar name={p.name} size={34} />
@@ -539,6 +554,7 @@ export function HR(props: StaffProps) {
               {person ? (
                 <Profile
                   key={person.id}
+                  heading={heading}
                   {...props}
                   person={person}
                   actorName={actorName}

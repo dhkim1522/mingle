@@ -60,13 +60,11 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
       }),
   )
   return (
-    <Gate title={title} owner={owner}>
+    <Gate title={title}>
       {pilot && !change && <p className="mx-pilot">시범 환경 · 가상 계정과 예시 자료만 사용하세요.</p>}
       {message && !change && <Notice tone="warning">{message}</Notice>}
       {!change ? (
-        <p className="mx-auth-copy">
-          {owner ? '플랫폼 운영자 전용 화면입니다.' : '회사에서 발급받은 아이디로 로그인하세요.'}
-        </p>
+        !owner && <p className="mx-auth-copy">회사에서 발급받은 아이디로 로그인하세요.</p>
       ) : (
         <div className="mx-lead">
           <ShieldCheck size={17} />

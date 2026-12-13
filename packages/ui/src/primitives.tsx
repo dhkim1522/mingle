@@ -128,12 +128,14 @@ export function Switch({
 type OverlayProps = Slot & {
   open: boolean
   onOpenChange: (next: boolean) => void
+  onAfterClose?: () => void
   title: string
   description?: string
 }
 function Overlay({
   open,
   onOpenChange,
+  onAfterClose,
   title,
   description,
   children,
@@ -153,6 +155,7 @@ function Overlay({
               e.preventDefault()
               opener.current.focus()
             }
+            onAfterClose?.()
           }}
           className={side ? 'mg-modal mg-drawer' : 'mg-modal'}
           {...(!description ? { 'aria-describedby': undefined } : {})}

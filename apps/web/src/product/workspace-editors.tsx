@@ -4,7 +4,7 @@ import { type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { MessageSquareText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
-import { alertFor, Loading, read, stamp, submitted, useAction } from './controls'
+import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import {
   canEdit,
   type Directory,
@@ -75,6 +75,7 @@ export function TaskEditor({
   const [latest, setLatest] = useState<Task>()
   const editable = !!destination && (!task || canEdit(directory, latest ?? task))
   const command = useCommand()
+  const guard = useDiscardGuard()
   const action = useAction()
   const [start, setStart] = useState(task?.startOn ?? '')
   const [hidden, hide] = useState(false)
@@ -153,15 +154,21 @@ export function TaskEditor({
       title={task ? '업무 상세' : sourceId ? '업무 만들기' : '새 업무'}
       open
       onOpenChange={() => {
-        if (!action.busy) close()
+        if (!action.busy) guard.request(close)
       }}
     >
-      <form className="msw-form" onSubmit={submitted(submit)}>
+      {guard.dialog}
+      <form className="msw-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
         {task && (
           <div className="msw-between">
             <span>작성자 · {memberLabel(directory, task.createdBy)}</span>
             {task.sourceMessageId && session.menus.includes('chat') && !hidden && (
-              <Button variant="secondary" size="sm" disabled={action.busy} onClick={goToMessage}>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={action.busy}
+                onClick={() => guard.request(goToMessage)}
+              >
                 <MessageSquareText size={16} />
                 원문 열기
               </Button>
@@ -325,6 +332,7 @@ export function EventEditor({
   const [latest, setLatest] = useState<Schedule>()
   const editable = !event || canEdit(directory, latest ?? event)
   const command = useCommand()
+  const guard = useDiscardGuard()
   const action = useAction()
   const start = event ? wallClock(event.startsAt, zone) : `${day}T09:00`
   const end = event ? wallClock(event.endsAt, zone) : `${day}T10:00`
@@ -372,14 +380,14 @@ export function EventEditor({
       title={event ? '일정 상세' : '새 일정'}
       open
       onOpenChange={() => {
-        if (!action.busy) close()
+        if (!action.busy) guard.request(close)
       }}
     >
-      <form className="msw-form" onSubmit={submitted(submit)}>
+      {guard.dialog}
+      <form className="msw-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
         <p>
           {directory.teams.find((team) => team.id === teamId)?.name} · {zone}
         </p>
-        <Notice tone="neutral">캘린더에만 표시하는 일정이에요. 업무 카드와 마감일은 바뀌지 않아요.</Notice>
         {!editable && <Badge tone="neutral">읽기 전용</Badge>}
         <fieldset className="msw-fields" disabled={!editable || action.busy}>
           <label htmlFor="msw-event-title">

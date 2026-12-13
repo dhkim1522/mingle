@@ -34,8 +34,8 @@ export function CompanyDomain({
     <>
       <div className="mx-row">
         <div>
-          <h2>회사 도메인</h2>
-          <p className="mx-muted">회사가 발급한 로그인 아이디에 사용해요. 업무 이메일은 별도로 설정해요.</p>
+          <h2>새 계정의 로그인 주소</h2>
+          <p className="mx-muted">새 아이디에서 @ 뒤에 붙는 주소입니다. 업무 이메일은 별도로 설정합니다.</p>
         </div>
         <span className="mx-glyph">
           <Globe2 size={20} />

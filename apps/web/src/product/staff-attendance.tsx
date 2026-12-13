@@ -339,10 +339,18 @@ function Hours(props: StaffProps) {
         <section className="staff-panel staff-clock">
           <div className="staff-row">
             <h3>
-              <Clock3 size={20} /> 내 근태
+              <Clock3 size={20} /> 출퇴근
             </h3>
             <Badge tone={uncertain ? 'warning' : active ? 'success' : 'accent'}>
-              {uncertain ? '기록 확인 중' : active ? '근무 중' : finished ? '퇴근 완료' : '출근 전'}
+              {uncertain
+                ? action.busy
+                  ? '처리 중'
+                  : '확인 필요'
+                : active
+                  ? '근무 중'
+                  : finished
+                    ? '퇴근 완료'
+                    : '출근 전'}
             </Badge>
           </div>
           <Clock sync={data.sync} zone={zone} />
@@ -351,14 +359,14 @@ function Hours(props: StaffProps) {
               <Notice tone="warning">
                 <WifiOff size={18} />{' '}
                 {checked
-                  ? '서버에서 완료 기록을 찾지 못했어요. 같은 요청으로 다시 시도하세요.'
-                  : '응답을 받지 못했어요. 다시 보내기 전에 저장 여부를 확인하세요.'}
+                  ? '저장된 기록이 없어요. 다시 기록해 주세요.'
+                  : '응답을 받지 못했어요. 기록이 저장됐는지 확인해 주세요.'}
               </Notice>
               <Button
                 loading={action.busy}
                 onClick={() => void action.run(() => (checked ? send(uncertain) : reconcile(uncertain)))}
               >
-                {checked ? '같은 요청 다시 보내기' : '연결 후 기록 확인'}
+                {checked ? (uncertain.shift ? '퇴근 다시 기록' : '출근 다시 기록') : '저장 여부 확인'}
               </Button>
               {checked && (
                 <Button

@@ -31,7 +31,10 @@ async function checkPolicyReview(page) {
     await page.getByRole('checkbox', { name: '재택', exact: true }).click()
     await button(page, '휴가 정책').click()
     await page.getByRole('checkbox', { name: '같은 시간에 여러 휴가 신청 허용' }).click()
+    await expect(button(page, '적용 대상 변경')).toBeVisible()
     await button(page, '결재 정책').click()
+    await expect(button(page, '적용 대상 변경')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: '결재 적용 대상' })).toBeVisible()
     await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
     await page.getByLabel('변경 사유').fill('변경 전후 확인 후 취소')
     await button(page, '변경 검토').click()
@@ -39,6 +42,11 @@ async function checkPolicyReview(page) {
     await button(doc(page), '편집으로').click()
     expect(writes).toBe(0)
     await button(page, '업무 공간으로').click()
+    await button(doc(page), '계속 작성').click()
+    await expect(page.getByLabel('변경 사유')).toHaveValue('변경 전후 확인 후 취소')
+    await button(page, '업무 공간으로').click()
+    await button(doc(page), '변경 사항 버리기').click()
+    expect(writes).toBe(0)
   } finally {
     page.off('request', observe)
   }

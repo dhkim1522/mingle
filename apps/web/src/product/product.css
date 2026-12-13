@@ -11,12 +11,6 @@
   background: var(--rail);
   padding: clamp(12px, 4vw, 52px);
 }
-.mx-gate[data-owner="true"] {
-  background: var(--canvas);
-}
-.mx-gate[data-owner="true"] .mx-card {
-  border-top: 4px solid var(--accent);
-}
 .mx-card {
   display: grid;
   width: min(100%, 456px);
@@ -162,9 +156,6 @@
   width: 100%;
   padding: 26px var(--management-inset) 40px;
   align-content: start;
-}
-.mg-management-body > .mx-header h1 {
-  font-size: 21px;
 }
 .mg-management-body .mx-body h2 {
   font-size: 23px;
@@ -479,9 +470,8 @@
     gap: 8px;
     min-height: 60px;
   }
-  .mx-header h1,
-  .mg-management-body > .mx-header h1 {
-    font-size: 17px;
+  .mx-header h1 {
+    font-size: 18px;
   }
   .mx-header .mx-inline {
     gap: 3px;

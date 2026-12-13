@@ -130,7 +130,6 @@ export function AccountSecurity({ client, company, onClose, onChanged }: Props) 
               </Button>
             )}
           </div>
-          <p className="mx-muted">공용 기기에서 로그아웃을 잊었다면 여기서 다른 로그인을 종료할 수 있어요.</p>
         </div>
       )}
     </Modal>

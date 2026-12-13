@@ -138,7 +138,7 @@ function ApprovalPreview({ go }: Pick<PreviewProps, 'go'>) {
   const note = doc === leave ? '승인하면 신청자의 연차 1일이 차감돼요.' : '승인하면 구매 요청이 완료돼요.'
   return (
     <div className="mg-pp-approval">
-      <nav className="mg-pp-rail" aria-label="업무 공간">
+      <nav className="mg-pp-rail mg-sidebar mg-navigation" aria-label="업무 공간">
         <img src={mark} alt="밍글" width={40} height={40} />
         <button type="button" onClick={() => go(1)}>
           <MessagesSquare />

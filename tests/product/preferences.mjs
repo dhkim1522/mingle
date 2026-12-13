@@ -11,12 +11,35 @@ export async function preferences(browser, origin, keys) {
   const mode = (value) => expect(html).toHaveAttribute('data-mode', value)
   const toggle = (name) => dialog.getByRole('switch', { name, exact: true }).click()
   const settings = () => button('개인 설정').click()
+  const navigation = async () => {
+    await page.mouse.move(1000, 1)
+    const root = page.locator('.mg-sidebar')
+    await expect(page.locator('.mg-navigation > button[aria-current="page"]')).toBeVisible()
+    return root.evaluate((node) => {
+      const rail = getComputedStyle(node)
+      const current = getComputedStyle(node.querySelector('.mg-navigation > button[aria-current="page"]'))
+      const other = getComputedStyle(node.querySelector('.mg-navigation > button:not([aria-current])'))
+      return [
+        rail.backgroundColor,
+        rail.color,
+        rail.boxShadow,
+        current.backgroundColor,
+        current.color,
+        current.borderRadius,
+        current.fontFamily,
+        current.fontWeight,
+        other.color,
+      ]
+    })
+  }
   page.setDefaultTimeout(10000)
   try {
     await loginPage(page, origin, keys, 'min', '/admin')
     const heading = page.getByRole('heading', { name: '모래상자 관리' })
     await expect(heading).toBeVisible()
     await mode('light')
+    const light = await navigation()
+    assert.equal(light[0], 'rgb(248, 249, 252)')
     const start = await heading.boundingBox()
     const done = Promise.withResolvers()
     await page.route(
@@ -64,7 +87,11 @@ export async function preferences(browser, origin, keys) {
       await expect(html).toHaveAttribute('data-' + key, value)
     await page.emulateMedia({ colorScheme: 'dark' })
     await mode('dark')
+    const dark = await navigation()
+    assert.notEqual(dark[0], light[0])
     await button('업무 공간으로').click()
+    await expect(button('결재')).toBeVisible()
+    assert.deepEqual(await navigation(), dark)
     await button('결재').click()
     const box = button('위임 관리')
     await expect(box).toBeVisible()
@@ -135,6 +162,7 @@ export async function preferences(browser, origin, keys) {
     await mode('light')
     await button('취소', dialog).click()
     await mode('dark')
+    await expect(button('더보기')).toBeFocused()
     await page.setViewportSize({ width: 1440, height: 800 })
     await button('로그아웃').click()
     await button('로그아웃', dialog).click()
@@ -144,7 +172,10 @@ export async function preferences(browser, origin, keys) {
     await expect(button('업무')).toBeVisible()
     await mode('light')
     await expect(html).toHaveAttribute('data-theme', 'lilac')
+    assert.deepEqual(await navigation(), light)
     await loginPage(page, origin, keys, 'owner', '/platform')
+    await expect(button('고객사 등록')).toHaveCount(1)
+    assert.deepEqual(await navigation(), light)
     await settings()
     await button('다크', dialog).click()
     await button('저장', dialog).click()

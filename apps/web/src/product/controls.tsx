@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEven
 import type { Schema } from '@mingle/contracts'
 import { mark } from '@mingle/assets'
 import { themes, type Theme } from '@mingle/themes'
-import { Button, Input, Notice, ThemePicker } from '@mingle/ui'
+import { Button, Input, Modal, Notice, ThemePicker } from '@mingle/ui'
 import { ApiError } from './api'
 
 export function errorMessage(error: unknown) {
@@ -30,6 +30,56 @@ export function useAction() {
     }
   }, [])
   return { run, busy, error, setError }
+}
+
+export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
+  const edited = useRef(false)
+  const [pending, setPending] = useState<() => void>()
+  const issued = kind === 'issued'
+  const reset = () => {
+    edited.current = false
+  }
+  const request = (leave: () => void, protect = edited.current || issued) => {
+    if (protect) setPending(() => leave)
+    else leave()
+  }
+  const dialog = pending && (
+    <Modal
+      open
+      title={issued ? '발급 창을 닫을까요?' : '변경 사항을 버릴까요?'}
+      description={
+        issued
+          ? '창을 닫으면 임시 비밀번호를 다시 볼 수 없습니다.'
+          : kind === 'policy'
+            ? '발행하지 않은 정책 변경 사항이 사라집니다.'
+            : '아직 저장하지 않은 내용이 사라집니다.'
+      }
+      onOpenChange={() => setPending(undefined)}
+    >
+      <div className="mx-row">
+        <Button variant="secondary" onClick={() => setPending(undefined)}>
+          {issued ? '돌아가기' : '계속 작성'}
+        </Button>
+        <Button
+          variant="danger"
+          onClick={() => {
+            setPending(undefined)
+            pending()
+          }}
+        >
+          {issued ? '발급 창 닫기' : '변경 사항 버리기'}
+        </Button>
+      </div>
+    </Modal>
+  )
+  return {
+    markEdited: () => {
+      edited.current = true
+    },
+    reset,
+    request,
+    dialog,
+  }
 }
 
 export function useLoad<T>(
@@ -81,17 +131,9 @@ export function Loading({ error, reload }: { error?: string; reload?: () => void
   )
 }
 
-export function Gate({
-  title,
-  children,
-  owner = false,
-}: {
-  title: string
-  children: ReactNode
-  owner?: boolean
-}) {
+export function Gate({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-gate" data-owner={owner}>
+    <main className="mx-gate">
       <section className="mx-card">
         <div className="mx-brand">
           <img src={mark} width={52} height={52} alt="" />
