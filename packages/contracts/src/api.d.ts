@@ -41,6 +41,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 조직 소속 없이 일반 계정 생성 및 로그인
+         * @description 조직·역할은 입력할 수 없다. 관리자가 발급한 초대를 별도로 수락해야 한다.
+         */
+        post: operations["registerAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 로그인 계정의 이메일 확인 */
+        get: operations["getAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/register-with-invitation": {
         parameters: {
             query?: never;
@@ -1617,6 +1654,16 @@ export interface components {
         InviteToken: {
             token: string;
         };
+        Signup: {
+            /** Format: email */
+            email: string;
+            /**
+             * Format: password
+             * @description 공백과 유니코드를 허용하며 일부 단순한 비밀번호를 거부한다.
+             */
+            password: string;
+            displayName: string;
+        };
         Register: {
             /** Format: email */
             email: string;
@@ -1911,6 +1958,11 @@ export interface components {
             roles: components["schemas"]["Roles"];
         };
         Invitation: {
+            /**
+             * Format: uri
+             * @description 조직 관리자 발급·재발급 직후에만 반환한다. 목록이나 운영자 조회에는 포함하지 않는다.
+             */
+            readonly inviteUrl?: string;
             id: components["schemas"]["Id"];
             version: number;
             etag: components["schemas"]["ETag"];
@@ -4331,6 +4383,54 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    registerAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Signup"];
+            };
+        };
+        responses: {
+            201: components["responses"]["AccountCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AccountResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

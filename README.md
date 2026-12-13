@@ -4,7 +4,9 @@
 
 ## 웹 시범판
 
-[밍글 로그인](https://mingle-staging-probe.onrender.com/login) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform) · [시범 환경 안내](infra/pilot.md)
+[밍글 로그인](https://mingle-staging-probe.onrender.com/login) · [회원가입](https://mingle-staging-probe.onrender.com/signup) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform) · [시범 환경 안내](infra/pilot.md)
+
+초대 없이 계정을 만들 수 있다. 소속이 없으면 초대 대기 화면이 열린다. [관리자 초대와 수락](infra/pilot.md#초대-없이-가입하기)을 완료한 사용자만 해당 조직의 업무 공간에 들어간다.
 
 두 가상 회사에서 대화, 주소록, 업무·프로젝트, 캘린더, 전자결재, 근태·휴가, 인사, 관리자 설정을 사용한다. 김하늘로 모래상자를 선택하면 관리자와 인사 담당자 화면이 열린다. 다른 브라우저 프로필에서 이윤서로 접속하면 같은 팀에서 대화와 결재를 주고받을 수 있다. 계정과 암호는 설치한 기기의 `apps/server/.local/pilot/accounts.md`에만 보관한다.
 

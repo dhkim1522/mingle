@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { Avatar, Badge, Button, IconButton, Modal, Notice, SearchField } from '@mingle/ui'
+import { Avatar, Badge, Button, IconButton, Input, Modal, Notice, SearchField } from '@mingle/ui'
 import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
 import {
   Building2,
@@ -87,12 +87,72 @@ export function Admin(props: AdminProps) {
     )
   return <CompanyAdmin {...props} />
 }
+function ShareInvitation({
+  email,
+  url,
+  expires,
+  close,
+}: {
+  email: string
+  url: string
+  expires: string
+  close: () => void
+}) {
+  const [status, report] = useState('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      report('초대 링크를 복사했어요.')
+    } catch {
+      report('링크를 선택해 직접 복사해 주세요.')
+    }
+  }
+  return (
+    <Modal
+      open
+      title="초대 링크 전달"
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+    >
+      <div className="mx-form">
+        <p>
+          <strong>{email}</strong> 계정으로 로그인한 사람이 초대를 수락할 수 있어요. 본인에게만 링크를
+          전달하세요.
+        </p>
+        <label htmlFor="mx-issued">
+          초대 링크
+          <Input
+            id="mx-issued"
+            value={url}
+            readOnly
+            autoComplete="off"
+            spellCheck={false}
+            onFocus={(e) => e.target.select()}
+          />
+        </label>
+        <p className="mx-muted">
+          {expires}까지 유효해요. 이 창을 닫으면 링크를 다시 발급해야 해요. 시범 환경에서는 외부 메일을
+          발송하지 않아요.
+        </p>
+        {status && <p role="status">{status}</p>}
+        <div className="mx-actions">
+          <Button variant="secondary" onClick={close}>
+            완료
+          </Button>
+          <Button onClick={copy}>초대 링크 복사</Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
 function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings }: AdminProps) {
   const sections = session.menus.includes('hr') ? [...adminTabs, hrTab] : adminTabs
   const [section, navigate] = useState('home')
   const [teamId, team] = useState('')
   const [query, search] = useState('')
   const [edit, open] = useState<AdminEdit>()
+  const [issued, share] = useState<Schema['Invitation']>()
   const [feedback, notify] = useState('')
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
@@ -128,9 +188,17 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
   }
   const save = (job: () => Promise<unknown>, message: string) =>
     void run(async () => {
-      await job()
+      const result = await job()
       close()
       if (edit?.kind === 'invite') go('invitations')
+      if (
+        (edit?.kind === 'invite' || edit?.kind === 'reissue') &&
+        result &&
+        typeof result === 'object' &&
+        'inviteUrl' in result &&
+        result.inviteUrl
+      )
+        share(result as Schema['Invitation'])
       notify(message)
       reload()
     })
@@ -425,6 +493,14 @@ function CompanyAdmin({ session, client, onExit, onLogout, onSwitch, onSettings 
           </>
         )}
       </div>
+      {issued?.inviteUrl && (
+        <ShareInvitation
+          email={issued.email}
+          url={issued.inviteUrl}
+          expires={stamp(issued.expiresAt, session.timeZone)}
+          close={() => share(undefined)}
+        />
+      )}
       <Modal
         open={!!edit}
         onOpenChange={(v) => {

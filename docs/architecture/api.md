@@ -2,7 +2,7 @@
 
 [OpenAPI 3.1 원본](openapi.yaml) · [계정과 초대](provisioning.md) · [접근 권한](access.md) · [업무 정책](../product/policies.md) · [도메인 모델](domain-model.md) · [처리 순서](sequences.md)
 
-**첫 출시 목표 계약**이다. [현재 구현과 제한](../../apps/server/README.md)은 별도로 관리한다. 로컬 앱은 루프백 HTTP와 WS를 사용한다. 선택한 소속의 세션에 팀장으로 지정된 팀 ID 목록 `leadTeamIds`를 내려보낸다. 서버는 권한을 DB에서 다시 확인한다. HTTP 경로 84개, 동작 109개에 첫 출시 근태 정정 동작 4개를 포함한다. 같은 출처의 한국어 웹을 먼저 지원한다. NestJS 서버와 웹이 사용할 공개 요청·응답은 OpenAPI에서 먼저 합의한다. Drizzle의 내부 행과 인증 비밀은 응답 모델에 넣지 않는다. Windows용 Tauri가 합류해도 업무 계약은 공유하고 인증 교환 방식은 별도로 검토한다. 계정 연동·SSO는 후속 범위이고 MVP에 MFA는 없다.
+**첫 출시 목표 계약**이다. [현재 구현과 제한](../../apps/server/README.md)은 별도로 관리한다. 로컬 앱은 루프백 HTTP와 WS를 사용한다. 선택한 소속의 세션에 팀장으로 지정된 팀 ID 목록 `leadTeamIds`를 내려보낸다. 서버는 권한을 DB에서 다시 확인한다. HTTP 경로 86개, 동작 111개에 첫 출시 근태 정정 동작 4개를 포함한다. 같은 출처의 한국어 웹을 먼저 지원한다. NestJS 서버와 웹이 사용할 공개 요청·응답은 OpenAPI에서 먼저 합의한다. Drizzle의 내부 행과 인증 비밀은 응답 모델에 넣지 않는다. Windows용 Tauri가 합류해도 업무 계약은 공유하고 인증 교환 방식은 별도로 검토한다. 계정 연동·SSO는 후속 범위이고 MVP에 MFA는 없다.
 
 ## 시범판에 적용한 계약
 
@@ -19,7 +19,7 @@
 | `/platform` | 별도 개발자 슈퍼계정 | `/platform/*`에서 회사 목록·생성을 관리하고, 상세 자료는 한 회사씩 선택해 접근한다. 직원 쿠키는 사용하지 않는다. |
 
 1. `GET /auth/csrf?surface=app`에서 로그인 전 브라우저에 묶인 토큰을 받는다. 플랫폼은 `surface=platform`을 쓴다. GET 이외 요청은 허용한 Origin, `X-CSRF-Token`과 `Idempotency-Key`를 확인한다. 인증이나 소속 변경으로 세션이 교체되면 토큰도 다시 받는다.
-2. 기존 계정은 `POST /auth/login`, 초대 메일로 본인 주소를 확인한 신규 계정은 `POST /auth/register-with-invitation`을 쓴다. 서버는 `__Host-mingle` 쿠키를 교체한다. 초대받은 경우 `POST /invitations/preview`로 배정 내용을 확인하고 `POST /invitations/accept`로 수락한다. 초대 토큰은 본문으로만 보내며 기존 계정의 암호를 바꾸지 못한다.
+2. 일반 가입은 `POST /auth/register`에서 처리하며 소속과 역할을 부여하지 않는다. `GET /auth/account`는 계정 세션으로 본인 ID와 이메일만 반환한다. 기존 계정은 `POST /auth/login`, 초대 메일로 본인 주소를 확인한 신규 계정은 `POST /auth/register-with-invitation`을 쓴다. 서버는 `__Host-mingle` 쿠키를 교체한다. 초대받은 경우 `POST /invitations/preview`로 배정 내용을 확인하고 `POST /invitations/accept`로 수락한다. 초대 토큰은 본문으로만 보내며 기존 계정의 암호를 바꾸지 못한다.
 3. `GET /auth/memberships`에서 활성 소속을 확인하고 `POST /auth/sessions`로 선택한다. 하나면 자동 선택한다. `GET /me`부터 소속이 필요한 모든 요청에 해당 탭의 `X-Membership-Id`를 보낸다. 이 값은 전역에서 유일한 소속 ID이며 서버 세션과 일치하는지 확인하는 용도다. 다른 탭에서 회사를 바꿨다면 요청을 거절하고 기존 화면·소켓·재시도 큐를 비운다.
 4. `DELETE /auth/sessions/current`로 현재 브라우저의 세션을 폐기한다. 암호 분실 시 `POST /auth/password-resets`는 등록 여부에 관계없이 204를 반환한다. `POST /auth/password-resets/confirm`은 본인 확인용 일회 토큰을 소진하고 기존 계정 세션을 폐기한다.
 
@@ -72,7 +72,7 @@
 | --- | --- |
 | `GET /admin/overview` | [관리 홈](../design/review.html#49)에서 활성 구성원 수, 팀 수, 대기 초대 수, 테마와 적용 중인 기본 정책 버전을 확인한다. |
 | `GET /admin/change-history` | [회사 변경 이력](../design/review.html#54)에서 이 회사에 확정한 변경만 최신순으로 확인한다. |
-| `GET·POST /admin/invitations` | 이메일, 팀, 역할로 초대한다. 하위 `POST /{id}/revoke`, `POST /{id}/reissue`는 이전 토큰을 무효화한다. |
+| `GET·POST /admin/invitations` | 이메일, 팀, 역할로 초대한다. 생성·재발급 직후에만 `inviteUrl`을 포함한다. 재시도, 목록, 운영자 확인에서는 링크를 숨긴다. 하위 `POST /{id}/revoke`, `POST /{id}/reissue`는 이전 토큰을 무효화한다. |
 | `GET·POST /admin/teams`, `PATCH /admin/teams/{id}` | 상위 팀의 회사 일치와 순환을 검사한다. |
 | `GET /admin/members`, `GET·PATCH /admin/members/{id}` | 역할·소속·상태를 변경한다. 마지막 활성 관리자 제거와 본인 인사 권한 변경을 막는다. |
 | `GET·PATCH /admin/settings` | 테마는 lilac, forest, ocean, terracotta 중 하나다. 미리보기에서는 저장하지 않는다. |

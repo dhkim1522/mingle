@@ -14,9 +14,11 @@ export interface Client {
 }
 
 const hints: Record<string, string> = {
+  CSRF: '로그인 상태가 바뀌었어요. 새로고침 후 다시 시도해 주세요.',
+  PILOT_RESET: '시범 환경에서는 .test 주소만 비밀번호를 재설정할 수 있어요.',
   INVALID_CREDENTIALS: '이메일과 비밀번호를 확인해 주세요.',
   INVALID_TOKEN: '사용할 수 없는 링크예요. 새 링크를 요청해 주세요.',
-  ACCOUNT_EXISTS: '이미 등록된 이메일이에요. 로그인 후 초대를 수락해 주세요.',
+  ACCOUNT_EXISTS: '이미 등록된 이메일이에요. 로그인해 주세요.',
   LAST_ADMIN: '회사를 관리할 다른 관리자를 먼저 지정해 주세요.',
   INVALID_TEAM: '팀 소속과 담당할 팀을 확인해 주세요.',
   INVALID_TIME_ZONE: '시간대 이름을 확인해 주세요.',

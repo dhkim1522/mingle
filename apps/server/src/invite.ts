@@ -1,7 +1,8 @@
 import { validateMembership } from './business'
 import type { Schema } from '@mingle/contracts'
-import { mail, newPassword } from './auth'
-import { type Access, ApiFailure, bind, change, check, clean, fail, ok, one, seal, tag, tenant } from './core'
+import { createAccount, mail } from './auth'
+import { origin, pilot } from './config'
+import { type Access, ApiFailure, bind, change, check, fail, ok, one, seal, tag, tenant } from './core'
 import { secret } from './password'
 
 export async function validateTeams(ctx: Access, teamIds: string[], roles: Schema['Roles']) {
@@ -97,7 +98,12 @@ export async function issue(ctx: Access, firstEmail?: string) {
     item.version,
     id,
   )
-  if (ctx.op !== 'revokeInvitation') await mail(ctx, item.email, 'invite', token)
+  if (ctx.op === 'revokeInvitation') return item
+  if (!pilot || first || (item.email.endsWith('.test') && item.email.length <= 160))
+    await mail(ctx, item.email, 'invite', token)
+  // Only the issuing organization's admin sees the fresh invitation link.
+  // Replays, directory queries and audit rows contain no link.
+  if (!first) return { ...item, inviteUrl: origin + '/invite#token=' + token }
   return item
 }
 
@@ -125,16 +131,7 @@ export async function redeem(ctx: Access) {
   if (!invite) fail(422, 'INVALID_TOKEN')
   if (ctx.op === 'registerInvited') {
     if (input.email.toLowerCase() !== invite.email) fail(422, 'INVALID_TOKEN')
-    const hash = await newPassword(input.password, invite.email)
-    const {
-      rows: [row],
-    } = await db.query(
-      `INSERT INTO accounts (email,password_hash,display_name,surface)
-     VALUES($1,$2,$3,'app') ON CONFLICT DO NOTHING RETURNING id AS "accountId",email`,
-      [invite.email, hash, clean(input.displayName)],
-    )
-    if (!row) fail(409, 'ACCOUNT_EXISTS')
-    return ok(row, 201)
+    return ok(await createAccount(ctx, input), 201)
   }
   const {
     rows: [user],

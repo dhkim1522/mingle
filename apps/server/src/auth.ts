@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
-import { type Access, type Login, bind, empty, fail, ok, one, page, same, seal, tenant } from './core'
+import { type Access, type Login, bind, clean, empty, fail, ok, one, page, same, seal, tenant } from './core'
 import { host, port, origin, pilot } from './config'
 import { deliver } from './pilot-mail'
 import { matches, hashPassword, secret, weak } from './password'
@@ -40,6 +40,21 @@ export async function mail(ctx: Access, email: string, route: 'reset' | 'invite'
 export async function newPassword(pw: string, email: string) {
   if (weak(pw, email)) fail(422, 'PASSWORD_REJECTED')
   return hashPassword(pw)
+}
+export async function createAccount(ctx: Access, input: Schema['Signup']) {
+  const email = input.email.toLowerCase()
+  const displayName = clean(input.displayName)
+  if (email.length > 254) fail(422, 'INVALID_INPUT')
+  const hash = await newPassword(input.password, email)
+  const {
+    rows: [user],
+  } = await ctx.db.query<Schema['Account']>(
+    `INSERT INTO accounts(email,password_hash,display_name,surface)
+     VALUES($1,$2,$3,'app') ON CONFLICT DO NOTHING RETURNING id AS "accountId",email`,
+    [email, hash, displayName],
+  )
+  if (!user) fail(409, 'ACCOUNT_EXISTS')
+  return user
 }
 export async function verify(ctx: Access, password: string, email?: string) {
   const key = seal('attempt', ctx.surface, email ?? ctx.auth.account_id)
@@ -207,10 +222,21 @@ export async function identity(ctx: Access) {
       ])
       return ok({ ownerId: user.accountId, expiresAt: ctx.auth.expires_at }, 201)
     }
+    case 'getAccount':
+      return ok(
+        await one(ctx.db, `SELECT id AS "accountId",email FROM accounts WHERE id=$1 AND surface='app'`, [
+          ctx.auth.account_id,
+        ]),
+      )
+    case 'registerAccount':
     case 'registerInvited': {
-      rate('register', 40)
-      const { body: user } = await redeem(ctx)
-      await rotate(ctx, (user as Schema['Account']).accountId)
+      rate('register:' + ctx.source, 30)
+      rate('register', 180)
+      const user =
+        ctx.op === 'registerAccount'
+          ? await createAccount(ctx, ctx.body as Schema['Signup'])
+          : ((await redeem(ctx)).body as Schema['Account'])
+      await rotate(ctx, user.accountId)
       return ok(user, 201)
     }
     case 'previewInvitation':
@@ -237,6 +263,7 @@ export async function identity(ctx: Access) {
     case 'requestReset': {
       const email = (body as Schema['Email']).email.toLowerCase()
       rate('resets:' + ctx.source, 40)
+      if (pilot && (!email.endsWith('.test') || email.length > 160)) fail(422, 'PILOT_RESET')
       if (!rate(seal('reset-count', email), 3, true)) return empty
       const token = secret()
       const result = await db.query(

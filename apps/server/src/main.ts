@@ -203,7 +203,7 @@ async function start() {
   })
   server.use('/assets', express.static(resolve(web, 'assets'), { index: false, redirect: false }))
   server.get(
-    ['/', '/login', '/app', '/admin', '/platform', '/reset', '/invite'],
+    ['/', '/login', '/signup', '/app', '/admin', '/platform', '/reset', '/invite'],
     (_req: Request, res: Response) => res.sendFile(resolve(web, 'product.html')),
   )
   notify = connectSockets(app.getHttpServer(), pool)

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 밍글 웹 API
-  version: 0.2.0
+  version: 0.3.0
   description: 구현 전 계약 제안. 같은 출처의 HTTPS 전용이다. 실제 데이터와 비밀 값은 예시에 사용하지 않는다. 각 작업의 x-access를 세션과 대조한다. 소켓 이벤트는 api.md 참고. 근태 정정 신청과 검토는 첫 출시 범위다.
 servers:
 - url: /v1
@@ -82,6 +82,73 @@ paths:
             schema:
               $ref: '#/components/schemas/Credentials'
       description: 가입 여부·소속을 숨긴 동일한 401을 반환한다. 과도한 시도는 429로 제한한다.
+  /auth/register:
+    post:
+      tags:
+      - 계정
+      operationId: registerAccount
+      summary: 조직 소속 없이 일반 계정 생성 및 로그인
+      security:
+      - Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/AccountCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: public
+      description: 조직·역할은 입력할 수 없다. 관리자가 발급한 초대를 별도로 수락해야 한다.
+      parameters:
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Signup'
+  /auth/account:
+    get:
+      tags:
+      - 계정
+      operationId: getAccount
+      summary: 로그인 계정의 이메일 확인
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/AccountResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: account
   /auth/register-with-invitation:
     post:
       tags:
@@ -4345,6 +4412,29 @@ components:
           minLength: 1
       required:
       - token
+    Signup:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 15
+          maxLength: 128
+          description: 공백과 유니코드를 허용하며 일부 단순한 비밀번호를 거부한다.
+        displayName:
+          type: string
+          maxLength: 100
+          minLength: 1
+      required:
+      - email
+      - password
+      - displayName
     Register:
       type: object
       additionalProperties: false
@@ -5268,6 +5358,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        inviteUrl:
+          type: string
+          format: uri
+          readOnly: true
+          description: 조직 관리자 발급·재발급 직후에만 반환한다. 목록이나 운영자 조회에는 포함하지 않는다.
         id:
           $ref: '#/components/schemas/Id'
         version:

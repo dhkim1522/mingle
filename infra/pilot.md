@@ -1,6 +1,6 @@
 # 밍글 웹 시범 환경
 
-[로그인](https://mingle-staging-probe.onrender.com/login) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform) · [배포 상태](https://mingle-staging-probe.onrender.com/health/ready)
+[로그인](https://mingle-staging-probe.onrender.com/login) · [회원가입](https://mingle-staging-probe.onrender.com/signup) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform) · [배포 상태](https://mingle-staging-probe.onrender.com/health/ready)
 
 ## 처음 확인할 흐름
 
@@ -9,7 +9,13 @@
 3. 고객사 관리에서 팀, 계정, 공개 연락처, 근무·휴가·결재 정책을 확인한다. 인사 담당자로 계약서를 등록하려면 가상 문서를 사용한다. 정정과 잔액 조정은 담당 범위의 다른 구성원에게만 가능하다.
 4. 김하늘로 달빛정원을 선택해 자료와 관리 메뉴가 바뀌는지 확인한다. 운영자 전용 계정은 `/platform`에서 고객사를 선택하고 접근 사유와 비밀번호를 입력한다. 10분 접근 범위 안에서 조회·정정·다운로드 기록이 남는다.
 
-**가상 데이터 전용.** 초대와 비밀번호 재설정은 `.test` 가상 주소를 사용한다. 메일 내용은 공개 키로 암호화한다. 설치 기기에서 `pnpm run pilot:mail`을 실행하면 개인 키로 복호화한 유효 기간 내 링크를 `apps/server/.local/pilot/inbox.md`에서 확인할 수 있다. 사용하거나 재발급한 링크는 서버에서 무효화한다. 비밀번호를 변경해도 초기 안내문은 자동 갱신되지 않는다. `.local` 디렉터리는 Git, 이미지, 공유 파일에서 제외한다.
+## 초대 없이 가입하기
+
+누구나 이름, 이메일, 비밀번호로 계정을 만들 수 있다. 가입은 조직이나 관리 권한을 만들지 않는다. 소속이 없는 사용자는 흐린 예시 화면에서 자신의 이메일을 복사해 관리자에게 전달할 수 있다.
+
+관리자는 고객사 관리 → 초대 관리 → 구성원 초대에서 같은 이메일, 소속 팀, 역할을 확인한 뒤 초대 링크를 만든다. 링크는 발급 직후 한 번만 표시된다. 초대받은 본인에게 비공개로 전달한다. 수신자는 링크를 열거나 대기 화면에 붙여 넣고 조직과 권한을 확인해 수락한다. 72시간이 지나거나 초대를 취소·재발급하면 기존 링크가 무효화된다.
+
+**가상 데이터 전용.** 시범판은 외부 메일을 보내지 않는다. 일반 주소도 가입과 초대 링크 수락이 가능하지만 이메일 소유권 자체를 검증하지 않는다. 본인 확인과 외부 발송을 구성하기 전까지 실자료를 넣지 않는다. 가상 주소 `.test`는 시범 메일함으로 초대와 비밀번호 재설정을 지원한다. 메일 내용은 공개 키로 암호화한다. 설치 기기에서 `pnpm run pilot:mail`을 실행하면 개인 키로 복호화한 유효 기간 내 링크를 `apps/server/.local/pilot/inbox.md`에서 확인할 수 있다. 사용하거나 재발급한 링크는 서버에서 무효화한다. 비밀번호를 변경해도 초기 안내문은 자동 갱신되지 않는다. `.local` 디렉터리는 Git, 이미지, 공유 파일에서 제외한다.
 
 ## 배포와 되돌리기
 
