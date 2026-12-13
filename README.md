@@ -1,14 +1,22 @@
 # 밍글 · Mingle
 
-**대화에서 정한 일을 팀 보드와 캘린더로 연결하는 한국어 데스크톱 그룹웨어.** 첫 도입은 한 고객사 약 40명이다. 첫 버전부터 고객사별 데이터와 권한을 분리하고, 실제 운영은 한 고객사에서 시작한다.
+**대화에서 정한 일을 팀 보드와 캘린더로 연결하는 한국어 웹 그룹웨어.** 첫 도입은 한 고객사 약 40명이다. 첫 버전부터 고객사별 데이터와 권한을 분리하고, 실제 운영은 한 고객사에서 시작한다.
 
 > **검토 대기** · 기획과 설계 시안이다. 제품 구현, 배포, 실제 계정 등록은 시작하지 않았다.
+
+## 호스팅용 두 페이지
+
+[서비스 랜딩](sites/landing/index.html) · [프로젝트 포트폴리오](sites/portfolio/index.html) · [호스팅 안내](sites/README.md)
+
+각 폴더의 index.html을 브라우저로 열 수 있다. 향후 공개할 때는 선택한 사이트 폴더만 올린다. 전체 검토본과 아래 설계 문서는 내부용이다.
 
 ## 먼저 사용 흐름 보기
 
 [제품 요구사항](docs/design/review.html#prd)　[디자인 시스템](docs/design/review.html#design)　[메신저 시안](docs/design/review.html#1)　[화면 모음](docs/design/review.html#gallery)
 
-[검토용 프로토타입](docs/design/review.html)을 내려받아 브라우저에서 열면 48개 상태 화면을 비교할 수 있다. 외부 연결이 필요 없다. 화면 시안에서 **클릭 영역**을 켜거나 키보드 좌우 방향키를 사용한다. 제품 기획, 디자인 시스템, 확대 가능한 설계도와 실행 계획을 한 파일에서 확인한다.
+[검토용 프로토타입](docs/design/review.html)을 내려받아 브라우저에서 열면 62개 상태 화면을 비교할 수 있다. 외부 연결이 필요 없다. 화면 시안에서 **클릭 영역**을 켜거나 키보드 좌우 방향키를 사용한다. 제품 기획, 디자인 시스템, 확대 가능한 설계도와 실행 계획을 한 파일에서 확인한다.
+
+[고객사 관리](docs/design/review.html#49)는 조직, 정책, 인사와 계약을 다룬다. [플랫폼 운영](docs/design/review.html#55)은 개발자 전용이다. 고객사를 한 곳 선택하고 비밀번호를 다시 확인해 전체 데이터에 접근하는 흐름을 시연한다.
 
 ![밍글 대화 시안](docs/design/conversation.png)
 
@@ -22,12 +30,13 @@
 
 - **제품**　[PRD·네이버웍스 비교](docs/product/prd.md) · [메뉴 구조](docs/product/ia.md) · [사용자 흐름](docs/product/user-flow.md)
 - **설계**　[기술 선택과 운영](docs/architecture/system-design.md) · [ERD](docs/architecture/domain-model.md) · [시퀀스](docs/architecture/sequences.md) · [API 계약](docs/architecture/api.md) · [권한과 격리](docs/architecture/access.md)
+- **구현 준비**　[OpenAPI 3.1](docs/architecture/openapi.yaml) · [PostgreSQL 물리 설계](docs/architecture/storage.md) · [데이터 이관](docs/architecture/migration.md) · [시범 비용과 배포](docs/architecture/delivery.md)
 - **디자인**　[브랜드와 테마](docs/design/ui-ux.md) · [화면 명세](docs/design/screen-spec.md)
 - **진행**　[단계와 병렬 작업](docs/roadmap.md) · [모델·역할 배정안](AGENTS.md) · [출시 인수 계획](tests/acceptance/README.md)
 
 ## 구현 승인 후 사용할 구조
 
-[apps/desktop](apps/desktop/README.md)은 데스크톱, [apps/server](apps/server/README.md)는 서버와 백그라운드 처리, [packages/contracts](packages/contracts/README.md)는 공용 계약을 맡는다. 현재 각 경로에는 책임과 검증 방법을 적은 문서만 있다. 웹과 모바일은 후속 출시 때 추가한다.
+[apps/web](apps/web/README.md)은 첫 출시 웹, [apps/desktop](apps/desktop/README.md)은 후속 설치형 앱, [apps/server](apps/server/README.md)는 서버와 백그라운드 처리, [packages/contracts](packages/contracts/README.md)는 공용 계약을 맡는다. 현재 각 경로에는 책임과 검증 방법을 적은 문서만 있다. 웹 다음에 Windows, 이후 macOS를 준비한다.
 
 ## 검토 범위와 도입 준비
 

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>밍글 · 대화가 업무가 되는 곳</title>
+<meta name="description" content="대화에서 할 일을 정하고 보드와 캘린더에 함께 담는 그룹웨어, 밍글의 화면을 미리 만나보세요.">
+<meta property="og:title" content="밍글 · 대화가 업무가 되는 곳">
+<meta property="og:description" content="대화에서 할 일을 정하고 보드와 캘린더에 함께 담는 그룹웨어, 밍글의 화면을 미리 만나보세요.">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="website">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="view.js" defer></script>
+</head>
+<body id="top">
+<a href="#content" class="skip">본문으로 건너뛰기</a>
+<header><div class="wrap bar">
+<a class="logo" href="#top" aria-label="밍글 처음으로"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6451ce"/><path d="M10 27V13v4q1-4 5-4 5 0 5 5v9-9q0-5 5-5t5 5v9q0 3 3 4" stroke="white" stroke-linecap="round" fill="none" stroke-width="3.5"/></svg>mingle</a>
+<nav aria-label="주요 메뉴" id="nav"><a href="#story">사용 흐름</a><a href="#features">주요 기능</a><a href="#faq">자주 묻는 질문</a></nav>
+<a class="btn small" href="#story">화면 둘러보기 <span aria-hidden="true">↘</span></a>
+<button type="button" id="menu" aria-expanded="false" aria-controls="nav" aria-label="메뉴 열기"><i></i></button>
+</div></header>
+<main id="content">
+<section class="intro">
+<div class="wrap">
+<div class="swoop" aria-hidden="true">
+<svg viewBox="0 0 1260 445" fill="none"><path d="M-80 116 Q155 52 128 160 T256 287 Q304 307 315 378 M1350 158 Q1160 89 1108 188 C1062 280 1010 246 1030 206 S1156 276 974 390" stroke="#beb5ef" stroke-width="2" stroke-dasharray="6 8"/></svg>
+<i><svg aria-hidden="true"
+  class="lucide lucide-messages-square"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+  <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" />
+</svg>
+</i><i><svg aria-hidden="true"
+  class="lucide lucide-calendar-check"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8 2v3" />
+  <path d="M16 2v3" />
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+  <path d="M3 9h18" />
+  <path d="m9 15 2 2 4-4" />
+</svg>
+</i></div>
+<p class="kicker"><span></span> 그룹웨어 밍글 미리보기</p>
+<h1>대화가 <em>업무<svg viewBox="0 0 150 16" aria-hidden="true"><path d="M4 13Q71 -2 146 9" stroke="#a79aff" stroke-width="6" stroke-linecap="round" fill="none"/></svg></em>가 되는 곳</h1>
+<p class="subtitle">동료의 부탁을 메시지에서 바로 할 일로 옮겨요.<br>보드로 진행을 살피고 달력으로 마감을 챙겨요.</p>
+<div class="actions"><button class="btn" id="tour">업무 흐름 미리보기 <span aria-hidden="true">→</span></button><a href="#features">기능 살펴보기 <span aria-hidden="true">↓</span></a></div>
+<div class="hero-art">
+<button id="board" aria-label="업무 보드 크게 보기"><img width="1440" height="900" src="screens/03.png" alt="프로덕트팀 칸반 보드에서 할 일, 진행 중, 완료 확인하기" fetchpriority="high"></button>
+<div class="float message"><div class="person">준호</div><div><b>이준호</b> <small>오전 9:26</small><p>금요일까지 환영 키트 시안을<br>정리해 주실 수 있을까요?</p></div></div>
+<div class="float alert"><svg aria-hidden="true"
+  class="lucide lucide-circle-check"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" />
+</svg>
+<div>업무를 등록했어요<p>환영 키트 시안 정리 · 12월 18일</p></div></div>
+</div>
+</div>
+</section>
+<section class="story wrap" id="story">
+<div class="tag">WORKFLOW</div>
+<h2>밍글에서 일하는 방법</h2>
+<div class="choices" role="group" aria-label="업무 흐름 선택">
+<button aria-pressed="true"><svg aria-hidden="true"
+  class="lucide lucide-messages-square"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+  <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" />
+</svg>
+ 대화와 업무</button>
+<button aria-pressed="false"><svg aria-hidden="true"
+  class="lucide lucide-calendar-check"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8 2v3" />
+  <path d="M16 2v3" />
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+  <path d="M3 9h18" />
+  <path d="m9 15 2 2 4-4" />
+</svg>
+ 휴가와 결재</button>
+<button aria-pressed="false"><svg aria-hidden="true"
+  class="lucide lucide-settings-2"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M14 17H5" />
+  <path d="M19 7h-9" />
+  <circle cx="17" cy="17" r="3" />
+  <circle cx="7" cy="7" r="3" />
+</svg>
+ 회사별 설정</button>
+</div>
+<div class="walk">
+<div id="steps" role="group" aria-label="단계 선택"></div>
+<button class="stage" aria-label="지금 보고 있는 화면 확대"><img loading="lazy" id="demo" width="1440" height="900" src="screens/01.png" alt="팀 대화"><span>크게 보기 ↗</span></button>
+</div>
+</section>
+<section id="features"><div class="wrap">
+<div class="tag">FEATURES</div>
+<h2>함께 일하는 데 필요한 여덟 가지</h2>
+<div class="grid">
+<article><svg aria-hidden="true"
+  class="lucide lucide-messages-square"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+  <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" />
+</svg>
+<h3>메신저</h3><p>개인이나 그룹 대화에서 동료의 요청을 바로 업무로 만들어요.</p></article>
+<article><svg aria-hidden="true"
+  class="lucide lucide-columns-3"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M9 3v18" />
+  <path d="M15 3v18" />
+</svg>
+<h3>업무와 프로젝트</h3><p>팀 보드에서 프로젝트별로 할 일을 모으고 담당자를 정해요.</p></article>
+<article><svg aria-hidden="true"
+  class="lucide lucide-calendar-days"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8 2v3" />
+  <path d="M16 2v3" />
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+  <path d="M3 9h18" />
+  <path d="M8 13h.01" />
+  <path d="M12 13h.01" />
+  <path d="M16 13h.01" />
+  <path d="M8 17h.01" />
+  <path d="M12 17h.01" />
+  <path d="M16 17h.01" />
+</svg>
+<h3>캘린더</h3><p>업무 마감일과 회의, 동료의 부재를 한 달력에서 확인해요.</p></article>
+<article><svg aria-hidden="true"
+  class="lucide lucide-users-round"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 21a8 8 0 0 0-16 0" />
+  <circle cx="10" cy="8" r="5" />
+  <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" />
+</svg>
+<h3>조직도와 주소록</h3><p>이름이나 소속으로 동료를 찾고 프로필에서 바로 대화를 시작해요.</p></article>
+<article><svg aria-hidden="true"
+  class="lucide lucide-clock-3"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 6v6h4" />
+</svg>
+<h3>근태와 휴가</h3><p>출퇴근을 기록하고 남은 휴가를 확인한 뒤 필요한 만큼 신청해요.</p></article>
+<article><svg aria-hidden="true"
+  class="lucide lucide-files"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" />
+  <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" />
+  <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" />
+</svg>
+<h3>전자결재</h3><p>결재 순서와 진행 상태를 확인하고 반려된 문서의 사유를 읽어요.</p></article>
+<article><svg aria-hidden="true"
+  class="lucide lucide-contact-round"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M16 2v2" />
+  <path d="M17.915 21a6 6 0 1 0-12 0" />
+  <path d="M8 2v2" />
+  <circle cx="12" cy="11" r="4" />
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+</svg>
+<h3>인사 관리</h3><p>인사 담당자가 구성원별 발령 이력과 계약 문서를 함께 관리해요.</p></article>
+<article><svg aria-hidden="true"
+  class="lucide lucide-settings-2"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M14 17H5" />
+  <path d="M19 7h-9" />
+  <circle cx="17" cy="17" r="3" />
+  <circle cx="7" cy="7" r="3" />
+</svg>
+<h3>관리자 콘솔</h3><p>일하는 방식에 맞춰 근무 형태와 휴가 기준, 결재 방식을 선택해요.</p></article>
+</div></div></section>
+<section id="faq" class="wrap">
+<div><div class="tag">FAQ</div><h2>자주 묻는 질문</h2></div>
+<div>
+<details open><summary>지금 밍글을 사용할 수 있나요?</summary><p>밍글은 현재 설계 단계예요. 이 페이지에서 가상 회사의 예시 화면을 살펴볼 수 있어요. 계정 등록과 실제 업무 처리는 아직 지원하지 않아요.</p></details>
+<details><summary>어떤 환경에서 사용할 수 있나요?</summary><p>웹 브라우저에서 먼저 사용할 수 있도록 준비하고 있어요. 설치형 앱은 Windows, macOS 순으로 계획하고 있어요.</p></details>
+<details><summary>업무로 만들면 원래 대화도 공유되나요?</summary><p>작성자가 제목과 내용을 직접 적고 공유할 팀을 확인해요. 원래 대화와 첨부 파일은 업무에 자동으로 복사되지 않도록 설계했어요.</p></details>
+<details><summary>회사마다 다른 휴가 규정을 적용할 수 있나요?</summary><p>고객사 관리자가 하루, 반차, 반반차, 시간 단위 중 허용할 항목을 선택하는 방식이에요. 위의 ‘회사별 설정’에서 예시를 볼 수 있어요.</p></details>
+</div></section>
+<section class="end wrap"><h2>동료의 부탁 한 줄로 시작해 보세요.</h2><button class="btn" id="again">첫 대화 열어보기 →</button></section>
+
+</main>
+<footer><div class="wrap"><a class="logo" href="#top" aria-label="밍글 처음으로"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6451ce"/><path d="M10 27V13v4q1-4 5-4 5 0 5 5v9-9q0-5 5-5t5 5v9q0 3 3 4" stroke="white" stroke-linecap="round" fill="none" stroke-width="3.5"/></svg>mingle</a><span>서비스 미리보기 · 가상 데이터로 만든 디자인 시안</span>
+<a href="lucide-license.txt">아이콘 출처</a><a href="#top">맨 위로 ↑</a></div></footer>
+<dialog aria-labelledby="shotName">
+<div class="toolbar"><strong id="shotName"></strong><button id="zoom">원본 크기</button><button id="exit">닫기 <span aria-hidden="true">×</span></button></div>
+<div class="pan" tabindex="0" aria-label="화면 상세"><img id="large" alt=""></div>
+<div class="tools"><button id="back" aria-label="이전 화면">←</button><span id="count" aria-live="polite"></span><button id="forward" aria-label="다음 화면">→</button></div>
+</dialog>
+</body>
+</html>
