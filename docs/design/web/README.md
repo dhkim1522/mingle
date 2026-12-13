@@ -1,6 +1,6 @@
 # 밍글 웹 디자인 검토
 
-[2차 검수와 남은 항목](review-2.md) · [구성원 업무](board.png) · [고객사 관리](company.png) · [플랫폼 운영](platform.png) · [메시지 메뉴](message.png)
+[종합 검수와 확장 제안](service-qa.md) · [2차 검수와 남은 항목](review-2.md) · [구성원 업무](board.png) · [고객사 관리](company.png) · [플랫폼 운영](platform.png) · [메시지 메뉴](message.png)
 
 [관리 홈](admin.png) · [개인 설정](settings.png) · [모바일 설정](settings-mobile.png) · [업무 보드](board.png) · [모바일 보드](board-mobile.png) · [근태](attendance.png) · [화면 명세](../screen-spec.md)
 

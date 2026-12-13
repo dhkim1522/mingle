@@ -10,6 +10,7 @@ import {
   type Readers,
   unitLabels,
   useWrite,
+  RefreshNotice,
   workLabels,
 } from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
@@ -32,6 +33,9 @@ function clock(offset: number) {
 function localTime(date: string, offset: number) {
   return dayAt(date, Math.floor(offset / 1440)) + 'T' + clock(offset)
 }
+function partsFor(unit: Schema['LeaveUnit']) {
+  return unit === 'halfDay' ? 2 : unit === 'quarterDay' ? 4 : 0
+}
 // These choices are conveniences. The server verifies every submitted interval.
 function segments(schedule: Schema['Schedule'], parts: number) {
   const start = minute(schedule.window.start)
@@ -52,7 +56,14 @@ function segments(schedule: Schema['Schedule'], parts: number) {
   }))
 }
 
-export function LeaveForm({ client, session, readers: { policies }, close, created, previous }: DetailProps) {
+export function LeaveForm({
+  client,
+  session,
+  readers: { policies, retryRefresh },
+  close,
+  created,
+  previous,
+}: DetailProps) {
   const { work, leave } = policies
   const old = previous?.period
   const zone = session.timeZone
@@ -64,13 +75,6 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
     selectedUnit && leave?.enabledUnits.includes(selectedUnit) ? selectedUnit : leave?.enabledUnits[0]
   const schedule = work?.schedules.find((s) => s.mode === selectedMode) ?? work?.schedules[0]
   const [from, setFrom] = useState(previousStart)
-  const [presetDate, changeDate] = useState(() => {
-    if (!previousStart || !schedule) return ''
-    const date = previousStart.slice(0, 10)
-    return schedule.window.endsNextDay && previousStart.slice(11) < schedule.window.start
-      ? dayAt(date, -1)
-      : date
-  })
   const [to, setTo] = useState(() =>
     old?.unit === 'day' && (previousEnd.endsWith('T00:00') || schedule?.window.endsNextDay)
       ? dayAt(previousEnd.slice(0, 10), -1) + 'T00:00'
@@ -87,9 +91,39 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
       </Drawer>
     )
   const { window: hours, mode } = schedule
-  const split = unit === 'halfDay' ? 2 : unit === 'quarterDay' ? 4 : 0
+  const split = partsFor(unit)
   const choices = split ? segments(schedule, split) : []
   const full = unit === 'day'
+  // An overnight shift's last slots belong to the day the shift started.
+  const date = from.slice(0, 10)
+  const presetDate =
+    date && !full && hours.endsNextDay && from.slice(11) < hours.start ? dayAt(date, -1) : date
+  const selectedSlot = presetDate
+    ? choices.findIndex(
+        (slot) => from === localTime(presetDate, slot.start) && to === localTime(presetDate, slot.end),
+      )
+    : -1
+  function changePeriod(nextUnit: Schema['LeaveUnit'], nextSchedule: Schema['Schedule']) {
+    change(nextUnit)
+    selectMode(nextSchedule.mode)
+    setPreview(undefined)
+    action.setError('')
+    if (!presetDate) {
+      setTo('')
+      return
+    }
+    const nextSplit = partsFor(nextUnit)
+    const index = selectedSlot < 0 ? 0 : Math.floor((selectedSlot * nextSplit) / split)
+    const slot = nextSplit ? segments(nextSchedule, nextSplit)[index] : undefined
+    const nextHours = nextSchedule.window
+    setFrom(slot ? localTime(presetDate, slot.start) : presetDate + 'T' + nextHours.start)
+    if (nextUnit === 'day') {
+      const lastDay = full && to ? to.slice(0, 10) : presetDate
+      setTo(lastDay + 'T' + nextHours.end)
+    } else {
+      setTo(slot ? localTime(presetDate, slot.end) : '')
+    }
+  }
   const fresh =
     preview &&
     preview.summary.leavePolicyVersion === leave.version &&
@@ -178,6 +212,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
       }}
     >
       {guard.dialog}
+      <RefreshNotice retry={retryRefresh} />
       <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
         {previous && (
           <Notice>
@@ -202,10 +237,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
             <Select
               id="biz-leave-unit"
               value={unit}
-              onChange={(e) => {
-                change(e.target.value as Schema['LeaveUnit'])
-                setPreview(undefined)
-              }}
+              onChange={(e) => changePeriod(e.target.value as Schema['LeaveUnit'], schedule)}
             >
               {leave.enabledUnits.map((key) => (
                 <option key={key} value={key}>
@@ -219,7 +251,10 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
             <Select
               id="biz-leave-shift"
               value={mode}
-              onChange={(e) => selectMode(e.target.value as Schema['WorkMode'])}
+              onChange={(e) => {
+                const next = work.schedules.find((s) => s.mode === e.target.value)
+                if (next) changePeriod(unit, next)
+              }}
             >
               {work.schedules.map((s) => (
                 <option key={s.mode} value={s.mode}>
@@ -250,7 +285,6 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
                     value={presetDate}
                     onChange={(e) => {
                       const date = e.target.value
-                      changeDate(date)
                       setFrom(date ? localTime(date, choices[0].start) : '')
                       setTo(date ? localTime(date, choices[0].end) : '')
                     }}
@@ -260,11 +294,7 @@ export function LeaveForm({ client, session, readers: { policies }, close, creat
                   {choices.map((slot, i) => (
                     <Button
                       key={slot.start}
-                      aria-pressed={
-                        !!presetDate &&
-                        from === localTime(presetDate, slot.start) &&
-                        to === localTime(presetDate, slot.end)
-                      }
+                      aria-pressed={selectedSlot === i}
                       variant="secondary"
                       size="sm"
                       disabled={!presetDate}

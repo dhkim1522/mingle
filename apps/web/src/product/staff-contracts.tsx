@@ -2,7 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice } from '@mingle/ui'
 import { Files as Copies, FileText, Plus, RefreshCw } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { Loading, read, stamp, submitted, useAction, useLoad } from './controls'
+import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { Files } from './files'
 import { useWrite } from './business-common'
 import { DateField, type MemberProps, problem, Reason, Submit } from './staff-common'
@@ -18,6 +18,7 @@ function Editor({
   close,
   saved,
 }: MemberProps & { previous?: Contract; close: () => void; saved: () => void }) {
+  const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
   const submit = submitted(
@@ -56,10 +57,11 @@ function Editor({
       open
       title={previous ? '새 계약 버전 등록' : '계약 등록'}
       onOpenChange={(v) => {
-        if (!v && !action.busy) close()
+        if (!v && !action.busy) guard.request(close)
       }}
     >
-      <form className="staff-form" onSubmit={submit}>
+      {guard.dialog}
+      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
         <p>
           <strong>{person.name}</strong> · {person.record?.employeeNumber}
         </p>

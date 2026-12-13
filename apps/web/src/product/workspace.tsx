@@ -31,7 +31,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Client, live } from './api'
-import { alertFor, Loading, read, submitted, useAction } from './controls'
+import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import { Chat, useOutbox } from './workspace-chat'
 import {
   avatarTone,
@@ -54,7 +54,7 @@ type WorkspaceProps = {
   client: Client
   session: Schema['Session']
   onLogout: () => void
-  onAdmin: () => void
+  onAdmin: (correctionId?: string) => void
   onAccount: () => void
 }
 
@@ -115,6 +115,15 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
   }, [])
   useEffect(() => live(client, refresh), [client, refresh])
   const outbox = useOutbox(client, refresh, version.directory)
+  const chatGuard = useDiscardGuard('chat')
+  function openAdmin(correctionId?: string) {
+    const unsent =
+      outbox.pending.some((message) => !!message.error) ||
+      [...outbox.drafts.values()].some(
+        ({ body, ids, scanning }) => !!body.trim() || ids.length > 0 || scanning,
+      )
+    chatGuard.request(() => onAdmin(correctionId), unsent)
+  }
   const members = useRows<Member>(client, '/members', version.directory)
   const teams = useRows<Team>(client, '/teams', version.directory)
   const rooms = useRows<Room>(client, session.menus.includes('chat') ? '/rooms' : '', version.chat)
@@ -191,7 +200,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
           더보기
         </button>
         {(session.menus.includes('admin') || session.menus.includes('hr')) && (
-          <button className="msw-account" type="button" onClick={onAdmin}>
+          <button className="msw-account" type="button" onClick={() => openAdmin()}>
             <Building2 size={23} />
             {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
           </button>
@@ -223,6 +232,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
           로그아웃
         </button>
       </nav>
+      {chatGuard.dialog}
       {more && (
         <Modal
           open
@@ -251,13 +261,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
               알림
             </Button>
             {(session.menus.includes('admin') || session.menus.includes('hr')) && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  showMore(false)
-                  onAdmin()
-                }}
-              >
+              <Button variant="secondary" onClick={() => openFromMenu(openAdmin)}>
                 <Building2 size={18} />
                 {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
               </Button>
@@ -305,7 +309,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
                 revision={version.notices}
                 openRoom={enter}
                 showWork={showWork}
-                onAdmin={onAdmin}
+                onAdmin={openAdmin}
                 openApproval={(id) => {
                   setApproval(id)
                   setArea('approvals')
@@ -395,6 +399,7 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
   const [query, search] = useState('')
   const [selected, choose] = useState('')
   const person = members.find((m) => m.id === selected)
+  const direct = useRef<Member | undefined>(undefined)
   function branch(parent: string | null): OrgNode[] {
     return teams
       .filter((team) => team.parentId === parent)
@@ -445,7 +450,16 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
         </div>
       </main>
       {person && (
-        <Drawer title="구성원 정보" open onOpenChange={() => choose('')}>
+        <Drawer
+          title="구성원 정보"
+          open
+          onOpenChange={() => choose('')}
+          onAfterClose={() => {
+            const next = direct.current
+            direct.current = undefined
+            if (next) start(next)
+          }}
+        >
           <div className="msw-form">
             <Avatar name={person.displayName} tone={avatarTone(person.id)} size={68} />
             <h2>
@@ -474,8 +488,8 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
             {person.id !== me && session.menus.includes('chat') && (
               <Button
                 onClick={() => {
+                  direct.current = person
                   choose('')
-                  start(person)
                 }}
               >
                 1:1 대화
@@ -505,6 +519,9 @@ function NewRoom({
   const action = useAction()
   const command = useCommand()
   const group = tab === '그룹 대화'
+  const [groupName, setGroupName] = useState('')
+  const guard = useDiscardGuard()
+  const unsaved = group && (!!groupName.trim() || selection.length > 0)
   const members = directory.members.filter((m) => m.id !== directory.me)
   const selected = members.filter((m) => selection.includes(m.id))
   const results = members.filter((m) => matches(directory, m, query) || selection.includes(m.id))
@@ -513,9 +530,10 @@ function NewRoom({
       title="새 대화"
       open
       onOpenChange={() => {
-        if (!action.busy) close()
+        if (!action.busy) guard.request(close, unsaved)
       }}
     >
+      {guard.dialog}
       <form
         className="msw-form"
         onSubmit={submitted((values) =>
@@ -539,16 +557,26 @@ function NewRoom({
           active={tab}
           onChange={(value) => {
             if (value !== tab) {
-              setTab(value)
-              setSelection([])
-              action.setError('')
+              guard.request(() => {
+                setTab(value)
+                setGroupName('')
+                setSelection([])
+                action.setError('')
+              }, unsaved)
             }
           }}
         />
         {group && (
           <label htmlFor="msw-room-name">
             대화방 이름
-            <Input required name="name" id="msw-room-name" pattern=".*\S.*" />
+            <Input
+              value={groupName}
+              onChange={(e) => setGroupName(e.target.value)}
+              required
+              name="name"
+              id="msw-room-name"
+              pattern=".*\S.*"
+            />
           </label>
         )}
         <SearchField label="구성원 검색" value={query} onChange={(e) => search(e.target.value)} />

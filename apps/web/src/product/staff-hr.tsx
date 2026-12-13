@@ -14,7 +14,7 @@ import {
 } from '@mingle/ui'
 import { BriefcaseBusiness, ChevronRight, Clock3, PencilLine, RefreshCw, UsersRound } from 'lucide-react'
 import { useCallback, useRef, useState, type RefObject } from 'react'
-import { Loading, read, stamp, submitted, useAction, useLoad } from './controls'
+import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
 import { useWrite } from './business-common'
@@ -39,6 +39,7 @@ const labels: Record<string, string> = {
   endedOn: '퇴사일',
 }
 function Editor({ person, client, saved, close }: MemberProps & { saved: () => void; close: () => void }) {
+  const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
   const record = person.record
@@ -80,10 +81,11 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
       open
       title={record ? '발령·재직 정보 변경' : '인사 기록 등록'}
       onOpenChange={(open) => {
-        if (!open && !action.busy) close()
+        if (!open && !action.busy) guard.request(close)
       }}
     >
-      <form className="staff-form" onSubmit={submit}>
+      {guard.dialog}
+      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
         <p>
           <strong>{person.name}</strong> · {person.teams}
         </p>
@@ -205,13 +207,15 @@ function Profile(
     reload: () => void
     saved: () => void
     heading: RefObject<HTMLHeadingElement | null>
+    activeTab: string
+    onTabChange: (value: string) => void
   },
 ) {
   const { person, reload, saved } = props
   const canRead = props.session.hrPermissions.includes('records')
   const canLeave = props.session.hrPermissions.includes('leave')
   const tabs = [...(canRead ? ['인사 정보', '계약 문서'] : []), ...(canLeave ? ['휴가 원장'] : [])]
-  const [tab, choose] = useState(tabs[0])
+  const tab = tabs.includes(props.activeTab) ? props.activeTab : tabs[0]
   const [editor, edit] = useState(false)
   const ready = !!person.record
   return (
@@ -228,7 +232,7 @@ function Profile(
           <Badge tone={ready ? 'neutral' : 'warning'}>{ready ? '등록 완료' : '인사 기록 미등록'}</Badge>
         )}
       </div>
-      <Tabs label="구성원별 인사 메뉴" items={tabs} active={tab} onChange={choose} />
+      <Tabs label="구성원별 인사 메뉴" items={tabs} active={tab} onChange={props.onTabChange} />
       {tab === '휴가 원장' ? (
         <Ledger {...props} />
       ) : !ready ? (
@@ -273,6 +277,7 @@ function Decision({
   approve: boolean
   done: (message?: string) => void
 }) {
+  const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
   const submit = submitted(
@@ -303,10 +308,11 @@ function Decision({
       open
       title={approve ? '근태 정정 승인' : '근태 정정 반려'}
       onOpenChange={(v) => {
-        if (!v && !action.busy) done()
+        if (!v && !action.busy) guard.request(() => done())
       }}
     >
-      <form className="staff-form" onSubmit={submit}>
+      {guard.dialog}
+      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
         <RequestCard request={request} zone={session.timeZone} person={name} />
         <Reason label={approve ? '처리 의견' : '반려 사유'} optional={approve} />
         <Submit
@@ -320,7 +326,9 @@ function Decision({
   )
 }
 
-function Reviews(props: StaffProps & { people: Person[]; actorName: MemberProps['actorName'] }) {
+function Reviews(
+  props: StaffProps & { correctionId?: string; people: Person[]; actorName: MemberProps['actorName'] },
+) {
   const { session, client, people } = props
   const { data, error, reload } = useLoad(
     useCallback(
@@ -328,7 +336,7 @@ function Reviews(props: StaffProps & { people: Person[]; actorName: MemberProps[
       [client],
     ),
   )
-  const [filter, select] = useState('pending')
+  const [filter, select] = useState(props.correctionId ? 'linked' : 'pending')
   const [editor, open] = useState<{ request: Correction; name: string; approve: boolean }>()
   const [feedback, notify] = useState('')
   function done(message = '') {
@@ -336,7 +344,10 @@ function Reviews(props: StaffProps & { people: Person[]; actorName: MemberProps[
     notify(message)
     reload()
   }
-  const list = data?.filter((r) => filter === 'all' || r.status === filter) ?? []
+  const list =
+    data?.filter((r) =>
+      filter === 'linked' ? r.id === props.correctionId : filter === 'all' || r.status === filter,
+    ) ?? []
   return (
     <div className="staff-stack">
       <div className="staff-row">
@@ -347,6 +358,7 @@ function Reviews(props: StaffProps & { people: Person[]; actorName: MemberProps[
             value={filter}
             onChange={(event) => select(event.target.value)}
           >
+            {props.correctionId && <option value="linked">알림에서 연 요청</option>}
             <option value="pending">검토 대기</option>
             <option value="approved">승인</option>
             <option value="rejected">반려</option>
@@ -390,20 +402,23 @@ function Reviews(props: StaffProps & { people: Person[]; actorName: MemberProps[
           })}
         </div>
       ) : (
-        <EmptyState title="정정 요청이 없습니다" />
+        <EmptyState
+          title={filter === 'linked' ? '이 요청을 더 이상 볼 수 없습니다' : '정정 요청이 없습니다'}
+        />
       )}
       {editor && <Decision {...props} {...editor} done={done} />}
     </div>
   )
 }
 
-export function HR(props: StaffProps) {
+export function HR(props: StaffProps & { correctionId?: string }) {
   const { client, session } = props
   const canRead = session.hrPermissions.includes('records')
   const canReview = session.hrPermissions.includes('attendance')
   const hasPeople = canRead || session.hrPermissions.includes('leave')
-  const [tab, chooseTab] = useState(hasPeople ? '기록' : '정정')
+  const [tab, chooseTab] = useState(hasPeople && !(canReview && props.correctionId) ? '기록' : '정정')
   const [selection, select] = useState('')
+  const [profileTab, setProfileTab] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const [query, search] = useState('')
   const [message, notify] = useState('')
@@ -555,6 +570,8 @@ export function HR(props: StaffProps) {
                 <Profile
                   key={person.id}
                   heading={heading}
+                  activeTab={profileTab}
+                  onTabChange={setProfileTab}
                   {...props}
                   person={person}
                   actorName={actorName}

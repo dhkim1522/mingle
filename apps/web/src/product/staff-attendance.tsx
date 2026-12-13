@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from './api'
 import { Leave } from './business'
 import { useWrite } from './business-common'
-import { alertFor, Loading, read, stamp, submitted, useAction, useLoad } from './controls'
+import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { instant, monthAt, wallClock } from './workspace-data'
 import {
   problem,
@@ -70,6 +70,7 @@ function CorrectionEditor({
   saved,
   close,
 }: { shift: Shift; saved: () => void; close: () => void } & StaffProps) {
+  const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
   const zone = session.timeZone
@@ -108,10 +109,11 @@ function CorrectionEditor({
       open
       title="근무 시각 정정 요청"
       onOpenChange={(open) => {
-        if (!open && !action.busy) close()
+        if (!open && !action.busy) guard.request(close)
       }}
     >
-      <form className="staff-form" onSubmit={submit}>
+      {guard.dialog}
+      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
         <Notice>인사 담당자가 승인하면 근무 시각이 바뀝니다. 원래 기록도 함께 보관합니다.</Notice>
         <small>
           현재 기록 · {shiftTimes(before, after, zone)} ({zone})

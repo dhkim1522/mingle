@@ -65,7 +65,7 @@ try {
   console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
   await preferences(browser, origin, keys)
   console.log('PASS · personal appearance, cross-account isolation, keyboard and default view settings')
-  await staffTest(origin, keys)
+  await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await operations(browser, origin, keys)
   console.log('PASS · policies, approval, attachment, delegation and mobile half-day')

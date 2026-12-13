@@ -105,9 +105,26 @@ export function useWrite(client: Client) {
   }
 }
 
-// Keep editors mounted on background refresh. A different resource, failed
-// authorization or an expired session must never retain the previous data.
-export function useBusinessData<T>(loader: (signal: AbortSignal) => Promise<T>, live = true) {
+export function RefreshNotice({ retry }: { retry?: () => void }) {
+  if (!retry) return null
+  return (
+    <Notice tone="warning">
+      <div className="biz-between">
+        <span>최신 정보를 불러오지 못했어요. 이전 내용을 표시합니다.</span>
+        <Button size="sm" variant="secondary" onClick={retry}>
+          다시 불러오기
+        </Button>
+      </div>
+    </Notice>
+  )
+}
+
+// Keep editors mounted only after transient refresh failures of the same resource.
+// Never retain a prior resource or data from a rejected authorization.
+export function useBusinessData<T>(
+  loader: (signal: AbortSignal) => Promise<T>,
+  { live = true, keepEditor = false } = {},
+) {
   const [snapshot, set] = useState<{ loader: typeof loader; data?: T; error?: string }>()
   const [tick, increment] = useState(0)
   const reload = useCallback(() => increment((n) => n + 1), [])
@@ -131,16 +148,30 @@ export function useBusinessData<T>(loader: (signal: AbortSignal) => Promise<T>, 
         if (!signal.aborted) set({ loader, data })
       })
       .catch((e) => {
-        if (!signal.aborted) set({ loader, error: problem(e) })
+        if (signal.aborted) return
+        const transient =
+          e instanceof ApiError
+            ? e.status >= 500 || e.status === 408 || e.status === 429
+            : e instanceof TypeError
+        set((last) => ({
+          loader,
+          error: problem(e),
+          data: keepEditor && transient && last?.loader === loader ? last.data : undefined,
+        }))
       })
     return () => handler.abort()
-  }, [loader, tick])
+  }, [loader, tick, keepEditor])
   const latest = snapshot?.loader === loader ? snapshot : undefined
-  return { data: latest?.data, error: latest?.error, reload }
+  return {
+    data: latest?.data,
+    error: latest?.error,
+    reload,
+    retryRefresh: latest?.error && latest.data !== undefined ? reload : undefined,
+  }
 }
 
 export function useReaders(client: Client) {
-  return useBusinessData(
+  const result = useBusinessData(
     useCallback(
       async (signal: AbortSignal) => {
         const [people, policies, delegations] = await Promise.all([
@@ -152,7 +183,9 @@ export function useReaders(client: Client) {
       },
       [client],
     ),
+    { keepEditor: true },
   )
+  return { ...result, data: result.data && { ...result.data, retryRefresh: result.retryRefresh } }
 }
 export type Readers = NonNullable<ReturnType<typeof useReaders>['data']>
 

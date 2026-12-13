@@ -13,12 +13,13 @@ import {
   problem,
   type Readers,
   State,
+  RefreshNotice,
   useBusinessData,
   useReaders,
   useWrite,
 } from './business-common'
 import { DocumentDrawer, grantState, useGrantClock } from './business-document'
-import { alertFor, Header, Loading, read, submitted, useAction } from './controls'
+import { alertFor, Header, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import { instant } from './workspace-data'
 
 const boxes = {
@@ -83,12 +84,20 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
       <div className="biz-body">
         <fieldset className="biz-tabs" aria-label="결재함">
           {(Object.keys(boxes) as Box[]).map((key) => (
-            <button type="button" aria-pressed={box === key} key={key} onClick={() => select(key)}>
+            <button
+              type="button"
+              aria-pressed={box === key}
+              key={key}
+              onClick={() => {
+                if (box !== key) select(key)
+              }}
+            >
               {boxes[key]}
             </button>
           ))}
         </fieldset>
         {notice && <Notice tone="success">{notice}</Notice>}
+        <RefreshNotice retry={readers.retryRefresh} />
         {!readers.data ? (
           <Loading {...readers} />
         ) : box === 'delegations' ? (
@@ -181,7 +190,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
 function Delegations({
   client,
   session,
-  readers: { delegations, policies, people },
+  readers: { delegations, policies, people, retryRefresh },
   reload,
 }: BusinessProps & { readers: Readers; reload: () => void }) {
   const me = session.membership.membershipId
@@ -189,9 +198,11 @@ function Delegations({
   const [current, show] = useState<Delegation | 'new'>()
   const [notice, notify] = useState('')
   const action = useAction()
+  const guard = useDiscardGuard()
   const now = useGrantClock(delegations, reload)
   const send = useWrite(client)
   function open(value: Delegation | 'new') {
+    guard.reset()
     action.setError('')
     notify('')
     show(value)
@@ -275,10 +286,12 @@ function Delegations({
           open
           title={current === 'new' ? '결재 위임 등록' : '위임을 철회할까요?'}
           onOpenChange={() => {
-            if (!action.busy) show(undefined)
+            if (!action.busy) guard.request(() => show(undefined))
           }}
         >
-          <form className="biz-form" onSubmit={submitted(save)}>
+          {guard.dialog}
+          <RefreshNotice retry={retryRefresh} />
+          <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(save)}>
             {current === 'new' ? (
               <>
                 <label htmlFor="biz-delegate">

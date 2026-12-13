@@ -20,8 +20,10 @@ type Entry = { row: number; account: Schema['StaffAccount']; issue: string; team
 const header = '아이디,이름,부서'
 const pattern = new RegExp('^(?:' + usernamePattern + ')$')
 
+type SourceRow = { row: number; values: string[] }
 function parseCsv(source: string) {
-  const rows: string[][] = []
+  const rows: SourceRow[] = []
+  let number = 0
   let row: string[] = [],
     field = '',
     quoted = false,
@@ -43,7 +45,8 @@ function parseCsv(source: string) {
       field = ''
       closed = false
       if (c === '\n') {
-        if (row.some(Boolean)) rows.push(row)
+        number++
+        if (row.some(Boolean)) rows.push({ row: number, values: row })
         row = []
       }
     } else if (!field && !closed && c === '"') quoted = true
@@ -59,19 +62,22 @@ async function readFile(file: File) {
   if (/\.xlsx$/i.test(file.name)) {
     const { default: readSheet } = await import('read-excel-file/browser')
     const [{ data }] = await readSheet(file, { worker: false })
-    return data
-      .map((row) => row.map((value) => String(value ?? '').trim()))
-      .filter((row) => row.some(Boolean))
+    const rows: SourceRow[] = []
+    data.forEach((row, index) => {
+      const values = row.map((value) => String(value ?? '').trim())
+      if (values.some(Boolean)) rows.push({ row: index + 1, values })
+    })
+    return rows
   }
   if (!/\.csv$/i.test(file.name)) throw Error('CSV나 XLSX 파일을 선택하세요.')
   return parseCsv(await file.text())
 }
-function review(rows: string[][], { teams, members, domain }: Props): Entry[] {
-  if (rows[0]?.length !== 3 || rows[0].join(',') !== header)
+function review(rows: SourceRow[], { teams, members, domain }: Props): Entry[] {
+  if (rows[0]?.values.length !== 3 || rows[0].values.join(',') !== header)
     throw Error('첫 행은 아이디, 이름, 부서 순서로 작성하세요.')
   if (rows.length < 2 || rows.length > 41) throw Error('한 번에 1~40명까지 발급할 수 있어요.')
   const seen = new Set<string>()
-  return rows.slice(1).map((values, i) => {
+  return rows.slice(1).map(({ row, values }) => {
     const [id = '', displayName = '', team = ''] = values
     const username = id.toLowerCase()
     const matches = teams.filter((t) => t.name === team)
@@ -93,7 +99,7 @@ function review(rows: string[][], { teams, members, domain }: Props): Entry[] {
                     : ''
     seen.add(username)
     return {
-      row: i + 2,
+      row,
       issue,
       team,
       account: {

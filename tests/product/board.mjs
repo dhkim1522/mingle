@@ -131,6 +131,16 @@ export async function board(browser, origin, keys) {
         )
       }),
     )
+    await button(page, '캘린더').click()
+    const today = page.locator('.msw-pick-day[aria-current=date]')
+    if (!(await today.count())) await button(page, '오늘').click()
+    const other = page
+      .locator('.msw-grid section[data-faded=false] .msw-pick-day:not([aria-current])')
+      .first()
+    await other.click()
+    await expect(other).toHaveAttribute('aria-pressed', 'true')
+    const fill = (el) => getComputedStyle(el).backgroundColor
+    assert.notEqual(await today.evaluate(fill), await other.evaluate(fill))
   } finally {
     await context.close()
   }

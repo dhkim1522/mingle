@@ -43,6 +43,9 @@ export async function account(browser, origin, keys) {
     await button('팀 만들기').click()
     const name = '검증팀 ' + randomUUID().slice(0, 8)
     await dialog.getByLabel('팀 이름').fill(name)
+    await page.keyboard.press('Escape')
+    await button('계속 작성').click()
+    await expect(dialog.getByLabel('팀 이름')).toHaveValue(name)
     await button('팀 만들기', dialog).click()
     await expect(page.getByText(name, { exact: true })).toBeVisible()
     await page.reload()
@@ -60,9 +63,33 @@ export async function account(browser, origin, keys) {
     await page.getByLabel('마지막 날').fill('2000-01-01')
     await button('조회').click()
     await expect(page.getByText('표시할 변경 이력이 없어요.')).toBeVisible()
+    const historyReload = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return (
+        url.pathname === '/v1/admin/change-history' &&
+        url.searchParams.get('category') === 'organization' &&
+        url.searchParams.get('from') === '2000-01-01' &&
+        url.searchParams.get('to') === '2000-01-02'
+      )
+    })
+    await button('새로고침').click()
+    expect((await historyReload).ok()).toBe(true)
+    await expect(page.getByLabel('변경 분류')).toHaveValue('organization')
     await button('초기화').click()
     await expect(page.getByText('조직 등록', { exact: true }).first()).toBeVisible()
     await login('/platform', 'owner')
+    await button('고객사 등록').click()
+    await dialog.getByLabel('고객사 이름').fill('임시 등록 확인')
+    await page.keyboard.press('Escape')
+    await button('계속 작성').click()
+    await expect(dialog.getByLabel('고객사 이름')).toHaveValue('임시 등록 확인')
+    await button('닫기', dialog).click()
+    await button('변경 사항 버리기').click()
+    await expect(dialog).toHaveCount(0)
+    await button('고객사 등록').click()
+    await expect(dialog.getByLabel('고객사 이름')).toHaveValue('')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
     await page.getByRole('button', { name: /모래상자/ }).click()
     await dialog.locator('input[name=reason]').fill('회사별 팀 등록 결과 확인')
     await dialog.locator('input[name=password]').fill(keys.owner)
@@ -77,6 +104,17 @@ export async function account(browser, origin, keys) {
     await expect(page.getByText('접근 종료', { exact: true })).toHaveCount(0)
     await page.getByLabel('처리 결과').selectOption('allowed')
     await expect(page.getByText('접근 종료', { exact: true }).first()).toBeVisible()
+    const auditReload = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return (
+        url.pathname === '/v1/platform/audit' &&
+        url.searchParams.has('scopeId') &&
+        !url.searchParams.has('cursor')
+      )
+    })
+    await button('새로고침').click()
+    expect((await auditReload).ok()).toBe(true)
+    await expect(page.getByLabel('처리 결과')).toHaveValue('allowed')
     await button('운영 종료').click()
     await button('운영 종료', dialog).click()
     await expect(page.getByRole('heading', { name: '플랫폼 운영자 로그인' })).toBeVisible()

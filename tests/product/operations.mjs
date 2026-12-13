@@ -67,6 +67,19 @@ async function draft(page, title, edit = false) {
   await button(page, '새 기안').click()
   await panel.getByLabel('문서 제목').fill(title)
   await panel.getByLabel('본문').fill('공개 전 초안')
+  if (edit) {
+    await page.route(
+      '**/v1/me/policies',
+      (route) => route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }),
+      { times: 1 },
+    )
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(panel.getByText(/최신 정보를 불러오지 못했어요/)).toBeVisible()
+    await expect(panel.getByLabel('문서 제목')).toHaveValue(title)
+    await button(panel, '다시 불러오기').click()
+    await expect(panel.getByText(/최신 정보를 불러오지 못했어요/)).toHaveCount(0)
+    await expect(panel.getByLabel('본문')).toHaveValue('공개 전 초안')
+  }
   await button(panel, '초안 저장').click()
   if (edit) {
     await button(panel, '초안 편집').click()

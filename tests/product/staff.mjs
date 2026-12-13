@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { api } from './access.mjs'
+import { expect } from '@playwright/test'
+import { loginPage } from './managed-login.mjs'
 
 const match = (item) => ({ 'If-Match': item.etag })
 const idempotent = () => ({ 'Idempotency-Key': randomUUID() })
@@ -55,7 +57,7 @@ async function upload(hr, version) {
   return attachment.id
 }
 
-export async function staffTest(origin, keys) {
+export async function staffTest(origin, keys, browser) {
   const hr = api(origin),
     employee = api(origin)
   await hr.login('min', keys.min, 'sand')
@@ -77,6 +79,28 @@ export async function staffTest(origin, keys) {
     await employee.get('/hr/shift-corrections', 403)
     assert.ok(!(await restricted.get('/hr/shift-corrections')).items.some((item) => item.id === request.id))
     await restricted.post(decision, { decision: 'approve' }, 403, match(request))
+    const page = await browser.newPage()
+    try {
+      page.setDefaultTimeout(8000)
+      await loginPage(page, origin, keys, 'min')
+      const btn = (name) => page.getByRole('button', { name, exact: true })
+      await btn('알림').click()
+      await page.getByLabel('알림 종류').selectOption('correction')
+      await page.locator('.msw-notification').first().click()
+      await btn('인사 관리에서 검토하기').click()
+      await expect(page.getByLabel('근태 정정 처리 상태')).toHaveValue('linked')
+      await expect(page.locator('.staff-request')).toHaveCount(1)
+      await expect(page.locator('.staff-request')).toContainText('단말기 기록 확인')
+      await btn('반려').click()
+      await page.getByRole('dialog').locator('textarea, input[name=reason]').first().fill('재확인')
+      await page.keyboard.press('Escape')
+      await btn('계속 작성').click()
+      await expect(page.getByRole('dialog').locator('textarea, input[name=reason]').first()).toHaveValue(
+        '재확인',
+      )
+    } finally {
+      await page.close()
+    }
     const result = await hr.post(decision, { decision: 'approve' }, 200, match(request))
     assert.equal(result.status, 'approved')
     await hr.post(decision, { decision: 'approve' }, 412, match(request))
