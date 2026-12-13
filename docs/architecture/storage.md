@@ -17,7 +17,7 @@
 | --- | --- |
 | membership · invitation | 소속은 U(account_id), 상태·권한 버전. 초대는 대상 이메일·토큰 해시·발급자·만료일, 대기 중인 이메일에 U(email_key). 만료·재발급 전에 이전 행을 종료한다. |
 | owner_context · tenant_actor | 운영 세션·운영자·사유·재확인·만료·종료 시각. I(owner_session_id, closed_at). 행위자는 member_id 또는 owner_id 중 하나만 가지며 각각 U(member_id), U(owner_id). 운영자 작업마다 선택 기록 ID도 남긴다. |
-| team · team_member · role_grant | 상위 팀은 동일 회사 팀을 참조한다. U(team_id, member_id), I(member_id, team_id). 역할은 대상·범위·부여자·만료·회수 시각으로 추적한다. |
+| team · team_member · role_grant | 상위 팀은 동일 회사 팀을 참조한다. U(team_id, member_id), I(member_id, team_id). 역할은 대상·범위·부여자·만료·회수 시각으로 추적한다. 휴가 원장과 근태 정정 검토는 동일한 인사 역할의 회사·팀 범위를 참조한다. |
 | settings · policy_release | 설정은 회사당 한 행. 정책 묶음은 발행 ID, 행위자, 시각, 변경 사유를 기록한다. 검토한 모든 종류의 버전이 일치해야 한 번에 발행한다. |
 | policy_version · policy_target | 버전은 U(kind, version), 발행 ID와 검증한 규칙(JSONB)을 보존한다. 회사 기본은 팀 ID가 비어 있을 때 U(kind, effective_at), 근무·휴가의 팀 예외는 U(kind, team_id, effective_at)로 같은 날 다른 팀 발행을 허용한다. 결재 정책에는 팀 ID를 허용하지 않는다. |
 | profile · hr_record · hr_change | 앞 두 테이블 각각 U(member_id). 공개 이름·직책과 비공개 사번·재직 이력을 분리한다. 인사 이력 I(record_id, changed_at, id). |
@@ -36,7 +36,7 @@
 | approval_step · decision | 단계별 지정자 U(stage_id, assigned_id). 미처리 항목 I(assigned_id, stage_id). 판단은 U(step_id), 실제 판단자·위임 ID·결과·시각을 보존한다. |
 | delegation · approval_reader | 위임자·대결자·문서 범위·유효 기간을 둔다. 참조·열람은 U(approval_id, member_id)로 판단 대상과 분리한다. |
 | shift | 적용 중인 종료 시각이 없는 행만 U(member_id), 이력 I(member_id, work_date, id). 근무 정책 버전과 근무일·시간대·시작·종료 원본을 보존한다. |
-| shift_correction · correction_decision 제안 | 대기 중인 요청만 U(shift_id). 근무 기준 버전·요청자·사유·변경 전후 시각을 기록한다. 판단은 U(correction_id), 담당자·결과·사유·시각을 보존한다. 승인 시 근무 버전과 적용 시각을 함께 갱신한다. |
+| shift_correction · correction_decision | 대기 중인 요청만 U(shift_id). 근무 기준 버전·요청자·사유·변경 전후 시각을 기록한다. 판단은 U(correction_id), 담당자·결과·사유·시각을 보존한다. 승인 시 근무 버전과 적용 시각을 함께 갱신한다. |
 | leave_request · leave_segment | U(approval_id). 휴가 정책·근무 기준·신청자·합계 분을 고정한다. 일별 실제 사용 구간은 U(request_id, starts_at), 종료는 시작 이후다. 신청자 잠금 후 기간 중복을 확인한다. |
 | leave_account · leave_entry | 계정 U(member_id, leave_kind, period_start). 원장은 I(account_id, created_at, id), 승인 차감 행에만 U(request_id). 정기 부여는 계정당 한 번으로 제한한다. 부여·정정은 처리자와 사유가 포함된 새 증감 행으로 남긴다. |
 | leave_transfer | U(member_id, leave_kind, from_period, to_period). 동일인·동일 종류의 연속된 두 기간과 이월분 사용 기한을 기록한다. 원장 U(transfer_id, direction)로 출발 차감과 도착 가산을 각 한 번씩 기록하고 합계가 0인지 확인한다. |

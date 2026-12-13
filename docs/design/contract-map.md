@@ -2,7 +2,7 @@
 
 [작업 번호](../backlog.md)를 기준으로 주된 담당 업무에 매핑한 [계약 원본](../architecture/openapi.yaml)이다. 웹 API의 공통 접두어는 `/v1`이다. 같은 요청을 여러 화면에서 다시 사용할 수 있다. 실제 통신은 구현 이후에 검증한다.
 
-총 84개 경로와 109개 동작 중 4개는 근태 정정 채택 시 사용하는 조건부 계약이다. 이관 화면 60은 후속 검토용이며 실제 실행 경로를 열지 않는다.
+총 84개 경로와 109개 동작에 첫 출시 근태 정정 신청·검토 동작 4개가 포함된다. 이관 화면 60은 후속 검토용이며 실제 실행 경로를 열지 않는다.
 
 ## M1 · 웹 공통 기반
 
@@ -89,10 +89,10 @@
 | 18 출퇴근과 재접속 | `/me/shifts/{id}/end` | POST　[47](review.html#47) · [93](review.html#93) |
 | 18 출퇴근과 재접속 | `/me/shifts/current` | GET　[5](review.html#5) · [92](review.html#92) · [94](review.html#94) |
 | 18 출퇴근과 재접속 | `/me/shifts/{id}` | GET　[47](review.html#47) · [107](review.html#107) |
-| 19 근태 정정 제안 | `/me/shifts/{id}/correction-requests` | POST　[107](review.html#107) |
-| 19 근태 정정 제안 | `/me/shift-corrections` | GET　[107](review.html#107) |
-| 19 근태 정정 제안 | `/hr/shift-corrections` | GET　[108](review.html#108) |
-| 19 근태 정정 제안 | `/hr/shift-corrections/{id}/decisions` | POST　[108](review.html#108) |
+| 19 근태 정정 신청과 검토 | `/me/shifts/{id}/correction-requests` | POST　[107](review.html#107) |
+| 19 근태 정정 신청과 검토 | `/me/shift-corrections` | GET　[107](review.html#107) |
+| 19 근태 정정 신청과 검토 | `/hr/shift-corrections` | GET　[108](review.html#108) |
+| 19 근태 정정 신청과 검토 | `/hr/shift-corrections/{id}/decisions` | POST　[108](review.html#108) |
 | 20 휴가 잔액과 이월 | `/me/leave-balances` | GET　[34](review.html#34) · [95](review.html#95) |
 | 20 휴가 잔액과 이월 | `/hr/records/{memberId}/leave-balances` | GET　[83](review.html#83) |
 | 20 휴가 잔액과 이월 | `/hr/records/{memberId}/leave-entries` | GET · POST　[83](review.html#83) |

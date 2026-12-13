@@ -2,13 +2,13 @@
 
 **대화에서 정한 일을 팀 보드와 캘린더로 연결하는 한국어 웹 그룹웨어.** 첫 도입은 한 고객사 약 40명이다. 첫 버전부터 고객사별 데이터와 권한을 분리하고, 실제 운영은 한 고객사에서 시작한다.
 
-> **검토 대기** · 기획과 설계 시안이다. 제품 구현, 배포, 실제 계정 등록은 시작하지 않았다.
+> **구현 승인 대기** · 기획과 설계 시안이다. 제품 구현, 배포, 실제 계정 등록은 시작하지 않았다.
 
 ## 구현 전 통합 검토
 
-[한 번에 검토하기](docs/design/review.html#decisions) · [세 가지 선택과 설계 근거](docs/review.md) · [업무 정책](docs/product/policies.md) · [화면과 API](docs/design/contract-map.md) · [개발 표준안](docs/architecture/engineering.md) · [작업 분할표](docs/backlog.md)
+[한 번에 검토하기](docs/design/review.html#decisions) · [첫 출시 확정 사항](docs/review.md) · [업무 정책](docs/product/policies.md) · [화면과 API](docs/design/contract-map.md) · [개발 표준안](docs/architecture/engineering.md) · [작업 분할표](docs/backlog.md)
 
-첫 출시 범위와 선택 사항을 검토하는 단계다. 제품 구현은 별도 승인 뒤 시작한다. 근태 정정 관련 화면과 API 동작 4개는 채택 여부가 정해지지 않은 제안이다.
+모바일 웹 출퇴근과 근태 정정 신청·검토를 첫 출시에 포함한다. 휴가 잔액은 담당 범위의 인사 담당자가 관리한다. 제품 구현은 별도 승인 뒤 시작한다.
 
 ## 호스팅용 두 페이지
 

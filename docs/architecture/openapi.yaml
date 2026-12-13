@@ -2,8 +2,7 @@ openapi: 3.1.0
 info:
   title: 밍글 웹 API
   version: 0.2.0
-  description: 구현 전 계약 제안. 같은 출처의 HTTPS 전용이다. 실제 데이터와 비밀 값은 예시에 사용하지 않는다. 각 작업의 x-access를 세션과 대조한다. 소켓 이벤트는 api.md 참고. x-release가
-    conditional인 근태 정정 요청과 처리는 제품 채택 전 제안이다.
+  description: 구현 전 계약 제안. 같은 출처의 HTTPS 전용이다. 실제 데이터와 비밀 값은 예시에 사용하지 않는다. 각 작업의 x-access를 세션과 대조한다. 소켓 이벤트는 api.md 참고. 근태 정정 신청과 검토는 첫 출시 범위다.
 servers:
 - url: /v1
 paths:
@@ -3908,7 +3907,7 @@ paths:
       tags:
       - 인사
       operationId: addLeaveEntry
-      summary: 인사 담당자의 휴가 부여·이월·정정 제안
+      summary: 담당 범위의 인사 담당자가 휴가 부여·이월·정정
       security:
       - Session: []
         Csrf: []
@@ -3938,7 +3937,7 @@ paths:
         '415':
           $ref: '#/components/responses/Error415'
       x-access: hr
-      description: 본인 처리 금지. 대상 잔액의 If-Match를 확인하고 이월은 출발 잔액의 sourceETag도 대조한다. 동일 구성원·종류·출발 기간·도착 기간의 중복 이월과 음수 잔액을 거부한다.
+      description: 현재 회사의 인사 역할과 담당 범위를 확인한다. 별도 휴가 관리 권한은 요구하지 않는다. 본인 처리 금지. 대상 잔액의 If-Match를 확인하고 이월은 출발 잔액의 sourceETag도 대조한다. 동일 구성원·종류·출발 기간·도착 기간의 중복 이월과 음수 잔액을 거부한다.
         기존 사용 기록을 유지하고 새 원장 항목과 처리 감사를 함께 확정한다. 이월 성공 시 새 기간 가산 행을 반환한다. 이전 기간 차감과 한 쌍으로 커밋하고 실패 시 함께 되돌린다.
       parameters:
       - $ref: '#/components/parameters/pathmemberId'
@@ -3954,7 +3953,7 @@ paths:
   /me/shifts/{id}/correction-requests:
     post:
       tags:
-      - 근태 정정 제안
+      - 근태 정정
       operationId: requestCorrection
       summary: 본인 근무 시각의 정정 요청
       security:
@@ -3998,11 +3997,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RequestCorrection'
-      x-release: conditional
+      x-release: mvp
   /me/shift-corrections:
     get:
       tags:
-      - 근태 정정 제안
+      - 근태 정정
       operationId: listMyCorrections
       summary: 본인의 정정 요청과 처리 결과
       security:
@@ -4031,11 +4030,11 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
-      x-release: conditional
+      x-release: mvp
   /hr/shift-corrections:
     get:
       tags:
-      - 근태 정정 제안
+      - 근태 정정
       operationId: listCorrections
       summary: 담당 범위의 근무 정정 요청 목록
       security:
@@ -4074,11 +4073,11 @@ paths:
           - approved
           - rejected
         required: false
-      x-release: conditional
+      x-release: mvp
   /hr/shift-corrections/{id}/decisions:
     post:
       tags:
-      - 근태 정정 제안
+      - 근태 정정
       operationId: decideCorrection
       summary: 다른 구성원의 정정 요청을 담당자가 승인 또는 반려
       security:
@@ -4110,7 +4109,7 @@ paths:
         '415':
           $ref: '#/components/responses/Error415'
       x-access: hr
-      description: 108번 화면. 본인 직접 처리 금지. 요청 ETag와 근무 원본 버전, 시간 순서와 겹침을 재검사한다. 승인 시 별도 정정 이력을 남기고 원본 시각은 보존한다. 반려 시 사유는 필수다.
+      description: 108번 화면. 현재 회사의 인사 역할과 담당 범위를 다시 확인한다. 본인 직접 처리 금지. 요청 ETag와 근무 원본 버전, 시간 순서와 겹침을 재검사한다. 승인 시 별도 정정 이력을 남기고 원본 시각은 보존한다. 반려 시 사유는 필수다.
         같은 요청은 한 번만 종결한다.
       parameters:
       - $ref: '#/components/parameters/pathid'
@@ -4123,7 +4122,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReviewCorrection'
-      x-release: conditional
+      x-release: mvp
 components:
   securitySchemes:
     Session:
@@ -5196,11 +5195,13 @@ components:
             $ref: '#/components/schemas/Id'
           uniqueItems: true
         hrTeamIds:
+          description: 현재 회사의 인사 담당 팀 목록. 휴가 원장과 근태 정정 검토에도 적용한다.
           type: array
           items:
             $ref: '#/components/schemas/Id'
           uniqueItems: true
         hrAll:
+          description: 현재 회사 전체의 인사 업무를 담당한다. false이면 지정한 팀으로 한정한다. 본인 잔액 변경과 본인 정정 신청 처리는 항상 거부한다.
           type: boolean
       required:
       - admin
@@ -7460,9 +7461,9 @@ components:
         - id
         - etag
         - value
-        description: 조건부 근태 정정 채택 시에만 노출한다.
-        x-release: conditional
-      description: 요청한 collection과 일치하는 응답만 반환한다. correctionRequests는 근태 정정 기능 채택 시에만 사용한다.
+        description: 선택한 회사의 근태 정정 요청만 반환한다.
+        x-release: mvp
+      description: 요청한 collection과 일치하는 응답만 반환한다.
     OwnerChange:
       oneOf:
       - type: object
@@ -9612,4 +9613,4 @@ tags:
 - name: 첨부
 - name: 플랫폼 관리
 - name: 선택 회사 운영
-- name: 근태 정정 제안
+- name: 근태 정정

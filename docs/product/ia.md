@@ -39,7 +39,7 @@
 | 별도 일정 | 표시하지 않음 | 시간·기간과 함께 표시하고 [일정 상세](../design/review.html#88)로 연결 |
 | 승인된 휴가 | 표시하지 않음 | 이름·기간·‘부재’만 표시. 팀 화면에서는 읽기 전용 |
 
-**제안 화면**　외근자용 [모바일 웹](../design/review.html#91)은 현재 근무와 출퇴근부터 보여준다. [본인 근태 정정 요청](../design/review.html#107)은 ‘내 근태’에서 기존 기록을 선택해 여는 안이다. 첫 출시 포함 여부는 별도로 검토한다.
+**첫 출시 화면**　외근자용 [모바일 웹](../design/review.html#91)은 현재 근무와 출퇴근부터 보여준다. [본인 근태 정정 요청](../design/review.html#107)은 ‘내 근태’에서 기존 기록을 선택해 연다.
 
 ## 고객사 관리 · `/admin`
 
@@ -51,7 +51,7 @@
 | 고객사 관리자 | [조직·계정](../design/review.html#20)에서 팀 생성·편집, [초대 관리](../design/review.html#73), 계정 정지로 이동한다. [역할 관리](../design/review.html#25)에서 팀장·인사·관리 범위를 지정한다. |
 | 고객사 관리자 | [근무 형태](../design/review.html#50), [휴가 기준](../design/review.html#51), [결재 정책](../design/review.html#52)에서 허용 항목과 세부 기준을 정하고 [변경 검토](../design/review.html#62)로 모은다. |
 | 고객사 관리자 | [테마](../design/review.html#11)에서 미리 보고 적용한다. [변경 이력](../design/review.html#54)에는 회사 설정과 조직·권한 등의 확정 내역만 표시한다. [가져오기](../design/review.html#60)는 이관 가능성 검토 예시다. |
-| 인사 담당자 | [인사 기록](../design/review.html#10)에서 최초 등록·이력 추가, [계약 문서](../design/review.html#53)에서 버전 등록으로 이동한다. [휴가 잔액 조정](../design/review.html#83)과 [근태 정정 처리](../design/review.html#108)는 담당 범위 안에서 제공하는 검토안이다. |
+| 인사 담당자 | [인사 기록](../design/review.html#10)에서 최초 등록·이력 추가, [계약 문서](../design/review.html#53)에서 버전 등록으로 이동한다. 담당 범위 내 다른 구성원의 [휴가 잔액](../design/review.html#83)을 조정하고 [근태 정정 요청](../design/review.html#108)을 검토한다. |
 
 ## 플랫폼 운영 · `/platform`
 
