@@ -87,7 +87,7 @@ function MemberEditor({
       .map((t) => t.name)
       .join(' · ') || '없음'
   const body = { teamIds, roles: { admin, leadTeamIds, hrAll, hrTeamIds: hrAll ? [] : hrTeamIds } }
-  const action = restoring ? '계정 재활성화' : member ? '변경 적용' : '초대 보내기'
+  const action = restoring ? '계정 재활성화' : member ? '변경 적용' : '초대 링크 만들기'
   if (review)
     return (
       <div className="mx-form">
@@ -134,7 +134,9 @@ function MemberEditor({
                       method: 'POST',
                       body: { ...body, email: email.trim() },
                     }),
-              member ? '구성원 정보를 저장했어요.' : '초대 메일을 요청했어요.',
+              member
+                ? '구성원 정보를 저장했어요.'
+                : '초대를 만들었어요. 초대받은 분에게 링크를 전달해 주세요.',
             ),
           )}
         >
@@ -398,15 +400,15 @@ export function Editor(props: EditorProps) {
               method: 'POST',
               etag: edit.invitation.etag,
             }),
-          reissue ? '새 초대 메일을 요청했어요.' : '초대를 취소했어요.',
+          reissue ? '초대 링크를 다시 발급했어요.' : '초대를 취소했어요.',
         ),
       )}
     >
       <strong>{edit.invitation.email}</strong>
       <p>
-        {reissue ? '이전 링크를 폐기하고 새 링크를 보냅니다.' : '초대 링크를 더 이상 사용할 수 없게 됩니다.'}
+        {reissue ? '이전 링크를 폐기하고 새 링크를 만듭니다.' : '초대 링크를 더 이상 사용할 수 없게 됩니다.'}
       </p>
-      {submit(reissue ? '새 초대 보내기' : '초대 취소', !reissue)}
+      {submit(reissue ? '새 링크 만들기' : '초대 취소', !reissue)}
     </form>
   )
 }

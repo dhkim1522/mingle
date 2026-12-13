@@ -9,6 +9,7 @@ import { operations } from './operations.mjs'
 import { staffTest } from './staff.mjs'
 import { businessTest } from './business.mjs'
 import { access, isolation } from './access.mjs'
+import { signup } from './signup.mjs'
 import { onboarding } from './mail.mjs'
 import { account } from './account.mjs'
 import { workspace } from './workspace.mjs'
@@ -52,6 +53,8 @@ try {
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
+  await signup(browser, origin, keys)
+  console.log('PASS · open signup, no-organization isolation, admin invitation and acceptance')
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 } finally {
   await browser?.close()

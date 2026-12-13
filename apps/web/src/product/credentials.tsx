@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Input, Notice } from '@mingle/ui'
-import { ArrowLeft, MailCheck, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, MailCheck, ShieldCheck } from 'lucide-react'
 import type { Schema } from '@mingle/contracts'
 import { ApiError, type Client } from './api'
 import { Gate, alertFor, read, submitted, useAction } from './controls'
@@ -34,10 +34,15 @@ export function Credentials({
   onSuccess,
   onReset,
 }: CredentialsProps) {
-  const [panel, setPanel] = useState<Panel>(reset ? 'reset' : invitation ? 'choice' : 'login')
+  const [panel, setPanel] = useState<Panel>(
+    reset ? 'reset' : invitation ? 'choice' : !owner && location.pathname === '/signup' ? 'join' : 'login',
+  )
+  const [visible, show] = useState(false)
+  const pilot = location.hostname.endsWith('.onrender.com')
   const { busy, error, setError, run } = useAction()
   const move = (id: Panel) => {
     setError('')
+    show(false)
     setPanel(id)
   }
   const joining = panel === 'join'
@@ -70,17 +75,30 @@ export function Credentials({
           onSuccess(email)
         } else {
           const body = joining
-            ? { email, password, token: invitation, displayName: read(values, 'displayName') }
+            ? {
+                email,
+                password,
+                ...(invitation ? { token: invitation } : {}),
+                displayName: read(values, 'displayName'),
+              }
             : { email, password }
           try {
             const account = await client.request<Schema['Account']>(
-              joining ? '/auth/register-with-invitation' : '/auth/login',
+              joining ? (invitation ? '/auth/register-with-invitation' : '/auth/register') : '/auth/login',
               { method: 'POST', body },
             )
             onSuccess(account.email)
           } catch (e) {
-            if (!joining && e instanceof ApiError && e.status === 401)
-              setError('이메일 또는 비밀번호를 다시 확인해 주세요.')
+            if (!joining && e instanceof ApiError && e.code === 'INVALID_CREDENTIALS')
+              setError(
+                invitation
+                  ? '초대받은 이메일과 비밀번호를 확인해 주세요.'
+                  : '이메일과 비밀번호를 확인해 주세요. 운영자 전용 계정은 아래 운영자 로그인에서 이용할 수 있어요.',
+              )
+            else if (e instanceof ApiError && e.code === 'UNAUTHENTICATED')
+              setError(
+                '로그인 쿠키를 저장할 수 없어요. 브라우저의 사이트 쿠키 설정을 확인하고 새로고침해 주세요.',
+              )
             else throw e
           }
         }
@@ -88,10 +106,11 @@ export function Credentials({
   )
   return (
     <Gate title={owner ? '플랫폼 운영자 로그인' : titles[panel]} owner={owner}>
-      {location.hostname.endsWith('.onrender.com') && (
-        <p className="mx-muted">
-          시범 환경입니다. 가상 계정과 예시 자료만 사용해 주세요. 초대와 재설정은 .test 전용 메일함으로
-          전달돼요.
+      {pilot && (
+        <p className="mx-pilot">
+          {panel === 'request'
+            ? '시범 환경의 비밀번호 재설정은 .test 주소에서만 가능해요.'
+            : '시범 환경 · 가상 계정과 예시 자료만 사용하세요.'}
         </p>
       )}
       {message && (choosing || panel === 'login') && <Notice tone="warning">{message}</Notice>}
@@ -132,8 +151,14 @@ export function Credentials({
         </>
       ) : (
         <>
-          {joining && <p>계정을 만든 뒤 회사 초대를 별도로 수락합니다.</p>}
-          <form className="mx-form" key={panel} onSubmit={submit}>
+          {joining && (
+            <p className="mx-auth-copy">
+              {invitation
+                ? '초대받은 이메일로 계정을 만든 뒤 조직 초대를 수락해 주세요.'
+                : '초대 없이 가입할 수 있어요. 업무 공간은 조직 관리자의 초대를 수락하면 열려요.'}
+            </p>
+          )}
+          <form className="mx-form" key={panel} data-joining={joining} onSubmit={submit}>
             {panel !== 'reset' && (
               <label htmlFor="mx-email">
                 이메일
@@ -162,19 +187,28 @@ export function Credentials({
               </label>
             )}
             {panel !== 'request' && (
-              <label htmlFor="mx-password">
-                {setting ? '새 비밀번호' : '비밀번호'}
-                <Input
-                  id="mx-password"
-                  type="password"
-                  name="password"
-                  required
-                  minLength={setting ? 15 : 1}
-                  maxLength={setting ? 128 : undefined}
-                  autoComplete={setting ? 'new-password' : 'current-password'}
-                  aria-describedby={setting ? 'mx-rule' : undefined}
-                />
-              </label>
+              <div>
+                <label htmlFor="mx-password">{setting ? '새 비밀번호' : '비밀번호'}</label>
+                <span className="mx-password">
+                  <Input
+                    id="mx-password"
+                    type={visible ? 'text' : 'password'}
+                    name="password"
+                    required
+                    minLength={setting ? 15 : 1}
+                    maxLength={setting ? 128 : undefined}
+                    autoComplete={setting ? 'new-password' : 'current-password'}
+                    aria-describedby={setting ? 'mx-rule' : undefined}
+                  />
+                  <button
+                    type="button"
+                    aria-label={visible ? '비밀번호 숨기기' : '비밀번호 표시'}
+                    onClick={() => show(!visible)}
+                  >
+                    {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </span>
+              </div>
             )}
             {setting && (
               <>
@@ -208,6 +242,16 @@ export function Credentials({
           </form>
           {!owner && (
             <div className="mx-links">
+              {!invitation && panel === 'login' && (
+                <a className="mx-auth-link" href="/signup">
+                  회원가입
+                </a>
+              )}
+              {!invitation && joining && (
+                <a className="mx-auth-link" href="/login">
+                  로그인으로 돌아가기
+                </a>
+              )}
               {(panel === 'login' || panel === 'reset') && (
                 <Button disabled={busy} variant="ghost" onClick={() => move('request')}>
                   {panel === 'reset' ? '새 링크 요청' : '비밀번호 찾기'}
@@ -225,6 +269,11 @@ export function Credentials({
                 </Button>
               )}
             </div>
+          )}
+          {panel === 'login' && !invitation && (
+            <a className="mx-account-path" href={owner ? '/login' : '/platform'}>
+              {owner ? '일반 계정 로그인' : '플랫폼 운영자 로그인'}
+            </a>
           )}
         </>
       )}

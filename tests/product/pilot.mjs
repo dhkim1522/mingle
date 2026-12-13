@@ -21,7 +21,7 @@ const user = api(origin),
   operator = api(origin, 'platform')
 let live
 try {
-  for (const path of ['/', '/login', '/admin', '/app', '/platform']) {
+  for (const path of ['/', '/login', '/signup', '/admin', '/app', '/platform']) {
     const r = await fetch(origin + path, { redirect: 'error', signal: AbortSignal.timeout(15000) })
     assert.equal(r.status, 200)
     assert.match(r.headers.get('content-type') ?? '', /^text\/html/)

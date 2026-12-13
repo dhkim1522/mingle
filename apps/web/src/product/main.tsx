@@ -18,6 +18,7 @@ const Admin = lazy(() => import('./admin').then(({ Admin }) => ({ default: Admin
 import { ApiError, createClient } from './api'
 import { alertFor, Gate, Loading, roleLabel, stamp, useAction } from './controls'
 import { Credentials } from './credentials'
+import { WaitingRoom } from './waiting-room'
 const Platform = lazy(() => import('./platform').then(({ Platform }) => ({ default: Platform })))
 const Workspace = lazy(() => import('./workspace').then(({ Workspace }) => ({ default: Workspace })))
 import './product.css'
@@ -117,6 +118,12 @@ function MemberApp({ message }: { message: string }) {
     sessionStorage.removeItem(lastKey)
     try {
       const list = await account.list<Member>('/auth/memberships')
+      if (!list.length) {
+        const self = await account.request<Schema['Account']>('/auth/account')
+        setEmail(self.email)
+        setAdmin(false)
+        go('/app')
+      }
       setMembers(list)
       setPage('memberships')
       if (auto && list.length === 1) await select(list[0].membershipId)
@@ -130,12 +137,12 @@ function MemberApp({ message }: { message: string }) {
       throw e
     }
   }
-  async function preview() {
+  async function preview(token = invitation) {
     setPage('loading')
     try {
       const value = await account.request<Schema['InvitePreview']>('/invitations/preview', {
         method: 'POST',
-        body: { token: invitation },
+        body: { token },
       })
       setInvite(value)
       setPage('preview')
@@ -149,7 +156,7 @@ function MemberApp({ message }: { message: string }) {
     }
   }
   const start = useEffectEvent(async () => {
-    if (message || link.path === '/login' || link.path === '/reset') {
+    if (message || link.path === '/login' || link.path === '/signup' || link.path === '/reset') {
       if (link.path === '/reset' && !link.token) setInfo('비밀번호 재설정 링크를 다시 요청해 주세요.')
       setPage('login')
       return
@@ -188,8 +195,16 @@ function MemberApp({ message }: { message: string }) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = session?.theme ?? 'lilac'
     document.title =
-      (session ? (admin ? '고객사 관리' : session.membership.tenantName) : '로그인') + ' · 밍글'
-  }, [session, admin])
+      (session
+        ? admin
+          ? '고객사 관리'
+          : session.membership.tenantName
+        : page === 'memberships' && !members.length
+          ? '조직 초대 대기'
+          : location.pathname === '/signup'
+            ? '회원가입'
+            : '로그인') + ' · 밍글'
+  }, [session, admin, page, members.length])
   useEffect(() => {
     if (!client || !session) return
     let active = true
@@ -427,28 +442,40 @@ function MemberApp({ message }: { message: string }) {
         </Button>
       </Gate>
     )
+  if (!members.length)
+    return (
+      <WaitingRoom
+        email={email}
+        busy={busy}
+        error={error}
+        logout={() => void run(logout)}
+        refresh={() => void run(() => choices(true))}
+        check={(token) =>
+          void run(async () => {
+            setLink({ path: '/invite', token })
+            await preview(token)
+          })
+        }
+      />
+    )
   return (
-    <Gate title={members.length ? '회사 선택' : '활성 소속이 없어요'}>
+    <Gate title="회사 선택">
       {info && <Notice tone="warning">{info}</Notice>}
       {email && <p className="mx-muted">{email}</p>}
-      {members.length ? (
-        <div className="mx-list">
-          {members.map((m) => (
-            <button
-              type="button"
-              key={m.membershipId}
-              disabled={busy}
-              onClick={() => void run(() => select(m.membershipId))}
-            >
-              <Building2 size={19} />
-              <strong>{m.tenantName}</strong>
-              <ChevronRight size={17} />
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p>초대 메일의 링크를 열어 회사를 추가하거나 관리자에게 소속을 확인해 주세요.</p>
-      )}
+      <div className="mx-list">
+        {members.map((m) => (
+          <button
+            type="button"
+            key={m.membershipId}
+            disabled={busy}
+            onClick={() => void run(() => select(m.membershipId))}
+          >
+            <Building2 size={19} />
+            <strong>{m.tenantName}</strong>
+            <ChevronRight size={17} />
+          </button>
+        ))}
+      </div>
       {alertFor(error)}
       <Button variant="secondary" loading={busy} onClick={() => void run(() => choices())}>
         소속 새로고침
