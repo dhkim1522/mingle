@@ -33,6 +33,7 @@ services:
   probe:
     build:
       context: ./probe
+      target: local
       args:
         RELEASE: ${MINGLE_LOCAL_RELEASE:-local}
     image: mingle-probe:${MINGLE_LOCAL_RELEASE:-local}

@@ -33,7 +33,7 @@ Phase 0은 **가상 데이터로 배포 경로와 복구 절차를 검증**한�
 
 ## 로컬 실행
 
-Bash, Docker Compose v2 이상과 Buildx, Node.js 24.24.0, OpenSSL, shasum이 필요하다. 이미지에는 Node.js 24.24.0과 pnpm 12.29.0을 사용한다. 점검 도구의 의존성과 잠금 파일은 `infra/probe`에만 있다. 제품 워크스페이스와 분리한다.
+Bash, Docker Compose v2 이상과 Buildx, Node.js 24.24.0, OpenSSL, shasum이 필요하다. 이미지에는 Node.js 24.24.0과 pnpm 12.29.0을 사용한다. 로컬 Compose는 Docker의 `local` 단계에서 복원과 메일 훈련 도구를 추가한다. 기본 `staging` 이미지는 이 도구를 제외하며 CI에서 이미지 내용과 실행 계정을 확인한다. 점검 도구의 의존성과 잠금 파일은 `infra/probe`에만 있다. 제품 워크스페이스와 분리한다.
 
 ```sh
 # 전용 Colima 프로필을 사용하는 Mac에서만 실행
