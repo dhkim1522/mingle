@@ -1,5 +1,6 @@
 import { AwsClient } from 'aws4fetch'
 import pg from 'pg'
+import { readFileSync } from 'node:fs'
 
 const required = name => {
   if (!process.env[name]) throw Error('Missing ' + name)
@@ -24,8 +25,11 @@ if (local) {
 
 export const pool = new pg.Pool({
   connectionString: db.href,
-  ssl: local ? false : { rejectUnauthorized: true, ...(process.env.PG_CA_PEM ?
-    { ca: process.env.PG_CA_PEM.replaceAll('\\n','\n') } : {}) },
+  ssl: local ? false : {
+    rejectUnauthorized: true,
+    ca: process.env.PG_CA_PEM?.replaceAll('\\n','\n') ||
+        readFileSync(new URL('./supabase-root-2021.crt', import.meta.url), 'utf8')
+  },
   max: 2, connectionTimeoutMillis: 2400, query_timeout: 2500, idleTimeoutMillis: 15000
 })
 pool.on('error', () => console.error('{"event":"db_disconnected"}'))
@@ -46,5 +50,17 @@ export async function readiness() {
         .then(r => r.rows[0]?.restricted === true),
     storage('HEAD').then(r => r.ok)
   ])
-  return { database: dbResult.value === true, storage: objectResult.value === true }
+  const status = { database: dbResult.value === true, storage: objectResult.value === true }
+  // Only a bounded category goes to server logs. No driver messages, URLs or stack traces.
+  if (!status.database) {
+    const code = dbResult.reason?.code
+    const categories = {
+      '28P01': 'authentication', '28000': 'authorization', '42501': 'permissions',
+      ECONNREFUSED: 'connection', ETIMEDOUT: 'timeout', ENOTFOUND: 'dns',
+      SELF_SIGNED_CERT_IN_CHAIN: 'ca', UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'ca',
+      ERR_TLS_CERT_ALTNAME_INVALID: 'hostname', CERT_HAS_EXPIRED: 'expired'
+    }
+    status.dbCheck = Object.hasOwn(categories, code) ? categories[code] : 'unavailable'
+  }
+  return status
 }

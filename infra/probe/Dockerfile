@@ -8,7 +8,7 @@ RUN npm install -g --ignore-scripts --no-audit pnpm@12.29.0 && \
 
 FROM runtime
 COPY --from=deps /probe/node_modules ./node_modules
-COPY *.mjs ./
+COPY *.mjs supabase-root-2021.crt ./
 ARG RELEASE=local
 ENV RELEASE=$RELEASE NODE_ENV=production PORT=8080
 USER node

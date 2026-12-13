@@ -42,7 +42,7 @@ jobs:
           node-version: 24.24.0
           package-manager-cache: false
       - name: Check deployment restrictions
-        run: node --test infra/deploy.test.mjs
+        run: node --test infra/*.test.mjs
       - name: Check OpenAPI
         run: |
           python3 -m venv "$RUNNER_TEMP/openapi"
