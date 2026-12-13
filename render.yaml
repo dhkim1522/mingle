@@ -1,0 +1,26 @@
+# Private staging project only. No persistent disk and no production resources.
+services:
+  - type: web
+    name: mingle-staging-probe
+    runtime: docker
+    branch: main
+    region: singapore
+    plan: free
+    rootDir: infra/probe
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health/ready
+    envVars:
+      - key: APP_ENV
+        value: staging
+      - key: DATABASE_URL
+        sync: false
+      - key: S3_BUCKET
+        value: mingle-probe
+      - key: S3_REGION
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false

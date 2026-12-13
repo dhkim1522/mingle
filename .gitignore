@@ -11,3 +11,6 @@ coverage/
 *.p12
 *.sqlite*
 *.pem
+
+# Generated for local infrastructure only
+/infra/.local/

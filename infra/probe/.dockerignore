@@ -1,0 +1,6 @@
+*
+!package.json
+!pnpm-lock.yaml
+!*.mjs
+!supabase-root-2021.crt
+!Dockerfile
