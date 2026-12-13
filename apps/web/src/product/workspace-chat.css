@@ -240,3 +240,107 @@
 .msw-inbox [aria-busy="true"] button {
   cursor: progress;
 }
+
+.msw-rooms .mg-tabs:has(> button:nth-child(3)) button {
+  padding-inline: 7px;
+}
+.msw-hits > p,
+.msw-hits > div {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.msw-rooms .msw-hits > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 11px 10px;
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: left;
+  background: var(--surface);
+  margin-bottom: 5px;
+}
+.msw-rooms .msw-hits > button:hover {
+  background: var(--accent-soft);
+}
+.msw-hits b,
+.msw-answer span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.msw-hits small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.msw-hits > button > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 400;
+}
+.msw-hits mark {
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.msw-answer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--soft);
+  padding: 8px 10px 8px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.msw-answer > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.msw-answer > div > b {
+  color: var(--accent-ink);
+}
+.msw-answer span {
+  display: block;
+}
+.msw-quote {
+  display: block;
+  width: 100%;
+  white-space: normal;
+  padding: 2px 0 2px 9px;
+  margin-bottom: 8px;
+  border-inline-start: 2px solid currentColor;
+  font-size: 13px;
+  line-height: 1.5;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.msw-quote b {
+  display: block;
+  margin-bottom: 2px;
+}
+.msw-quote svg {
+  display: inline;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.msw-quote > span {
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+button.msw-quote:hover b {
+  text-decoration: underline;
+}
+button.msw-quote:focus-visible {
+  outline: 2px solid currentColor;
+}

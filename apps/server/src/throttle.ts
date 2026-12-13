@@ -1,5 +1,6 @@
 import { Pool } from 'pg'
 import { pilot, runtimeDb } from './config'
+import { hashConcurrency } from './password'
 import { fail, seal } from './core'
 
 // Authentication failures roll back API transactions. Use an independent auto-commit
@@ -45,7 +46,7 @@ let active = 0
 // Wait for the memory-hard password check before reserving a business connection.
 // Other users can still read their workspace while a whole company signs in.
 export async function loginSlot() {
-  if (active >= 2) {
+  if (active >= hashConcurrency + 1) {
     if (waiting.length >= 128) fail(503, 'LOGIN_BUSY')
     await new Promise<void>((resolve) => waiting.push(resolve))
   } else active++

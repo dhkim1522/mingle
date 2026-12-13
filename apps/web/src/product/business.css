@@ -333,3 +333,30 @@
     font-size: 16px;
   }
 }
+
+.biz-leave-detail {
+  flex: 1 1 300px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.biz-leave-detail > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.biz-leave-detail:hover b {
+  color: var(--accent-ink);
+}
+@media (max-width: 540px) {
+  .biz-leave-detail {
+    gap: 8px;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+  .biz-leave-detail + .biz-actions {
+    width: 100%;
+  }
+}

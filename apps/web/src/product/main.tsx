@@ -35,6 +35,7 @@ function go(path: string) {
 }
 
 type Session = Schema['Session']
+type WorkViews = import('./workspace-tasks').WorkViews
 type Member = Schema['Membership']
 type Page = 'loading' | 'login' | 'workspace' | 'problem'
 
@@ -54,6 +55,14 @@ function MemberApp({ message }: { message: string }) {
   }, [])
   const { run, busy, error, setError } = useAction()
   const membership = session?.membership.membershipId
+  // Keep search terms in this tab's memory only. A new login, tenant or role invalidates the view.
+  const scope = JSON.stringify([
+    session?.membership.tenantId,
+    membership,
+    session?.permissionVersion,
+    session?.expiresAt,
+  ])
+  const workViews = useMemo<WorkViews>(() => ({ scope, teams: new Map() }), [scope])
   const leave = useCallback(() => {
     setSession(undefined)
     setCorrectionId(undefined)
@@ -266,6 +275,7 @@ function MemberApp({ message }: { message: string }) {
           ) : (
             <Workspace
               key={key}
+              workViews={workViews}
               session={session}
               client={client}
               onAdmin={(id) => showAdmin(true, id)}

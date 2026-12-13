@@ -44,13 +44,14 @@ import {
   useRows,
 } from './workspace-data'
 import { TaskEditor, useCommand } from './workspace-editors'
-import { TeamWork, type WorkDestination } from './workspace-tasks'
+import { TeamWork, type WorkDestination, type WorkViews } from './workspace-tasks'
 import './workspace.css'
 import './workspace-chat.css'
 import './board.css'
 import { usePreferences } from './preferences'
 
 type WorkspaceProps = {
+  workViews: WorkViews
   client: Client
   session: Schema['Session']
   onLogout: () => void
@@ -73,7 +74,7 @@ const views = [
   { id: 'attendance', text: '근태·휴가', icon: Clock3 },
 ] as const
 
-function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: WorkspaceProps) {
+function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAccount }: WorkspaceProps) {
   const { openPreferences } = usePreferences()
   const active = views.filter((view) => session.menus.includes(view.id))
   const [area, setArea] = useState<(typeof views)[number]['id'] | 'inbox'>(active[0]?.id)
@@ -95,7 +96,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
   const [target, setTarget] = useState<number>()
   const [work, setWork] = useState<WorkDestination>()
   const [approval, setApproval] = useState<string>()
-  const [team, setTeam] = useState('')
+  const [team, setTeam] = useState(() => workViews.lastTeam ?? '')
   const [roomDialog, setRoomDialog] = useState<Member | 'new'>()
   const [convert, setConvert] = useState<string>()
   const [created, setCreated] = useState<Schema['Task']>()
@@ -120,7 +121,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
     const unsent =
       outbox.pending.some((message) => !!message.error) ||
       [...outbox.drafts.values()].some(
-        ({ body, ids, scanning }) => !!body.trim() || ids.length > 0 || scanning,
+        ({ body, ids, scanning, replyToSeq }) => !!body.trim() || ids.length > 0 || scanning || !!replyToSeq,
       )
     chatGuard.request(() => onAdmin(correctionId), unsent)
   }
@@ -339,6 +340,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
           )}
           {area === 'tasks' && (
             <TeamWork
+              memory={workViews}
               directory={directory}
               revision={version.work}
               refresh={refresh}

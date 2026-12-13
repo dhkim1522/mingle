@@ -173,7 +173,9 @@ async function start() {
   server.get('/health/ready', async (_req: Request, res: Response) => {
     try {
       await pool.query(`SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
-        SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0`)
+        SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
+        SELECT reply_seq FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
+        SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0`)
       res
         .set('Cache-Control', 'no-store')
         .json({ ready: true, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12) ?? 'local' })
@@ -230,6 +232,10 @@ async function start() {
         await db.query("SELECT set_config('mingle.tenant',$1,true)", [id])
         await db.query(
           "DELETE FROM realtime_events WHERE tenant_id=$1 AND created_at<now()-interval '1 day'",
+          [id],
+        )
+        await db.query(
+          "DELETE FROM approval_recoveries WHERE tenant_id=$1 AND updated_at<=now()-interval '24 hours'",
           [id],
         )
         await expireDrafts({ db, tenant: id })

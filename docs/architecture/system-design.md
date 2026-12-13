@@ -1,5 +1,7 @@
 # 밍글 시스템 설계
 
+[웹 시범판 012](../design/web/pilot-follow-ups.md) · [추가 데이터 구조](storage.md) · [동시 로그인 시험](../../tests/acceptance/recovery.md). 비밀번호 해시 작업은 자원 한도 안에서 공유 대기열로 처리한다. 대화 검색과 답장, 결재 및 휴가 변경은 현재 세션의 회사와 권한을 확인한다.
+
 [회사별 계정 발급과 복구](provisioning.md) · [권한과 검증](access.md) · [데이터 모델](domain-model.md) · [PostgreSQL 설계](storage.md) · [처리 순서](sequences.md) · [API 계약](api.md) · [개발 표준](engineering.md)
 
 **구현 승인 후 1개월 이내에 소수 사용자의 웹 시범 운영**을 목표로 한다. 첫 도입 대상은 약 40명 규모의 회사 한 곳이다. 회사 하나를 테넌트 하나로 두고, 회사 안에서는 팀과 대화방마다 접근 범위를 따로 둔다. 운영 환경은 한 회사로 시작하되 테스트 환경에는 두 회사를 만든다.

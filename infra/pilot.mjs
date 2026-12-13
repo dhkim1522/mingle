@@ -126,15 +126,30 @@ async function inspect(){
      has_table_privilege(current_user,oid,'UPDATE') AS rewritable
      FROM pg_class WHERE oid='realtime_events'::regclass`)
    if(!status.rls||status.rewritable||status.unscoped)throw Error('Unexpected realtime access')
-   console.log('PASS · 009 work mode, shared sign-in window, isolated event outbox')
+   await client.query('SELECT reply_seq FROM messages LIMIT 0; SELECT cancelled_at,cancelled_by FROM leave_requests LIMIT 0; SELECT leave_type_name,reversal_of FROM leave_entries LIMIT 0')
+   const {rows:[recovery]}=await client.query(`SELECT
+     relrowsecurity AND relforcerowsecurity AS rls,
+     (SELECT count(*)::int FROM approval_recoveries) AS unscoped,
+     has_table_privilege('anon',oid,'SELECT') OR has_table_privilege('authenticated',oid,'SELECT') AS exposed
+     FROM pg_class WHERE oid='approval_recoveries'::regclass`)
+   if(!recovery.rls||recovery.exposed||recovery.unscoped)throw Error('Unexpected recovery access')
+   console.log('PASS · 012 isolated outbox, replies, leave reversals and private recoveries')
  }finally{await client.end()}
 }
 function upgrade(){
- const managed=process.argv[3]==='008'
- const name=managed?'008-managed.sql':'009-release.sql'
- const previous=managed?7:8
- const source=readFileSync(resolve(root,'sql',name),'utf8')
- const checksum=createHash('sha256').update(source).digest('hex')
+ const version=process.argv[3]??'012'
+ const plan={
+   '008':['008-managed.sql'],
+   '009':['009-release.sql'],
+   '012':['010-chat.sql','011-leave.sql','012-draft.sql'],
+ }[version]
+ if(!Array.isArray(plan))throw Error('Unknown migration')
+ const previous=Number(plan[0].slice(0,3))-1
+ const changes=plan.map(name=>{
+   const source=readFileSync(resolve(root,'sql',name),'utf8')
+   const checksum=createHash('sha256').update(source).digest('hex')
+   return source+'\nINSERT INTO migrations(name,checksum) VALUES ('+q(name)+','+q(checksum)+');'
+ }).join('\n')
  const prior=readdirSync(resolve(root,'sql')).filter(f=>/^\d{3}-.*[.]sql$/.test(f)&&Number(f.slice(0,3))<=previous).sort()
  if(prior.length!==previous)throw Error('Missing prerequisites')
  const expected=prior.map(file=>`(${q(file)},${q(createHash('sha256').update(readFileSync(resolve(root,'sql',file))).digest('hex'))})`).join(',\n')
@@ -146,14 +161,14 @@ DO $precheck$
 BEGIN
  IF (SELECT count(*) FROM migrations)<>${previous} OR EXISTS (
     (VALUES ${expected}) EXCEPT SELECT name,checksum FROM migrations
- ) THEN RAISE EXCEPTION 'Expected migrations through 00${previous}'; END IF;
+ ) THEN RAISE EXCEPTION 'Expected migrations through ${String(previous).padStart(3,'0')}'; END IF;
 END $precheck$;
-${source}
-INSERT INTO migrations(name,checksum) VALUES (${q(name)},${q(checksum)});
+${changes}
+${version==='012'?'REVOKE ALL ON approval_recoveries FROM PUBLIC,anon,authenticated;':''}
 SET CONSTRAINTS ALL IMMEDIATE;
 COMMIT;
-SELECT count(*) AS applied, '${name}' AS release FROM mingle_release.migrations;`
- write('upgrade-'+name.slice(0,3)+'.sql',migration)
+SELECT count(*) AS applied, '${version}' AS release FROM mingle_release.migrations;`
+ write('upgrade-'+version+'.sql',migration)
  console.log('Migration prepared locally for the existing pilot. Review and apply once as schema owner.')
 }
 try{

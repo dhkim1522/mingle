@@ -132,6 +132,13 @@ export async function preferences(browser, origin, keys) {
     await expect(month).toHaveText(selected)
     await button('업무').click()
     await expect(button('캘린더')).toHaveAttribute('aria-pressed', 'true')
+    await settings()
+    await button('대화와 업무', dialog).click()
+    await dialog.getByLabel('업무를 열 때').selectOption('board')
+    await button('저장', dialog).click()
+    await button('대화').click()
+    await button('업무').click()
+    await expect(button('보드')).toHaveAttribute('aria-pressed', 'true')
     await button('대화').click()
     await page
       .getByRole('complementary')

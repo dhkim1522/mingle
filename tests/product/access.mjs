@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { address } from './managed-login.mjs'
+import { address, fixture } from './managed-login.mjs'
 import { readFileSync } from 'node:fs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
@@ -180,6 +180,54 @@ export async function access(origin, keys) {
     body: '대화 참여자에게만 보이는 내용',
   })
   await staff.get(roomPath, 404)
+  // Search is limited to the same membership and visibility as message history.
+  const token = 'QA_%' + randomUUID()
+  const parent = await admin.post(roomPath, { clientMessageId: randomUUID(), body: token + ' 원문' })
+  const reply = { clientMessageId: randomUUID(), body: token + ' 답장', replyToSeq: parent.seq }
+  const replyKey = { 'Idempotency-Key': randomUUID() }
+  const sent = await admin.post(roomPath, reply, 201, replyKey)
+  assert.deepEqual(sent.replyTo, { seq: parent.seq, senderId: sand, excerpt: parent.body })
+  assert.deepEqual(await admin.post(roomPath, reply), sent)
+  await admin.post(roomPath, { ...reply, replyToSeq: source.seq }, 409)
+  await staff.post(roomPath, { ...reply, clientMessageId: randomUUID() }, 404)
+  const search = '/messages/search?limit=1'
+  const term = { keyword: token.toLowerCase() }
+  for (const denied of [staff, second]) {
+    assert.deepEqual(await denied.post(search, term, 200), { items: [], nextCursor: null })
+  }
+  await admin.post(search, { keyword: '   ' }, 422)
+  const first = await admin.post(search, term, 200)
+  assert.equal(first.items[0].seq, sent.seq)
+  assert.equal(first.items[0].excerpt, reply.body)
+  assert.ok(first.nextCursor)
+  const next = search + '&cursor=' + encodeURIComponent(first.nextCursor)
+  await staff.post(next, term, 400)
+  await admin.post(next, { keyword: token + '!' }, 400)
+  assert.equal((await admin.post(next, term, 200)).items[0].seq, parent.seq)
+  const history = async () => (await admin.get(roomPath)).items.find((item) => item.seq === sent.seq)
+  // Simulate a later membership start. Neither an old position nor a reply can reveal the original.
+  const visibleFrom = (seq) =>
+    fixture(origin, (db) =>
+      db.query(
+        "UPDATE room_members SET first_seq=$1 WHERE tenant_id='sand' AND room_id=$2 AND member_id=$3",
+        [seq, privateRoom.id, sand],
+      ),
+    )
+  await visibleFrom(sent.seq)
+  try {
+    assert.equal((await history()).replyTo, null)
+    assert.equal((await admin.post(search, term, 200)).nextCursor, null)
+    assert.equal((await admin.post(roomPath, reply, 201, replyKey)).replyTo, null)
+    await admin.post(roomPath, { ...reply, clientMessageId: randomUUID() }, 404)
+  } finally {
+    await visibleFrom(1)
+  }
+  assert.deepEqual((await history()).replyTo, sent.replyTo)
+  await admin.request('DELETE', roomPath + '/' + parent.id, undefined, 204)
+  assert.equal((await history()).replyTo, null)
+  assert.equal((await admin.post(roomPath, reply, 201, replyKey)).replyTo, null)
+  assert.equal((await admin.post(search, term, 200)).nextCursor, null)
+  await admin.post(roomPath, { ...reply, clientMessageId: randomUUID() }, 404)
   const task = await admin.post('/teams/product/tasks', {
     title: name,
     sourceMessageId: source.id,

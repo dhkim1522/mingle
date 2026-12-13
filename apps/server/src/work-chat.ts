@@ -1,9 +1,12 @@
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
-import { type Access, type Context, emit, fail, tag, notify } from './core'
+import { type Access, type Context, clean, emit, fail, tag, notify, seal } from './core'
 
 type RoomRow = Schema['Room'] & { version: number }
+type Quote = NonNullable<Extract<Schema['Message'], { deleted: false }>['replyTo']>
 type MessageRow = {
+  reply_seq?: number | null
+  quote?: Quote | null
   id: string
   room_id: string
   seq: number
@@ -21,6 +24,7 @@ export function messageValue(row: MessageRow): Schema['Message'] {
     seq: row.seq,
     senderId: row.sender_id,
     body: row.body,
+    ...(row.reply_seq != null ? { replyTo: row.quote ?? null } : {}),
     ...(row.file_ids?.length ? { attachmentIds: row.file_ids } : {}),
     createdAt: row.created_at.toISOString(),
     deleted: false,
@@ -131,13 +135,67 @@ async function roomAccess(ctx: Context, write: boolean) {
   return rows[0] ?? fail(404, 'NOT_FOUND')
 }
 
+// Search uses a read-only POST so keywords don't end up in access logs. The
+// token points at the last row, not an offset that shifts on sends/deletions.
+export async function searchMessages(ctx: Context): Promise<Schema['MessageSearchPage']> {
+  const { keyword: raw } = ctx.body as Schema['MessageSearch']
+  const keyword = clean(raw)
+  const limit = Number(ctx.query.limit ?? 30)
+  const { sid, auth } = ctx as Access
+  const cursorFor = (id: string) =>
+    id +
+    '.' +
+    seal('message-search', sid, ctx.tenant, ctx.member, auth.permission_version, keyword, limit, id)
+  const cursor = ctx.query.cursor
+  const before = cursor?.slice(0, cursor.lastIndexOf('.'))
+  if (cursor && (!before || cursor !== cursorFor(before))) fail(400, 'INVALID_CURSOR')
+  const { rows } = await ctx.db.query<{
+    id: string
+    room_id: string
+    seq: number
+    sender_id: string
+    excerpt: string
+    created_at: Date
+  }>(
+    `SELECT m.id, m.room_id, m.seq, m.sender_id, m.created_at,
+            substring(m.body FROM greatest(1, strpos(lower(m.body), lower($3)) - 16) FOR 156) AS excerpt
+       FROM messages m
+       JOIN room_members rm ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id
+                          AND rm.member_id=$2 AND m.seq>=rm.first_seq
+      WHERE m.tenant_id=$1 AND m.deleted_at IS NULL AND strpos(lower(m.body),lower($3))>0
+        AND ($4::text IS NULL OR (m.created_at,m.id) <
+          (SELECT created_at,id FROM messages WHERE tenant_id=$1 AND id=$4))
+      ORDER BY m.created_at DESC,m.id DESC LIMIT $5`,
+    [ctx.tenant, ctx.member, keyword, before, limit + 1],
+  )
+  return {
+    items: rows.slice(0, limit).map(({ room_id, seq, sender_id, excerpt, created_at }) => ({
+      roomId: room_id,
+      seq,
+      senderId: sender_id,
+      excerpt,
+      createdAt: created_at.toISOString(),
+    })),
+    nextCursor: rows.length > limit ? cursorFor(rows[limit - 1].id) : null,
+  }
+}
+
+// Only project one level. No quoted text or attachments are copied to the reply.
+// The source's visibility is checked even on replay and after a member rejoins.
+const visibleMessages = `SELECT m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.file_ids,m.reply_seq,
+  CASE WHEN src.id IS NOT NULL THEN json_build_object(
+    'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120)) END AS quote
+  FROM messages m LEFT JOIN messages src
+    ON src.tenant_id=m.tenant_id AND src.room_id=m.room_id AND src.seq=m.reply_seq
+   AND src.seq>=$3 AND src.deleted_at IS NULL
+  WHERE m.tenant_id=$1 AND m.room_id=$2 AND m.seq>=$3`
+
 export async function listMessages(ctx: Context) {
   const { first_seq } = await roomAccess(ctx, false)
   const after = Number(ctx.query.afterSeq ?? 0)
   if (!Number.isSafeInteger(after) || after < 0) fail(422, 'INVALID_INPUT')
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at,file_ids FROM messages
-      WHERE tenant_id=$1 AND room_id=$2 AND seq>=$3 AND seq>$4::bigint ORDER BY seq LIMIT $5`,
+    `${visibleMessages} AND m.seq>$4::bigint ORDER BY m.seq LIMIT $5`,
     // First-page and tail reads only need one extra record to signal a cursor.
     [
       ctx.tenant,
@@ -157,30 +215,39 @@ export async function sendMessage(ctx: Context) {
     member,
     params: { id: roomId },
   } = ctx
-  const { clientMessageId, body, attachmentIds } = ctx.body as Schema['Send']
+  const { clientMessageId, body, attachmentIds, replyToSeq } = ctx.body as Schema['Send']
   if (!body.trim() || (attachmentIds?.length ?? 0) > 5) fail(422, 'INVALID_INPUT')
   const access = await roomAccess(ctx, true)
   const existing = await db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at,file_ids FROM messages
-      WHERE tenant_id=$1 AND room_id=$2 AND sender_id=$3 AND client_message_id=$4`,
-    [tenant, roomId, member, clientMessageId],
+    `${visibleMessages} AND m.sender_id=$4 AND m.client_message_id=$5`,
+    [tenant, roomId, access.first_seq, member, clientMessageId],
   )
   const previous = existing.rows[0]
   if (previous) {
     if (
-      previous.seq < access.first_seq ||
+      (previous.reply_seq ?? undefined) !== replyToSeq ||
       (previous.body !== null &&
         (previous.body !== body || (previous.file_ids ?? []).join() !== (attachmentIds ?? []).join()))
     )
       fail(409, 'CONFLICT')
     return messageValue(previous)
   }
+  const quote =
+    replyToSeq === undefined
+      ? undefined
+      : ((
+          await db.query<Quote>(
+            `SELECT seq,sender_id AS "senderId",left(body,120) AS excerpt FROM messages
+      WHERE tenant_id=$1 AND room_id=$2 AND seq=$3 AND seq>=$4 AND deleted_at IS NULL`,
+            [tenant, roomId, replyToSeq, access.first_seq],
+          )
+        ).rows[0] ?? fail(404, 'NOT_FOUND'))
   const ids = attachmentIds ?? []
   const next = access.last_seq + 1
   const { rows } = await db.query<MessageRow>(
-    `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,file_ids)
-     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id,room_id,seq,sender_id,body,created_at,file_ids`,
-    [tenant, roomId, next, member, clientMessageId, body, ids],
+    `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,file_ids,reply_seq)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,room_id,seq,sender_id,body,created_at,file_ids,reply_seq`,
+    [tenant, roomId, next, member, clientMessageId, body, ids, replyToSeq],
   )
   await db.query(
     'UPDATE rooms SET last_seq=$3,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
@@ -205,7 +272,7 @@ export async function sendMessage(ctx: Context) {
     targets.rows.map((r) => r.member_id),
   )
   await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
-  return messageValue(rows[0])
+  return messageValue({ ...rows[0], quote })
 }
 
 export async function advanceRead(ctx: Context) {
@@ -276,9 +343,8 @@ export async function replayChat(ctx: Context, id: string) {
   const access = await roomAccess(ctx, false)
   if (ctx.op === 'advanceRead') return { seq: access.read_seq }
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at,file_ids FROM messages
-      WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND sender_id=$5 AND deleted_at IS NULL`,
-    [ctx.tenant, ctx.params.id, id, access.first_seq, ctx.member],
+    `${visibleMessages} AND m.id=$4 AND m.sender_id=$5 AND m.deleted_at IS NULL`,
+    [ctx.tenant, ctx.params.id, access.first_seq, id, ctx.member],
   )
   return messageValue(rows[0] ?? fail(404, 'NOT_FOUND'))
 }

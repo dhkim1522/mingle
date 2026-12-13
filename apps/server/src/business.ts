@@ -8,10 +8,12 @@ import {
   revokeDelegation,
 } from './business-documents'
 import { decide, draft, submit, withdraw } from './business-flow'
+import { cancelLeave, scheduledLeaves, replayCancel } from './business-cancel'
 import { leaveRows, ownLeave, previewLeave, requestLeave } from './business-leave'
 import { addEntry, balances, entries, entryValue, listEntries, replayEntry } from './business-ledger'
 import { effectivePolicies, getPolicy, policyRows, publish, replayPolicy } from './business-policy'
-import { type Access, fail, ok, page, type Reply, tag } from './core'
+import { recovery } from './business-recovery'
+import { type Access, empty, fail, ok, page, type Reply, tag } from './core'
 
 export { approvalFile, canSeeBusinessNotice } from './business-documents'
 export { suspended } from './business-flow'
@@ -41,6 +43,11 @@ export async function business(ctx: Access): Promise<Reply> {
       return addEntry(ctx)
     case 'previewLeave':
       return previewLeave(ctx)
+    case 'listManagedLeaves':
+      return scheduledLeaves(ctx)
+    case 'cancelLeave':
+    case 'cancelManagedLeave':
+      return cancelLeave(ctx)
     case 'listLeaves':
       return ok(
         page(
@@ -52,6 +59,10 @@ export async function business(ctx: Access): Promise<Reply> {
       return ok(await ownLeave(ctx, ctx.params.id))
     case 'requestLeave':
       return requestLeave(ctx)
+    case 'getDraftRecovery':
+    case 'saveDraftRecovery':
+    case 'discardDraftRecovery':
+      return recovery(ctx)
     case 'listApprovals':
       return listApprovals(ctx)
     case 'createDraft':
@@ -86,11 +97,18 @@ export async function replayBusiness(ctx: Access, id: string): Promise<Reply> {
       return replayPolicy(ctx, id)
     case 'requestLeave':
       return ok(await ownLeave(ctx, id), 201)
+    case 'cancelLeave':
+    case 'cancelManagedLeave':
+      return replayCancel(ctx, id)
     case 'addLeaveEntry':
       return replayEntry(ctx, id)
     case 'createDelegation':
     case 'revokeDelegation':
       return ok(await getDelegation(ctx, id), ctx.op === 'createDelegation' ? 201 : 200)
+    case 'saveDraftRecovery':
+      return recovery(ctx, id)
+    case 'discardDraftRecovery':
+      return empty
     case 'createDraft':
     case 'editDraft':
     case 'submitApproval':

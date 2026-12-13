@@ -17,6 +17,7 @@ const transient = [
   'pilot_mail',
   'login_attempts',
   'realtime_events',
+  'approval_recoveries',
 ]
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 

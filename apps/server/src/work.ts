@@ -7,6 +7,7 @@ import {
   ownerChatRows,
   removeMessage,
   replayChat,
+  searchMessages,
   rooms,
   sendMessage,
 } from './work-chat'
@@ -29,6 +30,8 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return { status: 200, body: page(ctx, await rooms(ctx)) }
     case 'openRoom':
       return openRoom(ctx)
+    case 'searchMessages':
+      return { status: 200, body: await searchMessages(ctx) }
     case 'listMessages':
       return { status: 200, body: page(ctx, await listMessages(ctx)) }
     case 'sendMessage':

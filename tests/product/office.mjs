@@ -124,7 +124,7 @@ async function nightShift(page) {
   await expect(panel.getByLabel('시작 시각')).toHaveValue(next + 'T04:15')
   await button(panel, '예상 시간 확인').click()
   await button(panel, '결재 초안 만들기').click()
-  await expect(panel.getByLabel('1단계 결재자', { exact: true })).toHaveValue('')
+  await expect(panel.locator('select[aria-label="1단계 결재자"] option:checked')).toHaveText('김하늘')
 }
 export async function office(browser, origin, keys) {
   const context = await browser.newContext()

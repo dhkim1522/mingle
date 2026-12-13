@@ -71,6 +71,7 @@ export function toggle<T>(current: T[], value: T) {
 const hints: Record<string, string> = {
   HIRE_DATE_REQUIRED: '입사일을 기준으로 계산하는 휴가예요. 인사 담당자에게 입사일 등록을 요청하세요.',
   APPROVER_UNAVAILABLE: '결재자 또는 참조자의 소속이 바뀌었어요. 구성원을 다시 선택하세요.',
+  DRAFT_RECOVERY_PENDING: '자동 저장된 수정 내용이 있습니다. 초안 편집에서 확인하고 저장하거나 버리세요.',
   DELEGATION_OVERLAP: '이미 같은 기간에 적용되는 위임이 있어요. 범위나 날짜를 바꿔 보세요.',
   NO_CHANGES: '최신 기준과 같아 발행할 내용이 없어요.',
   POLICY_REQUIRED: '적용 중인 정책이 없어요. 고객사 관리자에게 설정을 요청하세요.',

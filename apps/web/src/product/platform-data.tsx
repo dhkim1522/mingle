@@ -185,7 +185,11 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
     case 'events':
       return [row.value.title, when(row.value.startsAt) + ' – ' + when(row.value.endsAt)]
     case 'approvals':
-      return [row.value.title, phase[row.value.state], row.value.body]
+      return [
+        row.value.title,
+        row.value.leave?.cancelledAt ? '휴가 취소' : phase[row.value.state],
+        row.value.body,
+      ]
     case 'delegations':
       return [
         row.value.revoked ? '철회된 위임' : '결재 위임',
@@ -203,13 +207,18 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
       return [phase[row.value.status] + ' · ' + when(row.value.requestedAt), row.value.reason]
     case 'leaves':
       return [
-        phase[row.value.state] + ' · ' + row.value.period.leaveType,
+        (row.value.cancelledAt ? '휴가 취소' : phase[row.value.state]) +
+          ' · ' +
+          (row.value.leaveTypeName ?? '이전 정책 휴가'),
         when(row.value.period.startsAt) + ' – ' + when(row.value.period.endsAt),
         row.value.reason,
       ]
     case 'leaveEntries':
       return [
-        row.value.leaveType + ' · ' + duration(row.value.minutes),
+        (row.value.leaveTypeName ?? '이전 정책 휴가') +
+          (row.value.kind === 'refund' ? ' 취소 복원' : '') +
+          ' · ' +
+          duration(row.value.minutes),
         dates(row.value.fromDate, row.value.untilDate),
         row.value.reason,
       ]

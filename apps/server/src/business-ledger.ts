@@ -47,10 +47,13 @@ export async function entries(ctx: Access, member?: string, id?: string) {
   const { rows } = await ctx.db.query<{ value: Internal }>(
     `SELECT jsonb_strip_nulls(jsonb_build_object(
        'id',id,'memberId',member_id,'leaveType',leave_type,'fromDate',from_date,'untilDate',until_date,
-       'kind',kind,'minutes',minutes,'actorId',actor_id,'at',at,'reason',reason,'transferId',transfer_id,
+       'leaveTypeName',coalesce(leave_type_name, (SELECT regexp_replace(a.title,' 신청$','')
+          FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
+          WHERE l.tenant_id=e.tenant_id AND l.id=e.request_id)),
+       'kind',CASE WHEN reversal_of IS NULL THEN kind ELSE 'refund' END,'minutes',minutes,'actorId',actor_id,'at',at,'reason',reason,'transferId',transfer_id,
        'sourceFromDate',source_from,'sourceUntilDate',source_until,'carryUntil',carry_until,
        'carrySpent',carry_spent,'periodic',periodic)) AS value
-       FROM leave_entries WHERE tenant_id=$1 AND ($2::text IS NULL OR member_id=$2) AND ($3::text IS NULL OR id=$3)
+       FROM leave_entries e WHERE tenant_id=$1 AND ($2::text IS NULL OR member_id=$2) AND ($3::text IS NULL OR id=$3)
       ORDER BY at DESC,id`,
     [ctx.tenant, member, id],
   )
@@ -88,14 +91,23 @@ export async function ledger(ctx: Access, member: string, postDue: boolean): Pro
     const period = periodFor(type, date, joined)
     if (postDue) {
       await ctx.db.query(
-        `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,periodic)
-          VALUES ($1,$2,$3,$4,$5,'grant',$6,'system','정기 부여',true) ON CONFLICT DO NOTHING`,
-        [ctx.tenant, member, type.code, period.fromDate, period.untilDate, type.periodGrantMinutes],
+        `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,periodic,leave_type_name)
+          VALUES ($1,$2,$3,$4,$5,'grant',$6,'system','정기 부여',true,$7) ON CONFLICT DO NOTHING`,
+        [
+          ctx.tenant,
+          member,
+          type.code,
+          period.fromDate,
+          period.untilDate,
+          type.periodGrantMinutes,
+          type.name,
+        ],
       )
     } else {
       due.push({
         ...period,
         id: 'preview',
+        leaveTypeName: type.name,
         kind: 'grant',
         minutes: type.periodGrantMinutes,
         actorId: 'system',
@@ -123,9 +135,9 @@ function account(state: Ledger, period: Period, asOf = state.date) {
   for (const e of state.entries) {
     if (!samePeriod(e, period)) continue
     version++
-    spent += e.carrySpent
+    spent += e.kind === 'refund' ? -e.carrySpent : e.carrySpent
     if (e.kind === 'grant') grantedMinutes += e.minutes
-    if (e.kind === 'debit') usedMinutes -= e.minutes
+    if (e.kind === 'debit' || e.kind === 'refund') usedMinutes -= e.minutes
     if (e.kind === 'adjustment') adjustedMinutes += e.minutes
     if (e.kind === 'carry' && e.minutes < 0) transferredOutMinutes -= e.minutes
     if (e.kind === 'carry' && e.minutes > 0) {
@@ -141,6 +153,9 @@ function account(state: Ledger, period: Period, asOf = state.date) {
   )
   const value: Schema['Balance'] = {
     leaveType: period.leaveType,
+    leaveTypeName:
+      state.policy?.rules.leaveTypes.find((t) => t.code === period.leaveType)?.name ??
+      state.entries.find((e) => samePeriod(e, period) && e.leaveTypeName)?.leaveTypeName,
     fromDate: period.fromDate,
     untilDate: period.untilDate,
     grantedMinutes,
@@ -169,14 +184,20 @@ export function debitCalculation(state: Ledger, portion: Portion) {
   return { carrySpent, remaining: value.remainingMinutes - portion.minutes }
 }
 
-export async function debit(ctx: Access, member: string, requestId: string, portions: Portion[]) {
+export async function debit(
+  ctx: Access,
+  member: string,
+  requestId: string,
+  portions: Portion[],
+  typeName: string,
+) {
   if (!portions.length) return
   const state = await ledger(ctx, member, true)
   for (const part of portions) {
     const { carrySpent } = debitCalculation(state, part)
     await ctx.db.query(
-      `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,request_id,carry_spent)
-       VALUES($1,$2,$3,$4,$5,'debit',$6,$7,$8,$9)`,
+      `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,request_id,carry_spent,leave_type_name)
+       VALUES($1,$2,$3,$4,$5,'debit',$6,$7,$8,$9,$10)`,
       [
         ctx.tenant,
         member,
@@ -187,6 +208,7 @@ export async function debit(ctx: Access, member: string, requestId: string, port
         ctx.member,
         requestId,
         carrySpent,
+        typeName,
       ],
     )
   }
@@ -194,7 +216,30 @@ export async function debit(ctx: Access, member: string, requestId: string, port
   await emit(ctx, 'leave.changed', requestId, 1, { memberId: member })
 }
 
-async function managedMember(ctx: Access, write = false) {
+// Refund exactly the posted debits, including carry usage, never a later policy's rate.
+// Reversals stay paired with the original immutable entries. The original expiry still applies.
+export async function reverseDebits(
+  ctx: Access,
+  member: string,
+  requestId: string,
+  minutes: number,
+  typeName: string,
+) {
+  const { rows } = await ctx.db.query<{ minutes: number }>(
+    `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,
+       reason,carry_spent,leave_type_name,reversal_of)
+     SELECT tenant_id,member_id,leave_type,from_date,until_date,'adjustment',-minutes,$4,
+       '휴가 취소',carry_spent,coalesce(leave_type_name,$5),id
+       FROM leave_entries
+       WHERE tenant_id=$1 AND member_id=$2 AND request_id=$3 AND kind='debit'
+     RETURNING minutes`,
+    [ctx.tenant, member, requestId, ctx.member, typeName],
+  )
+  if (rows.reduce((total, row) => total + row.minutes, 0) !== minutes) fail(409, 'LEDGER_CONFLICT')
+  if (rows.length) await audit(ctx, 'reversed', 'leaveEntries', requestId)
+}
+
+export async function managedMember(ctx: Access, write = false) {
   const member = ctx.params.memberId
   if ((write && ctx.member === member) || !(await hasHr(ctx, member))) fail(403, 'FORBIDDEN')
   return member
@@ -276,9 +321,9 @@ export async function addEntry(ctx: Access) {
     const transferId = randomUUID()
     await ctx.db.query(
       `INSERT INTO leave_entries (tenant_id,id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,
-        reason,transfer_id,source_from,source_until,carry_until,carry_spent) VALUES
-       ($1,gen_random_uuid()::text,$2,$3,$4::date,$5::date,'carry',-$6::int,$7,$8,$9,$4,$5,NULL,$13),
-       ($1,$10,$2,$3,$5,$11,'carry',$6,$7,$8,$9,$4,$5,$12,0)`,
+        reason,transfer_id,source_from,source_until,carry_until,carry_spent,leave_type_name) VALUES
+       ($1,gen_random_uuid()::text,$2,$3,$4::date,$5::date,'carry',-$6::int,$7,$8,$9,$4,$5,NULL,$13,$14),
+       ($1,$10,$2,$3,$5,$11,'carry',$6,$7,$8,$9,$4,$5,$12,0,$14)`,
       [
         ctx.tenant,
         member,
@@ -293,6 +338,7 @@ export async function addEntry(ctx: Access) {
         input.untilDate,
         expiry,
         Math.min(amount, previous.unspent),
+        type.name,
       ],
     )
   } else {
@@ -301,8 +347,8 @@ export async function addEntry(ctx: Access) {
     if (input.minutes + target.value.remainingMinutes < 0) fail(409, 'INSUFFICIENT_BALANCE')
     const spent = input.minutes < 0 ? Math.min(-input.minutes, target.unspent) : 0
     const inserted = await ctx.db.query<{ id: string }>(
-      `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,carry_spent)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,carry_spent,leave_type_name)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
       [
         ctx.tenant,
         member,
@@ -314,6 +360,7 @@ export async function addEntry(ctx: Access) {
         ctx.member,
         reason,
         spent,
+        type.name,
       ],
     )
     id = inserted.rows[0].id

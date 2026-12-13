@@ -224,6 +224,11 @@ async function delegatedAccess(origin, admin, keys, ownerId) {
   await account.get('/hr/shift-corrections')
   await account.get('/hr/records', 403)
   await account.get('/hr/records/' + ownerId + '/leave-balances', 403)
+  const scheduled = '/hr/records/' + ownerId + '/leave-requests'
+  await account.get(scheduled, 403)
+  await account.post(scheduled + '/' + randomUUID() + '/cancel', { reason: '근태 담당자' }, 403, {
+    'If-Match': '"v1"',
+  })
   await account.get('/admin/members', 403)
   const view = await admin.get(path(issued.id))
   assert.ok(!('mfaEnabled' in view))
