@@ -1,0 +1,18 @@
+{
+  "name": "@mingle/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "lucide-react": "1.91.0",
+    "radix-ui": "1.8.4",
+    "@mingle/assets": "workspace:*",
+    "@mingle/design-tokens": "workspace:*",
+    "@mingle/themes": "workspace:*",
+    "@mingle/icons": "workspace:*",
+    "@mingle/ui": "workspace:*",
+    "@fontsource-variable/noto-sans-kr": "5.3.2"
+  }
+}

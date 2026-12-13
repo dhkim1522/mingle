@@ -1,0 +1,31 @@
+name: Mingle design system
+on:
+  pull_request:
+    branches: [main]
+    paths: ['apps/web/**', 'apps/storybook/**', 'packages/ui/**', 'packages/assets/**', 'packages/design-tokens/**', 'packages/themes/**', 'packages/icons/**', 'scripts/**', 'tests/design/**', 'docs/design/**', 'package.json', 'pnpm-*.yaml', 'tsconfig.json', 'biome.json', '.github/workflows/design-system.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  design:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install the locked UI workspace
+        run: |
+          npm install --global --ignore-scripts --no-audit pnpm@12.29.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Verify components, mock screens, accessibility and Storybook
+        run: pnpm run check

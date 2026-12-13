@@ -1,0 +1,346 @@
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { Dialog, Switch as RadixSwitch, Tooltip as Tip } from 'radix-ui'
+import {
+  LoaderCircle,
+  X,
+  Search,
+  CircleCheck,
+  Info,
+  TriangleAlert,
+  FolderOpen,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react'
+import { themeKeys, themes, type Theme } from '@mingle/themes'
+type Btn = ComponentProps<'button'>
+type Slot = { children: ReactNode }
+type Tone = 'neutral' | 'accent' | 'danger' | 'success' | 'warning'
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  loading,
+  disabled,
+  children,
+  className = '',
+  type = 'button',
+  ...props
+}: Btn & {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+  size?: 'sm' | 'md' | 'lg'
+  loading?: boolean
+}) {
+  return (
+    <button
+      type={type}
+      {...props}
+      className={'mg-btn ' + className}
+      data-variant={variant}
+      data-size={size}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+    >
+      {loading && <LoaderCircle size={16} className="mg-spin" aria-hidden />}
+      {children}
+    </button>
+  )
+}
+export function Tooltip({ label, children }: { label: string } & Slot) {
+  return (
+    <Tip.Provider delayDuration={350}>
+      <Tip.Root>
+        <Tip.Trigger asChild>{children}</Tip.Trigger>
+        <Tip.Portal>
+          <Tip.Content className="mg-tip" sideOffset={6}>
+            {label}
+          </Tip.Content>
+        </Tip.Portal>
+      </Tip.Root>
+    </Tip.Provider>
+  )
+}
+export function IconButton({ label, className = '', ...props }: Btn & { label: string }) {
+  return (
+    <Tooltip label={label}>
+      <button type="button" aria-label={label} className={'mg-icon ' + className} {...props} />
+    </Tooltip>
+  )
+}
+export function Avatar({
+  name,
+  size = 36,
+  tone = 'lilac',
+  src,
+}: {
+  name: string
+  size?: number
+  tone?: 'lilac' | 'mint' | 'peach' | 'blue' | 'rose'
+  src?: string
+}) {
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      data-tone={tone}
+      className="mg-avatar"
+      style={{ width: size, height: size, fontSize: Math.max(11, size * 0.34) }}
+    >
+      {src ? <img src={src} alt="" /> : Array.from(name).slice(-2).join('')}
+    </span>
+  )
+}
+export function Badge({ tone = 'accent', children }: Slot & { tone?: Tone }) {
+  return (
+    <span className="mg-badge" data-tone={tone}>
+      {children}
+    </span>
+  )
+}
+export function Input({ className = '', ...p }: ComponentProps<'input'>) {
+  return <input className={'mg-field ' + className} {...p} />
+}
+export function Textarea({ className = '', ...p }: ComponentProps<'textarea'>) {
+  return <textarea className={'mg-field ' + className} {...p} />
+}
+export function Select({ className = '', ...p }: ComponentProps<'select'>) {
+  return <select className={'mg-field ' + className} {...p} />
+}
+export function Checkbox({ label, ...p }: Omit<ComponentProps<'input'>, 'type'> & { label: string }) {
+  return (
+    <label className="mg-check">
+      <input type="checkbox" {...p} />
+      {label}
+    </label>
+  )
+}
+export function Switch({
+  label,
+  ...p
+}: {
+  label: string
+  checked: boolean
+  onCheckedChange: (next: boolean) => void
+  disabled?: boolean
+}) {
+  return (
+    <RadixSwitch.Root {...p} aria-label={label} className="mg-switch">
+      <RadixSwitch.Thumb />
+    </RadixSwitch.Root>
+  )
+}
+type OverlayProps = Slot & {
+  open: boolean
+  onOpenChange: (next: boolean) => void
+  title: string
+  description?: string
+}
+function Overlay({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  side,
+}: OverlayProps & { side: boolean }) {
+  const opener = useRef<HTMLElement | null>(null)
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="mg-overlay" />
+        <Dialog.Content
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          }}
+          onCloseAutoFocus={(e) => {
+            if (opener.current?.isConnected) {
+              e.preventDefault()
+              opener.current.focus()
+            }
+          }}
+          className={side ? 'mg-modal mg-drawer' : 'mg-modal'}
+          {...(!description ? { 'aria-describedby': undefined } : {})}
+        >
+          <div className="mg-modal-title">
+            <Dialog.Title>{title}</Dialog.Title>
+            <Dialog.Close aria-label="닫기" className="mg-icon">
+              <X size={20} />
+            </Dialog.Close>
+          </div>
+          {description && <Dialog.Description>{description}</Dialog.Description>}
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+export const Modal = (p: OverlayProps) => <Overlay {...p} side={false} />
+export const Drawer = (p: OverlayProps) => <Overlay {...p} side />
+export function SearchField({ label, ...props }: Omit<ComponentProps<'input'>, 'type'> & { label: string }) {
+  return (
+    <div className="mg-search">
+      <Search size={17} aria-hidden />
+      <Input type="search" aria-label={label} placeholder={label} {...props} />
+    </div>
+  )
+}
+export function Notice({ tone = 'accent', children }: Slot & { tone?: Tone }) {
+  const StatusIcon =
+    tone === 'success' ? CircleCheck : tone === 'danger' || tone === 'warning' ? TriangleAlert : Info
+  return (
+    <div className="mg-notice" role={tone === 'danger' ? 'alert' : 'status'} data-tone={tone}>
+      <StatusIcon size={18} aria-hidden />
+      {children}
+    </div>
+  )
+}
+export function EmptyState({
+  title,
+  description,
+  children,
+}: {
+  title: string
+  description?: string
+  children?: ReactNode
+}) {
+  return (
+    <div className="mg-empty">
+      <FolderOpen size={32} aria-hidden />
+      <strong>{title}</strong>
+      {description && <p>{description}</p>}
+      {children}
+    </div>
+  )
+}
+export function Skeleton({ width = '100%', height = 18 }: { width?: string | number; height?: number }) {
+  return <div className="mg-skeleton" role="status" aria-label="불러오는 중" style={{ width, height }} />
+}
+export function Toast({ children, onClose }: Slot & { onClose: () => void }) {
+  return (
+    <div role="status" className="mg-toast">
+      <CircleCheck size={17} aria-hidden />
+      {children}
+      <button type="button" aria-label="알림 닫기" onClick={onClose}>
+        <X size={16} />
+      </button>
+    </div>
+  )
+}
+export function ThemePicker({ value, onChange }: { value: Theme; onChange: (key: Theme) => void }) {
+  return (
+    <fieldset className="mg-themes" aria-label="강조 색상">
+      {themeKeys.map((k) => (
+        <button
+          type="button"
+          key={k}
+          title={themes[k].name}
+          aria-label={themes[k].name}
+          aria-pressed={value === k}
+          onClick={() => onChange(k)}
+          style={{ color: themes[k].accent }}
+        >
+          <span />
+        </button>
+      ))}
+    </fieldset>
+  )
+}
+export function Tabs({
+  label,
+  items,
+  active,
+  onChange,
+}: {
+  label: string
+  items: readonly string[]
+  active: string
+  onChange: (item: string) => void
+}) {
+  return (
+    <fieldset className="mg-tabs" aria-label={label}>
+      {items.map((t) => (
+        <button type="button" key={t} aria-pressed={t === active} onClick={() => onChange(t)}>
+          {t}
+        </button>
+      ))}
+    </fieldset>
+  )
+}
+export function DataTable({
+  caption,
+  columns,
+  rows,
+}: {
+  caption: string
+  columns: string[]
+  rows: ReactNode[][]
+}) {
+  return (
+    <div className="mg-table">
+      <table aria-label={caption}>
+        <thead>
+          <tr>
+            {columns.map((t) => (
+              <th scope="col" key={t}>
+                {t}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: This read-only table keeps no row state.
+            <tr key={i}>
+              {row.map((v, j) => (
+                <td key={columns[j]}>{v}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+export function Pagination({
+  page,
+  total,
+  onChange,
+}: {
+  page: number
+  total: number
+  onChange: (page: number) => void
+}) {
+  return (
+    <div className="mg-pages">
+      <IconButton label="이전 페이지" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        <ChevronLeft size={17} />
+      </IconButton>
+      <span aria-live="polite">
+        {page} / {total}
+      </span>
+      <IconButton label="다음 페이지" disabled={page >= total} onClick={() => onChange(page + 1)}>
+        <ChevronRight size={17} />
+      </IconButton>
+    </div>
+  )
+}
+export function AppShell({ nav, sidebar, children }: Slot & { nav: ReactNode; sidebar?: ReactNode }) {
+  const [expanded, setExpanded] = useState(false)
+  return (
+    <div className="mg-shell">
+      <nav>{nav}</nav>
+      {sidebar && (
+        <>
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            목록 {expanded ? '닫기' : '보기'}
+          </Button>
+          <aside data-expanded={expanded}>{sidebar}</aside>
+        </>
+      )}
+      <div>{children}</div>
+    </div>
+  )
+}

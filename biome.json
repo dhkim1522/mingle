@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "apps/web/src/**",
+      "apps/web/tools/**",
+      "apps/web/vite.config.ts",
+      "apps/storybook/.storybook/**",
+      "apps/storybook/stories/**",
+      "packages/*/src/**",
+      "tests/design/**",
+      "scripts/**",
+      "!!packages/design-tokens/src/base.css",
+      "!!packages/themes/src/themes.css"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 110 },
+  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["Input", "Textarea", "Select"] }
+        }
+      }
+    }
+  }
+}

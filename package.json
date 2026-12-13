@@ -1,0 +1,38 @@
+{
+  "name": "@mingle/workspace",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24.24.0 <27"
+  },
+  "scripts": {
+    "dev": "pnpm run assets && vite apps/web --host 127.0.0.1 --port 49830 --strictPort",
+    "storybook": "pnpm --filter @mingle/storybook dev",
+    "build:ui": "pnpm run assets && vite build apps/web",
+    "build:storybook": "pnpm --filter @mingle/storybook build",
+    "build": "pnpm run typecheck && pnpm run build:ui && pnpm run build:storybook",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:coverage": "node --test tests/design/coverage.test.mjs",
+    "test:ui": "playwright test --config tests/design/playwright.config.ts",
+    "preview": "node scripts/preview.mjs",
+    "check": "pnpm run lint && pnpm run test:coverage && pnpm run build && pnpm run test:ui",
+    "assets": "node scripts/tokens.mjs --check && node apps/web/tools/assets.mjs",
+    "capture": "node scripts/capture.mjs",
+    "lint": "biome lint --diagnostic-level=error && biome format"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.2",
+    "@vitejs/plugin-react": "6.3.1",
+    "@tailwindcss/vite": "4.3.5",
+    "tailwindcss": "4.3.5",
+    "@playwright/test": "1.66.0",
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.11"
+  }
+}

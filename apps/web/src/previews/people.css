@@ -1,0 +1,558 @@
+.mg-pp-admin,
+.mg-pp-approval,
+.mg-pp-mobile {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: var(--ink);
+  background: var(--surface);
+}
+.mg-pp-head,
+.mg-pp-head > div,
+.mg-pp-section-title,
+.mg-pp-actions,
+.mg-pp-notice,
+.mg-pp-phone header,
+.mg-pp-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mg-pp-head {
+  min-height: 82px;
+  padding: 16px 32px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  flex-wrap: wrap;
+}
+.mg-pp-head h1 {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+.mg-pp-head > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.mg-pp-head > div {
+  margin-inline-start: auto;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mg-pp-section-title {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.mg-pp-section-title > button {
+  margin-inline-start: auto;
+}
+.mg-pp-section-title h2,
+.mg-pp-console h2 {
+  font-size: 23px;
+  letter-spacing: -0.045em;
+}
+.mg-pp-console h3,
+.mg-pp-document-flow h3 {
+  font-size: 17px;
+}
+.mg-pp-notice {
+  padding: 16px;
+  color: var(--ink);
+  background: var(--soft);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mg-pp-notice svg {
+  color: var(--muted);
+}
+.mg-pp-notice[data-warning="true"] {
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+}
+.mg-pp-notice[data-warning="true"] svg {
+  color: var(--warning);
+}
+.mg-pp-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mg-pp-modal {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+.mg-pp-modal > * {
+  min-width: 0;
+}
+.mg-pp-modal label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+.mg-pp-modal p {
+  color: var(--muted);
+}
+.mg-pp-toggle-row {
+  justify-content: space-between;
+  min-height: 38px;
+}
+.mg-pp-facts {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 4px 20px;
+}
+.mg-pp-facts div {
+  display: grid;
+  grid-template-columns: minmax(72px, 16%) minmax(0, 1fr);
+  padding: 17px 0;
+  align-items: baseline;
+  gap: 12px;
+}
+.mg-pp-facts div + div {
+  border-top: 1px solid var(--line);
+}
+.mg-pp-facts dt {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.mg-pp-facts dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.mg-pp-approval {
+  display: grid;
+  grid-template-columns: 90px minmax(220px, 18%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.mg-pp-rail,
+.mg-pp-mailboxes,
+.mg-pp-document {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+.mg-pp-rail {
+  align-items: center;
+  padding: 20px 9px;
+  background: var(--rail);
+  gap: 8px;
+}
+.mg-pp-rail > img {
+  margin-bottom: 20px;
+}
+.mg-pp-rail > .mg-icon {
+  margin-top: auto;
+  margin-bottom: 8px;
+}
+.mg-pp-rail > button:not(.mg-icon) {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  gap: 6px;
+  padding: 12px 0;
+  border-radius: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.mg-pp-rail > button:is([aria-current], :hover):not(.mg-icon) {
+  background: var(--surface);
+  color: var(--accent-ink);
+}
+.mg-pp-mailboxes {
+  padding: 26px 16px;
+  background: var(--canvas);
+  gap: 6px;
+}
+.mg-pp-mail-select {
+  display: none;
+}
+.mg-pp-mailboxes > strong {
+  font-size: 17px;
+  padding-inline: 12px;
+}
+.mg-pp-mailboxes h2 {
+  margin: 28px 12px 20px;
+  font-size: 22px;
+}
+.mg-pp-mailboxes button {
+  text-align: start;
+  padding: 12px;
+  display: flex;
+  gap: 10px;
+  border-radius: var(--radius);
+  align-items: center;
+  font-weight: 500;
+}
+.mg-pp-mailboxes button b {
+  margin-inline-start: auto;
+}
+.mg-pp-mailboxes button:last-child {
+  margin-top: 18px;
+}
+.mg-pp-mailboxes button:hover {
+  background: var(--surface);
+}
+.mg-pp-mailboxes button[aria-current] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.mg-pp-document-flow {
+  flex: 1;
+  padding: 30px 32px;
+}
+.mg-pp-document-flow .mg-pp-facts {
+  margin: 28px 0 22px;
+}
+.mg-pp-document-flow ol {
+  margin-block: 12px;
+}
+.mg-pp-document > footer {
+  margin: 0 32px;
+  padding: 20px 0 24px;
+  border-top: 1px solid var(--line);
+}
+
+.mg-pp-console {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 22px;
+  padding: 26px 32px 36px;
+}
+.mg-pp-console > div:first-child > p {
+  color: var(--muted);
+  margin-top: 6px;
+}
+.mg-pp-summary {
+  display: flex;
+  gap: 14px;
+}
+.mg-pp-summary button {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px;
+  min-height: 134px;
+  text-align: left;
+  border-radius: 16px;
+  background: var(--accent-soft);
+}
+.mg-pp-summary button:nth-child(2) {
+  background: color-mix(in srgb, #558df0 15%, var(--surface));
+}
+.mg-pp-summary button:nth-child(3) {
+  background: color-mix(in srgb, #ea9d3d 18%, var(--surface));
+}
+.mg-pp-summary button:nth-child(4) {
+  background: color-mix(in srgb, #29b68c 15%, var(--surface));
+}
+.mg-pp-summary button span {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  justify-content: space-between;
+  gap: 2px;
+  font-weight: 600;
+}
+.mg-pp-summary button strong {
+  font-size: 28px;
+  letter-spacing: -0.05em;
+}
+.mg-pp-rows {
+  display: grid;
+  gap: 12px;
+}
+.mg-pp-rows button,
+.mg-pp-tenants button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 16px;
+  padding: 15px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.mg-pp-summary button:hover,
+.mg-pp-rows button:hover,
+.mg-pp-tenants button:hover {
+  box-shadow: inset 0 0 0 1px var(--accent-ink);
+}
+.mg-pp-rows button > span:nth-child(2) {
+  flex: 1;
+}
+.mg-pp-rows b {
+  display: block;
+  font-size: 16px;
+}
+.mg-pp-rows small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.mg-pp-glyph {
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.mg-pp-tenants {
+  display: grid;
+  gap: 8px;
+}
+.mg-pp-tenants button {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr auto;
+  min-height: 74px;
+  justify-items: start;
+}
+.mg-pp-tenants button span:first-child,
+.mg-pp-tenants button span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.mg-pp-tenants button span:last-child {
+  color: var(--accent-ink);
+}
+
+.mg-pp-mobile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+  background: var(--rail);
+  padding: 24px;
+  overflow: auto;
+}
+.mg-pp-phone {
+  display: flex;
+  flex-direction: column;
+  width: 390px;
+  height: min(100%, 844px);
+  padding: 22px;
+  border-radius: 26px;
+  background: var(--surface);
+  overflow: auto;
+  box-shadow: var(--shadow);
+}
+.mg-pp-phone header {
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+}
+.mg-pp-phone header strong {
+  flex: 1;
+}
+.mg-pp-phone .mg-attendance {
+  min-height: auto;
+  flex: 1;
+}
+.mg-pp-mobile aside {
+  flex: 0 1 460px;
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  margin-block: auto;
+}
+.mg-pp-mobile aside h1 {
+  font-size: 29px;
+}
+.mg-pp-mobile aside p {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.8;
+}
+.mg-pp-mobile aside nav {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+}
+.mg-pp-mobile aside button {
+  display: flex;
+  gap: 14px;
+  min-height: 56px;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-weight: 600;
+}
+.mg-pp-mobile aside button > :last-child {
+  margin-inline-start: auto;
+}
+.mg-pp-mobile aside button[aria-current],
+.mg-pp-mobile aside button:hover {
+  opacity: 1;
+  cursor: default;
+  background: var(--surface);
+  color: var(--accent-ink);
+}
+.mg-pp-mobile aside button:enabled {
+  cursor: pointer;
+}
+
+@media (max-width: 1000px) {
+  .mg-pp-approval {
+    grid-template-columns: 74px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .mg-pp-rail {
+    grid-row: span 2;
+  }
+  .mg-pp-mailboxes {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 8px 14px;
+  }
+  .mg-pp-mailboxes button {
+    flex: none;
+    padding: 9px;
+  }
+  .mg-pp-mailboxes > strong,
+  .mg-pp-mailboxes h2 {
+    display: none;
+  }
+  .mg-pp-mailboxes button:last-child {
+    margin-top: 0;
+  }
+  .mg-pp-console,
+  .mg-pp-document-flow {
+    padding: 20px;
+  }
+  .mg-pp-head {
+    padding-inline: 20px;
+    min-height: 64px;
+  }
+  .mg-pp-summary button {
+    padding: 16px;
+    min-height: 106px;
+  }
+}
+@media (max-width: 800px) {
+  .mg-pp-mobile {
+    padding: 0;
+    background: var(--surface);
+  }
+  .mg-pp-phone {
+    width: min(100%, 480px);
+    height: 100%;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 18px 20px;
+  }
+  .mg-pp-mobile aside {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .mg-pp-approval {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .mg-pp-mailboxes button {
+    display: none;
+  }
+  .mg-pp-mail-select {
+    display: block;
+  }
+  .mg-pp-rail {
+    grid-row: 3;
+    flex-direction: row;
+    padding: 6px 8px;
+    gap: 2px;
+  }
+  .mg-pp-rail > img,
+  .mg-pp-rail .mg-avatar {
+    display: none;
+  }
+  .mg-pp-rail > button:not(.mg-icon) {
+    padding: 7px 0;
+    gap: 3px;
+    font-size: 11px;
+  }
+  .mg-pp-rail .mg-icon {
+    margin: 0;
+  }
+  .mg-pp-head {
+    gap: 6px;
+    padding: 12px 16px;
+  }
+  .mg-pp-head h1,
+  .mg-pp-section-title h2,
+  .mg-pp-console h2 {
+    font-size: 19px;
+  }
+  .mg-pp-head > span {
+    display: none;
+  }
+  .mg-pp-document-flow,
+  .mg-pp-console {
+    padding: 16px;
+  }
+  .mg-pp-facts {
+    padding-inline: 12px;
+  }
+  .mg-pp-facts div {
+    padding: 13px 0;
+    gap: 4px;
+  }
+  .mg-pp-document-flow .mg-pp-facts {
+    margin: 16px 0;
+  }
+  .mg-pp-document > footer {
+    margin-inline: 16px;
+  }
+  .mg-pp-console {
+    gap: 16px;
+  }
+  .mg-pp-summary {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .mg-pp-summary button {
+    flex-basis: 46%;
+    padding: 12px;
+    min-height: 90px;
+    gap: 5px;
+  }
+  .mg-pp-summary button strong {
+    font-size: 23px;
+  }
+  .mg-pp-summary button span {
+    font-size: 13px;
+  }
+  .mg-pp-rows button {
+    padding: 12px;
+    gap: 10px;
+  }
+  .mg-pp-rows b {
+    font-size: 15px;
+  }
+  .mg-pp-rows small {
+    font-size: 12px;
+  }
+  .mg-pp-rows button > svg:last-child {
+    display: none;
+  }
+  .mg-pp-glyph {
+    width: 32px;
+    height: 36px;
+  }
+  .mg-pp-tenants button {
+    grid-template-columns: 1fr auto;
+    padding: 14px;
+    gap: 12px;
+  }
+}
