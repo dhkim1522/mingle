@@ -46,7 +46,10 @@ export function storage(method, key='', body, anonymous=false) {
 
 export async function readiness() {
   const [dbResult, objectResult] = await Promise.allSettled([
-    pool.query('SELECT NOT rolsuper AND NOT rolbypassrls AS restricted FROM pg_roles WHERE rolname=current_user')
+    pool.query(`SELECT NOT rolsuper AND NOT rolbypassrls AND NOT rolcreatedb
+                       AND NOT rolcreaterole AND NOT rolreplication AS restricted
+                  FROM pg_roles
+                 WHERE rolname = current_user AND rolname = 'mingle_probe'`)
         .then(r => r.rows[0]?.restricted === true),
     storage('HEAD').then(r => r.ok)
   ])

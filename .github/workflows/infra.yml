@@ -51,6 +51,16 @@ jobs:
           python3 -m openapi_spec_validator docs/architecture/openapi.yaml
       - name: Start isolated services and verify TLS, WSS and mail
         run: infra/local.sh up
+      - name: Check staging image contents
+        run: |
+          docker build -t mingle-probe:ci-staging infra/probe
+          docker run --rm --network none mingle-probe:ci-staging sh -ec '
+            test "$(id -u)" != 0
+            test -f server.mjs
+            test -f service.mjs
+            test -r supabase-root-2021.crt
+            test ! -e local-tools.mjs
+          '
       - name: Rehearse failure, restore and rollback
         run: infra/local.sh drill
       - name: Stop test services
