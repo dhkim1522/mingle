@@ -4,6 +4,11 @@
 
 [통합 검토와 확정 사항](review.md) · [업무 정책](product/policies.md) · [개발 표준안](architecture/engineering.md) · [작업 분할표](backlog.md) · [화면과 API 대조표](design/contract-map.md)
 
+## 웹 사용성 보완
+
+- [화면 검토와 개선 근거](design/web/README.md) · [설정 및 조작 명세](design/screen-spec.md). 기본 라이트, 개인 설정, 업무 이동, 관리 홈과 근태 갱신, 휴가와 운영 기록 필터를 시범판에 반영한다.
+- 실제 참여자 검수에서는 작은 화면의 손가락 조작, 긴 이름과 많은 업무, 브라우저별 한글 입력 및 스크린 리더를 추가 확인한다. 과거 가입·초대 시안은 검수 대상에서 구분한다.
+
 ## 첫 웹 검수판 · 2026-12-13
 
 [작업 분할표](backlog.md) 01~23의 사용자 흐름을 웹에 연결했다. [검수 노트](../tests/acceptance/feedback.html)는 사용자가 한 번에 의견을 정리할 때 사용한다. 25의 [로컬 통합·복구와 동시 사용](../tests/acceptance/recovery.md)은 자동 검증했다. 실제 참여자 관찰, 도입 회사 규정 대조, 실사용 환경의 장시간 부하·복구 검증과 전사 도입 판단은 별도다.

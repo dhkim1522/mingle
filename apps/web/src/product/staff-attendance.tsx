@@ -84,7 +84,7 @@ function CorrectionEditor({
         const requestedEnd = original(read(values, 'end'), after)
         const reason = read(values, 'reason')
         if (!requestedStart || !requestedEnd || Date.parse(requestedStart) >= Date.parse(requestedEnd)) {
-          action.setError('출근과 퇴근 시각을 확인하세요. 퇴근은 출근 이후여야 해요.')
+          action.setError('퇴근 시각은 출근 시각보다 늦어야 합니다.')
           return
         }
         if (!reason) {
@@ -112,7 +112,7 @@ function CorrectionEditor({
       }}
     >
       <form className="staff-form" onSubmit={submit}>
-        <Notice>기존 기록은 보존되며 인사 담당자가 승인한 뒤에만 정정 시각이 적용돼요.</Notice>
+        <Notice>인사 담당자가 승인하면 근무 시각이 바뀝니다. 원래 기록도 함께 보관합니다.</Notice>
         <small>
           현재 기록 · {shiftTimes(before, after, zone)} ({zone})
         </small>
@@ -143,8 +143,13 @@ function CorrectionEditor({
   )
 }
 
-type TimelineProps = StaffProps & { initial: string; pending: string[]; correct: (item: Shift) => void }
-function Timeline({ client, session, initial, pending, correct }: TimelineProps) {
+type TimelineProps = StaffProps & {
+  initial: string
+  revision: string
+  pending: string[]
+  correct: (item: Shift) => void
+}
+function Timeline({ client, session, initial, revision, pending, correct }: TimelineProps) {
   const [month, move] = useState(initial)
   const next = monthAt(month, 1)
   const { data, error, reload } = useLoad(
@@ -152,6 +157,7 @@ function Timeline({ client, session, initial, pending, correct }: TimelineProps)
       (signal: AbortSignal) => client.list<Shift>('/me/shifts?from=' + month + '&to=' + next, { signal }),
       [client, month, next],
     ),
+    { keepOnReload: true, revision },
   )
   return (
     <section className="staff-panel">
@@ -173,8 +179,8 @@ function Timeline({ client, session, initial, pending, correct }: TimelineProps)
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
         <EmptyState
-          title="이 달의 근무 기록이 없어요"
-          description="출근 기록이 있는 근무만 정정을 요청할 수 있어요."
+          title="선택한 달에 근무 기록이 없습니다"
+          description="출근 기록이 있어야 정정을 요청할 수 있습니다."
         />
       ) : (
         <div className="staff-list">
@@ -206,7 +212,7 @@ function Timeline({ client, session, initial, pending, correct }: TimelineProps)
 
 function Hours(props: StaffProps) {
   const { client, session } = props
-  const { data, error, reload } = useLoad(
+  const { data, error, reload, reloading } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
         const [policies, requests, snapshot] = await Promise.all([
@@ -218,6 +224,7 @@ function Hours(props: StaffProps) {
       },
       [client],
     ),
+    { keepOnReload: true },
   )
   const action = useAction()
   const [mode, choose] = useState<Schema['WorkMode']>()
@@ -318,7 +325,11 @@ function Hours(props: StaffProps) {
             {session.membership.tenantName} · {zone} 기준
           </p>
         </div>
-        <IconButton label="근태 새로고침" onClick={refresh} disabled={action.busy || !!uncertain}>
+        <IconButton
+          label="근태 새로고침"
+          onClick={refresh}
+          disabled={action.busy || reloading || !!uncertain}
+        >
           <RefreshCw size={17} />
         </IconButton>
       </div>
@@ -430,7 +441,7 @@ function Hours(props: StaffProps) {
                   </Notice>
                 ))}
               {(active || (work && (!finished || another))) && (
-                <Button size="lg" loading={action.busy} onClick={record}>
+                <Button size="lg" loading={action.busy} disabled={reloading} onClick={record}>
                   {active ? <ArrowRight size={18} /> : <MapPin size={18} />}
                   {active ? '퇴근 기록하기' : '출근 기록하기'}
                 </Button>
@@ -440,7 +451,7 @@ function Hours(props: StaffProps) {
                   취소
                 </Button>
               )}
-              <small>출퇴근은 서버가 확인한 시각으로 기록됩니다.</small>
+              <small>출퇴근은 서버 시간 기준입니다.</small>
             </>
           )}
         </section>
@@ -448,6 +459,7 @@ function Hours(props: StaffProps) {
           <Timeline
             {...props}
             initial={today.slice(0, 7) + '-01'}
+            revision={snapshot.serverTime}
             pending={requests.filter((r) => r.status === 'pending').map((r) => r.shiftId)}
             correct={correct}
           />

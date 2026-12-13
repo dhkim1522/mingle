@@ -1,10 +1,22 @@
 import { Avatar, Badge, Button, EmptyState, IconButton, Modal, Notice, SearchField, Tabs } from '@mingle/ui'
+import { usePreferences } from './preferences'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
-import { ArrowDown, ArrowLeft, ListPlus, MessageSquarePlus, Trash2, UsersRound } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  Hash,
+  ListPlus,
+  MessageSquarePlus,
+  Paperclip,
+  Plus,
+  Trash2,
+  UsersRound,
+} from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
 import {
+  avatarTone,
   type Directory,
   groupsOf,
   type Member,
@@ -94,6 +106,10 @@ type ChatProps = {
   outbox: ReturnType<typeof useOutbox>
 }
 
+function partner(room: Room, me: string) {
+  return room.memberIds.find((memberId) => memberId !== me) ?? me
+}
+
 export function Chat(props: ChatProps) {
   const { directory, rooms, roomId, enter, newRoom, outbox } = props
   const [query, search] = useState('')
@@ -110,91 +126,100 @@ export function Chat(props: ChatProps) {
     <>
       <aside className="msw-side msw-rooms" data-chosen={!!room}>
         <strong>{directory.session.membership.tenantName}</strong>
-        <div className="msw-between">
-          <h2>대화</h2>
-          <Button variant="secondary" size="sm" onClick={() => newRoom()}>
-            <MessageSquarePlus size={16} />새 대화
-          </Button>
-        </div>
-        <SearchField label="대화방 검색" value={query} onChange={(e) => search(e.target.value)} />
+        <h2>대화</h2>
+        <SearchField
+          label="대화방 검색"
+          placeholder="대화방 찾기"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
         <Tabs label="대화 읽음 상태" items={['전체', '안 읽음']} active={filter} onChange={choose} />
-        {!rooms.rows ? (
-          <Loading {...rooms} />
-        ) : (
-          <>
-            {(['group', 'direct'] as const).map((kind) => {
-              const group = filtered.filter((item) => item.kind === kind)
-              if (!group.length) return null
-              return (
-                <section key={kind}>
-                  <h3>{kind === 'group' ? '그룹 대화' : '1:1 대화'}</h3>
-                  {group.map((item) => (
-                    <button
-                      type="button"
-                      key={item.id}
-                      aria-pressed={item.id === roomId}
-                      onClick={() => enter(item.id)}
-                    >
-                      {kind === 'group' ? (
-                        <UsersRound size={20} />
-                      ) : (
-                        <Avatar name={item.name} size={31} tone="mint" />
-                      )}
-                      <span>{item.name}</span>
-                      {item.id !== roomId &&
-                        (outbox.drafts.get(item.id)?.body.trim() ||
-                          !!outbox.drafts.get(item.id)?.ids.length) && <Badge tone="neutral">작성 중</Badge>}
-                      {item.unreadCount > 0 && <Badge>{item.unreadCount}</Badge>}
-                      {outbox.pending.some((m) => m.roomId === item.id && m.error) && (
-                        <Badge tone="danger">실패</Badge>
-                      )}
-                    </button>
-                  ))}
-                </section>
-              )
-            })}
-            {!filtered.length && (
-              <p>
-                {query
-                  ? '일치하는 대화가 없어요.'
-                  : filter !== '전체'
-                    ? '읽지 않은 대화가 없어요.'
-                    : '아직 대화가 없어요. 동료와 대화를 시작해 보세요.'}
-              </p>
-            )}
-          </>
-        )}
+        <div className="msw-room-list">
+          {!rooms.rows ? (
+            <Loading {...rooms} />
+          ) : (
+            <>
+              {(['group', 'direct'] as const).map((kind) => {
+                const group = filtered.filter((item) => item.kind === kind)
+                if (!group.length) return null
+                return (
+                  <section key={kind}>
+                    <h3>{kind === 'group' ? '그룹 대화' : '1:1 대화'}</h3>
+                    {group.map((item) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        aria-pressed={item.id === roomId}
+                        title={item.name}
+                        onClick={() => enter(item.id)}
+                      >
+                        {kind === 'group' ? (
+                          <Hash size={19} aria-hidden />
+                        ) : (
+                          <Avatar name={item.name} size={32} tone={avatarTone(partner(item, directory.me))} />
+                        )}
+                        <span className="msw-room-name">{item.name}</span>
+                        {item.id !== roomId &&
+                          (outbox.drafts.get(item.id)?.body.trim() ||
+                            !!outbox.drafts.get(item.id)?.ids.length) && (
+                            <Badge tone="neutral">작성 중</Badge>
+                          )}
+                        {item.unreadCount > 0 && <Badge>{item.unreadCount}</Badge>}
+                        {outbox.pending.some((m) => m.roomId === item.id && m.error) && (
+                          <Badge tone="danger">실패</Badge>
+                        )}
+                      </button>
+                    ))}
+                  </section>
+                )
+              })}
+              {!filtered.length && (
+                <p>
+                  {query.trim()
+                    ? '검색 결과가 없습니다.'
+                    : filter !== '전체'
+                      ? '읽지 않은 메시지가 없습니다.'
+                      : '아직 참여한 대화방이 없습니다.'}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+        <Button variant="ghost" className="msw-new-room" onClick={() => newRoom()}>
+          <Plus size={16} aria-hidden />새 대화
+        </Button>
       </aside>
       {room ? (
         <Conversation key={`${room.id}:${props.target ?? ''}`} {...props} room={room} />
       ) : (
         <main className="msw-main msw-intro">
-          <section className="msw-start">
-            <div className="msw-welcome">
-              <MessageSquarePlus size={32} />
-            </div>
-            <h1>동료와 대화를 시작하세요</h1>
-            <p>함께 나눈 이야기를 팀 업무로 연결할 수 있어요.</p>
-            <div className="msw-contacts">
-              {colleagues.map((person) => {
-                const direct = rooms.rows?.find(
-                  (room) => room.kind === 'direct' && room.memberIds.includes(person.id),
-                )
-                return (
-                  <button
-                    key={person.id}
-                    type="button"
-                    onClick={() => (direct ? enter(direct.id) : newRoom(person))}
-                  >
-                    <Avatar name={person.displayName} tone={direct ? 'mint' : 'lilac'} size={48} />
-                    <b>{person.displayName}</b>
-                    <small>{groupsOf(directory, person)}</small>
-                  </button>
-                )
-              })}
-            </div>
-            <Button onClick={() => newRoom()}>대화 상대 찾기</Button>
-          </section>
+          {rooms.rows && (
+            <section className="msw-start">
+              <div className="msw-welcome">
+                <MessageSquarePlus size={32} />
+              </div>
+              <h1>{colleagues.length ? '누구와 대화할까요?' : '아직 등록된 동료가 없습니다'}</h1>
+              <div className="msw-contacts">
+                {colleagues.map((person) => {
+                  const direct = rooms.rows?.find(
+                    (room) => room.kind === 'direct' && room.memberIds.includes(person.id),
+                  )
+                  return (
+                    <button
+                      key={person.id}
+                      type="button"
+                      onClick={() => (direct ? enter(direct.id) : newRoom(person))}
+                    >
+                      <Avatar name={person.displayName} tone={avatarTone(person.id)} size={48} />
+                      <b>{person.displayName}</b>
+                      <small>{groupsOf(directory, person)}</small>
+                    </button>
+                  )
+                })}
+              </div>
+              {colleagues.length > 0 && <Button onClick={() => newRoom()}>대화 상대 찾기</Button>}
+            </section>
+          )}
         </main>
       )}
     </>
@@ -290,6 +315,12 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
   }
 }
 
+const calendarDay = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' })
+function timeLabel(local: string) {
+  const hour = Number(local.slice(11, 13))
+  return (hour < 12 ? '오전 ' : '오후 ') + (hour % 12 || 12) + local.slice(13)
+}
+
 function Conversation({
   directory,
   room,
@@ -304,6 +335,7 @@ function Conversation({
   outbox,
 }: ChatProps & { room: Room }) {
   const { client, session, me } = directory
+  const { options } = usePreferences()
   const messages = useMessages(client, room, connection, target)
   const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
   const anchor = useRef<{ seq: number; top: number }>(undefined)
@@ -321,6 +353,7 @@ function Conversation({
     outbox.save(room.id, draft, (current) => ({ ...current, ids: update(current.ids) }))
   }
   const scanning = draft.scanning ?? false
+  const canAttach = fileIds.length < 5 && !scanning
   const pending = outbox.pending.filter((m) => m.roomId === room.id)
   const last = messages.rows?.at(-1)?.seq ?? 0
   const read = useRef(room.readSeq)
@@ -373,8 +406,12 @@ function Conversation({
     } else if (focus && !jumped.current) {
       const entry = box.querySelector<HTMLElement>(`[data-seq="${focus}"]`)
       jumped.current = focus
-      if (entry) entry.scrollIntoView({ block: target ? 'center' : 'start' })
-      else box.scrollTop = box.scrollHeight
+      if (entry) {
+        // Only move the conversation, never its header or the application shell.
+        const rect = entry.getBoundingClientRect()
+        const offset = target ? Math.max(0, (box.clientHeight - rect.height) / 2) : 0
+        box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
+      } else box.scrollTop = box.scrollHeight
       pinned.current = !messages.newer && box.scrollHeight - box.clientHeight - box.scrollTop <= 24
       setBelow(!pinned.current)
     } else if (pinned.current) {
@@ -395,103 +432,123 @@ function Conversation({
           <IconButton className="msw-back" label="대화 목록" onClick={() => enter('')}>
             <ArrowLeft size={20} />
           </IconButton>
-          <h1>{room.name}</h1>
+          {room.kind === 'group' ? (
+            <Hash size={22} aria-hidden />
+          ) : (
+            <Avatar name={room.name} size={34} tone={avatarTone(partner(room, me))} />
+          )}
+          <h1 title={room.name}>{room.name}</h1>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => showPeople(true)}>
-          <UsersRound size={18} />
-          참여자 {room.memberIds.length}명
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={`참여자 ${room.memberIds.length}명`}
+          onClick={() => showPeople(true)}
+        >
+          <UsersRound size={18} aria-hidden />
+          {room.memberIds.length}명
         </Button>
       </header>
-      <div className="msw-scroll msw-history" ref={scroll} onScroll={position}>
-        {dated && messages.older && (
-          <div className="msw-history-control">
-            <Button
-              disabled={messages.busy}
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                const entry = scroll.current?.querySelector<HTMLElement>('[data-seq]')
-                if (entry)
-                  anchor.current = { seq: Number(entry.dataset.seq), top: entry.getBoundingClientRect().top }
-                pinned.current = false
-                messages.older?.()
-              }}
-            >
-              이전 메시지 보기
-            </Button>
-          </div>
-        )}
-        {!dated ? (
-          <Loading {...messages} />
-        ) : !dated.length ? (
-          <EmptyState title="아직 메시지가 없어요" description="첫 인사를 보내 보세요." />
-        ) : (
-          dated.map(({ message: m, local }, i) => {
-            if (m.deleted)
+      <div className="msw-thread">
+        <div className="msw-scroll msw-history" ref={scroll} onScroll={position}>
+          {dated && messages.older && (
+            <div className="msw-history-control">
+              <Button
+                disabled={messages.busy}
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  const entry = scroll.current?.querySelector<HTMLElement>('[data-seq]')
+                  if (entry)
+                    anchor.current = {
+                      seq: Number(entry.dataset.seq),
+                      top: entry.getBoundingClientRect().top,
+                    }
+                  pinned.current = false
+                  messages.older?.()
+                }}
+              >
+                이전 메시지 보기
+              </Button>
+            </div>
+          )}
+          {!dated ? (
+            <Loading {...messages} />
+          ) : !dated.length ? (
+            <EmptyState title="아직 메시지가 없습니다" />
+          ) : (
+            dated.map(({ message: m, local }, i) => {
+              if (m.deleted)
+                return (
+                  <p key={m.seq} data-seq={m.seq} className="msw-removed">
+                    삭제된 메시지입니다.
+                  </p>
+                )
+              const mine = m.senderId === me
               return (
-                <p key={m.seq} data-seq={m.seq} className="msw-removed">
-                  삭제된 메시지입니다.
-                </p>
-              )
-            const mine = m.senderId === me
-            return (
-              <div key={m.seq} data-seq={m.seq} data-source={target === m.seq}>
-                {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
-                  <div className="msw-day">{local.slice(0, 10)}</div>
-                )}
-                {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
-                <MessageBubble
-                  author={memberLabel(directory, m.senderId)}
-                  mine={mine}
-                  time={local.slice(11)}
-                  actions={
-                    <div className="msw-tools">
-                      {canCreate && (
-                        <Button size="sm" variant="ghost" onClick={() => convert(m.id)}>
-                          <ListPlus size={16} />
-                          업무 만들기
-                        </Button>
-                      )}
-                      {mine && (
-                        <IconButton
-                          label="메시지 삭제"
-                          onClick={() => {
-                            deletion.setError('')
-                            remove(m.id)
-                          }}
-                        >
-                          <Trash2 size={15} />
-                        </IconButton>
-                      )}
+                <div key={m.seq} data-seq={m.seq} data-source={target === m.seq} data-mine={mine}>
+                  {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
+                    <div className="msw-day">
+                      <time dateTime={local.slice(0, 10)}>
+                        {calendarDay.format(new Date(local.slice(0, 10)))}
+                      </time>
                     </div>
-                  }
-                >
-                  {m.body}
-                </MessageBubble>
-                {m.attachmentIds?.length ? <Files client={directory.client} ids={m.attachmentIds} /> : null}
-              </div>
-            )
-          })
-        )}
-        {dated && messages.newer && (
-          <div className="msw-history-control">
-            <Button variant="secondary" size="sm" disabled={messages.busy} onClick={messages.newer}>
-              다음 메시지 보기
-            </Button>
-          </div>
-        )}
-      </div>
-      <footer>
+                  )}
+                  {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
+                  <MessageBubble
+                    author={memberLabel(directory, m.senderId)}
+                    mine={mine}
+                    tone={avatarTone(m.senderId)}
+                    time={timeLabel(local)}
+                    actions={
+                      <div className="msw-tools">
+                        {canCreate && (
+                          <Button size="sm" variant="ghost" onClick={() => convert(m.id)}>
+                            <ListPlus size={16} />
+                            업무 만들기
+                          </Button>
+                        )}
+                        {mine && (
+                          <IconButton
+                            label="메시지 삭제"
+                            onClick={() => {
+                              deletion.setError('')
+                              remove(m.id)
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </IconButton>
+                        )}
+                      </div>
+                    }
+                  >
+                    {m.body}
+                  </MessageBubble>
+                  {m.attachmentIds?.length ? <Files client={directory.client} ids={m.attachmentIds} /> : null}
+                </div>
+              )
+            })
+          )}
+          {dated && messages.newer && (
+            <div className="msw-history-control">
+              <Button variant="secondary" size="sm" disabled={messages.busy} onClick={messages.newer}>
+                다음 메시지 보기
+              </Button>
+            </div>
+          )}
+        </div>
         {below && (
-          <Button variant="secondary" size="sm" onClick={latest}>
+          <Button className="msw-latest" variant="secondary" size="sm" onClick={latest}>
             <ArrowDown size={15} />
             최신 메시지
           </Button>
         )}
+      </div>
+      <footer>
         {created && (
           <Notice tone="success">
             <span>
-              {created.title} · 팀에 공유했어요.{' '}
+              {created.title} · 업무 등록 완료{' '}
               <Button size="sm" variant="ghost" onClick={showTask}>
                 업무 보기
               </Button>
@@ -518,38 +575,36 @@ function Conversation({
             </span>
           </Notice>
         )}
-        {pending.map((entry) => (
-          <Notice key={entry.clientMessageId} tone={entry.error ? 'danger' : 'neutral'}>
-            <div className="msw-pending">
-              {entry.body}
-              <p>{entry.error ? `전송 실패 · ${entry.error}` : '전송 중…'}</p>
-              {entry.error && (
-                <>
-                  {entry.retryable && (
-                    <Button size="sm" variant="secondary" onClick={() => outbox.send(entry)}>
-                      다시 보내기
-                    </Button>
-                  )}
-                  {!entry.retryable && !draft.body && !scanning && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        outbox.save(room.id, draft, (current) => ({ ...current, body: entry.body }))
-                        outbox.discard(entry.clientMessageId)
-                      }}
-                    >
-                      본문 다시 작성
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" onClick={() => outbox.discard(entry.clientMessageId)}>
-                    대기열에서 지우기
+        {pending
+          .filter((entry) => entry.error)
+          .map((entry) => (
+            <Notice key={entry.clientMessageId} tone="danger">
+              <div className="msw-pending">
+                {entry.body}
+                <p>전송 실패 · {entry.error}</p>
+                {entry.retryable && (
+                  <Button size="sm" variant="secondary" onClick={() => outbox.send(entry)}>
+                    다시 보내기
                   </Button>
-                </>
-              )}
-            </div>
-          </Notice>
-        ))}
+                )}
+                {!entry.retryable && !draft.body && !scanning && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      outbox.save(room.id, draft, (current) => ({ ...current, body: entry.body }))
+                      outbox.discard(entry.clientMessageId)
+                    }}
+                  >
+                    본문 다시 작성
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => outbox.discard(entry.clientMessageId)}>
+                  삭제
+                </Button>
+              </div>
+            </Notice>
+          ))}
         {readError && (
           <Notice tone="warning">
             <span>
@@ -560,20 +615,44 @@ function Conversation({
             </span>
           </Notice>
         )}
-        <Files
-          client={directory.client}
-          ids={fileIds}
-          onBusy={(active) => outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))}
-          upload={
-            fileIds.length < 5 && !scanning
-              ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
-              : undefined
-          }
-          onUploaded={(file) => setFiles((old) => [...old, file.id])}
-          onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
-        />
-        {scanning && <small role="status">첨부파일을 확인하고 있어요.</small>}
+        {!!fileIds.length && (
+          <Files
+            client={client}
+            ids={fileIds}
+            onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
+          />
+        )}
         <Composer
+          requireModifier={options.modifier}
+          tools={
+            <>
+              <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
+                {!canAttach && (
+                  <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
+                    <Paperclip size={19} />
+                  </IconButton>
+                )}
+                <Files
+                  client={client}
+                  ids={[]}
+                  onBusy={(active) =>
+                    outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))
+                  }
+                  upload={
+                    canAttach
+                      ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
+                      : undefined
+                  }
+                  onUploaded={(file) => setFiles((old) => [...old, file.id])}
+                />
+              </div>
+              {scanning ? (
+                <small role="status">파일 확인 중…</small>
+              ) : pending.some((entry) => !entry.error) ? (
+                <small role="status">전송 중…</small>
+              ) : null}
+            </>
+          }
           canSendEmpty={!!fileIds.length}
           disabled={!messages.rows || scanning}
           draftText={draft.body}
@@ -596,7 +675,7 @@ function Conversation({
           <div className="msw-form">
             {room.memberIds.map((id) => (
               <div key={id} className="msw-row">
-                <Avatar name={memberLabel(directory, id)} />
+                <Avatar name={memberLabel(directory, id)} tone={avatarTone(id)} />
                 {memberLabel(directory, id)}
                 {id === me && <Badge>나</Badge>}
               </div>
@@ -607,7 +686,7 @@ function Conversation({
       {removing && (
         <Modal
           title="메시지를 삭제할까요?"
-          description="모든 참여자의 대화에서 메시지가 사라져요. 연결된 업무에 직접 작성한 내용은 남아요."
+          description="모든 참여자의 대화에서 삭제됩니다. 이 메시지로 만든 업무는 그대로 남습니다."
           open
           onOpenChange={() => {
             if (!deletion.busy) remove(undefined)

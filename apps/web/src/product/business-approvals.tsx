@@ -108,7 +108,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
             {!list ? (
               <Loading {...documents} />
             ) : list.length === 0 ? (
-              <EmptyState title={query ? '검색 결과가 없어요' : '이 결재함에 문서가 없어요'}>
+              <EmptyState title={query ? '검색 결과가 없습니다' : '문서가 없습니다'}>
                 {query && (
                   <Button size="sm" variant="secondary" onClick={() => search('')}>
                     검색 지우기
@@ -164,9 +164,9 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                 notify(
                   own
                     ? item.state === 'withdrawn'
-                      ? '상신한 문서를 회수했어요.'
-                      : '문서를 상신했어요.'
-                    : '결재 판단을 저장했어요.',
+                      ? '문서를 회수했습니다.'
+                      : '문서를 상신했습니다.'
+                    : '결재를 처리했습니다.',
                 )
               }
               update()
@@ -204,7 +204,7 @@ function Delegations({
           const fromTime = instant(read(values, 'from'), session.timeZone)
           const toTime = instant(read(values, 'to'), session.timeZone)
           if (!fromTime || !toTime || fromTime >= toTime || Date.parse(toTime) <= Date.now()) {
-            action.setError('유효한 위임 기간을 입력하세요. 종료 시각은 현재와 시작 시각보다 늦어야 해요.')
+            action.setError('종료 시각은 시작 시각보다 늦고 현재 시각 이후여야 합니다.')
             return
           }
           const body: Schema['DelegationInput'] = {
@@ -214,10 +214,10 @@ function Delegations({
             toTime,
           }
           await send('/me/delegations', body)
-          notify('위임을 등록했어요.')
+          notify('결재를 위임했습니다.')
         } else {
           await send(`/me/delegations/${current.id}/revoke`, undefined, current.etag)
-          notify('위임을 철회했어요.')
+          notify('위임을 철회했습니다.')
         }
         show(undefined)
         reload()
@@ -237,14 +237,11 @@ function Delegations({
           </Button>
         )}
       </div>
-      {!allowed && <Notice tone="warning">현재 결재 정책에서 새 위임을 허용하지 않아요.</Notice>}
-      <p>
-        시작 시각부터 종료 직전까지 대결자가 대신 판단할 수 있어요. 위임 중에도 원 결재자가 직접 처리할 수
-        있어요.
-      </p>
+      {!allowed && <Notice tone="warning">회사 정책에 따라 결재를 위임할 수 없습니다.</Notice>}
+      <p>위임 기간에는 지정한 사람이 대신 결재할 수 있습니다. 본인도 직접 결재할 수 있습니다.</p>
       {notice && <Notice tone="success">{notice}</Notice>}
       {!delegations.length ? (
-        <EmptyState title="주고받은 위임이 없어요" />
+        <EmptyState title="위임 내역이 없습니다" />
       ) : (
         <div className="biz-list">
           {delegations.map((d) => {

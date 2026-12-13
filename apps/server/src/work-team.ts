@@ -202,10 +202,11 @@ export async function createTask(ctx: Context) {
   await teamAccess(ctx, teamId, true)
   await validateFilters(ctx, teamId, input)
   await verifySource(ctx, teamId, input)
-  const rank = await nextRank(ctx, teamId, 'todo')
+  const status = input.status ?? 'todo'
+  const rank = await nextRank(ctx, teamId, status)
   const { rows } = await ctx.db.query<{ id: string }>(
-    `INSERT INTO tasks (tenant_id,team_id,created_by,title,description,project_id,assignee_id,start_on,due_on,rank)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+    `INSERT INTO tasks (tenant_id,team_id,created_by,title,description,project_id,assignee_id,start_on,due_on,rank,status)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
     [
       ctx.tenant,
       teamId,
@@ -217,6 +218,7 @@ export async function createTask(ctx: Context) {
       input.startOn,
       input.dueOn,
       rank,
+      status,
     ],
   )
   const id = rows[0].id

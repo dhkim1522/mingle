@@ -32,26 +32,36 @@ export function useAction() {
   return { run, busy, error, setError }
 }
 
-export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>) {
-  const [data, update] = useState<T>()
-  const [error, fail] = useState('')
+export function useLoad<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  { keepOnReload = false, revision = '' } = {},
+) {
+  const [result, setResult] = useState<{ load: typeof load; serial: number; data?: T; error?: string }>()
   const [serial, setSerial] = useState(0)
   const reload = useCallback(() => setSerial((x) => x + 1), [])
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    fail('')
-    update(undefined)
+    setResult((previous) =>
+      keepOnReload && previous?.load === load && !previous.error ? previous : undefined,
+    )
     void load(signal)
-      .then((result) => {
-        if (!signal.aborted) update(result)
+      .then((data) => {
+        if (!signal.aborted) setResult({ load, serial, data })
       })
       .catch((e) => {
-        if (!signal.aborted) fail(errorMessage(e))
+        if (!signal.aborted) setResult({ load, serial, error: errorMessage(e) })
       })
     return () => controller.abort()
-  }, [load, serial])
-  return { data, error, reload }
+  }, [load, serial, keepOnReload, revision])
+  // Never retain the previous view for a new company, permission scope or query.
+  const current = result?.load === load ? result : undefined
+  return {
+    data: current?.data,
+    error: current?.error ?? '',
+    reloading: !!current && current.serial !== serial,
+    reload,
+  }
 }
 
 export function Loading({ error, reload }: { error?: string; reload?: () => void }) {
@@ -136,7 +146,7 @@ export function SettingsFields({
         <legend>회사 테마</legend>
         <ThemePicker value={theme} onChange={onTheme} />
         <div data-theme={theme} className="mx-preview">
-          {themes[theme].name} · 업무 공간에 표시할 색상
+          {themes[theme].name} · 회사 기본 강조색
         </div>
       </fieldset>
       <label htmlFor="mx-zone">

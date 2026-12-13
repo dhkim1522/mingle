@@ -120,24 +120,21 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
         if (signal.aborted) return
         if (error instanceof ApiError && [403, 404].includes(error.status)) {
           hide((current) => [...current, item.id])
-          action.setError('삭제되었거나 접근할 수 없는 항목이에요. 알림을 목록에서 지웠어요.')
+          action.setError('삭제되었거나 열람 권한이 없는 알림을 목록에서 제외했습니다.')
         } else throw error
       } finally {
         if (!signal.aborted) data.reload()
       }
     })
   }
-  if (!data.rows) return <Loading {...data} />
-  const list = data.rows.filter((item) => !removed.includes(item.id))
+  const list = (data.rows ?? []).filter((item) => !removed.includes(item.id))
   const showDetail = detail && list.some((item) => item.id === detail.id)
   const filtered = list.filter((item) => (tab === '전체' || !item.read) && (!filter || item.kind === filter))
   const count = list.filter((item) => !item.read).length
   return (
     <section className="mx-body msw-inbox">
       <div className="mx-row">
-        <h1>
-          알림 <Badge tone={count ? 'accent' : 'neutral'}>{count}건 안 읽음</Badge>
-        </h1>
+        <h1>알림 {data.rows && <Badge tone={count ? 'accent' : 'neutral'}>안 읽음 {count}</Badge>}</h1>
         <Button variant="secondary" onClick={data.reload}>
           <RefreshCw size={16} /> 새로고침
         </Button>
@@ -153,10 +150,11 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
           ))}
         </Select>
       </div>
-      <p className="mx-muted">알림만 읽음으로 표시하면 대화방의 읽은 위치는 바뀌지 않아요.</p>
       {alertFor(action.error)}
-      {!filtered.length ? (
-        <EmptyState title={list.length ? '조건에 맞는 알림이 없어요' : '새 알림이 없어요'}>
+      {!data.rows ? (
+        <Loading {...data} />
+      ) : !filtered.length ? (
+        <EmptyState title={list.length ? '조건에 맞는 알림이 없습니다' : '알림이 없습니다'}>
           {(filter || tab !== '전체') && (
             <Button
               variant="secondary"
@@ -171,7 +169,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
           )}
         </EmptyState>
       ) : (
-        <div className="mx-list">
+        <div className="mx-list" aria-busy={action.busy}>
           {filtered.map((item) => {
             const { icon: Icon, label } = kinds[item.kind]
             const team = directory.myTeams.find((t) => t.id === item.teamId)
@@ -184,7 +182,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                 <button
                   type="button"
                   className="mx-grow msw-notification"
-                  disabled={action.busy}
+                  aria-disabled={action.busy}
                   onClick={() => read(item, true)}
                 >
                   <Icon size={18} />
@@ -196,13 +194,21 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                     </small>
                   </span>
                 </button>
-                {item.read ? (
-                  <Badge tone="neutral">읽음</Badge>
-                ) : (
-                  <Button size="sm" variant="secondary" disabled={action.busy} onClick={() => read(item)}>
-                    읽음으로 표시
-                  </Button>
-                )}
+                <div className="msw-read">
+                  {item.read ? (
+                    <Badge tone="neutral">읽음</Badge>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-disabled={action.busy}
+                      title={item.kind === 'message' ? '대화방의 읽음 상태는 바뀌지 않습니다' : undefined}
+                      onClick={() => read(item)}
+                    >
+                      읽음으로 표시
+                    </Button>
+                  )}
+                </div>
               </div>
             )
           })}
@@ -242,7 +248,7 @@ function PolicySummary({ current }: { current: Schema['Policies'] }) {
   const locations = { office: '사무실', remote: '재택', field: '외근' }
   return (
     <>
-      <Notice>지금 내게 적용되는 기준이에요. 예약한 정책은 적용일부터 표시돼요.</Notice>
+      <Notice>예약된 정책은 시행일부터 표시됩니다.</Notice>
       <strong>근무</strong>
       <p>
         {work

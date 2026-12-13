@@ -126,3 +126,12 @@ export function monthGrid(first: string) {
   const days = Math.ceil((Date.parse(next) - Date.parse(from)) / (7 * 86400000)) * 7
   return { from, to: dayAt(from, days), dates: Array.from({ length: days }, (_, i) => dayAt(from, i)) }
 }
+
+const profileTones = ['mint', 'blue', 'peach', 'rose', 'lilac'] as const
+
+// Use the same swatch for a member across chats, tasks, the address book and profile.
+export function avatarTone(memberId: string) {
+  let index = 0
+  for (const char of memberId) index = (index * 31 + char.charCodeAt(0)) % profileTones.length
+  return profileTones[index]
+}

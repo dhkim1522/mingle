@@ -205,10 +205,25 @@
   white-space: nowrap;
   border-radius: 11px;
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 600;
 }
 .biz-tabs .mg-badge {
   margin-left: 6px;
+}
+.biz-history-filter {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.biz-history-filter select {
+  width: auto;
+  max-width: 100%;
+}
+.biz-total,
+.biz-list small {
+  font-variant-numeric: tabular-nums;
 }
 .biz-list {
   display: grid;
@@ -224,11 +239,13 @@
   min-width: 0;
   border-top: 1px solid var(--line);
 }
-.biz-tabs button[aria-pressed="true"],
 .biz-tabs button:hover {
   color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.biz-tabs button[aria-pressed="true"] {
+  color: var(--accent-ink);
   background: var(--surface);
-  font-weight: 700;
   box-shadow: 0 2px 6px #20203610;
 }
 .biz-list > button:hover {

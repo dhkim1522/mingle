@@ -5022,6 +5022,13 @@ components:
       type: object
       additionalProperties: false
       properties:
+        status:
+          type: string
+          enum:
+          - todo
+          - doing
+          - done
+          description: 업무를 추가할 보드 열. 생략하면 할 일에 추가한다.
         title:
           type: string
           minLength: 1

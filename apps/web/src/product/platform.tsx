@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { Badge, Button, IconButton, Input, Modal, Notice, SearchField } from '@mingle/ui'
+import { Badge, Button, IconButton, Input, Modal, Notice, SearchField, Select } from '@mingle/ui'
 import { ManagementLayout } from '@mingle/ui/patterns/people'
 import type { Schema } from '@mingle/contracts'
 import { themes, type Theme } from '@mingle/themes'
 import {
   Building2,
-  ChevronRight,
+  ArrowRight,
   LayoutDashboard,
   ListChecks,
   Plus,
   RefreshCw,
+  Settings,
   ShieldCheck,
 } from 'lucide-react'
 import { ApiError, createClient, type Client } from './api'
@@ -30,6 +31,7 @@ import { AccountName, IssuedAccounts } from './issued-accounts'
 import { AccountSecurity } from './account-security'
 import { Credentials } from './credentials'
 import { Activity, ScopedData } from './platform-data'
+import { Preferences, usePreferences } from './preferences'
 
 type Tenant = Schema['Tenant']
 type Access = { tenant: Tenant; scope: Schema['Scope'] }
@@ -43,6 +45,7 @@ const titles = {
   logout: '플랫폼 운영 종료',
 }
 const states = { active: '운영 중', suspended: '정지', provisioning: '개설 중' }
+const preferencesTab = { id: 'preferences', label: '개인 설정', icon: <Settings size={19} /> }
 const menu = [
   { id: 'list', label: '고객사 목록', icon: <LayoutDashboard size={19} /> },
   { id: 'new', label: '고객사 등록', icon: <Plus size={19} /> },
@@ -76,15 +79,17 @@ export function Platform({ message, announce }: Props) {
       />
     )
   return (
-    <Console
-      key={epoch}
-      client={client}
-      announce={announce}
-      onLogout={() => {
-        expired()
-        announce()
-      }}
-    />
+    <Preferences scope="platform">
+      <Console
+        key={epoch}
+        client={client}
+        announce={announce}
+        onLogout={() => {
+          expired()
+          announce()
+        }}
+      />
+    </Preferences>
   )
 }
 
@@ -97,6 +102,7 @@ function Console({
   announce: () => void
   onLogout: () => void
 }) {
+  const { openPreferences } = usePreferences()
   const [section, navigate] = useState('list')
   const [panel, show] = useState<Dialog>()
   const [tenant, choose] = useState<Tenant>()
@@ -117,6 +123,7 @@ function Console({
     reload,
   } = useLoad(
     useCallback((signal: AbortSignal) => client.list<Tenant>('/platform/tenants', { signal }), [client]),
+    { keepOnReload: true },
   )
   const open = (dialog: Dialog, target?: Tenant) => {
     setSlug('')
@@ -148,12 +155,14 @@ function Console({
     const id = window.setTimeout(expired, Math.max(0, time))
     return () => clearTimeout(id)
   }, [access, expired])
+  const toggleState = (value: Tenant['state']) => filter(state === value ? undefined : value)
   const count = (s: Tenant['state']) => tenants?.filter((t) => t.state === s).length ?? 0
   const matches = tenants?.filter(
     (t) => (!state || state === t.state) && t.name.toLowerCase().includes(query.trim().toLowerCase()),
   )
   const nextState = access?.tenant.state === 'suspended' ? 'active' : 'suspended'
   function go(id: string) {
+    if (id === preferencesTab.id) return openPreferences()
     if (id === 'new') {
       open('new')
       return
@@ -280,7 +289,7 @@ function Console({
     <ManagementLayout
       bodyElement="main"
       variant="platform"
-      items={nav}
+      items={access ? nav : [...nav, preferencesTab]}
       activeId={section}
       onSelect={go}
       onExit={() => open('logout')}
@@ -306,7 +315,11 @@ function Console({
       {security && (
         <AccountSecurity client={client} onClose={() => showSecurity(false)} onChanged={onLogout} />
       )}
-      <div className="mx-body">
+      <section
+        className="mx-body"
+        key={section}
+        aria-label={access ? '고객사 자료' : section === 'list' ? '고객사 목록' : '운영 기록'}
+      >
         {feedback && <Notice tone="success">{feedback}</Notice>}
         {!panel && alertFor(error)}
         {access ? (
@@ -333,9 +346,7 @@ function Console({
                 )}
               </div>
             </div>
-            <Notice tone="warning">
-              선택한 회사의 자료만 표시합니다. 접근과 변경은 운영자 본인 이름으로 기록됩니다.
-            </Notice>
+            <Notice tone="warning">조회와 변경 내역은 운영자 이름으로 기록됩니다.</Notice>
             {access.tenant.state === 'active' ? (
               <ScopedData
                 client={client}
@@ -354,56 +365,55 @@ function Console({
           </>
         ) : section === 'list' ? (
           <>
-            <div className="mx-row">
-              <div>
-                <h2>고객사 관리 현황</h2>
-                <p className="mx-muted">한 번에 한 고객사를 선택해 지원합니다.</p>
-              </div>
+            <h2>고객사 관리 현황</h2>
+            <Metrics
+              items={[
+                ['운영 중인 고객사', count('active') + '곳', () => toggleState('active')],
+                ['개설 중인 고객사', count('provisioning') + '곳', () => toggleState('provisioning')],
+                ['정지된 고객사', count('suspended') + '곳', () => toggleState('suspended')],
+              ]}
+            />
+            <div className="mx-tenants-heading">
+              <h3>고객사 목록 · {matches?.length}곳</h3>
+              <Select
+                aria-label="고객사 상태"
+                value={state ?? ''}
+                onChange={(event) => filter((event.target.value || undefined) as Tenant['state'] | undefined)}
+              >
+                <option value="">모든 상태</option>
+                <option value="active">운영 중</option>
+                <option value="provisioning">개설 중</option>
+                <option value="suspended">정지</option>
+              </Select>
+              <SearchField
+                label="고객사 검색"
+                placeholder="고객사 이름 검색"
+                value={query}
+                onChange={(event) => search(event.target.value)}
+              />
               <Button onClick={() => open('new')}>
                 <Plus size={16} />
                 고객사 등록
               </Button>
             </div>
-            <Metrics
-              items={[
-                ['운영 중인 고객사', count('active') + '곳', () => filter('active')],
-                ['개설 중인 고객사', count('provisioning') + '곳', () => filter('provisioning')],
-                ['정지된 고객사', count('suspended') + '곳', () => filter('suspended')],
-              ]}
-            />
-            <div className="mx-row">
-              <h3>
-                {state ? states[state] : '고객사 목록'} · {matches?.length}곳
-              </h3>
-              <div className="mx-inline">
-                {state && (
-                  <Button size="sm" variant="ghost" onClick={() => filter(undefined)}>
-                    전체 보기
-                  </Button>
-                )}
-                <SearchField
-                  label="고객사 검색"
-                  placeholder="고객사 이름 검색"
-                  value={query}
-                  onChange={(event) => search(event.target.value)}
-                />
-              </div>
-            </div>
             {matches?.length ? (
-              <div className="mx-list">
+              <div className="mx-links-list">
                 {matches.map((t) => (
                   <button type="button" key={t.id} onClick={() => open('scope', t)}>
                     <span className="mx-glyph">
                       <Building2 size={20} />
                     </span>
-                    <div className="mx-grow">
+                    <span className="mx-grow">
                       <strong>{t.name}</strong>
                       <small>
                         {t.domain} · {themes[t.theme].name} · {t.timeZone}
                       </small>
-                    </div>
+                    </span>
                     <Badge tone={t.state === 'active' ? 'success' : 'neutral'}>{states[t.state]}</Badge>
-                    <ChevronRight size={17} />
+                    <span className="mx-access-link">
+                      <span>고객사 선택</span>
+                      <ArrowRight size={17} aria-hidden />
+                    </span>
                   </button>
                 ))}
               </div>
@@ -413,9 +423,13 @@ function Console({
               </p>
             )}
             <Notice tone="warning">
-              고객사 관리자의 별도 승인 없이 접근할 수 있어요. 회사 선택 시 비밀번호를 다시 확인하고 접근
-              사유와 활동을 기록합니다.
+              고객사 승인 없이 자료를 열람할 수 있습니다. 접근 사유와 조회·변경 내역을 운영 기록에 남깁니다.
             </Notice>
+            <div>
+              <Button variant="secondary" onClick={() => go('audit')}>
+                운영 기록 보기
+              </Button>
+            </div>
           </>
         ) : (
           <Activity
@@ -425,7 +439,7 @@ function Console({
             scope={section === 'recent' ? previous : undefined}
           />
         )}
-      </div>
+      </section>
       <Modal
         open={!!panel}
         title={panel ? titles[panel] : ''}
@@ -435,13 +449,13 @@ function Console({
       >
         {panel && (
           <form key={panel} onSubmit={submit} className="mx-form">
-            {panel === 'logout' && <p>진행 중인 회사 접근과 운영자 로그인을 종료할까요?</p>}
+            {panel === 'logout' && <p>고객사 접근을 종료하고 로그아웃할까요?</p>}
             {panel === 'scope' && tenant && (
               <>
                 <strong>
                   {tenant.name} · {states[tenant.state]}
                 </strong>
-                <p>개인 대화를 포함한 회사 자료에 접근합니다. 다른 회사의 이전 선택은 종료됩니다.</p>
+                <p>개인 대화를 포함한 회사 자료를 열람합니다. 접근 사유와 운영자 비밀번호를 입력하세요.</p>
               </>
             )}
             {panel === 'new' && (
@@ -468,7 +482,7 @@ function Console({
                   />
                 </label>
                 <p id="mx-code-info" className="mx-muted">
-                  영문으로 시작하는 3~32자, 영문 소문자·숫자·가운데 하이픈만 쓸 수 있어요.
+                  영문 소문자와 숫자, 하이픈으로 3~32자. 첫 글자는 영문, 마지막 글자는 영문 또는 숫자입니다.
                 </p>
                 <label htmlFor="mx-name">
                   최고관리자 이름
@@ -486,10 +500,7 @@ function Console({
                   username={username}
                   update={setUsername}
                 />
-                <Notice>
-                  회사 개설과 함께 최고관리자 계정이 발급돼요. 임시 비밀번호는 발급 직후 한 번만 확인할 수
-                  있어요.
-                </Notice>
+                <Notice>최고관리자 임시 비밀번호는 회사 등록 직후 한 번만 표시됩니다.</Notice>
                 <SettingsFields theme={theme} onTheme={pick} zone="Asia/Seoul" />
               </>
             )}

@@ -1812,6 +1812,11 @@ export interface components {
          *     }
          */
         TaskCreate: {
+            /**
+             * @description 업무를 추가할 보드 열. 생략하면 할 일에 추가한다.
+             * @enum {string}
+             */
+            status?: "todo" | "doing" | "done";
             title: string;
             description?: string;
             projectId?: components["schemas"]["Id"] | null;

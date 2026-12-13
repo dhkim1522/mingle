@@ -1,0 +1,208 @@
+@media (min-width: 901px) {
+  .msw-rail .msw-bell {
+    margin-top: auto;
+  }
+  .msw-rail .msw-self {
+    margin-top: 0;
+  }
+}
+@media (min-width: 901px) and (min-height: 806px) {
+  .msw-rail > button {
+    min-height: clamp(57px, calc((100dvh - 184px) / 10), 70px);
+  }
+}
+@media (max-width: 800px) {
+  .msw .msw-rail > button:not(.msw-account) {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+.msw-rooms > :not(.msw-room-list) {
+  flex-shrink: 0;
+}
+.msw-rooms .mg-tabs {
+  align-self: flex-start;
+}
+.msw-rooms .mg-tabs button {
+  padding: 6px 14px;
+}
+.msw-rooms .msw-new-room {
+  min-height: 44px;
+  background: var(--surface);
+  border-radius: 12px;
+}
+.msw-room-list {
+  flex: 1;
+  min-height: 92px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.msw-room-list > p {
+  padding: 16px 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.msw-room-list section + section {
+  margin-top: 12px;
+}
+.msw-room-list button:focus-visible {
+  outline-offset: -3px;
+}
+.msw-room-list .mg-badge {
+  padding-inline: 6px;
+}
+.msw-room-name,
+.msw-conversation .msw-top h1 {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.msw-conversation .msw-top,
+.msw-conversation .msw-top .msw-row {
+  flex-wrap: nowrap;
+}
+.msw-conversation .msw-top .msw-row {
+  flex: 1;
+}
+.msw-conversation .msw-top .msw-row > svg {
+  color: var(--muted);
+}
+.msw-conversation .msw-top .mg-btn {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+@media (min-width: 1121px) {
+  .msw-conversation .msw-top {
+    padding-inline: 34px;
+  }
+  .msw-conversation footer {
+    padding-inline: 34px;
+  }
+}
+
+.msw-thread {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.msw-thread .msw-latest {
+  position: absolute;
+  inset: auto 0 12px;
+  margin-inline: auto;
+  width: max-content;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+.msw-thread .msw-history {
+  overscroll-behavior: contain;
+}
+.msw-thread .msw-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: auto;
+  background: transparent;
+  margin-block: 8px 26px;
+  padding: 0;
+}
+.msw-thread .msw-day::before,
+.msw-thread .msw-day::after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+.msw-thread .mg-bubble[data-mine] .mg-bubble-line {
+  justify-content: flex-end;
+}
+.msw-thread .mg-bubble-body {
+  min-width: 0;
+}
+.msw-thread .msw-tools .mg-btn {
+  color: var(--muted);
+  padding-inline: 8px;
+}
+.msw-thread .mg-bubble:is(:hover, :focus-within) .msw-tools .mg-btn {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+@media (pointer: coarse) {
+  .msw-thread .msw-tools :is(.mg-btn, .mg-icon) {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}
+.msw-thread [data-mine="true"] > .mf-files {
+  justify-content: flex-end;
+}
+.msw-thread [data-mine="false"] > .mf-files {
+  padding-left: 56px;
+}
+.msw-thread .mf-files > span {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px;
+}
+.msw-thread .mf-files button > svg {
+  color: var(--accent-ink);
+}
+.msw-thread .mf-files b {
+  min-width: 0;
+}
+.msw-conversation footer > * {
+  flex-shrink: 0;
+}
+.msw-conversation .mg-composer-bar {
+  flex-wrap: wrap;
+}
+.msw-conversation .msw-attach,
+.msw-attach .mf-files {
+  display: contents;
+}
+.msw-attach .mf-pick {
+  flex: none;
+  justify-content: center;
+  font-size: 0;
+  color: var(--muted);
+  width: 36px;
+  height: 36px;
+  gap: 0;
+}
+.msw-attach .mf-pick > svg {
+  width: 19px;
+  height: 19px;
+}
+.msw-attach .mf-pick > small {
+  display: none;
+}
+.msw-attach [role="alert"] {
+  order: 2;
+  flex: 0 0 100%;
+  padding-inline: 6px;
+}
+.msw-conversation .mg-composer-bar > [role="status"] {
+  order: 1;
+  color: var(--muted);
+  margin-left: 6px;
+}
+.msw-conversation .mg-composer-send {
+  order: 1;
+}
+.msw-inbox .msw-read {
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  min-width: 106px;
+  min-height: 32px;
+}
+.msw-inbox [aria-busy="true"] button {
+  cursor: progress;
+}

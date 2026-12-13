@@ -22,10 +22,11 @@ import {
   ClipboardCheck,
   Clock3,
   Columns3,
-  ContactRound,
+  UsersRound,
   LogOut,
-  MessageCircle,
+  MessagesSquare,
   Settings,
+  Building2,
   UserRound,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -33,6 +34,7 @@ import { type Client, live } from './api'
 import { alertFor, Loading, read, submitted, useAction } from './controls'
 import { Chat, useOutbox } from './workspace-chat'
 import {
+  avatarTone,
   type Directory,
   groupsOf,
   type Member,
@@ -44,6 +46,9 @@ import {
 import { TaskEditor, useCommand } from './workspace-editors'
 import { TeamWork, type WorkDestination } from './workspace-tasks'
 import './workspace.css'
+import './workspace-chat.css'
+import './board.css'
+import { usePreferences } from './preferences'
 
 type WorkspaceProps = {
   client: Client
@@ -61,14 +66,15 @@ export function Workspace(props: WorkspaceProps) {
 }
 
 const views = [
-  { id: 'chat', text: '대화', icon: MessageCircle },
+  { id: 'chat', text: '대화', icon: MessagesSquare },
   { id: 'tasks', text: '업무', icon: Columns3 },
+  { id: 'directory', text: '주소록', icon: UsersRound },
   { id: 'approvals', text: '결재', icon: ClipboardCheck },
   { id: 'attendance', text: '근태·휴가', icon: Clock3 },
-  { id: 'directory', text: '주소록', icon: ContactRound },
 ] as const
 
 function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: WorkspaceProps) {
+  const { openPreferences } = usePreferences()
   const active = views.filter((view) => session.menus.includes(view.id))
   const [area, setArea] = useState<(typeof views)[number]['id'] | 'inbox'>(active[0]?.id)
   const [more, showMore] = useState(false)
@@ -140,16 +146,17 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
     setArea('tasks')
   }
   function enter(id: string, seq?: number) {
+    if (area === 'chat' && id === roomId && target === seq) return
     setArea('chat')
     setRoomId(id)
     setTarget(seq)
     setCreated(undefined)
-    refresh('room.changed')
+    if (id) refresh('room.changed')
   }
   return (
     <div className="msw">
       <nav className="msw-rail" aria-label="업무 공간">
-        <img src={mark} width={46} height={46} alt="밍글" />
+        <img src={mark} width={42} height={42} alt="밍글" />
         {active.map(({ id, text, icon: Icon }) => (
           <button
             type="button"
@@ -178,8 +185,14 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
           <Ellipsis size={22} />
           더보기
         </button>
+        {(session.menus.includes('admin') || session.menus.includes('hr')) && (
+          <button className="msw-account" type="button" onClick={onAdmin}>
+            <Building2 size={23} />
+            {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
+          </button>
+        )}
         <button
-          className="msw-account"
+          className="msw-account msw-bell"
           type="button"
           aria-current={area === 'inbox' ? 'page' : undefined}
           onClick={() => setArea('inbox')}
@@ -187,20 +200,17 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
           <Bell size={22} />
           알림
         </button>
-        {(session.menus.includes('admin') || session.menus.includes('hr')) && (
-          <button className="msw-account" type="button" onClick={onAdmin}>
-            <Settings size={23} />
-            {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
-          </button>
-        )}
+        <button type="button" className="msw-account" aria-haspopup="dialog" onClick={openPreferences}>
+          <Settings size={22} />
+          개인 설정
+        </button>
         <button
           type="button"
           className="msw-self msw-account"
-          aria-label="내 계정"
-          title={session.membership.tenantName}
+          title={[self?.displayName, session.membership.tenantName].filter(Boolean).join(' · ')}
           onClick={onAccount}
         >
-          {self ? <Avatar name={self.displayName} size={34} /> : <UserRound size={20} />}내 계정
+          <UserRound size={22} aria-hidden />내 계정
         </button>
 
         <button className="msw-account" type="button" onClick={onLogout}>
@@ -212,7 +222,7 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
         <Modal open onOpenChange={showMore} title="더보기">
           <div className="msw-form">
             <div className="mx-inline">
-              {self && <Avatar name={self.displayName} size={40} />}
+              {self && <Avatar name={self.displayName} tone={avatarTone(me)} size={40} />}
               <strong>{self?.displayName}</strong>
               {session.membership.tenantName}
             </div>
@@ -234,11 +244,21 @@ function MemberWorkspace({ client, session, onAdmin, onLogout, onAccount }: Work
                   onAdmin()
                 }}
               >
-                <Settings size={18} />
+                <Building2 size={18} />
                 {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
               </Button>
             )}
 
+            <Button
+              variant="secondary"
+              onClick={() => {
+                showMore(false)
+                openPreferences()
+              }}
+            >
+              <Settings size={18} />
+              개인 설정
+            </Button>
             <Button
               variant="secondary"
               onClick={() => {
@@ -414,7 +434,7 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
           <div className="msw-directory">
             {visible.map((member) => (
               <button key={member.id} type="button" onClick={() => choose(member.id)}>
-                <Avatar name={member.displayName} size={44} />
+                <Avatar name={member.displayName} tone={avatarTone(member.id)} size={44} />
                 <span>
                   <b>{member.displayName}</b>
                   {member.id === me && <Badge>나</Badge>} {member.title}
@@ -424,17 +444,14 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
             ))}
           </div>
           {!visible.length && (
-            <EmptyState
-              title="구성원이 없어요"
-              description="조직도에서 다른 팀을 선택하거나 검색어를 바꿔 보세요."
-            />
+            <EmptyState title={query ? '검색 결과가 없습니다' : '이 팀에 등록된 구성원이 없습니다'} />
           )}
         </div>
       </main>
       {person && (
         <Drawer title="구성원 정보" open onOpenChange={() => choose('')}>
           <div className="msw-form">
-            <Avatar name={person.displayName} size={68} />
+            <Avatar name={person.displayName} tone={avatarTone(person.id)} size={68} />
             <h2>
               {person.displayName} {person.title}
             </h2>
@@ -558,12 +575,12 @@ function NewRoom({
               }
             />
           ))}
-          {!results.length && <p>선택할 수 있는 구성원이 없어요.</p>}
+          {!results.length && (
+            <p>{query ? '검색 결과가 없습니다.' : '대화할 수 있는 다른 구성원이 없습니다.'}</p>
+          )}
         </div>
         <small>
-          {group
-            ? '동료를 2명 이상 선택하세요. 선택한 구성원만 대화에 참여해요.'
-            : '기존 대화가 있으면 이어서 대화해요.'}
+          {group ? '대화에 초대할 사람을 2명 이상 선택하세요.' : '기존 대화방이 있으면 그 방이 열립니다.'}
         </small>
         {alertFor(action.error)}
         <Button type="submit" loading={action.busy} disabled={selected.length < (group ? 2 : 1)}>

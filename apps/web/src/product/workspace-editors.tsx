@@ -26,6 +26,7 @@ type TaskProps = EditorProps & {
   projectId?: string
   assigneeId?: string
   task?: Task
+  initialStatus?: TaskStatus
   sourceId?: string
   openSource: (id: string, seq: number) => void
   saved: (task: Task) => void
@@ -60,6 +61,7 @@ export function TaskEditor({
   projectId,
   assigneeId,
   task,
+  initialStatus,
   sourceId,
   openSource,
   close,
@@ -112,7 +114,7 @@ export function TaskEditor({
         ? changed({ ...attributes, status: read(form, 'status') }, task)
         : sourceId
           ? { ...attributes, sourceMessageId: sourceId, confirmedTeamId: teamId }
-          : attributes
+          : { ...attributes, status: read(form, 'status') }
       if (!Object.keys(body).length) {
         close()
         return
@@ -176,7 +178,7 @@ export function TaskEditor({
               required
               name="title"
               defaultValue={task?.title}
-              placeholder="할 일을 입력하세요"
+              placeholder="예) 신청 완료 메일 제목 수정"
             />
           </label>
           <label htmlFor="msw-description">
@@ -186,13 +188,13 @@ export function TaskEditor({
               id="msw-description"
               rows={3}
               defaultValue={task?.description}
-              placeholder="업무에 필요한 내용을 입력하세요"
+              placeholder="참고 링크나 완료 기준 (선택)"
             />
           </label>
-          {task && (
+          {!sourceId && (
             <label htmlFor="msw-status">
               상태
-              <Select id="msw-status" name="status" defaultValue={task.status}>
+              <Select id="msw-status" name="status" defaultValue={task?.status ?? initialStatus ?? 'todo'}>
                 {states.map((key) => (
                   <option key={key} value={key}>
                     {taskLabels[key]}
@@ -285,7 +287,7 @@ export function TaskEditor({
               <p>
                 시작일 {latest.startOn || '미정'} · 마감일 {latest.dueOn || '미정'}
               </p>
-              {editable && <p>지금 입력한 내용 중 직접 변경한 항목만 위 값에 반영해요.</p>}
+              {editable && <p>다시 저장하면 내가 수정한 항목만 바뀝니다.</p>}
             </div>
           </Notice>
         )}
@@ -338,7 +340,7 @@ export function EventEditor({
         return
       }
       if (!startsAt || !endsAt || Date.parse(startsAt) >= Date.parse(endsAt)) {
-        action.setError('현지 시각을 확인하고 종료를 시작보다 늦게 설정하세요.')
+        action.setError('종료 시각은 시작 시각보다 늦어야 합니다.')
         return
       }
       const path = event ? `/events/${event.id}` : `/teams/${teamId}/events`
@@ -401,7 +403,7 @@ export function EventEditor({
               <p>
                 {stamp(latest.startsAt, zone)} ~ {stamp(latest.endsAt, zone)}
               </p>
-              <p>직접 변경한 항목만 이 일정에 반영해요.</p>
+              <p>다시 저장하면 내가 수정한 항목만 바뀝니다.</p>
             </div>
           </Notice>
         )}

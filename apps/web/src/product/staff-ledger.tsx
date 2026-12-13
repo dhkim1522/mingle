@@ -60,7 +60,9 @@ function EditBalance({
           }
         } else {
           if (!Number.isSafeInteger(delta) || !delta || negative || (kind === 'grant' && delta < 0)) {
-            action.setError('잔액이 음수가 되지 않는 정수 분을 입력하세요.')
+            action.setError(
+              '시간은 분 단위로 입력하세요. 0분을 입력하거나 남은 휴가보다 많이 차감할 수 없습니다.',
+            )
             return
           }
           body = { ...base, kind, minutes: delta }
@@ -87,7 +89,7 @@ function EditBalance({
         {carrying && source && (
           <>
             <p>
-              출발 · {dates(source.fromDate, source.untilDate)}
+              이월 전 기간 · {dates(source.fromDate, source.untilDate)}
               <br />
               잔액 {duration(source.remainingMinutes)}
             </p>
@@ -95,14 +97,13 @@ function EditBalance({
           </>
         )}
         <p>
-          {carrying ? '도착' : '대상'} · {dates(target.fromDate, target.untilDate)}
+          {carrying ? '이월할 기간' : '적용 기간'} · {dates(target.fromDate, target.untilDate)}
           <br />
           잔액 {duration(target.remainingMinutes)}
         </p>
         {carrying ? (
           <Notice>
-            서버가 출발 기간의 잔액과 회사 이월 상한 중 작은 값을 계산합니다. 출발 기간 차감과 도착 기간
-            가산이 함께 기록돼요.
+            남은 휴가를 회사 한도 내에서 다음 기간으로 옮깁니다. 두 기간의 잔액이 동시에 변경됩니다.
           </Notice>
         ) : (
           <>

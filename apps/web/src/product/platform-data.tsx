@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { Badge, Button } from '@mingle/ui'
+import { Badge, Button, Select } from '@mingle/ui'
 import { ApiError, type Client } from './api'
 import { downloadFile } from './files'
 import { OwnerEditor } from './platform-edit'
@@ -72,16 +72,33 @@ export function Activity({
       },
       [client, scope],
     ),
+    { keepOnReload: true },
   )
+  const [result, filter] = useState('')
+  const visible = data?.filter((item) => !result || item.result === result)
   return (
     <>
-      <h2>{scope ? '직전 회사 접근 기록' : '플랫폼 운영 기록'}</h2>
-      <p className="mx-muted">최근 30일 · UTC 기준</p>
-      {!data ? (
+      <div className="mx-row">
+        <div>
+          <h2>{scope ? '직전 회사 접근 기록' : '플랫폼 운영 기록'}</h2>
+          <p className="mx-muted">최근 30일 · UTC 기준</p>
+        </div>
+        <div className="mx-inline">
+          <Select aria-label="처리 결과" value={result} onChange={(e) => filter(e.target.value)}>
+            <option value="">모든 결과</option>
+            {Object.entries(results).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+      {!visible ? (
         <Loading error={error} reload={reload} />
-      ) : data.length ? (
+      ) : visible.length ? (
         <div className="mx-list">
-          {data.map((item) => (
+          {visible.map((item) => (
             <div key={item.id}>
               <div className="mx-grow">
                 <strong>
@@ -99,7 +116,7 @@ export function Activity({
           ))}
         </div>
       ) : (
-        <p className="mx-empty">운영 기록이 없습니다.</p>
+        <p className="mx-empty">{result ? '해당하는 운영 기록이 없습니다.' : '운영 기록이 없습니다.'}</p>
       )}
     </>
   )

@@ -65,7 +65,7 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
       {message && !change && <Notice tone="warning">{message}</Notice>}
       {!change ? (
         <p className="mx-auth-copy">
-          {owner ? '플랫폼 운영자 전용 계정으로 로그인하세요.' : '회사에서 발급받은 아이디로 로그인하세요.'}
+          {owner ? '플랫폼 운영자 전용 화면입니다.' : '회사에서 발급받은 아이디로 로그인하세요.'}
         </p>
       ) : (
         <div className="mx-lead">
@@ -115,7 +115,7 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
         {change && (
           <>
             <p id="mx-rule" className="mx-muted">
-              첫 로그인에는 비밀번호 변경이 필요해요. 15~128자로 입력하세요. 공백과 한글도 사용할 수 있어요.
+              첫 로그인입니다. 새 비밀번호를 15~128자로 설정하세요. 한글과 공백도 사용할 수 있습니다.
             </p>
             <label htmlFor="mx-confirm">
               새 비밀번호 확인

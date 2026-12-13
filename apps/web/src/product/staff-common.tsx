@@ -18,11 +18,11 @@ const messages: Record<string, string> = {
   SHIFT_CHANGED: '신청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 새 신청을 요청하세요.',
   INVALID_SHIFT: '근무 형태와 장소, 시각 순서를 확인하세요. 미래 시각은 기록할 수 없어요.',
   SHIFT_CLOSED: '이미 종료된 근무입니다. 현재 근무를 다시 확인하세요.',
-  CONTRACT_PENDING: '파일을 기다리는 버전이 있어요. 대기 중인 버전의 파일을 먼저 등록하세요.',
+  CONTRACT_PENDING: '파일이 빠진 계약이 있습니다. 먼저 해당 계약에 파일을 등록하세요.',
   CONTRACT_CLOSED: '이미 파일을 등록한 버전이에요. 최신 버전을 확인하세요.',
   INVALID_DATES: '종료일은 시작일과 같거나 이후여야 해요.',
   NO_CHANGES: '변경된 내용이 없어요. 수정할 항목을 확인하세요.',
-  INSUFFICIENT_BALANCE: '현재 잔액을 초과합니다. 사용 기간과 분을 다시 확인하세요.',
+  INSUFFICIENT_BALANCE: '남은 휴가가 부족합니다. 사용 기간과 신청 시간을 확인하세요.',
   CARRY_CONFLICT: '이월 기한과 이미 처리한 이월 기록을 확인하세요.',
   INVALID_LEAVE_PERIOD: '대상 기간과 이월 가능 여부를 확인하세요.',
   CONFLICT: '이미 등록된 정보이거나 현재 상태에서 처리할 수 없어요. 최신 내용을 확인하세요.',
@@ -82,7 +82,7 @@ export function Reason({
         rows={3}
         required={!optional}
         maxLength={limit}
-        placeholder="처리 근거를 적어 주세요."
+        placeholder="사유를 입력하세요."
       />
     </label>
   )
