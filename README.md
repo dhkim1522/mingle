@@ -4,6 +4,12 @@
 
 > **검토 대기** · 기획과 설계 시안이다. 제품 구현, 배포, 실제 계정 등록은 시작하지 않았다.
 
+## 구현 전 통합 검토
+
+[한 번에 검토하기](docs/design/review.html#decisions) · [세 가지 선택과 설계 근거](docs/review.md) · [업무 정책](docs/product/policies.md) · [화면과 API](docs/design/contract-map.md) · [개발 표준안](docs/architecture/engineering.md) · [작업 분할표](docs/backlog.md)
+
+첫 출시 범위와 선택 사항을 검토하는 단계다. 제품 구현은 별도 승인 뒤 시작한다. 근태 정정 관련 화면과 API 동작 4개는 채택 여부가 정해지지 않은 제안이다.
+
 ## 호스팅용 두 페이지
 
 [서비스 랜딩](sites/landing/index.html) · [프로젝트 포트폴리오](sites/portfolio/index.html) · [호스팅 안내](sites/README.md)
@@ -20,7 +26,7 @@
 
 [제품 요구사항](docs/design/review.html#prd)　[디자인 시스템](docs/design/review.html#design)　[메신저 시안](docs/design/review.html#1)　[화면 모음](docs/design/review.html#gallery)
 
-[검토용 프로토타입](docs/design/review.html)을 내려받아 브라우저에서 열면 62개 상태 화면을 비교할 수 있다. 외부 연결이 필요 없다. 화면 시안에서 **클릭 영역**을 켜거나 키보드 좌우 방향키를 사용한다. 제품 기획, 디자인 시스템, 확대 가능한 설계도와 실행 계획을 한 파일에서 확인한다.
+[검토용 프로토타입](docs/design/review.html)을 내려받아 브라우저에서 열면 114개 상태 화면을 비교할 수 있다. 외부 연결이 필요 없다. 화면 시안에서 **클릭 영역**을 켜거나 키보드 좌우 방향키를 사용한다. 제품 기획, 디자인 시스템, 확대 가능한 설계도와 실행 계획을 한 파일에서 확인한다.
 
 [고객사 관리](docs/design/review.html#49)는 조직, 정책, 인사와 계약을 다룬다. [플랫폼 운영](docs/design/review.html#55)은 개발자 전용이다. 고객사를 한 곳 선택하고 비밀번호를 다시 확인해 전체 데이터에 접근하는 흐름을 시연한다.
 

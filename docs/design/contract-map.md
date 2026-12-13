@@ -1,0 +1,111 @@
+# 화면과 API 대조표
+
+[작업 번호](../backlog.md)를 기준으로 주된 담당 업무에 매핑한 [계약 원본](../architecture/openapi.yaml)이다. 웹 API의 공통 접두어는 `/v1`이다. 같은 요청을 여러 화면에서 다시 사용할 수 있다. 실제 통신은 구현 이후에 검증한다.
+
+총 84개 경로와 109개 동작 중 4개는 근태 정정 채택 시 사용하는 조건부 계약이다. 이관 화면 60은 후속 검토용이며 실제 실행 경로를 열지 않는다.
+
+## M1 · 웹 공통 기반
+
+| 작업 | 경로 | 동작과 관련 시안 |
+| --- | --- | --- |
+| 03 인증과 비밀번호 복구 | `/auth/csrf` | GET　[46](review.html#46) · [101](review.html#101) |
+| 03 인증과 비밀번호 복구 | `/auth/login` | POST　[46](review.html#46) · [90](review.html#90) · [106](review.html#106) |
+| 03 인증과 비밀번호 복구 | `/auth/password-resets` | POST　[63](review.html#63) · [64](review.html#64) |
+| 03 인증과 비밀번호 복구 | `/auth/password-resets/confirm` | POST　[65](review.html#65) · [66](review.html#66) · [67](review.html#67) |
+| 04 초대 수락과 회사 전환 | `/auth/register-with-invitation` | POST　[22](review.html#22) |
+| 04 초대 수락과 회사 전환 | `/auth/memberships` | GET　[68](review.html#68) · [69](review.html#69) · [71](review.html#71) |
+| 04 초대 수락과 회사 전환 | `/auth/sessions` | POST　[68](review.html#68) · [70](review.html#70) · [106](review.html#106) |
+| 04 초대 수락과 회사 전환 | `/auth/sessions/current` | DELETE　[72](review.html#72) |
+| 04 초대 수락과 회사 전환 | `/invitations/preview` | POST　[105](review.html#105) · [24](review.html#24) |
+| 04 초대 수락과 회사 전환 | `/invitations/accept` | POST　[22](review.html#22) · [105](review.html#105) |
+| 04 초대 수락과 회사 전환 | `/me` | GET　[1](review.html#1) · [23](review.html#23) · [72](review.html#72) |
+
+## M2 · 도입과 역할
+
+| 작업 | 경로 | 동작과 관련 시안 |
+| --- | --- | --- |
+| 05 플랫폼 운영과 회사 등록 | `/platform/sessions` | POST　[101](review.html#101) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/sessions/current` | DELETE　[101](review.html#101) · [55](review.html#55) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/tenants` | GET · POST　[55](review.html#55) · [56](review.html#56) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}` | PATCH　[102](review.html#102) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}/first-admin-invitation` | POST　[56](review.html#56) |
+| 06 운영 세션과 정정 감사 | `/platform/tenant-sessions` | POST　[57](review.html#57) · [58](review.html#58) |
+| 06 운영 세션과 정정 감사 | `/platform/audit` | GET　[59](review.html#59) |
+| 06 운영 세션과 정정 감사 | `/platform/tenant-sessions/current` | DELETE　[58](review.html#58) · [61](review.html#61) · [59](review.html#59) |
+| 06 운영 세션과 정정 감사 | `/platform/data/{collection}` | GET　[58](review.html#58) · [61](review.html#61) |
+| 06 운영 세션과 정정 감사 | `/platform/data/{collection}/{id}` | GET · PATCH　[61](review.html#61) · [103](review.html#103) |
+| 06 운영 세션과 정정 감사 | `/platform/attachments/{id}/content` | GET　[61](review.html#61) |
+| 07 조직과 초대, 마지막 관리자 | `/admin/invitations` | GET · POST　[21](review.html#21) · [73](review.html#73) |
+| 07 조직과 초대, 마지막 관리자 | `/admin/invitations/{id}/revoke` | POST　[73](review.html#73) |
+| 07 조직과 초대, 마지막 관리자 | `/admin/invitations/{id}/reissue` | POST　[73](review.html#73) · [24](review.html#24) |
+| 07 조직과 초대, 마지막 관리자 | `/admin/teams` | GET · POST　[20](review.html#20) · [26](review.html#26) |
+| 07 조직과 초대, 마지막 관리자 | `/admin/teams/{id}` | PATCH　[76](review.html#76) |
+| 07 조직과 초대, 마지막 관리자 | `/admin/members` | GET　[20](review.html#20) |
+| 07 조직과 초대, 마지막 관리자 | `/admin/members/{id}` | GET · PATCH　[25](review.html#25) · [74](review.html#74) · [75](review.html#75) |
+| 08 주소록과 첫 사용 | `/teams` | GET　[9](review.html#9) |
+| 08 주소록과 첫 사용 | `/members` | GET　[9](review.html#9) · [84](review.html#84) |
+| 08 주소록과 첫 사용 | `/members/{id}` | GET　[9](review.html#9) · [16](review.html#16) |
+| 09 관리 홈과 테마, 변경 이력 | `/admin/settings` | GET · PATCH　[11](review.html#11) · [12](review.html#12) · [17](review.html#17) · [18](review.html#18) · [41](review.html#41) · [19](review.html#19) · [42](review.html#42) · [43](review.html#43) |
+| 09 관리 홈과 테마, 변경 이력 | `/admin/overview` | GET　[49](review.html#49) |
+| 09 관리 홈과 테마, 변경 이력 | `/admin/change-history` | GET　[54](review.html#54) |
+| 10 정책 대상과 발행 | `/admin/policies/work` | GET · PUT　[50](review.html#50) · [79](review.html#79) · [113](review.html#113) |
+| 10 정책 대상과 발행 | `/admin/policies/leave` | GET · PUT　[51](review.html#51) · [80](review.html#80) |
+| 10 정책 대상과 발행 | `/admin/policies/approval` | GET · PUT　[52](review.html#52) · [81](review.html#81) |
+| 10 정책 대상과 발행 | `/me/policies` | GET　[33](review.html#33) · [6](review.html#6) · [35](review.html#35) |
+| 10 정책 대상과 발행 | `/admin/policies/publish` | POST　[62](review.html#62) · [82](review.html#82) |
+
+## M3 · 대화와 업무
+
+| 작업 | 경로 | 동작과 관련 시안 |
+| --- | --- | --- |
+| 11 대화방과 실시간 복구 | `/realtime/tickets` | POST　[1](review.html#1) · [40](review.html#40) |
+| 11 대화방과 실시간 복구 | `/rooms` | GET · POST　[1](review.html#1) · [16](review.html#16) · [84](review.html#84) |
+| 11 대화방과 실시간 복구 | `/rooms/{id}/messages` | GET · POST　[1](review.html#1) · [40](review.html#40) · [114](review.html#114) |
+| 11 대화방과 실시간 복구 | `/rooms/{id}/read` | PUT　[1](review.html#1) · [16](review.html#16) |
+| 11 대화방과 실시간 복구 | `/rooms/{id}/messages/{messageId}` | DELETE　[109](review.html#109) · [87](review.html#87) |
+| 12 프로젝트와 보드 | `/teams/{id}/projects` | GET · POST　[28](review.html#28) · [3](review.html#3) |
+| 12 프로젝트와 보드 | `/teams/{id}/tasks` | GET · POST　[3](review.html#3) · [29](review.html#29) · [110](review.html#110) |
+| 12 프로젝트와 보드 | `/tasks/{id}` | GET · PATCH　[14](review.html#14) · [31](review.html#31) · [44](review.html#44) |
+| 13 캘린더와 독립 일정 | `/teams/{id}/calendar` | GET　[4](review.html#4) · [15](review.html#15) · [45](review.html#45) |
+| 13 캘린더와 독립 일정 | `/teams/{id}/events` | POST　[30](review.html#30) |
+| 13 캘린더와 독립 일정 | `/events/{id}` | GET · PATCH　[88](review.html#88) |
+| 14 대화에서 업무 생성 | `/tasks/{id}/source` | GET　[111](review.html#111) · [87](review.html#87) |
+| 15 첨부 검사와 다운로드 | `/attachments` | POST　[85](review.html#85) · [78](review.html#78) · [35](review.html#35) |
+| 15 첨부 검사와 다운로드 | `/attachments/{id}` | GET　[85](review.html#85) · [86](review.html#86) |
+| 15 첨부 검사와 다운로드 | `/attachments/{id}/content` | GET　[1](review.html#1) · [53](review.html#53) · [35](review.html#35) |
+| 16 업무 알림 | `/notifications` | GET　[39](review.html#39) |
+| 16 업무 알림 | `/notifications/{id}/read` | PUT　[39](review.html#39) |
+
+## M4 · 인사와 사내 운영
+
+| 작업 | 경로 | 동작과 관련 시안 |
+| --- | --- | --- |
+| 17 인사 정보와 계약 | `/hr/records` | GET · POST　[10](review.html#10) · [77](review.html#77) |
+| 17 인사 정보와 계약 | `/hr/records/{memberId}` | GET · PATCH　[10](review.html#10) · [27](review.html#27) |
+| 17 인사 정보와 계약 | `/hr/records/{memberId}/history` | GET　[27](review.html#27) |
+| 17 인사 정보와 계약 | `/hr/records/{memberId}/contracts` | GET · POST　[53](review.html#53) · [78](review.html#78) |
+| 17 인사 정보와 계약 | `/hr/contracts/{id}/versions` | GET · POST　[53](review.html#53) · [78](review.html#78) |
+| 18 출퇴근과 재접속 | `/me/shifts` | GET · POST　[33](review.html#33) · [5](review.html#5) · [91](review.html#91) |
+| 18 출퇴근과 재접속 | `/me/shifts/{id}/end` | POST　[47](review.html#47) · [93](review.html#93) |
+| 18 출퇴근과 재접속 | `/me/shifts/current` | GET　[5](review.html#5) · [92](review.html#92) · [94](review.html#94) |
+| 18 출퇴근과 재접속 | `/me/shifts/{id}` | GET　[47](review.html#47) · [107](review.html#107) |
+| 19 근태 정정 제안 | `/me/shifts/{id}/correction-requests` | POST　[107](review.html#107) |
+| 19 근태 정정 제안 | `/me/shift-corrections` | GET　[107](review.html#107) |
+| 19 근태 정정 제안 | `/hr/shift-corrections` | GET　[108](review.html#108) |
+| 19 근태 정정 제안 | `/hr/shift-corrections/{id}/decisions` | POST　[108](review.html#108) |
+| 20 휴가 잔액과 이월 | `/me/leave-balances` | GET　[34](review.html#34) · [95](review.html#95) |
+| 20 휴가 잔액과 이월 | `/hr/records/{memberId}/leave-balances` | GET　[83](review.html#83) |
+| 20 휴가 잔액과 이월 | `/hr/records/{memberId}/leave-entries` | GET · POST　[83](review.html#83) |
+| 21 기안과 결재선 | `/approvals` | GET · POST　[96](review.html#96) · [35](review.html#35) · [100](review.html#100) |
+| 21 기안과 결재선 | `/approvals/{id}` | GET · PATCH　[36](review.html#36) · [7](review.html#7) · [112](review.html#112) |
+| 21 기안과 결재선 | `/approvals/{id}/submit` | POST　[35](review.html#35) · [100](review.html#100) |
+| 21 기안과 결재선 | `/approvals/{id}/withdraw` | POST　[48](review.html#48) |
+| 21 기안과 결재선 | `/approvals/{id}/route-preview` | POST　[100](review.html#100) |
+| 22 합의·위임·종료 | `/approvals/{id}/decisions` | POST　[7](review.html#7) · [37](review.html#37) · [97](review.html#97) · [99](review.html#99) |
+| 22 합의·위임·종료 | `/me/delegations` | GET · POST　[98](review.html#98) · [99](review.html#99) |
+| 22 합의·위임·종료 | `/me/delegations/{id}/revoke` | POST　[98](review.html#98) |
+| 23 휴가 신청과 승인 | `/me/leave-preview` | POST　[6](review.html#6) · [95](review.html#95) |
+| 23 휴가 신청과 승인 | `/me/leaves` | GET · POST　[34](review.html#34) · [6](review.html#6) |
+| 23 휴가 신청과 승인 | `/me/leaves/{id}` | GET　[6](review.html#6) · [8](review.html#8) · [38](review.html#38) |
+
+[호출 순서·요청 예시](../architecture/api.md) · [기능별 검토표](coverage.md)

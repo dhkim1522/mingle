@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: 밍글 웹 API
-  version: 0.1.0
-  description: 구현 전 계약 제안. 같은 출처의 HTTPS 전용이다. 실제 데이터와 비밀 값은 예시에 사용하지 않는다. 각 작업의 x-access를 세션과 대조한다. 소켓 이벤트는 api.md 참고.
+  version: 0.2.0
+  description: 구현 전 계약 제안. 같은 출처의 HTTPS 전용이다. 실제 데이터와 비밀 값은 예시에 사용하지 않는다. 각 작업의 x-access를 세션과 대조한다. 소켓 이벤트는 api.md 참고. x-release가
+    conditional인 근태 정정 요청과 처리는 제품 채택 전 제안이다.
 servers:
 - url: /v1
 paths:
@@ -81,6 +82,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Credentials'
+      description: 가입 여부·소속을 숨긴 동일한 401을 반환한다. 과도한 시도는 429로 제한한다.
   /auth/register-with-invitation:
     post:
       tags:
@@ -719,6 +721,7 @@ paths:
           type: integer
           minimum: 0
         required: false
+      description: 현재 열람 가능한 순번부터 조회한다. 삭제된 순번은 내용 없이 반환하며 기존 메시지 삭제 알림 수신 시 현재 표시 중인 구간도 갱신한다.
     post:
       tags:
       - 대화
@@ -759,6 +762,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Send'
+      description: 동일 회사·방과 발신자의 clientMessageId로 검사에 통과한 미사용 임시 첨부만 연결한다. 본문 저장과 첨부 귀속은 함께 확정하고 재전송은 이미 처리된 결과를 확인한다.
   /rooms/{id}/read:
     put:
       tags:
@@ -942,6 +946,7 @@ paths:
       - $ref: '#/components/parameters/Limit'
       - $ref: '#/components/parameters/projectId'
       - $ref: '#/components/parameters/assigneeId'
+      description: 같은 팀의 프로젝트와 활성 담당자만 허용한다. 보드 순서는 상태·rank·ID 기준이며 날짜 없는 업무를 포함한다.
     post:
       tags:
       - 팀 업무
@@ -1097,6 +1102,7 @@ paths:
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/projectId'
       - $ref: '#/components/parameters/assigneeId'
+      description: 회사 현지 날짜로 요청한 반열린 구간과 겹치는 일정·업무와 승인된 부재만 반환한다. 프로젝트·담당자 필터는 업무에만 적용한다. 팀에 부재 사유나 신청 식별자를 반환하지 않는다.
   /teams/{id}/events:
     post:
       tags:
@@ -1577,7 +1583,7 @@ paths:
         '415':
           $ref: '#/components/responses/Error415'
       x-access: admin
-      description: 마지막 관리자 제거와 본인 인사 권한 변경을 막는다. 비활성화는 이 회사에서만 세션을 폐기한다.
+      description: 팀·소속·역할 변경은 같은 회사에 한정하며 다중 소속의 팀별 정책 중복을 검사한다. 마지막 활성 관리자 제거와 본인 인사 권한 변경을 막는다. 비활성화는 이 회사에서만 세션을 폐기한다.
       parameters:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Context'
@@ -1673,7 +1679,7 @@ paths:
       - Session: []
       responses:
         '200':
-          $ref: '#/components/responses/WorkPolicyWithTagResult'
+          $ref: '#/components/responses/WorkSetupResult'
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -1693,6 +1699,8 @@ paths:
       x-access: admin
       parameters:
       - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/teamId'
+      description: 회사 기본 또는 teamId에 적용되는 최신 발행 버전과 ETag를 반환한다. 대상 팀에 별도 정책이 없으면 기본 버전을 기준으로 한다. 향후 적용일은 활성화와 구별한다.
     put:
       tags:
       - 회사 정책
@@ -1737,6 +1745,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/WorkPublish'
+      description: 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 같은 날짜와 적용 대상이 중첩되는 예약 발행을 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를
+        사용한다.
   /admin/policies/leave:
     get:
       tags:
@@ -1747,7 +1757,7 @@ paths:
       - Session: []
       responses:
         '200':
-          $ref: '#/components/responses/LeavePolicyWithTagResult'
+          $ref: '#/components/responses/LeaveSetupResult'
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -1767,6 +1777,8 @@ paths:
       x-access: admin
       parameters:
       - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/teamId'
+      description: 회사 기본 또는 teamId에 적용되는 최신 발행 버전과 ETag를 반환한다. 대상 팀에 별도 정책이 없으면 기본 버전을 기준으로 한다. 향후 적용일은 활성화와 구별한다.
     put:
       tags:
       - 회사 정책
@@ -1811,6 +1823,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LeavePublish'
+      description: 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 같은 날짜와 적용 대상이 중첩되는 예약 발행을 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를
+        사용한다.
   /admin/policies/approval:
     get:
       tags:
@@ -1821,7 +1835,7 @@ paths:
       - Session: []
       responses:
         '200':
-          $ref: '#/components/responses/ApprovalPolicyWithTagResult'
+          $ref: '#/components/responses/ApprovalSetupResult'
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -1841,6 +1855,7 @@ paths:
       x-access: admin
       parameters:
       - $ref: '#/components/parameters/Context'
+      description: 회사 공통 결재 정책의 최신 발행 버전 또는 초기 ETag를 읽는다. 팀에 대한 재정의는 허용하지 않는다.
     put:
       tags:
       - 회사 정책
@@ -1885,6 +1900,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ApprovalPublish'
+      description: 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 같은 날짜와 적용 대상이 중첩되는 예약 발행을 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를
+        사용한다.
   /me/policies:
     get:
       tags:
@@ -1915,6 +1932,7 @@ paths:
       x-access: member
       parameters:
       - $ref: '#/components/parameters/Context'
+      description: 현재 구성원에 유효한 선택지만 제공한다. 회사의 비대상 팀·정책 변경 사유·전체 금액 구간·다른 결재선은 반환하지 않는다.
   /me/shifts:
     get:
       tags:
@@ -2026,6 +2044,7 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
       - $ref: '#/components/parameters/Match'
+      description: 해당 근무를 서버 시각으로 종료한다. 응답을 못 받으면 본인 근무 ID로 종료 여부를 확인한 뒤 같은 키로 재시도한다.
   /me/leave-balances:
     get:
       tags:
@@ -2283,6 +2302,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Context'
+      description: 초안은 작성자만 읽는다. 상신 후에는 기안자, 지정 결재자, 유효한 범위의 대결자와 참조·열람 대상에게만 제공한다.
     patch:
       tags:
       - 전자결재
@@ -2374,6 +2394,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Submit'
+      description: 작성자와 문서 버전을 확인하고 현재 정책·금액·실제 대상자를 다시 검증한다. 정책이 결정하지 않는 경로에는 비어 있지 않은 stages가 필요하다. 조건이 바뀌면 409로 검토를 다시
+        요청한다.
   /approvals/{id}/withdraw:
     post:
       tags:
@@ -2458,6 +2480,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Decision'
+      description: 참조·열람자는 판단할 수 없다. 대상 단계·대결 범위·위임 기간·실제 행위자를 확인한다. 반려는 사유가 필수다. 휴가 최종 승인 시 잔액 또는 신청 기간이 충돌하면 승인·차감·부재 모두
+        확정하지 않는다.
   /me/delegations:
     get:
       tags:
@@ -2529,6 +2553,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DelegationInput'
+      description: 위임 기간은 시작 포함, 종료 제외다. 동일인·다른 회사·유효 범위 밖 대상은 거부한다.
   /me/delegations/{id}/revoke:
     post:
       tags:
@@ -2600,6 +2625,46 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       - $ref: '#/components/parameters/teamId'
+    post:
+      tags:
+      - 인사
+      operationId: createHRRecord
+      summary: 기존 소속에 첫 인사 기록 등록
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/HRRecordWithTagCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: hr
+      description: 담당 범위의 회사 소속으로 제한한다. 소속당 한 건이며 기존 기록은 409다. 인사 기록 생성으로 팀 접근 권한을 부여하지 않는다.
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InitialHR'
   /hr/records/{memberId}:
     get:
       tags:
@@ -2631,6 +2696,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/pathmemberId'
       - $ref: '#/components/parameters/Context'
+      description: 담당 범위 확인 후 열람·변경을 감사한다. 공개 프로필 반영과 로그인·팀 접근 권한 부여는 구분한다. 소속 권한 변경은 관리 API를 거친다.
     patch:
       tags:
       - 인사
@@ -2676,6 +2742,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/HRPatch'
+      description: 담당 범위 확인 후 열람·변경을 감사한다. 공개 프로필 반영과 로그인·팀 접근 권한 부여는 구분한다. 소속 권한 변경은 관리 API를 거친다.
   /hr/records/{memberId}/history:
     get:
       tags:
@@ -2902,6 +2969,8 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/Upload'
+      description: 부모 자원의 쓰기 권한 또는 발신자의 방 참여 여부를 확인한다. 임시 파일의 상태는 준비한 당사자에게만 노출하며 미사용 임시 파일은 만료 후 정리한다. 계약은 해당 버전의 슬롯만 사용한다.
+        검사 완료 전 다운로드는 불가하며 반려 후 교체한 파일은 새 ID로 검사한다.
   /attachments/{id}:
     get:
       tags:
@@ -2964,6 +3033,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Context'
+      description: 부모 권한이 없거나 아직 메시지에 귀속되지 않은 임시 파일은 404다. 검사 중이거나 반려된 파일은 409로 차단한다. 계약 파일은 담당 인사 권한도 검사하고 다운로드를 감사한다.
   /platform/sessions:
     post:
       tags:
@@ -3108,6 +3178,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Bootstrap'
+      description: 회사·기본 시간대·테마·첫 관리자 초대를 함께 만든다. 운영 정책은 회사 입력 전까지 미설정으로 둔다.
   /platform/tenant-sessions:
     post:
       tags:
@@ -3152,12 +3223,12 @@ paths:
       tags:
       - 플랫폼 관리
       operationId: platformAudit
-      summary: 운영자의 회사 선택 및 접근 감사 기록
+      summary: 플랫폼 전역 사건 또는 본인의 방금 종료한 운영 기록
       security:
       - Owner: []
       responses:
         '200':
-          $ref: '#/components/responses/AuditPageResult'
+          $ref: '#/components/responses/OwnerActivityPageResult'
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -3175,12 +3246,19 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       x-access: owner
+      description: 59번 화면. 전용 로그인은 유지한다. 선택 종료 시 기존 자료 접근은 즉시 폐기한다. 직전 종료 ID가 서버가 기록한 본인 로그인과 일치할 때만 해당 회사의 시작·열람·정정·종료 메타데이터를
+        제한 조회한다. 타사 선택이나 재로그인 시 이전 조회를 거부한다. 전체 회사 감사는 재인증·재선택 후 /platform/data/audit에서만 제공한다.
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
-      - $ref: '#/components/parameters/actorId'
+      - name: scopeId
+        in: query
+        description: 생략하면 전역 사건을 조회한다. 지정하면 같은 로그인에서 본인이 방금 닫은 선택 기록만 확인한다.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: false
   /platform/tenant-sessions/current:
     delete:
       tags:
@@ -3213,6 +3291,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Scope'
       - $ref: '#/components/parameters/Key'
+      description: 선택 해제와 종료 감사를 확정한다. 운영자 전용 로그인은 유지하며 이 선택의 ID는 자료 접근에 더 쓸 수 없다.
   /platform/tenants/{id}:
     patch:
       tags:
@@ -3259,6 +3338,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/TenantState'
+      description: 현재 선택한 회사의 상태만 변경한다. 정지는 해당 회사 세션과 소켓을 회수하고 대기 작업을 보류한다. 정지된 회사의 운영 선택은 상태와 재개 등 제한된 관리만 허용한다. 재개 시 이전
+        세션은 되살리지 않는다.
   /platform/tenants/{id}/first-admin-invitation:
     post:
       tags:
@@ -3341,6 +3422,7 @@ paths:
       - $ref: '#/components/parameters/memberId'
       - $ref: '#/components/parameters/roomId'
       - $ref: '#/components/parameters/teamId'
+      description: 활성 회사 선택에 한한다. audit은 그 회사에 귀속된 감사 원문이며 읽기만 허용한다. 접근과 거부도 실제 운영자 명의로 기록한다.
   /platform/data/{collection}/{id}:
     get:
       tags:
@@ -3451,6 +3533,597 @@ paths:
       parameters:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Scope'
+  /admin/overview:
+    get:
+      tags:
+      - 회사 관리
+      operationId: getAdminOverview
+      summary: 현재 회사의 관리 홈 집계
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminOverviewResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: admin
+      description: 현재 회사의 활성 소속·팀·미수락 유효 초대 수와 적용 중인 회사 기본 정책 버전만 집계한다. 인사 원문과 다른 회사 통계는 제외한다.
+      parameters:
+      - $ref: '#/components/parameters/Context'
+  /admin/change-history:
+    get:
+      tags:
+      - 회사 관리
+      operationId: listAdminChanges
+      summary: 고객사 관리자 전용 변경 이력
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminChangePageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: admin
+      description: 54번 화면. 현재 회사에 확정된 조직·권한·설정 및 정책 발행만 시각과 ID 역순으로 반환한다. 실패·취소·미리보기·업무 열람은 제외한다. 정책 종류별 한 건을 같은 트랜잭션에서 남긴다.
+        관리자 역할을 잃으면 커서도 무효다. 인사 역할만으로 접근할 수 없다.
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: category
+        in: query
+        description: 허용된 변경 분류 한 가지
+        schema:
+          $ref: '#/components/schemas/ChangeCategory'
+        required: false
+      - name: from
+        in: query
+        description: 회사 기준 시작일 포함
+        schema:
+          type: string
+          format: date
+        required: false
+      - name: to
+        in: query
+        description: 회사 기준 종료일 제외
+        schema:
+          type: string
+          format: date
+        required: false
+  /admin/policies/publish:
+    post:
+      tags:
+      - 회사 정책
+      operationId: publishPolicies
+      summary: 검토한 여러 정책과 변경 이력을 함께 확정
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/PublishedBatchCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '412':
+          $ref: '#/components/responses/Error412'
+      x-access: admin
+      description: 62·82번 화면. 종류별 기준 ETag를 한 트랜잭션에서 확인한다. 하나라도 바뀌면 412, 범위·적용일 충돌은 409, 잘못된 규칙은 422다. 변경이 없으면 발행하지 않는다. 성공
+        시 제출한 종류만 새 버전과 이력을 함께 기록한다.
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishBatch'
+  /tasks/{id}/source:
+    get:
+      tags:
+      - 팀 업무
+      operationId: getTaskMessage
+      summary: 업무에서 읽을 수 있는 원문으로 이동
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MessageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      description: 팀 업무와 원문 메시지 양쪽을 지금 읽을 수 있어야 한다. 미연결·삭제·권한 회수 시 같은 404이며 방 ID와 미리보기를 숨긴다.
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+  /approvals/{id}/route-preview:
+    post:
+      tags:
+      - 전자결재
+      operationId: previewApprovalRoute
+      summary: 상신 전 선택한 결재선과 적용 대상 확인
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/RoutePreviewResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      description: 본인 초안의 금액과 적용 정책으로 경로를 계산하되 상신하지 않는다. 금액별 결재선이 결정되면 임의의 경로로 덮어쓸 수 없다. 다른 금액대와 불필요한 조직 정보를 숨긴다.
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Submit'
+  /me/shifts/current:
+    get:
+      tags:
+      - 근태와 휴가
+      operationId: getCurrentShift
+      summary: 날짜와 무관하게 현재 진행 중인 본인 근무 확인
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CurrentShiftResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      description: 출근 전·퇴근 후에는 active가 null이다. 자정을 넘겨도 진행 중인 같은 근무를 반환한다. 브라우저 시계로 출퇴근을 확정하지 않는다.
+      parameters:
+      - $ref: '#/components/parameters/Context'
+  /me/shifts/{id}:
+    get:
+      tags:
+      - 근태와 휴가
+      operationId: getShift
+      summary: 본인의 원본 근무와 확정된 정정 결과 확인
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ShiftWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+  /me/leaves/{id}:
+    get:
+      tags:
+      - 근태와 휴가
+      operationId: getLeave
+      summary: 본인 휴가 신청과 결재 문서 연결 확인
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/LeaveResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+  /hr/records/{memberId}/leave-balances:
+    get:
+      tags:
+      - 인사
+      operationId: getManagedBalances
+      summary: 인사 담당 범위의 부여·이월·잔량 확인
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/BalancePageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: hr
+      description: 관리자 단독 권한은 거부한다. 각 기간에 해당하는 잔액 ETag를 제공한다.
+      parameters:
+      - $ref: '#/components/parameters/pathmemberId'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+  /hr/records/{memberId}/leave-entries:
+    get:
+      tags:
+      - 인사
+      operationId: listManagedLeaveEntries
+      summary: 회사와 담당 범위 안에서 원장 변경 이력 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/LeaveEntryPageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: hr
+      description: 열람을 감사한다. 휴가 사유나 결재 본문은 반환하지 않는다.
+      parameters:
+      - $ref: '#/components/parameters/pathmemberId'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+    post:
+      tags:
+      - 인사
+      operationId: addLeaveEntry
+      summary: 인사 담당자의 휴가 부여·이월·정정 제안
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/LeaveEntryCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: hr
+      description: 본인 처리 금지. 대상 잔액의 If-Match를 확인하고 이월은 출발 잔액의 sourceETag도 대조한다. 동일 구성원·종류·출발 기간·도착 기간의 중복 이월과 음수 잔액을 거부한다.
+        기존 사용 기록을 유지하고 새 원장 항목과 처리 감사를 함께 확정한다. 이월 성공 시 새 기간 가산 행을 반환한다. 이전 기간 차감과 한 쌍으로 커밋하고 실패 시 함께 되돌린다.
+      parameters:
+      - $ref: '#/components/parameters/pathmemberId'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostLeaveEntry'
+  /me/shifts/{id}/correction-requests:
+    post:
+      tags:
+      - 근태 정정 제안
+      operationId: requestCorrection
+      summary: 본인 근무 시각의 정정 요청
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/CorrectionRequestWithTagCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      description: 107번 화면. 원본 근무 ID와 ETag가 필요하다. 같은 근무에 미처리 요청은 한 건만 허용한다. 요청만으로 근무를 바꾸지 않는다.
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestCorrection'
+      x-release: conditional
+  /me/shift-corrections:
+    get:
+      tags:
+      - 근태 정정 제안
+      operationId: listMyCorrections
+      summary: 본인의 정정 요청과 처리 결과
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CorrectionRequestPageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      x-release: conditional
+  /hr/shift-corrections:
+    get:
+      tags:
+      - 근태 정정 제안
+      operationId: listCorrections
+      summary: 담당 범위의 근무 정정 요청 목록
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CorrectionRequestPageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: hr
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        description: 처리 상태
+        schema:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+        required: false
+      x-release: conditional
+  /hr/shift-corrections/{id}/decisions:
+    post:
+      tags:
+      - 근태 정정 제안
+      operationId: decideCorrection
+      summary: 다른 구성원의 정정 요청을 담당자가 승인 또는 반려
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CorrectionRequestWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: hr
+      description: 108번 화면. 본인 직접 처리 금지. 요청 ETag와 근무 원본 버전, 시간 순서와 겹침을 재검사한다. 승인 시 별도 정정 이력을 남기고 원본 시각은 보존한다. 반려 시 사유는 필수다.
+        같은 요청은 한 번만 종결한다.
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCorrection'
+      x-release: conditional
 components:
   securitySchemes:
     Session:
@@ -3481,7 +4154,7 @@ components:
     Match:
       name: If-Match
       in: header
-      description: 수정 대상 한 건의 최신 ETag. 결재 판단은 문서, 퇴근은 근무 기준이다.
+      description: 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다.
       schema:
         $ref: '#/components/schemas/ETag'
       required: true
@@ -3495,7 +4168,7 @@ components:
     Context:
       name: X-Membership-Id
       in: header
-      description: 현재 탭이 기대하는 소속 ID. 쿠키의 서버 세션과 비교하고 불일치 시 거부한다.
+      description: 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다.
       schema:
         $ref: '#/components/schemas/Id'
       required: true
@@ -3564,13 +4237,6 @@ components:
       required: false
     roomId:
       name: roomId
-      in: query
-      description: 권한 범위 내 필터
-      schema:
-        $ref: '#/components/schemas/Id'
-      required: false
-    actorId:
-      name: actorId
       in: query
       description: 권한 범위 내 필터
       schema:
@@ -3691,7 +4357,9 @@ components:
           type: string
           format: password
           writeOnly: true
-          minLength: 1
+          minLength: 15
+          maxLength: 128
+          description: 새 비밀번호 설정 제안. 공백과 유니코드를 허용하며 흔하거나 유출된 비밀번호는 거부한다.
         token:
           type: string
           minLength: 1
@@ -3812,7 +4480,9 @@ components:
           type: string
           format: password
           writeOnly: true
-          minLength: 1
+          minLength: 15
+          maxLength: 128
+          description: 새 비밀번호 설정 제안. 공백과 유니코드를 허용하며 흔하거나 유출된 비밀번호는 거부한다.
       required:
       - token
       - newPassword
@@ -3996,6 +4666,8 @@ components:
         required:
         - kind
         - otherMemberIds
+        - name
+      description: 그룹 방에는 비어 있지 않은 이름과 본인 외 두 명 이상의 서로 다른 활성 소속이 필요하다.
     Room:
       type: object
       additionalProperties: false
@@ -4041,42 +4713,63 @@ components:
         body:
           type: string
           minLength: 1
-      required:
-      - clientMessageId
-      - body
-    Message:
-      type: object
-      additionalProperties: false
-      properties:
-        id:
-          $ref: '#/components/schemas/Id'
-        roomId:
-          $ref: '#/components/schemas/Id'
-        seq:
-          type: integer
-          minimum: 1
-        senderId:
-          $ref: '#/components/schemas/Id'
-        createdAt:
-          type: string
-          format: date-time
-        deleted:
-          type: boolean
-        body:
-          type: string
-          minLength: 1
         attachmentIds:
           type: array
           items:
             $ref: '#/components/schemas/Id'
           uniqueItems: true
       required:
-      - id
-      - roomId
-      - seq
-      - senderId
-      - createdAt
-      - deleted
+      - clientMessageId
+      - body
+    Message:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/components/schemas/Id'
+          roomId:
+            $ref: '#/components/schemas/Id'
+          seq:
+            type: integer
+            minimum: 1
+          senderId:
+            $ref: '#/components/schemas/Id'
+          createdAt:
+            type: string
+            format: date-time
+          deleted:
+            type: boolean
+            const: false
+          body:
+            type: string
+            minLength: 1
+          attachmentIds:
+            type: array
+            items:
+              $ref: '#/components/schemas/Id'
+            uniqueItems: true
+        required:
+        - id
+        - roomId
+        - seq
+        - senderId
+        - createdAt
+        - deleted
+        - body
+      - type: object
+        additionalProperties: false
+        properties:
+          seq:
+            type: integer
+            minimum: 1
+          deleted:
+            type: boolean
+            const: true
+        required:
+        - seq
+        - deleted
+      description: 삭제된 메시지는 순번과 삭제 표시만 반환한다. 내용·첨부·발신자 정보는 제외한다.
     Read:
       type: object
       additionalProperties: false
@@ -4186,6 +4879,20 @@ components:
         dueOn: '2027-01-08'
         sourceMessageId: message-2
         confirmedTeamId: team-7
+      allOf:
+      - if:
+          required:
+          - startOn
+          properties:
+            startOn:
+              type: string
+        then:
+          required:
+          - dueOn
+          properties:
+            dueOn:
+              type: string
+              format: date
     TaskPatch:
       type: object
       additionalProperties: false
@@ -4762,6 +5469,7 @@ components:
         required:
         - mode
         - approverIds
+      description: 단계 순서는 배열 순서다. 한 단계의 지정자는 중복될 수 없다. 참조자는 판단자 수에서 제외한다.
     AmountRoute:
       type: object
       additionalProperties: false
@@ -4783,6 +5491,7 @@ components:
       - minKrw
       - maxExclusiveKrw
       - stages
+      description: 원 단위 하한 포함, 상한 제외. 마지막 구간 상한은 null이다. 금액별 경로를 켠 회사는 0원부터 빈 구간과 중첩 없이 지정한다.
     WorkRules:
       type: object
       additionalProperties: false
@@ -4805,9 +5514,6 @@ components:
           type: integer
           minimum: 1
           maximum: 1440
-        fixedStart:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
         allowOvernight:
           type: boolean
         enabledLocations:
@@ -4822,6 +5528,11 @@ components:
             $ref: '#/components/schemas/Id'
           uniqueItems: true
           description: 빈 목록은 회사 전체다. 팀을 지정하면 해당 팀의 소속에 적용한다.
+        schedules:
+          type: array
+          items:
+            $ref: '#/components/schemas/Schedule'
+          minItems: 1
       required:
       - enabledModes
       - workdays
@@ -4829,7 +5540,8 @@ components:
       - allowOvernight
       - enabledLocations
       - targetTeamIds
-      description: 근무 시간표와 장소를 각각 선택한다. 교대 근무는 자정 경계를 넘을 수 있다. 요일은 월요일 1부터 일요일 7까지다.
+      - schedules
+      description: 활성 근무 형태마다 시간표를 하나씩 지정한다. 장소는 별도로 조합하며 유연근무 시작 범위는 양 끝을 포함한다. 요일은 월요일 1부터 일요일 7까지다.
     LeaveRules:
       type: object
       additionalProperties: false
@@ -4843,23 +5555,7 @@ components:
         leaveTypes:
           type: array
           items:
-            type: object
-            additionalProperties: false
-            properties:
-              code:
-                $ref: '#/components/schemas/Id'
-              name:
-                type: string
-                minLength: 1
-              paid:
-                type: boolean
-              usesBalance:
-                type: boolean
-            required:
-            - code
-            - name
-            - paid
-            - usesBalance
+            $ref: '#/components/schemas/LeaveType'
           minItems: 1
         allowOverlap:
           type: boolean
@@ -4874,6 +5570,7 @@ components:
       - leaveTypes
       - allowOverlap
       - targetTeamIds
+      description: 기간은 회사 시간대의 시작일 포함, 종료일 제외다. 실제 날짜와 기한·중복·차감 조건을 검증한다. 휴게 제외 분을 정수로 환산할 수 없으면 재설정한다.
     ApprovalRules:
       type: object
       additionalProperties: false
@@ -4910,11 +5607,14 @@ components:
           format: date
         rules:
           $ref: '#/components/schemas/WorkRules'
+        releaseId:
+          $ref: '#/components/schemas/Id'
       required:
       - version
       - etag
       - effectiveFrom
       - rules
+      - releaseId
     LeavePolicy:
       type: object
       additionalProperties: false
@@ -4929,11 +5629,14 @@ components:
           format: date
         rules:
           $ref: '#/components/schemas/LeaveRules'
+        releaseId:
+          $ref: '#/components/schemas/Id'
       required:
       - version
       - etag
       - effectiveFrom
       - rules
+      - releaseId
     ApprovalPolicy:
       type: object
       additionalProperties: false
@@ -4948,25 +5651,109 @@ components:
           format: date
         rules:
           $ref: '#/components/schemas/ApprovalRules'
+        releaseId:
+          $ref: '#/components/schemas/Id'
       required:
       - version
       - etag
       - effectiveFrom
       - rules
+      - releaseId
     Policies:
       type: object
       additionalProperties: false
       properties:
         work:
-          $ref: '#/components/schemas/WorkPolicy'
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              version:
+                type: integer
+                minimum: 1
+              enabledModes:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkMode'
+                minItems: 1
+                uniqueItems: true
+              enabledLocations:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Location'
+                minItems: 1
+                uniqueItems: true
+              schedules:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Schedule'
+                minItems: 1
+            required:
+            - version
+            - enabledModes
+            - enabledLocations
+            - schedules
+          - type: 'null'
         leave:
-          $ref: '#/components/schemas/LeavePolicy'
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              version:
+                type: integer
+                minimum: 1
+              enabledUnits:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeaveUnit'
+                minItems: 1
+                uniqueItems: true
+              leaveTypes:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/Id'
+                    name:
+                      type: string
+                      minLength: 1
+                    usesBalance:
+                      type: boolean
+                  required:
+                  - code
+                  - name
+                  - usesBalance
+                minItems: 1
+            required:
+            - version
+            - enabledUnits
+            - leaveTypes
+          - type: 'null'
         approval:
-          $ref: '#/components/schemas/ApprovalPolicy'
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              version:
+                type: integer
+                minimum: 1
+              enabledModes:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApprovalMode'
+                minItems: 1
+                uniqueItems: true
+            required:
+            - version
+            - enabledModes
+          - type: 'null'
       required:
       - work
       - leave
       - approval
+      description: 회사·소속·일자에 적용되는 설정만 반환한다. 아직 활성 정책이 없는 종류는 null이다. 해당 기능은 적용 가능한 정책이 설정되기 전까지 제한한다.
     ClockIn:
       type: object
       additionalProperties: false
@@ -5010,6 +5797,14 @@ components:
           minimum: 1
         location:
           $ref: '#/components/schemas/Location'
+        effectiveStartedAt:
+          type: string
+          format: date-time
+        effectiveEndedAt:
+          type: string
+          format: date-time
+        correctionId:
+          $ref: '#/components/schemas/Id'
       required:
       - id
       - version
@@ -5051,11 +5846,50 @@ components:
         remainingMinutes:
           type: integer
           minimum: 0
+        grantedMinutes:
+          type: integer
+          minimum: 0
+        carriedMinutes:
+          type: integer
+          minimum: 0
+        usedMinutes:
+          type: integer
+          minimum: 0
+        adjustedMinutes:
+          type: integer
+        version:
+          type: integer
+          minimum: 0
+        etag:
+          $ref: '#/components/schemas/ETag'
+        transferredOutMinutes:
+          type: integer
+          minimum: 0
       required:
       - leaveType
       - fromDate
       - untilDate
       - remainingMinutes
+      - grantedMinutes
+      - carriedMinutes
+      - usedMinutes
+      - adjustedMinutes
+      - version
+      - etag
+      - transferredOutMinutes
+      description: 시작일 포함, untilDate 제외. 사용 기간·휴가 종류별 원장 합계다. 아직 부여되지 않은 유효 기간도 0분과 최초 ETag를 제공한다.
+      examples:
+      - leaveType: annual
+        fromDate: '2027-01-01'
+        untilDate: '2028-01-01'
+        remainingMinutes: 3840
+        grantedMinutes: 3840
+        carriedMinutes: 480
+        usedMinutes: 480
+        adjustedMinutes: 0
+        version: 3
+        etag: '"balance-3"'
+        transferredOutMinutes: 0
     LeavePeriod:
       type: object
       additionalProperties: false
@@ -5297,6 +6131,7 @@ components:
           minimum: 0
         leave:
           $ref: '#/components/schemas/Leave'
+          description: 문서에 권한이 있는 사용자의 휴가 신청에만 제공한다. 팀 캘린더에는 전달하지 않는다.
         policyVersion:
           type: integer
           minimum: 1
@@ -5316,6 +6151,10 @@ components:
           items:
             $ref: '#/components/schemas/Id'
           uniqueItems: true
+        closedReason:
+          type: string
+          enum:
+          - approverSuspended
       required:
       - id
       - version
@@ -5327,6 +6166,27 @@ components:
       - referenceIds
       - state
       - attachmentIds
+      allOf:
+      - if:
+          properties:
+            state:
+              const: systemClosed
+        then:
+          required:
+          - closedReason
+        else:
+          properties:
+            closedReason: false
+      - if:
+          properties:
+            kind:
+              const: leave
+        then:
+          required:
+          - leave
+        else:
+          properties:
+            leave: false
     Decision:
       oneOf:
       - type: object
@@ -5526,9 +6386,13 @@ components:
         reason:
           type: string
           minLength: 1
+        effectiveFrom:
+          type: string
+          format: date
       required:
       - reason
-      minProperties: 2
+      - effectiveFrom
+      minProperties: 3
     History:
       type: object
       additionalProperties: false
@@ -5564,12 +6428,16 @@ components:
             - field
             - before
             - after
+        effectiveFrom:
+          type: string
+          format: date
       required:
       - id
       - actorId
       - at
       - reason
       - changes
+      - effectiveFrom
     ContractInput:
       type: object
       additionalProperties: false
@@ -5642,6 +6510,8 @@ components:
       - reason
       - versionId
       - status
+      description: 계약 버전은 검사 전 pendingFile이다. 파일이 반려되면 기존 유효본은 active로 두고 대기 버전에 새 파일을 검사한다. 활성화하면 이전 버전을 보존한다. 계약 등록은 서명이
+        아니다.
     HRRecordPage:
       type: object
       additionalProperties: false
@@ -5691,24 +6561,45 @@ components:
       - items
       - nextCursor
     Upload:
-      type: object
-      additionalProperties: false
-      properties:
-        parentType:
-          type: string
-          enum:
-          - message
-          - approval
-          - contractVersion
-        parentId:
-          $ref: '#/components/schemas/Id'
-        file:
-          type: string
-          format: binary
-      required:
-      - parentType
-      - parentId
-      - file
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          parentType:
+            type: string
+            enum:
+            - message
+            - approval
+            - contractVersion
+          parentId:
+            $ref: '#/components/schemas/Id'
+          file:
+            type: string
+            format: binary
+        required:
+        - parentType
+        - parentId
+        - file
+      - type: object
+        additionalProperties: false
+        properties:
+          parentType:
+            type: string
+            enum:
+            - messageDraft
+          roomId:
+            $ref: '#/components/schemas/Id'
+          clientMessageId:
+            $ref: '#/components/schemas/Id'
+          file:
+            type: string
+            format: binary
+        required:
+        - parentType
+        - roomId
+        - clientMessageId
+        - file
+      description: 전송 전 메시지 파일은 작성자의 방과 클라이언트 메시지 ID에 임시로 연결한다. 다른 사용자·메시지·회사에서 재사용할 수 없다.
     Attachment:
       type: object
       additionalProperties: false
@@ -5727,11 +6618,29 @@ components:
           - quarantined
           - clean
           - rejected
+        rejectionCode:
+          type: string
+          enum:
+          - format
+          - size
+          - scanFailed
+          - unsafe
       required:
       - id
       - name
       - sizeBytes
       - state
+      allOf:
+      - if:
+          properties:
+            state:
+              const: rejected
+        then:
+          required:
+          - rejectionCode
+        else:
+          properties:
+            rejectionCode: false
     Audit:
       type: object
       additionalProperties: false
@@ -5942,22 +6851,6 @@ components:
       required:
       - items
       - nextCursor
-    AuditPage:
-      type: object
-      additionalProperties: false
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Audit'
-        nextCursor:
-          anyOf:
-          - type: string
-            minLength: 1
-          - type: 'null'
-      required:
-      - items
-      - nextCursor
     LeaveEntry:
       type: object
       additionalProperties: false
@@ -5968,24 +6861,61 @@ components:
           $ref: '#/components/schemas/Id'
         leaveType:
           $ref: '#/components/schemas/Id'
+        fromDate:
+          type: string
+          format: date
+        untilDate:
+          type: string
+          format: date
         kind:
           type: string
           enum:
           - grant
+          - carry
           - debit
           - adjustment
         minutes:
           type: integer
+          not:
+            const: 0
+        actorId:
+          $ref: '#/components/schemas/Id'
         at:
           type: string
           format: date-time
+        reason:
+          type: string
+          minLength: 1
+        sourceFromDate:
+          type: string
+          format: date
+        sourceUntilDate:
+          type: string
+          format: date
+        transferId:
+          $ref: '#/components/schemas/Id'
       required:
       - id
       - memberId
       - leaveType
+      - fromDate
+      - untilDate
       - kind
       - minutes
+      - actorId
       - at
+      description: 이월은 같은 transferId를 가진 이전 기간 차감과 새 기간 가산 한 쌍으로 남긴다. 다른 이력은 수정하지 않는다.
+      allOf:
+      - if:
+          properties:
+            kind:
+              const: carry
+        then:
+          required:
+          - transferId
+        else:
+          properties:
+            transferId: false
     Correction:
       type: object
       additionalProperties: false
@@ -6007,6 +6937,19 @@ components:
           - type: string
             format: date-time
           - type: 'null'
+        requestId:
+          $ref: '#/components/schemas/Id'
+        previousStart:
+          type: string
+          format: date-time
+        previousEnd:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        decidedAt:
+          type: string
+          format: date-time
       required:
       - id
       - shiftId
@@ -6014,6 +6957,10 @@ components:
       - reason
       - startedAt
       - endedAt
+      - requestId
+      - previousStart
+      - previousEnd
+      - decidedAt
     Collection:
       type: string
       enum:
@@ -6042,6 +6989,7 @@ components:
       - approvalPolicies
       - notifications
       - audit
+      - correctionRequests
     OwnerRecord:
       oneOf:
       - type: object
@@ -6494,6 +7442,27 @@ components:
         - id
         - etag
         - value
+      - type: object
+        additionalProperties: false
+        properties:
+          collection:
+            type: string
+            enum:
+            - correctionRequests
+          id:
+            $ref: '#/components/schemas/Id'
+          etag:
+            $ref: '#/components/schemas/ETag'
+          value:
+            $ref: '#/components/schemas/CorrectionRequest'
+        required:
+        - collection
+        - id
+        - etag
+        - value
+        description: 조건부 근태 정정 채택 시에만 노출한다.
+        x-release: conditional
+      description: 요청한 collection과 일치하는 응답만 반환한다. correctionRequests는 근태 정정 기능 채택 시에만 사용한다.
     OwnerChange:
       oneOf:
       - type: object
@@ -6656,6 +7625,7 @@ components:
         - collection
         - reason
         - changes
+      description: 운영자 본인의 정정 사유를 기록한다. 업무 원본, 인사 계약과 정책은 이전 버전을 유지하고 변경 이력을 추가한다. 다른 사람의 결재와 서명을 대신 처리할 수 없다.
     OwnerRecordPage:
       type: object
       additionalProperties: false
@@ -6689,12 +7659,13 @@ components:
       - reason
       - rules
       examples:
-      - effectiveFrom: '2027-01-01'
-        reason: 외근 근무 도입
+      - effectiveFrom: '2027-01-11'
+        reason: 시범 근무표 변경
         rules:
           enabledModes:
           - fixed
           - flexible
+          - shiftNight
           enabledLocations:
           - office
           - field
@@ -6705,9 +7676,35 @@ components:
           - 4
           - 5
           dailyMinutes: 480
-          fixedStart: 09:00
-          allowOvernight: false
+          allowOvernight: true
           targetTeamIds: []
+          schedules:
+          - mode: fixed
+            window:
+              start: 09:00
+              end: '18:00'
+              endsNextDay: false
+            breaks:
+            - start: '12:00'
+              end: '13:00'
+              endsNextDay: false
+          - mode: flexible
+            window:
+              start: 09:00
+              end: '18:00'
+              endsNextDay: false
+            breaks:
+            - start: '12:00'
+              end: '13:00'
+              endsNextDay: false
+            flexStartFrom: 08:00
+            flexStartTo: '10:00'
+          - mode: shiftNight
+            window:
+              start: '22:00'
+              end: 06:00
+              endsNextDay: true
+            breaks: []
     LeavePublish:
       type: object
       additionalProperties: false
@@ -6724,6 +7721,28 @@ components:
       - effectiveFrom
       - reason
       - rules
+      examples:
+      - effectiveFrom: '2027-01-11'
+        reason: 시범 이월 기준 검토
+        rules:
+          targetTeamIds: []
+          enabledUnits:
+          - day
+          - halfDay
+          - quarterDay
+          - hour
+          allowOverlap: false
+          leaveTypes:
+          - code: annual
+            name: 연차
+            paid: true
+            usesBalance: true
+            grantMode: manual
+            carryLimitMinutes: 480
+            periodBasis: fiscalYear
+            fiscalStartMonth: 1
+            fiscalStartDay: 1
+            carryValidDays: 90
     ApprovalPublish:
       type: object
       additionalProperties: false
@@ -6740,6 +7759,29 @@ components:
       - effectiveFrom
       - reason
       - rules
+      examples:
+      - effectiveFrom: '2027-01-11'
+        reason: 시범 결재 구간 조정
+        rules:
+          enabledModes:
+          - sequential
+          - parallel
+          - amountRoute
+          parallelRule: all
+          amountRoutes:
+          - minKrw: 0
+            maxExclusiveKrw: 1000000
+            stages:
+            - mode: sequential
+              approverIds:
+              - lead-1
+          - minKrw: 1000000
+            maxExclusiveKrw: null
+            stages:
+            - mode: parallel
+              approverIds:
+              - lead-1
+              - lead-2
     Location:
       type: string
       enum:
@@ -6773,6 +7815,973 @@ components:
       - type
       - resourceId
       - version
+    AdminOverview:
+      type: object
+      additionalProperties: false
+      properties:
+        activeMembers:
+          type: integer
+          minimum: 0
+        teamCount:
+          type: integer
+          minimum: 0
+        pendingInvitations:
+          type: integer
+          minimum: 0
+        theme:
+          type: string
+          enum:
+          - lilac
+          - forest
+          - ocean
+          - terracotta
+        policyVersions:
+          type: object
+          additionalProperties: false
+          properties:
+            work:
+              anyOf:
+              - type: integer
+                minimum: 1
+              - type: 'null'
+            leave:
+              anyOf:
+              - type: integer
+                minimum: 1
+              - type: 'null'
+            approval:
+              anyOf:
+              - type: integer
+                minimum: 1
+              - type: 'null'
+          required:
+          - work
+          - leave
+          - approval
+      required:
+      - activeMembers
+      - teamCount
+      - pendingInvitations
+      - theme
+      - policyVersions
+    ChangeCategory:
+      type: string
+      enum:
+      - organization
+      - invitation
+      - membership
+      - role
+      - theme
+      - timeZone
+      - workPolicy
+      - leavePolicy
+      - approvalPolicy
+    ChangeActor:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+            - member
+          membershipId:
+            $ref: '#/components/schemas/Id'
+          displayName:
+            type: string
+            minLength: 1
+            maxLength: 100
+        required:
+        - kind
+        - membershipId
+        - displayName
+      - type: object
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+            - owner
+          displayName:
+            type: string
+            enum:
+            - 플랫폼 운영자
+        required:
+        - kind
+        - displayName
+      description: 회사 소속의 공개 표시명 또는 고정된 운영 주체 명칭만 제공한다. 운영자의 계정과 선택 사유는 제외한다.
+    AdminChange:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        at:
+          type: string
+          format: date-time
+        category:
+          $ref: '#/components/schemas/ChangeCategory'
+        actor:
+          $ref: '#/components/schemas/ChangeActor'
+        action:
+          type: string
+          enum:
+          - created
+          - updated
+          - revoked
+          - reissued
+          - suspended
+          - reactivated
+          - published
+        version:
+          type: integer
+          minimum: 1
+        effectiveFrom:
+          type: string
+          format: date
+        releaseId:
+          $ref: '#/components/schemas/Id'
+      required:
+      - id
+      - at
+      - category
+      - actor
+      - action
+      description: 회사 범위로 필드를 제한한 확정 변경 이력이다. 원문·대상자 식별자·이메일·사유·설정값·운영자 감사 세부 정보를 포함하지 않는다.
+      examples:
+      - id: change-7
+        at: '2027-01-04T05:00:00Z'
+        category: workPolicy
+        actor:
+          kind: member
+          membershipId: member-7
+          displayName: 예시 관리자
+        action: published
+        version: 4
+        effectiveFrom: '2027-01-11'
+        releaseId: release-1
+      allOf:
+      - if:
+          properties:
+            category:
+              type: string
+              enum:
+              - workPolicy
+              - leavePolicy
+              - approvalPolicy
+        then:
+          required:
+          - releaseId
+          - version
+          - effectiveFrom
+          properties:
+            action:
+              const: published
+        else:
+          properties:
+            releaseId: false
+            action:
+              not:
+                const: published
+    AdminChangePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminChange'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
+    OwnerActivity:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/components/schemas/Id'
+          ownerId:
+            $ref: '#/components/schemas/Id'
+          at:
+            type: string
+            format: date-time
+          action:
+            type: string
+            enum:
+            - login
+            - logout
+            - tenantCreated
+            - tenantSelectionDenied
+          result:
+            type: string
+            enum:
+            - allowed
+            - denied
+            - failed
+          tenantId:
+            $ref: '#/components/schemas/Id'
+        required:
+        - id
+        - ownerId
+        - at
+        - action
+        - result
+      - type: object
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/components/schemas/Id'
+          ownerId:
+            $ref: '#/components/schemas/Id'
+          at:
+            type: string
+            format: date-time
+          action:
+            type: string
+            enum:
+            - accessStarted
+            - listed
+            - viewed
+            - downloaded
+            - modified
+            - accessEnded
+          result:
+            type: string
+            enum:
+            - allowed
+            - denied
+            - failed
+          tenantId:
+            $ref: '#/components/schemas/Id'
+          scopeId:
+            $ref: '#/components/schemas/Id'
+          collection:
+            $ref: '#/components/schemas/Collection'
+        required:
+        - id
+        - ownerId
+        - at
+        - action
+        - result
+        - tenantId
+        - scopeId
+      description: 전체 감사와 구분하여 운영자 본인의 직전 접근에 관한 제한적 요약 또는 로그인·생성 등 전역 기록을 반환한다. 직원·관리자·인사 계정은 접근하지 못한다.
+      examples:
+      - id: activity-8
+        ownerId: owner-1
+        at: '2027-01-04T05:02:00Z'
+        action: accessEnded
+        result: allowed
+        tenantId: tenant-1
+        scopeId: scope-4
+    OwnerActivityPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnerActivity'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
+    Schedule:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          $ref: '#/components/schemas/WorkMode'
+        window:
+          type: object
+          additionalProperties: false
+          properties:
+            start:
+              type: string
+              pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+            end:
+              type: string
+              pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+            endsNextDay:
+              type: boolean
+          required:
+          - start
+          - end
+          - endsNextDay
+        breaks:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              start:
+                type: string
+                pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+              end:
+                type: string
+                pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+              endsNextDay:
+                type: boolean
+            required:
+            - start
+            - end
+            - endsNextDay
+        flexStartFrom:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+        flexStartTo:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+      required:
+      - mode
+      - window
+      - breaks
+      description: 현지 시각. 근무와 휴게의 종료일이 시작일 다음 날이면 endsNextDay를 사용한다. 유연근무는 출근 가능 구간을 함께 보낸다. 휴게는 근무 안에 있어야 한다.
+    LeaveType:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+        paid:
+          type: boolean
+        usesBalance:
+          type: boolean
+        grantMode:
+          type: string
+          enum:
+          - manual
+          - periodic
+          - none
+        periodGrantMinutes:
+          type: integer
+          minimum: 0
+        carryLimitMinutes:
+          type: integer
+          minimum: 0
+        periodBasis:
+          type: string
+          enum:
+          - fiscalYear
+          - hireDate
+        fiscalStartMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        fiscalStartDay:
+          type: integer
+          minimum: 1
+          maximum: 31
+        carryValidDays:
+          type: integer
+          minimum: 1
+      required:
+      - code
+      - name
+      - paid
+      - usesBalance
+      - grantMode
+      - carryLimitMinutes
+      - periodBasis
+      description: 부여 시점은 회사의 사용 기간 기준이다. 정기 부여이면 기간별 부여 분이 필요하다. 이월 상한 0은 이월을 허용하지 않는다. 잔액을 쓰지 않는 항목의 부여 방식은 none이다.
+      allOf:
+      - if:
+          properties:
+            grantMode:
+              const: periodic
+        then:
+          required:
+          - periodGrantMinutes
+      - if:
+          properties:
+            usesBalance:
+              const: false
+        then:
+          properties:
+            grantMode:
+              const: none
+            carryLimitMinutes:
+              const: 0
+      - if:
+          properties:
+            periodBasis:
+              const: fiscalYear
+        then:
+          required:
+          - fiscalStartMonth
+          - fiscalStartDay
+        else:
+          properties:
+            fiscalStartMonth: false
+            fiscalStartDay: false
+      - if:
+          properties:
+            carryLimitMinutes:
+              minimum: 1
+        then:
+          required:
+          - carryValidDays
+    PublishBatch:
+      type: object
+      additionalProperties: false
+      properties:
+        work:
+          type: object
+          additionalProperties: false
+          properties:
+            expectedTag:
+              $ref: '#/components/schemas/ETag'
+            policy:
+              $ref: '#/components/schemas/WorkPublish'
+          required:
+          - expectedTag
+          - policy
+        leave:
+          type: object
+          additionalProperties: false
+          properties:
+            expectedTag:
+              $ref: '#/components/schemas/ETag'
+            policy:
+              $ref: '#/components/schemas/LeavePublish'
+          required:
+          - expectedTag
+          - policy
+        approval:
+          type: object
+          additionalProperties: false
+          properties:
+            expectedTag:
+              $ref: '#/components/schemas/ETag'
+            policy:
+              $ref: '#/components/schemas/ApprovalPublish'
+          required:
+          - expectedTag
+          - policy
+      minProperties: 1
+      description: 종류별로 한 건만 제출한다. 각 expectedTag는 해당 정책 기준의 강한 ETag다. 생략한 종류는 그대로 둔다.
+      examples:
+      - work:
+          expectedTag: '"work-3"'
+          policy:
+            effectiveFrom: '2027-01-11'
+            reason: 시범 근무표 변경
+            rules:
+              enabledModes:
+              - fixed
+              - flexible
+              - shiftNight
+              enabledLocations:
+              - office
+              - field
+              workdays:
+              - 1
+              - 2
+              - 3
+              - 4
+              - 5
+              dailyMinutes: 480
+              allowOvernight: true
+              targetTeamIds: []
+              schedules:
+              - mode: fixed
+                window:
+                  start: 09:00
+                  end: '18:00'
+                  endsNextDay: false
+                breaks:
+                - start: '12:00'
+                  end: '13:00'
+                  endsNextDay: false
+              - mode: flexible
+                window:
+                  start: 09:00
+                  end: '18:00'
+                  endsNextDay: false
+                breaks:
+                - start: '12:00'
+                  end: '13:00'
+                  endsNextDay: false
+                flexStartFrom: 08:00
+                flexStartTo: '10:00'
+              - mode: shiftNight
+                window:
+                  start: '22:00'
+                  end: 06:00
+                  endsNextDay: true
+                breaks: []
+        leave:
+          expectedTag: '"leave-2"'
+          policy:
+            effectiveFrom: '2027-01-11'
+            reason: 시범 이월 기준 검토
+            rules:
+              targetTeamIds: []
+              enabledUnits:
+              - day
+              - halfDay
+              - quarterDay
+              - hour
+              allowOverlap: false
+              leaveTypes:
+              - code: annual
+                name: 연차
+                paid: true
+                usesBalance: true
+                grantMode: manual
+                carryLimitMinutes: 480
+                periodBasis: fiscalYear
+                fiscalStartMonth: 1
+                fiscalStartDay: 1
+                carryValidDays: 90
+    PublishedBatch:
+      type: object
+      additionalProperties: false
+      properties:
+        work:
+          $ref: '#/components/schemas/WorkPolicy'
+        leave:
+          $ref: '#/components/schemas/LeavePolicy'
+        approval:
+          $ref: '#/components/schemas/ApprovalPolicy'
+        releaseId:
+          $ref: '#/components/schemas/Id'
+      minProperties: 2
+      description: 확정한 묶음의 발행 ID와 요청에 포함된 종류만 반환한다. 각 정책은 같은 발행 ID와 적용일·버전·개별 ETag를 갖는다.
+      required:
+      - releaseId
+    RoutePreview:
+      type: object
+      additionalProperties: false
+      properties:
+        policyVersion:
+          type: integer
+          minimum: 1
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageInput'
+          minItems: 1
+        referenceIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+        source:
+          type: string
+          enum:
+          - policy
+          - author
+      required:
+      - policyVersion
+      - stages
+      - referenceIds
+      - source
+    CurrentShift:
+      type: object
+      additionalProperties: false
+      properties:
+        active:
+          anyOf:
+          - $ref: '#/components/schemas/Shift'
+          - type: 'null'
+        latestCompleted:
+          anyOf:
+          - $ref: '#/components/schemas/Shift'
+          - type: 'null'
+        serverTime:
+          type: string
+          format: date-time
+      required:
+      - active
+      - latestCompleted
+      - serverTime
+      description: 기록이 없으면 해당 값은 null이다. 마지막 퇴근이 지난 근무일이면 오늘의 출근으로 간주하지 않는다.
+    InitialHR:
+      type: object
+      additionalProperties: false
+      properties:
+        memberId:
+          $ref: '#/components/schemas/Id'
+        employeeNumber:
+          type: string
+          minLength: 1
+        position:
+          type: string
+          minLength: 1
+        joinedOn:
+          type: string
+          format: date
+        endedOn:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        department:
+          type: string
+          minLength: 1
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - memberId
+      - employeeNumber
+      - position
+      - joinedOn
+      - endedOn
+      - department
+      - reason
+    PostLeaveEntry:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          leaveType:
+            $ref: '#/components/schemas/Id'
+          fromDate:
+            type: string
+            format: date
+          untilDate:
+            type: string
+            format: date
+          reason:
+            type: string
+            minLength: 1
+          kind:
+            type: string
+            enum:
+            - grant
+          minutes:
+            type: integer
+            minimum: 1
+        required:
+        - leaveType
+        - fromDate
+        - untilDate
+        - reason
+        - kind
+        - minutes
+      - type: object
+        additionalProperties: false
+        properties:
+          leaveType:
+            $ref: '#/components/schemas/Id'
+          fromDate:
+            type: string
+            format: date
+          untilDate:
+            type: string
+            format: date
+          reason:
+            type: string
+            minLength: 1
+          kind:
+            type: string
+            enum:
+            - carry
+          sourceFromDate:
+            type: string
+            format: date
+          sourceUntilDate:
+            type: string
+            format: date
+          sourceETag:
+            $ref: '#/components/schemas/ETag'
+        required:
+        - leaveType
+        - fromDate
+        - untilDate
+        - reason
+        - kind
+        - sourceFromDate
+        - sourceUntilDate
+        - sourceETag
+      - type: object
+        additionalProperties: false
+        properties:
+          leaveType:
+            $ref: '#/components/schemas/Id'
+          fromDate:
+            type: string
+            format: date
+          untilDate:
+            type: string
+            format: date
+          reason:
+            type: string
+            minLength: 1
+          kind:
+            type: string
+            enum:
+            - adjustment
+          minutes:
+            type: integer
+            not:
+              const: 0
+        required:
+        - leaveType
+        - fromDate
+        - untilDate
+        - reason
+        - kind
+        - minutes
+      description: 분 단위 정수. 부여량은 양수다. 정정은 0이 아닌 부호 있는 값이다. 이월은 서버가 이전 잔액과 상한 중 작은 값으로 계산한다. 사용 차감은 휴가 최종 승인에서만 만든다. 이월의 출발·도착
+        기간은 같은 휴가 종류의 연속된 두 기간이어야 한다.
+      examples:
+      - leaveType: annual
+        kind: carry
+        fromDate: '2027-01-01'
+        untilDate: '2028-01-01'
+        sourceFromDate: '2026-01-01'
+        sourceUntilDate: '2027-01-01'
+        sourceETag: '"prior-5"'
+        reason: 시범 이월
+    LeaveEntryPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaveEntry'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
+    CorrectionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+        etag:
+          $ref: '#/components/schemas/ETag'
+        shiftId:
+          $ref: '#/components/schemas/Id'
+        memberId:
+          $ref: '#/components/schemas/Id'
+        shiftVersion:
+          type: integer
+          minimum: 1
+        requestedStart:
+          type: string
+          format: date-time
+        requestedEnd:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+        requestedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+        decidedBy:
+          $ref: '#/components/schemas/Id'
+        decidedAt:
+          type: string
+          format: date-time
+        decisionReason:
+          type: string
+          minLength: 1
+        originalStart:
+          type: string
+          format: date-time
+        originalEnd:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      required:
+      - id
+      - version
+      - etag
+      - shiftId
+      - memberId
+      - shiftVersion
+      - requestedStart
+      - requestedEnd
+      - reason
+      - requestedAt
+      - status
+      - originalStart
+      - originalEnd
+      allOf:
+      - if:
+          properties:
+            status:
+              const: pending
+        then:
+          properties:
+            decidedBy: false
+            decidedAt: false
+            decisionReason: false
+        else:
+          required:
+          - decidedBy
+          - decidedAt
+      - if:
+          properties:
+            status:
+              const: rejected
+        then:
+          required:
+          - decisionReason
+    RequestCorrection:
+      type: object
+      additionalProperties: false
+      properties:
+        requestedStart:
+          type: string
+          format: date-time
+        requestedEnd:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - requestedStart
+      - requestedEnd
+      - reason
+      examples:
+      - requestedStart: '2027-01-06T09:00:00+09:00'
+        requestedEnd: '2027-01-06T18:00:00+09:00'
+        reason: 기록 시각 확인 요청
+    ReviewCorrection:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          decision:
+            type: string
+            enum:
+            - approve
+          reason:
+            type: string
+            minLength: 1
+        required:
+        - decision
+      - type: object
+        additionalProperties: false
+        properties:
+          decision:
+            type: string
+            enum:
+            - reject
+          reason:
+            type: string
+            minLength: 1
+        required:
+        - decision
+        - reason
+      examples:
+      - decision: reject
+        reason: 확인할 자료가 필요합니다.
+    CorrectionRequestPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CorrectionRequest'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
+    WorkSetup:
+      oneOf:
+      - $ref: '#/components/schemas/WorkPolicy'
+      - type: object
+        additionalProperties: false
+        properties:
+          version:
+            const: 0
+            type: integer
+          etag:
+            $ref: '#/components/schemas/ETag'
+          effectiveFrom:
+            type: 'null'
+          rules:
+            type: 'null'
+        required:
+        - version
+        - etag
+        - effectiveFrom
+        - rules
+      description: 미설정 영역은 version 0과 초기 ETag를 제공한다. 예시를 실제 값으로 사용하지 않는다.
+    LeaveSetup:
+      oneOf:
+      - $ref: '#/components/schemas/LeavePolicy'
+      - type: object
+        additionalProperties: false
+        properties:
+          version:
+            const: 0
+            type: integer
+          etag:
+            $ref: '#/components/schemas/ETag'
+          effectiveFrom:
+            type: 'null'
+          rules:
+            type: 'null'
+        required:
+        - version
+        - etag
+        - effectiveFrom
+        - rules
+      description: 미설정 영역은 version 0과 초기 ETag를 제공한다. 예시를 실제 값으로 사용하지 않는다.
+    ApprovalSetup:
+      oneOf:
+      - $ref: '#/components/schemas/ApprovalPolicy'
+      - type: object
+        additionalProperties: false
+        properties:
+          version:
+            const: 0
+            type: integer
+          etag:
+            $ref: '#/components/schemas/ETag'
+          effectiveFrom:
+            type: 'null'
+          rules:
+            type: 'null'
+        required:
+        - version
+        - etag
+        - effectiveFrom
+        - rules
+      description: 미설정 영역은 version 0과 초기 ETag를 제공한다. 예시를 실제 값으로 사용하지 않는다.
   responses:
     Error400:
       description: 요청 형식 오류 또는 필수 헤더 누락
@@ -7418,12 +9427,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Scope'
-    AuditPageResult:
-      description: 조회 또는 처리 결과
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/AuditPage'
     TenantWithTagResult:
       description: 조회 또는 처리 결과
       content:
@@ -7454,6 +9457,144 @@ components:
           description: 단건의 강한 검증자
           schema:
             $ref: '#/components/schemas/ETag'
+    AdminOverviewResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AdminOverview'
+    AdminChangePageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AdminChangePage'
+    OwnerActivityPageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OwnerActivityPage'
+    PublishedBatchCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PublishedBatch'
+    MessageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+    RoutePreviewResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RoutePreview'
+    CurrentShiftResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CurrentShift'
+    LeaveResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Leave'
+    HRRecordWithTagCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HRRecord'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    LeaveEntryPageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LeaveEntryPage'
+    LeaveEntryCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LeaveEntry'
+    CorrectionRequestWithTagCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CorrectionRequest'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    CorrectionRequestPageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CorrectionRequestPage'
+    CorrectionRequestWithTagResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CorrectionRequest'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    WorkSetupResult:
+      description: 발행 기준 또는 초기 상태
+      headers:
+        ETag:
+          required: true
+          description: 정책 기준의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WorkSetup'
+    LeaveSetupResult:
+      description: 발행 기준 또는 초기 상태
+      headers:
+        ETag:
+          required: true
+          description: 정책 기준의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LeaveSetup'
+    ApprovalSetupResult:
+      description: 발행 기준 또는 초기 상태
+      headers:
+        ETag:
+          required: true
+          description: 정책 기준의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApprovalSetup'
 x-realtime:
   url: /v1/realtime
   event:
@@ -7471,3 +9612,4 @@ tags:
 - name: 첨부
 - name: 플랫폼 관리
 - name: 선택 회사 운영
+- name: 근태 정정 제안

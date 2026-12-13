@@ -1,8 +1,8 @@
 # 밍글 웹 API 계약
 
-[OpenAPI 3.1 원본](openapi.yaml) · [계정과 초대](provisioning.md) · [접근 권한](access.md) · [도메인 모델](domain-model.md) · [처리 순서](sequences.md)
+[OpenAPI 3.1 원본](openapi.yaml) · [계정과 초대](provisioning.md) · [접근 권한](access.md) · [업무 정책](../product/policies.md) · [도메인 모델](domain-model.md) · [처리 순서](sequences.md)
 
-**구현 전 검토안**이다. 같은 출처의 한국어 웹을 먼저 지원한다. NestJS 서버와 웹이 사용할 공개 요청·응답은 OpenAPI에서 먼저 합의한다. Drizzle의 내부 행과 인증 비밀은 응답 모델에 넣지 않는다. Windows용 Tauri가 합류해도 업무 계약은 공유하고 인증 교환 방식은 별도로 검토한다. 계정 연동·SSO는 후속 범위이고 MVP에 MFA는 없다.
+**구현 전 검토안**이다. HTTP 경로 84개, 동작 109개 중 근태 정정 4개 동작은 첫 출시 포함 여부를 결정할 제안이다. 같은 출처의 한국어 웹을 먼저 지원한다. NestJS 서버와 웹이 사용할 공개 요청·응답은 OpenAPI에서 먼저 합의한다. Drizzle의 내부 행과 인증 비밀은 응답 모델에 넣지 않는다. Windows용 Tauri가 합류해도 업무 계약은 공유하고 인증 교환 방식은 별도로 검토한다. 계정 연동·SSO는 후속 범위이고 MVP에 MFA는 없다.
 
 ## 웹 경로와 세션
 
@@ -16,7 +16,7 @@
 
 1. `GET /auth/csrf?surface=app`에서 로그인 전 브라우저에 묶인 토큰을 받는다. 플랫폼은 `surface=platform`을 쓴다. GET 이외 요청은 허용한 Origin, `X-CSRF-Token`과 `Idempotency-Key`를 확인한다. 인증이나 소속 변경으로 세션이 교체되면 토큰도 다시 받는다.
 2. 기존 계정은 `POST /auth/login`, 초대 메일로 본인 주소를 확인한 신규 계정은 `POST /auth/register-with-invitation`을 쓴다. 서버는 `__Host-mingle` 쿠키를 교체한다. 초대받은 경우 `POST /invitations/preview`로 배정 내용을 확인하고 `POST /invitations/accept`로 수락한다. 초대 토큰은 본문으로만 보내며 기존 계정의 암호를 바꾸지 못한다.
-3. `GET /auth/memberships`에서 활성 소속을 확인하고 `POST /auth/sessions`로 선택한다. 하나면 자동 선택한다. `GET /me`부터 소속이 필요한 모든 요청에 해당 탭의 `X-Membership-Id`를 보낸다. 이 값은 서버 세션과 일치하는지 확인하는 용도다. 다른 탭에서 회사를 바꿨다면 요청을 거절하고 기존 화면·소켓·재시도 큐를 비운다.
+3. `GET /auth/memberships`에서 활성 소속을 확인하고 `POST /auth/sessions`로 선택한다. 하나면 자동 선택한다. `GET /me`부터 소속이 필요한 모든 요청에 해당 탭의 `X-Membership-Id`를 보낸다. 이 값은 전역에서 유일한 소속 ID이며 서버 세션과 일치하는지 확인하는 용도다. 다른 탭에서 회사를 바꿨다면 요청을 거절하고 기존 화면·소켓·재시도 큐를 비운다.
 4. `DELETE /auth/sessions/current`로 현재 브라우저의 세션을 폐기한다. 암호 분실 시 `POST /auth/password-resets`는 등록 여부에 관계없이 204를 반환한다. `POST /auth/password-resets/confirm`은 본인 확인용 일회 토큰을 소진하고 기존 계정 세션을 폐기한다.
 
 서버 세션 쿠키는 Secure, HttpOnly, SameSite, Path=/를 사용하며 Domain을 생략한다. 인증 값·초대 링크·파일 본문을 운영 로그에 남기지 않는다. 인증 및 회사 자료 응답에는 `Cache-Control: no-store`를 적용한다.
@@ -26,27 +26,27 @@
 | 동작 | 경로와 반환 범위 |
 | --- | --- |
 | 조직도와 동료 찾기 | `GET /teams`, `GET /members?q=…&teamId=…`, `GET /members/{id}`는 업무용 공개 필드만 반환한다. |
-| 대화 시작 | `GET·POST /rooms`에서 참여 방을 조회하거나 만든다. 기존 1:1 방은 200, 새 방은 201이다. |
-| 메시지와 읽은 위치 | `GET·POST /rooms/{id}/messages`, `PUT /rooms/{id}/read`, `DELETE /rooms/{id}/messages/{messageId}`를 쓴다. 삭제해도 순번은 보존한다. |
+| 대화 시작 | `GET·POST /rooms`에서 참여 방을 조회하거나 만든다. 기존 1:1 방은 200, 새 방은 201이다. [그룹 대화](../design/review.html#84)는 이름과 본인을 제외한 서로 다른 두 명 이상의 활성 소속을 지정한다. 생성 후 반환한 방 ID로 [새 그룹 대화](../design/review.html#114)를 연다. |
+| 메시지와 읽은 위치 | `GET·POST /rooms/{id}/messages`, `PUT /rooms/{id}/read`, `DELETE /rooms/{id}/messages/{messageId}`를 쓴다. 삭제한 메시지는 순번과 삭제 표시만 제공한다. 읽음 요청이 늦게 도착해도 읽은 위치를 되돌리지 않는다. |
 | 팀 프로젝트와 보드 | `GET·POST /teams/{id}/projects`, `GET·POST /teams/{id}/tasks`, `GET·PATCH /tasks/{id}`. 팀장은 프로젝트를 만들고 업무를 조정한다. 팀원은 본인이 작성하거나 맡은 업무를 바꾼다. |
 | 달력과 일정 | `GET /teams/{id}/calendar?from=…&to=…`, `POST /teams/{id}/events`, `GET·PATCH /events/{id}`. 일정 작성자와 팀장이 일정을 편집한다. 프로젝트·담당자 필터는 업무에만 적용한다. |
-| 결재 | `GET·POST /approvals`, `GET·PATCH /approvals/{id}`. 뒤에 `/submit`, `/withdraw`, `/decisions`를 붙여 POST한다. 결재함은 `box`로 지정한다. |
+| 결재 | `GET·POST /approvals`, `GET·PATCH /approvals/{id}`. 문서 경로 뒤에 `/route-preview`, `/submit`, `/withdraw`, `/decisions`를 붙여 POST한다. 결재함은 `box`로 지정한다. |
 | 위임 | `GET·POST /me/delegations`, `POST /me/delegations/{id}/revoke`. 범위와 시작·종료, 위임자와 실제 판단자를 구분한다. |
-| 출퇴근 | `GET·POST /me/shifts`, `POST /me/shifts/{id}/end`. 외근자도 웹에서 직접 기록한다. 서버 시각을 쓰고 자정 이후에도 같은 근무를 종료한다. |
-| 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`. 신청 시 연결된 결재 초안도 만든다. 반환한 `approvalId`로 원문과 ETag를 읽은 뒤 상신한다. |
-| 인사와 계약 | `GET /hr/records`, `GET·PATCH /hr/records/{memberId}`, 하위 `GET /history`, `GET·POST /contracts`, `GET·POST /hr/contracts/{id}/versions`. 담당 범위에서만 열고 변경 사유와 이전 버전을 남긴다. |
-| 첨부 | `POST /attachments`에 메시지·결재·계약 버전 중 한 부모와 파일을 multipart로 보낸다. `GET /attachments/{id}`에서 검사 상태 확인 후 `GET /attachments/{id}/content`에서 부모 권한을 다시 확인한다. |
+| 출퇴근 | `GET·POST /me/shifts`, `GET /me/shifts/current`, `GET /me/shifts/{id}`, `POST /me/shifts/{id}/end`. 외근자도 웹에서 직접 기록한다. 서버 시각을 쓰고 자정 이후에도 같은 근무를 종료한다. |
+| 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 신청 시 연결된 결재 초안도 만든다. 반환한 `approvalId`로 원문과 ETag를 읽은 뒤 상신한다. |
+| 인사와 계약 | `GET·POST /hr/records`, `GET·PATCH /hr/records/{memberId}`, 하위 `GET /history`, `GET·POST /contracts`, `GET·POST /hr/contracts/{id}/versions`. 담당 범위에서만 열고 변경 사유와 이전 버전을 남긴다. |
+| 첨부 | `POST /attachments`에 임시 메시지·기존 메시지·결재·계약 버전 중 한 대상과 파일을 multipart로 보낸다. `GET /attachments/{id}`에서 검사 상태 확인 후 `GET /attachments/{id}/content`에서 부모 권한을 다시 확인한다. |
 | 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. |
 
 ### 대화에서 업무 만들기
 
-`POST /teams/team-7/tasks`의 가상 요청이다. 원문 참조와 공개 확인 팀은 함께 생략하거나 함께 보낸다. 원문 읽기와 팀 쓰기 중 하나라도 불가능하면 카드와 알림이 생기지 않는다.
+[개인 대화](../design/review.html#109)에서 [공유할 범위](../design/review.html#110)를 확인한 뒤 `POST /teams/team-7/tasks`로 보낸다. 아래는 별도의 가상 요청이다. 원문 참조와 공개 확인 팀은 함께 생략하거나 함께 보낸다. 원문 읽기와 팀 쓰기 중 하나라도 불가능하면 카드와 알림이 생기지 않는다.
 
 ```json
 {"title":"안내문 검토","assigneeId":"member-5","dueOn":"2027-01-08","sourceMessageId":"message-2","confirmedTeamId":"team-7"}
 ```
 
-201 응답의 `ETag`는 `"task-8-v1"`이다. 같은 팀원이라도 해당 방에 참여하지 않았다면 응답에서 `sourceMessageId`를 제외한다. 작성자는 서버가 결정한다.
+201 응답의 `ETag`는 `"task-8-v1"`이다. [대화에 참여하지 않은 팀원](../design/review.html#87)에게는 응답에서 `sourceMessageId`를 제외하고 원문 링크를 숨긴다. 작성자는 서버가 결정한다. [참여자의 원문 열기](../design/review.html#111)는 `GET /tasks/{id}/source`에서 현재 팀과 대화방 양쪽 권한을 확인한다. 원문 미연결·삭제·권한 회수는 같은 404를 반환하며 방 이름도 숨긴다.
 
 ```json
 {"id":"task-8","teamId":"team-7","createdBy":"member-4","title":"안내문 검토","status":"todo","rank":"A","assigneeId":"member-5","dueOn":"2027-01-08","sourceMessageId":"message-2","version":1,"etag":"\"task-8-v1\""}
@@ -54,10 +54,20 @@
 
 달력에서 마감일을 옮기면 같은 `/tasks/task-8`에 PATCH한다. 시작일은 마감일이 있을 때만 허용한다. 업무의 양끝 날짜는 포함한다. 조회 구간과 시간 일정은 시작 포함, 종료 제외다. 승인된 휴가는 `{"type":"absence","name":"가상 구성원","startsAt":"2027-01-08T09:00:00+09:00","endsAt":"2027-01-08T18:00:00+09:00"}`처럼 표시하고 신청 ID와 사유를 보내지 않는다.
 
+**발송 전 첨부**　메시지를 쓰는 중에는 `parentType=messageDraft`와 방 ID, `clientMessageId`를 사용한다. 전송자에게만 임시 검사 상태를 제공한다. 반려된 파일을 교체해도 미전송 본문은 유지한다. 메시지 발송 시 `attachmentIds`의 소속·방·발신자·클라이언트 메시지 ID와 검사 통과 여부를 다시 확인한다. 저장과 귀속을 함께 확정하고, 이미 다른 메시지에 연결된 첨부는 거부한다. 미전송 임시 파일은 만료 후 정리한다.
+
+### 인사 기록과 계약 버전
+
+- [첫 인사 등록](../design/review.html#77)은 기존 회사 소속으로 한 번만 허용한다. 발령 변경에는 적용일·사유를 남긴다. 팀 접근과 계정 상태는 관리자 경로에서 별도로 처리한다.
+- [계약 버전](../design/review.html#78)을 등록해 받은 `versionId`를 첨부의 `parentId`로 보낸다. `parentType`은 `contractVersion`이다. [검사 중](../design/review.html#85)·[반려](../design/review.html#86)는 다운로드를 막고, 반려 사유 코드만 제공한다. 재업로드는 새 파일 ID로 검사한다. 새 버전의 검사에 실패해도 기존 유효본을 유지한다.
+- 계약 열람·다운로드·교체를 감사한다. 조직 관리자나 다른 범위의 인사 담당자는 계약을 열 수 없다. 인사 권한 회수 시 열린 화면과 미리보기도 지운다.
+
 ## 회사 관리자와 정책
 
 | 경로 | 동작과 검증 |
 | --- | --- |
+| `GET /admin/overview` | [관리 홈](../design/review.html#49)에서 활성 구성원 수, 팀 수, 대기 초대 수, 테마와 적용 중인 기본 정책 버전을 확인한다. |
+| `GET /admin/change-history` | [회사 변경 이력](../design/review.html#54)에서 이 회사에 확정한 변경만 최신순으로 확인한다. |
 | `GET·POST /admin/invitations` | 이메일, 팀, 역할로 초대한다. 하위 `POST /{id}/revoke`, `POST /{id}/reissue`는 이전 토큰을 무효화한다. |
 | `GET·POST /admin/teams`, `PATCH /admin/teams/{id}` | 상위 팀의 회사 일치와 순환을 검사한다. |
 | `GET /admin/members`, `GET·PATCH /admin/members/{id}` | 역할·소속·상태를 변경한다. 마지막 활성 관리자 제거와 본인 인사 권한 변경을 막는다. |
@@ -66,18 +76,60 @@
 | `GET·PUT /admin/policies/leave` | 하루·반차·반반차·시간 단위와 휴가 종류를 정한다. 팀을 선택하거나 회사 전체를 지정한다. 실제 근무 예정 분에서 휴게를 제외해 계산하고 반올림 기준이 없으면 나누어떨어지지 않는 신청은 거부한다. |
 | `GET·PUT /admin/policies/approval` | 순차·병렬·대결 및 위임·참조 및 열람·금액별 결재선의 허용 범위를 정한다. 금액은 원 단위, 구간은 하한 포함·상한 제외다. 빈 구간과 중첩을 막는다. |
 
-정책 PUT은 적용 시작일과 사유를 받아 새 버전을 발행한다. 직원은 `GET /me/policies`로 현재 적용 버전을 읽는다. 출근 시 근무 정책, 상신 시 휴가와 결재 정책을 고정한다. 미리보기 후 버전이 바뀌면 409로 재확인을 요청한다.
+### 발행 전 검토와 충돌
 
-순차 단계는 한 명, 병렬 단계는 여러 명이다. 금액 정책이 적용되면 서버가 결재선을 결정한다. 참조자는 판단할 수 없다. 위임은 판단 시점에 유효해야 한다. 병렬에서 한 명이라도 반려하면 종결하고 전원이 승인하면 다음 단계로 간다. 첫 판단 전만 회수할 수 있다. 미결 지정자가 정지되면 문서를 시스템 종료하고 새 문서로 올린다. 휴가의 최종 판단과 사용 원장은 한 번에 확정한다.
+1. [근무](../design/review.html#79)·[휴가](../design/review.html#80)·[결재](../design/review.html#81)별 GET으로 최신 발행 기준을 읽는다. [미설정](../design/review.html#113)일 때는 버전 0, 초기 ETag, `rules: null`을 돌려준다. [OpenAPI 예시](openapi.yaml)의 시간표·부여량·금액 구간은 가상값이다. 관리자 화면에 실제 회사의 기본값으로 채우지 않는다.
+2. 근무·휴가의 `targetTeamIds`가 비면 회사 기본값이다. 특정 팀은 `teamId`로 현재 정책을 조회한다. 팀 예외가 없으면 회사 기본 버전을 기준으로 한다. 여러 팀은 같은 기준의 ETag를 공유할 때만 한 번에 선택한다. 결재 정책은 회사 공통이다. 겸임자에게 같은 종류의 팀 예외 둘이 겹치면 발행과 팀 배정을 차단한다. 예정한 적용일도 확인한다.
+3. [검토 화면](../design/review.html#62)에서는 변경 전후와 적용 대상·시작일·사유를 비교한다. 변경이 없거나 취소하면 요청하지 않는다. 한 종류만 저장할 때는 해당 PUT과 `If-Match`를 쓴다. 여러 종류를 함께 적용할 때는 `POST /admin/policies/publish` 한 건에 각 종류의 `expectedTag`와 `policy`를 보낸다. 제출하지 않은 종류는 바뀌지 않는다.
+4. 서버는 요청한 종류 전체를 잠그고 각 기준 버전을 다시 확인한다. [충돌](../design/review.html#82)은 412, 적용일·범위 충돌은 409, 잘못된 규칙은 422다. 어느 하나라도 실패하면 새 버전과 이력을 모두 남기지 않는다. 최신 기준과 보존한 입력을 비교한 뒤 사용자가 확인한 값만 새 키로 보낸다.
+5. 성공하면 한 발행 ID에 종류별 버전과 변경 이력을 함께 남긴다. 적용일은 회사 시간대 기준이다. 직원은 `GET /me/policies`에서 현재 본인에게 허용된 선택지만 읽는다. 효력이 있는 설정이 없으면 해당 종류는 null이며 관리자 설정을 안내한다. 다른 팀의 설정, 전체 금액 구간과 결재자 목록을 넘기지 않는다.
+
+### 회사 관리자에게 보이는 변경 이력
+
+`GET /admin/change-history`는 회사 관리자 전용 읽기 경로다. `category`, `from`, `to`로 범위를 좁힌다. 조직·초대·소속 상태·역할·테마·시간대와 세 정책의 **확정된 변경**만 시각과 ID 내림차순으로 반환한다. 정책은 종류별 한 건이고 같은 `releaseId`로 묶는다. 예약 발행은 처리 시각과 효력일을 구별한다.
+
+행마다 변경 분류·행위·처리자·시각과 해당하는 버전·효력일만 공개한다. 소속은 업무용 표시명과 회사 내 식별자를 사용하고 운영자는 ‘플랫폼 운영자’로만 표시한다. 변경 전후 값, 대상자 식별자, 이메일, 자유 입력 사유, 메시지·결재·계약 원문과 운영자 로그인 정보는 제외한다. 미리보기·취소·실패·열람도 목록에 넣지 않는다. 인사 권한만 있거나 관리 역할을 잃은 계정은 이전 커서로도 접근할 수 없다.
+
+## 근무와 휴가
+
+- [출근](../design/review.html#91) 때 근무 정책을 고정한다. 근무 형태와 장소는 별도 항목이다. 유연근무의 출근 허용 구간은 양 끝을 포함하는 안이다. [응답 유실](../design/review.html#94) 때는 `GET /me/shifts/current`로 진행 중인 근무와 최근 종료 기록을 확인하고 필요하면 ID로 조회한다. 자정을 넘겨도 같은 근무이며 미확정 명령만 기존 키로 재시도한다.
+- 휴가 및 위임은 시작 포함, 끝 제외다. 화면에서 마지막 날을 포함해 입력하면 다음 날 0시로 바꾼다. 휴가 사용 기간은 회계연도 또는 입사일 기준이며 경계를 넘으면 기간별로 나눈다. 휴게를 뺀 480분 근무일 예시에서 하루·반차·반반차는 480·240·120분이다.
+- [신청](../design/review.html#6) 전 예상 차감량을 확인하고 상신 시 계산 기준을 고정한다. 미리보기 이후 조건이 달라지면 409로 재확인한다. 중간 승인은 잔액을 바꾸지 않는다. 최종 승인과 차감 대상 휴가의 사용 기록을 함께 확정한다. [잔액·기간 충돌](../design/review.html#95)이면 결재 중으로 남기고 부재도 표시하지 않는다.
+
+### 인사 담당자의 휴가 부여·이월·정정 제안
+
+[잔액 조정](../design/review.html#83)은 지정된 인사 담당자만 처리한다. 본인 직접 처리는 막는 안이다. `GET /hr/records/{memberId}/leave-balances`로 기간별 잔액과 ETag를 읽는다. `GET /hr/records/{memberId}/leave-entries`는 원장 변경 이력을 제공한다.
+
+`POST /hr/records/{memberId}/leave-entries`에는 종류·사용 기간·사유와 도착 기간 잔액의 `If-Match`가 필요하다. 부여는 양수, 정정은 0이 아닌 부호 있는 분이다. 이월은 앞 기간의 `sourceETag`까지 확인하고 서버가 이월량을 계산한다. 앞 기간 잔액이 720분이고 상한이 480분이면 480분을 이전 기간에서 빼고 다음 기간에 더한다. 한쪽이 실패하면 양쪽 모두 되돌린다. 같은 구성원·종류·출발 및 도착 기간의 이월은 한 번뿐이다. 남은 240분 처리와 이월 기한은 회사가 정한다. 승인 사용 내역은 덮어쓰지 않는다.
+
+### 근태 정정 요청과 처리 제안
+
+**첫 출시 포함 여부 미정**이다. OpenAPI에서 아래 네 동작에 `x-release: conditional`을 표시했다.
+
+| 사용자 | 경로 | 검증 |
+| --- | --- | --- |
+| [신청자](../design/review.html#107) | `GET /me/shift-corrections`, `POST /me/shifts/{id}/correction-requests` | 본인 근무의 ETag와 변경 시각·사유가 필요하다. 같은 근무에 미처리 요청은 한 건만 둔다. 출근 원본이 없으면 근무를 대신 생성하지 않는다. |
+| [인사 담당자](../design/review.html#108) | `GET /hr/shift-corrections`, `POST /hr/shift-corrections/{id}/decisions` | 본인 처리를 막고 담당 범위, 요청 ETag와 기준 근무 버전, 시간 순서·겹침을 다시 검사한다. |
+
+승인하면 정정 이력을 별도로 추가하고 근무 버전을 높인다. 최초 출퇴근은 보존한다. 반려하면 사유를 남기고 표시값은 유지한다. 원본이 바뀌면 이전 요청을 적용하지 않는다. 열람과 결정의 실제 처리자를 기록한다.
+
+## 결재 검토와 판단
+
+[초안 검토](../design/review.html#100)는 `POST /approvals/{id}/route-preview`에 문서 ETag와 제안 결재선을 보내 처리한다. 금액 정책은 서버가 적용한다. 예를 들어 경계가 100만 원이면 999,999원은 첫 구간, 1,000,000원은 다음 구간이다. 검토만으로는 상신되지 않는다. 상신 시 문서·정책·결재자를 재검사하고 경로와 본문을 고정한다.
+
+- 순차 단계는 한 명이다. [병렬 합의](../design/review.html#97)는 서로 다른 두 명 이상으로 한 명이라도 반려하면 종결하고 전원이 승인하면 다음 단계로 간다. [결재함](../design/review.html#96)의 [참조·열람 문서](../design/review.html#112)는 읽기 전용이며 판단 수에 포함하지 않는다.
+- [위임](../design/review.html#98)은 시작 포함, 끝 제외다. [대결](../design/review.html#99) 시점에 위임 범위와 유효성을 다시 확인하고 원 결재자와 실제 판단자를 모두 기록한다. 동시에 두 사람이 처리해도 한 번만 반영한다.
+- 첫 판단 전만 회수할 수 있다. 미결 지정자가 정지되면 [시스템 종료](../design/review.html#104) 상태와 종료 사유를 기록한다. 재상신은 새 문서로 하며 이전 결재와 휴가 사용 기록을 복제하지 않는다.
 
 ## 플랫폼 운영
 
-1. `POST /platform/sessions`로 개발자 전용 쿠키 `__Host-mingle-owner`를 발급한다. `GET /platform/tenants`에서 고객사를 찾는다. `POST /platform/tenants`는 최초 관리자 초대, 시간대, 테마, 회사와 기본 정책을 한 번에 만든다. 직원용 공개 가입 경로로 회사를 만들 수 없다.
+1. [전용 로그인](../design/review.html#101)에서 `POST /platform/sessions`로 개발자 전용 쿠키 `__Host-mingle-owner`를 발급한다. `GET /platform/tenants`에서 고객사를 찾는다. `POST /platform/tenants`는 최초 관리자 초대, 시간대, 테마, 회사를 한 번에 만든다. 업무 정책은 실제 회사 입력 전까지 미설정으로 둔다. 직원용 공개 가입 경로로 회사를 만들 수 없다.
 2. `POST /platform/tenant-sessions`에 회사 ID, 본인 비밀번호, 접근 사유를 보낸다. 회사의 별도 승인은 받지 않는다. 선택 결과의 `scopeId`를 이후 `X-Tenant-Session`으로 보낸다. 서버는 소유자·선택 회사·재인증 유효기간을 확인하고 동일한 회사별 DB 접근 정책을 적용한다.
-3. `GET /platform/data/{collection}`과 하위 `GET /{id}`로 선택한 회사의 모든 업무 자료를 열람한다. 1:1 메시지, 인사 기록, 계약 버전, 비공개 결재와 첨부도 포함한다. 파일은 `GET /platform/attachments/{id}/content`로 연다. `PATCH /platform/data/{collection}/{id}`는 명세의 유형별 변경만 허용하며 운영자 본인과 정정 사유를 남긴다. 타인 명의의 발신·출근·결재·서명과 감사 변경은 제공하지 않는다.
-4. `PATCH /platform/tenants/{id}`로 정지·재개하고 최초 관리자 수락 전에는 하위 `POST /first-admin-invitation`으로 초대를 재발급한다. 경로의 회사가 현재 선택과 일치해야 한다.
-5. `GET /platform/audit`는 회사 선택 전의 로그인·회사 생성 등 전역 기록만 제공한다. 선택 회사의 전체 업무 감사 기록은 `GET /platform/data/audit`를 쓴다. 열람·정정·다운로드·거부 사실에 실제 주체, 회사, 선택 ID, 사유, 대상, 시각, 요청 ID와 결과를 남긴다. 기록할 수 없으면 자료를 반환하거나 변경하지 않는다.
-6. 회사 전환 또는 `DELETE /platform/tenant-sessions/current`로 선택을 폐기한다. `DELETE /platform/sessions/current`로 전용 세션도 닫는다. 이전 선택을 보낸 다른 탭은 새 회사 자료를 받지 못한다.
+3. `GET /platform/data/{collection}`과 하위 `GET /{id}`로 선택한 회사의 모든 업무 자료를 열람한다. 1:1 메시지, 인사 기록, 계약 버전, 비공개 결재와 첨부도 포함한다. 파일은 `GET /platform/attachments/{id}/content`로 연다. [운영자 정정](../design/review.html#103)의 `PATCH /platform/data/{collection}/{id}`는 명세의 유형별 변경만 허용하며 운영자 본인과 정정 사유를 남긴다. 타인 명의의 발신·출근·결재·서명과 감사 변경은 제공하지 않는다.
+4. [회사 정지](../design/review.html#102)는 `PATCH /platform/tenants/{id}`로 처리한다. 해당 회사 세션·소켓을 회수하고 대기 작업을 보류한다. 정지 중에는 상태 확인과 재개 등 제한된 관리만 허용한다. 재개해도 만료된 세션은 복구하지 않는다. 최초 관리자 수락 전에는 하위 `POST /first-admin-invitation`으로 초대를 재발급한다. 경로의 회사가 현재 선택과 일치해야 한다.
+5. 회사 선택 중의 전체 업무 감사는 `GET /platform/data/audit`로 읽는다. 열람·정정·다운로드·거부 사실에 실제 주체, 회사, 선택 ID, 사유, 대상, 시각, 요청 ID와 결과를 남긴다. 기록할 수 없으면 자료를 반환하거나 변경하지 않는다.
+6. `DELETE /platform/tenant-sessions/current`로 선택을 명시적으로 해제하면 회사 원문·전체 감사·첨부 접근을 즉시 폐기한다. [운영 기록](../design/review.html#59)은 운영자 로그인만 유지한 상태에서 `GET /platform/audit?from=…&to=…&scopeId=…`로 본인이 방금 닫은 선택의 시작·조치·종료 요약을 확인한다. 실제 운영자 ID를 포함하되 자료 원문과 사유는 제공하지 않는다. 기존 회사의 감사에서 허용된 필드만 읽으며 전역에 복사하지 않는다.
+7. `scopeId`를 생략하면 로그인·회사 생성 등 전역 사건만 반환한다. 새 회사를 선택하거나 `DELETE /platform/sessions/current`로 로그아웃하면 직전 기록 참조도 폐기한다. 이전 선택으로 새 회사 자료를 받거나 이전 선택을 다시 열 수 없다. 전체 감사와 원문은 대상 회사를 재선택하고 비밀번호를 다시 확인해야 열 수 있다.
 
 ## 공통 응답과 동시성
 
