@@ -912,6 +912,52 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RoomInput'
+  /messages/search:
+    post:
+      tags:
+      - 대화
+      operationId: searchMessages
+      summary: 내가 참여한 대화방에서 메시지 본문 검색
+      description: 검색어는 본문으로만 전송한다. 현재 열람 가능한 메시지를 최신순으로 반환하며 인용문과 삭제된 메시지는 검색하지 않는다. 읽은 위치는 변경하지 않는다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          description: 열람할 수 있는 메시지와 다음 페이지 커서
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSearchPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageSearch'
   /rooms/{id}/messages:
     get:
       tags:
@@ -2272,6 +2318,119 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LeaveInput'
+  /approvals/recovery/{id}:
+    get:
+      tags:
+      - 전자결재
+      operationId: getDraftRecovery
+      summary: 새 기안(new) 또는 내 초안 편집 중 자동 저장된 내용 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/DraftRecoveryResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+    put:
+      tags:
+      - 전자결재
+      operationId: saveDraftRecovery
+      summary: 기안 복구본 24시간 보관 또는 갱신
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/DraftRecoveryResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftRecoveryInput'
+    delete:
+      tags:
+      - 전자결재
+      operationId: discardDraftRecovery
+      summary: 내 기안 복구본 폐기
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          description: 복구본을 삭제했다.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
   /approvals:
     get:
       tags:
@@ -3877,6 +4036,135 @@ paths:
       parameters:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Context'
+  /me/leaves/{id}/cancel:
+    post:
+      tags:
+      - 근태와 휴가
+      operationId: cancelLeave
+      summary: 본인의 시작 전 승인 휴가 취소
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      description: 원 결재와 차감 이력은 보존하고, 차감했던 기간별로 취소 분과 이월 사용량을 복원한다. 일정 변경은 새로운 결재가 필요하다.
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelLeave'
+  /hr/records/{memberId}/leave-requests:
+    get:
+      tags:
+      - 인사
+      operationId: listManagedLeaves
+      summary: 담당 구성원의 시작 전 승인 휴가 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ScheduledLeavePageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: hr
+      description: 휴가 원장 권한과 담당 범위를 확인하고 열람을 감사한다. 신청 사유와 결재 정보는 제공하지 않는다.
+      parameters:
+      - $ref: '#/components/parameters/pathmemberId'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+  /hr/records/{memberId}/leave-requests/{id}/cancel:
+    post:
+      tags:
+      - 인사
+      operationId: cancelManagedLeave
+      summary: 담당 구성원의 시작 전 승인 휴가 취소
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: hr
+      description: 휴가 원장 권한과 담당 범위를 확인하고 본인의 건은 거부한다. 승인 휴가의 취소는 전 기간을 함께 처리한다.
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/pathmemberId'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelLeave'
   /hr/records/{memberId}/leave-balances:
     get:
       tags:
@@ -4887,12 +5175,63 @@ components:
       - readSeq
       - lastSeq
       - unreadCount
+    MessageSearch:
+      type: object
+      additionalProperties: false
+      properties:
+        keyword:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+      - keyword
+    MessageSearchPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              roomId:
+                $ref: '#/components/schemas/Id'
+              seq:
+                type: integer
+                minimum: 1
+              senderId:
+                $ref: '#/components/schemas/Id'
+              excerpt:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+            required:
+            - roomId
+            - seq
+            - senderId
+            - excerpt
+            - createdAt
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
     Send:
       type: object
       additionalProperties: false
       properties:
         clientMessageId:
           $ref: '#/components/schemas/Id'
+        replyToSeq:
+          description: 같은 방에서 열람할 수 있는 원문 순번
+          type: integer
+          minimum: 1
+          maximum: 2147483647
         body:
           type: string
           minLength: 1
@@ -4924,6 +5263,24 @@ components:
           deleted:
             type: boolean
             const: false
+          replyTo:
+            description: 답장인 경우에만 포함하며 원문을 더 이상 읽을 수 없으면 null을 반환한다.
+            anyOf:
+            - type: object
+              additionalProperties: false
+              properties:
+                seq:
+                  type: integer
+                  minimum: 1
+                senderId:
+                  $ref: '#/components/schemas/Id'
+                excerpt:
+                  type: string
+              required:
+              - seq
+              - senderId
+              - excerpt
+            - type: 'null'
           body:
             type: string
             minLength: 1
@@ -5772,6 +6129,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AmountRoute'
+        leaveDefaultStages:
+          description: 휴가 상신 때 기안자가 검토·변경할 수 있는 회사 기본 결재선
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/StageInput'
         parallelRule:
           type: string
           enum:
@@ -5846,6 +6209,24 @@ components:
       - effectiveFrom
       - rules
       - releaseId
+    LeaveDefaultRoute:
+      type: object
+      additionalProperties: false
+      properties:
+        source:
+          type: string
+          enum:
+          - company
+          - teamLead
+          - hr
+        stages:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/StageInput'
+      required:
+      - source
+      - stages
     Policies:
       type: object
       additionalProperties: false
@@ -5942,6 +6323,8 @@ components:
                   $ref: '#/components/schemas/ApprovalMode'
                 minItems: 1
                 uniqueItems: true
+              leaveDefault:
+                $ref: '#/components/schemas/LeaveDefaultRoute'
             required:
             - version
             - enabledModes
@@ -6032,6 +6415,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        leaveTypeName:
+          type: string
+          minLength: 1
         leaveType:
           $ref: '#/components/schemas/Id'
         fromDate:
@@ -6144,6 +6530,54 @@ components:
       - remainingAfter
       - workPolicyVersion
       - leavePolicyVersion
+    CancelLeave:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - reason
+    ScheduledLeave:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        leaveTypeName:
+          type: string
+          minLength: 1
+        period:
+          $ref: '#/components/schemas/LeavePeriod'
+        minutesToDebit:
+          type: integer
+          minimum: 0
+        etag:
+          $ref: '#/components/schemas/ETag'
+      required:
+      - id
+      - leaveTypeName
+      - period
+      - minutesToDebit
+      - etag
+    ScheduledLeavePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduledLeave'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
     LeaveInput:
       type: object
       additionalProperties: false
@@ -6166,6 +6600,17 @@ components:
       type: object
       additionalProperties: false
       properties:
+        etag:
+          $ref: '#/components/schemas/ETag'
+        cancelledAt:
+          type: string
+          format: date-time
+          description: 취소 시각. 승인 문서의 state는 approved로 유지한다.
+        cancelledBy:
+          $ref: '#/components/schemas/Id'
+        leaveTypeName:
+          type: string
+          minLength: 1
         id:
           $ref: '#/components/schemas/Id'
         approvalId:
@@ -6229,10 +6674,45 @@ components:
       - rejected
       - withdrawn
       - systemClosed
+    DraftRecoveryInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          maxLength: 500
+        body:
+          type: string
+        amount:
+          type: string
+          maxLength: 64
+        baseEtag:
+          $ref: '#/components/schemas/ETag'
+      required:
+      - title
+      - body
+      - amount
+      description: 금액은 작성 중 입력값이다. 기존 초안을 수정할 때는 편집 시작 시점의 문서 버전을 포함한다.
+    DraftRecovery:
+      type: object
+      additionalProperties: false
+      properties:
+        etag:
+          $ref: '#/components/schemas/ETag'
+        updatedAt:
+          type: string
+          format: date-time
+        draft:
+          $ref: '#/components/schemas/DraftRecoveryInput'
+      required:
+      - etag
+      description: 본인 소속과 문서별로 분리한다. 복구본이 없거나 만료되면 "empty" 검증자만 반환한다.
     Draft:
       type: object
       additionalProperties: false
       properties:
+        recoveryEtag:
+          $ref: '#/components/schemas/ETag'
         title:
           type: string
           minLength: 1
@@ -7087,6 +7567,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        leaveTypeName:
+          type: string
+          minLength: 1
         id:
           $ref: '#/components/schemas/Id'
         memberId:
@@ -7105,6 +7588,7 @@ components:
           - grant
           - carry
           - debit
+          - refund
           - adjustment
         minutes:
           type: integer
@@ -9465,6 +9949,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Preview'
+    ScheduledLeavePageResult:
+      description: 시작 전 승인 휴가 목록
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ScheduledLeavePage'
     LeavePageResult:
       description: 조회 또는 처리 결과
       content:
@@ -9493,6 +9983,18 @@ components:
         ETag:
           required: true
           description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    DraftRecoveryResult:
+      description: 본인의 임시 복구본과 현재 버전
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DraftRecovery'
+      headers:
+        ETag:
+          required: true
+          description: 복구본의 강한 검증자
           schema:
             $ref: '#/components/schemas/ETag'
     ApprovalWithTagResult:

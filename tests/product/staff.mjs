@@ -175,6 +175,13 @@ export async function staffTest(origin, keys, browser) {
       (await hr.get(records)).items.find((item) => item.memberId === yun.id) ?? (await hr.post(records, body))
     await hr.post(records, body, 409)
     await restricted.get(member, 403)
+    await restricted.get(member + '/leave-requests', 403)
+    await restricted.post(
+      member + '/leave-requests/' + randomUUID() + '/cancel',
+      { reason: '담당 범위 밖' },
+      403,
+      { 'If-Match': '"v1"' },
+    )
     assert.ok(!(await restricted.get(records)).items.some((item) => item.memberId === yun.id))
     const edit = { position: '검토 ' + suffix, effectiveFrom: '2024-01-01', reason: '업무 변경' }
     const changed = await hr.patch(member, edit, created.etag)

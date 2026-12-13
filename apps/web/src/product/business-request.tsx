@@ -11,6 +11,7 @@ import {
   unitLabels,
   useWrite,
   RefreshNotice,
+  Route,
   workLabels,
 } from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
@@ -59,7 +60,7 @@ function segments(schedule: Schema['Schedule'], parts: number) {
 export function LeaveForm({
   client,
   session,
-  readers: { policies, retryRefresh },
+  readers: { policies, retryRefresh, people },
   close,
   created,
   previous,
@@ -216,7 +217,9 @@ export function LeaveForm({
       <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
         {previous && (
           <Notice>
-            기존 신청은 그대로 두고 현재 정책으로 다시 계산합니다. 파일과 결재선을 다시 지정하세요.
+            {previous.cancelledAt
+              ? '기존 휴가는 취소됐습니다. 변경할 날짜와 신청 정보를 확인하고 새 결재를 올리세요.'
+              : '기존 신청은 그대로 두고 현재 정책으로 다시 계산합니다. 파일과 결재선을 다시 확인하세요.'}
           </Notice>
         )}
         <fieldset disabled={!!fresh || action.busy} className="biz-stack">
@@ -374,7 +377,15 @@ export function LeaveForm({
                   ? '잔액을 차감하지 않는 휴가예요.'
                   : `승인 후 예상 잔액 · ${minutes(preview.summary.remainingAfter)}`}
               </p>
-              <p>초안을 만든 뒤 결재자를 선택하고 상신하세요.</p>
+              {policies.approval?.leaveDefault ? (
+                <>
+                  <b>예정 결재선</b>
+                  <Route stages={policies.approval.leaveDefault.stages} people={people} />
+                  <p>초안에서 결재자를 변경할 수 있습니다.</p>
+                </>
+              ) : (
+                <p>초안을 만든 뒤 결재자를 선택하고 상신하세요.</p>
+              )}
             </div>
           </Notice>
         )}

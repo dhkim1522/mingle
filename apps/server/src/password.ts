@@ -1,18 +1,31 @@
+import { availableParallelism, totalmem } from 'node:os'
+import { pilot } from './config'
 import { listed } from './screening'
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 
 export function secret(bytes = 32) {
   return randomBytes(bytes).toString('base64url')
 }
-// Limit simultaneous memory-hard operations. The database pool bounds the waiting queue.
-let waiting = Promise.resolve()
-function derive(value: string, salt: string) {
-  const next = waiting.then(() => scryptOne(value, salt))
-  waiting = next.then(
-    () => {},
-    () => {},
-  )
-  return next
+// Each scrypt-v1 derivation uses ~128 MiB. Reserve 320 MiB for application memory,
+// budget the full 192 MiB ceiling per hash, and leave a libuv worker for other I/O.
+export function hashSlots(memoryMiB: number, cpus: number) {
+  return Math.max(1, Math.min(3, cpus, Math.floor((memoryMiB - 320) / 192)))
+}
+const limit = process.constrainedMemory()
+const memory = limit ? Math.min(limit, totalmem()) : pilot ? 512 * 1024 * 1024 : totalmem()
+export const hashConcurrency = hashSlots(memory / 1024 / 1024, availableParallelism())
+let available = hashConcurrency
+const waiting: Array<() => void> = []
+async function derive(value: string, salt: string) {
+  if (available > 0) available--
+  else await new Promise<void>((resolve) => waiting.push(resolve))
+  try {
+    return await scryptOne(value, salt)
+  } finally {
+    const next = waiting.shift()
+    if (next) next()
+    else available++
+  }
 }
 function scryptOne(value: string, salt: string) {
   return new Promise<Buffer>((resolve, reject) =>

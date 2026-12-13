@@ -62,14 +62,20 @@ async function replay(ctx: Access, id: string, status: number) {
 }
 export async function run(ctx: Access, req: Request) {
   if (req.path.startsWith('/v1/hr/')) {
-    const feature = ['getManagedBalances', 'listManagedLeaveEntries', 'addLeaveEntry'].includes(ctx.op)
+    const feature = [
+      'getManagedBalances',
+      'listManagedLeaveEntries',
+      'addLeaveEntry',
+      'listManagedLeaves',
+      'cancelManagedLeave',
+    ].includes(ctx.op)
       ? 'leave'
       : ['listCorrections', 'decideCorrection'].includes(ctx.op)
         ? 'attendance'
         : 'records'
     if (ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes(feature)) fail(403, 'FORBIDDEN')
   }
-  if (req.method === 'GET' || ['previewLeave', 'previewApprovalRoute'].includes(ctx.op))
+  if (req.method === 'GET' || ['previewLeave', 'previewApprovalRoute', 'searchMessages'].includes(ctx.op))
     return dispatch(ctx, req.path)
   const actor = ctx.member || ctx.auth.account_id || ctx.sid
   const digest = seal(
@@ -100,14 +106,16 @@ export async function run(ctx: Access, req: Request) {
   }
   const result = await dispatch(ctx, req.path)
   const value = result.body as
-    | { id?: string; membershipId?: string; versionId?: string; releaseId?: string }
+    | { id?: string; membershipId?: string; versionId?: string; releaseId?: string; etag?: string }
     | undefined
   if (ctx.cookie === undefined && result.status !== 202)
     await db.query('INSERT INTO commands(digest,fingerprint,status,result_id) VALUES($1,$2,$3,$4)', [
       digest,
       fingerprint,
       result.status,
-      value?.versionId ?? value?.releaseId ?? value?.id ?? value?.membershipId ?? ctx.params.id,
+      ctx.op === 'saveDraftRecovery'
+        ? value?.etag
+        : (value?.versionId ?? value?.releaseId ?? value?.id ?? value?.membershipId ?? ctx.params.id),
     ])
   return result
 }

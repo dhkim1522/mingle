@@ -2,11 +2,11 @@ import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import { addDays, debit, debitCalculation, ledger, type Portion, periodFor } from './business-ledger'
 import { scheduleMinutes, workRules } from './business-policy'
-import { type Access, audit, emit, fail, ok, one } from './core'
+import { type Access, audit, emit, fail, ok, one, tag } from './core'
 
 type Period = Schema['LeavePeriod']
 type Leave = Schema['Leave']
-type LeaveRow = { value: Leave; version: number }
+type LeaveRow = { value: Leave & { leaveTypeName: string }; version: number }
 type StoredRequest = {
   id: string
   member_id: string
@@ -21,6 +21,7 @@ export async function leaveRows(ctx: Access, member?: string, id?: string, appro
   const { rows } = await ctx.db.query<LeaveRow>(
     `SELECT a.version,jsonb_strip_nulls(jsonb_build_object('id',l.id,'approvalId',l.approval_id,
         'memberId',l.member_id,'state',a.state,'reason',l.reason,'minutesToDebit',l.minutes,
+        'cancelledAt',l.cancelled_at,'cancelledBy',l.cancelled_by,'leaveTypeName',regexp_replace(a.title,' 신청$',''),
         'period',jsonb_build_object('unit',l.unit,'workMode',l.work_mode,'leaveType',l.leave_type,'startsAt',l.starts_at,'endsAt',l.ends_at))) AS value
        FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
       WHERE l.tenant_id=$1 AND ($2::text IS NULL OR l.member_id=$2)
@@ -28,7 +29,7 @@ export async function leaveRows(ctx: Access, member?: string, id?: string, appro
       ORDER BY l.created_at DESC,l.id`,
     [ctx.tenant, member, id, approval],
   )
-  return rows
+  return rows.map(({ value, version }) => ({ version, value: { ...value, etag: tag(version) } }))
 }
 
 export async function ownLeave(ctx: Access, id: string) {
@@ -38,7 +39,7 @@ export async function ownLeave(ctx: Access, id: string) {
 async function noOverlap(ctx: Access, member: string, period: Period, except?: string) {
   const result = await ctx.db.query(
     `SELECT 1 FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
-      WHERE l.tenant_id=$1 AND l.member_id=$2 AND a.state IN ('approved','pending')
+      WHERE l.tenant_id=$1 AND l.member_id=$2 AND l.cancelled_at IS NULL AND a.state IN ('approved','pending')
         AND l.starts_at<$4 AND l.ends_at>$3 AND l.approval_id IS DISTINCT FROM $5 LIMIT 1`,
     [ctx.tenant, member, period.startsAt, period.endsAt, except],
   )
@@ -227,10 +228,14 @@ export async function reviewLeave(ctx: Access, leave: Leave) {
 export async function finalizeLeave(ctx: Access, leave: Leave) {
   const snapshot = await stored(ctx, leave.approvalId)
   if (!snapshot.allow_overlap) await noOverlap(ctx, snapshot.member_id, leave.period, leave.approvalId)
-  await debit(ctx, snapshot.member_id, snapshot.id, snapshot.portions)
+  await debit(ctx, snapshot.member_id, snapshot.id, snapshot.portions, leave.leaveTypeName ?? '기존 휴가')
+  await refreshAbsences(ctx, snapshot.member_id)
+}
+
+export async function refreshAbsences(ctx: Access, member: string) {
   const { rows } = await ctx.db.query<{ team_id: string }>(
     'SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=$2',
-    [ctx.tenant, snapshot.member_id],
+    [ctx.tenant, member],
   )
   for (const row of rows)
     await emit(ctx, 'calendar.changed', row.team_id, Date.now(), { teamId: row.team_id })
@@ -248,7 +253,7 @@ export async function absences(
        JOIN members m ON m.tenant_id=l.tenant_id AND m.id=l.member_id
        JOIN team_members tm ON tm.tenant_id=m.tenant_id AND tm.member_id=m.id
        JOIN tenants t ON t.id=m.tenant_id
-      WHERE l.tenant_id=$1 AND a.state='approved' AND tm.team_id=$2 AND m.status='active'
+      WHERE l.tenant_id=$1 AND a.state='approved' AND l.cancelled_at IS NULL AND tm.team_id=$2 AND m.status='active'
         AND l.ends_at>($3::date::timestamp AT TIME ZONE t.time_zone)
         AND l.starts_at<($4::date::timestamp AT TIME ZONE t.time_zone)
         AND EXISTS(SELECT 1 FROM team_members me WHERE me.tenant_id=l.tenant_id AND me.member_id=$5 AND me.team_id=$2)

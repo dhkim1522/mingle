@@ -13,9 +13,10 @@ import {
   useBusinessData,
   useReaders,
 } from './business-common'
+import { LeaveCancellation } from './business-cancel'
 import { DocumentDrawer } from './business-document'
 import { LeaveForm } from './business-request'
-import { Loading } from './controls'
+import { Loading, stamp } from './controls'
 import { dayAt, wallClock } from './workspace-data'
 
 export function Leave(props: BusinessProps) {
@@ -33,11 +34,14 @@ export function Leave(props: BusinessProps) {
       [client],
     ),
   )
-  const [apply, start] = useState(false)
+  const [apply, start] = useState<true | Schema['Leave']>()
+  const [cancellation, selectCancellation] = useState<{ item: Schema['Leave']; change: boolean }>()
   const [approvalId, show] = useState('')
   const [status, filter] = useState('')
   const history = ledger.data?.leaves ?? []
-  const matches = status ? history.filter((item) => item.state === status) : history
+  const matches = status
+    ? history.filter((item) => (item.cancelledAt ? 'cancelled' : item.state) === status)
+    : history
   const [notice, notify] = useState('')
   const reload = () => {
     readers.reload()
@@ -52,7 +56,8 @@ export function Leave(props: BusinessProps) {
   const others = balances.filter((entry) => !isCurrent(entry))
   const visible = includeOtherPeriods ? [...active, ...others] : active
   const canApply = policy?.work && policy.leave && policy.approval
-  const label = (code: string) => policy?.leave?.leaveTypes.find((type) => type.code === code)?.name ?? code
+  const label = (code: string) =>
+    policy?.leave?.leaveTypes.find((type) => type.code === code)?.name ?? '이전 정책 휴가'
   return (
     <div className="biz-body">
       <div className="biz-between">
@@ -112,7 +117,7 @@ export function Leave(props: BusinessProps) {
                 {visible.map((entry) => (
                   <div className="biz-inset" key={entry.leaveType + entry.fromDate}>
                     <div className="biz-between">
-                      <b>{label(entry.leaveType)}</b>
+                      <b>{entry.leaveTypeName ?? label(entry.leaveType)}</b>
                       {!isCurrent(entry) && (
                         <Badge tone="neutral">{entry.fromDate > today ? '예정' : '기간 종료'}</Badge>
                       )}
@@ -160,6 +165,7 @@ export function Leave(props: BusinessProps) {
               {(history.length > 0 || status) && (
                 <Select aria-label="휴가 신청 상태" value={status} onChange={(e) => filter(e.target.value)}>
                   <option value="">모든 상태</option>
+                  <option value="cancelled">휴가 취소</option>
                   {Object.entries(stateLabels).map(([id, name]) => (
                     <option key={id} value={id}>
                       {name}
@@ -179,40 +185,116 @@ export function Leave(props: BusinessProps) {
             ) : (
               <div className="biz-list">
                 {matches.map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    onClick={() => {
-                      notify('')
-                      show(item.approvalId)
-                    }}
-                  >
-                    <State state={item.state} />
-                    <span className="biz-grow">
-                      <b>
-                        {label(item.period.leaveType)} · {unitLabels[item.period.unit]}
-                      </b>
-                      <small>
-                        {period(item.period.startsAt, item.period.endsAt, session.timeZone)} ·{' '}
-                        {item.minutesToDebit ? `차감 기준 ${minutes(item.minutesToDebit)}` : '잔액 차감 없음'}
-                      </small>
-                    </span>
-                    <ChevronRight size={17} />
-                  </button>
+                  <div key={item.id}>
+                    <button
+                      type="button"
+                      className="biz-leave-detail"
+                      onClick={() => {
+                        notify('')
+                        show(item.approvalId)
+                      }}
+                    >
+                      {item.cancelledAt ? (
+                        <Badge tone="neutral">휴가 취소</Badge>
+                      ) : (
+                        <State state={item.state} />
+                      )}
+                      <span className="biz-grow">
+                        <b>
+                          {item.leaveTypeName ?? label(item.period.leaveType)} ·{' '}
+                          {unitLabels[item.period.unit]}
+                        </b>
+                        <small>
+                          {period(item.period.startsAt, item.period.endsAt, session.timeZone)} ·{' '}
+                          {item.minutesToDebit
+                            ? (item.cancelledAt ? '복원 ' : '차감 기준 ') + minutes(item.minutesToDebit)
+                            : '잔액 차감 없음'}
+                        </small>
+                        {item.cancelledAt && (
+                          <small>
+                            {stamp(item.cancelledAt, session.timeZone)} ·{' '}
+                            {item.cancelledBy === item.memberId ? '본인' : '휴가 담당자'} 취소
+                          </small>
+                        )}
+                      </span>
+                      <ChevronRight size={17} />
+                    </button>
+                    {item.cancelledAt
+                      ? canApply && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              notify('')
+                              start(item)
+                            }}
+                          >
+                            다시 신청
+                          </Button>
+                        )
+                      : item.state === 'approved' &&
+                        item.etag &&
+                        Date.parse(item.period.startsAt) > Date.now() && (
+                          <div className="biz-actions">
+                            {canApply && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => selectCancellation({ item, change: true })}
+                              >
+                                일정 변경
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => selectCancellation({ item, change: false })}
+                            >
+                              휴가 취소
+                            </Button>
+                          </div>
+                        )}
+                  </div>
                 ))}
               </div>
             )}
           </section>
         </>
       )}
+      {cancellation && cancellation.item.etag && (
+        <LeaveCancellation
+          {...props}
+          leave={{
+            ...cancellation.item,
+            etag: cancellation.item.etag,
+            leaveTypeName: cancellation.item.leaveTypeName ?? label(cancellation.item.period.leaveType),
+          }}
+          change={cancellation.change}
+          close={() => {
+            selectCancellation(undefined)
+            ledger.reload()
+          }}
+          done={() => {
+            const { item, change } = cancellation
+            selectCancellation(undefined)
+            notify('승인된 휴가를 취소했습니다.')
+            filter('')
+            reload()
+            if (change) start(item)
+          }}
+        />
+      )}
       {apply && readers.data && canApply && (
         <LeaveForm
           {...props}
+          previous={apply === true ? undefined : (history.find((item) => item.id === apply.id) ?? apply)}
           readers={readers.data}
-          close={() => start(false)}
+          close={() => start(undefined)}
           created={(id) => {
-            start(false)
+            start(undefined)
             show(id)
+            filter('')
+            notify('')
             reload()
           }}
         />

@@ -151,7 +151,7 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
       // just their own membership, so colleagues can clock in concurrently.
       const exclusive =
         req.method !== 'GET' &&
-        !['clockIn', 'clockOut', 'issueSocketTicket', 'selectMembership'].includes(ctx.op)
+        !['clockIn', 'clockOut', 'issueSocketTicket', 'selectMembership', 'searchMessages'].includes(ctx.op)
       if (candidate.rows[0]?.tenant_id) await bind(ctx, candidate.rows[0].tenant_id, exclusive)
     }
     ctx.auth = (

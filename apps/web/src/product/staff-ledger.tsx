@@ -5,11 +5,12 @@ import { useCallback, useState } from 'react'
 import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
 import { dayAt, wallClock } from './workspace-data'
-import { useWrite } from './business-common'
+import { period, unitLabels, useWrite } from './business-common'
+import { LeaveCancellation } from './business-cancel'
 
 type Balance = Schema['Balance']
 type Mode = Schema['PostLeaveEntry']['kind']
-const labels = { grant: '부여', adjustment: '정정', carry: '이월', debit: '사용' }
+const labels = { grant: '부여', adjustment: '정정', carry: '이월', debit: '사용', refund: '취소 복원' }
 function key(row: Balance) {
   return [row.leaveType, row.fromDate, row.untilDate].join('|')
 }
@@ -86,7 +87,7 @@ function EditBalance({
       {guard.dialog}
       <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
         <p>
-          <strong>{person.name}</strong> · {target.leaveType}
+          <strong>{person.name}</strong> · {target.leaveTypeName ?? '이전 정책 휴가'}
         </p>
         {carrying && source && (
           <>
@@ -169,7 +170,12 @@ function Entries({ client, session, person, actorName, target }: MemberProps & {
         data.map((entry) => (
           <div className="staff-row" key={entry.id}>
             <div className="staff-grow">
-              <b>{labels[entry.kind]}</b>
+              <b>
+                {labels[entry.kind]}
+                {entry.leaveTypeName &&
+                  entry.leaveTypeName !== target.leaveTypeName &&
+                  ' · ' + entry.leaveTypeName}
+              </b>
               <small>
                 {stamp(entry.at, session.timeZone)} · 처리자 {actorName(entry.actorId)}
               </small>
@@ -193,17 +199,29 @@ function Entries({ client, session, person, actorName, target }: MemberProps & {
 
 export function Ledger(props: MemberProps) {
   const { client, person, session } = props
-  const { data, error, reload } = useLoad(
+  const own = session.membership.membershipId === person.id
+  const {
+    data: loaded,
+    error,
+    reload,
+  } = useLoad(
     useCallback(
-      (signal: AbortSignal) =>
-        client.list<Balance>('/hr/records/' + person.id + '/leave-balances', { signal }),
-      [client, person.id],
+      async (signal: AbortSignal) => {
+        const base = '/hr/records/' + person.id
+        const [balances, scheduled] = await Promise.all([
+          client.list<Balance>(base + '/leave-balances', { signal }),
+          own ? [] : client.list<Schema['ScheduledLeave']>(base + '/leave-requests', { signal }),
+        ])
+        return { balances, scheduled }
+      },
+      [client, person.id, own],
     ),
   )
+  const data = loaded?.balances
+  const [cancelling, selectCancellation] = useState<Schema['ScheduledLeave']>()
   const [selection, choose] = useState('')
   const [mode, edit] = useState<Mode>()
   const [feedback, notify] = useState('')
-  const own = session.membership.membershipId === person.id
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
   const target =
     data?.find((b) => key(b) === selection) ??
@@ -214,6 +232,7 @@ export function Ledger(props: MemberProps) {
   )
   const refresh = () => {
     edit(undefined)
+    selectCancellation(undefined)
     notify('')
     reload()
   }
@@ -226,6 +245,37 @@ export function Ledger(props: MemberProps) {
         </IconButton>
       </div>
       {feedback && <Notice tone="success">{feedback}</Notice>}
+      {loaded && loaded.scheduled.length > 0 && (
+        <div className="staff-list">
+          <h3>승인된 휴가 일정</h3>
+          {loaded.scheduled.map((leave) => (
+            <div className="staff-row" key={leave.id}>
+              <div className="staff-grow">
+                <b>
+                  {leave.leaveTypeName} · {unitLabels[leave.period.unit]}
+                </b>
+                <small>{period(leave.period.startsAt, leave.period.endsAt, session.timeZone)}</small>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => selectCancellation(leave)}>
+                휴가 취소
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      {cancelling && !own && (
+        <LeaveCancellation
+          client={client}
+          session={session}
+          leave={cancelling}
+          managed={person}
+          close={refresh}
+          done={() => {
+            refresh()
+            notify(person.name + ' 님의 휴가를 취소했습니다.')
+          }}
+        />
+      )}
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !target ? (
@@ -247,7 +297,7 @@ export function Ledger(props: MemberProps) {
             >
               {data.map((row) => (
                 <option key={key(row)} value={key(row)}>
-                  {row.leaveType} · {dates(row.fromDate, row.untilDate)}
+                  {row.leaveTypeName ?? '이전 정책 휴가'} · {dates(row.fromDate, row.untilDate)}
                 </option>
               ))}
             </Select>

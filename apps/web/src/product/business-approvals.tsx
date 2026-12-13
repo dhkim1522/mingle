@@ -18,6 +18,7 @@ import {
   useReaders,
   useWrite,
 } from './business-common'
+import { useRecovery } from './business-recovery'
 import { DocumentDrawer, grantState, useGrantClock } from './business-document'
 import { alertFor, Header, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import { instant } from './workspace-data'
@@ -38,6 +39,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   const [query, search] = useState('')
   const [id, open] = useState(props.initialApprovalId ?? '')
   const [notice, notify] = useState('')
+  const newCopy = useRecovery(client, !id ? 'new' : undefined)
   const documents = useBusinessData(
     useCallback(
       (signal: AbortSignal) =>
@@ -97,6 +99,24 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           ))}
         </fieldset>
         {notice && <Notice tone="success">{notice}</Notice>}
+        {newCopy.data?.draft && (
+          <Notice>
+            <div className="biz-between">
+              <span>작성 중이던 기안이 있습니다.</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!readers.data}
+                onClick={() => {
+                  open('new')
+                  notify('')
+                }}
+              >
+                이어 쓰기
+              </Button>
+            </div>
+          </Notice>
+        )}
         <RefreshNotice retry={readers.retryRefresh} />
         {!readers.data ? (
           <Loading {...readers} />
@@ -135,7 +155,11 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                       notify('')
                     }}
                   >
-                    <State state={item.state} />
+                    {item.leave?.cancelledAt ? (
+                      <Badge tone="neutral">휴가 취소</Badge>
+                    ) : (
+                      <State state={item.state} />
+                    )}
                     <span className="biz-grow">
                       <strong>{item.title}</strong>
                       <small>

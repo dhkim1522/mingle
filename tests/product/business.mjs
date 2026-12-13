@@ -284,6 +284,103 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   assert.equal((await next()).expiredMinutes, 0)
   assert.equal((await next()).carryUntil, date(new Date(Date.parse(target.fromDate) + 90 * 86400000)))
   await admin.post(`${base}/leave-entries`, { ...carry, sourceETag: after.etag }, 409, match(await next()))
+
+  // Use carry first, then reverse only the posted debit. This date is always after
+  // the December browser fixtures and before the 90-day expiry.
+  const future = new Date(Date.parse(target.fromDate) + 78 * 86400000)
+  while (future.getUTCDay() !== 1) future.setUTCDate(future.getUTCDate() + 1)
+  const scheduled = date(future)
+  const query = `?from=${scheduled}&to=${date(new Date(+future + 86400000))}`
+  const calendarIncludes = async () =>
+    (await employee.get('/teams/product/calendar' + query)).items.some(
+      (r) => r.type === 'absence' && r.name === '이윤서',
+    )
+  const time = {
+    leaveType: 'manual',
+    unit: 'halfDay',
+    startsAt: scheduled + 'T09:00:00+09:00',
+    endsAt: scheduled + 'T14:00:00+09:00',
+  }
+  const scheduledPath = base + '/leave-requests'
+  const cancelBody = { reason: '일정 변경' }
+  const apply = async (requested) => {
+    const estimate = await employee.post('/me/leave-preview', requested, 200)
+    const draft = await employee.post('/me/leaves', {
+      period: requested,
+      reason: '공개하지 않는 신청 사유',
+      workPolicyVersion: estimate.workPolicyVersion,
+      leavePolicyVersion: estimate.leavePolicyVersion,
+    })
+    await employee.post('/me/leaves/' + draft.id + '/cancel', cancelBody, 409, match(draft))
+    const pending = await submit(employee, await employee.get('/approvals/' + draft.approvalId), version, [
+      seq(adminId),
+    ])
+    await act(admin, pending, 'decisions', { stepId: pending.steps[0].id, decision: 'approve' })
+    return employee.get('/me/leaves/' + draft.id)
+  }
+  assert.equal((await next()).leaveTypeName, '보상 휴가')
+  const booked = await apply(time)
+  assert.equal(booked.leaveTypeName, '보상 휴가')
+  assert.ok(await calendarIncludes())
+  assert.equal((await next()).carryRemainingMinutes, 240)
+  await peer.get(scheduledPath, 403)
+  const schedule = (await admin.get(scheduledPath)).items.find((r) => r.id === booked.id)
+  assert.equal(schedule.reason, undefined)
+  assert.equal(schedule.approvalId, undefined)
+  assert.equal(schedule.etag, booked.etag)
+  const mine = '/me/leaves/' + booked.id + '/cancel'
+  const managed = scheduledPath + '/' + booked.id + '/cancel'
+  await peer.post(mine, cancelBody, 404, match(booked))
+  await employee.post(managed, cancelBody, 403, match(booked))
+  await admin.post(
+    '/hr/records/' + adminId + '/leave-requests/' + booked.id + '/cancel',
+    cancelBody,
+    403,
+    match(booked),
+  )
+  await employee.post(mine, cancelBody, 428)
+  await employee.post(mine, { reason: '   ' }, 422, match(booked))
+  await employee.post(mine, cancelBody, 412, { 'If-Match': '"old"' })
+  const competing = [
+    [employee, mine],
+    [admin, managed],
+  ].map(([actor, url]) => {
+    const headers = { ...match(booked), ...key() }
+    return (status) => actor.post(url, cancelBody, status, headers)
+  })
+  const outcomes = await Promise.all(competing.map((run) => run([204, 412])))
+  assert.equal(outcomes.filter((value) => value === 'VERSION_CONFLICT').length, 1)
+  await competing[outcomes.indexOf(undefined)](204)
+  assert.ok(!(await calendarIncludes()))
+  assert.ok(!(await admin.get(scheduledPath)).items.some((i) => i.id === booked.id))
+  const cancelled = await employee.get('/me/leaves/' + booked.id)
+  assert.ok(cancelled.cancelledAt)
+  assert.notEqual(cancelled.etag, booked.etag)
+  await employee.post(mine, cancelBody, 409, match(cancelled))
+  const retained = await employee.get('/approvals/' + booked.approvalId)
+  assert.equal(retained.state, 'approved')
+  assert.equal(retained.leave.cancelledAt, cancelled.cancelledAt)
+  const restored = await next()
+  assert.equal(restored.usedMinutes, 0)
+  assert.equal(restored.carryRemainingMinutes, 480)
+  assert.equal(restored.remainingMinutes, 480)
+  const entries = (await admin.get(base + '/leave-entries' + query)).items
+  assert.equal(
+    entries.filter((e) => e.kind === 'refund' && e.minutes === 240 && e.leaveTypeName === '보상 휴가').length,
+    1,
+  )
+  assert.equal(entries.filter((e) => e.kind === 'debit' && e.minutes === -240).length, 1)
+  const replacement = await apply(time)
+  assert.notEqual(replacement.approvalId, booked.approvalId)
+  await admin.post(scheduledPath + '/' + replacement.id + '/cancel', cancelBody, 204, match(replacement))
+  assert.equal((await next()).carryRemainingMinutes, 480)
+  const old = await apply({
+    ...time,
+    leaveType: 'personal',
+    startsAt: '2024-04-01T09:00:00+09:00',
+    endsAt: '2024-04-01T14:00:00+09:00',
+  })
+  await employee.post('/me/leaves/' + old.id + '/cancel', cancelBody, 409, match(old))
 }
 
 async function amountBoundaries(admin, employee, adminId, peerId) {

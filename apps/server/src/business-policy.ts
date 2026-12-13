@@ -25,7 +25,9 @@ export async function today(ctx: Access) {
 export async function activeMembers(ctx: Access, ids: string[]) {
   if (!ids.length) return true
   const result = await ctx.db.query(
-    "SELECT id FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'",
+    `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
+          AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL`,
     [ctx.tenant, ids],
   )
   return result.rowCount === new Set(ids).size
@@ -54,6 +56,39 @@ export const leaveRules = (ctx: Access, memberId: string, date: string) =>
   applicable(ctx, 'leave', memberId, date)
 export const approvalRules = async (ctx: Access) => applicable(ctx, 'approval', ctx.member, await today(ctx))
 
+// A default never grants decision rights. Only the final reviewed route will do that.
+async function leaveDefault(
+  ctx: Access,
+  rules: Schema['ApprovalRules'],
+): Promise<Schema['LeaveDefaultRoute'] | undefined> {
+  const stages = rules.leaveDefaultStages
+  if (stages) {
+    const ids = stages.flatMap((s) => s.approverIds)
+    if (!ids.includes(ctx.member) && (await activeMembers(ctx, ids))) return { source: 'company', stages }
+    // A policy that points at the author or an inactive member requires explicit review.
+    return undefined
+  }
+  if (!rules.enabledModes.includes('sequential')) return undefined
+  const { rows } = await ctx.db.query<{ id: string; lead: boolean; hr: boolean }>(
+    `WITH own AS (SELECT ARRAY(SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=$2) AS teams)
+     SELECT m.id, (m.roles->'leadTeamIds') ?| own.teams AS lead,
+       ((m.roles->>'hrAll'='true' OR (m.roles->'hrTeamIds') ?| own.teams)
+         AND (NOT m.roles ? 'hrPermissions' OR (m.roles->'hrPermissions') ? 'leave')) AS hr
+     FROM members m JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id CROSS JOIN own
+     WHERE m.tenant_id=$1 AND m.id<>$2 AND m.status='active'
+       AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL`,
+    [ctx.tenant, ctx.member],
+  )
+  const leads = rows.filter((r) => r.lead)
+  const options = leads.length ? leads : rows.filter((r) => r.hr)
+  // Do not choose arbitrarily between leads of different teams or multiple HR staff.
+  if (options.length !== 1) return undefined
+  return {
+    source: leads.length ? 'teamLead' : 'hr',
+    stages: [{ mode: 'sequential', approverIds: [options[0].id] }],
+  }
+}
+
 export async function effectivePolicies(ctx: Access): Promise<Schema['Policies']> {
   const date = await today(ctx)
   const work = await workRules(ctx, ctx.member, date)
@@ -77,7 +112,11 @@ export async function effectivePolicies(ctx: Access): Promise<Schema['Policies']
         paid,
       })),
     },
-    approval: approval && { version: approval.version, enabledModes: approval.rules.enabledModes },
+    approval: approval && {
+      version: approval.version,
+      enabledModes: approval.rules.enabledModes,
+      leaveDefault: await leaveDefault(ctx, approval.rules),
+    },
   }
 }
 
@@ -194,6 +233,10 @@ async function validateApproval(ctx: Access, rules: Schema['ApprovalRules']) {
     fail(422, 'INVALID_ROUTE')
   let boundary: number | null = 0
   const members: string[] = []
+  for (const stage of rules.leaveDefaultStages ?? []) {
+    if (!enabledModes.includes(stage.mode)) fail(422, 'INVALID_ROUTE')
+    members.push(...stage.approverIds)
+  }
   for (const route of amountRoutes) {
     if (
       !Number.isSafeInteger(route.minKrw) ||

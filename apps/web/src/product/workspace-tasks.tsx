@@ -38,7 +38,17 @@ export type WorkDestination = {
   task?: Task
   event?: Schedule
 }
+type WorkView = {
+  view: string
+  selected: string
+  query: string
+  project: string
+  assignee: string
+  calendarDefault: boolean
+}
+export type WorkViews = { scope: string; lastTeam?: string; teams: Map<string, WorkView> }
 type WorkProps = {
+  memory: WorkViews
   initial?: WorkDestination
   teamId: string
   selectTeam: (id: string) => void
@@ -51,22 +61,9 @@ type WorkProps = {
 export function TeamWork(props: WorkProps) {
   const { myTeams } = props.directory
   const team = myTeams.find((t) => t.id === props.teamId) ?? myTeams[0]
-  const { options } = usePreferences()
-  const start = props.initial?.teamId === team?.id ? props.initial : undefined
   const today = wallClock(new Date().toISOString(), props.directory.session.timeZone).slice(0, 10)
-  const [view, show] = useState((start ? start.calendar : options.calendar) ? '캘린더' : '보드')
-  const [selected, move] = useState(start?.day ?? today)
   return team ? (
-    <TeamPanel
-      {...props}
-      key={team.id}
-      team={team}
-      today={today}
-      view={view}
-      show={show}
-      selected={selected}
-      move={move}
-    />
+    <TeamPanel {...props} key={team.id} team={team} today={today} />
   ) : (
     <main className="msw-main msw-intro">
       <EmptyState title="소속 팀이 없습니다" description="회사 관리자에게 팀 배정을 요청하세요." />
@@ -83,23 +80,52 @@ function TeamPanel({
   initial,
   selectTeam,
   today,
-  view,
-  show,
-  selected,
-  move,
+  memory,
 }: WorkProps & {
   team: Team
   today: string
-  view: string
-  show: (view: string) => void
-  selected: string
-  move: (date: string) => void
 }) {
   const { client, session } = directory
   const start = initial?.teamId === team.id ? initial : undefined
-  const [project, filterProject] = useState(start?.projectId ?? '')
-  const [query, search] = useState('')
-  const [assignee, filterAssignee] = useState('')
+  // Explicit links from a message or notification must not inherit filters that hide their target.
+  const { options } = usePreferences()
+  // The saved default applies when reopening. A settings preview must not overwrite this visit.
+  const [calendarDefault] = useState(options.calendar)
+  const [snapshot] = useState(() => {
+    if (start)
+      return {
+        view: start.calendar ? '캘린더' : '보드',
+        selected: start.day ?? today,
+        project: start.projectId ?? '',
+        query: '',
+        assignee: '',
+      }
+    const saved = memory.teams.get(team.id)
+    const previous =
+      saved ??
+      (memory.lastTeam && directory.myTeams.some((t) => t.id === memory.lastTeam)
+        ? memory.teams.get(memory.lastTeam)
+        : undefined)
+    return {
+      view:
+        previous?.calendarDefault === calendarDefault ? previous.view : calendarDefault ? '캘린더' : '보드',
+      selected: previous?.selected ?? today,
+      project: saved?.project ?? '',
+      query: saved?.query ?? '',
+      assignee: saved?.assignee ?? '',
+    }
+  })
+  const [view, show] = useState(snapshot.view)
+  const [selected, move] = useState(snapshot.selected)
+  const [project, filterProject] = useState(snapshot.project)
+  const [query, search] = useState(snapshot.query)
+  const [chosen, filterAssignee] = useState(snapshot.assignee)
+  const people = directory.members.filter((m) => m.teamIds.includes(team.id))
+  const assignee = chosen && people.some((p) => p.id === chosen) ? chosen : ''
+  useEffect(() => {
+    memory.lastTeam = team.id
+    memory.teams.set(team.id, { view, selected, project, assignee, query, calendarDefault })
+  }, [memory, team.id, view, selected, project, assignee, query, calendarDefault])
   const [task, edit] = useState<Task | 'new' | undefined>(start?.task)
   const [initialStatus, setInitialStatus] = useState<TaskStatus>('todo')
   const [event, schedule] = useState<Schedule | 'new' | undefined>(start?.event)
@@ -125,7 +151,6 @@ function TeamPanel({
   params.set('from', from)
   params.set('to', to)
   const items = useRows<Item>(client, board ? '' : `${base}/calendar?${params}`, revision)
-  const people = directory.members.filter((m) => m.teamIds.includes(team.id))
   const action = useAction()
   const command = useCommand()
   const term = query.trim().toLocaleLowerCase()

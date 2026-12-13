@@ -3,13 +3,15 @@ import type { Schema } from '@mingle/contracts'
 import { type Approval, authorizeStep, editable, getApproval, notifyApproval } from './business-documents'
 import { finalizeLeave, reviewLeave } from './business-leave'
 import { activeMembers, approvalRules } from './business-policy'
+import { clearRecovery, requireNoRecovery } from './business-recovery'
 import { type Access, audit, check, clean, fail, ok, one } from './core'
 
 export async function draft(ctx: Access) {
-  const { title, body, amountKrw } = ctx.body as Schema['Draft']
+  const { title, body, amountKrw, recoveryEtag } = ctx.body as Schema['Draft']
   const heading = clean(title, 500)
   if (amountKrw !== undefined && !Number.isSafeInteger(amountKrw)) fail(422, 'INVALID_INPUT')
   if (ctx.op === 'createDraft') {
+    if (recoveryEtag) await clearRecovery(ctx, 'new', recoveryEtag)
     const { id } = await one<{ id: string }>(
       ctx.db,
       `INSERT INTO approvals(tenant_id,author_id,kind,title,body,amount_krw)
@@ -22,6 +24,8 @@ export async function draft(ctx: Access) {
   editable(ctx, current)
   check(ctx, current.version)
   if (current.kind !== 'general') fail(409, 'CONFLICT')
+  if (recoveryEtag) await clearRecovery(ctx, current.id, recoveryEtag)
+  else await requireNoRecovery(ctx, current.id)
   await ctx.db.query(
     `UPDATE approvals SET title=$3,body=$4,amount_krw=$5,version=version+1,updated_at=clock_timestamp()
       WHERE tenant_id=$1 AND id=$2`,
@@ -68,6 +72,7 @@ export async function submit(ctx: Access) {
   const doc = await getApproval(ctx)
   editable(ctx, doc)
   check(ctx, doc.version)
+  if (doc.kind === 'general') await requireNoRecovery(ctx, doc.id)
   const result = await route(ctx, doc)
   if (ctx.op === 'previewApprovalRoute') return ok(result)
   await ctx.db.query(
@@ -148,6 +153,10 @@ export async function decide(ctx: Access) {
 
 // Called by membership administration in the same transaction as suspension.
 export async function suspended(ctx: Access, memberId: string) {
+  await ctx.db.query('DELETE FROM approval_recoveries WHERE tenant_id=$1 AND member_id=$2', [
+    ctx.tenant,
+    memberId,
+  ])
   await ctx.db.query(
     `UPDATE delegations SET revoked=true,version=version+1 WHERE tenant_id=$1
        AND NOT revoked AND (grantor_id=$2 OR delegate_id=$2)`,

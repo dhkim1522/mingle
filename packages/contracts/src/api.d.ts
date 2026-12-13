@@ -387,6 +387,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 내가 참여한 대화방에서 메시지 본문 검색
+         * @description 검색어는 본문으로만 전송한다. 현재 열람 가능한 메시지를 최신순으로 반환하며 인용문과 삭제된 메시지는 검색하지 않는다. 읽은 위치는 변경하지 않는다.
+         */
+        post: operations["searchMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rooms/{id}/messages": {
         parameters: {
             query?: never;
@@ -831,6 +851,25 @@ export interface paths {
         /** 휴가 신청과 연결된 결재 초안 생성 */
         post: operations["requestLeave"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/recovery/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 새 기안(new) 또는 내 초안 편집 중 자동 저장된 내용 조회 */
+        get: operations["getDraftRecovery"];
+        /** 기안 복구본 24시간 보관 또는 갱신 */
+        put: operations["saveDraftRecovery"];
+        post?: never;
+        /** 내 기안 복구본 폐기 */
+        delete: operations["discardDraftRecovery"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1466,6 +1505,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/leaves/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 본인의 시작 전 승인 휴가 취소
+         * @description 원 결재와 차감 이력은 보존하고, 차감했던 기간별로 취소 분과 이월 사용량을 복원한다. 일정 변경은 새로운 결재가 필요하다.
+         */
+        post: operations["cancelLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/records/{memberId}/leave-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 담당 구성원의 시작 전 승인 휴가 조회
+         * @description 휴가 원장 권한과 담당 범위를 확인하고 열람을 감사한다. 신청 사유와 결재 정보는 제공하지 않는다.
+         */
+        get: operations["listManagedLeaves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/records/{memberId}/leave-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 담당 구성원의 시작 전 승인 휴가 취소
+         * @description 휴가 원장 권한과 담당 범위를 확인하고 본인의 건은 거부한다. 승인 휴가의 취소는 전 기간을 함께 처리한다.
+         */
+        post: operations["cancelManagedLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hr/records/{memberId}/leave-balances": {
         parameters: {
             query?: never;
@@ -1761,8 +1860,24 @@ export interface components {
             lastSeq: number;
             unreadCount: number;
         };
+        MessageSearch: {
+            keyword: string;
+        };
+        MessageSearchPage: {
+            items: {
+                roomId: components["schemas"]["Id"];
+                seq: number;
+                senderId: components["schemas"]["Id"];
+                excerpt: string;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            nextCursor: string | null;
+        };
         Send: {
             clientMessageId: components["schemas"]["Id"];
+            /** @description 같은 방에서 열람할 수 있는 원문 순번 */
+            replyToSeq?: number;
             body: string;
             attachmentIds?: components["schemas"]["Id"][];
         };
@@ -1776,6 +1891,12 @@ export interface components {
             createdAt: string;
             /** @constant */
             deleted: false;
+            /** @description 답장인 경우에만 포함하며 원문을 더 이상 읽을 수 없으면 null을 반환한다. */
+            replyTo?: {
+                seq: number;
+                senderId: components["schemas"]["Id"];
+                excerpt: string;
+            } | null;
             body: string;
             attachmentIds?: components["schemas"]["Id"][];
         } | {
@@ -2039,6 +2160,8 @@ export interface components {
         ApprovalRules: {
             enabledModes: components["schemas"]["ApprovalMode"][];
             amountRoutes: components["schemas"]["AmountRoute"][];
+            /** @description 휴가 상신 때 기안자가 검토·변경할 수 있는 회사 기본 결재선 */
+            leaveDefaultStages?: components["schemas"]["StageInput"][];
             /** @enum {string} */
             parallelRule: "all";
         };
@@ -2066,6 +2189,11 @@ export interface components {
             rules: components["schemas"]["ApprovalRules"];
             releaseId: components["schemas"]["Id"];
         };
+        LeaveDefaultRoute: {
+            /** @enum {string} */
+            source: "company" | "teamLead" | "hr";
+            stages: components["schemas"]["StageInput"][];
+        };
         /** @description 회사·소속·일자에 적용되는 설정만 반환한다. 아직 활성 정책이 없는 종류는 null이다. 해당 기능은 적용 가능한 정책이 설정되기 전까지 제한한다. */
         Policies: {
             work: {
@@ -2088,6 +2216,7 @@ export interface components {
             approval: {
                 version: number;
                 enabledModes: components["schemas"]["ApprovalMode"][];
+                leaveDefault?: components["schemas"]["LeaveDefaultRoute"];
             } | null;
         };
         ClockIn: {
@@ -2133,6 +2262,7 @@ export interface components {
          *     }
          */
         Balance: {
+            leaveTypeName?: string;
             leaveType: components["schemas"]["Id"];
             /** Format: date */
             fromDate: string;
@@ -2170,6 +2300,20 @@ export interface components {
             workPolicyVersion: number;
             leavePolicyVersion: number;
         };
+        CancelLeave: {
+            reason: string;
+        };
+        ScheduledLeave: {
+            id: components["schemas"]["Id"];
+            leaveTypeName: string;
+            period: components["schemas"]["LeavePeriod"];
+            minutesToDebit: number;
+            etag: components["schemas"]["ETag"];
+        };
+        ScheduledLeavePage: {
+            items: components["schemas"]["ScheduledLeave"][];
+            nextCursor: string | null;
+        };
         LeaveInput: {
             period: components["schemas"]["LeavePeriod"];
             reason?: string;
@@ -2177,6 +2321,14 @@ export interface components {
             leavePolicyVersion: number;
         };
         Leave: {
+            etag?: components["schemas"]["ETag"];
+            /**
+             * Format: date-time
+             * @description 취소 시각. 승인 문서의 state는 approved로 유지한다.
+             */
+            cancelledAt?: string;
+            cancelledBy?: components["schemas"]["Id"];
+            leaveTypeName?: string;
             id: components["schemas"]["Id"];
             approvalId: components["schemas"]["Id"];
             period: components["schemas"]["LeavePeriod"];
@@ -2195,7 +2347,22 @@ export interface components {
         };
         /** @enum {string} */
         ApprovalState: "draft" | "pending" | "approved" | "rejected" | "withdrawn" | "systemClosed";
+        /** @description 금액은 작성 중 입력값이다. 기존 초안을 수정할 때는 편집 시작 시점의 문서 버전을 포함한다. */
+        DraftRecoveryInput: {
+            title: string;
+            body: string;
+            amount: string;
+            baseEtag?: components["schemas"]["ETag"];
+        };
+        /** @description 본인 소속과 문서별로 분리한다. 복구본이 없거나 만료되면 "empty" 검증자만 반환한다. */
+        DraftRecovery: {
+            etag: components["schemas"]["ETag"];
+            /** Format: date-time */
+            updatedAt?: string;
+            draft?: components["schemas"]["DraftRecoveryInput"];
+        };
         Draft: {
+            recoveryEtag?: components["schemas"]["ETag"];
             title: string;
             body: string;
             amountKrw?: number;
@@ -2490,6 +2657,7 @@ export interface components {
         };
         /** @description 이월은 같은 transferId를 가진 이전 기간 차감과 새 기간 가산 한 쌍으로 남긴다. 다른 이력은 수정하지 않는다. */
         LeaveEntry: {
+            leaveTypeName?: string;
             id: components["schemas"]["Id"];
             memberId: components["schemas"]["Id"];
             leaveType: components["schemas"]["Id"];
@@ -2498,7 +2666,7 @@ export interface components {
             /** Format: date */
             untilDate: string;
             /** @enum {string} */
-            kind: "grant" | "carry" | "debit" | "adjustment";
+            kind: "grant" | "carry" | "debit" | "refund" | "adjustment";
             minutes: number;
             actorId: components["schemas"]["Id"];
             /** Format: date-time */
@@ -3853,6 +4021,15 @@ export interface components {
                 "application/json": components["schemas"]["Preview"];
             };
         };
+        /** @description 시작 전 승인 휴가 목록 */
+        ScheduledLeavePageResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ScheduledLeavePage"];
+            };
+        };
         /** @description 조회 또는 처리 결과 */
         LeavePageResult: {
             headers: {
@@ -3889,6 +4066,17 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Approval"];
+            };
+        };
+        /** @description 본인의 임시 복구본과 현재 버전 */
+        DraftRecoveryResult: {
+            headers: {
+                /** @description 복구본의 강한 검증자 */
+                ETag: components["schemas"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["DraftRecovery"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -5056,6 +5244,47 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    searchMessages: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageSearch"];
+            };
+        };
+        responses: {
+            /** @description 열람할 수 있는 메시지와 다음 페이지 커서 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSearchPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listMessages: {
         parameters: {
             query?: {
@@ -6168,6 +6397,107 @@ export interface operations {
             409: components["responses"]["Error409"];
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getDraftRecovery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["DraftRecoveryResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    saveDraftRecovery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRecoveryInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["DraftRecoveryResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    discardDraftRecovery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 복구본을 삭제했다. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
@@ -7454,6 +7784,113 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    cancelLeave: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelLeave"];
+            };
+        };
+        responses: {
+            204: components["responses"]["NoContent"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listManagedLeaves: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 memberId */
+                memberId: components["parameters"]["pathmemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ScheduledLeavePageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    cancelManagedLeave: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+                /** @description 선택한 범위의 memberId */
+                memberId: components["parameters"]["pathmemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelLeave"];
+            };
+        };
+        responses: {
+            204: components["responses"]["NoContent"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

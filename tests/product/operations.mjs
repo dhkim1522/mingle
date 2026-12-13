@@ -1,3 +1,4 @@
+import { recoveryTest, defaultRouteTest } from './recovery.mjs'
 import { loginPage } from './managed-login.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
@@ -35,10 +36,13 @@ async function checkPolicyReview(page) {
     await button(page, '결재 정책').click()
     await expect(button(page, '적용 대상 변경')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '결재 적용 대상' })).toBeVisible()
+    await page.getByRole('checkbox', { name: '회사 기본 결재선 지정' }).check()
+    await page.getByLabel('1단계 결재자', { exact: true }).first().selectOption({ label: '김하늘' })
     await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
     await page.getByLabel('변경 사유').fill('변경 전후 확인 후 취소')
     await button(page, '변경 검토').click()
-    await expect(doc(page).getByText('변경 후', { exact: true })).toHaveCount(2)
+    await expect(doc(page).getByText('변경 후', { exact: true })).toHaveCount(3)
+    await expect(doc(page).getByText('휴가 기본 결재선', { exact: true })).toBeVisible()
     await button(doc(page), '편집으로').click()
     expect(writes).toBe(0)
     await button(page, '업무 공간으로').click()
@@ -174,7 +178,14 @@ async function checkLeave(author, lead, suffix) {
   await panel.getByLabel('신청 사유').fill(`반차 검토 ${suffix}`)
   await button(panel, '예상 시간 확인').click()
   await expect(panel.getByText('잔액을 차감하지 않는 휴가예요.')).toBeVisible()
+  await expect(panel.getByText('예정 결재선')).toBeVisible()
   await button(panel, '결재 초안 만들기').click()
+  const approver = panel.getByLabel('1단계 결재자', { exact: true })
+  await expect(approver.locator('option:checked')).toHaveText('김하늘')
+  await approver.selectOption({ label: '박솔' })
+  await expect(approver.locator('option:checked')).toHaveText('박솔')
+  await button(panel, '추천 결재선 복원').click()
+  await expect(approver.locator('option:checked')).toHaveText('김하늘')
   await submit(author)
   await button(lead, '결재 대기').click()
   await row(lead, date).filter({ hasText: '개인 휴가 신청' }).first().click()
@@ -190,6 +201,22 @@ async function checkLeave(author, lead, suffix) {
   await filter.selectOption('approved')
   await expect(row(author, date).first()).toContainText('승인 완료')
   await filter.selectOption('')
+  const selected = author.locator('.biz-list > div').filter({ hasText: date })
+  await button(selected, '일정 변경').click()
+  await panel.getByLabel('취소 사유').fill('회의 일정 변경')
+  await author.keyboard.press('Escape')
+  await button(author, '계속 작성').click()
+  await expect(panel.getByLabel('취소 사유')).toHaveValue('회의 일정 변경')
+  await button(panel, '취소 후 다시 신청').click()
+  await expect(panel.getByLabel('휴가 종류')).toHaveValue('personal')
+  await expect(panel.getByLabel('신청 단위')).toHaveValue('halfDay')
+  await expect(panel.getByLabel('시작 시각')).toHaveValue(date + 'T09:00')
+  await expect(panel.getByLabel('신청 사유')).toHaveValue('반차 검토 ' + suffix)
+  await button(panel, '닫기').click()
+  await filter.selectOption('cancelled')
+  await expect(row(author, date).first()).toContainText('휴가 취소')
+  await filter.selectOption('approved')
+  await expect(row(author, date)).toHaveCount(0)
 }
 
 export async function operations(browser, origin, keys) {
@@ -210,6 +237,7 @@ export async function operations(browser, origin, keys) {
     const suffix = randomUUID().slice(0, 8)
     await checkPolicyReview(lead)
     for (const page of [author, lead, reviewer]) await button(page, '결재').click()
+    await recoveryTest(origin, keys, author, reviewer)
     await reviewWithReference(author, lead, reviewer, suffix)
     await reviewWithDelegate(author, lead, reviewer, suffix)
     await checkLeave(author, lead, suffix)
@@ -217,4 +245,5 @@ export async function operations(browser, origin, keys) {
   } finally {
     await Promise.all(contexts.map((context) => context.close()))
   }
+  await defaultRouteTest(origin, keys)
 }

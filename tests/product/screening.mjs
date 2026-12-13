@@ -5,9 +5,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'node:net'
 import { once } from 'node:events'
+import { hashSlots, hashPassword, matches } from '../../apps/server/dist/password.js'
 import { loadBlocklist, listed, safeContent } from '../../apps/server/dist/screening.js'
 
 export async function screening() {
+  assert.equal(hashSlots(512, 8), 1)
+  assert.equal(hashSlots(1024, 1), 1)
+  assert.equal(hashSlots(768, 8), 2)
+  assert.equal(hashSlots(4096, 12), 3)
+  const values = Array.from({ length: 5 }, () => randomUUID())
+  const hashes = await Promise.all(values.map(hashPassword))
+  await Promise.all(
+    hashes.map(async (h, i) => {
+      assert.ok(h.startsWith('scrypt-v1.'))
+      assert.equal(await matches(values[i], h), true)
+      assert.equal(await matches(values[(i + 1) % values.length], h), false)
+    }),
+  )
   const dir = await mkdtemp(join(tmpdir(), 'mx-'))
   const path = join(dir, 'scan.sock')
   const data = Buffer.alloc(76000, 0x41)

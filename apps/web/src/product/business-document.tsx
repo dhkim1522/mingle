@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Drawer, Input, Notice, Textarea } from '@mingle/ui'
+import { Badge, Button, Drawer, Notice, Textarea } from '@mingle/ui'
 import { Check, ChevronRight, FilePenLine, RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import {
   type Approval,
@@ -28,6 +28,7 @@ import {
 } from './business-common'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { Files } from './files'
+import { DraftForm, type Discard, useRecovery } from './business-recovery'
 import { LeaveForm } from './business-request'
 
 type DocumentProps = BusinessProps & {
@@ -41,6 +42,13 @@ type ContentProps = Omit<DocumentProps, 'id'> & { item: Approval; reload: () => 
 export function DocumentDrawer(props: DocumentProps) {
   const { client, id, close } = props
   const guard = useDiscardGuard()
+  const discard = useRef<Discard | null>(null)
+  function leaveEditor(done: () => void) {
+    guard.request(() => {
+      if (discard.current) discard.current(done)
+      else done()
+    })
+  }
   const creating = id === 'new'
   const doc = useBusinessData(
     useCallback(
@@ -84,7 +92,7 @@ export function DocumentDrawer(props: DocumentProps) {
       title={title}
       open
       onOpenChange={() => {
-        if (!busy) guard.request(close)
+        if (!busy) leaveEditor(close)
       }}
     >
       {guard.dialog}
@@ -95,33 +103,43 @@ export function DocumentDrawer(props: DocumentProps) {
         onChangeCapture={creating || editing || copying ? guard.markEdited : undefined}
       >
         {creating ? (
-          <DraftForm {...props} lock={setBusy} saved={saved} />
+          <DraftForm
+            {...props}
+            discard={discard}
+            markEdited={guard.markEdited}
+            lock={setBusy}
+            saved={saved}
+          />
         ) : !item ? (
           <Loading {...doc} />
         ) : copying && canCopy ? (
           <>
-            <Notice>제목, 본문과 금액을 새 초안에 복사했어요. 첨부와 결재선은 다시 지정해 주세요.</Notice>
+            <Notice>새 기안에는 파일과 결재선을 다시 지정하세요.</Notice>
             <DraftForm
               {...props}
               lock={setBusy}
+              discard={discard}
+              markEdited={guard.markEdited}
               template={item}
               saved={saved}
               cancel={() =>
-                guard.request(() => {
+                leaveEditor(() => {
                   guard.reset()
                   copy(false)
                 })
               }
             />
           </>
-        ) : editing && item.state === 'draft' ? (
+        ) : editing && item.authorId === props.session.membership.membershipId ? (
           <DraftForm
             {...props}
             lock={setBusy}
+            discard={discard}
+            markEdited={guard.markEdited}
             item={item}
             saved={saved}
             cancel={() =>
-              guard.request(() => {
+              leaveEditor(() => {
                 guard.reset()
                 edit(false)
               })
@@ -159,100 +177,6 @@ export function DocumentDrawer(props: DocumentProps) {
 }
 
 type Lock = { lock: (busy: boolean) => void }
-function DraftForm({
-  client,
-  item,
-  template,
-  saved,
-  lock,
-  cancel,
-}: BusinessProps &
-  Lock & { item?: Approval; template?: Approval; saved: (item: Approval) => void; cancel?: () => void }) {
-  const action = useAction()
-  const send = useWrite(client)
-  const [base, reset] = useState(item)
-  const initial = base ?? template
-  const [conflict, setConflict] = useState<Approval>()
-  function save(form: FormData) {
-    const body: Schema['Draft'] = { title: read(form, 'title'), body: read(form, 'body') }
-    const amount = read(form, 'amount')
-    if (amount) body.amountKrw = Number(amount)
-    if (!body.title) {
-      action.setError('문서 제목을 입력하세요.')
-      return
-    }
-    void action.run(async () => {
-      lock(true)
-      const path = base ? `/approvals/${base.id}` : '/approvals'
-      try {
-        saved(await send<Approval>(path, body, base?.etag, base ? 'PATCH' : 'POST'))
-      } catch (e) {
-        if (base && e instanceof ApiError && e.status === 412)
-          setConflict(await client.request<Approval>(path))
-        else action.setError(problem(e))
-      } finally {
-        lock(false)
-      }
-    })
-  }
-  return (
-    <form className="biz-stack" onSubmit={submitted(save)}>
-      <label htmlFor="biz-title">
-        문서 제목
-        <Input id="biz-title" name="title" required maxLength={500} defaultValue={initial?.title} />
-      </label>
-      <label htmlFor="biz-amount">
-        금액 (원, 선택)
-        <Input
-          id="biz-amount"
-          name="amount"
-          type="number"
-          min={0}
-          max={Number.MAX_SAFE_INTEGER}
-          defaultValue={initial?.amountKrw}
-        />
-      </label>
-      <label htmlFor="biz-body">
-        본문
-        <Textarea id="biz-body" name="body" rows={7} defaultValue={initial?.body} />
-      </label>
-      <p className="biz-muted">초안은 나만 볼 수 있습니다. 저장 후 파일을 첨부하고 결재자를 지정하세요.</p>
-      {conflict && (
-        <Notice tone="warning">
-          <div className="biz-stack">
-            <b>다른 곳에서 문서를 변경했어요.</b>
-            <p>최신 제목 · {conflict.title}</p>
-            <p>금액 · {conflict.amountKrw?.toLocaleString('ko-KR') ?? '없음'}</p>
-            <p className="biz-text">{conflict.body}</p>
-            {conflict.state === 'draft' && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  reset(conflict)
-                  setConflict(undefined)
-                }}
-              >
-                내가 작성한 내용 유지
-              </Button>
-            )}
-          </div>
-        </Notice>
-      )}
-      {alertFor(action.error)}
-      <div className="biz-actions">
-        {cancel && (
-          <Button variant="secondary" disabled={action.busy} onClick={cancel}>
-            편집 취소
-          </Button>
-        )}
-        <Button type="submit" disabled={!!conflict} loading={action.busy}>
-          초안 저장
-        </Button>
-      </div>
-    </form>
-  )
-}
-
 function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const {
     item,
@@ -267,6 +191,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const draft = item.state === 'draft' && author
   const zone = session.timeZone
   const leave = item.leave
+  const recovery = useRecovery(client, draft && !leave ? item.id : undefined)
   return (
     <>
       <div className="biz-between">
@@ -287,11 +212,15 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
             {zone} · {leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '잔액 차감 없음'}
           </small>
           {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
+          {leave.cancelledAt && <Notice>취소된 휴가입니다. 부재 일정과 차감 내역을 되돌렸습니다.</Notice>}
         </div>
       ) : (
         <>
           {item.amountKrw !== undefined && <strong>금액 · {item.amountKrw.toLocaleString('ko-KR')}원</strong>}
           {item.body && <p className="biz-text">{item.body}</p>}
+          {draft && recovery.data?.draft && (
+            <Notice>자동 저장한 수정 내용이 있습니다. 초안 편집에서 확인하세요.</Notice>
+          )}
           {draft && (
             <Button size="sm" variant="secondary" disabled={uploading} onClick={edit}>
               <FilePenLine size={16} />
@@ -313,7 +242,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
         />
       )}
       {draft ? (
-        <SubmitRoute {...props} uploading={uploading} />
+        !recovery.data?.draft && <SubmitRoute {...props} uploading={uploading} />
       ) : (
         <DecisionPanel {...props} key={item.etag} />
       )}
@@ -333,7 +262,12 @@ function SubmitRoute({
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
   const auto = item.kind === 'general' && item.amountKrw !== undefined && modes.includes('amountRoute')
-  const [stages, update] = useState<Stage[]>(() => [emptyStage(modes)])
+  const suggestion = item.leave ? policy?.leaveDefault : undefined
+  const [manual, update] = useState<Stage[]>()
+  const stages = manual ?? suggestion?.stages ?? [emptyStage(modes)]
+  const defaultLabel =
+    suggestion &&
+    { company: '회사 기본 결재선', teamLead: '소속 팀장 추천', hr: '휴가 담당자 추천' }[suggestion.source]
   const [refs, setRefs] = useState<string[]>([])
   const [review, setPreview] = useState<{ signature: string; response: Schema['RoutePreview'] }>()
   const flow = useAction()
@@ -395,7 +329,11 @@ function SubmitRoute({
         <>
           <div className="biz-inset">
             <strong>
-              {preview.source === 'policy' ? '금액 기준으로 지정된 결재선' : '직접 지정한 결재선'}
+              {preview.source === 'policy'
+                ? '금액 기준으로 지정된 결재선'
+                : defaultLabel && !manual
+                  ? defaultLabel
+                  : '직접 지정한 결재선'}
             </strong>
             <Route people={people} stages={preview.stages} refs={preview.referenceIds} />
           </div>
@@ -405,6 +343,23 @@ function SubmitRoute({
         </>
       ) : (
         <fieldset className="biz-stack" disabled={flow.busy}>
+          {item.leave &&
+            (suggestion ? (
+              <div className="biz-between">
+                <small>
+                  {manual
+                    ? '직접 지정한 결재선'
+                    : defaultLabel + ' · 결재자가 부재중이면 다른 사람을 선택하세요.'}
+                </small>
+                {manual && (
+                  <Button size="sm" variant="secondary" onClick={() => update(undefined)}>
+                    추천 결재선 복원
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <small>자동으로 지정할 수 있는 결재선이 없습니다. 결재자를 직접 선택하세요.</small>
+            ))}
           {auto ? (
             <Notice>문서 금액에 맞는 결재선을 검토 단계에서 확인하세요.</Notice>
           ) : (

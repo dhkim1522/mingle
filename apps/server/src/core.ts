@@ -125,11 +125,12 @@ export async function emit(
   events.push({ tenant: ctx.tenant, type, resourceId, version, audience, eventId: randomUUID() })
 }
 export async function bind(ctx: Access, tenant: string, write = true) {
-  const sql = write
-    ? 'SELECT id FROM tenants WHERE id=$1 FOR UPDATE'
-    : 'SELECT id FROM tenants WHERE id=$1 FOR SHARE'
-  if (!(await ctx.db.query(sql, [tenant])).rowCount) fail(404, 'NOT_FOUND')
-  await ctx.db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])
+  const lock = write ? 'FOR UPDATE' : 'FOR SHARE'
+  const bound = await ctx.db.query(
+    `SELECT set_config('mingle.tenant', id, true) FROM (SELECT id FROM tenants WHERE id=$1 ${lock}) locked`,
+    [tenant],
+  )
+  if (!bound.rowCount) fail(404, 'NOT_FOUND')
   ctx.tenant = tenant
 }
 export async function one<T>(db: PoolClient, query: string, params: unknown[] = []): Promise<T> {
