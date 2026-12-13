@@ -6,7 +6,6 @@ import { notices } from './notices'
 import { identity } from './auth'
 import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { directory, members, settings, teams } from './directory'
-import { invitations } from './invite'
 import { platform } from './platform'
 import { replayWork, work } from './work'
 
@@ -24,7 +23,7 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (handler) return handler(ctx)
   if (path.startsWith('/v1/notifications')) return notices(ctx)
   if (path.startsWith('/v1/attachments') || ctx.op === 'downloadAsOwner') return files(ctx)
-  if (ctx.op === 'loginOwner' || /^\/v1\/(auth|invitations|me$|realtime)\b/.test(path)) return identity(ctx)
+  if (ctx.op === 'loginOwner' || /^\/v1\/(auth|me$|realtime)\b/.test(path)) return identity(ctx)
   if (path.startsWith('/v1/platform/')) return platform(ctx)
   if (/^\/v1\/(admin|members)\b/.test(path) || path === '/v1/teams') return directory(ctx)
   return work(ctx)
@@ -47,27 +46,29 @@ async function replay(ctx: Access, id: string, status: number) {
       return ok((await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND'))
     case 'applySettings':
       return ok(await settings(ctx))
-    case 'inviteMember':
-    case 'revokeInvitation':
-    case 'reissueInvitation':
-    case 'reissueBootstrap':
-      return ok((await invitations(ctx, id))[0] ?? fail(404, 'NOT_FOUND'), status)
-    case 'changeTenant':
+    case 'issueAccounts':
+    case 'resetManagedPassword':
+    case 'recoverTenant':
     case 'bootstrapTenant':
-      if (ctx.op === 'bootstrapTenant') ctx.tenant = id
+    case 'requestDomain':
+    case 'verifyDomain':
+      return fail(409, 'ALREADY_USED')
+    case 'changeTenant':
       return ok(await tenant(ctx), status)
-    case 'acceptInvitation': {
-      const {
-        rows: [membership],
-      } = await ctx.db.query('SELECT * FROM login_routes($1) WHERE "membershipId"=$2', [ctx.sid, id])
-      return ok(membership ?? fail(404, 'NOT_FOUND'), 201)
-    }
     default:
       return status === 204 ? empty : ok(await replayWork(ctx, id), status)
   }
 }
 export async function run(ctx: Access, req: Request) {
-  if (req.method === 'GET' || ['previewInvitation', 'previewLeave', 'previewApprovalRoute'].includes(ctx.op))
+  if (req.path.startsWith('/v1/hr/')) {
+    const feature = ['getManagedBalances', 'listManagedLeaveEntries', 'addLeaveEntry'].includes(ctx.op)
+      ? 'leave'
+      : ['listCorrections', 'decideCorrection'].includes(ctx.op)
+        ? 'attendance'
+        : 'records'
+    if (ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes(feature)) fail(403, 'FORBIDDEN')
+  }
+  if (req.method === 'GET' || ['previewLeave', 'previewApprovalRoute'].includes(ctx.op))
     return dispatch(ctx, req.path)
   const actor = ctx.member || ctx.auth.account_id || ctx.sid
   const digest = seal(
@@ -100,7 +101,7 @@ export async function run(ctx: Access, req: Request) {
   const value = result.body as
     | { id?: string; membershipId?: string; versionId?: string; releaseId?: string }
     | undefined
-  if (ctx.cookie === undefined)
+  if (ctx.cookie === undefined && result.status !== 202)
     await db.query('INSERT INTO commands(digest,fingerprint,status,result_id) VALUES($1,$2,$3,$4)', [
       digest,
       fingerprint,

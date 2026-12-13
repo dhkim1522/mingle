@@ -7,13 +7,14 @@ import { appSecrets, local, pgConfig, port, root, test } from './config'
 import { hashPassword, secret } from './password'
 
 const people = [
-  ['min', '김하늘', '모래상자 관리자 · 인사 담당 · 제품팀장 / 달빛정원 일반 구성원'],
+  ['min', '김하늘', '모래상자 최고관리자 · 인사 담당 · 제품팀장'],
   ['yun', '이윤서', '모래상자 제품팀 구성원'],
   ['sol', '박솔', '모래상자 디자인팀 구성원'],
-  ['jin', '최진', '달빛정원 관리자 · 제품팀장'],
+  ['jin', '최진', '달빛정원 최고관리자 · 제품팀장'],
   ['owner', '플랫폼 운영자', '플랫폼 전용'],
 ]
-const email = (name: string) => `${name}@mingle.test`
+const company = (name: string) => (name === 'owner' ? null : name === 'jin' ? 'moon' : 'sand')
+const email = (name: string) => name + '@' + (company(name) ? company(name) + '.' : '') + 'mingle.test'
 function fresh<T>(filename: string, init: () => T): T {
   const file = resolve(local, filename)
   if (!existsSync(file)) writeFileSync(file, JSON.stringify(init()), { mode: 0o600, flag: 'wx' })
@@ -29,18 +30,27 @@ async function seed(db: Client) {
     '이 컴퓨터에서만 사용해 주세요. 직접 변경한 비밀번호는 이 목록에 반영되지 않아요.',
     '',
   ]
+  await db.query(
+    "INSERT INTO tenants(id,name,state,theme,time_zone,domain) VALUES ('sand','모래상자','active','lilac','Asia/Seoul','sand.mingle.test'),('moon','달빛정원','active','forest','Asia/Seoul','moon.mingle.test')",
+  )
   for (const [name, display, role] of people) {
     await db.query(
-      'INSERT INTO accounts (id,email,display_name,password_hash,surface) VALUES ($1,$2,$3,$4,$5)',
-      [name, email(name), display, await hashPassword(keys[name]), name === 'owner' ? 'platform' : 'app'],
+      'INSERT INTO accounts (id,email,display_name,password_hash,surface,company_id) VALUES ($1,$2,$3,$4,$5,$6)',
+      [
+        name,
+        email(name),
+        display,
+        await hashPassword(keys[name]),
+        name === 'owner' ? 'platform' : 'app',
+        company(name),
+      ],
     )
     lines.push(`## ${display} · ${role}`, '', `- ${email(name)}`, `- ${keys[name]}`, '')
   }
-  for (const [org, name, theme, admin, accounts] of [
-    ['sand', '모래상자', 'lilac', 'min', ['min', 'yun', 'sol']],
-    ['moon', '달빛정원', 'forest', 'jin', ['jin', 'min']],
+  for (const [org, admin, accounts] of [
+    ['sand', 'min', ['min', 'yun', 'sol']],
+    ['moon', 'jin', ['jin']],
   ] as const) {
-    await db.query("INSERT INTO tenants VALUES ($1,$2,'active',$3,'Asia/Seoul',1)", [org, name, theme])
     await db.query(
       "INSERT INTO teams (tenant_id,id,name) VALUES ($1,'product','제품팀'),($1,'design','디자인팀')",
       [org],
@@ -55,9 +65,9 @@ async function seed(db: Client) {
       const {
         rows: [{ id }],
       } = await db.query(
-        `INSERT INTO members(tenant_id,account_id,display_name,roles,status)
-       SELECT $1,id,display_name,$3,'active' FROM accounts WHERE id=$2 RETURNING id`,
-        [org, who, roles],
+        `INSERT INTO members(tenant_id,account_id,display_name,roles,status,is_owner)
+       SELECT $1,id,display_name,$3,'active',$4 FROM accounts WHERE id=$2 RETURNING id`,
+        [org, who, roles, who === admin],
       )
       for (const team of who === admin ? ['product', 'design'] : [who === 'sol' ? 'design' : 'product']) {
         await db.query('INSERT INTO team_members VALUES ($1,$2,$3)', [org, team, id])

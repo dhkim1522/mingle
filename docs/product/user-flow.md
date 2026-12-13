@@ -1,20 +1,20 @@
 # 사용자별 검토 시나리오
 
-[전체 114개 시안](../design/review.html#gallery) · [제품 요구사항](prd.md) · [정책과 예외](policies.md) · [화면 구조](ia.md)
+[계정 화면 9종](../design/managed-accounts.html) · [기존 114개 시안](../design/review.html#gallery) · [제품 요구사항](prd.md) · [정책과 예외](policies.md) · [화면 구조](ia.md)
 
 역할을 바꿔 가며 결과를 비교한다. 각 링크는 해당 상태의 가상 예시를 연다. 한 사람이 여러 사용자의 실제 권한을 얻거나 데이터를 저장하는 동작은 일어나지 않는다.
 
 ## 1. 관리자가 팀을 만들고 구성원이 합류한다
 
-1. 고객사 관리자가 [팀을 만들고](../design/review.html#26) [초대](../design/review.html#21)할 이메일·팀·역할을 정한다. [초대 관리](../design/review.html#73)에서 미수락 건을 다시 보내거나 취소한다.
-2. 신규 사용자는 [계정 생성](../design/review.html#22) 후 초대를 수락한다. [기존 사용자](../design/review.html#105)는 로그인한 계정의 이메일과 초대가 일치하는지 확인한다. [만료된 링크](../design/review.html#24)는 재발급을 안내한다.
+1. 고객사 관리자가 [팀을 만들고](../design/review.html#26) 희망 아이디·이름과 담당 범위를 확인한 뒤 [계정을 발급한다](../design/managed-accounts.html#2). 여러 명이면 [명단 검토](../design/managed-accounts.html#3) 후 한 번에 발급한다.
+2. 직원은 관리자가 전달한 회사 아이디와 임시 비밀번호로 처음 로그인해 [새 비밀번호를 설정한다](../design/managed-accounts.html#5). 관리자와 기능 담당자는 [인증 앱을 연결](../design/managed-accounts.html#6)한다. 인증이 끝나면 회사 업무 공간에 바로 입장한다.
 3. 첫 로그인 후 [비어 있는 대화 목록](../design/review.html#23)에서 동료를 찾는다. [조직도](../design/review.html#9)에서 소속을 확인하고 [1:1 대화](../design/review.html#16)를 연다. 같은 동료를 다시 선택하면 기존 방이 열린다.
 
 | 사용 중 문제가 생기면 | 확인할 결과 |
 | --- | --- |
-| [로그인 실패](../design/review.html#90) | [재설정 요청](../design/review.html#63) 후 [메일 안내](../design/review.html#64)를 확인한다. [새 비밀번호](../design/review.html#65)를 정하면 [완료](../design/review.html#66) 후 다시 로그인한다. [기한이 지난 링크](../design/review.html#67)는 새로 받는다. |
-| 회사를 바꾸려는 경우 | [내 계정](../design/review.html#72)에서 [전환](../design/review.html#70) 전에 저장하지 않은 내용을 확인한다. [선택한 회사](../design/review.html#68)의 메뉴와 역할만 표시된다. |
-| [로그인 만료](../design/review.html#106) 또는 [접근 종료](../design/review.html#71) | 세션과 현재 소속을 확인한다. [활성 소속이 없으면](../design/review.html#69) 회사 데이터를 감추고 초대 확인으로 이동한다. |
+| 로그인 실패 | 아이디·비밀번호를 확인한다. 만료된 임시 비밀번호는 관리자에게 재발급을 요청한다. 사용한 인증 코드는 다시 쓸 수 없으므로 다음 코드를 기다린다. |
+| 다른 회사에서 일할 경우 | 작성 중인 내용을 저장하고 로그아웃한 뒤 그 회사에서 별도로 발급한 계정으로 로그인한다. |
+| [로그인 만료](../design/review.html#106) 또는 [접근 종료](../design/review.html#71) | 이전 화면과 소켓을 닫고 재로그인한다. 정지·퇴사 계정은 다시 로그인할 수 없다. |
 
 ## 2. 개인 대화의 요청을 팀 업무로 바꾼다
 
@@ -47,7 +47,7 @@
 
 ## 5. 휴가와 일반 기안의 결재 결과를 비교한다
 
-인사 담당자는 담당 범위의 다른 구성원을 선택해 [잔액을 부여·이월·조정](../design/review.html#83)한다. 별도 휴가 관리 권한은 필요하지 않다.
+휴가 관리 권한을 받은 담당자는 담당 범위의 다른 구성원을 선택해 [잔액을 부여·이월·조정](../design/review.html#83)한다.
 
 구성원은 [내 휴가](../design/review.html#34)에서 잔액을 확인하고 [휴가 신청](../design/review.html#6)에서 차감 예정량을 본다. 신청을 작성하면 연결된 결재 초안이 생긴다. [일반 기안](../design/review.html#35)은 결재 메뉴에서 시작한다. 두 경로 모두 상신 전까지 작성자만 초안을 본다.
 
@@ -66,12 +66,12 @@
 
 1. [관리 홈](../design/review.html#49)에서 [미설정 기준](../design/review.html#113)이 있으면 먼저 등록한다. [근무표](../design/review.html#79), [휴가 단위·이월](../design/review.html#80), [금액별 결재선](../design/review.html#81)을 확인한다. [변경 검토](../design/review.html#62)에서 적용 대상과 시점을 확인한다. [다른 관리자가 먼저 저장](../design/review.html#82)하면 전체 변경을 보류하고 최신 버전과 비교한다.
 2. [라일락](../design/review.html#11), [포레스트](../design/review.html#12), [오션](../design/review.html#17), [테라코타](../design/review.html#18)를 미리 본다. 각 색상의 [라일락 결과](../design/review.html#41), [포레스트 결과](../design/review.html#19), [오션 결과](../design/review.html#42), [테라코타 결과](../design/review.html#43)를 비교한다. 적용 전에는 다른 구성원의 화면이 바뀌지 않는다.
-3. 인사 담당자는 [인사 등록](../design/review.html#77)과 [소속 이력 추가](../design/review.html#27), [계약 버전 등록](../design/review.html#78)을 처리한다. [이월 예시](../design/review.html#83)에서는 원래 기간의 720분 중 480분을 새 기간으로 옮긴다.
-4. 관리자는 [계정 정지](../design/review.html#74) 전에 기존 접속과 미처리 문서의 영향을 확인한다. [마지막 관리자](../design/review.html#75)는 후임 지정 후에만 해제할 수 있다. [변경 이력](../design/review.html#54)에는 확정한 설정과 계정 변경만 보인다.
+3. 인사 기록 담당자는 [인사 등록](../design/review.html#77)과 [소속 이력 추가](../design/review.html#27), [계약 버전 등록](../design/review.html#78)을 처리한다. 휴가 원장 담당자는 [이월 예시](../design/review.html#83)에서 원래 기간의 720분 중 480분을 새 기간으로 옮긴다.
+4. 관리자는 [계정 정지](../design/review.html#74) 전에 기존 접속과 미처리 문서의 영향을 확인한다. 최고관리자라면 2단계 인증을 마친 다른 활성 관리자에게 [권한을 이관](../design/managed-accounts.html#7)해야 한다. [퇴사](../design/managed-accounts.html#8) 시 미완료 업무를 인계한다. [변경 이력](../design/review.html#54)에는 확정한 설정과 계정 변경만 보인다.
 
 ## 7. 개발자가 한 고객사의 자료를 확인하고 접근을 끝낸다
 
-[운영자 로그인](../design/review.html#101) 후 [회사를 선택](../design/review.html#57)한다. 사유를 입력하고 비밀번호를 재확인하면 고객사 승인 없이 해당 회사의 모든 자료를 열 수 있다. [운영 중](../design/review.html#58)에는 대상과 운영자 신분을 계속 표시한다.
+[운영자 로그인](../design/review.html#101)과 인증 앱 확인 후 [회사를 선택](../design/review.html#57)한다. 사유를 입력하고 비밀번호를 재확인하면 고객사 승인 없이 해당 회사의 모든 자료를 열 수 있다. [운영 중](../design/review.html#58)에는 대상과 운영자 신분을 계속 표시한다.
 
 [회사 자료](../design/review.html#61)에서 [업무 마감일 정정](../design/review.html#103)을 검토한다. 변경 전후와 실제 작업자를 남기고 다른 사람 명의로 전송·출근·결재·서명할 수 없도록 한다. 접근을 끝내면 [운영 기록](../design/review.html#59)으로 결과를 확인한다. 이전 회사의 자료를 다시 열려면 대상과 권한을 새로 확인한다.
 

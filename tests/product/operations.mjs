@@ -1,3 +1,4 @@
+import { loginPage } from './managed-login.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -171,11 +172,7 @@ export async function operations(browser, origin, keys) {
     const page = await context.newPage()
     page.setDefaultTimeout(10000)
     page.on('pageerror', (error) => errors.push(error.name))
-    await page.goto(new URL('/login', origin).href)
-    await page.locator('input[name=email]').fill(`${alias}@mingle.test`)
-    await page.locator('input[name=password]').fill(keys[alias])
-    await button(page, '로그인').click()
-    if (alias === 'min') await button(page, '모래상자').click()
+    await loginPage(page, origin, keys, alias)
     await button(page, '결재').waitFor()
     return page
   }

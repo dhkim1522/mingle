@@ -161,7 +161,7 @@ async function start() {
   server.disable('etag')
   server.get('/health/ready', async (_req: Request, res: Response) => {
     try {
-      await pool.query('SELECT id FROM tenants LIMIT 1')
+      await pool.query('SELECT domain FROM tenants LIMIT 1')
       res
         .set('Cache-Control', 'no-store')
         .json({ ready: true, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12) ?? 'local' })
@@ -202,10 +202,10 @@ async function start() {
     respondError(res, new ApiFailure(error.status === 413 ? 413 : 400, 'BAD_REQUEST'))
   })
   server.use('/assets', express.static(resolve(web, 'assets'), { index: false, redirect: false }))
-  server.get(
-    ['/', '/login', '/signup', '/app', '/admin', '/platform', '/reset', '/invite'],
-    (_req: Request, res: Response) => res.sendFile(resolve(web, 'product.html')),
+  server.get(['/', '/login', '/app', '/admin', '/platform'], (_req: Request, res: Response) =>
+    res.sendFile(resolve(web, 'product.html')),
   )
+  server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
   notify = connectSockets(app.getHttpServer(), pool)
   await app.listen(port, host)
   console.log('Mingle', origin)
@@ -232,7 +232,6 @@ async function start() {
       await orm.execute(sql`DELETE FROM tickets WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM commands WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM pilot_mail WHERE expires_at<now()`)
-      await orm.execute(sql`DELETE FROM resets WHERE expires_at<now()`)
     } catch {
       console.error('Expiry cleanup unavailable')
     }

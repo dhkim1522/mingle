@@ -1,4 +1,4 @@
-// Operator-only smoke test for the existing fictitious pilot. Never send credentials to CLI-provided hosts.
+// Pilot smoke test for the existing fictitious pilot. Never send credentials to CLI-provided hosts.
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -17,46 +17,91 @@ assert.equal(info.ready, true)
 assert.equal(info.release, expected.slice(0, 12))
 const keys = JSON.parse(readFileSync('apps/server/.local/pilot/accounts.json'))
 const user = api(origin),
-  member = api(origin),
-  operator = api(origin, 'platform')
+  member = api(origin)
 let live
 try {
-  for (const path of ['/', '/login', '/signup', '/admin', '/app', '/platform']) {
+  for (const path of ['/', '/login', '/admin', '/app', '/platform']) {
     const r = await fetch(origin + path, { redirect: 'error', signal: AbortSignal.timeout(15000) })
     assert.equal(r.status, 200)
     assert.match(r.headers.get('content-type') ?? '', /^text\/html/)
   }
+  for (const path of ['/signup', '/invite', '/reset']) {
+    const response = await fetch(origin + path, { redirect: 'manual', signal: AbortSignal.timeout(15000) })
+    assert.ok([301, 302, 303, 307, 308].includes(response.status))
+    assert.equal(new URL(response.headers.get('location'), origin).href, origin + '/login')
+  }
   console.log('PASS · pilot HTTPS and deployed revision')
-  const choices = await user.login('min', keys.min, 'sand')
-  assert.ok(choices.some((m) => m.tenantId === 'moon'))
+  const choices = await user.login('yun', keys.yun, 'sand')
+  assert.deepEqual(
+    choices.map((m) => m.tenantId),
+    ['sand'],
+  )
   const me = await user.get('/me')
-  assert.ok(me.menus.includes('admin') && me.menus.includes('hr'))
+  assert.ok(!me.owner && !me.menus.includes('admin') && !me.menus.includes('hr'))
   const tasks = await user.get('/teams/product/tasks')
   assert.ok(tasks.items.length)
   for (const path of [
-    '/admin/overview',
     '/teams',
     '/members',
     '/rooms',
     '/rooms/launch/messages',
     '/me/policies',
-    '/hr/records',
     '/me/shifts/current',
     '/approvals?box=inbox',
     '/notifications',
   ])
     await user.get(path)
-  console.log('PASS · sign-in, directory, chat, tasks, policy, HR, shifts and approvals')
+  console.log('PASS · sign-in, directory, chat, tasks, policy, shifts and approvals')
   live = await openLive(origin, user)
   console.log('PASS · authenticated WSS')
-  await member.login('yun', keys.yun, 'sand')
+  await member.login('sol', keys.sol, 'sand')
   await member.get('/admin/overview', 403)
   await member.get('/hr/records', 403)
-  await operator.login('owner', keys.owner)
-  const tenants = await operator.get('/platform/tenants')
-  assert.ok(tenants.items.length >= 2)
-  await operator.get('/platform/data/messages', 403)
-  console.log('PASS · manager, member and operator boundaries')
+  await member.get('/platform/tenants', 401)
+  await member.get('/teams/product/tasks', 404)
+  console.log('PASS · member, team and administrator boundaries')
+  // Optional, already enrolled fixtures. Never enroll the user's device for them.
+  for (const [alias, surface, otp] of [
+    ['min', 'app', process.env.MINGLE_PILOT_ADMIN_OTP],
+    ['owner', 'platform', process.env.MINGLE_PILOT_OWNER_OTP],
+  ]) {
+    if (!otp) continue
+    const admin = api(origin, surface)
+    const consoleSession = surface === 'platform'
+    const path = consoleSession ? '/platform/sessions' : '/auth/login'
+    const credentials = {
+      email: consoleSession ? 'owner@mingle.test' : 'min@sand.mingle.test',
+      password: keys[alias],
+    }
+    const challenge = await admin.post(path, credentials, 202)
+    assert.equal(challenge.step, 'verify')
+    await admin.post(path, { ...credentials, otp }, consoleSession ? 201 : 200)
+    try {
+      if (consoleSession) {
+        const tenants = await admin.get('/platform/tenants')
+        assert.ok(tenants.items.length >= 2)
+        await admin.get('/platform/data/messages', 403)
+      } else {
+        const { items } = await admin.get('/auth/memberships')
+        assert.deepEqual(
+          items.map((m) => m.tenantId),
+          ['sand'],
+        )
+        const session = await admin.post('/auth/sessions', { membershipId: items[0].membershipId })
+        assert.ok(session.owner && session.menus.includes('admin') && session.menus.includes('hr'))
+        await admin.get('/admin/overview')
+        await admin.get('/hr/records')
+      }
+      console.log('PASS · two-factor ' + surface + ' administration')
+    } finally {
+      await admin.request(
+        'DELETE',
+        consoleSession ? '/platform/sessions/current' : '/auth/sessions/current',
+        undefined,
+        204,
+      )
+    }
+  }
   const bytes = randomUUID()
   const file = await user.post('/attachments', draft('launch', randomUUID(), bytes))
   assert.equal(file.state, 'clean')
@@ -69,6 +114,5 @@ try {
   await Promise.allSettled([
     user.request('DELETE', '/auth/sessions/current', undefined, 204),
     member.request('DELETE', '/auth/sessions/current', undefined, 204),
-    operator.request('DELETE', '/platform/sessions/current', undefined, 204),
   ])
 }

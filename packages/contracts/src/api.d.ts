@@ -4,6 +4,108 @@
  */
 
 export interface paths {
+    "/admin/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 관리 계정 발급 */
+        post: operations["issueAccounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/members/{id}/temporary-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 비밀번호 재발급 */
+        post: operations["resetManagedPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/members/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 최고관리자 이관 */
+        post: operations["transferOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 회사 도메인 등록 */
+        post: operations["requestDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/domain/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 도메인 소유권 확인 */
+        post: operations["verifyDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants/{id}/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 고객사 최고관리자 복구 */
+        post: operations["recoverTenant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/csrf": {
         parameters: {
             query?: never;
@@ -32,29 +134,9 @@ export interface paths {
         put?: never;
         /**
          * 밍글 계정 인증 후 세션 쿠키 교체
-         * @description 가입 여부·소속을 숨긴 동일한 401을 반환한다. 과도한 시도는 429로 제한한다.
+         * @description 발급 여부·소속을 숨긴 동일한 401을 반환한다. 과도한 시도는 429로 제한한다.
          */
         post: operations["login"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 조직 소속 없이 일반 계정 생성 및 로그인
-         * @description 조직·역할은 입력할 수 없다. 관리자가 발급한 초대를 별도로 수락해야 한다.
-         */
-        post: operations["registerAccount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -78,60 +160,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/register-with-invitation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 초대된 새 이메일로 계정 생성 후 계정 세션 발급
-         * @description 초대 소유와 이메일 일치를 검증한다. 기존 계정의 암호를 바꾸거나 새 소속을 자동 부여하지 않는다.
-         */
-        post: operations["registerInvited"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/password-resets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 가입 여부와 무관하게 같은 응답으로 복구 메일 요청 */
-        post: operations["requestReset"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/password-resets/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 일회용 토큰으로 비밀번호 변경 후 기존 세션 폐기 */
-        post: operations["confirmReset"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/memberships": {
         parameters: {
             query?: never;
@@ -139,7 +167,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 계정의 활성 소속 목록 */
+        /** 로그인 계정의 단일 소속 확인 */
         get: operations["listMemberships"];
         put?: never;
         post?: never;
@@ -158,7 +186,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 소속 검증 후 해당 브라우저 회사 세션 교체 */
+        /** 현재 계정의 회사 세션 시작 */
         post: operations["selectMembership"];
         delete?: never;
         options?: never;
@@ -178,40 +206,6 @@ export interface paths {
         post?: never;
         /** 현재 브라우저 계정과 회사 세션 종료 */
         delete: operations["logout"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/invitations/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 초대 대상과 로그인 주소가 일치하면 배정 확인 */
-        post: operations["previewInvitation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/invitations/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 초대 소비와 소속 생성을 한 번에 확정 */
-        post: operations["acceptInvitation"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -531,58 +525,6 @@ export interface paths {
         head?: never;
         /** 작성자 또는 팀장이 일정 변경 */
         patch: operations["updateEvent"];
-        trace?: never;
-    };
-    "/admin/invitations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 초대 진행 상태 */
-        get: operations["listInvitations"];
-        put?: never;
-        /** 소속과 역할을 명시해 이메일 초대 */
-        post: operations["inviteMember"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/invitations/{id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 초대 회수 */
-        post: operations["revokeInvitation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/invitations/{id}/reissue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 초대 이전 토큰 폐기 후 재발급 */
-        post: operations["reissueInvitation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/admin/teams": {
@@ -1191,10 +1133,7 @@ export interface paths {
         /** 전체 회사 목록과 상태 */
         get: operations["listTenants"];
         put?: never;
-        /**
-         * 회사와 첫 관리자 초대를 한 번에 생성
-         * @description 회사·기본 시간대·테마·첫 관리자 초대를 함께 만든다. 운영 정책은 회사 입력 전까지 미설정으로 둔다.
-         */
+        /** 기본 도메인과 최초 최고관리자 발급 */
         post: operations["bootstrapTenant"];
         delete?: never;
         options?: never;
@@ -1279,23 +1218,6 @@ export interface paths {
         patch: operations["changeTenant"];
         trace?: never;
     };
-    "/platform/tenants/{id}/first-admin-invitation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 초기 수락 전 첫 관리자 초대 재발급 */
-        post: operations["reissueBootstrap"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/platform/data/{collection}": {
         parameters: {
             query?: never;
@@ -1363,7 +1285,7 @@ export interface paths {
         };
         /**
          * 현재 회사의 관리 홈 집계
-         * @description 현재 회사의 활성 소속·팀·미수락 유효 초대 수와 적용 중인 회사 기본 정책 버전만 집계한다. 인사 원문과 다른 회사 통계는 제외한다.
+         * @description 현재 회사의 활성 소속·팀·최초 로그인 대기 계정 수와 적용 중인 회사 기본 정책 버전만 집계한다. 인사 원문과 다른 회사 통계는 제외한다.
          */
         get: operations["getAdminOverview"];
         put?: never;
@@ -1543,7 +1465,7 @@ export interface paths {
         put?: never;
         /**
          * 담당 범위의 인사 담당자가 휴가 부여·이월·정정
-         * @description 현재 회사의 인사 역할과 담당 범위를 확인한다. 별도 휴가 관리 권한은 요구하지 않는다. 본인 처리 금지. 대상 잔액의 If-Match를 확인하고 이월은 출발 잔액의 sourceETag도 대조한다. 동일 구성원·종류·출발 기간·도착 기간의 중복 이월과 음수 잔액을 거부한다. 기존 사용 기록을 유지하고 새 원장 항목과 처리 감사를 함께 확정한다. 이월 성공 시 새 기간 가산 행을 반환한다. 이전 기간 차감과 한 쌍으로 커밋하고 실패 시 함께 되돌린다.
+         * @description 현재 회사의 인사 역할과 담당 범위를 확인한다. 담당 기능을 한정한 경우 휴가 권한이 필요하다. 본인 처리 금지. 대상 잔액의 If-Match를 확인하고 이월은 출발 잔액의 sourceETag도 대조한다. 동일 구성원·종류·출발 기간·도착 기간의 중복 이월과 음수 잔액을 거부한다. 기존 사용 기록을 유지하고 새 원장 항목과 처리 감사를 함께 확정한다. 이월 성공 시 새 기간 가산 행을 반환한다. 이전 기간 차감과 한 쌍으로 커밋하고 실패 시 함께 되돌린다.
          */
         post: operations["addLeaveEntry"];
         delete?: never;
@@ -1630,6 +1552,44 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        LoginStep: {
+            /** @enum {string} */
+            step: "change" | "enroll" | "verify";
+            secret?: string;
+        };
+        StaffAccount: {
+            username: string;
+            displayName: string;
+            teamIds: components["schemas"]["Id"][];
+            roles: components["schemas"]["Roles"];
+            contact?: components["schemas"]["DirectoryCard"];
+        };
+        AccountBatch: {
+            accounts: components["schemas"]["StaffAccount"][];
+        };
+        IssuedAccount: {
+            id: components["schemas"]["Id"];
+            /** Format: email */
+            email: string;
+            temporaryPassword: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        IssuedBatch: {
+            accounts: components["schemas"]["IssuedAccount"][];
+        };
+        ReissueInput: {
+            /** Format: password */
+            password: string;
+            resetMfa: boolean;
+        };
+        TransferInput: {
+            /** Format: password */
+            password: string;
+        };
+        DomainInput: {
+            domain: string;
+        };
         /** @description 범위 안에서만 쓰는 불투명 식별자 */
         Id: string;
         /** @description 따옴표를 포함한 강한 검증자 */
@@ -1647,33 +1607,12 @@ export interface components {
             email: string;
             /** Format: password */
             password: string;
+            /** Format: password */
+            newPassword?: string;
+            otp?: string;
         };
         CsrfToken: {
             token: string;
-        };
-        InviteToken: {
-            token: string;
-        };
-        Signup: {
-            /** Format: email */
-            email: string;
-            /**
-             * Format: password
-             * @description 공백과 유니코드를 허용하며 일부 단순한 비밀번호를 거부한다.
-             */
-            password: string;
-            displayName: string;
-        };
-        Register: {
-            /** Format: email */
-            email: string;
-            /**
-             * Format: password
-             * @description 새 비밀번호 설정 제안. 공백과 유니코드를 허용하며 흔하거나 유출된 비밀번호는 거부한다.
-             */
-            password: string;
-            token: string;
-            displayName: string;
         };
         Account: {
             accountId: components["schemas"]["Id"];
@@ -1700,23 +1639,13 @@ export interface components {
             hrTeamIds: components["schemas"]["Id"][];
             leadTeamIds: components["schemas"]["Id"][];
             menus: ("chat" | "tasks" | "directory" | "approvals" | "attendance" | "hr" | "admin")[];
+            owner: boolean;
+            hrPermissions: ("records" | "attendance" | "leave")[];
         };
         Ticket: {
             ticket: string;
             /** Format: date-time */
             expiresAt: string;
-        };
-        Email: {
-            /** Format: email */
-            email: string;
-        };
-        Reset: {
-            token: string;
-            /**
-             * Format: password
-             * @description 새 비밀번호 설정 제안. 공백과 유니코드를 허용하며 흔하거나 유출된 비밀번호는 거부한다.
-             */
-            newPassword: string;
         };
         MembershipPage: {
             items: components["schemas"]["Membership"][];
@@ -1943,19 +1872,7 @@ export interface components {
             hrTeamIds: components["schemas"]["Id"][];
             /** @description 현재 회사 전체의 인사 업무를 담당한다. false이면 지정한 팀으로 한정한다. 본인 잔액 변경과 본인 정정 신청 처리는 항상 거부한다. */
             hrAll: boolean;
-        };
-        InviteInput: {
-            /** Format: email */
-            email: string;
-            teamIds: components["schemas"]["Id"][];
-            roles: components["schemas"]["Roles"];
-        };
-        InvitePreview: {
-            tenantName: string;
-            /** Format: date-time */
-            expiresAt: string;
-            teamIds: components["schemas"]["Id"][];
-            roles: components["schemas"]["Roles"];
+            hrPermissions?: ("records" | "attendance" | "leave")[];
         };
         Invitation: {
             /**
@@ -1992,14 +1909,19 @@ export interface components {
             teamIds: components["schemas"]["Id"][];
             roles: components["schemas"]["Roles"];
             /** @enum {string} */
-            status: "active" | "suspended";
+            status: "active" | "suspended" | "departed";
+            owner: boolean;
+            firstLogin: boolean;
+            mfaEnabled: boolean;
         };
         MemberPatch: {
             contact?: components["schemas"]["DirectoryCard"];
             roles?: components["schemas"]["Roles"];
             teamIds?: components["schemas"]["Id"][];
             /** @enum {string} */
-            status?: "active" | "suspended";
+            status?: "active" | "suspended" | "departed";
+            handoverId?: components["schemas"]["Id"];
+            displayName?: string;
         };
         Settings: {
             /** @enum {string} */
@@ -2012,10 +1934,6 @@ export interface components {
             /** @enum {string} */
             theme?: "lilac" | "forest" | "ocean" | "terracotta";
             timeZone?: string;
-        };
-        InvitationPage: {
-            items: components["schemas"]["Invitation"][];
-            nextCursor: string | null;
         };
         AdminMemberPage: {
             items: components["schemas"]["AdminMember"][];
@@ -2460,17 +2378,20 @@ export interface components {
             timeZone: string;
             /** @enum {string} */
             theme: "lilac" | "forest" | "ocean" | "terracotta";
+            domain: string;
+            issued?: components["schemas"]["IssuedBatch"];
         };
         Bootstrap: {
             name: string;
             timeZone: string;
             /** @enum {string} */
             theme: "lilac" | "forest" | "ocean" | "terracotta";
-            /** Format: email */
-            firstAdminEmail: string;
             reason: string;
             /** Format: password */
             password: string;
+            slug: string;
+            username: string;
+            displayName: string;
         };
         ScopeInput: {
             tenantId: components["schemas"]["Id"];
@@ -2921,7 +2842,6 @@ export interface components {
         AdminOverview: {
             activeMembers: number;
             teamCount: number;
-            pendingInvitations: number;
             /** @enum {string} */
             theme: "lilac" | "forest" | "ocean" | "terracotta";
             policyVersions: {
@@ -2929,6 +2849,11 @@ export interface components {
                 leave: number | null;
                 approval: number | null;
             };
+            pendingAccounts: number;
+            domain: string;
+            domainVerified: boolean;
+            customDomain?: string;
+            txtValue?: string;
         };
         /** @enum {string} */
         ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy";
@@ -2968,7 +2893,7 @@ export interface components {
             category: components["schemas"]["ChangeCategory"];
             actor: components["schemas"]["ChangeActor"];
             /** @enum {string} */
-            action: "created" | "updated" | "revoked" | "reissued" | "suspended" | "reactivated" | "published";
+            action: "created" | "updated" | "revoked" | "reissued" | "suspended" | "reactivated" | "departed" | "published";
             version?: number;
             /** Format: date */
             effectiveFrom?: string;
@@ -3488,17 +3413,6 @@ export interface components {
                 "application/json": components["schemas"]["Account"];
             };
         };
-        /** @description 생성 완료 */
-        AccountCreated: {
-            headers: {
-                /** @description 해당 용도의 서버 세션 쿠키 발급·교체 또는 만료. Secure, HttpOnly, SameSite, Path=/, Domain 없음 */
-                "Set-Cookie"?: string;
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Account"];
-            };
-        };
         /** @description 조회 또는 처리 결과 */
         MembershipPageResult: {
             headers: {
@@ -3517,15 +3431,6 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Session"];
-            };
-        };
-        /** @description 조회 또는 처리 결과 */
-        InvitePreviewResult: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["InvitePreview"];
             };
         };
         /** @description 생성 완료 */
@@ -3732,37 +3637,6 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Event"];
-            };
-        };
-        /** @description 조회 또는 처리 결과 */
-        InvitationPageResult: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["InvitationPage"];
-            };
-        };
-        /** @description 생성 완료 */
-        InvitationWithTagCreated: {
-            headers: {
-                /** @description 단건의 강한 검증자 */
-                ETag: components["schemas"]["ETag"];
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Invitation"];
-            };
-        };
-        /** @description 조회 또는 처리 결과 */
-        InvitationWithTagResult: {
-            headers: {
-                /** @description 단건의 강한 검증자 */
-                ETag: components["schemas"]["ETag"];
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Invitation"];
             };
         };
         /** @description 생성 완료 */
@@ -4337,6 +4211,249 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    issueAccounts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountBatch"];
+            };
+        };
+        responses: {
+            /** @description 최초 응답에서만 임시 비밀번호를 확인할 수 있다. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedBatch"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    resetManagedPassword: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReissueInput"];
+            };
+        };
+        responses: {
+            /** @description 최초 응답에서만 임시 비밀번호를 확인할 수 있다. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedBatch"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    transferOwner: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferInput"];
+            };
+        };
+        responses: {
+            /** @description 처리 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    requestDomain: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainInput"];
+            };
+        };
+        responses: {
+            /** @description 처리 완료 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    verifyDomain: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 처리 완료 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    recoverTenant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
+                "X-Tenant-Session": components["parameters"]["Scope"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description 최초 응답에서만 임시 비밀번호를 확인할 수 있다. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedBatch"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     getCsrf: {
         parameters: {
             query: {
@@ -4377,34 +4494,15 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["AccountResult"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            415: components["responses"]["Error415"];
-            422: components["responses"]["Error422"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    registerAccount: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
+            /** @description 추가 확인이 필요하다. 세션 권한은 부여되지 않는다. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStep"];
+                };
             };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Signup"];
-            };
-        };
-        responses: {
-            201: components["responses"]["AccountCreated"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
@@ -4431,90 +4529,6 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
-            422: components["responses"]["Error422"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    registerInvited: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Register"];
-            };
-        };
-        responses: {
-            201: components["responses"]["AccountCreated"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            415: components["responses"]["Error415"];
-            422: components["responses"]["Error422"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    requestReset: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Email"];
-            };
-        };
-        responses: {
-            204: components["responses"]["NoContent"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            415: components["responses"]["Error415"];
-            422: components["responses"]["Error422"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    confirmReset: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Reset"];
-            };
-        };
-        responses: {
-            204: components["responses"]["NoContent"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
@@ -4599,62 +4613,6 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
-            422: components["responses"]["Error422"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    previewInvitation: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InviteToken"];
-            };
-        };
-        responses: {
-            200: components["responses"]["InvitePreviewResult"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            415: components["responses"]["Error415"];
-            422: components["responses"]["Error422"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    acceptInvitation: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InviteToken"];
-            };
-        };
-        responses: {
-            201: components["responses"]["MembershipCreated"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
@@ -5362,128 +5320,6 @@ export interface operations {
             409: components["responses"]["Error409"];
             412: components["responses"]["Error412"];
             415: components["responses"]["Error415"];
-            422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    listInvitations: {
-        parameters: {
-            query?: {
-                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
-                cursor?: components["parameters"]["Cursor"];
-                /** @description 한 번에 반환할 최대 항목 수 */
-                limit?: components["parameters"]["Limit"];
-            };
-            header: {
-                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
-                "X-Membership-Id": components["parameters"]["Context"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["InvitationPageResult"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            422: components["responses"]["Error422"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    inviteMember: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
-                "X-Membership-Id": components["parameters"]["Context"];
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InviteInput"];
-            };
-        };
-        responses: {
-            201: components["responses"]["InvitationWithTagCreated"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            415: components["responses"]["Error415"];
-            422: components["responses"]["Error422"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    revokeInvitation: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
-                "X-Membership-Id": components["parameters"]["Context"];
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
-                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
-                "If-Match": components["parameters"]["Match"];
-            };
-            path: {
-                /** @description 선택한 범위의 id */
-                id: components["parameters"]["pathid"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["InvitationWithTagResult"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    reissueInvitation: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
-                "X-Membership-Id": components["parameters"]["Context"];
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
-                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
-                "If-Match": components["parameters"]["Match"];
-            };
-            path: {
-                /** @description 선택한 범위의 id */
-                id: components["parameters"]["pathid"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["InvitationWithTagResult"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
@@ -6852,6 +6688,15 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["OwnerSessionCreated"];
+            /** @description 추가 확인이 필요하다. 세션 권한은 부여되지 않는다. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStep"];
+                };
+            };
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
@@ -7055,43 +6900,6 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["TenantWithTagResult"];
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            412: components["responses"]["Error412"];
-            415: components["responses"]["Error415"];
-            422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
-    reissueBootstrap: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
-                "X-Tenant-Session": components["parameters"]["Scope"];
-                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
-                "Idempotency-Key": components["parameters"]["Key"];
-                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
-                "If-Match": components["parameters"]["Match"];
-            };
-            path: {
-                /** @description 선택한 범위의 id */
-                id: components["parameters"]["pathid"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Reason"];
-            };
-        };
-        responses: {
-            201: components["responses"]["InvitationWithTagCreated"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

@@ -1,5 +1,5 @@
 // Build a one-time migration locally. Keep verifiers, env material and the guide out of Git.
-import {createHash,createHmac,generateKeyPairSync,pbkdf2Sync,privateDecrypt,randomBytes} from 'node:crypto'
+import {createHash,createHmac,pbkdf2Sync,randomBytes} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
@@ -30,24 +30,21 @@ async function prepare(){
  if(!/^[a-z]{20}$/.test(project)||!/^aws-\d+-[a-z\d-]+\.pooler\.supabase\.com$/.test(dbHost))throw Error('Check pilot project and session host')
  const marker=resolve(target,'web.env')
  if(!existsSync(marker)){
-   const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:4096,
-     publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}})
-   write('mail.pem',privateKey)
-   const parts={project,dbHost,password:token(),signing:token(),mailKey:publicKey}
+   const parts={project,dbHost,password:token(),signing:token()}
    write('web.env','MINGLE_WEB='+Buffer.from(JSON.stringify(parts)).toString('base64url'))
    write('accounts.json',JSON.stringify(Object.fromEntries(['min','yun','sol','jin','owner'].map(alias=>[alias,token().slice(0,24)]))))
  }
  const cfg=load()
  if(project!==cfg.project||dbHost!==cfg.dbHost)throw Error('Project mismatch')
  const roles=[
-   ['min','김하늘','모래상자 관리자 · 인사 담당 · 제품팀장 / 달빛정원 일반 구성원'],
+   ['min','김하늘','모래상자 최고관리자 · 인사 담당 · 제품팀장'],
    ['yun','이윤서','모래상자 제품팀 구성원'],
    ['sol','박솔','모래상자 디자인팀 구성원'],
-   ['jin','최진','달빛정원 관리자 · 제품팀장'],
+   ['jin','최진','달빛정원 최고관리자 · 제품팀장'],
    ['owner','플랫폼 운영자','운영자 전용']
  ]
  const passwords=JSON.parse(read('accounts.json'))
- const lines=['# 밍글 웹 시범판 테스트 계정','','[밍글 로그인](https://mingle-staging-probe.onrender.com/login) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform)','','김하늘로 모래상자를 선택하고 다른 브라우저 프로필에서 이윤서로 로그인하면 두 사람의 결재와 대화를 확인할 수 있어요. 운영자 계정은 플랫폼 운영에서만 사용합니다.','','가상 자료 전용입니다. 접근 정보는 본인만 보관하세요. 비밀번호를 직접 변경하면 이 파일은 갱신되지 않아요.','']
+ const lines=['# 밍글 웹 시범판 테스트 계정','','[밍글 로그인](https://mingle-staging-probe.onrender.com/login) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform)','','김하늘로 모래상자에 로그인하고 다른 브라우저 프로필에서 이윤서로 로그인하면 두 사람의 결재와 대화를 확인할 수 있어요. 운영자 계정은 플랫폼 운영에서만 사용합니다. 관리자 첫 접속에는 인증 앱을 등록합니다.','','가상 자료 전용입니다. 접근 정보는 본인만 보관하세요. 비밀번호를 직접 변경하면 이 파일은 갱신되지 않아요.','']
  const common=`SELECT pg_advisory_xact_lock(92171);
  SET LOCAL search_path=mingle_release,pg_temp;
  CREATE TABLE IF NOT EXISTS migrations(name text PRIMARY KEY,checksum text NOT NULL);`
@@ -68,17 +65,21 @@ async function prepare(){
     .replace('SET search_path = pg_catalog,public AS','SET search_path = pg_catalog,mingle_release,pg_temp AS'),
      `INSERT INTO migrations VALUES (${q(file)},${q(checksum)});`)
  }
+ sql.push(`INSERT INTO tenants(id,name,state,theme,time_zone,domain) VALUES
+   ('sand','모래상자','active','lilac','Asia/Seoul','sand.mingle.test'),
+   ('moon','달빛정원','active','forest','Asia/Seoul','moon.mingle.test');`)
  for(const [id,name,role] of roles){
    const hash=await hashPassword(passwords[id])
-   sql.push(`INSERT INTO accounts(id,email,display_name,password_hash,surface) VALUES (${q(id)},${q(id+'@mingle.test')},${q(name)},${q(hash)},${q(id==='owner'?'platform':'app')});`)
-   lines.push(`## ${name} · ${role}`,'',`- ${id}@mingle.test`,`- ${passwords[id]}`,'')
+   const tenant=id==='owner'?null:id==='jin'?'moon':'sand'
+   const email=id+'@'+(tenant?tenant+'.':'')+'mingle.test'
+   sql.push(`INSERT INTO accounts(id,email,display_name,password_hash,surface,company_id) VALUES (${q(id)},${q(email)},${q(name)},${q(hash)},${q(tenant?'app':'platform')},${tenant?q(tenant):'NULL'});`)
+   lines.push(`## ${name} · ${role}`,'',`- ${email}`,`- ${passwords[id]}`,'')
  }
- sql.push(`INSERT INTO tenants VALUES ('sand','모래상자','active','lilac','Asia/Seoul',1),('moon','달빛정원','active','forest','Asia/Seoul',1);
- INSERT INTO teams(tenant_id,id,name) SELECT t.id,d.id,d.name FROM tenants t CROSS JOIN (VALUES ('product','제품팀'),('design','디자인팀')) d(id,name);
- INSERT INTO members(tenant_id,account_id,display_name,status,roles)
- SELECT d.org,d.who,a.display_name,'active',jsonb_build_object('admin',d.admin,'hrAll',d.admin AND d.org='sand','hrTeamIds','[]'::jsonb,
+ sql.push(` INSERT INTO teams(tenant_id,id,name) SELECT t.id,d.id,d.name FROM tenants t CROSS JOIN (VALUES ('product','제품팀'),('design','디자인팀')) d(id,name);
+ INSERT INTO members(tenant_id,account_id,display_name,status,is_owner,roles)
+ SELECT d.org,d.who,a.display_name,'active',d.admin,jsonb_build_object('admin',d.admin,'hrAll',d.admin AND d.org='sand','hrTeamIds','[]'::jsonb,
     'leadTeamIds',CASE WHEN d.admin THEN '["product"]'::jsonb ELSE '[]'::jsonb END)
- FROM (VALUES ('sand','min',true),('sand','yun',false),('sand','sol',false),('moon','jin',true),('moon','min',false)) d(org,who,admin)
+ FROM (VALUES ('sand','min',true),('sand','yun',false),('sand','sol',false),('moon','jin',true)) d(org,who,admin)
  JOIN accounts a ON a.id=d.who;
  INSERT INTO team_members SELECT m.tenant_id,t.id,m.id FROM members m JOIN teams t ON t.tenant_id=m.tenant_id
  WHERE m.roles->>'admin'='true' OR (t.id='design')=(m.account_id='sol');`)
@@ -106,17 +107,47 @@ async function inspect(){
      has_schema_privilege(current_user,'mingle_release','CREATE') AS can_create`)
    if(!row.restricted||row.unscoped!==0||row.can_create||row.tenants<2)throw Error('Unexpected scope')
    console.log('Runtime verified. No unscoped membership rows or schema creation privileges.')
-   if(command==='mail'){
-     const {rows}=await client.query('SELECT * FROM pilot_mail WHERE expires_at>now() ORDER BY sent_at DESC LIMIT 100')
-     const messages=rows.map(({envelope})=>JSON.parse(privateDecrypt({key:read('mail.pem'),oaepHash:'sha256'},Buffer.from(envelope,'base64'))))
-     const safe=messages.filter(m=>/^https:\/\/[\w-]+\.onrender\.com\/(reset|invite)#token=[\w.-]+$/.test(m.url))
-     write('inbox.md',['# 가상 메일함','기존 링크는 재발급 또는 사용 후 무효가 됩니다.',...safe.map(m=>`- ${m.email.replace(/[^a-zA-Z0-9@._-]/g,'')} · [${m.route==='invite'?'초대 수락':'비밀번호 재설정'}](${m.url})`)].join('\n\n'))
-     console.log('Updated apps/server/.local/pilot/inbox.md')
+   const data=await client.query(`SELECT id,domain FROM tenants`)
+   for(const {id} of data.rows){
+     await client.query('BEGIN READ ONLY')
+     await client.query("SELECT set_config('mingle.tenant',$1,true)",[id])
+     const {rows:[company]}=await client.query(`SELECT count(*) FILTER (WHERE is_owner AND status='active')=1 AS owned,
+         bool_and(a.company_id=m.tenant_id AND NOT a.archived) AS bound
+       FROM members m JOIN accounts a ON a.id=m.account_id WHERE m.tenant_id=$1`,[id])
+     await client.query('ROLLBACK')
+     if(!company.owned||!company.bound)throw Error('Company account binding failed')
    }
+   console.log('Single owner and matching account bindings verified for each company.')
  }finally{await client.end()}
+}
+function upgrade(){
+ const name='008-managed.sql'
+ const source=readFileSync(resolve(root,'sql',name),'utf8')
+ const checksum=createHash('sha256').update(source).digest('hex')
+ const prior=readdirSync(resolve(root,'sql')).filter(f=>/^00[1-7]-.*[.]sql$/.test(f)).sort()
+ if(prior.length!==7)throw Error('Missing prerequisites')
+ const expected=prior.map(file=>`(${q(file)},${q(createHash('sha256').update(readFileSync(resolve(root,'sql',file))).digest('hex'))})`).join(',\n')
+ const migration=`BEGIN;
+SET LOCAL search_path=mingle_release,pg_temp;
+SET LOCAL lock_timeout='5s';
+SELECT pg_advisory_xact_lock(92171);
+DO $precheck$
+BEGIN
+ IF (SELECT count(*) FROM migrations)<>7 OR EXISTS (
+    (VALUES ${expected}) EXCEPT SELECT name,checksum FROM migrations
+ ) THEN RAISE EXCEPTION 'Expected migrations 001-007'; END IF;
+END $precheck$;
+${source}
+INSERT INTO migrations(name,checksum) VALUES (${q(name)},${q(checksum)});
+SET CONSTRAINTS ALL IMMEDIATE;
+COMMIT;
+SELECT count(*) AS applied, 'managed-accounts' AS release FROM mingle_release.migrations;`
+ write('upgrade-008.sql',migration)
+ console.log('Migration prepared locally for the existing pilot. Review and apply once as schema owner.')
 }
 try{
  if(command==='prepare')await prepare()
- else if(command==='verify'||command==='mail')await inspect()
+ else if(command==='upgrade')upgrade()
+ else if(command==='verify')await inspect()
  else throw Error('Unknown action')
 }catch(error){console.error('Pilot action failed',error.code??error.name);process.exitCode=1}

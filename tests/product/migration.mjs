@@ -1,0 +1,62 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { fixture } from './managed-login.mjs'
+
+// Recreate the old two-company pilot in a transactional schema. The fixture
+// connection can only point at the disposable PostgreSQL instance.
+export async function migrateLegacy(origin) {
+  await fixture(origin, async (db) => {
+    await db.query('BEGIN')
+    try {
+      await db.query('CREATE SCHEMA rehearsal; SET LOCAL search_path = rehearsal, pg_temp')
+      const folder = 'apps/server/sql/'
+      for (const file of readdirSync(folder)
+        .filter((f) => /^00[1-7]-/.test(f))
+        .sort()) {
+        await db.query(
+          readFileSync(folder + file, 'utf8').replace(
+            'pg_catalog,public AS',
+            'pg_catalog,rehearsal,pg_temp AS',
+          ),
+        )
+      }
+      await db.query(`INSERT INTO tenants VALUES ('sand','모래상자','active','lilac','Asia/Seoul',1),('moon','달빛정원','active','forest','Asia/Seoul',1);
+        INSERT INTO accounts(id,email,display_name,password_hash,surface) VALUES
+          ('p','min@mingle.test','김하늘','!first','app'),('q','jin@mingle.test','최진','!second','app'),
+          ('orphan','min@sand.mingle.test','미소속','!unused','app');
+        INSERT INTO members(tenant_id,id,account_id,display_name,status,roles) VALUES
+          ('sand','staff1','p','김하늘','active','{"admin":true}'),
+          ('moon','staff2','p','김하늘','active','{"admin":false}'),
+          ('moon','staff3','q','최진','active','{"admin":true}');
+        INSERT INTO teams(tenant_id,id,name) VALUES('moon','app','개발');
+        INSERT INTO tasks(tenant_id,team_id,created_by,title,rank) VALUES('moon','app','staff2','기존 업무',1);
+        INSERT INTO sessions(digest,surface,account_id,expires_at,idle_until) VALUES('legacy','app','p',now(),now());
+        INSERT INTO invitations(tenant_id,digest,email,team_ids,roles,first_admin,expires_at)
+          VALUES('sand','legacy','unused@mingle.test','{}','{}',true,now());`)
+      await db.query(readFileSync(folder + '008-managed.sql', 'utf8'))
+      await db.query('SET CONSTRAINTS ALL IMMEDIATE')
+      const {
+        rows: [result],
+      } = await db.query(`SELECT
+       (SELECT count(*) FROM accounts WHERE archived)::int AS archived,
+       (SELECT count(*) FROM sessions)::int AS sessions,
+       (SELECT count(*) FROM invitations WHERE status='revoked')::int AS revoked,
+       (SELECT count(*) FROM members WHERE is_owner)::int AS owners,
+       (SELECT count(DISTINCT account_id) FROM members)::int AS staff,
+       (SELECT email FROM accounts WHERE id='p') AS login,
+       (SELECT a.email FROM tasks t JOIN members m ON (m.tenant_id,m.id)=(t.tenant_id,t.created_by)
+         JOIN accounts a ON a.id=m.account_id WHERE a.password_hash<>'!first' AND a.temporary_until<=now()) AS author`)
+      assert.deepEqual(result, {
+        archived: 1,
+        sessions: 0,
+        revoked: 1,
+        owners: 2,
+        staff: 3,
+        login: 'min@sand.mingle.test',
+        author: 'min@moon.mingle.test',
+      })
+    } finally {
+      await db.query('ROLLBACK')
+    }
+  })
+}

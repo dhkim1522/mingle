@@ -207,7 +207,10 @@ function RecordInfo({
 
 function Profile(props: MemberProps & { people: Person[]; reload: () => void; saved: () => void }) {
   const { person, people, reload, saved } = props
-  const [tab, choose] = useState('인사 정보')
+  const canRead = props.session.hrPermissions.includes('records')
+  const canLeave = props.session.hrPermissions.includes('leave')
+  const tabs = [...(canRead ? ['인사 정보', '계약 문서'] : []), ...(canLeave ? ['휴가 원장'] : [])]
+  const [tab, choose] = useState(tabs[0])
   const [editor, edit] = useState(false)
   const ready = !!person.record
   return (
@@ -218,14 +221,11 @@ function Profile(props: MemberProps & { people: Person[]; reload: () => void; sa
           <h2>{person.name}</h2>
           <small>{person.teams}</small>
         </div>
-        <Badge tone={ready ? 'neutral' : 'warning'}>{ready ? '등록 완료' : '인사 기록 미등록'}</Badge>
+        {canRead && (
+          <Badge tone={ready ? 'neutral' : 'warning'}>{ready ? '등록 완료' : '인사 기록 미등록'}</Badge>
+        )}
       </div>
-      <Tabs
-        label="구성원별 인사 메뉴"
-        items={['인사 정보', '계약 문서', '휴가 원장']}
-        active={tab}
-        onChange={choose}
-      />
+      <Tabs label="구성원별 인사 메뉴" items={tabs} active={tab} onChange={choose} />
       {tab === '휴가 원장' ? (
         <Ledger {...props} />
       ) : !ready ? (
@@ -393,7 +393,10 @@ function Reviews(props: StaffProps & { people: Person[] }) {
 
 export function HR(props: StaffProps) {
   const { client, session } = props
-  const [tab, chooseTab] = useState('기록')
+  const canRead = session.hrPermissions.includes('records')
+  const canReview = session.hrPermissions.includes('attendance')
+  const hasPeople = canRead || session.hrPermissions.includes('leave')
+  const [tab, chooseTab] = useState(hasPeople ? '기록' : '정정')
   const [selection, select] = useState('')
   const [query, search] = useState('')
   const [message, notify] = useState('')
@@ -408,7 +411,7 @@ export function HR(props: StaffProps) {
         const [members, teams, records] = await Promise.all([
           client.list<Schema['PublicMember']>('/members', { signal }),
           client.list<Schema['Team']>('/teams', { signal }),
-          client.list<Schema['HRRecord']>('/hr/records', { signal }),
+          canRead ? client.list<Schema['HRRecord']>('/hr/records', { signal }) : [],
         ])
         const allowed = new Set(teamScope.split('|'))
         const rows: Person[] = members
@@ -434,7 +437,7 @@ export function HR(props: StaffProps) {
           }
         return rows
       },
-      [client, session.hrAll, teamScope],
+      [client, session.hrAll, teamScope, canRead],
     ),
   )
   const list =
@@ -458,22 +461,26 @@ export function HR(props: StaffProps) {
             <p className="staff-muted">담당 범위 안에서만 열람·변경할 수 있어요.</p>
           </div>
           <div className="staff-inline">
-            <Button
-              aria-pressed={tab === '기록'}
-              variant={tab === '기록' ? 'primary' : 'secondary'}
-              onClick={() => chooseTab('기록')}
-            >
-              <UsersRound size={17} />
-              인사 기록
-            </Button>
-            <Button
-              aria-pressed={tab === '정정'}
-              variant={tab === '정정' ? 'primary' : 'secondary'}
-              onClick={() => chooseTab('정정')}
-            >
-              <Clock3 size={17} />
-              근태 정정
-            </Button>
+            {hasPeople && (
+              <Button
+                aria-pressed={tab === '기록'}
+                variant={tab === '기록' ? 'primary' : 'secondary'}
+                onClick={() => chooseTab('기록')}
+              >
+                <UsersRound size={17} />
+                {canRead ? '인사 기록' : '휴가 관리'}
+              </Button>
+            )}
+            {canReview && (
+              <Button
+                aria-pressed={tab === '정정'}
+                variant={tab === '정정' ? 'primary' : 'secondary'}
+                onClick={() => chooseTab('정정')}
+              >
+                <Clock3 size={17} />
+                근태 정정
+              </Button>
+            )}
           </div>
         </div>
         {!people ? (
@@ -495,7 +502,7 @@ export function HR(props: StaffProps) {
                 </div>
                 <SearchField
                   label="담당 구성원 찾기"
-                  placeholder="이름, 팀 또는 사번 검색"
+                  placeholder={canRead ? '이름, 팀 또는 사번 검색' : '이름 또는 팀 검색'}
                   value={query}
                   onChange={(e) => {
                     search(e.target.value)
@@ -518,7 +525,8 @@ export function HR(props: StaffProps) {
                         <div className="staff-grow">
                           <strong>{p.name}</strong>
                           <small>
-                            {p.record?.employeeNumber ?? '미등록'} · {p.teams}
+                            {canRead && (p.record?.employeeNumber ?? '미등록') + ' · '}
+                            {p.teams}
                           </small>
                         </div>
                         <ChevronRight size={16} />

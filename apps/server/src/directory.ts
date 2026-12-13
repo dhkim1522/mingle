@@ -2,7 +2,17 @@ import type { Schema } from '@mingle/contracts'
 import { suspended as revokeApprovals, validateMembership, policyVersions } from './business'
 import { none } from './auth'
 import { type Access, change, check, clean, fail, ok, page, tag, tenant } from './core'
-import { invitations, issue, validateTeams } from './invite'
+import {
+  validateTeams,
+  requireOwner,
+  issueAccounts,
+  manageCredentials,
+  privileged,
+  handover,
+  invalidate,
+  domainInfo,
+  updateDomain,
+} from './managed'
 
 export function zone(input: string) {
   try {
@@ -50,16 +60,16 @@ async function editTeam(ctx: Access) {
 export async function members(ctx: Access, id?: string): Promise<Schema['AdminMember'][]> {
   const { teamId, q } = ctx.query
   const { rows } = await ctx.db.query(
-    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,
+    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",a.totp_secret IS NOT NULL AS "mfaEnabled",
  ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY team_id) AS "teamIds"
  FROM members m JOIN accounts a ON a.id=m.account_id
  WHERE m.tenant_id=$1 AND ($2::text IS NULL OR m.id=$2)
  AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id AND tm.team_id=$3))
- AND ($4::text IS NULL OR strpos(lower(m.display_name),lower($4))>0 OR EXISTS (
+ AND ($4::text IS NULL OR ($5 AND strpos(lower(a.email),lower($4))>0) OR strpos(lower(m.display_name),lower($4))>0 OR EXISTS (
  SELECT 1 FROM team_members tm JOIN teams t ON tm.team_id=t.id AND tm.tenant_id=t.tenant_id
  WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id AND strpos(lower(t.name),lower($4))>0))
  ORDER BY m.display_name,m.id`,
-    [ctx.tenant, id, teamId, q],
+    [ctx.tenant, id, teamId, q, ctx.op === 'listAdminMembers'],
   )
   return rows.map((r) => ({ ...r, etag: tag(r.version) }))
 }
@@ -89,40 +99,57 @@ async function editMember(ctx: Access) {
   check(ctx, old.version)
   const patch = ctx.body as Schema['MemberPatch']
   const status = patch.status ?? old.status
-  const suspended = status === 'suspended'
-  if (old.status === 'suspended' && (suspended || !patch.roles || !patch.teamIds)) fail(422, 'INVALID_INPUT')
+  if (old.status === 'departed') fail(409, 'CONFLICT')
+  if (old.owner && (status !== 'active' || patch.roles?.admin === false)) fail(409, 'LAST_ADMIN')
+  if (ctx.surface === 'app') {
+    if (id === ctx.member && !old.owner && (patch.roles || patch.status || patch.teamIds))
+      fail(403, 'FORBIDDEN')
+    if (id !== ctx.member && (privileged(old.roles) || (patch.roles && privileged(patch.roles))))
+      await requireOwner(ctx)
+  }
+  if (patch.handoverId && status !== 'departed') fail(422, 'INVALID_INPUT')
+  if (
+    old.status === 'suspended' &&
+    status !== 'departed' &&
+    (status !== 'active' || !patch.roles || !patch.teamIds)
+  )
+    fail(422, 'INVALID_INPUT')
+  if (status === 'departed') await handover(ctx, id, patch.handoverId)
+  const suspended = status !== 'active'
   const roles = suspended ? none : (patch.roles ?? old.roles)
   const teamIds = patch.teamIds ?? old.teamIds
-  if (
-    (!roles.admin || suspended) &&
-    old.roles.admin &&
-    !list.some((m) => m.id !== id && m.status === 'active' && m.roles.admin)
-  )
-    fail(409, 'LAST_ADMIN')
-  if (
-    id === ctx.member &&
-    (suspended ||
-      roles.admin !== old.roles.admin ||
-      roles.hrAll !== old.roles.hrAll ||
-      [...roles.hrTeamIds].sort().join() !== [...old.roles.hrTeamIds].sort().join())
-  )
-    fail(403, 'FORBIDDEN')
+  const display = patch.displayName === undefined ? old.displayName : clean(patch.displayName)
+  if (patch.displayName !== undefined)
+    await db.query(
+      'UPDATE accounts SET display_name=$3 FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND accounts.id=m.account_id',
+      [org, id, display],
+    )
   await validateTeams(ctx, teamIds, roles)
   await db.query(
-    'UPDATE members SET roles=$3,status=$4,contact=coalesce($5::jsonb,contact),version=version+1 WHERE tenant_id=$1 AND id=$2',
-    [org, id, roles, status, patch.contact],
+    'UPDATE members SET roles=$3,status=$4,contact=coalesce($5::jsonb,contact),display_name=$6,version=version+1 WHERE tenant_id=$1 AND id=$2',
+    [org, id, roles, status, patch.contact, display],
   )
   await db.query('DELETE FROM team_members WHERE tenant_id=$1 AND member_id=$2', [org, id])
   await db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [org, teamIds, id])
-  await db.query(
-    "DELETE FROM sessions WHERE surface='app' AND tenant_id=$1 AND member_id=$2 AND digest<>$3",
-    [org, id, ctx.sid],
-  )
+  const keepSession = id === ctx.member && !patch.roles && !patch.teamIds
+  await invalidate(ctx, id, keepSession)
+  if (status === 'departed')
+    await ctx.db.query(
+      `UPDATE accounts a SET password_hash='!departed',temporary_until=NULL,totp_secret=NULL,totp_last=NULL FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id`,
+      [org, id],
+    )
   if (suspended) await revokeApprovals(ctx, id)
   else await validateMembership(ctx, id)
-  if (id === ctx.member)
+  if (keepSession)
     await db.query('UPDATE sessions SET permission_version=$2 WHERE digest=$1', [ctx.sid, old.version + 1])
-  const action = suspended ? 'suspended' : old.status === 'suspended' ? 'reactivated' : 'updated'
+  const action =
+    status === 'departed'
+      ? 'departed'
+      : suspended
+        ? 'suspended'
+        : old.status === 'suspended'
+          ? 'reactivated'
+          : 'updated'
   await change(ctx, patch.roles && action === 'updated' ? 'role' : 'membership', action, old.version + 1, id)
   return ok((await members(ctx, id))[0])
 }
@@ -155,11 +182,14 @@ export async function directory(ctx: Access) {
     case 'editTeam':
       return editTeam(ctx)
     case 'listMembers':
-      return ok(page(ctx, (await members(ctx)).filter((m) => m.status === 'active').map(profile)))
+      return ok(
+        page(ctx, (await members(ctx)).filter((m) => m.status === 'active' && !m.firstLogin).map(profile)),
+      )
     case 'getMember':
       return ok(
         profile(
-          (await members(ctx, ctx.params.id)).find((m) => m.status === 'active') ?? fail(404, 'NOT_FOUND'),
+          (await members(ctx, ctx.params.id)).find((m) => m.status === 'active' && !m.firstLogin) ??
+            fail(404, 'NOT_FOUND'),
         ),
       )
     case 'listAdminMembers':
@@ -168,24 +198,21 @@ export async function directory(ctx: Access) {
       return ok((await members(ctx, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND'))
     case 'updateAdminMember':
       return editMember(ctx)
-    case 'listInvitations':
-      return ok(page(ctx, await invitations(ctx)))
-    case 'inviteMember':
-    case 'reissueInvitation':
-    case 'revokeInvitation':
-      return ok(await issue(ctx), ctx.op === 'inviteMember' ? 201 : 200)
+    case 'issueAccounts':
+      return ok(await issueAccounts(ctx, (ctx.body as Schema['AccountBatch']).accounts), 201)
+    case 'resetManagedPassword':
+    case 'transferOwner':
+      return manageCredentials(ctx, (await members(ctx, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND'))
+    case 'requestDomain':
+    case 'verifyDomain':
+      await updateDomain(ctx)
+      return overview(ctx)
     case 'getSettings':
       return ok(await settings(ctx))
     case 'applySettings':
       return editSettings(ctx)
     case 'getAdminOverview':
-      return ok({
-        activeMembers: (await members(ctx)).filter((m) => m.status === 'active').length,
-        teamCount: (await teams(ctx)).length,
-        pendingInvitations: (await invitations(ctx)).filter((i) => i.status === 'pending').length,
-        theme: (await settings(ctx)).theme,
-        policyVersions: await policyVersions(ctx),
-      })
+      return overview(ctx)
     case 'listAdminChanges': {
       const { category, from, to } = ctx.query
       if (from && to && from >= to) fail(422, 'INVALID_INPUT')
@@ -211,4 +238,16 @@ export async function directory(ctx: Access) {
     default:
       return fail(404, 'NOT_FOUND')
   }
+}
+
+async function overview(ctx: Access) {
+  const all = await members(ctx)
+  return ok({
+    ...(await domainInfo(ctx)),
+    activeMembers: all.filter((m) => m.status === 'active' && !m.firstLogin).length,
+    pendingAccounts: all.filter((m) => m.status === 'active' && m.firstLogin).length,
+    teamCount: (await teams(ctx)).length,
+    theme: (await settings(ctx)).theme,
+    policyVersions: await policyVersions(ctx),
+  })
 }

@@ -26,6 +26,7 @@ import {
   useAction,
   useLoad,
 } from './controls'
+import { AccountName, IssuedAccounts } from './issued-accounts'
 import { Credentials } from './credentials'
 import { Activity, ScopedData } from './platform-data'
 
@@ -37,10 +38,10 @@ const titles = {
   new: '고객사 등록',
   scope: '고객사 선택',
   state: '운영 상태 변경',
-  reissue: '첫 관리자 초대 재발급',
+  reissue: '최고관리자 복구',
   logout: '플랫폼 운영 종료',
 }
-const states = { active: '운영 중', suspended: '정지', provisioning: '초대 대기' }
+const states = { active: '운영 중', suspended: '정지', provisioning: '개설 중' }
 const menu = [
   { id: 'list', label: '고객사 목록', icon: <LayoutDashboard size={19} /> },
   { id: 'new', label: '고객사 등록', icon: <Plus size={19} /> },
@@ -101,6 +102,9 @@ function Console({
   const [access, activate] = useState<Access>()
   const [previous, remember] = useState<string>()
   const [feedback, notify] = useState('')
+  const [issued, share] = useState<Schema['IssuedBatch']>()
+  const [slug, setSlug] = useState('')
+  const [username, setUsername] = useState('')
   const [theme, pick] = useState<Theme>('lilac')
   const [query, search] = useState('')
   const [state, filter] = useState<Tenant['state']>()
@@ -113,6 +117,8 @@ function Console({
     useCallback((signal: AbortSignal) => client.list<Tenant>('/platform/tenants', { signal }), [client]),
   )
   const open = (dialog: Dialog, target?: Tenant) => {
+    setSlug('')
+    setUsername('')
     choose(target)
     show(dialog)
     setError('')
@@ -126,6 +132,7 @@ function Console({
   }
   const expired = useCallback(() => {
     activate(undefined)
+    share(undefined)
     remember(undefined)
     show(undefined)
     choose(undefined)
@@ -187,17 +194,20 @@ function Console({
         if (panel === 'new') {
           const body: Schema['Bootstrap'] = {
             name: read(values, 'name'),
-            firstAdminEmail: read(values, 'firstAdminEmail'),
+            username,
+            slug,
+            displayName: read(values, 'displayName'),
             timeZone: read(values, 'timeZone'),
             theme,
             reason,
             password,
           }
-          await client.request<Tenant>('/platform/tenants', { method: 'POST', body })
+          const company = await client.request<Tenant>('/platform/tenants', { method: 'POST', body })
+          share(company.issued)
           close()
           go('list')
-          reload()
-          notify('고객사를 등록하고 첫 관리자 초대 메일을 요청했어요.')
+          if (!company.issued) reload()
+          notify('고객사를 등록하고 최고관리자 계정을 발급했어요.')
         } else if (panel === 'scope' && tenant) {
           const scope = await client.request<Schema['Scope']>('/platform/tenant-sessions', {
             method: 'POST',
@@ -230,19 +240,24 @@ function Console({
             activate({ ...access, tenant: updated })
             notify('회사 운영 상태를 변경했어요.')
           } else if (panel === 'reissue') {
-            await within(() =>
-              client.request(path + '/first-admin-invitation', {
+            const result = await within(() =>
+              client.request<Schema['IssuedBatch']>(path + '/recover', {
                 method: 'POST',
                 scope,
                 etag: t.etag,
                 body: { reason },
               }),
             )
+            share(result)
+            close()
+            notify('최고관리자 계정의 임시 비밀번호를 발급했어요.')
             const updated = (await client.list<Tenant>('/platform/tenants')).find(
               (company) => company.id === t.id,
             )
-            if (updated) activate({ ...access, tenant: updated })
-            notify('첫 관리자 초대를 재발급했어요.')
+            if (updated)
+              activate((previous) =>
+                previous?.scope.scopeId === scope ? { ...previous, tenant: updated } : previous,
+              )
           }
           close()
         }
@@ -295,15 +310,18 @@ function Console({
                   {stamp(access.scope.expiresAt)}까지 열람 · 회사 시간대 {access.tenant.timeZone}
                 </p>
               </div>
-              {access.tenant.state === 'provisioning' ? (
-                <Button variant="secondary" onClick={() => open('reissue')}>
-                  첫 관리자 초대 재발급
-                </Button>
-              ) : (
-                <Button variant="secondary" onClick={() => open('state')}>
-                  {nextState === 'active' ? '회사 재개' : '회사 정지'}
-                </Button>
-              )}
+              <div className="mx-inline">
+                {access.tenant.state === 'active' && (
+                  <Button variant="secondary" onClick={() => open('reissue')}>
+                    최고관리자 복구
+                  </Button>
+                )}
+                {access.tenant.state !== 'provisioning' && (
+                  <Button variant="secondary" onClick={() => open('state')}>
+                    {nextState === 'active' ? '회사 재개' : '회사 정지'}
+                  </Button>
+                )}
+              </div>
             </div>
             <Notice tone="warning">
               선택한 회사의 자료만 표시합니다. 접근과 변경은 운영자 본인 이름으로 기록됩니다.
@@ -319,7 +337,7 @@ function Console({
             ) : (
               <p className="mx-empty">
                 {access.tenant.state === 'provisioning'
-                  ? '첫 관리자가 초대를 수락하면 자료를 열람할 수 있어요.'
+                  ? '개설이 완료되면 자료를 열람할 수 있어요.'
                   : '정지된 회사의 자료는 열람할 수 없어요.'}
               </p>
             )}
@@ -339,7 +357,7 @@ function Console({
             <Metrics
               items={[
                 ['운영 중인 고객사', count('active') + '곳', () => filter('active')],
-                ['첫 관리자 초대 대기', count('provisioning') + '곳', () => filter('provisioning')],
+                ['개설 중인 고객사', count('provisioning') + '곳', () => filter('provisioning')],
                 ['정지된 고객사', count('suspended') + '곳', () => filter('suspended')],
               ]}
             />
@@ -371,7 +389,7 @@ function Console({
                     <div className="mx-grow">
                       <strong>{t.name}</strong>
                       <small>
-                        {themes[t.theme].name} · {t.timeZone}
+                        {t.domain} · {themes[t.theme].name} · {t.timeZone}
                       </small>
                     </div>
                     <Badge tone={t.state === 'active' ? 'success' : 'neutral'}>{states[t.state]}</Badge>
@@ -422,10 +440,46 @@ function Console({
                   고객사 이름
                   <Input id="mx-tenant" name="name" required pattern=".*\S.*" maxLength={100} />
                 </label>
-                <label htmlFor="mx-first">
-                  첫 관리자 이메일
-                  <Input id="mx-first" name="firstAdminEmail" type="email" required maxLength={254} />
+                <label htmlFor="mx-code">
+                  회사 코드
+                  <Input
+                    id="mx-code"
+                    name="slug"
+                    type="text"
+                    required
+                    minLength={3}
+                    maxLength={32}
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value.toLowerCase())}
+                    pattern={'[a-z][a-z0-9\\-]{1,30}[a-z0-9]'}
+                    autoCapitalize="none"
+                    placeholder="sand"
+                    aria-describedby="mx-code-info"
+                  />
                 </label>
+                <p id="mx-code-info" className="mx-muted">
+                  영문으로 시작하는 3~32자, 영문 소문자·숫자·가운데 하이픈만 쓸 수 있어요.
+                </p>
+                <label htmlFor="mx-name">
+                  최고관리자 이름
+                  <Input
+                    id="mx-name"
+                    name="displayName"
+                    type="text"
+                    required
+                    pattern=".*\S.*"
+                    maxLength={100}
+                  />
+                </label>
+                <AccountName
+                  domain={(slug || '회사코드') + '.mingle.test'}
+                  username={username}
+                  update={setUsername}
+                />
+                <Notice>
+                  회사 개설과 함께 최고관리자 계정이 발급돼요. 임시 비밀번호는 발급 직후 한 번만 확인할 수
+                  있어요.
+                </Notice>
                 <SettingsFields theme={theme} onTheme={pick} zone="Asia/Seoul" />
               </>
             )}
@@ -436,7 +490,10 @@ function Console({
               </Notice>
             )}
             {panel === 'reissue' && access && (
-              <p>{access.tenant.name}의 기존 초대 링크를 폐기하고 첫 관리자에게 새 링크를 보냅니다.</p>
+              <Notice tone="warning">
+                {access.tenant.name} 최고관리자의 기존 비밀번호와 인증 앱 연결을 초기화하고 열려 있는 세션을
+                종료해요. 본인임을 확인한 뒤 진행하세요.
+              </Notice>
             )}
             {panel !== 'logout' && (
               <label htmlFor="mx-reason">
@@ -463,18 +520,27 @@ function Console({
               variant={panel === 'state' && nextState === 'suspended' ? 'danger' : 'primary'}
             >
               {panel === 'new'
-                ? '등록하고 초대 보내기'
+                ? '회사와 계정 만들기'
                 : panel === 'scope'
                   ? '운영 세션 열기'
                   : panel === 'state'
                     ? '운영 상태 변경'
                     : panel === 'reissue'
-                      ? '재발급'
+                      ? '최고관리자 복구'
                       : '운영 종료'}
             </Button>
           </form>
         )}
       </Modal>
+      {issued && (
+        <IssuedAccounts
+          batch={issued}
+          close={() => {
+            share(undefined)
+            if (!access) reload()
+          }}
+        />
+      )}
     </ManagementLayout>
   )
 }

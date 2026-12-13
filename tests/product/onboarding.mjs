@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
+import { loginPage } from './managed-login.mjs'
+
+export async function onboarding(browser, origin, keys) {
+  const admin = await browser.newPage()
+  const member = await browser.newPage({ viewport: { width: 360, height: 740 } })
+  const errors = []
+  const requests = []
+  for (const page of [admin, member]) {
+    page.setDefaultTimeout(12000)
+    page.on('pageerror', (error) => errors.push(error.name))
+  }
+  member.on('request', (req) => {
+    const { pathname } = new URL(req.url())
+    if (pathname.startsWith('/v1/')) requests.push(pathname)
+  })
+  const button = (page, name) => page.getByRole('button', { name, exact: true })
+  const field = (page, key) => page.locator('input[name=' + key + ']')
+  const username = 'onboard' + randomUUID().slice(0, 8)
+  const email = username + '@sand.mingle.test'
+  const login = async (password) => {
+    await member.goto(origin + '/login')
+    await field(member, 'email').fill(email)
+    await field(member, 'password').fill(password)
+    await button(member, '로그인').click()
+  }
+  try {
+    for (const route of ['/signup', '/invite', '/reset']) {
+      await member.goto(origin + route + '#token=obsolete')
+      await expect(member).toHaveURL(origin + '/login')
+      await expect(member.getByRole('link', { name: '회원가입' })).toHaveCount(0)
+      await expect(member.getByRole('heading', { name: '밍글 로그인' })).toBeVisible()
+    }
+    await loginPage(admin, origin, keys, 'min', '/admin')
+    await button(admin, '조직·계정').click()
+    await button(admin, '계정 발급').click()
+    const dialog = admin.getByRole('dialog')
+    await field(dialog, 'username').fill(username)
+    await field(dialog, 'displayName').fill('가상 신입')
+    await dialog
+      .locator('fieldset')
+      .filter({ hasText: '소속 팀' })
+      .getByRole('checkbox', { name: '제품팀', exact: true })
+      .check()
+    await button(dialog, '발급 내용 확인').click()
+    await button(dialog, '계정 발급').click()
+    const temporary = await field(dialog, 'temporaryPassword').inputValue()
+    assert.ok(temporary.length >= 15)
+    await button(dialog, '완료').click()
+    await expect(dialog).toHaveCount(0)
+    assert.ok(!(await admin.locator('body').innerText()).includes(temporary))
+
+    await login(temporary)
+    await expect(member.getByRole('heading', { name: '새 비밀번호 설정' })).toBeVisible()
+    await expect(member.getByRole('navigation', { name: '업무 공간' })).toHaveCount(0)
+    const updated = randomUUID()
+    await field(member, 'newPassword').fill(updated)
+    await field(member, 'confirm').fill(randomUUID())
+    await button(member, '비밀번호 설정').click()
+    await expect(member.getByText(/일치하지 않아요/)).toBeVisible()
+    assert.ok(requests.every((path) => path.startsWith('/v1/auth/')))
+    await field(member, 'confirm').fill(updated)
+    await button(member, '비밀번호 설정').click()
+    await expect(member).toHaveURL(origin + '/app')
+    await expect(button(member, '더보기')).toBeVisible()
+    await button(member, '더보기').click()
+    await expect(button(member, '고객사 관리')).toHaveCount(0)
+    await button(member.getByRole('dialog'), '로그아웃').click()
+    await button(member.getByRole('dialog'), '로그아웃').click()
+    await expect(member.getByRole('heading', { name: '밍글 로그인' })).toBeVisible()
+    await login(updated)
+    await expect(member).toHaveURL(origin + '/app')
+    await expect(button(member, '더보기')).toBeVisible()
+
+    await button(admin, '일괄 발급').click()
+    const file = dialog.locator('input[type=file]')
+    await file.setInputFiles('tests/product/managed-members.xlsx')
+    await expect(button(dialog, '1명 계정 발급')).toBeEnabled({ timeout: 10000 })
+    await expect(dialog.getByText('sheet1@sand.mingle.test', { exact: true })).toBeVisible()
+    await file.setInputFiles({
+      name: 'duplicates.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('아이디,이름,부서\r\nfresh,신입,제품팀\r\nFRESH,중복,제품팀'),
+    })
+    await expect(dialog.getByText('명단에 중복된 아이디')).toBeVisible()
+    await expect(button(dialog, '2명 계정 발급')).toBeDisabled()
+    const prefix = randomUUID().slice(0, 8)
+    await file.setInputFiles({
+      name: 'members.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        '아이디,이름,부서\r\n' +
+          prefix +
+          'one,가상 입사자 일,제품팀\r\n' +
+          prefix +
+          'two,가상 입사자 이,디자인팀\r\n',
+      ),
+    })
+    await button(dialog, '2명 계정 발급').click()
+    await expect(field(dialog, 'temporaryPassword')).toHaveCount(2, { timeout: 10000 })
+    await button(dialog, '완료').click()
+    await expect(dialog).toHaveCount(0)
+    assert.deepEqual(errors, [])
+  } finally {
+    await member.close()
+    await admin.close()
+  }
+}

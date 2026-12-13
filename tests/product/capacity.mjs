@@ -47,8 +47,8 @@ export async function capacity(keys) {
     sockets = [],
     frames = []
   try {
-    await db.query(`INSERT INTO accounts(id,email,display_name,password_hash,surface)
-   SELECT 'pilot'||i,'pilot'||i||'@mingle.test','시험자 '||i,password_hash,'app' FROM accounts,generate_series(1,120) AS i WHERE id='yun';
+    await db.query(`INSERT INTO accounts(id,email,display_name,password_hash,surface,company_id)
+   SELECT 'pilot'||i,'pilot'||i||'@sand.mingle.test','시험자 '||i,password_hash,'app','sand' FROM accounts,generate_series(1,120) AS i WHERE id='yun';
    INSERT INTO members(tenant_id,account_id,display_name,status,roles)
    SELECT 'sand',id,display_name,'active','{"admin":false,"hrAll":false,"hrTeamIds":[],"leadTeamIds":[]}'::jsonb FROM accounts WHERE id LIKE 'pilot%';
    INSERT INTO rooms(tenant_id,id,kind,name) VALUES ('sand','load','group','동시 수신 확인');

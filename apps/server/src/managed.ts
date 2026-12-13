@@ -1,0 +1,242 @@
+import type { Schema } from '@mingle/contracts'
+import { Resolver } from 'node:dns/promises'
+import { domainToASCII } from 'node:url'
+import { type Access, audit, change, check, clean, emit, empty, fail, ok, one, tenant } from './core'
+import { verify } from './auth'
+import { secret, hashPassword } from './password'
+import { validateMembership } from './business'
+
+type Member = Schema['AdminMember']
+type Roles = Schema['Roles']
+type Batch = Schema['IssuedBatch']
+type Domain = Pick<Schema['AdminOverview'], 'domain' | 'customDomain' | 'txtValue' | 'domainVerified'>
+
+export function privileged(roles: Roles) {
+  return roles.admin || roles.hrAll || roles.hrTeamIds.length > 0
+}
+export async function isOwner(ctx: Access) {
+  return (
+    (
+      await ctx.db.query(
+        'SELECT 1 FROM members WHERE tenant_id=$1 AND id=$2 AND is_owner AND account_id=$3',
+        [ctx.tenant, ctx.member, ctx.auth.account_id],
+      )
+    ).rowCount === 1
+  )
+}
+export async function requireOwner(ctx: Access) {
+  if (!(await isOwner(ctx))) fail(403, 'OWNER_REQUIRED')
+}
+export async function validateTeams(ctx: Access, teamIds: string[], roles: Roles) {
+  const valid = new Set(
+    (await ctx.db.query('SELECT id FROM teams WHERE tenant_id=$1', [ctx.tenant])).rows.map((t) => t.id),
+  )
+  if (
+    [...teamIds, ...roles.hrTeamIds].some((id) => !valid.has(id)) ||
+    roles.leadTeamIds.some((id) => !teamIds.includes(id))
+  )
+    fail(422, 'INVALID_TEAM')
+  if ((roles.hrAll || roles.hrTeamIds.length) && roles.hrPermissions?.length === 0) fail(422, 'INVALID_INPUT')
+}
+
+export async function domainInfo(ctx: Access): Promise<Domain> {
+  const row = await one<Domain>(
+    ctx.db,
+    `SELECT domain,custom_domain AS "customDomain",domain_verified AS "domainVerified",txt_value AS "txtValue"
+ FROM tenants WHERE id=$1`,
+    [ctx.tenant],
+  )
+  return { ...row, customDomain: row.customDomain ?? undefined, txtValue: row.txtValue ?? undefined }
+}
+export async function updateDomain(ctx: Access) {
+  await requireOwner(ctx)
+  const info = await domainInfo(ctx)
+  if (info.domainVerified) fail(409, 'CONFLICT')
+  if (ctx.op === 'requestDomain') {
+    const raw = (ctx.body as Schema['DomainInput']).domain.trim().toLowerCase()
+    const domain = domainToASCII(raw)
+    if (
+      !/^[\p{L}\p{N}.-]+$/u.test(raw) ||
+      domain.length > 190 ||
+      !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain) ||
+      /\.(localhost|invalid|test|local|example|internal|arpa|onion)$/.test(domain)
+    )
+      fail(422, 'INVALID_DOMAIN')
+    if (
+      (await ctx.db.query('SELECT 1 FROM tenants WHERE custom_domain=$1 AND domain_verified', [domain]))
+        .rowCount
+    )
+      fail(409, 'CONFLICT')
+    await ctx.db.query('UPDATE tenants SET custom_domain=$2,txt_value=$3,version=version+1 WHERE id=$1', [
+      ctx.tenant,
+      domain,
+      'mingle-verification=' + secret(),
+    ])
+  } else {
+    const { customDomain, txtValue } = info
+    if (!customDomain || !txtValue) fail(409, 'CONFLICT')
+    const dns = new Resolver({ timeout: 2500, tries: 2 })
+    const rows = await dns.resolveTxt('_mingle.' + customDomain + '.').catch(() => [])
+    if (!rows.some((r) => r.join('') === txtValue)) fail(422, 'DOMAIN_UNVERIFIED')
+    await ctx.db.query(
+      'UPDATE tenants SET domain_verified=true,txt_value=NULL,version=version+1 WHERE id=$1',
+      [ctx.tenant],
+    )
+  }
+  await change(ctx, 'organization', 'updated', (await tenant(ctx)).version, ctx.tenant)
+}
+
+export async function issueAccounts(
+  ctx: Access,
+  inputs: Schema['StaffAccount'][],
+  bootstrap = false,
+): Promise<Batch> {
+  const info = await domainInfo(ctx)
+  const suffix = info.domainVerified ? info.customDomain : info.domain
+  if (!suffix || !inputs.length || inputs.length > 40 || (bootstrap && inputs.length !== 1))
+    fail(422, 'INVALID_INPUT')
+  const batch: Batch = { accounts: [] }
+  const seen = new Set<string>()
+  for (const input of inputs) {
+    const { username, roles, teamIds } = input
+    if (username.endsWith('.') || username.includes('..')) fail(422, 'INVALID_INPUT')
+    const email = username.toLowerCase() + '@' + suffix
+    if (seen.has(email)) fail(409, 'ACCOUNT_EXISTS')
+    seen.add(email)
+    if (
+      inputs.length > 1 &&
+      (roles.admin || roles.hrAll || roles.hrTeamIds.length || roles.leadTeamIds.length)
+    )
+      fail(422, 'INVALID_INPUT')
+    if (!bootstrap && privileged(roles)) await requireOwner(ctx)
+    await validateTeams(ctx, teamIds, roles)
+  }
+  if (
+    (
+      await ctx.db.query(
+        "SELECT 1 FROM accounts WHERE surface='app' AND NOT archived AND email=ANY($1::text[])",
+        [[...seen]],
+      )
+    ).rowCount
+  )
+    fail(409, 'ACCOUNT_EXISTS')
+  for (const input of inputs) {
+    const { teamIds, roles } = input
+    const email = input.username.toLowerCase() + '@' + suffix
+    const display = clean(input.displayName)
+    const password = secret(18)
+    const {
+      rows: [row],
+    } = await ctx.db.query(
+      `INSERT INTO accounts(company_id,email,display_name,password_hash,surface,temporary_until)
+ VALUES($1,$2,$3,$4,'app',clock_timestamp()+interval '72 hours') ON CONFLICT (surface,email) WHERE NOT archived DO NOTHING RETURNING id,temporary_until`,
+      [ctx.tenant, email, display, await hashPassword(password)],
+    )
+    if (!row) fail(409, 'ACCOUNT_EXISTS')
+    const { id } = await one<{ id: string }>(
+      ctx.db,
+      `INSERT INTO members(tenant_id,account_id,display_name,roles,status,is_owner,contact)
+ VALUES($1,$2,$3,$4,'active',$5,$6) RETURNING id`,
+      [ctx.tenant, row.id, display, roles, bootstrap, input.contact ?? {}],
+    )
+    await ctx.db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [ctx.tenant, teamIds, id])
+    await validateMembership(ctx, id)
+    await change(ctx, 'membership', 'created', 1, id)
+    batch.accounts.push({
+      id,
+      email,
+      temporaryPassword: password,
+      expiresAt: row.temporary_until.toISOString(),
+    })
+  }
+  return batch
+}
+
+export async function invalidate(ctx: Access, id: string, keepCaller = false) {
+  await ctx.db.query(
+    `DELETE FROM sessions WHERE account_id=(SELECT account_id FROM members WHERE tenant_id=$1 AND id=$2)
+   AND (NOT $3 OR digest<>$4)`,
+    [ctx.tenant, id, keepCaller, ctx.sid],
+  )
+}
+export async function reissue(ctx: Access, member: Member, resetMfa: boolean): Promise<Batch> {
+  if (member.status !== 'active') fail(409, 'CONFLICT')
+  if (ctx.surface === 'app') {
+    if (member.id === ctx.member || member.owner) fail(403, 'FORBIDDEN')
+    if (privileged(member.roles) || resetMfa) await requireOwner(ctx)
+    await verify(ctx, (ctx.body as Schema['ReissueInput']).password)
+  } else if (!ctx.scope || !member.owner) fail(403, 'FORBIDDEN')
+  const password = secret(18)
+  const row = await one<{ temporary_until: Date }>(
+    ctx.db,
+    `UPDATE accounts a SET password_hash=$3,temporary_until=clock_timestamp()+interval '72 hours',
+ totp_secret=CASE WHEN $4 THEN NULL ELSE totp_secret END,totp_last=CASE WHEN $4 THEN NULL ELSE totp_last END
+ FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id RETURNING a.temporary_until`,
+    [ctx.tenant, member.id, await hashPassword(password), resetMfa],
+  )
+  await invalidate(ctx, member.id)
+  await ctx.db.query('UPDATE members SET version=version+1 WHERE tenant_id=$1 AND id=$2', [
+    ctx.tenant,
+    member.id,
+  ])
+  await change(ctx, 'membership', 'updated', member.version + 1, member.id)
+  if (resetMfa) await audit(ctx, 'resetSecondFactor', 'membership', member.id)
+  return {
+    accounts: [
+      {
+        id: member.id,
+        email: member.email,
+        temporaryPassword: password,
+        expiresAt: row.temporary_until.toISOString(),
+      },
+    ],
+  }
+}
+export async function manageCredentials(ctx: Access, member: Member) {
+  check(ctx, member.version)
+  if (ctx.op === 'resetManagedPassword')
+    return ok(await reissue(ctx, member, (ctx.body as Schema['ReissueInput']).resetMfa), 201)
+  await requireOwner(ctx)
+  if (
+    member.id === ctx.member ||
+    member.status !== 'active' ||
+    !member.roles.admin ||
+    member.firstLogin ||
+    !member.mfaEnabled
+  )
+    fail(409, 'MFA_REQUIRED')
+  await verify(ctx, (ctx.body as Schema['TransferInput']).password)
+  for (const id of [ctx.member, member.id]) {
+    const updated = await one<{ version: number }>(
+      ctx.db,
+      'UPDATE members SET is_owner=$3,version=version+1 WHERE tenant_id=$1 AND id=$2 RETURNING version',
+      [ctx.tenant, id, id === member.id],
+    )
+    await invalidate(ctx, id)
+    await change(ctx, 'role', 'updated', updated.version, id)
+  }
+  await ctx.db.query('UPDATE tenants SET version=version+1 WHERE id=$1', [ctx.tenant])
+  ctx.cookie = ''
+  return empty
+}
+export async function handover(ctx: Access, old: string, next?: string) {
+  const open = await ctx.db.query<{ id: string; team_id: string }>(
+    `SELECT id,team_id FROM tasks WHERE tenant_id=$1 AND status<>'done' AND assignee_id=$2 FOR UPDATE`,
+    [ctx.tenant, old],
+  )
+  if (!next && open.rows.length === 0) return
+  if (!next || next === old) fail(409, 'HANDOVER_REQUIRED')
+  const valid = await ctx.db.query(
+    `SELECT 1 FROM members m JOIN accounts a ON a.id=m.account_id WHERE tenant_id=$1 AND m.id=$2 AND m.status='active' AND a.temporary_until IS NULL
+ AND NOT EXISTS (SELECT 1 FROM unnest($3::text[]) AS needed(id) WHERE NOT EXISTS(
+ SELECT FROM team_members tm WHERE tm.tenant_id=$1 AND tm.member_id=m.id AND tm.team_id=needed.id))`,
+    [ctx.tenant, next, open.rows.map((t) => t.team_id)],
+  )
+  if (!valid.rowCount) fail(409, 'HANDOVER_REQUIRED')
+  const { rows } = await ctx.db.query(
+    `UPDATE tasks SET assignee_id=$3,version=version+1 WHERE tenant_id=$1 AND status<>'done' AND assignee_id=$2 RETURNING team_id,id,version`,
+    [ctx.tenant, old, next],
+  )
+  for (const task of rows) await emit(ctx, 'task.changed', task.id, task.version, { teamId: task.team_id })
+  await audit(ctx, 'workTransferred', 'membership', old, 'allowed', next)
+}

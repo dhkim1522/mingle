@@ -1,3 +1,4 @@
+import { loginPage } from './managed-login.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -9,19 +10,14 @@ export async function account(browser, origin, keys) {
   page.setDefaultTimeout(10_000)
   const button = (name, root = page) => root.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog')
-  const login = async (path, user) => {
-    await page.goto(new URL(path, origin).href)
-    await page.locator('input[name=email]').fill(user + '@mingle.test')
-    await page.locator('input[name=password]').fill(keys[user])
-    await button('로그인').click()
-  }
+  const login = (path, alias) => loginPage(page, origin, keys, alias, path)
   try {
-    await login('/login', 'min')
-    await button('달빛정원').click()
+    await login('/login', 'yun')
     await expect(page.getByRole('navigation', { name: '업무 공간' })).toBeVisible()
     await expect(button('고객사 관리')).toHaveCount(0)
     await page.reload()
-    await expect(button('회사 전환')).toBeVisible()
+    await expect(button('로그아웃')).toBeVisible()
+    await expect(button('회사 전환')).toHaveCount(0)
     // A second tab inherits the same current company on opening.
     const [other] = await Promise.all([
       context.waitForEvent('page'),
@@ -31,12 +27,14 @@ export async function account(browser, origin, keys) {
     ])
     await expect(other.getByRole('navigation', { name: '업무 공간' })).toBeVisible()
     await page.bringToFront()
-    await button('회사 전환').click()
-    await button('회사 선택', dialog).click()
-    await button('모래상자').click()
+    await button('로그아웃').click()
+    await button('로그아웃', dialog).click()
+    await expect(page.getByRole('heading', { name: '밍글 로그인' })).toBeVisible()
     await expect(other.getByRole('heading', { name: '밍글 로그인' })).toBeVisible()
     await expect(other.getByRole('navigation', { name: '업무 공간' })).toHaveCount(0)
     await other.close()
+    await login('/login', 'min')
+    await expect(button('회사 전환')).toHaveCount(0)
     await button('고객사 관리').click()
     await expect(page).toHaveURL(new URL('/admin', origin).href)
     await expect(page.getByRole('heading', { name: '모래상자 관리' })).toBeVisible()

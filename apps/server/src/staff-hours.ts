@@ -225,7 +225,12 @@ export async function canSeeCorrection(ctx: Access, targetId: string) {
     'SELECT member_id FROM staff_requests WHERE tenant_id=$1 AND id=$2',
     [ctx.tenant, targetId],
   )
-  return !!row && (row.member_id === ctx.member || (await hasHr(ctx, row.member_id)))
+  return (
+    !!row &&
+    (row.member_id === ctx.member ||
+      ((!ctx.roles.hrPermissions || ctx.roles.hrPermissions.includes('attendance')) &&
+        (await hasHr(ctx, row.member_id))))
+  )
 }
 
 async function requestCorrection(ctx: Access) {
@@ -259,6 +264,7 @@ async function requestCorrection(ctx: Access) {
   )
   const recipients = await ctx.db.query<{ id: string }>(
     `SELECT id FROM members WHERE tenant_id=$1 AND id<>$2 AND status='active'
+    AND (NOT (roles ? 'hrPermissions') OR (roles->'hrPermissions') ? 'attendance')
     AND ((roles->>'hrAll')::boolean OR (roles->'hrTeamIds') ?| ARRAY(
       SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=$2))`,
     [ctx.tenant, ctx.member],
