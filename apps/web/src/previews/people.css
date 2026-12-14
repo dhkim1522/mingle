@@ -363,7 +363,7 @@
   font-size: 29px;
 }
 .mg-pp-mobile aside p {
-  color: var(--muted);
+  color: var(--button-ink);
   font-size: 16px;
   line-height: 1.8;
 }

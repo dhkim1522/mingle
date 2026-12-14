@@ -184,6 +184,7 @@ function Console({
     { keepOnReload: true },
   )
   const open = (dialog: Dialog, target?: Tenant) => {
+    if (busy) return
     confirm(false)
     report({})
     nameCompany('')
@@ -232,6 +233,7 @@ function Console({
   )
   const nextState = access?.tenant.state === 'suspended' ? 'active' : 'suspended'
   function go(id: string) {
+    if (busy && access && id !== 'recent') return
     if (id === accountTab.id) return showSecurity(true)
     if (id === preferencesTab.id) return openPreferences()
     if (id === section) return
@@ -487,7 +489,7 @@ function Console({
                   </h2>
                   <div className="ma-shortcuts">
                     {access.tenant.state === 'active' && (
-                      <button type="button" onClick={() => open('reissue')}>
+                      <button type="button" disabled={busy} onClick={() => open('reissue')}>
                         <IconTile icon={KeyRound} size="section" tone="peach" />
                         <span className="mx-grow">
                           <strong>최고관리자 복구</strong>
@@ -497,7 +499,7 @@ function Console({
                       </button>
                     )}
                     {access.tenant.state !== 'provisioning' && (
-                      <button type="button" onClick={() => open('state')}>
+                      <button type="button" disabled={busy} onClick={() => open('state')}>
                         <IconTile icon={CirclePause} size="section" tone="rose" />
                         <span className="mx-grow">
                           <strong>이용 상태 변경</strong>

@@ -387,7 +387,7 @@
 }
 .mw-board section > button {
   justify-content: center;
-  color: var(--muted);
+  color: var(--button-ink);
   gap: 3px;
   font-size: 13px;
   font-weight: 600;

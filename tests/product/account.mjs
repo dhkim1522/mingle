@@ -120,6 +120,28 @@ export async function account(browser, origin, keys) {
     await dialog.locator('input[name=password]').fill(keys.owner)
     await button('운영 세션 열기', dialog).click()
     await expect(page.getByRole('timer')).toContainText('접근 종료까지')
+    const settings = /\/v1\/platform\/data\/settings(?:\?|$)/
+    const hold = Promise.withResolvers()
+    await page.route(
+      settings,
+      async (route) => {
+        await hold.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    try {
+      await Promise.all([page.waitForRequest(settings), button('수정').click()])
+      await expect(button(/최고관리자 복구/)).toBeDisabled()
+      await expect(button(/이용 상태 변경/)).toBeDisabled()
+      await button('회사 자료').click()
+      await expect(page.getByRole('heading', { name: '회사 정보' })).toBeVisible()
+    } finally {
+      hold.resolve()
+    }
+    await expect(dialog).toHaveCount(1)
+    await button('닫기', dialog).click()
+    await expect(dialog).toHaveCount(0)
     await button('회사 자료').click()
     await button('팀').click()
     await expect(page.getByText(name, { exact: true })).toBeVisible()
