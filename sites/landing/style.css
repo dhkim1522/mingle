@@ -3,7 +3,7 @@
   color-scheme:light;
   --ink:#20223b; --dim:#5d6078; --brand:#604ccd; --soft:#f2f0ff; --edge:#e7e7f2;
   --bar:clamp(66px,6.45vw,76px);
-  scroll-behavior:smooth; scroll-padding-top:calc(var(--bar) + 1px); scrollbar-gutter:stable;
+  scroll-behavior:smooth; scroll-padding-top:calc(var(--bar) + 1px);
 }
 body {
   margin:0; color:var(--ink); background:#fff; word-break:keep-all; overflow-wrap:break-word;

@@ -44,20 +44,31 @@ function zoom(on) {
   pan.scrollTo(on ? left : 0, 0)
 }
 
-function show(index) {
+// WebKit doesn't focus buttons on pointer clicks. Set the native dialog's return target.
+function openDialog(dialog, trigger) {
+  trigger.focus({ preventScroll: true })
+  const gutter = window.innerWidth - document.documentElement.clientWidth
+  if (gutter > 0) {
+    document.body.style.paddingRight = gutter + 'px'
+    dialog.addEventListener('close', () => document.body.style.removeProperty('padding-right'), { once: true })
+  }
+  dialog.showModal()
+}
+
+function show(index, trigger) {
   select(index)
   $('#large').src = source(index)
   $('#large').alt = title(index) + ' 예시 화면'
   $('#shotName').textContent = title(index)
   $('#count').textContent = (index + 1) + ' / ' + choices.length
-  if (!gallery.open) gallery.showModal()
+  if (trigger) openDialog(gallery, trigger)
   zoom(false)
 }
 
 for (const button of document.querySelectorAll('[data-open]')) {
-  button.onclick = () => show(choices.findIndex(el => el.dataset.screen === button.dataset.open))
+  button.onclick = () => show(choices.findIndex(el => el.dataset.screen === button.dataset.open), button)
 }
-$('.stage').onclick = () => show(active)
+$('.stage').onclick = event => show(active, event.currentTarget)
 $('#zoom').onclick = () => zoom(!pan.classList.contains('big'))
 $('#back').onclick = () => show((active + choices.length - 1) % choices.length)
 $('#forward').onclick = () => show((active + 1) % choices.length)
@@ -71,7 +82,7 @@ for (const button of document.querySelectorAll('[data-note]')) {
   button.onclick = () => {
     $('#info-title').textContent = button.textContent
     for (const item of info.querySelectorAll(':scope > [id]')) item.hidden = item.id !== button.dataset.note
-    info.showModal()
+    openDialog(info, button)
   }
 }
 for (const dialog of document.querySelectorAll('dialog')) {
