@@ -14,13 +14,13 @@
 
 | 웹 진입점 | 필요한 자격 | API에서 확인할 범위 |
 | --- | --- | --- |
-| `/app` | 회사 아이디·비밀번호, 활성 회사 소속 | `/me`와 업무 API. 팀·대화 참여와 문서 관계를 검사한다. 인사 바로가기는 `/admin`으로 연결한다. |
-| `/admin` | 활성 소속 중 회사 관리자 또는 인사 담당자 | 관리자는 `/admin/*`에서 회사 설정을, 인사 담당자는 `/hr/*`에서 담당 기록을 관리한다. 관리자라는 이유로 개인 대화나 인사 원문을 볼 수 없다. |
-| `/platform` | 별도 개발자 슈퍼계정 | `/platform/*`에서 회사 목록·생성을 관리하고, 상세 자료는 한 회사씩 선택해 접근한다. 직원 쿠키는 사용하지 않는다. |
+| `/app` | 회사 아이디·비밀번호, 활성 회사 소속 | `/me`와 업무 API. 팀·대화 참여와 문서 관계를 검사한다. 인사 담당자는 `/hr/*`에서 허용된 기능과 담당 범위 안에서만 기록을 관리한다. |
+| `/admin` | 활성 소속 중 회사 관리자 | 관리자는 `/admin/*`에서 회사 설정과 계정을 관리한다. 관리자라는 이유로 개인 대화나 인사 원문을 볼 수 없다. |
+| `/admin` | 플랫폼 슈퍼관리자 | `/platform/*`에서 회사 목록·생성을 관리하고, 상세 자료는 한 회사씩 선택해 접근한다. 회사 세션은 접근할 수 없다. |
 
-1. `GET /auth/csrf?surface=app`에서 로그인 전 브라우저에 묶인 토큰을 받는다. 플랫폼은 `surface=platform`을 쓴다. GET 이외 요청은 허용한 Origin, `X-CSRF-Token`과 `Idempotency-Key`를 확인한다. 인증이나 소속 변경으로 세션이 교체되면 토큰도 다시 받는다.
-2. `POST /auth/login`에 `email`(회사 아이디)과 `password`를 보낸다. 유효한 임시 비밀번호를 사용하면 202와 `{"step":"change"}`를 받는다. 이때만 `newPassword`를 더해 같은 경로로 다시 제출한다. 입력은 완료 전까지 메모리에만 둔다. 성공 시 200과 새 `__Host-mingle` 쿠키를 받는다. `GET /auth/account`는 본인 계정 ID와 로그인 아이디만 반환한다.
-3. `GET /auth/memberships`로 현재 계정의 유일한 활성 소속을 확인하고 `POST /auth/sessions`로 회사 세션을 자동 시작한다. 서버는 회사·소속·권한 버전 일치를 확인한다. `GET /me`부터 소속이 필요한 모든 요청에 `X-Membership-Id`를 보낸다. 다른 탭에서 계정을 바꿨다면 이전 화면·소켓·대기 요청을 비운다.
+1. `GET /auth/csrf?surface=app`에서 로그인 전 브라우저에 묶인 토큰을 받는다. 공통 로그인 이후 `/platform/*` 변경 요청부터 `surface=platform`을 쓴다. GET 이외 요청은 허용한 Origin, `X-CSRF-Token`과 `Idempotency-Key`를 확인한다. 인증이나 소속 변경으로 세션이 교체되면 토큰도 다시 받는다.
+2. `POST /auth/login`에 `email`(회사 아이디 또는 운영자 아이디)과 `password`를 보낸다. 유효한 임시 비밀번호를 사용하면 202와 `{"step":"change"}`를 받는다. 이때만 `newPassword`를 더해 같은 경로로 다시 제출한다. 입력은 완료 전까지 메모리에만 둔다. 성공 시 회사 계정은 200, 운영자는 201과 새 `__Host-mingle` 쿠키를 받는다. 새 탭에서는 `GET /auth/session`으로 세션을 연장하지 않고 계정 종류와 소속 선택 여부를 확인한다. `GET /auth/account`는 본인 계정 ID와 로그인 아이디만 반환한다.
+3. 회사 계정은 `GET /auth/memberships`로 현재 계정의 유일한 활성 소속을 확인하고 `POST /auth/sessions`로 회사 세션을 자동 시작한다. 서버는 회사·소속·권한 버전 일치를 확인한다. `GET /me`부터 소속이 필요한 모든 요청에 `X-Membership-Id`를 보낸다. 다른 탭에서 계정을 바꿨다면 이전 화면·소켓·대기 요청을 비운다.
 4. `DELETE /auth/sessions/current`로 현재 세션을 종료한다. 암호 분실 시 [관리자 재발급 절차](provisioning.md)를 따른다. 기존 자유 가입·초대·메일 복구 API는 폐쇄했다.
 
 [내 계정](../design/managed-accounts.html#6)은 직원의 `/auth/security`와 운영자의 `/platform/security`로 구분한다. GET은 `email`과 `otherSessions`만 반환한다. POST는 현재 비밀번호를 확인한 뒤 다른 세션을 종료하거나 비밀번호를 변경하고 전체 세션을 종료한다.
@@ -133,7 +133,7 @@
 
 ## 플랫폼 운영
 
-1. `POST /platform/sessions`에 전용 아이디와 비밀번호를 보낸다. 임시 비밀번호일 때만 직원과 같은 202 변경 절차가 적용된다. 성공 시 201과 전용 쿠키 `__Host-mingle-owner`를 받는다. `GET /platform/tenants`에서 고객사를 찾는다. `POST /platform/tenants`는 회사·기본 도메인·설정과 최고관리자 계정을 함께 만든다. `issued`에 최초 접속 정보를 한 번만 반환한다. 업무 정책은 회사에서 입력할 때까지 미설정으로 둔다.
+1. `POST /auth/login`으로 운영자 자격을 확인한다. `POST /platform/sessions`는 기존 클라이언트 호환용이다. `GET /platform/tenants`에서 고객사를 찾는다. `POST /platform/tenants`는 회사·기본 도메인·설정과 최고관리자 계정을 함께 만든다. `issued`에 최초 접속 정보를 한 번만 반환한다. 업무 정책은 회사에서 입력할 때까지 미설정으로 둔다.
 2. `POST /platform/tenant-sessions`에 회사 ID, 본인 비밀번호, 접근 사유를 보낸다. 회사의 별도 승인은 받지 않는다. 선택 결과의 `scopeId`를 이후 `X-Tenant-Session`으로 보낸다. 서버는 소유자·선택 회사·재인증 유효기간을 확인하고 동일한 회사별 DB 접근 정책을 적용한다.
 3. `GET /platform/data/{collection}`과 하위 `GET /{id}`로 선택한 회사의 모든 업무 자료를 열람한다. 1:1 메시지, 인사 기록, 계약 버전, 비공개 결재와 첨부도 포함한다. 파일은 `GET /platform/attachments/{id}/content`로 연다. [운영자 정정](../design/review.html#103)의 `PATCH /platform/data/{collection}/{id}`는 명세의 유형별 변경만 허용하며 운영자 본인과 정정 사유를 남긴다. 타인 명의의 발신·출근·결재·서명과 감사 변경은 제공하지 않는다.
 4. [회사 정지](../design/review.html#102)는 `PATCH /platform/tenants/{id}`로 처리한다. 해당 회사 세션·소켓을 회수하고 대기 작업을 보류한다. 정지 중에는 상태 확인과 재개 등 제한된 관리만 허용한다. 재개해도 만료된 세션은 복구하지 않는다. 활성 회사에서 `POST /platform/tenants/{id}/recover`로 사유를 남겨 현재 최고관리자의 임시 비밀번호를 재발급한다. 경로의 회사가 현재 선택과 일치해야 한다.
