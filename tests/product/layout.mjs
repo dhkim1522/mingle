@@ -178,6 +178,9 @@ async function review(owner, large) {
       await page.goto(origin + '/login')
     }
     await btn('로그인').waitFor()
+    // Compare settled screens with deterministic glyph coverage for the seeded
+    // messages and documents. The separate rendering job measures cold paints.
+    if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
     assert.equal(new URL(page.url()).origin, origin)
     if (!owner) await inspect('login')
     await expect(page.getByText('시범 환경', { exact: false })).toHaveCount(0)
@@ -289,7 +292,7 @@ async function review(owner, large) {
       await item('changes', '변경 이력')
     }
 
-    for (const name of owner ? ['밍글 관리자'] : ['밍글', '밍글 관리자']) {
+    for (const name of owner ? ['관리자 시스템'] : ['주 메뉴', '관리자 시스템']) {
       const seen = menuCoverage.get(name)
       assert.ok(seen?.size, `Missing navigation: ${name}`)
       for (const [label, visited] of seen) {
@@ -305,7 +308,7 @@ async function review(owner, large) {
       await page.locator('[name=email]').fill(address('yun'))
       await page.locator('[name=password]').fill(keys.yun)
       await click('로그인')
-      await btn('밍글로 돌아가기').waitFor()
+      await btn('그룹웨어로 돌아가기').waitFor()
       await inspect('no-access')
     }
   } finally {

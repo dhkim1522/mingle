@@ -215,7 +215,19 @@ async function start() {
   app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
     respondError(res, new ApiFailure(error.status === 413 ? 413 : 400, 'BAD_REQUEST'))
   })
-  server.use('/assets', express.static(resolve(web, 'assets'), { index: false, redirect: false }))
+  // Only fingerprinted build files are public and immutable. The HTML,
+  // authenticated responses and uploaded files retain no-store.
+  server.use(
+    '/assets',
+    express.static(resolve(web, 'assets'), {
+      index: false,
+      redirect: false,
+      setHeaders(response, file) {
+        if (/-[\w-]{8}\.(?:woff2|css|js|svg|png|webp)$/.test(file))
+          response.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+      },
+    }),
+  )
   const landing = resolve(root, '../../sites/landing')
   server.get('/', (_req: Request, res: Response) => res.sendFile(resolve(landing, 'index.html')))
   server.use(express.static(landing, { index: false, redirect: false }))

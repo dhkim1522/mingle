@@ -278,7 +278,7 @@ export function ManagementLayout({
   const toggle = useRef<HTMLButtonElement>(null)
   const menuId = useId()
   const owner = variant === 'platform'
-  const title = '밍글 관리자'
+  const title = '관리자 시스템'
   const close = () => {
     if (open) toggle.current?.focus()
     setOpen(false)
@@ -328,7 +328,7 @@ export function ManagementLayout({
           ))}
           <button type="button" className="mg-management-exit" onClick={onExit}>
             <ArrowLeft size={18} aria-hidden />
-            {owner ? '운영 종료' : '밍글로 돌아가기'}
+            {owner ? '운영 종료' : '그룹웨어로 돌아가기'}
           </button>
         </nav>
       </aside>

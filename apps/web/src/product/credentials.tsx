@@ -24,7 +24,7 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
     return () => window.clearTimeout(timer)
   }, [busy])
   const change = !!temporary
-  const title = change ? '새 비밀번호 설정' : '밍글 로그인'
+  const title = change ? '새 비밀번호 설정' : '로그인'
   const submit = submitted(
     (values) =>
       void run(async () => {
@@ -147,7 +147,7 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
               : '아이디와 비밀번호는 회사 관리자에게 문의하세요.'}
           </p>
           <a className="mx-account-path" href="/">
-            밍글 소개
+            서비스 소개
           </a>
         </>
       ) : (

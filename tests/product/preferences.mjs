@@ -89,7 +89,7 @@ export async function preferences(browser, origin, keys) {
     await mode('dark')
     const dark = await navigation()
     assert.notEqual(dark[0], light[0])
-    await button('밍글로 돌아가기').click()
+    await button('그룹웨어로 돌아가기').click()
     await expect(button('결재')).toBeVisible()
     assert.deepEqual(await navigation(), dark)
     await button('결재').click()
@@ -151,7 +151,7 @@ export async function preferences(browser, origin, keys) {
     await expect(composer).toHaveValue('한 줄\n')
     await composer.fill('')
     await page.setViewportSize({ width: 320, height: 740 })
-    const rail = page.getByRole('navigation', { name: '밍글' })
+    const rail = page.getByRole('navigation', { name: '주 메뉴' })
     assert.ok(
       await rail.evaluate(
         (el) =>

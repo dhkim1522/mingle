@@ -5,10 +5,57 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="only light" />
-    <title>밍글 · Mingle</title>
+    <title>그룹웨어</title>
+    <!-- Critical assets are resolved to the same hashed URLs as the product stylesheet. -->
+    <!-- first-fonts -->
+    <style>
+      body { margin: 0 }
+      #startup {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: var(--canvas, #f8f9fc);
+        color: var(--ink, #202338);
+        font: 14px/1.6 system-ui, sans-serif;
+        letter-spacing: normal;
+      }
+      #root:not(:empty):not(:has(> [data-starting])) + #startup { display: none }
+      #startup svg { width: 52px; height: 52px; display: block }
+      #startup .progress {
+        position: absolute;
+        top: calc(50% + 42px);
+        width: 52px;
+        height: 3px;
+        border-radius: 4px;
+        background: #e2dff9;
+        overflow: hidden;
+      }
+      #startup .progress::before {
+        content: "";
+        display: block;
+        height: 100%;
+        background: #6451ce;
+        animation: progress 1.15s ease-in-out infinite;
+      }
+      @keyframes progress { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
+      @media (prefers-reduced-motion: reduce) {
+        #startup .progress::before { animation: none }
+      }
+      #startup .retry { position: absolute; top: calc(50% + 60px); text-align: center }
+      #startup .retry a { display: block; color: inherit; padding: 8px }
+      #startup:not(.failed) .retry { visibility: hidden; animation: retry 0s 15s forwards }
+      #startup.failed .progress { display: none }
+      @keyframes retry { to { visibility: visible } }
+    </style>
   </head>
-  <body style="margin:0">
+  <body>
     <div id="root"></div>
-    <script type="module" src="/src/product/main.tsx"></script>
+    <div id="startup">
+      <div role="status" aria-label="화면 준비 중"><!-- brand-mark --></div>
+      <div class="progress" aria-hidden="true"></div>
+      <div class="retry">화면을 열 수 없으면 연결을 확인해 주세요.<a href="">다시 시도</a></div>
+    </div>
+    <script type="module" src="/src/product/entry.ts"></script>
   </body>
 </html>

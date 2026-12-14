@@ -1,6 +1,6 @@
 # 밍글 웹 시범 환경
 
-[로그인](https://mingle-staging-probe.onrender.com/login) · [밍글](https://mingle-staging-probe.onrender.com/app) · [밍글 관리자](https://mingle-staging-probe.onrender.com/admin) · [배포 상태](https://mingle-staging-probe.onrender.com/health/ready)
+[로그인](https://mingle-staging-probe.onrender.com/login) · [그룹웨어](https://mingle-staging-probe.onrender.com/app) · [관리자 시스템](https://mingle-staging-probe.onrender.com/admin) · [배포 상태](https://mingle-staging-probe.onrender.com/health/ready)
 
 ## 처음 확인할 흐름
 

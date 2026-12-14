@@ -16,18 +16,28 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
 
-const Admin = lazy(() => import('./admin').then(({ Admin }) => ({ default: Admin })))
-
 import { AccountSecurity } from './account-security'
 import { ApiError, createClient } from './api'
-import { alertFor, Gate, Loading, useAction } from './controls'
+import { alertFor, Gate, Starting, useAction } from './controls'
 import { Credentials } from './credentials'
-
-const Platform = lazy(() => import('./platform').then(({ Platform }) => ({ default: Platform })))
-const Workspace = lazy(() => import('./workspace').then(({ Workspace }) => ({ default: Workspace })))
+import { managementFonts, memberFonts, signInFonts } from './font-ranges'
 
 import './product.css'
 import { Preferences } from './preferences'
+
+// Load additional ranges alongside the corresponding screen, after authentication.
+const Admin = lazy(async () => {
+  const [{ Admin }] = await Promise.all([import('./admin'), prepareTypography(managementFonts)])
+  return { default: Admin }
+})
+const Platform = lazy(async () => {
+  const [{ Platform }] = await Promise.all([import('./platform'), prepareTypography(managementFonts)])
+  return { default: Platform }
+})
+const Workspace = lazy(async () => {
+  const [{ Workspace }] = await Promise.all([import('./workspace'), prepareTypography(memberFonts)])
+  return { default: Workspace }
+})
 
 // Only known destinations survive authentication. Never navigate to a supplied URL.
 function wantsAdmin() {
@@ -92,7 +102,9 @@ function MemberApp({
     [account, restore],
   )
 
-  function enter(value: Session) {
+  async function enter(value: Session) {
+    // A member without admin rights never loads the management chunk.
+    if (admin && !value.menus.includes('admin')) await prepareTypography(memberFonts)
     setSession(value)
     setPage('workspace')
     go(admin ? '/admin' : '/app')
@@ -106,7 +118,7 @@ function MemberApp({
       leave()
       return
     }
-    enter(value)
+    await enter(value)
   }
 
   async function openCompany() {
@@ -141,7 +153,7 @@ function MemberApp({
   }, [run])
 
   useLayoutEffect(() => {
-    document.title = admin ? '밍글 관리자' : session ? session.membership.tenantName + ' · 밍글' : '밍글'
+    document.title = admin ? '관리자 시스템' : (session?.membership.tenantName ?? '그룹웨어')
   }, [session, admin, page])
   useEffect(() => {
     if (!client || !session) return
@@ -205,7 +217,7 @@ function MemberApp({
         scope={JSON.stringify([session.membership.tenantId, membership])}
         companyTheme={session.theme}
       >
-        <Suspense fallback={<Loading />}>
+        <Suspense fallback={<Starting />}>
           {admin ? (
             session.menus.includes('admin') ? (
               <Admin
@@ -225,7 +237,7 @@ function MemberApp({
             ) : (
               <Gate title="관리자 권한이 필요해요">
                 <Notice tone="warning">소속 회사의 관리자만 이 페이지를 열 수 있어요.</Notice>
-                <Button onClick={backToMingle}>밍글로 돌아가기</Button>
+                <Button onClick={backToMingle}>그룹웨어로 돌아가기</Button>
               </Gate>
             )
           ) : (
@@ -276,12 +288,7 @@ function MemberApp({
       </Preferences>
     )
   }
-  if (page === 'loading')
-    return (
-      <Gate title="밍글">
-        <Loading />
-      </Gate>
-    )
+  if (page === 'loading') return <Starting />
   return (
     <Gate title="계정 확인이 필요합니다">
       {alertFor(error)}
@@ -296,7 +303,35 @@ function MemberApp({
 }
 type Destination = Schema['Identity']['surface'] | 'login' | 'checking' | 'error'
 
+// Race the initial Korean/Latin font ranges against a fixed budget in parallel
+// with session discovery. Never replace visible system text on a slow connection.
+async function prepareTypography(ranges: Record<string, string>) {
+  if (document.documentElement.dataset.font === 'system') return
+  let timer: number | undefined
+  try {
+    const text = Object.values(ranges).join('')
+    const loaded = document.fonts.load('400 16px "Noto Sans KR Variable"', text)
+    const ready = await Promise.race([
+      loaded.then((fonts) => fonts.length >= Object.keys(ranges).length),
+      new Promise<boolean>((resolve) => {
+        timer = window.setTimeout(() => resolve(false), 1200)
+      }),
+    ])
+    if (!ready) document.documentElement.dataset.font = 'system'
+  } catch {
+    document.documentElement.dataset.font = 'system'
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+const typography = prepareTypography(signInFonts)
+
 function Root() {
+  const [fontsReady, setFontsReady] = useState(false)
+  useEffect(() => {
+    void typography.then(() => setFontsReady(true))
+  }, [])
   const [admin] = useState(wantsAdmin)
   const [destination, setDestination] = useState<Destination>('checking')
   const [message, setMessage] = useState('')
@@ -305,7 +340,7 @@ function Root() {
   const leave = useCallback(
     (note = '') => {
       sessionStorage.removeItem('mingle.lastRoom')
-      document.title = '밍글 로그인'
+      document.title = '로그인'
       go(admin ? '/login?next=admin' : '/login')
       setInitialId(undefined)
       setMessage(note)
@@ -363,7 +398,7 @@ function Root() {
     }
   }, [account, enter, leave])
 
-  if (destination === 'checking') return <Loading />
+  if (destination === 'checking' || !fontsReady) return <Starting />
   if (destination === 'error')
     return (
       <Gate title="로그인 상태를 확인할 수 없어요">
@@ -406,7 +441,7 @@ class ScreenRecovery extends Component<{ children: ReactNode }, { failed: boolea
 const root = document.getElementById('root')
 if (root)
   createRoot(root).render(
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<Starting />}>
       <ScreenRecovery>
         <Root />
       </ScreenRecovery>

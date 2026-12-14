@@ -204,7 +204,7 @@ export async function workspace(browser, origin, keys) {
     await lead.getByLabel('메시지 보내기').fill(draft)
     await button(lead, '더보기').click()
     const mobile = lead.context().waitForEvent('page')
-    await button(lead.getByRole('dialog'), '관리자 페이지').click()
+    await button(lead.getByRole('dialog'), '관리자 시스템').click()
     const adminWeb = await mobile
     await expect(adminWeb).toHaveURL(origin + '/admin')
     await expect(adminWeb.getByRole('heading', { name: '모래상자 관리' })).toBeVisible()

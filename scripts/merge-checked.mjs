@@ -7,7 +7,7 @@ export const repo = 'dhkim1522/mingle'
 const policy = JSON.parse(readFileSync(new URL('../.github/main-checks.json', import.meta.url)))
 const required = policy.rules.find((rule) => rule.type === 'required_status_checks').parameters
   .required_status_checks
-const workflows = { design: 'design-system', product: 'product', visual: 'product' }
+const workflows = { design: 'design-system', product: 'product', visual: 'product', rendering: 'product' }
 export function api(path, ...args) {
   return JSON.parse(
     execFileSync('gh', ['api', path === 'user' ? 'user' : 'repos/' + repo + '/' + path, ...args], {

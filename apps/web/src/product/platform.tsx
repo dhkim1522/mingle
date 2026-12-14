@@ -19,6 +19,7 @@ import {
   Gate,
   Header,
   Loading,
+  Starting,
   Metrics,
   read,
   SettingsFields,
@@ -55,7 +56,7 @@ export function Platform({ onLeave, announce }: Props) {
   const client = useMemo(() => createClient('platform', undefined, onLeave), [onLeave])
   useLayoutEffect(() => () => client.close(), [client])
   useEffect(() => {
-    document.title = '밍글 관리자'
+    document.title = '관리자 시스템'
     const verify = async () => {
       if (document.hidden) return
       try {
@@ -281,6 +282,7 @@ function Console({
         }
       }),
   )
+  if (!tenants && !problem) return <Starting />
   if (!tenants)
     return (
       <Gate title="플랫폼 운영">
