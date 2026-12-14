@@ -552,7 +552,6 @@
   max-height: 15rem;
   overflow: auto;
 }
-.mx-pilot,
 .mx-auth-copy,
 .mx-account-path {
   font-size: var(--font-helper);
@@ -560,11 +559,6 @@
   color: var(--muted);
   line-height: var(--leading-helper);
   word-break: keep-all;
-}
-.mx-pilot {
-  background: var(--rail);
-  padding: 9px 10px;
-  border-radius: 10px;
 }
 .mx-password {
   display: block;
