@@ -82,10 +82,7 @@ export function Activity({
   return (
     <>
       <div className="mx-row">
-        <div>
-          <h2>{scope ? '직전 회사 접근 기록' : '플랫폼 운영 기록'}</h2>
-          <p className="mx-muted">최근 30일 · UTC 기준</p>
-        </div>
+        <p className="mx-muted">최근 30일 · UTC 기준</p>
         <div className="mx-inline">
           <Select aria-label="처리 결과" value={result} onChange={(e) => filter(e.target.value)}>
             <option value="">모든 결과</option>
@@ -333,7 +330,7 @@ function Records({
       {feedback && <p role="status">{feedback}</p>}
       <div className="mx-row">
         <h3>
-          {collections[collection]} · {data.length}건
+          {roomId ? '선택한 대화방 메시지' : collections[collection]} · {data.length}건
         </h3>
         <Button size="sm" variant="secondary" onClick={reload}>
           새로고침
@@ -432,8 +429,7 @@ export function ScopedData(props: RecordsProps) {
           </Button>
         ))}
       </div>
-      {roomId && <p>선택한 대화방의 메시지만 표시합니다.</p>}
-      {collection ? (
+      {collection && (
         <Records
           {...props}
           key={collection + (roomId ?? '')}
@@ -444,8 +440,6 @@ export function ScopedData(props: RecordsProps) {
             choose('messages')
           }}
         />
-      ) : (
-        <p className="mx-empty">열람할 자료 유형을 선택하세요. 조회 내역은 운영 기록에 남습니다.</p>
       )}
     </>
   )

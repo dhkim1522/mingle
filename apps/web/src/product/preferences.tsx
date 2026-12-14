@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
-import { Button, Modal, Notice, Select, Switch } from '@mingle/ui'
+import { Button, Modal, Notice, Select, Switch, Tabs } from '@mingle/ui'
 import { themes, themeKeys, type Theme } from '@mingle/themes'
 import { Check, Moon, Monitor, Sun, RotateCcw } from 'lucide-react'
 import './preferences.css'
@@ -164,14 +164,12 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
     >
       <div className="mp">
         {companyTheme && (
-          <div className="mp-tabs">
-            <button type="button" aria-pressed={screen} onClick={() => setScreen(true)}>
-              화면
-            </button>
-            <button type="button" aria-pressed={!screen} onClick={() => setScreen(false)}>
-              대화와 업무
-            </button>
-          </div>
+          <Tabs
+            label="개인 설정 항목"
+            items={['화면', '대화와 업무']}
+            active={screen ? '화면' : '대화와 업무'}
+            onChange={(tab) => setScreen(tab === '화면')}
+          />
         )}
         <div className="mp-content">
           {screen ? (
@@ -192,7 +190,7 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
                         <i />
                       </span>
                       <span>
-                        <Icon size={15} aria-hidden />
+                        <Icon size={16} aria-hidden />
                         {label}
                       </span>
                     </button>
@@ -229,7 +227,7 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
               {toggle(
                 'modifier',
                 'Ctrl 또는 ⌘ + Enter로 전송',
-                draft.modifier ? 'Enter로 줄을 바꿉니다.' : 'Enter로 보내고 Shift + Enter로 줄을 바꿉니다.',
+                draft.modifier ? '줄바꿈은 Enter' : '전송은 Enter, 줄바꿈은 Shift + Enter',
               )}
               <h3>업무</h3>
               <label className="mp-row">
@@ -244,10 +242,7 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
                 </Select>
               </label>
               {toggle('compact', '업무 카드 간격 좁게')}
-              <p>
-                카드를 끌거나 상태를 선택해 옮기세요. 키보드에서는 카드를 선택한 뒤 Alt와 방향키를 함께
-                누르세요.
-              </p>
+              <p>카드 이동 단축키 · Alt + 방향키</p>
             </>
           )}
         </div>
@@ -263,7 +258,7 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
         </p>
         <div className="mp-actions">
           <Button variant="ghost" onClick={() => preview(defaults)}>
-            <RotateCcw size={15} />
+            <RotateCcw size={16} />
             기본값
           </Button>
           <Button variant="secondary" onClick={cancel}>

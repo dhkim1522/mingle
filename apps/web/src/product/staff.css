@@ -13,7 +13,7 @@
 .staff-panel {
   display: flex;
   min-width: 0;
-  gap: 14px;
+  gap: 12px;
 }
 .staff-header,
 .staff-row,
@@ -24,20 +24,20 @@
 }
 .staff-inline {
   justify-content: flex-start;
-  gap: 9px;
+  gap: 8px;
 }
 .staff-inline > .mg-field {
   width: auto;
   max-width: 100%;
 }
 .staff-header {
-  min-height: 76px;
-  padding: 14px clamp(20px, 3vw, 48px);
+  min-height: var(--header-height);
+  padding: var(--header-inset) var(--page-gutter);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
-}
-.staff-header h1 {
-  font-size: 22px;
-  letter-spacing: -0.04em;
 }
 .staff-stack,
 .staff-form,
@@ -54,12 +54,7 @@
 .staff-tight {
   gap: 6px;
 }
-.staff-root h2 {
-  font-size: 23px;
-  letter-spacing: -0.04em;
-}
 .staff-root h3 {
-  font-size: 17px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -72,36 +67,20 @@
 .staff-root h3 svg {
   color: var(--accent-ink);
 }
-.staff-header + div > .staff-content,
-.staff-header ~ .biz-body {
-  width: min(100%, 1160px);
-  padding: clamp(20px, 3vw, 40px) clamp(18px, 4vw, 58px) 72px;
-  gap: 22px;
-}
-.staff-header ~ .biz-body h2,
-.staff-header + div .staff-row h2 {
-  font-size: 22px;
-  line-height: 1.45;
-  letter-spacing: -0.035em;
-}
-.staff-header + div .staff-row:has(> div > h2),
-.staff-header ~ .biz-body > .biz-between:first-child {
-  min-height: 56px;
-}
 .staff-content {
-  width: min(100%, 1180px);
+  width: min(100%, 1160px);
   margin-inline: auto;
-  padding: clamp(24px, 3.4vw, 50px) clamp(20px, 3.6vw, 54px) 60px;
+  padding: var(--page-spacing) var(--page-gutter) 48px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--section-gap);
 }
 .staff-content small,
 .staff-muted,
 .staff-form small {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.65;
+  font-size: var(--font-helper);
+  line-height: var(--leading-helper);
 }
 .staff-content h2 + .staff-muted {
   margin-top: 4px;
@@ -116,7 +95,7 @@
 }
 .staff-form label .mg-field,
 .staff-stack > label .mg-field {
-  margin-top: 7px;
+  margin-top: 8px;
   font-weight: 400;
   max-width: 100%;
 }
@@ -126,7 +105,7 @@
 .staff-cards {
   display: grid;
   align-items: start;
-  gap: 22px;
+  gap: 20px;
 }
 .staff-pair {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -146,27 +125,15 @@
 .staff-panel {
   border: 1px solid var(--line);
   border-radius: 16px;
-  padding: clamp(17px, 2vw, 26px);
+  padding: var(--panel-inset);
   background: var(--surface);
-}
-.staff-panel h3 {
-  font-size: 16px;
-}
-.staff-symbol {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
 }
 .staff-note {
   background: var(--canvas);
   border-radius: 10px;
   padding: 12px 14px;
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: var(--font-helper);
+  line-height: var(--leading-helper);
   color: var(--muted);
 }
 .staff-accent {
@@ -178,7 +145,7 @@
 }
 .staff-grow small {
   display: block;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 .staff-request .staff-inline {
   justify-content: flex-end;
@@ -216,7 +183,7 @@
 }
 .staff-facts dt {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-helper);
 }
 .staff-facts dd {
   margin: 0;
@@ -248,10 +215,6 @@
 .staff-clock > .mg-btn {
   min-height: 52px;
 }
-.staff-clock > small {
-  align-self: center;
-  text-align: center;
-}
 .staff-clock .staff-facts dd {
   text-align: end;
 }
@@ -262,7 +225,7 @@
   border-radius: 16px;
 }
 .staff-directory h3 {
-  font-size: 15px;
+  font-size: var(--font-group);
 }
 .staff-person-list {
   display: flex;
@@ -291,7 +254,8 @@
   color: var(--accent-ink);
 }
 .staff-person-list small {
-  font-size: 12px;
+  line-height: var(--leading-caption);
+  font-size: var(--font-caption);
 }
 .staff-person-list button[aria-pressed="true"] small {
   color: var(--accent-ink);
@@ -330,34 +294,10 @@
 @media (max-width: 570px) {
   .staff-header {
     gap: 8px;
-    min-height: 60px;
-    padding: 10px 15px;
-  }
-  .staff-header + div > .staff-content,
-  .staff-header ~ .biz-body {
-    padding: 18px 14px 46px;
-    gap: 16px;
-  }
-  .staff-header ~ .biz-body h2,
-  .staff-header + div .staff-row h2 {
-    font-size: 19px;
-  }
-  .staff-header h1 {
-    font-size: 18px;
-  }
-  .staff-content {
-    padding: 20px 14px 46px;
-    gap: 16px;
-  }
-  .staff-root h2 {
-    font-size: 20px;
-  }
-  .staff-root h3 {
-    font-size: 16px;
   }
   .staff-header .mg-tabs button,
   .staff-content .mg-tabs button {
-    padding: 7px 10px;
+    padding-inline: 10px;
   }
   .staff-panel {
     padding: 15px;
@@ -369,7 +309,7 @@
     padding: 20px 8px;
   }
   .staff-row {
-    gap: 9px;
+    gap: 8px;
   }
   .staff-people,
   .staff-attendance {

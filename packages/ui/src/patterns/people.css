@@ -214,7 +214,8 @@
   overflow-wrap: anywhere;
 }
 .mg-management-brand {
-  font-size: 19px;
+  font-size: var(--font-section);
+  line-height: var(--leading-section);
   padding: 4px 10px;
   letter-spacing: -0.4px;
 }
@@ -234,7 +235,8 @@
 .mg-management-scope {
   min-height: 44px;
   padding: 10px 14px;
-  font-size: 15px;
+  font-size: var(--font-body);
+  line-height: var(--leading-body);
 }
 .mg-management nav button.mg-management-exit {
   color: var(--ink);
@@ -272,7 +274,7 @@
   }
   .mg-management-brand {
     padding: 0 4px;
-    font-size: 17px;
+    font-size: var(--font-section);
   }
   .mg-management-brand img {
     width: 30px;

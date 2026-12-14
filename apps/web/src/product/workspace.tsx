@@ -18,6 +18,8 @@ import { Attendance } from './staff'
 import { Inbox } from './inbox'
 import {
   Ellipsis,
+  LockKeyhole,
+  Search,
   Bell,
   ClipboardCheck,
   Clock3,
@@ -355,8 +357,9 @@ function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAcco
           )}
           {!area && (
             <EmptyState
-              title="접근 가능한 메뉴가 없어요"
-              description="고객사 관리자에게 권한을 요청해 주세요."
+              icon={LockKeyhole}
+              title="사용할 수 있는 메뉴가 없어요"
+              description="회사 관리자에게 권한을 요청해 주세요."
             />
           )}
           {roomDialog && (
@@ -447,7 +450,10 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
             ))}
           </div>
           {!visible.length && (
-            <EmptyState title={query ? '검색 결과가 없습니다' : '이 팀에 등록된 구성원이 없습니다'} />
+            <EmptyState
+              icon={query ? Search : UsersRound}
+              title={query ? '검색 결과가 없습니다' : '이 팀에 등록된 구성원이 없습니다'}
+            />
           )}
         </div>
       </main>
@@ -582,32 +588,43 @@ function NewRoom({
           </label>
         )}
         <SearchField label="구성원 검색" value={query} onChange={(e) => search(e.target.value)} />
-        <div className="msw-pick">
-          {results.map((member) => (
-            <Checkbox
-              key={member.id}
-              checked={selection.includes(member.id)}
-              label={[member.displayName, groupsOf(directory, member), member.title]
-                .filter(Boolean)
-                .join(' · ')}
-              onChange={(e) =>
-                setSelection(
-                  e.target.checked
-                    ? group
-                      ? [...selection, member.id]
-                      : [member.id]
-                    : selection.filter((id) => id !== member.id),
-                )
-              }
-            />
-          ))}
-          {!results.length && (
-            <p>{query ? '검색 결과가 없습니다.' : '대화할 수 있는 다른 구성원이 없습니다.'}</p>
-          )}
-        </div>
-        <small>
-          {group ? '대화에 초대할 사람을 2명 이상 선택하세요.' : '기존 대화방이 있으면 그 방이 열립니다.'}
-        </small>
+        <fieldset className="msw-fields msw-pick" aria-label={group ? '초대할 구성원' : '대화 상대'}>
+          {results.map((member) => {
+            const label = [member.displayName, groupsOf(directory, member), member.title]
+              .filter(Boolean)
+              .join(' · ')
+            const checked = selection.includes(member.id)
+            return group ? (
+              <Checkbox
+                key={member.id}
+                checked={checked}
+                label={label}
+                onChange={(e) =>
+                  setSelection(
+                    e.target.checked ? [...selection, member.id] : selection.filter((id) => id !== member.id),
+                  )
+                }
+              />
+            ) : (
+              <label className="mg-check" key={member.id}>
+                <input
+                  type="radio"
+                  name="recipient"
+                  value={member.id}
+                  checked={checked}
+                  onChange={() => setSelection([member.id])}
+                />
+                {label}
+              </label>
+            )
+          })}
+          {!results.length && <p>{query ? '검색 결과가 없습니다.' : '대화할 수 있는 구성원이 없어요.'}</p>}
+        </fieldset>
+        {group && (
+          <small role="status">
+            {selected.length}명 선택{selected.length < 2 && ' · 최소 2명'}
+          </small>
+        )}
         {alertFor(action.error)}
         <Button type="submit" loading={action.busy} disabled={selected.length < (group ? 2 : 1)}>
           대화 시작

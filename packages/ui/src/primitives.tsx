@@ -7,6 +7,7 @@ import {
   Info,
   TriangleAlert,
   FolderOpen,
+  type LucideIcon,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
@@ -80,7 +81,7 @@ export function Avatar({
       aria-label={name}
       data-tone={tone}
       className="mg-avatar"
-      style={{ width: size, height: size, fontSize: Math.max(11, size * 0.34) }}
+      style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.34)) }}
     >
       {src ? <img src={src} alt="" /> : Array.from(name).slice(-2).join('')}
     </span>
@@ -194,17 +195,19 @@ export function Notice({ tone = 'accent', children }: Slot & { tone?: Tone }) {
   )
 }
 export function EmptyState({
+  icon: Icon = FolderOpen,
   title,
   description,
   children,
 }: {
   title: string
   description?: string
+  icon?: LucideIcon
   children?: ReactNode
 }) {
   return (
     <div className="mg-empty">
-      <FolderOpen size={32} aria-hidden />
+      <Icon size={32} aria-hidden />
       <strong>{title}</strong>
       {description && <p>{description}</p>}
       {children}

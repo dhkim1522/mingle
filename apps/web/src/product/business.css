@@ -23,14 +23,13 @@
 .biz-body {
   margin-inline: auto;
   width: min(100%, 1160px);
-  padding: clamp(20px, 3vw, 40px) clamp(18px, 4vw, 58px) 72px;
-  gap: 22px;
+  padding: var(--page-spacing) var(--page-gutter) 48px;
+  gap: var(--section-gap);
 }
 .biz-form {
   margin-top: 20px;
 }
 .biz-stack,
-.biz-tabs,
 .biz-picker,
 .biz-choices {
   min-width: 0;
@@ -41,12 +40,11 @@
 .biz-inline,
 .biz-actions,
 .biz-between,
-.biz-tabs,
 .biz-choices {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 .biz-inline,
@@ -59,21 +57,22 @@
 .biz-actions {
   justify-content: flex-end;
 }
-.biz-body h2,
-.biz-form h3,
-.biz-body h3 {
-  font-size: 18px;
-  line-height: 1.45;
-  letter-spacing: -0.035em;
+.biz-stack > .mg-check {
+  justify-self: start;
 }
-.biz-body h2 {
-  font-size: 21px;
+.biz-search h2 {
+  margin-inline-end: auto;
+  line-height: var(--leading-body);
+  font-size: var(--font-body);
+}
+.biz-search {
+  justify-content: flex-end;
 }
 .biz-body .biz-muted,
 .biz-body small,
 .biz-form small {
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: var(--font-helper);
+  line-height: var(--leading-helper);
   color: var(--muted);
 }
 .biz-body .biz-total {
@@ -89,8 +88,8 @@
 .biz-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: clamp(18px, 2.2vw, 32px);
+  border-radius: 16px;
+  padding: var(--panel-inset);
   gap: 20px;
 }
 .biz-inset {
@@ -119,7 +118,8 @@
   flex: 1 1 420px;
 }
 .biz-columns .mg-check {
-  margin-top: 23px;
+  margin-top: 24px;
+  justify-self: start;
 }
 .biz-grow {
   gap: 4px;
@@ -145,7 +145,7 @@
 .biz-body label:not(.mg-check, .mf-pick),
 .biz-form label:not(.mg-check, .mf-pick) {
   display: grid;
-  gap: 7px;
+  gap: 8px;
 }
 .biz-body .mg-field,
 .biz-form .mg-field {
@@ -190,25 +190,20 @@
   color: var(--accent-ink);
 }
 .biz-tabs {
-  padding: 5px;
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  gap: 5px;
   width: fit-content;
-  max-width: 100%;
+  flex-wrap: wrap;
 }
-.biz-tabs button {
-  min-height: 40px;
-  padding: 6px 17px;
-  color: var(--muted);
-  white-space: nowrap;
-  border-radius: 11px;
-  font-size: 14px;
-  font-weight: 600;
+.biz-policy-tabs button {
+  position: relative;
 }
-.biz-tabs .mg-badge {
-  margin-left: 6px;
+.biz-edited {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  background: var(--accent-ink);
+  border-radius: 50%;
 }
 .biz-history-filter {
   display: flex;
@@ -239,15 +234,6 @@
   min-width: 0;
   border-top: 1px solid var(--line);
 }
-.biz-tabs button:hover {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-}
-.biz-tabs button[aria-pressed="true"] {
-  color: var(--accent-ink);
-  background: var(--surface);
-  box-shadow: 0 2px 6px #20203610;
-}
 .biz-list > button:hover {
   background: var(--canvas);
 }
@@ -271,28 +257,11 @@
   white-space: normal;
 }
 @media (max-width: 680px) {
-  .biz-body {
-    padding: 16px 12px 50px;
-    gap: 16px;
-  }
-  .biz-body h2 {
-    font-size: 18px;
-  }
-  .biz-body h3,
-  .biz-form h3 {
-    font-size: 16px;
-  }
   .biz-card {
-    border-radius: 15px;
-    padding: 16px;
     gap: 16px;
   }
   .biz-inset {
     padding: 13px;
-  }
-  .biz-root .mx-header {
-    padding: 12px 14px;
-    min-height: 64px;
   }
   .biz-tabs {
     width: 100%;
@@ -303,8 +272,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .biz-tabs > button {
-    padding: 5px 8px;
-    font-size: 13px;
+    padding-inline: 4px;
     flex: 1 1 auto;
   }
   .biz-list > button,
@@ -328,9 +296,9 @@
   .biz-body .mg-search {
     width: 100%;
   }
-  .biz-body .mg-field,
-  .biz-form .mg-field {
-    font-size: 16px;
+  .biz-search > .mg-search {
+    flex: 1;
+    width: auto;
   }
 }
 

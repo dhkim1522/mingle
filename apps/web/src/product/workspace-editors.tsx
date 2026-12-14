@@ -161,7 +161,9 @@ export function TaskEditor({
       <form className="msw-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
         {task && (
           <div className="msw-between">
-            <span>작성자 · {memberLabel(directory, task.createdBy)}</span>
+            <span>
+              {destination && destination.name + ' · '}작성자 {memberLabel(directory, task.createdBy)}
+            </span>
             {task.sourceMessageId && session.menus.includes('chat') && !hidden && (
               <Button
                 variant="secondary"
@@ -175,28 +177,16 @@ export function TaskEditor({
             )}
           </div>
         )}
-        {sourceId && <Notice>원문과 첨부는 복사되지 않아요. 팀에 공유할 내용만 직접 작성해 주세요.</Notice>}
+        {sourceId && <Notice>원문과 첨부파일은 업무에 복사되지 않습니다.</Notice>}
         {!editable && <Badge tone="neutral">읽기 전용</Badge>}
         <fieldset className="msw-fields" disabled={!editable || action.busy}>
           <label htmlFor="msw-title">
             업무 제목
-            <Input
-              id="msw-title"
-              required
-              name="title"
-              defaultValue={task?.title}
-              placeholder="예) 신청 완료 메일 제목 수정"
-            />
+            <Input id="msw-title" required name="title" defaultValue={task?.title} />
           </label>
           <label htmlFor="msw-description">
-            설명
-            <Textarea
-              name="description"
-              id="msw-description"
-              rows={3}
-              defaultValue={task?.description}
-              placeholder="참고 링크나 완료 기준 (선택)"
-            />
+            설명 (선택)
+            <Textarea name="description" id="msw-description" rows={3} defaultValue={task?.description} />
           </label>
           {!sourceId && (
             <label htmlFor="msw-status">
@@ -210,22 +200,18 @@ export function TaskEditor({
               </Select>
             </label>
           )}
-          <label htmlFor="msw-target">
-            공개할 팀
-            <Select
-              disabled={!sourceId}
-              id="msw-target"
-              required
-              value={teamId}
-              onChange={(e) => setTeamId(e.target.value)}
-            >
-              {myTeams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                </option>
-              ))}
-            </Select>
-          </label>
+          {sourceId && (
+            <label htmlFor="msw-target">
+              공개할 팀
+              <Select id="msw-target" required value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+                {myTeams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
           <div className="msw-pair" key={teamId}>
             <label htmlFor="msw-assignee">
               담당자
@@ -276,9 +262,9 @@ export function TaskEditor({
           </div>
         </fieldset>
         {!task && destination && (
-          <Notice tone="neutral">
-            {destination.name} 구성원 {people.length}명에게 공개돼요.
-          </Notice>
+          <small role="status">
+            공개 대상 · {destination.name} 구성원 {people.length}명
+          </small>
         )}
         {latest && (
           <Notice tone="warning">

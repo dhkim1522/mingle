@@ -22,14 +22,14 @@ import {
   State,
   stageProblem,
   unitLabels,
-  workLabels,
   useBusinessData,
   useWrite,
+  workLabels,
 } from './business-common'
+import { type Discard, DraftForm, useRecovery } from './business-recovery'
+import { LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { Files } from './files'
-import { DraftForm, type Discard, useRecovery } from './business-recovery'
-import { LeaveForm } from './business-request'
 
 type DocumentProps = BusinessProps & {
   readers: Readers
@@ -218,9 +218,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
         <>
           {item.amountKrw !== undefined && <strong>금액 · {item.amountKrw.toLocaleString('ko-KR')}원</strong>}
           {item.body && <p className="biz-text">{item.body}</p>}
-          {draft && recovery.data?.draft && (
-            <Notice>자동 저장한 수정 내용이 있습니다. 초안 편집에서 확인하세요.</Notice>
-          )}
+          {draft && recovery.data?.draft && <Notice>자동 저장된 수정 내용이 있어요.</Notice>}
           {draft && (
             <Button size="sm" variant="secondary" disabled={uploading} onClick={edit}>
               <FilePenLine size={16} />
@@ -343,25 +341,18 @@ function SubmitRoute({
         </>
       ) : (
         <fieldset className="biz-stack" disabled={flow.busy}>
-          {item.leave &&
-            (suggestion ? (
-              <div className="biz-between">
-                <small>
-                  {manual
-                    ? '직접 지정한 결재선'
-                    : defaultLabel + ' · 결재자가 부재중이면 다른 사람을 선택하세요.'}
-                </small>
-                {manual && (
-                  <Button size="sm" variant="secondary" onClick={() => update(undefined)}>
-                    추천 결재선 복원
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <small>자동으로 지정할 수 있는 결재선이 없습니다. 결재자를 직접 선택하세요.</small>
-            ))}
+          {item.leave && suggestion && (
+            <div className="biz-between">
+              <small>{manual ? '직접 지정한 결재선' : defaultLabel}</small>
+              {manual && (
+                <Button size="sm" variant="secondary" onClick={() => update(undefined)}>
+                  추천 결재선 복원
+                </Button>
+              )}
+            </div>
+          )}
           {auto ? (
-            <Notice>문서 금액에 맞는 결재선을 검토 단계에서 확인하세요.</Notice>
+            <Notice>금액에 따라 결재선이 자동으로 정해집니다.</Notice>
           ) : (
             <StageBuilder enabled={modes} people={candidates} stages={stages} onChange={update} />
           )}

@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice, SearchField, Select } from '@mingle/ui'
-import { ChevronRight, FilePenLine, RefreshCw, UserRoundPlus } from 'lucide-react'
+import { ChevronRight, ClipboardCheck, FilePenLine, RefreshCw, Search, UserRoundPlus } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import {
   type Approval,
@@ -12,14 +12,14 @@ import {
   personLabel,
   problem,
   type Readers,
-  State,
   RefreshNotice,
+  State,
   useBusinessData,
   useReaders,
   useWrite,
 } from './business-common'
-import { useRecovery } from './business-recovery'
 import { DocumentDrawer, grantState, useGrantClock } from './business-document'
+import { useRecovery } from './business-recovery'
 import { alertFor, Header, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import { instant } from './workspace-data'
 
@@ -71,7 +71,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
     <div className="biz-root">
       <Header title="전자결재">
         <IconButton label="결재함 새로고침" onClick={update}>
-          <RefreshCw size={17} />
+          <RefreshCw size={18} />
         </IconButton>
         <Button
           onClick={() => {
@@ -80,11 +80,11 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           }}
           disabled={!readers.data}
         >
-          <FilePenLine size={17} />새 기안
+          <FilePenLine size={18} />새 기안
         </Button>
       </Header>
       <div className="biz-body">
-        <fieldset className="biz-tabs" aria-label="결재함">
+        <fieldset className="mg-tabs biz-tabs" aria-label="결재함">
           {(Object.keys(boxes) as Box[]).map((key) => (
             <button
               type="button"
@@ -102,7 +102,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
         {newCopy.data?.draft && (
           <Notice>
             <div className="biz-between">
-              <span>작성 중이던 기안이 있습니다.</span>
+              <span>자동 저장된 기안</span>
               <Button
                 size="sm"
                 variant="secondary"
@@ -124,12 +124,14 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           <Delegations {...props} readers={readers.data} reload={update} />
         ) : (
           <section className="biz-card">
-            <div className="biz-between">
-              <h2>
-                {boxes[box]} {list && <Badge tone="neutral">{list.length}건</Badge>}
+            <div className="biz-between biz-search">
+              <h2 className={list?.length ? undefined : 'msw-sr'}>
+                <span className="msw-sr">{boxes[box]} </span>
+                {!!list?.length && <small>문서 {list.length}건</small>}
               </h2>
               <SearchField
                 label="제목 또는 기안자 검색"
+                placeholder="제목·기안자 검색"
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -137,8 +139,11 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
             {!list ? (
               <Loading {...documents} />
             ) : list.length === 0 ? (
-              <EmptyState title={query ? '검색 결과가 없습니다' : '문서가 없습니다'}>
-                {query && (
+              <EmptyState
+                icon={query.trim() ? Search : ClipboardCheck}
+                title={query.trim() ? '검색 결과가 없습니다' : '문서가 없습니다'}
+              >
+                {query.trim() && (
                   <Button size="sm" variant="secondary" onClick={() => search('')}>
                     검색 지우기
                   </Button>
@@ -169,7 +174,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                           ` · ${period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone)}`}
                       </small>
                     </span>
-                    <ChevronRight size={17} />
+                    <ChevronRight size={18} />
                   </button>
                 ))}
               </div>
@@ -273,10 +278,9 @@ function Delegations({
         )}
       </div>
       {!allowed && <Notice tone="warning">회사 정책에 따라 결재를 위임할 수 없습니다.</Notice>}
-      <p>위임 기간에는 지정한 사람이 대신 결재할 수 있습니다. 본인도 직접 결재할 수 있습니다.</p>
       {notice && <Notice tone="success">{notice}</Notice>}
       {!delegations.length ? (
-        <EmptyState title="위임 내역이 없습니다" />
+        <EmptyState icon={UserRoundPlus} title="위임 내역이 없습니다" />
       ) : (
         <div className="biz-list">
           {delegations.map((d) => {
@@ -321,7 +325,7 @@ function Delegations({
                 <label htmlFor="biz-delegate">
                   대결자
                   <Select required id="biz-delegate" name="delegate" defaultValue="">
-                    <option value="">대결자를 선택하세요</option>
+                    <option value="">선택</option>
                     {people
                       .filter((person) => person.id !== me)
                       .map((person) => (
@@ -349,7 +353,8 @@ function Delegations({
                   위임 종료
                   <Input type="datetime-local" id="biz-to" name="to" required />
                 </label>
-                <small>{session.timeZone} 기준 · 종료 시각은 포함하지 않아요.</small>
+                <small>{session.timeZone} 기준 · 종료 시각 제외</small>
+                <small>위임 중에도 본인이 결재할 수 있어요.</small>
               </>
             ) : (
               <p>

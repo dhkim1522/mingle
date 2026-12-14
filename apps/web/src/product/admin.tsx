@@ -31,21 +31,21 @@ import { activeDomain, CompanyDomain } from './account-policy'
 import { usePreferences } from './preferences'
 import { HR } from './staff'
 import { Policies } from './business'
-const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={19} /> }
-const hrTab = { id: 'hr', label: '인사 관리', icon: <BookUser size={19} /> }
+const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
+const hrTab = { id: 'hr', label: '인사 관리', icon: <BookUser size={20} /> }
 const adminTabs = [
-  { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={19} /> },
-  { id: 'members', label: '조직·계정', icon: <UsersRound size={19} /> },
-  { id: 'domain', label: '회사 도메인', icon: <Globe2 size={19} /> },
-  { id: 'settings', label: '테마·시간대', icon: <Palette size={19} /> },
-  { id: 'policies', label: '정책 설정', icon: <SlidersHorizontal size={19} /> },
-  { id: 'changes', label: '변경 이력', icon: <ListChecks size={19} /> },
+  { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={20} /> },
+  { id: 'members', label: '조직·계정', icon: <UsersRound size={20} /> },
+  { id: 'domain', label: '회사 도메인', icon: <Globe2 size={20} /> },
+  { id: 'settings', label: '테마·시간대', icon: <Palette size={20} /> },
+  { id: 'policies', label: '정책 설정', icon: <SlidersHorizontal size={20} /> },
+  { id: 'changes', label: '변경 이력', icon: <ListChecks size={20} /> },
 ]
 type PolicyKind = keyof Schema['AdminOverview']['policyVersions']
 const policyLinks = [
-  { id: 'work', title: '근무 형태', summary: '근무일 · 출퇴근 시간 · 근무 장소', icon: Clock3 },
-  { id: 'leave', title: '휴가 기준', summary: '휴가 종류 · 사용 단위 · 이월 한도', icon: CalendarDays },
-  { id: 'approval', title: '결재 정책', summary: '결재 방식 · 금액별 결재선 · 위임', icon: Files },
+  { id: 'work', title: '근무 형태', icon: Clock3 },
+  { id: 'leave', title: '휴가 기준', icon: CalendarDays },
+  { id: 'approval', title: '결재 정책', icon: Files },
 ] as const
 const categories: Record<Schema['ChangeCategory'], string> = {
   organization: '조직',
@@ -95,7 +95,7 @@ export function Admin(props: AdminProps) {
       >
         <Header title="인사 관리">
           <IconButton label="로그아웃" onClick={props.onLogout}>
-            <LogOut size={17} />
+            <LogOut size={18} />
           </IconButton>
         </Header>
         <HR session={props.session} client={props.client} correctionId={props.correctionId} />
@@ -214,7 +214,7 @@ function CompanyAdmin({
         일괄 발급
       </Button>
       <Button onClick={() => open({ kind: 'issue', teamId: current?.id ?? '' })}>
-        <UserPlus size={17} />
+        <UserPlus size={16} />
         계정 발급
       </Button>
     </div>
@@ -243,12 +243,12 @@ function CompanyAdmin({
               else reload()
             }}
           >
-            <RefreshCw size={17} />
+            <RefreshCw size={18} />
           </IconButton>
         )}
 
         <IconButton label="로그아웃" onClick={onLogout}>
-          <LogOut size={17} />
+          <LogOut size={18} />
         </IconButton>
       </Header>
       <div className={section === 'policies' || section === 'hr' ? 'msw-section' : 'mx-body'} key={section}>
@@ -319,7 +319,7 @@ function CompanyAdmin({
                 ) : null}
                 <h3>업무 정책</h3>
                 <div className="mx-links-list">
-                  {policyLinks.map(({ id, title, summary, icon: Icon }) => {
+                  {policyLinks.map(({ id, title, icon: Icon }) => {
                     const version = data.overview.policyVersions[id]
                     return (
                       <button type="button" key={id} onClick={() => go('policies', id)}>
@@ -328,7 +328,6 @@ function CompanyAdmin({
                         </span>
                         <span className="mx-grow">
                           <b>{title}</b>
-                          <small>{summary}</small>
                         </span>
                         <Badge tone={version ? 'accent' : 'warning'}>
                           {version ? `최근 발행 v${version}` : '미설정'}
@@ -344,7 +343,7 @@ function CompanyAdmin({
                       <h3>최근 변경</h3>
                       <Button variant="ghost" size="sm" onClick={() => go('changes')}>
                         전체 보기
-                        <ChevronRight size={15} />
+                        <ChevronRight size={16} />
                       </Button>
                     </div>
                     <History entries={changes} zone={session.timeZone} />
@@ -354,17 +353,14 @@ function CompanyAdmin({
             )}
             {section === 'members' && (
               <>
-                <div className="mx-row">
-                  <h2>조직과 구성원</h2>
-                  <div className="mx-inline">
-                    <Button
-                      variant="secondary"
-                      onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
-                    >
-                      <Plus size={16} />팀 만들기
-                    </Button>
-                    {issue}
-                  </div>
+                <div className="mx-row mx-member-actions">
+                  <Button
+                    variant="secondary"
+                    onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
+                  >
+                    <Plus size={16} />팀 만들기
+                  </Button>
+                  {issue}
                 </div>
                 <div className="mx-organization">
                   <div className="mx-stack">
@@ -382,7 +378,7 @@ function CompanyAdmin({
                   <div className="mx-form">
                     {!session.owner && (
                       <p className="mx-muted">
-                        관리자와 인사·근태·휴가 담당자의 계정은 최고관리자만 변경할 수 있어요.
+                        관리자와 인사·근태·휴가 담당자 계정은 최고관리자만 수정할 수 있어요.
                       </p>
                     )}
                     <SearchField
@@ -392,9 +388,9 @@ function CompanyAdmin({
                       onChange={(e) => search(e.target.value)}
                     />
                     <div className="mx-row">
-                      <h3>
+                      <h2>
                         {current?.name ?? '전체 구성원'} · {filtered.length}명
-                      </h3>
+                      </h2>
                       <Select
                         aria-label="계정 상태"
                         className="mx-member-filter"
@@ -465,7 +461,6 @@ function CompanyAdmin({
             )}
             {section === 'settings' && (
               <>
-                <h2>회사 기본 설정</h2>
                 <dl className="mx-facts">
                   <div>
                     <dt>회사 테마</dt>
@@ -483,7 +478,6 @@ function CompanyAdmin({
             )}
             {section === 'changes' && (
               <>
-                <h2>회사 변경 이력</h2>
                 <p className="mx-muted">{session.timeZone} 기준</p>
                 <ChangeHistory client={client} zone={session.timeZone} revision={historyRevision} />
               </>

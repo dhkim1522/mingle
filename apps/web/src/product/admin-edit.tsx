@@ -144,12 +144,9 @@ function MemberEditor({
   if (review)
     return (
       <div className="mx-form">
-        <p>
-          <b>
-            {displayName.trim()} · {email}
-          </b>{' '}
-          계정의 소속과 역할을 확인하세요.
-        </p>
+        <strong>
+          {displayName.trim()} · {email}
+        </strong>
         <dl className="mx-facts">
           <div>
             <dt>소속 팀</dt>
@@ -230,9 +227,7 @@ function MemberEditor({
         <summary>주소록에 공개할 업무 정보</summary>
         <fieldset className="mx-form">
           <legend>선택 정보</legend>
-          <small className="mx-muted">
-            기입한 항목은 이 회사의 모든 구성원이 볼 수 있어요. 비워 두면 공개하지 않아요.
-          </small>
+          <small className="mx-muted">입력한 항목만 모든 구성원에게 공개돼요.</small>
           {(
             [
               ['title', '직책', 60],
@@ -253,9 +248,7 @@ function MemberEditor({
           ))}
         </fieldset>
       </details>
-      {restoring && (
-        <Notice>소속과 권한을 다시 확인하세요. 관리자·인사 권한은 직접 선택해야 부여돼요.</Notice>
-      )}
+      {restoring && <Notice>관리자·인사 권한은 다시 선택해야 부여돼요.</Notice>}
       {teams.length ? (
         <>
           <fieldset className="mx-options" disabled={selfRestricted}>
@@ -443,7 +436,7 @@ export function Editor(props: EditorProps) {
         )}
       >
         <SettingsFields theme={theme} onTheme={setTheme} zone={settings.timeZone} />
-        <Notice>회사 전체의 기본 강조색입니다. 개인 설정에서 고른 색상이 우선합니다.</Notice>
+        <p className="mx-muted">개인이 선택한 강조색이 회사 기본색보다 우선해요.</p>
         {submit('변경 적용')}
       </form>
     )

@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Checkbox, Input, Notice, Select } from '@mingle/ui'
+import { Badge, Button, Checkbox, Input, Select } from '@mingle/ui'
 import { Plus } from 'lucide-react'
 import {
   emptyStage,
@@ -327,7 +327,7 @@ export function WorkFields({ rules, change }: Props<Work>) {
                 variant="secondary"
                 onClick={() => update({ breaks: [...schedule.breaks, blankWindow()] })}
               >
-                <Plus size={15} />
+                <Plus size={16} />
                 휴게 추가
               </Button>
             </div>
@@ -453,7 +453,7 @@ function LeaveTypeFields({ type, update }: { type: LeaveType; update: (input: Pa
               />
             )}
           </div>
-          <small>이월 상한을 0분으로 입력하면 이월을 허용하지 않아요.</small>
+          <small>이월을 허용하지 않으려면 0분을 입력하세요.</small>
         </>
       )}
     </>
@@ -562,9 +562,7 @@ export function ApprovalFields({ rules, people, change }: Props<Approval> & { pe
     <div className="biz-stack">
       <Options title="허용할 결재 방식" labels={modeLabels} active={enabledModes} choose={choose} />
       {enabledModes.includes('parallel') && (
-        <Notice>
-          같은 단계의 두 명 이상이 모두 승인해야 다음 단계로 진행해요. 한 명이라도 반려하면 종료해요.
-        </Notice>
+        <small>병렬 합의는 결재자 2명 이상이 모두 승인해야 합니다. 한 명이라도 반려하면 종료됩니다.</small>
       )}
       <div className="biz-stack">
         <h3>휴가 기본 결재선</h3>
@@ -590,17 +588,18 @@ export function ApprovalFields({ rules, people, change }: Props<Approval> & { pe
           </>
         ) : (
           <small>
-            순차 결재를 허용하면 소속 팀장 한 명을 추천합니다. 팀장이 없으면 휴가 담당자 한 명을 추천합니다.
-            후보가 여러 명이면 신청자가 직접 선택합니다.
+            {enabledModes.includes('sequential')
+              ? '소속 팀장, 휴가 담당자 순으로 한 명만 추천합니다. 후보가 여러 명이면 신청자가 직접 선택합니다.'
+              : '신청자가 직접 결재자를 선택합니다.'}
           </small>
         )}
       </div>
       {enabledModes.includes('amountRoute') && (
         <>
-          <p>
-            0원부터 마지막 구간까지 이어져야 해요. 상한 금액은 다음 구간에 포함돼요. 금액 없는 문서와 휴가에는
-            금액별 결재선이 적용되지 않습니다.
-          </p>
+          <small>
+            0원부터 빈 구간 없이 설정하세요. 상한액은 다음 구간에 포함됩니다. 금액 없는 문서와 휴가는
+            제외됩니다.
+          </small>
           {amountRoutes.map((route, i) => {
             const label = `금액 구간 ${i + 1}`
             return (

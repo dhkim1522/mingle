@@ -30,14 +30,13 @@ export function AccountName({
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="none"
-          placeholder="예시  yun"
+          placeholder="yun"
           aria-describedby="mx-id-format"
         />
         <span>@{domain}</span>
       </div>
       <small className="mx-muted" id="mx-id-format">
-        영문 또는 숫자로 시작해 마침표, 밑줄, 하이픈을 쓸 수 있어요. 마침표를 연달아 쓰거나 맨 뒤에 붙일 수
-        없어요.
+        영문·숫자로 시작하는 1~48자. 밑줄과 하이픈도 쓸 수 있어요. 마침표는 중간에 하나씩만 허용돼요.
       </small>
     </div>
   )

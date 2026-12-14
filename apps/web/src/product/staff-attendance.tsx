@@ -1,12 +1,12 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice, Select, Tabs } from '@mingle/ui'
 import {
-  ArrowRight,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   Clock3,
-  MapPin,
+  ClockArrowDown,
+  ClockArrowUp,
   RefreshCw,
   WifiOff,
 } from 'lucide-react'
@@ -15,17 +15,17 @@ import { ApiError } from './api'
 import { Leave } from './business'
 import { useWrite } from './business-common'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
-import { instant, monthAt, wallClock } from './workspace-data'
 import {
   problem,
   Readout,
   Reason,
   RequestCard,
-  shiftTimes,
-  Submit,
   type Shift,
   type StaffProps,
+  Submit,
+  shiftTimes,
 } from './staff-common'
+import { instant, monthAt, wallClock } from './workspace-data'
 
 const locations = { office: '사무실', remote: '재택', field: '외근' }
 const modes = { fixed: '고정 출퇴근', flexible: '시차·유연근무', shiftNight: '교대·야간' }
@@ -114,7 +114,7 @@ function CorrectionEditor({
     >
       {guard.dialog}
       <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
-        <Notice>인사 담당자가 승인하면 근무 시각이 바뀝니다. 원래 기록도 함께 보관합니다.</Notice>
+        <small>인사 담당자가 승인하면 반영됩니다. 원래 기록도 보관합니다.</small>
         <small>
           현재 기록 · {shiftTimes(before, after, zone)} ({zone})
         </small>
@@ -167,23 +167,20 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
         <h3>근무 기록</h3>
         <div className="staff-inline">
           <IconButton label="이전 달" onClick={() => move(monthAt(month, -1))}>
-            <ChevronLeft size={17} />
+            <ChevronLeft size={18} />
           </IconButton>
           <b>
             {month.slice(0, 4)}년 {Number(month.slice(5, 7))}월
           </b>
           <IconButton label="다음 달" disabled={next > initial} onClick={() => move(next)}>
-            <ChevronRight size={17} />
+            <ChevronRight size={18} />
           </IconButton>
         </div>
       </div>
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
-        <EmptyState
-          title="선택한 달에 근무 기록이 없습니다"
-          description="출근 기록이 있어야 정정을 요청할 수 있습니다."
-        />
+        <EmptyState icon={Clock3} title="선택한 달에 근무 기록이 없습니다" />
       ) : (
         <div className="staff-list">
           {data.map((row) => (
@@ -324,7 +321,7 @@ function Hours(props: StaffProps) {
         <div>
           <h2>오늘의 근무</h2>
           <p className="staff-muted">
-            {session.membership.tenantName} · {zone} 기준
+            {session.membership.tenantName} · 서버 시간 기준 ({zone})
           </p>
         </div>
         <IconButton
@@ -332,7 +329,7 @@ function Hours(props: StaffProps) {
           onClick={refresh}
           disabled={action.busy || reloading || !!uncertain}
         >
-          <RefreshCw size={17} />
+          <RefreshCw size={18} />
         </IconButton>
       </div>
       {feedback && <Notice tone="success">{feedback}</Notice>}
@@ -362,7 +359,7 @@ function Hours(props: StaffProps) {
                 <WifiOff size={18} />{' '}
                 {checked
                   ? '저장된 기록이 없어요. 다시 기록해 주세요.'
-                  : '응답을 받지 못했어요. 기록이 저장됐는지 확인해 주세요.'}
+                  : '응답을 받지 못해 저장 여부를 알 수 없어요.'}
               </Notice>
               <Button
                 loading={action.busy}
@@ -435,7 +432,7 @@ function Hours(props: StaffProps) {
                     </div>
                     {schedule && (
                       <p className="staff-note">
-                        <CalendarDays size={17} /> {schedule.window.start} –{' '}
+                        <CalendarDays size={18} /> {schedule.window.start} –{' '}
                         {schedule.window.endsNextDay ? '다음 날 ' : ''}
                         {schedule.window.end}
                         {schedule.flexStartFrom &&
@@ -452,7 +449,7 @@ function Hours(props: StaffProps) {
                 ))}
               {(active || (work && (!finished || another))) && (
                 <Button size="lg" loading={action.busy} disabled={reloading} onClick={record}>
-                  {active ? <ArrowRight size={18} /> : <MapPin size={18} />}
+                  {active ? <ClockArrowUp size={18} /> : <ClockArrowDown size={18} />}
                   {active ? '퇴근 기록하기' : '출근 기록하기'}
                 </Button>
               )}
@@ -461,7 +458,6 @@ function Hours(props: StaffProps) {
                   취소
                 </Button>
               )}
-              <small>출퇴근은 서버 시간 기준입니다.</small>
             </>
           )}
         </section>

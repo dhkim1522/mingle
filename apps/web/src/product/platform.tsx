@@ -5,7 +5,7 @@ import type { Schema } from '@mingle/contracts'
 import { themes, type Theme } from '@mingle/themes'
 import {
   Building2,
-  ArrowRight,
+  ChevronRight,
   LayoutDashboard,
   ListChecks,
   Plus,
@@ -46,10 +46,10 @@ const titles = {
   logout: '플랫폼 운영 종료',
 }
 const states = { active: '운영 중', suspended: '정지', provisioning: '개설 중' }
-const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={19} /> }
+const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const menu = [
-  { id: 'list', label: '고객사 목록', icon: <LayoutDashboard size={19} /> },
-  { id: 'audit', label: '운영 기록', icon: <ListChecks size={19} /> },
+  { id: 'list', label: '고객사 목록', icon: <LayoutDashboard size={20} /> },
+  { id: 'audit', label: '운영 기록', icon: <ListChecks size={20} /> },
 ]
 
 export function Platform({ message, announce }: Props) {
@@ -281,9 +281,9 @@ function Console({
       </Gate>
     )
   const nav = access
-    ? [{ id: 'data', label: '회사 자료', icon: <ShieldCheck size={18} /> }]
+    ? [{ id: 'data', label: '회사 자료', icon: <ShieldCheck size={20} /> }]
     : previous
-      ? [...menu, { id: 'recent', label: '직전 접근 기록', icon: <ShieldCheck size={18} /> }]
+      ? [...menu, { id: 'recent', label: '직전 접근 기록', icon: <ShieldCheck size={20} /> }]
       : menu
   return (
     <ManagementLayout
@@ -295,7 +295,13 @@ function Console({
       onExit={() => open('logout')}
       scope={access?.tenant.name ?? '플랫폼 운영자'}
     >
-      <Header title={nav.find((item) => item.id === section)?.label ?? '플랫폼 운영'}>
+      <Header
+        title={
+          section === 'recent'
+            ? '직전 회사 접근 기록'
+            : (nav.find((item) => item.id === section)?.label ?? '플랫폼 운영')
+        }
+      >
         <Badge tone="warning">슈퍼 관리자</Badge>
         {!access && (
           <Button variant="ghost" size="sm" onClick={() => showSecurity(true)}>
@@ -372,7 +378,6 @@ function Console({
           </>
         ) : section === 'list' ? (
           <>
-            <h2>고객사 관리 현황</h2>
             <Metrics
               items={[
                 ['운영 중인 고객사', count('active') + '곳', () => toggleState('active')],
@@ -381,7 +386,9 @@ function Console({
               ]}
             />
             <div className="mx-tenants-heading">
-              <h3>고객사 목록 · {matches?.length}곳</h3>
+              <h2>
+                {state || query.trim() ? '검색 결과' : '전체'} {matches?.length}곳
+              </h2>
               <Select
                 aria-label="고객사 상태"
                 value={state ?? ''}
@@ -394,7 +401,6 @@ function Console({
               </Select>
               <SearchField
                 label="고객사 검색"
-                placeholder="고객사 이름 검색"
                 value={query}
                 onChange={(event) => search(event.target.value)}
               />
@@ -406,7 +412,7 @@ function Console({
             {matches?.length ? (
               <div className="mx-links-list">
                 {matches.map((t) => (
-                  <button type="button" key={t.id} onClick={() => open('scope', t)}>
+                  <button type="button" key={t.id} title="고객사 선택" onClick={() => open('scope', t)}>
                     <span className="mx-glyph">
                       <Building2 size={20} />
                     </span>
@@ -417,10 +423,7 @@ function Console({
                       </small>
                     </span>
                     <Badge tone={t.state === 'active' ? 'success' : 'neutral'}>{states[t.state]}</Badge>
-                    <span className="mx-access-link">
-                      <span>고객사 선택</span>
-                      <ArrowRight size={17} aria-hidden />
-                    </span>
+                    <ChevronRight size={18} aria-hidden />
                   </button>
                 ))}
               </div>
@@ -465,13 +468,15 @@ function Console({
                 : undefined
             }
           >
-            {panel === 'logout' && <p>고객사 접근을 종료하고 로그아웃할까요?</p>}
+            {panel === 'logout' && (
+              <p>{access ? '고객사 접근을 종료하고 로그아웃할까요?' : '로그아웃할까요?'}</p>
+            )}
             {panel === 'scope' && tenant && (
               <>
                 <strong>
                   {tenant.name} · {states[tenant.state]}
                 </strong>
-                <p>개인 대화를 포함한 회사 자료를 열람합니다. 접근 사유와 운영자 비밀번호를 입력하세요.</p>
+                <p>개인 대화를 포함한 회사 자료를 열람할 수 있어요.</p>
               </>
             )}
             {panel === 'new' && (
@@ -498,7 +503,7 @@ function Console({
                   />
                 </label>
                 <p id="mx-code-info" className="mx-muted">
-                  영문 소문자와 숫자, 하이픈으로 3~32자. 첫 글자는 영문, 마지막 글자는 영문 또는 숫자입니다.
+                  영문 소문자와 숫자, 하이픈으로 3~32자. 영문으로 시작하고 하이픈으로 끝낼 수 없어요.
                 </p>
                 <label htmlFor="mx-name">
                   최고관리자 이름

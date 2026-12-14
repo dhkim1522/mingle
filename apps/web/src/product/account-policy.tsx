@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Input, Notice, Select } from '@mingle/ui'
 import { useState } from 'react'
-import { Globe2, KeyRound, ShieldCheck, PauseCircle, UserMinus } from 'lucide-react'
+import { KeyRound, ShieldCheck, PauseCircle, UserMinus } from 'lucide-react'
 import { alertFor, read, submitted, useAction } from './controls'
 import type { Client } from './api'
 
@@ -32,23 +32,14 @@ export function CompanyDomain({
     })
   return (
     <>
-      <div className="mx-row">
-        <div>
-          <h2>새 계정의 로그인 주소</h2>
-          <p className="mx-muted">새 아이디에서 @ 뒤에 붙는 주소입니다. 업무 이메일은 별도로 설정합니다.</p>
-        </div>
-        <span className="mx-glyph">
-          <Globe2 size={20} />
-        </span>
-      </div>
       <dl className="mx-facts">
         <div>
           <dt>기본 도메인</dt>
           <dd>{domain}</dd>
         </div>
         <div>
-          <dt>신규 발급</dt>
-          <dd>@{activeDomain(overview)}</dd>
+          <dt>새 계정 예시</dt>
+          <dd>yun@{activeDomain(overview)}</dd>
         </div>
         {customDomain && (
           <div>
@@ -65,13 +56,13 @@ export function CompanyDomain({
       {!owner ? (
         <Notice>도메인 등록과 인증은 최고관리자만 할 수 있어요.</Notice>
       ) : domainVerified ? (
-        <Notice tone="success">인증된 도메인을 새 계정에 적용해요. 기존 아이디는 그대로 유지돼요.</Notice>
+        <p className="mx-muted">인증한 도메인은 새 계정에만 적용돼요.</p>
       ) : (
         <>
           {customDomain && txtValue && (
             <div className="mx-form">
               <h3>소유권 확인</h3>
-              <p>도메인 등록 업체의 DNS 설정에 다음 TXT 레코드를 추가한 뒤 인증을 확인하세요.</p>
+              <p>도메인 등록 업체의 DNS 설정에 아래 TXT 레코드를 추가하세요.</p>
               <dl className="mx-facts">
                 <div>
                   <dt>이름</dt>
@@ -109,8 +100,7 @@ export function CompanyDomain({
               />
             </label>
             <p className="mx-muted">
-              소유권을 확인하기 전까지 기본 도메인을 사용해요.{' '}
-              {customDomain ? '변경하면 이전 인증 값은 사용할 수 없어요.' : ''}
+              인증 전에는 기본 도메인을 사용해요. {customDomain ? '변경하면 이전 인증 값은 만료돼요.' : ''}
             </p>
             <div>
               <Button type="submit" variant={customDomain ? 'secondary' : 'primary'} disabled={busy}>
@@ -177,13 +167,13 @@ export function AccountChange({
         {active && (
           <>
             <Button variant="secondary" onClick={() => choose('reissue')}>
-              <KeyRound size={17} />
+              <KeyRound size={16} />
               {labels.reissue}
             </Button>
             {transfer && (
               <>
                 <Button variant="secondary" onClick={() => choose('transfer')} disabled={member.firstLogin}>
-                  <ShieldCheck size={17} />
+                  <ShieldCheck size={16} />
                   {labels.transfer}
                 </Button>
                 {member.firstLogin && (
@@ -192,13 +182,13 @@ export function AccountChange({
               </>
             )}
             <Button variant="secondary" onClick={() => choose('suspend')}>
-              <PauseCircle size={17} />
+              <PauseCircle size={16} />
               {labels.suspend}
             </Button>
           </>
         )}
         <Button variant="danger" onClick={() => choose('depart')}>
-          <UserMinus size={17} />
+          <UserMinus size={16} />
           {labels.depart}
         </Button>
       </div>
@@ -259,7 +249,7 @@ export function AccountChange({
               ))}
             </Select>
           </label>
-          <p className="mx-muted">남은 업무가 있다면 모든 업무를 맡을 수 있는 팀 구성원을 지정하세요.</p>
+          <p className="mx-muted">모든 미완료 업무를 맡을 수 있는 팀원에게만 인계할 수 있어요.</p>
         </>
       )}
       {action === 'transfer' && (

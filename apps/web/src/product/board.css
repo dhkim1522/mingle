@@ -15,7 +15,7 @@
   font-variant-numeric: tabular-nums;
 }
 .msw-team-panel {
-  --edge: clamp(16px, 2.2vw, 32px);
+  --edge: var(--page-gutter);
   min-width: 0;
 }
 .msw-team-panel .msw-top {
@@ -44,24 +44,12 @@
 .msw-filters {
   display: grid;
   grid-template-columns: auto 1fr minmax(100px, 144px) 32px;
-  padding: 22px var(--edge) 18px;
+  padding: 20px var(--edge) 16px;
   position: relative;
   gap: 10px;
 }
-.msw-filters .mg-tabs {
-  background: transparent;
-  padding: 0;
-  gap: 6px;
-}
 .msw-filters .mg-tabs button {
-  min-height: 40px;
-  padding-inline: 15px;
   gap: 8px;
-}
-.msw-filters .mg-tabs button[aria-pressed="true"] {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-  box-shadow: none;
 }
 .msw-filters .mg-search {
   width: 100%;
@@ -69,10 +57,7 @@
   justify-self: end;
 }
 .msw-filters .mg-field {
-  min-height: 40px;
-  height: 40px;
-  font-size: 13px;
-  padding-block: 7px;
+  padding-block: 6px;
   text-overflow: ellipsis;
 }
 .msw-filters .msw-reset {
@@ -113,7 +98,8 @@
   margin-bottom: -4px;
 }
 .msw-column-heading h2 {
-  font-size: 16px;
+  font-size: var(--font-group);
+  line-height: var(--leading-group);
   gap: 8px;
 }
 .msw-column-heading h2 i {
@@ -243,13 +229,6 @@
   border-radius: 14px;
   z-index: 4;
 }
-.msw-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
 @media (max-width: 1200px) {
   .msw-board {
     gap: 10px;
@@ -324,15 +303,17 @@
     padding-block: 10px;
   }
   .msw-filters .mg-field {
-    height: 38px;
-    min-height: 38px;
+    min-height: var(--control-height);
+  }
+  .msw-filters select.mg-field {
+    padding-inline: 4px;
   }
   .msw-filters .mg-tabs {
     gap: 0;
   }
   .msw-filters .mg-tabs button {
-    padding-inline: 10px;
-    min-height: 38px;
+    flex: 1 0 auto;
+    padding-inline: 6px;
   }
   .msw-filters .mg-search {
     grid-column: 2 / -1;
@@ -361,7 +342,7 @@
     scroll-snap-align: end;
   }
   .msw-filters .mg-tabs button {
-    padding-inline: 8px;
+    padding-inline: 6px;
   }
 }
 @media (max-width: 399px) {

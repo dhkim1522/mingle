@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { Button, Input, Modal, Notice } from '@mingle/ui'
-import { KeyRound, MonitorSmartphone, ShieldCheck } from 'lucide-react'
+import { KeyRound, MonitorSmartphone } from 'lucide-react'
 import type { Client } from './api'
 import { alertFor, Loading, submitted, useAction, useLoad } from './controls'
 
@@ -61,8 +61,8 @@ export function AccountSecurity({ client, company, onClose, onChanged }: Props) 
           <input type="hidden" name="username" autoComplete="username" value={data.email} />
           <p className="mx-muted">
             {password
-              ? '변경하면 이 기기를 포함해 모든 기기에서 로그아웃돼요. 새 비밀번호로 다시 로그인하세요.'
-              : '현재 브라우저만 로그인 상태로 유지해요. 다른 기기에서 작성 중인 내용은 사라질 수 있어요.'}
+              ? '비밀번호를 바꾸면 이 기기를 포함해 모든 기기에서 로그아웃돼요.'
+              : '이 브라우저에만 로그인 상태가 유지돼요. 다른 기기의 미저장 내용은 사라질 수 있어요.'}
           </p>
           <label>
             현재 비밀번호
@@ -109,14 +109,10 @@ export function AccountSecurity({ client, company, onClose, onChanged }: Props) 
           <div className="mx-idcard">
             <span className="mx-muted">{company ?? '플랫폼 운영자'}</span>
             <strong>{data.email}</strong>
-            <span className="mx-inline">
-              <ShieldCheck size={16} />
-              비밀번호로 로그인
-            </span>
           </div>
           {message && <Notice tone="success">{message}</Notice>}
           <Button variant="secondary" onClick={() => change('password')}>
-            <KeyRound size={17} />
+            <KeyRound size={16} />
             비밀번호 변경
           </Button>
           <div className="mx-row">

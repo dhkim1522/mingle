@@ -6,9 +6,6 @@
   display: flex;
   overflow: hidden;
 }
-.msw svg {
-  stroke-width: 1.8;
-}
 .msw-rail,
 .msw-side,
 .msw-main,
@@ -32,13 +29,15 @@
   margin-bottom: 18px;
 }
 .msw-rail > button {
+  --icon-size: 22px;
   display: grid;
   justify-items: center;
   align-content: center;
   min-height: 64px;
   width: 100%;
   gap: 5px;
-  font-size: var(--font-4);
+  font-size: var(--font-caption);
+  line-height: var(--leading-caption);
   position: relative;
 }
 .msw-rail > .msw-more {
@@ -96,23 +95,18 @@
 }
 .msw-side > strong {
   padding: 24px 9px 10px;
-  font-size: 17px;
+  font-size: var(--font-group);
 }
 .msw-side > h2,
 .msw-between h2 {
   padding-left: 8px;
 }
-.msw h2,
-.msw h1 {
-  font-size: 22px;
-  line-height: 1.4;
-  letter-spacing: -0.045em;
-}
 .msw-side h3,
 .msw-side > p {
+  line-height: var(--leading-helper);
   padding: 10px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-helper);
 }
 .msw-rooms :where(section) > button,
 .msw-teams > button {
@@ -158,9 +152,9 @@
   justify-content: space-between;
 }
 .msw-top {
-  padding: 14px 32px;
+  padding: var(--header-inset) var(--page-gutter);
   border-bottom: 1px solid var(--line);
-  min-height: 76px;
+  min-height: var(--header-height);
 }
 .msw-intro {
   align-items: center;
@@ -172,7 +166,7 @@
   min-height: 0;
 }
 .msw-padded {
-  padding: 28px 30px;
+  padding: var(--page-spacing) var(--page-gutter);
 }
 .msw-directory {
   display: grid;
@@ -183,7 +177,7 @@
   display: flex;
   gap: 13px;
   align-items: center;
-  padding: 21px;
+  padding: 20px;
   border-radius: 16px;
   border: 1px solid var(--line);
   text-align: left;
@@ -193,10 +187,11 @@
   margin-right: 5px;
 }
 .msw-directory small {
+  line-height: var(--leading-helper);
   display: block;
   color: var(--muted);
   margin-top: 4px;
-  font-size: 13px;
+  font-size: var(--font-helper);
 }
 .msw-form,
 .msw-fields {
@@ -211,20 +206,26 @@
 .msw-pick {
   overflow: auto;
   max-height: 30dvh;
-  gap: 14px;
-  padding: 6px;
+  gap: 4px;
+  padding: 4px;
+}
+.msw-pick .mg-check {
+  justify-content: flex-start;
+  min-height: 36px;
+  text-align: start;
 }
 .msw-form label:not(.mg-check) {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   font-weight: 600;
   min-width: 0;
 }
 .msw-form small,
 .msw-month small,
 .msw-filters small {
+  line-height: var(--leading-helper);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-helper);
 }
 .msw-pair {
   display: grid;
@@ -242,7 +243,7 @@
   overflow: auto;
 }
 .msw-history {
-  padding: 16px 34px;
+  padding: 16px var(--page-gutter);
 }
 .msw-history > div {
   padding: 4px 0;
@@ -255,7 +256,7 @@
 .msw-removed {
   margin: 20px auto 26px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-caption);
   width: fit-content;
 }
 .msw-day {
@@ -277,15 +278,15 @@
   white-space: pre-wrap;
 }
 .msw-pending p {
-  font-size: 12px;
+  font-size: var(--font-caption);
   margin: 4px 0;
 }
 .msw-month {
-  padding: 0 30px 14px;
+  padding: 0 var(--edge) 16px;
   gap: 6px;
 }
 .msw-month h2 {
-  font-size: 18px;
+  font-size: var(--font-section);
   min-width: 104px;
   text-align: center;
 }
@@ -293,7 +294,7 @@
   margin-left: auto;
 }
 .msw-calendar {
-  padding: 4px 30px 24px;
+  padding: 4px var(--edge) 24px;
 }
 .msw-grid {
   min-width: 660px;
@@ -313,7 +314,7 @@
   padding: 6px;
   border-bottom: 1px solid var(--line);
   border-right: 1px solid var(--line);
-  font-size: 13px;
+  font-size: var(--font-helper);
 }
 .msw-grid > section {
   overflow: auto;
@@ -404,7 +405,7 @@
 }
 .msw-contacts small,
 .msw-teams > button small {
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--muted);
 }
 .msw-side > button:hover,
@@ -423,13 +424,12 @@
     padding: 12px;
     width: 150px;
   }
-  .msw-top,
   .msw-padded,
   .msw-calendar,
   .msw-month,
   .msw-history,
   .msw-conversation footer {
-    padding-inline: 17px;
+    padding-inline: var(--page-gutter);
   }
 }
 @media (max-width: 900px) {
@@ -449,9 +449,8 @@
     gap: 3px;
     border-radius: 12px;
   }
-  .msw-rail > button svg {
-    width: 21px;
-    height: 21px;
+  .msw-rail > button {
+    --icon-size: var(--icon-nav);
   }
   .msw-rail > img {
     margin: 0 12px 0 0;
@@ -497,13 +496,7 @@
     max-height: 28dvh;
   }
   .msw-top {
-    min-height: 62px;
-    padding-block: 12px;
     gap: 8px;
-  }
-  .msw h1,
-  .msw-side h2 {
-    font-size: 18px;
   }
 }
 @media (max-width: 620px) {
@@ -517,16 +510,15 @@
   }
   .msw-rail > button {
     width: 100%;
-    font-size: 12px;
+    font-size: var(--font-caption);
     letter-spacing: -0.04em;
     white-space: nowrap;
   }
-  .msw-top,
   .msw-month,
   .msw-history,
   .msw-calendar,
   .msw-conversation footer {
-    padding-inline: 12px;
+    padding-inline: var(--page-gutter);
   }
   .msw-conversation footer {
     padding-bottom: 12px;
@@ -535,11 +527,11 @@
     gap: 5px;
   }
   .msw-row .mg-btn {
-    padding-inline: 9px;
-    font-size: 12px;
+    padding-inline: 8px;
+    font-size: var(--font-helper);
   }
   .msw-month small {
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
   .msw-toast {
     width: max-content;
@@ -576,7 +568,7 @@
     height: 100%;
     position: relative;
   }
-  .msw-pick-day > span {
+  .msw-pick-day > .msw-event-dot {
     position: absolute;
     bottom: 4px;
     background: var(--accent-ink);
@@ -593,7 +585,7 @@
     background: var(--accent);
     color: white;
   }
-  .msw-pick-day[aria-pressed="true"] > span {
+  .msw-pick-day[aria-pressed="true"] > .msw-event-dot {
     background: white;
   }
   .msw-pick-day:focus-visible {
@@ -605,17 +597,17 @@
     padding-top: 16px;
   }
   .msw-agenda .mg-schedule-item {
-    font-size: 13px;
+    font-size: var(--font-helper);
     padding: 10px;
     white-space: normal;
   }
   .msw-agenda p {
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-helper);
   }
   .msw-month small,
   .msw-filters small {
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
 }
 .msw-rooms :where(section) > button[aria-pressed="true"] {
@@ -631,7 +623,7 @@
   gap: 12px;
   margin: 16px auto;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--font-caption);
   font-weight: 600;
   color: var(--accent-ink);
 }
@@ -648,7 +640,14 @@
   text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
+.msw-inbox {
+  height: 100%;
+}
+.msw-inbox .mx-body {
+  align-content: start;
+}
 .msw-inbox .mx-row > select {
+  flex: 1 1 126px;
   max-width: 190px;
 }
 .msw-notification {
@@ -690,6 +689,9 @@
   }
 }
 @media (max-width: 620px) {
+  .msw-inbox .mx-row {
+    gap: 8px;
+  }
   .msw-inbox .mx-list > div {
     gap: 8px;
     padding: 12px;

@@ -1,19 +1,19 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, Notice, Select } from '@mingle/ui'
-import { CalendarPlus, ChevronRight, RefreshCw } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronRight, RefreshCw, Search } from 'lucide-react'
 import { useCallback, useState } from 'react'
+import { LeaveCancellation } from './business-cancel'
 import {
   type BusinessProps,
   minutes,
   period,
+  RefreshNotice,
   State,
   stateLabels,
   unitLabels,
-  RefreshNotice,
   useBusinessData,
   useReaders,
 } from './business-common'
-import { LeaveCancellation } from './business-cancel'
 import { DocumentDrawer } from './business-document'
 import { LeaveForm } from './business-request'
 import { Loading, stamp } from './controls'
@@ -55,6 +55,7 @@ export function Leave(props: BusinessProps) {
   const active = balances.filter(isCurrent)
   const others = balances.filter((entry) => !isCurrent(entry))
   const visible = includeOtherPeriods ? [...active, ...others] : active
+  const noDeduction = policy?.leave?.leaveTypes.filter((type) => !type.usesBalance).map((type) => type.name)
   const canApply = policy?.work && policy.leave && policy.approval
   const label = (code: string) =>
     policy?.leave?.leaveTypes.find((type) => type.code === code)?.name ?? '이전 정책 휴가'
@@ -64,7 +65,7 @@ export function Leave(props: BusinessProps) {
         <h2>내 휴가</h2>
         <div className="biz-inline">
           <IconButton label="휴가 새로고침" onClick={reload}>
-            <RefreshCw size={17} />
+            <RefreshCw size={18} />
           </IconButton>
           <Button
             disabled={!canApply}
@@ -73,7 +74,7 @@ export function Leave(props: BusinessProps) {
               notify('')
             }}
           >
-            <CalendarPlus size={17} />
+            <CalendarPlus size={18} />
             휴가 신청
           </Button>
         </div>
@@ -111,7 +112,7 @@ export function Leave(props: BusinessProps) {
                 </Button>
               )}
             </div>
-            <p className="biz-muted">최종 승인 후에만 차감됩니다. 표시된 마지막 날까지 사용할 수 있습니다.</p>
+            {!!visible.length && <small>최종 승인 시 차감됩니다.</small>}
             {visible.length ? (
               <div className="biz-cards">
                 {visible.map((entry) => (
@@ -123,7 +124,7 @@ export function Leave(props: BusinessProps) {
                       )}
                     </div>
                     <small>
-                      {entry.fromDate} – {dayAt(entry.untilDate, -1)}
+                      {entry.fromDate} – {dayAt(entry.untilDate, -1)}까지
                     </small>
                     <strong className="biz-total">{minutes(entry.remainingMinutes)}</strong>
                     {entry.carryUntil && (
@@ -139,23 +140,19 @@ export function Leave(props: BusinessProps) {
                       부여 {minutes(entry.grantedMinutes)} · 이월 {minutes(entry.carriedMinutes)} · 사용{' '}
                       {minutes(entry.usedMinutes)}
                     </small>
-                    <small>
-                      조정 {minutes(entry.adjustedMinutes)} · 다음 기간으로 이월{' '}
-                      {minutes(entry.transferredOutMinutes)}
-                    </small>
+                    {!!(entry.adjustedMinutes || entry.transferredOutMinutes) && (
+                      <small>
+                        조정 {minutes(entry.adjustedMinutes)} · 다음 기간으로 이월{' '}
+                        {minutes(entry.transferredOutMinutes)}
+                      </small>
+                    )}
                   </div>
                 ))}
               </div>
             ) : (
               <p>이 기간에 부여된 휴가가 없습니다.</p>
             )}
-            {policy?.leave?.leaveTypes
-              .filter((t) => !t.usesBalance)
-              .map((t) => (
-                <p key={t.code}>
-                  <Badge tone="neutral">{t.name}</Badge> 남은 휴가에서 차감하지 않습니다.
-                </p>
-              ))}
+            {!!noDeduction?.length && <small>잔액 차감 없음 · {noDeduction.join(', ')}</small>}
           </section>
           <section className="biz-card">
             <div className="biz-history-filter">
@@ -175,7 +172,10 @@ export function Leave(props: BusinessProps) {
               )}
             </div>
             {!matches.length ? (
-              <EmptyState title={status ? '해당하는 신청이 없습니다' : '신청한 휴가가 없습니다'}>
+              <EmptyState
+                icon={status ? Search : CalendarDays}
+                title={status ? '해당하는 신청이 없습니다' : '신청한 휴가가 없습니다'}
+              >
                 {status && (
                   <Button variant="secondary" onClick={() => filter('')}>
                     전체 내역 보기
@@ -217,7 +217,7 @@ export function Leave(props: BusinessProps) {
                           </small>
                         )}
                       </span>
-                      <ChevronRight size={17} />
+                      <ChevronRight size={18} />
                     </button>
                     {item.cancelledAt
                       ? canApply && (
