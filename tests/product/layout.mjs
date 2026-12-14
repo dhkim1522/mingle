@@ -1,27 +1,55 @@
-// Run against the seeded development server only. Captures are opt-in and stay outside the repository.
+// Disposable test DB in CI. Direct local runs can target the seeded development server.
 import assert from 'node:assert/strict'
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { chromium, expect } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
+import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
+import { fixDisplayTime } from './visual-fixture.mjs'
 import { address } from './managed-login.mjs'
 
-const origin = 'http://127.0.0.1:49840'
+const instance = process.env.MINGLE_INSTANCE ?? 'dev'
+assert.ok(instance === 'test' || instance === 'dev', 'Layout checks require local sample data')
+const origin = instance === 'test' ? 'http://127.0.0.1:49850' : 'http://127.0.0.1:49840'
+const visual = process.env.MINGLE_VISUAL === '1'
+if (visual) assert.equal(instance, 'test')
 const base = process.env.MINGLE_LAYOUT_DIR
 if (base) mkdirSync(base, { recursive: true })
-const keys = JSON.parse(readFileSync('apps/server/.local/dev/accounts.json', 'utf8'))
+const keys = JSON.parse(readFileSync(`apps/server/.local/${instance}/accounts.json`, 'utf8'))
 const data = []
 const problems = []
-const tabPositions = new Map()
+const stableTabs = new Map([
+  ['정책 종류', { rules: '근무 정책', 'leave-policy': '휴가 정책', 'approval-policy': '결재 정책' }],
+  ['구성원별 인사 메뉴', { hr: '인사 정보', contracts: '계약 문서', ledger: '휴가 원장' }],
+  [
+    '결재함',
+    {
+      approvals: '결재 대기',
+      sent: '내 기안',
+      draft: '임시 저장',
+      history: '처리 내역',
+      reference: '참조·열람',
+      delegation: '위임 관리',
+    },
+  ],
+  ['근태·휴가 메뉴', { attendance: '내 근태', leave: '휴가' }],
+])
 const browser = await chromium.launch()
-async function review(owner) {
+async function review(owner, large) {
+  const tabPositions = new Map()
+  const menuCoverage = new Map()
+  const profile = large ? 'dark-large' : 'default'
+  const directory = base && (large ? `${base}/dark-large` : base)
+  if (directory) mkdirSync(directory, { recursive: true })
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     colorScheme: 'dark',
+    timezoneId: 'Asia/Seoul',
+    ...(visual && { reducedMotion: 'reduce' }),
     locale: 'ko-KR',
   })
   const page = await context.newPage()
-  page.setDefaultTimeout(8000)
-  page.on('pageerror', (e) => problems.push(e.name))
+  page.setDefaultTimeout(15000)
+  page.on('pageerror', (e) => problems.push([profile, 'pageerror', page.viewportSize().width, e.name]))
   const alias = owner ? 'owner' : 'min'
   const dialog = page.getByRole('dialog')
   const btn = (name, root = page) => root.getByRole('button', { name, exact: true }).first()
@@ -29,18 +57,35 @@ async function review(owner) {
   const wait = (ms) => page.waitForTimeout(ms)
   const width = async (w) => {
     await page.setViewportSize({ width: w, height: w < 380 ? 700 : w < 800 ? 844 : w < 1300 ? 768 : 900 })
+    if (visual) await page.mouse.move(1, 1)
     await page.evaluate(() => document.fonts.ready)
     await wait(75)
   }
   async function inspect(id) {
+    const html = page.locator('html')
+    if (id !== 'login' && id !== 'platform-login') {
+      await expect(html).toHaveAttribute('data-mode', large ? 'dark' : 'light')
+      await expect(html).toHaveAttribute('data-text-size', large ? 'large' : 'normal')
+    }
+    if (id === 'ops') {
+      await expect(page.getByRole('button', { name: /달빛정원/ }).first()).toBeVisible()
+      await expect(page.getByText('고객사 선택', { exact: true })).toHaveCount(0)
+      await expect(page.getByText(/접근 사유와 조회·변경 내역/)).toBeVisible()
+    }
+    if (id === 'new-room') await expect(dialog.getByRole('radio').first()).toBeVisible()
+    if (id === 'task') {
+      await expect(dialog.getByText(/공개 대상.*구성원 \d+명/)).toBeVisible()
+      await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
+    }
     await wait(165)
     for (const w of [1440, 1024, 820, 390, 320]) {
       await width(w)
-      if (w === 1440) {
+      if (w === 1440) await recordMenuCoverage(page, menuCoverage)
+      if (w === (large ? 390 : 1440)) {
         const rules = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
           .analyze()
-        for (const v of rules.violations) problems.push([id, v.id, v.nodes[0].target])
+        for (const v of rules.violations) problems.push([profile, id, w, v.id, v.nodes[0].target])
       }
       const result = await page.evaluate(() => {
         const root = document.querySelector('dialog[open],[role="dialog"]') || document.body
@@ -82,30 +127,34 @@ async function review(owner) {
           tiny: [...new Set(tiny)],
         }
       })
-      const group = ['rules', 'leave-policy', 'approval-policy'].includes(id)
-        ? '정책 종류'
-        : ['hr', 'contracts', 'ledger'].includes(id)
-          ? '구성원별 인사 메뉴'
-          : undefined
-      if (group) {
-        const box = await page.getByRole('group', { name: group, exact: true }).boundingBox()
+      const styles = await page.evaluate(appearanceIssues)
+      if (styles.length) problems.push([profile, id, w, ...styles])
+      for (const [group, states] of stableTabs) {
+        if (!Object.hasOwn(states, id)) continue
+        const tabs = page.getByRole('group', { name: group, exact: true })
+        await expect(tabs).toHaveClass(/\bmg-tabs\b/)
+        if (w === 1440) await expect(tabs.getByRole('button')).toHaveText(Object.values(states))
+        await expect(tabs.getByRole('button', { pressed: true })).toHaveText(states[id])
+        const box = await tabs.boundingBox()
         assert.ok(box, group)
         const key = group + '-' + w
         const position = [box.x, box.y, box.height].map(Math.round)
         const initial = tabPositions.get(key)
         if (!initial) tabPositions.set(key, position)
         else if (position.some((value, i) => Math.abs(value - initial[i]) > 1))
-          problems.push([id, w, 'tab movement', initial, position])
+          problems.push([profile, id, w, 'tab movement', initial, position])
       }
-      data.push({ id, w, ...result })
+      data.push({ profile, id, w, styles, ...result })
 
       if (result.over || result.clipped.length || result.escaped.length || result.tiny.length)
-        problems.push([id, w, result])
-      if (base && [1440, 390, 320].includes(w))
-        await page.screenshot({ path: `${base}/${id}-${w}.png`, animations: 'disabled' })
+        problems.push([profile, id, w, result])
+      const duplicate = visual && large && ['login', 'platform-login'].includes(id)
+      if (directory && [1440, 390, 320].includes(w) && !duplicate) {
+        await page.screenshot({ path: `${directory}/${id}-${w}.png`, animations: 'disabled', caret: 'hide' })
+      }
     }
     await width(1440)
-    console.log('checked', id)
+    console.log('checked', profile, id)
   }
   async function item(key, name, modal = false) {
     if (name) await click(name)
@@ -117,6 +166,7 @@ async function review(owner) {
     }
   }
   try {
+    if (visual) await fixDisplayTime(page, origin)
     await page.goto(origin + (owner ? '/platform' : '/login'))
     await btn('로그인').waitFor()
     assert.equal(new URL(page.url()).origin, origin)
@@ -126,6 +176,18 @@ async function review(owner) {
     await click('로그인')
     await btn(owner ? '운영 종료' : '새 대화').waitFor()
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
+    if (large) {
+      await click('개인 설정')
+      await click('다크', dialog)
+      await dialog.getByRole('switch', { name: '본문 글자 크게' }).click()
+      if (!owner) {
+        await click('대화와 업무', dialog)
+        await dialog.getByRole('switch', { name: '업무 카드 간격 좁게' }).click()
+      }
+      await click('저장', dialog)
+      await expect(dialog).toHaveCount(0)
+      if (!owner) await expect(page.locator('html')).toHaveAttribute('data-cards', 'compact')
+    }
     if (owner) {
       await item('ops')
       await item('create-company', '고객사 등록', true)
@@ -215,6 +277,13 @@ async function review(owner) {
       await item('correction', '근태 정정')
     }
 
+    for (const name of owner ? ['플랫폼 운영'] : ['업무 공간', '고객사 관리']) {
+      const seen = menuCoverage.get(name)
+      assert.ok(seen?.size, `Missing navigation: ${name}`)
+      for (const [label, visited] of seen) {
+        if (!visited) problems.push([profile, name, 1440, 'Add a screen check for this menu', label])
+      }
+    }
     const out = owner ? '운영 종료' : '로그아웃'
     await click(out)
     await click(out, dialog)
@@ -224,10 +293,18 @@ async function review(owner) {
   }
 }
 try {
-  await Promise.all([review(true), review(false)])
+  for (const large of [false, true]) {
+    await Promise.all([review(true, large), review(false, large)])
+  }
+  for (const profile of ['default', 'dark-large']) {
+    const screens = new Set(data.filter((entry) => entry.profile === profile).map((entry) => entry.id))
+    assert.ok(screens.size >= 55, `${profile}: only ${screens.size} screen states checked`)
+  }
   if (base) writeFileSync(`${base}/report.json`, JSON.stringify({ data, problems }, null, 2))
-  assert.deepEqual(problems, [])
-  console.log('PASS', data.length, 'viewport checks,', data.length / 5, 'desktop accessibility scans')
+  for (const [profile, screen, width, ...result] of problems)
+    console.error('UI regression:', profile, screen, width, JSON.stringify(result))
+  assert.equal(problems.length, 0, 'See UI regression details above')
+  console.log('PASS', data.length, 'viewport checks,', data.length / 5, 'desktop/mobile accessibility scans')
 } finally {
   await browser.close()
 }

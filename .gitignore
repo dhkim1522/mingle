@@ -17,6 +17,7 @@ coverage/
 
 # Local UI checks
 /test-results/
+/tests/visual/local-*/
 /playwright-report/
 *.tsbuildinfo
 .storybook-cache/

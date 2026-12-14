@@ -2,7 +2,6 @@ name: Mingle design system
 on:
   pull_request:
     branches: [main]
-    paths: ['apps/web/**', 'apps/storybook/**', 'packages/ui/**', 'packages/assets/**', 'packages/design-tokens/**', 'packages/themes/**', 'packages/icons/**', 'scripts/**', 'tests/design/**', 'docs/design/**', 'package.json', 'pnpm-*.yaml', 'tsconfig.json', 'biome.json', '.github/workflows/design-system.yml']
   workflow_dispatch:
 
 permissions:

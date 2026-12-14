@@ -26,20 +26,25 @@
     "app:up": "pnpm run build:app && node apps/server/dist/local.js up && pnpm --filter @mingle/server start",
     "app:down": "node apps/server/dist/local.js down",
     "pilot:upgrade": "node infra/pilot.mjs upgrade",
-    "test:app": "pnpm run build:app && node tests/product/check.mjs"
+    "test:functional": "pnpm run build:app && node tests/product/check.mjs",
+    "test:visual": "pnpm run build:app && node --test tests/product/visual.test.mjs && node tests/product/visual.mjs",
+    "test:layout": "pnpm run build:app && node tests/product/check.mjs --layout",
+    "test:app": "pnpm run build:app && node tests/product/check.mjs && node tests/product/check.mjs --layout"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "typescript": "5.9.3",
-    "vite": "8.4.2",
     "@vitejs/plugin-react": "6.3.1",
-    "@tailwindcss/vite": "4.3.5",
+    "openapi-typescript": "7.13.0",
+    "pixelmatch": "7.1.0",
+    "pngjs": "7.0.0",
     "tailwindcss": "4.3.5",
-    "@playwright/test": "1.66.0",
-    "@axe-core/playwright": "4.14.1",
-    "@biomejs/biome": "2.6.11",
-    "openapi-typescript": "7.13.0"
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
   }
 }
