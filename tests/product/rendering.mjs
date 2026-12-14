@@ -109,7 +109,14 @@ async function publicEntry(browser, origin, width, profile) {
     if (slow) {
       await page.route('**/v1/auth/session', delay(350))
       await page.route('**/*.css', delay(220))
-      await page.route('**/*.woff2', delay(profile === 'timeout' ? 2300 : 770))
+      // One outage window for the whole origin. Delaying every request separately
+      // multiplies the delay by the number of per-browser connection batches.
+      let resume
+      await page.route('**/*.woff2', async (route) => {
+        resume ??= wait(profile === 'timeout' ? 2800 : 770)
+        await resume
+        await route.continue()
+      })
     }
     const path = profile === 'timeout' ? '/admin' : profile === 'slow' ? '/app' : '/login'
     const res = await page.goto(origin + path, { waitUntil: 'commit' })

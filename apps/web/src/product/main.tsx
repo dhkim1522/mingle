@@ -16,18 +16,36 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
 
-const Admin = lazy(() => import('./admin').then(({ Admin }) => ({ default: Admin })))
-
 import { AccountSecurity } from './account-security'
 import { ApiError, createClient } from './api'
 import { alertFor, Gate, Starting, useAction } from './controls'
 import { Credentials } from './credentials'
 
-const Platform = lazy(() => import('./platform').then(({ Platform }) => ({ default: Platform })))
-const Workspace = lazy(() => import('./workspace').then(({ Workspace }) => ({ default: Workspace })))
-
 import './product.css'
 import { Preferences } from './preferences'
+
+// Load additional ranges alongside the corresponding screen, after authentication.
+const Admin = lazy(async () => {
+  const [{ Admin }] = await Promise.all([
+    import('./admin'),
+    prepareTypography('관리자 시스템 그룹웨어로 돌아가기 일괄 발급 영문 숫자 밑줄 쓸 수 있어요 하나씩'),
+  ])
+  return { default: Admin }
+})
+const Platform = lazy(async () => {
+  const [{ Platform }] = await Promise.all([
+    import('./platform'),
+    prepareTypography('관리자 시스템 슈퍼 관리자 운영 기록에 남깁니다 영문 숫자 밑줄 하나씩'),
+  ])
+  return { default: Platform }
+})
+const Workspace = lazy(async () => {
+  const [{ Workspace }] = await Promise.all([
+    import('./workspace'),
+    prepareTypography('대화 업무 주소록 결재 근태 휴가 그룹 캘린더 프로젝트 안 읽음'),
+  ])
+  return { default: Workspace }
+})
 
 // Only known destinations survive authentication. Never navigate to a supplied URL.
 function wantsAdmin() {
@@ -293,14 +311,11 @@ type Destination = Schema['Identity']['surface'] | 'login' | 'checking' | 'error
 
 // Race the initial Korean/Latin font ranges against a fixed budget in parallel
 // with session discovery. Never replace visible system text on a slow connection.
-async function prepareTypography() {
+async function prepareTypography(text: string) {
+  if (document.documentElement.dataset.font === 'system') return
   let timer: number | undefined
   try {
-    const ranges = document.fonts.load(
-      '400 16px "Noto Sans KR Variable"',
-      '로그인 아이디 비밀번호 관리자 시스템 대화 업무 주소록 결재 근태 휴가 A ' +
-        '그룹웨어로 돌아가기 일괄 발급 캘린더 프로젝트 안 읽음',
-    )
+    const ranges = document.fonts.load('400 16px "Noto Sans KR Variable"', text)
     const ready = await Promise.race([
       ranges.then((fonts) => fonts.length > 0),
       new Promise<boolean>((resolve) => {
@@ -315,7 +330,9 @@ async function prepareTypography() {
   }
 }
 
-const typography = prepareTypography()
+const typography = prepareTypography(
+  '로그인 아이디 또는 회사도메인 비밀번호는 회사 관리자에게 문의하세요. 서비스 소개 A',
+)
 
 function Root() {
   const [fontsReady, setFontsReady] = useState(false)

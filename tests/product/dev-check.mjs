@@ -30,7 +30,9 @@ try {
     }
   })
   const response = await page.goto(origin + '/login')
-  assert.match(await response.text(), /\/src\/product\/main\.tsx/)
+  const html = await response.text()
+  assert.match(html, /\/src\/product\/entry\.ts/)
+  assert.match(html, /id="startup"/)
   await page.locator('input[name=email]').fill(address('yun'))
   await page.locator('input[name=password]').fill(keys.yun)
   const result = page.waitForResponse(origin + '/v1/auth/login')

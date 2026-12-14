@@ -5,7 +5,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 const mark = readFileSync(new URL('../../packages/assets/src/mark.svg', import.meta.url), 'utf8')
-const firstFonts = [119, 118, 117, 116, 115, 114, 'latin']
+const initialRanges = ['119', '118', '117', '116', '115', 'latin']
+const firstFonts = initialRanges
   .map(
     (range) =>
       `<link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource-variable/noto-sans-kr/files/noto-sans-kr-${range}-wght-normal.woff2">`,
@@ -25,7 +26,12 @@ export default defineConfig({
       transform(css, id) {
         // New glyphs encountered on later screens should never swap under the reader.
         if (id.endsWith('/@fontsource-variable/noto-sans-kr/index.css'))
-          return css.replaceAll('font-display: swap', 'font-display: optional')
+          return css.replace(/@font-face\s*\{[^}]*\}/g, (face) => {
+            // WebKit abandons optional fonts after ~100 ms. JS already waits for
+            // the preloaded ranges and locks in a fallback before showing text.
+            if (initialRanges.some((range) => face.includes(`noto-sans-kr-${range}-wght-`))) return face
+            return face.replace('font-display: swap', 'font-display: optional')
+          })
       },
     },
     react(),
