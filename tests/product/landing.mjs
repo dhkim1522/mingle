@@ -1,6 +1,14 @@
 import { expect } from '@playwright/test'
 
 export async function checkLanding(page, width) {
+  await page.setViewportSize({ width: 320, height: 700 })
+  const lines = await page.locator('#headline em').evaluate(async (phrase) => {
+    await document.fonts.ready
+    const range = document.createRange()
+    range.selectNodeContents(phrase)
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+  })
+  expect(lines, '서비스 소개 제목의 강조 문구가 한 줄에 있어야 합니다.').toBe(1)
   await page.setViewportSize({ width, height: 844 })
   const header = page.locator('header')
   const links = header.getByRole('navigation').getByRole('link')

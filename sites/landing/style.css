@@ -40,7 +40,7 @@ nav a:hover,footer button:hover { color:var(--brand) }
 .hero {position:relative;padding:16px 0 64px;width:min(95%,1240px)}
 .hero .kit{margin:auto;width:188px}
 h1 {font-size:52px;line-height:1.24;font-weight:800;letter-spacing:-.065em;margin:17px 0}
-h1 em{font-style:normal;color:var(--brand)}
+h1 em{display:inline-block;max-width:100%;font-style:normal;color:var(--brand)}
 .subtitle {font-size:18px;line-height:1.55}
 .hero .btn{margin:17px 0 40px;min-height:51px;padding:0 24px;gap:7px;box-shadow:0 3px 10px #5742bd14}
 .hero-art {position:relative;padding-inline:min(130px,10.5%)}
