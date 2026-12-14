@@ -23,12 +23,12 @@ export function appearanceIssues(landing = false) {
     if (landing) {
       // The public hero scales with the viewport. Product pages use the UI kit.
       const size =
-        innerWidth <= 760
-          ? Math.min(55, Math.max(29, innerWidth * 0.0925))
-          : Math.min(84, Math.max(42, innerWidth * 0.0565))
+        innerWidth <= 610
+          ? Math.min(48, Math.max(30, innerWidth * 0.0985))
+          : Math.min(72, Math.max(32, innerWidth * 0.0535))
       match('font-size', style.fontSize, size)
-      match('line-height', style.lineHeight, size * 1.18)
-      match('font-weight', style.fontWeight, 820)
+      match('line-height', style.lineHeight, size * 1.22)
+      match('font-weight', style.fontWeight, 800)
       if (style.fontFamily !== getComputedStyle(document.body).fontFamily) issues.add('hero · font-family')
       return
     }
