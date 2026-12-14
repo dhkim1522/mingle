@@ -14,15 +14,15 @@ type CredentialsProps = {
 export function Credentials({ client, owner, message, onSuccess }: CredentialsProps) {
   const [temporary, setTemporary] = useState<Pick<Schema['Credentials'], 'email' | 'password'>>()
   const [visible, show] = useState(false)
-  const pilot = location.hostname.endsWith('.onrender.com')
   const { busy, error, setError, run } = useAction()
   const change = !!temporary
   const title = change ? '새 비밀번호 설정' : owner ? '플랫폼 운영자 로그인' : '밍글 로그인'
   const submit = submitted(
     (values) =>
       void run(async () => {
+        const id = read(values, 'email')
         const credentials = temporary ?? {
-          email: read(values, 'email'),
+          email: owner && id && !id.includes('@') ? `${id}@mingle.test` : id,
           password: String(values.get('password') ?? ''),
         }
         const newPassword = change ? String(values.get('newPassword') ?? '') : undefined
@@ -61,7 +61,6 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
   )
   return (
     <Gate title={title}>
-      {pilot && !change && <p className="mx-pilot">시범 환경 · 가상 계정과 예시 자료만 사용하세요.</p>}
       {message && !change && <Notice tone="warning">{message}</Notice>}
       {change && (
         <div className="mx-lead">
@@ -75,7 +74,7 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
             {owner ? '운영자 아이디' : '회사 아이디'}
             <Input
               id="mx-email"
-              type="email"
+              type={owner ? 'text' : 'email'}
               name="email"
               autoComplete="username"
               required
