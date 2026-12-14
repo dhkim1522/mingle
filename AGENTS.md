@@ -24,7 +24,8 @@
 - [화면 기준](docs/design/web/visual-consistency.md)에 따라 `packages/ui`의 컴포넌트와 `packages/design-tokens`의 값을 먼저 쓴다. 같은 용도의 스타일을 여러 페이지에 복사하지 않는다. 공통 기준이 바뀌면 예시와 검사를 함께 갱신한다.
 - 새 화면·탭·대화상자를 만들면 [제품 화면 검사](tests/product/layout.mjs)에 실제 사용 경로를 추가한다. 네트워크 대기, 실패, 빈 목록, 긴 이름처럼 바뀐 기능에서 흔한 상태도 확인한다.
 - 제목·선택 상태·버튼을 반복하는 설명은 덜어내고 공개 범위, 취소 결과, 복구 제한은 남긴다. 아이콘 버튼의 접근 가능한 이름은 유지한다.
-- 화면만 빠르게 재검사할 때는 `pnpm run test:layout`, 병합 전에는 `pnpm run check`와 `pnpm run test:app`을 실행한다. 전후 비교는 가상 데이터로 하고 의도적으로 달라진 부분을 기록한다.
+- 화면 배치는 `pnpm run test:layout`, 이미지 차이는 `pnpm run test:visual`로 확인한다. [비교 절차](docs/design/web/visual-checks.md)에 따라 가상 데이터로 촬영한 변경 전후 이미지를 검토한다. 통과를 위해 기준을 일괄 갱신하지 않는다.
+- main 대상 PR에서 `design`, `product`, `visual`이 모두 성공한 커밋을 병합한다. `node scripts/merge-checked.mjs <PR 번호>`로 점검하고, 병합 권한과 요청이 있을 때만 같은 명령에 `--merge`를 붙인다.
 
 ## 통합 방식
 

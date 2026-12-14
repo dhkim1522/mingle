@@ -24,6 +24,8 @@
 
 ## 검증 범위
 
+[스크린샷 변경 검토와 병합 절차](visual-checks.md)
+
 [제품 화면 자동 검사](visual-consistency.md#자동-검사)는 업무 공간, 고객사 관리와 플랫폼 운영의 55개 화면 상태를 5개 너비와 2개 설정에서 확인한다. `pnpm run test:layout`으로 화면만 검증할 수 있다. `pnpm run test:app`에도 포함된다.
 
 [설정과 배치](../../../tests/product/preferences.mjs), [카드 이동](../../../tests/product/board.mjs), [휴가 필터와 결재](../../../tests/product/operations.mjs), [계정과 운영 기록](../../../tests/product/account.mjs)을 제품 통합 시험에 포함했다. 네트워크 응답을 보류한 상태에서 관리 홈과 근태 시계 위치, 업무 이동 후 상세 저장을 확인한다.

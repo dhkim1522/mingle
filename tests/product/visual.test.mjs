@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { PNG } from 'pngjs'
+import { writeGallery } from './visual-report.mjs'
 import { compareScreens, tolerance } from './visual-compare.mjs'
 
 test('visual check detects changed, added, removed and resized screenshots without accepting them', (t) => {
@@ -37,4 +38,7 @@ test('visual check detects changed, added, removed and resized screenshots witho
   assert.ok(existsSync(join(root, 'diff/dark-large/home.png')))
   assert.ok(existsSync(join(root, 'expected/dark-large/home.png')))
   assert.ok(!existsSync(join(a, 'added.png')))
+  assert.ok(existsSync(join(root, 'expected/removed.png')))
+  writeGallery(root, changes)
+  assert.ok(existsSync(join(root, 'index.html')))
 })

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { writeGallery } from './visual-report.mjs'
 import { compareScreens, tolerance } from './visual-compare.mjs'
 
 const root = 'test-results/visual'
@@ -17,10 +18,12 @@ const layout = spawnSync(process.execPath, ['tests/product/check.mjs', '--layout
 })
 
 const { count, changes } = compareScreens(baseline, current, root)
-const header = `## 화면 비교 · ${count}장 중 ${changes.length}건 확인 필요`
+if (changes.length) writeGallery(root, changes)
+const header = `## 화면 비교 · 촬영 ${count}장 · 확인 필요 ${changes.length}건`
 const report = [
   header,
   '',
+  ...(changes.length ? ['아티팩트 압축을 풀고 index.html에서 변경 내용을 확인하세요.', ''] : []),
   `기준 폴더 \`${baseline}\` · 이미지당 허용 차이 ${tolerance}px`,
   '',
   ...changes.map(([name, reason]) => `- \`${name}\` · ${reason}`),
