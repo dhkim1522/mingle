@@ -1016,6 +1016,11 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: clientMessageId
+        in: query
+        description: 발신자 본인이 이 대화방에 보낸 요청의 저장 여부를 확인한다.
+        schema:
+          $ref: '#/components/schemas/Id'
       - name: afterSeq
         in: query
         description: 이 순번 이후. 커서를 쓸 때도 최초 기준 유지
@@ -1213,6 +1218,52 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectInput'
+  /projects/{id}:
+    patch:
+      tags:
+      - 팀 업무
+      operationId: updateProject
+      summary: 팀장이 프로젝트 이름 변경 또는 보관·복원
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ProjectCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectPatch'
   /teams/{id}/tasks:
     get:
       tags:
@@ -1404,6 +1455,12 @@ paths:
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/projectId'
       - $ref: '#/components/parameters/assigneeId'
+      - name: includeCancelled
+        in: query
+        description: 월별 취소 이력도 함께 조회한다.
+        schema:
+          type: string
+          enum: ['true', 'false']
       description: 회사 현지 날짜로 요청한 반열린 구간과 겹치는 일정·업무와 승인된 부재만 반환한다. 프로젝트·담당자 필터는 업무에만 적용한다. 팀에 부재 사유나 신청 식별자를 반환하지 않는다.
   /teams/{id}/events:
     post:
@@ -1522,6 +1579,46 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EventPatch'
+  /events/{id}/cancel:
+    post:
+      tags:
+      - 팀 업무
+      operationId: cancelEvent
+      summary: 작성자 또는 팀장이 일정 취소 후 이력 보존
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/EventWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
   /admin/teams:
     get:
       tags:
@@ -5394,10 +5491,27 @@ components:
       required:
       - items
       - nextCursor
+    ProjectPatch:
+      oneOf:
+      - $ref: '#/components/schemas/ProjectInput'
+      - type: object
+        additionalProperties: false
+        properties:
+          archived:
+            type: boolean
+        required:
+        - archived
     Project:
       type: object
       additionalProperties: false
       properties:
+        version:
+          type: integer
+          minimum: 1
+        etag:
+          $ref: '#/components/schemas/ETag'
+        archived:
+          type: boolean
         id:
           $ref: '#/components/schemas/Id'
         name:
@@ -5409,6 +5523,9 @@ components:
       - id
       - name
       - teamId
+      - version
+      - etag
+      - archived
     ProjectInput:
       type: object
       additionalProperties: false
@@ -5623,6 +5740,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        cancelledAt:
+          type: string
+          format: date-time
+        cancelledBy:
+          $ref: '#/components/schemas/Id'
         id:
           $ref: '#/components/schemas/Id'
         version:
@@ -6547,10 +6669,47 @@ components:
       - unit
       - startsAt
       - endsAt
+    LeaveDuration:
+      type: object
+      additionalProperties: false
+      description: 신청 당시 근무표에서 휴게와 비근무일을 제외한 근무일 수와 시간
+      properties:
+        days:
+          type: integer
+          minimum: 1
+        minutes:
+          type: integer
+          minimum: 1
+      required: [days, minutes]
+    LeavePeriodBalance:
+      type: object
+      additionalProperties: false
+      properties:
+        fromDate:
+          type: string
+          format: date
+        untilDate:
+          type: string
+          format: date
+          description: 종료일 미포함
+        minutesToDebit:
+          type: integer
+          minimum: 0
+        remainingAfter:
+          type: integer
+          minimum: 0
+      required: [fromDate, untilDate, minutesToDebit, remainingAfter]
     Preview:
       type: object
       additionalProperties: false
       properties:
+        workdays:
+          type: integer
+          minimum: 1
+        balances:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeavePeriodBalance'
         scheduledMinutes:
           type: integer
           minimum: 0
@@ -6587,6 +6746,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        duration:
+          $ref: '#/components/schemas/LeaveDuration'
         id:
           $ref: '#/components/schemas/Id'
         leaveTypeName:
@@ -6643,6 +6804,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        duration:
+          $ref: '#/components/schemas/LeaveDuration'
         etag:
           $ref: '#/components/schemas/ETag'
         cancelledAt:
@@ -7236,6 +7399,7 @@ components:
           type: string
           enum:
           - pendingFile
+          - scheduled
           - active
           - superseded
           - ended
@@ -7758,6 +7922,9 @@ components:
             type: string
             enum:
             - members
+          previousTeams:
+            type: string
+            minLength: 1
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -7794,6 +7961,9 @@ components:
             type: string
             enum:
             - teams
+          parentName:
+            type: string
+            minLength: 1
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -7848,6 +8018,9 @@ components:
             type: string
             enum:
             - messages
+          senderName:
+            type: string
+            minLength: 1
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -7866,6 +8039,9 @@ components:
             type: string
             enum:
             - projects
+          teamName:
+            type: string
+            minLength: 1
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -7956,6 +8132,9 @@ components:
             type: string
             enum:
             - shifts
+          memberName:
+            type: string
+            minLength: 1
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -8825,6 +9004,8 @@ components:
             - viewed
             - downloaded
             - modified
+            - tenantSuspended
+            - tenantResumed
             - accessEnded
           result:
             type: string

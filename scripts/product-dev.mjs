@@ -103,7 +103,9 @@ async function restart() {
     execFileSync(process.execPath, ['apps/server/dist/local.js', 'up'], { stdio: 'inherit' })
     prepared = true
   }
-  child = fork('apps/server/dist/main.js', [], { env: { ...process.env, MINGLE_INSTANCE: 'watch' } })
+  child = fork('apps/server/dist/main.js', [], {
+    env: { UV_THREADPOOL_SIZE: '7', ...process.env, MINGLE_INSTANCE: 'watch' },
+  })
   child.once('message', (message) => {
     if (message === 'ready') apiReady = true
   })

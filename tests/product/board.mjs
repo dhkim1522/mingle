@@ -6,6 +6,54 @@ import { api } from './access.mjs'
 
 const button = (root, name) => root.getByRole('button', { name, exact: true })
 
+async function verifyProjectAndEvent(origin, keys, project, taskId) {
+  const [lead, member, other] = [api(origin), api(origin), api(origin)]
+  await lead.login('min', keys.min, 'sand')
+  await member.login('yun', keys.yun, 'sand')
+  await other.login('jin', keys.jin, 'moon')
+  const collection = '/teams/product/projects'
+  const created = (await lead.get(collection)).items.find((p) => p.name === project)
+  assert.ok(created)
+  await lead.post(collection, { name: '  ' + project.replace(' ', '  ') + '  ' }, 409)
+  const path = '/projects/' + created.id
+  await member.patch(path, { archived: true }, created.etag, 403)
+  await other.patch(path, { archived: true }, created.etag, 404)
+  const renamed = await lead.patch(path, { name: project + ' 개편' }, created.etag)
+  assert.equal(renamed.name, project + ' 개편')
+  await lead.patch(path, { archived: true }, created.etag, 412)
+  const archived = await lead.patch(path, { archived: true }, renamed.etag)
+  assert.ok(archived.archived)
+  assert.equal((await member.get('/tasks/' + taskId)).projectId, created.id)
+  await member.post('/teams/product/tasks', { title: '보관 프로젝트', projectId: created.id }, 422)
+  const restored = await lead.patch(path, { archived: false }, archived.etag)
+  assert.equal(restored.archived, false)
+  const event = await lead.post('/teams/product/events', {
+    title: '검토 ' + project,
+    startsAt: '2027-03-01T01:00:00.000Z',
+    endsAt: '2027-03-01T02:00:00.000Z',
+    timeZone: 'Asia/Seoul',
+  })
+  const cancel = '/events/' + event.id + '/cancel'
+  const headers = { 'If-Match': event.etag, 'Idempotency-Key': randomUUID() }
+  await member.post(cancel, undefined, 403, headers)
+  await other.post(cancel, undefined, 404, headers)
+  const cancelled = await lead.post(cancel, undefined, 200, headers)
+  assert.ok(cancelled.cancelledAt)
+  assert.equal(cancelled.cancelledBy, event.createdBy)
+  assert.deepEqual(await lead.post(cancel, undefined, 200, headers), cancelled)
+  await lead.patch('/events/' + event.id, { title: '재수정' }, cancelled.etag, 409)
+  const range = '/teams/product/calendar?from=2027-03-01&to=2027-03-02'
+  const findEvent = (row) => row.event?.id === event.id
+  assert.equal((await member.get(range)).items.some(findEvent), false)
+  assert.ok((await member.get(range + '&includeCancelled=true')).items.find(findEvent)?.event.cancelledAt)
+  const alerts = await member.get('/notifications')
+  assert.ok(
+    alerts.items.some((item) => item.targetId === event.id && item.subject === '취소됨 · ' + event.title),
+  )
+  for (const client of [lead, member, other])
+    await client.request('DELETE', '/auth/sessions/current', undefined, 204)
+}
+
 export async function board(browser, origin, keys) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' })
   const page = await context.newPage()
@@ -82,6 +130,18 @@ export async function board(browser, origin, keys) {
       await expect(dialog.locator('select[name=status]')).toHaveValue(status)
       await expect(dialog.locator('select[name=project] option:checked')).toHaveText(project)
       await dialog.getByLabel('업무 제목').fill(title)
+      if (title === a) {
+        const peer = api(origin)
+        await peer.login('min', keys.min, 'sand')
+        const second = await peer.post('/teams/product/projects', { name: project + ' 임시' })
+        const choice = dialog.locator('select[name=project]')
+        await choice.selectOption(second.id)
+        await peer.patch('/projects/' + second.id, { archived: true }, second.etag)
+        await expect(dialog.getByText(/선택한 프로젝트가 보관/)).toBeVisible()
+        await expect(choice).toHaveValue(second.id)
+        await expect(button(dialog, '업무 만들기')).toBeDisabled()
+        await choice.selectOption({ label: project })
+      }
       await button(dialog, '업무 만들기').click()
       await order(status, [title])
     }
@@ -161,6 +221,7 @@ export async function board(browser, origin, keys) {
     await expect(other).toHaveAttribute('aria-pressed', 'true')
     const fill = (el) => getComputedStyle(el).backgroundColor
     assert.notEqual(await today.evaluate(fill), await other.evaluate(fill))
+    await verifyProjectAndEvent(origin, keys, project, id)
   } finally {
     await context.close()
   }

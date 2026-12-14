@@ -25,6 +25,21 @@ function fields(row: Row): Field[] {
           value: row.value.status,
           choices: { active: '활성', suspended: '정지' },
         },
+        ...(row.value.status === 'suspended' && row.value.teamIds.length
+          ? [
+              {
+                key: 'restoration',
+                label: '복직할 소속',
+                type: 'choice' as const,
+                value: '',
+                choices: {
+                  '': '소속을 선택하세요',
+                  ...(row.previousTeams ? { previous: '이전 소속 · ' + row.previousTeams } : {}),
+                  none: '소속 팀 없이 복직',
+                },
+              },
+            ]
+          : []),
         {
           key: 'admin',
           label: '고객사 관리자',
@@ -137,9 +152,11 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
           action.setError('정책 규칙의 JSON 형식을 확인해 주세요.')
           return
         }
+      } else if (field.key === 'restoration' && row.collection === 'members') {
+        changes.teamIds = val === 'previous' ? row.value.teamIds : []
       } else if (field.key === 'admin' && row.collection === 'members') {
         changes.roles = { ...row.value.roles, admin: val === 'true' }
-        changes.teamIds = row.value.teamIds
+        changes.teamIds ??= row.value.status === 'suspended' ? [] : row.value.teamIds
       } else changes[field.key] = field.type === 'date' && !val ? null : val
     }
     if (['records', 'contracts'].includes(collection) || collection.endsWith('Policies'))

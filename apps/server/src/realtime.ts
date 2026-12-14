@@ -121,9 +121,10 @@ export async function persistEvents(db: PoolClient, tenant: string, events: Noti
   )
 }
 
-type Scope = Identity & { digest: string; rooms: string[]; teams: string[] }
+type Scope = Identity & { digest: string; rooms: string[]; teams: string[]; admin: boolean }
 function allowed(who: Scope, event: Notice) {
   const target = event.audience
+  if ('admins' in target) return event.type === 'permissions.changed' && who.admin
   if ('memberId' in target && target.memberId !== who.member) return false
   if (event.type === 'room.changed')
     return (
@@ -149,7 +150,7 @@ async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat:
   if (!events.rowCount && !heartbeat) return false
   const result = await db.query<Scope>(
     `SELECT s.digest,s.tenant_id AS tenant,s.member_id AS member,
-    s.permission_version AS version,s.account_id AS account,
+    s.permission_version AS version,s.account_id AS account, m.roles->>'admin'='true' AS admin,
     ARRAY(SELECT room_id FROM room_members WHERE tenant_id=$1 AND member_id=m.id) AS rooms,
     ARRAY(SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=m.id) AS teams
     FROM sessions s JOIN tenants t ON t.id=s.tenant_id
@@ -170,7 +171,8 @@ async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat:
       who.member !== identity.member ||
       who.version !== identity.version
     ) {
-      socket.close(1008)
+      // A session with a new permission version may reconnect. A revoked one must clear its UI.
+      socket.close(1008, who ? '' : 'session.revoked')
       continue
     }
     for (const event of events.rows) {

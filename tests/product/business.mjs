@@ -167,6 +167,43 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   await post(initial, 'grant', 720)
   const before = await account()
   assert.equal(before.remainingMinutes - initial.remainingMinutes, 720)
+  // Span exactly the last and first working days, even when Jan 1 is a weekend.
+  const next = async () =>
+    (await admin.get(base + '/leave-balances')).items.find(
+      (b) => b.leaveType === 'manual' && b.fromDate === before.untilDate,
+    )
+  const previousDay = new Date(Date.parse(before.untilDate) - 86400000)
+  const nextDay = new Date(before.untilDate)
+  while ([0, 6].includes(previousDay.getUTCDay())) previousDay.setUTCDate(previousDay.getUTCDate() - 1)
+  while ([0, 6].includes(nextDay.getUTCDay())) nextDay.setUTCDate(nextDay.getUTCDate() + 1)
+  const upcoming = await next()
+  await post(upcoming, 'adjustment', 480)
+  const across = await employee.post(
+    '/me/leave-preview',
+    {
+      ...period,
+      startsAt: date(previousDay) + 'T00:00:00+09:00',
+      endsAt: date(new Date(+nextDay + 86400000)) + 'T00:00:00+09:00',
+    },
+    200,
+  )
+  assert.equal(across.workdays, 2)
+  assert.equal(across.scheduledMinutes, 960)
+  assert.deepEqual(across.balances, [
+    {
+      fromDate: before.fromDate,
+      untilDate: before.untilDate,
+      minutesToDebit: 480,
+      remainingAfter: before.remainingMinutes - 480,
+    },
+    {
+      fromDate: upcoming.fromDate,
+      untilDate: upcoming.untilDate,
+      minutesToDebit: 480,
+      remainingAfter: upcoming.remainingMinutes,
+    },
+  ])
+  await post(await next(), 'adjustment', -480)
   const partial = await employee.post(
     '/me/leave-preview',
     { ...period, unit: 'hour', startsAt: `${begin}T11:00:00+09:00`, endsAt: `${begin}T14:00:00+09:00` },
@@ -189,6 +226,8 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   const free = await employee.post('/me/leave-preview', { ...night, leaveType: 'personal' }, 200)
   assert.equal(free.scheduledMinutes, 420)
   assert.equal(free.minutesToDebit, 0)
+  assert.deepEqual(free.balances, [])
+  assert.equal(free.workdays, 1)
   const applied = await employee.post('/me/leaves', {
     period: night,
     workPolicyVersion: overnight.workPolicyVersion,
@@ -197,6 +236,7 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   assert.equal(applied.period.workMode, 'shiftNight')
   const nightDraft = await employee.get(`/approvals/${applied.approvalId}`)
   assert.equal(nightDraft.leave.period.workMode, 'shiftNight')
+  assert.deepEqual(nightDraft.leave.duration, { days: 1, minutes: 420 })
   const nightDoc = await submit(employee, nightDraft, version, [seq(adminId)])
   assert.equal(nightDoc.leave.minutesToDebit, 420)
   await act(employee, nightDoc, 'withdraw')
@@ -260,10 +300,6 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
 
   await post(await account(), 'grant', 480)
   const source = await account()
-  const next = async () =>
-    (await admin.get(`${base}/leave-balances`)).items.find(
-      (b) => b.leaveType === 'manual' && b.fromDate === source.untilDate,
-    )
   const target = await next()
   const carry = {
     kind: 'carry',
@@ -328,6 +364,7 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   assert.equal(schedule.reason, undefined)
   assert.equal(schedule.approvalId, undefined)
   assert.equal(schedule.etag, booked.etag)
+  assert.deepEqual(schedule.duration, { days: 1, minutes: 240 })
   const mine = '/me/leaves/' + booked.id + '/cancel'
   const managed = scheduledPath + '/' + booked.id + '/cancel'
   await peer.post(mine, cancelBody, 404, match(booked))
@@ -380,6 +417,8 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
     startsAt: '2024-04-01T09:00:00+09:00',
     endsAt: '2024-04-01T14:00:00+09:00',
   })
+  assert.deepEqual(old.duration, { days: 1, minutes: 240 })
+  assert.equal(old.minutesToDebit, 0)
   await employee.post('/me/leaves/' + old.id + '/cancel', cancelBody, 409, match(old))
 }
 

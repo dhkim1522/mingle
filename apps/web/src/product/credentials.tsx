@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import type { Schema } from '@mingle/contracts'
 import { Button, Input, Notice } from '@mingle/ui'
 import { ArrowLeft, Eye, EyeOff, ShieldCheck } from 'lucide-react'
-import type { Schema } from '@mingle/contracts'
+import { useEffect, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { Gate, alertFor, read, submitted, useAction } from './controls'
+import { alertFor, Gate, read, submitted, useAction } from './controls'
 
 type CredentialsProps = {
   client: Client
@@ -14,6 +14,15 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
   const [temporary, setTemporary] = useState<Pick<Schema['Credentials'], 'email' | 'password'>>()
   const [visible, show] = useState(false)
   const { busy, error, setError, run } = useAction()
+  const [waiting, setWaiting] = useState(false)
+  useEffect(() => {
+    if (!busy) {
+      setWaiting(false)
+      return
+    }
+    const timer = window.setTimeout(() => setWaiting(true), 1400)
+    return () => window.clearTimeout(timer)
+  }, [busy])
   const change = !!temporary
   const title = change ? '새 비밀번호 설정' : '밍글 로그인'
   const submit = submitted(
@@ -132,7 +141,11 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
       </form>
       {!change ? (
         <>
-          <p className="mx-auth-copy">아이디와 비밀번호는 회사 관리자에게 문의하세요.</p>
+          <p className="mx-auth-copy" role="status">
+            {busy && waiting
+              ? '로그인 요청을 처리하고 있어요. 잠시만 기다려 주세요.'
+              : '아이디와 비밀번호는 회사 관리자에게 문의하세요.'}
+          </p>
           <a className="mx-account-path" href="/">
             밍글 소개
           </a>

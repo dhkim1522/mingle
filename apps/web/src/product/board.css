@@ -67,6 +67,12 @@
   color: var(--accent-ink);
   background: var(--accent-soft);
 }
+.msw-lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 var(--edge) 12px;
+}
 .msw-board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

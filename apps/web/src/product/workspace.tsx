@@ -13,29 +13,29 @@ import {
   Tabs,
 } from '@mingle/ui'
 import { type OrgNode, OrgTree } from '@mingle/ui/patterns/people'
-import { Approvals } from './business'
-import { Attendance, HR } from './staff'
-import { Inbox } from './inbox'
 import {
-  Ellipsis,
-  LockKeyhole,
-  Search,
   Bell,
+  BookUser,
+  Building2,
   ClipboardCheck,
   Clock3,
   Columns3,
-  UsersRound,
+  Ellipsis,
+  ExternalLink,
+  LockKeyhole,
   LogOut,
   MessagesSquare,
+  Search,
   Settings,
-  Building2,
-  BookUser,
-  ExternalLink,
   UserRound,
+  UsersRound,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Client, live } from './api'
+import { Approvals } from './business'
 import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
+import { Inbox } from './inbox'
+import { Attendance, HR } from './staff'
 import { Chat, useOutbox } from './workspace-chat'
 import {
   avatarTone,
@@ -77,10 +77,20 @@ const views = [
   { id: 'attendance', text: '근태·휴가', icon: Clock3 },
 ] as const
 
+type Area = (typeof views)[number]['id'] | 'inbox' | 'hr'
+
+// History stores only the top-level menu and a per-mount nonce. A previous
+// login, company or permission version cannot restore a stale destination.
 function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: WorkspaceProps) {
   const { openPreferences } = usePreferences()
   const active = views.filter((view) => session.menus.includes(view.id))
-  const [area, setArea] = useState<(typeof views)[number]['id'] | 'inbox' | 'hr'>(active[0]?.id)
+  const [area, displayArea] = useState<Area>(active[0]?.id)
+  const [visit] = useState(() => crypto.randomUUID())
+  const step = useRef(0)
+  function setArea(next: Area) {
+    if (next !== area) history.pushState({ visit, area: next, step: ++step.current }, '', '/app')
+    displayArea(next)
+  }
   const [more, showMore] = useState(false)
   const afterMore = useRef<(() => void) | undefined>(undefined)
   function openFromMenu(next: () => void) {
@@ -112,9 +122,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
       notices: v.notices + 1,
       directory: v.directory + Number(all),
       chat: v.chat + Number(all || type === 'room.changed'),
-      work:
-        v.work +
-        Number(all || ['room.changed', 'task.changed', 'calendar.changed', 'leave.changed'].includes(type)),
+      work: v.work + Number(all || ['task.changed', 'calendar.changed', 'leave.changed'].includes(type)),
     }))
   }, [])
   useEffect(() => live(client, refresh), [client, refresh])
@@ -122,6 +130,39 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
   const [correction, setCorrection] = useState<string>()
   const canReview = session.menus.includes('hr')
   const canManage = session.menus.includes('admin')
+  useLayoutEffect(() => {
+    const initial = active[0]?.id
+    const allowed = new Set<Area>([...active.map((v) => v.id), 'inbox'])
+    if (canReview) allowed.add('hr')
+    history.replaceState({ visit, area: initial, step: 0 }, '', '/app')
+    const restore = ({ state }: PopStateEvent) => {
+      const known = state?.visit === visit && allowed.has(state.area) && Number.isInteger(state.step)
+      if (known && state.step === step.current) return
+      const dialog = Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).at(-1)
+      if (known && dialog) {
+        // Preserve the current editor, including its own unsaved-changes confirmation.
+        history.go(step.current - state.step)
+        dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        return
+      }
+      const next = known ? state.area : initial
+      step.current = known ? state.step : 0
+      history.replaceState({ visit, area: next, step: step.current }, '', '/app')
+      setWork(undefined)
+      setApproval(undefined)
+      setCorrection(undefined)
+      setTarget(undefined)
+      setCreated(undefined)
+      setRoomDialog(undefined)
+      setConvert(undefined)
+      afterMore.current = undefined
+      showMore(false)
+      displayArea(next)
+    }
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [visit])
+
   function openHR(id?: string) {
     if (!canReview) return
     setCorrection(id)
@@ -161,6 +202,21 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
         }
       : undefined
   const unread = rooms.rows?.reduce((n, room) => n + room.unreadCount, 0)
+  // Point to new incoming messages, not to the whole unread inbox. Reuse
+  // the authorized room summaries instead of polling for all notifications.
+  const previousRooms = useRef<Room[] | undefined>(undefined)
+  const [newNotices, markNotices] = useState(false)
+  useEffect(() => {
+    const previous = previousRooms.current
+    if (area === 'inbox') markNotices(false)
+    else if (previous && rooms.rows) {
+      const seen = new Map(previous.map((room) => [room.id, room.lastSeq]))
+      if (rooms.rows.some((room) => room.unreadCount > 0 && room.lastSeq > (seen.get(room.id) ?? 0)))
+        markNotices(true)
+    }
+    if (rooms.rows) previousRooms.current = rooms.rows
+  }, [area, rooms.rows])
+  const indicator = newNotices ? <span className="msw-dot" aria-hidden="true" /> : null
   function showWork(next: WorkDestination) {
     setTeam(next.teamId)
     setWork(next)
@@ -201,10 +257,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
           className="msw-more"
           aria-haspopup="dialog"
           aria-current={area === 'inbox' || area === 'hr' ? 'page' : undefined}
+          aria-description={newNotices ? '새 메시지 알림' : undefined}
           onClick={() => showMore(true)}
         >
           <Ellipsis size={22} />
-          더보기
+          더보기{indicator}
         </button>
         {canReview && (
           <button
@@ -230,12 +287,13 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
         )}
         <button
           className="msw-account msw-bell"
+          aria-description={newNotices ? '새 메시지 알림' : undefined}
           type="button"
           aria-current={area === 'inbox' ? 'page' : undefined}
           onClick={() => setArea('inbox')}
         >
           <Bell size={22} />
-          알림
+          알림{indicator}
         </button>
         <button type="button" className="msw-account" aria-haspopup="dialog" onClick={openPreferences}>
           <Settings size={22} />
@@ -281,6 +339,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
             >
               <Bell size={18} />
               알림
+              {newNotices && (
+                <span aria-hidden="true">
+                  <Badge>새 메시지</Badge>
+                </span>
+              )}
             </Button>
             {canReview && (
               <Button variant="secondary" onClick={() => openFromMenu(() => openHR())}>
@@ -381,6 +444,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
               memory={workViews}
               directory={directory}
               revision={version.work}
+              sourceRevision={version.chat}
               refresh={refresh}
               openSource={enter}
               initial={work}
@@ -413,6 +477,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
             <TaskEditor
               directory={directory}
               revision={version.work}
+              sourceRevision={version.chat}
               initialTeam={directory.myTeams[0]?.id ?? ''}
               task={convert ? undefined : created}
               sourceId={convert || undefined}

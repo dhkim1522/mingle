@@ -75,8 +75,10 @@ function MemberEditor({
   const domain = activeDomain(overview)
   const initial = member && !restoring ? member.roles : undefined
   const [teamIds, setTeams] = useState(
-    member?.teamIds ?? (edit.kind === 'issue' && edit.teamId ? [edit.teamId] : []),
+    restoring ? [] : (member?.teamIds ?? (edit.kind === 'issue' && edit.teamId ? [edit.teamId] : [])),
   )
+  const [noTeam, confirmNoTeam] = useState(false)
+  const unassigned = restoring && teams.length > 0 && !teamIds.length && !noTeam
   const [leadTeamIds, setLeads] = useState(initial?.leadTeamIds ?? [])
   const [hrTeamIds, setHr] = useState(initial?.hrTeamIds ?? [])
   const [hrAll, setAll] = useState(initial?.hrAll ?? false)
@@ -201,7 +203,7 @@ function MemberEditor({
     <form
       className="mx-form"
       onSubmit={submitted(() => {
-        if (!duplicate && !incomplete) confirm(true)
+        if (!duplicate && !incomplete && !unassigned) confirm(true)
       })}
     >
       <label htmlFor="mx-name">
@@ -248,7 +250,13 @@ function MemberEditor({
           ))}
         </fieldset>
       </details>
-      {restoring && <Notice>관리자·인사 권한은 다시 선택해야 부여돼요.</Notice>}
+      {restoring && (
+        <Notice>
+          이전 소속 · {names(member.teamIds)}
+          <br />
+          복직할 팀과 권한을 다시 선택하세요.
+        </Notice>
+      )}
       {teams.length ? (
         <>
           <fieldset className="mx-options" disabled={selfRestricted}>
@@ -259,11 +267,23 @@ function MemberEditor({
                 label={t.name}
                 checked={teamIds.includes(t.id)}
                 onChange={() => {
+                  confirmNoTeam(false)
                   setTeams(toggle(teamIds, t.id))
                   setLeads(leadTeamIds.filter((id) => id !== t.id))
                 }}
               />
             ))}
+            {restoring && (
+              <Checkbox
+                label="소속 팀 없이 복직"
+                checked={noTeam}
+                onChange={() => {
+                  confirmNoTeam(!noTeam)
+                  setTeams([])
+                  setLeads([])
+                }}
+              />
+            )}
           </fieldset>
           {!!teamIds.length && (
             <fieldset className="mx-options" disabled={selfRestricted}>
@@ -327,7 +347,7 @@ function MemberEditor({
       {incomplete && <Notice tone="warning">담당 기능을 한 가지 이상 선택하세요.</Notice>}
       {selfRestricted && <p className="mx-muted">본인의 팀과 권한은 직접 변경할 수 없어요.</p>}
       {self && owner && <p className="mx-muted">소속이나 담당 권한을 바꾸면 다시 로그인해야 해요.</p>}
-      <Button type="submit" disabled={duplicate || incomplete}>
+      <Button type="submit" disabled={duplicate || incomplete || unassigned}>
         {member ? '변경 내용 확인' : '발급 내용 확인'}
       </Button>
     </form>

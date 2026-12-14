@@ -1,7 +1,8 @@
 import type { Schema } from '@mingle/contracts'
-import { useEffect, useState } from 'react'
 import { Download, Paperclip, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { Client } from './api'
+import { errorMessage } from './controls'
 import './file.css'
 
 type Parent =
@@ -35,26 +36,78 @@ function fileSize(bytes: number) {
       ? Math.ceil(bytes / 1024) + ' KB'
       : (bytes / 1048576).toFixed(1) + ' MB'
 }
+function Attachment({
+  client,
+  id,
+  index,
+  onRemove,
+}: {
+  client: Client
+  id: string
+  index: number
+  onRemove?: Props['onRemove']
+}) {
+  const [row, setRow] = useState<FileItem>()
+  const [error, report] = useState('')
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    report('')
+    void client
+      .request<FileItem>('/attachments/' + id, { signal })
+      .then((item) => {
+        if (!signal.aborted) setRow(item)
+      })
+      .catch(() => {
+        if (!signal.aborted) report(`첨부파일 ${index + 1}을 불러오지 못했어요.`)
+      })
+    return () => controller.abort()
+  }, [client, id, index, attempt])
+  useEffect(() => {
+    if (!error) return
+    const reload = () => retry((n) => n + 1)
+    window.addEventListener('online', reload)
+    return () => window.removeEventListener('online', reload)
+  }, [error])
+  return (
+    <span>
+      {row && (
+        <button
+          type="button"
+          title={row.name}
+          disabled={row.state !== 'clean'}
+          onClick={() => {
+            report('')
+            void downloadFile(client, row).catch((e) => report(errorMessage(e)))
+          }}
+        >
+          <Download size={16} />
+          <b>{row.name}</b>
+          <small>{fileSize(row.sizeBytes)}</small>
+        </button>
+      )}
+      {error && <small role="alert">{error}</small>}
+      {error && !row && (
+        <button type="button" onClick={() => retry((n) => n + 1)}>
+          다시 불러오기
+        </button>
+      )}
+      {onRemove && (
+        <button
+          type="button"
+          aria-label={(row?.name ?? `첨부파일 ${index + 1}`) + ' 제거'}
+          onClick={() => onRemove(id)}
+        >
+          <X size={16} />
+        </button>
+      )}
+    </span>
+  )
+}
 export function Files({ client, ids, upload, onUploaded, onRemove, onBusy }: Props) {
-  const [rows, setRows] = useState<FileItem[]>([])
   const [active, setActive] = useState(false)
   const [error, report] = useState('')
-  const key = ids.join(',')
-  useEffect(() => {
-    const abort = new AbortController()
-    const signal = abort.signal
-    setRows([])
-    void Promise.all(
-      (key ? key.split(',') : []).map((id) => client.request<FileItem>('/attachments/' + id, { signal })),
-    )
-      .then((values) => {
-        if (!signal.aborted) setRows(values)
-      })
-      .catch((e) => {
-        if (!signal.aborted) report(e.message)
-      })
-    return () => abort.abort()
-  }, [client, key])
   async function send(file: File) {
     if (!upload || active) return
     if (file.size > 5242880 || file.size === 0) {
@@ -77,33 +130,17 @@ export function Files({ client, ids, upload, onUploaded, onRemove, onBusy }: Pro
         )
       else onUploaded?.(item)
     } catch (e) {
-      report((e as Error).message)
+      report(errorMessage(e))
     } finally {
       setActive(false)
       onBusy?.(false)
     }
   }
-  if (!upload && !key) return null
+  if (!upload && !ids.length) return null
   return (
     <div className="mf-files">
-      {rows.map((row) => (
-        <span key={row.id}>
-          <button
-            type="button"
-            title={row.name}
-            disabled={row.state !== 'clean'}
-            onClick={() => downloadFile(client, row).catch((e) => report(e.message))}
-          >
-            <Download size={16} />
-            <b>{row.name}</b>
-            <small>{fileSize(row.sizeBytes)}</small>
-          </button>
-          {onRemove && (
-            <button type="button" aria-label={row.name + ' 제거'} onClick={() => onRemove(row.id)}>
-              <X size={16} />
-            </button>
-          )}
-        </span>
+      {ids.map((id, index) => (
+        <Attachment key={id} id={id} index={index} client={client} onRemove={onRemove} />
       ))}
       {upload && (
         <label className="mf-pick">

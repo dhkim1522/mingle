@@ -15,6 +15,7 @@ import {
   bind,
   check,
   clean,
+  emit,
   empty,
   fail,
   ok,
@@ -63,7 +64,8 @@ async function activity(ctx: Access) {
   await bind(ctx, last_tenant, false)
   const { rows } = await ctx.db.query(
     `SELECT id,at,actor_id AS "ownerId",scope_id AS "scopeId",tenant_id AS "tenantId",result,
-   CASE WHEN action IN ('accessStarted','accessEnded','listed','viewed','downloaded') THEN action ELSE 'modified' END AS action,
+   CASE WHEN action IN ('accessStarted','accessEnded','listed','viewed','downloaded','tenantSuspended','tenantResumed')
+        THEN action ELSE 'modified' END AS action,
    CASE WHEN action IN ('listed','viewed') THEN target_type END AS collection
    FROM audit WHERE tenant_id=$1 AND actor_type='owner' AND actor_id=$2 AND scope_id=$3 AND at>=$4::date AND at<$5::date
    ORDER BY at DESC,id`,
@@ -128,6 +130,49 @@ async function records(ctx: Access): Promise<Array<{ id: string; etag: string; v
     }
     default:
       return ownerRows(ctx, collection, id)
+  }
+}
+
+// Resolve only identifiers already visible on this page, in the selected
+// company. Do not fetch other personnel fields or attach authors to tombstones.
+async function labelRecords(ctx: Access, rows: Schema['OwnerRecord'][]) {
+  const people = new Set<string>()
+  const teamIds = new Set<string>()
+  for (const row of rows) {
+    if (row.collection === 'messages' && !row.value.deleted) people.add(row.value.senderId)
+    if (row.collection === 'shifts') people.add(row.value.memberId)
+    if (row.collection === 'teams' && row.value.parentId) teamIds.add(row.value.parentId)
+    if (row.collection === 'projects') teamIds.add(row.value.teamId)
+    if (row.collection === 'members' && row.value.status === 'suspended')
+      for (const id of row.value.teamIds) teamIds.add(id)
+  }
+  if (people.size) {
+    const result = await ctx.db.query<{ id: string; name: string }>(
+      'SELECT id,display_name AS name FROM members WHERE tenant_id=$1 AND id=ANY($2::text[])',
+      [ctx.tenant, [...people]],
+    )
+    const names = new Map(result.rows.map((item) => [item.id, item.name]))
+    for (const row of rows) {
+      if (row.collection === 'messages' && !row.value.deleted) row.senderName = names.get(row.value.senderId)
+      if (row.collection === 'shifts') row.memberName = names.get(row.value.memberId)
+    }
+  }
+  if (teamIds.size) {
+    const result = await ctx.db.query<{ id: string; name: string }>(
+      'SELECT id,name FROM teams WHERE tenant_id=$1 AND id=ANY($2::text[])',
+      [ctx.tenant, [...teamIds]],
+    )
+    const names = new Map(result.rows.map((item) => [item.id, item.name]))
+    for (const row of rows) {
+      if (row.collection === 'teams' && row.value.parentId) row.parentName = names.get(row.value.parentId)
+      if (row.collection === 'projects') row.teamName = names.get(row.value.teamId)
+      if (row.collection === 'members' && row.value.status === 'suspended')
+        row.previousTeams =
+          row.value.teamIds
+            .map((id) => names.get(id))
+            .filter(Boolean)
+            .join(' · ') || undefined
+    }
   }
 }
 
@@ -211,7 +256,18 @@ export async function platform(ctx: Access) {
       if (old.state === 'provisioning' || state === old.state) fail(409, 'CONFLICT')
       await db.query('UPDATE tenants SET state=$1,version=version+1 WHERE id=$2', [state, ctx.tenant])
       await db.query("DELETE FROM sessions WHERE tenant_id=$1 AND surface='app'", [ctx.tenant])
-      await audit(ctx, 'modified', 'tenant', ctx.tenant, 'allowed', clean(reason, 500))
+      // Persist a wake-up in the same transaction as revocation. The socket layer
+      // checks all sessions before sending anything, including on other workers.
+      if (state === 'suspended')
+        await emit(ctx, 'session.revoked', ctx.tenant, old.version + 1, { admins: true })
+      await audit(
+        ctx,
+        state === 'suspended' ? 'tenantSuspended' : 'tenantResumed',
+        'tenant',
+        ctx.tenant,
+        'allowed',
+        clean(reason, 500),
+      )
       return ok(await tenant(ctx))
     }
     case 'recoverTenant': {
@@ -272,8 +328,9 @@ export async function platform(ctx: Access) {
     case 'getTenantData':
     case 'listTenantData': {
       const { id, collection } = params
-      const rows = (await records(ctx)).map((r) => ({ ...r, collection }))
+      const rows = (await records(ctx)).map((r) => ({ ...r, collection }) as Schema['OwnerRecord'])
       const data = id ? (rows.find((r) => r.id === id) ?? fail(404, 'NOT_FOUND')) : page(ctx, rows)
+      await labelRecords(ctx, 'items' in data ? data.items : [data])
       await audit(ctx, id ? 'viewed' : 'listed', collection, id)
       return ok(data)
     }

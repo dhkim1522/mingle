@@ -1,4 +1,5 @@
 import type { Schema } from '@mingle/contracts'
+import { leaveDurationSql } from './business-leave'
 import { activeMembers, approvalRules, canSeePolicy } from './business-policy'
 import { type Access, audit, check, emit, fail, notify, ok, one, page, tag } from './core'
 
@@ -49,7 +50,7 @@ async function documentRows(ctx: Access, id?: string, internal = false, memberId
              'state',s.state,'reason',s.reason,'decidedAt',s.decided_at) ORDER BY s.position,s.id)
            FROM approval_steps s WHERE s.tenant_id=a.tenant_id AND s.approval_id=a.id),'[]'::jsonb),
        'leave',(SELECT jsonb_build_object('id',l.id,'approvalId',l.approval_id,'memberId',l.member_id,
-          'minutesToDebit',l.minutes,'state',a.state,'reason',l.reason,'cancelledAt',l.cancelled_at,
+          'duration',${leaveDurationSql},'minutesToDebit',l.minutes,'state',a.state,'reason',l.reason,'cancelledAt',l.cancelled_at,
           'leaveTypeName',regexp_replace(a.title,' 신청$',''),
           'period',jsonb_build_object('leaveType',l.leave_type,'unit',l.unit,'workMode',l.work_mode,'startsAt',l.starts_at,'endsAt',l.ends_at))
           FROM leave_requests l WHERE l.tenant_id=a.tenant_id AND l.approval_id=a.id))) AS document

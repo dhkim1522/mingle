@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Drawer, Input, Notice, Select, Textarea } from '@mingle/ui'
+import { Badge, Button, Drawer, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
 import { type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { MessageSquareText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -21,6 +21,7 @@ import {
 type EditorProps = { directory: Directory; close: () => void }
 type TaskProps = EditorProps & {
   revision: number
+  sourceRevision: number
   initialTeam: string
   dueOn?: string
   projectId?: string
@@ -56,6 +57,7 @@ function changed(input: Record<string, unknown>, original: Record<string, unknow
 export function TaskEditor({
   directory,
   revision,
+  sourceRevision,
   initialTeam,
   dueOn,
   projectId,
@@ -72,6 +74,12 @@ export function TaskEditor({
   const destination = myTeams.find((team) => team.id === teamId)
   const people = directory.members.filter((person) => person.teamIds.includes(teamId))
   const projects = useRows<Project>(client, destination ? `/teams/${teamId}/projects` : '', revision)
+  const [project, selectProject] = useState(task?.projectId ?? projectId ?? '')
+  const reassignmentBlocked =
+    !!project &&
+    project !== task?.projectId &&
+    !!projects.rows &&
+    !projects.rows.some((p) => p.id === project && !p.archived)
   const [latest, setLatest] = useState<Task>()
   const editable = !!destination && (!task || canEdit(directory, latest ?? task))
   const command = useCommand()
@@ -94,14 +102,14 @@ export function TaskEditor({
         if (!signal.aborted) hide(true)
       })
     return () => controller.abort()
-  }, [client, task?.sourceMessageId, task?.id, session.menus, revision])
+  }, [client, task?.sourceMessageId, task?.id, session.menus, revision, sourceRevision])
   function submit(form: FormData) {
     void action.run(async () => {
-      if (!editable) return
+      if (!editable || !projects.rows || reassignmentBlocked) return
       const attributes: Schema['TaskCreate'] = {
         title: read(form, 'title'),
         description: read(form, 'description'),
-        projectId: read(form, 'project') || null,
+        projectId: project || null,
         assigneeId: read(form, 'assignee') || null,
         startOn: start || null,
         dueOn: read(form, 'due') || null,
@@ -203,7 +211,15 @@ export function TaskEditor({
           {sourceId && (
             <label htmlFor="msw-target">
               공개할 팀
-              <Select id="msw-target" required value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+              <Select
+                id="msw-target"
+                required
+                value={teamId}
+                onChange={(e) => {
+                  selectProject('')
+                  setTeamId(e.target.value)
+                }}
+              >
                 {myTeams.map((team) => (
                   <option key={team.id} value={team.id}>
                     {team.name}
@@ -232,17 +248,28 @@ export function TaskEditor({
             ) : (
               <label htmlFor="msw-project">
                 프로젝트
-                <Select id="msw-project" name="project" defaultValue={task?.projectId ?? projectId ?? ''}>
+                <Select
+                  id="msw-project"
+                  name="project"
+                  value={project}
+                  onChange={(e) => selectProject(e.target.value)}
+                  aria-invalid={reassignmentBlocked || undefined}
+                >
                   <option value="">미지정</option>
-                  {projects.rows.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
+                  {projects.rows
+                    .filter((p) => !p.archived || p.id === task?.projectId || p.id === project)
+                    .map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.archived ? `보관 · ${project.name}` : project.name}
+                      </option>
+                    ))}
                 </Select>
               </label>
             )}
           </div>
+          {reassignmentBlocked && (
+            <Notice tone="warning">선택한 프로젝트가 보관됐어요. 프로젝트를 다시 선택해 주세요.</Notice>
+          )}
           <div className="msw-pair">
             <label htmlFor="msw-start">
               시작일
@@ -286,7 +313,7 @@ export function TaskEditor({
         )}
         {alertFor(action.error)}
         {editable && (
-          <Button type="submit" loading={action.busy} disabled={!projects.rows}>
+          <Button type="submit" loading={action.busy} disabled={!projects.rows || reassignmentBlocked}>
             {latest
               ? '확인 후 다시 저장'
               : task
@@ -316,10 +343,33 @@ export function EventEditor({
 }) {
   const zone = event?.timeZone ?? directory.session.timeZone
   const [latest, setLatest] = useState<Schedule>()
-  const editable = !event || canEdit(directory, latest ?? event)
+  const [confirming, confirmCancel] = useState(false)
+  const current = latest ?? event
+  const editable = !current || (!current.cancelledAt && canEdit(directory, current))
   const command = useCommand()
   const guard = useDiscardGuard()
   const action = useAction()
+  function cancel() {
+    if (!event || !editable) return
+    void action.run(async () => {
+      const path = `/events/${event.id}/cancel`
+      try {
+        saved(
+          await directory.client.request<Schedule>(path, {
+            method: 'POST',
+            etag: event.etag,
+            key: command(path, null, event.etag),
+          }),
+        )
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 412) {
+          setLatest(await directory.client.request<Schedule>(`/events/${event.id}`))
+        } else throw error
+      } finally {
+        confirmCancel(false)
+      }
+    })
+  }
   const start = event ? wallClock(event.startsAt, zone) : `${day}T09:00`
   const end = event ? wallClock(event.endsAt, zone) : `${day}T10:00`
   function submit(form: FormData) {
@@ -370,11 +420,42 @@ export function EventEditor({
       }}
     >
       {guard.dialog}
+      {confirming && event && (
+        <Modal
+          open
+          title="일정을 취소할까요?"
+          description="저장하지 않은 수정 내용은 사라지고 팀원에게 취소 알림을 보냅니다. 취소 이력은 캘린더에서 볼 수 있어요."
+          onOpenChange={() => {
+            if (!action.busy) confirmCancel(false)
+          }}
+        >
+          <div className="msw-form">
+            <strong>{event.title}</strong>
+            <p>
+              {stamp(event.startsAt, zone)} ~ {stamp(event.endsAt, zone)}
+            </p>
+            <div className="mx-row">
+              <Button variant="secondary" disabled={action.busy} onClick={() => confirmCancel(false)}>
+                돌아가기
+              </Button>
+              <Button variant="danger" loading={action.busy} onClick={cancel}>
+                취소 확정
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
       <form className="msw-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
         <p>
           {directory.teams.find((team) => team.id === teamId)?.name} · {zone}
         </p>
-        {!editable && <Badge tone="neutral">읽기 전용</Badge>}
+        {current?.cancelledAt && current.cancelledBy ? (
+          <Notice tone="warning">
+            취소된 일정 · {memberLabel(directory, current.cancelledBy)} · {stamp(current.cancelledAt, zone)}
+          </Notice>
+        ) : (
+          !editable && <Badge tone="neutral">읽기 전용</Badge>
+        )}
         <fieldset className="msw-fields" disabled={!editable || action.busy}>
           <label htmlFor="msw-event-title">
             일정 제목
@@ -397,15 +478,27 @@ export function EventEditor({
               <p>
                 {stamp(latest.startsAt, zone)} ~ {stamp(latest.endsAt, zone)}
               </p>
-              <p>다시 저장하면 내가 수정한 항목만 바뀝니다.</p>
+              {editable && <p>다시 저장하면 내가 수정한 항목만 바뀝니다.</p>}
             </div>
           </Notice>
         )}
         {alertFor(action.error)}
         {editable && (
-          <Button type="submit" loading={action.busy}>
-            {latest ? '확인 후 다시 저장' : event ? '변경 저장' : '일정 등록'}
-          </Button>
+          <>
+            <Button type="submit" loading={action.busy}>
+              {latest ? '확인 후 다시 저장' : event ? '변경 저장' : '일정 등록'}
+            </Button>
+            {event && !latest && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={action.busy}
+                onClick={() => confirmCancel(true)}
+              >
+                일정 취소
+              </Button>
+            )}
+          </>
         )}
       </form>
     </Drawer>

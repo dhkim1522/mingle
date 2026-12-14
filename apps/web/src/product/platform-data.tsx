@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
 import { Badge, Button, Select } from '@mingle/ui'
@@ -50,6 +50,8 @@ const activityLabels = {
   viewed: '열람',
   downloaded: '다운로드',
   modified: '변경',
+  tenantSuspended: '회사 정지',
+  tenantResumed: '회사 재개',
   accessEnded: '접근 종료',
 }
 const results = { allowed: '성공', denied: '거부', failed: '실패' }
@@ -150,7 +152,10 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
     case 'profiles':
       return [row.value.displayName, row.value.title, row.value.workEmail]
     case 'teams':
-      return [row.value.name, row.value.parentId ? '상위 팀 ' + row.value.parentId : '회사 직속']
+      return [
+        row.value.name,
+        row.value.parentId ? '상위 팀 · ' + (row.parentName ?? '확인 불가') : '회사 직속',
+      ]
     case 'invitations':
       return [
         row.value.email,
@@ -169,9 +174,9 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
     case 'messages':
       return row.value.deleted
         ? ['삭제된 메시지']
-        : [row.value.body, when(row.value.createdAt) + ' · 작성자 ' + row.value.senderId]
+        : [row.value.body, when(row.value.createdAt) + ' · 작성자 ' + (row.senderName ?? '확인 불가')]
     case 'projects':
-      return [row.value.name, '팀 ' + row.value.teamId]
+      return [row.value.name, row.teamName ?? '팀 확인 불가', row.value.archived ? '보관됨' : undefined]
     case 'tasks':
       return [
         row.value.title,
@@ -180,7 +185,11 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
         row.value.description,
       ]
     case 'events':
-      return [row.value.title, when(row.value.startsAt) + ' – ' + when(row.value.endsAt)]
+      return [
+        row.value.title,
+        when(row.value.startsAt) + ' – ' + when(row.value.endsAt),
+        row.value.cancelledAt ? '일정 취소 · ' + when(row.value.cancelledAt) : undefined,
+      ]
     case 'approvals':
       return [
         row.value.title,
@@ -196,7 +205,7 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
       return [
         '출근 ' + when(row.value.effectiveStartedAt ?? row.value.startedAt),
         row.value.endedAt ? '퇴근 ' + when(row.value.effectiveEndedAt ?? row.value.endedAt) : '근무 중',
-        row.value.memberId,
+        row.memberName ?? '구성원 확인 불가',
       ]
     case 'corrections':
       return ['근태 정정 · ' + when(row.value.decidedAt), row.value.reason]
@@ -262,7 +271,11 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
       ]
     case 'audit':
       return [
-        row.value.action + ' · ' + results[row.value.result],
+        (row.value.action === 'tenantSuspended' || row.value.action === 'tenantResumed'
+          ? activityLabels[row.value.action]
+          : row.value.action) +
+          ' · ' +
+          results[row.value.result],
         when(row.value.at) +
           ' · ' +
           { member: '구성원', owner: '운영자', system: '시스템' }[row.value.actorType],
@@ -303,6 +316,14 @@ function Records({
   const [edit, selectEdit] = useState<Schema['OwnerRecord']>()
   const [issue, report] = useState('')
   const [feedback, tell] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focused = useRef(false)
+  useLayoutEffect(() => {
+    if (!heading.current || focused.current || !window.matchMedia('(max-width: 760px)').matches) return
+    focused.current = true
+    heading.current.focus({ preventScroll: true })
+    heading.current.scrollIntoView({ block: 'center' })
+  }, [data])
   if (!data) return <Loading error={error} reload={reload} />
   return (
     <>
@@ -329,7 +350,7 @@ function Records({
       {issue && <p role="alert">{issue}</p>}
       {feedback && <p role="status">{feedback}</p>}
       <div className="mx-row">
-        <h3>
+        <h3 ref={heading} tabIndex={-1}>
           {roomId ? '선택한 대화방 메시지' : collections[collection]} · {data.length}건
         </h3>
         <Button size="sm" variant="secondary" onClick={reload}>
@@ -383,6 +404,7 @@ function Records({
                     size="sm"
                     disabled={
                       (collection.endsWith('Policies') && item.id !== data[0]?.id) ||
+                      (item.collection === 'events' && Boolean(item.value.cancelledAt)) ||
                       (item.collection === 'members' &&
                         (item.value.owner || item.value.status === 'departed'))
                     }
@@ -412,18 +434,41 @@ function Records({
 export function ScopedData(props: RecordsProps) {
   const [collection, choose] = useState<Collection>()
   const [roomId, select] = useState<string>()
+  function show(key: Collection) {
+    choose(key)
+    select(undefined)
+  }
+  const choices = Object.keys(collections) as Collection[]
   return (
     <>
-      <div className="mx-inline">
-        {(Object.keys(collections) as Collection[]).map((key) => (
+      <div className="mx-scope-switch">
+        <Select
+          aria-label="자료 종류"
+          value={roomId ? 'selectedRoom' : (collection ?? '')}
+          onChange={(e) => show(e.target.value as Collection)}
+        >
+          <option value="" disabled>
+            자료 종류 선택
+          </option>
+          {roomId && (
+            <option value="selectedRoom" disabled>
+              선택한 대화방 메시지
+            </option>
+          )}
+          {choices.map((key) => (
+            <option key={key} value={key}>
+              {collections[key]}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="mx-inline mx-scope-choices">
+        {choices.map((key) => (
           <Button
             key={key}
             variant={key === collection ? 'primary' : 'secondary'}
             aria-pressed={key === collection}
-            onClick={() => {
-              choose(key)
-              select(undefined)
-            }}
+            onClick={() => show(key)}
           >
             {collections[key]}
           </Button>

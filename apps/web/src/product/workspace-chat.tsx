@@ -1,25 +1,26 @@
 import { Avatar, Badge, Button, EmptyState, IconButton, Modal, Notice, SearchField, Tabs } from '@mingle/ui'
-import { usePreferences } from './preferences'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
   ArrowDown,
   ArrowLeft,
-  Hash,
   Ellipsis,
+  Hash,
   ListPlus,
   MessageSquarePlus,
   MessagesSquare,
   Paperclip,
   Plus,
   Reply,
-  X,
   Trash2,
   UsersRound,
+  X,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
+import { Files } from './files'
+import { usePreferences } from './preferences'
 import {
   avatarTone,
   type Directory,
@@ -32,10 +33,9 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
-
-import { Files } from './files'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
+
 type Draft = { id: string; body: string; ids: string[]; scanning?: boolean; replyToSeq?: number }
 type Pending = {
   roomId: string
@@ -45,6 +45,7 @@ type Pending = {
   body: string
   error?: string
   retryable?: boolean
+  checking?: boolean
 }
 
 export function useOutbox(client: Client, refresh: (type: string) => void, connection: number) {
@@ -60,41 +61,100 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
       return next
     })
   }
+  const running = useRef(new Set<string>())
+  const resumed = useRef(0)
   const discard = (id: string) => update((queue) => queue.filter((m) => m.clientMessageId !== id))
-  async function send({ roomId, clientMessageId, body, attachmentIds, replyToSeq }: Pending) {
-    update((queue) => [
-      ...queue.filter((m) => m.clientMessageId !== clientMessageId),
-      { roomId, clientMessageId, body, attachmentIds, replyToSeq },
-    ])
-    try {
-      await client.request<Message>(`/rooms/${roomId}/messages`, {
-        method: 'POST',
-        key: clientMessageId,
-        body: { body, clientMessageId, attachmentIds, replyToSeq },
-      })
-      discard(clientMessageId)
-      refresh('room.changed')
-    } catch (e) {
-      update((queue) =>
-        queue.map((m) =>
-          m.clientMessageId === clientMessageId
-            ? {
-                ...m,
-                error: errorMessage(e),
-                retryable: !(e instanceof ApiError) || e.status >= 500 || e.status === 429,
-              }
-            : m,
-        ),
-      )
-    }
+  function send(item: Pending) {
+    update((queue) => [...queue, item])
   }
-  const retry = useEffectEvent(() => {
-    for (const item of pending) if (item.retryable) void send(item)
-  })
+  function retry(id?: string) {
+    update((queue) =>
+      queue.map((m) =>
+        m.retryable && (!id || m.clientMessageId === id) ? { ...m, error: undefined, checking: true } : m,
+      ),
+    )
+  }
   useEffect(() => {
-    if (connection > 0) retry()
+    function resume() {
+      resumed.current++
+      retry()
+    }
+    if (connection > 0) resume()
+    window.addEventListener('online', resume)
+    return () => window.removeEventListener('online', resume)
   }, [connection])
-  return { pending, send, discard, drafts, save }
+  const dirty =
+    pending.length > 0 ||
+    [...drafts.values()].some((d) => d.body.trim() || d.ids.length || d.scanning || d.replyToSeq)
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  useEffect(() => {
+    // Per-room FIFO. A failed head blocks only its own conversation. The
+    // message ID is also the idempotency key, including on every retry.
+    async function process(item: Pending) {
+      const { roomId, clientMessageId, body, attachmentIds, replyToSeq } = item
+      const url = `/rooms/${roomId}/messages`
+      const started = resumed.current
+      function patch(change: Partial<Pending>) {
+        update((queue) => queue.map((m) => (m.clientMessageId === clientMessageId ? { ...m, ...change } : m)))
+      }
+      const confirmed = async () => {
+        const page = await client.request<{ items: Message[] }>(
+          url + '?clientMessageId=' + encodeURIComponent(clientMessageId),
+        )
+        return page.items.length > 0
+      }
+      const finish = () => {
+        discard(clientMessageId)
+        refresh('room.changed')
+      }
+      try {
+        if (item.checking && (await confirmed())) return finish()
+        if (item.checking) patch({ checking: false })
+        await client.request<Message>(url, {
+          method: 'POST',
+          key: clientMessageId,
+          body: { body, clientMessageId, attachmentIds, replyToSeq },
+        })
+        finish()
+      } catch (error) {
+        const retryable = !(error instanceof ApiError) || error.status >= 500 || error.status === 429
+        if (retryable) {
+          patch({ checking: true })
+          if (navigator.onLine && (await confirmed().catch(() => false))) return finish()
+          // An online event can race a failed fetch. Don't wait for another one.
+          if (started !== resumed.current && navigator.onLine) {
+            patch({ checking: true, error: undefined })
+            return
+          }
+        }
+        patch({
+          checking: false,
+          retryable,
+          error: retryable ? '전송 여부를 확인하지 못했어요. 연결되면 다시 시도합니다.' : errorMessage(error),
+        })
+      } finally {
+        running.current.delete(roomId)
+      }
+    }
+    const seen = new Set<string>()
+    for (const item of pending) {
+      if (seen.has(item.roomId)) continue
+      seen.add(item.roomId)
+      if (item.error || running.current.has(item.roomId)) continue
+      running.current.add(item.roomId)
+      void process(item)
+    }
+  }, [pending, client, refresh])
+  return { pending, send, retry, discard, drafts, save }
 }
 
 type ChatProps = {
@@ -190,7 +250,7 @@ export function Chat(props: ChatProps) {
                           )}
                         {item.unreadCount > 0 && <Badge>{item.unreadCount}</Badge>}
                         {outbox.pending.some((m) => m.roomId === item.id && m.error) && (
-                          <Badge tone="danger">실패</Badge>
+                          <Badge tone="danger">전송 대기</Badge>
                         )}
                       </button>
                     ))}
@@ -711,9 +771,13 @@ function Conversation({
             <Notice key={entry.clientMessageId} tone="danger">
               <div className="msw-pending">
                 {entry.body}
-                <p>전송 실패 · {entry.error}</p>
+                <p>
+                  {!entry.retryable && '전송 실패 · '}
+                  {entry.error}
+                </p>
+                {pending.length > 1 && <p>다음 메시지 {pending.length - 1}건도 기다리고 있어요.</p>}
                 {entry.retryable && (
-                  <Button size="sm" variant="secondary" onClick={() => outbox.send(entry)}>
+                  <Button size="sm" variant="secondary" onClick={() => outbox.retry(entry.clientMessageId)}>
                     다시 보내기
                   </Button>
                 )}
@@ -730,7 +794,7 @@ function Conversation({
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" onClick={() => outbox.discard(entry.clientMessageId)}>
-                  삭제
+                  전송 대기에서 제거
                 </Button>
               </div>
             </Notice>
@@ -807,8 +871,11 @@ function Conversation({
               </div>
               {scanning ? (
                 <small role="status">파일 확인 중…</small>
-              ) : pending.some((entry) => !entry.error) ? (
-                <small role="status">전송 중…</small>
+              ) : pending[0] && !pending[0].error ? (
+                <small role="status">
+                  {pending[0].checking ? '전송 확인 중…' : '전송 중…'}
+                  {pending.length > 1 && ` · 대기 ${pending.length - 1}건`}
+                </small>
               ) : null}
             </>
           }
@@ -818,7 +885,7 @@ function Conversation({
           onDraftChange={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
           onSend={(body) => {
             latest()
-            void outbox.send({
+            outbox.send({
               body: body || `첨부파일 ${fileIds.length}개`,
               roomId: room.id,
               clientMessageId: draftId,

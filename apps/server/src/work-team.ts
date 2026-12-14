@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { type Context, check, emit, fail, tag } from './core'
+import { type Access, audit, type Context, check, emit, fail, tag } from './core'
 import { messageValue } from './work-chat'
 
 type Task = Schema['Task']
@@ -24,14 +24,15 @@ export async function teamAccess(ctx: Context, teamId: string, lockBoard = false
   if (!result.rowCount) fail(404, 'NOT_FOUND')
 }
 
-async function validateFilters(ctx: Context, teamId: string, { projectId, assigneeId }: Filters) {
+async function validateFilters(
+  ctx: Context,
+  teamId: string,
+  { projectId, assigneeId }: Filters,
+  assigning = false,
+) {
   if (projectId) {
-    const result = await ctx.db.query('SELECT 1 FROM projects WHERE tenant_id=$1 AND team_id=$2 AND id=$3', [
-      ctx.tenant,
-      teamId,
-      projectId,
-    ])
-    if (!result.rowCount) fail(422, 'INVALID_INPUT')
+    const [project] = await projectRows(ctx, teamId, projectId)
+    if (!project || (assigning && project.archived)) fail(422, 'INVALID_INPUT')
   }
   if (assigneeId) {
     const result = await ctx.db.query(
@@ -44,14 +45,25 @@ async function validateFilters(ctx: Context, teamId: string, { projectId, assign
 }
 
 async function projectRows(ctx: Context, teamId?: string, id?: string, creatorId?: string) {
-  const { rows } = await ctx.db.query<Schema['Project']>(
-    `SELECT id,name,team_id AS "teamId" FROM projects
-      WHERE tenant_id=$1 AND ($2::text IS NULL OR team_id=$2) AND ($3::text IS NULL OR id=$3)
-        AND ($4::text IS NULL OR created_by=$4)
-      ORDER BY name,id`,
+  // The append-only journal records each rename and archive transition, scoped
+  // to this tenant. Keep the project row and task references intact.
+  const { rows } = await ctx.db.query<Omit<Schema['Project'], 'etag'>>(
+    `SELECT p.id,p.name,p.team_id AS "teamId",coalesce(j.version,1) AS version,coalesce(j.archived,false) AS archived
+       FROM projects p
+       LEFT JOIN (
+         SELECT tenant_id,target_id,(count(*)+1)::int AS version,
+           count(*) FILTER(WHERE action='archiveProject') > count(*) FILTER(WHERE action='restoreProject') AS archived
+         FROM audit
+         WHERE tenant_id=$1 AND target_type='project' AND result='allowed'
+           AND action IN ('archiveProject','restoreProject','renameProject')
+         GROUP BY tenant_id,target_id
+       ) j ON j.tenant_id=p.tenant_id AND j.target_id=p.id
+       WHERE p.tenant_id=$1 AND ($2::text IS NULL OR p.team_id=$2) AND ($3::text IS NULL OR p.id=$3)
+         AND ($4::text IS NULL OR p.created_by=$4)
+       ORDER BY archived,p.name,p.id`,
     [ctx.tenant, teamId, id, creatorId],
   )
-  return rows
+  return rows.map((row) => ({ ...row, etag: tag(row.version) }))
 }
 
 export async function listProjects(ctx: Context, id?: string) {
@@ -59,17 +71,58 @@ export async function listProjects(ctx: Context, id?: string) {
   return projectRows(ctx, ctx.params.id, id)
 }
 
+async function ownProjects(ctx: Context, teamId: string) {
+  // Serialize the uniqueness check with the mutation even for two tabs of the same account.
+  await teamAccess(ctx, teamId, true)
+  if (!ctx.roles.leadTeamIds.includes(teamId)) fail(403, 'FORBIDDEN')
+  return projectRows(ctx, teamId)
+}
+
+function projectName(name: string, projects: Schema['Project'][], except?: string) {
+  const cleanName = nonblank(name)
+  const key = (s: string) => s.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase()
+  if (projects.some((p) => p.id !== except && !p.archived && key(p.name) === key(cleanName)))
+    fail(409, 'DUPLICATE_PROJECT')
+  return cleanName
+}
+
 export async function createProject(ctx: Context) {
   const teamId = ctx.params.id
-  await teamAccess(ctx, teamId)
-  if (!ctx.roles.leadTeamIds.includes(teamId)) fail(403, 'FORBIDDEN')
-  const { rows } = await ctx.db.query<Schema['Project']>(
-    `INSERT INTO projects (tenant_id,team_id,name,created_by) VALUES ($1,$2,$3,$4)
-     RETURNING id,name,team_id AS "teamId"`,
-    [ctx.tenant, teamId, nonblank((ctx.body as Schema['ProjectInput']).name), ctx.member],
+  const projects = await ownProjects(ctx, teamId)
+  const name = projectName((ctx.body as Schema['ProjectInput']).name, projects)
+  const { rows } = await ctx.db.query<{ id: string }>(
+    `INSERT INTO projects (tenant_id,team_id,name,created_by) VALUES ($1,$2,$3,$4) RETURNING id`,
+    [ctx.tenant, teamId, name, ctx.member],
   )
-  await emit(ctx, 'task.changed', rows[0].id, 1, { teamId })
-  return rows[0]
+  const { id } = rows[0]
+  await emit(ctx, 'task.changed', id, 1, { teamId })
+  return { id, name, teamId, archived: false, version: 1, etag: tag(1) }
+}
+
+export async function getProject(ctx: Context, id = ctx.params.id) {
+  const [p] = await projectRows(ctx, undefined, id)
+  if (!p) fail(404, 'NOT_FOUND')
+  await teamAccess(ctx, p.teamId)
+  return p
+}
+export async function updateProject(ctx: Context) {
+  const { teamId, id } = await getProject(ctx)
+  const projects = await ownProjects(ctx, teamId)
+  const current = projects.find((p) => p.id === id) ?? fail(404, 'NOT_FOUND')
+  check(ctx, current.version)
+  const input = ctx.body as Schema['ProjectPatch']
+  if ('name' in input) {
+    const name = projectName(input.name, projects, id)
+    if (current.name === name) return current
+    await ctx.db.query('UPDATE projects SET name=$3 WHERE tenant_id=$1 AND id=$2', [ctx.tenant, id, name])
+    await audit(ctx as Access, 'renameProject', 'project', id)
+  } else {
+    if (current.archived === input.archived) return current
+    if (!input.archived) projectName(current.name, projects, id)
+    await audit(ctx as Access, input.archived ? 'archiveProject' : 'restoreProject', 'project', id)
+  }
+  await emit(ctx, 'task.changed', id, current.version + 1, { teamId })
+  return getProject(ctx)
 }
 
 // Recheck the source against the viewer on every projection, including calendar and command replay.
@@ -200,7 +253,7 @@ export async function createTask(ctx: Context) {
   const title = nonblank(input.title)
   checkDates(input.startOn, input.dueOn)
   await teamAccess(ctx, teamId, true)
-  await validateFilters(ctx, teamId, input)
+  await validateFilters(ctx, teamId, input, true)
   await verifySource(ctx, teamId, input)
   const status = input.status ?? 'todo'
   const rank = await nextRank(ctx, teamId, status)
@@ -250,7 +303,7 @@ export async function updateTask(ctx: Context) {
   const next = { ...current, ...input }
   const title = nonblank(next.title)
   checkDates(next.startOn, next.dueOn)
-  await validateFilters(ctx, teamId, input)
+  await validateFilters(ctx, teamId, input, input.projectId !== current.projectId)
   const rank =
     input.beforeTaskId !== undefined || current.status !== next.status
       ? await nextRank(ctx, teamId, next.status, input.beforeTaskId, id)
@@ -281,7 +334,7 @@ export async function ownerTeamRows(ctx: Context, collection: string, id?: strin
   const teamId = ctx.query.teamId
   if (collection === 'projects') {
     const result = await projectRows(ctx, teamId, id, ctx.query.memberId)
-    return result.map((value) => ({ id: value.id, etag: tag(1), value }))
+    return result.map((value) => ({ id: value.id, etag: value.etag, value }))
   }
   if (collection !== 'tasks') fail(404, 'NOT_FOUND')
   const result = await taskRows(ctx, { owner: true, id, teamId })

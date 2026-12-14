@@ -166,7 +166,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                       <State state={item.state} />
                     )}
                     <span className="biz-grow">
-                      <strong>{item.title}</strong>
+                      <strong className="biz-list-title">{item.title}</strong>
                       <small>
                         {kindLabels[item.kind]} · {nameOf(readers.data?.people ?? [], item.authorId)}
                         {item.amountKrw !== undefined && ` · ${item.amountKrw.toLocaleString('ko-KR')}원`}

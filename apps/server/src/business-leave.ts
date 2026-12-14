@@ -17,10 +17,17 @@ type StoredRequest = {
   allow_overlap: boolean
 }
 
+// Read the original working days, never a recalculation under a newer policy.
+// Older non-deducting requests have no snapshot and intentionally return no duration.
+export const leaveDurationSql = `(SELECT CASE WHEN count(*)>0 THEN
+  jsonb_build_object('days',count(*),'minutes',sum((slot->>'minutes')::int)) END
+  FROM jsonb_array_elements(l.portions) AS part
+  CROSS JOIN LATERAL jsonb_array_elements(part->'days') AS slot)`
+
 export async function leaveRows(ctx: Access, member?: string, id?: string, approval?: string) {
   const { rows } = await ctx.db.query<LeaveRow>(
     `SELECT a.version,jsonb_strip_nulls(jsonb_build_object('id',l.id,'approvalId',l.approval_id,
-        'memberId',l.member_id,'state',a.state,'reason',l.reason,'minutesToDebit',l.minutes,
+        'duration',${leaveDurationSql},'memberId',l.member_id,'state',a.state,'reason',l.reason,'minutesToDebit',l.minutes,
         'cancelledAt',l.cancelled_at,'cancelledBy',l.cancelled_by,'leaveTypeName',regexp_replace(a.title,' 신청$',''),
         'period',jsonb_build_object('unit',l.unit,'workMode',l.work_mode,'leaveType',l.leave_type,'startsAt',l.starts_at,'endsAt',l.ends_at))) AS value
        FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
@@ -151,15 +158,30 @@ async function calculate(
     }
   }
   const portions = Array.from(grouped.values())
+  const balances = portions.map((p) => ({
+    fromDate: p.fromDate,
+    untilDate: p.untilDate,
+    minutesToDebit: p.minutes,
+    remainingAfter: debitCalculation(state, p).remaining,
+  }))
   const preview: Schema['Preview'] = {
+    workdays: days.length,
+    balances,
     scheduledMinutes: days.reduce((sum, d) => sum + d.minutes, 0),
     minutesToDebit: portions.reduce((sum, p) => sum + p.minutes, 0),
-    remainingAfter: type.usesBalance
-      ? portions.reduce((sum, p) => sum + debitCalculation(state, p).remaining, 0)
-      : null,
+    remainingAfter: type.usesBalance ? balances.reduce((sum, p) => sum + p.remainingAfter, 0) : null,
     workPolicyVersion: work.version,
     leavePolicyVersion: leave.version,
   }
+  // Keep the schedule for non-deducting leave too. Zero-debit snapshots never enter the ledger.
+  if (!type.usesBalance)
+    portions.push({
+      leaveType: type.code,
+      fromDate: days[0].date,
+      untilDate: addDays(days[days.length - 1].date, 1),
+      minutes: 0,
+      days,
+    })
   return { preview, portions, name: type.name, allowOverlap: leave.rules.allowOverlap }
 }
 
@@ -219,7 +241,9 @@ export async function reviewLeave(ctx: Access, leave: Leave) {
   })
   if (
     snapshot.minutes !== next.preview.minutesToDebit ||
-    !isDeepStrictEqual(snapshot.portions, next.portions)
+    // Non-deducting drafts created before duration tracking stored an empty array.
+    ((snapshot.minutes > 0 || snapshot.portions.length > 0) &&
+      !isDeepStrictEqual(snapshot.portions, next.portions))
   )
     fail(409, 'POLICY_CHANGED')
 }
@@ -228,7 +252,8 @@ export async function reviewLeave(ctx: Access, leave: Leave) {
 export async function finalizeLeave(ctx: Access, leave: Leave) {
   const snapshot = await stored(ctx, leave.approvalId)
   if (!snapshot.allow_overlap) await noOverlap(ctx, snapshot.member_id, leave.period, leave.approvalId)
-  await debit(ctx, snapshot.member_id, snapshot.id, snapshot.portions, leave.leaveTypeName ?? '기존 휴가')
+  if (snapshot.minutes)
+    await debit(ctx, snapshot.member_id, snapshot.id, snapshot.portions, leave.leaveTypeName ?? '기존 휴가')
   await refreshAbsences(ctx, snapshot.member_id)
 }
 

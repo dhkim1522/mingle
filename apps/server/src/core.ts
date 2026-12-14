@@ -9,7 +9,7 @@ export type Notice = {
   eventId: string
   resourceId: string
   version: number
-  audience: { roomId: string } | { teamId: string } | { memberId: string }
+  audience: { roomId: string } | { teamId: string } | { memberId: string } | { admins: true }
 }
 export interface Context {
   db: PoolClient
@@ -200,6 +200,11 @@ export async function change(
     version,
   ])
   await audit(ctx, ctx.op, category, id)
+}
+
+// Wake the existing tenant-scoped stream without sharing the affected account.
+export function notifyAdmins(ctx: Access) {
+  return emit(ctx, 'permissions.changed', ctx.tenant, 1, { admins: true })
 }
 
 export async function notify(

@@ -85,16 +85,26 @@ export function DateField({
   name,
   value,
   required = true,
+  invalid,
 }: {
   label: string
   name: string
   value?: string | null
   required?: boolean
+  invalid?: string
 }) {
   return (
     <label htmlFor={'staff-' + name}>
       {label}
-      <Input id={'staff-' + name} name={name} type="date" required={required} defaultValue={value ?? ''} />
+      <Input
+        id={'staff-' + name}
+        name={name}
+        type="date"
+        required={required}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={invalid}
+        defaultValue={value ?? ''}
+      />
     </label>
   )
 }

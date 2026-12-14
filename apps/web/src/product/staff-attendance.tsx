@@ -10,7 +10,7 @@ import {
   RefreshCw,
   WifiOff,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { Leave } from './business'
 import { useWrite } from './business-common'
@@ -209,7 +209,7 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
   )
 }
 
-function Hours(props: StaffProps) {
+function Hours(props: StaffProps & { visible: boolean }) {
   const { client, session } = props
   const { data, error, reload, reloading } = useLoad(
     useCallback(
@@ -233,13 +233,32 @@ function Hours(props: StaffProps) {
   const [feedback, notify] = useState('')
   const [correction, correct] = useState<Shift>()
   const [another, prepare] = useState(false)
+  const errorNote = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const visible = () => {
-      if (!document.hidden && !correction && !uncertain && !action.busy) reload()
+    if (!action.error || action.busy || !props.visible) return
+    const node = errorNote.current
+    node?.focus({ preventScroll: true })
+    node?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }, [action.error, action.busy, props.visible])
+  // The hours panel stays mounted under the leave tab. Fetch a fresh snapshot on return.
+  const previousVisible = useRef(props.visible)
+  useEffect(() => {
+    const refreshIfReady = () => {
+      if (document.hidden || !props.visible || correction || uncertain || action.busy) return
+      notify('')
+      reload()
     }
-    document.addEventListener('visibilitychange', visible)
-    return () => document.removeEventListener('visibilitychange', visible)
-  }, [reload, correction, uncertain, action.busy])
+    if (!previousVisible.current && props.visible) refreshIfReady()
+    previousVisible.current = props.visible
+    window.addEventListener('mingle:business', refreshIfReady)
+    window.addEventListener('online', refreshIfReady)
+    document.addEventListener('visibilitychange', refreshIfReady)
+    return () => {
+      window.removeEventListener('mingle:business', refreshIfReady)
+      window.removeEventListener('online', refreshIfReady)
+      document.removeEventListener('visibilitychange', refreshIfReady)
+    }
+  }, [reload, correction, uncertain, action.busy, props.visible])
   const refresh = () => {
     action.setError('')
     notify('')
@@ -333,7 +352,6 @@ function Hours(props: StaffProps) {
         </IconButton>
       </div>
       {feedback && <Notice tone="success">{feedback}</Notice>}
-      {alertFor(action.error)}
       <div className="staff-attendance">
         <section className="staff-panel staff-clock">
           <div className="staff-row">
@@ -355,6 +373,11 @@ function Hours(props: StaffProps) {
           <Clock sync={data.sync} zone={zone} />
           {uncertain ? (
             <div className="staff-form">
+              {action.error && (
+                <div ref={errorNote} tabIndex={-1}>
+                  {alertFor(action.error)}
+                </div>
+              )}
               <Notice tone="warning">
                 <WifiOff size={18} />{' '}
                 {checked
@@ -447,6 +470,11 @@ function Hours(props: StaffProps) {
                     적용할 근무 정책이 없어요. 회사 관리자에게 설정을 요청하세요.
                   </Notice>
                 ))}
+              {action.error && (
+                <div tabIndex={-1} ref={errorNote}>
+                  {alertFor('근무 기록을 저장하지 못했어요. ' + action.error)}
+                </div>
+              )}
               {(active || (work && (!finished || another))) && (
                 <Button size="lg" loading={action.busy} disabled={reloading} onClick={record}>
                   {active ? <ClockArrowUp size={18} /> : <ClockArrowDown size={18} />}
@@ -505,7 +533,7 @@ export function Attendance(props: StaffProps) {
         <Tabs label="근태·휴가 메뉴" items={['내 근태', '휴가']} active={tab} onChange={select} />
       </div>
       <div hidden={tab !== '내 근태'}>
-        <Hours {...props} />
+        <Hours {...props} visible={tab === '내 근태'} />
       </div>
       {tab === '휴가' && <Leave {...props} />}
     </div>

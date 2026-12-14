@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
-import { type Access, type Context, clean, emit, fail, tag, notify, seal } from './core'
+import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
 
 type RoomRow = Schema['Room'] & { version: number }
 type Quote = NonNullable<Extract<Schema['Message'], { deleted: false }>['replyTo']>
@@ -192,6 +192,14 @@ const visibleMessages = `SELECT m.id,m.room_id,m.seq,m.sender_id,m.body,m.create
 
 export async function listMessages(ctx: Context) {
   const { first_seq } = await roomAccess(ctx, false)
+  if (ctx.query.clientMessageId) {
+    // Only the sender can reconcile a lost acknowledgement in this room.
+    const { rows } = await ctx.db.query<MessageRow>(
+      `${visibleMessages} AND m.sender_id=$4 AND m.client_message_id=$5`,
+      [ctx.tenant, ctx.params.id, first_seq, ctx.member, ctx.query.clientMessageId],
+    )
+    return rows.map(messageValue)
+  }
   const after = Number(ctx.query.afterSeq ?? 0)
   if (!Number.isSafeInteger(after) || after < 0) fail(422, 'INVALID_INPUT')
   const { rows } = await ctx.db.query<MessageRow>(

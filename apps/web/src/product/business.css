@@ -220,6 +220,14 @@
 .biz-list small {
   font-variant-numeric: tabular-nums;
 }
+.biz-list-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
 .biz-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

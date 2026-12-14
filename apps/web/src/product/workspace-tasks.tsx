@@ -1,19 +1,23 @@
 import { Button, EmptyState, IconButton, Input, Modal, SearchField, Select, Toast } from '@mingle/ui'
 import { ScheduleItem, type TaskStatus } from '@mingle/ui/patterns/work'
 import {
+  CalendarDays,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
-  CalendarDays,
   Columns3,
-  UsersRound,
   Folder,
   Plus,
   RotateCcw,
   Search,
+  UsersRound,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
+import { ApiError } from './api'
+import { useBoardMoves } from './board-moves'
+import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { usePreferences } from './preferences'
+import { TaskBoard } from './workspace-board'
 import {
   type Directory,
   type Item,
@@ -26,9 +30,6 @@ import {
   useRows,
   wallClock,
 } from './workspace-data'
-import { usePreferences } from './preferences'
-import { useBoardMoves } from './board-moves'
-import { TaskBoard } from './workspace-board'
 import { EventEditor, TaskEditor, useCommand } from './workspace-editors'
 
 export type WorkDestination = {
@@ -54,6 +55,7 @@ type WorkProps = {
   teamId: string
   selectTeam: (id: string) => void
   directory: Directory
+  sourceRevision: number
   revision: number
   refresh: (type: string) => void
   openSource: (room: string, seq: number) => void
@@ -78,6 +80,7 @@ export function TeamWork(props: WorkProps) {
 
 function TeamPanel({
   directory,
+  sourceRevision,
   revision,
   team,
   refresh,
@@ -134,7 +137,9 @@ function TeamPanel({
   const [task, edit] = useState<Task | 'new' | undefined>(start?.task)
   const [initialStatus, setInitialStatus] = useState<TaskStatus>('todo')
   const [event, schedule] = useState<Schedule | 'new' | undefined>(start?.event)
-  const [creatingProject, create] = useState(false)
+  const [creatingProject, create] = useState<Project | 'new'>()
+  const [showHistory, history] = useState(false)
+  const editingProject = creatingProject === 'new' ? undefined : creatingProject
   const [projectName, setProjectName] = useState('')
   const projectGuard = useDiscardGuard()
   const [toast, notify] = useState('')
@@ -155,7 +160,15 @@ function TeamPanel({
   const changes = useBoardMoves(directory, tasks.rows, refresh)
   params.set('from', from)
   params.set('to', to)
+  params.set('includeCancelled', 'true')
   const items = useRows<Item>(client, board ? '' : `${base}/calendar?${params}`, revision)
+  const cancelled =
+    items.rows?.flatMap((item) => (item.type === 'event' && item.event.cancelledAt ? [item.event] : [])) ?? []
+  const selectedProject = projects.rows?.find((p) => p.id === project)
+  const nameKey = (name: string) => name.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase()
+  const duplicate = projects.rows?.find(
+    (p) => !p.archived && p.id !== editingProject?.id && nameKey(p.name) === nameKey(projectName),
+  )
   const action = useAction()
   const command = useCommand()
   const term = query.trim().toLocaleLowerCase()
@@ -177,7 +190,45 @@ function TeamPanel({
   function newProject() {
     setProjectName('')
     action.setError('')
-    create(true)
+    create('new')
+  }
+  function viewProject(id: string) {
+    search('')
+    filterProject(id)
+    filterAssignee('')
+    action.setError('')
+    create(undefined)
+  }
+  function saveProject(body: { name: string } | { archived: boolean }) {
+    void action.run(async () => {
+      const path = editingProject ? `/projects/${editingProject.id}` : `${base}/projects`
+      try {
+        const row = await client.request<Project>(path, {
+          method: editingProject ? 'PATCH' : 'POST',
+          body,
+          etag: editingProject?.etag,
+          key: command(path, body, editingProject?.etag),
+        })
+        viewProject(row.id)
+        refresh('task.changed')
+        notify(
+          !editingProject
+            ? '프로젝트를 만들었어요.'
+            : 'name' in body
+              ? '프로젝트 이름을 바꿨어요.'
+              : row.archived
+                ? '프로젝트를 보관했어요.'
+                : '프로젝트를 복원했어요.',
+        )
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'DUPLICATE_PROJECT') {
+          projects.reload()
+          action.setError('같은 이름의 프로젝트가 있어요.')
+          return
+        }
+        throw error
+      }
+    })
   }
   return (
     <>
@@ -215,7 +266,10 @@ function TeamPanel({
             onClick={() => filterProject(p.id === project ? '' : p.id)}
           >
             <Folder size={18} />
-            <span>{p.name}</span>
+            <span>
+              {p.archived ? '보관 · ' : ''}
+              {p.name}
+            </span>
           </button>
         ))}
         {lead && (
@@ -273,6 +327,7 @@ function TeamPanel({
             <option value="">모든 프로젝트</option>
             {projects.rows?.map((p) => (
               <option key={p.id} value={p.id}>
+                {p.archived ? '보관 · ' : ''}
                 {p.name}
               </option>
             ))}
@@ -289,6 +344,28 @@ function TeamPanel({
             <RotateCcw size={16} />
           </IconButton>
         </div>
+        {((selectedProject && lead) || cancelled.length > 0) && (
+          <div className="msw-lifecycle">
+            {selectedProject && lead && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setProjectName(selectedProject.name)
+                  action.setError('')
+                  create(selectedProject)
+                }}
+              >
+                프로젝트 관리
+              </Button>
+            )}
+            {cancelled.length > 0 && (
+              <Button size="sm" variant="ghost" onClick={() => history(true)}>
+                취소 이력 {cancelled.length}건
+              </Button>
+            )}
+          </div>
+        )}
         {projects.error && <Loading {...projects} />}
         {!creatingProject && alertFor(action.error)}
         {board ? (
@@ -336,7 +413,9 @@ function TeamPanel({
               <Calendar
                 selected={selected}
                 select={move}
-                items={items.rows.filter((item) => item.type !== 'task' || match(item.task))}
+                items={items.rows.filter((item) =>
+                  item.type === 'event' ? !item.event.cancelledAt : item.type !== 'task' || match(item.task),
+                )}
                 dates={dates}
                 today={today}
                 month={first.slice(0, 7)}
@@ -353,10 +432,11 @@ function TeamPanel({
           <TaskEditor
             directory={directory}
             revision={revision}
+            sourceRevision={sourceRevision}
             initialTeam={team.id}
             task={task === 'new' ? undefined : task}
             initialStatus={initialStatus}
-            projectId={project}
+            projectId={selectedProject?.archived ? undefined : project}
             assigneeId={assignee}
             dueOn={!board && task === 'new' ? selected : undefined}
             close={() => edit(undefined)}
@@ -384,42 +464,49 @@ function TeamPanel({
               move(wallClock(item.startsAt, session.timeZone).slice(0, 10))
               schedule(undefined)
               refresh('calendar.changed')
-              notify('일정을 저장했어요.')
+              notify(item.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
             }}
           />
         )}
+        {showHistory && (
+          <Modal title="일정 취소 이력" open onOpenChange={() => history(false)}>
+            <div className="msw-form">
+              {cancelled.map((item) => (
+                <Button
+                  key={item.id}
+                  variant="secondary"
+                  onClick={() => {
+                    history(false)
+                    schedule(item)
+                  }}
+                >
+                  {stamp(item.startsAt, session.timeZone)} · {item.title}
+                </Button>
+              ))}
+            </div>
+          </Modal>
+        )}
         {creatingProject && (
           <Modal
-            title="새 프로젝트"
+            title={editingProject ? '프로젝트 관리' : '새 프로젝트'}
             open
             onOpenChange={() => {
               if (!action.busy)
-                projectGuard.request(() => {
-                  create(false)
-                  action.setError('')
-                }, !!projectName.trim())
+                projectGuard.request(
+                  () => {
+                    create(undefined)
+                    action.setError('')
+                  },
+                  projectName.trim() !== (editingProject?.name ?? ''),
+                )
             }}
           >
             {projectGuard.dialog}
             <form
               className="msw-form"
-              onSubmit={submitted((values) =>
-                action.run(async () => {
-                  const path = `${base}/projects`
-                  const body = { name: read(values, 'name') }
-                  const row = await client.request<Project>(path, {
-                    method: 'POST',
-                    body,
-                    key: command(path, body),
-                  })
-                  create(false)
-                  search('')
-                  filterProject(row.id)
-                  filterAssignee('')
-                  refresh('task.changed')
-                  notify('프로젝트를 만들었어요.')
-                }),
-              )}
+              onSubmit={submitted((values) => {
+                if (!duplicate) saveProject({ name: read(values, 'name') })
+              })}
             >
               <label htmlFor="msw-project-name">
                 프로젝트 이름
@@ -432,9 +519,48 @@ function TeamPanel({
                 />
               </label>
               {alertFor(action.error)}
-              <Button loading={action.busy} type="submit">
-                프로젝트 만들기
+              {duplicate && (
+                <div className="mx-row" role="status">
+                  <span>이미 사용 중인 프로젝트 이름입니다.</span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={action.busy}
+                    onClick={() => viewProject(duplicate.id)}
+                  >
+                    기존 프로젝트 열기
+                  </Button>
+                </div>
+              )}
+              <Button
+                loading={action.busy}
+                type="submit"
+                disabled={!!duplicate || !projectName.trim() || projectName.trim() === editingProject?.name}
+              >
+                {editingProject ? '이름 변경' : '프로젝트 만들기'}
               </Button>
+              {editingProject && (
+                <>
+                  <p>
+                    {editingProject.archived
+                      ? '복원하면 새 업무를 다시 추가할 수 있어요.'
+                      : '보관 후에도 기존 업무는 유지됩니다. 새 업무는 복원 후 추가할 수 있어요.'}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={
+                      action.busy ||
+                      projectName.trim() !== editingProject.name ||
+                      (editingProject.archived && !!duplicate)
+                    }
+                    onClick={() => saveProject({ archived: !editingProject.archived })}
+                  >
+                    {editingProject.archived ? '프로젝트 복원' : '프로젝트 보관'}
+                  </Button>
+                </>
+              )}
             </form>
           </Modal>
         )}

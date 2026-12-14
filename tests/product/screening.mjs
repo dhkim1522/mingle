@@ -1,18 +1,23 @@
 import { strict as assert } from 'node:assert'
-import { randomUUID, createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { once } from 'node:events'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createServer } from 'node:net'
-import { once } from 'node:events'
-import { hashSlots, hashPassword, matches } from '../../apps/server/dist/password.js'
-import { loadBlocklist, listed, safeContent } from '../../apps/server/dist/screening.js'
+import { hashPassword, hashSlots, matches } from '../../apps/server/dist/password.js'
+import { listed, loadBlocklist, safeContent } from '../../apps/server/dist/screening.js'
 
 export async function screening() {
   assert.equal(hashSlots(512, 8), 1)
   assert.equal(hashSlots(1024, 1), 1)
   assert.equal(hashSlots(768, 8), 2)
   assert.equal(hashSlots(4096, 12), 3)
+  assert.equal(hashSlots(512, 12, 7), 1)
+  assert.equal(hashSlots(1024, 12, 7), 3)
+  assert.equal(hashSlots(4096, 12, 7), 6)
+  assert.equal(hashSlots(4096, 2, 7), 2)
+  assert.equal(hashSlots(4096, 12, 2), 1)
   const values = Array.from({ length: 5 }, () => randomUUID())
   const hashes = await Promise.all(values.map(hashPassword))
   await Promise.all(

@@ -1,19 +1,24 @@
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { availableParallelism, totalmem } from 'node:os'
 import { pilot } from './config'
 import { listed } from './screening'
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 
 export function secret(bytes = 32) {
   return randomBytes(bytes).toString('base64url')
 }
 // Each scrypt-v1 derivation uses ~128 MiB. Reserve 320 MiB for application memory,
 // budget the full 192 MiB ceiling per hash, and leave a libuv worker for other I/O.
-export function hashSlots(memoryMiB: number, cpus: number) {
-  return Math.max(1, Math.min(3, cpus, Math.floor((memoryMiB - 320) / 192)))
+export function hashSlots(memoryMiB: number, cpus: number, workers = 4) {
+  const usable = Number.isSafeInteger(workers) && workers > 0 ? workers - 1 : 3
+  return Math.max(1, Math.min(6, usable, cpus, Math.floor((memoryMiB - 320) / 192)))
 }
 const limit = process.constrainedMemory()
 const memory = limit ? Math.min(limit, totalmem()) : pilot ? 512 * 1024 * 1024 : totalmem()
-export const hashConcurrency = hashSlots(memory / 1024 / 1024, availableParallelism())
+export const hashConcurrency = hashSlots(
+  memory / 1024 / 1024,
+  availableParallelism(),
+  Number(process.env.UV_THREADPOOL_SIZE ?? 4),
+)
 let available = hashConcurrency
 const waiting: Array<() => void> = []
 async function derive(value: string, salt: string) {

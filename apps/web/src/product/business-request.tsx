@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, Drawer, Input, Notice, Select, Textarea } from '@mingle/ui'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import {
   type BusinessProps,
@@ -72,6 +72,8 @@ export function LeaveForm({
   const previousEnd = old ? wallClock(old.endsAt, zone) : ''
   const [selectedUnit, change] = useState(old?.unit)
   const [selectedMode, selectMode] = useState(old?.workMode)
+  const [confirmSlot, requireSlot] = useState(false)
+  const clearedSlot = useRef<number | undefined>(undefined)
   const unit =
     selectedUnit && leave?.enabledUnits.includes(selectedUnit) ? selectedUnit : leave?.enabledUnits[0]
   const schedule = work?.schedules.find((s) => s.mode === selectedMode) ?? work?.schedules[0]
@@ -82,6 +84,12 @@ export function LeaveForm({
       : previousEnd,
   )
   const [preview, setPreview] = useState<{ summary: Schema['Preview']; input: Schema['LeaveInput'] }>()
+  const summaryPanel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!preview) return
+    summaryPanel.current?.focus({ preventScroll: true })
+    summaryPanel.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [preview])
   const send = useWrite(client)
   const guard = useDiscardGuard()
   const action = useAction()
@@ -106,6 +114,8 @@ export function LeaveForm({
     : -1
   function changePeriod(nextUnit: Schema['LeaveUnit'], nextSchedule: Schema['Schedule']) {
     change(nextUnit)
+    clearedSlot.current = undefined
+    requireSlot(Boolean(presetDate && partsFor(nextUnit) && nextSchedule.mode !== mode))
     selectMode(nextSchedule.mode)
     setPreview(undefined)
     action.setError('')
@@ -130,6 +140,7 @@ export function LeaveForm({
     preview.summary.leavePolicyVersion === leave.version &&
     preview.summary.workPolicyVersion === work.version
   function submit(values: FormData) {
+    if (confirmSlot) return
     void action.run(async () => {
       try {
         if (fresh && preview) {
@@ -150,6 +161,8 @@ export function LeaveForm({
           }
           if (
             summary.remainingAfter !== preview.summary.remainingAfter ||
+            JSON.stringify(summary.balances) !== JSON.stringify(preview.summary.balances) ||
+            summary.workdays !== preview.summary.workdays ||
             summary.minutesToDebit !== preview.summary.minutesToDebit ||
             summary.scheduledMinutes !== preview.summary.scheduledMinutes
           ) {
@@ -286,21 +299,31 @@ export function LeaveForm({
                     value={presetDate}
                     onChange={(e) => {
                       const date = e.target.value
-                      setFrom(date ? localTime(date, choices[0].start) : '')
-                      setTo(date ? localTime(date, choices[0].end) : '')
+                      if (!date && selectedSlot >= 0) clearedSlot.current = selectedSlot
+                      const slot =
+                        choices[selectedSlot < 0 ? (clearedSlot.current ?? 0) : selectedSlot] ?? choices[0]
+                      if (date) clearedSlot.current = undefined
+                      // Preserve the shift-relative segment even for overnight leave.
+                      if (selectedSlot < 0 && presetDate && date) requireSlot(true)
+                      setFrom(date ? localTime(date, slot.start) : '')
+                      setTo(date ? localTime(date, slot.end) : '')
                     }}
                   />
                 </label>
+                {confirmSlot && (
+                  <Notice tone="warning">변경된 근무표에서 휴가 구간을 다시 선택하세요.</Notice>
+                )}
                 <div className="biz-slots">
                   {choices.map((slot, i) => (
                     <Button
                       key={slot.start}
-                      aria-pressed={selectedSlot === i}
+                      aria-pressed={!confirmSlot && selectedSlot === i}
                       variant="secondary"
                       size="sm"
                       disabled={!presetDate}
                       onClick={() => {
                         const date = presetDate
+                        requireSlot(false)
                         setFrom(localTime(date, slot.start))
                         setTo(localTime(date, slot.end))
                       }}
@@ -327,6 +350,7 @@ export function LeaveForm({
               value={full ? from.slice(0, 10) : from}
               onChange={(e) => {
                 const date = e.target.value
+                requireSlot(false)
                 setFrom(full && date ? date + 'T' + hours.start : date)
                 if (full && date && (!to || date > to.slice(0, 10))) setTo(date + 'T' + hours.end)
               }}
@@ -342,9 +366,10 @@ export function LeaveForm({
               key={`to${full}`}
               value={full ? to.slice(0, 10) : to}
               min={full ? from.slice(0, 10) : undefined}
-              onChange={(e) =>
+              onChange={(e) => {
+                requireSlot(false)
                 setTo(full && e.target.value ? e.target.value + 'T' + hours.end : e.target.value)
-              }
+              }}
               type={full ? 'date' : 'datetime-local'}
               id="biz-leave-end"
               name="end"
@@ -360,17 +385,30 @@ export function LeaveForm({
         </fieldset>
         {fresh && preview && (
           <Notice>
-            <div className="biz-stack">
+            <div className="biz-stack" tabIndex={-1} ref={summaryPanel}>
               <p>{period(preview.input.period.startsAt, preview.input.period.endsAt, zone)}</p>
+              {full && preview.summary.workdays && (
+                <strong>신청 일수 · {preview.summary.workdays}근무일</strong>
+              )}
               {preview.summary.scheduledMinutes !== undefined && (
                 <strong>휴게 제외 신청 시간 · {minutes(preview.summary.scheduledMinutes)}</strong>
               )}
               <strong>예상 차감 시간 · {minutes(preview.summary.minutesToDebit)}</strong>
-              <p>
-                {preview.summary.remainingAfter === null
-                  ? '잔액을 차감하지 않는 휴가예요.'
-                  : `승인 후 예상 잔액 · ${minutes(preview.summary.remainingAfter)}`}
-              </p>
+              {preview.summary.balances && preview.summary.balances.length > 1 ? (
+                preview.summary.balances.map((balance) => (
+                  <p key={balance.fromDate}>
+                    {balance.fromDate} – {dayAt(balance.untilDate, -1)}
+                    <br />
+                    차감 {minutes(balance.minutesToDebit)} · 승인 후 잔액 {minutes(balance.remainingAfter)}
+                  </p>
+                ))
+              ) : (
+                <p>
+                  {preview.summary.remainingAfter === null
+                    ? '잔액을 차감하지 않는 휴가예요.'
+                    : `승인 후 예상 잔액 · ${minutes(preview.summary.remainingAfter)}`}
+                </p>
+              )}
               {policies.approval?.leaveDefault ? (
                 <>
                   <b>예정 결재선</b>
@@ -398,7 +436,11 @@ export function LeaveForm({
               입력 수정
             </Button>
           )}
-          <Button type="submit" loading={action.busy} disabled={split > 0 && !choices.length}>
+          <Button
+            type="submit"
+            loading={action.busy}
+            disabled={confirmSlot || (split > 0 && !choices.length)}
+          >
             {fresh ? '결재 초안 만들기' : '예상 시간 확인'}
           </Button>
         </div>

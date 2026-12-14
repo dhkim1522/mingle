@@ -503,6 +503,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 팀장이 프로젝트 이름 변경 또는 보관·복원 */
+        patch: operations["updateProject"];
+        trace?: never;
+    };
     "/teams/{id}/tasks": {
         parameters: {
             query?: never;
@@ -601,6 +618,23 @@ export interface paths {
         head?: never;
         /** 작성자 또는 팀장이 일정 변경 */
         patch: operations["updateEvent"];
+        trace?: never;
+    };
+    "/events/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 작성자 또는 팀장이 일정 취소 후 이력 보존 */
+        post: operations["cancelEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/teams": {
@@ -1945,7 +1979,13 @@ export interface components {
             items: components["schemas"]["Message"][];
             nextCursor: string | null;
         };
+        ProjectPatch: components["schemas"]["ProjectInput"] | {
+            archived: boolean;
+        };
         Project: {
+            version: number;
+            etag: components["schemas"]["ETag"];
+            archived: boolean;
             id: components["schemas"]["Id"];
             name: string;
             teamId: components["schemas"]["Id"];
@@ -2024,6 +2064,9 @@ export interface components {
             timeZone?: string;
         };
         Event: {
+            /** Format: date-time */
+            cancelledAt?: string;
+            cancelledBy?: components["schemas"]["Id"];
             id: components["schemas"]["Id"];
             version: number;
             etag: components["schemas"]["ETag"];
@@ -2323,7 +2366,25 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
         };
+        /** @description 신청 당시 근무표에서 휴게와 비근무일을 제외한 근무일 수와 시간 */
+        LeaveDuration: {
+            days: number;
+            minutes: number;
+        };
+        LeavePeriodBalance: {
+            /** Format: date */
+            fromDate: string;
+            /**
+             * Format: date
+             * @description 종료일 미포함
+             */
+            untilDate: string;
+            minutesToDebit: number;
+            remainingAfter: number;
+        };
         Preview: {
+            workdays?: number;
+            balances?: components["schemas"]["LeavePeriodBalance"][];
             scheduledMinutes?: number;
             minutesToDebit: number;
             remainingAfter: number | null;
@@ -2334,6 +2395,7 @@ export interface components {
             reason: string;
         };
         ScheduledLeave: {
+            duration?: components["schemas"]["LeaveDuration"];
             id: components["schemas"]["Id"];
             leaveTypeName: string;
             period: components["schemas"]["LeavePeriod"];
@@ -2351,6 +2413,7 @@ export interface components {
             leavePolicyVersion: number;
         };
         Leave: {
+            duration?: components["schemas"]["LeaveDuration"];
             etag?: components["schemas"]["ETag"];
             /**
              * Format: date-time
@@ -2575,7 +2638,7 @@ export interface components {
             versionId: components["schemas"]["Id"];
             attachmentId?: components["schemas"]["Id"];
             /** @enum {string} */
-            status: "pendingFile" | "active" | "superseded" | "ended";
+            status: "pendingFile" | "scheduled" | "active" | "superseded" | "ended";
         };
         HRRecordPage: {
             items: components["schemas"]["HRRecord"][];
@@ -2729,6 +2792,7 @@ export interface components {
         OwnerRecord: {
             /** @enum {string} */
             collection: "members";
+            previousTeams?: string;
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["AdminMember"];
@@ -2741,6 +2805,7 @@ export interface components {
         } | {
             /** @enum {string} */
             collection: "teams";
+            parentName?: string;
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Team"];
@@ -2759,12 +2824,14 @@ export interface components {
         } | {
             /** @enum {string} */
             collection: "messages";
+            senderName?: string;
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Message"];
         } | {
             /** @enum {string} */
             collection: "projects";
+            teamName?: string;
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Project"];
@@ -2795,6 +2862,7 @@ export interface components {
         } | {
             /** @enum {string} */
             collection: "shifts";
+            memberName?: string;
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Shift"];
@@ -3199,7 +3267,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            action: "accessStarted" | "listed" | "viewed" | "downloaded" | "modified" | "accessEnded";
+            action: "accessStarted" | "listed" | "viewed" | "downloaded" | "modified" | "tenantSuspended" | "tenantResumed" | "accessEnded";
             /** @enum {string} */
             result: "allowed" | "denied" | "failed";
             tenantId: components["schemas"]["Id"];
@@ -5352,6 +5420,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 한 번에 반환할 최대 항목 수 */
                 limit?: components["parameters"]["Limit"];
+                /** @description 발신자 본인이 이 대화방에 보낸 요청의 저장 여부를 확인한다. */
+                clientMessageId?: components["schemas"]["Id"];
                 /** @description 이 순번 이후. 커서를 쓸 때도 최초 기준 유지 */
                 afterSeq?: number;
             };
@@ -5538,6 +5608,43 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    updateProject: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPatch"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ProjectCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listTasks: {
         parameters: {
             query?: {
@@ -5684,6 +5791,8 @@ export interface operations {
                 projectId?: components["parameters"]["projectId"];
                 /** @description 권한 범위 내 필터 */
                 assigneeId?: components["parameters"]["assigneeId"];
+                /** @description 월별 취소 이력도 함께 조회한다. */
+                includeCancelled?: "true" | "false";
             };
             header: {
                 /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
@@ -5789,6 +5898,39 @@ export interface operations {
                 "application/json": components["schemas"]["EventPatch"];
             };
         };
+        responses: {
+            200: components["responses"]["EventWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    cancelEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: components["responses"]["EventWithTagResult"];
             400: components["responses"]["Error400"];
