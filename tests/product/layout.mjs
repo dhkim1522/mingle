@@ -6,6 +6,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
 import { fixDisplayTime } from './visual-fixture.mjs'
 import { address } from './managed-login.mjs'
+import { checkLanding } from './landing.mjs'
 
 const instance = process.env.MINGLE_INSTANCE ?? 'dev'
 assert.ok(instance === 'test' || instance === 'dev', 'Layout checks require local sample data')
@@ -172,7 +173,9 @@ async function review(owner, large) {
     } else {
       await page.goto(origin + '/')
       await inspect('landing')
-      await page.getByRole('link', { name: '로그인', exact: true }).click()
+      await checkLanding(page, large ? 390 : 1440)
+      await width(1440)
+      await page.goto(origin + '/login')
     }
     await btn('로그인').waitFor()
     assert.equal(new URL(page.url()).origin, origin)
