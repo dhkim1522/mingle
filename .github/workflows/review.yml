@@ -10,7 +10,7 @@ permissions:
 jobs:
   request-review:
     if: >-
-      github.repository == 'dhkim1522/Mingle' &&
+      github.repository == 'dhkim1522/mingle' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dhkim1522' &&
       !github.event.pull_request.draft
@@ -25,7 +25,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          endpoint="repos/dhkim1522/Mingle/pulls/$PR"
+          endpoint="repos/dhkim1522/mingle/pulls/$PR"
           pr=$(gh api "$endpoint")
           if jq -e --arg sha "$HEAD_SHA" '
             .state == "open" and .draft == false and .head.sha == $sha and

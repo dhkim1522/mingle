@@ -6,7 +6,7 @@
 
 ## 시작하기
 
-Codex 또는 Claude Code에서 `Mingle` 폴더를 열고 **“내 컴퓨터에서 밍글을 실행해 줘”**라고 요청하세요.
+Codex 또는 Claude Code에서 `mingle` 폴더를 열고 원하는 작업을 바로 요청하세요.
 
 직접 실행하려면 Node.js 24.24.0, pnpm 12.29.0, Docker를 준비하고 프로젝트 루트에서 실행하세요.
 
