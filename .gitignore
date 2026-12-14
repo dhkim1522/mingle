@@ -26,3 +26,8 @@ coverage/
 
 /apps/server/.local/
 /apps/web/dist-product/
+
+# Personal AI settings and local instructions
+/CLAUDE.local.md
+/.claude/settings.local.json
+/.codex/auth.json

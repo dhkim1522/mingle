@@ -1,0 +1,2 @@
+# Git for Windows also runs the pre-push hook with a POSIX shell.
+/scripts/git/pre-push text eol=lf
