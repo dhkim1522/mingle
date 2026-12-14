@@ -177,6 +177,24 @@ async function publicEntry(browser, origin, width, profile) {
   }
 }
 
+// A loaded optional face can still be missing from the first layout in Chromium.
+// Inspect painted glyphs before any resize can hide the mixed-font regression.
+async function checkMetricFont(page) {
+  const selector = '.mx-metrics strong'
+  await expect(page.locator(selector).first()).toHaveText(/^\d+곳$/)
+  const client = await page.context().newCDPSession(page)
+  try {
+    await client.send('DOM.enable')
+    await client.send('CSS.enable')
+    const { root } = await client.send('DOM.getDocument')
+    const { nodeId } = await client.send('DOM.querySelector', { nodeId: root.nodeId, selector })
+    const { fonts } = await client.send('CSS.getPlatformFontsForNode', { nodeId })
+    assert.ok(fonts.length && fonts.every((font) => font.isCustomFont), JSON.stringify(fonts))
+  } finally {
+    await client.detach()
+  }
+}
+
 async function roleEntry(browser, origin, keys, alias, path, screen, tab) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
   try {
@@ -191,9 +209,11 @@ async function roleEntry(browser, origin, keys, alias, path, screen, tab) {
     await expect(button(page, screen)).toBeVisible()
     if (alias !== 'yun') await expect(page.locator('.mg-management-brand strong')).toHaveText('관리자 시스템')
     await checkFrames(page, alias + ' sign-in', ['login', ...anchors])
+    if (alias === 'owner') await checkMetricFont(page)
     await page.reload({ waitUntil: 'commit' })
     await expect(button(page, screen)).toBeVisible()
     await checkFrames(page, alias + ' refresh', anchors)
+    if (alias === 'owner') await checkMetricFont(page)
     const startupFrames = await page.evaluate(() => window.paintTrace.splash)
     const nav = page.locator('.mg-navigation')
     const first = nav.getByRole('button').first()

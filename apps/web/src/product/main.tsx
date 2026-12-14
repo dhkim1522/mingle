@@ -20,30 +20,22 @@ import { AccountSecurity } from './account-security'
 import { ApiError, createClient } from './api'
 import { alertFor, Gate, Starting, useAction } from './controls'
 import { Credentials } from './credentials'
+import { managementFonts, memberFonts, signInFonts } from './font-ranges'
 
 import './product.css'
 import { Preferences } from './preferences'
 
 // Load additional ranges alongside the corresponding screen, after authentication.
 const Admin = lazy(async () => {
-  const [{ Admin }] = await Promise.all([
-    import('./admin'),
-    prepareTypography('관리자 시스템 그룹웨어로 돌아가기 일괄 발급 영문 숫자 밑줄 쓸 수 있어요 하나씩'),
-  ])
+  const [{ Admin }] = await Promise.all([import('./admin'), prepareTypography(managementFonts)])
   return { default: Admin }
 })
 const Platform = lazy(async () => {
-  const [{ Platform }] = await Promise.all([
-    import('./platform'),
-    prepareTypography('관리자 시스템 슈퍼 관리자 운영 기록에 남깁니다 영문 숫자 밑줄 하나씩'),
-  ])
+  const [{ Platform }] = await Promise.all([import('./platform'), prepareTypography(managementFonts)])
   return { default: Platform }
 })
 const Workspace = lazy(async () => {
-  const [{ Workspace }] = await Promise.all([
-    import('./workspace'),
-    prepareTypography('대화 업무 주소록 결재 근태 휴가 그룹 캘린더 프로젝트 안 읽음'),
-  ])
+  const [{ Workspace }] = await Promise.all([import('./workspace'), prepareTypography(memberFonts)])
   return { default: Workspace }
 })
 
@@ -110,7 +102,9 @@ function MemberApp({
     [account, restore],
   )
 
-  function enter(value: Session) {
+  async function enter(value: Session) {
+    // A member without admin rights never loads the management chunk.
+    if (admin && !value.menus.includes('admin')) await prepareTypography(memberFonts)
     setSession(value)
     setPage('workspace')
     go(admin ? '/admin' : '/app')
@@ -124,7 +118,7 @@ function MemberApp({
       leave()
       return
     }
-    enter(value)
+    await enter(value)
   }
 
   async function openCompany() {
@@ -311,13 +305,14 @@ type Destination = Schema['Identity']['surface'] | 'login' | 'checking' | 'error
 
 // Race the initial Korean/Latin font ranges against a fixed budget in parallel
 // with session discovery. Never replace visible system text on a slow connection.
-async function prepareTypography(text: string) {
+async function prepareTypography(ranges: Record<string, string>) {
   if (document.documentElement.dataset.font === 'system') return
   let timer: number | undefined
   try {
-    const ranges = document.fonts.load('400 16px "Noto Sans KR Variable"', text)
+    const text = Object.values(ranges).join('')
+    const loaded = document.fonts.load('400 16px "Noto Sans KR Variable"', text)
     const ready = await Promise.race([
-      ranges.then((fonts) => fonts.length > 0),
+      loaded.then((fonts) => fonts.length >= Object.keys(ranges).length),
       new Promise<boolean>((resolve) => {
         timer = window.setTimeout(() => resolve(false), 1200)
       }),
@@ -330,9 +325,7 @@ async function prepareTypography(text: string) {
   }
 }
 
-const typography = prepareTypography(
-  '로그인 아이디 또는 회사도메인 비밀번호는 회사 관리자에게 문의하세요. 서비스 소개 A',
-)
+const typography = prepareTypography(signInFonts)
 
 function Root() {
   const [fontsReady, setFontsReady] = useState(false)

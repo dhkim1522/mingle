@@ -3,10 +3,11 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
+import { managementFonts, signInFonts } from './src/product/font-ranges.ts'
 
 const mark = readFileSync(new URL('../../packages/assets/src/mark.svg', import.meta.url), 'utf8')
-const initialRanges = ['119', '118', '117', '116', '115', 'latin']
-const firstFonts = initialRanges
+const gatedRanges = Object.keys({ ...signInFonts, ...managementFonts })
+const firstFonts = Object.keys(signInFonts)
   .map(
     (range) =>
       `<link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource-variable/noto-sans-kr/files/noto-sans-kr-${range}-wght-normal.woff2">`,
@@ -28,8 +29,8 @@ export default defineConfig({
         if (id.endsWith('/@fontsource-variable/noto-sans-kr/index.css'))
           return css.replace(/@font-face\s*\{[^}]*\}/g, (face) => {
             // WebKit abandons optional fonts after ~100 ms. JS already waits for
-            // the preloaded ranges and locks in a fallback before showing text.
-            if (initialRanges.some((range) => face.includes(`noto-sans-kr-${range}-wght-`))) return face
+            // the critical ranges and locks in a fallback before showing text.
+            if (gatedRanges.some((range) => face.includes(`noto-sans-kr-${range}-wght-`))) return face
             return face.replace('font-display: swap', 'font-display: optional')
           })
       },
