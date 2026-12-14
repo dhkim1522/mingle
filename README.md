@@ -16,6 +16,10 @@
 
 두 가상 회사에서 대화, 주소록, 업무·프로젝트, 캘린더, 전자결재, 근태·휴가, 인사, 관리자 설정을 사용한다. 김하늘은 모래상자 최고관리자와 인사 담당자를 겸한다. 다른 브라우저 프로필에서 이윤서로 접속하면 같은 팀에서 대화와 결재를 주고받을 수 있다. 시범판 접근 정보는 설치 기기의 `apps/server/.local/pilot/`에서만 확인한다.
 
+## 개발과 병합
+
+새로 복제한 저장소에서 `pnpm run guard:install`을 한 번 실행한다. 작업 브랜치에서 PR을 열고 [화면 검토와 병합 절차](docs/design/web/visual-checks.md)에 따라 `pnpm run pr:check <PR 번호>`로 확인한 뒤 `pnpm run pr:merge <PR 번호>`로 병합한다. GitHub 웹에서 직접 병합하면 이 확인을 거치지 않는다.
+
 ## 로컬 업무 앱
 
 [실행 방법과 기능 범위](apps/server/README.md) · [로그인](http://127.0.0.1:49840/login) · [고객사 관리](http://127.0.0.1:49840/admin) · [플랫폼 운영](http://127.0.0.1:49840/platform) · [통합 검사](tests/product/check.mjs)

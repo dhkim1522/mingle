@@ -1,0 +1,11 @@
+#!/bin/sh
+# Check the destination, including refspecs, forced updates and deletions.
+while read -r local_ref local_sha remote_ref remote_sha
+do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo 'Mingle · main 직접 푸시를 중단했어요. 작업 브랜치에서 PR을 열어 주세요.' >&2
+    echo '검사 확인은 pnpm run pr:check <PR 번호>, 병합은 pnpm run pr:merge <PR 번호>로 진행하세요.' >&2
+    exit 1
+  fi
+done
+exit 0

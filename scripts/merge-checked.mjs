@@ -11,8 +11,20 @@ function api(path, ...args) {
   return JSON.parse(execFileSync('gh', ['api', 'repos/' + repo + '/' + path, ...args], { encoding: 'utf8' }))
 }
 
-function check(number, merge) {
+export function check(args, api) {
+  const merge = args.includes('--merge')
+  const mode = merge ? '--merge' : '--check'
+  const [number, ...extra] = args.filter((arg) => arg !== mode)
+  assert.ok(
+    args.length === (args.includes(mode) ? 2 : 1) && extra.length === 0,
+    'node scripts/merge-checked.mjs <PR 번호> [--check | --merge]',
+  )
   assert.match(number ?? '', /^[1-9]\d*$/, 'PR 번호를 입력하세요.')
+  assert.deepEqual(
+    required.map((rule) => rule.context).sort(),
+    Object.keys(workflows).sort(),
+    '필수 검사 목록을 확인하세요.',
+  )
   const path = 'pulls/' + number
   const pr = api(path)
   assert.ok(
@@ -30,7 +42,7 @@ function check(number, merge) {
     const [job] = jobs
     assert.ok(
       job.status === 'completed' && job.conclusion === 'success',
-      context + ' 미통과 · ' + (job.conclusion ?? job.status),
+      context + ' 미통과 · ' + (job.status === 'completed' ? job.conclusion : job.status),
     )
     jobsToVerify.push([context, job])
   }
@@ -63,6 +75,8 @@ function check(number, merge) {
   const latest = api(path)
   assert.ok(
     latest.head.sha === sha &&
+      latest.head.repo?.full_name === repo &&
+      latest.base.ref === 'main' &&
       latest.base.sha === base &&
       latest.state === 'open' &&
       !latest.draft &&
@@ -77,14 +91,11 @@ function check(number, merge) {
   console.log('Merged', result.sha)
 }
 
-try {
-  const [number, action, ...extra] = process.argv.slice(2)
-  assert.ok(
-    (!action || action === '--merge') && extra.length === 0,
-    'node scripts/merge-checked.mjs <PR 번호> [--merge]',
-  )
-  check(number, action === '--merge')
-} catch (err) {
-  console.error('병합 중단 ·', err.message)
-  process.exitCode = 1
+if (import.meta.main) {
+  try {
+    check(process.argv.slice(2), api)
+  } catch (err) {
+    console.error('병합 중단 ·', err.message)
+    process.exitCode = 1
+  }
 }

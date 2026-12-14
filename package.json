@@ -8,6 +8,11 @@
     "node": ">=24.24.0 <27"
   },
   "scripts": {
+    "guard:install": "node scripts/push-guard.mjs install",
+    "guard:remove": "node scripts/push-guard.mjs remove",
+    "pr:check": "node scripts/merge-checked.mjs --check",
+    "pr:merge": "node scripts/merge-checked.mjs --merge",
+    "test:guards": "node --test tests/product/guards.test.mjs",
     "dev": "pnpm run assets && vite apps/web --host 127.0.0.1 --port 49830 --strictPort",
     "storybook": "pnpm --filter @mingle/storybook dev",
     "build:ui": "pnpm run assets && vite build apps/web",

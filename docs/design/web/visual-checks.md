@@ -7,7 +7,7 @@
 | GitHub 검사 | 실행 내용 |
 | --- | --- |
 | design | 공통 컴포넌트, 디자인 토큰, 화면 명세, Storybook과 접근성 |
-| product | 기능, 접근 범위, 복구, 생성된 계약과 시범판 이미지 |
+| product | 기능, 접근 범위, 복구, 생성된 계약, 푸시·병합 제어와 시범판 이미지 |
 | visual | 실제 웹 앱의 화면 배치, 접근성, 메뉴·탭 이동과 스크린샷 차이 |
 
 `visual`은 가상 회사의 55개 화면 상태를 5가지 너비에서 두 번 확인한다. 스크린샷은 1440px, 390px, 320px의 보이는 영역을 비교한다. 기본 화면 55개와 로그인 후 다크 모드·큰 글자 53개를 합쳐 324장이다. 긴 화면의 아래쪽, 터치감, 자연스러운 문구와 키보드 동선은 직접 검토한다.
@@ -36,8 +36,13 @@ pnpm run test:visual
 
 검사마다 `test-results/visual`을 비우므로 보존할 자료는 먼저 다른 폴더에 복사한다. Linux 기준은 해당 PR의 GitHub 실행 결과로만 갱신한다.
 
-## 병합 제한
+## 비공개 저장소의 병합 절차
 
-[규칙 파일](../../../.github/main-checks.json)은 GitHub Actions의 세 검사를 최신 main 기준으로 요구한다. 파일을 저장하는 것만으로 서버에 적용되지는 않는다. 저장소 관리자 권한과 비공개 저장소의 규칙 세트 지원이 필요하다. 이미 있는 같은 이름의 규칙을 중복 생성하지 않는다. 활성화 후 `gh api repos/dhkim1522/Mingle/rules/branches/main`에서 실제 조건을 확인한다.
+GitHub Free에서 비공개 저장소를 유지한다. [브랜치 보호 적용 범위](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) 때문에 GitHub 웹의 병합 버튼이나 다른 클라이언트에서는 이 절차를 강제할 수 없다. [검사 목록](../../../.github/main-checks.json)은 로컬 병합 도구가 읽는다.
 
-[병합 도구](../../../scripts/merge-checked.mjs)는 GitHub CLI로 현재 PR과 실행 출처·커밋·검사 결과·최신 main 포함 여부를 확인한다. 예를 들어 PR 15는 `node scripts/merge-checked.mjs 15`로 점검한다. `--merge`를 붙이면 확인한 SHA만 squash 병합한다. 검사 결과가 없거나 대기 중이거나 실패했으면 병합하지 않는다. 이 명령은 GitHub 웹, 다른 클라이언트의 병합이나 직접 푸시를 제어하지 못한다.
+1. 새 복제본마다 루트에서 `pnpm run guard:install`을 한 번 실행한다. [Git 훅](../../../scripts/git/pre-push)이 이 저장소의 모든 원격 `main`에 대한 직접 푸시, 강제 푸시, 삭제를 막는다. 설치할 때 복사한 훅은 브랜치를 바꿔도 유지된다. 기존에 다른 훅이나 별도 경로를 쓰고 있으면 설치를 중단한다.
+2. 작업 브랜치를 푸시하고 `main` 대상 PR을 연다. 같은 PR에 새 커밋이 올라오면 이전에 실행 중이던 검사를 취소해 Actions 사용량을 줄인다. 수동 실행은 유지한다.
+3. GitHub CLI에 로그인한 상태에서 `pnpm run pr:check <PR 번호>`로 확인한다. [병합 도구](../../../scripts/merge-checked.mjs)가 실행 출처, PR, 커밋, 세 검사 결과와 최신 `main` 반영 여부를 점검한다. 검사가 없거나 대기·실패·취소 상태면 중단한다. 기준 브랜치가 앞서 있으면 먼저 반영하고 다시 검사한다.
+4. 검토가 끝나면 `pnpm run pr:merge <PR 번호>`를 실행한다. 같은 조건을 다시 검증하고 확인한 커밋 SHA를 지정해 squash 병합한다. 병합 요청은 PR의 커밋만 고정하므로 마지막 조회 직후 `main`이 바뀌는 상황까지 막을 수는 없다. 두 명령의 `<PR 번호>` 자리에 숫자만 넣는다.
+
+`pnpm run test:guards`로 임시 저장소와 가상 PR에서 차단 동작을 확인한다. 훅을 해제할 때는 `pnpm run guard:remove`를 쓴다. 설치본과 원본이 다르면 삭제하지 않는다.
