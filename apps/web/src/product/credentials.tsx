@@ -63,11 +63,9 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
     <Gate title={title}>
       {pilot && !change && <p className="mx-pilot">시범 환경 · 가상 계정과 예시 자료만 사용하세요.</p>}
       {message && !change && <Notice tone="warning">{message}</Notice>}
-      {!change ? (
-        !owner && <p className="mx-auth-copy">회사에서 발급받은 아이디로 로그인하세요.</p>
-      ) : (
+      {change && (
         <div className="mx-lead">
-          <ShieldCheck size={17} />
+          <ShieldCheck size={18} />
           <strong>{temporary.email}</strong>
         </div>
       )}
@@ -82,7 +80,7 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
               autoComplete="username"
               required
               maxLength={254}
-              placeholder={owner ? '운영자 아이디 입력' : '아이디@회사도메인'}
+              placeholder={owner ? undefined : '아이디@회사도메인'}
               autoCapitalize="none"
               spellCheck={false}
             />
@@ -106,14 +104,14 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
               aria-label={visible ? '비밀번호 숨기기' : '비밀번호 표시'}
               onClick={() => show(!visible)}
             >
-              {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+              {visible ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </span>
         </div>
         {change && (
           <>
             <p id="mx-rule" className="mx-muted">
-              첫 로그인입니다. 새 비밀번호를 15~128자로 설정하세요. 한글과 공백도 사용할 수 있습니다.
+              15~128자 · 한글과 공백도 사용할 수 있어요.
             </p>
             <label htmlFor="mx-confirm">
               새 비밀번호 확인
@@ -136,13 +134,7 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
       </form>
       {!change ? (
         <>
-          {!owner && (
-            <p className="mx-auth-copy">
-              아이디나 비밀번호를 잊었다면
-              <br />
-              회사 관리자에게 재발급을 요청하세요.
-            </p>
-          )}
+          {!owner && <p className="mx-auth-copy">아이디·비밀번호는 회사 관리자에게 문의하세요.</p>}
           <a className="mx-account-path" href={owner ? '/login' : '/platform'}>
             {owner ? '일반 계정 로그인' : '플랫폼 운영자 로그인'}
           </a>

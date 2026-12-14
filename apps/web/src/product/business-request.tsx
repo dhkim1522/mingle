@@ -8,10 +8,10 @@ import {
   period,
   problem,
   type Readers,
-  unitLabels,
-  useWrite,
   RefreshNotice,
   Route,
+  unitLabels,
+  useWrite,
   workLabels,
 } from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
@@ -277,9 +277,7 @@ export function LeaveForm({
           {split > 0 &&
             (choices.length ? (
               <div className="biz-stack">
-                <small>
-                  근무 시작일을 고른 뒤 휴게 시간을 뺀 {minutes(choices[0].duration)} 단위로 선택하세요.
-                </small>
+                <small>휴게 시간 제외 · 구간당 {minutes(choices[0].duration)}</small>
                 <label htmlFor="biz-leave-date">
                   근무 시작일
                   <Input
@@ -319,7 +317,7 @@ export function LeaveForm({
               </div>
             ) : (
               <Notice tone="warning">
-                이 근무표에서는 선택한 단위로 시간을 나눌 수 없습니다. 다른 신청 단위를 선택하세요.
+                이 근무표에서는 사용할 수 없는 단위예요. 다른 신청 단위를 선택하세요.
               </Notice>
             ))}
           <label htmlFor="biz-leave-start">
@@ -353,12 +351,8 @@ export function LeaveForm({
               required
             />
           </label>
-          <small>
-            {full
-              ? '마지막 날도 휴가에 포함됩니다.' +
-                (schedule.window.endsNextDay ? ' 야간 근무는 출근일을 선택하세요.' : '')
-              : '휴게 시간은 신청 시간에서 빠집니다.'}
-          </small>
+          {full && schedule.window.endsNextDay && <small>야간 근무는 출근일을 선택하세요.</small>}
+          {!full && !split && !!schedule.breaks.length && <small>휴게 시간은 제외됩니다.</small>}
           <label htmlFor="biz-leave-reason">
             신청 사유 (선택)
             <Textarea id="biz-leave-reason" name="reason" defaultValue={previous?.reason} rows={3} />
@@ -384,7 +378,7 @@ export function LeaveForm({
                   <p>초안에서 결재자를 변경할 수 있습니다.</p>
                 </>
               ) : (
-                <p>초안을 만든 뒤 결재자를 선택하고 상신하세요.</p>
+                <p>결재자는 초안에서 선택합니다.</p>
               )}
             </div>
           </Notice>

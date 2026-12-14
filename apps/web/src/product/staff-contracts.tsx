@@ -1,10 +1,10 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice } from '@mingle/ui'
-import { Files as Copies, FileText, Plus, RefreshCw } from 'lucide-react'
+import { Files as Copies, Plus, RefreshCw } from 'lucide-react'
 import { useCallback, useState } from 'react'
+import { useWrite } from './business-common'
 import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { Files } from './files'
-import { useWrite } from './business-common'
 import { DateField, type MemberProps, problem, Reason, Submit } from './staff-common'
 
 type Contract = Schema['Contract']
@@ -74,10 +74,7 @@ function Editor({
           <DateField label="종료일 (선택)" name="validTo" value={previous?.validTo} required={false} />
         </div>
         <Reason label="등록 사유" />
-        <Notice>
-          등록 후 파일을 첨부해 주세요. 새 파일이 검사를 통과해야 유효본이 바뀝니다. 등록은 계약 서명을
-          대신하지 않아요.
-        </Notice>
+        <Notice>등록 후 첨부한 파일이 검사를 통과해야 적용됩니다. 계약 서명은 별도입니다.</Notice>
         <Submit label={previous ? '새 버전 등록' : '계약 등록'} refresh={close} {...action} />
       </form>
     </Modal>
@@ -159,10 +156,10 @@ export function Contracts(props: MemberProps) {
         <h3>계약 문서</h3>
         <div className="staff-inline">
           <IconButton label="계약 새로고침" onClick={refresh}>
-            <RefreshCw size={17} />
+            <RefreshCw size={18} />
           </IconButton>
           <Button onClick={() => edit('new')}>
-            <Plus size={17} />
+            <Plus size={18} />
             계약 등록
           </Button>
         </div>
@@ -171,31 +168,16 @@ export function Contracts(props: MemberProps) {
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
-        <EmptyState
-          title="등록된 계약이 없어요"
-          description="계약 정보를 등록한 후 원본 파일을 첨부하세요."
-        />
+        <EmptyState icon={Copies} title="등록된 계약이 없습니다" />
       ) : (
         data.map((row) => (
           <article key={row.versionId} className="staff-panel">
-            <div className="staff-row">
-              <div className="staff-inline">
-                <span className="staff-symbol">
-                  <FileText size={19} />
-                </span>
-                <b>계약 문서</b>
-              </div>
-              {row.status !== 'pendingFile' && (
-                <Button variant="secondary" size="sm" onClick={() => edit(row)}>
-                  새 버전 등록
-                </Button>
-              )}
-            </div>
             <VersionInfo row={row} session={session} actorName={actorName} />
             {row.status === 'pendingFile' && (
               <p className="staff-note">
-                검사를 통과한 파일만 등록됩니다.{' '}
-                {row.version > 1 ? '파일 검사가 끝날 때까지 이전 계약서가 유효합니다.' : ''}
+                {row.version > 1
+                  ? '새 파일이 검사를 통과할 때까지 이전 계약서가 유효합니다.'
+                  : '검사를 통과한 파일만 등록됩니다.'}
               </p>
             )}
             <Files
@@ -211,6 +193,13 @@ export function Contracts(props: MemberProps) {
                 notify('파일 검사를 마치고 새 계약서를 등록했습니다.')
               }}
             />
+            {row.status !== 'pendingFile' && (
+              <div>
+                <Button variant="secondary" size="sm" onClick={() => edit(row)}>
+                  새 버전 등록
+                </Button>
+              </div>
+            )}
             {row.version > 1 && (
               <>
                 <div>
@@ -239,7 +228,7 @@ export function Contracts(props: MemberProps) {
           close={refresh}
           saved={() => {
             refresh()
-            notify('등록한 버전에 파일을 첨부해 주세요.')
+            notify('계약 정보를 등록했어요. 원본 파일을 첨부하세요.')
           }}
         />
       )}

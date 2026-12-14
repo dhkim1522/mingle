@@ -322,7 +322,7 @@ function Tokens({ prefs, copy }: Copier & { prefs: Preferences }) {
           <section className="paper">
             <h2>글꼴 · Noto Sans KR</h2>
             {tokens.typeScale.map((t) => (
-              <div className="ds-type" key={t.size}>
+              <div className="ds-type" key={t.role}>
                 <span style={{ fontWeight: t.weight, fontSize: t.size, lineHeight: t.line + 'px' }}>
                   {t.name}
                 </span>

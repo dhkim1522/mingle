@@ -76,14 +76,7 @@ export function Reason({
     <label htmlFor="staff-reason">
       {label}
       {optional ? ' (선택)' : ''}
-      <Textarea
-        id="staff-reason"
-        name="reason"
-        rows={3}
-        required={!optional}
-        maxLength={limit}
-        placeholder="사유를 입력하세요."
-      />
+      <Textarea id="staff-reason" name="reason" rows={3} required={!optional} maxLength={limit} />
     </label>
   )
 }

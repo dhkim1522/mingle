@@ -1,12 +1,12 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice, Select } from '@mingle/ui'
-import { ArrowRightLeft, RefreshCw } from 'lucide-react'
+import { ArrowRightLeft, CalendarDays, RefreshCw } from 'lucide-react'
 import { useCallback, useState } from 'react'
+import { LeaveCancellation } from './business-cancel'
+import { period, unitLabels, useWrite } from './business-common'
 import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
 import { dayAt, wallClock } from './workspace-data'
-import { period, unitLabels, useWrite } from './business-common'
-import { LeaveCancellation } from './business-cancel'
 
 type Balance = Schema['Balance']
 type Mode = Schema['PostLeaveEntry']['kind']
@@ -105,9 +105,7 @@ function EditBalance({
           잔액 {duration(target.remainingMinutes)}
         </p>
         {carrying ? (
-          <Notice>
-            남은 휴가를 회사 한도 내에서 다음 기간으로 옮깁니다. 두 기간의 잔액이 동시에 변경됩니다.
-          </Notice>
+          <Notice>회사 한도 내에서 이월되며 두 기간의 잔액이 동시에 바뀝니다.</Notice>
         ) : (
           <>
             <label htmlFor="staff-minutes">
@@ -241,7 +239,7 @@ export function Ledger(props: MemberProps) {
       <div className="staff-row">
         <h3>휴가 원장</h3>
         <IconButton label="휴가 원장 새로고침" onClick={refresh}>
-          <RefreshCw size={17} />
+          <RefreshCw size={18} />
         </IconButton>
       </div>
       {feedback && <Notice tone="success">{feedback}</Notice>}
@@ -272,7 +270,7 @@ export function Ledger(props: MemberProps) {
           close={refresh}
           done={() => {
             refresh()
-            notify(person.name + ' 님의 휴가를 취소했습니다.')
+            notify(person.name + '님의 휴가를 취소했습니다.')
           }}
         />
       )}
@@ -280,6 +278,7 @@ export function Ledger(props: MemberProps) {
         <Loading error={error} reload={reload} />
       ) : !target ? (
         <EmptyState
+          icon={CalendarDays}
           title="사용 기간이 없어요"
           description="적용 중인 휴가 정책과 입사일 등록 여부를 확인하세요."
         />

@@ -2,26 +2,16 @@ html[data-mode="light"] {
   color-scheme: only light;
 }
 html[data-text-size="large"] {
-  font-size: 16px;
+  --font-body: 16px;
+  --font-helper: 14px;
+  --font-group: 18px;
+  --font-message: 18px;
 }
-html[data-text-size="large"]
-  :is(.mg-bubble-body, .mg-task-title, .mg-composer textarea, .mg-modal input, .mg-modal textarea) {
+html[data-text-size="large"] :is(.mg-modal input, .mg-modal textarea) {
   font-size: 18px;
 }
-html[data-text-size="large"]
-  :is(
-    .mx-body p,
-    .mx-body td,
-    .mx-body th,
-    .mg-management-body p,
-    .msw-rooms button,
-    .msw-side > button,
-    .msw-agenda,
-    .mg-notice,
-    .mg-management nav button,
-    .mp-content
-  ) {
-  font-size: 16px;
+html[data-text-size="large"] .mg-management nav button {
+  font-size: var(--font-body);
 }
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,
@@ -48,19 +38,19 @@ html[data-cards="compact"] .msw-board [data-before]::before {
 .mp {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .mp p {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: var(--font-helper);
+  line-height: var(--leading-helper);
 }
 .mp-content {
   display: flex;
   flex-direction: column;
   min-height: min(356px, 50dvh);
 }
-.mp fieldset {
+.mp fieldset:not(.mg-tabs) {
   border: 0;
   min-width: 0;
   padding: 0;
@@ -68,8 +58,8 @@ html[data-cards="compact"] .msw-board [data-before]::before {
 }
 .mp legend,
 .mp h3 {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: var(--font-body);
+  font-weight: 600;
   padding: 0;
   margin-bottom: 10px;
 }
@@ -79,28 +69,14 @@ html[data-cards="compact"] .msw-board [data-before]::before {
 .mp-row + h3 {
   margin-top: 24px;
 }
-.mp-tabs {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 4px;
-}
-.mp-tabs button {
-  color: var(--muted);
-  font-weight: 600;
-  padding: 8px 3px 12px;
-  border-bottom: 2px solid transparent;
-}
-.mp-tabs [aria-pressed="true"] {
-  color: var(--accent-ink);
-  border-color: currentColor;
+.mp > .mg-tabs {
+  align-self: flex-start;
 }
 .mp-modes,
 .mp-colors {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 .mp-modes button,
 .mp-colors button {
@@ -109,7 +85,7 @@ html[data-cards="compact"] .msw-board [data-before]::before {
   text-align: center;
   justify-items: center;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1.5;
 }
 .mp-modes button > span:last-child {
@@ -208,16 +184,16 @@ html[data-cards="compact"] .msw-board [data-before]::before {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   min-height: 52px;
   border-top: 1px solid var(--line);
   padding-block: 8px;
 }
 .mp-row strong {
-  font-weight: 550;
+  font-weight: 500;
 }
 .mp-row p {
-  margin-top: 3px;
+  margin-top: 4px;
 }
 .mp-row .mg-field {
   width: auto;

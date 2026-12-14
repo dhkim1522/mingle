@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { Button, Notice } from '@mingle/ui'
-import { Download, FileSpreadsheet } from 'lucide-react'
+import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { alertFor } from './controls'
+import './file.css'
 import { usernamePattern } from './issued-accounts'
 import type { Client } from './api'
 
@@ -114,9 +115,11 @@ function review(rows: SourceRow[], { teams, members, domain }: Props): Entry[] {
 export function BulkAccounts(props: Props) {
   const { client, domain, save, busy, error } = props
   const [rows, load] = useState<Entry[]>([])
+  const [filename, setFilename] = useState('')
   const [reading, wait] = useState(false)
   const [issue, report] = useState('')
   async function preview(file?: File) {
+    setFilename(file?.name ?? '')
     report('')
     load([])
     if (!file) return
@@ -137,14 +140,14 @@ export function BulkAccounts(props: Props) {
   const errors = rows.filter((r) => r.issue).length
   return (
     <div className="mx-form">
-      <p>최대 40명을 일반 구성원으로 등록해요. 관리자 권한은 발급 후에 지정하세요.</p>
+      <p>일반 구성원 최대 40명 · 관리자 권한은 발급 후 지정</p>
       <div className="mx-stack">
         <div className="mx-inline">
           <FileSpreadsheet size={18} />
           <b>아이디 · 이름 · 부서</b>
         </div>
         <p className="mx-muted">
-          첫 번째 시트에 등록된 부서 이름을 그대로 입력하세요. 아이디에는 @{domain}이 자동으로 붙어요.
+          첫 시트의 부서명은 등록된 팀 이름과 같아야 해요. 아이디에 @{domain}이 자동으로 붙어요.
         </p>
         <a
           className="mx-download"
@@ -155,17 +158,28 @@ export function BulkAccounts(props: Props) {
           CSV 양식 받기
         </a>
       </div>
-      <label htmlFor="mx-file">
-        직원 명단 <small className="mx-muted">CSV · XLSX · 1MB 이하</small>
-        <input
-          className="mx-control"
-          id="mx-file"
-          type="file"
-          disabled={reading || busy}
-          accept=".csv,.xlsx"
-          onChange={(e) => void preview(e.target.files?.[0])}
-        />
-      </label>
+      <div className="mx-stack">
+        <label className="mf-pick mx-upload">
+          <Upload size={16} aria-hidden />
+          {filename ? '명단 다시 선택' : '직원 명단 선택'}
+          <input
+            aria-label="직원 명단"
+            aria-describedby="mx-file-formats"
+            type="file"
+            disabled={reading || busy}
+            accept=".csv,.xlsx"
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0]
+              if (file) void preview(file)
+              e.currentTarget.value = ''
+            }}
+          />
+        </label>
+        <small id="mx-file-formats" className="mx-muted">
+          CSV · XLSX · 1MB 이하
+        </small>
+        {filename && <span>{filename}</span>}
+      </div>
       {reading && <p role="status">명단 확인 중…</p>}
       {rows.length > 0 && (
         <>

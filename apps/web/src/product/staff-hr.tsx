@@ -12,12 +12,10 @@ import {
   Select,
   Tabs,
 } from '@mingle/ui'
-import { BriefcaseBusiness, ChevronRight, Clock3, PencilLine, RefreshCw, UsersRound } from 'lucide-react'
-import { useCallback, useRef, useState, type RefObject } from 'react'
-import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
-import { Contracts } from './staff-contracts'
-import { Ledger } from './staff-ledger'
+import { BookUser, ChevronRight, Clock3, PencilLine, RefreshCw, Search, UsersRound } from 'lucide-react'
+import { type RefObject, useCallback, useRef, useState } from 'react'
 import { useWrite } from './business-common'
+import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import {
   type Correction,
   DateField,
@@ -30,6 +28,8 @@ import {
   type StaffProps,
   Submit,
 } from './staff-common'
+import { Contracts } from './staff-contracts'
+import { Ledger } from './staff-ledger'
 
 const labels: Record<string, string> = {
   department: '부서',
@@ -128,7 +128,7 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
         {record && <DateField name="effectiveFrom" label="발령 적용일" />}
         <Reason label={record ? '변경 사유' : '등록 사유'} />
         <Notice>
-          저장하면 인사 기록이 바로 바뀝니다. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
+          인사 기록은 즉시 반영됩니다. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
         </Notice>
         <Submit label={record ? '변경 저장' : '인사 기록 등록'} {...action} refresh={close} />
       </form>
@@ -228,17 +228,21 @@ function Profile(
           </h2>
           <small>{person.teams}</small>
         </div>
-        {canRead && (
-          <Badge tone={ready ? 'neutral' : 'warning'}>{ready ? '등록 완료' : '인사 기록 미등록'}</Badge>
-        )}
       </div>
       <Tabs label="구성원별 인사 메뉴" items={tabs} active={tab} onChange={props.onTabChange} />
       {tab === '휴가 원장' ? (
-        <Ledger {...props} />
+        <>
+          {canRead && !ready && (
+            <div>
+              <Badge tone="warning">인사 기록 미등록</Badge>
+            </div>
+          )}
+          <Ledger {...props} />
+        </>
       ) : !ready ? (
         <EmptyState
-          title="인사 기록을 먼저 등록하세요"
-          description="등록 후 발령 이력과 계약 문서를 관리할 수 있습니다."
+          icon={BookUser}
+          title={tab === '계약 문서' ? '계약을 등록하려면 인사 기록이 필요합니다' : '인사 기록이 없습니다'}
         >
           <Button onClick={() => edit(true)}>인사 기록 등록</Button>
         </EmptyState>
@@ -351,8 +355,9 @@ function Reviews(
   return (
     <div className="staff-stack">
       <div className="staff-row">
-        <h2>근태 정정 검토</h2>
+        <h3>정정 요청</h3>
         <div className="staff-inline">
+          <small>{session.timeZone} 기준</small>
           <Select
             aria-label="근태 정정 처리 상태"
             value={filter}
@@ -365,11 +370,10 @@ function Reviews(
             <option value="all">전체</option>
           </Select>
           <IconButton label="정정 요청 새로고침" onClick={() => done()}>
-            <RefreshCw size={17} />
+            <RefreshCw size={18} />
           </IconButton>
         </div>
       </div>
-      <p className="staff-muted">담당 범위에 있는 구성원의 신청만 표시합니다. {session.timeZone} 기준</p>
       {feedback && <Notice tone="success">{feedback}</Notice>}
       {!data ? (
         <Loading error={error} reload={reload} />
@@ -403,6 +407,7 @@ function Reviews(
         </div>
       ) : (
         <EmptyState
+          icon={Clock3}
           title={filter === 'linked' ? '이 요청을 더 이상 볼 수 없습니다' : '정정 요청이 없습니다'}
         />
       )}
@@ -481,32 +486,21 @@ export function HR(props: StaffProps & { correctionId?: string }) {
     <div className="staff-root">
       <div className="staff-content">
         <div className="staff-row">
-          <div>
-            <h2>{session.hrAll ? '회사 전체' : '담당 팀'} 인사</h2>
-            <p className="staff-muted">담당하는 구성원의 정보만 표시됩니다.</p>
-          </div>
-          <div className="staff-inline">
+          <h2>{session.hrAll ? '회사 전체' : '담당 팀'} 인사</h2>
+          <fieldset className="mg-tabs" aria-label="인사 관리 보기">
             {hasPeople && (
-              <Button
-                aria-pressed={tab === '기록'}
-                variant={tab === '기록' ? 'primary' : 'secondary'}
-                onClick={() => chooseTab('기록')}
-              >
-                <UsersRound size={17} />
+              <button type="button" aria-pressed={tab === '기록'} onClick={() => chooseTab('기록')}>
+                <UsersRound size={18} />
                 {canRead ? '인사 기록' : '휴가 관리'}
-              </Button>
+              </button>
             )}
             {canReview && (
-              <Button
-                aria-pressed={tab === '정정'}
-                variant={tab === '정정' ? 'primary' : 'secondary'}
-                onClick={() => chooseTab('정정')}
-              >
-                <Clock3 size={17} />
+              <button type="button" aria-pressed={tab === '정정'} onClick={() => chooseTab('정정')}>
+                <Clock3 size={18} />
                 근태 정정
-              </Button>
+              </button>
             )}
-          </div>
+          </fieldset>
         </div>
         {!people ? (
           <Loading error={error} reload={reload} />
@@ -519,10 +513,10 @@ export function HR(props: StaffProps & { correctionId?: string }) {
               <section className="staff-directory">
                 <div className="staff-row">
                   <h3>
-                    <BriefcaseBusiness size={17} /> 구성원 {list.length}명
+                    <UsersRound size={18} /> 구성원 {list.length}명
                   </h3>
                   <IconButton label="인사 기록 새로고침" onClick={refresh}>
-                    <RefreshCw size={17} />
+                    <RefreshCw size={18} />
                   </IconButton>
                 </div>
                 <SearchField
@@ -585,8 +579,8 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                 />
               ) : (
                 <EmptyState
-                  title="검색 결과가 없습니다"
-                  description={canRead ? '이름, 사번, 팀을 확인하세요.' : '이름이나 팀을 확인하세요.'}
+                  icon={query.trim() ? Search : UsersRound}
+                  title={query.trim() ? '검색 결과가 없습니다' : '담당 구성원이 없습니다'}
                 />
               )}
             </div>

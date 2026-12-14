@@ -6,10 +6,11 @@ import {
   ChevronRight,
   CalendarDays,
   Columns3,
-  Users,
+  UsersRound,
   Folder,
   Plus,
   RotateCcw,
+  Search,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
@@ -66,7 +67,11 @@ export function TeamWork(props: WorkProps) {
     <TeamPanel {...props} key={team.id} team={team} today={today} />
   ) : (
     <main className="msw-main msw-intro">
-      <EmptyState title="소속 팀이 없습니다" description="회사 관리자에게 팀 배정을 요청하세요." />
+      <EmptyState
+        icon={UsersRound}
+        title="소속 팀이 없습니다"
+        description="회사 관리자에게 팀 배정을 요청하세요."
+      />
     </main>
   )
 }
@@ -186,7 +191,7 @@ function TeamPanel({
             </option>
           ))}
         </Select>
-        <h3>내가 속한 팀</h3>
+        <h3>내 팀</h3>
         {directory.myTeams.map((t) => (
           <button
             type="button"
@@ -196,12 +201,12 @@ function TeamPanel({
               if (team.id !== t.id) selectTeam(t.id)
             }}
           >
-            <Users size={17} />
+            <UsersRound size={18} />
             <span>{t.name}</span>
             {team.id === t.id && tasks.rows && <small>{tasks.rows.length}</small>}
           </button>
         ))}
-        <h3>프로젝트</h3>
+        {(lead || !!projects.rows?.length) && <h3>프로젝트</h3>}
         {projects.rows?.map((p) => (
           <button
             type="button"
@@ -209,7 +214,7 @@ function TeamPanel({
             aria-pressed={project === p.id}
             onClick={() => filterProject(p.id === project ? '' : p.id)}
           >
-            <Folder size={17} />
+            <Folder size={18} />
             <span>{p.name}</span>
           </button>
         ))}
@@ -222,22 +227,22 @@ function TeamPanel({
       <main className="msw-main msw-team-panel">
         <header className="msw-top">
           <h1>
-            <Users size={22} />
+            <UsersRound size={22} />
             {team.name}
           </h1>
           <div className="msw-row">
             {lead && (
               <Button className="msw-compact-project" size="sm" variant="ghost" onClick={newProject}>
-                <Plus size={15} />새 프로젝트
+                <Plus size={16} />새 프로젝트
               </Button>
             )}
             {!board && (
               <Button variant="secondary" onClick={() => schedule('new')}>
-                <CalendarPlus size={17} />새 일정
+                <CalendarPlus size={18} />새 일정
               </Button>
             )}
             <Button onClick={() => add()}>
-              <Plus size={17} />새 업무
+              <Plus size={18} />새 업무
             </Button>
           </div>
         </header>
@@ -291,7 +296,7 @@ function TeamPanel({
             <Loading {...tasks} />
           ) : (assignee || term) && !results.length ? (
             <div className="msw-intro msw-panel-empty">
-              <EmptyState title="조건에 맞는 업무가 없어요" description="검색어나 필터를 바꿔 보세요.">
+              <EmptyState icon={Search} title="조건에 맞는 업무가 없어요">
                 <Button variant="secondary" onClick={clear}>
                   모든 업무 보기
                 </Button>
@@ -528,12 +533,15 @@ function Calendar({
               type="button"
               className="msw-pick-day"
               aria-pressed={date === selected}
-              aria-label={`${date.slice(0, 4)}년 ${Number(date.slice(5, 7))}월 ${Number(date.slice(8))} 일 · ${entries.length}건`}
               aria-current={date === today ? 'date' : undefined}
               onClick={() => select(date)}
             >
+              <span className="msw-sr">
+                {date.slice(0, 4)}년 {Number(date.slice(5, 7))}월{' '}
+              </span>
               {Number(date.slice(8))}
-              {!!entries.length && <span />}
+              <span className="msw-sr">일 · {entries.length}건</span>
+              {!!entries.length && <span className="msw-event-dot" aria-hidden />}
             </button>
 
             {entries.map((span) => (
@@ -549,7 +557,7 @@ function Calendar({
         {agenda.length ? (
           agenda.map((span) => <div key={span.id}>{span.entry}</div>)
         ) : (
-          <p>이 날은 업무와 일정이 없어요.</p>
+          <p>등록된 업무나 일정이 없어요.</p>
         )}
       </div>
     </div>

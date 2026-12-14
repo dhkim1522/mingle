@@ -1,3 +1,43 @@
+/* Shared geometry for every product surface, including dialogs portalled to body. */
+:root {
+  --page-gutter: 32px;
+  --page-spacing: 32px;
+  --section-gap: 24px;
+  --header-height: 76px;
+  --header-inset: 14px;
+  --panel-inset: 24px;
+}
+@media (max-width: 1120px) {
+  :root {
+    --page-gutter: 20px;
+    --page-spacing: 24px;
+    --panel-inset: 20px;
+  }
+}
+@media (max-width: 900px) {
+  :root {
+    --font-page: 20px;
+    --font-section: 18px;
+    --header-height: 64px;
+    --header-inset: 10px;
+  }
+}
+@media (max-width: 680px) {
+  :root {
+    --page-gutter: 16px;
+    --page-spacing: 20px;
+    --section-gap: 16px;
+    --panel-inset: 16px;
+  }
+}
+.msw-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
 #root {
   width: 100%;
   height: 100dvh;
@@ -22,10 +62,6 @@
   border: 1px solid var(--line);
   min-width: 0;
 }
-.mx-card h1 {
-  font-size: 24px;
-  letter-spacing: -0.04em;
-}
 .mx-brand {
   display: grid;
   justify-items: center;
@@ -46,7 +82,7 @@
   min-height: 48px;
 }
 .mx-form label .mg-field {
-  margin-top: 7px;
+  margin-top: 8px;
   font-weight: 400;
 }
 .mx-card .mg-btn[data-size="lg"] {
@@ -55,10 +91,11 @@
 .mx-muted,
 .mx-lead {
   color: var(--muted);
-  line-height: 1.7;
+  line-height: var(--leading-body);
 }
 .mx-form .mx-muted {
-  font-size: 13px;
+  line-height: var(--leading-helper);
+  font-size: var(--font-helper);
 }
 .mx-lead {
   display: flex;
@@ -73,7 +110,7 @@
 .mx-actions {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -90,7 +127,7 @@
 .mx-row,
 .mx-header {
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 .mx-actions {
   justify-content: flex-end;
@@ -106,36 +143,25 @@
   top: 0;
   background: var(--surface);
   z-index: 1;
-  min-height: 76px;
-  padding: 14px clamp(22px, 3vw, 52px);
+  min-height: var(--header-height);
+  padding: var(--header-inset) var(--page-gutter);
   border-bottom: 1px solid var(--line);
 }
-.mx-header h1 {
-  font-size: 22px;
-  letter-spacing: -0.04em;
-}
 .mx-body {
-  width: min(100%, 1170px);
+  width: min(100%, 1160px);
   margin-inline: auto;
-  padding: clamp(24px, 3.7vw, 58px) clamp(22px, 4vw, 68px) 72px;
+  padding: var(--page-spacing) var(--page-gutter) 48px;
   display: grid;
-  gap: 22px;
+  gap: var(--section-gap);
   grid-template-columns: minmax(0, 1fr);
-}
-.mx-body h2 {
-  font-size: 26px;
-  letter-spacing: -0.05em;
 }
 .mx-body h2 + p {
   margin-top: 5px;
 }
-.mx-body h3 {
-  font-size: 17px;
-}
 /* Keep the header outside the section's scroll container. A newly selected
    page starts at its own top, while dialogs and refreshes preserve the offset. */
 .mg-management > main.mg-management-body {
-  --management-inset: max(32px, (100% - 1100px) / 2);
+  --management-inset: max(var(--page-gutter), (100% - 1100px) / 2);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
@@ -152,13 +178,15 @@
   scrollbar-gutter: stable;
   min-height: 0;
 }
-.mg-management-body > .mx-body {
+.mg-management-body :is(.mx-body, .biz-body, .staff-content) {
   width: 100%;
-  padding: 26px var(--management-inset) 40px;
+  padding: var(--page-spacing) var(--management-inset) 48px;
   align-content: start;
 }
-.mg-management-body .mx-body h2 {
-  font-size: 23px;
+.mx-organization .mx-row > h2,
+.mx-tenants-heading > h2 {
+  font-size: var(--font-group);
+  line-height: var(--leading-group);
 }
 .mx-tenants-heading {
   display: grid;
@@ -166,12 +194,11 @@
   align-items: center;
   gap: 12px;
 }
-.mx-domain-link,
-.mx-access-link {
+.mx-domain-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--font-helper);
   font-weight: 500;
 }
 .mx-domain-link {
@@ -180,15 +207,14 @@
   overflow-wrap: anywhere;
   text-align: start;
 }
-.mx-domain-link:hover,
-.mx-access-link {
+.mx-domain-link:hover {
   color: var(--accent-ink);
 }
 .mx-metrics {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 .mx-metrics button {
   display: flex;
@@ -234,12 +260,12 @@
   margin-inline-end: 3px;
 }
 .mx-metrics strong {
-  font-size: 28px;
+  font-size: var(--font-page);
   letter-spacing: -0.05em;
 }
 .mx-grow strong,
 .mx-grow b {
-  font-size: 15px;
+  font-size: var(--font-body);
   font-weight: 600;
 }
 .mx-links-list {
@@ -267,9 +293,6 @@
 .mx-links-list button .mx-grow strong {
   font-size: 16px;
 }
-.mx-links-list button .mx-grow small {
-  font-size: 14px;
-}
 .mx-links-list button > svg {
   color: var(--muted);
 }
@@ -287,8 +310,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  padding: 17px 20px;
+  gap: 12px;
+  padding: 16px 20px;
   text-align: start;
   min-width: 0;
 }
@@ -315,9 +338,10 @@
   min-width: 0;
 }
 .mx-grow small {
+  line-height: var(--leading-helper);
   display: block;
-  margin-top: 3px;
-  font-size: 13px;
+  margin-top: 4px;
+  font-size: var(--font-helper);
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -338,7 +362,7 @@
   cursor: pointer;
   color: var(--accent-ink);
   font-weight: 500;
-  font-size: 13px;
+  font-size: var(--font-helper);
 }
 .mx-grow pre {
   background: var(--canvas);
@@ -347,7 +371,7 @@
   white-space: pre-wrap;
   max-height: 320px;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--font-caption);
 }
 .mx-organization {
   display: grid;
@@ -415,9 +439,6 @@
   background: var(--accent-soft);
 }
 @media (max-width: 1030px) {
-  .mg-management > main.mg-management-body {
-    --management-inset: 20px;
-  }
   .mx-metrics {
     gap: 10px;
   }
@@ -426,26 +447,23 @@
     padding: 15px;
   }
   .mx-metrics strong {
-    font-size: 21px;
+    font-size: var(--font-section);
   }
   .mx-organization {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 640px) {
-  .mg-management > main.mg-management-body {
-    --management-inset: 15px;
-  }
-  .mg-management-body > .mx-body {
-    padding-block: 20px 36px;
-  }
   .mx-tenants-heading {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(105px, 0.9fr) minmax(0, 1.25fr);
     gap: 10px;
   }
   .mx-tenants-heading .mg-btn {
     grid-area: 1 / 2;
     justify-self: end;
+  }
+  .mx-tenants-heading select {
+    padding-inline: 6px;
   }
   .mx-links-list button {
     padding: 14px 12px;
@@ -459,33 +477,11 @@
   .mx-links-list button .mx-grow strong {
     font-size: 15px;
   }
-  .mx-links-list button .mx-grow small {
-    font-size: 12px;
-  }
-  .mx-access-link span {
-    display: none;
-  }
   .mx-header {
-    padding: 10px 15px;
     gap: 8px;
-    min-height: 60px;
-  }
-  .mx-header h1 {
-    font-size: 18px;
   }
   .mx-header .mx-inline {
     gap: 3px;
-  }
-  .mx-body {
-    padding: 22px 15px 48px;
-    gap: 15px;
-  }
-  .mx-body h2,
-  .mg-management-body .mx-body h2 {
-    font-size: 21px;
-  }
-  .mx-body h3 {
-    font-size: 16px;
   }
   .mx-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -493,7 +489,7 @@
   }
   .mx-metrics button {
     min-height: 0;
-    font-size: 13px;
+    font-size: var(--font-helper);
     gap: 5px;
   }
   .mx-metrics button:nth-child(3):last-child {
@@ -531,9 +527,6 @@
   .mx-card {
     gap: 15px;
   }
-  .mx-card h1 {
-    font-size: 21px;
-  }
   .mx-card .mx-list strong {
     flex: 1;
   }
@@ -541,20 +534,17 @@
     max-height: 45dvh;
     overflow: auto;
   }
-  .mx-row .mx-inline .mg-btn {
-    padding-inline: 11px;
+  .mx-member-actions {
+    gap: 6px;
   }
-}
-.mx-control {
-  display: block;
-  width: 100%;
-  font: inherit;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px;
-  resize: vertical;
+  .mx-member-actions .mx-inline {
+    gap: 6px;
+  }
+  .mx-member-actions > .mg-btn,
+  .mx-row .mx-inline .mg-btn {
+    padding-inline: 8px;
+    gap: 5px;
+  }
 }
 .mx-wrap {
   white-space: pre-wrap;
@@ -565,10 +555,10 @@
 .mx-pilot,
 .mx-auth-copy,
 .mx-account-path {
-  font-size: 13px;
+  font-size: var(--font-helper);
   text-align: center;
   color: var(--muted);
-  line-height: 1.65;
+  line-height: var(--leading-helper);
   word-break: keep-all;
 }
 .mx-pilot {
@@ -578,7 +568,7 @@
 }
 .mx-password {
   display: block;
-  margin-top: 7px;
+  margin-top: 8px;
   font-weight: 400;
   position: relative;
 }
@@ -676,10 +666,15 @@
   width: fit-content;
   font-weight: 600;
 }
-.mx-form input[type="file"] {
-  display: block;
-  margin-top: 6px;
-  font-weight: 400;
+.mx-form .mx-upload {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-height: var(--control-height);
+  justify-content: center;
+  color: var(--accent-ink);
+}
+.mx-form .mx-upload:hover {
+  background: var(--accent-soft);
 }
 .mx-form .mx-muted {
   overflow-wrap: anywhere;
@@ -704,10 +699,10 @@
   overflow-wrap: anywhere;
 }
 .mx-idcard strong {
-  font-size: 17px;
+  font-size: var(--font-group);
 }
 .mx-idcard span {
-  font-size: 13px;
+  font-size: var(--font-helper);
 }
 .mx-change-filter {
   display: grid;
@@ -719,10 +714,18 @@
   display: grid;
   gap: 6px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--font-helper);
   color: var(--muted);
 }
 .mx-change-filter .mg-field {
   min-width: 0;
   width: 100%;
+}
+@media (max-width: 390px) {
+  .mx-member-actions .mg-btn {
+    font-size: var(--font-helper);
+  }
+  .mx-member-actions .mg-btn > svg {
+    display: none;
+  }
 }

@@ -29,6 +29,13 @@ write(
       'font',
       typeScale.map((t) => t.size),
     ),
+    ...Object.fromEntries(
+      typeScale.flatMap(({ role, size, line, weight }, index) => [
+        [`font-${role}`, `var(--font-${index})`],
+        [`leading-${role}`, Number((line / size).toFixed(5))],
+        [`weight-${role}`, weight],
+      ]),
+    ),
     radius: 'var(--radius-2)',
   }) +
     entries(modes)

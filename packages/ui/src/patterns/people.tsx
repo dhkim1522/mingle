@@ -55,7 +55,7 @@ function OrgBranch({
             aria-label={node.name + (expanded ? ' 접기' : ' 펼치기')}
             onClick={() => setExpanded(!expanded)}
           >
-            <ChevronDown size={17} aria-hidden />
+            <ChevronDown size={18} aria-hidden />
           </button>
         )}
         <button
@@ -64,7 +64,7 @@ function OrgBranch({
           aria-pressed={node.id === selectedId}
           onClick={() => select(node.id)}
         >
-          {branch ? <Building2 size={17} aria-hidden /> : <UsersRound size={17} aria-hidden />}
+          {branch ? <Building2 size={18} aria-hidden /> : <UsersRound size={18} aria-hidden />}
           <span>{node.name}</span>
           {node.count !== undefined && <small>{node.count}명</small>}
         </button>

@@ -352,7 +352,7 @@ export function StageBuilder({ people, enabled, stages, onChange }: StageProps) 
         )
       })}
       <Button size="sm" variant="secondary" onClick={() => onChange([...stages, emptyStage(enabled)])}>
-        <Plus size={15} />
+        <Plus size={16} />
         결재 단계 추가
       </Button>
     </div>

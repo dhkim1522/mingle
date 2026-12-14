@@ -8,6 +8,7 @@ import {
   Ellipsis,
   ListPlus,
   MessageSquarePlus,
+  MessagesSquare,
   Paperclip,
   Plus,
   Reply,
@@ -176,7 +177,7 @@ export function Chat(props: ChatProps) {
                         onClick={() => enter(item.id)}
                       >
                         {kind === 'group' ? (
-                          <Hash size={19} aria-hidden />
+                          <Hash size={20} aria-hidden />
                         ) : (
                           <Avatar name={item.name} size={32} tone={avatarTone(partner(item, directory.me))} />
                         )}
@@ -201,8 +202,8 @@ export function Chat(props: ChatProps) {
                   {keyword
                     ? '일치하는 대화방이 없어요.'
                     : filter !== '전체'
-                      ? '읽지 않은 메시지가 없습니다.'
-                      : '아직 참여한 대화방이 없습니다.'}
+                      ? '읽지 않은 메시지가 없어요.'
+                      : '참여한 대화방이 없어요.'}
                 </p>
               )}
               {keyword && scope !== '대화방' && (
@@ -544,7 +545,7 @@ function Conversation({
           {!dated ? (
             <Loading {...messages} />
           ) : !dated.length ? (
-            <EmptyState title="아직 메시지가 없습니다" />
+            <EmptyState icon={MessagesSquare} title="아직 메시지가 없습니다" />
           ) : (
             dated.map(({ message: m, local }, i) => {
               if (m.deleted)
@@ -602,7 +603,7 @@ function Conversation({
                                 afterMenu.current = () => reply(m.seq)
                               }}
                             >
-                              <Reply size={17} />
+                              <Reply size={18} />
                               답장
                             </DropdownMenu.Item>
                             {canCreate && (
@@ -611,7 +612,7 @@ function Conversation({
                                   afterMenu.current = () => convert(m.id)
                                 }}
                               >
-                                <ListPlus size={17} />
+                                <ListPlus size={18} />
                                 업무 만들기
                               </DropdownMenu.Item>
                             )}
@@ -668,7 +669,7 @@ function Conversation({
         </div>
         {below && (
           <Button className="msw-latest" variant="secondary" size="sm" onClick={latest}>
-            <ArrowDown size={15} />
+            <ArrowDown size={16} />
             최신 메시지
           </Button>
         )}
@@ -787,7 +788,7 @@ function Conversation({
               <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
                 {!canAttach && (
                   <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
-                    <Paperclip size={19} />
+                    <Paperclip size={20} />
                   </IconButton>
                 )}
                 <Files

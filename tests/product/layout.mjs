@@ -11,6 +11,7 @@ if (base) mkdirSync(base, { recursive: true })
 const keys = JSON.parse(readFileSync('apps/server/.local/dev/accounts.json', 'utf8'))
 const data = []
 const problems = []
+const tabPositions = new Map()
 const browser = await chromium.launch()
 async function review(owner) {
   const context = await browser.newContext({
@@ -81,9 +82,25 @@ async function review(owner) {
           tiny: [...new Set(tiny)],
         }
       })
+      const group = ['rules', 'leave-policy', 'approval-policy'].includes(id)
+        ? '정책 종류'
+        : ['hr', 'contracts', 'ledger'].includes(id)
+          ? '구성원별 인사 메뉴'
+          : undefined
+      if (group) {
+        const box = await page.getByRole('group', { name: group, exact: true }).boundingBox()
+        assert.ok(box, group)
+        const key = group + '-' + w
+        const position = [box.x, box.y, box.height].map(Math.round)
+        const initial = tabPositions.get(key)
+        if (!initial) tabPositions.set(key, position)
+        else if (position.some((value, i) => Math.abs(value - initial[i]) > 1))
+          problems.push([id, w, 'tab movement', initial, position])
+      }
       data.push({ id, w, ...result })
 
-      if (result.over || result.clipped.length || result.escaped.length) problems.push([id, w, result])
+      if (result.over || result.clipped.length || result.escaped.length || result.tiny.length)
+        problems.push([id, w, result])
       if (base && [1440, 390, 320].includes(w))
         await page.screenshot({ path: `${base}/${id}-${w}.png`, animations: 'disabled' })
     }

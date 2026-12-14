@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { Button, Input, Modal, Notice } from '@mingle/ui'
+import { Button, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
 import { useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, read, submitted, useAction } from './controls'
@@ -187,10 +187,10 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
           </Notice>
         )}
         {collection === 'contracts' && (
-          <Notice>새 버전이 생성됩니다. 인사 담당자가 파일을 추가할 때까지 기존 계약을 유지해요.</Notice>
+          <Notice>인사 담당자가 새 버전에 파일을 첨부할 때까지 기존 계약을 유지해요.</Notice>
         )}
         {collection.endsWith('Policies') && (
-          <Notice>기존 규칙을 바탕으로 새 버전을 발행합니다. 현재 회사의 오늘 이후 날짜를 입력하세요.</Notice>
+          <Notice>새 버전은 회사 시간대 기준 오늘부터 적용할 수 있어요.</Notice>
         )}
         <div hidden={!!review}>
           <form className="mx-form" onSubmit={submitted(prepare)}>
@@ -198,16 +198,15 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
               <label key={f.key} htmlFor={'op-' + f.key}>
                 {f.label}
                 {f.type === 'choice' ? (
-                  <select className="mx-control" id={'op-' + f.key} name={f.key} defaultValue={f.value ?? ''}>
+                  <Select id={'op-' + f.key} name={f.key} defaultValue={f.value ?? ''}>
                     {Object.entries(f.choices ?? {}).map(([key, text]) => (
                       <option key={key} value={key}>
                         {text}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 ) : f.type === 'json' || f.type === 'long' ? (
-                  <textarea
-                    className="mx-control"
+                  <Textarea
                     rows={f.type === 'json' ? 10 : 3}
                     id={'op-' + f.key}
                     name={f.key}

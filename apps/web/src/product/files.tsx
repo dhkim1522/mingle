@@ -58,7 +58,7 @@ export function Files({ client, ids, upload, onUploaded, onRemove, onBusy }: Pro
   async function send(file: File) {
     if (!upload || active) return
     if (file.size > 5242880 || file.size === 0) {
-      report('비어 있지 않은 5MB 이하 파일을 선택해 주세요.')
+      report(file.size === 0 ? '빈 파일은 첨부할 수 없습니다.' : '파일은 5MB까지 첨부할 수 있습니다.')
       return
     }
     const data = new FormData()
@@ -94,22 +94,22 @@ export function Files({ client, ids, upload, onUploaded, onRemove, onBusy }: Pro
             disabled={row.state !== 'clean'}
             onClick={() => downloadFile(client, row).catch((e) => report(e.message))}
           >
-            <Download size={15} />
+            <Download size={16} />
             <b>{row.name}</b>
             <small>{fileSize(row.sizeBytes)}</small>
           </button>
           {onRemove && (
             <button type="button" aria-label={row.name + ' 제거'} onClick={() => onRemove(row.id)}>
-              <X size={15} />
+              <X size={16} />
             </button>
           )}
         </span>
       ))}
       {upload && (
         <label className="mf-pick">
-          <Paperclip size={15} />
-          {active ? '파일 확인 중…' : '파일 첨부'}
-          <small>PDF · JPG · PNG · TXT · 5MB</small>
+          <Paperclip size={16} />
+          <span>{active ? '파일 확인 중…' : '파일 첨부'}</span>
+          <small>PDF · JPG · PNG · TXT · 최대 5MB</small>
           <input
             type="file"
             aria-label="파일 첨부"

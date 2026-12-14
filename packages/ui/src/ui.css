@@ -2,8 +2,12 @@
 @import "@mingle/themes/styles.css";
 :root {
   font-family: "Noto Sans KR Variable", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  line-height: 1.55;
-  font-size: 14px;
+  line-height: var(--leading-body);
+  font-size: var(--font-body);
+  --control-height: 40px;
+  --icon-inline: 16px;
+  --icon-action: 18px;
+  --icon-nav: 20px;
   background: var(--canvas);
   color: var(--ink);
   font-synthesis: none;
@@ -31,6 +35,32 @@ h5,
 h6,
 p {
   margin: 0;
+}
+:where(h1, h2, h3) {
+  letter-spacing: -0.035em;
+  text-wrap: pretty;
+}
+:where(h1) {
+  font-size: var(--font-page);
+  font-weight: var(--weight-page);
+  line-height: var(--leading-page);
+}
+:where(h2) {
+  font-size: var(--font-section);
+  font-weight: var(--weight-section);
+  line-height: var(--leading-section);
+}
+:where(h3) {
+  font-size: var(--font-group);
+  font-weight: var(--weight-group);
+  line-height: var(--leading-group);
+}
+:where(p, .mg-notice) {
+  text-wrap: pretty;
+}
+:where(small) {
+  font-size: var(--font-caption);
+  line-height: var(--leading-caption);
 }
 input,
 textarea,
@@ -64,6 +94,18 @@ textarea:disabled {
 svg {
   flex-shrink: 0;
 }
+svg.lucide {
+  stroke-width: 1.8;
+}
+:is(.mg-icon, .mg-btn, .mg-tabs button, .mg-search, .mg-notice, .mg-navigation > button) > svg.lucide {
+  width: var(--icon-size, var(--icon-action));
+  height: var(--icon-size, var(--icon-action));
+}
+.mg-tabs,
+.mg-btn[data-size="sm"],
+.mg-search {
+  --icon-size: var(--icon-inline);
+}
 /* Shared navigation for the workspace, company administration and the operator console. */
 .mg-sidebar {
   background: var(--canvas);
@@ -72,13 +114,10 @@ svg {
   scrollbar-width: thin;
 }
 .mg-navigation > button {
+  --icon-size: var(--icon-nav);
   color: var(--muted);
   border-radius: var(--radius);
   font-weight: 600;
-}
-.mg-navigation > button svg {
-  flex: none;
-  stroke-width: 1.8;
 }
 .mg-navigation > button:hover {
   background: var(--surface);
@@ -112,8 +151,9 @@ button svg {
 .mg-btn,
 .mg-icon {
   font-weight: 600;
-  gap: 7px;
-  border-radius: 10px;
+  gap: 8px;
+  border-radius: var(--radius);
+  line-height: var(--leading-body);
   transition:
     background var(--duration-quick),
     color var(--duration-quick);
@@ -121,8 +161,8 @@ button svg {
 }
 .mg-btn {
   padding: 0 16px;
-  min-height: 40px;
-  font-size: 14px;
+  min-height: var(--control-height);
+  font-size: var(--font-body);
   color: white;
   background: var(--accent);
   border: 1px solid transparent;
@@ -143,14 +183,15 @@ button svg {
 }
 .mg-btn[data-size="sm"] {
   min-height: 32px;
-  padding: 0 11px;
+  gap: 6px;
+  padding: 0 12px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--font-helper);
 }
 .mg-btn[data-size="lg"] {
   min-height: 48px;
   padding: 0 20px;
-  font-size: 15px;
+  font-size: var(--font-group);
 }
 .mg-btn:is([data-variant="primary"], [data-variant="danger"]):hover:enabled {
   filter: brightness(0.9);
@@ -243,9 +284,11 @@ button svg {
   --hue: var(--danger);
 }
 .mg-badge {
+  line-height: var(--leading-caption);
+  vertical-align: middle;
   padding: 3px 9px;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: var(--font-caption);
   white-space: nowrap;
   gap: 4px;
 }
@@ -254,20 +297,32 @@ button svg {
   border-radius: 10px;
   display: flex;
   gap: 8px;
-  align-items: center;
-  font-size: 13px;
+  align-items: flex-start;
+  font-size: var(--font-helper);
+  line-height: var(--leading-helper);
   font-weight: 500;
+}
+.mg-notice > svg {
+  margin-top: 1px;
 }
 .mg-field {
   display: block;
   min-width: 0;
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 12px;
   background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--muted) 34%, var(--surface));
-  min-height: 42px;
-  border-radius: 10px;
-  line-height: 1.5;
+  min-height: var(--control-height);
+  border-radius: var(--radius);
+  font-size: var(--font-body);
+  font-weight: 400;
+  line-height: var(--leading-body);
+}
+@media (max-width: 740px) {
+  .mg-field {
+    font-size: max(16px, var(--font-body));
+    line-height: 1.5;
+  }
 }
 .mg-field::placeholder {
   color: var(--muted);
@@ -305,8 +360,9 @@ textarea.mg-field {
   cursor: pointer;
 }
 .mg-check input {
-  width: 17px;
-  height: 17px;
+  flex: none;
+  width: 16px;
+  height: 16px;
   margin: 0;
   accent-color: var(--accent);
 }
@@ -344,7 +400,7 @@ textarea.mg-field {
   color: var(--surface);
   border-radius: 7px;
   padding: 7px 10px;
-  font-size: 12px;
+  font-size: var(--font-caption);
 }
 .mg-overlay,
 .mg-modal {
@@ -378,7 +434,16 @@ textarea.mg-field {
   margin-bottom: 12px;
 }
 .mg-modal h2 {
-  font-size: 20px;
+  font-size: var(--font-section);
+  line-height: var(--leading-section);
+}
+.mg-modal-title + :is(form, div) {
+  margin-top: 0;
+}
+@media (max-width: 500px) {
+  .mg-modal {
+    padding: 20px 16px;
+  }
 }
 .mg-modal > p {
   color: var(--muted);
@@ -401,7 +466,8 @@ textarea.mg-field {
   color: var(--muted);
 }
 .mg-empty strong {
-  font-size: 16px;
+  font-size: var(--font-group);
+  line-height: var(--leading-group);
   color: var(--ink);
 }
 .mg-skeleton {
@@ -458,12 +524,25 @@ textarea.mg-field {
   justify-content: flex-start;
 }
 .mg-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   color: var(--muted);
-  padding: 7px 14px;
-  border-radius: 9px;
+  min-height: 32px;
+  line-height: var(--leading-helper);
+  padding: 6px 14px;
+  border-radius: 8px;
   white-space: nowrap;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--font-helper);
+}
+.mg-tabs button:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.mg-tabs button:focus-visible {
+  outline-offset: -2px;
 }
 .mg-tabs button[aria-pressed="true"] {
   color: var(--accent-ink);
@@ -485,14 +564,14 @@ textarea.mg-field {
   border-bottom: 1px solid var(--line);
 }
 .mg-table th {
-  font-size: 13px;
+  font-size: var(--font-helper);
   color: var(--muted);
   font-weight: 500;
   background: var(--canvas);
 }
 .mg-pages {
   gap: 10px;
-  font-size: 13px;
+  font-size: var(--font-helper);
   color: var(--muted);
 }
 .mg-shell {
