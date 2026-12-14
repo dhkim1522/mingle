@@ -2,20 +2,6 @@ name: Mingle application
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'Dockerfile'
-      - '.dockerignore'
-      - 'infra/pilot.mjs'
-      - 'apps/server/**'
-      - 'apps/web/**'
-      - 'packages/**'
-      - 'docs/architecture/openapi.yaml'
-      - 'tests/product/**'
-      - 'package.json'
-      - 'pnpm-*.yaml'
-      - 'tsconfig.json'
-      - 'biome.json'
-      - '.github/workflows/product.yml'
   workflow_dispatch:
 
 permissions:
@@ -47,7 +33,7 @@ jobs:
           pnpm run typecheck
           pnpm run lint
       - name: Run the application against disposable PostgreSQL and Mailpit
-        run: pnpm run test:app
+        run: pnpm run test:functional
       - name: Verify pilot image
         run: |
           docker build -t mingle-web:pilot .
@@ -59,3 +45,32 @@ jobs:
             test ! -e apps/server/dist/local.js
             test ! -e apps/server/sample.sql
           '
+
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          npm install --global --ignore-scripts --no-audit pnpm@12.29.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Check layout, accessibility and screenshot changes
+        run: pnpm run test:visual
+      - name: Keep comparison images for review
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mingle-visual-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/visual/
+          retention-days: 7
+          if-no-files-found: ignore

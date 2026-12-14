@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { setTimeout as pause } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
+import { visualInstant } from './visual-fixture.mjs'
+import { fixture } from './managed-login.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { capacity } from './capacity.mjs'
 import { boundaries } from './boundaries.mjs'
@@ -35,7 +37,18 @@ async function start() {
   }
   throw Error('Test app did not start')
 }
-try {
+async function layout() {
+  // The functional suite needs empty rooms and boards. Use a fresh test volume for UI scenarios.
+  local('up')
+  const sample = readFileSync('apps/server/sample.sql', 'utf8')
+  const sql =
+    process.env.MINGLE_VISUAL === '1' ? sample.replaceAll('now()', `TIMESTAMPTZ '${visualInstant}'`) : sample
+  await fixture(origin, (db) => db.query(sql))
+  await start()
+  execFileSync(process.execPath, ['tests/product/layout.mjs'], opts)
+}
+
+async function product() {
   await screening()
   console.log('PASS · local denylist and antivirus interface, unavailable and rejected responses')
   local('up')
@@ -83,6 +96,11 @@ try {
   )
   await restore()
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
+}
+
+try {
+  if (process.argv[2] === '--layout') await layout()
+  else await product()
 } finally {
   await browser?.close()
   if (server?.exitCode === null && server.signalCode === null) {
