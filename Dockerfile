@@ -25,7 +25,7 @@ COPY --from=build /app/apps/web/dist-product ./apps/web/dist-product
 COPY sites/landing ./sites/landing
 COPY docs/architecture/openapi.yaml ./docs/architecture/
 COPY infra/probe/supabase-root-2021.crt ./infra/probe/
-ENV NODE_ENV=production MINGLE_INSTANCE=pilot NODE_OPTIONS="--max-old-space-size=240" PORT=10000
+ENV NODE_ENV=production UV_THREADPOOL_SIZE=7 MINGLE_INSTANCE=pilot NODE_OPTIONS="--max-old-space-size=240" PORT=10000
 USER node
 EXPOSE 10000
 CMD ["node","apps/server/dist/main.js"]

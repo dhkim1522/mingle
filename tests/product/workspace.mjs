@@ -247,6 +247,7 @@ export async function workspace(browser, origin, keys) {
     await expect(button(member, groupName)).toBeVisible()
     await button(member, groupName).click()
     await expect(member.getByLabel('메시지 보내기')).toHaveValue('')
+    await lead.route(origin + '/v1/attachments/*', (route) => route.abort('connectionreset'), { times: 1 })
     const attachment = `그룹자료-${suffix}.txt`
     await member.getByLabel('파일 첨부', { exact: true }).setInputFiles({
       name: attachment,
@@ -255,14 +256,114 @@ export async function workspace(browser, origin, keys) {
     })
     await expect(button(member, attachment + ' 제거')).toBeVisible()
     await button(member, '메시지 전송').click()
+    await expect(lead.getByText('첨부파일 1을 불러오지 못했어요.')).toBeVisible()
+    await button(lead, '다시 불러오기').click()
     await expect(lead.getByText(attachment, { exact: true })).toBeVisible()
     await expect(lead.getByRole('article').filter({ hasText: '첨부파일 1개' })).toHaveCount(1)
+    // Lose the acknowledgement after the server has committed. No
+    // duplicate or stale error should survive the ID-based check.
+    const endpoint = origin + '/v1/rooms/*/messages'
+    const composer = member.getByLabel('메시지 보내기')
+    const send = async (text) => {
+      await composer.fill(text)
+      await button(member, '메시지 전송').click()
+    }
+    const ack = '응답 유실 ' + suffix
+    await member.route(
+      endpoint,
+      async (route) => {
+        const result = await route.fetch()
+        expect(result.status()).toBe(201)
+        await route.abort('connectionreset')
+      },
+      { times: 1 },
+    )
+    const verified = member.waitForResponse((r) => r.url().includes('/messages?clientMessageId=') && r.ok())
+    await send(ack)
+    await verified
+    await expect(lead.getByRole('article').filter({ hasText: ack })).toHaveCount(1)
+    await expect(member.getByText('전송 확인 중…')).toHaveCount(0)
+    await expect(button(member, '다시 보내기')).toHaveCount(0)
+    // A slow send must hold the next request in this room.
+    const gate = Promise.withResolvers()
+    const started = Promise.withResolvers()
+    await member.route(
+      endpoint,
+      async (route) => {
+        started.resolve()
+        await gate.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    const first = '첫째 ' + suffix
+    const second = '둘째 ' + suffix
+    try {
+      await send(first)
+      await started.promise
+      await send(second)
+      await expect(member.getByText(/전송 중… · 대기 1건/)).toBeVisible()
+      await expect(lead.getByRole('article').filter({ hasText: second })).toHaveCount(0)
+    } finally {
+      gate.resolve()
+    }
+    const ordered = lead.getByRole('article').filter({ hasText: /첫째 |둘째 / })
+    await expect(ordered).toHaveCount(2)
+    await expect(ordered.first()).toContainText(first)
+    await expect(ordered.last()).toContainText(second)
+    const offline = '오프라인 ' + suffix
+    // Drop only the send. Other in-flight subscriptions keep their WebSocket;
+    // recovery must also work with no socket reconnect.
+    await member.route(endpoint, (route) => route.abort('internetdisconnected'), { times: 1 })
+    await send(offline)
+    await expect(button(member, '전송 대기에서 제거')).toBeVisible()
+    await member.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(lead.getByRole('article').filter({ hasText: offline })).toHaveCount(1, { timeout: 10000 })
+    await expect(button(member, '다시 보내기')).toHaveCount(0)
+    // New messages on the board update the room summary and inbox dot only.
+    await lead.setViewportSize({ width: 1280, height: 800 })
+    await button(lead, '알림').click()
+    await expect(lead.getByLabel('알림 종류')).toBeVisible()
+    const ready = ['tasks', 'projects'].map((part) =>
+      lead.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/' + part) && r.ok()),
+    )
+    await button(lead, '업무').click()
+    await Promise.all(ready)
+    const queries = []
+    const track = (request) => {
+      if (/\/(tasks|projects)$/.test(new URL(request.url()).pathname)) queries.push(request.method())
+    }
+    lead.on('request', track)
+    for (const i of [1, 2, 3]) {
+      const changed = lead.waitForResponse(origin + '/v1/rooms')
+      await send('새 알림 ' + i + ' ' + suffix)
+      await changed
+    }
+    const bell = button(lead, '알림')
+    await expect(bell).toHaveAttribute('aria-description', '새 메시지 알림')
+    await bell.click()
+    lead.off('request', track)
+    expect(queries).toEqual([])
+    await expect(bell).not.toHaveAttribute('aria-description', '새 메시지 알림')
+    const notices = lead.locator('.msw-notification').filter({ hasText: groupName })
+    await expect(
+      notices
+        .locator('small')
+        .filter({ hasText: /\d+\/\d+$/ })
+        .first(),
+    ).toBeVisible()
+    await notices.first().click()
+    await expect(lead.getByRole('heading', { name: groupName })).toBeVisible()
     await member
       .getByRole('complementary')
       .getByRole('button', { name: /김하늘.*작성 중/ })
       .click()
     await expect(member.getByLabel('메시지 보내기')).toHaveValue(draft)
-    await member.reload()
+    const unloading = member.waitForEvent('dialog').then(async (dialog) => {
+      expect(dialog.type()).toBe('beforeunload')
+      await dialog.accept()
+    })
+    await Promise.all([member.reload(), unloading])
     await expect(member.getByRole('heading', { name: '김하늘' })).toBeVisible()
     await expect(member.getByLabel('메시지 보내기')).toHaveValue('')
     expect(errors).toEqual([])

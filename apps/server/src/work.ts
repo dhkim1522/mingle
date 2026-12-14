@@ -7,18 +7,20 @@ import {
   ownerChatRows,
   removeMessage,
   replayChat,
-  searchMessages,
   rooms,
+  searchMessages,
   sendMessage,
 } from './work-chat'
 import {
   createProject,
   createTask,
+  getProject,
   getTask,
   getTaskMessage,
   listProjects,
   listTasks,
   ownerTeamRows,
+  updateProject,
   updateTask,
 } from './work-team'
 
@@ -42,6 +44,8 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return removeMessage(ctx)
     case 'listProjects':
       return { status: 200, body: page(ctx, await listProjects(ctx)) }
+    case 'updateProject':
+      return { status: 200, body: await updateProject(ctx) }
     case 'createProject':
       return { status: 201, body: await createProject(ctx) }
     case 'listTasks':
@@ -60,6 +64,7 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return { status: 201, body: await createEvent(ctx) }
     case 'getEvent':
       return { status: 200, body: await getEvent(ctx) }
+    case 'cancelEvent':
     case 'updateEvent':
       return { status: 200, body: await updateEvent(ctx) }
     default:
@@ -73,12 +78,15 @@ export async function replayWork(ctx: Context, id: string): Promise<unknown> {
     case 'sendMessage':
     case 'advanceRead':
       return replayChat(ctx, id)
+    case 'updateProject':
+      return getProject(ctx, id)
     case 'createProject':
       return (await listProjects(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
     case 'createTask':
     case 'updateTask':
       return getTask(ctx, id)
     case 'createEvent':
+    case 'cancelEvent':
     case 'updateEvent':
       return getEvent(ctx, id)
     default:

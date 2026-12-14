@@ -1,10 +1,15 @@
 import type { Schema } from '@mingle/contracts'
-import { type Context, check, emit, fail, tag } from './core'
 import { absences } from './business'
 import type { Access } from './core'
+import { audit, type Context, check, emit, fail, tag } from './core'
 import { listTasks, nonblank, teamAccess } from './work-team'
 
-type EventRow = Omit<Schema['Event'], 'etag' | 'startsAt' | 'endsAt'> & { startsAt: Date; endsAt: Date }
+type EventRow = Omit<Schema['Event'], 'etag' | 'startsAt' | 'endsAt' | 'cancelledBy' | 'cancelledAt'> & {
+  startsAt: Date
+  endsAt: Date
+  cancelledBy: string | null
+  cancelledAt: Date | null
+}
 
 async function eventRows(
   ctx: Context,
@@ -20,8 +25,10 @@ async function eventRows(
   // Each boundary is a local midnight. A daylight-saving change may make these days shorter or longer.
   const { rows } = await ctx.db.query<EventRow>(
     `SELECT e.id,e.team_id AS "teamId",e.created_by AS "createdBy",e.title,e.version,
-            e.starts_at AS "startsAt",e.ends_at AS "endsAt",e.time_zone AS "timeZone"
+            e.starts_at AS "startsAt",e.ends_at AS "endsAt",e.time_zone AS "timeZone",a.at AS "cancelledAt",a.actor_id AS "cancelledBy"
        FROM events e JOIN tenants t ON e.tenant_id=t.id
+       LEFT JOIN audit a ON a.tenant_id=e.tenant_id AND a.target_type='event' AND a.target_id=e.id
+         AND a.action='cancelEvent' AND a.result='allowed'
       WHERE e.tenant_id=$1 AND ($2::boolean OR EXISTS (SELECT 1 FROM team_members tm
               WHERE tm.tenant_id=e.tenant_id AND tm.team_id=e.team_id AND tm.member_id=$3))
         AND ($4::text IS NULL OR e.team_id=$4) AND ($5::text IS NULL OR e.id=$5)
@@ -40,8 +47,9 @@ async function eventRows(
       owner ? ctx.query.memberId : null,
     ],
   )
-  return rows.map((row): Schema['Event'] => ({
+  return rows.map(({ cancelledAt, cancelledBy, ...row }): Schema['Event'] => ({
     ...row,
+    ...(cancelledAt && cancelledBy ? { cancelledAt: cancelledAt.toISOString(), cancelledBy } : {}),
     etag: tag(row.version),
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),
@@ -56,7 +64,9 @@ export async function calendar(ctx: Context) {
   const events = await eventRows(ctx, { teamId: ctx.params.id, range })
   const items: Schema['CalendarItem'][] = [
     ...tasks.map((task) => ({ type: 'task' as const, task })),
-    ...events.map((event) => ({ type: 'event' as const, event })),
+    ...events
+      .filter((event) => !event.cancelledAt || ctx.query.includeCancelled === 'true')
+      .map((event) => ({ type: 'event' as const, event })),
   ]
   // People may be unavailable even when a project has no matching tasks.
   items.push(...(await absences(ctx as Access, ctx.params.id, from, to)))
@@ -104,6 +114,13 @@ export async function updateEvent(ctx: Context) {
   )
     fail(403, 'FORBIDDEN')
   check(ctx, current.version)
+  if (current.cancelledAt) fail(409, 'EVENT_CANCELLED')
+  if (ctx.op === 'cancelEvent') {
+    await ctx.db.query('UPDATE events SET version=version+1 WHERE tenant_id=$1 AND id=$2', [ctx.tenant, id])
+    await audit(ctx as Access, 'cancelEvent', 'event', id)
+    await emit(ctx, 'calendar.changed', id, current.version + 1, { teamId })
+    return getEvent(ctx, id)
+  }
   const input = ctx.body as Schema['EventPatch']
   const title = await validateEvent(ctx, { ...current, ...input })
   await ctx.db.query(

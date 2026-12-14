@@ -13,7 +13,8 @@ import {
   Tabs,
 } from '@mingle/ui'
 import { BookUser, ChevronRight, Clock3, PencilLine, RefreshCw, Search, UsersRound } from 'lucide-react'
-import { type RefObject, useCallback, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError } from './api'
 import { useWrite } from './business-common'
 import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import {
@@ -43,9 +44,16 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
   const action = useAction()
   const write = useWrite(client)
   const record = person.record
+  const [issue, setIssue] = useState<{ field: 'number' | 'effectiveFrom'; message: string }>()
+  const [conflict, setConflict] = useState(false)
+  useEffect(() => {
+    if (issue) document.getElementById('staff-' + issue.field)?.focus()
+  }, [issue])
   const submit = submitted(
     (values) =>
       void action.run(async () => {
+        setIssue(undefined)
+        setConflict(false)
         const params = {
           employeeNumber: read(values, 'employeeNumber'),
           position: read(values, 'position'),
@@ -62,9 +70,17 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
           action.setError('퇴사일은 입사일보다 빠를 수 없어요.')
           return
         }
+        const effectiveFrom = read(values, 'effectiveFrom')
+        if (
+          record &&
+          (effectiveFrom < params.joinedOn || (params.endedOn && effectiveFrom > params.endedOn))
+        ) {
+          setIssue({ field: 'effectiveFrom', message: '발령 적용일은 입사일부터 퇴사일 사이로 선택하세요.' })
+          return
+        }
         try {
           if (record) {
-            const body: Schema['HRPatch'] = { ...params, effectiveFrom: read(values, 'effectiveFrom') }
+            const body: Schema['HRPatch'] = { ...params, effectiveFrom }
             await write('/hr/records/' + person.id, body, record.etag, 'PATCH')
           } else {
             const body: Schema['InitialHR'] = { ...params, memberId: person.id }
@@ -72,6 +88,15 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
           }
           saved()
         } catch (e) {
+          if (e instanceof ApiError && e.code === 'EMPLOYEE_NUMBER_TAKEN') {
+            setIssue({ field: 'number', message: '이미 사용 중인 사번입니다. 다른 사번을 입력하세요.' })
+            return
+          }
+          if (e instanceof ApiError && e.code === 'INVALID_EFFECTIVE_DATE') {
+            setIssue({ field: 'effectiveFrom', message: '발령 적용일은 재직 기간 안에서 선택하세요.' })
+            return
+          }
+          if (e instanceof ApiError && (e.status === 412 || e.code === 'CONFLICT')) setConflict(true)
           action.setError(problem(e))
         }
       }),
@@ -85,7 +110,20 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
       }}
     >
       {guard.dialog}
-      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
+      <form
+        className="staff-form"
+        onChangeCapture={(event) => {
+          guard.markEdited()
+          if (
+            issue &&
+            event.target instanceof HTMLInputElement &&
+            (event.target.id === 'staff-' + issue.field ||
+              (issue.field === 'effectiveFrom' && event.target.type === 'date'))
+          )
+            setIssue(undefined)
+        }}
+        onSubmit={submit}
+      >
         <p>
           <strong>{person.name}</strong> · {person.teams}
         </p>
@@ -94,11 +132,18 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
           <Input
             id="staff-number"
             name="employeeNumber"
+            aria-invalid={issue?.field === 'number' || undefined}
+            aria-describedby={issue?.field === 'number' ? 'staff-number-error' : undefined}
             defaultValue={record?.employeeNumber}
             maxLength={100}
             required
           />
         </label>
+        {issue?.field === 'number' && (
+          <div id="staff-number-error">
+            <Notice tone="danger">{issue.message}</Notice>
+          </div>
+        )}
         <div className="staff-pair">
           <label htmlFor="staff-dept">
             부서
@@ -125,12 +170,27 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
           <DateField name="joinedOn" label="입사일" value={record?.joinedOn} />
           <DateField name="endedOn" label="퇴사일 (선택)" value={record?.endedOn} required={false} />
         </div>
-        {record && <DateField name="effectiveFrom" label="발령 적용일" />}
+        {record && (
+          <DateField
+            name="effectiveFrom"
+            label="발령 적용일"
+            invalid={issue?.field === 'effectiveFrom' ? 'staff-date-error' : undefined}
+          />
+        )}
+        {issue?.field === 'effectiveFrom' && (
+          <div id="staff-date-error">
+            <Notice tone="danger">{issue.message}</Notice>
+          </div>
+        )}
         <Reason label={record ? '변경 사유' : '등록 사유'} />
         <Notice>
           인사 기록은 즉시 반영됩니다. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
         </Notice>
-        <Submit label={record ? '변경 저장' : '인사 기록 등록'} {...action} refresh={close} />
+        <Submit
+          label={record ? '변경 저장' : '인사 기록 등록'}
+          {...action}
+          refresh={conflict ? () => guard.request(close) : undefined}
+        />
       </form>
     </Modal>
   )

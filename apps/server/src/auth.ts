@@ -1,9 +1,23 @@
-import { reserve } from './throttle'
-import { origin } from './config'
 import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
-import { type Access, type Login, audit, bind, empty, fail, ok, one, page, same, seal, tenant } from './core'
-import { matches, hashPassword, secret, weak } from './password'
+import { origin } from './config'
+import {
+  type Access,
+  audit,
+  bind,
+  empty,
+  fail,
+  type Login,
+  notifyAdmins,
+  ok,
+  one,
+  page,
+  same,
+  seal,
+  tenant,
+} from './core'
+import { hashPassword, matches, secret, weak } from './password'
+import { reserve } from './throttle'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
 // Reauthentication is only for an already authenticated principal. Never use
@@ -37,8 +51,8 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
   const clear = await reserve(key, 5)
   // Only a unique, active identifier may choose a realm. Never try a
   // second password hash or let a client choose a more privileged role.
-  const candidates = await ctx.db.query<{ surface: Access['surface'] }>(
-    'SELECT surface FROM accounts WHERE email=$1 AND NOT archived LIMIT 2',
+  const candidates = await ctx.db.query<{ surface: Access['surface']; company_id: string | null }>(
+    'SELECT surface, company_id FROM accounts WHERE email=$1 AND NOT archived LIMIT 2',
     [email],
   )
   const realm = candidates.rowCount === 1 ? candidates.rows[0].surface : undefined
@@ -53,15 +67,8 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
   ctx.surface = realm
   // Company membership and credential updates share the same lock order.
   // The first lookup can only select a lock, never establish authorization.
-  if (ctx.surface === 'app') {
-    const {
-      rows: [candidate],
-    } = await ctx.db.query(
-      "SELECT company_id FROM accounts WHERE email=$1 AND surface='app' AND NOT archived",
-      [email],
-    )
-    if (candidate?.company_id) await bind(ctx, candidate.company_id, false)
-  }
+  const company = candidates.rows[0].company_id
+  if (ctx.surface === 'app' && company) await bind(ctx, company, false)
   const {
     rows: [row],
   } = await ctx.db.query<CredentialRow>(
@@ -115,6 +122,7 @@ async function login(ctx: Access, input: Schema['Credentials']) {
     )
     if (!changed.rowCount) fail(403, 'TEMP_EXPIRED')
     await db.query('DELETE FROM sessions WHERE account_id=$1', [accountId])
+    if (ctx.surface === 'app') await notifyAdmins(ctx)
   }
   await rotate(ctx, accountId, undefined, version)
   if (ctx.surface === 'app') return ok({ accountId, email })
@@ -128,11 +136,12 @@ export const cookieName = '__Host-mingle'
 async function rotate(ctx: Access, account?: string, member?: string, version?: number) {
   const platform = ctx.surface === 'platform'
   const raw = secret()
-  if (ctx.sid) await ctx.db.query('DELETE FROM sessions WHERE digest=$1', [ctx.sid])
+  const previous = ctx.sid
   ctx.sid = seal('session', raw)
   ctx.auth = await one<Login>(
     ctx.db,
-    `INSERT INTO sessions(digest,surface,account_id,tenant_id,member_id,permission_version,expires_at,idle_until,managed)
+    `WITH expired AS (DELETE FROM sessions WHERE digest=$10)
+     INSERT INTO sessions(digest,surface,account_id,tenant_id,member_id,permission_version,expires_at,idle_until,managed)
  VALUES($1,$2,$3,$4,$5,$6,coalesce($7::timestamptz,now()+$8::interval),now()+$9::interval,true) RETURNING *`,
     [
       ctx.sid,
@@ -144,6 +153,7 @@ async function rotate(ctx: Access, account?: string, member?: string, version?: 
       member ? ctx.auth.expires_at : null,
       account ? (platform ? '2 hours' : '12 hours') : '30 minutes',
       platform ? '10 minutes' : '30 minutes',
+      previous || null,
     ],
   )
   ctx.cookie = raw

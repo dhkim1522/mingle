@@ -1,7 +1,15 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { type Theme, themeKeys, themes } from '@mingle/themes'
 import { Button, Modal, Notice, Select, Switch, Tabs } from '@mingle/ui'
-import { themes, themeKeys, type Theme } from '@mingle/themes'
-import { Check, Moon, Monitor, Sun, RotateCcw } from 'lucide-react'
+import { Check, Monitor, Moon, RotateCcw, Sun } from 'lucide-react'
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import './preferences.css'
 
 const modes = [
@@ -28,10 +36,16 @@ const defaults: Options = {
   calendar: false,
 }
 
+const optionNames = Object.keys(defaults) as (keyof Options)[]
 function readOptions(key: string): Options {
   try {
-    const p = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (!p) return defaults
+    // Read the original settings as defaults. Each new preference has its
+    // own key, so simultaneous writes in other tabs cannot clobber it.
+    const p = { ...JSON.parse(localStorage.getItem(key) ?? '{}') }
+    for (const name of optionNames) {
+      const stored = localStorage.getItem(key + '.' + name)
+      if (stored !== null) p[name] = JSON.parse(stored)
+    }
     return {
       mode: modes.find((m) => m.id === p.mode)?.id ?? 'light',
       theme: themeKeys.find((k) => k === p.theme) ?? 'default',
@@ -44,6 +58,14 @@ function readOptions(key: string): Options {
   } catch {
     return defaults
   }
+}
+
+function mergeOptions(latest: Options, original: Options, edits: Options) {
+  const merged = { ...latest }
+  for (const name of optionNames) {
+    if (original[name] !== edits[name]) Object.assign(merged, { [name]: edits[name] })
+  }
+  return merged
 }
 
 const PreferencesContext = createContext<{ options: Options; openPreferences: () => void } | null>(null)
@@ -65,15 +87,23 @@ export function Preferences({
   const key = 'mingle.preferences.v1.' + scope
   const [options, apply] = useState(() => readOptions(key))
   const [draft, preview] = useState<Options>()
+  const opened = useRef(options)
   const [error, setError] = useState(false)
   const current = draft ?? options
   useEffect(() => {
     const sync = (e: StorageEvent) => {
-      if (e.key === key || e.key === null) apply(readOptions(key))
+      if (e.key !== null && e.key !== key && !e.key.startsWith(key + '.')) return
+      const next = readOptions(key)
+      apply(next)
+      if (draft) {
+        const updated = mergeOptions(next, opened.current, draft)
+        opened.current = next
+        preview(updated)
+      }
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [key])
+  }, [key, draft])
 
   useLayoutEffect(() => {
     const root = document.documentElement.dataset
@@ -100,8 +130,11 @@ export function Preferences({
   function save() {
     if (!draft) return
     try {
-      localStorage.setItem(key, JSON.stringify(draft))
-      apply(draft)
+      for (const name of optionNames) {
+        if (draft[name] !== opened.current[name])
+          localStorage.setItem(key + '.' + name, JSON.stringify(draft[name]))
+      }
+      apply(readOptions(key))
       preview(undefined)
     } catch {
       setError(true)
@@ -113,6 +146,7 @@ export function Preferences({
         options,
         openPreferences: () => {
           setError(false)
+          opened.current = options
           preview(options)
         },
       }}

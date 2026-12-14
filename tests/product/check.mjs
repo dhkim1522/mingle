@@ -1,31 +1,32 @@
 import { execFileSync, spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
+import { readFileSync } from 'node:fs'
 import { setTimeout as pause } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
-import { visualInstant } from './visual-fixture.mjs'
+import { access, isolation } from './access.mjs'
+import { account } from './account.mjs'
+import { board } from './board.mjs'
+import { boundaries } from './boundaries.mjs'
+import { businessTest } from './business.mjs'
+import { capacity } from './capacity.mjs'
+import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { fixture } from './managed-login.mjs'
 import { migrateLegacy } from './migration.mjs'
-import { capacity } from './capacity.mjs'
-import { boundaries } from './boundaries.mjs'
-import { screening } from './screening.mjs'
-import { restore } from './restore.mjs'
-import { securityTest } from './security.mjs'
+import { navigation } from './navigation.mjs'
 import { office } from './office.mjs'
-import { operations } from './operations.mjs'
-import { staffTest } from './staff.mjs'
-import { businessTest } from './business.mjs'
-import { access, isolation } from './access.mjs'
-import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { onboarding } from './onboarding.mjs'
-import { account } from './account.mjs'
+import { operations } from './operations.mjs'
 import { preferences } from './preferences.mjs'
-import { board } from './board.mjs'
-import { workspace } from './workspace.mjs'
 import { realtime } from './realtime.mjs'
+import { restore } from './restore.mjs'
+import { screening } from './screening.mjs'
+import { securityTest } from './security.mjs'
+import { staffTest } from './staff.mjs'
+import { visualInstant } from './visual-fixture.mjs'
+import { workspace } from './workspace.mjs'
 
 const origin = 'http://127.0.0.1:49850'
-const opts = { env: { ...process.env, MINGLE_INSTANCE: 'test' }, stdio: 'inherit' }
+const opts = { env: { UV_THREADPOOL_SIZE: '7', ...process.env, MINGLE_INSTANCE: 'test' }, stdio: 'inherit' }
 const local = (action) => execFileSync(process.execPath, ['apps/server/dist/local.js', action], opts)
 let server, browser
 async function start() {
@@ -78,6 +79,8 @@ async function product() {
   console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
   await preferences(browser, origin, keys)
   console.log('PASS · personal appearance, cross-account isolation, keyboard and default view settings')
+  await navigation(browser, origin, keys)
+  console.log('PASS · slow login, three screen retries, history and overlapping settings edits')
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await operations(browser, origin, keys)

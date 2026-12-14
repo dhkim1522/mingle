@@ -1,5 +1,9 @@
+import type { Schema } from '@mingle/contracts'
+import { Button, Modal, Notice } from '@mingle/ui'
 import {
+  Component,
   lazy,
+  type ReactNode,
   Suspense,
   useCallback,
   useEffect,
@@ -9,17 +13,19 @@ import {
   useState,
 } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { Schema } from '@mingle/contracts'
-import { Button, Modal, Notice } from '@mingle/ui'
 import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
+
 const Admin = lazy(() => import('./admin').then(({ Admin }) => ({ default: Admin })))
+
+import { AccountSecurity } from './account-security'
 import { ApiError, createClient } from './api'
 import { alertFor, Gate, Loading, useAction } from './controls'
-import { AccountSecurity } from './account-security'
 import { Credentials } from './credentials'
+
 const Platform = lazy(() => import('./platform').then(({ Platform }) => ({ default: Platform })))
 const Workspace = lazy(() => import('./workspace').then(({ Workspace }) => ({ default: Workspace })))
+
 import './product.css'
 import { Preferences } from './preferences'
 
@@ -316,6 +322,16 @@ function Root() {
   )
 
   useEffect(() => {
+    if (destination !== 'login' && destination !== 'platform' && !admin) return
+    const restorePath = () => {
+      if (destination === 'login') go(admin ? '/login?next=admin' : '/login')
+      else if (destination === 'platform' || admin) go('/admin')
+    }
+    window.addEventListener('popstate', restorePath)
+    return () => window.removeEventListener('popstate', restorePath)
+  }, [admin, destination])
+
+  useEffect(() => {
     const probe = new AbortController()
     const invalidate = () => {
       probe.abort()
@@ -369,10 +385,30 @@ function Root() {
   return <MemberApp onLeave={leave} initialId={initialId} admin={admin} />
 }
 
+// A rejected lazy import stays rejected until the document fetches a fresh
+// bundle manifest. Retry only on request so an outage cannot loop reloads.
+class ScreenRecovery extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <Gate title="화면을 불러오지 못했어요">
+        <Notice tone="warning">연결을 확인하고 화면을 다시 열어 주세요.</Notice>
+        <Button onClick={() => location.reload()}>다시 시도</Button>
+      </Gate>
+    )
+  }
+}
+
 const root = document.getElementById('root')
 if (root)
   createRoot(root).render(
     <Suspense fallback={<Loading />}>
-      <Root />
+      <ScreenRecovery>
+        <Root />
+      </ScreenRecovery>
     </Suspense>,
   )

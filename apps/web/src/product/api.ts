@@ -128,7 +128,7 @@ export function createClient(
   }
 }
 
-export function live(client: Client, refresh: (type: string) => void) {
+export function live(client: Client, refresh: (type: string) => void, onRevoked?: () => void) {
   let socket: WebSocket | undefined
   let timer: number | undefined
   let retry = 500
@@ -156,7 +156,11 @@ export function live(client: Client, refresh: (type: string) => void) {
         if (type === 'ready') retry = 500
         refresh(type)
       }
-      ws.onclose = reconnect
+      ws.onclose = ({ code, reason }) => {
+        if (stop.signal.aborted) return
+        if (onRevoked && code === 1008 && reason === 'session.revoked') onRevoked()
+        else reconnect()
+      }
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) reconnect()
     }

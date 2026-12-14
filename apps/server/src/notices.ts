@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, fail, ok, page, tag } from './core'
 import { canSeeBusinessNotice } from './business'
+import { type Access, fail, ok, page, tag } from './core'
 import { canSeeCorrection } from './staff'
 
 type Alert = Schema['Notification']
@@ -14,7 +14,7 @@ async function list(ctx: Access, owner = false, id?: string) {
         jsonb_strip_nulls(jsonb_build_object(
           'roomId',m.room_id,'seq',m.seq,'teamId',tm.team_id,
           'project',CASE WHEN p.id IS NOT NULL AND t.id IS NULL THEN true END,
-          'subject',coalesce(t.title,p.name,e.title,team.name,a.title,
+          'subject',coalesce(t.title,p.name,CASE WHEN cancelled.id IS NOT NULL THEN '취소됨 · ' || e.title ELSE e.title END,team.name,a.title,
              CASE WHEN m.id IS NOT NULL THEN concat_ws(' · ',r.name,person.display_name) END)
         )) AS detail
       FROM notices n
@@ -26,6 +26,8 @@ async function list(ctx: Access, owner = false, id?: string) {
       LEFT JOIN tasks t ON n.kind='task' AND t.tenant_id=n.tenant_id AND t.id=n.target_id
       LEFT JOIN projects p ON n.kind='task' AND p.tenant_id=n.tenant_id AND p.id=n.target_id
       LEFT JOIN events e ON n.kind='calendar' AND e.tenant_id=n.tenant_id AND e.id=n.target_id
+      LEFT JOIN audit cancelled ON cancelled.tenant_id=e.tenant_id AND cancelled.target_type='event'
+        AND cancelled.target_id=e.id AND cancelled.action='cancelEvent' AND cancelled.result='allowed'
       LEFT JOIN teams team ON n.kind='calendar' AND team.tenant_id=n.tenant_id AND team.id=n.target_id
       LEFT JOIN team_members tm ON tm.tenant_id=n.tenant_id AND tm.member_id=n.member_id
           AND tm.team_id=coalesce(t.team_id,p.team_id,e.team_id,team.id)

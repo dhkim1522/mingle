@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { notifyApproval } from './business-documents'
-import { refreshAbsences } from './business-leave'
+import { leaveDurationSql, refreshAbsences } from './business-leave'
 import { managedMember, reverseDebits } from './business-ledger'
 import { type Access, audit, check, clean, emit, empty, fail, ok, one, page, tag } from './core'
 
@@ -10,7 +10,7 @@ export async function scheduledLeaves(ctx: Access) {
   const member = await managedMember(ctx)
   const { rows } = await ctx.db.query<Omit<Schema['ScheduledLeave'], 'etag'> & { version: number }>(
     `SELECT l.id, regexp_replace(a.title,' 신청$','') AS "leaveTypeName", a.version,
-            l.minutes AS "minutesToDebit",
+            l.minutes AS "minutesToDebit", ${leaveDurationSql} AS duration,
             jsonb_strip_nulls(jsonb_build_object(
               'unit',l.unit,'workMode',l.work_mode,'leaveType',l.leave_type,'startsAt',l.starts_at,'endsAt',l.ends_at
             )) AS period
@@ -24,7 +24,11 @@ export async function scheduledLeaves(ctx: Access) {
   return ok(
     page(
       ctx,
-      rows.map(({ version, ...item }) => ({ ...item, etag: tag(version) })),
+      rows.map(({ version, ...item }) => ({
+        ...item,
+        duration: item.duration ?? undefined,
+        etag: tag(version),
+      })),
     ),
   )
 }

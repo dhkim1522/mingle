@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { api } from './access.mjs'
 import { expect } from '@playwright/test'
+import { api } from './access.mjs'
 import { loginPage } from './managed-login.mjs'
 
 const match = (item) => ({ 'If-Match': item.etag })
@@ -55,6 +55,42 @@ async function upload(hr, version) {
   }
   assert.equal(attachment.state, 'clean')
   return attachment.id
+}
+
+async function checkStaffForms(page, employeeNumber, title) {
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const panel = page.getByRole('dialog')
+  await button('인사 관리').click()
+  await page.getByRole('button').filter({ hasText: employeeNumber }).click()
+  await button('계약 문서').click()
+  await expect(page.getByText('버전 3 · ' + title)).toBeVisible()
+  await expect(page.getByText('적용 예정', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('버전 2 · ' + title)).toBeVisible()
+  await expect(page.getByText('현재 적용', { exact: true }).first()).toBeVisible()
+  await button('인사 정보').click()
+  await button('발령·재직 정보 변경').click()
+  await panel.getByLabel('직책').fill('신규 담당자')
+  await panel.getByLabel('발령 적용일').fill('2000-01-01')
+  await panel.getByLabel('변경 사유').fill('발령일 검증')
+  await button('변경 저장').click()
+  await expect(panel.getByLabel('발령 적용일')).toBeFocused()
+  await expect(panel.getByLabel('직책')).toHaveValue('신규 담당자')
+  await page.keyboard.press('Escape')
+  await button('변경 사항 버리기').click()
+  await page.getByRole('button').filter({ hasText: '박솔' }).click()
+  await button('인사 기록 등록').click()
+  await panel.getByLabel('사번').fill(employeeNumber)
+  await panel.getByLabel('부서').fill('디자인')
+  await panel.getByLabel('직책').fill('디자이너')
+  await panel.getByLabel('입사일').fill('2025-05-08')
+  await panel.getByLabel('등록 사유').fill('신규 입사')
+  await panel.getByRole('button', { name: '인사 기록 등록' }).click()
+  await expect(panel.getByLabel('사번')).toBeFocused()
+  await expect(panel.getByText(/이미 사용 중인 사번/)).toBeVisible()
+  await expect(button('닫고 최신 기록 확인')).toHaveCount(0)
+  await panel.getByLabel('사번').fill('N-' + employeeNumber)
+  await expect(panel.getByLabel('등록 사유')).toHaveValue('신규 입사')
+  await expect(panel.getByLabel('직책')).toHaveValue('디자이너')
 }
 
 export async function staffTest(origin, keys, browser) {
@@ -116,8 +152,38 @@ export async function staffTest(origin, keys, browser) {
     } finally {
       await page.close()
     }
-    const result = await hr.post(decision, { decision: 'approve' }, 200, match(request))
-    assert.equal(result.status, 'approved')
+    const phone = await browser.newPage({ viewport: { width: 390, height: 680 } })
+    try {
+      phone.setDefaultTimeout(8000)
+      await loginPage(phone, origin, keys, 'yun')
+      const button = (name) => phone.getByRole('button', { name, exact: true })
+      await button('근태·휴가').click()
+      const card = phone.locator('.staff-request').filter({ hasText: '단말기 기록 확인' }).first()
+      await expect(card).toContainText('검토 대기')
+      // Approval by HR should update both the request and the original shift without a reload.
+      const result = await hr.post(decision, { decision: 'approve' }, 200, match(request))
+      assert.equal(result.status, 'approved')
+      await expect(card).toContainText('승인', { timeout: 10000 })
+      await expect(phone.getByText(/^원본 ·/).first()).toBeVisible()
+      await button('휴가').click()
+      const refreshed = phone.waitForResponse((r) => r.url().includes('/me/shift-corrections') && r.ok())
+      await button('내 근태').click()
+      await refreshed
+      await button('새 근무 시작').click()
+      // Reproduce a time-window rejection at any hour without actually recording another shift.
+      await phone.route('**/v1/me/shifts', (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 422, json: { code: 'FLEX_WINDOW', requestId: randomUUID() } })
+          : route.continue(),
+      )
+      await phone.getByLabel('근무 형태').selectOption('flexible')
+      await button('출근 기록하기').click()
+      const warning = phone.getByText(/근무 기록을 저장하지 못했어요.*유연근무/)
+      await expect(warning).toBeInViewport({ ratio: 1 })
+      await expect(phone.locator(':focus')).toContainText('근무 기록을 저장하지 못했어요.')
+    } finally {
+      await phone.close()
+    }
     await hr.post(decision, { decision: 'approve' }, 412, match(request))
     const updated = await employee.get(url)
     assert.equal(updated.startedAt, finished.startedAt)
@@ -189,6 +255,10 @@ export async function staffTest(origin, keys, browser) {
     const created =
       (await hr.get(records)).items.find((item) => item.memberId === yun.id) ?? (await hr.post(records, body))
     await hr.post(records, body, 409)
+    assert.equal(
+      await hr.post(records, { ...body, memberId: sol.id, employeeNumber: created.employeeNumber }, 409),
+      'EMPLOYEE_NUMBER_TAKEN',
+    )
     await restricted.get(member, 403)
     await restricted.get(member + '/leave-requests', 403)
     await restricted.post(
@@ -199,6 +269,14 @@ export async function staffTest(origin, keys, browser) {
     )
     assert.ok(!(await restricted.get(records)).items.some((item) => item.memberId === yun.id))
     const edit = { position: '검토 ' + suffix, effectiveFrom: '2024-01-01', reason: '업무 변경' }
+    assert.equal(
+      await hr.patch(member, { ...edit, effectiveFrom: '2000-01-01' }, created.etag, 422),
+      'INVALID_EFFECTIVE_DATE',
+    )
+    assert.equal(
+      await hr.patch(member, { ...edit, endedOn: '2023-12-31' }, created.etag, 422),
+      'INVALID_EFFECTIVE_DATE',
+    )
     const changed = await hr.patch(member, edit, created.etag)
     assert.equal(changed.position, edit.position)
     await hr.patch(member, edit, created.etag, 412)
@@ -244,6 +322,23 @@ export async function staffTest(origin, keys, browser) {
     assert.equal(history[1].createdAt, pending.createdAt)
     assert.equal((await hr.get('/attachments/' + file + '/content')).toString(), '가상 계약 문서 1')
     assert.equal(history[1].status, 'superseded')
+    const future = await hr.post(path, { ...input, validFrom: '2099-01-01' }, 201, match(history[0]))
+    await upload(hr, future)
+    const scheduled = (await hr.get(path)).items
+    assert.deepEqual(
+      scheduled.map((row) => row.status),
+      ['scheduled', 'active', 'superseded'],
+    )
+    assert.equal(scheduled[1].attachmentId, second)
+    assert.equal(scheduled[1].etag, history[0].etag)
+    const forms = await browser.newPage()
+    try {
+      forms.setDefaultTimeout(8000)
+      await loginPage(forms, origin, keys, 'min')
+      await checkStaffForms(forms, created.employeeNumber, input.title)
+    } finally {
+      await forms.close()
+    }
     assert.equal((await hr.post(member + '/contracts', input, 201, key)).versionId, pending.versionId)
   } finally {
     await hr.patch(setRole, { roles: sol.roles }, initial.etag)

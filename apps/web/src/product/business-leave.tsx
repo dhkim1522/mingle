@@ -5,12 +5,12 @@ import { useCallback, useState } from 'react'
 import { LeaveCancellation } from './business-cancel'
 import {
   type BusinessProps,
+  leaveDuration,
   minutes,
   period,
   RefreshNotice,
   State,
   stateLabels,
-  unitLabels,
   useBusinessData,
   useReaders,
 } from './business-common'
@@ -201,8 +201,7 @@ export function Leave(props: BusinessProps) {
                       )}
                       <span className="biz-grow">
                         <b>
-                          {item.leaveTypeName ?? label(item.period.leaveType)} ·{' '}
-                          {unitLabels[item.period.unit]}
+                          {item.leaveTypeName ?? label(item.period.leaveType)} · {leaveDuration(item)}
                         </b>
                         <small>
                           {period(item.period.startsAt, item.period.endsAt, session.timeZone)} ·{' '}

@@ -1,15 +1,28 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice } from '@mingle/ui'
 import { Files as Copies, Plus, RefreshCw } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useWrite } from './business-common'
 import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { Files } from './files'
 import { DateField, type MemberProps, problem, Reason, Submit } from './staff-common'
+import { wallClock } from './workspace-data'
 
 type Contract = Schema['Contract']
-const states = { pendingFile: '파일 대기', active: '유효본', superseded: '대체됨', ended: '종료' }
-const tones = { pendingFile: 'warning', active: 'success', superseded: 'neutral', ended: 'neutral' } as const
+const states = {
+  pendingFile: '파일 대기',
+  scheduled: '적용 예정',
+  active: '현재 적용',
+  superseded: '대체됨',
+  ended: '종료',
+}
+const tones = {
+  pendingFile: 'warning',
+  scheduled: 'accent',
+  active: 'success',
+  superseded: 'neutral',
+  ended: 'neutral',
+} as const
 
 function Editor({
   client,
@@ -141,12 +154,27 @@ export function Contracts(props: MemberProps) {
       [client, person.id],
     ),
   )
+  useEffect(() => {
+    const localDay = () => wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
+    let date = localDay()
+    const check = () => {
+      if (document.hidden || date === localDay()) return
+      date = localDay()
+      reload()
+    }
+    const timer = window.setInterval(check, 30_000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [reload, session.timeZone])
   const [editor, edit] = useState<Contract | 'new'>()
-  const [open, show] = useState('')
+  const [open, show] = useState<Record<string, boolean>>({})
   const [feedback, notify] = useState('')
   const refresh = () => {
     edit(undefined)
-    show('')
+    show({})
     notify('')
     reload()
   }
@@ -172,11 +200,12 @@ export function Contracts(props: MemberProps) {
       ) : (
         data.map((row) => (
           <article key={row.versionId} className="staff-panel">
+            <small>최신 등록본</small>
             <VersionInfo row={row} session={session} actorName={actorName} />
             {row.status === 'pendingFile' && (
               <p className="staff-note">
                 {row.version > 1
-                  ? '새 파일이 검사를 통과할 때까지 이전 계약서가 유효합니다.'
+                  ? '새 파일이 검사를 통과하면 계약 기간에 따라 적용됩니다.'
                   : '검사를 통과한 파일만 등록됩니다.'}
               </p>
             )}
@@ -206,14 +235,14 @@ export function Contracts(props: MemberProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-expanded={open === row.id}
-                    onClick={() => show(open === row.id ? '' : row.id)}
+                    aria-expanded={open[row.id] ?? row.status === 'scheduled'}
+                    onClick={() => show({ ...open, [row.id]: !(open[row.id] ?? row.status === 'scheduled') })}
                   >
                     <Copies size={16} />
-                    {open === row.id ? '이전 버전 닫기' : '이전 버전 보기'}
+                    {(open[row.id] ?? row.status === 'scheduled') ? '이전 버전 닫기' : '이전 버전 보기'}
                   </Button>
                 </div>
-                {open === row.id && (
+                {(open[row.id] ?? row.status === 'scheduled') && (
                   <Versions contract={row} client={client} session={session} actorName={actorName} />
                 )}
               </>

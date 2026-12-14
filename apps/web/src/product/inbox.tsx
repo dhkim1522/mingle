@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, Badge, IconButton, Modal, Select, Tabs, EmptyState } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconButton, Modal, Select, Tabs } from '@mingle/ui'
 import {
   Bell,
   CalendarDays,
@@ -7,17 +7,17 @@ import {
   Clock3,
   Columns3,
   MessagesSquare,
+  RefreshCw,
   Search,
   SlidersHorizontal,
-  RefreshCw,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { modeLabels, unitLabels, workLabels } from './business-common'
 import { useGrantClock } from './business-document'
+import { alertFor, Loading, stamp, useAction } from './controls'
 import { RequestCard } from './staff-common'
-import { stamp, Loading, useAction, alertFor } from './controls'
-import { type Directory, memberLabel, useRows, type Task, type Schedule, wallClock } from './workspace-data'
+import { type Directory, memberLabel, type Schedule, type Task, useRows, wallClock } from './workspace-data'
 import type { WorkDestination } from './workspace-tasks'
 
 const kinds = {
@@ -38,6 +38,28 @@ type Props = {
   onReview: (correctionId: string) => void
 }
 type Info = { id: string } & ({ policy: Schema['Policies'] } | { correction: Schema['CorrectionRequest'] })
+
+// Multiple notices from the same sender can have the same minute stamp.
+// Number them in delivery order without exposing any message content.
+function messagePositions(items: Item[]) {
+  const groups = new Map<string, Item[]>()
+  for (const item of items) {
+    if (item.kind !== 'message') continue
+    const key = JSON.stringify([item.roomId, item.subject, Math.floor(Date.parse(item.createdAt) / 60000)])
+    const group = groups.get(key) ?? []
+    group.push(item)
+    groups.set(key, group)
+  }
+  const positions = new Map<string, string>()
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    group.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
+    group.forEach((item, i) => {
+      positions.set(item.id, `${i + 1}/${group.length}`)
+    })
+  }
+  return positions
+}
 
 export function Inbox({ directory, revision, openRoom, openApproval, showWork, onReview }: Props) {
   const { client, session, me } = directory
@@ -133,6 +155,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
   const showDetail = detail && list.some((item) => item.id === detail.id)
   const filtered = list.filter((item) => (tab === '전체' || !item.read) && (!filter || item.kind === filter))
   const count = list.filter((item) => !item.read).length
+  const positions = messagePositions(list)
   return (
     <section className="msw-main msw-inbox">
       <header className="msw-top">
@@ -179,7 +202,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
             {filtered.map((item) => {
               const { icon: Icon, label } = kinds[item.kind]
               const team = directory.myTeams.find((t) => t.id === item.teamId)
-              const title = item.project ? '새 프로젝트' : label
+              const title = item.project ? '프로젝트 변경' : label
               const subtitle = [team?.name !== item.subject && team?.name, item.subject]
                 .filter(Boolean)
                 .join(' · ')
@@ -197,6 +220,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                       <small>
                         {subtitle && title + ' · '}
                         {stamp(item.createdAt, session.timeZone)}
+                        {positions.has(item.id) && ` · ${positions.get(item.id)}`}
                       </small>
                     </span>
                   </button>

@@ -132,6 +132,17 @@
 .mx-actions {
   justify-content: flex-end;
 }
+.mx-scope-switch {
+  display: none;
+}
+@media (max-width: 760px) {
+  .mx-scope-choices {
+    display: none;
+  }
+  .mx-scope-switch {
+    display: block;
+  }
+}
 .mx-inline > .mg-search {
   width: min(260px, 100%);
 }

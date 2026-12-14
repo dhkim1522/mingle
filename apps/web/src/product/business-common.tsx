@@ -13,6 +13,11 @@ export type Approval = Schema['Approval']
 export type Delegation = Schema['Delegation']
 export const kindLabels = { general: '일반 기안', leave: '휴가', all: '전체 문서' }
 export const unitLabels = { day: '하루', halfDay: '반차', quarterDay: '반반차', hour: '시간 단위' }
+export function leaveDuration(leave: Pick<Schema['Leave'], 'duration' | 'period'>) {
+  if (leave.period.unit !== 'day') return unitLabels[leave.period.unit]
+  if (!leave.duration) return '일 단위'
+  return `${leave.duration.days}근무일 · ${minutes(leave.duration.minutes)}`
+}
 export const workLabels = { fixed: '고정 출퇴근', flexible: '시차·유연근무', shiftNight: '교대·야간' }
 export const modeLabels = {
   sequential: '순차 결재',

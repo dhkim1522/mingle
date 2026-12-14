@@ -9,6 +9,7 @@ import {
   type Delegation,
   emptyStage,
   kindLabels,
+  leaveDuration,
   minutes,
   nameOf,
   PeoplePicker,
@@ -21,7 +22,6 @@ import {
   StageBuilder,
   State,
   stageProblem,
-  unitLabels,
   useBusinessData,
   useWrite,
   workLabels,
@@ -204,7 +204,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
       {leave ? (
         <div className="biz-inset">
           <strong>
-            {unitLabels[leave.period.unit]}
+            {leaveDuration(leave)}
             {leave.period.workMode && ' · ' + workLabels[leave.period.workMode]}
           </strong>
           <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>

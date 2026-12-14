@@ -50,6 +50,10 @@
 | project · task · task_source | 프로젝트 U(team_id, id)를 업무의 (team_id, project_id)가 참조한다. 상태·순서 조회 I(team_id, status, rank, id), 달력 I(team_id, due_on). 시작일이 있으면 같은 날이나 이후의 마감일이 필요하다. 원문 연결은 U(task_id). |
 | calendar_event | I(team_id, starts_at, id). ends_at은 starts_at보다 늦어야 한다. 기간 조회는 시작이 조회 종료보다 빠르고 종료가 조회 시작보다 늦은 일정만 포함한다. |
 
+**대화·업무 복구**　메시지 전송 결과가 불확실하면 참여 권한을 확인한 뒤 방과 본인 발신자 ID, `client_message_id`로 이미 처리된 메시지를 조회한다. 재시도 시 동일한 식별자를 사용한다.
+
+프로젝트와 일정은 원본을 보존한다. 현재 스키마는 회사별 `audit`의 성공 기록으로 프로젝트 상태와 버전(`archiveProject`, `restoreProject`, `renameProject`), 일정 취소 시각과 취소자(`cancelEvent`)를 확인한다. 이 기록은 서비스 데이터이므로 수정·삭제·분리 보관하지 않는다. 백업 및 복구 시 `projects`, `tasks`, `events`, `audit`를 같은 시점으로 맞추고 회사별 보관 건수, 업무 연결, 취소 이력과 버전을 대조한다. 이력을 해석하지 못하는 이전 버전으로 롤백하면 취소한 일정과 보관한 프로젝트가 다시 표시될 수 있다.
+
 | 결재·근태 | 열과 제약 |
 | --- | --- |
 | approval · approval_stage | 기안자·문서 상태·정책 버전·확정 금액대·현재 단계·종료 사유. I(requester_id, created_at, id). 단계 U(approval_id, position), 순차 또는 병렬로 구분한다. |

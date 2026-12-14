@@ -3,7 +3,7 @@ import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice, Select } f
 import { ArrowRightLeft, CalendarDays, RefreshCw } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { LeaveCancellation } from './business-cancel'
-import { period, unitLabels, useWrite } from './business-common'
+import { leaveDuration, period, useWrite } from './business-common'
 import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
 import { dayAt, wallClock } from './workspace-data'
@@ -250,7 +250,7 @@ export function Ledger(props: MemberProps) {
             <div className="staff-row" key={leave.id}>
               <div className="staff-grow">
                 <b>
-                  {leave.leaveTypeName} · {unitLabels[leave.period.unit]}
+                  {leave.leaveTypeName} · {leaveDuration(leave)}
                 </b>
                 <small>{period(leave.period.startsAt, leave.period.endsAt, session.timeZone)}</small>
               </div>

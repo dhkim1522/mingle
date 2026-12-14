@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
 import { Avatar, Badge, Button, IconButton, Input, Select, Modal, Notice, SearchField } from '@mingle/ui'
@@ -21,7 +21,7 @@ import {
   Settings,
   UsersRound,
 } from 'lucide-react'
-import type { Client } from './api'
+import { live, type Client } from './api'
 import { Editor, editTitles, type AdminEdit } from './admin-edit'
 import { Header, Loading, Metrics, roleLabel, stamp, useAction, useDiscardGuard, useLoad } from './controls'
 
@@ -93,7 +93,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const selected = sections.find((item) => item.id === section)
   const go = (id: string, kind: PolicyKind = 'work') => {
     if (id === preferencesTab.id) return openPreferences()
-    if (section === 'policies' && id === 'home') reload()
+    if (id === 'home' || id === 'members') reload()
     setPolicy(kind)
     notify('')
     search('')
@@ -121,6 +121,30 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     ),
     { keepOnReload: true },
   )
+  const revoked = useEffectEvent(onAccessChange)
+  const pendingRefresh = useRef(false)
+  const refreshOverview = useEffectEvent(() => {
+    // Defer background reads while editing. A transient failure in any of
+    // the five requests must not unmount the form or erase the draft.
+    if (edit || unsaved) pendingRefresh.current = true
+    else reload()
+  })
+  useEffect(() => {
+    if (!edit && !unsaved && pendingRefresh.current) {
+      pendingRefresh.current = false
+      reload()
+    }
+  }, [edit, unsaved, reload])
+  useEffect(() => {
+    // Include reconnects so an activation during a dropped connection isn't missed.
+    return live(
+      client,
+      (type) => {
+        if (type === 'ready' || type === 'permissions.changed') refreshOverview()
+      },
+      () => revoked(),
+    )
+  }, [client, reload])
   const close = () => {
     editorGuard.reset()
     open(undefined)
