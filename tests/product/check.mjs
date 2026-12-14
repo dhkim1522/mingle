@@ -18,6 +18,7 @@ import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
 import { preferences } from './preferences.mjs'
 import { realtime } from './realtime.mjs'
+import { rendering } from './rendering.mjs'
 import { restore } from './restore.mjs'
 import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
@@ -103,7 +104,11 @@ async function product() {
 
 try {
   if (process.argv[2] === '--layout') await layout()
-  else await product()
+  else if (process.argv[2] === '--rendering') {
+    local('up')
+    await start()
+    await rendering(origin, JSON.parse(readFileSync('apps/server/.local/test/accounts.json', 'utf8')))
+  } else await product()
 } finally {
   await browser?.close()
   if (server?.exitCode === null && server.signalCode === null) {

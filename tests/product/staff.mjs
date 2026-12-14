@@ -120,7 +120,7 @@ export async function staffTest(origin, keys, browser) {
       await expect(hrPage).toHaveURL(origin + '/app')
       await expect(button('관리자')).toHaveCount(0)
       await hrPage.goto(origin + '/admin')
-      await expect(button('밍글로 돌아가기')).toBeVisible()
+      await expect(button('그룹웨어로 돌아가기')).toBeVisible()
       await expect(button('조직·계정')).toHaveCount(0)
     } finally {
       await hrPage.close()

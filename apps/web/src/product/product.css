@@ -1,3 +1,7 @@
+:root[data-font="system"] {
+  font-family: "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
 /* Shared geometry for every product surface, including dialogs portalled to body. */
 :root {
   --page-gutter: 32px;

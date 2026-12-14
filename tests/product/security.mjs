@@ -112,7 +112,7 @@ export async function securityTest(browser, origin, keys) {
     await dialog.locator('[name="newPassword"]').fill(next)
     await dialog.locator('[name="confirm"]').fill(next)
     await button('변경하고 로그아웃').click()
-    await expect(page.getByRole('heading', { name: '밍글 로그인' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible()
     const fresh = api(origin)
     await fresh.post('/auth/login', { email, password }, 401)
     await fresh.login(email, next, 'sand')

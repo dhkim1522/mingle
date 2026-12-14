@@ -33,7 +33,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Client, live } from './api'
 import { Approvals } from './business'
-import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
+import { alertFor, Loading, read, Starting, submitted, useAction, useDiscardGuard } from './controls'
 import { Inbox } from './inbox'
 import { Attendance, HR } from './staff'
 import { Chat, useOutbox } from './workspace-chat'
@@ -230,9 +230,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
     setCreated(undefined)
     if (id) refresh('room.changed')
   }
+  if (!directory && !members.error && !teams.error) return <Starting />
   return (
     <div className="msw">
-      <nav className="msw-rail mg-sidebar mg-navigation" aria-label="밍글">
+      <nav className="msw-rail mg-sidebar mg-navigation" aria-label="주 메뉴">
         <img src={mark} width={42} height={42} alt="밍글" />
         {active.map(({ id, text, icon: Icon }) => (
           <button
@@ -279,7 +280,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
             className="msw-account msw-admin"
             type="button"
             onClick={openAdmin}
-            title="밍글 관리자 새 탭에서 열기"
+            title="관리자 시스템 새 탭에서 열기"
           >
             <Building2 size={22} />
             관리자
@@ -358,7 +359,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
                   showMore(false)
                 }}
               >
-                <ExternalLink size={18} /> 관리자 페이지
+                <ExternalLink size={18} /> 관리자 시스템
               </Button>
             )}
             <Button variant="secondary" onClick={() => openFromMenu(openPreferences)}>

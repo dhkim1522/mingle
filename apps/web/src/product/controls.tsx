@@ -114,6 +114,11 @@ export function useLoad<T>(
   }
 }
 
+// The same HTML status stays visible before React, during session checks and lazy imports.
+export function Starting() {
+  return <span hidden data-starting="" />
+}
+
 export function Loading({ error, reload }: { error?: string; reload?: () => void }) {
   return error ? (
     <div className="mx-form">

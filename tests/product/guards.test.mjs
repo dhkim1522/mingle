@@ -73,7 +73,7 @@ function fixture(author = owner, reviews = []) {
     mergeable: true,
     mergeable_state: 'clean',
   }
-  const jobs = ['design', 'product', 'visual'].map((name, i) => ({
+  const jobs = ['design', 'product', 'visual', 'rendering'].map((name, i) => ({
     name,
     app: { id: 15368 },
     check_suite: { id: i === 0 ? 1 : 2 },
@@ -94,7 +94,7 @@ function fixture(author = owner, reviews = []) {
   const responses = {
     user: owner,
     'pulls/16/reviews?per_page=100&page=1': reviews,
-    'commits/abc/check-runs?filter=latest&per_page=100': { total_count: 3, check_runs: jobs },
+    'commits/abc/check-runs?filter=latest&per_page=100': { total_count: jobs.length, check_runs: jobs },
     'actions/runs/1': { ...run, check_suite_id: 1, path: '.github/workflows/design-system.yml' },
     'actions/runs/2': { ...run, check_suite_id: 2, path: '.github/workflows/product.yml' },
     'branches/main': { commit: { sha: 'base' } },
@@ -148,6 +148,19 @@ test('조회와 병합 옵션이 충돌하거나 중복되면 GitHub를 호출�
 
 test('검사 미통과, 실행 출처 불일치, 오래된 기준, 검사 후 커밋 변경 시 병합하지 않는다', () => {
   for (const [change, reason] of [
+    [
+      ({ jobs }) => {
+        jobs[3].conclusion = 'skipped'
+      },
+      /rendering 미통과/,
+    ],
+    [
+      ({ jobs, responses }) => {
+        jobs.pop()
+        responses['commits/abc/check-runs?filter=latest&per_page=100'].total_count = jobs.length
+      },
+      /rendering 검사 결과/,
+    ],
     [
       ({ jobs }) => {
         jobs[2].status = 'in_progress'
@@ -275,6 +288,12 @@ test('병합된 PR의 검사와 파일 내용, 병합자, 승인 시각을 배�
         jobs[2].conclusion = 'failure'
       },
       /visual 미통과/,
+    ],
+    [
+      ({ jobs }) => {
+        jobs[3].conclusion = 'failure'
+      },
+      /rendering 미통과/,
     ],
     [
       ({ jobs }) => {

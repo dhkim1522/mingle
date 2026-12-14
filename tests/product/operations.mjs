@@ -49,10 +49,10 @@ async function checkPolicyReview(page) {
     await expect(doc(page).getByText('휴가 기본 결재선', { exact: true })).toBeVisible()
     await button(doc(page), '편집으로').click()
     expect(writes).toBe(0)
-    await button(page, '밍글로 돌아가기').click()
+    await button(page, '그룹웨어로 돌아가기').click()
     await button(doc(page), '계속 작성').click()
     await expect(page.getByLabel('변경 사유')).toHaveValue('변경 전후 확인 후 취소')
-    await button(page, '밍글로 돌아가기').click()
+    await button(page, '그룹웨어로 돌아가기').click()
     await button(doc(page), '변경 사항 버리기').click()
     expect(writes).toBe(0)
   } finally {

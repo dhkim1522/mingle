@@ -23,7 +23,17 @@ import {
 } from 'lucide-react'
 import { live, type Client } from './api'
 import { Editor, editTitles, type AdminEdit } from './admin-edit'
-import { Header, Loading, Metrics, roleLabel, stamp, useAction, useDiscardGuard, useLoad } from './controls'
+import {
+  Header,
+  Loading,
+  Metrics,
+  roleLabel,
+  stamp,
+  Starting,
+  useAction,
+  useDiscardGuard,
+  useLoad,
+} from './controls'
 
 import { IssuedAccounts } from './issued-accounts'
 import { activeDomain, CompanyDomain } from './account-policy'
@@ -200,6 +210,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       </Button>
     </div>
   )
+  if (!data && !problem) return <Starting />
   return (
     <ManagementLayout
       bodyElement="main"
@@ -214,7 +225,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       onExit={() => guard.request(onExit, unsaved)}
     >
       {guard.dialog}
-      <Header title={selected?.label ?? '밍글 관리자'}>
+      <Header title={selected?.label ?? '관리자 시스템'}>
         {section !== 'policies' && (
           <IconButton
             label="새로고침"
