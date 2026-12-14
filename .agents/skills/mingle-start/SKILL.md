@@ -7,7 +7,7 @@ description: 밍글을 처음 열었거나 로컬 실행, 개발 환경 준비, 
 
 복제 직후에도 별도의 스킬 설치나 초기화 명령은 필요 없다. 루트에서 시작하고 현재 요청에 필요한 단계까지만 에이전트가 실행한다. 준비된 도구와 실행 중인 로컬 앱을 먼저 확인한다.
 
-1. **위치와 상태** `git rev-parse --show-toplevel`, `git status -sb`로 작업 위치와 변경을 확인한다. 협업 대상은 `dhkim1522/Mingle`이다. 다른 원격이나 개인 계정을 자동으로 바꾸지 않는다. 설명만 요청했다면 여기서 환경을 변경하지 않는다.
+1. **위치와 상태** `git rev-parse --show-toplevel`, `git status -sb`로 작업 위치와 변경을 확인한다. 협업 대상은 `dhkim1522/mingle`이다. 다른 원격이나 개인 계정을 자동으로 바꾸지 않는다. 설명만 요청했다면 여기서 환경을 변경하지 않는다.
 2. **도구** [Node 버전](../../../.node-version)과 [packageManager](../../../package.json)를 확인하고 설치된 버전을 비교한다. 호환되는 Node가 이미 있으면 사용한다. pnpm이 없거나 버전 전환에 실패하면 루트의 고정 버전으로 `npm exec --yes --package=pnpm@12.29.0 -- pnpm --version`을 확인하고 이후 pnpm 명령도 같은 접두사로 실행한다. 버전이 바뀌면 packageManager를 따른다. 전역 설정을 바꾸지 않는다. 도구가 전혀 없으면 사용 가능한 버전 관리자나 OS 공식 설치 경로로 준비를 돕는다. 권한이 필요한 설치는 이유를 설명한다. GitHub 로그인은 로컬 실행에 필요 없으며, PR을 만들 때 본인 계정으로 확인한다.
 3. **첫 수정** 신뢰한 복제본에서 [훅](../../../scripts/git/pre-push)과 [설치 코드](../../../scripts/push-guard.mjs)를 확인하고 `node scripts/push-guard.mjs install`을 실행한다. 재실행해도 같은 훅은 유지된다. 별도 훅과 충돌하면 보존하고 미설치 사실을 알린다. 새 작업은 `git fetch origin main` 후 `git switch --no-track -c fix/board-title origin/main`처럼 시작한다. 기존 작업 브랜치를 불필요하게 바꾸지 않는다. 실제 이름은 주제에 맞춘다.
 4. **제품 실행** 의존성이 없거나 잠금 파일이 바뀌면 `pnpm install --frozen-lockfile`을 실행한다. 실제 앱은 Docker 엔진과 Compose v2가 필요하다. `docker info`의 성공 여부와 `docker compose version`을 확인한다. 이 프로젝트의 개발 앱이 실행 중이면 재사용한다. 기존에 일회성 빌드인 `app:up`을 사용했다면 그 프로세스를 확인하고 `app:dev`로 전환한다. 다른 프로세스를 종료하지 않는다.

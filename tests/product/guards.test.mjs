@@ -57,7 +57,7 @@ test('이미 설치된 훅이나 별도로 지정된 훅 경로는 건드리지 
 })
 
 const owner = { login: 'dhkim1522' }
-const repo = { full_name: 'dhkim1522/Mingle' }
+const repo = { full_name: 'dhkim1522/mingle' }
 const event = { before: 'base', after: 'merged', repository: repo, sender: owner, ref: 'refs/heads/main' }
 const approved = { user: owner, state: 'APPROVED', commit_id: 'abc', submitted_at: '2026-12-14T02:00:00Z' }
 function fixture(author = owner, reviews = []) {
@@ -80,7 +80,7 @@ function fixture(author = owner, reviews = []) {
     completed_at: '2026-12-14T02:00:00Z',
     status: 'completed',
     conclusion: 'success',
-    details_url: 'https://github.com/dhkim1522/Mingle/actions/runs/' + (i === 0 ? 1 : 2) + '/job/' + i,
+    details_url: 'https://github.com/dhkim1522/mingle/actions/runs/' + (i === 0 ? 1 : 2) + '/job/' + i,
   }))
   const run = {
     head_sha: head.sha,
@@ -198,7 +198,7 @@ test('검사 미통과, 실행 출처 불일치, 오래된 기준, 검사 후 �
     ],
     [
       ({ latest }) => {
-        latest.head.repo.full_name = 'other/Mingle'
+        latest.head.repo.full_name = 'other/mingle'
       },
       /PR 변경/,
     ],

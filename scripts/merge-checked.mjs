@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
 export const owner = 'dhkim1522'
-export const repo = 'dhkim1522/Mingle'
+export const repo = 'dhkim1522/mingle'
 const policy = JSON.parse(readFileSync(new URL('../.github/main-checks.json', import.meta.url)))
 const required = policy.rules.find((rule) => rule.type === 'required_status_checks').parameters
   .required_status_checks
