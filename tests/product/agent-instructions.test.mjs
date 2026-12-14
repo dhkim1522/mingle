@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('../../', import.meta.url))
+const read = (path) => readFileSync(resolve(root, path), 'utf8').replaceAll('\r\n', '\n')
+const skillNames = (dir) =>
+  readdirSync(resolve(root, dir), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith('mingle-'))
+    .map((entry) => entry.name)
+    .sort()
+
+function localLinks(file) {
+  const targets = []
+  for (const [, path] of read(file).matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
+    if (path.includes('://')) continue
+    const target = resolve(root, dirname(file), path)
+    assert.ok(existsSync(target), file + ' → ' + path)
+    targets.push(target)
+  }
+  return targets
+}
+
+test('처음 참여하는 사람이 안내 문서에서 프로젝트 파일을 열 수 있다', () => {
+  const links = localLinks('README.md')
+  for (const file of ['AGENTS.md', 'CLAUDE.md', 'apps/server/README.md']) {
+    assert.ok(links.includes(resolve(root, file)), file)
+  }
+})
+
+test('Claude Code와 Codex가 같은 루트 정책과 작업 절차를 참조한다', () => {
+  assert.match(read('CLAUDE.md'), /^@AGENTS\.md$/m)
+  const links = localLinks('AGENTS.md')
+  const names = skillNames('.agents/skills')
+  assert.ok(names.length > 0)
+  assert.deepEqual(skillNames('.claude/skills'), names)
+  for (const name of names) {
+    const source = '.agents/skills/' + name + '/SKILL.md'
+    const entry = '.claude/skills/' + name + '/SKILL.md'
+    const header = read(source).split('\n---\n')[0]
+    assert.ok(header.includes('name: ' + name + '\n'))
+    assert.match(header, /^description: \S.+$/m)
+    assert.ok(read(entry).startsWith(header + '\n---\n'), entry)
+    assert.ok(links.includes(resolve(root, source)), source)
+    assert.ok(localLinks(entry).includes(resolve(root, source)), entry)
+    localLinks(source)
+  }
+})

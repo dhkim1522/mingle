@@ -1,0 +1,44 @@
+// Runs against the local development server, never a remote instance.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { setTimeout as wait } from 'node:timers/promises'
+import { chromium } from '@playwright/test'
+import { address } from './managed-login.mjs'
+
+const origin = 'http://127.0.0.1:49840'
+for (let i = 0; i < 90; i++) {
+  const ready = await fetch(origin + '/health/ready', { signal: AbortSignal.timeout(2000) }).catch(() => null)
+  if (ready?.ok) break
+  if (i === 89) throw Error('Local development server did not start')
+  await wait(1000)
+}
+for (const route of ['/signup', '/invite', '/reset']) {
+  const redirect = await fetch(origin + route, { redirect: 'manual' })
+  assert.equal(redirect.status, 302)
+  assert.equal(redirect.headers.get('location'), '/login')
+}
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage()
+  const keys = JSON.parse(readFileSync('apps/server/.local/dev/accounts.json', 'utf8'))
+  let connected = false
+  page.on('websocket', (socket) => {
+    if (socket.url() === 'ws://127.0.0.1:49840/v1/realtime') {
+      socket.on('framereceived', () => {
+        connected = true
+      })
+    }
+  })
+  const response = await page.goto(origin + '/login')
+  assert.match(await response.text(), /\/src\/product\/main\.tsx/)
+  await page.locator('input[name=email]').fill(address('yun'))
+  await page.locator('input[name=password]').fill(keys.yun)
+  const result = page.waitForResponse(origin + '/v1/auth/login')
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  assert.equal((await result).status(), 200)
+  for (let i = 0; i < 60 && !connected; i++) await wait(250)
+  assert.ok(connected, 'No realtime frame via development proxy')
+  console.log('PASS development app, redirects, login and realtime')
+} finally {
+  await browser.close()
+}

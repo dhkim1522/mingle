@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { check } from '../../scripts/merge-checked.mjs'
+import { release } from '../../scripts/release-checked.mjs'
 
 const installer = fileURLToPath(new URL('../../scripts/push-guard.mjs', import.meta.url))
 
@@ -55,11 +56,18 @@ test('이미 설치된 훅이나 별도로 지정된 훅 경로는 건드리지 
   assert.throws(() => guard('install'), /기존 Git 훅 경로/)
 })
 
-function fixture() {
-  const head = { sha: 'abc', repo: { full_name: 'dhkim1522/Mingle' } }
+const owner = { login: 'dhkim1522' }
+const repo = { full_name: 'dhkim1522/Mingle' }
+const event = { before: 'base', after: 'merged', repository: repo, sender: owner, ref: 'refs/heads/main' }
+const approved = { user: owner, state: 'APPROVED', commit_id: 'abc', submitted_at: '2026-12-14T02:00:00Z' }
+function fixture(author = owner, reviews = []) {
+  const head = { sha: 'abc', ref: 'fix/example', repo }
   const pr = {
     head,
-    base: { ref: 'main', sha: 'base' },
+    number: 16,
+    user: author,
+    created_at: '2026-12-14T00:00:00Z',
+    base: { ref: 'main', sha: 'base', repo },
     state: 'open',
     draft: false,
     mergeable: true,
@@ -68,20 +76,27 @@ function fixture() {
   const jobs = ['design', 'product', 'visual'].map((name, i) => ({
     name,
     app: { id: 15368 },
+    check_suite: { id: i === 0 ? 1 : 2 },
+    completed_at: '2026-12-14T02:00:00Z',
     status: 'completed',
     conclusion: 'success',
     details_url: 'https://github.com/dhkim1522/Mingle/actions/runs/' + (i === 0 ? 1 : 2) + '/job/' + i,
   }))
   const run = {
     head_sha: head.sha,
+    head_repository: repo,
+    head_branch: head.ref,
+    created_at: '2026-12-14T01:00:00Z',
     event: 'pull_request',
     pull_requests: [{ number: 16 }],
     conclusion: 'success',
   }
   const responses = {
+    user: owner,
+    'pulls/16/reviews?per_page=100&page=1': reviews,
     'commits/abc/check-runs?filter=latest&per_page=100': { total_count: 3, check_runs: jobs },
-    'actions/runs/1': { ...run, path: '.github/workflows/design-system.yml' },
-    'actions/runs/2': { ...run, path: '.github/workflows/product.yml' },
+    'actions/runs/1': { ...run, check_suite_id: 1, path: '.github/workflows/design-system.yml' },
+    'actions/runs/2': { ...run, check_suite_id: 2, path: '.github/workflows/product.yml' },
     'branches/main': { commit: { sha: 'base' } },
     'compare/base...abc?per_page=1': { behind_by: 0 },
   }
@@ -97,7 +112,23 @@ function fixture() {
     assert.ok(Object.hasOwn(responses, path), path)
     return responses[path]
   }
-  return { api, writes, jobs, responses, latest }
+  function merged() {
+    Object.assign(pr, {
+      merged: true,
+      state: 'closed',
+      merged_by: owner,
+      merge_commit_sha: 'merged',
+      merged_at: '2026-12-14T03:00:00Z',
+    })
+    responses['actions/runs/1'].pull_requests = []
+    responses['actions/runs/2'].pull_requests = []
+    responses['branches/main'].commit.sha = 'merged'
+    responses['commits/merged/pulls'] = [pr]
+    responses['git/commits/merged'] = { parents: [{ sha: 'base' }], tree: { sha: 'tree' } }
+    responses['git/commits/abc'] = { tree: { sha: 'tree' } }
+    return pr
+  }
+  return { api, writes, jobs, responses, latest, merged }
 }
 
 test('조회는 읽기만 하고 병합 시에는 검증한 커밋을 지정한다', () => {
@@ -177,4 +208,93 @@ test('검사 미통과, 실행 출처 불일치, 오래된 기준, 검사 후 �
     assert.throws(() => check(['16', '--merge'], data.api), reason)
     assert.deepEqual(data.writes, [])
   }
+})
+
+test('소유자만 병합한다. 협업자 PR에는 최신 변경에 대한 소유자의 유효한 승인이 필요하다', () => {
+  const collaborator = { login: 'contributor' }
+  for (const reviews of [
+    [],
+    [{ ...approved, user: collaborator }],
+    [{ ...approved, commit_id: 'old' }],
+    [approved, { ...approved, state: 'CHANGES_REQUESTED' }],
+    [{ ...approved, state: 'DISMISSED' }],
+  ]) {
+    const data = fixture(collaborator, reviews)
+    assert.throws(() => check(['16', '--merge'], data.api), /승인/)
+    assert.deepEqual(data.writes, [])
+  }
+  const valid = fixture(collaborator, [approved, { ...approved, state: 'COMMENTED' }])
+  valid.responses.user = collaborator
+  assert.throws(() => check(['16', '--merge'], valid.api), /소유자/)
+  assert.equal(valid.writes.length, 0)
+  valid.responses.user = owner
+  check(['16', '--merge'], valid.api)
+  assert.equal(valid.writes.length, 1)
+})
+
+test('병합된 PR의 검사와 파일 내용, 병합자, 승인 시각을 배포 전에 재검증한다', () => {
+  for (const author of [owner, { login: 'contributor' }]) {
+    const data = fixture(author, author === owner ? [] : [approved])
+    data.merged()
+    assert.equal(release(event, data.api), 16)
+    assert.equal(data.writes.length, 0)
+  }
+  const missing = fixture({ login: 'contributor' })
+  missing.merged()
+  assert.throws(() => release(event, missing.api), /승인/)
+  const late = fixture({ login: 'contributor' }, [{ ...approved, submitted_at: '2026-12-14T04:00:00Z' }])
+  late.merged()
+  assert.throws(() => release(event, late.api), /승인/)
+  for (const [change, reason] of [
+    [
+      ({ responses }) => {
+        responses['commits/merged/pulls'] = []
+      },
+      /병합 PR/,
+    ],
+    [
+      ({ pr }) => {
+        pr.merged_by = { login: 'contributor' }
+      },
+      /병합자/,
+    ],
+    [
+      ({ responses }) => {
+        responses['git/commits/abc'].tree.sha = 'other'
+      },
+      /파일/,
+    ],
+    [
+      ({ responses }) => {
+        responses['actions/runs/1'].head_branch = 'other'
+      },
+      /워크플로/,
+    ],
+    [
+      ({ jobs }) => {
+        jobs[2].conclusion = 'failure'
+      },
+      /visual 미통과/,
+    ],
+    [
+      ({ jobs }) => {
+        jobs[2].completed_at = '2026-12-14T04:00:00Z'
+      },
+      /visual 미통과/,
+    ],
+    [
+      ({ responses }) => {
+        responses['branches/main'].commit.sha = 'newer'
+      },
+      /최신 main/,
+    ],
+  ]) {
+    const data = fixture()
+    change({ ...data, pr: data.merged() })
+    assert.throws(() => release(event, data.api), reason)
+  }
+  const data = fixture()
+  data.merged()
+  assert.throws(() => release({ ...event, forced: true }, data.api), /소유자/)
+  assert.throws(() => release({ ...event, sender: { login: 'contributor' } }, data.api), /소유자/)
 })
