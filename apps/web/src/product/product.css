@@ -63,6 +63,10 @@
   gap: 14px;
   text-align: center;
 }
+/* Reserve each SVG's viewBox before the first decode, even in a cold WebKit tab. */
+.mx-brand .mg-wordmark {
+  height: calc(119px * 54 / 195);
+}
 .mx-brand h1 {
   font-size: var(--font-intro);
   line-height: var(--leading-intro);
@@ -76,7 +80,7 @@
 .mx-kit {
   display: block;
   width: min(163px, 100%);
-  aspect-ratio: 580 / 340;
+  height: calc(163px * 340 / 580);
   object-fit: contain;
   margin-bottom: -5px;
 }

@@ -331,6 +331,18 @@ button svg {
   overflow: hidden;
   letter-spacing: -0.04em;
 }
+.mg-wordmark {
+  display: block;
+  width: 119px;
+  height: 32px;
+  object-fit: contain;
+  object-position: left;
+}
+[data-mode="dark"] .mg-wordmark {
+  background: white;
+  border-radius: 8px;
+  padding: 4px;
+}
 .mg-avatar img {
   height: 100%;
   width: 100%;

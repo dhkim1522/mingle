@@ -28,7 +28,11 @@ function observePaint() {
     const values = [r.x, r.y, r.width, r.height]
     trace.samples[name] ??= values
     const first = trace.samples[name]
-    if (values.some((n, i) => Math.abs(n - first[i]) > 1)) issue(name + ' text shifted')
+    if (values.some((n, i) => Math.abs(n - first[i]) > 1)) {
+      const key = name + '-shifted'
+      trace.samples[key] ??= values
+      issue(name + ' text shifted')
+    }
   }
   function record() {
     requestAnimationFrame(record)
@@ -149,6 +153,9 @@ async function publicEntry(browser, origin, width, profile) {
         )
         .toBeGreaterThan(1)
     }
+    await page
+      .locator('.mx-brand img')
+      .evaluateAll((images) => Promise.all(images.map((img) => img.decode())))
     await checkFrames(page, id, ['login', 'submit'], slow)
     assert.equal(assets.get('/v1/auth/session'), 'no-store')
     for (const ext of ['css', 'js', 'woff2']) {
