@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice } from '@mingle/ui'
-import { Files as Copies, Plus, RefreshCw } from 'lucide-react'
+import { Badge, Button, EmptyState, IconButton, IconTile, Input, Modal, Notice } from '@mingle/ui'
+import { FileText, Files as Copies, Plus, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useWrite } from './business-common'
 import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
@@ -88,7 +88,12 @@ function Editor({
         </div>
         <Reason label="등록 사유" />
         <Notice>등록 후 첨부한 파일이 검사를 통과해야 적용됩니다. 계약 서명은 별도입니다.</Notice>
-        <Submit label={previous ? '새 버전 등록' : '계약 등록'} refresh={close} {...action} />
+        <Submit
+          label={previous ? '새 버전 등록' : '계약 등록'}
+          cancel={() => guard.request(close)}
+          refresh={close}
+          {...action}
+        />
       </form>
     </Modal>
   )
@@ -99,9 +104,12 @@ function VersionInfo({ row, session, actorName }: Registration & { row: Contract
   return (
     <div className="staff-stack staff-tight">
       <div className="staff-row">
-        <b>
-          버전 {row.version} · {row.title}
-        </b>
+        <div className="staff-inline">
+          <IconTile icon={FileText} tone="blue" />
+          <b>
+            버전 {row.version} · {row.title}
+          </b>
+        </div>
         <Badge tone={tones[row.status]}>{states[row.status]}</Badge>
       </div>
       <small>
@@ -186,12 +194,13 @@ export function Contracts(props: MemberProps) {
           <IconButton label="계약 새로고침" onClick={refresh}>
             <RefreshCw size={18} />
           </IconButton>
-          <Button onClick={() => edit('new')}>
+          <Button variant="secondary" onClick={() => edit('new')}>
             <Plus size={18} />
             계약 등록
           </Button>
         </div>
       </div>
+      <Notice tone="warning">계약 문서를 열람하거나 내려받으면 기록이 남아요.</Notice>
       {feedback && <Notice tone="success">{feedback}</Notice>}
       {!data ? (
         <Loading error={error} reload={reload} />
@@ -199,7 +208,7 @@ export function Contracts(props: MemberProps) {
         <EmptyState icon={Copies} title="등록된 계약이 없습니다" />
       ) : (
         data.map((row) => (
-          <article key={row.versionId} className="staff-panel">
+          <article key={row.versionId} className="staff-stack staff-contract">
             <small>최신 등록본</small>
             <VersionInfo row={row} session={session} actorName={actorName} />
             {row.status === 'pendingFile' && (

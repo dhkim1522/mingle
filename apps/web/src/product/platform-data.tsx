@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { Badge, Button, Select } from '@mingle/ui'
+import { ChevronRight, FileText } from 'lucide-react'
+import { Tabs, Badge, Button, IconTile, Modal, SearchField, Select } from '@mingle/ui'
 import { ApiError, type Client } from './api'
 import { dates, duration } from './staff-common'
 import { downloadFile } from './files'
@@ -79,48 +80,89 @@ export function Activity({
     ),
     { keepOnReload: true, revision: String(revision) },
   )
-  const [result, filter] = useState('')
-  const visible = data?.filter((item) => !result || item.result === result)
+  const [result, filter] = useState('전체')
+  const visible = data?.filter((item) => result === '전체' || results[item.result] === result)
+
+  const [selected, inspect] = useState<string>()
+  const detail = visible?.find((item) => item.id === selected)
+  const company = (item: Schema['OwnerActivity']) =>
+    tenants.find((t) => t.id === item.tenantId)?.name ?? '플랫폼'
+  const action = (item: Schema['OwnerActivity']) =>
+    activityLabels[item.action] +
+    ('collection' in item && item.collection ? ' · ' + (labels[item.collection] ?? item.collection) : '')
+  const badge = (item: Schema['OwnerActivity']) => (
+    <Badge tone={item.result === 'allowed' ? 'success' : 'rose'}>{results[item.result]}</Badge>
+  )
   return (
-    <>
+    <div className="ma-card">
       <div className="mx-row">
         <p className="mx-muted">최근 30일 · UTC 기준</p>
-        <div className="mx-inline">
-          <Select aria-label="처리 결과" value={result} onChange={(e) => filter(e.target.value)}>
-            <option value="">모든 결과</option>
-            {Object.entries(results).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <Tabs
+          label="처리 결과"
+          items={['전체', ...Object.values(results)]}
+          active={result}
+          onChange={filter}
+        />
       </div>
       {!visible ? (
         <Loading error={error} reload={reload} />
       ) : visible.length ? (
-        <div className="mx-list">
+        <div className="ma-log">
+          <div className="ma-log-head" aria-hidden>
+            <span>처리 일시</span>
+            <span>고객사</span>
+            <span>처리 내용</span>
+            <span>처리 결과</span>
+          </div>
           {visible.map((item) => (
-            <div key={item.id}>
-              <div className="mx-grow">
-                <strong>
-                  {activityLabels[item.action]}
-                  {'collection' in item && item.collection
-                    ? ' · ' + (labels[item.collection] ?? item.collection)
-                    : ''}
-                </strong>
-                <small>
-                  {stamp(item.at, 'UTC')} · {tenants.find((t) => t.id === item.tenantId)?.name ?? '플랫폼'}
-                </small>
-              </div>
-              <Badge tone={item.result === 'allowed' ? 'success' : 'warning'}>{results[item.result]}</Badge>
-            </div>
+            <button type="button" className="ma-log-row" key={item.id} onClick={() => inspect(item.id)}>
+              <span className="ma-log-source">
+                <time dateTime={item.at}>{stamp(item.at, 'UTC')}</time>
+                <span>{company(item)}</span>
+              </span>
+              <strong>{action(item)}</strong>
+              {badge(item)}
+              <ChevronRight size={16} />
+            </button>
           ))}
         </div>
       ) : (
-        <p className="mx-empty">{result ? '해당하는 운영 기록이 없습니다.' : '운영 기록이 없습니다.'}</p>
+        <p className="mx-empty">
+          {result !== '전체' ? '해당하는 운영 기록이 없습니다.' : '운영 기록이 없습니다.'}
+        </p>
       )}
-    </>
+      <Modal title="운영 기록 상세" open={!!detail} width="narrow" onOpenChange={() => inspect(undefined)}>
+        {detail && (
+          <div className="mx-form">
+            <div className="mx-row">
+              <h3>{action(detail)}</h3>
+              {badge(detail)}
+            </div>
+            <dl className="mx-facts">
+              <div>
+                <dt>처리 일시</dt>
+                <dd>{stamp(detail.at, 'UTC')} · UTC</dd>
+              </div>
+              <div>
+                <dt>고객사</dt>
+                <dd>{company(detail)}</dd>
+              </div>
+              <div>
+                <dt>처리자</dt>
+                <dd>본인 · 플랫폼 운영자</dd>
+              </div>
+              <div>
+                <dt>기록 번호</dt>
+                <dd>{detail.id}</dd>
+              </div>
+            </dl>
+            <div className="mx-actions">
+              <Button onClick={() => inspect(undefined)}>확인</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
   )
 }
 
@@ -169,7 +211,7 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
     case 'rooms':
       return [
         row.value.name,
-        (row.value.kind === 'direct' ? '개인 대화' : '그룹 대화') + ' · ' + row.value.memberIds.length + '명',
+        (row.value.kind === 'direct' ? '1:1 대화' : '그룹 대화') + ' · ' + row.value.memberIds.length + '명',
       ]
     case 'messages':
       return row.value.deleted
@@ -286,8 +328,15 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
   }
 }
 
-type RecordsProps = { client: Client; scope: string; zone: string; expired: () => void }
+type RecordsProps = {
+  settingsChanged: () => void
+  client: Client
+  scope: string
+  zone: string
+  expired: () => void
+}
 function Records({
+  settingsChanged,
   client,
   scope,
   zone,
@@ -313,6 +362,7 @@ function Records({
       [client, collection, scope, roomId, expired],
     ),
   )
+  const [query, search] = useState('')
   const [edit, selectEdit] = useState<Schema['OwnerRecord']>()
   const [issue, report] = useState('')
   const [feedback, tell] = useState('')
@@ -325,6 +375,9 @@ function Records({
     heading.current.scrollIntoView({ block: 'center' })
   }, [data])
   if (!data) return <Loading error={error} reload={reload} />
+  const filtered = query.trim()
+    ? data.filter((item) => project(item, zone).join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+    : data
   return (
     <>
       {edit && (
@@ -342,6 +395,7 @@ function Records({
           close={() => selectEdit(undefined)}
           saved={() => {
             selectEdit(undefined)
+            if (edit.collection === 'settings') settingsChanged()
             tell('변경을 반영하고 운영 기록에 남겼어요.')
             reload()
           }}
@@ -351,18 +405,20 @@ function Records({
       {feedback && <p role="status">{feedback}</p>}
       <div className="mx-row">
         <h3 ref={heading} tabIndex={-1}>
-          {roomId ? '선택한 대화방 메시지' : collections[collection]} · {data.length}건
+          {roomId ? '선택한 대화방 메시지' : collections[collection]} · {filtered.length}건
         </h3>
+        <SearchField label="회사 자료 검색" value={query} onChange={(e) => search(e.target.value)} />
         <Button size="sm" variant="secondary" onClick={reload}>
           새로고침
         </Button>
       </div>
-      {data.length ? (
+      {filtered.length ? (
         <div className="mx-list">
-          {data.map((item) => {
+          {filtered.map((item) => {
             const [title, detail, extra] = project(item, zone)
             return (
               <div key={item.id}>
+                <IconTile icon={FileText} size="section" tone="blue" />
                 <div className="mx-grow">
                   <strong>{title}</strong>
                   {detail && <small>{detail}</small>}
@@ -441,7 +497,7 @@ export function ScopedData(props: RecordsProps) {
   const choices = Object.keys(collections) as Collection[]
   return (
     <>
-      <div className="mx-scope-switch">
+      <div className="ma-scoped-select">
         <Select
           aria-label="자료 종류"
           value={roomId ? 'selectedRoom' : (collection ?? '')}
@@ -462,17 +518,19 @@ export function ScopedData(props: RecordsProps) {
           ))}
         </Select>
       </div>
-      <div className="mx-inline mx-scope-choices">
-        {choices.map((key) => (
-          <Button
-            key={key}
-            variant={key === collection ? 'primary' : 'secondary'}
-            aria-pressed={key === collection}
-            onClick={() => show(key)}
-          >
-            {collections[key]}
-          </Button>
-        ))}
+      <div className="mx-inline ma-data-tabs">
+        {choices
+          .filter((key) => ['rooms', 'tasks', 'teams', 'records', 'contracts'].includes(key))
+          .map((key) => (
+            <Button
+              key={key}
+              variant={key === collection ? 'primary' : 'secondary'}
+              aria-pressed={key === collection}
+              onClick={() => show(key)}
+            >
+              {collections[key]}
+            </Button>
+          ))}
       </div>
       {collection && (
         <Records

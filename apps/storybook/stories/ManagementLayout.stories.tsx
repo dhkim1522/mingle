@@ -43,9 +43,10 @@ const meta = {
   args: {
     variant: 'admin',
     scope: '스튜디오 봄',
+    profile: '김하늘',
     items: [
       { id: 'home', label: '관리 홈' },
-      { id: 'teams', label: '조직·계정' },
+      { id: 'members', label: '조직·계정' },
     ],
     activeId: 'home',
     children: null,
@@ -64,10 +65,11 @@ export const Owner: Story = {
   name: '관리자 시스템 · 슈퍼관리자',
   args: {
     variant: 'platform',
-    scope: '슈퍼 관리자',
-    activeId: 'companies',
+    scope: '플랫폼 운영',
+    profile: '운영자',
+    activeId: 'list',
     items: [
-      { id: 'companies', label: '고객사 목록' },
+      { id: 'list', label: '고객사 목록' },
       { id: 'audit', label: '운영 기록' },
     ],
   },

@@ -1,6 +1,17 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Checkbox, EmptyState, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
-import { Check, ChevronRight, History, UsersRound } from 'lucide-react'
+import {
+  IconTile,
+  Badge,
+  Button,
+  Checkbox,
+  EmptyState,
+  Input,
+  Modal,
+  Notice,
+  Select,
+  Textarea,
+} from '@mingle/ui'
+import { SlidersHorizontal, Send, Check, ChevronRight, History, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type BusinessProps, type Person, problem, toggle, useWrite } from './business-common'
@@ -216,121 +227,135 @@ function Editor({
     !current.rules.targetTeamIds.length
   return (
     <>
-      <fieldset className="mg-tabs biz-tabs biz-policy-tabs" aria-label="정책 종류">
-        {kinds.map((key) => (
-          <button type="button" key={key} aria-pressed={key === kind} onClick={() => setKind(key)}>
-            {labels[key]}
-            {dirty.includes(key) && (
-              <span className="biz-edited">
-                <span className="msw-sr">변경</span>
-              </span>
-            )}
-          </button>
-        ))}
-      </fieldset>
-      <section className="biz-card">
-        <div className="biz-between">
-          <div className="biz-grow">
-            <h2>{kind === 'approval' ? '결재 적용 대상' : '근무·휴가 적용 대상'}</h2>
-            <p>{target}</p>
-          </div>
-          <Button size="sm" variant="ghost" onClick={history}>
-            <History size={16} />
-            발행 이력
-          </Button>
-          {kind !== 'approval' && (
-            <Button size="sm" variant="secondary" onClick={() => changeScope(targets)}>
-              <UsersRound size={16} />
-              적용 대상 변경
-            </Button>
-          )}
-        </div>
-        {kind !== 'approval' && <small>팀별 정책이 회사 기본 정책보다 우선합니다.</small>}
-      </section>
-      <section className="biz-card">
-        {!disabled && (current.rules || dirty.includes(kind)) && (
+      <div className="mx-row ma-policy-heading">
+        <fieldset className="mg-tabs biz-tabs biz-policy-tabs" aria-label="정책 종류">
+          {kinds.map((key) => (
+            <button type="button" key={key} aria-pressed={key === kind} onClick={() => setKind(key)}>
+              {labels[key]}
+              {dirty.includes(key) && (
+                <span className="biz-edited">
+                  <span className="msw-sr">변경</span>
+                </span>
+              )}
+            </button>
+          ))}
+        </fieldset>
+        <Button variant="secondary" onClick={history}>
+          <History size={17} />
+          발행 이력
+        </Button>
+      </div>
+      <div className="ma-policy">
+        <section className="biz-card ma-scope">
           <div className="biz-between">
-            {current.rules ? (
-              <Badge tone="neutral">
-                {inherited ? '회사 기본' : '최신 발행'} v{current.version} · {current.effectiveFrom}부터
-              </Badge>
-            ) : null}
-            {dirty.includes(kind) && (
-              <Button variant="ghost" size="sm" onClick={() => setDraft({ ...draft, [kind]: before[kind] })}>
-                이 정책 변경 취소
+            <div className="biz-grow">
+              <h2 className="ma-title">
+                <IconTile icon={SlidersHorizontal} size="section" />
+                {kind === 'approval' ? '결재 적용 대상' : '근무·휴가 적용 대상'}
+              </h2>
+              <p>{target}</p>
+            </div>
+            {kind !== 'approval' && (
+              <Button size="sm" variant="secondary" onClick={() => changeScope(targets)}>
+                <UsersRound size={16} />
+                적용 대상 변경
               </Button>
             )}
           </div>
-        )}
-        {disabled ? (
-          <Notice tone="warning">
-            대상 팀의 기준 버전이 달라요. 같은 버전인 팀만 선택하거나 팀별로 설정하세요.
-          </Notice>
-        ) : (
-          <>
-            {!current.rules && <Notice tone="warning">정책을 발행해야 구성원이 신청할 수 있어요.</Notice>}
-            {kind === 'work' ? (
-              <WorkFields rules={draft.work} change={(work) => setDraft({ ...draft, work })} />
-            ) : kind === 'leave' ? (
-              <LeaveFields rules={draft.leave} change={(leave) => setDraft({ ...draft, leave })} />
-            ) : (
-              <ApprovalFields
-                rules={draft.approval}
-                people={people}
-                change={(approval) => setDraft({ ...draft, approval })}
+          {kind !== 'approval' && <small>팀별 정책이 회사 기본 정책보다 우선합니다.</small>}
+        </section>
+        <section className="biz-card ma-policy-editor">
+          {!disabled && (current.rules || dirty.includes(kind)) && (
+            <div className="biz-between">
+              {current.rules ? (
+                <Badge tone="neutral">
+                  {inherited ? '회사 기본' : '최신 발행'} v{current.version} · {current.effectiveFrom}부터
+                </Badge>
+              ) : null}
+              {dirty.includes(kind) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDraft({ ...draft, [kind]: before[kind] })}
+                >
+                  이 정책 변경 취소
+                </Button>
+              )}
+            </div>
+          )}
+          {disabled ? (
+            <Notice tone="warning">
+              대상 팀의 기준 버전이 달라요. 같은 버전인 팀만 선택하거나 팀별로 설정하세요.
+            </Notice>
+          ) : (
+            <>
+              {!current.rules && <Notice tone="warning">정책을 발행해야 구성원이 신청할 수 있어요.</Notice>}
+              {kind === 'work' ? (
+                <WorkFields rules={draft.work} change={(work) => setDraft({ ...draft, work })} />
+              ) : kind === 'leave' ? (
+                <LeaveFields rules={draft.leave} change={(leave) => setDraft({ ...draft, leave })} />
+              ) : (
+                <ApprovalFields
+                  rules={draft.approval}
+                  people={people}
+                  change={(approval) => setDraft({ ...draft, approval })}
+                />
+              )}
+            </>
+          )}
+        </section>
+        <section className="biz-card ma-publish">
+          <div className="biz-between">
+            <h2 className="ma-title">
+              <IconTile icon={Send} size="section" />
+              정책 발행
+            </h2>
+            {dirty.length > 0 && <Badge tone="neutral">{dirty.length}개 변경</Badge>}
+          </div>
+          <small>{session.timeZone} 기준 · 이미 시작한 근무와 상신한 문서에는 기존 정책이 적용됩니다.</small>
+          <div className="biz-columns">
+            <label htmlFor="biz-effective">
+              적용 시작일
+              <Input
+                id="biz-effective"
+                type="date"
+                value={date}
+                min={today}
+                onChange={(e) => setDate(e.target.value)}
               />
-            )}
-          </>
-        )}
-      </section>
-      <section className="biz-card">
-        <div className="biz-between">
-          <h2>정책 발행</h2>
-          {dirty.length > 0 && <Badge tone="neutral">{dirty.length}개 변경</Badge>}
-        </div>
-        <small>{session.timeZone} 기준 · 이미 시작한 근무와 상신한 문서에는 기존 정책이 적용됩니다.</small>
-        <div className="biz-columns">
-          <label htmlFor="biz-effective">
-            적용 시작일
-            <Input
-              id="biz-effective"
-              type="date"
-              value={date}
-              min={today}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </label>
-          <label htmlFor="biz-policy-reason">
-            변경 사유
-            <Textarea
-              id="biz-policy-reason"
-              value={reason}
-              rows={2}
-              maxLength={500}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </label>
-        </div>
-        {date && date < today && <Notice tone="warning">오늘 또는 이후 날짜를 선택하세요.</Notice>}
-        {issues.map((item) => (
-          <Notice key={item.kind} tone="warning">
-            {labels[item.kind]} · {item.issue}
-          </Notice>
-        ))}
-        {dirty.length > 0 && <p>발행 대상 · {dirty.map((key) => labels[key]).join(', ')}</p>}
-        <div className="biz-actions">
-          <Button
-            disabled={!publishable}
-            onClick={() => {
-              save.setError('')
-              setReview(true)
-            }}
-          >
-            변경 검토
-            <ChevronRight size={16} />
-          </Button>
-        </div>
-      </section>
+            </label>
+            <label htmlFor="biz-policy-reason">
+              변경 사유
+              <Textarea
+                id="biz-policy-reason"
+                value={reason}
+                rows={2}
+                maxLength={500}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          </div>
+          {date && date < today && <Notice tone="warning">오늘 또는 이후 날짜를 선택하세요.</Notice>}
+          {issues.map((item) => (
+            <Notice key={item.kind} tone="warning">
+              {labels[item.kind]} · {item.issue}
+            </Notice>
+          ))}
+          {dirty.length > 0 && <p>발행 대상 · {dirty.map((key) => labels[key]).join(', ')}</p>}
+          <div className="biz-actions">
+            <Button
+              disabled={!publishable}
+              onClick={() => {
+                save.setError('')
+                setReview(true)
+              }}
+            >
+              변경 검토
+              <ChevronRight size={16} />
+            </Button>
+          </div>
+        </section>
+      </div>
       {scope && (
         <Modal open title="근무·휴가 적용 대상" onOpenChange={() => changeScope(undefined)}>
           <div className="biz-form">
@@ -358,7 +383,12 @@ function Editor({
             {unsaved && (
               <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
             )}
-            <Button onClick={() => select([...scope])}>선택한 기준 불러오기</Button>
+            <div className="mx-actions">
+              <Button variant="secondary" onClick={() => changeScope(undefined)}>
+                취소
+              </Button>
+              <Button onClick={() => select([...scope])}>선택한 기준 불러오기</Button>
+            </div>
           </div>
         </Modal>
       )}
@@ -413,7 +443,7 @@ function Editor({
               )
             })}
             {alertFor(save.error)}
-            <div className="biz-actions">
+            <div className="mx-actions">
               <Button variant="secondary" disabled={save.busy} onClick={() => setReview(false)}>
                 편집으로
               </Button>
@@ -445,7 +475,7 @@ function HistoryDialog({ client, session, close }: BusinessProps & { close: () =
     groups.set(id, [...(groups.get(id) ?? []), row])
   }
   return (
-    <Modal open title="정책 발행 이력" onOpenChange={close}>
+    <Modal open width="narrow" title="정책 발행 이력" onOpenChange={close}>
       <div className="biz-form">
         <Select value={kind} onChange={(e) => choose(e.target.value)} aria-label="발행 종류">
           <option value="">모든 정책</option>

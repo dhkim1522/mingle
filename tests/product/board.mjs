@@ -199,15 +199,16 @@ export async function board(browser, origin, keys) {
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.msw-board')).toBeVisible()
+    if (!(await page.getByLabel('프로젝트 필터').isVisible())) await button(page, '팀·프로젝트').click()
     await expect(page.getByLabel('프로젝트 필터')).toBeVisible()
     assert.ok(
       await page.locator('.msw-board').evaluate((el) => {
         const lanes = [...el.querySelectorAll('[data-column]')].map((lane) => lane.getBoundingClientRect())
         return (
           document.documentElement.scrollWidth <= innerWidth &&
-          el.scrollWidth > el.clientWidth &&
+          el.scrollWidth <= el.clientWidth &&
           lanes.length === 3 &&
-          lanes.every((r, i) => !i || r.left >= lanes[i - 1].right)
+          lanes.every((r, i) => !i || r.top >= lanes[i - 1].bottom)
         )
       }),
     )

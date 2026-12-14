@@ -135,6 +135,7 @@ function EditBalance({
         <Submit
           label={labels[kind] + ' 확정'}
           {...action}
+          cancel={() => guard.request(close)}
           refresh={close}
           disabled={!carrying && (!delta || negative || !Number.isSafeInteger(delta))}
         />
@@ -301,17 +302,17 @@ export function Ledger(props: MemberProps) {
               ))}
             </Select>
           </label>
-          <div className="staff-panel">
-            <div>
-              <small>남은 휴가</small>
-              <h2 className="staff-accent">{duration(target.remainingMinutes)}</h2>
+          <div className="staff-stack">
+            <div className="biz-balance">
+              <b>남은 {target.leaveTypeName ?? '휴가'}</b>
+              <strong className="biz-total">{duration(target.remainingMinutes)}</strong>
             </div>
             <Readout
               items={[
                 ['부여', duration(target.grantedMinutes)],
-                ['이월받음', duration(target.carriedMinutes)],
-                ['정정', duration(target.adjustedMinutes)],
                 ['사용', duration(target.usedMinutes)],
+                ['조정', duration(target.adjustedMinutes)],
+                ['이월받음', duration(target.carriedMinutes)],
                 ['다음 기간 이월', duration(target.transferredOutMinutes)],
               ]}
             />
@@ -326,17 +327,20 @@ export function Ledger(props: MemberProps) {
             {own ? (
               <Notice>본인의 잔액 변경은 다른 인사 담당자에게 요청하세요.</Notice>
             ) : (
-              <div className="staff-inline">
-                <Button onClick={() => edit('grant')}>휴가 부여</Button>
-                <Button variant="secondary" onClick={() => edit('adjustment')}>
-                  잔액 정정
-                </Button>
-                {source && source.remainingMinutes > 0 && !target.carriedMinutes && (
-                  <Button variant="secondary" onClick={() => edit('carry')}>
-                    이전 기간에서 이월
+              <>
+                <Notice>휴가 원장을 조정하면 사유와 처리자가 함께 기록돼요.</Notice>
+                <div className="staff-inline">
+                  <Button onClick={() => edit('grant')}>휴가 부여</Button>
+                  <Button variant="secondary" onClick={() => edit('adjustment')}>
+                    잔액 정정
                   </Button>
-                )}
-              </div>
+                  {source && source.remainingMinutes > 0 && !target.carriedMinutes && (
+                    <Button variant="secondary" onClick={() => edit('carry')}>
+                      이전 기간에서 이월
+                    </Button>
+                  )}
+                </div>
+              </>
             )}
           </div>
           <h3>원장 변경 내역</h3>

@@ -7,10 +7,13 @@ export async function preferences(browser, origin, keys) {
   const page = await context.newPage()
   const html = page.locator('html')
   const dialog = page.getByRole('dialog')
-  const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+  const button = (name, root = page) => root.getByRole('button', { name, exact: typeof name === 'string' })
   const mode = (value) => expect(html).toHaveAttribute('data-mode', value)
-  const toggle = (name) => dialog.getByRole('switch', { name, exact: true }).click()
-  const settings = () => button('개인 설정').click()
+  const toggle = (name) => dialog.getByRole('switch', { name, exact: typeof name === 'string' }).click()
+  const settings = async () => {
+    if (await page.locator('.mg-management').isVisible()) await button(/내 프로필/).click()
+    await button('개인 설정').click()
+  }
   const navigation = async () => {
     await page.mouse.move(1000, 1)
     const root = page.locator('.mg-sidebar')
@@ -35,11 +38,11 @@ export async function preferences(browser, origin, keys) {
   page.setDefaultTimeout(10000)
   try {
     await loginPage(page, origin, keys, 'min', '/admin')
-    const heading = page.getByRole('heading', { name: '모래상자 관리' })
+    const heading = page.getByRole('heading', { name: '관리 홈' })
     await expect(heading).toBeVisible()
     await mode('light')
     const light = await navigation()
-    assert.equal(light[0], 'rgb(248, 249, 252)')
+    assert.equal(light[0], 'rgb(255, 255, 255)')
     const start = await heading.boundingBox()
     const done = Promise.withResolvers()
     await page.route(
@@ -89,6 +92,7 @@ export async function preferences(browser, origin, keys) {
     await mode('dark')
     const dark = await navigation()
     assert.notEqual(dark[0], light[0])
+    await button(/내 프로필/).click()
     await button('그룹웨어로 돌아가기').click()
     await expect(button('결재')).toBeVisible()
     assert.deepEqual(await navigation(), dark)
@@ -151,6 +155,7 @@ export async function preferences(browser, origin, keys) {
     await expect(composer).toHaveValue('한 줄\n')
     await composer.fill('')
     await page.setViewportSize({ width: 320, height: 740 })
+    await button('대화 목록').click()
     const rail = page.getByRole('navigation', { name: '주 메뉴' })
     assert.ok(
       await rail.evaluate(
@@ -171,6 +176,7 @@ export async function preferences(browser, origin, keys) {
     await mode('dark')
     await expect(button('더보기')).toBeFocused()
     await page.setViewportSize({ width: 1440, height: 800 })
+    await button(/내 프로필/).click()
     await button('로그아웃').click()
     await button('로그아웃', dialog).click()
     await expect(button('로그인')).toBeVisible()
@@ -180,6 +186,7 @@ export async function preferences(browser, origin, keys) {
     await mode('light')
     await expect(html).toHaveAttribute('data-theme', 'lilac')
     assert.deepEqual(await navigation(), light)
+    await button(/내 프로필/).click()
     await button('로그아웃').click()
     await button('로그아웃', dialog).click()
     await expect(button('로그인')).toBeVisible()
@@ -190,7 +197,7 @@ export async function preferences(browser, origin, keys) {
     await button('다크', dialog).click()
     await button('저장', dialog).click()
     await page.reload()
-    await expect(button('운영 종료')).toBeVisible()
+    await expect(button(/내 프로필/)).toBeVisible()
     await mode('dark')
     await settings()
     await button('기본값', dialog).click()

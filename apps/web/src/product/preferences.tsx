@@ -17,7 +17,8 @@ const modes = [
   { id: 'dark', label: '다크', Icon: Moon },
   { id: 'system', label: '기기 설정', Icon: Monitor },
 ] as const
-type Options = {
+type NotificationKind = 'message' | 'task' | 'approval' | 'correction'
+type Options = Record<NotificationKind, boolean> & {
   mode: (typeof modes)[number]['id']
   theme: Theme | 'default'
   larger: boolean
@@ -34,6 +35,10 @@ const defaults: Options = {
   modifier: false,
   compact: false,
   calendar: false,
+  message: true,
+  task: true,
+  approval: true,
+  correction: true,
 }
 
 const optionNames = Object.keys(defaults) as (keyof Options)[]
@@ -54,6 +59,10 @@ function readOptions(key: string): Options {
       modifier: p.modifier === true,
       compact: p.compact === true,
       calendar: p.calendar === true,
+      message: p.message !== false,
+      task: p.task !== false,
+      approval: p.approval !== false,
+      correction: p.correction !== false,
     }
   } catch {
     return defaults
@@ -175,8 +184,12 @@ type DialogProps = {
   failed: boolean
 }
 function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed }: DialogProps) {
-  const [screen, setScreen] = useState(true)
-  function toggle(key: 'larger' | 'reduced' | 'modifier' | 'compact', label: string, help?: string) {
+  const [tab, setTab] = useState('화면')
+  function toggle(
+    key: 'larger' | 'reduced' | 'modifier' | 'compact' | NotificationKind,
+    label: string,
+    help?: string,
+  ) {
     return (
       <div className="mp-row">
         <div>
@@ -200,13 +213,13 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
         {companyTheme && (
           <Tabs
             label="개인 설정 항목"
-            items={['화면', '대화와 업무']}
-            active={screen ? '화면' : '대화와 업무'}
-            onChange={(tab) => setScreen(tab === '화면')}
+            items={['화면', '대화와 업무', '알림']}
+            active={tab}
+            onChange={setTab}
           />
         )}
         <div className="mp-content">
-          {screen ? (
+          {tab === '화면' ? (
             <>
               <fieldset>
                 <legend>화면 모드</legend>
@@ -232,7 +245,7 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
                 </div>
               </fieldset>
               <fieldset>
-                <legend>강조색</legend>
+                <legend>개인 강조색</legend>
                 <div className="mp-colors">
                   {choices.map((id) => {
                     const theme = themes[id === 'default' ? (companyTheme ?? 'lilac') : id]
@@ -252,8 +265,17 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
                   })}
                 </div>
               </fieldset>
-              {toggle('larger', '본문 글자 크게')}
-              {toggle('reduced', '화면 효과 줄이기')}
+              {toggle('larger', '본문 글자 크게', '대화와 업무 본문을 크게 표시해요.')}
+              {toggle('reduced', '화면 효과 줄이기', '전환할 때 움직임을 줄여요.')}
+            </>
+          ) : tab === '알림' ? (
+            <>
+              <h3>알림 목록에 표시할 항목</h3>
+              {toggle('message', '새 메시지')}
+              {toggle('task', '팀 업무 변경')}
+              {toggle('approval', '결재 진행 상황')}
+              {toggle('correction', '근태 정정')}
+              <p>끄더라도 알림은 삭제되지 않아요. 알림 종류를 선택하면 다시 볼 수 있어요.</p>
             </>
           ) : (
             <>
@@ -290,11 +312,13 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
             ? '이 브라우저에서 내 계정에만 적용됩니다.'
             : '이 브라우저의 플랫폼 운영 화면에만 적용됩니다.'}
         </p>
-        <div className="mp-actions">
-          <Button variant="ghost" onClick={() => preview(defaults)}>
+        <div className="mp-reset">
+          <Button size="sm" variant="ghost" onClick={() => preview(defaults)}>
             <RotateCcw size={16} />
             기본값
           </Button>
+        </div>
+        <div className="mp-actions">
           <Button variant="secondary" onClick={cancel}>
             취소
           </Button>

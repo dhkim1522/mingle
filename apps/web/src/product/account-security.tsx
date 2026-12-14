@@ -1,18 +1,21 @@
 import { useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { Button, Input, Modal, Notice } from '@mingle/ui'
+import { Avatar, Button, IconTile, Input, Modal, Notice } from '@mingle/ui'
 import { KeyRound, MonitorSmartphone } from 'lucide-react'
+import { usePreferences } from './preferences'
 import type { Client } from './api'
 import { alertFor, Loading, submitted, useAction, useLoad } from './controls'
 
 type Props = {
   client: Client
+  name?: string
   company?: string
   onClose: () => void
   onChanged: () => void
 }
 
-export function AccountSecurity({ client, company, onClose, onChanged }: Props) {
+export function AccountSecurity({ client, company, name, onClose, onChanged }: Props) {
+  const { openPreferences } = usePreferences()
   const path = company ? '/auth/security' : '/platform/security'
   const load = useCallback(
     (signal: AbortSignal) => client.request<Schema['AccountSecurity']>(path, { signal }),
@@ -59,11 +62,11 @@ export function AccountSecurity({ client, company, onClose, onChanged }: Props) 
       ) : action ? (
         <form className="mx-form" onSubmit={submit}>
           <input type="hidden" name="username" autoComplete="username" value={data.email} />
-          <p className="mx-muted">
+          <Notice tone="warning">
             {password
               ? '비밀번호를 바꾸면 이 기기를 포함해 모든 기기에서 로그아웃돼요.'
               : '이 브라우저에만 로그인 상태가 유지돼요. 다른 기기의 미저장 내용은 사라질 수 있어요.'}
-          </p>
+          </Notice>
           <label>
             현재 비밀번호
             <Input type="password" name="current" autoComplete="current-password" required />
@@ -106,25 +109,54 @@ export function AccountSecurity({ client, company, onClose, onChanged }: Props) 
         </form>
       ) : (
         <div className="mx-form">
-          <div className="mx-idcard">
-            <span className="mx-muted">{company ?? '플랫폼 운영자'}</span>
-            <strong>{data.email}</strong>
-          </div>
-          {message && <Notice tone="success">{message}</Notice>}
-          <Button variant="secondary" onClick={() => change('password')}>
-            <KeyRound size={16} />
-            비밀번호 변경
-          </Button>
-          <div className="mx-row">
-            <div className="mx-inline">
-              <MonitorSmartphone size={18} />
-              다른 로그인 {data.otherSessions}건
+          <div className="mx-inline">
+            <Avatar name={name ?? '운영자'} />
+            <div className="mx-grow">
+              <strong>{name ?? '플랫폼 운영자'}</strong>
+              <small>{data.email}</small>
             </div>
-            {data.otherSessions > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => change('signOutOthers')}>
-                다른 기기 로그아웃
-              </Button>
+          </div>
+          <dl className="mx-facts mx-security-facts">
+            {company && (
+              <div>
+                <dt>회사</dt>
+                <dd>{company}</dd>
+              </div>
             )}
+            <div>
+              <dt>다른 기기 로그인</dt>
+              <dd>{data.otherSessions}개</dd>
+            </div>
+          </dl>
+          {message && <Notice tone="success">{message}</Notice>}
+          <div className="mx-list">
+            <button type="button" onClick={() => change('password')}>
+              <IconTile icon={KeyRound} size="section" />
+              <span className="mx-grow">
+                <strong>비밀번호 변경</strong>
+                <small>모든 기기에서 다시 로그인해야 해요.</small>
+              </span>
+            </button>
+            <button type="button" disabled={!data.otherSessions} onClick={() => change('signOutOthers')}>
+              <IconTile icon={MonitorSmartphone} tone="blue" size="section" />
+              <span className="mx-grow">
+                <strong>다른 기기 로그아웃</strong>
+                <small>현재 기기만 로그인한 채로 유지해요.</small>
+              </span>
+            </button>
+          </div>
+          <div className="mx-actions">
+            <Button variant="secondary" onClick={onClose}>
+              닫기
+            </Button>
+            <Button
+              onClick={() => {
+                onClose()
+                openPreferences()
+              }}
+            >
+              개인 설정
+            </Button>
           </div>
         </div>
       )}

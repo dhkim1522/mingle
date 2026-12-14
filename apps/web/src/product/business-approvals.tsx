@@ -1,6 +1,26 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice, SearchField, Select } from '@mingle/ui'
-import { ChevronRight, ClipboardCheck, FilePenLine, RefreshCw, Search, UserRoundPlus } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  EmptyState,
+  IconButton,
+  IconTile,
+  Input,
+  Modal,
+  Notice,
+  SearchField,
+  Select,
+} from '@mingle/ui'
+import {
+  ChevronRight,
+  ClipboardCheck,
+  FileText,
+  Plus,
+  RefreshCw,
+  Search,
+  UserRoundCheck,
+  UserRoundPlus,
+} from 'lucide-react'
 import { useCallback, useState } from 'react'
 import {
   type Approval,
@@ -18,9 +38,9 @@ import {
   useReaders,
   useWrite,
 } from './business-common'
-import { DocumentDrawer, grantState, useGrantClock } from './business-document'
+import { DocumentDialog, grantState, useGrantClock } from './business-document'
 import { useRecovery } from './business-recovery'
-import { alertFor, Header, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
+import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import { instant } from './workspace-data'
 
 const boxes = {
@@ -32,6 +52,34 @@ const boxes = {
   delegations: '위임 관리',
 }
 type Box = keyof typeof boxes
+
+function documentDescription(box: Box, item: Approval) {
+  if (item.state === 'draft') return '나만 볼 수 있음'
+  if (box === 'reference') return '열람 전용'
+  if (box === 'sent' && item.state === 'pending') {
+    const current = item.steps.find((step) => step.state === 'active')
+    if (current) return `${current.order}단계 검토 중`
+  }
+  return kindLabels[item.kind]
+}
+
+function documentTone(box: Box, item: Approval) {
+  if (item.leave?.cancelledAt || item.state === 'withdrawn' || item.state === 'draft') return 'gray'
+  if (box === 'reference') return 'blue'
+  if (item.state === 'approved') return 'mint'
+  if (item.state === 'rejected') return 'rose'
+  if (item.state === 'systemClosed') return 'peach'
+  return box === 'sent' ? 'blue' : 'lilac'
+}
+
+function DocumentStatus({ box, item }: { box: Box; item: Approval }) {
+  if (item.leave?.cancelledAt) return <Badge tone="neutral">휴가 취소</Badge>
+  if (box === 'inbox' && item.state === 'pending') return <Badge>결재 대기</Badge>
+  if (box === 'sent' && item.state === 'pending') return <Badge tone="blue">결재 중</Badge>
+  if (box === 'reference') return <Badge tone="blue">참조</Badge>
+  return <State state={item.state} />
+}
+
 export function Approvals(props: BusinessProps & { initialApprovalId?: string }) {
   const { client, session } = props
   const readers = useReaders(client)
@@ -68,151 +116,151 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
       )
     : undefined
   return (
-    <div className="biz-root">
-      <Header title="전자결재">
-        <IconButton label="결재함 새로고침" onClick={update}>
-          <RefreshCw size={18} />
-        </IconButton>
-        <Button
-          onClick={() => {
-            open('new')
-            notify('')
-          }}
-          disabled={!readers.data}
-        >
-          <FilePenLine size={18} />새 기안
-        </Button>
-      </Header>
-      <div className="biz-body">
-        <fieldset className="mg-tabs biz-tabs" aria-label="결재함">
-          {(Object.keys(boxes) as Box[]).map((key) => (
-            <button
-              type="button"
-              aria-pressed={box === key}
-              key={key}
+    <section className="msw-page biz-body biz-approvals">
+      <header className="msw-top">
+        <h1>전자결재</h1>
+        <div className="mx-inline">
+          <IconButton label="결재함 새로고침" onClick={update}>
+            <RefreshCw size={18} />
+          </IconButton>
+          <Button
+            onClick={() => {
+              open('new')
+              notify('')
+            }}
+            disabled={!readers.data}
+          >
+            <Plus size={17} />새 기안
+          </Button>
+        </div>
+      </header>
+      <fieldset className="mg-tabs biz-tabs" aria-label="결재함">
+        {(Object.keys(boxes) as Box[]).map((key) => (
+          <button
+            type="button"
+            aria-pressed={box === key}
+            key={key}
+            onClick={() => {
+              if (box !== key) select(key)
+            }}
+          >
+            {boxes[key]}
+          </button>
+        ))}
+      </fieldset>
+      {notice && <Notice tone="success">{notice}</Notice>}
+      {newCopy.data?.draft && (
+        <Notice>
+          <div className="biz-between">
+            <span>자동 저장된 기안</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!readers.data}
               onClick={() => {
-                if (box !== key) select(key)
+                open('new')
+                notify('')
               }}
             >
-              {boxes[key]}
-            </button>
-          ))}
-        </fieldset>
-        {notice && <Notice tone="success">{notice}</Notice>}
-        {newCopy.data?.draft && (
-          <Notice>
-            <div className="biz-between">
-              <span>자동 저장된 기안</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!readers.data}
-                onClick={() => {
-                  open('new')
-                  notify('')
-                }}
-              >
-                이어 쓰기
-              </Button>
+              이어 쓰기
+            </Button>
+          </div>
+        </Notice>
+      )}
+      <RefreshNotice retry={readers.retryRefresh} />
+      {!readers.data ? (
+        <Loading {...readers} />
+      ) : box === 'delegations' ? (
+        <Delegations {...props} readers={readers.data} reload={update} />
+      ) : (
+        <section className="biz-card">
+          <div className="biz-between biz-search">
+            <h2 className="biz-heading">
+              {boxes[box]}
+              {!!list?.length && <Badge>{list.length}건</Badge>}
+            </h2>
+            <SearchField
+              label="제목 또는 기안자 검색"
+              placeholder="제목 또는 기안자 검색"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          </div>
+          {!list ? (
+            <Loading {...documents} />
+          ) : list.length === 0 ? (
+            <EmptyState
+              icon={query.trim() ? Search : ClipboardCheck}
+              title={query.trim() ? '검색 결과가 없습니다' : '문서가 없습니다'}
+            >
+              {query.trim() && (
+                <Button size="sm" variant="secondary" onClick={() => search('')}>
+                  검색 지우기
+                </Button>
+              )}
+            </EmptyState>
+          ) : (
+            <div className="biz-list">
+              {list.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  onClick={() => {
+                    open(item.id)
+                    notify('')
+                  }}
+                >
+                  <IconTile icon={FileText} tone={documentTone(box, item)} />
+                  <span className="biz-grow">
+                    <strong className="biz-list-title">{item.title}</strong>
+                    <small>
+                      {nameOf(readers.data?.people ?? [], item.authorId)} · {documentDescription(box, item)}
+                      {item.amountKrw !== undefined && ` · ${item.amountKrw.toLocaleString('ko-KR')}원`}
+                      {item.leave &&
+                        ` · ${period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone)}`}
+                    </small>
+                  </span>
+                  <DocumentStatus item={item} box={box} />
+                  <ChevronRight size={16} />
+                </button>
+              ))}
             </div>
-          </Notice>
-        )}
-        <RefreshNotice retry={readers.retryRefresh} />
-        {!readers.data ? (
-          <Loading {...readers} />
-        ) : box === 'delegations' ? (
-          <Delegations {...props} readers={readers.data} reload={update} />
-        ) : (
-          <section className="biz-card">
-            <div className="biz-between biz-search">
-              <h2 className={list?.length ? undefined : 'msw-sr'}>
-                <span className="msw-sr">{boxes[box]} </span>
-                {!!list?.length && <small>문서 {list.length}건</small>}
-              </h2>
-              <SearchField
-                label="제목 또는 기안자 검색"
-                placeholder="제목·기안자 검색"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-            </div>
-            {!list ? (
-              <Loading {...documents} />
-            ) : list.length === 0 ? (
-              <EmptyState
-                icon={query.trim() ? Search : ClipboardCheck}
-                title={query.trim() ? '검색 결과가 없습니다' : '문서가 없습니다'}
-              >
-                {query.trim() && (
-                  <Button size="sm" variant="secondary" onClick={() => search('')}>
-                    검색 지우기
-                  </Button>
-                )}
-              </EmptyState>
-            ) : (
-              <div className="biz-list">
-                {list.map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    onClick={() => {
-                      open(item.id)
-                      notify('')
-                    }}
-                  >
-                    {item.leave?.cancelledAt ? (
-                      <Badge tone="neutral">휴가 취소</Badge>
-                    ) : (
-                      <State state={item.state} />
-                    )}
-                    <span className="biz-grow">
-                      <strong className="biz-list-title">{item.title}</strong>
-                      <small>
-                        {kindLabels[item.kind]} · {nameOf(readers.data?.people ?? [], item.authorId)}
-                        {item.amountKrw !== undefined && ` · ${item.amountKrw.toLocaleString('ko-KR')}원`}
-                        {item.leave &&
-                          ` · ${period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone)}`}
-                      </small>
-                    </span>
-                    <ChevronRight size={18} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-        {id && readers.data && (
-          <DocumentDrawer
-            key={id}
-            {...props}
-            readers={readers.data}
-            id={id}
-            openLeaveDraft={(id) => {
-              select('drafts')
-              open(id)
-              update()
-            }}
-            close={() => open('')}
-            saved={(item) => {
-              const own = item.authorId === session.membership.membershipId
-              if (own) select(item.state === 'draft' ? 'drafts' : 'sent')
-              if (item.state === 'draft') open(item.id)
-              else {
-                open('')
-                notify(
-                  own
-                    ? item.state === 'withdrawn'
-                      ? '문서를 회수했습니다.'
-                      : '문서를 상신했습니다.'
-                    : '결재를 처리했습니다.',
-                )
-              }
-              update()
-            }}
-          />
-        )}
-      </div>
-    </div>
+          )}
+        </section>
+      )}
+      {id && readers.data && (
+        <DocumentDialog
+          key={id}
+          {...props}
+          readers={readers.data}
+          id={id}
+          openLeaveDraft={(id) => {
+            select('drafts')
+            open(id)
+            update()
+          }}
+          close={() => open('')}
+          saved={(item, closeAfterSave) => {
+            const own = item.authorId === session.membership.membershipId
+            if (own) select(item.state === 'draft' ? 'drafts' : 'sent')
+            if (item.state === 'draft') {
+              open(closeAfterSave ? '' : item.id)
+              if (closeAfterSave) notify('기안을 임시 저장했어요.')
+            } else {
+              open('')
+              notify(
+                own
+                  ? item.state === 'withdrawn'
+                    ? '문서를 회수했습니다.'
+                    : '문서를 상신했습니다.'
+                  : '결재를 처리했습니다.',
+              )
+            }
+            update()
+          }}
+        />
+      )}
+    </section>
   )
 }
 
@@ -269,9 +317,11 @@ function Delegations({
   return (
     <section className="biz-card">
       <div className="biz-between">
-        <h2>결재 위임</h2>
+        <h2 className="biz-heading">
+          위임 관리 {!!delegations.length && <Badge>{delegations.length}건</Badge>}
+        </h2>
         {allowed && (
-          <Button size="sm" onClick={() => open('new')}>
+          <Button variant="secondary" onClick={() => open('new')}>
             <UserRoundPlus size={16} />
             위임 등록
           </Button>
@@ -288,7 +338,10 @@ function Delegations({
             const state = grantState(d, now)
             return (
               <div key={d.id}>
-                <Badge tone={state === '위임 중' ? 'success' : 'neutral'}>{state}</Badge>
+                <IconTile
+                  icon={UserRoundCheck}
+                  tone={state === '예정' ? 'peach' : state === '위임 중' ? 'mint' : 'gray'}
+                />
                 <div className="biz-grow">
                   <b>
                     {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} ·{' '}
@@ -299,6 +352,9 @@ function Delegations({
                     {session.timeZone}
                   </small>
                 </div>
+                <Badge tone={state === '위임 중' ? 'success' : state === '예정' ? 'warning' : 'neutral'}>
+                  {state === '예정' ? '위임 예정' : state}
+                </Badge>
                 {own && (state === '예정' || state === '위임 중') && (
                   <Button size="sm" variant="secondary" onClick={() => open(d)}>
                     철회
@@ -312,7 +368,7 @@ function Delegations({
       {current && (
         <Modal
           open
-          title={current === 'new' ? '결재 위임 등록' : '위임을 철회할까요?'}
+          title={current === 'new' ? '위임 등록' : '위임을 철회할까요?'}
           onOpenChange={() => {
             if (!action.busy) guard.request(() => show(undefined))
           }}
@@ -345,16 +401,20 @@ function Delegations({
                     ))}
                   </Select>
                 </label>
-                <label htmlFor="biz-from">
-                  위임 시작
-                  <Input type="datetime-local" id="biz-from" name="from" required />
-                </label>
-                <label htmlFor="biz-to">
-                  위임 종료
-                  <Input type="datetime-local" id="biz-to" name="to" required />
-                </label>
+                <div className="biz-pair">
+                  <label htmlFor="biz-from">
+                    위임 시작
+                    <Input type="datetime-local" id="biz-from" name="from" required />
+                  </label>
+                  <label htmlFor="biz-to">
+                    위임 종료
+                    <Input type="datetime-local" id="biz-to" name="to" required />
+                  </label>
+                </div>
                 <small>{session.timeZone} 기준 · 종료 시각 제외</small>
-                <small>위임 중에도 본인이 결재할 수 있어요.</small>
+                <Notice tone="warning">
+                  위임 중에도 본인이 결재할 수 있어요. 대결자가 처리한 기록이 남아요.
+                </Notice>
               </>
             ) : (
               <p>
@@ -363,9 +423,18 @@ function Delegations({
               </p>
             )}
             {alertFor(action.error)}
-            <Button loading={action.busy} variant={current === 'new' ? 'primary' : 'danger'} type="submit">
-              {current === 'new' ? '위임 저장' : '철회 확정'}
-            </Button>
+            <div className="mx-actions">
+              <Button
+                variant="secondary"
+                disabled={action.busy}
+                onClick={() => guard.request(() => show(undefined))}
+              >
+                취소
+              </Button>
+              <Button loading={action.busy} variant={current === 'new' ? 'primary' : 'danger'} type="submit">
+                {current === 'new' ? '위임 저장' : '철회 확정'}
+              </Button>
+            </div>
           </form>
         </Modal>
       )}

@@ -38,6 +38,15 @@ write(
     ),
     radius: 'var(--radius-2)',
   }) +
+    '@media (max-width: 700px) {\n' +
+    rule(
+      ':root',
+      units(
+        'font',
+        typeScale.map((t) => t.mobile),
+      ),
+    ) +
+    '}\n' +
     entries(modes)
       .map(([k, v]) => rule((k === 'light' ? ':root, ' : '') + '[data-mode="' + k + '"]', v))
       .join(''),

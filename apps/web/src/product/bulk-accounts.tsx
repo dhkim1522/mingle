@@ -8,6 +8,7 @@ import { usernamePattern } from './issued-accounts'
 import type { Client } from './api'
 
 type Props = {
+  cancel: () => void
   client: Client
   busy: boolean
   error: string
@@ -140,7 +141,7 @@ export function BulkAccounts(props: Props) {
   const errors = rows.filter((r) => r.issue).length
   return (
     <div className="mx-form">
-      <p>일반 구성원 최대 40명 · 관리자 권한은 발급 후 지정</p>
+      <Notice>일반 구성원을 한 번에 40명까지 발급해요. 관리자 권한은 발급 후 지정해 주세요.</Notice>
       <div className="mx-stack">
         <div className="mx-inline">
           <FileSpreadsheet size={18} />
@@ -158,7 +159,7 @@ export function BulkAccounts(props: Props) {
           CSV 양식 받기
         </a>
       </div>
-      <div className="mx-stack">
+      <div className="mx-stack ma-upload">
         <label className="mf-pick mx-upload">
           <Upload size={16} aria-hidden />
           {filename ? '명단 다시 선택' : '직원 명단 선택'}
@@ -205,9 +206,12 @@ export function BulkAccounts(props: Props) {
         </>
       )}
       {alertFor(issue || error)}
-      {rows.length > 0 && (
+      <div className="mx-actions">
+        <Button variant="secondary" onClick={props.cancel} disabled={busy}>
+          취소
+        </Button>
         <Button
-          disabled={!!errors || reading}
+          disabled={!rows.length || !!errors || reading}
           loading={busy}
           onClick={() =>
             save(
@@ -220,9 +224,9 @@ export function BulkAccounts(props: Props) {
             )
           }
         >
-          {rows.length}명 계정 발급
+          {rows.length ? rows.length + '명 계정 발급' : '계정 발급'}
         </Button>
-      )}
+      </div>
     </div>
   )
 }

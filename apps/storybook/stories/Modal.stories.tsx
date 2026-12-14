@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Modal } from '@mingle/ui'
+import { Modal, Steps } from '@mingle/ui'
 import { useState, type ComponentProps } from 'react'
 import { expect, fn, waitFor, within } from 'storybook/test'
 import { Button, Notice } from '@mingle/ui'
@@ -65,4 +65,14 @@ export const ReturnFocus: Story = {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(button).toHaveFocus())
   },
+}
+
+export const Registration: Story = {
+  name: '등록 단계',
+  args: { title: '등록 확인', description: '회사와 계정 정보를 확인해 주세요.', open: true },
+  render: (args) => (
+    <Modal {...args} steps={<Steps items={['정보 입력', '등록 확인']} current={1} />}>
+      <Notice tone="warning">등록 직후에만 임시 비밀번호를 확인할 수 있어요.</Notice>
+    </Modal>
+  ),
 }

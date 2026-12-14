@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { mark } from '@mingle/assets'
+import {
+  Clock3,
+  Building2,
+  UsersRound,
+  Palette,
+  Network,
+  CirclePause,
+  ShieldCheck,
+  ChevronRight,
+} from 'lucide-react'
+import { wordmark, kit } from '@mingle/assets'
 import { themes, type Theme } from '@mingle/themes'
-import { Button, Input, Modal, Notice, ThemePicker } from '@mingle/ui'
+import { Button, Input, IconTile, Modal, Notice, ThemePicker } from '@mingle/ui'
 import { ApiError } from './api'
 
 export function errorMessage(error: unknown) {
@@ -136,12 +146,29 @@ export function Loading({ error, reload }: { error?: string; reload?: () => void
   )
 }
 
-export function Gate({ title, children }: { title: string; children: ReactNode }) {
+export function Gate({
+  title,
+  children,
+  icon: Icon = ShieldCheck,
+  tone = 'peach',
+}: {
+  title: string
+  children: ReactNode
+  icon?: typeof ShieldCheck
+  tone?: 'mint' | 'peach'
+}) {
   return (
     <main className="mx-gate">
       <section className="mx-card">
         <div className="mx-brand">
-          <img src={mark} width={52} height={52} alt="" />
+          <img src={wordmark} className="mg-wordmark" width={119} alt="Mingle" />
+          {title === '로그인' ? (
+            <img className="mx-kit" src={kit} alt="" width={163} />
+          ) : (
+            <span className="mg-tile" data-tone={tone}>
+              <Icon size={22} aria-hidden />
+            </span>
+          )}
           <h1>{title}</h1>
         </div>
         {children}
@@ -193,7 +220,7 @@ export function SettingsFields({
         <legend>회사 테마</legend>
         <ThemePicker value={theme} onChange={onTheme} />
         <div data-theme={theme} className="mx-preview">
-          {themes[theme].name} · 회사 기본 강조색
+          {themes[theme].name}
         </div>
       </fieldset>
       <label htmlFor="mx-zone">
@@ -218,11 +245,21 @@ export function Header({ title, children }: { title: string; children: ReactNode
   )
 }
 
+const companyStats = [Building2, Clock3, CirclePause]
+const adminStats = [UsersRound, Network, ShieldCheck, Palette]
+const tones = ['lilac', 'blue', 'peach', 'mint'] as const
 export function Metrics({ items }: { items: [string, string, () => void][] }) {
   return (
     <div className="mx-metrics">
-      {items.map(([label, value, onClick]) => (
+      {items.map(([label, value, onClick], index) => (
         <button type="button" key={label} onClick={onClick}>
+          <span className="mx-metric-icon">
+            <IconTile
+              icon={(items.length === 3 ? companyStats : adminStats)[index] ?? Building2}
+              tone={tones[index]}
+            />
+            <ChevronRight size={16} aria-hidden />
+          </span>
           <span>{label}</span>
           <strong>{value}</strong>
         </button>

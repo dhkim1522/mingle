@@ -229,10 +229,11 @@ async function start() {
     }),
   )
   const landing = resolve(root, '../../sites/landing')
-  server.get('/', (_req: Request, res: Response) => res.sendFile(resolve(landing, 'index.html')))
+  // Treat only the requested file as the URL path. A checkout may itself be inside a dot directory.
+  server.get('/', (_req: Request, res: Response) => res.sendFile('index.html', { root: landing }))
   server.use(express.static(landing, { index: false, redirect: false }))
   server.get(['/login', '/app', '/admin', '/platform'], (_req: Request, res: Response) =>
-    res.sendFile(resolve(web, 'product.html')),
+    res.sendFile('product.html', { root: web }),
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
   notify = connectSockets(app.getHttpServer(), pool)

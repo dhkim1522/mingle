@@ -10,6 +10,7 @@
   <meta property="og:locale" content="ko_KR">
   <meta property="og:type" content="website">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="font.css">
   <link rel="stylesheet" href="style.css">
   <script src="view.js" defer></script>
 </head>
@@ -17,7 +18,7 @@
   <a href="#content" class="skip">본문으로 건너뛰기</a>
   <header>
     <div class="wrap bar">
-      <a class="logo" href="#top" aria-label="mingle 처음으로"><img src="mark.svg" width="32" height="32" alt=""><span>mingle</span></a>
+      <a class="logo" href="#top" aria-label="mingle 처음으로"><img src="wordmark.svg" width="119" height="32" alt="Mingle"></a>
       <nav aria-label="주요 메뉴">
         <a href="#preview" aria-label="서비스 미리보기"><span class="long">서비스 </span>미리보기</a>
         <a href="#faq" aria-label="자주 묻는 질문">자주 묻는 질문</a>
@@ -28,22 +29,15 @@
   <main id="content" tabindex="-1">
     <section class="intro" aria-labelledby="headline">
       <div class="wrap hero">
-        <div class="orbit" aria-hidden="true">
-          <svg class="line" viewBox="50 0 1000 370" fill="none" preserveAspectRatio="none">
-            <path d="M-75 96 C60 40 122 61 83 143 C48 235 184 207 139 304 M1175 115 C1079 175 1014 26 958 79 C916 122 1079 154 996 231 Q925 276 950 341" stroke="currentColor" stroke-dasharray="5 7" stroke-width="1.8" stroke-linecap="round"/>
-          </svg>
-          <span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-messages-square" aria-hidden="true"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"></path></svg></span>
-          <span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-check" aria-hidden="true"><path d="M8 2v3"></path><path d="M16 2v3"></path><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="m9 15 2 2 4-4"></path></svg></span>
-        </div>
-        <p class="kicker" lang="en">GROUPWARE · MINGLE</p>
-        <h1 id="headline"><span>우리 회사의</span> <span>모든 업무를 <em>한곳에<svg aria-hidden="true" viewBox="0 0 180 16" preserveAspectRatio="none"><path d="M4 13 Q90 -3 175 8" stroke="currentColor" stroke-width="5" fill="none" stroke-linecap="round"/></svg></em></span></h1>
-        <p class="subtitle"><span>메신저, 업무 관리, 캘린더부터</span> <span>전자결재, 근태·인사 관리까지.</span><br>밍글 하나로 함께 일하세요.</p>
+        <img class="kit" src="mingle-kit.svg" width="580" height="340" alt="">
+        <h1 id="headline">대화에서 시작해<br>함께 끝내는 <em>우리 팀의 일</em></h1>
+        <p class="subtitle">메신저와 업무, 캘린더부터 전자결재와 근태까지 한곳에서.</p>
         <a class="btn" href="#preview">서비스 미리보기 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-down" aria-hidden="true"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg></a>
         <div class="hero-art">
           <button id="board" data-open="03" aria-label="업무 보드 크게 보기"><img width="1440" height="900" src="screens/03.png" alt="프로덕트팀의 할 일, 진행 중, 완료를 정리한 업무 보드" fetchpriority="high"></button>
           <button class="float message" data-open="01" title="메신저 미리보기">
-            <span class="avatar">준호</span>
-            <span><strong>이준호</strong><small>오전 9:26</small><span class="bodytext">금요일까지 환영 키트 시안을<br>정리해 주실 수 있을까요?</span></span>
+            <span class="avatar">윤서</span>
+            <span><strong>이윤서</strong><small>오전 11:57</small><span class="bodytext">모바일 체험 신청도 한 번 더 확인해 볼까요?</span></span>
           </button>
           <button class="float approved" data-open="07" title="전자결재 미리보기">
             <span class="check"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-check lucide-check-circle-2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m16 9-5.5 5.5L8 12"></path></svg></span>
@@ -52,10 +46,23 @@
         </div>
       </div>
     </section>
-    <section class="wrap benefits" aria-label="밍글의 장점">
-      <article><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layers-2" aria-hidden="true"><path d="M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74z"></path><path d="m20 14.285 1.5.845a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74l1.5-.845"></path></svg><h2>매일 쓰는 기능만</h2><p>대화와 일정, 결재를 한곳에 모았어요.</p></article>
-      <article><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panels-top-left lucide-layout" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg><h2>첫날부터 쉽게</h2><p>자주 쓰는 메뉴가 한눈에 보여요.</p></article>
-      <article><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-wallet" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg><h2>비용 부담은 가볍게</h2><p>필요한 기능을 합리적인 비용으로 이용하세요.</p></article>
+    <section class="example wrap" aria-labelledby="example-title">
+      <h2 id="example-title">대화 속 할 일을 업무로 연결해요</h2>
+      <div class="workflow">
+        <article>
+          <h3>신규 서비스 출시 준비</h3>
+          <div><span class="avatar">윤서</span> 이윤서 <small>오전 11:57</small></div>
+          <p>모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?</p>
+          <button data-open="01">대화 미리보기 →</button>
+        </article>
+        <span aria-hidden="true">→</span>
+        <article>
+          <h3>제품팀 업무</h3>
+          <div><small>홈페이지 개편</small><small>할 일</small></div>
+          <strong>모바일 체험 신청 흐름 점검</strong>
+          <div>12월 16일 <span class="avatar">윤서</span></div>
+        </article>
+      </div>
     </section>
     <section id="preview" tabindex="-1" aria-labelledby="preview-title">
       <div class="wrap">

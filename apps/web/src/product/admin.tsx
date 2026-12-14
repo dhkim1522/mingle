@@ -1,10 +1,27 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { Avatar, Badge, Button, IconButton, Input, Select, Modal, Notice, SearchField } from '@mingle/ui'
+import './management.css'
+import { kit } from '@mingle/assets'
+import {
+  Tabs,
+  IconTile,
+  Avatar,
+  Badge,
+  Button,
+  IconButton,
+  Input,
+  Select,
+  Modal,
+  Notice,
+  SearchField,
+} from '@mingle/ui'
 import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
 import {
   CalendarDays,
+  Network,
+  Pencil,
+  Settings2,
   ChevronRight,
   Clock3,
   Files,
@@ -40,6 +57,7 @@ import { activeDomain, CompanyDomain } from './account-policy'
 import { usePreferences } from './preferences'
 import { Policies } from './business'
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
+const logoutTab = { id: 'logout', utility: true, label: '로그아웃', icon: <LogOut size={20} /> }
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={20} /> },
   { id: 'members', label: '조직·계정', icon: <UsersRound size={20} /> },
@@ -86,13 +104,14 @@ type AdminProps = {
 
 export function Admin({ session, client, onExit, onLogout, onAccessChange, onSettings }: AdminProps) {
   const { openPreferences } = usePreferences()
-  const sections = [...adminTabs, preferencesTab]
+  const sections = [...adminTabs, preferencesTab, logoutTab]
   const [section, navigate] = useState('home')
   const [unsaved, setUnsaved] = useState(false)
   const guard = useDiscardGuard('policy')
   const editorGuard = useDiscardGuard()
   const [historyRevision, refreshHistory] = useState(0)
   const [policy, setPolicy] = useState<PolicyKind>('work')
+  const [memberView, selectView] = useState('전체 구성원')
   const [teamId, team] = useState('')
   const [query, search] = useState('')
   const [memberFilter, filterMembers] = useState<'all' | 'active' | 'pending'>('all')
@@ -102,12 +121,14 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
   const go = (id: string, kind: PolicyKind = 'work') => {
+    if (id === logoutTab.id) return onLogout()
     if (id === preferencesTab.id) return openPreferences()
     if (id === 'home' || id === 'members') reload()
     setPolicy(kind)
     notify('')
     search('')
     team('')
+    selectView('전체 구성원')
     filterMembers('all')
     navigate(id)
   }
@@ -175,6 +196,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const filtered = members.filter(
     (m) =>
       (memberFilter === 'all' || (m.status === 'active' && m.firstLogin === (memberFilter === 'pending'))) &&
+      (memberView !== '권한' ||
+        m.owner ||
+        m.roles.admin ||
+        m.roles.hrAll ||
+        m.roles.hrTeamIds.length > 0 ||
+        m.roles.leadTeamIds.length > 0) &&
       (!current || m.teamIds.includes(current.id)) &&
       [m.email, m.displayName].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
   )
@@ -198,8 +225,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       .map((t) => t.name)
       .join(' · ') || '소속 팀 없음'
   const ownProfile = members.find((m) => m.id === me)
+  const selectTeam = (id: string) => {
+    team(id)
+    if (memberView !== '권한') selectView(id ? '조직' : '전체 구성원')
+  }
   const issue = (
-    <div className="mx-inline">
+    <div className="mx-inline ma-issue">
       <Button variant="secondary" onClick={() => open({ kind: 'bulk' })}>
         <FileSpreadsheet size={16} />
         일괄 발급
@@ -216,6 +247,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       bodyElement="main"
       variant="admin"
       scope={name}
+      profile={ownProfile?.displayName ?? '관리자'}
       items={sections}
       activeId={section}
       onSelect={(id) => {
@@ -226,6 +258,13 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     >
       {guard.dialog}
       <Header title={selected?.label ?? '관리자 시스템'}>
+        {(section === 'home' || section === 'members') && data && issue}
+        {section === 'settings' && data && (
+          <Button onClick={() => open({ kind: 'settings' })}>
+            <Pencil size={17} />
+            테마·시간대 변경
+          </Button>
+        )}
         {section !== 'policies' && (
           <IconButton
             label="새로고침"
@@ -238,10 +277,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
             <RefreshCw size={18} />
           </IconButton>
         )}
-
-        <IconButton label="로그아웃" onClick={onLogout}>
-          <LogOut size={18} />
-        </IconButton>
       </Header>
       <div className={section === 'policies' ? 'msw-section' : 'mx-body'} key={section}>
         {section === 'policies' && (
@@ -254,14 +289,15 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
           <>
             {section === 'home' && (
               <>
-                <div className="mx-row">
+                <div className="ma-hero">
                   <div>
-                    <h2>{name} 관리</h2>
                     <button type="button" className="mx-domain-link" onClick={() => go('domain')}>
-                      {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
+                      {name} / {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
                     </button>
+                    <h2 aria-label={name + ' 관리'}>우리 회사의 업무 환경</h2>
+                    <p>구성원과 팀, 회사에 적용된 정책을 확인하세요.</p>
                   </div>
-                  {issue}
+                  <img src={kit} alt="" />
                 </div>
                 <Metrics
                   items={[
@@ -273,7 +309,15 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                         filterMembers('active')
                       },
                     ],
-                    ['소속 팀', data.overview.teamCount + '개', () => go('members')],
+                    [
+                      '소속 팀',
+                      data.overview.teamCount + '개',
+                      () => {
+                        go('members')
+                        selectView('조직')
+                        team(teams[0]?.id ?? '')
+                      },
+                    ],
                     [
                       '첫 로그인 대기',
                       data.overview.pendingAccounts + '명',
@@ -306,80 +350,123 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                     </div>
                   </div>
                 ) : null}
-                <h3>업무 정책</h3>
-                <div className="mx-links-list">
-                  {policyLinks.map(({ id, title, icon: Icon }) => {
-                    const version = data.overview.policyVersions[id]
-                    return (
-                      <button type="button" key={id} onClick={() => go('policies', id)}>
-                        <span className="mx-glyph">
-                          <Icon size={20} aria-hidden />
-                        </span>
-                        <span className="mx-grow">
-                          <b>{title}</b>
-                        </span>
-                        <Badge tone={version ? 'accent' : 'warning'}>
-                          {version ? `최근 발행 v${version}` : '미설정'}
-                        </Badge>
-                        <ChevronRight size={18} aria-hidden />
-                      </button>
-                    )
-                  })}
-                </div>
-                {changes.length > 0 && (
-                  <>
+                <div className="ma-pair">
+                  <section className="ma-card">
                     <div className="mx-row">
-                      <h3>최근 변경</h3>
+                      <h2>업무 정책</h2>
+                      <Button variant="ghost" size="sm" onClick={() => go('policies')}>
+                        <Settings2 size={16} />
+                        설정 보기
+                      </Button>
+                    </div>
+                    <div className="ma-shortcuts">
+                      {policyLinks.map(({ id, title, icon: Icon }) => {
+                        const version = data.overview.policyVersions[id]
+                        return (
+                          <button type="button" key={id} onClick={() => go('policies', id)}>
+                            <IconTile
+                              icon={Icon}
+                              size="section"
+                              tone={id === 'work' ? 'blue' : id === 'leave' ? 'mint' : 'peach'}
+                            />
+                            <span className="mx-grow">
+                              <strong>{title}</strong>
+                              {version && <small>최근 발행 v{version}</small>}
+                            </span>
+                            <Badge tone={version ? 'success' : 'warning'}>
+                              {version ? '발행됨' : '미설정'}
+                            </Badge>
+                            <ChevronRight size={18} aria-hidden />
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </section>
+                  <section className="ma-card">
+                    <div className="mx-row">
+                      <h2>최근 변경</h2>
                       <Button variant="ghost" size="sm" onClick={() => go('changes')}>
                         전체 보기
                         <ChevronRight size={16} />
                       </Button>
                     </div>
-                    <History entries={changes} zone={session.timeZone} />
-                  </>
-                )}
+                    <History entries={changes.slice(0, 3)} zone={session.timeZone} summary />
+                  </section>
+                </div>
               </>
             )}
             {section === 'members' && (
               <>
                 <div className="mx-row mx-member-actions">
+                  <Tabs
+                    label="구성원 보기"
+                    items={['전체 구성원', '조직', '권한']}
+                    active={memberView}
+                    onChange={(next) => {
+                      selectView(next)
+                      team(next === '조직' ? (current?.id ?? teams[0]?.id ?? '') : '')
+                      search('')
+                      filterMembers('all')
+                    }}
+                  />
                   <Button
                     variant="secondary"
                     onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
                   >
                     <Plus size={16} />팀 만들기
                   </Button>
-                  {issue}
                 </div>
-                <div className="mx-organization">
-                  <div className="mx-stack">
-                    <OrgTree
-                      nodes={[{ id: '', name, count: members.length, children: tree(null) }]}
-                      selectedId={current?.id ?? ''}
-                      onSelect={team}
-                    />
+                <div className="mx-organization ma-organization">
+                  <div className="ma-card">
+                    <h2>
+                      <IconTile icon={Network} size="section" />
+                      조직
+                    </h2>
+                    <div className="ma-tree">
+                      <OrgTree
+                        nodes={[{ id: '', name, count: members.length, children: tree(null) }]}
+                        selectedId={current?.id ?? ''}
+                        onSelect={selectTeam}
+                      />
+                    </div>
+                    <div className="ma-team-list">
+                      <button type="button" aria-pressed={!current} onClick={() => selectTeam('')}>
+                        {name} {members.length}
+                      </button>
+                      {teams.map((t) => (
+                        <button
+                          type="button"
+                          key={t.id}
+                          aria-pressed={t.id === current?.id}
+                          onClick={() => selectTeam(t.id)}
+                        >
+                          {t.name} {members.filter((m) => m.teamIds.includes(t.id)).length}
+                        </button>
+                      ))}
+                    </div>
                     {current && (
                       <Button variant="secondary" onClick={() => open({ kind: 'team', team: current })}>
                         팀 편집
                       </Button>
                     )}
                   </div>
-                  <div className="mx-form">
+                  <div className="ma-card">
                     {!session.owner && (
                       <p className="mx-muted">
                         관리자와 인사·근태·휴가 담당자 계정은 최고관리자만 수정할 수 있어요.
                       </p>
                     )}
-                    <SearchField
-                      label="구성원 검색"
-                      value={query}
-                      placeholder="이름 또는 아이디 검색"
-                      onChange={(e) => search(e.target.value)}
-                    />
-                    <div className="mx-row">
+                    <div className="ma-filters">
                       <h2>
-                        {current?.name ?? '전체 구성원'} · {filtered.length}명
+                        {current?.name ?? (memberView === '권한' ? '관리 권한' : '전체 구성원')} ·{' '}
+                        {filtered.length}명
                       </h2>
+                      <SearchField
+                        label="구성원 검색"
+                        value={query}
+                        placeholder="이름 또는 아이디 검색"
+                        onChange={(e) => search(e.target.value)}
+                      />
                       <Select
                         aria-label="계정 상태"
                         className="mx-member-filter"
@@ -391,11 +478,31 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                         <option value="pending">첫 로그인 대기</option>
                       </Select>
                     </div>
+                    {memberView === '권한' && (
+                      <Notice>회사 역할은 전체 조직에, 조직장 권한은 소속 팀에만 적용돼요.</Notice>
+                    )}
+                    {memberView === '조직' &&
+                      (current ? (
+                        <Notice tone="success">
+                          팀장{' '}
+                          {members
+                            .filter((m) => m.roles.leadTeamIds.includes(current.id))
+                            .map((m) => m.displayName)
+                            .join(', ') || '미지정'}{' '}
+                          · 상위 조직 {teams.find((t) => t.id === current.parentId)?.name ?? name}
+                        </Notice>
+                      ) : (
+                        <Notice>팀을 먼저 만들어 주세요.</Notice>
+                      ))}
                     {filtered.length ? (
-                      <div className="mx-list">
-                        {filtered.map((m) => (
+                      <div className="mx-list ma-members">
+                        {filtered.map((m, index) => (
                           <div key={m.id}>
-                            <Avatar name={m.displayName} />
+                            <Avatar
+                              name={m.displayName}
+                              size={39}
+                              tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}
+                            />
                             <div className="mx-grow">
                               <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
                               {m.owner && <Badge>최고관리자</Badge>}
@@ -404,9 +511,19 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                               {m.status === 'active' && m.firstLogin && (
                                 <Badge tone="warning">첫 로그인 대기</Badge>
                               )}
-                              <small>{m.email}</small>
                               <small>
-                                {names(m.teamIds)} · {roleLabel(m.roles)}
+                                {memberView === '권한' ? (
+                                  <>
+                                    {roleLabel(m.roles)}
+                                    {m.roles.leadTeamIds.length
+                                      ? ' · ' + names(m.roles.leadTeamIds) + ' 조직장'
+                                      : ''}
+                                  </>
+                                ) : (
+                                  <>
+                                    <span>{m.email}</span> · {names(m.teamIds)}
+                                  </>
+                                )}
                               </small>
                             </div>
                             {editable(m) && (
@@ -449,25 +566,46 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
               <CompanyDomain overview={data.overview} client={client} reload={reload} owner={session.owner} />
             )}
             {section === 'settings' && (
-              <>
-                <dl className="mx-facts">
-                  <div>
-                    <dt>회사 테마</dt>
-                    <dd>{themes[data.settings.theme].name}</dd>
+              <div className="ma-pair">
+                <section className="ma-card">
+                  <h2>
+                    <IconTile icon={Palette} size="section" />
+                    회사 테마
+                  </h2>
+                  <div className="ma-hero" data-theme={data.settings.theme}>
+                    <div>
+                      <small>회사 기본색</small>
+                      <h3>{themes[data.settings.theme].name}</h3>
+                      <small>강조색 미리보기</small>
+                    </div>
+                    <img src={kit} alt="" />
                   </div>
-                  <div>
-                    <dt>시간대</dt>
-                    <dd>{data.settings.timeZone}</dd>
+                  <div className="mx-inline" data-theme={data.settings.theme}>
+                    <Badge>선택한 메뉴</Badge>
+                    <span className="ma-primary-sample">기본 버튼</span>
                   </div>
-                </dl>
-                <div>
-                  <Button onClick={() => open({ kind: 'settings' })}>테마·시간대 변경</Button>
-                </div>
-              </>
+                </section>
+                <section className="ma-card">
+                  <h2>
+                    <IconTile icon={Clock3} tone="mint" size="section" />
+                    회사 시간대
+                  </h2>
+                  <dl className="mx-facts">
+                    <div>
+                      <dt>시간대</dt>
+                      <dd>{data.settings.timeZone}</dd>
+                    </div>
+                    <div>
+                      <dt>회사 도메인</dt>
+                      <dd>{activeDomain(data.overview)}</dd>
+                    </div>
+                  </dl>
+                  <Notice>근무 기록과 정책 적용일은 회사 시간대를 기준으로 해요.</Notice>
+                </section>
+              </div>
             )}
             {section === 'changes' && (
               <>
-                <p className="mx-muted">{session.timeZone} 기준</p>
                 <ChangeHistory client={client} zone={session.timeZone} revision={historyRevision} />
               </>
             )}
@@ -477,6 +615,13 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       {issued && <IssuedAccounts batch={issued} close={() => share(undefined)} />}
       <Modal
         open={!!edit}
+        width={
+          edit?.kind === 'access'
+            ? 'account'
+            : edit?.kind === 'team' || edit?.kind === 'create-team'
+              ? 'narrow'
+              : 'default'
+        }
         onOpenChange={(v) => {
           if (!v && !busy) editorGuard.request(close)
         }}
@@ -493,6 +638,9 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
           >
             <Editor
               edit={edit}
+              cancel={() => {
+                if (!busy) editorGuard.request(close)
+              }}
               me={me}
               owner={session.owner}
               onAccessChange={onAccessChange}
@@ -514,31 +662,111 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   )
 }
 
-function History({ entries, zone }: { entries: Schema['AdminChange'][]; zone: string }) {
-  return entries.length ? (
-    <div className="mx-list">
-      {entries.map((item) => (
-        <div key={item.id}>
-          <div className="mx-grow">
-            <b>
-              {categories[item.category]} {actions[item.action]}
-            </b>
-            <small>
-              {item.actor.displayName} · {stamp(item.at, zone)}
-              {item.effectiveFrom ? ' · ' + item.effectiveFrom + '부터' : ''}
-            </small>
+function History({
+  entries,
+  zone,
+  summary = false,
+}: {
+  entries: Schema['AdminChange'][]
+  zone: string
+  summary?: boolean
+}) {
+  const [selected, inspect] = useState<string>()
+  const detail = entries.find((item) => item.id === selected)
+  const label = (item: Schema['AdminChange']) => categories[item.category] + ' ' + actions[item.action]
+  if (!entries.length) return <p className="mx-empty">표시할 변경 이력이 없어요.</p>
+  return (
+    <>
+      <div className={summary ? 'ma-shortcuts' : 'ma-log'}>
+        {!summary && (
+          <div className="ma-log-head" aria-hidden>
+            <span>변경 일시</span>
+            <span>변경자</span>
+            <span>변경 내용</span>
+            <span>버전</span>
           </div>
-          {item.version && <Badge tone="neutral">버전 {item.version}</Badge>}
-        </div>
-      ))}
-    </div>
-  ) : (
-    <p className="mx-empty">표시할 변경 이력이 없어요.</p>
+        )}
+        {entries.map((item, index) => (
+          <button
+            type="button"
+            className={summary ? undefined : 'ma-log-row'}
+            key={item.id}
+            onClick={() => inspect(item.id)}
+          >
+            {summary ? (
+              <>
+                <IconTile
+                  size="section"
+                  icon={ListChecks}
+                  tone={index === 0 ? 'blue' : index === 1 ? 'lilac' : 'peach'}
+                />
+                <span className="mx-grow">
+                  <strong>{label(item)}</strong>
+                  <small>
+                    {item.actor.displayName} · {stamp(item.at, zone)}
+                  </small>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="ma-log-source">
+                  <time dateTime={item.at}>{stamp(item.at, zone)}</time>
+                  <span>{item.actor.displayName}</span>
+                </span>
+                <strong>{label(item)}</strong>
+                <span className="ma-log-result">{item.version ? 'v' + item.version : '—'}</span>
+              </>
+            )}
+            <ChevronRight size={16} />
+          </button>
+        ))}
+      </div>
+      <Modal open={!!detail} width="narrow" title="변경 이력 상세" onOpenChange={() => inspect(undefined)}>
+        {detail && (
+          <div className="mx-form">
+            <h3>{label(detail)}</h3>
+            <dl className="mx-facts">
+              <div>
+                <dt>변경 일시</dt>
+                <dd>
+                  {stamp(detail.at, zone)} · {zone}
+                </dd>
+              </div>
+              <div>
+                <dt>변경자</dt>
+                <dd>{detail.actor.displayName}</dd>
+              </div>
+              {detail.version && (
+                <div>
+                  <dt>버전</dt>
+                  <dd>v{detail.version}</dd>
+                </div>
+              )}
+              {detail.effectiveFrom && (
+                <div>
+                  <dt>적용일</dt>
+                  <dd>{detail.effectiveFrom}부터</dd>
+                </div>
+              )}
+              <div>
+                <dt>기록 번호</dt>
+                <dd>{detail.id}</dd>
+              </div>
+            </dl>
+            <div className="mx-actions">
+              <Button onClick={() => inspect(undefined)}>확인</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
   )
 }
 
 function ChangeHistory({ client, zone, revision }: { client: Client; zone: string; revision: number }) {
   const [filters, filter] = useState('')
+  const [showDates, toggleDates] = useState(false)
+  const [period, setPeriod] = useState('전체 기간')
   const [cursors, move] = useState<string[]>([])
   const [issue, warn] = useState('')
   const cursor = cursors.at(-1)
@@ -558,10 +786,14 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
     if (filters === settings && !cursor) reload()
   }
   return (
-    <>
+    <div className="ma-card">
       <form
-        className="mx-change-filter"
-        onReset={() => apply('')}
+        className="ma-change-filter"
+        onReset={() => {
+          apply('')
+          setPeriod('전체 기간')
+          toggleDates(false)
+        }}
         onSubmit={(event) => {
           event.preventDefault()
           const values = new FormData(event.currentTarget)
@@ -578,33 +810,50 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
             next.set('to', until.toISOString().slice(0, 10))
           }
           apply(next.toString())
+          setPeriod(from || last ? (from || '처음') + ' ~ ' + (last || '현재') : '전체 기간')
         }}
       >
-        <label>
-          변경 분류
-          <Select name="category">
-            <option value="">전체</option>
-            {Object.entries(categories).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label>
-          시작일
-          <Input name="from" type="date" min="0001-01-01" max="9999-12-30" />
-        </label>
-        <label>
-          마지막 날<Input name="last" type="date" min="0001-01-01" max="9999-12-30" />
-        </label>
-        <div className="mx-inline">
-          <Button type="submit" disabled={!data && !error}>
-            조회
-          </Button>
-          <Button type="reset" variant="ghost">
-            초기화
-          </Button>
+        <div className="mx-row">
+          <div className="mx-inline">
+            <Select
+              aria-label="변경 분류"
+              name="category"
+              onChange={(event) => event.currentTarget.form?.requestSubmit()}
+            >
+              <option value="">전체</option>
+              {Object.entries(categories).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <Button aria-expanded={showDates} variant="secondary" onClick={() => toggleDates((v) => !v)}>
+              <CalendarDays size={17} />
+              {period}
+            </Button>
+          </div>
+          <div className="mx-inline">
+            <small className="mx-muted">{zone} 기준</small>
+            <Button type="reset" variant="ghost">
+              초기화
+            </Button>
+          </div>
+        </div>
+        <div hidden={!showDates}>
+          <div className="mx-change-filter">
+            <label>
+              시작일
+              <Input name="from" type="date" min="0001-01-01" max="9999-12-30" />
+            </label>
+            <label>
+              마지막 날<Input name="last" type="date" min="0001-01-01" max="9999-12-30" />
+            </label>
+            <div className="mx-inline">
+              <Button type="submit" disabled={!data && !error}>
+                조회
+              </Button>
+            </div>
+          </div>
         </div>
       </form>
       {issue && <Notice tone="danger">{issue}</Notice>}
@@ -630,6 +879,6 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
       ) : (
         <Loading error={error} reload={reload} />
       )}
-    </>
+    </div>
   )
 }

@@ -32,7 +32,7 @@ const stableTabs = new Map([
       delegation: '위임 관리',
     },
   ],
-  ['근태·휴가 메뉴', { attendance: '내 근태', leave: '휴가' }],
+  ['근태·휴가 메뉴', { attendance: '내 근태', leave: '내 휴가' }],
 ])
 const browser = await chromium.launch()
 async function review(owner, large) {
@@ -53,7 +53,8 @@ async function review(owner, large) {
   page.on('pageerror', (e) => problems.push([profile, 'pageerror', page.viewportSize().width, e.name]))
   const alias = owner ? 'owner' : 'min'
   const dialog = page.getByRole('dialog')
-  const btn = (name, root = page) => root.getByRole('button', { name, exact: true }).first()
+  const btn = (name, root = page) =>
+    root.getByRole('button', { name, exact: typeof name === 'string' }).first()
   const click = (name, root) => btn(name, root).click()
   const wait = (ms) => page.waitForTimeout(ms)
   const width = async (w) => {
@@ -189,9 +190,10 @@ async function review(owner, large) {
     await loginId.fill(owner && !large ? alias : address(alias))
     await page.locator('[name=password]').fill(keys[alias])
     await click('로그인')
-    await btn(owner ? '운영 종료' : '새 대화').waitFor()
+    await btn(owner ? '고객사 등록' : '새 대화').waitFor()
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
     if (large) {
+      if (owner) await click(/내 프로필/)
       await click('개인 설정')
       await click('다크', dialog)
       await dialog.getByRole('switch', { name: '본문 글자 크게' }).click()
@@ -205,8 +207,33 @@ async function review(owner, large) {
     }
     if (owner) {
       await item('ops')
-      await item('create-company', '고객사 등록', true)
+      await click('고객사 등록')
+      await dialog.waitFor()
+      await inspect('create-company')
+      await click('다음', dialog)
+      await expect(dialog.locator('[name=slug]')).toHaveAttribute('aria-invalid', 'true')
+      await inspect('invalid')
+      for (const [name, value] of Object.entries({
+        name: '모아컴퍼니',
+        slug: 'moa',
+        displayName: '김지우',
+        username: 'jiwoo',
+      })) {
+        await dialog.locator('[name=' + name + ']').fill(value)
+      }
+      await click('다음', dialog)
+      await expect(dialog.locator('[name=reason]')).toBeVisible()
+      await inspect('review')
+      await click('이전', dialog)
+      await expect(dialog.locator('[name=slug]')).toHaveValue('moa')
+      await page.keyboard.press('Escape')
+      await click('변경 사항 버리기')
+      await expect(dialog).toHaveCount(0)
       await item('events', '운영 기록')
+      await page.locator('.ma-log-row').first().click()
+      await expect(dialog).toHaveAccessibleName('운영 기록 상세')
+      await item('event-log', undefined, true)
+      await click(/내 프로필/)
       await item('ops-settings', '개인 설정', true)
     } else {
       await item('start')
@@ -255,14 +282,27 @@ async function review(owner, large) {
         await item(key, n)
       await item('delegate', '위임 등록', true)
       await item('attendance', '근태·휴가')
-      await item('leave', '휴가')
+      await item('leave', '내 휴가')
+      const leaveTabs = page.getByRole('group', { name: '휴가 신청 분류' })
+      for (const name of ['진행 중', '완료', '전체']) {
+        await click(name, leaveTabs)
+        await expect(btn(name, leaveTabs)).toHaveAttribute('aria-pressed', 'true')
+      }
       await item('request', '휴가 신청', true)
-      await item('account', '내 계정', true)
+      await click(/내 프로필/)
+      await click('내 계정', dialog)
+      await expect(dialog.getByRole('heading', { name: '내 계정' })).toBeVisible()
+      await inspect('account')
+      await click(/^비밀번호 변경/, dialog)
+      await expect(dialog).toHaveAccessibleName('비밀번호 변경')
+      await item('password', undefined, true)
       await click('개인 설정')
       await dialog.waitFor()
       await inspect('settings')
       await click('대화와 업무', dialog)
       await inspect('settings-work')
+      await click('알림', dialog)
+      await inspect('alerts')
       await click('취소', dialog)
       await expect(dialog).toHaveCount(0)
       await item('hr', '인사 관리')
@@ -274,6 +314,9 @@ async function review(owner, large) {
       await btn('계정 발급').waitFor()
       await item('home')
       await item('members', '조직·계정')
+      await item('org', '조직')
+      await item('permissions', '권한')
+      await click('전체 구성원')
       for (const [key, n] of [
         ['roles', '역할 관리'],
         ['manage', '계정 관리'],
@@ -300,6 +343,7 @@ async function review(owner, large) {
       }
     }
     const out = owner ? '운영 종료' : '로그아웃'
+    await click(/내 프로필/)
     await click(out)
     await click(out, dialog)
     await btn('로그인').waitFor()
@@ -321,7 +365,7 @@ try {
   }
   for (const profile of ['default', 'dark-large']) {
     const screens = new Set(data.filter((entry) => entry.profile === profile).map((entry) => entry.id))
-    assert.ok(screens.size >= 56, `${profile}: only ${screens.size} screen states checked`)
+    assert.ok(screens.size >= 63, `${profile}: only ${screens.size} screen states checked`)
   }
   if (base) writeFileSync(`${base}/report.json`, JSON.stringify({ data, problems }, null, 2))
   for (const [profile, screen, width, ...result] of problems)

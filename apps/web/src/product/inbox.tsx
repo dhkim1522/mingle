@@ -1,21 +1,23 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, Modal, Select, Tabs } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconTile, Modal, Select, Tabs } from '@mingle/ui'
 import {
   Bell,
   CalendarDays,
+  ChevronRight,
   ClipboardCheck,
   Clock3,
-  Columns3,
   MessagesSquare,
   RefreshCw,
   Search,
   SlidersHorizontal,
+  SquareCheck,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { modeLabels, unitLabels, workLabels } from './business-common'
 import { useGrantClock } from './business-document'
 import { alertFor, Loading, stamp, useAction } from './controls'
+import { usePreferences } from './preferences'
 import { RequestCard } from './staff-common'
 import { type Directory, memberLabel, type Schedule, type Task, useRows, wallClock } from './workspace-data'
 import type { WorkDestination } from './workspace-tasks'
@@ -24,10 +26,18 @@ const kinds = {
   message: { label: '새 메시지', icon: MessagesSquare },
   approval: { label: '결재 진행 상황', icon: ClipboardCheck },
   calendar: { label: '팀 일정 변경', icon: CalendarDays },
-  task: { label: '팀 업무 변경', icon: Columns3 },
+  task: { label: '팀 업무 변경', icon: SquareCheck },
   policy: { label: '회사 정책 변경', icon: SlidersHorizontal },
   correction: { label: '근태 정정', icon: Clock3 },
 }
+const tones = {
+  message: 'lilac',
+  approval: 'mint',
+  calendar: 'blue',
+  task: 'blue',
+  policy: 'gray',
+  correction: 'peach',
+} as const
 type Item = Schema['Notification']
 type Props = {
   directory: Directory
@@ -63,6 +73,7 @@ function messagePositions(items: Item[]) {
 
 export function Inbox({ directory, revision, openRoom, openApproval, showWork, onReview }: Props) {
   const { client, session, me } = directory
+  const { options } = usePreferences()
   const data = useRows<Item>(client, '/notifications?limit=100', revision)
   const grants = useRows<Schema['Delegation']>(
     client,
@@ -153,98 +164,101 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
   }
   const list = (data.rows ?? []).filter((item) => !removed.includes(item.id))
   const showDetail = detail && list.some((item) => item.id === detail.id)
-  const filtered = list.filter((item) => (tab === '전체' || !item.read) && (!filter || item.kind === filter))
-  const count = list.filter((item) => !item.read).length
+  const visible = list.filter(({ kind }) =>
+    filter ? filter === kind : kind === 'policy' || kind === 'calendar' || options[kind] !== false,
+  )
+  const filtered = visible.filter((item) => tab === '전체' || !item.read)
+  const count = visible.filter((item) => !item.read).length
   const positions = messagePositions(list)
   return (
-    <section className="msw-main msw-inbox">
+    <section className="msw-page msw-inbox">
       <header className="msw-top">
         <h1>알림 {count > 0 && <Badge>안 읽음 {count}</Badge>}</h1>
-        <IconButton label="새로고침" onClick={data.reload}>
-          <RefreshCw size={18} />
-        </IconButton>
+        <Button variant="secondary" onClick={data.reload}>
+          <RefreshCw size={17} />
+          새로고침
+        </Button>
       </header>
-      <div className="mx-body msw-scroll">
-        <div className="mx-row">
-          <Tabs label="알림 읽음 상태" items={['전체', '안 읽음']} active={tab} onChange={select} />
-          <Select aria-label="알림 종류" value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">모든 알림</option>
-            {Object.entries(kinds).map(([kind, { label }]) => (
-              <option value={kind} key={kind}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </div>
-        {alertFor(action.error)}
-        {!data.rows ? (
-          <Loading {...data} />
-        ) : !filtered.length ? (
-          <EmptyState
-            icon={list.length ? Search : Bell}
-            title={list.length ? '조건에 맞는 알림이 없습니다' : '알림이 없습니다'}
-          >
-            {(filter || tab !== '전체') && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  select('전체')
-                  setFilter('')
-                }}
-              >
-                전체 알림 보기
-              </Button>
-            )}
-          </EmptyState>
-        ) : (
-          <div className="mx-list" aria-busy={action.busy}>
-            {filtered.map((item) => {
-              const { icon: Icon, label } = kinds[item.kind]
-              const team = directory.myTeams.find((t) => t.id === item.teamId)
-              const title = item.project ? '프로젝트 변경' : label
-              const subtitle = [team?.name !== item.subject && team?.name, item.subject]
-                .filter(Boolean)
-                .join(' · ')
-              return (
-                <div key={item.id} data-read={item.read}>
-                  <button
-                    type="button"
-                    className="mx-grow msw-notification"
-                    aria-disabled={action.busy}
-                    onClick={() => read(item, true)}
-                  >
-                    <Icon size={18} />
-                    <span>
-                      <strong>{subtitle || title}</strong>
-                      <small>
-                        {subtitle && title + ' · '}
-                        {stamp(item.createdAt, session.timeZone)}
-                        {positions.has(item.id) && ` · ${positions.get(item.id)}`}
-                      </small>
-                    </span>
-                  </button>
-                  <div className="msw-read">
-                    {item.read ? (
-                      <Badge tone="neutral">읽음</Badge>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        aria-disabled={action.busy}
-                        title={item.kind === 'message' ? '대화방의 읽음 상태는 바뀌지 않습니다' : undefined}
-                        onClick={() => read(item)}
-                      >
-                        읽음으로 표시
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
+      <div className="mx-row">
+        <Tabs label="알림 읽음 상태" items={['전체', '안 읽음']} active={tab} onChange={select} />
+        <Select aria-label="알림 종류" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">모든 종류</option>
+          {Object.entries(kinds).map(([kind, { label }]) => (
+            <option value={kind} key={kind}>
+              {label}
+            </option>
+          ))}
+        </Select>
       </div>
+      {alertFor(action.error)}
+      {!data.rows ? (
+        <Loading {...data} />
+      ) : !filtered.length ? (
+        <EmptyState
+          icon={list.length ? Search : Bell}
+          title={list.length ? '조건에 맞는 알림이 없습니다' : '알림이 없습니다'}
+        >
+          {(filter || tab !== '전체') && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                select('전체')
+                setFilter('')
+              }}
+            >
+              전체 알림 보기
+            </Button>
+          )}
+        </EmptyState>
+      ) : (
+        <div className="mx-list" aria-busy={action.busy}>
+          {filtered.map((item) => {
+            const { icon: Icon, label } = kinds[item.kind]
+            const team = directory.myTeams.find((t) => t.id === item.teamId)
+            const title = item.project ? '프로젝트 변경' : label
+            const subtitle = [team?.name !== item.subject && team?.name, item.subject]
+              .filter(Boolean)
+              .join(' · ')
+            return (
+              <div key={item.id} data-read={item.read}>
+                <button
+                  type="button"
+                  className="mx-grow msw-notification"
+                  aria-disabled={action.busy}
+                  onClick={() => read(item, true)}
+                >
+                  <IconTile icon={Icon} tone={tones[item.kind]} />
+                  <span>
+                    <strong>{subtitle || title}</strong>
+                    <small>
+                      {subtitle && title + ' · '}
+                      {stamp(item.createdAt, session.timeZone)}
+                      {positions.has(item.id) && ` · ${positions.get(item.id)}`}
+                    </small>
+                  </span>
+                </button>
+                <div className="msw-read">
+                  {item.read ? (
+                    <Badge tone="neutral">읽음</Badge>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-disabled={action.busy}
+                      title={item.kind === 'message' ? '대화방의 읽음 상태는 바뀌지 않습니다' : undefined}
+                      onClick={() => read(item)}
+                    >
+                      읽음 처리
+                    </Button>
+                  )}
+                </div>
+                <ChevronRight size={16} aria-hidden />
+              </div>
+            )
+          })}
+        </div>
+      )}
       {showDetail && (
         <Modal
           open

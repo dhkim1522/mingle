@@ -58,7 +58,7 @@ function observePaint() {
       const submit = document.querySelector('.mx-card button[type=submit]')
       if (!submit?.disabled && submit?.getAttribute('aria-busy') !== 'true') sample('submit', submit)
     }
-    sample('admin', document.querySelector('.mg-management-brand strong'))
+    sample('admin', document.querySelector('.mg-management-scope div'))
     const nav = document.querySelector('.mg-navigation')
     if (nav) {
       const key = rail ? 'member' : 'management'
@@ -227,7 +227,10 @@ async function roleEntry(browser, origin, keys, alias, path, screen, tab) {
     const anchors = alias === 'yun' ? ['member'] : ['admin', 'management']
     await loginPage(page, origin, keys, alias, path)
     await expect(button(page, screen)).toBeVisible()
-    if (alias !== 'yun') await expect(page.locator('.mg-management-brand strong')).toHaveText('관리자 시스템')
+    if (alias !== 'yun')
+      await expect(page.locator('.mg-management-scope')).toContainText(
+        alias === 'owner' ? '플랫폼 운영' : '모래상자',
+      )
     await checkFrames(page, alias + ' sign-in', ['login', ...anchors])
     if (alias === 'owner') await checkMetricFont(page)
     await page.reload({ waitUntil: 'commit' })

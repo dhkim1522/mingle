@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Input, Notice, Textarea } from '@mingle/ui'
+import { Avatar, Badge, Button, Input, Notice, Textarea } from '@mingle/ui'
 import type { ReactNode } from 'react'
 import { ApiError, type Client } from './api'
 import { errorMessage, stamp } from './controls'
@@ -113,6 +113,7 @@ export function Submit({
   error,
   busy,
   refresh,
+  cancel,
   danger = false,
   disabled = false,
 }: {
@@ -120,6 +121,7 @@ export function Submit({
   error: string
   busy: boolean
   refresh?: () => void
+  cancel: () => void
   danger?: boolean
   disabled?: boolean
 }) {
@@ -131,9 +133,14 @@ export function Submit({
           닫고 최신 기록 확인
         </Button>
       )}
-      <Button type="submit" disabled={disabled} variant={danger ? 'danger' : 'primary'} loading={busy}>
-        {label}
-      </Button>
+      <div className="mx-actions">
+        <Button variant="secondary" disabled={busy} onClick={cancel}>
+          취소
+        </Button>
+        <Button type="submit" disabled={disabled} variant={danger ? 'danger' : 'primary'} loading={busy}>
+          {label}
+        </Button>
+      </div>
     </>
   )
 }
@@ -154,18 +161,28 @@ export function RequestCard({
   return (
     <article className="staff-panel staff-request">
       <div className="staff-row">
-        <strong>{person ?? '근무 시각 정정'}</strong>
+        <div className="staff-inline">
+          {person && <Avatar name={person} tone="blue" />}
+          <strong>{person ?? '근무 시각 정정'}</strong>
+        </div>
         <Badge tone={r.status === 'pending' ? 'warning' : r.status === 'approved' ? 'success' : 'danger'}>
           {{ pending: '검토 대기', approved: '승인', rejected: '반려' }[r.status]}
         </Badge>
       </div>
-      <Readout
-        items={[
-          ['신청 당시', shiftTimes(r.originalStart, r.originalEnd, zone)],
-          ['정정 요청', shiftTimes(r.requestedStart, r.requestedEnd, zone)],
-          ['신청 사유', r.reason],
-        ]}
-      />
+      <div className="staff-pair">
+        <div className="staff-summary">
+          <strong>기존 기록</strong>
+          <span>{shiftTimes(r.originalStart, r.originalEnd, zone)}</span>
+        </div>
+        <div className="staff-summary staff-proposed">
+          <strong>정정 요청</strong>
+          <span>{shiftTimes(r.requestedStart, r.requestedEnd, zone)}</span>
+        </div>
+      </div>
+      <div className="staff-stack staff-tight">
+        <b>신청 사유</b>
+        <p className="staff-reason">{r.reason}</p>
+      </div>
       {r.decisionReason && (
         <p className="staff-note">
           {r.status === 'rejected' ? '반려 사유' : '처리 의견'} · {r.decisionReason}

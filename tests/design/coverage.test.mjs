@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { typeScale, modes, layout } from '../../packages/design-tokens/src/index.ts'
+import { themes } from '../../packages/themes/src/index.ts'
 import { coverage } from '../../packages/ui/src/coverage.ts'
 
 const source = readFileSync(new URL('../../docs/design/review.html', import.meta.url), 'utf8')
@@ -111,4 +113,61 @@ test('대표 시안과 역할별 화면의 주요 구성요소가 유지된다',
   for (const id of [91, 92, 93, 94]) expect(id, 'AttendanceCard')
   for (const id of [87, 111]) expect(id, 'TaskCard')
   assert.ok(!byId.get(87).includes('MessageBubble'), '대화 비참여자에게는 업무만 표시합니다')
+})
+
+test('제품에서 사용하는 글자 위계와 색상은 승인된 v1 기준을 따른다', () => {
+  const guide = JSON.parse(
+    readFileSync(new URL('../../docs/design/mingle-v1/tokens.json', import.meta.url), 'utf8'),
+  )
+  const roles = { heading: 'intro', item: 'group', row: 'name', meta: 'helper', tag: 'caption' }
+  for (const id of [
+    'page',
+    'modal',
+    'heading',
+    'section',
+    'item',
+    'row',
+    'body',
+    'message',
+    'label',
+    'input',
+    'meta',
+    'tag',
+    'action',
+    'tab',
+  ]) {
+    const token = typeScale.find((t) => t.role === (roles[id] ?? id))
+    const spec = guide.typography[id]
+    assert.ok(token, id)
+    assert.deepEqual(
+      [token.size, token.mobile, token.weight, token.line],
+      [spec.pc, spec.mobile, spec.weight, Number((spec.pc * spec.lineHeight).toFixed(3))],
+      id,
+    )
+  }
+  const aliases = {
+    card: 'surface',
+    stroke: 'line',
+    fieldBorder: 'field-line',
+    buttonBorder: 'button-line',
+    secondary: 'button-ink',
+    secondaryBg: 'soft',
+    invalidBorder: 'error-line',
+  }
+  const palette = {
+    ...modes.light,
+    primary: themes.lilac.accent,
+    link: themes.lilac.ink,
+    selected: themes.lilac.soft,
+  }
+  for (const [name, hex] of Object.entries(guide.colors))
+    assert.equal(palette[aliases[name] ?? name], hex, name)
+  for (const [name, state] of Object.entries(guide.states)) {
+    const key = name === 'pink' ? 'rose' : name
+    assert.equal(palette[key], state.text)
+    assert.equal(palette[key + '-bg'], state.background)
+  }
+  for (const [name, hex] of Object.entries(guide.themes)) assert.equal(themes[name].accent, hex)
+  assert.equal(layout.nav, 95)
+  assert.equal(layout.management, 240)
 })

@@ -1,12 +1,12 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice, Select, Tabs } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconButton, IconTile, Input, Modal, Notice, Select } from '@mingle/ui'
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   Clock3,
-  ClockArrowDown,
-  ClockArrowUp,
+  LogIn,
+  LogOut,
   RefreshCw,
   WifiOff,
 } from 'lucide-react'
@@ -16,6 +16,7 @@ import { Leave } from './business'
 import { useWrite } from './business-common'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import {
+  duration,
   problem,
   Readout,
   Reason,
@@ -38,7 +39,7 @@ function end(shift: Shift) {
   return shift.effectiveEndedAt ?? shift.endedAt
 }
 
-function Clock({ sync, zone }: { sync: number; zone: string }) {
+function Clock({ sync, zone, since }: { sync: number; zone: string; since?: string }) {
   const [time, tick] = useState(Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => tick(Date.now()), 1000)
@@ -46,7 +47,7 @@ function Clock({ sync, zone }: { sync: number; zone: string }) {
   }, [])
   const now = new Date(time + sync)
   return (
-    <div className="staff-time">
+    <div className="staff-time" data-active={!!since}>
       <span>
         {now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', timeZone: zone })}
       </span>
@@ -59,6 +60,11 @@ function Clock({ sync, zone }: { sync: number; zone: string }) {
           timeZone: zone,
         })}
       </time>
+      <div>
+        {since
+          ? `${wallClock(since, zone).slice(11)} 출근 · ${duration(Math.max(0, Math.floor((now.getTime() - Date.parse(since)) / 60000)))} 경과`
+          : '서버 시간 기준 · ' + zone}
+      </div>
     </div>
   )
 }
@@ -107,39 +113,44 @@ function CorrectionEditor({
   return (
     <Modal
       open
-      title="근무 시각 정정 요청"
+      title="근태 정정 요청"
       onOpenChange={(open) => {
         if (!open && !action.busy) guard.request(close)
       }}
     >
       {guard.dialog}
       <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
-        <small>인사 담당자가 승인하면 반영됩니다. 원래 기록도 보관합니다.</small>
-        <small>
-          현재 기록 · {shiftTimes(before, after, zone)} ({zone})
-        </small>
-        <label htmlFor="staff-begin">
-          출근 시각
-          <Input
-            type="datetime-local"
-            id="staff-begin"
-            name="start"
-            defaultValue={wallClock(before, zone)}
-            required
-          />
-        </label>
-        <label htmlFor="staff-finish">
-          퇴근 시각
-          <Input
-            type="datetime-local"
-            id="staff-finish"
-            name="end"
-            defaultValue={after ? wallClock(after, zone) : ''}
-            required
-          />
-        </label>
+        <div className="staff-summary">
+          <strong>현재 기록 · 근무 정책 {shift.workPolicyVersion}</strong>
+          <small>
+            {shiftTimes(before, after, zone)} ({zone})
+          </small>
+        </div>
+        <div className="staff-pair">
+          <label htmlFor="staff-begin">
+            출근 시각
+            <Input
+              type="datetime-local"
+              id="staff-begin"
+              name="start"
+              defaultValue={wallClock(before, zone)}
+              required
+            />
+          </label>
+          <label htmlFor="staff-finish">
+            퇴근 시각
+            <Input
+              type="datetime-local"
+              id="staff-finish"
+              name="end"
+              defaultValue={after ? wallClock(after, zone) : ''}
+              required
+            />
+          </label>
+        </div>
         <Reason label="정정 사유" />
-        <Submit label="정정 요청 보내기" {...action} refresh={close} />
+        <Notice>인사 담당자가 승인하면 기록이 바뀌어요. 원래 기록도 보관해요.</Notice>
+        <Submit label="정정 요청 보내기" {...action} refresh={close} cancel={() => guard.request(close)} />
       </form>
     </Modal>
   )
@@ -162,9 +173,9 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
     { keepOnReload: true, revision },
   )
   return (
-    <section className="staff-panel">
+    <section className="staff-panel staff-records">
       <div className="staff-row">
-        <h3>근무 기록</h3>
+        <h2>근무 기록</h2>
         <div className="staff-inline">
           <IconButton label="이전 달" onClick={() => move(monthAt(month, -1))}>
             <ChevronLeft size={18} />
@@ -182,28 +193,53 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
       ) : !data.length ? (
         <EmptyState icon={Clock3} title="선택한 달에 근무 기록이 없습니다" />
       ) : (
-        <div className="staff-list">
-          {data.map((row) => (
-            <div key={row.id} className="staff-row">
-              <div className="staff-grow">
-                <strong>{shiftTimes(start(row), end(row), session.timeZone)}</strong>
-                <small>
-                  {modes[row.mode]} · {locations[row.location]} · 근무 정책 {row.workPolicyVersion}
-                </small>
-                {row.correctionId && (
-                  <small>원본 · {shiftTimes(row.startedAt, row.endedAt, session.timeZone)}</small>
-                )}
-              </div>
-              {pending.includes(row.id) ? (
-                <Badge tone="warning">정정 검토 중</Badge>
-              ) : (
-                <Button size="sm" variant="secondary" onClick={() => correct(row)}>
-                  정정 요청
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="staff-list">
+            {data.map((row) => {
+              const waiting = pending.includes(row.id)
+              const from = start(row)
+              const until = end(row)
+              const zone = session.timeZone
+              const date = new Date(from).toLocaleDateString('ko-KR', {
+                month: 'long',
+                day: 'numeric',
+                weekday: 'long',
+                timeZone: zone,
+              })
+              return (
+                <button
+                  type="button"
+                  key={row.id}
+                  className="staff-row"
+                  disabled={waiting}
+                  onClick={() => correct(row)}
+                >
+                  <IconTile icon={Clock3} tone={!until || row.correctionId ? 'mint' : 'gray'} />
+                  <span className="staff-grow">
+                    <strong>{date}</strong>
+                    <small>
+                      {shiftTimes(from, until, zone).slice(11)} · {locations[row.location]}
+                      <span className="msw-sr"> · 근무 정책 {row.workPolicyVersion}</span>
+                    </small>
+                    {row.correctionId && <small>원본 · {shiftTimes(row.startedAt, row.endedAt, zone)}</small>}
+                  </span>
+                  <span className="staff-inline">
+                    {waiting ? (
+                      <Badge tone="warning">정정 검토 중</Badge>
+                    ) : (
+                      <>
+                        <Badge tone="neutral">{modes[row.mode]}</Badge>
+                        <span className="msw-sr">정정 요청</span>
+                        <ChevronRight size={16} />
+                      </>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <small>근무 기록을 선택하면 정정을 요청할 수 있어요.</small>
+        </>
       )}
     </section>
   )
@@ -276,11 +312,14 @@ function Hours(props: StaffProps & { visible: boolean }) {
   const zone = session.timeZone
   const today = wallClock(snapshot.serverTime, zone).slice(0, 10)
   const finished = last && wallClock(end(last) ?? start(last), zone).startsWith(today) ? last : null
-  const current = active ?? finished
   const enabledMode = mode && work?.enabledModes.includes(mode) ? mode : work?.enabledModes[0]
   const enabledLocation =
     location && work?.enabledLocations.includes(location) ? location : work?.enabledLocations[0]
-  const schedule = work?.schedules.find((s) => s.mode === enabledMode)
+  // Show the shift's recorded choices while clocked in. A new policy must never rewrite those values.
+  const schedule =
+    !active || active.workPolicyVersion === work?.version
+      ? work?.schedules.find((s) => s.mode === (active?.mode ?? enabledMode))
+      : undefined
   const saved = (message: string) => {
     hold(undefined)
     prepare(false)
@@ -336,41 +375,36 @@ function Hours(props: StaffProps & { visible: boolean }) {
   }
   return (
     <div className="staff-content">
-      <div className="staff-row">
-        <div>
-          <h2>오늘의 근무</h2>
-          <p className="staff-muted">
-            {session.membership.tenantName} · 서버 시간 기준 ({zone})
-          </p>
-        </div>
-        <IconButton
-          label="근태 새로고침"
-          onClick={refresh}
-          disabled={action.busy || reloading || !!uncertain}
-        >
-          <RefreshCw size={18} />
-        </IconButton>
-      </div>
       {feedback && <Notice tone="success">{feedback}</Notice>}
       <div className="staff-attendance">
         <section className="staff-panel staff-clock">
           <div className="staff-row">
-            <h3>
-              <Clock3 size={20} /> 출퇴근
-            </h3>
-            <Badge tone={uncertain ? 'warning' : active ? 'success' : 'accent'}>
-              {uncertain
-                ? action.busy
-                  ? '처리 중'
-                  : '확인 필요'
-                : active
-                  ? '근무 중'
-                  : finished
-                    ? '퇴근 완료'
-                    : '출근 전'}
-            </Badge>
+            <h2 className="staff-heading">
+              <IconTile icon={Clock3} size="section" />
+              오늘의 근무
+            </h2>
+            <div className="staff-inline">
+              <Badge tone={uncertain ? 'warning' : active ? 'success' : 'accent'}>
+                {uncertain
+                  ? action.busy
+                    ? '처리 중'
+                    : '확인 필요'
+                  : active
+                    ? '근무 중'
+                    : finished
+                      ? '퇴근 완료'
+                      : '출근 전'}
+              </Badge>
+              <IconButton
+                label="근태 새로고침"
+                onClick={refresh}
+                disabled={action.busy || reloading || !!uncertain}
+              >
+                <RefreshCw size={18} />
+              </IconButton>
+            </div>
           </div>
-          <Clock sync={data.sync} zone={zone} />
+          <Clock sync={data.sync} zone={zone} since={active ? start(active) : undefined} />
           {uncertain ? (
             <div className="staff-form">
               {action.error && (
@@ -405,12 +439,12 @@ function Hours(props: StaffProps & { visible: boolean }) {
             </div>
           ) : (
             <>
-              {current && (
+              {!active && finished && (
                 <Readout
                   items={[
-                    ['근무 형태', modes[current.mode] + ' · ' + locations[current.location]],
-                    ['출근', stamp(start(current), zone)],
-                    ['퇴근', end(current) ? stamp(end(current) ?? '', zone) : '기록 전'],
+                    ['근무 형태', modes[finished.mode] + ' · ' + locations[finished.location]],
+                    ['출근', stamp(start(finished), zone)],
+                    ['퇴근', stamp(end(finished) ?? finished.startedAt, zone)],
                   ]}
                 />
               )}
@@ -419,40 +453,54 @@ function Hours(props: StaffProps & { visible: boolean }) {
                   새 근무 시작
                 </Button>
               )}
-              {!active &&
-                (!finished || another) &&
-                (work ? (
+              {(active || !finished || another) &&
+                (active || work ? (
                   <div className="staff-form">
-                    <div className="staff-pair">
-                      <label htmlFor="staff-mode">
-                        근무 형태
-                        <Select
-                          id="staff-mode"
-                          value={enabledMode}
-                          onChange={(e) => choose(e.target.value as Schema['WorkMode'])}
-                        >
-                          {work.enabledModes.map((v) => (
-                            <option key={v} value={v}>
-                              {modes[v]}
-                            </option>
-                          ))}
-                        </Select>
-                      </label>
-                      <label htmlFor="staff-location">
-                        근무 장소
-                        <Select
-                          id="staff-location"
-                          value={enabledLocation}
-                          onChange={(e) => place(e.target.value as Schema['Location'])}
-                        >
-                          {work.enabledLocations.map((v) => (
-                            <option key={v} value={v}>
-                              {locations[v]}
-                            </option>
-                          ))}
-                        </Select>
-                      </label>
-                    </div>
+                    {active ? (
+                      <div className="staff-pair">
+                        <label htmlFor="staff-mode">
+                          근무 형태
+                          <Input id="staff-mode" readOnly value={modes[active.mode]} />
+                        </label>
+                        <label htmlFor="staff-location">
+                          근무 장소
+                          <Input id="staff-location" readOnly value={locations[active.location]} />
+                        </label>
+                      </div>
+                    ) : (
+                      work && (
+                        <div className="staff-pair">
+                          <label htmlFor="staff-mode">
+                            근무 형태
+                            <Select
+                              id="staff-mode"
+                              value={enabledMode}
+                              onChange={(e) => choose(e.target.value as Schema['WorkMode'])}
+                            >
+                              {work.enabledModes.map((v) => (
+                                <option key={v} value={v}>
+                                  {modes[v]}
+                                </option>
+                              ))}
+                            </Select>
+                          </label>
+                          <label htmlFor="staff-location">
+                            근무 장소
+                            <Select
+                              id="staff-location"
+                              value={enabledLocation}
+                              onChange={(e) => place(e.target.value as Schema['Location'])}
+                            >
+                              {work.enabledLocations.map((v) => (
+                                <option key={v} value={v}>
+                                  {locations[v]}
+                                </option>
+                              ))}
+                            </Select>
+                          </label>
+                        </div>
+                      )
+                    )}
                     {schedule && (
                       <p className="staff-note">
                         <CalendarDays size={18} /> {schedule.window.start} –{' '}
@@ -476,8 +524,8 @@ function Hours(props: StaffProps & { visible: boolean }) {
                 </div>
               )}
               {(active || (work && (!finished || another))) && (
-                <Button size="lg" loading={action.busy} disabled={reloading} onClick={record}>
-                  {active ? <ClockArrowUp size={18} /> : <ClockArrowDown size={18} />}
+                <Button loading={action.busy} disabled={reloading} onClick={record}>
+                  {active ? <LogOut size={17} /> : <LogIn size={17} />}
                   {active ? '퇴근 기록하기' : '출근 기록하기'}
                 </Button>
               )}
@@ -499,7 +547,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
           />
           {!!requests.length && (
             <section className="staff-stack">
-              <h3>내 정정 요청 · {requests.length}건</h3>
+              <h2 className="staff-heading">내 정정 요청 · {requests.length}건</h2>
               {requests.map((r) => (
                 <RequestCard key={r.id} request={r} zone={zone} />
               ))}
@@ -526,16 +574,25 @@ function Hours(props: StaffProps & { visible: boolean }) {
 }
 export function Attendance(props: StaffProps) {
   const [tab, select] = useState('내 근태')
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   return (
-    <div className="staff-root">
-      <div className="staff-header">
+    <div className="msw-page staff-root">
+      <header className="msw-top staff-header">
         <h1>근태·휴가</h1>
-        <Tabs label="근태·휴가 메뉴" items={['내 근태', '휴가']} active={tab} onChange={select} />
-      </div>
+        <div className="staff-inline" ref={setToolbar} />
+      </header>
+      <fieldset className="mg-tabs" aria-label="근태·휴가 메뉴">
+        <button type="button" aria-pressed={tab === '내 근태'} onClick={() => select('내 근태')}>
+          <Clock3 size={16} />내 근태
+        </button>
+        <button type="button" aria-pressed={tab === '내 휴가'} onClick={() => select('내 휴가')}>
+          <CalendarDays size={16} />내 휴가
+        </button>
+      </fieldset>
       <div hidden={tab !== '내 근태'}>
         <Hours {...props} visible={tab === '내 근태'} />
       </div>
-      {tab === '휴가' && <Leave {...props} />}
+      {tab === '내 휴가' && <Leave {...props} toolbar={toolbar} />}
     </div>
   )
 }

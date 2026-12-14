@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Dialog, Switch as RadixSwitch, Tooltip as Tip } from 'radix-ui'
 import {
   X,
+  Check,
   Search,
   CircleCheck,
   Info,
@@ -14,7 +15,7 @@ import {
 import { themeKeys, themes, type Theme } from '@mingle/themes'
 type Btn = ComponentProps<'button'>
 type Slot = { children: ReactNode }
-type Tone = 'neutral' | 'accent' | 'danger' | 'success' | 'warning'
+type Tone = 'neutral' | 'accent' | 'danger' | 'success' | 'warning' | 'blue' | 'rose'
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -62,6 +63,38 @@ export function IconButton({ label, className = '', ...props }: Btn & { label: s
     <Tooltip label={label}>
       <button type="button" aria-label={label} className={'mg-icon ' + className} {...props} />
     </Tooltip>
+  )
+}
+type TileTone = 'lilac' | 'mint' | 'peach' | 'blue' | 'rose' | 'gray'
+export function IconTile({
+  icon: Icon,
+  tone = 'lilac',
+  size,
+}: {
+  icon: LucideIcon
+  tone?: TileTone
+  size?: 'section' | 'default'
+}) {
+  return (
+    <span className="mg-tile" aria-hidden data-tone={tone} data-size={size}>
+      <Icon size={size === 'section' ? 17 : 19} />
+    </span>
+  )
+}
+export function Steps({ items, current }: { items: readonly string[]; current: number }) {
+  return (
+    <ol className="mg-steps" aria-label="진행 단계">
+      {items.map((item, index) => (
+        <li
+          key={item}
+          aria-current={index === current ? 'step' : undefined}
+          data-complete={index < current || undefined}
+        >
+          <span aria-hidden>{index < current ? <Check size={13} /> : index + 1}</span>
+          {item}
+        </li>
+      ))}
+    </ol>
   )
 }
 export function Avatar({
@@ -132,6 +165,9 @@ type OverlayProps = Slot & {
   onAfterClose?: () => void
   title: string
   description?: string
+  width?: 'default' | 'narrow' | 'account'
+  steps?: ReactNode
+  illustration?: ReactNode
 }
 function Overlay({
   open,
@@ -141,6 +177,9 @@ function Overlay({
   description,
   children,
   side,
+  width = 'default',
+  steps,
+  illustration,
 }: OverlayProps & { side: boolean }) {
   const opener = useRef<HTMLElement | null>(null)
   return (
@@ -158,11 +197,20 @@ function Overlay({
             }
             onAfterClose?.()
           }}
+          data-width={width}
           className={side ? 'mg-modal mg-drawer' : 'mg-modal'}
           {...(!description ? { 'aria-describedby': undefined } : {})}
         >
           <div className="mg-modal-title">
-            <Dialog.Title>{title}</Dialog.Title>
+            <div className="mg-modal-heading">
+              <Dialog.Title>{title}</Dialog.Title>
+              {steps}
+            </div>
+            {illustration && (
+              <div className="mg-modal-art" aria-hidden>
+                {illustration}
+              </div>
+            )}
             <Dialog.Close aria-label="닫기" className="mg-icon">
               <X size={20} />
             </Dialog.Close>
@@ -241,7 +289,7 @@ export function ThemePicker({ value, onChange }: { value: Theme; onChange: (key:
           onClick={() => onChange(k)}
           style={{ color: themes[k].accent }}
         >
-          <span />
+          <span>{value === k && <Check size={18} aria-hidden />}</span>
         </button>
       ))}
     </fieldset>

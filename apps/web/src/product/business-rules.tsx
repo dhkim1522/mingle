@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Checkbox, Input, Select } from '@mingle/ui'
-import { Plus } from 'lucide-react'
+import { IconTile, Badge, Button, Checkbox, Input, Select } from '@mingle/ui'
+import { CalendarDays, Clock3, ClipboardCheck, MapPin, Plus, type LucideIcon } from 'lucide-react'
 import {
   emptyStage,
   minutes,
@@ -131,19 +131,26 @@ export function validation(rules: Rules[keyof Rules], people: Person[]) {
 }
 
 function Options<T extends string>({
+  icon,
   title,
   labels,
   active,
   choose,
 }: {
   title: string
+  icon: LucideIcon
   labels: Record<T, string>
   active: T[]
   choose: (value: T) => void
 }) {
   return (
     <fieldset className="biz-choices">
-      <legend>{title}</legend>
+      <legend>
+        <span className="ma-title">
+          <IconTile icon={icon} size="section" tone="mint" />
+          {title}
+        </span>
+      </legend>
       {keys(labels).map((mode) => (
         <Checkbox
           key={mode}
@@ -234,7 +241,12 @@ export function WorkFields({ rules, change }: Props<Work>) {
   return (
     <div className="biz-stack">
       <fieldset className="biz-choices">
-        <legend>근무 요일</legend>
+        <legend>
+          <span className="ma-title">
+            <IconTile icon={CalendarDays} size="section" />
+            근무 요일
+          </span>
+        </legend>
         {days.map((day, i) => (
           <Checkbox
             key={day}
@@ -259,12 +271,19 @@ export function WorkFields({ rules, change }: Props<Work>) {
         />
       </div>
       <Options
+        icon={MapPin}
         title="허용 장소"
         labels={locationLabels}
         active={rules.enabledLocations}
         choose={(mode) => change({ ...rules, enabledLocations: toggle(rules.enabledLocations, mode) })}
       />
-      <Options title="근무 형태" labels={workLabels} active={rules.enabledModes} choose={choose} />
+      <Options
+        icon={Clock3}
+        title="근무 형태"
+        labels={workLabels}
+        active={rules.enabledModes}
+        choose={choose}
+      />
       {rules.schedules.map((schedule, i) => {
         const update = (patch: Partial<Schedule>) =>
           change({ ...rules, schedules: swap(rules.schedules, i, { ...schedule, ...patch }) })
@@ -464,6 +483,7 @@ export function LeaveFields({ rules, change }: Props<Leave>) {
   return (
     <div className="biz-stack">
       <Options
+        icon={CalendarDays}
         title="허용 단위"
         labels={unitLabels}
         active={rules.enabledUnits}
@@ -560,7 +580,13 @@ export function ApprovalFields({ rules, people, change }: Props<Approval> & { pe
   }
   return (
     <div className="biz-stack">
-      <Options title="허용할 결재 방식" labels={modeLabels} active={enabledModes} choose={choose} />
+      <Options
+        icon={ClipboardCheck}
+        title="허용할 결재 방식"
+        labels={modeLabels}
+        active={enabledModes}
+        choose={choose}
+      />
       {enabledModes.includes('parallel') && (
         <small>병렬 합의는 결재자 2명 이상이 모두 승인해야 합니다. 한 명이라도 반려하면 종료됩니다.</small>
       )}

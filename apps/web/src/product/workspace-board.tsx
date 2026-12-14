@@ -1,10 +1,10 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { GripVertical, Plus, X } from 'lucide-react'
-import { IconButton } from '@mingle/ui'
+import { Badge, IconButton } from '@mingle/ui'
 import { TaskCard, type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
-import { avatarTone, canEdit, memberLabel, type Task, type Project, type Directory } from './workspace-data'
-import { columns, type Target, type useBoardMoves } from './board-moves'
+import { CircleCheck, CircleDashed, CircleDot, GripVertical, Plus, X } from 'lucide-react'
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useBoardDrag } from './board-drag'
+import { columns, type Target, type useBoardMoves } from './board-moves'
+import { avatarTone, canEdit, type Directory, memberLabel, type Project, type Task } from './workspace-data'
 
 type BoardProps = {
   directory: Directory
@@ -14,7 +14,11 @@ type BoardProps = {
   create: (status: TaskStatus) => void
   edit: (item: Task) => void
 }
-const swatches = ['lilac', 'peach', 'blue', 'mint', 'rose'] as const
+const stages = {
+  todo: { icon: CircleDashed, tone: 'neutral' },
+  doing: { icon: CircleDot, tone: 'accent' },
+  done: { icon: CircleCheck, tone: 'success' },
+} as const
 
 export function TaskBoard({ directory, projects, results, changes, create, edit }: BoardProps) {
   const groups = columns.map((status) => results.filter((item) => item.status === status))
@@ -78,14 +82,15 @@ export function TaskBoard({ directory, projects, results, changes, create, edit 
         {columns.map((status, col) => {
           const group = groups[col]
           const name = taskLabels[status]
+          const { icon: Icon, tone } = stages[status]
           const destination = drag?.target?.status === status
           return (
             <section key={status} data-column={status} aria-label={name} data-over={destination || undefined}>
               <div className="msw-column-heading">
                 <h2>
-                  <i />
+                  <Icon size={18} />
                   {name}
-                  <span>{group.length}</span>
+                  <Badge tone={tone}>{group.length}</Badge>
                 </h2>
                 <IconButton label={name + '에 업무 추가'} onClick={() => create(status)}>
                   <Plus size={18} />
@@ -116,7 +121,7 @@ export function TaskBoard({ directory, projects, results, changes, create, edit 
                       status={item.status}
                       dueDate={item.dueOn ?? undefined}
                       project={projects[project]?.name}
-                      projectTone={swatches[project % swatches.length]}
+                      projectTone={status === 'done' ? 'mint' : 'lilac'}
                       assignee={item.assigneeId ? memberLabel(directory, item.assigneeId) : undefined}
                       tone={item.assigneeId ? avatarTone(item.assigneeId) : undefined}
                       onOpen={() => {
@@ -126,7 +131,6 @@ export function TaskBoard({ directory, projects, results, changes, create, edit 
                           edit(item)
                         }
                       }}
-                      showStatus
                       readOnly={!editable}
                       onStatusChange={
                         editable

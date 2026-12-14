@@ -207,7 +207,7 @@ export async function workspace(browser, origin, keys) {
     await button(lead.getByRole('dialog'), '관리자 시스템').click()
     const adminWeb = await mobile
     await expect(adminWeb).toHaveURL(origin + '/admin')
-    await expect(adminWeb.getByRole('heading', { name: '모래상자 관리' })).toBeVisible()
+    await expect(adminWeb.getByRole('heading', { name: '관리 홈' })).toBeVisible()
     await adminWeb.close()
     await expect(button(lead, '더보기')).toBeFocused()
     await expect(lead.getByLabel('메시지 보내기')).toHaveValue(draft)
