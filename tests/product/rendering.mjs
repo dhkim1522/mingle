@@ -177,6 +177,26 @@ async function publicEntry(browser, origin, width, profile) {
   }
 }
 
+async function retryEntry(browser, origin) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  try {
+    const main = '**/assets/main-*.js'
+    await page.route(main, (route) => route.abort('failed'))
+    await page.goto(origin + '/login')
+    const retry = page.getByRole('link', { name: '다시 시도' })
+    await expect(retry).toBeVisible()
+    await expect(page.getByRole('status', { name: '화면 준비 중' })).toBeVisible()
+    await expect(page.locator('#startup .progress')).toBeHidden()
+    await page.unroute(main)
+    await retry.click()
+    await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible()
+    await expect(page.locator('#startup')).toBeHidden()
+    console.log('PASS', browser.browserType().name(), 'module failure and retry')
+  } finally {
+    await page.close()
+  }
+}
+
 // A loaded optional face can still be missing from the first layout in Chromium.
 // Inspect painted glyphs before any resize can hide the mixed-font regression.
 async function checkMetricFont(page) {
@@ -237,6 +257,7 @@ export async function rendering(origin, keys) {
       await publicEntry(browser, origin, 1440, 'cold')
       await publicEntry(browser, origin, 320, 'slow')
       await publicEntry(browser, origin, 390, 'timeout')
+      await retryEntry(browser, origin)
       // WebKit requires HTTPS for Secure cookies. Keep the local test server loopback-only.
       if (engine === chromium) {
         await roleEntry(browser, origin, keys, 'yun', '/login', '새 대화', '업무')
