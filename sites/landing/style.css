@@ -18,6 +18,9 @@ header{position:sticky;top:0;z-index:10;background:rgb(255 255 255/.94);border-b
 .bar{height:76px;justify-content:space-between;gap:22px}
 .logo{font:bold 29px Arial,sans-serif;letter-spacing:-.073em;gap:9px}
 .logo svg{width:35px;height:35px}
+.bar .logo{margin-right:auto}
+.sign-in{padding:9px 19px;border-radius:10px;background:var(--main);color:white;font-size:15px;line-height:24px;font-weight:650;white-space:nowrap}
+.sign-in:hover{background:#503bb9}
 nav{gap:clamp(25px,3vw,54px);font-size:15px;font-weight:650}
 nav a:hover,footer a:hover{color:var(--main)}
 .btn{display:inline-flex;justify-content:center;gap:14px;background:var(--main);color:white;border-radius:14px;padding:14px 26px;font-weight:690;transition:transform .2s,background .2s}
@@ -59,7 +62,7 @@ footer span{order:4;width:100%}footer .logo{margin-right:auto}
 @media(max-width:370px){.toolbar{font-size:12px}.bar{gap:8px}footer .wrap{gap:13px}}
 .intro{overflow:hidden;text-align:center;background:radial-gradient(ellipse at 48% 73%,#d4ceff 0,#e9e6ff 42%,transparent 70%),linear-gradient(180deg,#fff,#f6f5ff 44%,#efedff 82%,white)}
 .intro .wrap{position:relative;padding-top:clamp(54px,5vw,82px)}
-.swoop{position:absolute;inset:0 -4% auto;pointer-events:none}
+.swoop{position:absolute;inset:0 0 auto;pointer-events:none}
 .swoop i{position:absolute;display:grid;place-items:center;width:68px;aspect-ratio:1;border-radius:22px;background:white;box-shadow:0 12px 30px #48418319,inset 0 0 0 1px #edebff;color:var(--main)}
 .swoop i svg{width:35px;height:35px}
 .swoop i:nth-child(2){left:8%;top:29%;transform:rotate(-15deg)}
@@ -74,15 +77,15 @@ em svg{position:absolute;width:98%;bottom:-.055em;left:2%}
 .actions a{font-size:15px;font-weight:680}
 .actions a span{margin-left:6px}
 .actions .btn{box-shadow:0 8px 18px #604ccd29}
-.hero-art{position:relative;width:min(81%,970px);margin:auto;padding-bottom:45px}
-#board{display:block;border-radius:24px;background:#ffffff7a;box-shadow:0 25px 54px #2f236324,inset 0 0 0 1px #fff;padding:9px;cursor:zoom-in}
+.hero-art{position:relative;padding-bottom:45px}
+#board{display:block;width:min(81%,970px);margin:auto;border-radius:24px;background:#ffffff7a;box-shadow:0 25px 54px #2f236324,inset 0 0 0 1px #fff;padding:9px;cursor:zoom-in}
 #board img{border-radius:16px;height:auto}
 .float{position:absolute;text-align:left;display:flex;align-items:center;gap:12px;font-size:15px;font-weight:720;border-radius:19px;background:#fff;box-shadow:0 12px 38px #21155622;border:1px solid white;padding:17px 23px;line-height:1.5;pointer-events:none}
-.message{left:-12%;top:22%;align-items:flex-start;transform:rotate(-4deg)}
+.message{left:6px;top:22%;align-items:flex-start;transform:rotate(-4deg)}
 .person{display:grid;place-items:center;font-size:12px;width:38px;height:38px;border-radius:50%;color:#285eab;background:#e6f0ff}
 .float small{font-weight:450;color:var(--dim);margin-left:6px}
 .float p{font-size:14px;font-weight:500;color:#474962;margin-top:4px}
-.alert{right:-12%;top:42%;transform:rotate(4deg)}
+.alert{right:6px;top:42%;transform:rotate(4deg)}
 .alert svg{color:#087560;background:#dff5ed;width:42px;height:42px;border-radius:14px;padding:9px}
 .story{text-align:center;padding:88px 0 130px}
 .choices{display:flex;justify-content:center;gap:12px;margin:34px auto 42px}
@@ -120,7 +123,7 @@ details p{padding:0 22px 24px 0}
 .grid{grid-template-columns:1fr 1fr}
 .walk{gap:18px;grid-template-columns:36% 1fr}
 #steps button{padding:10px 14px}#steps b{font-size:17px}
-.float{transform:scale(.83)}.alert{right:-17%}.message{left:-17%}
+.float{transform:scale(.83)}.alert{transform-origin:right}.message{transform-origin:left}
 }
 @media(max-width:760px){
 .swoop,.choices svg{display:none}
@@ -129,8 +132,8 @@ h1{font-size:clamp(29px,9.25vw,55px);margin-top:18px}
 .subtitle{font-size:16px;max-width:345px;margin:auto}
 .actions{gap:18px;margin:25px 0 44px}
 .actions .btn,.actions a{font-size:14px}.btn{padding:13px 17px;gap:8px}
-.hero-art{width:100%;padding-bottom:57px}#board{padding:5px;border-radius:15px}#board img{border-radius:10px}
-.message{display:none}.alert{top:auto;right:0;bottom:4%;transform:scale(.8) rotate(3deg);transform-origin:bottom right}
+.hero-art{width:100%;padding-bottom:57px}#board{width:100%;padding:5px;border-radius:15px}#board img{border-radius:10px}
+.message{display:none}.alert{top:auto;right:6px;bottom:4%;transform:scale(.8) rotate(3deg);transform-origin:bottom right}
 .walk,#faq{display:block}
 .story,#faq,#features{padding:65px 0}
 .choices{gap:6px;margin:25px 0 16px;flex-wrap:wrap}

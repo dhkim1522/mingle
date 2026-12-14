@@ -14,10 +14,10 @@
 | 팀장 | 해당 팀의 프로젝트 생성, 업무 조정·재배정, 팀 일정 변경 | 결재와 인사 열람은 별도 지정 필요 |
 | 기안자·결재자 | 기안자는 본인 문서, 지정 결재자는 상신된 해당 문서 조회 | 초안은 작성자만, 판단은 현재 단계 지정자 또는 유효한 대결자만 가능 |
 | 참조·열람자 | 지정된 상신 문서 읽기 | 판단·결재선 수정 불가 |
-| 기능 담당자 | `/admin`에서 부여된 기능과 담당 범위가 일치할 때 인사·계약, 휴가 원장, 근태 정정을 처리한다. | 본인 잔액 직접 조정·본인 정정 신청 처리는 금지한다. 기록 담당자를 제외한 기능 담당자는 계약 첨부도 열 수 없다. |
+| 기능 담당자 | `/app`에서 부여된 기능과 담당 범위가 일치할 때 인사·계약, 휴가 원장, 근태 정정을 처리한다. | 본인 잔액 직접 조정·본인 정정 신청 처리는 금지한다. 기록 담당자를 제외한 기능 담당자는 계약 첨부도 열 수 없다. |
 | 조직 관리자 | `/admin`에서 팀·일반 구성원 계정 발급·재발급·정지·퇴사, 테마·정책 관리와 변경 이력 조회 | 관리자와 기능 담당자 지정·변경, 자신에게 권한 부여, 개인 대화·인사 원문 열람 불가 |
 | 최고관리자 | 조직 관리 권한, 회사 도메인 소유권 확인, 관리자와 기능 담당자 지정·복구, 최고관리자 권한 이관 | 활성 최고관리자 한 명을 유지한다. 후임은 첫 로그인을 마친 활성 조직 관리자여야 한다. |
-| 개발자 슈퍼계정 | `/platform`에서 모든 회사의 모든 업무 데이터 조회·관리. 개인 대화·계약 원본·첨부·결재도 포함 | 선택한 회사 한 곳, 실제 운영자 명의로만 처리 |
+| 슈퍼관리자 | `/admin`에서 모든 회사의 모든 업무 데이터 조회·관리. 개인 대화·계약 원본·첨부·결재도 포함 | 선택한 회사 한 곳, 실제 운영자 명의로만 처리 |
 
 직책과 시스템 권한은 독립적이다. 회사 초기 설정을 위해 최고관리자는 자신의 팀·조직장·기능별 권한을 정할 수 있다. 본인의 관리 권한 해제와 정지·퇴사는 이관 전까지 차단한다. 이관 후 양쪽 세션을 종료하고 변경을 기록한다. [계정 발급과 복구](provisioning.md)에서 주체별 인증 절차를 확인한다.
 
@@ -27,8 +27,8 @@
 
 ## 운영자 접근의 경계
 
-- **별도 승인 없이 접근한다.** 운영자 전용 로그인 후 대상 회사와 접근 사유를 입력하고 비밀번호를 다시 확인한다. 작업 중인 회사와 운영자 모드를 항상 표시한다. 회사 전환이나 재확인 기한 만료 시 기존 선택을 폐기한다. 별도 승인자가 없으므로 계정 탈취 시 여러 회사의 원문이 노출될 수 있다.
-- **공통 권한 검사**　일반 계정은 운영자 API를 호출할 수 없다. 양쪽 쿠키가 모두 있어도 경로가 요구하는 자격만 사용한다. 직원 요청은 `X-Membership-Id`, 운영자의 회사 자료 요청은 `X-Tenant-Session`과 서버 세션이 일치해야 한다. 헤더만으로 접근 권한을 부여하지 않는다. 회사 데이터는 일반 요청과 동일한 RLS 경계를 거친다. 운영자 역할을 직원 세션에 합치거나 소속을 가장하지 않는다.
+- **별도 승인 없이 접근한다.** 운영 계정으로 공통 로그인 후 대상 회사와 접근 사유를 입력하고 비밀번호를 다시 확인한다. 작업 중인 회사와 운영자 모드를 항상 표시한다. 회사 전환이나 재확인 기한 만료 시 기존 선택을 폐기한다. 별도 승인자가 없으므로 계정 탈취 시 여러 회사의 원문이 노출될 수 있다.
+- **공통 권한 검사**　일반 계정은 운영자 API를 호출할 수 없다. 서버가 경로별로 세션 종류와 권한을 대조한다. 직원 요청은 `X-Membership-Id`, 운영자의 회사 자료 요청은 `X-Tenant-Session`과 서버 세션이 일치해야 한다. 헤더만으로 접근 권한을 부여하지 않는다. 회사 데이터는 일반 요청과 동일한 RLS 경계를 거친다. 운영자 역할을 직원 세션에 합치거나 소속을 가장하지 않는다.
 - **실제 행위자 기록**　민감한 조회·다운로드·수정·삭제 전에 운영자 자격과 최근 [비밀번호 재확인](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)을 검사한다. 감사 기록에는 운영자·회사·선택 기록 ID·사유·동작·대상·시각·결과·요청 ID를 남긴다. 접근 거부도 남기며 기록 실패 시 자료 반환과 변경을 막는다. 운영자에게 감사 기록의 변경·삭제 권한은 주지 않는다. [감사 기록 보호 원칙](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)을 따른다.
 - **정정과 증빙**　운영자의 정정에는 이전 버전과 정정 이력을 남긴다. 사용자 명의의 메시지·결재 판단·출근·계약 서명을 대신 만들 수 없다. 원문은 회사 관리자에게도 자동 공개되지 않는다.
 - **선택 종료 후 기록**　`GET /platform/audit?scopeId=…`는 동일한 운영자 로그인에서 본인이 방금 해제한 선택의 시작·조치·종료 요약만 허용한다. 회사 전체 감사는 다시 회사를 선택하고 `GET /platform/data/audit`에서 열어야 한다. 다른 회사를 선택하거나 로그아웃하면 이전 요약도 닫는다.
@@ -36,7 +36,7 @@
 
 ## 데이터가 지나는 경계
 
-1. **웹 로그인**　[scrypt](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)로 비밀번호를 해시하고 로그인 시도를 제한한다. [서버 세션 쿠키](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)는 직원 `__Host-mingle`과 운영자 `__Host-mingle-owner`로 구분하고 Secure·HttpOnly·SameSite, 경로 /, Domain 생략을 적용한다. 변경 요청은 허용한 Origin과 [CSRF 토큰](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)을 확인한다. 플랫폼 운영자와 회사 구성원 모두 아이디와 비밀번호로 로그인한다. 임시 비밀번호 교체 전에는 업무 접근을 허용하지 않는다.
+1. **웹 로그인**　[scrypt](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)로 비밀번호를 해시하고 로그인 시도를 제한한다. [서버 세션 쿠키](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)는 `__Host-mingle` 하나로 통일한다. Secure·HttpOnly·SameSite, 경로 /, Domain 생략을 적용한다. 변경 요청은 허용한 Origin과 [CSRF 토큰](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)을 확인한다. 플랫폼 운영자와 회사 구성원 모두 아이디와 비밀번호로 로그인한다. 임시 비밀번호 교체 전에는 업무 접근을 허용하지 않는다.
 2. **DB**　인증 경로는 세션과 소속 식별에 필요한 정보만 조회한다. 업무 요청마다 트랜잭션을 열고 서버가 정한 고객사 ID를 [트랜잭션 범위 설정](https://www.postgresql.org/docs/current/functions-admin.html)으로 전달한다. [행 수준 보안](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)의 읽기 조건과 쓰기 검사 모두 이 값과 행의 고객사가 일치해야 한다. 값 누락·빈 값은 거부한다. 테이블에 ENABLE과 FORCE를 적용하고 실행 계정에는 소유권·슈퍼유저·BYPASSRLS·TRUNCATE 권한을 주지 않는다. 조직 안에서의 자원 권한은 서비스가 따로 검사한다.
 3. **실시간·캐시**　[WebSocket 접근 검사](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html)를 연결, 구독, 전송 직전에 수행한다. 허용된 앱 출처만 받고 연결 티켓은 URL에 넣지 않는다. 채널은 고객사·대상 종류·대상 ID로 만든다. [캐시 키](https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html)는 고객사·소속·권한 버전을 포함한다. 접근 회수 시 구독과 표시 데이터를 지우고 뒤늦게 온 이전 세션의 응답도 폐기한다.
 4. **비동기 처리**　워커는 활성 고객사 ID 목록만 받아 한 번에 한 고객사의 트랜잭션을 연다. 각 작업의 원본과 수신자를 해당 범위에서 다시 찾는다. 재시도와 실패 복구에도 같은 검사와 `(tenant_id, consumer, event_id)` 중복 방지를 적용한다. 정지된 고객의 작업은 보류한다.

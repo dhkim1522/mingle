@@ -61,7 +61,7 @@ export async function onboarding(browser, origin, keys) {
 
     await login(temporary)
     await expect(member.getByRole('heading', { name: '새 비밀번호 설정' })).toBeVisible()
-    await expect(member.getByRole('navigation', { name: '업무 공간' })).toHaveCount(0)
+    await expect(member.getByRole('navigation', { name: '밍글' })).toHaveCount(0)
     const updated = randomUUID()
     await field(member, 'newPassword').fill(updated)
     await field(member, 'confirm').fill(randomUUID())
@@ -73,7 +73,7 @@ export async function onboarding(browser, origin, keys) {
     await expect(member).toHaveURL(origin + '/app')
     await expect(button(member, '더보기')).toBeVisible()
     await button(member, '더보기').click()
-    await expect(button(member, '고객사 관리')).toHaveCount(0)
+    await expect(button(member, '관리자 페이지')).toHaveCount(0)
     await button(member.getByRole('dialog'), '로그아웃').click()
     await button(member.getByRole('dialog'), '로그아웃').click()
     await expect(member.getByRole('heading', { name: '밍글 로그인' })).toBeVisible()

@@ -34,6 +34,7 @@ export interface Access extends Context {
   onRollback?: () => Promise<void>
 }
 export interface Login {
+  surface: 'app' | 'platform'
   account_id: string | null
   tenant_id: string | null
   member_id: string | null

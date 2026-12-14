@@ -30,13 +30,12 @@ import {
 } from './controls'
 import { AccountName, IssuedAccounts } from './issued-accounts'
 import { AccountSecurity } from './account-security'
-import { Credentials } from './credentials'
 import { Activity, ScopedData } from './platform-data'
 import { Preferences, usePreferences } from './preferences'
 
 type Tenant = Schema['Tenant']
 type Access = { tenant: Tenant; scope: Schema['Scope'] }
-type Props = { message: string; announce: () => void }
+type Props = { onLeave: () => void; announce: () => void }
 type Dialog = 'new' | 'scope' | 'state' | 'reissue' | 'logout'
 const titles = {
   new: '고객사 등록',
@@ -52,44 +51,52 @@ const menu = [
   { id: 'audit', label: '운영 기록', icon: <ListChecks size={20} /> },
 ]
 
-export function Platform({ message, announce }: Props) {
-  const [logged, login] = useState(!message)
-  const [note, inform] = useState(message)
-  const [epoch, renew] = useState(0)
-  const expired = useCallback(() => {
-    login(false)
-    renew((x) => x + 1)
-  }, [])
-  const client = useMemo(() => createClient('platform', undefined, expired), [expired, logged])
+export function Platform({ onLeave, announce }: Props) {
+  const client = useMemo(() => createClient('platform', undefined, onLeave), [onLeave])
   useLayoutEffect(() => () => client.close(), [client])
   useEffect(() => {
-    document.title = '플랫폼 운영 · 밍글'
-  }, [])
-  if (!logged)
-    return (
-      <Credentials
-        client={client}
-        owner
-        message={note}
-        onSuccess={() => {
-          inform('')
-          login(true)
-          announce()
-        }}
-      />
-    )
+    document.title = '밍글 관리자'
+    const verify = async () => {
+      if (document.hidden) return
+      try {
+        const identity = await client.request<Schema['Identity'] | undefined>('/auth/session')
+        if (identity?.surface !== 'platform') onLeave()
+      } catch {
+        // A temporary network failure does not change the current principal.
+      }
+    }
+    const timer = window.setInterval(verify, 60000)
+    document.addEventListener('visibilitychange', verify)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', verify)
+    }
+  }, [client, onLeave])
   return (
     <Preferences scope="platform">
       <Console
-        key={epoch}
         client={client}
         announce={announce}
         onLogout={() => {
-          expired()
           announce()
+          onLeave()
         }}
       />
     </Preferences>
+  )
+}
+
+function RemainingTime({ until }: { until: string }) {
+  const remaining = () => Math.max(0, Math.ceil((Date.parse(until) - Date.now()) / 1000))
+  const [seconds, setSeconds] = useState(remaining)
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds(remaining()), 1000)
+    return () => clearInterval(timer)
+  }, [until])
+  return (
+    <span role="timer" style={{ fontVariantNumeric: 'tabular-nums' }}>
+      접근 종료까지 {Math.floor(seconds / 60)}분 {String(seconds % 60).padStart(2, '0')}초
+    </span>
   )
 }
 
@@ -342,8 +349,8 @@ function Console({
                   {access.tenant.name} · {states[access.tenant.state]}
                 </h2>
                 <p className="mx-muted">
-                  {stamp(access.scope.expiresAt, access.tenant.timeZone)}까지 열람 · 회사 시간대{' '}
-                  {access.tenant.timeZone}
+                  <RemainingTime until={access.scope.expiresAt} /> ·{' '}
+                  {stamp(access.scope.expiresAt, access.tenant.timeZone)} ({access.tenant.timeZone})
                 </p>
               </div>
               <div className="mx-inline">

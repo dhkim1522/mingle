@@ -36,10 +36,8 @@ export async function loginPage(page, origin, keys, alias, path = '/login') {
   await page.goto(origin + path)
   await page.locator('input[name=email]').fill(email)
   await page.locator('input[name=password]').fill(keys[alias])
-  const response = page.waitForResponse(
-    origin + (path === '/platform' ? '/v1/platform/sessions' : '/v1/auth/login'),
-  )
+  const response = page.waitForResponse(origin + '/v1/auth/login')
   await page.getByRole('button', { name: '로그인', exact: true }).click()
-  assert.equal((await response).status(), path === '/platform' ? 201 : 200)
+  assert.equal((await response).status(), alias === 'owner' ? 201 : 200)
   assert.equal(await page.locator('input[name=otp], input[name=secret]').count(), 0)
 }

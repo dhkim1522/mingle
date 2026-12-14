@@ -14,7 +14,7 @@ import {
 } from '@mingle/ui'
 import { type OrgNode, OrgTree } from '@mingle/ui/patterns/people'
 import { Approvals } from './business'
-import { Attendance } from './staff'
+import { Attendance, HR } from './staff'
 import { Inbox } from './inbox'
 import {
   Ellipsis,
@@ -29,6 +29,8 @@ import {
   MessagesSquare,
   Settings,
   Building2,
+  BookUser,
+  ExternalLink,
   UserRound,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -57,7 +59,6 @@ type WorkspaceProps = {
   client: Client
   session: Schema['Session']
   onLogout: () => void
-  onAdmin: (correctionId?: string) => void
   onAccount: () => void
 }
 
@@ -76,10 +77,10 @@ const views = [
   { id: 'attendance', text: '근태·휴가', icon: Clock3 },
 ] as const
 
-function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAccount }: WorkspaceProps) {
+function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: WorkspaceProps) {
   const { openPreferences } = usePreferences()
   const active = views.filter((view) => session.menus.includes(view.id))
-  const [area, setArea] = useState<(typeof views)[number]['id'] | 'inbox'>(active[0]?.id)
+  const [area, setArea] = useState<(typeof views)[number]['id'] | 'inbox' | 'hr'>(active[0]?.id)
   const [more, showMore] = useState(false)
   const afterMore = useRef<(() => void) | undefined>(undefined)
   function openFromMenu(next: () => void) {
@@ -118,14 +119,17 @@ function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAcco
   }, [])
   useEffect(() => live(client, refresh), [client, refresh])
   const outbox = useOutbox(client, refresh, version.directory)
-  const chatGuard = useDiscardGuard('chat')
-  function openAdmin(correctionId?: string) {
-    const unsent =
-      outbox.pending.some((message) => !!message.error) ||
-      [...outbox.drafts.values()].some(
-        ({ body, ids, scanning, replyToSeq }) => !!body.trim() || ids.length > 0 || scanning || !!replyToSeq,
-      )
-    chatGuard.request(() => onAdmin(correctionId), unsent)
+  const [correction, setCorrection] = useState<string>()
+  const canReview = session.menus.includes('hr')
+  const canManage = session.menus.includes('admin')
+  function openHR(id?: string) {
+    if (!canReview) return
+    setCorrection(id)
+    setArea('hr')
+  }
+  function openAdmin() {
+    // Keep the conversation and any unsent attachments in this tab.
+    window.open('/admin', '_blank', 'noopener,noreferrer')
   }
   const members = useRows<Member>(client, '/members', version.directory)
   const teams = useRows<Team>(client, '/teams', version.directory)
@@ -172,7 +176,7 @@ function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAcco
   }
   return (
     <div className="msw">
-      <nav className="msw-rail mg-sidebar mg-navigation" aria-label="업무 공간">
+      <nav className="msw-rail mg-sidebar mg-navigation" aria-label="밍글">
         <img src={mark} width={42} height={42} alt="밍글" />
         {active.map(({ id, text, icon: Icon }) => (
           <button
@@ -196,16 +200,32 @@ function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAcco
           type="button"
           className="msw-more"
           aria-haspopup="dialog"
-          aria-current={area === 'inbox' ? 'page' : undefined}
+          aria-current={area === 'inbox' || area === 'hr' ? 'page' : undefined}
           onClick={() => showMore(true)}
         >
           <Ellipsis size={22} />
           더보기
         </button>
-        {(session.menus.includes('admin') || session.menus.includes('hr')) && (
-          <button className="msw-account" type="button" onClick={() => openAdmin()}>
-            <Building2 size={23} />
-            {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
+        {canReview && (
+          <button
+            className="msw-account"
+            type="button"
+            aria-current={area === 'hr' ? 'page' : undefined}
+            onClick={() => openHR()}
+          >
+            <BookUser size={22} />
+            인사 관리
+          </button>
+        )}
+        {canManage && (
+          <button
+            className="msw-account msw-admin"
+            type="button"
+            onClick={openAdmin}
+            title="밍글 관리자 새 탭에서 열기"
+          >
+            <Building2 size={22} />
+            관리자
           </button>
         )}
         <button
@@ -235,7 +255,6 @@ function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAcco
           로그아웃
         </button>
       </nav>
-      {chatGuard.dialog}
       {more && (
         <Modal
           open
@@ -263,13 +282,22 @@ function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAcco
               <Bell size={18} />
               알림
             </Button>
-            {(session.menus.includes('admin') || session.menus.includes('hr')) && (
-              <Button variant="secondary" onClick={() => openFromMenu(openAdmin)}>
-                <Building2 size={18} />
-                {session.menus.includes('admin') ? '고객사 관리' : '인사 관리'}
+            {canReview && (
+              <Button variant="secondary" onClick={() => openFromMenu(() => openHR())}>
+                <BookUser size={18} /> 인사 관리
               </Button>
             )}
-
+            {canManage && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  openAdmin()
+                  showMore(false)
+                }}
+              >
+                <ExternalLink size={18} /> 관리자 페이지
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => openFromMenu(openPreferences)}>
               <Settings size={18} />
               개인 설정
@@ -300,6 +328,14 @@ function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAcco
               />
             </main>
           )}
+          {area === 'hr' && canReview && (
+            <main className="msw-section">
+              <div className="staff-header">
+                <h1>인사 관리</h1>
+              </div>
+              <HR client={client} session={session} correctionId={correction} />
+            </main>
+          )}
           {area === 'attendance' && (
             <main className="msw-section">
               <Attendance client={client} session={session} />
@@ -312,7 +348,7 @@ function MemberWorkspace({ client, workViews, session, onAdmin, onLogout, onAcco
                 revision={version.notices}
                 openRoom={enter}
                 showWork={showWork}
-                onAdmin={openAdmin}
+                onReview={openHR}
                 openApproval={(id) => {
                   setApproval(id)
                   setArea('approvals')

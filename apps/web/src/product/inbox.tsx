@@ -35,11 +35,11 @@ type Props = {
   openRoom: (id: string, seq: number) => void
   openApproval: (id: string) => void
   showWork: (destination: WorkDestination) => void
-  onAdmin: (correctionId: string) => void
+  onReview: (correctionId: string) => void
 }
 type Info = { id: string } & ({ policy: Schema['Policies'] } | { correction: Schema['CorrectionRequest'] })
 
-export function Inbox({ directory, revision, openRoom, openApproval, showWork, onAdmin }: Props) {
+export function Inbox({ directory, revision, openRoom, openApproval, showWork, onReview }: Props) {
   const { client, session, me } = directory
   const data = useRows<Item>(client, '/notifications?limit=100', revision)
   const grants = useRows<Schema['Delegation']>(
@@ -236,11 +236,14 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                 person={memberLabel(directory, detail.correction.memberId)}
                 zone={session.timeZone}
               >
-                {detail.correction.memberId !== me && detail.correction.status === 'pending' && (
-                  <Button variant="secondary" onClick={() => onAdmin(detail.correction.id)}>
-                    인사 관리에서 검토하기
-                  </Button>
-                )}
+                {session.menus.includes('hr') &&
+                  session.hrPermissions.includes('attendance') &&
+                  detail.correction.memberId !== me &&
+                  detail.correction.status === 'pending' && (
+                    <Button variant="secondary" onClick={() => onReview(detail.correction.id)}>
+                      인사 관리에서 검토하기
+                    </Button>
+                  )}
               </RequestCard>
             )}
           </div>

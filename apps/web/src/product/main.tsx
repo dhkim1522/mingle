@@ -23,9 +23,17 @@ const Workspace = lazy(() => import('./workspace').then(({ Workspace }) => ({ de
 import './product.css'
 import { Preferences } from './preferences'
 
-const owner = location.pathname === '/platform'
-const lastKey = 'mingle.lastMembership'
-const channel = new BroadcastChannel(owner ? 'mingle.platform' : 'mingle.app')
+// Only known destinations survive authentication. Never navigate to a supplied URL.
+function wantsAdmin() {
+  return (
+    ['/admin', '/platform'].includes(location.pathname) ||
+    (location.pathname === '/login' && new URLSearchParams(location.search).get('next') === 'admin')
+  )
+}
+function backToMingle() {
+  location.replace('/app')
+}
+const channel = new BroadcastChannel('mingle.identity')
 function announce() {
   channel.postMessage('invalidate')
 }
@@ -37,22 +45,23 @@ function go(path: string) {
 type Session = Schema['Session']
 type WorkViews = import('./workspace-tasks').WorkViews
 type Member = Schema['Membership']
-type Page = 'loading' | 'login' | 'workspace' | 'problem'
+type Page = 'loading' | 'workspace' | 'problem'
 
-function MemberApp({ message }: { message: string }) {
+function MemberApp({
+  admin,
+  initialId,
+  onLeave,
+}: {
+  admin: boolean
+  initialId?: string
+  onLeave: (message?: string) => void
+}) {
   const [page, setPage] = useState<Page>('loading')
-  const [info, setInfo] = useState(message)
   const [session, setSession] = useState<Session>()
-  const [admin, setAdmin] = useState(location.pathname === '/admin')
-  const [correctionId, setCorrectionId] = useState<string>()
   const [security, showSecurity] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const account = useMemo(() => createClient('app'), [])
-  // A tab can be invalidated while its initial membership probe is in flight.
-  const restore = useMemo(() => {
-    const id = sessionStorage.getItem(lastKey)
-    return id ? { id, client: createClient('app', id) } : undefined
-  }, [])
+  const restore = useMemo(() => (initialId ? createClient('app', initialId) : undefined), [initialId])
   const { run, busy, error, setError } = useAction()
   const membership = session?.membership.membershipId
   // Keep search terms in this tab's memory only. A new login, tenant or role invalidates the view.
@@ -63,17 +72,7 @@ function MemberApp({ message }: { message: string }) {
     session?.expiresAt,
   ])
   const workViews = useMemo<WorkViews>(() => ({ scope, teams: new Map() }), [scope])
-  const leave = useCallback(() => {
-    setSession(undefined)
-    setCorrectionId(undefined)
-    sessionStorage.removeItem(lastKey)
-    sessionStorage.removeItem('mingle.lastRoom')
-    setConfirm(false)
-    showSecurity(false)
-    setPage('login')
-    setInfo('접근이 종료되었어요. 다시 로그인해 주세요.')
-    go('/login')
-  }, [])
+  const leave = useCallback(() => onLeave('로그인이 만료됐어요. 다시 로그인해 주세요.'), [onLeave])
   const client = useMemo(
     () => (membership ? createClient('app', membership, leave) : undefined),
     [membership, leave],
@@ -82,15 +81,13 @@ function MemberApp({ message }: { message: string }) {
   useLayoutEffect(
     () => () => {
       account.close()
-      restore?.client.close()
+      restore?.close()
     },
     [account, restore],
   )
 
   function enter(value: Session) {
-    sessionStorage.setItem(lastKey, value.membership.membershipId)
     setSession(value)
-    setInfo('')
     setPage('workspace')
     go(admin ? '/admin' : '/app')
   }
@@ -103,14 +100,18 @@ function MemberApp({ message }: { message: string }) {
       leave()
       return
     }
-    announce()
     enter(value)
   }
 
-  async function openCompany(afterLogin = false) {
+  async function openCompany() {
     setPage('loading')
-    sessionStorage.removeItem(lastKey)
     try {
+      // A new tab must not rotate the session held by the original tab.
+      if (restore) {
+        const active = await restore.request<Session>('/me')
+        if (active.membership.membershipId !== initialId) return leave()
+        return enter(active)
+      }
       const list = await account.list<Member>('/auth/memberships')
       if (list.length !== 1) {
         setPage('problem')
@@ -118,60 +119,23 @@ function MemberApp({ message }: { message: string }) {
         return
       }
       const id = list[0].membershipId
-      // Opening a fresh tab should not rotate an already active browser session.
-      if (afterLogin) return await select(id)
-      const probe = createClient('app', id)
-      try {
-        const active = await probe.request<Session>('/me')
-        if (active.membership.membershipId === id) return enter(active)
-      } catch (e) {
-        if (!(e instanceof ApiError && e.code === 'MEMBERSHIP_CHANGED')) throw e
-      } finally {
-        probe.close()
-      }
       await select(id)
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        setPage('login')
-        go('/login')
+      if (e instanceof ApiError && (e.status === 401 || e.code === 'MEMBERSHIP_CHANGED')) {
+        leave()
         return
       }
       setPage('problem')
       throw e
     }
   }
-  const start = useEffectEvent(async () => {
-    if (location.hash) go(location.pathname)
-    if (message || location.pathname === '/login') {
-      setPage('login')
-      return
-    }
-    if (restore) {
-      try {
-        const value = await restore.client.request<Session>('/me')
-        if (value.membership.membershipId === restore.id) {
-          enter(value)
-          return
-        }
-      } catch (e) {
-        if (!(e instanceof ApiError) || ![401, 403, 409].includes(e.status)) {
-          setPage('problem')
-          throw e
-        }
-      } finally {
-        restore.client.close()
-      }
-      setInfo('계정의 접근 권한을 다시 확인해 주세요.')
-    }
-    await openCompany()
-  })
+  const start = useEffectEvent(openCompany)
   useEffect(() => {
     void run(start)
   }, [run])
 
   useLayoutEffect(() => {
-    document.title =
-      (session ? (admin ? '고객사 관리' : session.membership.tenantName) : '로그인') + ' · 밍글'
+    document.title = admin ? '밍글 관리자' : session ? session.membership.tenantName + ' · 밍글' : '밍글'
   }, [session, admin, page])
   useEffect(() => {
     if (!client || !session) return
@@ -219,19 +183,7 @@ function MemberApp({ message }: { message: string }) {
       if (!(e instanceof ApiError && e.status === 401)) throw e
     }
     announce()
-    leave()
-    setInfo('')
-    setAdmin(false)
-  }
-  function loginDone() {
-    setInfo('')
-    announce()
-    void run(() => openCompany(true))
-  }
-  function showAdmin(active: boolean, target?: string) {
-    setCorrectionId(target)
-    setAdmin(active)
-    go(active ? '/admin' : '/app')
+    onLeave()
   }
   if (page === 'workspace' && client && session) {
     const actions = {
@@ -249,17 +201,15 @@ function MemberApp({ message }: { message: string }) {
       >
         <Suspense fallback={<Loading />}>
           {admin ? (
-            session.menus.includes('admin') || session.menus.includes('hr') ? (
+            session.menus.includes('admin') ? (
               <Admin
                 key={key}
-                correctionId={correctionId}
                 session={session}
                 client={client}
-                onExit={() => showAdmin(false)}
+                onExit={backToMingle}
                 onAccessChange={() => {
                   announce()
-                  leave()
-                  setInfo('계정 권한을 변경했어요. 다시 로그인해 주세요.')
+                  onLeave('계정 권한이 변경됐어요. 다시 로그인해 주세요.')
                 }}
                 onSettings={(settings) =>
                   setSession({ ...session, theme: settings.theme, timeZone: settings.timeZone })
@@ -267,9 +217,9 @@ function MemberApp({ message }: { message: string }) {
                 {...actions}
               />
             ) : (
-              <Gate title="고객사 관리">
-                <Notice tone="warning">이 회사의 관리자 권한이 필요합니다.</Notice>
-                <Button onClick={() => showAdmin(false)}>업무 공간으로</Button>
+              <Gate title="관리자 권한이 필요해요">
+                <Notice tone="warning">소속 회사의 관리자만 이 페이지를 열 수 있어요.</Notice>
+                <Button onClick={backToMingle}>밍글로 돌아가기</Button>
               </Gate>
             )
           ) : (
@@ -278,7 +228,6 @@ function MemberApp({ message }: { message: string }) {
               workViews={workViews}
               session={session}
               client={client}
-              onAdmin={(id) => showAdmin(true, id)}
               onAccount={() => showSecurity(true)}
               {...actions}
             />
@@ -290,8 +239,7 @@ function MemberApp({ message }: { message: string }) {
               onClose={() => showSecurity(false)}
               onChanged={() => {
                 announce()
-                leave()
-                setInfo('비밀번호를 변경했어요. 새 비밀번호로 로그인하세요.')
+                onLeave('비밀번호를 변경했어요. 새 비밀번호로 로그인하세요.')
               }}
             />
           )}
@@ -322,7 +270,6 @@ function MemberApp({ message }: { message: string }) {
       </Preferences>
     )
   }
-  if (page === 'login') return <Credentials client={account} onSuccess={loginDone} message={info} />
   if (page === 'loading')
     return (
       <Gate title="밍글">
@@ -341,33 +288,85 @@ function MemberApp({ message }: { message: string }) {
     </Gate>
   )
 }
+type Destination = Schema['Identity']['surface'] | 'login' | 'checking' | 'error'
+
 function Root() {
-  const [epoch, reset] = useState(0)
+  const [admin] = useState(wantsAdmin)
+  const [destination, setDestination] = useState<Destination>('checking')
+  const [message, setMessage] = useState('')
+  const [initialId, setInitialId] = useState<string>()
+  const account = useMemo(() => createClient('app'), [])
+  const leave = useCallback(
+    (note = '') => {
+      sessionStorage.removeItem('mingle.lastRoom')
+      document.title = '밍글 로그인'
+      go(admin ? '/login?next=admin' : '/login')
+      setInitialId(undefined)
+      setMessage(note)
+      setDestination('login')
+    },
+    [admin],
+  )
+  const enter = useCallback(
+    (surface: Schema['Identity']['surface']) => {
+      go(surface === 'platform' || admin ? '/admin' : '/app')
+      setDestination(surface)
+    },
+    [admin],
+  )
+
   useEffect(() => {
-    const drop = () => {
-      if (!owner) {
-        sessionStorage.removeItem(lastKey)
-        sessionStorage.removeItem('mingle.lastRoom')
-        go('/login')
-      }
-      reset((n) => n + 1)
+    const probe = new AbortController()
+    const invalidate = () => {
+      probe.abort()
+      leave('다른 탭에서 로그인 상태가 변경됐어요.')
     }
     const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) drop()
+      if (event.persisted) location.reload()
     }
-    channel.addEventListener('message', drop)
+    channel.addEventListener('message', invalidate)
     window.addEventListener('pageshow', restore)
+    void account
+      .request<Schema['Identity'] | undefined>('/auth/session', { signal: probe.signal })
+      .then((identity) => {
+        if (probe.signal.aborted) return
+        if (!identity) return leave()
+        setInitialId(identity.membershipId)
+        enter(identity.surface)
+      })
+      .catch((error) => {
+        if (probe.signal.aborted) return
+        if (error instanceof ApiError && error.status === 401) leave()
+        else setDestination('error')
+      })
     return () => {
-      channel.removeEventListener('message', drop)
+      probe.abort()
+      account.close()
+      channel.removeEventListener('message', invalidate)
       window.removeEventListener('pageshow', restore)
     }
-  }, [])
-  const message = epoch ? '다른 탭에서 로그인 상태가 바뀌었어요. 다시 로그인해 주세요.' : ''
-  return owner ? (
-    <Platform key={epoch} message={message} announce={announce} />
-  ) : (
-    <MemberApp key={epoch} message={message} />
-  )
+  }, [account, enter, leave])
+
+  if (destination === 'checking') return <Loading />
+  if (destination === 'error')
+    return (
+      <Gate title="로그인 상태를 확인할 수 없어요">
+        <Button onClick={() => location.reload()}>다시 시도</Button>
+      </Gate>
+    )
+  if (destination === 'login')
+    return (
+      <Credentials
+        client={account}
+        message={message}
+        onSuccess={(surface) => {
+          announce()
+          enter(surface)
+        }}
+      />
+    )
+  if (destination === 'platform') return <Platform onLeave={leave} announce={announce} />
+  return <MemberApp onLeave={leave} initialId={initialId} admin={admin} />
 }
 
 const root = document.getElementById('root')

@@ -26,7 +26,7 @@ async function checkPolicyReview(page) {
   }
   page.on('request', observe)
   try {
-    await button(page, '고객사 관리').click()
+    await page.goto(new URL('/admin', page.url()).href)
     await button(page, '정책 설정').click()
     await expect(button(page, '변경 검토')).toBeDisabled()
     const policyTabs = page.getByRole('group', { name: '정책 종류' })
@@ -49,10 +49,10 @@ async function checkPolicyReview(page) {
     await expect(doc(page).getByText('휴가 기본 결재선', { exact: true })).toBeVisible()
     await button(doc(page), '편집으로').click()
     expect(writes).toBe(0)
-    await button(page, '업무 공간으로').click()
+    await button(page, '밍글로 돌아가기').click()
     await button(doc(page), '계속 작성').click()
     await expect(page.getByLabel('변경 사유')).toHaveValue('변경 전후 확인 후 취소')
-    await button(page, '업무 공간으로').click()
+    await button(page, '밍글로 돌아가기').click()
     await button(doc(page), '변경 사항 버리기').click()
     expect(writes).toBe(0)
   } finally {

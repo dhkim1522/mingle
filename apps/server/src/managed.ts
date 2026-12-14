@@ -112,12 +112,8 @@ export async function issueAccounts(
     await validateTeams(ctx, teamIds, roles)
   }
   if (
-    (
-      await ctx.db.query(
-        "SELECT 1 FROM accounts WHERE surface='app' AND NOT archived AND email=ANY($1::text[])",
-        [[...seen]],
-      )
-    ).rowCount
+    (await ctx.db.query('SELECT 1 FROM accounts WHERE NOT archived AND email=ANY($1::text[])', [[...seen]]))
+      .rowCount
   )
     fail(409, 'ACCOUNT_EXISTS')
   for (const input of inputs) {

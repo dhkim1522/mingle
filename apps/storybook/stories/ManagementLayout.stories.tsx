@@ -59,9 +59,9 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Company: Story = { name: '고객사 관리' }
+export const Company: Story = { name: '밍글 관리자 · 조직관리자' }
 export const Owner: Story = {
-  name: '플랫폼 운영',
+  name: '밍글 관리자 · 슈퍼관리자',
   args: {
     variant: 'platform',
     scope: '슈퍼 관리자',

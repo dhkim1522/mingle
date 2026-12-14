@@ -32,7 +32,7 @@ export function useAction() {
   return { run, busy, error, setError }
 }
 
-export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' | 'chat' = 'draft') {
+export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
   const edited = useRef(false)
   const [pending, setPending] = useState<() => void>()
   const issued = kind === 'issued'
@@ -46,17 +46,13 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' | 'chat' = '
   const dialog = pending && (
     <Modal
       open
-      title={
-        issued ? '발급 창을 닫을까요?' : kind === 'chat' ? '대화를 두고 이동할까요?' : '변경 사항을 버릴까요?'
-      }
+      title={issued ? '발급 창을 닫을까요?' : '변경 사항을 버릴까요?'}
       description={
         issued
           ? '창을 닫으면 임시 비밀번호를 다시 볼 수 없습니다.'
           : kind === 'policy'
             ? '발행하지 않은 정책 변경 사항이 사라집니다.'
-            : kind === 'chat'
-              ? '관리 화면으로 이동하면 보내지 않은 메시지와 첨부가 사라집니다.'
-              : '아직 저장하지 않은 내용이 사라집니다.'
+            : '아직 저장하지 않은 내용이 사라집니다.'
       }
       onOpenChange={() => setPending(undefined)}
     >

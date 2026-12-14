@@ -123,6 +123,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 로그인한 계정의 서비스 구분과 만료 시각 확인
+         * @description 세션을 연장하거나 회사 자료에 접근하지 않는다.
+         */
+        get: operations["getIdentity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -133,7 +153,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 밍글 계정 인증 후 세션 쿠키 교체
+         * 공통 로그인 후 회사 계정은 200, 플랫폼 전용 계정은 201로 응답
          * @description 발급 여부·소속을 숨긴 동일한 401을 반환한다. 과도한 시도는 429로 제한한다.
          */
         post: operations["login"];
@@ -1173,7 +1193,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 개발자 전용 자격 확인 후 별도 쿠키 발급 */
+        /**
+         * 이전 버전의 운영자 로그인 주소로 공통 세션 쿠키 교체
+         * @deprecated
+         */
         post: operations["loginOwner"];
         delete?: never;
         options?: never;
@@ -1265,7 +1288,7 @@ export interface paths {
         post?: never;
         /**
          * 선택 회사 접근 종료
-         * @description 선택 해제와 종료 감사를 확정한다. 운영자 전용 로그인은 유지하며 이 선택의 ID는 자료 접근에 더 쓸 수 없다.
+         * @description 선택 해제와 종료 감사를 확정한다. 운영자 로그인은 유지하며 이 선택의 ID는 자료 접근에 더 쓸 수 없다.
          */
         delete: operations["closeTenant"];
         options?: never;
@@ -1748,9 +1771,16 @@ export interface components {
             /** Format: password */
             newPassword?: string;
         };
+        Identity: {
+            /** @description 소속 선택을 완료한 회사 계정에만 반환한다. */
+            membershipId?: string;
+            /** @enum {string} */
+            surface: "app" | "platform";
+            /** Format: date-time */
+            expiresAt: string;
+        };
         Credentials: {
-            /** Format: email */
-            email: string;
+            email: string & (unknown | unknown);
             /** Format: password */
             password: string;
             /** Format: password */
@@ -4430,7 +4460,7 @@ export interface components {
         Key: string;
         /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
         Match: components["schemas"]["ETag"];
-        /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
+        /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
         Scope: components["schemas"]["Id"];
         /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
         Context: components["schemas"]["Id"];
@@ -4671,7 +4701,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
+                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
                 "X-Tenant-Session": components["parameters"]["Scope"];
                 /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
                 "Idempotency-Key": components["parameters"]["Key"];
@@ -4735,6 +4765,35 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    getIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 브라우저에서 사용할 계정 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Identity"];
+                };
+            };
+            /** @description 로그인하지 않았거나 세션이 만료됐다. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -4752,6 +4811,7 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["AccountResult"];
+            201: components["responses"]["OwnerSessionCreated"];
             /** @description 임시 비밀번호를 변경해야 한다. 변경 전에는 세션 권한을 부여하지 않는다. */
             202: {
                 headers: {
@@ -7374,7 +7434,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
+                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
                 "X-Tenant-Session": components["parameters"]["Scope"];
                 /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
                 "Idempotency-Key": components["parameters"]["Key"];
@@ -7399,7 +7459,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
+                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
                 "X-Tenant-Session": components["parameters"]["Scope"];
                 /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
                 "Idempotency-Key": components["parameters"]["Key"];
@@ -7447,7 +7507,7 @@ export interface operations {
                 teamId?: components["parameters"]["teamId"];
             };
             header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
+                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
                 "X-Tenant-Session": components["parameters"]["Scope"];
             };
             path: {
@@ -7473,7 +7533,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
+                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
                 "X-Tenant-Session": components["parameters"]["Scope"];
             };
             path: {
@@ -7501,7 +7561,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
+                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
                 "X-Tenant-Session": components["parameters"]["Scope"];
                 /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
                 "Idempotency-Key": components["parameters"]["Key"];
@@ -7540,7 +7600,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 소유자 쿠키와 함께 검증한다. */
+                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
                 "X-Tenant-Session": components["parameters"]["Scope"];
             };
             path: {

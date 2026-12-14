@@ -2,7 +2,7 @@
 
 대화에서 바로 업무를 만들고 보드와 캘린더로 관리하는 그룹웨어입니다. 전자결재, 근태·휴가, 인사 관리도 지원합니다.
 
-**[시범판 로그인](https://mingle-staging-probe.onrender.com/login)** · [업무 공간](https://mingle-staging-probe.onrender.com/app) · [고객사 관리](https://mingle-staging-probe.onrender.com/admin) · [플랫폼 운영](https://mingle-staging-probe.onrender.com/platform)
+[서비스 소개](https://mingle-staging-probe.onrender.com/) · **[로그인](https://mingle-staging-probe.onrender.com/login)** · [밍글](https://mingle-staging-probe.onrender.com/app) · [밍글 관리자](https://mingle-staging-probe.onrender.com/admin)
 
 ## 시작하기
 
