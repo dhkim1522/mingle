@@ -12,13 +12,13 @@ Codex 또는 Claude Code에서 `Mingle` 폴더를 열고 **“내 컴퓨터에�
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm run app:up
+pnpm run app:dev
 ```
 
-[로컬 로그인](http://127.0.0.1:49840/login)용 계정은 `apps/server/.local/dev/accounts.md`에 생성됩니다. [종료 방법과 상세 안내](apps/server/README.md)
+저장한 변경은 로컬에 바로 반영됩니다. [로그인](http://127.0.0.1:49840/login)용 계정은 `apps/server/.local/dev/accounts.md`에 생성됩니다. [종료 방법과 상세 안내](apps/server/README.md)
 
 ## 협업
 
-작업 브랜치에서 PR을 열고 `@dhkim1522`에게 리뷰를 요청하세요. 자동 검사를 통과한 PR은 소유자가 검토·승인 후 병합합니다.
+작업 브랜치에서 PR을 열고 `@dhkim1522`에게 리뷰를 요청하세요. 소유자가 검토하고 병합하면 GitHub Actions 검사 후 시범판에 자동 배포됩니다.
 
 [공통 작업 지침](AGENTS.md) · [Claude Code](CLAUDE.md) · [화면 설계](docs/design/screen-spec.md) · [기술 설계](docs/architecture/system-design.md)

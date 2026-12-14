@@ -221,7 +221,10 @@ async function start() {
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
   notify = connectSockets(app.getHttpServer(), pool)
-  await app.listen(port, host)
+  // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
+  const watch = process.env.MINGLE_INSTANCE === 'watch'
+  await app.listen(watch ? port + 3 : port, host)
+  if (watch) process.send?.('ready')
   console.log('Mingle', origin)
   setInterval(async () => {
     const db = await pool.connect().catch(() => null)

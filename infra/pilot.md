@@ -36,6 +36,10 @@
 
 ## 배포와 되돌리기
 
+`main`에 병합하면 파일 종류와 무관하게 [GitHub Actions 배포 검사](../.github/workflows/release.yml)가 실행된다. 소유자 병합, PR 검사 결과와 병합된 파일의 일치, 협업자 PR의 최신 커밋 승인 여부를 다시 확인한다. PR 없이 직접 보낸 변경은 이 검사에서 실패한다. GitHub Free의 비공개 저장소에서는 이 검사 자체가 브랜치 쓰기를 차단할 수 없다.
+
+[Render](../render.yaml)의 `After CI Checks Pass`로 연결해 `main` 검사 성공 후 배포한다. 자동 배포와 배포 훅을 동시에 켜지 않는다. 배포 완료는 `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <병합된 전체 SHA>`로 확인한다. DB 변경은 자동 적용하지 않는다.
+
 - [루트 이미지](../Dockerfile)는 공개 페이지와 디자인 검토본, 로컬 도구, 초기 계정 파일을 제외한다. Render 싱가포르 무료 웹 서비스에서 저장소 루트, Dockerfile, main의 검사 통과 커밋을 사용한다. 기존 점검 주소를 유지한다. TLS는 Render가 종료하고 NestJS에서 동일 출처의 웹, API와 로그인한 소켓을 처리한다. 휴면 뒤 첫 요청은 느릴 수 있다.
 - Supabase 시험 프로젝트 안에서 전용 스키마 `mingle_release`, 로그인 역할 `mingle_runtime`, 비공개 5MB 버킷 `mingle-files`를 사용한다. 회사별 행 정책과 원문 권한을 별도로 확인한다. S3 키는 이 시험 프로젝트 범위다. 점검용 DB 역할 및 버킷은 앱이 사용하지 않는다.
 - 새 격리 환경에서만 서버 빌드 후 `node infra/pilot.mjs prepare PROJECT_REF SESSION_HOST`로 초기 설정을 만든다. 기존 환경에서 초기화 SQL을 다시 실행하지 않는다. 생성된 `bootstrap.sql`은 관리자 연결에서 한 번 실행한다. 후속 변경은 새 버전 SQL과 체크섬을 같은 트랜잭션으로 적용한다. 런타임은 스키마를 변경하지 않는다. `node infra/pilot.mjs verify`로 비지정 범위와 생성 권한을 확인한다.

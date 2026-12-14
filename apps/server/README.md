@@ -8,8 +8,10 @@ Node 버전은 루트의 `.node-version`, pnpm 버전은 `packageManager`를 사
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm run app:up
+pnpm run app:dev
 ```
+
+`app:dev`는 작업 브랜치에서 웹 화면을 바로 갱신하고 서버의 TypeScript 컴파일이 성공할 때마다 API를 재시작한다. `127.0.0.1:49840`에서 Vite가 화면과 API·실시간 요청을 처리하고 내부 API는 `49843`을 사용한다. DB와 테스트 메일은 `49841`, `49842`를 쓴다. 기본 개발 데이터는 브랜치를 바꿔도 유지된다. SQL 변경 시에는 실행 중인 프로세스를 종료하고 다시 시작한다. `pnpm run app:up`은 저장 시 자동 갱신 없이 배포용 빌드를 로컬에서 확인할 때 쓴다. 두 모드는 동시에 실행하지 않는다.
 
 | 열어 볼 곳 | 확인할 내용 |
 | --- | --- |
