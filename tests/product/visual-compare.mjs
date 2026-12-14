@@ -45,6 +45,11 @@ export function compareScreens(baseline, current, output) {
     mkdirSync(dirname(file), { recursive: true })
     copyFileSync(reference, file)
   }
-  for (const name of expected) changes.push([name, '현재 이미지 없음'])
+  for (const name of expected) {
+    changes.push([name, '현재 이미지 없음'])
+    const file = join(output, 'expected', name)
+    mkdirSync(dirname(file), { recursive: true })
+    copyFileSync(join(baseline, name), file)
+  }
   return { count: actual.size, changes }
 }

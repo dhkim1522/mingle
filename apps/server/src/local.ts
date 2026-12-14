@@ -65,9 +65,12 @@ async function seed(db: Client) {
       const {
         rows: [{ id }],
       } = await db.query(
-        `INSERT INTO members(tenant_id,account_id,display_name,roles,status,is_owner)
-       SELECT $1,id,display_name,$3,'active',$4 FROM accounts WHERE id=$2 RETURNING id`,
-        [org, who, roles, who === admin],
+        // The visual fixtures use stable member IDs because avatar colours depend on them.
+        `INSERT INTO members(tenant_id,account_id,display_name,roles,status,is_owner,id)
+       SELECT $1,id,display_name,$3,'active',$4,
+       CASE WHEN $5 THEN md5('visual-' || id)::uuid ELSE gen_random_uuid() END::text
+       FROM accounts WHERE id=$2 RETURNING id`,
+        [org, who, roles, who === admin, test && process.env.MINGLE_VISUAL === '1'],
       )
       for (const team of who === admin ? ['product', 'design'] : [who === 'sol' ? 'design' : 'product']) {
         await db.query('INSERT INTO team_members VALUES ($1,$2,$3)', [org, team, id])

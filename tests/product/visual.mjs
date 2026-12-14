@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { compareScreens, tolerance } from './visual-compare.mjs'
 
@@ -11,7 +11,7 @@ const baseline =
 
 rmSync(root, { recursive: true, force: true })
 mkdirSync(current, { recursive: true })
-execFileSync(process.execPath, ['tests/product/check.mjs', '--layout'], {
+const layout = spawnSync(process.execPath, ['tests/product/check.mjs', '--layout'], {
   stdio: 'inherit',
   env: { ...process.env, MINGLE_VISUAL: '1', MINGLE_LAYOUT_DIR: current },
 })
@@ -28,6 +28,7 @@ const report = [
 ].join('\n')
 writeFileSync(root + '/comparison.md', report)
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report)
+if (layout.status !== 0) throw layout.error ?? Error('Layout or accessibility checks failed')
 if (changes.length || count < 324) {
   console.error(report)
   throw Error('Review current, expected and diff images in ' + root + ' before accepting changes')
