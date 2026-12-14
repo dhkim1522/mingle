@@ -5,10 +5,12 @@ description: 밍글의 화면·모바일 배치, 문구, 아이콘, 테마, 화�
 
 # 화면 수정과 검증
 
+- 매 세션 [디자인 시스템 v1](../../../docs/design/design-system.md)에서 해당 구성 요소와 예외를 찾고 [화면 목록](../../../docs/design/mingle-v1/screens.csv)의 PC·모바일 시안 및 [토큰](../../../docs/design/mingle-v1/tokens.json)을 함께 확인한다. 기준 경로는 [디자인 가이드](../../../docs/design/mingle-v1/index.html#guide)다. 시각 기준이 충돌하면 v1을 우선한다.
 - 먼저 역할, 경로, 조작 순서와 화면 너비를 파악한다. 캡처에서 확인 가능한 내용은 다시 묻지 않는다. 가상 계정으로 수정 전 상태를 재현한다.
-- 제품은 [실제 웹 앱](../../../apps/web/src/product/main.tsx)에서 시작한다. 업무 공간은 `workspace*`, 고객사 관리는 `admin*`, 플랫폼 운영은 `platform*`, 개인 설정은 `preferences*`를 찾는다. 디자인 시안은 `apps/web/src/previews`, 공개 페이지는 `sites`다. 사용자가 보고 있는 화면을 먼저 식별한다.
+- 제품은 [실제 웹 앱](../../../apps/web/src/product/main.tsx)에서 시작한다. 업무 공간은 `workspace*`, 고객사 관리는 `admin*`, 플랫폼 운영은 `platform*`, 개인 설정은 `preferences*`를 찾는다. 현행 설계서는 `docs/design/mingle-v1`, 이전 구현 예시는 `apps/web/src/previews`, 공개 페이지는 `sites`다. 사용자가 보고 있는 화면을 먼저 식별한다.
 - 로컬 이미지 비교가 필요하면 **수정 전** [기준 준비 절차](../../../docs/design/web/visual-checks.md)를 확인한다. Linux x64 외의 새 복제본은 로컬 기준이 없어 첫 실행에서 차이가 날 수 있다. 변경 전 상태를 확인할 수 없다면 로컬 배치만 검사하고 GitHub의 Linux 비교 결과를 확인한다. 긴 제목은 가로 넘침뿐 아니라 마지막 줄이 잘리는지도 직접 확인한다.
-- [화면 명세](../../../docs/design/screen-spec.md)와 [디자인 기준](../../../docs/design/web/visual-consistency.md)을 읽고 `packages/ui`, `packages/design-tokens`, `packages/icons`, `packages/themes`와 기존 스타일을 활용한다. 같은 동작의 문구·간격·포커스를 세 역할에서 비교한다. 공통 변경이면 Storybook과 해당 예제도 갱신한다.
+- [화면 명세](../../../docs/design/screen-spec.md)와 [제품 검사 기준](../../../docs/design/web/visual-consistency.md)을 읽고 `packages/ui`, `packages/design-tokens`, `packages/icons`, `packages/themes`와 기존 스타일을 활용한다. 같은 동작의 문구·간격·포커스를 세 역할에서 비교한다. 공통 변경이면 Storybook과 해당 예제도 갱신한다.
 - 전환 중 흔들림은 `pnpm run test:rendering`으로 확인하고 클릭 직전·대기·완료 후의 위치, 글꼴 적용과 스크롤을 비교한다. 긴 한글, 빈 목록, 키보드, 모바일, 밝은 화면과 어두운 화면을 변경 범위에 맞게 확인한다.
 - 새 경로와 상태는 [제품 배치 검사](../../../tests/product/layout.mjs)에 추가한다. 공통 UI에는 `pnpm run check`, 실제 제품에는 `pnpm run test:layout` 또는 배치 검사도 포함하는 `pnpm run test:visual`을 실행한다. 기능·배치·이미지 검사는 테스트 DB를 공유하므로 로컬에서는 순서대로 실행한다.
 - [이미지 비교 절차](../../../docs/design/web/visual-checks.md)에 따라 의도한 차이만 검토한다. macOS·Windows 결과로 Linux 기준을 덮어쓰지 않는다. 비교가 불가하면 해당 환경과 이유를 PR에 적는다. 가상 데이터로 찍은 전후 이미지와 직접 확인할 경로를 제시한다.
+- 1440px와 390px에서 작업 결과를 직접 확인하고 참조한 화면 ID와 예외를 남긴다. 설계서만 수정한 경우 로컬 HTML의 화면 이동과 배치를 확인하고 `node docs/design/mingle-v1/export-guide.mjs --check`로 문서와 토큰을 확인한다.

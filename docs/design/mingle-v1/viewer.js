@@ -1,0 +1,353 @@
+const $ = (s) => document.getElementById(s)
+const sheets = {
+  workmenu: ['더보기', 'attendance', 'hr', 'home', 'inbox', 'settings', 'account', 'login'],
+  adminmenu: ['관리자 시스템', 'home', 'members', 'domain', 'theme', 'rules', 'changes', 'managermenu'],
+  opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
+  operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
+  managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'start', 'login'],
+  ...Object.fromEntries(
+    Object.entries(recordMenus).map(([id, { row, ops }]) => [
+      id,
+      [ops ? '운영 기록 상세' : '변경 이력 상세', row[2]],
+    ]),
+  ),
+  teammenu: ['팀·프로젝트', 'board', 'empty-board', 'project'],
+}
+const menuOptions = {
+  login: ['log-out', '로그아웃'],
+  account: ['user-round', '내 계정'],
+  start: ['messages-square', '그룹웨어로 이동'],
+  settings: ['settings-2', '개인 설정'],
+  'ops-settings': ['settings-2', '개인 설정'],
+  operatormenu: ['user-round', '계정 메뉴'],
+  managermenu: ['user-round', '계정 메뉴'],
+}
+function eventBadge(status) {
+  const [, , text, background] = designSystem.tones[eventTone(status)]
+  return `<span class="ds-tag" style="color:${text};background:${background}">${status}</span>`
+}
+function recordBody({ row, ops }) {
+  const [time, scope, action, actor, field, oldValue, newValue] = row
+  const data = [
+    ['일시', '2026.' + time + (ops ? ' UTC' : '')],
+    [ops ? '고객사' : '구분', scope],
+    ['작업자', actor],
+    ...(ops
+      ? [
+          ['결과', eventBadge(field)],
+          ['처리 내용', oldValue],
+        ]
+      : [
+          ['항목', field],
+          ['변경 전', oldValue],
+          ['변경 후', newValue],
+        ]),
+  ]
+  return (
+    '<section class="record-detail"><h3>' +
+    action +
+    '</h3><dl>' +
+    data.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('') +
+    '</dl></section>'
+  )
+}
+function showMenu(id) {
+  const [name, ...items] = sheets[id]
+  $('jumpTitle').textContent = name
+  $('destinations').innerHTML = recordMenus[id]
+    ? recordBody(recordMenus[id])
+    : items
+        .map((x) => {
+          const [icon, label] = menuOptions[x] || [pages[x].icon, pages[x].name]
+          const title =
+            id === 'teammenu'
+              ? { board: '제품팀', 'empty-board': '디자인팀', project: '새 프로젝트' }[x]
+              : label
+          return '<a href="#' + x + '">' + sym(icon) + ' ' + title + '</a>'
+        })
+        .join('')
+  if (!$('jumpMenu').open) $('jumpMenu').showModal()
+}
+$('closeMenu').onclick = () => $('jumpMenu').close()
+const sym = (name, n = 17) =>
+  `<svg width="${n}" height="${n}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8">${icons[name]}</svg>`
+document.querySelectorAll('[data-ico]').forEach((e) => e.insertAdjacentHTML('afterbegin', sym(e.dataset.ico)))
+const mobile = matchMedia('(max-width:760px)')
+const narrow = matchMedia('(max-width:1080px)')
+let width = mobile.matches ? 390 : 1440
+let key = 'ops',
+  page = 'sheet',
+  reveal = false
+const closed = new Set()
+const screenPath = (s) => `screens/${s.id}-${width}.png`
+function filtered() {
+  const q = $('search').value.trim().replaceAll(' ', '').toLowerCase()
+  return catalog.filter((s) =>
+    [s.group, s.name, s.id, s.no].some((x) => x.replaceAll(' ', '').toLowerCase().includes(q)),
+  )
+}
+function side() {
+  const list = filtered()
+  const groups = [...new Set(list.map((s) => s.group))]
+  $('tree').innerHTML =
+    groups
+      .map((group) => {
+        const rows = list.filter((s) => s.group === group)
+        const open = !closed.has(group) || $('search').value !== ''
+        return (
+          `<button class="section" data-section="${group}" aria-expanded="${open}">${sym(rows[0].icon, 18)}${group}<span class="count">${rows.length}</span>${sym(open ? 'chevron-down' : 'chevron-right', 15)}</button>` +
+          (open
+            ? rows
+                .map(
+                  (s) =>
+                    `<a class="jump" href="#${s.id}" ${s.id === key && page === 'sheet' ? 'aria-current="page"' : ''}><span>${s.no}</span>${s.name}</a>`,
+                )
+                .join('')
+            : '')
+        )
+      })
+      .join('') || '<p class="why">검색 결과가 없어요.</p>'
+}
+function menu(show) {
+  document.body.classList.toggle('drawer', show && narrow.matches)
+  if (!narrow.matches) document.body.classList.toggle('fold', !show)
+  $('menu').setAttribute('aria-expanded', String(show))
+}
+function dismiss() {
+  if (narrow.matches) menu(false)
+}
+function enlarge() {
+  const s = pages[key]
+  const dlg = $('zoom')
+  $('zt').textContent = s.name + ' · ' + (width === 1440 ? 'PC' : '모바일')
+  $('zoomBody').innerHTML = picture(s)
+  $('zoomBody').style.setProperty('--w', width + 'px')
+  $('zoomBody').classList.remove('original')
+  $('za').textContent = '원본 크기'
+  dlg.showModal()
+  $('zoomBody').scrollTo(0, 0)
+  $('za').hidden = $('zoomBody').clientWidth - 32 >= width
+}
+const personalPages = new Set(['settings', 'settings-work', 'alerts', 'account', 'password', 'ops-settings'])
+let profileOrigin = null
+function picture(s) {
+  const [h, raw] = links[s.id][width]
+  const targets =
+    profileOrigin && personalPages.has(s.id)
+      ? raw.map(([to, ...rect]) => [to === 'leave' || to === 'ops' ? profileOrigin : to, ...rect])
+      : raw
+  const over = targets
+    .map(
+      ([to, x, y, w, t]) =>
+        `<a class="spot" href="#${to}" title="${destinationName(to)}" aria-label="${destinationName(to)} 열기" style="left:${(100 * x) / width}%;top:${(100 * y) / h}%;width:${(100 * w) / width}%;height:${(100 * t) / h}%"></a>`,
+    )
+    .join('')
+  return `<div class="canvas"><img src="${screenPath(s)}" width="${width}" height="${h}" data-zoom alt="${s.name} · ${width === 1440 ? 'PC' : '모바일'}">${over}</div>`
+}
+function destinationName(id) {
+  if (recordMenus[id]) return recordMenus[id].row[2] + ' 상세'
+  return pages[id]?.name || sheets[id][0]
+}
+const pathways = {
+  ops: ['create-company', 'access', 'events'],
+  'create-company': ['invalid', 'custom', 'review'],
+  access: ['company', 'data'],
+  home: ['members', 'issue', 'rules'],
+  members: ['org', 'permissions', 'roles', 'manage', 'issue', 'import'],
+  login: ['first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
+  chat: ['message-search', 'message-reply', 'from-chat', 'send-error'],
+  start: ['chat', 'new-room', 'direct'],
+  board: ['task', 'detail', 'calendar', 'empty-board'],
+  approvals: ['compose', 'document', 'delegation'],
+  attendance: ['on-duty', 'correct-request', 'leave'],
+  hr: ['register', 'ledger', 'correction'],
+  request: ['draft', 'document', 'calendar'],
+  account: ['password', 'settings'],
+  settings: ['settings-work', 'alerts', 'account'],
+  landing: ['board', 'login', 'chat'],
+  loading: ['login'],
+  review: ['create-company', 'created'],
+}
+function notes(s) {
+  const targets =
+    pathways[s.id] ||
+    [...new Set(links[s.id][width][1].map((x) => x[0]))].filter((x) => pages[x]?.group === s.group).slice(-5)
+  return (
+    `<div class="why"><strong>${sym('sparkles')}설계 의도</strong><div>${s.why}</div></div>` +
+    (targets.length
+      ? `<div class="related"><b>연결 화면</b>${targets.map((k) => `<a href="#${k}">${pages[k].name}${sym('arrow-up-right', 14)}</a>`).join('')}</div>`
+      : '')
+  )
+}
+function render(scroll = false) {
+  const s = pages[key],
+    gallery = page === 'gallery',
+    help = page === 'guide',
+    single = page === 'sheet',
+    list = filtered()
+  const idx = list.findIndex((x) => x.id === key)
+  for (const el of $('device').querySelectorAll('[data-value]'))
+    el.setAttribute('aria-pressed', String(Number(el.dataset.value) === width))
+  $('gallery').setAttribute('aria-pressed', String(gallery))
+  $('guide').setAttribute('aria-pressed', String(help))
+  $('heading').textContent = gallery ? '화면 모아보기' : help ? '디자인 가이드' : s.name
+  document.title = $('heading').textContent + ' · 밍글 화면설계서 v1'
+  $('crumb').textContent = gallery
+    ? `화면 ${list.length}개`
+    : help
+      ? 'Mingle  /  UI·UX'
+      : 'No. ' + s.no + '　/　' + s.group
+  $('position').textContent = idx + 1 + ' / ' + list.length
+  $('prev').disabled = idx <= 0
+  $('next').disabled = idx >= list.length - 1
+  $('position').parentElement.hidden = !single || idx < 0
+  $('tools').hidden = help
+  $('hints').hidden = !single
+  $('expand').hidden = !single
+  $('dimensions').textContent = single ? `${width} × ${links[s.id][width][0]}` : ''
+  $('hints').setAttribute('aria-pressed', String(reveal))
+  document.body.classList.toggle('showlinks', reveal)
+  const view = $('view')
+  view.className = single ? (width === 390 ? 'screen mobile' : 'screen') : ''
+  if (gallery) {
+    view.innerHTML = list.length
+      ? `<div class="gallery-grid ${width === 390 ? 'mobilegallery' : ''}">${list.map((x) => `<a href="#${x.id}"><div class="thumbs"><img loading="lazy" alt="" src="${screenPath(x)}"></div><div class="catalogbar"><span>${x.no}</span>${x.name}</div></a>`).join('')}</div>`
+      : '검색 결과가 없어요.'
+  } else if (help) {
+    view.innerHTML = guide()
+    setSample(view.firstElementChild.dataset.preview)
+  } else view.innerHTML = picture(s)
+  $('notes').innerHTML = single ? notes(s) : ''
+  side()
+  if (scroll) {
+    const selected = $('tree').querySelector('[aria-current]')
+    selected?.scrollIntoView({ block: 'nearest' })
+    if (help) goToChapter()
+    else window.scrollTo(0, 0)
+  } else if (help) guideChapter()
+}
+function openHash() {
+  const k = location.hash.slice(1)
+  const chapter = k.startsWith('guide/') && Object.hasOwn(designSystem.chapters, k.slice(6))
+  if (page === 'guide' && (chapter || k === 'guide')) {
+    dismiss()
+    goToChapter()
+    return
+  }
+  if (chapter) page = 'guide'
+  else if (k === 'gallery' || k === 'guide') page = k
+  else {
+    page = 'sheet'
+    key = pages[k] ? k : 'ops'
+    if (!personalPages.has(key)) profileOrigin = null
+    if (!filtered().some((s) => s.id === key)) {
+      $('search').value = ''
+    }
+    closed.delete(pages[key].group)
+  }
+  dismiss()
+  if ($('zoom').open) $('zoom').close()
+  if ($('jumpMenu').open) $('jumpMenu').close()
+  render(true)
+}
+function move(delta) {
+  if (page !== 'sheet') return
+  const list = filtered(),
+    n = list.findIndex((x) => x.id === key)
+  if (n >= 0 && list[n + delta]) location.hash = list[n + delta].id
+}
+$('device').onclick = (e) => {
+  const button = e.target.closest('button')
+  if (!button) return
+  width = Number(button.dataset.value)
+  render()
+}
+$('tree').onclick = (e) => {
+  const section = e.target.closest('[data-section]')?.dataset.section
+  if (section) {
+    closed.has(section) ? closed.delete(section) : closed.add(section)
+    side()
+  }
+}
+document.addEventListener('click', (e) => {
+  const anchor = e.target.closest('a[href^="#"]')
+  if (anchor) {
+    const id = anchor.getAttribute('href').slice(1)
+    if (sheets[id]) {
+      e.preventDefault()
+      if ($('zoom').open) $('zoom').close()
+      showMenu(id)
+      return
+    }
+    if (personalPages.has(id) && !personalPages.has(key)) {
+      profileOrigin = anchor.closest('#destinations, .canvas') ? key : null
+    }
+    if ($('jumpMenu').open) $('jumpMenu').close()
+    if ($('zoom').open) $('zoom').close()
+    dismiss()
+  }
+  if (e.target.closest('[data-zoom]')) {
+    if ($('zoom').open) {
+      if (!$('za').hidden) $('za').click()
+    } else enlarge()
+  }
+})
+$('menu').onclick = () => menu(getComputedStyle($('rail')).display === 'none')
+$('veil').onclick = dismiss
+$('gallery').onclick = () => {
+  if (page !== 'gallery') $('search').value = ''
+  location.hash = page === 'gallery' ? key : 'gallery'
+}
+$('guide').onclick = () => (location.hash = page === 'guide' ? key : 'guide')
+$('prev').onclick = () => move(-1)
+$('next').onclick = () => move(1)
+$('search').oninput = () => {
+  closed.clear()
+  if (page === 'guide') side()
+  else render()
+  $('tree').scrollTop = 0
+}
+$('search').onkeydown = (e) => {
+  if (e.key === 'Enter' && !e.isComposing && filtered().length) {
+    location.hash = filtered()[0].id
+    $('search').blur()
+    dismiss()
+  }
+}
+$('expand').onclick = enlarge
+$('hints').onclick = () => {
+  reveal = !reveal
+  render()
+}
+$('zc').onclick = () => $('zoom').close()
+$('za').onclick = () => {
+  const z = $('zoomBody'),
+    original = z.classList.toggle('original')
+  $('za').textContent = original ? '화면 맞춤' : '원본 크기'
+  z.scrollLeft = (z.scrollWidth - z.clientWidth) / 2
+}
+$('zoom').addEventListener('close', () => {
+  $('zoomBody').innerHTML = ''
+})
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || $('zoom').open || $('jumpMenu').open) return
+  if (e.key === 'Escape') {
+    dismiss()
+    return
+  }
+  if (e.target === $('search')) return
+  if (e.key === '/') {
+    e.preventDefault()
+    menu(true)
+    $('search').focus()
+  }
+  if (e.key === 'ArrowLeft') move(-1)
+  if (e.key === 'ArrowRight') move(1)
+})
+window.addEventListener('hashchange', openHash)
+mobile.addEventListener('change', () => {
+  if (page !== 'guide') render()
+})
+narrow.addEventListener('change', () => menu(!narrow.matches))
+menu(!narrow.matches)
+openHash()
