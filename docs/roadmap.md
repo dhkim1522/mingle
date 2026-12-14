@@ -4,6 +4,11 @@
 
 [통합 검토와 확정 사항](review.md) · [업무 정책](product/policies.md) · [개발 표준안](architecture/engineering.md) · [작업 분할표](backlog.md) · [화면과 API 대조표](design/contract-map.md)
 
+## 서비스 분리
+
+- 시범판에서 [공통 로그인과 역할별 진입](design/screen-spec.md), 밍글과 웹 전용 관리자를 확인한다.
+- 정식 배포 때 [서비스별 주소](architecture/system-design.md)를 연결한다. 실제 회사 정보 도입 전에는 가상 데이터와 테스트 계정을 제거하고 운영자 계정을 새로 발급한다.
+
 ## 웹 사용성 보완
 
 - [화면 검토와 개선 근거](design/web/README.md) · [설정 및 조작 명세](design/screen-spec.md). 기본 라이트, 개인 설정, 업무 이동, 관리 홈과 근태 갱신, 휴가와 운영 기록 필터를 시범판에 반영한다.

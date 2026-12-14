@@ -132,7 +132,7 @@ class ApiController {
       }
       if (ctx.events.length) notify(ctx.events)
       if (ctx.cookie !== undefined)
-        res.cookie(cookieName(ctx.surface), ctx.cookie, {
+        res.cookie(cookieName, ctx.cookie, {
           secure: true,
           httpOnly: true,
           sameSite: 'lax',
@@ -216,7 +216,10 @@ async function start() {
     respondError(res, new ApiFailure(error.status === 413 ? 413 : 400, 'BAD_REQUEST'))
   })
   server.use('/assets', express.static(resolve(web, 'assets'), { index: false, redirect: false }))
-  server.get(['/', '/login', '/app', '/admin', '/platform'], (_req: Request, res: Response) =>
+  const landing = resolve(root, '../../sites/landing')
+  server.get('/', (_req: Request, res: Response) => res.sendFile(resolve(landing, 'index.html')))
+  server.use(express.static(landing, { index: false, redirect: false }))
+  server.get(['/login', '/app', '/admin', '/platform'], (_req: Request, res: Response) =>
     res.sendFile(resolve(web, 'product.html')),
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))

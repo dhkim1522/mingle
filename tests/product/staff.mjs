@@ -74,6 +74,21 @@ export async function staffTest(origin, keys, browser) {
   try {
     const restricted = api(origin)
     await restricted.login('sol', keys.sol, 'sand')
+    await restricted.get('/admin/overview', 403)
+    const hrPage = await browser.newPage()
+    try {
+      await loginPage(hrPage, origin, keys, 'sol')
+      const button = (name) => hrPage.getByRole('button', { name, exact: true })
+      await button('인사 관리').click()
+      await expect(hrPage.getByRole('heading', { name: '담당 팀 인사' })).toBeVisible()
+      await expect(hrPage).toHaveURL(origin + '/app')
+      await expect(button('관리자')).toHaveCount(0)
+      await hrPage.goto(origin + '/admin')
+      await expect(button('밍글로 돌아가기')).toBeVisible()
+      await expect(button('조직·계정')).toHaveCount(0)
+    } finally {
+      await hrPage.close()
+    }
     const { url, request, finished, decision } = await submitCorrection(employee)
     await hr.get(url, 404)
     await employee.get('/hr/shift-corrections', 403)

@@ -1,6 +1,6 @@
 // Executed in Chromium via page.evaluate. Compare computed styles, including local overrides,
 // to the product's root tokens. Avoid snapshots of messages, dates or employee data.
-export function appearanceIssues() {
+export function appearanceIssues(landing = false) {
   const root = document.querySelector('dialog[open],[role="dialog"]') || document.body
   const tokens = getComputedStyle(document.documentElement)
   const token = (name) => parseFloat(tokens.getPropertyValue('--' + name))
@@ -20,6 +20,18 @@ export function appearanceIssues() {
   }
 
   inspect('h1', (style, match) => {
+    if (landing) {
+      // The public hero scales with the viewport. Product pages use the UI kit.
+      const size =
+        innerWidth <= 760
+          ? Math.min(55, Math.max(29, innerWidth * 0.0925))
+          : Math.min(84, Math.max(42, innerWidth * 0.0565))
+      match('font-size', style.fontSize, size)
+      match('line-height', style.lineHeight, size * 1.18)
+      match('font-weight', style.fontWeight, 820)
+      if (style.fontFamily !== getComputedStyle(document.body).fontFamily) issues.add('hero · font-family')
+      return
+    }
     match('font-size', style.fontSize, token('font-page'))
     match('line-height', style.lineHeight, token('font-page') * token('leading-page'))
     match('font-weight', style.fontWeight, token('weight-page'))

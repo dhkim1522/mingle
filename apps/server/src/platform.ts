@@ -153,6 +153,7 @@ export async function platform(ctx: Access) {
     }
     case 'bootstrapTenant': {
       const input = ctx.body as Schema['Bootstrap']
+      if (['app', 'admin', 'auth', 'api', 'www', 'help'].includes(input.slug)) fail(422, 'RESERVED_SLUG')
       await verify(ctx, input.password)
       const reason = clean(input.reason, 500)
       if (!(await db.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [zone(input.timeZone)])).rowCount)

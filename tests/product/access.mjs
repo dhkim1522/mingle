@@ -129,7 +129,30 @@ export function api(origin, surface = 'app') {
   return { get, post, patch, request, login, sessionCookie: () => cookie }
 }
 
+async function sharedLogin(origin, keys) {
+  const browser = api(origin)
+  await browser.get('/auth/session', 204)
+  await browser.post('/auth/login', { email: 'owner', password: keys.owner }, 201)
+  const operator = await browser.get('/auth/session')
+  assert.equal(operator.surface, 'platform')
+  assert.equal(operator.membershipId, undefined)
+  await browser.get('/platform/tenants')
+  await browser.get('/auth/memberships', 401)
+  const previous = browser.sessionCookie()
+  const [membership] = await browser.login('yun', keys.yun, 'sand')
+  assert.notEqual(browser.sessionCookie(), previous)
+  const identity = await browser.get('/auth/session')
+  assert.equal(identity.surface, 'app')
+  assert.equal(identity.membershipId, membership.membershipId)
+  await browser.get('/platform/tenants', 401)
+  await browser.get('/platform/tenants', 401, { Cookie: previous })
+  await browser.get('/admin/overview', 403)
+  await browser.request('DELETE', '/auth/sessions/current', undefined, 204)
+  await browser.get('/auth/session', 204)
+}
+
 export async function access(origin, keys) {
+  await sharedLogin(origin, keys)
   const admin = api(origin),
     staff = api(origin),
     owner = api(origin, 'platform')
@@ -273,6 +296,9 @@ export async function access(origin, keys) {
     timeZone: 'Asia/Seoul',
     password,
     reason,
+  }
+  for (const slug of ['app', 'admin', 'www', 'auth', 'api', 'help']) {
+    assert.equal(await owner.post('/platform/tenants', { ...bootstrap, slug }, 422), 'RESERVED_SLUG')
   }
   const company = await owner.post('/platform/tenants', bootstrap)
   await owner.post('/platform/tenants', bootstrap, 409)

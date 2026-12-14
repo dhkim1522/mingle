@@ -47,7 +47,7 @@ const vite = await createServer({
               return
             }
           }
-          if (['/', '/login', '/app', '/admin', '/platform'].includes(route)) req.url = '/product.html'
+          if (['/login', '/app', '/admin', '/platform'].includes(route)) req.url = '/product.html'
           next()
         })
       },
@@ -64,6 +64,10 @@ const vite = await createServer({
       deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**', '**/.local/**'],
     },
     proxy: {
+      '^/(?:screens/.*|style\\.css|view\\.js|mark\\.svg|lucide-license\\.txt)?(?:\\?|$)': {
+        target,
+        changeOrigin: false,
+      },
       '/v1/': { target, ws: true, changeOrigin: false },
       '/health/': { target, changeOrigin: false },
       '^/(signup|invite|reset)(\\?|$)': { target, changeOrigin: false },

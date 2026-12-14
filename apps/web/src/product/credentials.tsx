@@ -7,22 +7,21 @@ import { Gate, alertFor, read, submitted, useAction } from './controls'
 
 type CredentialsProps = {
   client: Client
-  owner?: boolean
   message?: string
-  onSuccess: () => void
+  onSuccess: (identity: 'app' | 'platform') => void
 }
-export function Credentials({ client, owner, message, onSuccess }: CredentialsProps) {
+export function Credentials({ client, message, onSuccess }: CredentialsProps) {
   const [temporary, setTemporary] = useState<Pick<Schema['Credentials'], 'email' | 'password'>>()
   const [visible, show] = useState(false)
   const { busy, error, setError, run } = useAction()
   const change = !!temporary
-  const title = change ? '새 비밀번호 설정' : owner ? '플랫폼 운영자 로그인' : '밍글 로그인'
+  const title = change ? '새 비밀번호 설정' : '밍글 로그인'
   const submit = submitted(
     (values) =>
       void run(async () => {
         const id = read(values, 'email')
         const credentials = temporary ?? {
-          email: owner && id && !id.includes('@') ? `${id}@mingle.test` : id,
+          email: id,
           password: String(values.get('password') ?? ''),
         }
         const newPassword = change ? String(values.get('newPassword') ?? '') : undefined
@@ -37,7 +36,7 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
         try {
           const result = await client.request<
             Schema['Account'] | Schema['OwnerSession'] | Schema['LoginStep']
-          >(owner ? '/platform/sessions' : '/auth/login', {
+          >('/auth/login', {
             method: 'POST',
             body: { ...credentials, newPassword },
           })
@@ -47,7 +46,7 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
             return
           }
           setTemporary(undefined)
-          onSuccess()
+          onSuccess('ownerId' in result ? 'platform' : 'app')
         } catch (e) {
           if (e instanceof ApiError && ['TEMP_EXPIRED', 'INVALID_CREDENTIALS'].includes(e.code)) {
             setTemporary(undefined)
@@ -71,15 +70,15 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
       <form className="mx-form" key={change ? 'change' : 'login'} onSubmit={submit}>
         {!change && (
           <label htmlFor="mx-email">
-            {owner ? '운영자 아이디' : '회사 아이디'}
+            아이디
             <Input
               id="mx-email"
-              type={owner ? 'text' : 'email'}
+              type="text"
               name="email"
               autoComplete="username"
               required
               maxLength={254}
-              placeholder={owner ? undefined : '아이디@회사도메인'}
+              placeholder="아이디 또는 아이디@회사도메인"
               autoCapitalize="none"
               spellCheck={false}
             />
@@ -133,9 +132,9 @@ export function Credentials({ client, owner, message, onSuccess }: CredentialsPr
       </form>
       {!change ? (
         <>
-          {!owner && <p className="mx-auth-copy">아이디·비밀번호는 회사 관리자에게 문의하세요.</p>}
-          <a className="mx-account-path" href={owner ? '/login' : '/platform'}>
-            {owner ? '일반 계정 로그인' : '플랫폼 운영자 로그인'}
+          <p className="mx-auth-copy">아이디와 비밀번호는 회사 관리자에게 문의하세요.</p>
+          <a className="mx-account-path" href="/">
+            밍글 소개
           </a>
         </>
       ) : (

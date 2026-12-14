@@ -13,7 +13,6 @@ import {
   LogOut,
   Globe2,
   UserPlus,
-  BookUser,
   SlidersHorizontal,
   FileSpreadsheet,
   Palette,
@@ -29,10 +28,8 @@ import { Header, Loading, Metrics, roleLabel, stamp, useAction, useDiscardGuard,
 import { IssuedAccounts } from './issued-accounts'
 import { activeDomain, CompanyDomain } from './account-policy'
 import { usePreferences } from './preferences'
-import { HR } from './staff'
 import { Policies } from './business'
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
-const hrTab = { id: 'hr', label: '인사 관리', icon: <BookUser size={20} /> }
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={20} /> },
   { id: 'members', label: '조직·계정', icon: <UsersRound size={20} /> },
@@ -69,7 +66,6 @@ const actions = {
   published: '발행',
 }
 type AdminProps = {
-  correctionId?: string
   session: Schema['Session']
   client: Client
   onExit: () => void
@@ -78,48 +74,10 @@ type AdminProps = {
   onSettings: (settings: Schema['Settings']) => void
 }
 
-export function Admin(props: AdminProps) {
+export function Admin({ session, client, onExit, onLogout, onAccessChange, onSettings }: AdminProps) {
   const { openPreferences } = usePreferences()
-  if (!props.session.menus.includes('admin'))
-    return (
-      <ManagementLayout
-        bodyElement="main"
-        variant="admin"
-        scope={props.session.membership.tenantName}
-        items={[hrTab, preferencesTab]}
-        activeId="hr"
-        onSelect={(id) => {
-          if (id === preferencesTab.id) openPreferences()
-        }}
-        onExit={props.onExit}
-      >
-        <Header title="인사 관리">
-          <IconButton label="로그아웃" onClick={props.onLogout}>
-            <LogOut size={18} />
-          </IconButton>
-        </Header>
-        <HR session={props.session} client={props.client} correctionId={props.correctionId} />
-      </ManagementLayout>
-    )
-  return <CompanyAdmin {...props} />
-}
-function CompanyAdmin({
-  session,
-  client,
-  correctionId,
-  onExit,
-  onLogout,
-  onAccessChange,
-  onSettings,
-}: AdminProps) {
-  const { openPreferences } = usePreferences()
-  const sections = [...adminTabs, ...(session.menus.includes('hr') ? [hrTab] : []), preferencesTab]
-  const [target, setTarget] = useState(
-    correctionId && session.menus.includes('hr') && session.hrPermissions.includes('attendance')
-      ? correctionId
-      : undefined,
-  )
-  const [section, navigate] = useState(target ? 'hr' : 'home')
+  const sections = [...adminTabs, preferencesTab]
+  const [section, navigate] = useState('home')
   const [unsaved, setUnsaved] = useState(false)
   const guard = useDiscardGuard('policy')
   const editorGuard = useDiscardGuard()
@@ -141,7 +99,6 @@ function CompanyAdmin({
     search('')
     team('')
     filterMembers('all')
-    setTarget(undefined)
     navigate(id)
   }
   const {
@@ -233,8 +190,8 @@ function CompanyAdmin({
       onExit={() => guard.request(onExit, unsaved)}
     >
       {guard.dialog}
-      <Header title={selected?.label ?? '고객사 관리'}>
-        {section !== 'policies' && section !== 'hr' && (
+      <Header title={selected?.label ?? '밍글 관리자'}>
+        {section !== 'policies' && (
           <IconButton
             label="새로고침"
             onClick={() => {
@@ -251,12 +208,9 @@ function CompanyAdmin({
           <LogOut size={18} />
         </IconButton>
       </Header>
-      <div className={section === 'policies' || section === 'hr' ? 'msw-section' : 'mx-body'} key={section}>
+      <div className={section === 'policies' ? 'msw-section' : 'mx-body'} key={section}>
         {section === 'policies' && (
           <Policies client={client} session={session} initialKind={policy} onDirtyChange={setUnsaved} />
-        )}
-        {section === 'hr' && session.menus.includes('hr') && (
-          <HR client={client} session={session} correctionId={target} />
         )}
         {feedback && <Notice tone="success">{feedback}</Notice>}
         {!data ? (

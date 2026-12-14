@@ -89,7 +89,7 @@ export async function preferences(browser, origin, keys) {
     await mode('dark')
     const dark = await navigation()
     assert.notEqual(dark[0], light[0])
-    await button('업무 공간으로').click()
+    await button('밍글로 돌아가기').click()
     await expect(button('결재')).toBeVisible()
     assert.deepEqual(await navigation(), dark)
     await button('결재').click()
@@ -151,7 +151,7 @@ export async function preferences(browser, origin, keys) {
     await expect(composer).toHaveValue('한 줄\n')
     await composer.fill('')
     await page.setViewportSize({ width: 320, height: 740 })
-    const rail = page.getByRole('navigation', { name: '업무 공간' })
+    const rail = page.getByRole('navigation', { name: '밍글' })
     assert.ok(
       await rail.evaluate(
         (el) =>
@@ -180,7 +180,10 @@ export async function preferences(browser, origin, keys) {
     await mode('light')
     await expect(html).toHaveAttribute('data-theme', 'lilac')
     assert.deepEqual(await navigation(), light)
-    await loginPage(page, origin, keys, 'owner', '/platform')
+    await button('로그아웃').click()
+    await button('로그아웃', dialog).click()
+    await expect(button('로그인')).toBeVisible()
+    await loginPage(page, origin, keys, 'owner', '/login')
     await expect(button('고객사 등록')).toHaveCount(1)
     assert.deepEqual(await navigation(), light)
     await settings()

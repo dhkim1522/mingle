@@ -74,8 +74,14 @@
     white-space: nowrap;
   }
 }
-.msw-self {
-  margin-top: auto;
+@media (min-width: 901px) {
+  .msw-admin,
+  .msw-rail:not(:has(.msw-admin)) > .msw-self {
+    margin-top: auto;
+  }
+  .msw-rail:has(.msw-admin) > button {
+    min-height: clamp(48px, calc((100dvh - 190px) / 11), 64px);
+  }
 }
 .msw-dot {
   position: absolute;

@@ -12,6 +12,7 @@
 !apps/web/product.html
 !packages/**
 !docs/architecture/openapi.yaml
+!sites/landing/**
 !infra/probe/supabase-root-2021.crt
 **/node_modules
 **/dist*

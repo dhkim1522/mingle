@@ -63,7 +63,7 @@ async function review(owner, large) {
   }
   async function inspect(id) {
     const html = page.locator('html')
-    if (id !== 'login' && id !== 'platform-login') {
+    if (!['login', 'landing', 'no-access'].includes(id)) {
       await expect(html).toHaveAttribute('data-mode', large ? 'dark' : 'light')
       await expect(html).toHaveAttribute('data-text-size', large ? 'large' : 'normal')
     }
@@ -127,7 +127,7 @@ async function review(owner, large) {
           tiny: [...new Set(tiny)],
         }
       })
-      const styles = await page.evaluate(appearanceIssues)
+      const styles = await page.evaluate(appearanceIssues, id === 'landing')
       if (styles.length) problems.push([profile, id, w, ...styles])
       for (const [group, states] of stableTabs) {
         if (!Object.hasOwn(states, id)) continue
@@ -148,7 +148,7 @@ async function review(owner, large) {
 
       if (result.over || result.clipped.length || result.escaped.length || result.tiny.length)
         problems.push([profile, id, w, result])
-      const duplicate = visual && large && ['login', 'platform-login'].includes(id)
+      const duplicate = visual && large && ['login', 'landing', 'no-access'].includes(id)
       if (directory && [1440, 390, 320].includes(w) && !duplicate) {
         await page.screenshot({ path: `${directory}/${id}-${w}.png`, animations: 'disabled', caret: 'hide' })
       }
@@ -167,13 +167,19 @@ async function review(owner, large) {
   }
   try {
     if (visual) await fixDisplayTime(page, origin)
-    await page.goto(origin + (owner ? '/platform' : '/login'))
+    if (owner) {
+      await page.goto(origin + '/platform')
+    } else {
+      await page.goto(origin + '/')
+      await inspect('landing')
+      await page.getByRole('link', { name: '로그인', exact: true }).click()
+    }
     await btn('로그인').waitFor()
     assert.equal(new URL(page.url()).origin, origin)
-    await inspect(owner ? 'platform-login' : 'login')
+    if (!owner) await inspect('login')
     await expect(page.getByText('시범 환경', { exact: false })).toHaveCount(0)
     const loginId = page.locator('[name=email]')
-    await expect(loginId).toHaveAttribute('type', owner ? 'text' : 'email')
+    await expect(loginId).toHaveAttribute('type', 'text')
     await loginId.fill(owner && !large ? alias : address(alias))
     await page.locator('[name=password]').fill(keys[alias])
     await click('로그인')
@@ -253,7 +259,12 @@ async function review(owner, large) {
       await inspect('settings-work')
       await click('취소', dialog)
       await expect(dialog).toHaveCount(0)
-      await click('고객사 관리')
+      await item('hr', '인사 관리')
+      await item('register', '인사 기록 등록', true)
+      await item('contracts', '계약 문서')
+      await item('ledger', '휴가 원장')
+      await item('correction', '근태 정정')
+      await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()
       await item('home')
       await item('members', '조직·계정')
@@ -273,14 +284,9 @@ async function review(owner, large) {
       await item('approval-policy', '결재 정책')
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
-      await item('hr', '인사 관리')
-      await item('register', '인사 기록 등록', true)
-      await item('contracts', '계약 문서')
-      await item('ledger', '휴가 원장')
-      await item('correction', '근태 정정')
     }
 
-    for (const name of owner ? ['플랫폼 운영'] : ['업무 공간', '고객사 관리']) {
+    for (const name of owner ? ['밍글 관리자'] : ['밍글', '밍글 관리자']) {
       const seen = menuCoverage.get(name)
       assert.ok(seen?.size, `Missing navigation: ${name}`)
       for (const [label, visited] of seen) {
@@ -291,6 +297,14 @@ async function review(owner, large) {
     await click(out)
     await click(out, dialog)
     await btn('로그인').waitFor()
+    if (!owner) {
+      await page.goto(origin + '/admin')
+      await page.locator('[name=email]').fill(address('yun'))
+      await page.locator('[name=password]').fill(keys.yun)
+      await click('로그인')
+      await btn('밍글로 돌아가기').waitFor()
+      await inspect('no-access')
+    }
   } finally {
     await context.close()
   }
@@ -301,7 +315,7 @@ try {
   }
   for (const profile of ['default', 'dark-large']) {
     const screens = new Set(data.filter((entry) => entry.profile === profile).map((entry) => entry.id))
-    assert.ok(screens.size >= 55, `${profile}: only ${screens.size} screen states checked`)
+    assert.ok(screens.size >= 56, `${profile}: only ${screens.size} screen states checked`)
   }
   if (base) writeFileSync(`${base}/report.json`, JSON.stringify({ data, problems }, null, 2))
   for (const [profile, screen, width, ...result] of problems)

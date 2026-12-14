@@ -30,10 +30,27 @@ type CredentialRow = Schema['Account'] & {
 }
 
 async function credentials(ctx: Access, input: Schema['Credentials']) {
-  const email = input.email.toLowerCase()
-  const key = seal('attempt', ctx.surface, email)
+  const id = input.email.toLowerCase()
+  const email = id.includes('@') ? id : id + '@mingle.test'
+  const key = seal('attempt', email)
   await reserve(`login:${ctx.source}`, 300)
   const clear = await reserve(key, 5)
+  // Only a unique, active identifier may choose a realm. Never try a
+  // second password hash or let a client choose a more privileged role.
+  const candidates = await ctx.db.query<{ surface: Access['surface'] }>(
+    'SELECT surface FROM accounts WHERE email=$1 AND NOT archived LIMIT 2',
+    [email],
+  )
+  const realm = candidates.rowCount === 1 ? candidates.rows[0].surface : undefined
+  if (
+    !realm ||
+    (ctx.op === 'loginOwner' && realm !== 'platform') ||
+    (!id.includes('@') && realm !== 'platform')
+  ) {
+    await matches(input.password, undefined)
+    fail(401, 'INVALID_CREDENTIALS')
+  }
+  ctx.surface = realm
   // Company membership and credential updates share the same lock order.
   // The first lookup can only select a lock, never establish authorization.
   if (ctx.surface === 'app') {
@@ -107,7 +124,7 @@ async function login(ctx: Access, input: Schema['Credentials']) {
   return ok({ ownerId: accountId, expiresAt: ctx.auth.expires_at }, 201)
 }
 
-export const cookieName = (surface: string) => (surface === 'app' ? '__Host-mingle' : '__Host-mingle-owner')
+export const cookieName = '__Host-mingle'
 async function rotate(ctx: Access, account?: string, member?: string, version?: number) {
   const platform = ctx.surface === 'platform'
   const raw = secret()
@@ -132,7 +149,7 @@ async function rotate(ctx: Access, account?: string, member?: string, version?: 
   ctx.cookie = raw
 }
 export async function authenticate(ctx: Access, req: Request, access: string) {
-  const prefix = `${cookieName(ctx.surface)}=`
+  const prefix = `${cookieName}=`
   const raw = req.headers.cookie
     ?.split(';')
     .map((c) => c.trim())
@@ -156,9 +173,10 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
     }
     ctx.auth = (
       await ctx.db.query(
-        `SELECT * FROM sessions WHERE digest=$1 AND surface=$2 AND managed
+        `SELECT * FROM sessions WHERE digest=$1 AND (surface=$2 OR $3::boolean) AND managed
    AND expires_at>clock_timestamp() AND idle_until>clock_timestamp() FOR UPDATE`,
-        [ctx.sid, ctx.surface],
+        // Only the login handshake and read-only session discovery span both realms.
+        [ctx.sid, ctx.surface, ['getCsrf', 'getIdentity', 'login'].includes(ctx.op)],
       )
     ).rows[0]
   }
@@ -169,6 +187,7 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
     }
     return ok({ token: seal('csrf', ctx.surface, ctx.cookie ?? raw) })
   }
+  if (ctx.op === 'getIdentity' && !ctx.auth?.account_id) return empty
   if (!ctx.auth) fail(401, 'UNAUTHENTICATED')
   if (
     req.method !== 'GET' &&
@@ -176,6 +195,13 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
   )
     fail(403, 'CSRF')
   if (access !== 'public' && !ctx.auth.account_id) fail(401, 'UNAUTHENTICATED')
+  if (ctx.op === 'getIdentity') {
+    return ok({
+      surface: ctx.auth.surface,
+      membershipId: ctx.auth.member_id ?? undefined,
+      expiresAt: ctx.auth.expires_at.toISOString(),
+    } satisfies Schema['Identity'])
+  }
   if (access === 'member' || access === 'admin' || access === 'hr') {
     const { tenant_id, member_id } = ctx.auth
     if (!tenant_id || !member_id || req.get('X-Membership-Id') !== member_id) fail(409, 'MEMBERSHIP_CHANGED')
