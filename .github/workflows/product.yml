@@ -4,6 +4,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -32,6 +36,7 @@ jobs:
           git diff --exit-code -- packages/contracts/src/api.d.ts
           pnpm run typecheck
           pnpm run lint
+          pnpm run test:guards
       - name: Run the application against disposable PostgreSQL and Mailpit
         run: pnpm run test:functional
       - name: Verify pilot image
