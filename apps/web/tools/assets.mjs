@@ -32,7 +32,11 @@ try {
   }
   const target = join(out, 'mingle-assets.zip')
   rmSync(target, { force: true })
-  execFileSync('zip', ['-q', '-X', '-r', target, '.'], { cwd: tmp })
+  if (process.platform === 'win32') {
+    execFileSync('tar.exe', ['-a', '-c', '-f', target, '.'], { cwd: tmp })
+  } else {
+    execFileSync('zip', ['-q', '-X', '-r', target, '.'], { cwd: tmp })
+  }
   console.log('Mingle assets: ' + Object.keys(icons).length + ' icons and brand + tokens')
 } finally {
   rmSync(tmp, { recursive: true, force: true })

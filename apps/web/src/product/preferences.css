@@ -10,8 +10,12 @@ html[data-text-size="large"] {
 html[data-text-size="large"] :is(.mg-modal input, .mg-modal textarea) {
   font-size: 18px;
 }
-html[data-text-size="large"] .mg-management nav button {
-  font-size: var(--font-body);
+html[data-text-size="large"] {
+  --font-tab: 15px;
+  --font-label: 15px;
+  --font-input: 16px;
+  --font-name: 17px;
+  --font-caption: 13px;
 }
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,
@@ -30,10 +34,6 @@ html[data-cards="compact"] .msw-board > section {
 }
 html[data-cards="compact"] .msw-board [data-before]::before {
   top: -5px;
-}
-.mg-modal:has(.mp) {
-  width: min(536px, calc(100% - 24px));
-  padding: 24px 28px;
 }
 .mp {
   display: flex;
@@ -202,18 +202,30 @@ html[data-cards="compact"] .msw-board [data-before]::before {
   flex: none;
 }
 .mp-actions {
-  justify-content: flex-end;
-  padding: 16px 0 0;
+  border: none;
+  padding: 0;
 }
-.mp-actions .mg-btn:first-child {
-  margin-right: auto;
-  padding-inline: 8px;
-  color: var(--muted);
+.mp-reset {
+  align-self: flex-end;
+  margin: -10px 0;
+}
+.mp-reset .mg-btn {
+  padding: 0 4px;
+  min-height: 32px;
+  font-size: var(--font-helper);
+}
+.mp-colors button > span {
+  width: 27px;
+  height: 27px;
+}
+.mp-colors [aria-pressed="true"] span {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+.mp-row strong {
+  font-weight: 700;
 }
 @media (max-width: 500px) {
-  .mg-modal:has(.mp) {
-    padding: 18px;
-  }
   .mp-modes,
   .mp-colors {
     gap: 5px;
@@ -227,14 +239,5 @@ html[data-cards="compact"] .msw-board [data-before]::before {
   }
   .mp-modes button > span:last-child {
     gap: 3px;
-  }
-  .mp-actions {
-    gap: 6px;
-  }
-  .mp-actions .mg-btn {
-    padding-inline: 12px;
-  }
-  .mp-actions .mg-btn:first-child {
-    padding-inline: 2px;
   }
 }

@@ -5,6 +5,7 @@ import {
   Button,
   EmptyState,
   IconButton,
+  IconTile,
   Input,
   Modal,
   Notice,
@@ -12,7 +13,7 @@ import {
   Select,
   Tabs,
 } from '@mingle/ui'
-import { BookUser, ChevronRight, Clock3, PencilLine, RefreshCw, Search, UsersRound } from 'lucide-react'
+import { BookUser, ChevronRight, Clock3, PencilLine, Plus, RefreshCw, Search, UsersRound } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useWrite } from './business-common'
@@ -124,9 +125,13 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
         }}
         onSubmit={submit}
       >
-        <p>
-          <strong>{person.name}</strong> · {person.teams}
-        </p>
+        <div className="staff-inline">
+          <Avatar name={person.name} />
+          <div className="staff-grow">
+            <strong>{person.name}</strong>
+            <small>{person.teams}</small>
+          </div>
+        </div>
         <label htmlFor="staff-number">
           사번
           <Input
@@ -183,12 +188,13 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
           </div>
         )}
         <Reason label={record ? '변경 사유' : '등록 사유'} />
-        <Notice>
-          인사 기록은 즉시 반영됩니다. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
+        <Notice tone="warning">
+          인사 기록은 즉시 반영돼요. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
         </Notice>
         <Submit
           label={record ? '변경 저장' : '인사 기록 등록'}
           {...action}
+          cancel={() => guard.request(close)}
           refresh={conflict ? () => guard.request(close) : undefined}
         />
       </form>
@@ -214,9 +220,9 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
   const { record, history } = data
   return (
     <>
-      <section className="staff-panel">
+      <section className="staff-stack">
         <div className="staff-row">
-          <h3>인사 정보</h3>
+          <h3>재직 정보</h3>
           <Button variant="secondary" size="sm" onClick={edit}>
             <PencilLine size={16} />
             발령·재직 정보 변경
@@ -224,13 +230,15 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
         </div>
         <Readout
           items={[
+            ['입사일', record.joinedOn],
             ['사번', record.employeeNumber],
             ['부서', record.department],
+            ['소속 팀', person.teams],
             ['직책', record.position],
-            ['입사일', record.joinedOn],
             ['퇴사일', record.endedOn ?? '미등록'],
           ]}
         />
+        <Notice tone="warning">인사 담당자만 열람할 수 있는 정보예요.</Notice>
       </section>
       <section className="staff-stack">
         <h3>인사 변경 이력</h3>
@@ -279,14 +287,17 @@ function Profile(
   const [editor, edit] = useState(false)
   const ready = !!person.record
   return (
-    <div className="staff-stack">
+    <section className="staff-panel staff-profile">
       <div className="staff-inline">
-        <Avatar name={person.name} size={44} />
+        <Avatar name={person.name} />
         <div className="staff-grow">
           <h2 ref={props.heading} tabIndex={-1}>
             {person.name}
           </h2>
-          <small>{person.teams}</small>
+          <small>
+            {person.teams}
+            {person.record?.position && ` · ${person.record.position}`}
+          </small>
         </div>
       </div>
       <Tabs label="구성원별 인사 메뉴" items={tabs} active={tab} onChange={props.onTabChange} />
@@ -304,7 +315,10 @@ function Profile(
           icon={BookUser}
           title={tab === '계약 문서' ? '계약을 등록하려면 인사 기록이 필요합니다' : '인사 기록이 없습니다'}
         >
-          <Button onClick={() => edit(true)}>인사 기록 등록</Button>
+          <Button variant="secondary" onClick={() => edit(true)}>
+            <Plus size={17} />
+            인사 기록 등록
+          </Button>
         </EmptyState>
       ) : tab === '계약 문서' ? (
         <Contracts {...props} />
@@ -324,7 +338,7 @@ function Profile(
           }}
         />
       )}
-    </div>
+    </section>
   )
 }
 
@@ -383,6 +397,7 @@ function Decision({
           label={approve ? '승인 확정' : '반려 확정'}
           {...action}
           danger={!approve}
+          cancel={() => guard.request(() => done())}
           refresh={() => done()}
         />
       </form>
@@ -413,9 +428,9 @@ function Reviews(
       filter === 'linked' ? r.id === props.correctionId : filter === 'all' || r.status === filter,
     ) ?? []
   return (
-    <div className="staff-stack">
+    <section className="staff-panel staff-reviews">
       <div className="staff-row">
-        <h3>정정 요청</h3>
+        <h2 className="staff-heading">정정 요청 {data && <Badge>{list.length}건</Badge>}</h2>
         <div className="staff-inline">
           <small>{session.timeZone} 기준</small>
           <Select
@@ -472,7 +487,7 @@ function Reviews(
         />
       )}
       {editor && <Decision {...props} {...editor} done={done} />}
-    </div>
+    </section>
   )
 }
 
@@ -543,25 +558,33 @@ export function HR(props: StaffProps & { correctionId?: string }) {
     reload()
   }
   return (
-    <div className="staff-root">
-      <div className="staff-content">
-        <div className="staff-row">
-          <h2>{session.hrAll ? '회사 전체' : '담당 팀'} 인사</h2>
-          <fieldset className="mg-tabs" aria-label="인사 관리 보기">
-            {hasPeople && (
-              <button type="button" aria-pressed={tab === '기록'} onClick={() => chooseTab('기록')}>
-                <UsersRound size={18} />
-                {canRead ? '인사 기록' : '휴가 관리'}
-              </button>
-            )}
-            {canReview && (
-              <button type="button" aria-pressed={tab === '정정'} onClick={() => chooseTab('정정')}>
-                <Clock3 size={18} />
+    <div className="msw-page staff-root">
+      <header className="msw-top staff-header">
+        <h1>{tab === '기록' ? '인사 관리' : '근태 정정'}</h1>
+        <div className="staff-inline">
+          {hasPeople &&
+            canReview &&
+            (tab === '기록' ? (
+              <Button variant="secondary" onClick={() => chooseTab('정정')}>
+                <Clock3 size={17} />
                 근태 정정
-              </button>
-            )}
-          </fieldset>
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={() => chooseTab('기록')}>
+                <UsersRound size={17} />
+                {canRead ? '인사 정보' : '휴가 관리'}
+              </Button>
+            ))}
+          {tab === '기록' && (
+            <Button variant="secondary" aria-label="인사 기록 새로고침" onClick={refresh}>
+              <RefreshCw size={17} />
+              새로고침
+            </Button>
+          )}
         </div>
+      </header>
+      <div className="staff-content">
+        {!session.hrAll && <h2 className="staff-heading">담당 팀 인사</h2>}
         {!people ? (
           <Loading error={error} reload={reload} />
         ) : tab === '정정' ? (
@@ -572,12 +595,10 @@ export function HR(props: StaffProps & { correctionId?: string }) {
             <div className="staff-people">
               <section className="staff-directory">
                 <div className="staff-row">
-                  <h3>
-                    <UsersRound size={18} /> 구성원 {list.length}명
-                  </h3>
-                  <IconButton label="인사 기록 새로고침" onClick={refresh}>
-                    <RefreshCw size={18} />
-                  </IconButton>
+                  <h2 className="staff-heading">
+                    <IconTile icon={UsersRound} size="section" />
+                    구성원 <Badge>{list.length}명</Badge>
+                  </h2>
                 </div>
                 <SearchField
                   label="담당 구성원 찾기"
@@ -606,7 +627,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                           }
                         }}
                       >
-                        <Avatar name={p.name} size={34} />
+                        <Avatar name={p.name} tone={person?.id === p.id ? 'lilac' : 'blue'} />
                         <div className="staff-grow">
                           <strong>{p.name}</strong>
                           <small>

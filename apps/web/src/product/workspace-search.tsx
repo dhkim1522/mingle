@@ -1,5 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { Button } from '@mingle/ui'
+import { Button, IconButton } from '@mingle/ui'
+import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage, Loading } from './controls'
 import { type Directory, memberLabel, type Room, wallClock } from './workspace-data'
@@ -27,7 +28,11 @@ export function MessageSearch({
   keyword,
   revision,
   jump,
+  clear,
+  selected,
 }: {
+  clear: () => void
+  selected?: { room: string; seq?: number }
   directory: Directory
   rooms: Room[]
   keyword: string
@@ -90,7 +95,12 @@ export function MessageSearch({
   const items = data?.items.filter((hit) => names.has(hit.roomId))
   return (
     <section className="msw-hits" aria-label="메시지 검색 결과" aria-busy={busy}>
-      <h3>메시지</h3>
+      <header className="msw-between">
+        <strong>메시지 {items && `${items.length}건${data?.nextCursor ? ' 이상' : ''}`}</strong>
+        <IconButton label="검색 지우기" onClick={clear}>
+          <X size={19} />
+        </IconButton>
+      </header>
       {!items ? (
         <Loading
           error={error}
@@ -103,7 +113,12 @@ export function MessageSearch({
         <p role="status">일치하는 메시지가 없어요.</p>
       ) : (
         items.map((hit) => (
-          <button key={hit.roomId + ':' + hit.seq} type="button" onClick={() => jump(hit.roomId, hit.seq)}>
+          <button
+            key={hit.roomId + ':' + hit.seq}
+            type="button"
+            aria-current={selected?.room === hit.roomId && selected?.seq === hit.seq ? 'location' : undefined}
+            onClick={() => jump(hit.roomId, hit.seq)}
+          >
             <b>{names.get(hit.roomId)}</b>
             <small>
               {memberLabel(directory, hit.senderId)} ·{' '}

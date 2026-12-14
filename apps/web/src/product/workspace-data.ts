@@ -121,7 +121,7 @@ export function monthAt(date: string, offset: number) {
 }
 export function monthGrid(first: string) {
   const weekday = new Date(`${first}T00:00:00Z`).getUTCDay()
-  const from = dayAt(first, -((weekday + 6) % 7))
+  const from = dayAt(first, -weekday)
   const next = monthAt(first, 1)
   const days = Math.ceil((Date.parse(next) - Date.parse(from)) / (7 * 86400000)) * 7
   return { from, to: dayAt(from, days), dates: Array.from({ length: days }, (_, i) => dayAt(from, i)) }

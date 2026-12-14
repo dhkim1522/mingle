@@ -9,7 +9,7 @@ export async function account(browser, origin, keys) {
   const failures = []
   page.on('pageerror', (error) => failures.push(error.name))
   page.setDefaultTimeout(10_000)
-  const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+  const button = (name, root = page) => root.getByRole('button', { name, exact: typeof name === 'string' })
   let dialog = page.getByRole('dialog')
   const login = (path, alias) => loginPage(page, origin, keys, alias, path)
   try {
@@ -21,12 +21,12 @@ export async function account(browser, origin, keys) {
     await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible()
     await expect(button('관리자')).toHaveCount(0)
     await page.goto(origin + '/admin')
-    await expect(page.getByRole('heading', { name: '관리자 권한이 필요해요' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '관리 권한이 필요해요' })).toBeVisible()
     await expect(button('조직·계정')).toHaveCount(0)
     await button('그룹웨어로 돌아가기').click()
     await expect(page).toHaveURL(origin + '/app')
     await page.reload()
-    await expect(button('로그아웃')).toBeVisible()
+    await expect(button(/내 프로필/)).toBeVisible()
     await expect(button('회사 전환')).toHaveCount(0)
     // A second tab inherits the same current company on opening.
     const [other] = await Promise.all([
@@ -37,6 +37,7 @@ export async function account(browser, origin, keys) {
     ])
     await expect(other.getByRole('navigation', { name: '주 메뉴' })).toBeVisible()
     await page.bringToFront()
+    await button(/내 프로필/).click()
     await button('로그아웃').click()
     await button('로그아웃', dialog).click()
     await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible()
@@ -54,7 +55,7 @@ export async function account(browser, origin, keys) {
     dialog = page.getByRole('dialog')
     await expect(app).toHaveURL(origin + '/app')
     await expect(page).toHaveURL(new URL('/admin', origin).href)
-    await expect(page.getByRole('heading', { name: '모래상자 관리' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '관리 홈' })).toBeVisible()
 
     await button('조직·계정').click()
     await button('팀 만들기').click()
@@ -72,6 +73,7 @@ export async function account(browser, origin, keys) {
     await expect(page.getByText('조직 등록', { exact: true }).first()).toBeVisible()
 
     await page.getByLabel('변경 분류').selectOption('organization')
+    await button('전체 기간').click()
     await page.getByLabel('시작일').fill('2032-05-01')
     await page.getByLabel('마지막 날').fill('2032-04-01')
     await button('조회').click()
@@ -94,6 +96,7 @@ export async function account(browser, origin, keys) {
     await expect(page.getByLabel('변경 분류')).toHaveValue('organization')
     await button('초기화').click()
     await expect(page.getByText('조직 등록', { exact: true }).first()).toBeVisible()
+    await button(/내 프로필/).click()
     await button('로그아웃').click()
     await button('로그아웃', dialog).click()
     await expect(app.getByRole('heading', { name: '로그인' })).toBeVisible()
@@ -117,15 +120,38 @@ export async function account(browser, origin, keys) {
     await dialog.locator('input[name=password]').fill(keys.owner)
     await button('운영 세션 열기', dialog).click()
     await expect(page.getByRole('timer')).toContainText('접근 종료까지')
+    const settings = /\/v1\/platform\/data\/settings(?:\?|$)/
+    const hold = Promise.withResolvers()
+    await page.route(
+      settings,
+      async (route) => {
+        await hold.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    try {
+      await Promise.all([page.waitForRequest(settings), button('수정').click()])
+      await expect(button(/최고관리자 복구/)).toBeDisabled()
+      await expect(button(/이용 상태 변경/)).toBeDisabled()
+      await button('회사 자료').click()
+      await expect(page.getByRole('heading', { name: '회사 정보' })).toBeVisible()
+    } finally {
+      hold.resolve()
+    }
+    await expect(dialog).toHaveCount(1)
+    await button('닫기', dialog).click()
+    await expect(dialog).toHaveCount(0)
+    await button('회사 자료').click()
     await button('팀').click()
     await expect(page.getByText(name, { exact: true })).toBeVisible()
     await button('접근 종료').click()
     await expect(page.getByRole('heading', { name: '직전 회사 접근 기록' })).toBeVisible()
     await expect(page.getByText(name, { exact: true })).toHaveCount(0)
     await expect(page.getByText('접근 종료', { exact: true }).first()).toBeVisible()
-    await page.getByLabel('처리 결과').selectOption('failed')
+    await button('실패').click()
     await expect(page.getByText('접근 종료', { exact: true })).toHaveCount(0)
-    await page.getByLabel('처리 결과').selectOption('allowed')
+    await button('성공').click()
     await expect(page.getByText('접근 종료', { exact: true }).first()).toBeVisible()
     const auditReload = page.waitForResponse((response) => {
       const url = new URL(response.url())
@@ -137,7 +163,8 @@ export async function account(browser, origin, keys) {
     })
     await button('새로고침').click()
     expect((await auditReload).ok()).toBe(true)
-    await expect(page.getByLabel('처리 결과')).toHaveValue('allowed')
+    await expect(button('성공')).toHaveAttribute('aria-pressed', 'true')
+    await button(/내 프로필/).click()
     await button('운영 종료').click()
     await button('운영 종료', dialog).click()
     await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible()
@@ -145,7 +172,8 @@ export async function account(browser, origin, keys) {
     await expect(button('로그인')).toBeVisible()
     await expect(page).toHaveURL(origin + '/login?next=admin')
     await login('/admin', 'min')
-    await expect(page.getByRole('heading', { name: '모래상자 관리' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '관리 홈' })).toBeVisible()
+    await button(/내 프로필/).click()
     await button('로그아웃').click()
     await button('로그아웃', dialog).click()
     await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible()

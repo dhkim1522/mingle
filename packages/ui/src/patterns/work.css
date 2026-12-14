@@ -1,38 +1,40 @@
 .mg-bubble {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 10px;
   color: var(--ink);
 }
 .mg-bubble-main {
   min-width: 0;
-  max-width: min(76%, 720px);
-  display: grid;
-  justify-items: start;
-  gap: 8px;
+  max-width: 70%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .mg-bubble-line {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  width: 100%;
+  gap: 6px;
+  min-width: 0;
 }
 .mg-bubble-author {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  line-height: 22px;
+  font-size: var(--font-body);
+  letter-spacing: -0.035em;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
-.mg-bubble-author time {
+.mg-bubble-line time {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
   white-space: nowrap;
 }
 .mg-bubble-body {
   max-width: 100%;
-  padding: 13px 18px;
-  border-radius: 16px;
+  padding: 12px 17px;
+  border-radius: 4px 18px 18px;
   background: var(--soft);
   font-size: var(--font-message);
   line-height: var(--leading-message);
@@ -44,17 +46,26 @@
   justify-content: flex-end;
 }
 .mg-bubble[data-mine] .mg-bubble-main {
-  justify-items: end;
-  max-width: min(88%, 720px);
+  flex-direction: row-reverse;
 }
 .mg-bubble[data-mine] .mg-bubble-line {
-  flex-direction: row;
-  align-items: center;
+  align-items: flex-end;
 }
 .mg-bubble[data-mine] .mg-bubble-body {
   background: var(--accent);
   color: white;
-  font-weight: 500;
+  border-radius: 18px 4px 18px 18px;
+}
+@media (max-width: 700px) {
+  .mg-bubble {
+    gap: 7px;
+  }
+  .mg-bubble-main {
+    max-width: 78%;
+  }
+  .mg-bubble-body {
+    padding: 10px 13px;
+  }
 }
 .mg-mention {
   background: var(--accent-soft);
@@ -65,8 +76,9 @@
 .mg-composer {
   border: 1px solid var(--line);
   background: var(--surface);
-  border-radius: 18px;
-  padding: 13px 16px;
+  border-radius: 19px;
+  padding: 16px 17px 10px;
+  box-shadow: var(--card-shadow);
   position: relative;
   color: var(--ink);
 }
@@ -84,6 +96,10 @@
   font: inherit;
   font-size: var(--font-message);
   line-height: var(--leading-message);
+  min-height: 2.1em;
+  height: 2.1em;
+  field-sizing: content;
+  max-height: 22dvh;
   margin-bottom: 4px;
 }
 .mg-composer textarea::placeholder {
@@ -122,26 +138,40 @@
   display: grid;
   place-items: center;
   margin-left: auto;
-  width: 36px;
-  height: 36px;
+  width: 46px;
+  height: 41px;
 }
 .mg-composer-send:disabled {
-  background: var(--accent-soft);
-  color: var(--muted);
+  opacity: 0.85;
   cursor: default;
+}
+@media (max-width: 700px) {
+  .mg-composer {
+    padding: 12px;
+  }
+  .mg-composer-send {
+    width: 41px;
+    height: 43px;
+  }
 }
 .mg-task-card {
   display: flex;
   position: relative;
   flex-direction: column;
   align-items: stretch;
-  min-height: 159px;
-  padding: 14px 16px;
+  min-height: 156px;
+  padding: 17px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   color: var(--ink);
-  gap: 10px;
+  gap: 15px;
+}
+@media (max-width: 700px) {
+  .mg-task-card {
+    min-height: 132px;
+    gap: 10px;
+  }
 }
 .mg-task-card[data-selected],
 .mg-task-card:focus-within {
@@ -176,28 +206,29 @@
 }
 .mg-task-project[data-tone="peach"],
 .mg-schedule-item[data-kind="absence"] {
-  background: color-mix(in srgb, var(--warning) 13%, var(--surface));
-  color: var(--warning);
+  background: var(--peach-bg);
+  color: var(--peach);
 }
 .mg-task-project[data-tone="blue"],
 .mg-schedule-item[data-kind="event"] {
-  background: color-mix(in srgb, #488aff 15%, var(--surface));
-  color: light-dark(#225fc1, #9ac2ff);
+  background: var(--blue-bg);
+  color: var(--blue);
 }
 .mg-task-project[data-tone="mint"],
 .mg-schedule-item[data-kind="done"] {
-  background: color-mix(in srgb, var(--success) 13%, var(--surface));
-  color: var(--success);
+  background: var(--mint-bg);
+  color: var(--mint);
 }
 .mg-task-project[data-tone="rose"] {
-  background: color-mix(in srgb, var(--danger) 13%, var(--surface));
-  color: var(--danger);
+  background: var(--rose-bg);
+  color: var(--rose);
 }
 .mg-task-title {
   text-align: left;
   font-size: var(--font-group);
   line-height: var(--leading-group);
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
   color: inherit;
 }

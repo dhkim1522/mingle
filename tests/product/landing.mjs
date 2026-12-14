@@ -6,15 +6,15 @@ export async function checkLanding(page, width) {
   const links = header.getByRole('navigation').getByRole('link')
   await expect(links).toHaveCount(3)
   await expect(page.locator('a[href="/login"],a[download]')).toHaveCount(0)
-  const icons = page.locator('.orbit > span')
-  if (await icons.first().isVisible()) {
-    const title = page.locator('h1 > span')
-    const [left, first, last, right] = await Promise.all(
-      [icons.first(), title.first(), title.last(), icons.last()].map((el) => el.boundingBox()),
-    )
-    expect(left.x + left.width).toBeLessThan(first.x)
-    expect(last.x + last.width).toBeLessThan(right.x)
-  }
+  const kit = page.locator('.hero .kit')
+  await kit.evaluate((image) => image.decode())
+  const title = page.getByRole('heading', { level: 1 })
+  const [art, text] = await Promise.all([kit.boundingBox(), title.boundingBox()])
+  expect(art.y + art.height).toBeLessThan(text.y)
+  expect(Math.abs(art.x + art.width / 2 - width / 2)).toBeLessThan(2)
+  await expect(page.locator('.hero-art .approved')).toBeVisible()
+  if (width <= 700) await expect(page.locator('.hero-art .message')).toBeHidden()
+  else await expect(page.locator('.hero-art .message')).toBeVisible()
   const hero = page.locator('.hero > a')
   await expect(hero).toHaveAccessibleName('서비스 미리보기')
   await expect(hero).toHaveAttribute('href', '#preview')

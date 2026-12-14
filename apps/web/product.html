@@ -15,8 +15,8 @@
         inset: 0;
         display: grid;
         place-items: center;
-        background: var(--canvas, #f8f9fc);
-        color: var(--ink, #202338);
+        background: var(--canvas, #f7f8fc);
+        color: var(--ink, #222540);
         font: 14px/1.6 system-ui, sans-serif;
         letter-spacing: normal;
       }
@@ -42,7 +42,9 @@
       @media (prefers-reduced-motion: reduce) {
         #startup .progress::before { animation: none }
       }
-      #startup .retry { position: absolute; top: calc(50% + 60px); text-align: center }
+      #startup .caption {position:absolute;top:calc(50% + 57px);color:var(--muted,#68718c)}
+      #startup.failed .caption {display:none}
+      #startup .retry { position: absolute; top: calc(50% + 90px); text-align: center }
       #startup .retry a { display: block; color: inherit; padding: 8px }
       #startup:not(.failed) .retry { visibility: hidden; animation: retry 0s 15s forwards }
       #startup.failed .progress { display: none }
@@ -53,6 +55,7 @@
     <div id="root"></div>
     <div id="startup">
       <div role="status" aria-label="화면 준비 중"><!-- brand-mark --></div>
+      <span class="caption">밍글을 준비하고 있어요</span>
       <div class="progress" aria-hidden="true"></div>
       <div class="retry">화면을 열 수 없으면 연결을 확인해 주세요.<a href="">다시 시도</a></div>
     </div>

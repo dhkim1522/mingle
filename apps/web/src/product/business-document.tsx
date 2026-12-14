@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Drawer, Notice, Textarea } from '@mingle/ui'
+import { Avatar, Badge, Button, Modal, Notice, Steps, Textarea } from '@mingle/ui'
 import { Check, ChevronRight, FilePenLine, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
@@ -36,10 +36,10 @@ type DocumentProps = BusinessProps & {
   id: string
   openLeaveDraft: (id: string) => void
   close: () => void
-  saved: (item: Approval) => void
+  saved: (item: Approval, closeAfterSave?: boolean) => void
 }
 type ContentProps = Omit<DocumentProps, 'id'> & { item: Approval; reload: () => void }
-export function DocumentDrawer(props: DocumentProps) {
+export function DocumentDialog(props: DocumentProps) {
   const { client, id, close } = props
   const guard = useDiscardGuard()
   const discard = useRef<Discard | null>(null)
@@ -78,17 +78,17 @@ export function DocumentDrawer(props: DocumentProps) {
       : editing
         ? '초안 편집'
         : item?.state === 'draft'
-          ? '초안 검토'
-          : '결재 상세'
-  function saved(next: Approval) {
+          ? '결재선 확인'
+          : (item?.title ?? '결재 상세')
+  function saved(next: Approval, closeAfterSave = false) {
     guard.reset()
     edit(false)
     copy(false)
-    props.saved(next)
+    props.saved(next, closeAfterSave)
     if (!creating) doc.reload()
   }
   return (
-    <Drawer
+    <Modal
       title={title}
       open
       onOpenChange={() => {
@@ -96,6 +96,9 @@ export function DocumentDrawer(props: DocumentProps) {
       }}
     >
       {guard.dialog}
+      {(creating || editing || copying || (item?.state === 'draft' && !item.leave)) && (
+        <Steps items={['문서 작성', '결재선 확인']} current={creating || copying || editing ? 0 : 1} />
+      )}
       <RefreshNotice retry={props.readers.retryRefresh} />
       <RefreshNotice retry={doc.retryRefresh} />
       <div
@@ -172,7 +175,7 @@ export function DocumentDrawer(props: DocumentProps) {
           </>
         )}
       </div>
-    </Drawer>
+    </Modal>
   )
 }
 
@@ -195,12 +198,16 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   return (
     <>
       <div className="biz-between">
+        <div className="biz-person">
+          <Avatar name={nameOf(people, item.authorId)} tone="blue" />
+          <div className="biz-grow">
+            <strong>{nameOf(people, item.authorId)}</strong>
+            <small>{kindLabels[item.kind]}</small>
+          </div>
+        </div>
         <State state={item.state} />
-        <small>
-          {kindLabels[item.kind]} · {nameOf(people, item.authorId)}
-        </small>
       </div>
-      <h3>{item.title}</h3>
+      {draft && <h3>{item.title}</h3>}
       {leave ? (
         <div className="biz-inset">
           <strong>
@@ -335,9 +342,9 @@ function SubmitRoute({
             </strong>
             <Route people={people} stages={preview.stages} refs={preview.referenceIds} />
           </div>
-          <p>
-            상신 후에는 본문과 결재선을 수정할 수 없습니다. 첫 결재자가 처리하기 전까지 회수할 수 있습니다.
-          </p>
+          <Notice>
+            상신 후에는 본문과 결재선을 수정할 수 없어요. 첫 결재자가 처리하기 전까지 회수할 수 있어요.
+          </Notice>
         </>
       ) : (
         <fieldset className="biz-stack" disabled={flow.busy}>
@@ -366,7 +373,7 @@ function SubmitRoute({
         </fieldset>
       )}
       {alertFor(flow.error)}
-      <div className="biz-actions">
+      <div className="mx-actions">
         {preview && (
           <Button
             variant="secondary"
@@ -546,7 +553,7 @@ function DecisionPanel({
               </Notice>
             )}
             {actor && !confirmation && (
-              <div className="biz-actions">
+              <div className="mx-actions">
                 <Button
                   variant="secondary"
                   onClick={() => choose({ type: 'reject', stepId: step.id, grant })}
@@ -595,7 +602,7 @@ function DecisionPanel({
               <Textarea id="biz-reason" name="reason" required maxLength={2000} rows={3} />
             </label>
           )}
-          <div className="biz-actions">
+          <div className="mx-actions">
             <Button variant="secondary" disabled={action.busy} onClick={() => choose(undefined)}>
               취소
             </Button>

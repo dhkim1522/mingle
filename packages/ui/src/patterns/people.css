@@ -186,108 +186,198 @@
 }
 
 .mg-management {
-  background: var(--surface);
+  background: var(--canvas);
   color: var(--ink);
   width: 100%;
   height: 100%;
   min-height: 0;
   display: grid;
-  grid-template-columns: clamp(222px, 20vw, 278px) minmax(0, 1fr);
+  grid-template-columns: var(--layout-management) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
 }
 .mg-management > aside {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  overflow: auto;
-  padding: 20px 16px;
+  gap: 18px;
+  padding: 30px 16px 17px;
+  z-index: 5;
+  position: relative;
+  min-height: 0;
 }
 .mg-management-brand,
 .mg-management-scope,
-.mg-management nav button {
+.mg-management nav button,
+.mg-profile,
+.mg-profile-options button {
   display: flex;
   align-items: center;
-  gap: 12px;
-  border-radius: var(--radius);
+  gap: 11px;
   text-align: start;
   overflow-wrap: anywhere;
 }
 .mg-management-brand {
-  font-size: var(--font-section);
-  line-height: var(--leading-section);
-  padding: 4px 10px;
-  letter-spacing: -0.4px;
+  padding-inline: 12px;
+  font-size: 15px;
 }
-.mg-management-toggle {
-  margin-inline-start: auto;
-  width: 40px;
-  height: 40px;
+.mg-management-brand strong,
+.mg-mark,
+.mg-management-toggle,
+.mg-management nav .mg-management-shortcut {
   display: none;
+}
+.mg-management-scope {
+  padding: 13px 14px;
+  background: var(--canvas);
+  border-radius: 14px;
+  font-weight: 700;
+}
+.mg-management-scope > svg {
+  color: var(--accent-ink);
+}
+.mg-management-scope small,
+.mg-profile small {
+  display: block;
+  color: var(--muted);
+  font-weight: 480;
+  margin-top: 3px;
 }
 .mg-management nav {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 .mg-management nav button,
-.mg-management-scope {
-  min-height: 44px;
+.mg-profile-options button {
+  min-height: 47px;
   padding: 10px 14px;
-  font-size: var(--font-body);
-  line-height: var(--leading-body);
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
 }
-.mg-management nav button.mg-management-exit {
-  color: var(--ink);
-  background: var(--surface);
+.mg-management nav button:hover,
+.mg-profile-options button:hover,
+.mg-profile:hover {
+  background: var(--canvas);
 }
-.mg-management nav button.mg-management-exit:hover {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-.mg-management-scope {
-  background: var(--rail);
-  margin-bottom: 16px;
+.mg-profile {
+  padding: 15px 9px 5px;
+  border-top: 1px solid var(--divider);
   font-weight: 700;
-  min-height: 50px;
 }
-.mg-management nav [data-utility],
-.mg-management nav:not(:has([data-utility])) .mg-management-exit {
-  margin-block-start: auto;
+.mg-profile .mg-avatar {
+  width: 36px;
+  height: 36px;
+  font-size: var(--font-caption);
+}
+.mg-profile .mg-avatar::before {
+  content: attr(data-initial);
+}
+.mg-profile > svg {
+  margin-left: auto;
+  color: var(--muted);
+}
+.mg-profile-options {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 88px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 6px;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  max-height: calc(100dvh - 102px);
+  overflow: auto;
+}
+.mg-profile-options button {
+  width: 100%;
+  font-size: var(--font-body);
 }
 .mg-management-body {
   min-width: 0;
   overflow-y: auto;
 }
-
 @media (max-width: 800px) {
   .mg-management {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
   .mg-management > aside {
-    padding: 8px 14px;
+    padding: 10px 16px;
+    min-height: 62px;
     gap: 8px;
-    max-height: 75dvh;
+    align-items: center;
     box-shadow: inset 0 -1px var(--line);
+    flex-direction: row;
   }
   .mg-management-brand {
-    padding: 0 4px;
-    font-size: var(--font-section);
+    padding: 0;
+    gap: 9px;
+    flex: 1;
+    min-width: 0;
   }
-  .mg-management-brand img {
-    width: 30px;
-    height: 30px;
+  .mg-management-brand strong,
+  .mg-management .mg-mark {
+    display: block;
   }
-  .mg-management-toggle {
-    display: grid;
-    place-items: center;
-  }
-  .mg-management nav[data-open="false"] {
+  .mg-management-brand .mg-wordmark,
+  .mg-management-scope,
+  .mg-profile > span:not(.mg-avatar),
+  .mg-profile > svg,
+  .mg-management nav .mg-management-extra {
     display: none;
   }
-  .mg-management-scope {
-    margin-bottom: 2px;
+  .mg-management-toggle {
+    width: 38px;
+    height: 41px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+  }
+  .mg-profile {
+    padding: 0;
+    border: none;
+    min-height: 41px;
+  }
+  .mg-profile-options {
+    left: auto;
+    bottom: auto;
+    top: calc(100% - 4px);
+    width: min(260px, 94vw);
+  }
+  .mg-management nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-evenly;
+    gap: 4px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    padding: 8px 12px calc(9px + env(safe-area-inset-bottom));
+    height: calc(76px + env(safe-area-inset-bottom));
+  }
+  .mg-management nav button,
+  .mg-management nav .mg-management-shortcut {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex: 1;
+    max-width: 86px;
+    min-width: 0;
+    padding: 3px;
+    font-size: var(--font-caption);
+    text-align: center;
+  }
+  .mg-management {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
 }

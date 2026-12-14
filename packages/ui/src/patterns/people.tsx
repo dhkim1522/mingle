@@ -10,11 +10,13 @@ import {
   Menu,
   RefreshCw,
   ShieldCheck,
+  ChevronUp,
+  Settings2,
   UsersRound,
   WifiOff,
   X,
 } from 'lucide-react'
-import { mark } from '@mingle/assets'
+import { mark, wordmark } from '@mingle/assets'
 import { Avatar, Badge, Button } from '../primitives'
 import './people.css'
 
@@ -256,6 +258,7 @@ export type ManagementItem = { id: string; label: string; icon?: ReactNode; util
 export type ManagementLayoutProps = {
   bodyElement?: 'main' | 'section'
   variant: 'admin' | 'platform'
+  profile?: string
   scope: string
   items: readonly ManagementItem[]
   activeId: string
@@ -268,21 +271,49 @@ export function ManagementLayout({
   bodyElement: Body = 'section',
   variant,
   scope,
+  profile,
   items,
   activeId,
   onSelect,
   onExit,
   children,
 }: ManagementLayoutProps) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<'profile' | 'menu'>()
   const toggle = useRef<HTMLButtonElement>(null)
+  const avatar = useRef<HTMLButtonElement>(null)
   const menuId = useId()
   const owner = variant === 'platform'
   const title = '관리자 시스템'
+  const role = owner ? '플랫폼 운영' : '고객사 관리자'
+  const user = profile || role
   const close = () => {
-    if (open) toggle.current?.focus()
-    setOpen(false)
+    if (open) (open === 'profile' ? avatar : toggle).current?.focus()
+    setOpen(undefined)
   }
+  const choose = (id: string) => {
+    close()
+    onSelect(id)
+  }
+  const utilities = items.filter((item) => item.utility)
+  const settings = utilities.find((item) => item.id === 'preferences')
+  const pages = items.filter((item) => !item.utility)
+  const primary = owner ? ['list', 'audit', 'company'] : ['home', 'members', 'policies']
+  const itemButton = ({ id, label, icon, utility }: ManagementItem, shortcut = false) => (
+    <button
+      type="button"
+      key={id}
+      data-utility={utility || undefined}
+      className={
+        shortcut ? 'mg-management-shortcut' : primary.includes(id) ? undefined : 'mg-management-extra'
+      }
+      aria-current={activeId === id ? 'page' : undefined}
+      aria-label={shortcut ? '개인 설정' : undefined}
+      onClick={() => choose(id)}
+    >
+      {shortcut ? <Settings2 size={20} /> : icon}
+      {shortcut ? '설정' : label}
+    </button>
+  )
   return (
     <div className="mg-management" data-variant={variant}>
       <aside
@@ -290,47 +321,72 @@ export function ManagementLayout({
         onKeyDown={(e) => {
           if (e.key === 'Escape') close()
         }}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setOpen(undefined)
+        }}
       >
         <div className="mg-management-brand">
-          <img src={mark} alt="" width={36} height={36} />
-          <strong>{title}</strong>
+          <img src={wordmark} className="mg-wordmark" alt="Mingle" width={119} />
+          <img src={mark} className="mg-mark" alt="" width={31} height={31} />
+          <strong>{owner ? role : scope + ' 관리'}</strong>
+        </div>
+        <div className="mg-management-scope">
+          {owner ? <ShieldCheck size={20} aria-hidden /> : <Building2 size={20} aria-hidden />}
+          <div>
+            {owner ? role : scope}
+            {!owner && <small>{role}</small>}
+          </div>
+        </div>
+        <nav className="mg-navigation" aria-label={title}>
+          {pages.map((item) => itemButton(item))}
+          {settings && itemButton(settings, true)}
+        </nav>
+        <button
+          className="mg-profile"
+          type="button"
+          aria-label={user + ' ' + (owner ? '플랫폼 운영자' : role) + ' 내 프로필'}
+          aria-expanded={open === 'profile'}
+          aria-controls={menuId}
+          ref={avatar}
+          onClick={() => setOpen(open === 'profile' ? undefined : 'profile')}
+        >
+          <span
+            className="mg-avatar"
+            data-tone="lilac"
+            data-initial={owner ? '운영' : Array.from(user).slice(-2).join('')}
+            aria-hidden
+          />
+          <span>
+            {user} <small>{owner ? '플랫폼 운영자' : role}</small>
+          </span>
+          <ChevronUp size={17} />
+        </button>
+        <button
+          type="button"
+          className="mg-management-toggle"
+          ref={toggle}
+          aria-label={open === 'menu' ? '메뉴 닫기' : '메뉴 열기'}
+          aria-expanded={open === 'menu'}
+          aria-controls={menuId}
+          onClick={() => setOpen(open === 'menu' ? undefined : 'menu')}
+        >
+          {open === 'menu' ? <X size={19} /> : <Menu size={19} />}
+        </button>
+        <div id={menuId} className="mg-profile-options" hidden={!open}>
+          {open === 'menu' && pages.map((item) => itemButton(item))}
+          {utilities.map((item) => itemButton(item))}
           <button
             type="button"
-            className="mg-management-toggle"
-            ref={toggle}
-            aria-label={open ? '메뉴 닫기' : '메뉴 열기'}
-            aria-expanded={open}
-            aria-controls={menuId}
-            onClick={() => setOpen(!open)}
+            className="mg-management-exit"
+            onClick={() => {
+              close()
+              onExit()
+            }}
           >
-            {open ? <X aria-hidden /> : <Menu aria-hidden />}
-          </button>
-        </div>
-        <nav className="mg-navigation" id={menuId} data-open={open} aria-label={title}>
-          <div className="mg-management-scope">
-            {owner ? <ShieldCheck size={20} aria-hidden /> : <Building2 size={20} aria-hidden />}
-            {scope}
-          </div>
-          {items.map(({ id, label, icon, utility }) => (
-            <button
-              type="button"
-              key={id}
-              data-utility={utility || undefined}
-              aria-current={activeId === id ? 'page' : undefined}
-              onClick={() => {
-                close()
-                onSelect(id)
-              }}
-            >
-              {icon}
-              {label}
-            </button>
-          ))}
-          <button type="button" className="mg-management-exit" onClick={onExit}>
             <ArrowLeft size={18} aria-hidden />
             {owner ? '운영 종료' : '그룹웨어로 돌아가기'}
           </button>
-        </nav>
+        </div>
       </aside>
       <Body className="mg-management-body" aria-label={title + ' 본문'}>
         {children}

@@ -1,5 +1,5 @@
+import { CalendarDays, ChevronDown, CircleCheck, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
 import { type DragEvent, type ReactNode, useRef, useState } from 'react'
-import { CalendarDays, CircleCheck, ChevronDown, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
 import { Avatar, IconButton } from '../primitives'
 import './work.css'
 
@@ -27,14 +27,12 @@ export interface MessageBubbleProps {
 export function MessageBubble({ author, time, mine, tone, children, actions }: MessageBubbleProps) {
   return (
     <article className="mg-bubble" data-mine={mine || undefined} aria-label={mine ? '내 메시지' : author}>
-      {!mine && <Avatar name={author} tone={tone} size={42} />}
+      {!mine && <Avatar name={author} tone={tone} />}
       <div className="mg-bubble-main">
         <div className="mg-bubble-line">
-          <div className="mg-bubble-author">
-            {!mine && <b>{author}</b>}
-            <time>{time}</time>
-          </div>
+          {!mine && <b className="mg-bubble-author">{author}</b>}
           <div className="mg-bubble-body">{children}</div>
+          <time>{time}</time>
         </div>
         {actions}
       </div>
@@ -48,6 +46,7 @@ export interface ComposerProps {
   onDraftChange?: (value: string) => void
   placeholder?: string
   tools?: ReactNode
+  quote?: ReactNode
   disabled?: boolean
   canSendEmpty?: boolean
   requireModifier?: boolean
@@ -60,6 +59,7 @@ export function Composer({
   placeholder = '메시지 보내기',
   disabled = false,
   tools,
+  quote,
   canSendEmpty = false,
   requireModifier = false,
 }: ComposerProps) {
@@ -107,6 +107,7 @@ export function Composer({
         if (!e.currentTarget.contains(e.relatedTarget)) setEmojis(false)
       }}
     >
+      {quote}
       <textarea
         ref={field}
         rows={2}

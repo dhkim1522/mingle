@@ -3,7 +3,7 @@ import { Button, Input, Notice, Textarea } from '@mingle/ui'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type Approval, type BusinessProps, problem, useBusinessData, useWrite } from './business-common'
-import { alertFor, Loading, read, stamp, submitted, useAction } from './controls'
+import { alertFor, Loading, read, stamp, useAction } from './controls'
 
 type Copy = Schema['DraftRecovery']
 type InputValue = Schema['DraftRecoveryInput']
@@ -14,7 +14,7 @@ type Props = BusinessProps & {
   template?: Approval
   lock: (busy: boolean) => void
   cancel?: () => void
-  saved: (item: Approval) => void
+  saved: (item: Approval, closeAfterSave?: boolean) => void
   discard: RefObject<Discard | null>
   markEdited: () => void
 }
@@ -198,7 +198,7 @@ function DraftEditor({
     }
   }, [action.setError, client, discard, finish, path, acknowledge])
 
-  function save(form: FormData) {
+  function save(form: FormData, closeAfterSave: boolean) {
     const body: Schema['Draft'] = { title: read(form, 'title'), body: read(form, 'body') }
     const amount = read(form, 'amount')
     if (amount) body.amountKrw = Number(amount)
@@ -229,7 +229,7 @@ function DraftEditor({
           base && !separate ? 'PATCH' : 'POST',
         )
         pending.current = undefined
-        saved(next)
+        saved(next, closeAfterSave)
       } catch (e) {
         if (e instanceof ApiError && e.code === 'DRAFT_RECOVERY_CHANGED') {
           changed.current = true
@@ -246,7 +246,18 @@ function DraftEditor({
     })
   }
   return (
-    <form className="biz-stack" onSubmit={submitted(save)} onChange={(event) => queue(event.currentTarget)}>
+    <form
+      className="biz-stack"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const submitter = (event.nativeEvent as SubmitEvent).submitter
+        save(
+          new FormData(event.currentTarget),
+          submitter instanceof HTMLButtonElement && submitter.value === 'draft',
+        )
+      }}
+      onChange={(event) => queue(event.currentTarget)}
+    >
       <fieldset className="biz-stack" disabled={action.busy}>
         {recovery.draft && (
           <Notice>
@@ -277,7 +288,7 @@ function DraftEditor({
         </label>
         <label htmlFor="biz-body">
           본문
-          <Textarea id="biz-body" name="body" rows={7} defaultValue={recovery.draft?.body ?? initial?.body} />
+          <Textarea id="biz-body" name="body" rows={4} defaultValue={recovery.draft?.body ?? initial?.body} />
         </label>
       </fieldset>
       {status !== 'changed' && (
@@ -327,14 +338,19 @@ function DraftEditor({
         </Notice>
       )}
       {alertFor(action.error)}
-      <div className="biz-actions">
+      <div className="mx-actions">
+        {!cancel && status !== 'changed' && (
+          <Button type="submit" value="draft" variant="secondary" disabled={action.busy || !!conflict}>
+            임시 저장
+          </Button>
+        )}
         {cancel && (
           <Button variant="secondary" disabled={action.busy} onClick={cancel}>
             편집 취소
           </Button>
         )}
         <Button type="submit" disabled={!!conflict && status !== 'changed'} loading={action.busy}>
-          {status === 'changed' ? '별도 초안으로 저장' : '초안 저장'}
+          {status === 'changed' ? '별도 초안으로 저장' : '결재선 확인'}
         </Button>
       </div>
     </form>

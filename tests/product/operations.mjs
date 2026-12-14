@@ -3,7 +3,7 @@ import { loginPage } from './managed-login.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
-const button = (parent, name) => parent.getByRole('button', { name, exact: true })
+const button = (parent, name) => parent.getByRole('button', { name, exact: typeof name === 'string' })
 const doc = (page) => page.getByRole('dialog')
 const row = (parent, text) => parent.getByRole('button').filter({ hasText: text })
 const localTime = (offset) =>
@@ -49,9 +49,11 @@ async function checkPolicyReview(page) {
     await expect(doc(page).getByText('휴가 기본 결재선', { exact: true })).toBeVisible()
     await button(doc(page), '편집으로').click()
     expect(writes).toBe(0)
+    await button(page, /내 프로필/).click()
     await button(page, '그룹웨어로 돌아가기').click()
     await button(doc(page), '계속 작성').click()
     await expect(page.getByLabel('변경 사유')).toHaveValue('변경 전후 확인 후 취소')
+    await button(page, /내 프로필/).click()
     await button(page, '그룹웨어로 돌아가기').click()
     await button(doc(page), '변경 사항 버리기').click()
     expect(writes).toBe(0)
@@ -88,11 +90,11 @@ async function draft(page, title, edit = false) {
     await expect(panel.getByText(/최신 정보를 불러오지 못했어요/)).toHaveCount(0)
     await expect(panel.getByLabel('본문')).toHaveValue('공개 전 초안')
   }
-  await button(panel, '초안 저장').click()
+  await button(panel, '결재선 확인').click()
   if (edit) {
     await button(panel, '초안 편집').click()
     await panel.getByLabel('본문').fill('기안자가 검토한 내용')
-    await button(panel, '초안 저장').click()
+    await button(panel, '결재선 확인').click()
     await expect(panel.getByText('기안자가 검토한 내용')).toBeVisible()
     await panel.getByLabel('파일 첨부').setInputFiles({
       name: 'review.txt',
@@ -162,8 +164,9 @@ async function reviewWithDelegate(author, lead, delegate, suffix) {
 async function checkLeave(author, lead, suffix) {
   const day = new Date(`${localTime(0).slice(0, 10)}T00:00:00Z`)
   await author.setViewportSize({ width: 390, height: 844 })
+  await button(author, '더보기').click()
   await button(author, '근태·휴가').click()
-  await button(author, '휴가').click()
+  await button(author, '내 휴가').click()
   await author.getByRole('heading', { name: '신청 내역' }).waitFor()
   const previous = await author.getByRole('button').allTextContents()
   day.setUTCDate(day.getUTCDate() + 30)

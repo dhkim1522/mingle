@@ -2,7 +2,7 @@
 :root, [data-theme="lilac"] {
   --accent: #6451CE;
   --accent-ink: #5742BD;
-  --accent-soft: #EEEBFF;
+  --accent-soft: #EFEDFF;
   --rail: color-mix(in srgb, var(--accent) 9%, var(--surface));
 }
 [data-mode="dark"][data-theme="lilac"], [data-mode="dark"] [data-theme="lilac"] {

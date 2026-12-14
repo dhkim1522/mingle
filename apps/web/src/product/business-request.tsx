@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, Drawer, Input, Notice, Select, Textarea } from '@mingle/ui'
+import { Button, Modal, Input, Notice, Select, Textarea } from '@mingle/ui'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import {
@@ -95,9 +95,9 @@ export function LeaveForm({
   const action = useAction()
   if (!work || !leave || !unit || !schedule)
     return (
-      <Drawer title="휴가 신청" open onOpenChange={close}>
+      <Modal title="휴가 신청" open onOpenChange={close}>
         <Notice tone="warning">현재 근무·휴가 정책을 확인할 수 없어요. 관리자에게 문의하세요.</Notice>
-      </Drawer>
+      </Modal>
     )
   const { window: hours, mode } = schedule
   const split = partsFor(unit)
@@ -218,7 +218,7 @@ export function LeaveForm({
     })
   }
   return (
-    <Drawer
+    <Modal
       title="휴가 신청"
       open
       onOpenChange={() => {
@@ -236,32 +236,34 @@ export function LeaveForm({
           </Notice>
         )}
         <fieldset disabled={!!fresh || action.busy} className="biz-stack">
-          <label htmlFor="biz-leave-type">
-            휴가 종류
-            <Select id="biz-leave-type" name="type" defaultValue={old?.leaveType} required>
-              {leave.leaveTypes.map((type) => (
-                <option key={type.code} value={type.code}>
-                  {type.name}
-                  {type.paid !== undefined && (type.paid ? ' · 유급' : ' · 무급')}
-                  {type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음'}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label htmlFor="biz-leave-unit">
-            신청 단위
-            <Select
-              id="biz-leave-unit"
-              value={unit}
-              onChange={(e) => changePeriod(e.target.value as Schema['LeaveUnit'], schedule)}
-            >
-              {leave.enabledUnits.map((key) => (
-                <option key={key} value={key}>
-                  {unitLabels[key]}
-                </option>
-              ))}
-            </Select>
-          </label>
+          <div className="biz-pair">
+            <label htmlFor="biz-leave-type">
+              휴가 종류
+              <Select id="biz-leave-type" name="type" defaultValue={old?.leaveType} required>
+                {leave.leaveTypes.map((type) => (
+                  <option key={type.code} value={type.code}>
+                    {type.name}
+                    {type.paid !== undefined && (type.paid ? ' · 유급' : ' · 무급')}
+                    {type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음'}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label htmlFor="biz-leave-unit">
+              신청 단위
+              <Select
+                id="biz-leave-unit"
+                value={unit}
+                onChange={(e) => changePeriod(e.target.value as Schema['LeaveUnit'], schedule)}
+              >
+                {leave.enabledUnits.map((key) => (
+                  <option key={key} value={key}>
+                    {unitLabels[key]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </div>
           <label htmlFor="biz-leave-shift">
             기준 근무표
             <Select
@@ -343,39 +345,41 @@ export function LeaveForm({
                 이 근무표에서는 사용할 수 없는 단위예요. 다른 신청 단위를 선택하세요.
               </Notice>
             ))}
-          <label htmlFor="biz-leave-start">
-            {full ? '시작일' : '시작 시각'}
-            <Input
-              key={`from${full}`}
-              value={full ? from.slice(0, 10) : from}
-              onChange={(e) => {
-                const date = e.target.value
-                requireSlot(false)
-                setFrom(full && date ? date + 'T' + hours.start : date)
-                if (full && date && (!to || date > to.slice(0, 10))) setTo(date + 'T' + hours.end)
-              }}
-              type={full ? 'date' : 'datetime-local'}
-              id="biz-leave-start"
-              name="start"
-              required
-            />
-          </label>
-          <label htmlFor="biz-leave-end">
-            {full ? '마지막 날' : '종료 시각'}
-            <Input
-              key={`to${full}`}
-              value={full ? to.slice(0, 10) : to}
-              min={full ? from.slice(0, 10) : undefined}
-              onChange={(e) => {
-                requireSlot(false)
-                setTo(full && e.target.value ? e.target.value + 'T' + hours.end : e.target.value)
-              }}
-              type={full ? 'date' : 'datetime-local'}
-              id="biz-leave-end"
-              name="end"
-              required
-            />
-          </label>
+          <div className="biz-pair">
+            <label htmlFor="biz-leave-start">
+              {full ? '시작일' : '시작 시각'}
+              <Input
+                key={`from${full}`}
+                value={full ? from.slice(0, 10) : from}
+                onChange={(e) => {
+                  const date = e.target.value
+                  requireSlot(false)
+                  setFrom(full && date ? date + 'T' + hours.start : date)
+                  if (full && date && (!to || date > to.slice(0, 10))) setTo(date + 'T' + hours.end)
+                }}
+                type={full ? 'date' : 'datetime-local'}
+                id="biz-leave-start"
+                name="start"
+                required
+              />
+            </label>
+            <label htmlFor="biz-leave-end">
+              {full ? '마지막 날' : '종료 시각'}
+              <Input
+                key={`to${full}`}
+                value={full ? to.slice(0, 10) : to}
+                min={full ? from.slice(0, 10) : undefined}
+                onChange={(e) => {
+                  requireSlot(false)
+                  setTo(full && e.target.value ? e.target.value + 'T' + hours.end : e.target.value)
+                }}
+                type={full ? 'date' : 'datetime-local'}
+                id="biz-leave-end"
+                name="end"
+                required
+              />
+            </label>
+          </div>
           {full && schedule.window.endsNextDay && <small>야간 근무는 출근일을 선택하세요.</small>}
           {!full && !split && !!schedule.breaks.length && <small>휴게 시간은 제외됩니다.</small>}
           <label htmlFor="biz-leave-reason">
@@ -384,46 +388,50 @@ export function LeaveForm({
           </label>
         </fieldset>
         {fresh && preview && (
-          <Notice>
-            <div className="biz-stack" tabIndex={-1} ref={summaryPanel}>
-              <p>{period(preview.input.period.startsAt, preview.input.period.endsAt, zone)}</p>
-              {full && preview.summary.workdays && (
-                <strong>신청 일수 · {preview.summary.workdays}근무일</strong>
-              )}
-              {preview.summary.scheduledMinutes !== undefined && (
-                <strong>휴게 제외 신청 시간 · {minutes(preview.summary.scheduledMinutes)}</strong>
-              )}
-              <strong>예상 차감 시간 · {minutes(preview.summary.minutesToDebit)}</strong>
-              {preview.summary.balances && preview.summary.balances.length > 1 ? (
-                preview.summary.balances.map((balance) => (
-                  <p key={balance.fromDate}>
-                    {balance.fromDate} – {dayAt(balance.untilDate, -1)}
-                    <br />
-                    차감 {minutes(balance.minutesToDebit)} · 승인 후 잔액 {minutes(balance.remainingAfter)}
-                  </p>
-                ))
-              ) : (
-                <p>
-                  {preview.summary.remainingAfter === null
-                    ? '잔액을 차감하지 않는 휴가예요.'
-                    : `승인 후 예상 잔액 · ${minutes(preview.summary.remainingAfter)}`}
+          <div className="biz-inset" tabIndex={-1} ref={summaryPanel}>
+            <p>{period(preview.input.period.startsAt, preview.input.period.endsAt, zone)}</p>
+            {full && preview.summary.workdays && (
+              <strong>신청 일수 · {preview.summary.workdays}근무일</strong>
+            )}
+            {preview.summary.scheduledMinutes !== undefined && (
+              <strong>휴게 제외 신청 시간 · {minutes(preview.summary.scheduledMinutes)}</strong>
+            )}
+            <strong>예상 차감 시간 · {minutes(preview.summary.minutesToDebit)}</strong>
+            {preview.summary.balances && preview.summary.balances.length > 1 ? (
+              preview.summary.balances.map((balance) => (
+                <p key={balance.fromDate}>
+                  {balance.fromDate} – {dayAt(balance.untilDate, -1)}
+                  <br />
+                  차감 {minutes(balance.minutesToDebit)} · 승인 후 잔액 {minutes(balance.remainingAfter)}
                 </p>
-              )}
-              {policies.approval?.leaveDefault ? (
-                <>
-                  <b>예정 결재선</b>
-                  <Route stages={policies.approval.leaveDefault.stages} people={people} />
-                  <p>초안에서 결재자를 변경할 수 있습니다.</p>
-                </>
-              ) : (
-                <p>결재자는 초안에서 선택합니다.</p>
-              )}
-            </div>
-          </Notice>
+              ))
+            ) : (
+              <p>
+                {preview.summary.remainingAfter === null
+                  ? '잔액을 차감하지 않는 휴가예요.'
+                  : `승인 후 예상 잔액 · ${minutes(preview.summary.remainingAfter)}`}
+              </p>
+            )}
+            {policies.approval?.leaveDefault ? (
+              <>
+                <b>예정 결재선</b>
+                <Route stages={policies.approval.leaveDefault.stages} people={people} />
+                <p>초안에서 결재자를 변경할 수 있습니다.</p>
+              </>
+            ) : (
+              <p>결재자는 초안에서 선택합니다.</p>
+            )}
+            <Notice tone="success">최종 승인 후에 차감량과 일정이 반영돼요.</Notice>
+          </div>
         )}
         {preview && !fresh && <Notice tone="warning">기준이 바뀌었어요. 예상 시간을 다시 확인하세요.</Notice>}
         {alertFor(action.error)}
-        <div className="biz-actions">
+        <div className="mx-actions">
+          {!fresh && (
+            <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
+              취소
+            </Button>
+          )}
           {fresh && (
             <Button
               variant="secondary"
@@ -445,6 +453,6 @@ export function LeaveForm({
           </Button>
         </div>
       </form>
-    </Drawer>
+    </Modal>
   )
 }

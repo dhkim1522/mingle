@@ -19,33 +19,37 @@ export function appearanceIssues(landing = false) {
     }
   }
 
-  inspect('h1', (style, match) => {
+  inspect('h1', (style, match, heading) => {
     if (landing) {
       // The public hero scales with the viewport. Product pages use the UI kit.
-      const size =
-        innerWidth <= 610
-          ? Math.min(48, Math.max(30, innerWidth * 0.0985))
-          : Math.min(72, Math.max(32, innerWidth * 0.0535))
+      const size = innerWidth <= 700 ? 32 : 52
       match('font-size', style.fontSize, size)
-      match('line-height', style.lineHeight, size * 1.22)
+      match('line-height', style.lineHeight, size * 1.24)
       match('font-weight', style.fontWeight, 800)
       if (style.fontFamily !== getComputedStyle(document.body).fontFamily) issues.add('hero · font-family')
       return
     }
-    match('font-size', style.fontSize, token('font-page'))
-    match('line-height', style.lineHeight, token('font-page') * token('leading-page'))
-    match('font-weight', style.fontWeight, token('weight-page'))
+    const role = heading.closest('.mx-gate,.msw-start')
+      ? 'intro'
+      : heading.closest('.msw-conversation')
+        ? heading.dataset.direct === 'true'
+          ? 'name'
+          : 'room'
+        : 'page'
+    match('font-size', style.fontSize, token('font-' + role))
+    match('line-height', style.lineHeight, token('font-' + role) * token('leading-' + role))
+    match('font-weight', style.fontWeight, token('weight-' + role))
     if (style.fontFamily !== tokens.fontFamily) issues.add('h1 · font-family')
   })
   inspect('.mg-tabs button', (style, match, _, rect) => {
-    const line = token('font-helper') * token('leading-helper')
-    match('font-size', style.fontSize, token('font-helper'))
+    const line = token('font-tab') * token('leading-tab')
+    match('font-size', style.fontSize, token('font-tab'))
     match('line-height', style.lineHeight, line)
-    match('height', rect.height, Math.max(32, line + 12), 0.5)
+    match('height', rect.height, Math.max(token('tab-height'), line + 12), 0.5)
     match('font-weight', style.fontWeight, 600)
   })
   inspect('.mg-btn', (_, match, button, rect) => {
-    const minimum = { sm: 32, md: token('control-height'), lg: 48 }[button.dataset.size]
+    const minimum = { sm: 32, md: token('control-height'), lg: token('action-height') }[button.dataset.size]
     if (!(rect.height >= minimum)) issues.add(`.mg-btn · ${button.dataset.size} · min-height ${minimum}`)
   })
   inspect('svg.lucide', (style, match) => match('stroke-width', style.strokeWidth, 1.8, 0.01))
@@ -55,9 +59,10 @@ export function appearanceIssues(landing = false) {
       // A page-level --icon-size override must not change both the result and the expectation.
       const control = icon.parentElement
       let size = token('icon-action')
-      if (control.matches('.mg-search, .mg-btn[data-size="sm"], .mg-tabs button')) size = token('icon-inline')
+      if (control.matches('.mg-search, .mg-btn')) size = token('icon-inline')
+      if (control.matches('.mg-tabs button')) size = 16
       if (control.matches('.mg-navigation > button'))
-        size = control.matches('.msw-rail > button') && innerWidth > 900 ? 22 : token('icon-nav')
+        size = control.matches('.msw-rail > button') ? 22 : token('icon-nav')
       match('width', style.width, size)
       match('height', style.height, size)
     },
@@ -68,10 +73,12 @@ export function appearanceIssues(landing = false) {
   })
   inspect('.mx-body', (style, match) => match('row-gap', style.rowGap, token('section-gap')))
   // A single input and its help text can be grouped as a compact information panel.
-  inspect('.mx-form:not(.mx-stack)', (style, match) => match('row-gap', style.rowGap, token('space-3')))
-  inspect('.mx-stack, .mx-facts', (style, match) => match('row-gap', style.rowGap, 9))
+  inspect('.mx-form,.mx-stack', (style, match, form) =>
+    match('row-gap', style.rowGap, form.closest('.mx-card') && innerWidth > 700 ? 17 : token('form-gap')),
+  )
+  inspect('.mx-facts', (style, match) => match('row-gap', style.rowGap, token('fact-gap')))
   inspect('.mx-form label .mg-field', (style, match) =>
-    match('margin-top', style.marginTop, token('space-1')),
+    match('margin-top', style.marginTop, token('field-gap')),
   )
   return [...issues]
 }

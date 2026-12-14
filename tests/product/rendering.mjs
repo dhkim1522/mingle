@@ -28,7 +28,11 @@ function observePaint() {
     const values = [r.x, r.y, r.width, r.height]
     trace.samples[name] ??= values
     const first = trace.samples[name]
-    if (values.some((n, i) => Math.abs(n - first[i]) > 1)) issue(name + ' text shifted')
+    if (values.some((n, i) => Math.abs(n - first[i]) > 1)) {
+      const key = name + '-shifted'
+      trace.samples[key] ??= values
+      issue(name + ' text shifted')
+    }
   }
   function record() {
     requestAnimationFrame(record)
@@ -58,7 +62,7 @@ function observePaint() {
       const submit = document.querySelector('.mx-card button[type=submit]')
       if (!submit?.disabled && submit?.getAttribute('aria-busy') !== 'true') sample('submit', submit)
     }
-    sample('admin', document.querySelector('.mg-management-brand strong'))
+    sample('admin', document.querySelector('.mg-management-scope div'))
     const nav = document.querySelector('.mg-navigation')
     if (nav) {
       const key = rail ? 'member' : 'management'
@@ -149,6 +153,9 @@ async function publicEntry(browser, origin, width, profile) {
         )
         .toBeGreaterThan(1)
     }
+    await page
+      .locator('.mx-brand img')
+      .evaluateAll((images) => Promise.all(images.map((img) => img.decode())))
     await checkFrames(page, id, ['login', 'submit'], slow)
     assert.equal(assets.get('/v1/auth/session'), 'no-store')
     for (const ext of ['css', 'js', 'woff2']) {
@@ -227,7 +234,10 @@ async function roleEntry(browser, origin, keys, alias, path, screen, tab) {
     const anchors = alias === 'yun' ? ['member'] : ['admin', 'management']
     await loginPage(page, origin, keys, alias, path)
     await expect(button(page, screen)).toBeVisible()
-    if (alias !== 'yun') await expect(page.locator('.mg-management-brand strong')).toHaveText('관리자 시스템')
+    if (alias !== 'yun')
+      await expect(page.locator('.mg-management-scope')).toContainText(
+        alias === 'owner' ? '플랫폼 운영' : '모래상자',
+      )
     await checkFrames(page, alias + ' sign-in', ['login', ...anchors])
     if (alias === 'owner') await checkMetricFont(page)
     await page.reload({ waitUntil: 'commit' })

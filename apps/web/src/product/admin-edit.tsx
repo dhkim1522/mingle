@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { Button, Checkbox, Input, Notice, Select } from '@mingle/ui'
+import { UsersRound, ShieldCheck, UserRound } from 'lucide-react'
+import { IconTile, Button, Checkbox, Input, Notice, Select } from '@mingle/ui'
 import type { Client } from './api'
 import { alertFor, read, SettingsFields, submitted } from './controls'
 
 import { AccountName } from './issued-accounts'
 import { BulkAccounts } from './bulk-accounts'
-import { AccountChange, activeDomain } from './account-policy'
+import { AccountChange, MemberProfile, activeDomain } from './account-policy'
 
 type Team = Schema['Team']
 type Member = Schema['AdminMember']
@@ -43,6 +44,7 @@ type EditorProps = {
   busy: boolean
   error: string
   refresh: () => void
+  cancel: () => void
 }
 function toggle<T extends string>(ids: T[], id: T) {
   return ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]
@@ -59,6 +61,8 @@ const hrKeys = Object.keys(permissions) as (keyof typeof permissions)[]
 function MemberEditor({
   edit,
   me,
+  cancel,
+  busy,
   owner,
   overview,
   teams,
@@ -67,7 +71,7 @@ function MemberEditor({
   client,
   submit,
   onAccessChange,
-}: EditorProps & { submit: (label: string) => React.ReactNode }) {
+}: EditorProps & { submit: (label: string, back?: () => void) => React.ReactNode }) {
   const member = edit.kind === 'member' ? edit.member : undefined
   const self = member?.id === me
   const selfRestricted = self && !owner
@@ -192,10 +196,7 @@ function MemberEditor({
           className="mx-form"
           onSubmit={submitted(() => save(apply, member ? '구성원 정보를 저장했어요.' : '계정을 발급했어요.'))}
         >
-          {submit(action)}
-          <Button variant="ghost" onClick={() => confirm(false)}>
-            다시 선택
-          </Button>
+          {submit(action, () => confirm(false))}
         </form>
       </div>
     )
@@ -206,27 +207,45 @@ function MemberEditor({
         if (!duplicate && !incomplete && !unassigned) confirm(true)
       })}
     >
-      <label htmlFor="mx-name">
-        이름
-        <Input
-          id="mx-name"
-          required
-          name="displayName"
-          value={displayName}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={100}
-          pattern=".*\S.*"
-          autoComplete="off"
-        />
-      </label>
       {member ? (
-        <strong>{member.email}</strong>
+        <MemberProfile member={member} teams={teams} />
       ) : (
-        <AccountName username={username} update={update} domain={domain} />
+        <h3 className="ma-title">
+          <IconTile icon={UserRound} size="section" />
+          구성원 정보
+        </h3>
       )}
+      <div className="ma-fields">
+        <label htmlFor="mx-name">
+          이름
+          <Input
+            id="mx-name"
+            required
+            name="displayName"
+            value={displayName}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={100}
+            pattern=".*\S.*"
+            autoComplete="off"
+          />
+        </label>
+        {member ? (
+          <label htmlFor="mx-title">
+            직책
+            <Input
+              id="mx-title"
+              maxLength={60}
+              value={card.title ?? ''}
+              onChange={(e) => editCard({ ...card, title: e.target.value })}
+            />
+          </label>
+        ) : (
+          <AccountName username={username} update={update} domain={domain} />
+        )}
+      </div>
       {duplicate && <Notice tone="danger">이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.</Notice>}
-      <details open={!!member}>
-        <summary>주소록에 공개할 업무 정보</summary>
+      <details className="ma-optional">
+        <summary>주소록에 공개할 업무 정보{member && ' · 직책과 입력한 연락처가 공개돼요'}</summary>
         <fieldset className="mx-form">
           <legend>선택 정보</legend>
           <small className="mx-muted">입력한 항목만 모든 구성원에게 공개돼요.</small>
@@ -236,18 +255,20 @@ function MemberEditor({
               ['workEmail', '업무 이메일', 160],
               ['workPhone', '업무 전화', 40],
             ] as const
-          ).map(([key, label, max]) => (
-            <label key={key} htmlFor={'mx-' + key}>
-              {label}
-              <Input
-                id={'mx-' + key}
-                maxLength={max}
-                type={key === 'workEmail' ? 'email' : 'text'}
-                value={card[key] ?? ''}
-                onChange={(e) => editCard({ ...card, [key]: e.target.value })}
-              />
-            </label>
-          ))}
+          )
+            .filter(([key]) => !member || key !== 'title')
+            .map(([key, label, max]) => (
+              <label key={key} htmlFor={'mx-' + key}>
+                {label}
+                <Input
+                  id={'mx-' + key}
+                  maxLength={max}
+                  type={key === 'workEmail' ? 'email' : 'text'}
+                  value={card[key] ?? ''}
+                  onChange={(e) => editCard({ ...card, [key]: e.target.value })}
+                />
+              </label>
+            ))}
         </fieldset>
       </details>
       {restoring && (
@@ -259,20 +280,51 @@ function MemberEditor({
       )}
       {teams.length ? (
         <>
-          <fieldset className="mx-options" disabled={selfRestricted}>
-            <legend>소속 팀</legend>
-            {teams.map((t) => (
-              <Checkbox
-                key={t.id}
-                label={t.name}
-                checked={teamIds.includes(t.id)}
-                onChange={() => {
-                  confirmNoTeam(false)
-                  setTeams(toggle(teamIds, t.id))
-                  setLeads(leadTeamIds.filter((id) => id !== t.id))
-                }}
-              />
-            ))}
+          <fieldset className="ma-membership" disabled={selfRestricted}>
+            <legend>
+              <span className="ma-title">
+                <IconTile icon={UsersRound} size="section" tone="mint" />
+                소속 팀
+              </span>
+            </legend>
+            <div className="ma-team-line ma-team-head" aria-hidden>
+              <span>팀 이름</span>
+              <span>소속</span>
+              <span>팀 내 역할</span>
+            </div>
+            {teams.map((t) => {
+              const joined = teamIds.includes(t.id)
+              return (
+                <div className="ma-team-line" key={t.id}>
+                  <label htmlFor={'join-' + t.id}>{t.name}</label>
+                  <input
+                    id={'join-' + t.id}
+                    type="checkbox"
+                    checked={joined}
+                    onChange={() => {
+                      confirmNoTeam(false)
+                      setTeams(toggle(teamIds, t.id))
+                      setLeads(leadTeamIds.filter((id) => id !== t.id))
+                    }}
+                  />
+                  <Select
+                    aria-label={t.name + ' 팀 내 역할'}
+                    value={!joined ? 'none' : leadTeamIds.includes(t.id) ? 'lead' : 'member'}
+                    disabled={!joined}
+                    onChange={(event) =>
+                      setLeads([
+                        ...leadTeamIds.filter((id) => id !== t.id),
+                        ...(event.target.value === 'lead' ? [t.id] : []),
+                      ])
+                    }
+                  >
+                    {!joined && <option value="none">미소속</option>}
+                    <option value="member">일반 구성원</option>
+                    <option value="lead">조직장</option>
+                  </Select>
+                </div>
+              )
+            })}
             {restoring && (
               <Checkbox
                 label="소속 팀 없이 복직"
@@ -285,27 +337,17 @@ function MemberEditor({
               />
             )}
           </fieldset>
-          {!!teamIds.length && (
-            <fieldset className="mx-options" disabled={selfRestricted}>
-              <legend>팀장으로 지정할 팀</legend>
-              {teams
-                .filter((t) => teamIds.includes(t.id))
-                .map((t) => (
-                  <Checkbox
-                    key={t.id}
-                    label={t.name}
-                    checked={leadTeamIds.includes(t.id)}
-                    onChange={() => setLeads(toggle(leadTeamIds, t.id))}
-                  />
-                ))}
-            </fieldset>
-          )}
         </>
       ) : (
         <Notice>등록된 팀이 없어요. 소속 팀은 나중에 지정할 수 있어요.</Notice>
       )}
-      <fieldset className="mx-options">
-        <legend>회사 관리</legend>
+      <fieldset className="mx-options ma-rights">
+        <legend>
+          <span className="ma-title">
+            <IconTile icon={ShieldCheck} tone="peach" size="section" />
+            회사 관리
+          </span>
+        </legend>
         <Checkbox
           label="고객사 관리자"
           checked={admin}
@@ -347,9 +389,14 @@ function MemberEditor({
       {incomplete && <Notice tone="warning">담당 기능을 한 가지 이상 선택하세요.</Notice>}
       {selfRestricted && <p className="mx-muted">본인의 팀과 권한은 직접 변경할 수 없어요.</p>}
       {self && owner && <p className="mx-muted">소속이나 담당 권한을 바꾸면 다시 로그인해야 해요.</p>}
-      <Button type="submit" disabled={duplicate || incomplete || unassigned}>
-        {member ? '변경 내용 확인' : '발급 내용 확인'}
-      </Button>
+      <div className="mx-actions">
+        <Button variant="secondary" onClick={cancel} disabled={busy}>
+          취소
+        </Button>
+        <Button type="submit" disabled={duplicate || incomplete || unassigned}>
+          {member ? '변경 내용 확인' : '발급 내용 확인'}
+        </Button>
+      </div>
     </form>
   )
 }
@@ -357,7 +404,7 @@ function MemberEditor({
 export function Editor(props: EditorProps) {
   const { edit, client, teams, members, settings, onSettings, busy, error, save, refresh } = props
   const [theme, setTheme] = useState(settings.theme)
-  const submit = (label: string, destructive = false) => (
+  const submit = (label: string, back?: () => void) => (
     <>
       {alertFor(error)}
       {error && (
@@ -365,9 +412,14 @@ export function Editor(props: EditorProps) {
           닫고 최신 정보 확인
         </Button>
       )}
-      <Button type="submit" variant={destructive ? 'danger' : 'primary'} loading={busy}>
-        {label}
-      </Button>
+      <div className="mx-actions">
+        <Button variant="secondary" disabled={busy} onClick={back ?? props.cancel}>
+          {back ? '다시 선택' : '취소'}
+        </Button>
+        <Button type="submit" loading={busy}>
+          {label}
+        </Button>
+      </div>
     </>
   )
   if (edit.kind === 'bulk') return <BulkAccounts {...props} domain={activeDomain(props.overview)} />
@@ -455,7 +507,9 @@ export function Editor(props: EditorProps) {
           }, '회사 설정을 변경했어요.'),
         )}
       >
-        <SettingsFields theme={theme} onTheme={setTheme} zone={settings.timeZone} />
+        <div className="ma-fields ma-settings">
+          <SettingsFields theme={theme} onTheme={setTheme} zone={settings.timeZone} />
+        </div>
         <p className="mx-muted">개인이 선택한 강조색이 회사 기본색보다 우선해요.</p>
         {submit('변경 적용')}
       </form>

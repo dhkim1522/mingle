@@ -1,7 +1,16 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Input, Notice, Select } from '@mingle/ui'
+import { IconTile, Badge, Button, Input, Notice, Select } from '@mingle/ui'
 import { useState } from 'react'
-import { KeyRound, ShieldCheck, PauseCircle, UserMinus } from 'lucide-react'
+import {
+  ChevronRight,
+  UserRound,
+  Globe2,
+  Shield,
+  KeyRound,
+  ShieldCheck,
+  PauseCircle,
+  UserMinus,
+} from 'lucide-react'
 import { alertFor, read, submitted, useAction } from './controls'
 import type { Client } from './api'
 
@@ -31,91 +40,133 @@ export function CompanyDomain({
       reload()
     })
   return (
-    <>
-      <dl className="mx-facts">
-        <div>
-          <dt>기본 도메인</dt>
-          <dd>{domain}</dd>
-        </div>
-        <div>
-          <dt>새 계정 예시</dt>
-          <dd>yun@{activeDomain(overview)}</dd>
-        </div>
-        {customDomain && (
+    <div className="ma-pair">
+      <section className="ma-card">
+        <h2>
+          <IconTile icon={Globe2} size="section" />
+          기본 도메인
+        </h2>
+        <dl className="mx-facts">
           <div>
-            <dt>회사 도메인</dt>
-            <dd>
-              {customDomain}{' '}
-              <Badge tone={domainVerified ? 'success' : 'warning'}>
-                {domainVerified ? '인증 완료' : '인증 대기'}
-              </Badge>
-            </dd>
+            <dt>기본 도메인</dt>
+            <dd>{domain}</dd>
           </div>
-        )}
-      </dl>
-      {!owner ? (
-        <Notice>도메인 등록과 인증은 최고관리자만 할 수 있어요.</Notice>
-      ) : domainVerified ? (
-        <p className="mx-muted">인증한 도메인은 새 계정에만 적용돼요.</p>
-      ) : (
-        <>
-          {customDomain && txtValue && (
-            <div className="mx-form">
-              <h3>소유권 확인</h3>
-              <p>도메인 등록 업체의 DNS 설정에 아래 TXT 레코드를 추가하세요.</p>
-              <dl className="mx-facts">
-                <div>
-                  <dt>이름</dt>
-                  <dd>_mingle.{customDomain}</dd>
-                </div>
-                <div>
-                  <dt>값</dt>
-                  <dd>{txtValue}</dd>
-                </div>
-              </dl>
-              <div>
-                <Button loading={busy} onClick={() => save()}>
-                  인증 확인
-                </Button>
-              </div>
+          <div>
+            <dt>새 계정 예시</dt>
+            <dd>yun@{activeDomain(overview)}</dd>
+          </div>
+          {customDomain && (
+            <div>
+              <dt>회사 도메인</dt>
+              <dd>
+                {customDomain}{' '}
+                <Badge tone={domainVerified ? 'success' : 'warning'}>
+                  {domainVerified ? '인증 완료' : '인증 대기'}
+                </Badge>
+              </dd>
             </div>
           )}
-          {alertFor(error)}
-          <form
-            className="mx-form mx-stack"
-            onSubmit={submitted((data) => save(read(data, 'domain').toLowerCase()))}
-          >
-            <label htmlFor="mx-domain">
-              {customDomain ? '인증할 도메인 변경' : '회사 보유 도메인'}
-              <Input
-                id="mx-domain"
-                name="domain"
-                required
-                pattern=".*\S.*"
-                maxLength={190}
-                autoComplete="off"
-                placeholder="example.org"
-                spellCheck={false}
-                autoCapitalize="none"
-              />
-            </label>
-            <p className="mx-muted">
-              인증 전에는 기본 도메인을 사용해요. {customDomain ? '변경하면 이전 인증 값은 만료돼요.' : ''}
-            </p>
-            <div>
-              <Button type="submit" variant={customDomain ? 'secondary' : 'primary'} disabled={busy}>
-                인증 값 받기
-              </Button>
-            </div>
-          </form>
-        </>
-      )}
-    </>
+        </dl>
+        <Notice>새 계정의 아이디 뒤에 도메인이 붙어요.</Notice>
+      </section>
+      <section className="ma-card">
+        <h2>
+          <IconTile icon={Shield} size="section" tone="mint" />
+          회사 도메인 확인
+        </h2>
+        {!owner ? (
+          <Notice>도메인 등록과 인증은 최고관리자만 할 수 있어요.</Notice>
+        ) : domainVerified ? (
+          <p className="mx-muted">인증한 도메인은 새 계정에만 적용돼요.</p>
+        ) : (
+          <>
+            {customDomain && txtValue && (
+              <div className="mx-form">
+                <h3>소유권 확인</h3>
+                <p>도메인 등록 업체의 DNS 설정에 아래 TXT 레코드를 추가하세요.</p>
+                <dl className="mx-facts">
+                  <div>
+                    <dt>이름</dt>
+                    <dd>_mingle.{customDomain}</dd>
+                  </div>
+                  <div>
+                    <dt>값</dt>
+                    <dd>{txtValue}</dd>
+                  </div>
+                </dl>
+                <div>
+                  <Button loading={busy} onClick={() => save()}>
+                    인증 확인
+                  </Button>
+                </div>
+              </div>
+            )}
+            {alertFor(error)}
+            <form
+              className="mx-form mx-stack"
+              onSubmit={submitted((data) => save(read(data, 'domain').toLowerCase()))}
+            >
+              <label htmlFor="mx-domain">
+                {customDomain ? '인증할 도메인 변경' : '회사 보유 도메인'}
+                <Input
+                  id="mx-domain"
+                  name="domain"
+                  required
+                  pattern=".*\S.*"
+                  maxLength={190}
+                  autoComplete="off"
+                  placeholder="example.org"
+                  spellCheck={false}
+                  autoCapitalize="none"
+                />
+              </label>
+              <p className="mx-muted">
+                인증 전에는 기본 도메인을 사용해요. {customDomain ? '변경하면 이전 인증 값은 만료돼요.' : ''}
+              </p>
+              <div>
+                <Button type="submit" variant={customDomain ? 'secondary' : 'primary'} disabled={busy}>
+                  인증 값 받기
+                </Button>
+              </div>
+            </form>
+          </>
+        )}
+      </section>
+    </div>
   )
 }
 
 type Member = Schema['AdminMember']
+export function MemberProfile({ member, teams }: { member: Member; teams: Schema['Team'][] }) {
+  const names = teams
+    .filter((team) => member.teamIds.includes(team.id))
+    .map((team) => team.name)
+    .join(' · ')
+  return (
+    <div className="ma-profile">
+      <span className="ma-person">
+        <UserRound size={27} />
+      </span>
+      <div className="mx-grow">
+        <div className="mx-inline">
+          <strong>{member.displayName}</strong>
+          <Badge tone={member.status === 'active' && !member.firstLogin ? 'success' : 'warning'}>
+            {member.status === 'suspended' ? '정지' : member.firstLogin ? '첫 로그인 대기' : '활성'}
+          </Badge>
+        </div>
+        <span>
+          {names || '소속 팀 없음'}
+          {member.contact?.title ? ' · ' + member.contact.title : ''}
+        </span>
+        <small>{member.email}</small>
+      </div>
+    </div>
+  )
+}
+
 type ChangeProps = {
+  teams: Schema['Team'][]
+  cancel: () => void
   client: Client
   member: Member
   members: Member[]
@@ -133,6 +184,8 @@ const labels = {
   depart: '퇴사 처리',
 }
 export function AccountChange({
+  cancel,
+  teams,
   client,
   member,
   members,
@@ -149,48 +202,60 @@ export function AccountChange({
   const handover = members
     .filter((m) => m.id !== member.id && !m.firstLogin && m.status === 'active')
     .sort((a, b) => Number(sameTeam(b)) - Number(sameTeam(a)))
-  const desc = (
-    <div className="mx-stack">
-      <div className="mx-row">
-        <strong>{member.displayName}</strong>
-        <Badge tone={active ? 'accent' : 'warning'}>
-          {!active ? '정지' : member.firstLogin ? '첫 로그인 대기' : '사용 중'}
-        </Badge>
-      </div>
-      <span>{member.email}</span>
-    </div>
-  )
+  const desc = <MemberProfile member={member} teams={teams} />
   if (!action)
     return (
       <div className="mx-form">
         {desc}
-        {active && (
-          <>
-            <Button variant="secondary" onClick={() => choose('reissue')}>
-              <KeyRound size={16} />
-              {labels.reissue}
-            </Button>
-            {transfer && (
-              <>
-                <Button variant="secondary" onClick={() => choose('transfer')} disabled={member.firstLogin}>
-                  <ShieldCheck size={16} />
-                  {labels.transfer}
-                </Button>
-                {member.firstLogin && (
-                  <small className="mx-muted">후임 관리자가 첫 로그인을 마쳐야 이관할 수 있어요.</small>
-                )}
-              </>
-            )}
-            <Button variant="secondary" onClick={() => choose('suspend')}>
-              <PauseCircle size={16} />
-              {labels.suspend}
-            </Button>
-          </>
-        )}
-        <Button variant="danger" onClick={() => choose('depart')}>
-          <UserMinus size={16} />
-          {labels.depart}
-        </Button>
+        <div className="ma-shortcuts">
+          {active && (
+            <>
+              <button type="button" onClick={() => choose('reissue')}>
+                <IconTile icon={KeyRound} size="section" />
+                <span className="mx-grow">
+                  <strong>{labels.reissue}</strong>
+                  <small>로그인 정보를 다시 발급해요.</small>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+              {transfer && (
+                <button type="button" onClick={() => choose('transfer')} disabled={member.firstLogin}>
+                  <IconTile icon={ShieldCheck} size="section" tone="blue" />
+                  <span className="mx-grow">
+                    <strong>{labels.transfer}</strong>
+                    <small>
+                      {member.firstLogin
+                        ? '후임 관리자가 첫 로그인을 마쳐야 이관할 수 있어요.'
+                        : '회사 관리의 최종 권한을 넘겨요.'}
+                    </small>
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+              )}
+              <button type="button" onClick={() => choose('suspend')}>
+                <IconTile icon={PauseCircle} size="section" tone="peach" />
+                <span className="mx-grow">
+                  <strong>계정 정지</strong>
+                  <small>모든 기기에서 접속을 중단해요.</small>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            </>
+          )}
+          <button type="button" onClick={() => choose('depart')}>
+            <IconTile icon={UserMinus} size="section" tone="rose" />
+            <span className="mx-grow">
+              <strong>{labels.depart}</strong>
+              <small>계정을 영구 비활성화해요.</small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        </div>
+        <div className="mx-actions">
+          <Button variant="secondary" onClick={cancel}>
+            닫기
+          </Button>
+        </div>
       </div>
     )
   const submit = submitted((data) => {
@@ -269,12 +334,14 @@ export function AccountChange({
         </label>
       )}
       {alertFor(error)}
-      <Button type="submit" loading={busy} variant={action === 'reissue' ? 'primary' : 'danger'}>
-        {action === 'suspend' ? '계정 정지' : labels[action]}
-      </Button>
-      <Button variant="ghost" disabled={busy} onClick={() => choose(undefined)}>
-        돌아가기
-      </Button>
+      <div className="mx-actions">
+        <Button variant="secondary" disabled={busy} onClick={() => choose(undefined)}>
+          돌아가기
+        </Button>
+        <Button type="submit" loading={busy} variant={action === 'reissue' ? 'primary' : 'danger'}>
+          {action === 'suspend' ? '계정 정지' : labels[action]}
+        </Button>
+      </div>
     </form>
   )
 }

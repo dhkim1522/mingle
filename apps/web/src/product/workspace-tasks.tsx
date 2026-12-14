@@ -1,15 +1,30 @@
-import { Button, EmptyState, IconButton, Input, Modal, SearchField, Select, Toast } from '@mingle/ui'
+import {
+  Avatar,
+  Badge,
+  Button,
+  EmptyState,
+  IconButton,
+  IconTile,
+  Input,
+  Modal,
+  Notice,
+  SearchField,
+  Select,
+  Toast,
+} from '@mingle/ui'
 import { ScheduleItem, type TaskStatus } from '@mingle/ui/patterns/work'
 import {
   CalendarDays,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  Clock3,
   Columns3,
   Folder,
   Plus,
   RotateCcw,
   Search,
+  SquareCheck,
   UsersRound,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -21,6 +36,7 @@ import { TaskBoard } from './workspace-board'
 import {
   type Directory,
   type Item,
+  memberLabel,
   monthAt,
   monthGrid,
   type Project,
@@ -127,6 +143,7 @@ function TeamPanel({
   const [selected, move] = useState(snapshot.selected)
   const [project, filterProject] = useState(snapshot.project)
   const [query, search] = useState(snapshot.query)
+  const [expanded, setExpanded] = useState(!!snapshot.query || !!snapshot.project)
   const [chosen, filterAssignee] = useState(snapshot.assignee)
   const people = directory.members.filter((m) => m.teamIds.includes(team.id))
   const assignee = chosen && people.some((p) => p.id === chosen) ? chosen : ''
@@ -199,6 +216,16 @@ function TeamPanel({
     action.setError('')
     create(undefined)
   }
+  function closeProject() {
+    if (!action.busy)
+      projectGuard.request(
+        () => {
+          create(undefined)
+          action.setError('')
+        },
+        projectName.trim() !== (editingProject?.name ?? ''),
+      )
+  }
   function saveProject(body: { name: string } | { archived: boolean }) {
     void action.run(async () => {
       const path = editingProject ? `/projects/${editingProject.id}` : `${base}/projects`
@@ -233,9 +260,25 @@ function TeamPanel({
   return (
     <>
       <aside className="msw-side msw-teams">
-        <strong>{session.membership.tenantName}</strong>
         <h2>업무</h2>
-        <Select aria-label="업무 팀" value={team.id} onChange={(e) => selectTeam(e.target.value)}>
+        <div className="msw-mobile-team">
+          <Button aria-expanded={expanded} variant="secondary" onClick={() => setExpanded(!expanded)}>
+            <Folder size={17} />
+            팀·프로젝트
+          </Button>
+          {lead && (
+            <Button variant="ghost" onClick={newProject}>
+              <Plus size={17} />새 프로젝트
+            </Button>
+          )}
+        </div>
+        <Select
+          className="msw-team-choice"
+          data-open={expanded}
+          aria-label="업무 팀"
+          value={team.id}
+          onChange={(e) => selectTeam(e.target.value)}
+        >
           {directory.myTeams.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
@@ -273,34 +316,26 @@ function TeamPanel({
           </button>
         ))}
         {lead && (
-          <button type="button" onClick={newProject}>
+          <button className="msw-new-project" type="button" onClick={newProject}>
             <Plus size={16} />새 프로젝트
           </button>
         )}
       </aside>
       <main className="msw-main msw-team-panel">
         <header className="msw-top">
-          <h1>
-            <UsersRound size={22} />
-            {team.name}
-          </h1>
+          <h1 title={team.name}>{team.name}</h1>
           <div className="msw-row">
-            {lead && (
-              <Button className="msw-compact-project" size="sm" variant="ghost" onClick={newProject}>
-                <Plus size={16} />새 프로젝트
-              </Button>
-            )}
             {!board && (
-              <Button variant="secondary" onClick={() => schedule('new')}>
+              <Button onClick={() => schedule('new')}>
                 <CalendarPlus size={18} />새 일정
               </Button>
             )}
-            <Button onClick={() => add()}>
+            <Button variant={board ? 'primary' : 'secondary'} onClick={() => add()}>
               <Plus size={18} />새 업무
             </Button>
           </div>
         </header>
-        <div className="msw-filters">
+        <div className="msw-filters" data-expanded={expanded} data-query={!!term} data-project={!!project}>
           <fieldset className="mg-tabs" aria-label="업무 보기">
             <button type="button" aria-pressed={board} onClick={() => show('보드')}>
               <Columns3 size={16} />
@@ -332,7 +367,12 @@ function TeamPanel({
               </option>
             ))}
           </Select>
-          <Select aria-label="담당자 필터" value={assignee} onChange={(e) => filterAssignee(e.target.value)}>
+          <Select
+            className="msw-assignee"
+            aria-label="담당자 필터"
+            value={assignee}
+            onChange={(e) => filterAssignee(e.target.value)}
+          >
             <option value="">모든 담당자</option>
             {people.map((p) => (
               <option key={p.id} value={p.id}>
@@ -379,6 +419,19 @@ function TeamPanel({
                 </Button>
               </EmptyState>
             </div>
+          ) : !results.length && !project ? (
+            <div className="msw-intro msw-panel-empty">
+              <EmptyState
+                icon={Columns3}
+                title="아직 등록된 업무가 없어요"
+                description={team.name + '의 첫 업무를 만들어 보세요.'}
+              >
+                <Button onClick={() => add()}>
+                  <Plus size={17} />
+                  업무 만들기
+                </Button>
+              </EmptyState>
+            </div>
           ) : (
             <TaskBoard
               directory={directory}
@@ -390,7 +443,7 @@ function TeamPanel({
             />
           )
         ) : (
-          <>
+          <div className="msw-scroll msw-calendar">
             <div className="msw-month">
               <IconButton label="이전 달" onClick={() => move(monthAt(first, -1))}>
                 <ChevronLeft size={18} />
@@ -404,6 +457,11 @@ function TeamPanel({
               <Button variant="secondary" size="sm" onClick={() => move(today)}>
                 오늘
               </Button>
+              <div className="msw-key">
+                <Badge>업무</Badge>
+                <Badge tone="blue">일정</Badge>
+                <Badge tone="warning">부재</Badge>
+              </div>
               <small>
                 {session.timeZone}
                 {filtered && ' · 필터는 업무에만 적용됩니다.'}
@@ -411,6 +469,7 @@ function TeamPanel({
             </div>
             {items.rows ? (
               <Calendar
+                directory={directory}
                 selected={selected}
                 select={move}
                 items={items.rows.filter((item) =>
@@ -426,7 +485,7 @@ function TeamPanel({
             ) : (
               <Loading {...items} />
             )}
-          </>
+          </div>
         )}
         {task && (
           <TaskEditor
@@ -487,20 +546,7 @@ function TeamPanel({
           </Modal>
         )}
         {creatingProject && (
-          <Modal
-            title={editingProject ? '프로젝트 관리' : '새 프로젝트'}
-            open
-            onOpenChange={() => {
-              if (!action.busy)
-                projectGuard.request(
-                  () => {
-                    create(undefined)
-                    action.setError('')
-                  },
-                  projectName.trim() !== (editingProject?.name ?? ''),
-                )
-            }}
-          >
+          <Modal title={editingProject ? '프로젝트 관리' : '새 프로젝트'} open onOpenChange={closeProject}>
             {projectGuard.dialog}
             <form
               className="msw-form"
@@ -508,6 +554,13 @@ function TeamPanel({
                 if (!duplicate) saveProject({ name: read(values, 'name') })
               })}
             >
+              <div className="msw-row">
+                <Avatar name={team.name} />
+                <span>
+                  <b>{team.name}</b>
+                  <small>{session.membership.tenantName}</small>
+                </span>
+              </div>
               <label htmlFor="msw-project-name">
                 프로젝트 이름
                 <Input
@@ -533,13 +586,19 @@ function TeamPanel({
                   </Button>
                 </div>
               )}
-              <Button
-                loading={action.busy}
-                type="submit"
-                disabled={!!duplicate || !projectName.trim() || projectName.trim() === editingProject?.name}
-              >
-                {editingProject ? '이름 변경' : '프로젝트 만들기'}
-              </Button>
+              {!editingProject && <Notice>{team.name} 구성원에게 공개해요.</Notice>}
+              <div className="mx-actions">
+                <Button variant="secondary" onClick={closeProject} disabled={action.busy}>
+                  취소
+                </Button>
+                <Button
+                  loading={action.busy}
+                  type="submit"
+                  disabled={!!duplicate || !projectName.trim() || projectName.trim() === editingProject?.name}
+                >
+                  {editingProject ? '이름 변경' : '프로젝트 만들기'}
+                </Button>
+              </div>
               {editingProject && (
                 <>
                   <p>
@@ -575,6 +634,7 @@ function TeamPanel({
 }
 
 function Calendar({
+  directory,
   items,
   selected,
   select,
@@ -585,6 +645,7 @@ function Calendar({
   edit,
   schedule,
 }: {
+  directory: Directory
   items: Item[]
   selected: string
   select: (date: string) => void
@@ -602,6 +663,24 @@ function Calendar({
         from: task.startOn ?? task.dueOn ?? '',
         through: task.dueOn ?? '',
         id: task.id,
+        kind: task.status === 'done' ? 'done' : 'task',
+        agenda: (
+          <button type="button" onClick={() => edit(task)}>
+            <IconTile icon={SquareCheck} tone={task.status === 'done' ? 'mint' : 'lilac'} />
+            <span>
+              <b>{task.title}</b>
+              <small>
+                {[
+                  task.status === 'done' ? '완료' : task.dueOn === selected ? '마감' : '업무',
+                  task.assigneeId && memberLabel(directory, task.assigneeId),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        ),
         entry: (
           <ScheduleItem
             title={task.title}
@@ -624,6 +703,26 @@ function Calendar({
     return {
       from: start.slice(0, 10),
       through,
+      kind: item.type,
+      agenda:
+        item.type === 'event' ? (
+          <button type="button" onClick={() => schedule(item.event)}>
+            <IconTile icon={CalendarDays} tone="blue" />
+            <span>
+              <b>{item.event.title}</b>
+              <small>{period}</small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        ) : (
+          <div>
+            <IconTile icon={Clock3} tone="peach" />
+            <span>
+              <b>{item.name} 부재</b>
+              <small>{period}</small>
+            </span>
+          </div>
+        ),
       id: item.type === 'event' ? item.event.id : `absence-${index}`,
       entry:
         item.type === 'event' ? (
@@ -643,9 +742,9 @@ function Calendar({
   }))
   const agenda = days.find((day) => day.date === selected)?.entries ?? []
   return (
-    <div className="msw-scroll msw-calendar">
+    <>
       <div className="msw-grid">
-        {['월', '화', '수', '목', '금', '토', '일'].map((day) => (
+        {['일', '월', '화', '수', '목', '금', '토'].map((day) => (
           <b key={day}>{day}</b>
         ))}
         {days.map(({ date, entries }) => (
@@ -665,9 +764,15 @@ function Calendar({
               <span className="msw-sr">
                 {date.slice(0, 4)}년 {Number(date.slice(5, 7))}월{' '}
               </span>
-              {Number(date.slice(8))}
+              <span className="msw-date">{Number(date.slice(8))}</span>
               <span className="msw-sr">일 · {entries.length}건</span>
-              {!!entries.length && <span className="msw-event-dot" aria-hidden />}
+              {!!entries.length && (
+                <span className="msw-event-dots" aria-hidden>
+                  {[...new Set(entries.map((entry) => entry.kind))].map((kind) => (
+                    <i key={kind} data-kind={kind} />
+                  ))}
+                </span>
+              )}
             </button>
 
             {entries.map((span) => (
@@ -678,14 +783,23 @@ function Calendar({
       </div>
       <div className="msw-agenda">
         <strong>
-          {Number(selected.slice(5, 7))}월 {Number(selected.slice(8))}일
+          {new Intl.DateTimeFormat('ko-KR', {
+            month: 'long',
+            day: 'numeric',
+            weekday: 'long',
+            timeZone: 'UTC',
+          }).format(new Date(selected))}
         </strong>
         {agenda.length ? (
-          agenda.map((span) => <div key={span.id}>{span.entry}</div>)
+          agenda.map((span) => (
+            <div className="msw-agenda-line" key={span.id}>
+              {span.agenda}
+            </div>
+          ))
         ) : (
           <p>등록된 업무나 일정이 없어요.</p>
         )}
       </div>
-    </div>
+    </>
   )
 }

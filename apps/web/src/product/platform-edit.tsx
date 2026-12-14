@@ -183,6 +183,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
   return (
     <Modal
       open
+      width={collection === 'settings' ? 'narrow' : 'default'}
       title={title + (review ? ' 변경 확인' : ' 수정')}
       onOpenChange={(open) => {
         if (!open && !action.busy) close()
@@ -252,7 +253,12 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
                 pattern=".*\S.*"
               />
             </label>
-            <Button type="submit">변경 내용 확인</Button>
+            <div className="mx-actions">
+              <Button variant="secondary" onClick={close}>
+                취소
+              </Button>
+              <Button type="submit">변경 내용 확인</Button>
+            </div>
           </form>
         </div>
         {review && (
@@ -269,19 +275,21 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
                 <dd>{review.reason}</dd>
               </div>
             </dl>
-            <Button onClick={() => action.run(save)} loading={action.busy}>
-              변경 적용
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={action.busy}
-              onClick={() => {
-                action.setError('')
-                check(undefined)
-              }}
-            >
-              다시 편집
-            </Button>
+            <div className="mx-actions">
+              <Button
+                variant="secondary"
+                disabled={action.busy}
+                onClick={() => {
+                  action.setError('')
+                  check(undefined)
+                }}
+              >
+                다시 편집
+              </Button>
+              <Button onClick={() => action.run(save)} loading={action.busy}>
+                변경 적용
+              </Button>
+            </div>
           </>
         )}
         {alertFor(action.error)}

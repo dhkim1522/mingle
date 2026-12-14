@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Drawer, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
+import { Badge, Button, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
 import { type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
-import { MessageSquareText } from 'lucide-react'
+import { CalendarDays, MessageSquareText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
@@ -122,7 +122,12 @@ export function TaskEditor({
       const body = task
         ? changed({ ...attributes, status: read(form, 'status') }, task)
         : sourceId
-          ? { ...attributes, sourceMessageId: sourceId, confirmedTeamId: teamId }
+          ? {
+              ...attributes,
+              status: read(form, 'status'),
+              sourceMessageId: sourceId,
+              confirmedTeamId: teamId,
+            }
           : { ...attributes, status: read(form, 'status') }
       if (!Object.keys(body).length) {
         close()
@@ -158,8 +163,8 @@ export function TaskEditor({
     })
   }
   return (
-    <Drawer
-      title={task ? '업무 상세' : sourceId ? '업무 만들기' : '새 업무'}
+    <Modal
+      title={task ? '업무 상세' : sourceId ? '대화에서 업무 만들기' : '새 업무'}
       open
       onOpenChange={() => {
         if (!action.busy) guard.request(close)
@@ -185,29 +190,8 @@ export function TaskEditor({
             )}
           </div>
         )}
-        {sourceId && <Notice>원문과 첨부파일은 업무에 복사되지 않습니다.</Notice>}
         {!editable && <Badge tone="neutral">읽기 전용</Badge>}
         <fieldset className="msw-fields" disabled={!editable || action.busy}>
-          <label htmlFor="msw-title">
-            업무 제목
-            <Input id="msw-title" required name="title" defaultValue={task?.title} />
-          </label>
-          <label htmlFor="msw-description">
-            설명 (선택)
-            <Textarea name="description" id="msw-description" rows={3} defaultValue={task?.description} />
-          </label>
-          {!sourceId && (
-            <label htmlFor="msw-status">
-              상태
-              <Select id="msw-status" name="status" defaultValue={task?.status ?? initialStatus ?? 'todo'}>
-                {states.map((key) => (
-                  <option key={key} value={key}>
-                    {taskLabels[key]}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          )}
           {sourceId && (
             <label htmlFor="msw-target">
               공개할 팀
@@ -228,8 +212,26 @@ export function TaskEditor({
               </Select>
             </label>
           )}
-          <div className="msw-pair" key={teamId}>
-            <label htmlFor="msw-assignee">
+          <label htmlFor="msw-title">
+            업무 제목
+            <Input id="msw-title" required name="title" defaultValue={task?.title} />
+          </label>
+          <label htmlFor="msw-description">
+            설명 (선택)
+            <Textarea name="description" id="msw-description" rows={3} defaultValue={task?.description} />
+          </label>
+          <div className="msw-pair">
+            <label htmlFor="msw-status">
+              상태
+              <Select id="msw-status" name="status" defaultValue={task?.status ?? initialStatus ?? 'todo'}>
+                {states.map((key) => (
+                  <option key={key} value={key}>
+                    {taskLabels[key]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label key={teamId} htmlFor="msw-assignee">
               담당자
               <Select id="msw-assignee" name="assignee" defaultValue={task?.assigneeId ?? assigneeId ?? ''}>
                 <option value="">미지정</option>
@@ -243,30 +245,30 @@ export function TaskEditor({
                 ))}
               </Select>
             </label>
-            {!projects.rows ? (
-              <Loading {...projects} />
-            ) : (
-              <label htmlFor="msw-project">
-                프로젝트
-                <Select
-                  id="msw-project"
-                  name="project"
-                  value={project}
-                  onChange={(e) => selectProject(e.target.value)}
-                  aria-invalid={reassignmentBlocked || undefined}
-                >
-                  <option value="">미지정</option>
-                  {projects.rows
-                    .filter((p) => !p.archived || p.id === task?.projectId || p.id === project)
-                    .map((project) => (
-                      <option key={project.id} value={project.id}>
-                        {project.archived ? `보관 · ${project.name}` : project.name}
-                      </option>
-                    ))}
-                </Select>
-              </label>
-            )}
           </div>
+          {!projects.rows ? (
+            <Loading {...projects} />
+          ) : (
+            <label htmlFor="msw-project">
+              프로젝트
+              <Select
+                id="msw-project"
+                name="project"
+                value={project}
+                onChange={(e) => selectProject(e.target.value)}
+                aria-invalid={reassignmentBlocked || undefined}
+              >
+                <option value="">미지정</option>
+                {projects.rows
+                  .filter((p) => !p.archived || p.id === task?.projectId || p.id === project)
+                  .map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.archived ? `보관 · ${project.name}` : project.name}
+                    </option>
+                  ))}
+              </Select>
+            </label>
+          )}
           {reassignmentBlocked && (
             <Notice tone="warning">선택한 프로젝트가 보관됐어요. 프로젝트를 다시 선택해 주세요.</Notice>
           )}
@@ -288,10 +290,11 @@ export function TaskEditor({
             </label>
           </div>
         </fieldset>
-        {!task && destination && (
-          <small role="status">
+        {destination && (
+          <Notice tone="success">
             공개 대상 · {destination.name} 구성원 {people.length}명
-          </small>
+            {sourceId && '에게 공개해요. 대화 원문과 첨부 파일은 복사하지 않아요.'}
+          </Notice>
         )}
         {latest && (
           <Notice tone="warning">
@@ -313,18 +316,23 @@ export function TaskEditor({
         )}
         {alertFor(action.error)}
         {editable && (
-          <Button type="submit" loading={action.busy} disabled={!projects.rows || reassignmentBlocked}>
-            {latest
-              ? '확인 후 다시 저장'
-              : task
-                ? '변경 저장'
-                : sourceId
-                  ? '팀에 공유하고 만들기'
-                  : '업무 만들기'}
-          </Button>
+          <div className="mx-actions">
+            <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
+              취소
+            </Button>
+            <Button type="submit" loading={action.busy} disabled={!projects.rows || reassignmentBlocked}>
+              {latest
+                ? '확인 후 다시 저장'
+                : task
+                  ? '변경 저장'
+                  : sourceId
+                    ? '팀에 공유하고 만들기'
+                    : '업무 만들기'}
+            </Button>
+          </div>
         )}
       </form>
-    </Drawer>
+    </Modal>
   )
 }
 
@@ -344,6 +352,8 @@ export function EventEditor({
   const zone = event?.timeZone ?? directory.session.timeZone
   const [latest, setLatest] = useState<Schedule>()
   const [confirming, confirmCancel] = useState(false)
+  const [editing, edit] = useState(!event)
+  const teamName = directory.teams.find((team) => team.id === teamId)?.name
   const current = latest ?? event
   const editable = !current || (!current.cancelledAt && canEdit(directory, current))
   const command = useCommand()
@@ -412,7 +422,7 @@ export function EventEditor({
     })
   }
   return (
-    <Drawer
+    <Modal
       title={event ? '일정 상세' : '새 일정'}
       open
       onOpenChange={() => {
@@ -445,10 +455,17 @@ export function EventEditor({
           </div>
         </Modal>
       )}
-      <form className="msw-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
-        <p>
-          {directory.teams.find((team) => team.id === teamId)?.name} · {zone}
-        </p>
+      <form
+        className="msw-form"
+        onChangeCapture={guard.markEdited}
+        onSubmit={submitted((values) => {
+          if (editing) submit(values)
+        })}
+      >
+        <div className="msw-event-summary">
+          <CalendarDays size={17} />
+          {teamName} · {zone}
+        </div>
         {current?.cancelledAt && current.cancelledBy ? (
           <Notice tone="warning">
             취소된 일정 · {memberLabel(directory, current.cancelledBy)} · {stamp(current.cancelledAt, zone)}
@@ -456,51 +473,107 @@ export function EventEditor({
         ) : (
           !editable && <Badge tone="neutral">읽기 전용</Badge>
         )}
-        <fieldset className="msw-fields" disabled={!editable || action.busy}>
-          <label htmlFor="msw-event-title">
-            일정 제목
-            <Input id="msw-event-title" required name="title" defaultValue={event?.title} />
-          </label>
-          <label htmlFor="msw-event-start">
-            시작
-            <Input type="datetime-local" id="msw-event-start" required name="start" defaultValue={start} />
-          </label>
-          <label htmlFor="msw-event-end">
-            종료
-            <Input type="datetime-local" id="msw-event-end" required name="end" defaultValue={end} />
-          </label>
-        </fieldset>
-        {latest && (
-          <Notice tone="warning">
-            <div className="msw-conflict">
-              <b>다른 사람이 먼저 수정했어요</b>
-              <p>{latest.title}</p>
-              <p>
-                {stamp(latest.startsAt, zone)} ~ {stamp(latest.endsAt, zone)}
-              </p>
-              {editable && <p>다시 저장하면 내가 수정한 항목만 바뀝니다.</p>}
-            </div>
-          </Notice>
-        )}
-        {alertFor(action.error)}
-        {editable && (
+        {!editing && event ? (
           <>
-            <Button type="submit" loading={action.busy}>
-              {latest ? '확인 후 다시 저장' : event ? '변경 저장' : '일정 등록'}
-            </Button>
-            {event && !latest && (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={action.busy}
-                onClick={() => confirmCancel(true)}
-              >
-                일정 취소
+            <Textarea
+              rows={1}
+              className="msw-event-name"
+              aria-label="일정 제목"
+              value={event.title}
+              readOnly
+            />
+            <div className="msw-event-info">
+              <p>
+                <span>날짜</span>
+                <b>
+                  {new Intl.DateTimeFormat('ko-KR', { timeZone: zone, dateStyle: 'full' }).format(
+                    new Date(event.startsAt),
+                  )}
+                </b>
+              </p>
+              <p>
+                <span>시간</span>
+                <b>
+                  {start.slice(11)} ~{' '}
+                  {start.slice(0, 10) === end.slice(0, 10) ? end.slice(11) : end.replace('T', ' ')}
+                </b>
+              </p>
+              <p>
+                <span>소속 팀</span>
+                <b>{teamName}</b>
+              </p>
+            </div>
+            <div className="mx-actions">
+              <Button variant="secondary" type="button" aria-label="일정 상세 닫기" onClick={close}>
+                닫기
               </Button>
+              {editable && (
+                <Button type="button" onClick={() => edit(true)}>
+                  일정 수정
+                </Button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <fieldset className="msw-fields" disabled={!editable || action.busy}>
+              <label htmlFor="msw-event-title">
+                일정 제목
+                <Input id="msw-event-title" required name="title" defaultValue={event?.title} />
+              </label>
+              <label htmlFor="msw-event-start">
+                시작
+                <Input
+                  type="datetime-local"
+                  id="msw-event-start"
+                  required
+                  name="start"
+                  defaultValue={start}
+                />
+              </label>
+              <label htmlFor="msw-event-end">
+                종료
+                <Input type="datetime-local" id="msw-event-end" required name="end" defaultValue={end} />
+              </label>
+            </fieldset>
+            {latest && (
+              <Notice tone="warning">
+                <div className="msw-conflict">
+                  <b>다른 사람이 먼저 수정했어요</b>
+                  <p>{latest.title}</p>
+                  <p>
+                    {stamp(latest.startsAt, zone)} ~ {stamp(latest.endsAt, zone)}
+                  </p>
+                  {editable && <p>다시 저장하면 내가 수정한 항목만 바뀝니다.</p>}
+                </div>
+              </Notice>
+            )}
+            {alertFor(action.error)}
+            {editable && (
+              <>
+                <div className="mx-actions">
+                  <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
+                    취소
+                  </Button>
+                  <Button type="submit" loading={action.busy}>
+                    {latest ? '확인 후 다시 저장' : event ? '변경 저장' : '일정 등록'}
+                  </Button>
+                </div>
+                {event && !latest && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={action.busy}
+                    onClick={() => confirmCancel(true)}
+                  >
+                    일정 취소
+                  </Button>
+                )}
+              </>
             )}
           </>
         )}
       </form>
-    </Drawer>
+    </Modal>
   )
 }

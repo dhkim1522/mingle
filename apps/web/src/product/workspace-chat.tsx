@@ -1,4 +1,16 @@
-import { Avatar, Badge, Button, EmptyState, IconButton, Modal, Notice, SearchField, Tabs } from '@mingle/ui'
+import { kit } from '@mingle/assets'
+import {
+  Avatar,
+  Badge,
+  Button,
+  EmptyState,
+  IconButton,
+  IconTile,
+  Modal,
+  Notice,
+  SearchField,
+  Tabs,
+} from '@mingle/ui'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
   ArrowDown,
@@ -6,11 +18,14 @@ import {
   Ellipsis,
   Hash,
   ListPlus,
-  MessageSquarePlus,
   MessagesSquare,
   Paperclip,
   Plus,
+  RefreshCw,
   Reply,
+  Search,
+  SquareCheck,
+  SquarePen,
   Trash2,
   UsersRound,
   X,
@@ -158,6 +173,7 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
 }
 
 type ChatProps = {
+  more: () => void
   directory: Directory
   rooms: ReturnType<typeof useRows<Room>>
   roomId: string
@@ -177,6 +193,66 @@ function partner(room: Room, me: string) {
   return room.memberIds.find((memberId) => memberId !== me) ?? me
 }
 
+function groupsOfPartner(directory: Directory, room: Room) {
+  const person = directory.members.find((member) => member.id === partner(room, directory.me))
+  return person ? groupsOf(directory, person) : ''
+}
+
+// Only request a one-line preview when the room is actually in the list's
+// viewport. Versions change on deletion too. Keep neither old text nor time
+// across versions, permission changes or sign-out.
+function RoomSummary({ directory, room }: { directory: Directory; room: Room }) {
+  const line = useRef<HTMLSpanElement>(null)
+  const { client, session } = directory
+  const [preview, setPreview] = useState<{ excerpt: string; at?: string }>()
+  const { id, lastSeq } = room
+  useEffect(() => {
+    const row = line.current
+    if (!row || !lastSeq) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const visible = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      visible.disconnect()
+      void client
+        .request<{ items: Message[] }>(`/rooms/${id}/messages?afterSeq=${lastSeq - 1}&limit=1`, { signal })
+        .then(({ items }) => {
+          if (signal.aborted) return
+          const message = items[0]
+          if (!message || message.seq !== lastSeq || message.deleted)
+            setPreview({ excerpt: message?.deleted ? '삭제된 메시지입니다.' : '' })
+          else setPreview({ excerpt: message.body.slice(0, 100), at: message.createdAt })
+        })
+        .catch(() => {
+          if (!signal.aborted) setPreview({ excerpt: '미리보기를 불러오지 못했어요.' })
+        })
+    })
+    visible.observe(row)
+    return () => {
+      visible.disconnect()
+      controller.abort()
+    }
+  }, [client, id, lastSeq])
+  const local = preview?.at && wallClock(preview.at, session.timeZone)
+  const today = local && wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
+  return (
+    <span className="msw-room-copy" ref={line}>
+      <span>
+        <b>{room.name}</b>
+        {local && (
+          <time dateTime={preview?.at}>
+            {local.slice(0, 10) === today ? local.slice(11) : local.slice(5, 10).replace('-', '.')}
+          </time>
+        )}
+      </span>
+      <span>
+        <small>{preview?.excerpt}</small>
+        {room.unreadCount > 0 && <Badge>{room.unreadCount}</Badge>}
+      </span>
+    </span>
+  )
+}
+
 export function Chat(props: ChatProps) {
   const { directory, rooms, roomId, enter, newRoom, outbox } = props
   const [query, search] = useState('')
@@ -189,7 +265,8 @@ export function Chat(props: ChatProps) {
     revisit((n) => n + 1)
     enter(id, seq)
   }
-  const colleagues = directory.members.filter((member) => member.id !== directory.me).slice(0, 4)
+  const colleagues = directory.members.filter((member) => member.id !== directory.me).slice(0, 2)
+  const searchInput = useRef<HTMLInputElement>(null)
   const room = rooms.rows?.find((item) => item.id === roomId)
   const filtered =
     rooms.rows?.filter(
@@ -200,9 +277,14 @@ export function Chat(props: ChatProps) {
   return (
     <>
       <aside className="msw-side msw-rooms" data-chosen={!!room}>
-        <strong>{directory.session.membership.tenantName}</strong>
-        <h2>대화</h2>
+        <div className="msw-between">
+          <h2>대화</h2>
+          <IconButton label="대화 작성" onClick={() => newRoom()}>
+            <SquarePen size={19} />
+          </IconButton>
+        </div>
         <SearchField
+          ref={searchInput}
           label="대화방·메시지 검색"
           maxLength={100}
           value={query}
@@ -215,7 +297,15 @@ export function Chat(props: ChatProps) {
         {keyword ? (
           <Tabs label="검색 범위" items={['전체', '대화방', '메시지']} active={scope} onChange={select} />
         ) : (
-          <Tabs label="대화 읽음 상태" items={['전체', '안 읽음']} active={filter} onChange={choose} />
+          <Tabs
+            label="대화 읽음 상태"
+            items={['전체', '안 읽음']}
+            active={filter}
+            onChange={(value) => {
+              choose(value)
+              if (value === '안 읽음') enter('')
+            }}
+          />
         )}
         <div className="msw-room-list">
           {!rooms.rows ? (
@@ -228,32 +318,41 @@ export function Chat(props: ChatProps) {
                 return (
                   <section key={kind}>
                     <h3>{kind === 'group' ? '그룹 대화' : '1:1 대화'}</h3>
-                    {group.map((item) => (
-                      <button
-                        type="button"
-                        key={item.id}
-                        aria-pressed={item.id === roomId}
-                        title={item.name}
-                        onClick={() => enter(item.id)}
-                      >
-                        {kind === 'group' ? (
-                          <Hash size={20} aria-hidden />
-                        ) : (
-                          <Avatar name={item.name} size={32} tone={avatarTone(partner(item, directory.me))} />
-                        )}
-                        <span className="msw-room-name">{item.name}</span>
-                        {item.id !== roomId &&
-                          (outbox.drafts.get(item.id)?.body.trim() ||
-                            outbox.drafts.get(item.id)?.replyToSeq ||
-                            !!outbox.drafts.get(item.id)?.ids.length) && (
-                            <Badge tone="neutral">작성 중</Badge>
+                    {group.map((item) => {
+                      const draft = outbox.drafts.get(item.id)
+                      const writing =
+                        item.id !== roomId &&
+                        draft &&
+                        (draft.body.trim() || draft.replyToSeq || draft.ids.length > 0)
+                      const failed = outbox.pending.some((m) => m.roomId === item.id && m.error)
+                      return (
+                        <button
+                          type="button"
+                          key={item.id}
+                          aria-pressed={item.id === roomId}
+                          title={item.name}
+                          aria-description={
+                            item.unreadCount > 0 ? `안 읽음 ${item.unreadCount}건` : undefined
+                          }
+                          onClick={() => enter(item.id)}
+                        >
+                          {kind === 'group' ? (
+                            <IconTile icon={Hash} />
+                          ) : (
+                            <span aria-hidden>
+                              <Avatar name={item.name} tone={avatarTone(partner(item, directory.me))} />
+                            </span>
                           )}
-                        {item.unreadCount > 0 && <Badge>{item.unreadCount}</Badge>}
-                        {outbox.pending.some((m) => m.roomId === item.id && m.error) && (
-                          <Badge tone="danger">전송 대기</Badge>
-                        )}
-                      </button>
-                    ))}
+                          <RoomSummary
+                            key={`${item.id}:${item.version}:${item.lastSeq}`}
+                            directory={directory}
+                            room={item}
+                          />
+                          {writing && <Badge tone="neutral">작성 중</Badge>}
+                          {failed && <Badge tone="danger">전송 대기</Badge>}
+                        </button>
+                      )
+                    })}
                   </section>
                 )
               })}
@@ -274,44 +373,77 @@ export function Chat(props: ChatProps) {
                   keyword={keyword}
                   revision={rooms.revision}
                   jump={jump}
+                  clear={() => {
+                    search('')
+                    select('전체')
+                    searchInput.current?.focus()
+                  }}
+                  selected={{ room: roomId, seq: props.target }}
                 />
               )}
             </>
           )}
         </div>
-        <Button variant="ghost" className="msw-new-room" onClick={() => newRoom()}>
+        <Button className="msw-new-room" onClick={() => newRoom()}>
           <Plus size={16} aria-hidden />새 대화
         </Button>
       </aside>
       {room ? (
-        <Conversation key={`${room.id}:${props.target ?? ''}:${visit}`} {...props} room={room} jump={jump} />
+        <Conversation
+          find={() => {
+            if (window.matchMedia('(max-width:700px)').matches) enter('')
+            requestAnimationFrame(() => searchInput.current?.focus())
+          }}
+          key={`${room.id}:${props.target ?? ''}:${visit}`}
+          {...props}
+          room={room}
+          jump={jump}
+        />
       ) : (
         <main className="msw-main msw-intro">
           {rooms.rows && (
             <section className="msw-start">
-              <div className="msw-welcome">
-                <MessageSquarePlus size={32} />
-              </div>
-              <h1>{colleagues.length ? '누구와 대화할까요?' : '아직 등록된 동료가 없습니다'}</h1>
-              <div className="msw-contacts">
-                {colleagues.map((person) => {
-                  const direct = rooms.rows?.find(
-                    (room) => room.kind === 'direct' && room.memberIds.includes(person.id),
-                  )
-                  return (
-                    <button
-                      key={person.id}
-                      type="button"
-                      onClick={() => (direct ? enter(direct.id) : newRoom(person))}
-                    >
-                      <Avatar name={person.displayName} tone={avatarTone(person.id)} size={48} />
-                      <b>{person.displayName}</b>
-                      <small>{groupsOf(directory, person)}</small>
-                    </button>
-                  )
-                })}
-              </div>
-              {colleagues.length > 0 && <Button onClick={() => newRoom()}>대화 상대 찾기</Button>}
+              <img src={kit} alt="" width={245} />
+              {filter === '안 읽음' && !keyword ? (
+                <>
+                  <h1>{filtered.length ? '읽지 않은 대화가 있어요' : '모든 대화를 읽었어요'}</h1>
+                  {filtered.length > 0 && (
+                    <Button onClick={() => enter(filtered[0].id)}>
+                      <MessagesSquare size={17} />새 메시지 읽기
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <h1>{colleagues.length ? '누구와 대화할까요?' : '아직 등록된 동료가 없습니다'}</h1>
+                  <div className="msw-contacts">
+                    {colleagues.map((person) => {
+                      const direct = rooms.rows?.find(
+                        (room) => room.kind === 'direct' && room.memberIds.includes(person.id),
+                      )
+                      return (
+                        <button
+                          key={person.id}
+                          type="button"
+                          onClick={() => (direct ? enter(direct.id) : newRoom(person))}
+                        >
+                          <Avatar name={person.displayName} tone={avatarTone(person.id)} />
+                          <span>
+                            <b>{person.displayName}</b>
+                            <small>{groupsOf(directory, person)}</small>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {colleagues.length > 0 && (
+                    <Button onClick={() => newRoom()}>
+                      <Search size={17} />
+                      동료 찾아보기
+                    </Button>
+                  )}
+                </>
+              )}
             </section>
           )}
         </main>
@@ -428,7 +560,9 @@ function Conversation({
   showWork,
   outbox,
   jump,
-}: ChatProps & { room: Room; jump: (id: string, seq: number) => void }) {
+  more,
+  find,
+}: ChatProps & { find: () => void; room: Room; jump: (id: string, seq: number) => void }) {
   const { client, session, me } = directory
   const { options } = usePreferences()
   const messages = useMessages(client, room, connection, target)
@@ -436,6 +570,17 @@ function Conversation({
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  // Reflow from a narrower viewport or an expanded composer must leave the
+  // newest message visible without pulling users away from older messages.
+  useLayoutEffect(() => {
+    const box = scroll.current
+    if (!box) return
+    const resize = new ResizeObserver(() => {
+      if (pinned.current) box.scrollTop = box.scrollHeight
+    })
+    resize.observe(box)
+    return () => resize.disconnect()
+  }, [])
   const jumped = useRef<number>(undefined)
   const [below, setBelow] = useState(false)
   const [participants, showPeople] = useState(false)
@@ -563,21 +708,33 @@ function Conversation({
             <ArrowLeft size={20} />
           </IconButton>
           {room.kind === 'group' ? (
-            <Hash size={22} aria-hidden />
+            <span className="msw-room-hash">
+              <IconTile icon={Hash} />
+            </span>
           ) : (
-            <Avatar name={room.name} size={34} tone={avatarTone(partner(room, me))} />
+            <Avatar name={room.name} tone={avatarTone(partner(room, me))} />
           )}
-          <h1 title={room.name}>{room.name}</h1>
+          <div className="msw-room-heading">
+            <h1 title={room.name} data-direct={room.kind === 'direct'}>
+              {room.name}
+            </h1>
+            {room.kind === 'direct' && <small>1:1 대화</small>}
+          </div>
         </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label={`참여자 ${room.memberIds.length}명`}
-          onClick={() => showPeople(true)}
-        >
-          <UsersRound size={18} aria-hidden />
-          {room.memberIds.length}명
-        </Button>
+        <div className="msw-header-tools">
+          <span aria-hidden>
+            {room.kind === 'group' ? `참여자 ${room.memberIds.length}명` : groupsOfPartner(directory, room)}
+          </span>
+          <IconButton label="메시지 검색" onClick={find}>
+            <Search size={19} />
+          </IconButton>
+          <IconButton label={`참여자 ${room.memberIds.length}명`} onClick={() => showPeople(true)}>
+            <UsersRound size={19} />
+          </IconButton>
+          <IconButton className="msw-back" label="더보기" aria-haspopup="dialog" onClick={more}>
+            <Ellipsis size={19} />
+          </IconButton>
+        </div>
       </header>
       <div className="msw-thread">
         <div className="msw-scroll msw-history" ref={scroll} onScroll={position}>
@@ -637,61 +794,75 @@ function Conversation({
                     tone={avatarTone(m.senderId)}
                     time={timeLabel(local)}
                     actions={
-                      <DropdownMenu.Root modal={false}>
-                        <DropdownMenu.Trigger
-                          type="button"
-                          className="mg-icon msw-message-trigger"
-                          aria-label="메시지 메뉴"
-                        >
-                          <Ellipsis size={18} />
-                        </DropdownMenu.Trigger>
-                        <DropdownMenu.Portal>
-                          <DropdownMenu.Content
-                            className="msw-message-menu"
-                            onCloseAutoFocus={() => {
-                              // Let Radix return focus to the message before opening a dialog.
-                              const next = afterMenu.current
-                              afterMenu.current = undefined
-                              if (next) queueMicrotask(next)
-                            }}
-                            sideOffset={4}
-                            collisionPadding={8}
-                            align={mine ? 'start' : 'end'}
-                          >
-                            <DropdownMenu.Item
-                              onSelect={() => {
-                                afterMenu.current = () => reply(m.seq)
-                              }}
-                            >
-                              <Reply size={18} />
-                              답장
-                            </DropdownMenu.Item>
+                      <div className="msw-message-actions">
+                        {!mine && (
+                          <>
+                            <IconButton label="답장" onClick={() => reply(m.seq)}>
+                              <Reply size={19} />
+                            </IconButton>
                             {canCreate && (
+                              <IconButton label="업무 만들기" onClick={() => convert(m.id)}>
+                                <SquareCheck size={19} />
+                              </IconButton>
+                            )}
+                          </>
+                        )}
+                        <DropdownMenu.Root modal={false}>
+                          <DropdownMenu.Trigger
+                            type="button"
+                            className="mg-icon msw-message-trigger"
+                            aria-label="메시지 메뉴"
+                          >
+                            <Ellipsis size={18} />
+                          </DropdownMenu.Trigger>
+                          <DropdownMenu.Portal>
+                            <DropdownMenu.Content
+                              className="msw-message-menu"
+                              onCloseAutoFocus={() => {
+                                // Let Radix return focus to the message before opening a dialog.
+                                const next = afterMenu.current
+                                afterMenu.current = undefined
+                                if (next) queueMicrotask(next)
+                              }}
+                              sideOffset={4}
+                              collisionPadding={8}
+                              align={mine ? 'start' : 'end'}
+                            >
                               <DropdownMenu.Item
                                 onSelect={() => {
-                                  afterMenu.current = () => convert(m.id)
+                                  afterMenu.current = () => reply(m.seq)
                                 }}
                               >
-                                <ListPlus size={18} />
-                                업무 만들기
+                                <Reply size={18} />
+                                답장
                               </DropdownMenu.Item>
-                            )}
-                            {mine && (
-                              <DropdownMenu.Item
-                                onSelect={() => {
-                                  afterMenu.current = () => {
-                                    deletion.setError('')
-                                    remove(m.id)
-                                  }
-                                }}
-                              >
-                                <Trash2 size={16} />
-                                메시지 삭제
-                              </DropdownMenu.Item>
-                            )}
-                          </DropdownMenu.Content>
-                        </DropdownMenu.Portal>
-                      </DropdownMenu.Root>
+                              {canCreate && (
+                                <DropdownMenu.Item
+                                  onSelect={() => {
+                                    afterMenu.current = () => convert(m.id)
+                                  }}
+                                >
+                                  <ListPlus size={18} />
+                                  업무 만들기
+                                </DropdownMenu.Item>
+                              )}
+                              {mine && (
+                                <DropdownMenu.Item
+                                  onSelect={() => {
+                                    afterMenu.current = () => {
+                                      deletion.setError('')
+                                      remove(m.id)
+                                    }
+                                  }}
+                                >
+                                  <Trash2 size={16} />
+                                  메시지 삭제
+                                </DropdownMenu.Item>
+                              )}
+                            </DropdownMenu.Content>
+                          </DropdownMenu.Portal>
+                        </DropdownMenu.Root>
+                      </div>
                     }
                   >
                     {m.replyTo ? (
@@ -770,7 +941,7 @@ function Conversation({
           .map((entry) => (
             <Notice key={entry.clientMessageId} tone="danger">
               <div className="msw-pending">
-                {entry.body}
+                <strong>{entry.body}</strong>
                 <p>
                   {!entry.retryable && '전송 실패 · '}
                   {entry.error}
@@ -778,6 +949,7 @@ function Conversation({
                 {pending.length > 1 && <p>다음 메시지 {pending.length - 1}건도 기다리고 있어요.</p>}
                 {entry.retryable && (
                   <Button size="sm" variant="secondary" onClick={() => outbox.retry(entry.clientMessageId)}>
+                    <RefreshCw size={16} />
                     다시 보내기
                   </Button>
                 )}
@@ -816,36 +988,38 @@ function Conversation({
             onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
           />
         )}
-        {replyToSeq && (
-          <div className="msw-answer">
-            <div role="status">
-              {source && !source.deleted ? (
-                <>
-                  <b>{memberLabel(directory, source.senderId)}님에게 답장</b>
-                  <span>{source.body}</span>
-                </>
-              ) : external?.error ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOutside(undefined)
-                    retrySource((n) => n + 1)
-                  }}
-                >
-                  원문 다시 확인
-                </button>
-              ) : source || external ? (
-                '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
-              ) : (
-                '원문 확인 중…'
-              )}
-            </div>
-            <IconButton label="답장 취소" onClick={() => reply()}>
-              <X size={18} />
-            </IconButton>
-          </div>
-        )}
         <Composer
+          quote={
+            replyToSeq && (
+              <div className="msw-answer">
+                <div role="status">
+                  {source && !source.deleted ? (
+                    <>
+                      <b>{memberLabel(directory, source.senderId)}님에게 답장</b>
+                      <span>{source.body}</span>
+                    </>
+                  ) : external?.error ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOutside(undefined)
+                        retrySource((n) => n + 1)
+                      }}
+                    >
+                      원문 다시 확인
+                    </button>
+                  ) : source || external ? (
+                    '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
+                  ) : (
+                    '원문 확인 중…'
+                  )}
+                </div>
+                <IconButton label="답장 취소" onClick={() => reply()}>
+                  <X size={18} />
+                </IconButton>
+              </div>
+            )
+          }
           requireModifier={options.modifier}
           tools={
             <>

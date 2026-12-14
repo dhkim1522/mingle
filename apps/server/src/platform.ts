@@ -50,7 +50,8 @@ async function activity(ctx: Access) {
   if (!scopeId) {
     const { rows } = await ctx.db.query(
       `SELECT id,at,owner_id AS "ownerId",action,result,tenant_id AS "tenantId" FROM global_activity
-   WHERE owner_id=$1 AND at>=$2::date AND at<$3::date ORDER BY at DESC,id`,
+   WHERE owner_id=$1 AND at>=($2::date::timestamp AT TIME ZONE 'UTC')
+    AND at<($3::date::timestamp AT TIME ZONE 'UTC') ORDER BY at DESC,id`,
       [owner, from, to],
     )
     return ok(
@@ -67,7 +68,8 @@ async function activity(ctx: Access) {
    CASE WHEN action IN ('accessStarted','accessEnded','listed','viewed','downloaded','tenantSuspended','tenantResumed')
         THEN action ELSE 'modified' END AS action,
    CASE WHEN action IN ('listed','viewed') THEN target_type END AS collection
-   FROM audit WHERE tenant_id=$1 AND actor_type='owner' AND actor_id=$2 AND scope_id=$3 AND at>=$4::date AND at<$5::date
+   FROM audit WHERE tenant_id=$1 AND actor_type='owner' AND actor_id=$2 AND scope_id=$3
+    AND at>=($4::date::timestamp AT TIME ZONE 'UTC') AND at<($5::date::timestamp AT TIME ZONE 'UTC')
    ORDER BY at DESC,id`,
     [last_tenant, owner, scopeId, from, to],
   )

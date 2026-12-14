@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, Notice, Select } from '@mingle/ui'
-import { CalendarDays, CalendarPlus, ChevronRight, RefreshCw, Search } from 'lucide-react'
+import { Badge, Button, EmptyState, IconButton, IconTile, Notice, Select, Tabs } from '@mingle/ui'
+import { CalendarDays, CalendarCheck, Plus, ChevronRight, RefreshCw, Search } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { useCallback, useState } from 'react'
 import { LeaveCancellation } from './business-cancel'
 import {
@@ -14,12 +15,18 @@ import {
   useBusinessData,
   useReaders,
 } from './business-common'
-import { DocumentDrawer } from './business-document'
+import { DocumentDialog } from './business-document'
 import { LeaveForm } from './business-request'
 import { Loading, stamp } from './controls'
 import { dayAt, wallClock } from './workspace-data'
 
-export function Leave(props: BusinessProps) {
+const leaveGroups = ['전체', '진행 중', '완료'] as const
+function groupFor(status: string) {
+  if (!status) return '전체'
+  return ['draft', 'pending', '진행 중'].includes(status) ? '진행 중' : '완료'
+}
+
+export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
   const { client, session } = props
   const readers = useReaders(client)
   const ledger = useBusinessData(
@@ -39,9 +46,12 @@ export function Leave(props: BusinessProps) {
   const [approvalId, show] = useState('')
   const [status, filter] = useState('')
   const history = ledger.data?.leaves ?? []
-  const matches = status
-    ? history.filter((item) => (item.cancelledAt ? 'cancelled' : item.state) === status)
-    : history
+  const group = groupFor(status)
+  const detail = status === group ? '' : status
+  const matches = history.filter((item) => {
+    const state = item.cancelledAt ? 'cancelled' : item.state
+    return detail ? state === detail : !status || groupFor(state) === group
+  })
   const [notice, notify] = useState('')
   const reload = () => {
     readers.reload()
@@ -57,28 +67,27 @@ export function Leave(props: BusinessProps) {
   const visible = includeOtherPeriods ? [...active, ...others] : active
   const noDeduction = policy?.leave?.leaveTypes.filter((type) => !type.usesBalance).map((type) => type.name)
   const canApply = policy?.work && policy.leave && policy.approval
+  const openRequest = () => {
+    start(true)
+    notify('')
+  }
   const label = (code: string) =>
     policy?.leave?.leaveTypes.find((type) => type.code === code)?.name ?? '이전 정책 휴가'
   return (
-    <div className="biz-body">
-      <div className="biz-between">
-        <h2>내 휴가</h2>
-        <div className="biz-inline">
-          <IconButton label="휴가 새로고침" onClick={reload}>
-            <RefreshCw size={18} />
-          </IconButton>
-          <Button
-            disabled={!canApply}
-            onClick={() => {
-              start(true)
-              notify('')
-            }}
-          >
-            <CalendarPlus size={18} />
-            휴가 신청
-          </Button>
-        </div>
-      </div>
+    <div className="biz-body biz-leave">
+      {props.toolbar &&
+        createPortal(
+          <>
+            <IconButton label="휴가 새로고침" onClick={reload}>
+              <RefreshCw size={18} />
+            </IconButton>
+            <Button disabled={!canApply} onClick={openRequest}>
+              <Plus size={17} />
+              휴가 신청
+            </Button>
+          </>,
+          props.toolbar,
+        )}
       <RefreshNotice retry={readers.retryRefresh} />
       {!readers.data ? (
         <Loading {...readers} />
@@ -100,7 +109,10 @@ export function Leave(props: BusinessProps) {
         <>
           <section className="biz-card">
             <div className="biz-between">
-              <h3>휴가 잔액</h3>
+              <h2 className="biz-heading">
+                <IconTile icon={CalendarCheck} tone="mint" size="section" />
+                휴가 잔여량
+              </h2>
               {!!others.length && (
                 <Button
                   aria-pressed={includeOtherPeriods}
@@ -112,21 +124,24 @@ export function Leave(props: BusinessProps) {
                 </Button>
               )}
             </div>
-            {!!visible.length && <small>최종 승인 시 차감됩니다.</small>}
+
             {visible.length ? (
-              <div className="biz-cards">
+              <div className="biz-cards biz-balances">
                 {visible.map((entry) => (
-                  <div className="biz-inset" key={entry.leaveType + entry.fromDate}>
+                  <div className="biz-balance" key={entry.leaveType + entry.fromDate}>
                     <div className="biz-between">
                       <b>{entry.leaveTypeName ?? label(entry.leaveType)}</b>
                       {!isCurrent(entry) && (
                         <Badge tone="neutral">{entry.fromDate > today ? '예정' : '기간 종료'}</Badge>
                       )}
                     </div>
+                    <strong className="biz-total">{minutes(entry.remainingMinutes)}</strong>
+                    <div>
+                      부여 {minutes(entry.grantedMinutes)} · 사용 {minutes(entry.usedMinutes)}
+                    </div>
                     <small>
                       {entry.fromDate} – {dayAt(entry.untilDate, -1)}까지
                     </small>
-                    <strong className="biz-total">{minutes(entry.remainingMinutes)}</strong>
                     {entry.carryUntil && (
                       <small>
                         {entry.expiredMinutes
@@ -136,10 +151,7 @@ export function Leave(props: BusinessProps) {
                         {dayAt(entry.carryUntil, -1)}까지
                       </small>
                     )}
-                    <small>
-                      부여 {minutes(entry.grantedMinutes)} · 이월 {minutes(entry.carriedMinutes)} · 사용{' '}
-                      {minutes(entry.usedMinutes)}
-                    </small>
+                    {!!entry.carriedMinutes && <small>이월 {minutes(entry.carriedMinutes)}</small>}
                     {!!(entry.adjustedMinutes || entry.transferredOutMinutes) && (
                       <small>
                         조정 {minutes(entry.adjustedMinutes)} · 다음 기간으로 이월{' '}
@@ -152,30 +164,46 @@ export function Leave(props: BusinessProps) {
             ) : (
               <p>이 기간에 부여된 휴가가 없습니다.</p>
             )}
-            {!!noDeduction?.length && <small>잔액 차감 없음 · {noDeduction.join(', ')}</small>}
+            <div className="biz-between">
+              {!!visible.length && <small>최종 승인 시 차감돼요.</small>}
+              {!!noDeduction?.length && <small>잔액 차감 없음 · {noDeduction.join(', ')}</small>}
+            </div>
           </section>
           <section className="biz-card">
             <div className="biz-history-filter">
-              <h3>
-                신청 내역 <Badge tone="neutral">{matches.length}건</Badge>
-              </h3>
-              {(history.length > 0 || status) && (
-                <Select aria-label="휴가 신청 상태" value={status} onChange={(e) => filter(e.target.value)}>
-                  <option value="">모든 상태</option>
-                  <option value="cancelled">휴가 취소</option>
-                  {Object.entries(stateLabels).map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </Select>
-              )}
+              <h2 className="biz-heading">
+                신청 내역 {!!matches.length && <Badge tone="neutral">{matches.length}건</Badge>}
+              </h2>
+              <div className="biz-filters">
+                <Tabs
+                  label="휴가 신청 분류"
+                  items={leaveGroups}
+                  active={group}
+                  onChange={(value) => filter(value === '전체' ? '' : value)}
+                />
+                {(history.length > 0 || detail) && (
+                  <Select aria-label="휴가 신청 상태" value={detail} onChange={(e) => filter(e.target.value)}>
+                    <option value="">상세 상태</option>
+                    <option value="cancelled">휴가 취소</option>
+                    {Object.entries(stateLabels).map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
             </div>
             {!matches.length ? (
               <EmptyState
                 icon={status ? Search : CalendarDays}
-                title={status ? '해당하는 신청이 없습니다' : '신청한 휴가가 없습니다'}
+                title={status ? '해당하는 신청이 없어요' : '신청한 휴가가 없어요'}
               >
+                {!status && canApply && (
+                  <Button variant="ghost" onClick={openRequest}>
+                    <Plus size={17} />첫 휴가 신청
+                  </Button>
+                )}
                 {status && (
                   <Button variant="secondary" onClick={() => filter('')}>
                     전체 내역 보기
@@ -194,11 +222,10 @@ export function Leave(props: BusinessProps) {
                         show(item.approvalId)
                       }}
                     >
-                      {item.cancelledAt ? (
-                        <Badge tone="neutral">휴가 취소</Badge>
-                      ) : (
-                        <State state={item.state} />
-                      )}
+                      <IconTile
+                        icon={CalendarDays}
+                        tone={item.cancelledAt ? 'gray' : item.state === 'approved' ? 'mint' : 'lilac'}
+                      />
                       <span className="biz-grow">
                         <b>
                           {item.leaveTypeName ?? label(item.period.leaveType)} · {leaveDuration(item)}
@@ -216,7 +243,12 @@ export function Leave(props: BusinessProps) {
                           </small>
                         )}
                       </span>
-                      <ChevronRight size={18} />
+                      {item.cancelledAt ? (
+                        <Badge tone="neutral">휴가 취소</Badge>
+                      ) : (
+                        <State state={item.state} />
+                      )}
+                      <ChevronRight size={16} />
                     </button>
                     {item.cancelledAt
                       ? canApply && (
@@ -299,7 +331,7 @@ export function Leave(props: BusinessProps) {
         />
       )}
       {approvalId && readers.data && (
-        <DocumentDrawer
+        <DocumentDialog
           {...props}
           readers={readers.data}
           key={approvalId}

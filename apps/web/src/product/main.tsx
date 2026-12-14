@@ -12,6 +12,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { ArrowRight, Clock3 } from 'lucide-react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
@@ -74,7 +75,7 @@ function MemberApp({
 }) {
   const [page, setPage] = useState<Page>('loading')
   const [session, setSession] = useState<Session>()
-  const [security, showSecurity] = useState(false)
+  const [security, showSecurity] = useState<string>()
   const [confirm, setConfirm] = useState(false)
   const account = useMemo(() => createClient('app'), [])
   const restore = useMemo(() => (initialId ? createClient('app', initialId) : undefined), [initialId])
@@ -88,7 +89,7 @@ function MemberApp({
     session?.expiresAt,
   ])
   const workViews = useMemo<WorkViews>(() => ({ scope, teams: new Map() }), [scope])
-  const leave = useCallback(() => onLeave('로그인이 만료됐어요. 다시 로그인해 주세요.'), [onLeave])
+  const leave = useCallback(() => onLeave(expired), [onLeave])
   const client = useMemo(
     () => (membership ? createClient('app', membership, leave) : undefined),
     [membership, leave],
@@ -235,9 +236,14 @@ function MemberApp({
                 {...actions}
               />
             ) : (
-              <Gate title="관리자 권한이 필요해요">
-                <Notice tone="warning">소속 회사의 관리자만 이 페이지를 열 수 있어요.</Notice>
-                <Button onClick={backToMingle}>그룹웨어로 돌아가기</Button>
+              <Gate title="관리 권한이 필요해요">
+                <div className="mx-form">
+                  <p className="mx-gate-copy">관리 권한이 있는 구성원만 들어올 수 있어요.</p>
+                  <Button size="lg" onClick={backToMingle}>
+                    <ArrowRight size={17} />
+                    그룹웨어로 돌아가기
+                  </Button>
+                </div>
               </Gate>
             )
           ) : (
@@ -246,7 +252,7 @@ function MemberApp({
               workViews={workViews}
               session={session}
               client={client}
-              onAccount={() => showSecurity(true)}
+              onAccount={(name) => showSecurity(name ?? '내 계정')}
               {...actions}
             />
           )}
@@ -254,7 +260,8 @@ function MemberApp({
             <AccountSecurity
               client={client}
               company={session.membership.tenantName}
-              onClose={() => showSecurity(false)}
+              name={security}
+              onClose={() => showSecurity(undefined)}
               onChanged={() => {
                 announce()
                 onLeave('비밀번호를 변경했어요. 새 비밀번호로 로그인하세요.')
@@ -301,6 +308,7 @@ function MemberApp({
     </Gate>
   )
 }
+const expired = '로그인 시간이 지났어요'
 type Destination = Schema['Identity']['surface'] | 'login' | 'checking' | 'error'
 
 // Race the initial Korean/Latin font ranges against a fixed budget in parallel
@@ -403,6 +411,18 @@ function Root() {
     return (
       <Gate title="로그인 상태를 확인할 수 없어요">
         <Button onClick={() => location.reload()}>다시 시도</Button>
+      </Gate>
+    )
+  if (destination === 'login' && message === expired)
+    return (
+      <Gate title={expired} icon={Clock3}>
+        <div className="mx-form">
+          <p className="mx-gate-copy">계속하려면 다시 로그인해 주세요.</p>
+          <Button size="lg" onClick={() => setMessage('')}>
+            <ArrowRight size={17} />
+            다시 로그인
+          </Button>
+        </div>
       </Gate>
     )
   if (destination === 'login')

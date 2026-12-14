@@ -38,7 +38,7 @@ const stateTones = {
   draft: 'neutral',
   pending: 'accent',
   approved: 'success',
-  rejected: 'danger',
+  rejected: 'rose',
   withdrawn: 'neutral',
   systemClosed: 'warning',
 } as const

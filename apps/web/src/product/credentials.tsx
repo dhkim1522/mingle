@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, Input, Notice } from '@mingle/ui'
-import { ArrowLeft, Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { Button, Input, Notice, Steps } from '@mingle/ui'
+import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, Gate, read, submitted, useAction } from './controls'
@@ -24,7 +24,7 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
     return () => window.clearTimeout(timer)
   }, [busy])
   const change = !!temporary
-  const title = change ? '새 비밀번호 설정' : '로그인'
+  const title = change ? '최초 비밀번호 설정' : '로그인'
   const submit = submitted(
     (values) =>
       void run(async () => {
@@ -68,15 +68,18 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
       }),
   )
   return (
-    <Gate title={title}>
+    <Gate title={title} icon={KeyRound} tone="mint">
       {message && !change && <Notice tone="warning">{message}</Notice>}
-      {change && (
-        <div className="mx-lead">
-          <ShieldCheck size={18} />
-          <strong>{temporary.email}</strong>
-        </div>
-      )}
       <form className="mx-form" key={change ? 'change' : 'login'} onSubmit={submit}>
+        {change && (
+          <>
+            <Steps items={['임시 로그인', '새 비밀번호']} current={1} />
+            <div className="mx-lead">
+              <UserRound size={17} aria-hidden />
+              <span>{temporary.email}</span>
+            </div>
+          </>
+        )}
         {!change && (
           <label htmlFor="mx-email">
             아이디
@@ -87,7 +90,7 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
               autoComplete="username"
               required
               maxLength={254}
-              placeholder="아이디 또는 아이디@회사도메인"
+              placeholder="예) yun@sand.mingle.test"
               autoCapitalize="none"
               spellCheck={false}
             />
@@ -101,6 +104,7 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
               type={visible ? 'text' : 'password'}
               name={change ? 'newPassword' : 'password'}
               required
+              placeholder={change ? undefined : '비밀번호 입력'}
               minLength={change ? 15 : 1}
               maxLength={change ? 128 : undefined}
               autoComplete={change ? 'new-password' : 'current-password'}
@@ -136,20 +140,21 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
         )}
         {alertFor(error)}
         <Button type="submit" size="lg" loading={busy}>
-          {change ? '비밀번호 설정' : '로그인'}
+          {change ? '설정하고 시작하기' : '로그인'}
         </Button>
-      </form>
-      {!change ? (
-        <>
+        {!change && (
           <p className="mx-auth-copy" role="status">
             {busy && waiting
               ? '로그인 요청을 처리하고 있어요. 잠시만 기다려 주세요.'
-              : '아이디와 비밀번호는 회사 관리자에게 문의하세요.'}
+              : '아이디나 비밀번호를 잊었다면 회사 담당자에게 문의하세요.'}
           </p>
-          <a className="mx-account-path" href="/">
-            서비스 소개
-          </a>
-        </>
+        )}
+      </form>
+      {!change ? (
+        <a className="mx-account-path" href="/">
+          <ArrowUpRight size={17} aria-hidden />
+          서비스 소개
+        </a>
       ) : (
         <Button
           variant="ghost"

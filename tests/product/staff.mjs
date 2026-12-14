@@ -157,6 +157,7 @@ export async function staffTest(origin, keys, browser) {
       phone.setDefaultTimeout(8000)
       await loginPage(phone, origin, keys, 'yun')
       const button = (name) => phone.getByRole('button', { name, exact: true })
+      await button('더보기').click()
       await button('근태·휴가').click()
       const card = phone.locator('.staff-request').filter({ hasText: '단말기 기록 확인' }).first()
       await expect(card).toContainText('검토 대기')
@@ -165,7 +166,7 @@ export async function staffTest(origin, keys, browser) {
       assert.equal(result.status, 'approved')
       await expect(card).toContainText('승인', { timeout: 10000 })
       await expect(phone.getByText(/^원본 ·/).first()).toBeVisible()
-      await button('휴가').click()
+      await button('내 휴가').click()
       const refreshed = phone.waitForResponse((r) => r.url().includes('/me/shift-corrections') && r.ok())
       await button('내 근태').click()
       await refreshed

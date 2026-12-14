@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { loginPage } from './managed-login.mjs'
 
-const button = (page, name) => page.getByRole('button', { name, exact: true }).first()
+const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' }).first()
 
 export async function navigation(browser, origin, keys) {
   for (const [screen, who, path, label] of [
@@ -43,6 +43,7 @@ export async function navigation(browser, origin, keys) {
 
       const other = await context.newPage()
       await other.goto(origin + '/admin')
+      await button(other, /내 프로필/).click()
       for (const tab of [page, other]) await button(tab, '개인 설정').click()
       await button(page, '다크').click()
       await button(page, '저장').click()
@@ -55,6 +56,7 @@ export async function navigation(browser, origin, keys) {
       }
       await other.reload()
       await expect(other.locator('html[data-mode="dark"][data-text-size="large"]')).toHaveCount(1)
+      await button(page, /내 프로필/).click()
       await button(page, '로그아웃').click()
       await button(page.getByRole('dialog'), '로그아웃').click()
       await expect(button(page, '로그인')).toBeVisible()

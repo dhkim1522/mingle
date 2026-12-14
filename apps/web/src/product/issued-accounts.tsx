@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { Button, Input, Modal, Notice } from '@mingle/ui'
-import { Copy, Check, Eye, EyeOff } from 'lucide-react'
+import { Button, IconTile, Input, Modal, Notice } from '@mingle/ui'
+import { Copy, Check, Eye, EyeOff, CircleCheck } from 'lucide-react'
 import { stamp, useDiscardGuard } from './controls'
 
 export const usernamePattern = '[a-zA-Z0-9](?:[a-zA-Z0-9_\\-]|\\.(?!\\.|$)){0,47}'
@@ -9,7 +9,9 @@ export function AccountName({
   username,
   update,
   domain,
+  error,
 }: {
+  error?: string
   username: string
   update: (value: string) => void
   domain: string
@@ -32,17 +34,18 @@ export function AccountName({
           autoCapitalize="none"
           placeholder="yun"
           aria-describedby="mx-id-format"
+          aria-invalid={!!error}
         />
         <span>@{domain}</span>
       </div>
-      <small className="mx-muted" id="mx-id-format">
-        영문·숫자로 시작하는 1~48자. 밑줄과 하이픈도 쓸 수 있어요. 마침표는 중간에 하나씩만 허용돼요.
+      <small className={error ? 'ma-invalid' : 'mx-muted'} id="mx-id-format">
+        {error || '영문·숫자로 시작하는 1~48자, _ - . 사용 가능'}
       </small>
     </div>
   )
 }
 
-function Issued({ item }: { item: Schema['IssuedBatch']['accounts'][number] }) {
+function Issued({ item, close }: { item: Schema['IssuedBatch']['accounts'][number]; close?: () => void }) {
   const [visible, show] = useState(false)
   const [feedback, tell] = useState('')
   async function copy() {
@@ -55,45 +58,75 @@ function Issued({ item }: { item: Schema['IssuedBatch']['accounts'][number] }) {
     }
   }
   return (
-    <div className="mx-stack">
-      <strong>{item.email}</strong>
-      <label htmlFor={'pw-' + item.id}>임시 비밀번호</label>
-      <span className="mx-password">
-        <Input
-          id={'pw-' + item.id}
-          name="temporaryPassword"
-          type={visible ? 'text' : 'password'}
-          value={item.temporaryPassword}
-          autoComplete="off"
-          readOnly
-          onFocus={(e) => e.target.select()}
-          spellCheck={false}
-        />
-        <button
-          type="button"
-          aria-label={visible ? '비밀번호 숨기기' : '비밀번호 표시'}
-          onClick={() => show(!visible)}
-        >
-          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </span>
-      <div className="mx-row">
-        <small className="mx-muted">{stamp(item.expiresAt)}까지</small>
-        <Button size="sm" variant="secondary" onClick={copy}>
-          <Copy size={16} />
-          비밀번호 복사
-        </Button>
+    <>
+      <div className="mx-inline">
+        <IconTile icon={CircleCheck} tone="mint" />
+        <span className="mx-grow">
+          <strong>{item.email}</strong>
+          <small>계정 아이디</small>
+        </span>
+      </div>
+      <div className="mx-stack">
+        <label htmlFor={'pw-' + item.id}>임시 비밀번호</label>
+        <span className="mx-password">
+          <Input
+            id={'pw-' + item.id}
+            name="temporaryPassword"
+            type={visible ? 'text' : 'password'}
+            value={item.temporaryPassword}
+            autoComplete="off"
+            readOnly
+            onFocus={(e) => e.target.select()}
+            spellCheck={false}
+          />
+          <button
+            type="button"
+            aria-label={visible ? '비밀번호 숨기기' : '비밀번호 표시'}
+            onClick={() => show(!visible)}
+          >
+            {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </span>
+        <small className="mx-muted">유효 기간 · {stamp(item.expiresAt)}까지</small>
       </div>
       {feedback && <small role="status">{feedback}</small>}
-    </div>
+      {close && <DeliveryNote />}
+      <div className={close ? 'mx-actions' : 'mx-inline'}>
+        <Button size={close ? 'md' : 'sm'} aria-label="비밀번호 복사" variant="secondary" onClick={copy}>
+          <Copy size={16} />
+          {close ? '복사' : '비밀번호 복사'}
+        </Button>
+        {close && (
+          <Button onClick={close}>
+            <Check size={16} />
+            완료
+          </Button>
+        )}
+      </div>
+    </>
   )
 }
 
-export function IssuedAccounts({ batch, close }: { batch: Schema['IssuedBatch']; close: () => void }) {
+function DeliveryNote() {
+  return (
+    <Notice tone="warning">닫으면 임시 비밀번호를 다시 볼 수 없어요. 본인 확인 후 개별 전달해 주세요.</Notice>
+  )
+}
+
+export function IssuedAccounts({
+  batch,
+  close,
+  registration = false,
+}: {
+  registration?: boolean
+  batch: Schema['IssuedBatch']
+  close: () => void
+}) {
   const guard = useDiscardGuard('issued')
   return (
     <Modal
-      title="계정 발급 완료"
+      title={registration ? '고객사 등록 완료' : '계정 발급 완료'}
+      width="narrow"
       open
       onOpenChange={(v) => {
         if (!v) guard.request(close)
@@ -101,16 +134,20 @@ export function IssuedAccounts({ batch, close }: { batch: Schema['IssuedBatch'];
     >
       {guard.dialog}
       <div className="mx-form">
-        <Notice tone="warning">
-          닫으면 임시 비밀번호를 다시 볼 수 없어요. 본인 확인 후 개별 전달하세요.
-        </Notice>
         {batch.accounts.map((item) => (
-          <Issued item={item} key={item.id} />
+          <Issued item={item} key={item.id} close={batch.accounts.length === 1 ? close : undefined} />
         ))}
-        <Button onClick={close}>
-          <Check size={16} />
-          완료
-        </Button>
+        {batch.accounts.length !== 1 && (
+          <>
+            <DeliveryNote />
+            <div className="mx-actions">
+              <Button onClick={close}>
+                <Check size={16} />
+                완료
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </Modal>
   )
