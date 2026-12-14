@@ -23,6 +23,13 @@ function localLinks(file) {
   return targets
 }
 
+test('처음 참여하는 사람이 안내 문서에서 프로젝트 파일을 열 수 있다', () => {
+  const links = localLinks('README.md')
+  for (const file of ['AGENTS.md', 'CLAUDE.md', 'apps/server/README.md']) {
+    assert.ok(links.includes(resolve(root, file)), file)
+  }
+})
+
 test('Claude Code와 Codex가 같은 루트 정책과 작업 절차를 참조한다', () => {
   assert.match(read('CLAUDE.md'), /^@AGENTS\.md$/m)
   const links = localLinks('AGENTS.md')
