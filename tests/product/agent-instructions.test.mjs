@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import test from 'node:test'
@@ -47,4 +48,18 @@ test('Claude Code와 Codex가 같은 루트 정책과 작업 절차를 참조한
     assert.ok(localLinks(entry).includes(resolve(root, source)), entry)
     localLinks(source)
   }
+})
+
+test('UI 작업 지침과 화면설계서가 같은 디자인 시스템을 사용한다', () => {
+  const spec = 'docs/design/design-system.md'
+  const viewer = 'docs/design/mingle-v1/index.html'
+  for (const file of ['AGENTS.md', 'CLAUDE.md', '.agents/skills/mingle-ui/SKILL.md']) {
+    const links = localLinks(file)
+    assert.ok(links.includes(resolve(root, spec)), file)
+    assert.ok(links.includes(resolve(root, viewer)), file)
+  }
+  localLinks(spec)
+  localLinks('docs/design/mingle-v1/README.md')
+  assert.match(read(viewer), /src="design-system\.js"/)
+  execFileSync(process.execPath, ['docs/design/mingle-v1/export-guide.mjs', '--check'], { cwd: root })
 })

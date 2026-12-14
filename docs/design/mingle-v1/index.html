@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>밍글 · 화면설계서 v1</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="assets/font.css" />
+    <link rel="stylesheet" href="review.css" />
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body>
+    <header class="mast">
+      <button
+        id="menu"
+        aria-controls="rail"
+        aria-expanded="false"
+        aria-label="화면 목록"
+        title="화면 목록"
+        data-ico="panel-left"
+      ></button>
+      <img src="assets/wordmark.svg" alt="Mingle" />
+      <span class="divider"></span><strong>화면설계서</strong><span class="version">v1</span>
+      <span class="gap"></span>
+      <button id="gallery" data-ico="layout-grid" title="화면 모아보기" aria-label="화면 모아보기">
+        <span>화면 모아보기</span>
+      </button>
+      <button id="guide" data-ico="book-open" title="디자인 가이드" aria-label="디자인 가이드">
+        <span>디자인 가이드</span>
+      </button>
+    </header>
+    <div id="veil"></div>
+    <aside id="rail">
+      <label class="find"
+        ><span data-ico="search"></span
+        ><input
+          id="search"
+          type="search"
+          autocomplete="off"
+          placeholder="화면 이름 또는 번호"
+          aria-label="화면 검색"
+      /></label>
+      <nav id="tree" aria-label="화면 목록"></nav>
+    </aside>
+    <main>
+      <div class="head">
+        <div>
+          <div id="crumb"></div>
+          <h1 id="heading"></h1>
+        </div>
+        <div class="stepper">
+          <button id="prev" data-ico="arrow-left" aria-label="이전 화면" title="이전 화면"></button
+          ><span id="position"></span
+          ><button id="next" data-ico="arrow-right" aria-label="다음 화면" title="다음 화면"></button>
+        </div>
+      </div>
+      <div id="tools">
+        <div class="segment" id="device" role="group" aria-label="기기 선택">
+          <button data-value="1440" data-ico="monitor">PC</button
+          ><button data-value="390" data-ico="smartphone">모바일</button>
+        </div>
+        <span id="dimensions"></span>
+        <div class="gap"></div>
+        <button
+          id="hints"
+          class="surface"
+          data-ico="mouse-pointer-2"
+          aria-pressed="false"
+          aria-label="클릭 영역"
+          title="클릭 영역"
+        >
+          <span>클릭 영역</span>
+        </button>
+        <button id="expand" class="surface" data-ico="maximize-2" aria-label="화면 확대" title="화면 확대">
+          <span>확대</span>
+        </button>
+      </div>
+      <section id="view" aria-live="polite"></section>
+      <section id="notes"></section>
+    </main>
+    <dialog id="jumpMenu">
+      <div class="zoomnav">
+        <strong id="jumpTitle"></strong><span class="gap"></span
+        ><button id="closeMenu" data-ico="x" aria-label="메뉴 닫기"></button>
+      </div>
+      <div id="destinations"></div>
+    </dialog>
+    <dialog id="zoom">
+      <div class="zoomnav">
+        <strong id="zt"></strong><span class="gap"></span><button id="za" class="surface">원본 크기</button
+        ><button id="zc" data-ico="x" aria-label="닫기"></button>
+      </div>
+      <div id="zoomBody"></div>
+    </dialog>
+    <script src="assets/icons.js"></script>
+    <script src="catalog.js"></script>
+    <script src="history.js"></script>
+    <script src="links.js"></script>
+    <script id="guideSpec" data-doc="../design-system.md" src="design-system.js"></script>
+    <script src="guide.js"></script>
+    <script src="viewer.js"></script>
+  </body>
+</html>

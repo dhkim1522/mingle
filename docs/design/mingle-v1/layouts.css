@@ -1,0 +1,447 @@
+.policy {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(270px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.treerow,
+.result {
+  padding: 12px;
+  border-radius: 12px;
+}
+.treerow .tag {
+  background: white;
+}
+.orgtree .treerow:not(:first-child) {
+  margin-left: 12px;
+}
+.memberrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 19px 0;
+}
+.memberrow + .memberrow {
+  border-top: 1px solid var(--stroke);
+}
+.drop,
+.center,
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+}
+.drop {
+  border: 1px dashed #b9b6e5;
+  background: #fafaff;
+  border-radius: 15px;
+  padding: 30px;
+}
+.center > .avatar {
+  height: 75px;
+  width: 75px;
+  font-size: 22px;
+}
+.messenger .body,
+.boardview .body {
+  display: grid;
+  grid-template-columns: 311px 1fr;
+  padding: 0;
+  max-width: none;
+  gap: 0;
+  background: white;
+}
+.rooms,
+.teams {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+  padding: 23px 18px;
+  border-right: 1px solid var(--stroke);
+  background: #fafbfe;
+}
+.rooms > .primary {
+  margin-top: auto;
+}
+.rooms > .stack {
+  gap: 12px;
+}
+.room {
+  padding: 14px 10px;
+  border-radius: 15px;
+}
+.room .copy {
+  flex: 1;
+  gap: 6px;
+}
+.room small {
+  font-size: 12px;
+}
+.room b {
+  font-size: 14px;
+}
+.room .between {
+  gap: 4px;
+}
+.room .tag {
+  font-size: 11px;
+  color: white;
+  background: var(--violet);
+  padding: 1px 6px;
+}
+.picked {
+  background: #ece9ff;
+  color: #4736a1;
+}
+.talk {
+  display: flex;
+  flex-direction: column;
+}
+.chatheader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 19px 29px;
+  border-bottom: 1px solid var(--stroke);
+  color: #626988;
+}
+.chatheader h3 {
+  font-size: 20px;
+  color: var(--ink);
+}
+.messages {
+  padding: 24px 36px;
+  display: grid;
+  align-content: start;
+  gap: 21px;
+  flex: 1;
+}
+.dateline {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  color: var(--muted);
+  font-size: 12px;
+  justify-content: center;
+}
+.dateline:after,
+.dateline:before {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--stroke);
+}
+.fresh {
+  color: var(--deep);
+}
+.bubble {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.msg {
+  display: grid;
+  gap: 6px;
+  max-width: 70%;
+  justify-items: start;
+}
+.msgbody {
+  padding: 12px 17px;
+  font-size: 16px;
+  font-weight: 465;
+  line-height: 1.65;
+  border-radius: 4px 18px 18px 18px;
+  background: #f2f4fa;
+}
+.msg small {
+  font-size: 12px;
+}
+.own {
+  flex-direction: row-reverse;
+}
+.own .msg {
+  justify-items: end;
+}
+.own .msgbody {
+  background: var(--violet);
+  color: white;
+  border-radius: 18px 4px 18px 18px;
+}
+.hit .msgbody {
+  background: #fff1c9;
+}
+.msgacts {
+  display: flex;
+  align-self: center;
+}
+.msgacts .iconbtn {
+  width: 31px;
+}
+.composer {
+  margin: 0 28px 24px;
+  padding: 16px 17px 10px;
+  display: grid;
+  gap: 13px;
+  background: #fff;
+  border: 1px solid #d9ddeb;
+  border-radius: 19px;
+  box-shadow: 0 3px 14px #24235707;
+}
+.quoted {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--violet);
+}
+.welcome {
+  min-height: 400px;
+  gap: 19px;
+}
+.welcome .kit {
+  width: 245px;
+}
+.welcome .copy {
+  text-align: left;
+}
+.boardview .body {
+  grid-template-columns: 211px 1fr;
+}
+.teams {
+  gap: 13px;
+}
+.teams > small {
+  margin: 15px 0 0 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.workarea {
+  padding: 29px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 21px;
+}
+.columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+.lane {
+  background: #f3f5fa;
+  border-radius: 19px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.lane1 {
+  background: #f3f1fe;
+}
+.lane2 {
+  background: #eef8f5;
+}
+.lane1 > .between > .flex {
+  color: var(--deep);
+}
+.lane2 > .between > .flex {
+  color: var(--green);
+}
+.lane > .between {
+  padding-left: 4px;
+}
+.lane > .between b {
+  font-size: 16px;
+}
+.ghost {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+}
+.taskcard {
+  padding: 17px;
+  background: white;
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  display: grid;
+  gap: 15px;
+  box-shadow: 0 2px 6px #36326404;
+}
+.taskcard > .between {
+  color: var(--muted);
+}
+.taskcard > .between:last-child {
+  margin-top: 12px;
+}
+.taskcard .avatar {
+  width: 29px;
+  height: 29px;
+  font-size: 11px;
+}
+.calendar {
+  padding: 17px;
+  flex: 1;
+}
+.calgrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.day {
+  text-align: center;
+  color: var(--muted);
+  padding-bottom: 13px;
+  font-size: 13px;
+}
+.cell {
+  padding: 7px 5px;
+  min-height: 109px;
+  border-top: 1px solid var(--stroke);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cell b {
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-weight: 550;
+}
+.cell.out b {
+  color: #a3abc1;
+}
+.today b {
+  color: white;
+  background: var(--violet);
+}
+.eventtag {
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+@media (max-width: 700px) {
+  .policy {
+    grid-template-columns: 1fr;
+  }
+  .memberrow {
+    flex-wrap: wrap;
+    padding: 14px 0;
+  }
+  .memberrow > .flex:last-child {
+    padding-left: 44px;
+  }
+  .orgtree {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .orgtree .treerow {
+    font-size: 13px;
+    padding: 6px 7px;
+  }
+  .orgtree .treerow:not(:first-child) {
+    margin-left: 0;
+  }
+  .orgtree .treerow .between {
+    gap: 5px;
+  }
+  .orgtree svg {
+    display: none;
+  }
+  .messenger .body,
+  .boardview .body {
+    grid-template-columns: 1fr;
+    flex: 1;
+  }
+  .showlist .welcome,
+  .showlist .talk,
+  .showroom .rooms,
+  .showroom .mobiletop,
+  .showroom .mobilebottom,
+  .teams {
+    display: none !important;
+  }
+  .chatheader {
+    padding: 13px 11px;
+  }
+  .chatheader h3 {
+    font-size: 16px;
+  }
+  .chatheader .ico {
+    display: none;
+  }
+  .chatheader .flex {
+    gap: 3px;
+  }
+  .messages {
+    padding: 16px;
+    gap: 18px;
+  }
+  .bubble {
+    gap: 7px;
+  }
+  .msg {
+    max-width: 78%;
+  }
+  .msgbody {
+    font-size: 15px;
+    padding: 10px 13px;
+  }
+  .msg small {
+    font-size: 11px;
+  }
+  .msgacts {
+    flex-direction: column;
+  }
+  .msgacts .iconbtn {
+    min-height: 33px;
+  }
+  .composer {
+    margin: 0 12px 14px;
+    padding: 12px;
+  }
+  .workarea {
+    padding: 18px 14px;
+    gap: 15px;
+  }
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .lane {
+    padding: 12px;
+  }
+  .taskcard {
+    gap: 10px;
+  }
+  .taskcard > .between:last-child {
+    margin-top: 0;
+  }
+  .calendar {
+    padding: 13px;
+  }
+  .cell {
+    align-items: center;
+    min-height: 49px;
+    display: block;
+    text-align: center;
+    padding: 4px 0;
+  }
+  .cell b {
+    margin: auto;
+  }
+  .eventtag {
+    display: inline-block;
+    font-size: 0;
+    width: 6px;
+    height: 6px;
+    padding: 0;
+    background: currentColor;
+    margin: 0 1px;
+    vertical-align: middle;
+  }
+}

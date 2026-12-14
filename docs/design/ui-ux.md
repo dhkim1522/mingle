@@ -1,6 +1,8 @@
 # 밍글 웹 디자인 원칙
 
-[실제 디자인 시스템과 시안 비교](design-system.md) · [전체 화면](review.html#gallery) · [업무 공간](review.html#1) · [고객사 관리](review.html#49) · [플랫폼 운영](review.html#55) · [화면 명세](screen-spec.md)
+[디자인 시스템 v1](design-system.md) · [현행 화면설계서](mingle-v1/index.html#guide) · [초기 시안](review.html#gallery) · [업무 공간](review.html#1) · [고객사 관리](review.html#49) · [플랫폼 운영](review.html#55) · [화면 명세](screen-spec.md)
+
+대화와 업무의 연결 원칙을 설명하는 초기 기획 자료다. UI 구성, 명칭, 배치, 수치는 현행 디자인 시스템과 화면설계서를 우선한다.
 
 ## 대화와 업무의 관계
 

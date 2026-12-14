@@ -1,0 +1,218 @@
+let current
+const i = (key, size = 19) =>
+  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${
+    icons[key] ||
+    (() => {
+      throw Error('Icon ' + key)
+    })()
+  }</svg>`
+const div = (c, ...v) => `<div class="${c}">${v.join('')}</div>`
+const flex = (...x) => div('flex', x.join(''))
+const between = (a, b) => div('between', a + b)
+const stack = (...x) => div('stack', x.join(''))
+const two = (...x) => div('two', x.join(''))
+const card = (...x) => div('card stack', x.join(''))
+const row = (...x) => div('row', x.join(''))
+const small = (x) => `<small>${x}</small>`
+const b = (x) => `<b>${x}</b>`
+const muted = (x) => div('muted', x)
+const copy = (a, z) => div('copy', b(a) + (z ? small(z) : ''))
+const tag = (x, c = 'lilac') => `<span class="tag ${c}">${x}</span>`
+const box = (icon, c = 'lilac', n = 19) => div('ico ' + c, i(icon, n))
+const av = (name = '김하늘', c = 'lilac') => div('avatar ' + c, name.slice(-2))
+const person = (name, team, c = 'lilac') => flex(av(name, c), copy(name, team))
+const go = (to, txt, c = '') => `<div class="${c}" ${to ? `data-to="${to}"` : ''}>${txt}</div>`
+const btn = (txt, to, icon = '', c = '') => {
+  const symbol = icon ? i(icon, 17) : ''
+  const after = ['arrow-right', 'arrow-up-right', 'arrow-down'].includes(icon)
+  return go(to, after ? txt + symbol : symbol + txt, 'btn ' + c)
+}
+const main = (txt, to, icon) => btn(txt, to, icon, 'primary')
+const ic = (key, to) => go(to, i(key, 19), 'iconbtn')
+const title = (key, txt, c = 'lilac') => `<h3>${box(key, c, 17)}${txt}</h3>`
+const header = (txt, actions = '', desc = '') =>
+  div('pagehead', `<div><h1>${txt}</h1>${desc ? muted(desc) : ''}</div>` + actions)
+const block = (key, name, body, c = 'lilac') => div('block stack', title(key, name, c) + body)
+const note = (txt, c = 'lilac', icon = 'info') => div('note ' + c, i(icon, 17) + div('', txt))
+const search = (txt, to) => go(to, i('search', 17) + txt, 'search')
+const inp = (label, v = '', kind = '', hint = '', suffix = '') =>
+  div(
+    'field ' + (kind === 'error' ? 'bad' : ''),
+    `<strong>${label}</strong>` +
+      div(
+        'input ' + kind,
+        div('fieldval', v) +
+          (suffix ? small(suffix) : '') +
+          (kind === 'select'
+            ? i('chevron-down', 16)
+            : kind === 'date'
+              ? i('calendar-days', 17)
+              : kind === 'pass'
+                ? i('eye-off', 17)
+                : ''),
+      ) +
+      (hint ? small(hint) : ''),
+  )
+const sel = (label, v) => inp(label, v, 'select')
+const date = (label, v) => inp(label, v, 'date')
+const password = (txt = '현재 비밀번호') => inp(txt, '••••••••••', 'pass')
+const tick = (t, on = true) => flex(div('tick ' + (on ? 'on' : ''), on ? i('check', 13) : ''), t)
+const checks = (items, n = items.length) => div('chips', items.map((x, j) => tick(x, j < n)).join(''))
+const togg = (label, hint, on = false) => between(copy(label, hint), div('switch ' + (on ? 'on' : ''), ''))
+const tabs = (arr, active) =>
+  div(
+    'tabs',
+    arr
+      .map(([key, label, icon]) =>
+        go(key, (icon ? i(icon, 16) : '') + label, key === active ? 'selected' : ''),
+      )
+      .join(''),
+  )
+const facts = (pairs) => div('facts', pairs.map(([q, a]) => between(muted(q), b(a))).join(''))
+const metric = (label, value, icon, c, to) =>
+  go(
+    to,
+    between(box(icon, c), i('chevron-right', 16)) + div('metricLabel', label) + `<h2>${value}</h2>`,
+    'metric',
+  )
+const line = (a, z, to) => go(to, a + flex(z, to ? i('chevron-right', 16) : ''), 'listrow')
+const shortcut = (key, label, desc, to, c = 'lilac', end = '') =>
+  line(flex(box(key, c), copy(label, desc)), end, to)
+const kit = `<img class="kit" alt="" src="assets/mingle-kit.svg">`
+const logo = `<img class="logo" alt="Mingle" src="assets/wordmark.svg">`
+const mark = `<img class="mark" alt="밍글" src="assets/mark.svg">`
+const steps = (a = '정보 입력', z = '등록 확인', next = false) =>
+  div(
+    'steps',
+    `<em>${next ? i('check', 14) : '1'}</em>${a}<hr><em class="${next ? '' : 'wait'}">2</em><span class="${next ? '' : 'dim'}">${z}</span>`,
+  )
+const footer = (to, label = '저장', target, back = '취소', danger = false) =>
+  div(
+    'actions',
+    btn(back, to, back === '이전' ? 'arrow-left' : '', 'soft') +
+      btn(label, target || to, '', danger ? 'danger' : 'primary'),
+  )
+function modal(base, close, name, body, actions = '', sub = '', art = false, extra = '') {
+  return div(
+    'scene',
+    div('behind', base) +
+      div(
+        'shade',
+        div(
+          'modal ' + extra,
+          div('cap ' + (art ? 'art' : ''), `<h2>${name}</h2>` + sub + (art ? kit : '') + ic('x', close)) +
+            div('inside stack', body) +
+            actions,
+        ),
+      ),
+  )
+}
+function palette(active = 0) {
+  const cols = ['#6451ce', '#067765', '#255fbc', '#b04e3d']
+  return div(
+    'palette',
+    cols
+      .map(
+        (color, j) =>
+          `<div style="--sw:${color}" class="dot ${active === j ? 'chosen' : ''}">${active === j ? i('check', 18) : ''}</div>`,
+      )
+      .join('') + small(['라일락', '포레스트', '오션', '테라코타'][active]),
+  )
+}
+const themeFields = (idx = 0) =>
+  two(stack(b('테마 색상'), palette(idx)), sel('시간대', idx ? '도쿄 (UTC+09:00)' : '서울 (UTC+09:00)'))
+const opNav = [
+  ['ops', '고객사 목록', 'building-2'],
+  ['events', '운영 기록', 'logs'],
+]
+const adNav = [
+  ['home', '관리 홈', 'layout-dashboard'],
+  ['members', '조직·계정', 'users-round'],
+  ['domain', '회사 도메인', 'globe-2'],
+  ['theme', '테마·시간대', 'palette'],
+  ['rules', '정책 설정', 'sliders-horizontal'],
+  ['changes', '변경 이력', 'list-checks'],
+]
+const workNav = [
+  ['start', '대화', 'messages-square'],
+  ['board', '업무', 'columns-3'],
+  ['contacts', '주소록', 'contact-round'],
+  ['approvals', '결재', 'clipboard-check'],
+  ['attendance', '근태·휴가', 'clock-3'],
+  ['hr', '인사 관리', 'briefcase-business'],
+  ['home', '관리자', 'building-2'],
+  ['inbox', '알림', 'bell'],
+]
+function shell(active, content, type = 'work', extra = '') {
+  const ops = type === 'ops',
+    desk = type === 'work',
+    nav = ops ? opNav : desk ? workNav : adNav,
+    settings = ops ? 'ops-settings' : 'settings'
+  const accessing = ops && ['company', 'company-edit', 'status', 'recover', 'data'].includes(current)
+  const item = ([id, text, key]) =>
+    go(
+      id,
+      i(key, desk ? 22 : 20) + text,
+      'navitem ' + ((accessing ? current === id : active === id) ? 'active' : ''),
+    )
+  const accountMenu = ops ? 'operatormenu' : 'managermenu'
+  const side = div(
+    'side',
+    go(accessing ? null : ops ? 'ops' : desk ? 'start' : 'home', desk ? mark : logo, 'brand') +
+      (desk
+        ? ''
+        : div('orglabel', ops ? '플랫폼 운영' : flex(box('building-2'), copy('모래상자', '관리자 시스템')))) +
+      div(
+        'navgroup',
+        accessing
+          ? item(['company', '고객사 상세', 'building-2']) + item(['data', '회사 자료', 'files'])
+          : nav.map(item).join(''),
+      ) +
+      div(
+        'bottom',
+        (desk ? item([settings, '설정', 'settings-2']) : '') +
+          go(
+            desk ? 'account' : accessing ? null : accountMenu,
+            desk
+              ? av()
+              : person(ops ? '김민준' : '김하늘', ops ? '플랫폼 운영자' : '최고관리자') +
+                  (accessing ? '' : i('chevron-up', 17)),
+            'me',
+          ),
+      ),
+  )
+  const top = div(
+    'mobiletop',
+    flex(mark, b(ops ? '플랫폼 운영' : desk ? '모래상자' : '모래상자 관리')) +
+      (accessing
+        ? tag('회사 자료 열람 중', 'peach')
+        : flex(
+            desk ? ic('bell', 'inbox') : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
+            ic('menu', desk ? 'workmenu' : ops ? 'opsmenu' : 'adminmenu'),
+          )),
+  )
+  const bottom = div(
+    'mobilebottom',
+    (desk
+      ? [...nav.slice(0, 4), ['workmenu', '더보기', 'menu']]
+      : ops
+        ? [...nav, ['ops-settings', '설정', 'settings-2']]
+        : [...nav.slice(0, 2), ['rules', '정책', 'sliders-horizontal'], ['settings', '설정', 'settings-2']]
+    )
+      .map(item)
+      .join(''),
+  )
+  return div('shell ' + type + ' ' + extra, side + top + div('body', content) + (accessing ? '' : bottom))
+}
+const opsPage = (x, id = 'ops') => shell(id, x, 'ops')
+const adm = (x, id = 'home') => shell(id, x, 'admin')
+const desk = (nav, x, extra = '') => shell(nav, x, 'work', extra)
+const userRows = [
+  ['김하늘', '제품팀 · 대표', 'lilac'],
+  ['이윤서', '제품팀 · 기획자', 'blue'],
+  ['박솔', '디자인팀 · 디자이너', 'pink'],
+  ['정다은', '디자인팀 · 팀장', 'mint'],
+  ['최은호', '제품팀 · 개발자', 'peach'],
+]
+const hero = (k, t, desc, actions = '') =>
+  div('hero', div('herotext', small(k) + `<h2>${t}</h2>` + muted(desc) + actions) + kit)

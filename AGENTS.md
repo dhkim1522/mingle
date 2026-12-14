@@ -46,9 +46,17 @@
 
 평소 주 작업은 Astra 6.3 High, 범위가 명확한 보조 작업은 Medium을 기본으로 제안한다. 초기 중대 결정과 전면 구조 변경은 XHigh~Max로 검토한다. 반복 CRUD는 Terra 6.1 Medium, 간단한 문구 수정은 Luna 6 Low를 고려한다. 장시간 반복 실험은 지원 환경에서 Persistent로 별도 실행한다. 이 표는 배정 기준이며 실행 설정을 강제하지 않는다.
 
+## 모든 UI·UX 작업의 기준
+
+- **모든 세션에서 화면 작업 전에** [밍글 디자인 시스템 v1](docs/design/design-system.md)을 읽는다. 화면 신설과 수정, 오류 수정 중 바뀌는 UI, 공통 컴포넌트, 문구, PC·모바일 시안 모두 해당한다. [화면 목록](docs/design/mingle-v1/screens.csv)에서 대상이나 가장 가까운 패턴을 찾고 [화면설계서](docs/design/mingle-v1/index.html#guide) 또는 `docs/design/mingle-v1/screens/{id}-{1440,390}.png` 두 장을 연다. 사용자에게 기준을 다시 요청하지 않는다.
+- **같은 역할에는 같은 규칙을 적용한다.** 시각 기준은 v1 문서와 [디자인 토큰](docs/design/mingle-v1/tokens.json), 배치와 문구는 해당 v1 화면 및 명시된 예외를 우선한다. 예전 시안이나 아직 전환하지 않은 제품의 수치를 새 기준으로 삼지 않는다. 업무 규칙, 권한, 접근성, 화면 모드와 큰 글자 지원은 유지한다.
+- `packages/ui`, `packages/design-tokens`, `packages/icons`, `packages/themes`를 먼저 재사용한다. 기존 값이 v1과 다르면 영향 범위를 확인하고 공통 컴포넌트의 해당 변형이나 토큰에서 해결한다. 화면마다 크기·색·간격을 덮어쓰거나 요청 밖의 화면을 일괄 재설계하지 않는다. 새 패턴은 가장 가까운 v1 조합에서 시작한다.
+- 사용자가 공통 기준 변경을 요청한 경우 [공통 원본](docs/design/mingle-v1/design-system.js)과 관련 예시를 함께 갱신한다. `node docs/design/mingle-v1/export-guide.mjs --write`로 문서와 JSON을 만들고 `--check`로 동기화를 확인한다. 개별 작업에 맞춰 기준이나 캡처를 임의 변경하지 않는다.
+- 완료 전에 1440px와 390px에서 대상과 주변 UI의 위계·줄바꿈·클리핑·가로 넘침·동작 위치를 확인한다. 좁은 화면, 긴 한글, 빈 값·오류와 키보드 초점을 포함한다. 결과에 참조한 v1 화면, 검증한 크기, 의도한 예외와 미확인 범위를 남긴다.
+
 ## 웹 화면 변경
 
-- [화면 기준](docs/design/web/visual-consistency.md)에 따라 `packages/ui`의 컴포넌트와 `packages/design-tokens`의 값을 먼저 쓴다. 같은 용도의 스타일을 여러 페이지에 복사하지 않는다. 공통 기준이 바뀌면 예시와 검사를 함께 갱신한다.
+- [제품 화면 검사 기준](docs/design/web/visual-consistency.md)을 따른다. 공통 기준이 바뀌면 예시와 검사를 함께 갱신한다.
 - 새 화면·탭·대화상자를 만들면 [제품 화면 검사](tests/product/layout.mjs)에 실제 사용 경로를 추가한다. 네트워크 대기, 실패, 빈 목록, 긴 이름처럼 바뀐 기능에서 흔한 상태도 확인한다.
 - 제목·선택 상태·버튼을 반복하는 설명은 덜어내고 공개 범위, 취소 결과, 복구 제한은 남긴다. 아이콘 버튼의 접근 가능한 이름은 유지한다.
 - 첫 진입과 전환 중의 흔들림은 `pnpm run test:rendering`, 화면 배치는 `pnpm run test:layout`, 이미지 차이는 `pnpm run test:visual`로 확인한다. [비교 절차](docs/design/web/visual-checks.md)에 따라 가상 데이터로 촬영한 변경 전후 이미지를 검토한다. 통과를 위해 기준을 일괄 갱신하지 않는다.
