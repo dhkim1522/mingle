@@ -41,9 +41,9 @@ nav a:hover,footer button:hover { color:var(--brand) }
 .hero { padding-top:clamp(48px,5.3vw,80px); position:relative }
 .orbit { position:absolute; inset:0 0 auto; pointer-events:none; height:clamp(300px,33vw,445px); color:#c3bafc }
 .orbit .line { width:100%; height:100%; overflow:visible }
-.orbit span,.airmail span { display:grid; place-items:center; position:absolute; width:clamp(45px,5.4vw,68px); aspect-ratio:1; border-radius:29%; color:var(--brand); background:white; box-shadow:0 10px 24px #3c2c9117,inset 0 0 0 1px #edeaff }
-.orbit span:nth-child(2) { top:32%; left:4.8%; transform:rotate(-14deg) }
-.orbit span:last-child { top:41%; right:4.6%; transform:rotate(13deg); color:#128c77 }
+.orbit span,.airmail span { display:grid; place-items:center; position:absolute; width:clamp(40px,5vw,64px); aspect-ratio:1; border-radius:29%; color:var(--brand); background:white; box-shadow:0 10px 24px #3c2c9117,inset 0 0 0 1px #edeaff }
+.orbit span:nth-child(2) { top:32%; left:0.7%; transform:rotate(-14deg) }
+.orbit span:last-child { top:41%; right:0.7%; transform:rotate(13deg); color:#128c77 }
 .orbit span svg,.airmail span svg { width:52%; height:52% }
 .kicker { display:flex; justify-content:center; align-items:center; gap:10px; color:var(--brand); font:750 clamp(12px,1.16vw,14px)/1.35 Arial,sans-serif; letter-spacing:.115em }
 .kicker::before { content:""; height:6px; width:6px; border-radius:50%; background:#775fef; box-shadow:0 0 0 4px #edeaff }
@@ -145,12 +145,12 @@ dialog svg { width:20px; height:20px }
   :root { --bar:64px }
   .logo { font-size:24px; gap:7px }
   .logo img { width:30px }
-  .orbit span { width:39px }
-  .orbit span:nth-child(2) { left:2%; top:37% }
-  .orbit span:last-child { right:2%; top:42% }
+  .orbit span { width:36px }
+  .orbit span:nth-child(2) { top:37% }
+  .orbit span:last-child { top:42% }
   #board { width:86% }
-  .message { left:-1%; top:25% }
-  .approved { top:53%; right:-1% }
+  .message { left:1%; top:25% }
+  .approved { top:53%; right:1% }
   .float { padding:10px; gap:8px }
   .choices button { font-size:14px; gap:6px; padding-inline:9px }
   .stage { width:100% }
@@ -188,16 +188,17 @@ dialog svg { width:20px; height:20px }
   #inquiry { padding-block:44px }
   fieldset { padding:22px 18px; border-radius:17px }
 }
-@media (max-width:500px) {
+@media (max-width:540px) {
   .long { display:none }
   .fields { grid-template-columns:minmax(0,1fr); gap:13px }
   fieldset { gap:13px }
   .logo { font-size:21px; gap:5px }
   .logo img { width:26px }
 }
-@media (max-width:399px) {
-  .bar nav { font-size:13px }
-  .outline { padding-inline:9px }
+@media (max-width:435px) {
+  .bar .logo { font-size:19px; gap:4px }
+  .bar nav { font-size:13px; gap:10px }
+  .outline { padding-inline:8px }
 }
 @media (max-width:389px) {
   .bar .logo span { display:none }
