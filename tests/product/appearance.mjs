@@ -60,6 +60,11 @@ export function appearanceIssues(landing = false) {
       match('아이콘 크기', style.backgroundSize, 16)
       match('아이콘 여백', style.getPropertyValue('--select-inset'), compact ? 6 : 10)
       match('텍스트 끝 여백', style.paddingInlineEnd, compact ? 26 : 32)
+      if (select.matches('.ma-filters > select,.staff-inline > select')) {
+        const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+        if (available < parseFloat(style.fontSize) * 4.4)
+          issues.add('select · 상태 필터의 글자 공간이 부족합니다')
+      }
     })
   }
   inspect('svg.lucide', (style, match) => match('stroke-width', style.strokeWidth, 1.8, 0.01))
