@@ -1,6 +1,6 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'inbox', 'attendance', 'hr', 'home', 'settings', 'account', 'login'],
+  workmenu: ['더보기', 'inbox', 'company-calendar', 'attendance', 'hr', 'home', 'settings', 'account', 'login'],
   adminmenu: ['관리자 시스템', 'home', 'members', 'domain', 'theme', 'rules', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
@@ -60,6 +60,7 @@ function showMenu(id) {
         .map((x) => {
           const workOption = id === 'workmenu' && {
             inbox: ['bell', '알림'],
+            'company-calendar': ['calendar-days', '회사 캘린더'],
             attendance: ['clock-3', '근태·휴가'],
             hr: ['briefcase-business', '인사 관리'],
             home: ['building-2', '관리자 시스템'],

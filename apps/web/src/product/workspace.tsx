@@ -17,6 +17,7 @@ import {
   Bell,
   BriefcaseBusiness,
   Building2,
+  CalendarDays,
   ChevronRight,
   ClipboardCheck,
   Clock3,
@@ -37,6 +38,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Client, live } from './api'
 import { Approvals } from './business'
+import { CompanyCalendar } from './company-calendar'
 import { alertFor, Loading, read, Starting, submitted, useAction, useDiscardGuard } from './controls'
 import { Inbox } from './inbox'
 import { Attendance, HR } from './staff'
@@ -76,6 +78,7 @@ export function Workspace(props: WorkspaceProps) {
 const views = [
   { id: 'chat', text: '대화', icon: MessagesSquare },
   { id: 'tasks', text: '업무', icon: Columns3 },
+  { id: 'calendar', text: '회사 캘린더', icon: CalendarDays },
   { id: 'directory', text: '주소록', icon: ContactRound },
   { id: 'approvals', text: '결재', icon: ClipboardCheck },
   { id: 'attendance', text: '근태·휴가', icon: Clock3 },
@@ -292,7 +295,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
           <button
             type="button"
             key={id}
-            className={id === 'attendance' ? 'msw-extra' : undefined}
+            className={id === 'attendance' || id === 'calendar' ? 'msw-extra' : undefined}
             aria-current={id === area ? 'page' : undefined}
             onClick={() => {
               if (area === id) return
@@ -312,7 +315,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
           className="msw-more"
           data-utility=""
           aria-haspopup="dialog"
-          aria-current={area === 'inbox' || area === 'hr' || area === 'attendance' ? 'page' : undefined}
+          aria-current={
+            area === 'inbox' || area === 'hr' || area === 'attendance' || area === 'calendar'
+              ? 'page'
+              : undefined
+          }
           aria-description={newNotices ? '새 메시지 알림' : undefined}
           onClick={() => showMore(true)}
         >
@@ -411,6 +418,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
                 </span>
               )}
             </Button>
+            {active.some((view) => view.id === 'calendar') && (
+              <Button variant="secondary" onClick={() => openFromMenu(() => setArea('calendar'))}>
+                <CalendarDays size={18} />
+                회사 캘린더
+              </Button>
+            )}
             {active.some((view) => view.id === 'attendance') && (
               <Button variant="secondary" onClick={() => openFromMenu(() => setArea('attendance'))}>
                 <Clock3 size={18} />
@@ -467,6 +480,9 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
             <main className="msw-section">
               <HR client={client} session={session} correctionId={correction} />
             </main>
+          )}
+          {area === 'calendar' && (
+            <CompanyCalendar directory={directory} revision={version.work} refresh={refresh} />
           )}
           {area === 'attendance' && (
             <main className="msw-section">

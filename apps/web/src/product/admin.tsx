@@ -82,6 +82,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   workPolicy: '근무 정책',
   leavePolicy: '휴가 정책',
   approvalPolicy: '결재 정책',
+  calendar: '회사 캘린더',
 }
 const actions = {
   created: '등록',

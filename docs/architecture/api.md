@@ -36,6 +36,7 @@
 | 메시지와 읽은 위치 | `GET·POST /rooms/{id}/messages`, `PUT /rooms/{id}/read`, `DELETE /rooms/{id}/messages/{messageId}`를 쓴다. 삭제한 메시지는 순번과 삭제 표시만 제공한다. 읽음 요청이 늦게 도착해도 읽은 위치를 되돌리지 않는다. |
 | 메시지 검색과 답장 | `POST /messages/search`에 `keyword`를 본문으로 보내 참여한 방의 메시지를 찾는다. 검색어는 1~100자다. 대소문자를 구분하지 않고 기호를 그대로 찾는다. 결과는 방 ID, 발신자 ID, 원문 순번과 발신 시각, 발췌문을 최신순으로 제공한다. 커서는 같은 세션·소속·권한과 동일 검색 조건에만 유효하다. 답장은 전송할 때 같은 방의 원문 순번 `replyToSeq`를 지정한다. 서버는 원문 순번만 저장하고, 조회와 재시도 때 원문이 삭제됐거나 현재 열람 범위 밖이면 `replyTo`를 `null`로 반환한다. 인용문과 첨부는 본문 검색에 포함하지 않는다. |
 | 팀 프로젝트와 보드 | `GET·POST /teams/{id}/projects`, `GET·POST /teams/{id}/tasks`, `GET·PATCH /tasks/{id}`. 팀장은 프로젝트를 만들고 업무를 조정한다. 팀원은 본인이 작성하거나 맡은 업무를 바꾼다. 업무 생성 시 선택한 열의 `status`를 보낸다. 생략하면 `todo`다. 이동 시 `If-Match`와 `status`, `beforeTaskId`를 보내며 다음 업무가 없으면 `null`로 보낸다. |
+| 회사 캘린더 | `GET /company/calendar?from=…&to=…&teamIds=…`, `POST /company/events`, `GET·PATCH /company/events/{id}`, `POST /company/events/{id}/cancel`. 외근·미팅은 모든 구성원이 등록하고 작성자·관리자가 변경한다. 회사 행사는 관리자만 다룬다. 부재는 이름·기간만 반환한다. `teamIds`는 내 팀과 상위 조직만 허용하고 그 외 팀이 있으면 요청 전체를 거부한다. |
 | 달력과 일정 | `GET /teams/{id}/calendar?from=…&to=…`, `POST /teams/{id}/events`, `GET·PATCH /events/{id}`. 일정 작성자와 팀장이 일정을 편집한다. 프로젝트·담당자 필터는 업무에만 적용한다. |
 | 결재 | `GET·POST /approvals`, `GET·PATCH /approvals/{id}`. 문서 경로 뒤에 `/route-preview`, `/submit`, `/withdraw`, `/decisions`를 붙여 POST한다. 결재함은 `box`로 지정한다. |
 | 위임 | `GET·POST /me/delegations`, `POST /me/delegations/{id}/revoke`. 범위와 시작·종료, 위임자와 실제 판단자를 구분한다. |
