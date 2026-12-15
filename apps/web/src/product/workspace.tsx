@@ -124,7 +124,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
   const [work, setWork] = useState<WorkDestination>()
   const [approval, setApproval] = useState<string>()
   const [team, setTeam] = useState(() => workViews.lastTeam ?? '')
-  const [roomDialog, setRoomDialog] = useState<Member | 'new'>()
+  const [roomDialog, setRoomDialog] = useState<Member | 'new' | GroupRoom>()
   const [convert, setConvert] = useState<string>()
   const [created, setCreated] = useState<Schema['Task']>()
   const [version, update] = useState({ directory: 0, chat: 0, work: 0, notices: 0 })
@@ -193,6 +193,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
   }
   const members = useRows<Member>(client, '/members?limit=100', version.directory)
   const teams = useRows<Team>(client, '/teams', version.directory)
+  const memberGroups = useRows<Schema['PublicMemberGroup']>(client, '/groups', version.directory)
   const rooms = useRows<Room>(client, session.menus.includes('chat') ? '/rooms' : '', version.chat)
   // Persist only the room pointer for this tab and active login. Do not
   // restore drafts, messages or a room outside the current room list.
@@ -489,7 +490,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
             </main>
           )}
           {area === 'directory' && (
-            <AddressBook directory={directory} start={(person) => setRoomDialog(person)} />
+            <AddressBook
+              directory={directory}
+              groups={memberGroups.rows ?? []}
+              start={(person) => setRoomDialog(person)}
+              startGroup={(preset) => setRoomDialog(preset)}
+            />
           )}
           {area === 'chat' && (
             <Chat
@@ -535,7 +541,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
           {roomDialog && (
             <NewRoom
               directory={directory}
-              initial={roomDialog === 'new' ? undefined : roomDialog}
+              initial={roomDialog === 'new' || 'memberIds' in roomDialog ? undefined : roomDialog}
+              preset={roomDialog !== 'new' && 'memberIds' in roomDialog ? roomDialog : undefined}
               close={() => setRoomDialog(undefined)}
               enter={(id) => {
                 setRoomDialog(undefined)
@@ -569,9 +576,28 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
   )
 }
 
-function AddressBook({ directory, start }: { directory: Directory; start: (person: Member) => void }) {
+type GroupRoom = { name: string; memberIds: string[] }
+function AddressBook({
+  directory,
+  groups,
+  start,
+  startGroup,
+}: {
+  directory: Directory
+  groups: Schema['PublicMemberGroup'][]
+  start: (person: Member) => void
+  startGroup: (preset: GroupRoom) => void
+}) {
   const { teams, members, session, me } = directory
-  const [teamId, select] = useState('')
+  const [teamId, selectTeam] = useState('')
+  const [groupId, selectGroup] = useState('')
+  const select = (id: string) => {
+    selectGroup('')
+    selectTeam(id)
+  }
+  const group = groups.find((item) => item.id === groupId)
+  const others = group ? members.filter((m) => m.id !== me && group.memberIds.includes(m.id)) : []
+  const chat = session.menus.includes('chat')
   const [query, search] = useState('')
   const [selected, choose] = useState('')
   const person = members.find((m) => m.id === selected)
@@ -587,7 +613,9 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
       }))
   }
   const visible = members.filter(
-    (m) => (!teamId || m.teamIds.includes(teamId)) && matches(directory, m, query),
+    (m) =>
+      (group ? group.memberIds.includes(m.id) : !teamId || m.teamIds.includes(teamId)) &&
+      matches(directory, m, query),
   )
   return (
     <>
@@ -617,15 +645,66 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
                     children: branch(null),
                   },
                 ]}
-                selectedId={teamId}
+                selectedId={group ? undefined : teamId}
                 onSelect={select}
               />
+              {groups.length > 0 && (
+                <>
+                  <h2 className="msw-org-groups">
+                    <IconTile icon={UsersRound} tone="mint" size="section" />
+                    그룹
+                  </h2>
+                  <ul className="mg-org-tree" aria-label="그룹">
+                    {groups.map((item) => (
+                      <li key={item.id}>
+                        <div className="mg-org-row" data-selected={item.id === groupId}>
+                          <button
+                            type="button"
+                            className="mg-org-select"
+                            aria-pressed={item.id === groupId}
+                            onClick={() => selectGroup(item.id)}
+                          >
+                            <UsersRound size={18} aria-hidden />
+                            <span>{item.name}</span>
+                            <small>{item.memberIds.length}명</small>
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </aside>
             <section className="msw-directory">
               <div className="msw-between">
-                <strong>{teams.find((item) => item.id === teamId)?.name ?? '전체 구성원'}</strong>
-                <Badge>{visible.length}명</Badge>
+                <strong>
+                  {group?.name ?? teams.find((item) => item.id === teamId)?.name ?? '전체 구성원'}
+                </strong>
+                <span className="msw-group-actions">
+                  <Badge>{visible.length}명</Badge>
+                  {group && chat && (
+                    <Button
+                      size="sm"
+                      disabled={!others.length}
+                      aria-describedby={others.length ? undefined : 'msw-group-alone'}
+                      onClick={() =>
+                        others.length === 1
+                          ? start(others[0])
+                          : startGroup({ name: group.name, memberIds: others.map((m) => m.id) })
+                      }
+                    >
+                      <MessagesSquare size={16} />
+                      {others.length === 1 ? '1:1 대화' : '그룹 대화'}
+                    </Button>
+                  )}
+                </span>
               </div>
+              {group?.description && <p className="msw-group-note">{group.description}</p>}
+              {group && chat && !others.length && (
+                <p className="msw-group-note" id="msw-group-alone">
+                  대화할 다른 구성원이 아직 그룹에 없어요.
+                </p>
+              )}
               {visible.map((member) => (
                 <div className="msw-person" key={member.id}>
                   <button type="button" onClick={() => choose(member.id)}>
@@ -633,6 +712,7 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
                     <span>
                       <b>{member.displayName}</b>
                       {member.id === me && <Badge>나</Badge>}
+                      {group?.leaderId === member.id && <Badge tone="neutral">그룹장</Badge>}
                       <small>
                         {[groupsOf(directory, member) || '소속 팀 없음', member.title]
                           .filter(Boolean)
@@ -655,7 +735,13 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
               {!visible.length && (
                 <EmptyState
                   icon={query ? Search : UsersRound}
-                  title={query ? '검색 결과가 없습니다' : '이 팀에 등록된 구성원이 없습니다'}
+                  title={
+                    query
+                      ? '검색 결과가 없습니다'
+                      : group
+                        ? '이 그룹에 표시할 구성원이 없습니다'
+                        : '이 팀에 등록된 구성원이 없습니다'
+                  }
                 />
               )}
             </section>
@@ -734,23 +820,29 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
 function NewRoom({
   directory,
   initial,
+  preset,
   close,
   enter,
 }: {
   directory: Directory
   initial?: Member
+  preset?: GroupRoom
   close: () => void
   enter: (id: string) => void
 }) {
-  const [tab, setTab] = useState('1:1 대화')
-  const [selection, setSelection] = useState<string[]>(initial ? [initial.id] : [])
+  const [tab, setTab] = useState(preset ? '그룹 대화' : '1:1 대화')
+  const [selection, setSelection] = useState<string[]>(preset?.memberIds ?? (initial ? [initial.id] : []))
   const [query, search] = useState('')
   const action = useAction()
   const command = useCommand()
   const group = tab === '그룹 대화'
-  const [groupName, setGroupName] = useState('')
+  const [groupName, setGroupName] = useState(preset?.name ?? '')
   const guard = useDiscardGuard()
-  const unsaved = group && (!!groupName.trim() || selection.length > 0)
+  const unsaved =
+    group &&
+    (preset
+      ? groupName !== preset.name || selection.join() !== preset.memberIds.join()
+      : !!groupName.trim() || selection.length > 0)
   const members = directory.members.filter((m) => m.id !== directory.me)
   const selected = members.filter((m) => selection.includes(m.id))
   const results = members.filter((m) => matches(directory, m, query) || selection.includes(m.id))

@@ -28,6 +28,8 @@ const hints: Record<string, string> = {
   ACCOUNT_EXISTS: '이미 사용 중인 회사 아이디예요. 다른 아이디를 입력하세요.',
   LAST_ADMIN: '회사를 관리할 다른 관리자를 먼저 지정해 주세요.',
   INVALID_TEAM: '팀 소속과 담당할 팀을 확인해 주세요.',
+  GROUP_EXISTS: '같은 이름의 그룹이 있어요. 다른 이름을 입력하세요.',
+  INVALID_MEMBER: '퇴사했거나 찾을 수 없는 구성원이 있어요. 최신 목록을 확인하세요.',
   INVALID_TIME_ZONE: '시간대 이름을 확인해 주세요.',
   SCAN_UNAVAILABLE: '파일 검사를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.',
   FILE_BLOCKED: '안전 검사를 통과한 파일만 열 수 있어요.',

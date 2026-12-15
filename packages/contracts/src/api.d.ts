@@ -318,6 +318,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 주소록에 보이는 회사 그룹 */
+        get: operations["listGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members": {
         parameters: {
             query?: never;
@@ -670,6 +687,42 @@ export interface paths {
         head?: never;
         /** 상위 팀과 이름 변경, 순환 거부 */
         patch: operations["editTeam"];
+        trace?: never;
+    };
+    "/admin/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 팀과 별개로 묶은 회사 그룹 조회 */
+        get: operations["listAdminGroups"];
+        put?: never;
+        /** 권한과 무관한 구성원 그룹 생성 */
+        post: operations["createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 그룹 삭제. 구성원의 팀과 권한은 그대로 */
+        delete: operations["deleteGroup"];
+        options?: never;
+        head?: never;
+        /** 그룹 이름·설명·그룹장과 구성원 목록 교체 */
+        patch: operations["editGroup"];
         trace?: never;
     };
     "/admin/members": {
@@ -1878,6 +1931,44 @@ export interface components {
             /** Format: email */
             workEmail?: string;
             workPhone?: string;
+        };
+        /** @description 팀과 별개로 관리자가 묶은 구성원 목록. 역할·캘린더·업무·인사 범위에 영향을 주지 않는다. */
+        MemberGroup: {
+            id: components["schemas"]["Id"];
+            version: number;
+            etag: components["schemas"]["ETag"];
+            name: string;
+            description: string | null;
+            leaderId: components["schemas"]["Id"] | null;
+            memberIds: components["schemas"]["Id"][];
+        };
+        /** @description 활성이며 첫 로그인을 마친 구성원만 포함한다. */
+        PublicMemberGroup: {
+            id: components["schemas"]["Id"];
+            name: string;
+            description: string | null;
+            leaderId: components["schemas"]["Id"] | null;
+            memberIds: components["schemas"]["Id"][];
+        };
+        MemberGroupPage: {
+            items: components["schemas"]["MemberGroup"][];
+            nextCursor: string | null;
+        };
+        PublicMemberGroupPage: {
+            items: components["schemas"]["PublicMemberGroup"][];
+            nextCursor: string | null;
+        };
+        NewMemberGroup: {
+            name: string;
+            description?: string;
+            leaderId?: components["schemas"]["Id"];
+            memberIds?: components["schemas"]["Id"][];
+        };
+        EditMemberGroup: {
+            name?: string;
+            description?: string | null;
+            leaderId?: components["schemas"]["Id"] | null;
+            memberIds?: components["schemas"]["Id"][];
         };
         TeamPage: {
             items: components["schemas"]["Team"][];
@@ -3204,7 +3295,7 @@ export interface components {
             txtValue?: string;
         };
         /** @enum {string} */
-        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy";
+        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "group";
         /** @description 회사 소속의 공개 표시명 또는 고정된 운영 주체 명칭만 제공한다. 운영자의 계정과 선택 사유는 제외한다. */
         ChangeActor: {
             /** @enum {string} */
@@ -3241,7 +3332,7 @@ export interface components {
             category: components["schemas"]["ChangeCategory"];
             actor: components["schemas"]["ChangeActor"];
             /** @enum {string} */
-            action: "created" | "updated" | "revoked" | "reissued" | "suspended" | "reactivated" | "departed" | "published";
+            action: "created" | "updated" | "revoked" | "reissued" | "suspended" | "reactivated" | "departed" | "published" | "deleted";
             version?: number;
             /** Format: date */
             effectiveFrom?: string;
@@ -3806,6 +3897,46 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Ticket"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        MemberGroupPageResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MemberGroupPage"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        PublicMemberGroupPageResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PublicMemberGroupPage"];
+            };
+        };
+        /** @description 생성 완료 */
+        MemberGroupWithTagCreated: {
+            headers: {
+                /** @description 단건의 강한 검증자 */
+                ETag: components["schemas"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MemberGroup"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        MemberGroupWithTagResult: {
+            headers: {
+                /** @description 단건의 강한 검증자 */
+                ETag: components["schemas"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MemberGroup"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -5219,6 +5350,34 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    listGroups: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PublicMemberGroupPageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listMembers: {
         parameters: {
             query?: {
@@ -6048,6 +6207,133 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["TeamWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listAdminGroups: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MemberGroupPageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMemberGroup"];
+            };
+        };
+        responses: {
+            201: components["responses"]["MemberGroupWithTagCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    deleteGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    editGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditMemberGroup"];
+            };
+        };
+        responses: {
+            200: components["responses"]["MemberGroupWithTagResult"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

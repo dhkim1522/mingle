@@ -258,6 +258,7 @@ function members(id = 'members') {
             ['members', '전체 구성원'],
             ['org', '조직'],
             ['permissions', '권한'],
+            ['groups', '그룹'],
           ],
           id,
         ),
@@ -326,6 +327,66 @@ function members(id = 'members') {
       ),
     )
   }
+}
+const groupRows = [
+  ['신제품 TF', '제품팀 2 · 디자인팀 1', '3명', 'lilac'],
+  ['사내 동호회', '제품팀 1 · 디자인팀 1', '2명', 'mint'],
+  ['보안 점검반', '제품팀', '2명', 'blue'],
+]
+function groups() {
+  return adm(
+    header(
+      '조직·계정',
+      flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
+    ) +
+      row(
+        tabs(
+          [
+            ['members', '전체 구성원'],
+            ['org', '조직'],
+            ['permissions', '권한'],
+            ['groups', '그룹'],
+          ],
+          'groups',
+        ),
+        btn('그룹 만들기', 'group-edit', 'plus'),
+      ) +
+      div(
+        'split',
+        card(
+          b('그룹 · 3개'),
+          search('그룹 검색'),
+          div(
+            '',
+            groupRows
+              .map(([n, d, c, t], j) =>
+                go(
+                  null,
+                  between(flex(box('users-round', t), copy(n, d)), flex(tag(c, t), i('chevron-right', 16))),
+                  'listrow' + (j ? '' : ' selected'),
+                ),
+              )
+              .join(''),
+          ),
+        ),
+        card(
+          row(
+            title('users-round', '신제품 TF'),
+            flex(btn('구성원 편집', 'group-edit', 'pencil', 'soft'), btn('삭제', null, '', 'link')),
+          ),
+          muted('팀과 상관없이 묶은 사람들이에요. 소속 팀과 권한은 바뀌지 않아요.'),
+          div('', '신제품 출시 준비 · 2027년 3월까지'),
+          div(
+            '',
+            userRows
+              .slice(0, 3)
+              .map(([n, t, c]) => line(person(n, t.split(' ·')[0], c), n === '김하늘' ? tag('그룹장') : ''))
+              .join(''),
+          ),
+        ),
+      ),
+    'members',
+  )
 }
 function adminHome() {
   return adm(
@@ -492,6 +553,7 @@ function admin(id) {
   if (['issued', 'created'].includes(id)) return issued(id === 'created')
   if (['rules', 'leave-policy', 'approval-policy'].includes(id)) return policy(id)
   if (['members', 'org', 'permissions'].includes(id)) return members(id)
+  if (id === 'groups') return groups()
   if (['company', 'data'].includes(id)) return company(id)
   const theme = () =>
     adm(
@@ -603,6 +665,27 @@ function admin(id) {
         ' ',
         false,
         'narrow',
+      )
+    case 'group-edit':
+      return modal(
+        groups(),
+        'groups',
+        '그룹 만들기',
+        stack(
+          inp('그룹 이름', '신제품 TF'),
+          inp('설명', '신제품 출시 준비 · 2027년 3월까지'),
+          search('구성원 이름 또는 팀 검색'),
+          div(
+            '',
+            userRows
+              .slice(0, 4)
+              .map(([n, t, c], k) => line(person(n, t, c), i(k < 3 ? 'circle-check' : 'circle', 20)))
+              .join(''),
+          ),
+          sel('그룹장', '김하늘'),
+          note('그룹은 주소록에서 모든 구성원에게 보여요. 그룹에 넣어도 권한은 바뀌지 않아요.'),
+        ),
+        footer('groups', '만들기', 'groups'),
       )
     case 'roles':
     case 'issue': {

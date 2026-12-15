@@ -5,6 +5,7 @@
 - [010](../../apps/server/sql/010-chat.sql)에서 답장은 같은 회사·방의 더 이른 메시지 번호만 참조한다. 본문을 다시 저장하지 않는다. 조회할 때 현재 읽을 수 있는 메시지만 인용한다.
 - [011](../../apps/server/sql/011-leave.sql)에서 취소 주체와 시각을 추가하고, 원 차감당 하나의 반환 항목만 허용한다. 새 원장 행에는 휴가 종류의 표시명을 함께 기록한다. 취소·반환·부재 정리·감사를 한 트랜잭션 안에서 실행한다.
 - [012](../../apps/server/sql/012-draft.sql)의 `approval_recoveries`는 회사·작성자·편집 대상별 복구본이다. 서버 서명 비밀로부터 별도 용도와 버전별 키를 파생해 AES-256-GCM으로 암호화한다. 버전이 다르면 덮어쓰기를 차단하고 24시간 뒤에는 조회에서 제외한다. 한 시간마다 만료 행을 정리한다. 복구용 자료는 고객사 백업 대상에서 제외한다. 서버 서명 비밀 교체 시 기존 자동 저장본을 복구할 수 없으므로 사용자에게 먼저 임시 저장을 안내한다.
+- [015](../../apps/server/sql/015-member-groups.sql)의 `member_groups`·`group_members`는 팀과 별개로 관리자가 묶은 구성원 목록이다. 회사별 이름은 대소문자 구분 없이 하나만 허용한다. 역할·캘린더·업무·인사 범위에 쓰지 않는다. 퇴사자 행은 보존하되 조회에서 제외하고, 구성원용 조회는 첫 로그인을 마친 활성 구성원만 포함한다. 복귀는 두 테이블을 삭제하면 되고 다른 자료에 영향이 없다.
 - [변경 적용 순서와 복귀 제한](../../infra/pilot.md)을 준수한다.
 
 [논리 모델·ERD](domain-model.md) · [권한](access.md) · [계정](provisioning.md) · [동시성 처리](sequences.md)
@@ -37,6 +38,7 @@
 | accounts · sessions | 비밀번호 해시 `password_hash`와 임시 비밀번호 기한 `temporary_until`을 확인한다. 인증된 세션은 `managed=true`여야 한다. |
 | members | `active`·`suspended`·`departed` 상태와 역할·권한 버전·최고관리자 여부를 관리한다. 퇴사 후에도 작성자 참조를 보존한다. |
 | owner_context · tenant_actor | 운영 세션·운영자·사유·재확인·만료·종료 시각. I(owner_session_id, closed_at). 행위자는 member_id 또는 owner_id 중 하나만 가지며 각각 U(member_id), U(owner_id). 운영자 작업마다 선택 기록 ID도 남긴다. |
+| member_groups · group_members | 회사별 U(lower(name)). 그룹장은 같은 회사 구성원이며 그룹에 포함될 때만 표시한다. 권한 의미가 없다. |
 | teams · team_members · members.roles | 상위 팀은 동일 회사 팀을 참조한다. U(team_id, member_id). 조직장 권한, 기능별 허용 목록과 전사·부서별 담당 범위를 분리한다. |
 | settings · policy_release | 설정은 회사당 한 행. 정책 묶음은 발행 ID, 행위자, 시각, 변경 사유를 기록한다. 검토한 모든 종류의 버전이 일치해야 한 번에 발행한다. |
 | policy_version · policy_target | 버전은 U(kind, version), 발행 ID와 검증한 규칙(JSONB)을 보존한다. 회사 기본은 팀 ID가 비어 있을 때 U(kind, effective_at), 근무·휴가의 팀 예외는 U(kind, team_id, effective_at)로 같은 날 다른 팀 발행을 허용한다. 결재 정책에는 팀 ID를 허용하지 않는다. |

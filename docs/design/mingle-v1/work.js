@@ -291,7 +291,7 @@ function work(id) {
   if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'send-error'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
-  const contacts = () =>
+  const contacts = (group = false) =>
     desk(
       'contacts',
       header('주소록', search('이름 또는 팀 검색', 'profile')) +
@@ -301,11 +301,22 @@ function work(id) {
             title('network', '조직도'),
             div(
               'orgtree',
-              orgRoot(true) + div('treerow', '제품팀') + div('treerow', '디자인팀'),
+              orgRoot(!group, group ? 'contacts' : undefined) +
+                div('treerow', '제품팀') +
+                div('treerow', '디자인팀'),
+            ),
+            title('users-round', '그룹', 'mint'),
+            div(
+              'orgtree',
+              go(group ? null : 'contacts-group', '신제품 TF', 'treerow' + (group ? ' selected' : '')) +
+                div('treerow', '사내 동호회'),
             ),
           ),
           card(
-            row(b('전체 구성원'), tag('3명')),
+            group
+              ? row(b('신제품 TF'), flex(tag('3명'), main('그룹 대화', 'group-room', 'messages-square')))
+              : row(b('전체 구성원'), tag('3명')),
+            group ? muted('신제품 출시 준비 · 2027년 3월까지') : '',
             div(
               '',
               userRows
@@ -345,6 +356,34 @@ function work(id) {
       )
     case 'contacts':
       return contacts()
+    case 'contacts-group':
+      return contacts(true)
+    case 'group-room':
+      return modal(
+        contacts(true),
+        'contacts-group',
+        '새 대화',
+        stack(
+          tabs(
+            [
+              [null, '1:1 대화'],
+              ['group-room', '그룹 대화'],
+            ],
+            'group-room',
+          ),
+          inp('대화방 이름', '신제품 TF'),
+          search('이름 또는 팀 검색'),
+          div(
+            '',
+            userRows
+              .slice(1, 3)
+              .map(([n, t, c]) => line(person(n, t, c), i('circle-check', 20)))
+              .join(''),
+          ),
+          muted('2명 선택'),
+        ),
+        footer('contacts-group', '대화 시작', 'chat'),
+      )
     case 'profile':
       return modal(
         contacts(),
