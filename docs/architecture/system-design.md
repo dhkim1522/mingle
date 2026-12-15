@@ -35,14 +35,9 @@ flowchart TB
     L["/ · 서비스 소개"] --> D["미리보기 · FAQ · 도입 문의 안내"]
     I["/login · 공통 인증"]
     I --> U["/app · 구성원과 인사 담당자"]
-    I --> A
-    I --> P
-    A["/admin · 회사 관리자"]
-    P["/admin · 슈퍼관리자"]
+    I --> A["/admin · 회사 관리자"]
+    I --> P["/admin · 슈퍼관리자"]
     U -->|조직 관리자만 새 탭| A
-    U -->|HTTPS · WSS| G
-    A -->|HTTPS| G
-    P -->|회사 접근 시 비밀번호 재확인| O
     subgraph S["NestJS · TypeScript 단일 배포"]
         G["회사 발급 계정 · 단일 소속 · 역할"]
         O["운영자 세션 · 선택한 회사 한 곳"]
@@ -53,6 +48,9 @@ flowchart TB
         O --> M
         W --> R
     end
+    U -->|HTTPS · WSS| G
+    A -->|HTTPS| G
+    P -->|회사 접근 시 비밀번호 재확인| O
     M -->|업무 변경과 outbox| DB[("PostgreSQL · Drizzle + SQL · RLS")]
     W -->|회사별 작업| DB
     M --> F[("비공개 객체 저장소")]
@@ -81,8 +79,8 @@ flowchart TB
 flowchart TB
     B["브라우저 · 한 출처"] -->|HTTPS · WSS| E["Cloudflare"]
     E -->|공개 자산만| C["해시가 붙은 정적 파일 캐시"]
-    C -->|캐시에 없을 때| N
-    E -->|HTML · API · 첨부 · WSS| N["NestJS 한 인스턴스<br/>Oracle A1 또는 Northflank"]
+    C -->|캐시에 없을 때| N["NestJS 한 인스턴스<br/>Oracle A1 또는 Northflank"]
+    E -->|HTML · API · 첨부 · WSS| N
     N -->|세션 · 권한 · 업무 · 이벤트| DB[("Supabase PostgreSQL")]
     N -->|권한 확인 후 읽기·쓰기| F[("Supabase 비공개 버킷")]
 ```

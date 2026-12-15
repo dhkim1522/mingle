@@ -90,3 +90,20 @@ test('첫 실행과 제품 검사 안내는 Docker 없는 기본 경로와 기�
     assert.match(read(file), /MINGLE_DB=docker/)
   }
 })
+
+test('기능·디자인·PR 작업은 통합 설계서의 같은 원본을 참조한다', () => {
+  const rules = resolve(root, 'docs/working-agreements.md')
+  const viewer = resolve(root, 'docs/design/mingle-v1/index.html')
+  for (const file of [
+    'AGENTS.md',
+    'CLAUDE.md',
+    '.agents/skills/mingle-feature/SKILL.md',
+    '.agents/skills/mingle-ui/SKILL.md',
+    '.agents/skills/mingle-pr/SKILL.md',
+  ]) {
+    const links = localLinks(file)
+    assert.ok(links.includes(rules) && links.includes(viewer), file)
+  }
+  localLinks('docs/working-agreements.md')
+  assert.match(read('.github/pull_request_template.md'), /docs\/working-agreements\.md/)
+})

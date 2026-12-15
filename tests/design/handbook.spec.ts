@@ -1,0 +1,83 @@
+import { expect, test } from '@playwright/test'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const handbook = pathToFileURL(resolve('docs/design/mingle-v1/index.html')).href
+
+for (const width of [1440, 390]) {
+  test(`통합 설계서 · 문서와 로그인 관련 기준을 오프라인에서 탐색한다 · ${width}`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('request', (r) => {
+      if (/^https?:/.test(r.url())) errors.push('external request')
+    })
+    page.on('requestfailed', (r) => {
+      if (r.failure()?.errorText !== 'net::ERR_ABORTED') errors.push(r.url().slice(0, 110))
+    })
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
+    await page.goto(handbook)
+    const title = page.locator('h1')
+    await expect(title).toHaveText('전체 문서')
+    await expect(page.locator('.hb-card')).toHaveCount(6)
+    await page.locator('main a[href="#docs/rules"]').first().click()
+    await expect(title).toHaveText('새 기능과 디자인 변경')
+    await page.locator('#refs a[href="#login"]').click()
+    await expect(title).toHaveText('로그인')
+    await page.locator('#refs a[href="#docs/performance"]').click()
+    await expect(title).toHaveText('웹 응답 시간')
+    await expect(page.locator('.article')).toContainText('2,000ms')
+    await page.goBack()
+    await expect(title).toHaveText('로그인')
+    if (width === 390) await page.locator('#menu').click()
+    await page.locator('#search').fill('로그인')
+    await expect(page.locator('#tree a[href="#docs/accounts"]')).toBeVisible()
+    await page.locator('#tree a[href="#login-return"]').click()
+    await expect(title).toHaveText('다시 로그인')
+    await page.locator('#refs a[href="#docs/infra"]').click()
+    await expect(page.locator('.article')).toContainText('3,583')
+    await page.locator('main a[href="#docs/system/시범판-인프라-v2"]').first().click()
+    await expect(page.getByRole('heading', { name: '시범판 인프라 v2', exact: true })).toBeInViewport()
+    await expect(page.locator('.diagram img')).toHaveCount(2)
+    await page.goto(handbook + '#rules')
+    await expect(page.locator('#view .canvas')).toBeVisible()
+    await page.locator('#hub').click()
+    await expect(title).toHaveText('전체 문서')
+
+    // Traverse from real links so a source without a route cannot quietly disappear.
+    const problems = await page.evaluate(async () => {
+      const issues: string[] = []
+      const routes = new Set(['hub'])
+      const fragments = new Set<string>()
+      const headings = new Set<string>()
+      const collect = () => {
+        for (const link of document.querySelectorAll<HTMLAnchorElement>('main a[href^="#docs/"]')) {
+          const hash = decodeURIComponent(link.hash.slice(1))
+          routes.add(hash.split('/').slice(0, 2).join('/'))
+          if (hash.split('/').length > 2) fragments.add(hash)
+        }
+        for (const h of document.querySelectorAll('.article [id]')) headings.add(h.id)
+        if (document.documentElement.scrollWidth > innerWidth) issues.push(location.hash + ' overflow')
+      }
+      for (const id of routes) {
+        if (location.hash !== '#' + id) {
+          const changed = new Promise<void>((done) =>
+            window.addEventListener('hashchange', () => done(), { once: true }),
+          )
+          location.hash = id
+          await changed
+        }
+        if (id !== 'hub' && !document.querySelector('.article .source')) issues.push(id + ' missing')
+        await Promise.all(
+          [...document.querySelectorAll<HTMLImageElement>('main img')].map((img) => img.decode()),
+        )
+        collect()
+      }
+      for (const id of fragments) if (!headings.has(id)) issues.push(id + ' heading')
+      return { issues, routes: [...routes] }
+    })
+    expect(problems.issues).toEqual([])
+    const sources = await page.evaluate(() => Object.keys(Reflect.get(window, 'handbookDocs')))
+    expect(problems.routes.sort()).toEqual(['hub', ...sources.map((id) => 'docs/' + id)].sort())
+    expect(errors).toEqual([])
+  })
+}

@@ -28,6 +28,8 @@
 
 ## 제품 기준
 
+새 기능이나 디자인을 시작할 때 [통합 설계서](docs/design/mingle-v1/index.html#hub)의 [변경 대상별 작업 지침](docs/working-agreements.md)을 따른다. 관련 정책, 권한, 화면 ID와 디자인 기준을 확인하고 검토 중인 제안은 확정 기준과 구분한다. 변경은 해당 원본에 먼저 기록한다. [동기화 절차](docs/design/mingle-v1/README.md#동기화)에 따라 통합본을 재생성하고 PR에 근거와 검사 결과를 남긴다. 생성된 본문은 직접 수정하지 않는다.
+
 [요구사항](docs/product/prd.md), [시스템 설계](docs/architecture/system-design.md), [화면 명세](docs/design/screen-spec.md), [로드맵](docs/roadmap.md)을 기준으로 한다. 새 사용자 결정이 있으면 해당 문서의 기준을 갱신한다. 초기 기획·디자인 검토에 대한 사용자 승인 후 제품 개발을 시작한다. 웹을 먼저 제공하고 Windows와 macOS를 순차 지원한다. 공개용 [소개 페이지](sites/README.md) 두 곳에는 내부 검토본과 운영 정보를 넣지 않는다.
 
 ## 모델과 역할 배정안
