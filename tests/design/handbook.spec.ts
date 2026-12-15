@@ -21,6 +21,10 @@ for (const width of [1440, 390]) {
     await expect(page.locator('.hb-card')).toHaveCount(6)
     await page.locator('main a[href="#docs/rules"]').first().click()
     await expect(title).toHaveText('새 기능과 디자인 변경')
+    await expect(page.getByRole('heading', { name: '설계서 확정 이력' })).toBeAttached()
+    await expect(
+      page.getByRole('row').filter({ hasText: 'v1.0' }).getByRole('link', { name: '#31' }),
+    ).toHaveAttribute('href', 'https://github.com/dhkim1522/mingle/pull/31')
     await page.locator('#refs a[href="#login"]').click()
     await expect(title).toHaveText('로그인')
     await page.locator('#refs a[href="#docs/performance"]').click()
