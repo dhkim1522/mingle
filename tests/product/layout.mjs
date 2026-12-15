@@ -65,7 +65,7 @@ async function review(owner, large) {
   }
   async function inspect(id) {
     const html = page.locator('html')
-    if (!['login', 'landing', 'no-access'].includes(id)) {
+    if (!['login', 'login-return', 'landing', 'no-access'].includes(id)) {
       await expect(html).toHaveAttribute('data-mode', large ? 'dark' : 'light')
       await expect(html).toHaveAttribute('data-text-size', large ? 'large' : 'normal')
     }
@@ -175,7 +175,7 @@ async function review(owner, large) {
 
       if (result.over || result.clipped.length || result.escaped.length || result.tiny.length)
         problems.push([profile, id, w, result])
-      const duplicate = visual && large && ['login', 'landing', 'no-access'].includes(id)
+      const duplicate = visual && large && ['login', 'login-return', 'landing', 'no-access'].includes(id)
       if (directory && [1440, 390, 320].includes(w) && !duplicate) {
         await page.screenshot({ path: `${directory}/${id}-${w}.png`, animations: 'disabled', caret: 'hide' })
       }
@@ -208,7 +208,10 @@ async function review(owner, large) {
     // messages and documents. The separate rendering job measures cold paints.
     if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
     assert.equal(new URL(page.url()).origin, origin)
-    if (!owner) await inspect('login')
+    if (!owner) {
+      await expect(btn('다른 계정으로 로그인')).toHaveCount(0)
+      await inspect('login')
+    }
     await expect(page.getByText('시범 환경', { exact: false })).toHaveCount(0)
     const loginId = page.locator('[name=email]')
     await expect(loginId).toHaveAttribute('type', 'text')
@@ -416,7 +419,14 @@ async function review(owner, large) {
     await btn('로그인').waitFor()
     if (!owner) {
       await page.goto(origin + '/admin')
-      await page.locator('[name=email]').fill(address('yun'))
+      await expect(loginId).toHaveValue('')
+      await expect(loginId).toHaveAccessibleDescription('@sand.mingle.test')
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await inspect('login-return')
+      await click('다른 계정으로 로그인')
+      await expect(loginId).toBeFocused()
+      await expect(loginId).toHaveAccessibleDescription('')
+      await loginId.fill(address('yun'))
       await page.locator('[name=password]').fill(keys.yun)
       await click('로그인')
       await btn('그룹웨어로 돌아가기').waitFor()
@@ -432,7 +442,7 @@ try {
   }
   for (const profile of ['default', 'dark-large']) {
     const screens = new Set(data.filter((entry) => entry.profile === profile).map((entry) => entry.id))
-    assert.ok(screens.size >= 63, `${profile}: only ${screens.size} screen states checked`)
+    assert.ok(screens.size >= 64, `${profile}: only ${screens.size} screen states checked`)
   }
   if (base) writeFileSync(`${base}/report.json`, JSON.stringify({ data, problems }, null, 2))
   for (const [profile, screen, width, ...result] of problems)

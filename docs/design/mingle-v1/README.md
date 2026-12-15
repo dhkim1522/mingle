@@ -1,6 +1,6 @@
 # 밍글 화면설계서 v1
 
-2026년 12월 15일 기준 · 화면 84개 · PC와 모바일 PNG 168장
+2026년 12월 15일 기준 · 화면 85개 · PC와 모바일 PNG 170장
 
 압축을 풀고 [화면설계서](index.html)를 열어 보세요. 인터넷에 연결하지 않아도 됩니다. 화면 이동과 이력 상세 보기를 지원하며 로그인, 입력, 저장은 실제로 실행되지 않습니다. 인물과 업무 정보는 가상 예시입니다.
 
@@ -22,7 +22,7 @@
 | --- | --- |
 | 플랫폼 운영 | [고객사 목록](index.html#ops) · [고객사 등록](index.html#create-company) · [운영 기록](index.html#events) |
 | 고객사 관리 | [관리 홈](index.html#home) · [조직·계정](index.html#members) · [정책 설정](index.html#rules) |
-| 시작·개인 설정 | [서비스 소개](index.html#landing) · [로그인](index.html#login) · [화면 설정](index.html#settings) |
+| 시작·개인 설정 | [서비스 소개](index.html#landing) · [로그인](index.html#login) · [다시 로그인](index.html#login-return) · [화면 설정](index.html#settings) |
 | 대화·주소록 | [대화 시작](index.html#start) · [그룹 대화](index.html#chat) · [주소록](index.html#contacts) |
 | 업무·캘린더 | [업무 보드](index.html#board) · [팀 캘린더](index.html#calendar) |
 | 전자결재 | [결재 대기](index.html#approvals) · [새 기안](index.html#compose) |

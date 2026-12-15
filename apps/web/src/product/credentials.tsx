@@ -1,9 +1,32 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, Input, Notice, Steps } from '@mingle/ui'
+import { Button, Checkbox, Input, Notice, Steps } from '@mingle/ui'
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, Gate, read, submitted, useAction } from './controls'
+
+// Only a successful login can supply a new suffix. Never persist the credentials object.
+const loginKey = 'mingle.login'
+function savedLogin() {
+  try {
+    const value = localStorage.getItem(loginKey) ?? ''
+    if (value.length <= 254 && /^[^@\s]*(?:@[^@\s]+)?$/.test(value)) {
+      const [username, domain] = value.split('@')
+      return { username, suffix: domain ? '@' + domain : '' }
+    }
+  } catch {
+    // Private browsing may restrict storage.
+  }
+  return { username: '', suffix: '' }
+}
+function saveLogin(value: string) {
+  try {
+    if (value) localStorage.setItem(loginKey, value)
+    else localStorage.removeItem(loginKey)
+  } catch {
+    // A storage failure must not interrupt sign-in.
+  }
+}
 
 type CredentialsProps = {
   client: Client
@@ -11,6 +34,11 @@ type CredentialsProps = {
   onSuccess: (identity: 'app' | 'platform', session?: Schema['Session']) => void
 }
 export function Credentials({ client, message, onSuccess }: CredentialsProps) {
+  const [saved, setSaved] = useState(savedLogin)
+  const [remember, setRemember] = useState(!!saved.username)
+  const [id, setId] = useState(saved.username)
+  const input = useRef<HTMLInputElement>(null)
+  const suffix = id.includes('@') ? '' : saved.suffix
   const [temporary, setTemporary] = useState<Pick<Schema['Credentials'], 'email' | 'password'>>()
   const [visible, show] = useState(false)
   const { busy, error, setError, run } = useAction()
@@ -28,9 +56,9 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
   const submit = submitted(
     (values) =>
       void run(async () => {
-        const id = read(values, 'email')
+        const entered = read(values, 'email')
         const credentials = temporary ?? {
-          email: id,
+          email: entered.includes('@') ? entered : entered + saved.suffix,
           password: String(values.get('password') ?? ''),
         }
         const newPassword = change ? String(values.get('newPassword') ?? '') : undefined
@@ -55,6 +83,9 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
             return
           }
           setTemporary(undefined)
+          const email = credentials.email.toLowerCase()
+          const domain = 'ownerId' in result ? '' : email.slice(email.indexOf('@'))
+          saveLogin(remember ? email : domain)
           if ('ownerId' in result) onSuccess('platform')
           else onSuccess('app', result)
         } catch (e) {
@@ -82,20 +113,27 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
           </>
         )}
         {!change && (
-          <label htmlFor="mx-email">
-            아이디
-            <Input
-              id="mx-email"
-              type="text"
-              name="email"
-              autoComplete="username"
-              required
-              maxLength={254}
-              placeholder="예) yun@sand.mingle.test"
-              autoCapitalize="none"
-              spellCheck={false}
-            />
-          </label>
+          <div>
+            <label htmlFor="mx-email">아이디</label>
+            <div className={suffix ? 'mx-id' : 'mx-login-field'}>
+              <Input
+                id="mx-email"
+                ref={input}
+                value={id}
+                onChange={(event) => setId(event.target.value)}
+                aria-describedby={suffix ? 'mx-domain-suffix' : undefined}
+                type="text"
+                name="email"
+                autoComplete="username"
+                required
+                maxLength={254}
+                placeholder={suffix ? '아이디 입력' : '예) yun@sand.mingle.test'}
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+              {suffix && <span id="mx-domain-suffix">{suffix}</span>}
+            </div>
+          </div>
         )}
         <div>
           <label htmlFor="mx-password">{change ? '새 비밀번호' : '비밀번호'}</label>
@@ -143,6 +181,38 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
         <Button type="submit" size="lg" loading={busy}>
           {change ? '설정하고 시작하기' : '로그인'}
         </Button>
+        {!change && (
+          <div className="mx-login-options">
+            <Checkbox
+              label="아이디 기억하기"
+              checked={remember}
+              disabled={busy}
+              onChange={(event) => {
+                setRemember(event.target.checked)
+                if (!event.target.checked && saved.username) saveLogin(savedLogin().suffix)
+              }}
+            />
+            {(saved.suffix || saved.username) && (
+              <button
+                className="mx-account-path"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setSaved({ username: '', suffix: '' })
+                  setRemember(false)
+                  setId('')
+                  show(false)
+                  setError('')
+                  input.current?.form?.reset()
+                  input.current?.focus()
+                }}
+              >
+                <ArrowLeft size={17} aria-hidden />
+                다른 계정으로 로그인
+              </button>
+            )}
+          </div>
+        )}
         {!change && (
           <p className="mx-auth-copy" role="status">
             {busy && waiting
