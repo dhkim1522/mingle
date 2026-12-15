@@ -5,6 +5,8 @@ import { type Access, audit, change, check, clean, emit, empty, fail, ok, one, t
 import { verify } from './auth'
 import { secret, hashPassword } from './password'
 import { validateMembership } from './business'
+import { allowed } from './directory'
+import { openRecord } from './staff-records'
 
 type Member = Schema['AdminMember']
 type Roles = Schema['Roles']
@@ -120,6 +122,12 @@ export async function issueAccounts(
     const { teamIds, roles } = input
     const email = input.username.toLowerCase() + '@' + suffix
     const display = clean(input.displayName)
+    await allowed(ctx, 'titles', input.contact?.title)
+    await allowed(ctx, 'userTypes', input.userType)
+    if (input.record) {
+      if (!teamIds.length) fail(422, 'INVALID_INPUT')
+      await allowed(ctx, 'ranks', input.record.position)
+    }
     const password = secret(18)
     const {
       rows: [row],
@@ -131,12 +139,19 @@ export async function issueAccounts(
     if (!row) fail(409, 'ACCOUNT_EXISTS')
     const { id } = await one<{ id: string }>(
       ctx.db,
-      `INSERT INTO members(tenant_id,account_id,display_name,roles,status,is_owner,contact)
- VALUES($1,$2,$3,$4,'active',$5,$6) RETURNING id`,
-      [ctx.tenant, row.id, display, roles, bootstrap, input.contact ?? {}],
+      `INSERT INTO members(tenant_id,account_id,display_name,roles,status,is_owner,contact,user_type)
+ VALUES($1,$2,$3,$4,'active',$5,$6,$7) RETURNING id`,
+      [ctx.tenant, row.id, display, roles, bootstrap, input.contact ?? {}, input.userType?.trim() ?? ''],
     )
     await ctx.db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [ctx.tenant, teamIds, id])
     await validateMembership(ctx, id)
+    if (input.record) {
+      const { rows: names } = await ctx.db.query<{ name: string }>(
+        'SELECT name FROM teams WHERE tenant_id=$1 AND id=ANY($2::text[]) ORDER BY name',
+        [ctx.tenant, teamIds],
+      )
+      await openRecord(ctx, id, input.record, names.map((t) => t.name).join(', '))
+    }
     await change(ctx, 'membership', 'created', 1, id)
     batch.accounts.push({
       id,

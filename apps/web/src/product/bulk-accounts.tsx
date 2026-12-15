@@ -15,11 +15,19 @@ type Props = {
   teams: Schema['Team'][]
   members: Schema['AdminMember'][]
   domain: string
+  me: string
+  catalog: Schema['Catalog']
   save: (job: () => Promise<unknown>, message: string) => void
 }
 
 type Entry = { row: number; account: Schema['StaffAccount']; issue: string; team: string }
-const header = '아이디,이름,부서'
+const basic = ['아이디', '이름', '부서']
+const extra = ['사용자 유형', '직책', '사번', '직급', '입사일']
+const header = [...basic, ...extra].join(',')
+const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00Z'))
+// Spreadsheet date cells arrive as Date objects; keep them as calendar dates.
+const cell = (value: unknown) =>
+  value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '').trim()
 const pattern = new RegExp('^(?:' + usernamePattern + ')$')
 
 type SourceRow = { row: number; values: string[] }
@@ -66,7 +74,7 @@ async function readFile(file: File) {
     const [{ data }] = await readSheet(file, { worker: false })
     const rows: SourceRow[] = []
     data.forEach((row, index) => {
-      const values = row.map((value) => String(value ?? '').trim())
+      const values = row.map(cell)
       if (values.some(Boolean)) rows.push({ row: index + 1, values })
     })
     return rows
@@ -74,31 +82,58 @@ async function readFile(file: File) {
   if (!/\.csv$/i.test(file.name)) throw Error('CSV나 XLSX 파일을 선택하세요.')
   return parseCsv(await file.text())
 }
-function review(rows: SourceRow[], { teams, members, domain }: Props): Entry[] {
-  if (rows[0]?.values.length !== 3 || rows[0].values.join(',') !== header)
-    throw Error('첫 행은 아이디, 이름, 부서 순서로 작성하세요.')
+function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Props): Entry[] {
+  const first = rows[0]?.values.filter((v, i, all) => v || all.slice(i).some(Boolean)) ?? []
+  const columns = first.join(',') === header ? 8 : first.join(',') === basic.join(',') ? 3 : 0
+  if (!columns) throw Error('첫 행은 양식의 열 이름과 순서를 그대로 사용하세요.')
   if (rows.length < 2 || rows.length > 41) throw Error('한 번에 1~40명까지 발급할 수 있어요.')
+  const mine = members.find((m) => m.id === me)?.roles
+  const records = !!mine && (!mine.hrPermissions || mine.hrPermissions.includes('records'))
+  const listed = (list: string[], value: string) => !value || !list.length || list.includes(value)
   const seen = new Set<string>()
   return rows.slice(1).map(({ row, values }) => {
-    const [id = '', displayName = '', team = ''] = values
+    const [
+      id = '',
+      displayName = '',
+      team = '',
+      userType = '',
+      title = '',
+      employeeNumber = '',
+      position = '',
+      joinedOn = '',
+    ] = values
     const username = id.toLowerCase()
     const matches = teams.filter((t) => t.name === team)
-    const issue =
-      values.length > 3
-        ? '열 개수를 확인하세요.'
-        : !pattern.test(username)
-          ? '아이디 형식 오류'
-          : seen.has(username)
-            ? '명단에 중복된 아이디'
-            : members.some((m) => m.email === username + '@' + domain)
-              ? '이미 사용 중인 아이디'
-              : !displayName || displayName.length > 100
-                ? '이름을 확인하세요.'
-                : matches.length > 1
-                  ? '같은 이름의 팀은 개별 발급하세요.'
-                  : !matches.length
-                    ? '등록된 부서 이름을 입력하세요.'
-                    : ''
+    const hr = [employeeNumber, position, joinedOn]
+    const record = hr.every(Boolean) ? { employeeNumber, position, joinedOn } : undefined
+    const scoped = records && !!mine && (mine.hrAll || matches.some((t) => mine.hrTeamIds.includes(t.id)))
+    const issue = values.slice(columns).some(Boolean)
+      ? '열 개수를 확인하세요.'
+      : !pattern.test(username)
+        ? '아이디 형식 오류'
+        : seen.has(username)
+          ? '명단에 중복된 아이디'
+          : members.some((m) => m.email === username + '@' + domain)
+            ? '이미 사용 중인 아이디'
+            : !displayName || displayName.length > 100
+              ? '이름을 확인하세요.'
+              : matches.length > 1
+                ? '같은 이름의 팀은 개별 발급하세요.'
+                : !matches.length
+                  ? '등록된 부서 이름을 입력하세요.'
+                  : !listed(catalog.userTypes, userType) || userType.length > 30
+                    ? '사용자 유형 목록에 없는 값'
+                    : !listed(catalog.titles, title) || title.length > 60
+                      ? '직책 목록에 없는 값'
+                      : hr.some(Boolean) && !record
+                        ? '사번, 직급, 입사일을 모두 입력하거나 모두 비워 두세요.'
+                        : record && !scoped
+                          ? '인사 정보는 이 부서의 인사 담당자만 입력할 수 있어요.'
+                          : record && (!listed(catalog.ranks, position) || position.length > 100)
+                            ? '직급 목록에 없는 값'
+                            : record && (!isDate(joinedOn) || employeeNumber.length > 100)
+                              ? '입사일은 2026-03-02처럼 입력하세요.'
+                              : ''
     seen.add(username)
     return {
       row,
@@ -109,6 +144,9 @@ function review(rows: SourceRow[], { teams, members, domain }: Props): Entry[] {
         displayName,
         teamIds: matches.map((t) => t.id),
         roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
+        ...(userType && { userType }),
+        ...(title && { contact: { title } }),
+        ...(record && { record }),
       },
     }
   })
@@ -149,6 +187,10 @@ export function BulkAccounts(props: Props) {
         </div>
         <p className="mx-muted">
           첫 시트의 부서명은 등록된 팀 이름과 같아야 해요. 아이디에 @{domain}이 자동으로 붙어요.
+        </p>
+        <p className="mx-muted">
+          사용자 유형·직책·직급은 회사 목록의 이름으로 적고, 사번·직급·입사일은 인사 담당자만 함께 입력할 수
+          있어요. 선택 항목은 비워 두어도 돼요.
         </p>
         <a
           className="mx-download"
@@ -194,6 +236,18 @@ export function BulkAccounts(props: Props) {
                   <b>
                     {row}행　{account.displayName} · {team}
                   </b>
+                  {(account.userType || account.contact?.title || account.record) && (
+                    <small>
+                      {[
+                        account.userType,
+                        account.contact?.title,
+                        account.record?.position,
+                        account.record?.employeeNumber,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  )}
                   <small>
                     {account.username}@{domain}
                   </small>

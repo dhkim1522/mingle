@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, check, clean, fail, ok, one, page, type Reply, tag } from './core'
 import { actor, requireHr, visibleIds } from './staff-scope'
+import { allowed } from './directory'
 
 type RecordValue = Schema['HRRecord']
 type History = Schema['History']
@@ -67,6 +68,7 @@ async function saveRecord(
     joinedOn,
     endedOn,
   }
+  if (next.position !== (existing?.position ?? '')) await allowed(ctx, 'ranks', next.position)
   const changes = fields
     .filter((key) => next[key] !== (existing?.[key] ?? null))
     .map((field) => ({
@@ -106,6 +108,18 @@ async function saveRecord(
   )
   if (ctx.surface === 'app') await audit(ctx, ctx.op, 'records', id)
   return (await records(ctx, memberId, id))[0]
+}
+
+// Account issuing can open the first record in the same transaction. The usual HR
+// scope check still applies, so an admin without HR scope cannot create one.
+export async function openRecord(
+  ctx: Access,
+  memberId: string,
+  input: NonNullable<Schema['StaffAccount']['record']>,
+  department: string,
+) {
+  if (ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes('records')) fail(403, 'FORBIDDEN')
+  await saveRecord(ctx, { memberId, ...input, department, endedOn: null, reason: '계정 발급' })
 }
 
 // Document version numbers advance on a new file candidate. ETags also change

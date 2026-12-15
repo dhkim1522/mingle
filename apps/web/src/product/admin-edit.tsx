@@ -1,8 +1,18 @@
 import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { UsersRound, ShieldCheck, UserRound } from 'lucide-react'
-import { IconTile, Button, Checkbox, Input, Notice, Select } from '@mingle/ui'
+import {
+  UsersRound,
+  ShieldCheck,
+  UserRound,
+  ArrowUp,
+  ArrowDown,
+  Plus,
+  X,
+  BriefcaseBusiness,
+} from 'lucide-react'
+import { IconTile, Button, Checkbox, IconButton, Input, Notice, Select } from '@mingle/ui'
 import type { Client } from './api'
+import { type CatalogKind, catalogLabels } from './admin-catalog'
 import { alertFor, read, SettingsFields, submitted } from './controls'
 
 import { AccountName } from './issued-accounts'
@@ -19,6 +29,7 @@ export type AdminEdit =
   | { kind: 'member'; member: Member }
   | { kind: 'access'; member: Member }
   | { kind: 'settings' }
+  | { kind: 'catalog'; list: CatalogKind }
 
 export const editTitles: Record<AdminEdit['kind'], string> = {
   'create-team': '팀 만들기',
@@ -28,6 +39,7 @@ export const editTitles: Record<AdminEdit['kind'], string> = {
   member: '소속·역할 관리',
   access: '계정 관리',
   settings: '테마·시간대 변경',
+  catalog: '목록 변경',
 }
 type EditorProps = {
   edit: AdminEdit
@@ -39,6 +51,7 @@ type EditorProps = {
   onAccessChange: () => void
   overview: Schema['AdminOverview']
   settings: Schema['Settings']
+  catalog: Schema['Catalog']
   onSettings: (settings: Schema['Settings']) => void
   save: (job: () => Promise<unknown>, message: string) => void
   busy: boolean
@@ -46,6 +59,157 @@ type EditorProps = {
   refresh: () => void
   cancel: () => void
 }
+// Fixed company choices when the list exists; free text keeps working until then.
+export function ChoiceField({
+  id,
+  list,
+  value,
+  onChange,
+  name,
+}: {
+  id: string
+  list: string[]
+  value: string
+  onChange?: (value: string) => void
+  name?: string
+}) {
+  if (!list.length)
+    return (
+      <Input id={id} name={name} maxLength={60} value={value} onChange={(e) => onChange?.(e.target.value)} />
+    )
+  return (
+    <Select id={id} name={name} value={value} onChange={(e) => onChange?.(e.target.value)}>
+      <option value="">선택 안 함</option>
+      {value && !list.includes(value) && <option value={value}>{value} · 목록에 없음</option>}
+      {list.map((item) => (
+        <option key={item} value={item}>
+          {item}
+        </option>
+      ))}
+    </Select>
+  )
+}
+function CatalogList({
+  id,
+  label,
+  example,
+  items,
+  update,
+}: {
+  id: string
+  label: string
+  example: string
+  items: string[]
+  update: (items: string[]) => void
+}) {
+  const [draft, setDraft] = useState('')
+  const value = draft.trim()
+  const duplicate = items.includes(value)
+  const add = () => {
+    if (!value || duplicate || items.length >= 50) return
+    update([...items, value])
+    setDraft('')
+  }
+  const move = (from: number, to: number) => {
+    const next = [...items]
+    const [item] = next.splice(from, 1)
+    next.splice(to, 0, item)
+    update(next)
+  }
+  return (
+    <fieldset className="mx-form ma-catalog">
+      <legend>{label}</legend>
+      <div className="ma-catalog-add">
+        <Input
+          id={id}
+          aria-label={label + ' 추가'}
+          maxLength={30}
+          placeholder={'예) ' + example}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              add()
+            }
+          }}
+        />
+        <Button variant="secondary" disabled={!value || duplicate || items.length >= 50} onClick={add}>
+          <Plus size={16} />
+          추가
+        </Button>
+      </div>
+      {duplicate && <small className="mx-error">이미 목록에 있어요.</small>}
+      {items.length ? (
+        <ol className="ma-catalog-list">
+          {items.map((item, index) => (
+            <li key={item}>
+              <span>{item}</span>
+              <IconButton
+                label={item + ' 위로 이동'}
+                disabled={index === 0}
+                onClick={() => move(index, index - 1)}
+              >
+                <ArrowUp size={17} />
+              </IconButton>
+              <IconButton
+                label={item + ' 아래로 이동'}
+                disabled={index === items.length - 1}
+                onClick={() => move(index, index + 1)}
+              >
+                <ArrowDown size={17} />
+              </IconButton>
+              <IconButton label={item + ' 삭제'} onClick={() => update(items.filter((v) => v !== item))}>
+                <X size={17} />
+              </IconButton>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mx-muted">목록이 비어 있으면 직접 입력해요.</p>
+      )}
+    </fieldset>
+  )
+}
+function CatalogEditor({
+  edit,
+  catalog,
+  client,
+  save,
+  submit,
+}: EditorProps & { submit: (label: string) => React.ReactNode }) {
+  const kind = edit.kind === 'catalog' ? edit.list : 'titles'
+  const label = catalogLabels[kind]
+  const [items, setItems] = useState(catalog[kind])
+  return (
+    <form
+      className="mx-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save(
+          () =>
+            client.request('/admin/catalog', {
+              method: 'PATCH',
+              etag: catalog.etag,
+              body: { [kind]: items },
+            }),
+          label + ' 목록을 저장했어요.',
+        )
+      }}
+    >
+      <CatalogList
+        id={'ma-' + kind + '-add'}
+        label={label}
+        example={examples[kind]}
+        items={items}
+        update={setItems}
+      />
+      <Notice>이미 입력된 값은 그대로 유지돼요. 사용 중인 항목을 지워도 기존 기록은 바뀌지 않아요.</Notice>
+      {submit('변경 저장')}
+    </form>
+  )
+}
+const examples: Record<CatalogKind, string> = { titles: '팀장', ranks: '대리', userTypes: '계약직' }
 function toggle<T extends string>(ids: T[], id: T) {
   return ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]
 }
@@ -71,6 +235,7 @@ function MemberEditor({
   client,
   submit,
   onAccessChange,
+  catalog,
 }: EditorProps & { submit: (label: string, back?: () => void) => React.ReactNode }) {
   const member = edit.kind === 'member' ? edit.member : undefined
   const self = member?.id === me
@@ -89,6 +254,20 @@ function MemberEditor({
   const [admin, setAdmin] = useState(initial?.admin ?? false)
   const [review, confirm] = useState(false)
   const [card, editCard] = useState(member?.contact ?? {})
+  const [userType, setUserType] = useState(member?.userType ?? '')
+  const [hr, editHr] = useState({ employeeNumber: '', position: '', joinedOn: '' })
+  // The first HR record can be written only by someone with HR records scope over the new member.
+  const mine = members.find((m) => m.id === me)?.roles
+  const canRecord =
+    !member &&
+    !!mine &&
+    teamIds.length > 0 &&
+    (!mine.hrPermissions || mine.hrPermissions.includes('records')) &&
+    (mine.hrAll || teamIds.some((id) => mine.hrTeamIds.includes(id)))
+  const hrValues = Object.values(hr).map((v) => v.trim())
+  const record =
+    canRecord && hrValues.every(Boolean) ? { ...hr, employeeNumber: hr.employeeNumber.trim() } : undefined
+  const partial = canRecord && hrValues.some(Boolean) && !record
   const contact = Object.fromEntries(
     Object.entries(card)
       .filter(([, v]) => v?.trim())
@@ -111,6 +290,7 @@ function MemberEditor({
   const body = {
     displayName: displayName.trim(),
     contact,
+    userType,
     teamIds,
     roles: {
       admin,
@@ -135,7 +315,7 @@ function MemberEditor({
     if (!member)
       return client.request('/admin/accounts', {
         method: 'POST',
-        body: { accounts: [{ ...body, username }] },
+        body: { accounts: [{ ...body, username, ...(record ? { record } : {}) }] },
       })
     const patch: Schema['MemberPatch'] =
       self && !reauth
@@ -176,6 +356,20 @@ function MemberEditor({
             <dt>관리자</dt>
             <dd>{admin ? '부여' : '미부여'}</dd>
           </div>
+          {userType && (
+            <div>
+              <dt>사용자 유형</dt>
+              <dd>{userType}</dd>
+            </div>
+          )}
+          {record && (
+            <div>
+              <dt>인사 정보</dt>
+              <dd>
+                {record.employeeNumber} · {record.position} · {record.joinedOn} 입사
+              </dd>
+            </div>
+          )}
           {Object.values(contact).length > 0 && (
             <div>
               <dt>주소록 공개</dt>
@@ -204,7 +398,7 @@ function MemberEditor({
     <form
       className="mx-form"
       onSubmit={submitted(() => {
-        if (!duplicate && !incomplete && !unassigned) confirm(true)
+        if (!duplicate && !incomplete && !unassigned && !partial) confirm(true)
       })}
     >
       {member ? (
@@ -232,20 +426,37 @@ function MemberEditor({
         {member ? (
           <label htmlFor="mx-title">
             직책
-            <Input
+            <ChoiceField
               id="mx-title"
-              maxLength={60}
+              list={catalog.titles}
               value={card.title ?? ''}
-              onChange={(e) => editCard({ ...card, title: e.target.value })}
+              onChange={(title) => editCard({ ...card, title })}
             />
           </label>
         ) : (
           <AccountName username={username} update={update} domain={domain} />
         )}
       </div>
+      <div className="ma-fields">
+        <label htmlFor="mx-user-type">
+          사용자 유형
+          <ChoiceField id="mx-user-type" list={catalog.userTypes} value={userType} onChange={setUserType} />
+        </label>
+        {!member && (
+          <label htmlFor="mx-title">
+            직책
+            <ChoiceField
+              id="mx-title"
+              list={catalog.titles}
+              value={card.title ?? ''}
+              onChange={(title) => editCard({ ...card, title })}
+            />
+          </label>
+        )}
+      </div>
       {duplicate && <Notice tone="danger">이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.</Notice>}
       <details className="ma-optional">
-        <summary>주소록에 공개할 업무 정보{member && ' · 직책과 입력한 연락처가 공개돼요'}</summary>
+        <summary>주소록에 공개할 업무 연락처</summary>
         <fieldset className="mx-form">
           <legend>선택 정보</legend>
           <small className="mx-muted">입력한 항목만 모든 구성원에게 공개돼요.</small>
@@ -256,17 +467,26 @@ function MemberEditor({
               ['workPhone', '업무 전화', 40],
             ] as const
           )
-            .filter(([key]) => !member || key !== 'title')
+            .filter(([key]) => key !== 'title')
             .map(([key, label, max]) => (
               <label key={key} htmlFor={'mx-' + key}>
                 {label}
-                <Input
-                  id={'mx-' + key}
-                  maxLength={max}
-                  type={key === 'workEmail' ? 'email' : 'text'}
-                  value={card[key] ?? ''}
-                  onChange={(e) => editCard({ ...card, [key]: e.target.value })}
-                />
+                {key === 'title' ? (
+                  <ChoiceField
+                    id="mx-title"
+                    list={catalog.titles}
+                    value={card.title ?? ''}
+                    onChange={(title) => editCard({ ...card, title })}
+                  />
+                ) : (
+                  <Input
+                    id={'mx-' + key}
+                    maxLength={max}
+                    type={key === 'workEmail' ? 'email' : 'text'}
+                    value={card[key] ?? ''}
+                    onChange={(e) => editCard({ ...card, [key]: e.target.value })}
+                  />
+                )}
               </label>
             ))}
         </fieldset>
@@ -342,6 +562,64 @@ function MemberEditor({
         </>
       ) : (
         <Notice>등록된 팀이 없어요. 소속 팀은 나중에 지정할 수 있어요.</Notice>
+      )}
+      {!member && teams.length > 0 && (
+        <fieldset className="mx-form ma-hr">
+          <legend>
+            <span className="ma-title">
+              <IconTile icon={BriefcaseBusiness} size="section" tone="blue" />
+              인사 정보
+            </span>
+          </legend>
+          {canRecord ? (
+            <>
+              <div className="ma-fields">
+                <label htmlFor="mx-employee-number">
+                  사번
+                  <Input
+                    id="mx-employee-number"
+                    maxLength={100}
+                    value={hr.employeeNumber}
+                    onChange={(e) => editHr({ ...hr, employeeNumber: e.target.value })}
+                  />
+                </label>
+                <label htmlFor="mx-rank">
+                  직급
+                  <ChoiceField
+                    id="mx-rank"
+                    list={catalog.ranks}
+                    value={hr.position}
+                    onChange={(position) => editHr({ ...hr, position })}
+                  />
+                </label>
+              </div>
+              <div className="ma-fields">
+                <label htmlFor="mx-joined-on">
+                  입사일
+                  <Input
+                    id="mx-joined-on"
+                    type="date"
+                    value={hr.joinedOn}
+                    onChange={(e) => editHr({ ...hr, joinedOn: e.target.value })}
+                  />
+                </label>
+              </div>
+              {partial ? (
+                <Notice tone="warning">사번, 직급, 입사일을 모두 입력하거나 모두 비워 두세요.</Notice>
+              ) : (
+                <small className="mx-muted">
+                  인사 관리에 첫 인사 기록으로 저장돼요. 인사 담당 권한이 있는 사람만 볼 수 있어요.
+                </small>
+              )}
+            </>
+          ) : (
+            <Notice>
+              {teamIds.length
+                ? '사번·직급·입사일은 인사 담당자만 입력할 수 있어요. 발급 후 인사 담당자에게 등록을 요청하세요.'
+                : '소속 팀을 고르면 인사 정보를 함께 입력할 수 있어요.'}
+            </Notice>
+          )}
+        </fieldset>
       )}
       <fieldset className="mx-options ma-rights">
         <legend>
@@ -424,6 +702,7 @@ export function Editor(props: EditorProps) {
       </div>
     </>
   )
+  if (edit.kind === 'catalog') return <CatalogEditor {...props} submit={submit} />
   if (edit.kind === 'bulk') return <BulkAccounts {...props} domain={activeDomain(props.overview)} />
   if (edit.kind === 'access') return <AccountChange {...props} member={edit.member} />
   if (edit.kind === 'member' || edit.kind === 'issue') return <MemberEditor {...props} submit={submit} />

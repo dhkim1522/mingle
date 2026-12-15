@@ -1,5 +1,6 @@
 import { loginPage } from './managed-login.mjs'
 import { adminUpdates } from './admin-updates.mjs'
+import { catalogChecks } from './catalog.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -190,4 +191,5 @@ export async function account(browser, origin, keys) {
     await context.close()
   }
   await adminUpdates(browser, origin, keys)
+  await catalogChecks(origin, keys)
 }

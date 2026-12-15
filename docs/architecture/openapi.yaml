@@ -737,6 +737,36 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+  /catalog:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getCatalog
+      summary: 회사가 정한 직책·직급 목록
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CatalogWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
   /members:
     get:
       tags:
@@ -1925,6 +1955,51 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SettingsPatch'
+  /admin/catalog:
+    patch:
+      tags:
+      - 회사 관리
+      operationId: applyCatalog
+      summary: 직책·직급 목록 변경
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CatalogWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogPatch'
   /admin/policies/work:
     get:
       tags:
@@ -4765,6 +4840,31 @@ components:
           $ref: "#/components/schemas/Roles"
         contact:
           $ref: "#/components/schemas/DirectoryCard"
+        userType:
+          type: string
+          maxLength: 30
+        record:
+          description: First HR record, saved only when the issuer has HR scope over the new member.
+          type: object
+          additionalProperties: false
+          properties:
+            employeeNumber:
+              type: string
+              minLength: 1
+              maxLength: 100
+              pattern: \S
+            position:
+              type: string
+              minLength: 1
+              maxLength: 100
+              pattern: \S
+            joinedOn:
+              type: string
+              format: date
+          required:
+          - employeeNumber
+          - position
+          - joinedOn
       required:
       - username
       - displayName
@@ -6061,6 +6161,8 @@ components:
           type: boolean
         firstLogin:
           type: boolean
+        userType:
+          type: string
       required:
       - id
       - version
@@ -6072,6 +6174,7 @@ components:
       - status
       - owner
       - firstLogin
+      - userType
     MemberPatch:
       type: object
       additionalProperties: false
@@ -6097,6 +6200,9 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        userType:
+          type: string
+          maxLength: 30
       minProperties: 1
     Settings:
       type: object
@@ -6136,6 +6242,100 @@ components:
         timeZone:
           type: string
           minLength: 1
+      minProperties: 1
+    Catalog:
+      type: object
+      additionalProperties: false
+      properties:
+        titles:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        ranks:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        userTypes:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        usage:
+          description: Members using each entry. Only company admins receive it.
+          type: object
+          additionalProperties: false
+          properties:
+            titles:
+              $ref: '#/components/schemas/UsageCount'
+            ranks:
+              $ref: '#/components/schemas/UsageCount'
+            userTypes:
+              $ref: '#/components/schemas/UsageCount'
+          required:
+          - titles
+          - ranks
+          - userTypes
+        version:
+          type: integer
+          minimum: 1
+        etag:
+          $ref: '#/components/schemas/ETag'
+      required:
+      - titles
+      - ranks
+      - userTypes
+      - version
+      - etag
+    UsageCount:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 0
+    CatalogPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        titles:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        ranks:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        userTypes:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
       minProperties: 1
     AdminMemberPage:
       type: object
@@ -8858,6 +9058,7 @@ components:
       - workPolicy
       - leavePolicy
       - approvalPolicy
+      - titles
     ChangeActor:
       oneOf:
       - type: object
@@ -10114,6 +10315,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Settings'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    CatalogWithTagResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Catalog'
       headers:
         ETag:
           required: true

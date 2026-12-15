@@ -383,6 +383,8 @@ async function review(owner, large) {
       await item('members', '조직·계정')
       await item('org', '조직')
       await item('permissions', '권한')
+      await item('catalog', '직책·직급·유형')
+      await item('catalog-edit', '목록 변경', true)
       await click('전체 구성원')
       for (const [key, n] of [
         ['roles', '역할 관리'],

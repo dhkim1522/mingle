@@ -318,6 +318,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 회사가 정한 직책·직급 목록 */
+        get: operations["getCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members": {
         parameters: {
             query?: never;
@@ -726,6 +743,23 @@ export interface paths {
         head?: never;
         /** 테마 또는 시간대 적용 */
         patch: operations["applySettings"];
+        trace?: never;
+    };
+    "/admin/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 직책·직급 목록 변경 */
+        patch: operations["applyCatalog"];
         trace?: never;
     };
     "/admin/policies/work": {
@@ -1754,6 +1788,14 @@ export interface components {
             teamIds: components["schemas"]["Id"][];
             roles: components["schemas"]["Roles"];
             contact?: components["schemas"]["DirectoryCard"];
+            userType?: string;
+            /** @description First HR record, saved only when the issuer has HR scope over the new member. */
+            record?: {
+                employeeNumber: string;
+                position: string;
+                /** Format: date */
+                joinedOn: string;
+            };
         };
         AccountBatch: {
             accounts: components["schemas"]["StaffAccount"][];
@@ -2175,6 +2217,7 @@ export interface components {
             status: "active" | "suspended" | "departed";
             owner: boolean;
             firstLogin: boolean;
+            userType: string;
         };
         MemberPatch: {
             contact?: components["schemas"]["DirectoryCard"];
@@ -2184,6 +2227,7 @@ export interface components {
             status?: "active" | "suspended" | "departed";
             handoverId?: components["schemas"]["Id"];
             displayName?: string;
+            userType?: string;
         };
         Settings: {
             /** @enum {string} */
@@ -2196,6 +2240,27 @@ export interface components {
             /** @enum {string} */
             theme?: "lilac" | "forest" | "ocean" | "terracotta";
             timeZone?: string;
+        };
+        Catalog: {
+            titles: string[];
+            ranks: string[];
+            userTypes: string[];
+            /** @description Members using each entry. Only company admins receive it. */
+            usage?: {
+                titles: components["schemas"]["UsageCount"];
+                ranks: components["schemas"]["UsageCount"];
+                userTypes: components["schemas"]["UsageCount"];
+            };
+            version: number;
+            etag: components["schemas"]["ETag"];
+        };
+        UsageCount: {
+            [key: string]: number;
+        };
+        CatalogPatch: {
+            titles?: string[];
+            ranks?: string[];
+            userTypes?: string[];
         };
         AdminMemberPage: {
             items: components["schemas"]["AdminMember"][];
@@ -3204,7 +3269,7 @@ export interface components {
             txtValue?: string;
         };
         /** @enum {string} */
-        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy";
+        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles";
         /** @description 회사 소속의 공개 표시명 또는 고정된 운영 주체 명칭만 제공한다. 운영자의 계정과 선택 사유는 제외한다. */
         ChangeActor: {
             /** @enum {string} */
@@ -4038,6 +4103,17 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Settings"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        CatalogWithTagResult: {
+            headers: {
+                /** @description 단건의 강한 검증자 */
+                ETag: components["schemas"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Catalog"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -5219,6 +5295,29 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    getCatalog: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["CatalogWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listMembers: {
         parameters: {
             query?: {
@@ -6200,6 +6299,40 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["SettingsWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    applyCatalog: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogPatch"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CatalogWithTagResult"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

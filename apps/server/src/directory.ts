@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { suspended as revokeApprovals, validateMembership, policyVersions } from './business'
 import { none } from './auth'
-import { type Access, change, check, clean, fail, ok, page, seal, same, tag, tenant } from './core'
+import { type Access, change, check, clean, fail, ok, one, page, seal, same, tag, tenant } from './core'
 import {
   validateTeams,
   requireOwner,
@@ -60,7 +60,7 @@ async function editTeam(ctx: Access) {
 export async function members(ctx: Access, id?: string): Promise<Schema['AdminMember'][]> {
   const { teamId, q } = ctx.query
   const { rows } = await ctx.db.query(
-    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",
+    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",m.user_type AS "userType",
  ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY team_id) AS "teamIds"
  FROM members m JOIN accounts a ON a.id=m.account_id
  WHERE m.tenant_id=$1 AND ($2::text IS NULL OR m.id=$2)
@@ -118,6 +118,12 @@ async function editMember(ctx: Access) {
   const suspended = status !== 'active'
   const roles = suspended ? none : (patch.roles ?? old.roles)
   const teamIds = patch.teamIds ?? old.teamIds
+  if (patch.contact?.title !== undefined && patch.contact.title !== old.contact?.title)
+    await allowed(ctx, 'titles', patch.contact.title)
+  if (patch.userType !== undefined && patch.userType !== old.userType)
+    await allowed(ctx, 'userTypes', patch.userType)
+  const userType =
+    patch.userType === undefined ? old.userType : patch.userType.trim() && clean(patch.userType, 30)
   const display = patch.displayName === undefined ? old.displayName : clean(patch.displayName)
   if (patch.displayName !== undefined)
     await db.query(
@@ -126,8 +132,8 @@ async function editMember(ctx: Access) {
     )
   await validateTeams(ctx, teamIds, roles)
   await db.query(
-    'UPDATE members SET roles=$3,status=$4,contact=coalesce($5::jsonb,contact),display_name=$6,version=version+1 WHERE tenant_id=$1 AND id=$2',
-    [org, id, roles, status, patch.contact, display],
+    'UPDATE members SET roles=$3,status=$4,contact=coalesce($5::jsonb,contact),display_name=$6,user_type=$7,version=version+1 WHERE tenant_id=$1 AND id=$2',
+    [org, id, roles, status, patch.contact, display, userType],
   )
   await db.query('DELETE FROM team_members WHERE tenant_id=$1 AND member_id=$2', [org, id])
   await db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [org, teamIds, id])
@@ -152,6 +158,64 @@ async function editMember(ctx: Access) {
           : 'updated'
   await change(ctx, patch.roles && action === 'updated' ? 'role' : 'membership', action, old.version + 1, id)
   return ok((await members(ctx, id))[0])
+}
+type Kind = 'titles' | 'ranks' | 'userTypes'
+const invalid: Record<Kind, string> = {
+  titles: 'INVALID_TITLE',
+  ranks: 'INVALID_RANK',
+  userTypes: 'INVALID_USER_TYPE',
+}
+export async function catalog(ctx: Access): Promise<Schema['Catalog']> {
+  const row = await one<{ titles: string[]; ranks: string[]; userTypes: string[]; version: number }>(
+    ctx.db,
+    'SELECT titles,ranks,user_types AS "userTypes",catalog_version AS version FROM tenants WHERE id=$1',
+    [ctx.tenant],
+  )
+  return { ...row, ...(ctx.roles.admin ? { usage: await usage(ctx) } : {}), etag: tag(row.version) }
+}
+// Counts only: admins see how many people use an entry, not their HR records.
+async function usage(ctx: Access): Promise<NonNullable<Schema['Catalog']['usage']>> {
+  const { rows } = await ctx.db.query<{ kind: Kind; value: string; n: number }>(
+    `SELECT 'titles' AS kind,contact->>'title' AS value,count(*)::int AS n FROM members
+ WHERE tenant_id=$1 AND status<>'departed' AND coalesce(contact->>'title','')<>'' GROUP BY 2
+ UNION ALL SELECT 'userTypes',user_type,count(*)::int FROM members
+ WHERE tenant_id=$1 AND status<>'departed' AND user_type<>'' GROUP BY 2
+ UNION ALL SELECT 'ranks',r.position,count(*)::int FROM hr_records r JOIN members m ON m.tenant_id=r.tenant_id AND m.id=r.member_id
+ WHERE r.tenant_id=$1 AND m.status<>'departed' AND r.ended_on IS NULL AND r.position<>'' GROUP BY 2`,
+    [ctx.tenant],
+  )
+  const result = { titles: {}, ranks: {}, userTypes: {} } as Record<Kind, Record<string, number>>
+  for (const row of rows) result[row.kind][row.value] = row.n
+  return result
+}
+// An empty list means the company has not chosen fixed values yet.
+export async function allowed(ctx: Access, kind: Kind, value: string | undefined) {
+  if (!value) return
+  const list = (await catalog(ctx))[kind]
+  if (list.length && !list.includes(value)) fail(422, invalid[kind])
+}
+function entries(input: string[] | undefined, old: string[]) {
+  if (!input) return old
+  const list = input.map((item) => clean(item, 30))
+  if (new Set(list).size !== list.length) fail(422, 'DUPLICATE_ENTRY')
+  return list
+}
+async function editCatalog(ctx: Access) {
+  const old = await catalog(ctx)
+  check(ctx, old.version)
+  const patch = ctx.body as Schema['CatalogPatch']
+  const titles = entries(patch.titles, old.titles)
+  const ranks = entries(patch.ranks, old.ranks)
+  const userTypes = entries(patch.userTypes, old.userTypes)
+  const same = (a: string[], b: string[]) => a.join('\n') === b.join('\n')
+  if (same(titles, old.titles) && same(ranks, old.ranks) && same(userTypes, old.userTypes))
+    fail(422, 'NO_CHANGES')
+  await ctx.db.query(
+    'UPDATE tenants SET titles=$2,ranks=$3,user_types=$4,catalog_version=catalog_version+1 WHERE id=$1',
+    [ctx.tenant, titles, ranks, userTypes],
+  )
+  await change(ctx, 'titles', 'updated', old.version + 1)
+  return ok(await catalog(ctx))
 }
 export async function settings(ctx: Access) {
   const { theme, timeZone, version, etag } = await tenant(ctx)
@@ -211,6 +275,10 @@ export async function directory(ctx: Access) {
       return ok(await settings(ctx))
     case 'applySettings':
       return editSettings(ctx)
+    case 'getCatalog':
+      return ok(await catalog(ctx))
+    case 'applyCatalog':
+      return editCatalog(ctx)
     case 'getAdminOverview':
       return overview(ctx)
     case 'listAdminChanges': {

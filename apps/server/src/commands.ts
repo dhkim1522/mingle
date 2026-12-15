@@ -5,7 +5,7 @@ import { files } from './files'
 import { notices } from './notices'
 import { identity, security } from './auth'
 import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
-import { directory, members, settings, teams } from './directory'
+import { catalog, directory, members, settings, teams } from './directory'
 import { platform } from './platform'
 import { replayWork, work } from './work'
 
@@ -26,7 +26,8 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (path.startsWith('/v1/attachments') || ctx.op === 'downloadAsOwner') return files(ctx)
   if (ctx.op === 'loginOwner' || /^\/v1\/(auth|me$|realtime)\b/.test(path)) return identity(ctx)
   if (path.startsWith('/v1/platform/')) return platform(ctx)
-  if (/^\/v1\/(admin|members)\b/.test(path) || path === '/v1/teams') return directory(ctx)
+  if (/^\/v1\/(admin|members)\b/.test(path) || path === '/v1/teams' || path === '/v1/catalog')
+    return directory(ctx)
   return work(ctx)
 }
 async function replay(ctx: Access, id: string, status: number) {
@@ -47,6 +48,8 @@ async function replay(ctx: Access, id: string, status: number) {
       return ok((await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND'))
     case 'applySettings':
       return ok(await settings(ctx))
+    case 'applyCatalog':
+      return ok(await catalog(ctx))
     case 'issueAccounts':
     case 'resetManagedPassword':
     case 'recoverTenant':

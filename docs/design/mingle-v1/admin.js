@@ -258,6 +258,7 @@ function members(id = 'members') {
             ['members', '전체 구성원'],
             ['org', '조직'],
             ['permissions', '권한'],
+            ['catalog', '직책·직급·유형'],
           ],
           id,
         ),
@@ -326,6 +327,51 @@ function members(id = 'members') {
       ),
     )
   }
+}
+const catalogRows = [
+  ['대표', 1],
+  ['본부장', 2],
+  ['팀장', 6],
+  ['파트장', 4],
+  ['팀원', 27],
+]
+function catalogPage() {
+  return adm(
+    header(
+      '조직·계정',
+      flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
+    ) +
+      row(
+        tabs(
+          [
+            ['members', '전체 구성원'],
+            ['org', '조직'],
+            ['permissions', '권한'],
+            ['catalog', '직책·직급·유형'],
+          ],
+          'catalog',
+        ),
+      ) +
+      card(
+        row(title('user-round-check', '직책 목록'), btn('목록 변경', 'catalog-edit', 'pencil')),
+        tabs(
+          [
+            ['catalog', '직책'],
+            [null, '직급'],
+            [null, '사용자 유형'],
+          ],
+          'catalog',
+        ),
+        muted('주소록과 프로필에 공개돼요. 팀 안에서 맡은 역할이에요.'),
+        div(
+          '',
+          catalogRows
+            .map(([name, n], j) => line(flex(small(String(j + 1)), b(name)), small(n + '명'), j === 4 ? 'catalog-members' : null))
+            .join(''),
+        ),
+      ),
+    'members',
+  )
 }
 function adminHome() {
   return adm(
@@ -615,17 +661,65 @@ function admin(id) {
           ? block(
               'user-round',
               '구성원 정보',
-              two(inp('이름', '한가람'), inp('아이디', 'garam', '', '', '@sand.mingle.test')),
+              two(inp('이름', '한가람'), inp('아이디', 'garam', '', '', '@sand.mingle.test')) +
+                two(sel('사용자 유형', '정규직'), sel('직책', '팀원')),
             )
           : div(
               'block stack',
-              memberProfile() + two(inp('직책', '디자이너'), inp('업무 연락처', '디자인팀 내선 203')),
+              memberProfile() +
+                two(sel('직책', '디자이너'), sel('사용자 유형', '정규직')) +
+                inp('업무 연락처', '디자인팀 내선 203'),
             )) +
           block('network', '팀과 소속', teamMembership(add), 'mint') +
+          (add
+            ? block(
+                'briefcase-business',
+                '인사 정보',
+                two(inp('사번', 'M-2026-041'), sel('직급', '대리')) +
+                  two(date('입사일', '2026. 12. 21.'), '') +
+                  small('인사 관리에 첫 인사 기록으로 저장돼요. 인사 담당 권한이 있는 사람만 볼 수 있어요.'),
+                'blue',
+              )
+            : '') +
           block('shield-check', '회사 권한', checks(['고객사 관리자', '인사 담당자'], 0), 'peach'),
         footer('members', add ? '계정 발급' : '변경 저장', add ? 'issued' : 'members'),
       )
     }
+    case 'catalog':
+      return catalogPage()
+    case 'catalog-edit':
+      return modal(
+        catalogPage(),
+        'catalog',
+        '직책 목록 변경',
+        stack(
+          row(inp('새 직책', '수석'), btn('추가', null, 'plus')),
+          div(
+            '',
+            catalogRows
+              .slice(0, 4)
+              .map(([name], j) =>
+                div('listrow', flex(small(String(j + 1)), b(name)) + flex(ic('chevron-up'), ic('chevron-down'), ic('x'))),
+              )
+              .join(''),
+          ),
+          note('이미 입력된 값은 그대로 유지돼요. 사용 중인 항목을 지워도 기존 기록은 바뀌지 않아요.'),
+        ),
+        footer('catalog', '변경 저장', 'catalog'),
+      )
+    case 'catalog-members':
+      return modal(
+        catalogPage(),
+        'catalog',
+        '팀원 · 3명',
+        div(
+          '',
+          userRows
+            .slice(1, 4)
+            .map(([n, t, c]) => line(person(n, t.split(' ·')[0], c), btn('계정 관리', 'manage', '', 'link'), null))
+            .join(''),
+        ),
+      )
     case 'manage':
       return modal(
         members(),
@@ -658,7 +752,8 @@ function admin(id) {
         '계정 일괄 발급',
         stack(
           note('한 행에 한 사람씩 입력하세요. 관리자 권한은 발급 후 지정해요.'),
-          shortcut('file-spreadsheet', '예시 양식', '이름 · 아이디 · 소속 팀', null, 'mint', i('download')),
+          shortcut('file-spreadsheet', '예시 양식', '아이디 · 이름 · 부서 · 사용자 유형 · 직책 · 인사 정보', null, 'mint', i('download')),
+          note('사용자 유형·직책·직급은 회사 목록 이름으로 적어요. 사번·직급·입사일은 인사 담당자만 입력할 수 있어요.'),
           div('drop', box('upload') + b('파일을 선택하세요') + small('CSV 또는 XLSX · 1MB 이하 · 최대 40명')),
         ),
         footer('members', '입력 내용 확인', 'members'),

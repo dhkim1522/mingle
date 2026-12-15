@@ -695,3 +695,66 @@
   max-width: 100%;
   white-space: normal;
 }
+/* 직책·직급: company-managed choices. Chips wrap long Korean names inside the card. */
+.ma-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ma-chips li {
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: var(--lilac-bg);
+  color: var(--lilac);
+  font-size: var(--font-caption);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+fieldset.ma-catalog {
+  min-width: 0;
+}
+.ma-catalog-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.ma-catalog-add .mg-field {
+  min-width: 0;
+  width: 100%;
+}
+.ma-catalog-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.ma-catalog-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 3px 6px 3px 14px;
+  overflow-wrap: anywhere;
+}
+.ma-catalog-list li + li {
+  border-top: 1px solid var(--divider);
+}
+.ma-catalog-list .mg-icon:disabled {
+  opacity: 0.35;
+}
+.ma-catalog .mg-table td:first-child {
+  color: var(--muted);
+  width: 56px;
+}
+.ma-hr {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}

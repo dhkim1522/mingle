@@ -35,7 +35,7 @@ import { Ledger } from './staff-ledger'
 
 const labels: Record<string, string> = {
   department: '부서',
-  position: '직책',
+  position: '직급',
   employeeNumber: '사번',
   joinedOn: '입사일',
   endedOn: '퇴사일',
@@ -47,6 +47,16 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
   const record = person.record
   const [issue, setIssue] = useState<{ field: 'number' | 'effectiveFrom'; message: string }>()
   const [conflict, setConflict] = useState(false)
+  // The company list decides the choices; until it loads, free text keeps the form usable.
+  const [ranks, setRanks] = useState<string[]>()
+  useEffect(() => {
+    const controller = new AbortController()
+    client
+      .request<Schema['Catalog']>('/catalog', { signal: controller.signal })
+      .then((catalog) => setRanks(catalog.ranks))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [client])
   useEffect(() => {
     if (issue) document.getElementById('staff-' + issue.field)?.focus()
   }, [issue])
@@ -64,7 +74,7 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
           reason: read(values, 'reason'),
         }
         if (!params.employeeNumber || !params.position || !params.department || !params.reason) {
-          action.setError('사번, 직책, 부서와 변경 사유를 모두 확인하세요.')
+          action.setError('사번, 직급, 부서와 변경 사유를 모두 확인하세요.')
           return
         }
         if (params.endedOn && params.endedOn < params.joinedOn) {
@@ -161,14 +171,30 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
             />
           </label>
           <label htmlFor="staff-position">
-            직책
-            <Input
-              id="staff-position"
-              name="position"
-              defaultValue={record?.position}
-              maxLength={100}
-              required
-            />
+            직급
+            {ranks?.length ? (
+              <Select id="staff-position" name="position" defaultValue={record?.position ?? ''} required>
+                <option value="" disabled>
+                  직급 선택
+                </option>
+                {record?.position && !ranks.includes(record.position) && (
+                  <option value={record.position}>{record.position} · 목록에 없음</option>
+                )}
+                {ranks.map((rank) => (
+                  <option key={rank} value={rank}>
+                    {rank}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Input
+                id="staff-position"
+                name="position"
+                defaultValue={record?.position}
+                maxLength={100}
+                required
+              />
+            )}
           </label>
         </div>
         <div className="staff-pair">
@@ -234,7 +260,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
             ['사번', record.employeeNumber],
             ['부서', record.department],
             ['소속 팀', person.teams],
-            ['직책', record.position],
+            ['직급', record.position],
             ['퇴사일', record.endedOn ?? '미등록'],
           ]}
         />
