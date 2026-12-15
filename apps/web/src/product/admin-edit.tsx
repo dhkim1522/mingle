@@ -18,9 +18,11 @@ import { alertFor, read, SettingsFields, submitted } from './controls'
 import { AccountName } from './issued-accounts'
 import { BulkAccounts } from './bulk-accounts'
 import { AccountChange, MemberProfile, activeDomain } from './account-policy'
+import { GroupDelete, GroupEditor } from './admin-groups'
 
 type Team = Schema['Team']
 type Member = Schema['AdminMember']
+type Group = Schema['MemberGroup']
 export type AdminEdit =
   | { kind: 'create-team'; parentId: string }
   | { kind: 'team'; team: Team }
@@ -30,6 +32,9 @@ export type AdminEdit =
   | { kind: 'access'; member: Member }
   | { kind: 'settings' }
   | { kind: 'catalog'; list: CatalogKind }
+  | { kind: 'create-group' }
+  | { kind: 'group'; group: Group }
+  | { kind: 'delete-group'; group: Group }
 
 export const editTitles: Record<AdminEdit['kind'], string> = {
   'create-team': '팀 만들기',
@@ -40,6 +45,9 @@ export const editTitles: Record<AdminEdit['kind'], string> = {
   access: '계정 관리',
   settings: '테마·시간대 변경',
   catalog: '목록 변경',
+  'create-group': '그룹 만들기',
+  group: '그룹 편집',
+  'delete-group': '그룹 삭제',
 }
 type EditorProps = {
   edit: AdminEdit
@@ -703,6 +711,11 @@ export function Editor(props: EditorProps) {
     </>
   )
   if (edit.kind === 'catalog') return <CatalogEditor {...props} submit={submit} />
+  if (edit.kind === 'create-group' || edit.kind === 'group')
+    return (
+      <GroupEditor {...props} cancel={props.cancel} group={edit.kind === 'group' ? edit.group : undefined} />
+    )
+  if (edit.kind === 'delete-group') return <GroupDelete {...props} group={edit.group} />
   if (edit.kind === 'bulk') return <BulkAccounts {...props} domain={activeDomain(props.overview)} />
   if (edit.kind === 'access') return <AccountChange {...props} member={edit.member} />
   if (edit.kind === 'member' || edit.kind === 'issue') return <MemberEditor {...props} submit={submit} />

@@ -318,6 +318,24 @@
 .msw-org button:focus-visible {
   outline-offset: -3px;
 }
+.msw-org h2.msw-org-groups {
+  margin-top: 22px;
+}
+.msw-org .mg-org-tree[aria-label="그룹"] {
+  padding: 0;
+}
+.msw-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.msw-group-note {
+  color: var(--muted);
+  font-size: var(--font-helper);
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
 .msw-directory {
   padding-bottom: 8px;
 }
@@ -508,6 +526,9 @@
   }
   .msw-org h2 {
     margin-bottom: 8px;
+  }
+  .msw-org h2.msw-org-groups {
+    margin-top: 14px;
   }
   .msw-org .mg-org-tree {
     max-height: 28dvh;

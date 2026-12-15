@@ -13,6 +13,7 @@ import { capacity } from './capacity.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory } from './managed-login.mjs'
+import { memberGroups } from './member-groups.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
 import { office } from './office.mjs'
@@ -121,6 +122,10 @@ async function product() {
   await managedAccounts(origin, keys)
   console.log(
     'PASS · closed signup, batch rollback, functional role scoping, departure and ownership transfer',
+  )
+  await memberGroups(browser, origin, keys)
+  console.log(
+    'PASS · member groups, company isolation, departed members and group chat from the address book',
   )
   await restore()
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)

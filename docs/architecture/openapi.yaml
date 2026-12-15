@@ -767,6 +767,38 @@ paths:
       x-access: member
       parameters:
       - $ref: '#/components/parameters/Context'
+  /groups:
+    get:
+      tags:
+      - 업무 공간
+      operationId: listGroups
+      summary: 주소록에 보이는 회사 그룹
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicMemberGroupPageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
   /members:
     get:
       tags:
@@ -1770,6 +1802,160 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EditTeam'
+  /admin/groups:
+    get:
+      tags:
+      - 회사 관리
+      operationId: listAdminGroups
+      summary: 팀과 별개로 묶은 회사 그룹 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberGroupPageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+    post:
+      tags:
+      - 회사 관리
+      operationId: createGroup
+      summary: 권한과 무관한 구성원 그룹 생성
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/MemberGroupWithTagCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMemberGroup'
+  /admin/groups/{id}:
+    patch:
+      tags:
+      - 회사 관리
+      operationId: editGroup
+      summary: 그룹 이름·설명·그룹장과 구성원 목록 교체
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberGroupWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditMemberGroup'
+    delete:
+      tags:
+      - 회사 관리
+      operationId: deleteGroup
+      summary: 그룹 삭제. 구성원의 팀과 권한은 그대로
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
   /admin/members:
     get:
       tags:
@@ -5379,6 +5565,150 @@ components:
       - id
       - displayName
       - teamIds
+    MemberGroup:
+      type: object
+      additionalProperties: false
+      description: 팀과 별개로 관리자가 묶은 구성원 목록. 역할·캘린더·업무·인사 범위에 영향을 주지 않는다.
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+        etag:
+          $ref: '#/components/schemas/ETag'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+        leaderId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        memberIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+      required:
+      - id
+      - version
+      - etag
+      - name
+      - description
+      - leaderId
+      - memberIds
+    PublicMemberGroup:
+      type: object
+      additionalProperties: false
+      description: 활성이며 첫 로그인을 마친 구성원만 포함한다.
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+        leaderId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        memberIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+      required:
+      - id
+      - name
+      - description
+      - leaderId
+      - memberIds
+    MemberGroupPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberGroup'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
+    PublicMemberGroupPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicMemberGroup'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
+    NewMemberGroup:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 200
+        leaderId:
+          $ref: '#/components/schemas/Id'
+        memberIds:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/Id'
+      required:
+      - name
+    EditMemberGroup:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+        leaderId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        memberIds:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/Id'
+      minProperties: 1
     TeamPage:
       type: object
       additionalProperties: false
@@ -9234,6 +9564,7 @@ components:
       - approvalPolicy
       - titles
       - logo
+      - group
     ChangeActor:
       oneOf:
       - type: object
@@ -9292,6 +9623,7 @@ components:
           - reactivated
           - departed
           - published
+          - deleted
         version:
           type: integer
           minimum: 1
@@ -10304,6 +10636,42 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Ticket'
+    MemberGroupPageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberGroupPage'
+    PublicMemberGroupPageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PublicMemberGroupPage'
+    MemberGroupWithTagCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberGroup'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    MemberGroupWithTagResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberGroup'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
     TeamPageResult:
       description: 조회 또는 처리 결과
       content:

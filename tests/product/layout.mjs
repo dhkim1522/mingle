@@ -356,6 +356,8 @@ async function review(owner, large) {
       await branch.press('Enter')
       await expect(branch).toHaveAttribute('aria-expanded', 'true')
       await width(1440)
+      await click(/신제품 TF/)
+      await inspect('contacts-group')
       await item('profile', /이윤서/, true)
       await item('inbox', '알림')
       await item('approvals', '결재')
@@ -407,6 +409,10 @@ async function review(owner, large) {
       await item('permissions', '권한')
       await item('catalog', '직책·직급·유형')
       await item('catalog-edit', '목록 변경', true)
+      await item('groups', '그룹')
+      await item('group-edit', '구성원 편집', true)
+      await item('group-create', '그룹 만들기', true)
+      await item('group-delete', '삭제', true)
       await click('전체 구성원')
       for (const [key, n] of [
         ['roles', '역할 관리'],

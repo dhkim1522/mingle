@@ -44,6 +44,7 @@ import {
 } from 'lucide-react'
 import { live, type Client } from './api'
 import { Editor, editTitles, type AdminEdit } from './admin-edit'
+import { GroupsPanel } from './admin-groups'
 import {
   Header,
   Loading,
@@ -100,6 +101,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   approvalPolicy: '결재 정책',
   titles: '직책·직급',
   logo: '회사 로고',
+  group: '그룹',
 }
 const actions = {
   created: '등록',
@@ -110,6 +112,7 @@ const actions = {
   departed: '퇴사',
   reactivated: '재활성화',
   published: '발행',
+  deleted: '삭제',
 }
 type AdminProps = {
   session: Schema['Session']
@@ -131,6 +134,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const [policy, setPolicy] = useState<PolicyKind>('work')
   const [memberView, selectView] = useState('전체 구성원')
   const [teamId, team] = useState('')
+  const [groupId, pickGroup] = useState('')
   const [query, search] = useState('')
   const [memberFilter, filterMembers] = useState<'all' | MemberState>('all')
   const [edit, open] = useState<AdminEdit>()
@@ -157,15 +161,16 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
-        const [overview, teams, members, settings, changes, catalog] = await Promise.all([
+        const [overview, teams, members, settings, changes, catalog, groups] = await Promise.all([
           client.request<Schema['AdminOverview']>('/admin/overview', { signal }),
           client.list<Schema['Team']>('/admin/teams', { signal }),
           client.list<Schema['AdminMember']>('/admin/members', { signal }),
           client.request<Schema['Settings']>('/admin/settings', { signal }),
           client.request<Schema['AdminChangePage']>('/admin/change-history?limit=4', { signal }),
           client.request<Schema['Catalog']>('/catalog', { signal }),
+          client.list<Schema['MemberGroup']>('/admin/groups', { signal }),
         ])
-        return { overview, teams, members, settings, changes: changes.items, catalog }
+        return { overview, teams, members, settings, changes: changes.items, catalog, groups }
       },
       [client],
     ),
@@ -210,7 +215,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     })
   const name = session.membership.tenantName
   const me = session.membership.membershipId
-  const { teams = [], members = [], changes = [] } = data ?? {}
+  const { teams = [], members = [], changes = [], groups = [] } = data ?? {}
   const current = teams.find((t) => t.id === teamId)
   const filtered = members.filter(
     (m) =>
@@ -435,7 +440,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                 <div className="mx-row mx-member-actions">
                   <Tabs
                     label="구성원 보기"
-                    items={['전체 구성원', '조직', '권한', catalogTab]}
+                    items={['전체 구성원', '조직', '권한', catalogTab, '그룹']}
                     active={memberView}
                     onChange={(next) => {
                       selectView(next)
@@ -444,7 +449,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       filterMembers('all')
                     }}
                   />
-                  {memberView !== catalogTab && (
+                  {memberView === catalogTab ? null : memberView === '그룹' ? (
+                    <Button variant="secondary" onClick={() => open({ kind: 'create-group' })}>
+                      <Plus size={16} />
+                      그룹 만들기
+                    </Button>
+                  ) : (
                     <Button
                       variant="secondary"
                       onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
@@ -460,6 +470,17 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                     teams={teams}
                     onEdit={(list) => open({ kind: 'catalog', list })}
                     onMember={(member) => open({ kind: 'member', member })}
+                  />
+                ) : memberView === '그룹' ? (
+                  <GroupsPanel
+                    groups={groups}
+                    members={members}
+                    teams={teams}
+                    selectedId={groupId}
+                    onSelect={pickGroup}
+                    onCreate={() => open({ kind: 'create-group' })}
+                    onEdit={(group) => open({ kind: 'group', group })}
+                    onDelete={(group) => open({ kind: 'delete-group', group })}
                   />
                 ) : (
                   <div className="mx-organization ma-organization">
@@ -679,7 +700,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
         width={
           edit?.kind === 'access'
             ? 'account'
-            : edit?.kind === 'team' || edit?.kind === 'create-team'
+            : edit?.kind === 'team' || edit?.kind === 'create-team' || edit?.kind === 'delete-group'
               ? 'narrow'
               : 'default'
         }
@@ -698,7 +719,11 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
         {edit && data && (
           <div
             onChangeCapture={
-              edit.kind === 'issue' || edit.kind === 'create-team' || edit.kind === 'team'
+              edit.kind === 'issue' ||
+              edit.kind === 'create-team' ||
+              edit.kind === 'team' ||
+              edit.kind === 'create-group' ||
+              edit.kind === 'group'
                 ? editorGuard.markEdited
                 : undefined
             }
