@@ -3,7 +3,6 @@ import { resolve } from 'node:path'
 import Ajv from 'ajv/dist/2020'
 import addFormats from 'ajv-formats'
 import type { Request } from 'express'
-import { parse } from 'yaml'
 import { root } from './config'
 import { fail, type Reply } from './core'
 
@@ -35,7 +34,7 @@ interface Contract {
     parameters: Record<string, Parameter>
   }
 }
-const spec: Contract = parse(readFileSync(resolve(root, '../../docs/architecture/openapi.yaml'), 'utf8'))
+const spec: Contract = JSON.parse(readFileSync(resolve(root, 'dist/openapi.json'), 'utf8'))
 const ajv = new Ajv({ strict: false, ownProperties: true, validateFormats: true })
 addFormats(ajv)
 ajv.addFormat('password', true)

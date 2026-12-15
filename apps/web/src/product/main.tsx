@@ -67,10 +67,12 @@ type Page = 'loading' | 'workspace' | 'problem'
 function MemberApp({
   admin,
   initialId,
+  initialSession,
   onLeave,
 }: {
   admin: boolean
   initialId?: string
+  initialSession?: Session
   onLeave: (message?: string) => void
 }) {
   const [page, setPage] = useState<Page>('loading')
@@ -125,6 +127,7 @@ function MemberApp({
   async function openCompany() {
     setPage('loading')
     try {
+      if (initialSession) return enter(initialSession)
       // A new tab must not rotate the session held by the original tab.
       if (restore) {
         const active = await restore.request<Session>('/me')
@@ -344,6 +347,7 @@ function Root() {
   const [destination, setDestination] = useState<Destination>('checking')
   const [message, setMessage] = useState('')
   const [initialId, setInitialId] = useState<string>()
+  const [initialSession, setInitialSession] = useState<Session>()
   const account = useMemo(() => createClient('app'), [])
   const leave = useCallback(
     (note = '') => {
@@ -351,6 +355,7 @@ function Root() {
       document.title = '로그인'
       go(admin ? '/login?next=admin' : '/login')
       setInitialId(undefined)
+      setInitialSession(undefined)
       setMessage(note)
       setDestination('login')
     },
@@ -430,14 +435,15 @@ function Root() {
       <Credentials
         client={account}
         message={message}
-        onSuccess={(surface) => {
+        onSuccess={(surface, session) => {
+          setInitialSession(session)
           announce()
           enter(surface)
         }}
       />
     )
   if (destination === 'platform') return <Platform onLeave={leave} announce={announce} />
-  return <MemberApp onLeave={leave} initialId={initialId} admin={admin} />
+  return <MemberApp onLeave={leave} initialId={initialId} initialSession={initialSession} admin={admin} />
 }
 
 // A rejected lazy import stays rejected until the document fetches a fresh

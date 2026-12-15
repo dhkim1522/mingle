@@ -64,10 +64,11 @@ const vite = await createServer({
       deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**', '**/.local/**'],
     },
     proxy: {
-      '^/(?:screens/.*|style\\.css|view\\.js|mark\\.svg|lucide-license\\.txt)?(?:\\?|$)': {
-        target,
-        changeOrigin: false,
-      },
+      '^/(?:screens/.*|files/.*|font\\.css|wordmark\\.svg|mingle-kit\\.svg|style\\.css|view\\.js|mark\\.svg|lucide-license\\.txt)?(?:\\?|$)':
+        {
+          target,
+          changeOrigin: false,
+        },
       '/v1/': { target, ws: true, changeOrigin: false },
       '/health/': { target, changeOrigin: false },
       '^/(signup|invite|reset)(\\?|$)': { target, changeOrigin: false },
@@ -103,6 +104,7 @@ async function restart() {
     execFileSync(process.execPath, ['apps/server/dist/local.js', 'up'], { stdio: 'inherit' })
     prepared = true
   }
+  execFileSync(process.execPath, ['apps/server/dist/compile-contract.js'], { stdio: 'inherit' })
   child = fork('apps/server/dist/main.js', [], {
     env: { UV_THREADPOOL_SIZE: '7', ...process.env, MINGLE_INSTANCE: 'watch' },
   })

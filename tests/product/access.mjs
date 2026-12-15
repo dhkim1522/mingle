@@ -153,6 +153,19 @@ async function sharedLogin(origin, keys) {
 
 export async function access(origin, keys) {
   await sharedLogin(origin, keys)
+  // Direct entry does not allow the browser to choose a realm or a membership.
+  const direct = api(origin)
+  const input = { email: address('yun'), password: keys.yun, startSession: true }
+  await direct.post('/auth/login', { ...input, membershipId: 'other' }, 422)
+  const guest = direct.sessionCookie()
+  const session = await direct.post('/auth/login', input, 200)
+  assert.equal(session.membership.tenantId, 'sand')
+  assert.ok(Date.parse(session.expiresAt) > Date.now() + 11 * 3600_000)
+  assert.ok(direct.sessionCookie() !== guest)
+  await direct.get('/auth/session', 204, { Cookie: guest })
+  const scoped = { 'X-Membership-Id': session.membership.membershipId }
+  assert.deepEqual(await direct.get('/me', 200, scoped), session)
+  await direct.get('/admin/overview', 403, scoped)
   const admin = api(origin),
     staff = api(origin),
     owner = api(origin, 'platform')
@@ -166,6 +179,9 @@ export async function access(origin, keys) {
   )
   assert.ok((await admin.get('/me')).owner)
   assert.ok((await second.get('/me')).owner)
+  await direct.get('/rooms', 409, { 'X-Membership-Id': moon })
+  await direct.request('DELETE', '/auth/sessions/current', undefined, 204)
+  await direct.get('/me', 401, scoped)
   await staff.login('yun', keys.yun, 'sand')
   await staff.get('/admin/members', 403)
   await staff.get('/platform/tenants', 401)
@@ -213,6 +229,9 @@ export async function access(origin, keys) {
   assert.deepEqual(await admin.post(roomPath, reply), sent)
   await admin.post(roomPath, { ...reply, replyToSeq: source.seq }, 409)
   await staff.post(roomPath, { ...reply, clientMessageId: randomUUID() }, 404)
+  const summary = async (client) => (await client.get('/rooms')).items.find((r) => r.id === privateRoom.id)
+  assert.equal((await summary(admin)).preview.excerpt, reply.body)
+  for (const denied of [staff, second]) assert.equal(await summary(denied), undefined)
   const search = '/messages/search?limit=1'
   const term = { keyword: token.toLowerCase() }
   for (const denied of [staff, second]) {
@@ -236,8 +255,10 @@ export async function access(origin, keys) {
         [seq, privateRoom.id, sand],
       ),
     )
-  await visibleFrom(sent.seq)
+  await visibleFrom(sent.seq + 1)
   try {
+    assert.equal((await summary(admin)).preview, null)
+    await visibleFrom(sent.seq)
     assert.equal((await history()).replyTo, null)
     assert.equal((await admin.post(search, term, 200)).nextCursor, null)
     assert.equal((await admin.post(roomPath, reply, 201, replyKey)).replyTo, null)
@@ -251,6 +272,10 @@ export async function access(origin, keys) {
   assert.equal((await admin.post(roomPath, reply, 201, replyKey)).replyTo, null)
   assert.equal((await admin.post(search, term, 200)).nextCursor, null)
   await admin.post(roomPath, { ...reply, clientMessageId: randomUUID() }, 404)
+  const last = await admin.post(roomPath, { clientMessageId: randomUUID(), body: '가'.repeat(101) })
+  assert.equal((await summary(admin)).preview.excerpt, '가'.repeat(100))
+  await admin.request('DELETE', roomPath + '/' + last.id, undefined, 204)
+  assert.deepEqual((await summary(admin)).preview, { deleted: true })
   const task = await admin.post('/teams/product/tasks', {
     title: name,
     sourceMessageId: source.id,
@@ -308,7 +333,7 @@ export async function access(origin, keys) {
   assert.equal(issued.email, 'min@' + company.domain)
   const lead = api(origin)
   const credentials = { email: issued.email, password: issued.temporaryPassword }
-  assert.equal((await lead.post('/auth/login', credentials, 202)).step, 'change')
+  assert.equal((await lead.post('/auth/login', { ...credentials, startSession: true }, 202)).step, 'change')
   await lead.get('/auth/memberships', 401)
   await lead.post('/auth/login', { ...credentials, newPassword: randomUUID() }, 200)
   const {

@@ -43,9 +43,19 @@ export async function canReceive(db: PoolClient, tenant: string, member: string,
 
 // Owner views have no personal read position and display both sides of a direct room.
 async function roomRows(ctx: Context, id?: string, owner = false) {
+  // Project only the last visible row. Do not expand operator views, room
+  // creation replies, attachments, or text from before this membership began.
+  const preview =
+    !owner && ctx.op === 'listRooms'
+      ? `(SELECT CASE WHEN msg.deleted_at IS NOT NULL OR msg.body IS NULL
+                  THEN json_build_object('deleted',true)
+                  ELSE json_build_object('excerpt',left(msg.body,100),'at',msg.created_at) END
+        FROM messages msg WHERE msg.tenant_id=r.tenant_id AND msg.room_id=r.id
+          AND msg.seq=r.last_seq AND msg.seq>=me.first_seq) AS preview,`
+      : ''
   const { rows } = await ctx.db.query<RoomRow>(
     `SELECT r.id, r.kind, r.version, COALESCE(r.name, participants.names) AS name,
-            participants.ids AS "memberIds", r.last_seq AS "lastSeq",
+            ${preview} participants.ids AS "memberIds", r.last_seq AS "lastSeq",
             COALESCE(me.read_seq,0) AS "readSeq",
             (SELECT count(*)::int FROM messages m
               WHERE m.tenant_id=r.tenant_id AND m.room_id=r.id AND m.seq>me.read_seq

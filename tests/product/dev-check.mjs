@@ -12,6 +12,16 @@ for (let i = 0; i < 90; i++) {
   if (i === 89) throw Error('Local development server did not start')
   await wait(1000)
 }
+for (const asset of [
+  '/font.css',
+  '/wordmark.svg',
+  '/mingle-kit.svg',
+  '/files/noto-sans-kr-119-wght-normal.woff2',
+]) {
+  const response = await fetch(origin + asset)
+  assert.equal(response.status, 200, asset)
+  await response.body.cancel()
+}
 for (const route of ['/signup', '/invite', '/reset']) {
   const redirect = await fetch(origin + route, { redirect: 'manual' })
   assert.equal(redirect.status, 302)

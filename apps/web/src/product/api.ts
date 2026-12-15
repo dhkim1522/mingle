@@ -60,7 +60,7 @@ export function createClient(
   onExpired?: () => void,
 ): Client {
   const life = new AbortController()
-  let pending: Promise<string> | undefined
+  let csrf: Promise<string> | undefined
   async function request<T>(path: string, options: Options = {}): Promise<T> {
     const { method = 'GET', etag, key, body, scope } = options
     const signal = options.signal ? AbortSignal.any([life.signal, options.signal]) : life.signal
@@ -70,12 +70,18 @@ export function createClient(
     if (etag) headers.set('If-Match', etag)
     if (body !== undefined && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
     if (method !== 'GET') {
-      pending ??= request<Schema['CsrfToken']>(`/auth/csrf?surface=${surface}`)
+      csrf ??= request<Schema['CsrfToken']>(`/auth/csrf?surface=${surface}`)
         .then((result) => result.token)
-        .finally(() => {
-          pending = undefined
+        .catch((error) => {
+          csrf = undefined
+          throw error
         })
-      headers.set('X-CSRF-Token', await pending)
+        .finally(() => {
+          // Only the member client lives for exactly one selected session.
+          // Login, account selection and operator clients can rotate cookies.
+          if (!membership) csrf = undefined
+        })
+      headers.set('X-CSRF-Token', await csrf)
       headers.set('Idempotency-Key', key ?? crypto.randomUUID())
     }
     const res = await fetch(`/v1${path}`, {
@@ -92,6 +98,7 @@ export function createClient(
     })
     if (!res.ok) {
       const err: Partial<Schema['Error']> = await res.json().catch(() => ({}))
+      if (err.code === 'CSRF') csrf = undefined
       if (
         (membership || surface === 'platform') &&
         ((res.status === 401 && err.code !== 'INVALID_CREDENTIALS') || err.code === 'MEMBERSHIP_CHANGED')
@@ -123,6 +130,7 @@ export function createClient(
       return all
     },
     close() {
+      csrf = undefined
       life.abort()
     },
   }

@@ -50,6 +50,8 @@ export function runtimeDb() {
     user: `mingle_runtime.${project}`,
     password,
     max: 6,
+    // Reuse authenticated TLS connections across short pauses between pages.
+    idleTimeoutMillis: 120_000,
     ssl: {
       ca: readFileSync(resolve(root, '../../infra/probe/supabase-root-2021.crt'), 'utf8'),
       rejectUnauthorized: true,
