@@ -315,7 +315,11 @@ async function review(owner, large) {
       await btn('답장 취소').waitFor()
       await inspect('message-reply')
       await click('답장 취소')
+      // Cancelling a reply returns focus to the composer on the next frame.
+      // Clearing search before then can send the Delete key to the composer.
+      await expect(page.getByLabel('메시지 보내기')).toBeFocused()
       await keyword.fill('')
+      await expect(keyword).toHaveValue('')
       await item('unread', '안 읽음')
       await item('board', '업무')
       await width(390)
