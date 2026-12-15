@@ -4,7 +4,8 @@ function chats(id) {
     unread = id === 'unread',
     dm = id === 'direct',
     reply = id === 'message-reply',
-    error = id === 'send-error'
+    error = id === 'send-error',
+    refreshError = id === 'room-refresh-error'
   const room = (personName, info, time, key, badge, c) =>
     go(
       key,
@@ -78,6 +79,9 @@ function chats(id) {
           div('phone', ic('ellipsis', 'workmenu')),
         ),
     ) +
+      (refreshError
+        ? `<div class="note peach between" style="margin: 8px 12px 0; padding-block: 8px">${flex(i('triangle-alert', 17), '대화 목록을 갱신하지 못했어요.')}${btn('다시 시도', 'chat')}</div>`
+        : '') +
       div(
         'messages',
         div('dateline', '2026년 12월 14일 월요일') +
@@ -131,7 +135,14 @@ function chats(id) {
               between(copy('이윤서에게 답장', '모바일에서 체험 신청부터 메일 확인까지…'), ic('x', 'chat')),
             )
           : '') +
-          muted(reply ? '제가 안드로이드에서 확인할게요.' : '메시지 보내기') +
+          (reply
+            ? div(
+                '',
+                '첫 방문 흐름은 제가 확인할게요.<br>신청 완료 화면의 문구도 함께 볼게요.<br>모바일은 글자 크기를 키운 상태로 볼게요.<br>내일 오전에 정리해서 공유할게요.',
+              )
+            : refreshError
+              ? div('', '화면 흐름은 제가 확인할게요.')
+              : muted('메시지 보내기')) +
           between(flex(ic('paperclip'), ic('smile')), main('', 'chat', 'send-horizontal')),
       ),
   )
@@ -288,7 +299,7 @@ function calendar() {
   )
 }
 function work(id) {
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'send-error'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'send-error', 'room-refresh-error'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = () =>
