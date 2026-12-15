@@ -132,13 +132,19 @@ export async function onboarding(browser, origin, keys) {
     assert.equal((await rejected).status(), 404)
     await expect(member.getByRole('heading', { name: '링크가 만료됐어요' })).toBeVisible()
     await button(member, '새 링크 요청하기').click()
+    await expect(member.getByRole('heading', { name: '비밀번호 찾기' })).toBeVisible()
     await button(member, '로그인으로 돌아가기').click()
+    // The return action restores focus on the next animation frame.
+    await expect(field(member, 'email')).toBeFocused()
     await field(member, 'email').fill('unknown@moon.mingle.test')
     await expect(field(member, 'email')).toHaveAccessibleDescription('')
     await field(member, 'password').fill(randomUUID())
-    const failed = member.waitForResponse(origin + '/v1/auth/login')
-    await button(member, '로그인').click()
-    expect((await failed).status()).toBe(401)
+    await expect(button(member, '로그인')).toBeEnabled()
+    const [failed] = await Promise.all([
+      member.waitForResponse(origin + '/v1/auth/login'),
+      field(member, 'password').press('Enter'),
+    ])
+    expect(failed.status()).toBe(401)
     await button(member, '다른 계정으로 로그인').press('Enter')
     await expect(field(member, 'email')).toBeFocused()
     await expect(field(member, 'email')).toHaveValue('')
