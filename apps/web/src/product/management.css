@@ -208,11 +208,19 @@
   color: var(--muted);
 }
 .ma-shortcuts .mx-grow strong,
+.ma-shortcuts strong.mx-grow,
 .ma-company-name .mx-grow strong,
 .ma-members .mx-grow b {
   font-size: var(--font-name);
   letter-spacing: -0.035em;
   font-weight: 700;
+  line-height: var(--leading-name);
+}
+.ma-shortcuts .ma-count {
+  flex: none;
+  font-size: var(--font-name);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: var(--leading-name);
 }
 .ma-company .ma-shortcuts .mx-grow strong {

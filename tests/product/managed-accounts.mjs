@@ -105,6 +105,7 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   assert.ok(initial.firstLogin && !initial.owner && !('mfaEnabled' in initial))
   assert.equal(initial.temporaryPassword, undefined)
   assert.ok((await admin.get('/admin/overview')).pendingAccounts >= 2)
+  assert.equal(initial.temporaryExpired, false)
   const newcomer = api(origin)
   const auth = { email: issued.email, password: issued.temporaryPassword }
   assert.equal((await newcomer.post(signIn, auth, 202)).step, 'change')
@@ -146,8 +147,12 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
     403,
   )
   assert.equal(expired, 'TEMP_EXPIRED')
+  const stale = await admin.get(path(second.id))
+  assert.ok(stale.firstLogin && stale.temporaryExpired)
+  assert.ok((await admin.get('/admin/overview')).expiredAccounts >= 1)
   const info = await admin.get(path(issued.id))
   const held = await admin.patch(path(issued.id), { status: 'suspended' }, info.etag)
+  assert.ok((await admin.get('/admin/overview')).suspendedMembers >= 1)
   await fresh.get('/me', 401)
   await api(origin).post(signIn, { email: issued.email, password: pw }, 401)
   await admin.patch(path(issued.id), { status: 'active', roles: member, teamIds: ['product'] }, held.etag)
@@ -173,6 +178,7 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
       active.etag,
     )
     assert.equal(departed.status, 'departed')
+    assert.ok((await admin.get('/admin/overview')).departedMembers >= 1)
     await returning.get('/me', 401)
     await api(origin).post(signIn, { email: issued.email, password: pw }, 401)
     await admin.patch(

@@ -151,7 +151,13 @@ export function MemberProfile({ member, teams }: { member: Member; teams: Schema
         <div className="mx-inline">
           <strong>{member.displayName}</strong>
           <Badge tone={member.status === 'active' && !member.firstLogin ? 'success' : 'warning'}>
-            {member.status === 'suspended' ? '정지' : member.firstLogin ? '첫 로그인 대기' : '활성'}
+            {member.status === 'suspended'
+              ? '정지'
+              : member.temporaryExpired
+                ? '재발급 필요'
+                : member.firstLogin
+                  ? '첫 로그인 대기'
+                  : '활성'}
           </Badge>
         </div>
         <span>

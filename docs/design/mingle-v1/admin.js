@@ -373,6 +373,22 @@ function catalogPage() {
     'members',
   )
 }
+function memberStatus() {
+  const rows = [
+    ['사용 중', '36명', 'user-round-check', 'mint', ''],
+    ['첫 로그인 대기', '2명', 'clock-3', 'peach', ''],
+    ['재발급 필요', '1명', 'triangle-alert', 'pink', tag('임시 비밀번호 만료', 'pink')],
+    ['이용 정지', '1명', 'lock-keyhole', 'gray', ''],
+    ['퇴사', '0명', 'user-round-minus', 'gray', ''],
+  ]
+  return card(
+    row(b('구성원 현황'), small('전체 40명')),
+    div(
+      '',
+      rows.map(([l, n, icon, c, extra]) => line(flex(box(icon, c), b(l)), flex(extra, b(n)), 'members')).join(''),
+    ),
+  )
+}
 function adminHome() {
   return adm(
     header(
@@ -384,38 +400,32 @@ function adminHome() {
         '우리 회사의 업무 환경',
         '구성원과 팀, 회사에 적용된 정책을 확인하세요.',
       ) +
-      div(
-        'metrics',
-        metric('활성 구성원', '3명', 'users-round', 'lilac', 'members') +
-          metric('소속 팀', '2개', 'network', 'blue', 'org') +
-          metric('첫 로그인 대기', '0명', 'clock-3', 'peach', 'members') +
-          metric('회사 테마', '라일락', 'palette', 'mint', 'theme'),
-      ) +
       two(
-        card(
-          row(b('업무 정책'), btn('발행 이력', 'versions', 'history', 'link')),
-          div(
-            '',
-            shortcut('clock-3', '근무 정책', '월~금 · 09:00~18:00', 'rules', 'blue', tag('적용 중', 'mint')) +
-              shortcut(
-                'calendar-days',
-                '휴가 정책',
-                '연차 · 반차 · 시간 단위',
-                'leave-policy',
-                'mint',
-                tag('적용 중', 'mint'),
-              ) +
-              shortcut(
-                'files',
-                '결재 정책',
-                '순차 결재 · 참조',
-                'approval-policy',
-                'peach',
-                tag('적용 중', 'mint'),
-              ),
-          ),
-        ),
+        memberStatus(),
         card(row(b('최근 변경'), btn('전체 보기', 'changes', 'arrow-right', 'link')), recentChanges()),
+      ) +
+      card(
+        row(b('업무 정책'), btn('발행 이력', 'versions', 'history', 'link')),
+        div(
+          '',
+          shortcut('clock-3', '근무 정책', '월~금 · 09:00~18:00', 'rules', 'blue', tag('적용 중', 'mint')) +
+            shortcut(
+              'calendar-days',
+              '휴가 정책',
+              '연차 · 반차 · 시간 단위',
+              'leave-policy',
+              'mint',
+              tag('적용 중', 'mint'),
+            ) +
+            shortcut(
+              'files',
+              '결재 정책',
+              '순차 결재 · 참조',
+              'approval-policy',
+              'peach',
+              tag('적용 중', 'mint'),
+            ),
+        ),
       ),
   )
 }
