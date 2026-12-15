@@ -18,7 +18,7 @@ export function Mention({ name }: { name: string }) {
 export interface MessageBubbleProps {
   author: string
   children: ReactNode
-  time: string
+  time: ReactNode
   mine?: boolean
   tone?: Tone
   actions?: ReactNode
@@ -32,7 +32,7 @@ export function MessageBubble({ author, time, mine, tone, children, actions }: M
         <div className="mg-bubble-line">
           {!mine && <b className="mg-bubble-author">{author}</b>}
           <div className="mg-bubble-body">{children}</div>
-          <time>{time}</time>
+          {typeof time === 'string' ? <time>{time}</time> : time}
         </div>
         {actions}
       </div>

@@ -168,7 +168,7 @@ const pathways = {
   members: ['org', 'permissions', 'roles', 'manage', 'issue', 'import'],
   'login-return': ['login', 'first-login', 'start', 'expired'],
   login: ['login-return', 'first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
-  chat: ['message-search', 'message-reply', 'from-chat', 'send-error'],
+  chat: ['message-search', 'message-reply', 'from-chat', 'message-sending', 'send-error'],
   start: ['chat', 'new-room', 'direct'],
   board: ['task', 'detail', 'calendar', 'empty-board'],
   approvals: ['compose', 'document', 'delegation'],

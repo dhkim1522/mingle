@@ -5,6 +5,7 @@ import { type Access, type Context, clean, emit, fail, notify, seal, tag } from 
 type RoomRow = Schema['Room'] & { version: number }
 type Quote = NonNullable<Extract<Schema['Message'], { deleted: false }>['replyTo']>
 type MessageRow = {
+  client_message_id?: string
   reply_seq?: number | null
   quote?: Quote | null
   id: string
@@ -194,7 +195,7 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
 
 // Only project one level. No quoted text or attachments are copied to the reply.
 // The source's visibility is checked even on replay and after a member rejoins.
-const visibleMessages = `SELECT m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.file_ids,m.reply_seq,
+const visibleMessages = `SELECT m.client_message_id,m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.file_ids,m.reply_seq,
   CASE WHEN src.id IS NOT NULL THEN json_build_object(
     'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120)) END AS quote
   FROM messages m LEFT JOIN messages src
@@ -225,7 +226,12 @@ export async function listMessages(ctx: Context) {
       ctx.query.cursor ? null : Number(ctx.query.limit ?? 30) + 1,
     ],
   )
-  return rows.map(messageValue)
+  return rows.map((row) => {
+    const message = messageValue(row)
+    if (ctx.query.includeOwnIds === 'true' && !message.deleted && row.sender_id === ctx.member)
+      message.clientMessageId = row.client_message_id
+    return message
+  })
 }
 
 export async function sendMessage(ctx: Context) {

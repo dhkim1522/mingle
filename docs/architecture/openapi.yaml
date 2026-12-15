@@ -1020,6 +1020,12 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: includeOwnIds
+        in: query
+        description: 전송 중인 말풍선과 대조할 때 본인이 보낸 삭제되지 않은 글에만 요청 ID를 포함한다.
+        schema:
+          type: string
+          enum: ['true']
       - name: clientMessageId
         in: query
         description: 발신자 본인이 이 대화방에 보낸 요청의 저장 여부를 확인한다.
@@ -5423,6 +5429,8 @@ components:
       - type: object
         additionalProperties: false
         properties:
+          clientMessageId:
+            $ref: '#/components/schemas/Id'
           id:
             $ref: '#/components/schemas/Id'
           roomId:

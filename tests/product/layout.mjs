@@ -332,6 +332,47 @@ async function review(owner, large) {
       await width(1440)
       await click('답장 취소')
       await keyword.fill('')
+      // Fail only the outgoing POST. The fixture must not persist a real message.
+      const pending = Promise.withResolvers()
+      await page.route(
+        origin + '/v1/rooms/*/messages',
+        async (route) => {
+          await pending.promise
+          await route.abort('internetdisconnected')
+        },
+        { times: 1 },
+      )
+      const longText = '제안서의 각 항목을 검토한 후 의견을 전달해 주세요. '.repeat(32)
+      await chatDraft.fill(longText)
+      await click('메시지 전송')
+      try {
+        await expect(page.locator('.msw-sending')).toBeInViewport()
+        await expect(page.locator('.msw-outgoing')).toContainText(longText.trim())
+      } finally {
+        pending.resolve()
+      }
+      const preview = page.locator('.msw-preview')
+      for (const w of [1440, 390, 320]) {
+        await width(w)
+        await expect(btn('전체 보기')).toBeInViewport({ ratio: 0.99 })
+        for (const toggle of ['전체 보기', '접기']) {
+          const open = toggle === '접기'
+          await expect(preview).toHaveAttribute('data-expanded', String(open))
+          await expect(btn('다시 보내기')).toBeInViewport({ ratio: 0.99 })
+          await expect(btn('전송 대기에서 제거')).toBeInViewport({ ratio: 0.99 })
+          await expect(btn('메시지 전송')).toBeInViewport({ ratio: 0.99 })
+          await expect(chatDraft).toBeInViewport({ ratio: 0.99 })
+          if (open) {
+            await preview.focus()
+            await page.keyboard.press('End')
+            await expect.poll(() => preview.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+          }
+          await btn(toggle).press('Enter')
+        }
+      }
+      await click('전송 대기에서 제거')
+      await expect(preview).toHaveCount(0)
+      await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')
       await width(390)

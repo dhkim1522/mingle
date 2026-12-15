@@ -193,7 +193,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   }
   const members = useRows<Member>(client, '/members?limit=100', version.directory)
   const teams = useRows<Team>(client, '/teams', version.directory)
-  const roomList = useRows<Room>(client, session.menus.includes('chat') ? '/rooms' : '', version.chat, true)
+  const roomList = useRows<Room>(
+    client,
+    session.menus.includes('chat') ? '/rooms' : '',
+    version.chat,
+    version.directory,
+  )
   const latestRooms = useRef(roomList.rows)
   useLayoutEffect(() => {
     latestRooms.current = roomList.rows
