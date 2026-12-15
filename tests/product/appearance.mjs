@@ -64,6 +64,12 @@ export function appearanceIssues(landing = false) {
         const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
         if (available < parseFloat(style.fontSize) * 4.4)
           issues.add('select · 상태 필터의 글자 공간이 부족합니다')
+        const refresh = select.nextElementSibling
+        if (refresh?.matches('.mg-icon')) {
+          const button = refresh.getBoundingClientRect()
+          const field = select.getBoundingClientRect()
+          if (button.top >= field.bottom) issues.add('select · 새로고침 버튼이 다음 줄로 밀립니다')
+        }
       }
     })
   }

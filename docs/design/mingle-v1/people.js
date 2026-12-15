@@ -415,7 +415,7 @@ function hr(id) {
             note('휴가 원장 조정 시 사유와 처리자를 함께 기록해요.'),
           )
   const corrections = card(
-    row(b('정정 요청 1건'), filterSelect('검토 대기')),
+    row(b('정정 요청 1건'), flex(filterSelect('검토 대기'), ic('refresh-cw'))),
     person('이윤서', '제품팀 · 12월 14일 월요일', 'blue'),
     two(
       div('panel', copy('기존 기록', '09:00 ~ 18:00')),

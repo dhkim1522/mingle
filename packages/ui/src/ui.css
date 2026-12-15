@@ -432,7 +432,7 @@ button svg {
   }
   select.mg-field:where([data-compact]) {
     /* Reserve four Korean characters and a space, even at fractional font widths. */
-    min-inline-size: min(100%, calc(4.5em + 41px));
+    min-inline-size: calc(4.5em + 41px);
     --select-inset: 6px;
     --select-space: 26px;
   }
