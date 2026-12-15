@@ -247,6 +247,70 @@ export async function workspace(browser, origin, keys) {
     await expect(button(member, groupName)).toBeVisible()
     await button(member, groupName).click()
     await expect(member.getByLabel('메시지 보내기')).toHaveValue('')
+
+    // A failed refresh must leave the mounted conversation, history and focused draft in place.
+    const leadDraft = lead.getByLabel('메시지 보내기')
+    const longDraft = ['첫 줄', '다음 줄', '세 번째 줄', '네 번째 줄'].join('\n')
+    const initialHeight = await leadDraft.evaluate((field) => field.clientHeight)
+    await leadDraft.fill(longDraft)
+    expect(await leadDraft.evaluate((field) => field.clientHeight)).toBeGreaterThan(initialHeight * 2)
+    const brokenRefresh = '갱신 실패 복구 ' + suffix
+    const roomsUrl = origin + '/v1/rooms'
+    await lead.route(roomsUrl, (route) => route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }), {
+      times: 1,
+    })
+    await member.getByLabel('메시지 보내기').fill(brokenRefresh)
+    await button(member, '메시지 전송').click()
+    await expect(lead.getByText('대화 목록을 갱신하지 못했어요.')).toBeVisible()
+    await expect(lead.getByRole('heading', { name: groupName })).toBeVisible()
+    await expect(leadDraft).toHaveValue(longDraft)
+    await expect(leadDraft).toBeFocused()
+    const retryRooms = Promise.withResolvers()
+    await lead.route(
+      roomsUrl,
+      async (route) => {
+        await retryRooms.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    await button(lead, '다시 시도').click()
+    try {
+      await expect(button(lead, '불러오는 중')).toBeDisabled()
+    } finally {
+      retryRooms.resolve()
+    }
+    await expect(lead.getByRole('article').filter({ hasText: brokenRefresh })).toHaveCount(1)
+    await expect(lead.locator('.msw-sr[role=status]')).toContainText('이윤서님의 새 메시지가 도착했어요.')
+    await expect(lead.getByText('대화 목록을 갱신하지 못했어요.')).toHaveCount(0)
+    await expect(leadDraft).toHaveValue(longDraft)
+    await leadDraft.fill('')
+
+    // A read in the other view changes the room revision without invalidating its message history.
+    const previousSequence = await lead.locator('.msw-history [data-seq]').last().getAttribute('data-seq')
+    const delta = lead.waitForRequest((request) => {
+      const path = new URL(request.url())
+      return request.method() === 'GET' && /\/rooms\/[^/]+\/messages$/.test(path.pathname)
+    })
+    const incremental = '이어서 수신 ' + suffix
+    await member.getByLabel('메시지 보내기').fill(incremental)
+    await button(member, '메시지 전송').click()
+    const query = new URL((await delta).url()).searchParams
+    expect(query.get('afterSeq')).toBe(previousSequence)
+    expect(query.get('limit')).toBe('1')
+    await expect(lead.getByRole('article').filter({ hasText: incremental })).toHaveCount(1)
+
+    // An authorization error must discard the visible snapshot even after a successful refresh.
+    await lead.route(roomsUrl, (route) => route.fulfill({ status: 403, json: { code: 'FORBIDDEN' } }), {
+      times: 1,
+    })
+    await member.getByLabel('메시지 보내기').fill('접근 재확인 ' + suffix)
+    await button(member, '메시지 전송').click()
+    await expect(leadDraft).toHaveCount(0)
+    await expect(lead.getByRole('article').filter({ hasText: incremental })).toHaveCount(0)
+    await button(lead, '다시 불러오기').click()
+    await expect(lead.getByRole('heading', { name: groupName })).toBeVisible()
+
     await lead.route(origin + '/v1/attachments/*', (route) => route.abort('connectionreset'), { times: 1 })
     const attachment = `그룹자료-${suffix}.txt`
     await member.getByLabel('파일 첨부', { exact: true }).setInputFiles({

@@ -1927,6 +1927,8 @@ export interface components {
                 at: string;
             };
             version?: number;
+            /** @description 방 목록의 메시지 변경 버전. 읽은 위치 갱신에는 증가하지 않는다. */
+            messageVersion?: number;
             id: components["schemas"]["Id"];
             /** @enum {string} */
             kind: "direct" | "group";
@@ -3186,6 +3188,8 @@ export interface components {
             type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "session.revoked";
             resourceId: components["schemas"]["Id"];
             version: number;
+            /** @description 읽은 위치 갱신 이벤트에서만 해당 구성원의 세션에 전달하는 순번. */
+            readSeq?: number;
         };
         AdminOverview: {
             activeMembers: number;

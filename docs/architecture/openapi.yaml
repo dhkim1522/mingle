@@ -5314,6 +5314,10 @@ components:
         version:
           type: integer
           minimum: 1
+        messageVersion:
+          description: 방 목록의 메시지 변경 버전. 읽은 위치 갱신에는 증가하지 않는다.
+          type: integer
+          minimum: 0
         id:
           $ref: '#/components/schemas/Id'
         kind:
@@ -8777,6 +8781,10 @@ components:
         resourceId:
           $ref: '#/components/schemas/Id'
         version:
+          type: integer
+          minimum: 1
+        readSeq:
+          description: 읽은 위치 갱신 이벤트에서만 해당 구성원의 세션에 전달하는 순번.
           type: integer
           minimum: 1
       required:

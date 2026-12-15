@@ -185,8 +185,9 @@ async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat:
         socket.close(1013)
         break
       }
-      const { type, eventId, resourceId, version } = event
-      socket.send(JSON.stringify({ type, eventId, resourceId, version }))
+      const { type, eventId, resourceId, version, audience } = event
+      const readSeq = type === 'room.changed' && 'memberId' in audience ? audience.readSeq : undefined
+      socket.send(JSON.stringify({ type, eventId, resourceId, version, readSeq }))
     }
   }
   return events.rowCount === 128

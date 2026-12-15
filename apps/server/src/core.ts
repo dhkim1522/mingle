@@ -9,7 +9,11 @@ export type Notice = {
   eventId: string
   resourceId: string
   version: number
-  audience: { roomId: string } | { teamId: string } | { memberId: string } | { admins: true }
+  audience:
+    | { roomId: string }
+    | { teamId: string }
+    | { memberId: string; readSeq?: number }
+    | { admins: true }
 }
 export interface Context {
   db: PoolClient

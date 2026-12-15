@@ -176,6 +176,7 @@ type ChatProps = {
   more: () => void
   directory: Directory
   rooms: ReturnType<typeof useRows<Room>>
+  acknowledgeRead: (roomId: string, seq: number) => void
   roomId: string
   target?: number
   enter: (id: string, seq?: number) => void
@@ -299,6 +300,7 @@ export function Chat(props: ChatProps) {
             <Loading {...rooms} />
           ) : (
             <>
+              {rooms.error && !room && <RoomRefreshNotice rooms={rooms} />}
               {(['group', 'direct'] as const).map((kind) => {
                 const group = filtered.filter((item) => item.kind === kind)
                 if (!group.length) return null
@@ -441,9 +443,21 @@ export function Chat(props: ChatProps) {
   )
 }
 
-// Room versions count sends, deletes and read acknowledgements. An increase
-// fully explained by sends and our own read cursor cannot hide a deletion.
-// Otherwise refresh the loaded window, including tombstones, on reconnect.
+function RoomRefreshNotice({ rooms }: { rooms: ChatProps['rooms'] }) {
+  return (
+    <div className="msw-room-refresh">
+      <Notice tone="warning">
+        <span>{rooms.loading ? '대화 목록을 다시 불러오고 있어요.' : '대화 목록을 갱신하지 못했어요.'}</span>
+        <Button size="sm" variant="secondary" disabled={rooms.loading} onClick={rooms.reload}>
+          {rooms.loading ? '불러오는 중' : '다시 시도'}
+        </Button>
+      </Notice>
+    </div>
+  )
+}
+
+// Only a change fully explained by new sequences can append to the current
+// window. Existing message changes and reconnects revalidate the whole window.
 const windowSize = 60
 type History = {
   rows: Message[]
@@ -451,7 +465,6 @@ type History = {
   through: number
   connection: number
   version?: number
-  read: number
   last: number
 }
 function useMessages(client: Client, room: Room, connection: number, target?: number) {
@@ -466,7 +479,8 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
   const [state, setState] = useState<History>()
   const [error, fail] = useState('')
   const [retry, again] = useState(0)
-  const { id, version, readSeq, lastSeq } = room
+  const { id, lastSeq } = room
+  const version = room.messageVersion ?? room.version
   useEffect(() => {
     const current = snapshot.current
     const unchanged =
@@ -475,7 +489,7 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
       version !== undefined &&
       current.connection === connection &&
       lastSeq >= current.last &&
-      version - current.version === lastSeq - current.last + Number(readSeq > current.read)
+      version - current.version === lastSeq - current.last
     const append = unchanged && current.after === after && through >= current.through
     const prepend = unchanged && current.after > after && through === current.through
     const controller = new AbortController()
@@ -498,7 +512,7 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
       }
       if (signal.aborted) return
       const rows = append ? [...current.rows, ...page] : prepend ? [...page, ...current.rows] : page
-      const result = { rows, after, through, connection, version, read: readSeq, last: lastSeq }
+      const result = { rows, after, through, connection, version, last: lastSeq }
       snapshot.current = result
       setState(result)
       fail('')
@@ -510,7 +524,7 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
       fail(errorMessage(e))
     })
     return () => controller.abort()
-  }, [client, id, version, readSeq, lastSeq, after, through, connection, retry])
+  }, [client, id, version, lastSeq, after, through, connection, retry])
   const rows = state?.rows
   const busy = state?.after !== after || state?.through !== through
   return {
@@ -539,6 +553,8 @@ function timeLabel(local: string) {
 function Conversation({
   directory,
   room,
+  rooms,
+  acknowledgeRead,
   connection,
   refresh,
   target,
@@ -626,15 +642,15 @@ function Conversation({
     read.current = last
     report('')
     void client
-      .request(`/rooms/${room.id}/read`, { method: 'PUT', body: { seq: last } })
-      .then(() => refresh('room.changed'))
+      .request<{ seq: number }>(`/rooms/${room.id}/read`, { method: 'PUT', body: { seq: last } })
+      .then(({ seq }) => acknowledgeRead(room.id, seq))
       .catch((e) => {
         if (read.current === last) {
           read.current = room.readSeq
           report(errorMessage(e))
         }
       })
-  }, [client, last, refresh, room.id, room.readSeq])
+  }, [client, last, acknowledgeRead, room.id, room.readSeq])
   useEffect(() => {
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)
@@ -684,6 +700,24 @@ function Conversation({
     } else setBelow(true)
     mark()
   }, [messages.rows, target, firstUnread, !!messages.newer, mark])
+  const announcedThrough = useRef(room.lastSeq)
+  const [announcement, announce] = useState<{ seq: number; text: string }>()
+  useEffect(() => {
+    if (last <= announcedThrough.current || !messages.rows) return
+    const incoming = messages.rows.filter(
+      (m) => m.seq > announcedThrough.current && !m.deleted && m.senderId !== me,
+    )
+    announcedThrough.current = last
+    if (document.hidden || incoming.length === 0) return
+    const first = incoming[0]
+    announce({
+      seq: last,
+      text:
+        incoming.length === 1 && !first.deleted
+          ? `${memberLabel(directory, first.senderId)}님의 새 메시지가 도착했어요.`
+          : `새 메시지 ${incoming.length}건이 도착했어요.`,
+    })
+  }, [directory, last, me, messages.rows])
   const canCreate = session.menus.includes('tasks') && directory.myTeams.length > 0
   const dated = messages.rows?.map((message) => ({
     message,
@@ -725,6 +759,10 @@ function Conversation({
           </IconButton>
         </div>
       </header>
+      {rooms.error && <RoomRefreshNotice rooms={rooms} />}
+      <div className="msw-sr" role="status" aria-atomic="true">
+        {announcement && <span key={announcement.seq}>{announcement.text}</span>}
+      </div>
       <div className="msw-thread">
         <div className="msw-scroll msw-history" data-pinned={!below} ref={scroll} onScroll={position}>
           {dated && messages.older && (

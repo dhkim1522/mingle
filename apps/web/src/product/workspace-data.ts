@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { useCallback, useEffect, useState } from 'react'
-import type { Client } from './api'
+import { ApiError, type Client } from './api'
 import { errorMessage } from './controls'
 
 export type Member = Schema['PublicMember']
@@ -30,13 +30,14 @@ export function canEdit({ session, me }: Directory, item: Task | Schedule) {
 
 // A refresh of the same collection preserves scroll and focus. Switching
 // companies, teams or rooms must never render the previous collection.
-export function useRows<T>(client: Client, path: string, revision: number) {
+export function useRows<T>(client: Client, path: string, revision: number, keepOnTransientError = false) {
   const [state, setState] = useState<{
     client: Client
     path: string
     rows?: T[]
     error?: string
     revision: number
+    loading?: boolean
   }>()
   const [retry, setRetry] = useState(0)
   const reload = useCallback(() => setRetry((n) => n + 1), [])
@@ -44,21 +45,40 @@ export function useRows<T>(client: Client, path: string, revision: number) {
     if (!path) return
     const controller = new AbortController()
     const { signal } = controller
+    if (keepOnTransientError)
+      setState((previous) =>
+        previous?.client === client && previous.path === path && previous.error
+          ? { ...previous, loading: true }
+          : previous,
+      )
     void client
       .list<T>(path, { signal })
       .then((rows) => {
         if (!signal.aborted) setState({ client, path, rows, revision })
       })
       .catch((e) => {
-        if (!signal.aborted) setState({ client, path, revision, error: errorMessage(e) })
+        if (signal.aborted) return
+        const transient =
+          e instanceof TypeError || (e instanceof ApiError && (e.status >= 500 || e.status === 429))
+        setState((previous) => ({
+          client,
+          path,
+          revision,
+          error: errorMessage(e),
+          rows:
+            keepOnTransientError && transient && previous?.client === client && previous.path === path
+              ? previous.rows
+              : undefined,
+        }))
       })
     return () => controller.abort()
-  }, [client, path, revision, retry])
+  }, [client, path, revision, retry, keepOnTransientError])
   const result = state?.client === client && state.path === path ? state : undefined
   return {
     revision: result?.revision ?? 0,
     rows: path ? result?.rows : [],
     error: result?.error,
+    loading: result?.loading ?? false,
     reload,
   }
 }

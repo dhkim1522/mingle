@@ -53,8 +53,10 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
         FROM messages msg WHERE msg.tenant_id=r.tenant_id AND msg.room_id=r.id
           AND msg.seq=r.last_seq AND msg.seq>=me.first_seq) AS preview,`
       : ''
+  const messageVersion =
+    ctx.op === 'listRooms' ? '(r.last_seq::float8+r.message_edits) AS "messageVersion",' : ''
   const { rows } = await ctx.db.query<RoomRow>(
-    `SELECT r.id, r.kind, r.version, COALESCE(r.name, participants.names) AS name,
+    `SELECT r.id, r.kind, r.version, ${messageVersion} COALESCE(r.name, participants.names) AS name,
             ${preview} participants.ids AS "memberIds", r.last_seq AS "lastSeq",
             COALESCE(me.read_seq,0) AS "readSeq",
             (SELECT count(*)::int FROM messages m
@@ -311,7 +313,7 @@ export async function advanceRead(ctx: Context) {
     seq,
   ])
   await db.query('UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2', [tenant, roomId])
-  await emit(ctx, 'room.changed', roomId, access.version + 1, { memberId: member })
+  await emit(ctx, 'room.changed', roomId, access.version + 1, { memberId: member, readSeq: seq })
   return { seq }
 }
 

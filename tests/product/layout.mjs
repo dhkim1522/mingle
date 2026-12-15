@@ -314,6 +314,21 @@ async function review(owner, large) {
       await page.getByRole('menuitem', { name: '답장' }).click()
       await btn('답장 취소').waitFor()
       await inspect('message-reply')
+      const chatDraft = page.getByLabel('메시지 보내기')
+      for (const w of [1440, 390]) {
+        await width(w)
+        const normal = await chatDraft.evaluate((field) => field.clientHeight)
+        await chatDraft.fill('첫 줄\n다음 줄\n세 번째 줄\n네 번째 줄')
+        await expect(chatDraft).toBeInViewport()
+        assert.ok(
+          await chatDraft.evaluate((field, emptyHeight) => {
+            return field.clientHeight > emptyHeight * 2 && field.scrollHeight - field.clientHeight <= 1
+          }, normal),
+          '네 줄 초안이 입력창 안에 모두 보여야 합니다',
+        )
+        await expect(btn('메시지 전송')).toBeInViewport()
+        await chatDraft.fill('')
+      }
       await click('답장 취소')
       await keyword.fill('')
       await item('unread', '안 읽음')

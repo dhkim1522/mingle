@@ -52,6 +52,21 @@ export async function boundaries(origin, keys) {
   const payload = { clientMessageId: code, body: '첨부를 확인해 주세요.', attachmentIds: [item.id] }
   await sender.post(messages, { ...payload, clientMessageId: randomUUID() }, 409)
   const saved = await sender.post(messages, payload)
+  const listRoom = async () => (await sender.get('/rooms')).items.find((row) => row.id === direct.id)
+  const beforeAttachment = await listRoom()
+  const existingMessage = new FormData()
+  existingMessage.append('parentType', 'message')
+  existingMessage.append('parentId', saved.id)
+  existingMessage.append(
+    'file',
+    new Blob(['기존 메시지에 추가한 자료'], { type: 'text/plain' }),
+    '추가 자료.txt',
+  )
+  const extra = await sender.post('/attachments', existingMessage)
+  assert.equal(extra.state, 'clean')
+  const afterAttachment = await listRoom()
+  assert.equal(afterAttachment.lastSeq, beforeAttachment.lastSeq)
+  assert.equal(afterAttachment.messageVersion, beforeAttachment.messageVersion + 1)
   assert.equal((await admin.get(file)).toString(), bytes)
   await other.get(file, 404)
   await moon.get(file, 404)

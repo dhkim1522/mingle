@@ -97,9 +97,8 @@
   font-size: var(--font-message);
   line-height: var(--leading-message);
   min-height: 2.1em;
-  height: 2.1em;
   field-sizing: content;
-  max-height: 22dvh;
+  max-height: min(calc(4lh + 4px), 22dvh);
   margin-bottom: 4px;
 }
 .mg-composer textarea::placeholder {

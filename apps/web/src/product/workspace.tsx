@@ -34,7 +34,7 @@ import {
   UserRound,
   UsersRound,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Client, live } from './api'
 import { Approvals } from './business'
 import { alertFor, Loading, read, Starting, submitted, useAction, useDiscardGuard } from './controls'
@@ -63,6 +63,7 @@ type WorkspaceProps = {
   client: Client
   session: Schema['Session']
   onLogout: () => void
+  onRevoked: () => void
   onAccount: (name?: string) => void
 }
 
@@ -85,7 +86,7 @@ type Area = (typeof views)[number]['id'] | 'inbox' | 'hr'
 
 // Browser history has only a per-mount nonce, step and screen type.
 // Keep room IDs in this session's memory, outside URLs and history state.
-function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: WorkspaceProps) {
+function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAccount }: WorkspaceProps) {
   const { openPreferences, options } = usePreferences()
   const active = views.filter((view) => session.menus.includes(view.id))
   const [area, displayArea] = useState<Area>(active[0]?.id)
@@ -139,7 +140,6 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
       work: v.work + Number(all || ['task.changed', 'calendar.changed', 'leave.changed'].includes(type)),
     }))
   }, [])
-  useEffect(() => live(client, refresh), [client, refresh])
   const outbox = useOutbox(client, refresh, version.directory)
   const [correction, setCorrection] = useState<string>()
   const canReview = session.menus.includes('hr')
@@ -193,7 +193,52 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
   }
   const members = useRows<Member>(client, '/members?limit=100', version.directory)
   const teams = useRows<Team>(client, '/teams', version.directory)
-  const rooms = useRows<Room>(client, session.menus.includes('chat') ? '/rooms' : '', version.chat)
+  const roomList = useRows<Room>(client, session.menus.includes('chat') ? '/rooms' : '', version.chat, true)
+  const latestRooms = useRef(roomList.rows)
+  useLayoutEffect(() => {
+    latestRooms.current = roomList.rows
+  }, [roomList.rows])
+
+  // Apply read confirmations in this session without fetching the whole list.
+  // A partial read may need a server count because own and deleted messages don't count.
+  const [readCursors, setReadCursors] = useState(new Map<string, number>())
+  const acknowledgeRead = useCallback(
+    (roomId: string, seq: number) => {
+      const room = latestRooms.current?.find((item) => item.id === roomId)
+      if (!room || seq <= room.readSeq) return
+      if (seq < room.lastSeq) {
+        refresh('room.changed')
+        return
+      }
+      setReadCursors((previous) => {
+        if ((previous.get(roomId) ?? 0) >= seq) return previous
+        return new Map(previous).set(roomId, seq)
+      })
+    },
+    [refresh],
+  )
+  const roomRows = useMemo(
+    () =>
+      roomList.rows?.map((room) => {
+        const seq = readCursors.get(room.id) ?? 0
+        return seq > room.readSeq && seq >= room.lastSeq ? { ...room, readSeq: seq, unreadCount: 0 } : room
+      }),
+    [roomList.rows, readCursors],
+  )
+  const rooms = { ...roomList, rows: roomRows }
+  useEffect(
+    () =>
+      live(
+        client,
+        (type, event) => {
+          if (type === 'room.changed' && event?.readSeq !== undefined) {
+            acknowledgeRead(event.resourceId, event.readSeq)
+          } else refresh(type)
+        },
+        onRevoked,
+      ),
+    [client, refresh, acknowledgeRead, onRevoked],
+  )
   // Persist only the room pointer for this tab and active login. Do not
   // restore drafts, messages or a room outside the current room list.
   useEffect(() => {
@@ -497,6 +542,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
               outbox={outbox}
               directory={directory}
               rooms={rooms}
+              acknowledgeRead={acknowledgeRead}
               roomId={roomId}
               target={target}
               enter={enter}
