@@ -737,6 +737,76 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+  /me/presence:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getMyPresence
+      summary: 내 상태와 직접 고른 상태·메시지 확인
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MyPresenceResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+    put:
+      tags:
+      - 업무 공간
+      operationId: setMyPresence
+      summary: 바쁨·자리 비움과 상태 메시지를 정한 시간 동안 표시
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MyPresenceResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresenceInput'
+      description: 본인 상태만 바꾼다. 근무 중·퇴근·휴가·회의 중은 근태 기록, 승인된 휴가, 회사 캘린더에서 자동으로 정해 직접 고를 수 없다. choice와 message가 모두 없으면 직접 고른 상태를 해제한다. 유지 시간이 지나면 자동 상태로 돌아간다.
   /members:
     get:
       tags:
@@ -5156,10 +5226,95 @@ components:
         workPhone:
           type: string
           minLength: 1
+        presence:
+          $ref: '#/components/schemas/Presence'
       required:
       - id
       - displayName
       - teamIds
+    PresenceState:
+      type: string
+      description: working·off·leave·meeting은 자동, busy·away는 본인이 고른 상태다. 출근 기록이 없는 날에는 상태를 표시하지 않는다.
+      enum:
+      - working
+      - off
+      - leave
+      - meeting
+      - busy
+      - away
+    Presence:
+      type: object
+      additionalProperties: false
+      description: 같은 회사의 활성 구성원에게만 공개한다. 휴가 종류·사유·기간은 포함하지 않는다.
+      properties:
+        state:
+          $ref: '#/components/schemas/PresenceState'
+        message:
+          type: string
+          minLength: 1
+          maxLength: 60
+        until:
+          type: string
+          format: date-time
+          description: 직접 고른 상태나 메시지가 자동으로 끝나는 시각
+    PresenceInput:
+      type: object
+      additionalProperties: false
+      properties:
+        choice:
+          anyOf:
+          - type: string
+            enum:
+            - busy
+            - away
+          - type: 'null'
+        message:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+        keep:
+          type: string
+          description: 30m·1h는 지금부터, today는 회사 시간대의 오늘 자정까지, manual은 직접 해제할 때까지
+          enum:
+          - 30m
+          - 1h
+          - today
+          - manual
+      required:
+      - choice
+      - keep
+    MyPresence:
+      type: object
+      additionalProperties: false
+      properties:
+        presence:
+          $ref: '#/components/schemas/Presence'
+        auto:
+          $ref: '#/components/schemas/PresenceState'
+        choice:
+          anyOf:
+          - type: string
+            enum:
+            - busy
+            - away
+          - type: 'null'
+        message:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 60
+          - type: 'null'
+        until:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      required:
+      - presence
+      - choice
+      - message
+      - until
     TeamPage:
       type: object
       additionalProperties: false
@@ -8773,6 +8928,7 @@ components:
           - leave.changed
           - settings.changed
           - permissions.changed
+          - presence.changed
           - session.revoked
         resourceId:
           $ref: '#/components/schemas/Id'
@@ -9940,6 +10096,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/PublicMemberPage'
+    MyPresenceResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MyPresence'
     PublicMemberResult:
       description: 조회 또는 처리 결과
       content:

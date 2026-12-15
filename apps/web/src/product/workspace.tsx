@@ -18,6 +18,7 @@ import {
   BriefcaseBusiness,
   Building2,
   ChevronRight,
+  CircleDot,
   ClipboardCheck,
   Clock3,
   Columns3,
@@ -39,6 +40,7 @@ import { type Client, live } from './api'
 import { Approvals } from './business'
 import { alertFor, Loading, read, Starting, submitted, useAction, useDiscardGuard } from './controls'
 import { Inbox } from './inbox'
+import { MyStatus, PresenceText } from './presence'
 import { Attendance, HR } from './staff'
 import { Chat, useOutbox } from './workspace-chat'
 import {
@@ -127,12 +129,17 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
   const [roomDialog, setRoomDialog] = useState<Member | 'new'>()
   const [convert, setConvert] = useState<string>()
   const [created, setCreated] = useState<Schema['Task']>()
-  const [version, update] = useState({ directory: 0, chat: 0, work: 0, notices: 0 })
+  const [version, update] = useState({ directory: 0, chat: 0, work: 0, notices: 0, presence: 0 })
   const refresh = useCallback((type: string) => {
     if (['ready', 'approval.changed', 'leave.changed', 'settings.changed'].includes(type))
       window.dispatchEvent(new Event('mingle:business'))
     const all = ['ready', 'permissions.changed', 'settings.changed'].includes(type)
+    if (type === 'presence.changed') {
+      update((v) => ({ ...v, presence: v.presence + 1 }))
+      return
+    }
     update((v) => ({
+      ...v,
       notices: v.notices + 1,
       directory: v.directory + Number(all),
       chat: v.chat + Number(all || type === 'room.changed'),
@@ -191,7 +198,20 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
     // Keep the conversation and any unsent attachments in this tab.
     window.open('/admin', '_blank', 'noopener,noreferrer')
   }
-  const members = useRows<Member>(client, '/members?limit=100', version.directory)
+  const members = useRows<Member>(client, '/members?limit=100', version.directory + version.presence)
+  // A chosen status ends on the server without an event. Refetch once the earliest one expires.
+  useEffect(() => {
+    const ends = (members.rows ?? [])
+      .map((person) => (person.presence?.until ? Date.parse(person.presence.until) : Number.NaN))
+      .filter((at) => at > Date.now())
+    if (!ends.length) return
+    const timer = window.setTimeout(
+      () => update((v) => ({ ...v, presence: v.presence + 1 })),
+      Math.min(Math.min(...ends) - Date.now() + 1000, 2 ** 31 - 1),
+    )
+    return () => window.clearTimeout(timer)
+  }, [members.rows])
+  const [statusOpen, openStatus] = useState(false)
   const teams = useRows<Team>(client, '/teams', version.directory)
   const rooms = useRows<Room>(client, session.menus.includes('chat') ? '/rooms' : '', version.chat)
   // Persist only the room pointer for this tab and active login. Do not
@@ -396,6 +416,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
               <strong>{self?.displayName}</strong>
               {session.membership.tenantName}
             </div>
+            <Button variant="secondary" onClick={() => openFromMenu(() => openStatus(true))}>
+              <CircleDot size={18} />내 상태
+              {self?.presence && (
+                <PresenceText presence={self.presence} timeZone={session.timeZone} message={false} />
+              )}
+            </Button>
             <Button
               variant="secondary"
               onClick={() => {
@@ -446,6 +472,17 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
             </Button>
           </div>
         </Modal>
+      )}
+      {statusOpen && (
+        <MyStatus
+          client={client}
+          timeZone={session.timeZone}
+          close={() => openStatus(false)}
+          saved={() => {
+            openStatus(false)
+            update((v) => ({ ...v, presence: v.presence + 1 }))
+          }}
+        />
       )}
       {!directory ? (
         <main className="msw-padded">
@@ -640,6 +677,7 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
                       </small>
                     </span>
                   </button>
+                  <PresenceText presence={member.presence} timeZone={session.timeZone} message={false} />
                   {member.id !== me && session.menus.includes('chat') && (
                     <IconButton
                       label="1:1 대화"
@@ -683,6 +721,12 @@ function AddressBook({ directory, start }: { directory: Directory; start: (perso
               </p>
             </div>
             <div className="msw-profile-data">
+              {person.presence && (
+                <p>
+                  <span>상태</span>
+                  <PresenceText presence={person.presence} timeZone={session.timeZone} />
+                </p>
+              )}
               <p>
                 <span>소속</span>
                 <b>

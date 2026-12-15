@@ -318,6 +318,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 상태와 직접 고른 상태·메시지 확인 */
+        get: operations["getMyPresence"];
+        /**
+         * 바쁨·자리 비움과 상태 메시지를 정한 시간 동안 표시
+         * @description 본인 상태만 바꾼다. 근무 중·퇴근·휴가·회의 중은 근태 기록, 승인된 휴가, 회사 캘린더에서 자동으로 정해 직접 고를 수 없다. choice와 message가 모두 없으면 직접 고른 상태를 해제한다. 유지 시간이 지나면 자동 상태로 돌아간다.
+         */
+        put: operations["setMyPresence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members": {
         parameters: {
             query?: never;
@@ -1878,6 +1899,38 @@ export interface components {
             /** Format: email */
             workEmail?: string;
             workPhone?: string;
+            presence?: components["schemas"]["Presence"];
+        };
+        /**
+         * @description working·off·leave·meeting은 자동, busy·away는 본인이 고른 상태다. 출근 기록이 없는 날에는 상태를 표시하지 않는다.
+         * @enum {string}
+         */
+        PresenceState: "working" | "off" | "leave" | "meeting" | "busy" | "away";
+        /** @description 같은 회사의 활성 구성원에게만 공개한다. 휴가 종류·사유·기간은 포함하지 않는다. */
+        Presence: {
+            state?: components["schemas"]["PresenceState"];
+            message?: string;
+            /**
+             * Format: date-time
+             * @description 직접 고른 상태나 메시지가 자동으로 끝나는 시각
+             */
+            until?: string;
+        };
+        PresenceInput: {
+            choice: ("busy" | "away") | null;
+            message?: string | null;
+            /**
+             * @description 30m·1h는 지금부터, today는 회사 시간대의 오늘 자정까지, manual은 직접 해제할 때까지
+             * @enum {string}
+             */
+            keep: "30m" | "1h" | "today" | "manual";
+        };
+        MyPresence: {
+            presence: components["schemas"]["Presence"];
+            auto?: components["schemas"]["PresenceState"];
+            choice: ("busy" | "away") | null;
+            message: string | null;
+            until: string | null;
         };
         TeamPage: {
             items: components["schemas"]["Team"][];
@@ -3183,7 +3236,7 @@ export interface components {
         PresenceEvent: {
             eventId: components["schemas"]["Id"];
             /** @enum {string} */
-            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "session.revoked";
+            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "session.revoked";
             resourceId: components["schemas"]["Id"];
             version: number;
         };
@@ -3824,6 +3877,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["PublicMemberPage"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        MyPresenceResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MyPresence"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -5214,6 +5276,59 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getMyPresence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MyPresenceResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    setMyPresence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["MyPresenceResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

@@ -1,6 +1,6 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'inbox', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
+  workmenu: ['더보기', 'my-status', 'inbox', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
   adminmenu: ['관리자 시스템', 'home', 'members', 'domain', 'theme', 'rules', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
@@ -60,6 +60,7 @@ function showMenu(id) {
     : items
         .map((x) => {
           const workOption = id === 'workmenu' && {
+            'my-status': ['circle-dot', '내 상태'],
             inbox: ['bell', '알림'],
             attendance: ['clock-3', '근태·휴가'],
             hr: ['briefcase-business', '인사 관리'],
@@ -166,6 +167,7 @@ const pathways = {
   login: ['login-return', 'first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
   chat: ['message-search', 'message-reply', 'from-chat', 'send-error'],
   start: ['chat', 'new-room', 'direct'],
+  contacts: ['profile', 'my-status', 'direct'],
   board: ['task', 'detail', 'calendar', 'empty-board'],
   approvals: ['compose', 'document', 'delegation'],
   attendance: ['on-duty', 'correct-request', 'leave'],

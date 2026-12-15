@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { suspended as revokeApprovals, validateMembership, policyVersions } from './business'
 import { none } from './auth'
+import { myPresence, presences, setPresence } from './presence'
 import { type Access, change, check, clean, fail, ok, page, seal, same, tag, tenant } from './core'
 import {
   validateTeams,
@@ -72,6 +73,17 @@ export async function members(ctx: Access, id?: string): Promise<Schema['AdminMe
     [ctx.tenant, id, teamId, q, ctx.op === 'listAdminMembers'],
   )
   return rows.map((r) => ({ ...r, etag: tag(r.version) }))
+}
+// Presence is attached only after the active same-company filter above.
+async function withPresence(ctx: Access, people: Schema['PublicMember'][]) {
+  const states = await presences(
+    ctx,
+    people.map((p) => p.id),
+  )
+  return people.map((person) => {
+    const presence = states.get(person.id)
+    return presence && Object.keys(presence).length ? { ...person, presence } : person
+  })
 }
 export function profile({
   id,
@@ -181,17 +193,24 @@ export async function directory(ctx: Access) {
     case 'createTeam':
     case 'editTeam':
       return editTeam(ctx)
-    case 'listMembers':
-      return ok(
-        page(ctx, (await members(ctx)).filter((m) => m.status === 'active' && !m.firstLogin).map(profile)),
+    case 'listMembers': {
+      const listed = page(
+        ctx,
+        (await members(ctx)).filter((m) => m.status === 'active' && !m.firstLogin).map(profile),
       )
-    case 'getMember':
-      return ok(
-        profile(
-          (await members(ctx, ctx.params.id)).find((m) => m.status === 'active' && !m.firstLogin) ??
-            fail(404, 'NOT_FOUND'),
-        ),
+      return ok({ ...listed, items: await withPresence(ctx, listed.items) })
+    }
+    case 'getMember': {
+      const found = profile(
+        (await members(ctx, ctx.params.id)).find((m) => m.status === 'active' && !m.firstLogin) ??
+          fail(404, 'NOT_FOUND'),
       )
+      return ok((await withPresence(ctx, [found]))[0])
+    }
+    case 'getMyPresence':
+      return ok(await myPresence(ctx))
+    case 'setMyPresence':
+      return setPresence(ctx)
     case 'listAdminMembers':
       return ok(page(ctx, await members(ctx)))
     case 'getAdminMember':
