@@ -380,6 +380,7 @@ async function review(owner, large) {
       await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()
       await item('home')
+      await item('members-suspended', /^이용 정지/)
       await item('members', '조직·계정')
       await item('org', '조직')
       await item('permissions', '권한')

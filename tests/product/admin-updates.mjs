@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
-import { loginPage } from './managed-login.mjs'
+import { fixture, loginPage } from './managed-login.mjs'
 
 // A separate company keeps suspension and recovery isolated from the other suites.
 export async function adminUpdates(browser, origin, keys) {
@@ -82,6 +82,52 @@ export async function adminUpdates(browser, origin, keys) {
     await button(dialog, '계정 재활성화').click()
     await expect(dialog).toHaveCount(0)
     expect((await client.get('/admin/members/' + account.id)).teamIds).toEqual([team.id])
+
+    // Every member state on 관리 홈 opens the account list with the same filter.
+    const issue = (username) => ({
+      username,
+      displayName: '상태 ' + username,
+      teamIds: [team.id],
+      roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
+    })
+    const {
+      accounts: [held, gone, stale],
+    } = await client.post('/admin/accounts', { accounts: [issue('held'), issue('gone'), issue('stale')] })
+    for (const [id, status] of [
+      [held.id, 'suspended'],
+      [gone.id, 'departed'],
+    ]) {
+      const row = await client.get('/admin/members/' + id)
+      await client.patch('/admin/members/' + id, { status }, row.etag)
+    }
+    await fixture(origin, (db) =>
+      db.query("UPDATE accounts SET temporary_until=now()-interval '1 hour' WHERE email=$1", [stale.email]),
+    )
+    expect(await client.get('/admin/overview')).toMatchObject({
+      activeMembers: 2,
+      pendingAccounts: 0,
+      expiredAccounts: 1,
+      suspendedMembers: 1,
+      departedMembers: 1,
+    })
+    const filter = admin.getByRole('combobox', { name: '계정 상태' })
+    for (const [label, value, who, count] of [
+      ['사용 중', 'active', account, 2],
+      ['재발급 필요', 'expired', stale, 1],
+      ['이용 정지', 'suspended', held, 1],
+      ['퇴사', 'departed', gone, 1],
+    ]) {
+      await button(admin, '관리 홈').click()
+      const state = button(admin, new RegExp('^' + label))
+      await expect(state).toContainText(count + '명')
+      await state.click()
+      await expect(filter).toHaveValue(value)
+      await expect(admin.getByText(who.email, { exact: true })).toBeVisible()
+      await expect(admin.locator('.ma-members > div')).toHaveCount(count)
+    }
+    await button(admin, '관리 홈').click()
+    await expect(admin.getByText('전체 5명')).toBeVisible()
+    await button(admin, '조직·계정').click()
 
     await loginPage(ops, origin, keys, 'owner', '/admin')
     await button(ops, new RegExp(name)).click()

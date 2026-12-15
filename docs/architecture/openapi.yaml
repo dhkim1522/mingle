@@ -6061,6 +6061,9 @@ components:
           type: boolean
         firstLogin:
           type: boolean
+        temporaryExpired:
+          type: boolean
+          description: 임시 비밀번호 사용 기한이 지나 재발급이 필요한 계정
       required:
       - id
       - version
@@ -6072,6 +6075,7 @@ components:
       - status
       - owner
       - firstLogin
+      - temporaryExpired
     MemberPatch:
       type: object
       additionalProperties: false
@@ -8827,6 +8831,17 @@ components:
         pendingAccounts:
           type: integer
           minimum: 0
+          description: 임시 비밀번호 사용 기한 안에서 첫 로그인을 기다리는 사용 중 구성원 수
+        expiredAccounts:
+          type: integer
+          minimum: 0
+          description: 임시 비밀번호 사용 기한이 지나 재발급이 필요한 사용 중 구성원 수
+        suspendedMembers:
+          type: integer
+          minimum: 0
+        departedMembers:
+          type: integer
+          minimum: 0
         domain:
           type: string
           minLength: 1
@@ -8844,6 +8859,9 @@ components:
       - theme
       - policyVersions
       - pendingAccounts
+      - expiredAccounts
+      - suspendedMembers
+      - departedMembers
       - domain
       - domainVerified
     ChangeCategory:

@@ -2175,6 +2175,8 @@ export interface components {
             status: "active" | "suspended" | "departed";
             owner: boolean;
             firstLogin: boolean;
+            /** @description 임시 비밀번호 사용 기한이 지나 재발급이 필요한 계정 */
+            temporaryExpired: boolean;
         };
         MemberPatch: {
             contact?: components["schemas"]["DirectoryCard"];
@@ -3197,7 +3199,12 @@ export interface components {
                 leave: number | null;
                 approval: number | null;
             };
+            /** @description 임시 비밀번호 사용 기한 안에서 첫 로그인을 기다리는 사용 중 구성원 수 */
             pendingAccounts: number;
+            /** @description 임시 비밀번호 사용 기한이 지나 재발급이 필요한 사용 중 구성원 수 */
+            expiredAccounts: number;
+            suspendedMembers: number;
+            departedMembers: number;
             domain: string;
             domainVerified: boolean;
             customDomain?: string;

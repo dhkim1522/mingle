@@ -61,6 +61,7 @@ export async function members(ctx: Access, id?: string): Promise<Schema['AdminMe
   const { teamId, q } = ctx.query
   const { rows } = await ctx.db.query(
     `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",
+ COALESCE(a.temporary_until<=clock_timestamp(),false) AS "temporaryExpired",
  ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY team_id) AS "teamIds"
  FROM members m JOIN accounts a ON a.id=m.account_id
  WHERE m.tenant_id=$1 AND ($2::text IS NULL OR m.id=$2)
@@ -267,7 +268,10 @@ async function overview(ctx: Access) {
   return ok({
     ...(await domainInfo(ctx)),
     activeMembers: all.filter((m) => m.status === 'active' && !m.firstLogin).length,
-    pendingAccounts: all.filter((m) => m.status === 'active' && m.firstLogin).length,
+    pendingAccounts: all.filter((m) => m.status === 'active' && m.firstLogin && !m.temporaryExpired).length,
+    expiredAccounts: all.filter((m) => m.status === 'active' && m.temporaryExpired).length,
+    suspendedMembers: all.filter((m) => m.status === 'suspended').length,
+    departedMembers: all.filter((m) => m.status === 'departed').length,
     teamCount: (await teams(ctx)).length,
     theme: (await settings(ctx)).theme,
     policyVersions: await policyVersions(ctx),

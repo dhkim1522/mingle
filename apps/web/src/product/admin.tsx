@@ -19,6 +19,7 @@ import {
 import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
 import {
   CalendarDays,
+  LockKeyhole,
   Network,
   Pencil,
   Settings2,
@@ -36,6 +37,9 @@ import {
   Plus,
   RefreshCw,
   Settings,
+  TriangleAlert,
+  UserRoundCheck,
+  UserRoundMinus,
   UsersRound,
 } from 'lucide-react'
 import { live, type Client } from './api'
@@ -43,7 +47,6 @@ import { Editor, editTitles, type AdminEdit } from './admin-edit'
 import {
   Header,
   Loading,
-  Metrics,
   roleLabel,
   stamp,
   Starting,
@@ -72,6 +75,16 @@ const policyLinks = [
   { id: 'leave', title: '휴가 기준', icon: CalendarDays },
   { id: 'approval', title: '결재 정책', icon: Files },
 ] as const
+type MemberState = 'active' | 'pending' | 'expired' | 'suspended' | 'departed'
+const memberStates = [
+  { id: 'active', label: '사용 중', icon: UserRoundCheck, tone: 'mint' },
+  { id: 'pending', label: '첫 로그인 대기', icon: Clock3, tone: 'peach' },
+  { id: 'expired', label: '재발급 필요', icon: TriangleAlert, tone: 'rose' },
+  { id: 'suspended', label: '이용 정지', icon: LockKeyhole, tone: 'gray' },
+  { id: 'departed', label: '퇴사', icon: UserRoundMinus, tone: 'gray' },
+] as const
+const memberState = (m: Schema['AdminMember']): MemberState =>
+  m.status !== 'active' ? m.status : m.temporaryExpired ? 'expired' : m.firstLogin ? 'pending' : 'active'
 const categories: Record<Schema['ChangeCategory'], string> = {
   organization: '조직',
   invitation: '이전 초대',
@@ -114,7 +127,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const [memberView, selectView] = useState('전체 구성원')
   const [teamId, team] = useState('')
   const [query, search] = useState('')
-  const [memberFilter, filterMembers] = useState<'all' | 'active' | 'pending'>('all')
+  const [memberFilter, filterMembers] = useState<'all' | MemberState>('all')
   const [edit, open] = useState<AdminEdit>()
   const [issued, share] = useState<Schema['IssuedBatch']>()
   const [feedback, notify] = useState('')
@@ -195,7 +208,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const current = teams.find((t) => t.id === teamId)
   const filtered = members.filter(
     (m) =>
-      (memberFilter === 'all' || (m.status === 'active' && m.firstLogin === (memberFilter === 'pending'))) &&
+      (memberFilter === 'all' || memberState(m) === memberFilter) &&
       (memberView !== '권한' ||
         m.owner ||
         m.roles.admin ||
@@ -299,36 +312,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                   </div>
                   <img src={kit} alt="" />
                 </div>
-                <Metrics
-                  items={[
-                    [
-                      '활성 구성원',
-                      data.overview.activeMembers + '명',
-                      () => {
-                        go('members')
-                        filterMembers('active')
-                      },
-                    ],
-                    [
-                      '소속 팀',
-                      data.overview.teamCount + '개',
-                      () => {
-                        go('members')
-                        selectView('조직')
-                        team(teams[0]?.id ?? '')
-                      },
-                    ],
-                    [
-                      '첫 로그인 대기',
-                      data.overview.pendingAccounts + '명',
-                      () => {
-                        go('members')
-                        filterMembers('pending')
-                      },
-                    ],
-                    ['회사 테마', themes[data.overview.theme].name, () => go('settings')],
-                  ]}
-                />
                 {teams.length === 0 ? (
                   <div className="mx-idcard">
                     <strong>아직 등록된 팀이 없습니다</strong>
@@ -350,6 +333,61 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                     </div>
                   </div>
                 ) : null}
+                <div className="ma-pair">
+                  <section className="ma-card">
+                    <div className="mx-row">
+                      <h2>구성원 현황</h2>
+                      <small className="mx-muted">
+                        전체{' '}
+                        {data.overview.activeMembers +
+                          data.overview.pendingAccounts +
+                          data.overview.expiredAccounts +
+                          data.overview.suspendedMembers +
+                          data.overview.departedMembers}
+                        명
+                      </small>
+                    </div>
+                    <div className="ma-shortcuts">
+                      {memberStates.map(({ id, label, icon, tone }) => (
+                        <button
+                          type="button"
+                          key={id}
+                          onClick={() => {
+                            go('members')
+                            filterMembers(id)
+                          }}
+                        >
+                          <IconTile icon={icon} size="section" tone={tone} />
+                          <strong className="mx-grow">{label}</strong>
+                          {id === 'expired' && <Badge tone="rose">임시 비밀번호 만료</Badge>}
+                          <strong className="ma-count">
+                            {
+                              {
+                                active: data.overview.activeMembers,
+                                pending: data.overview.pendingAccounts,
+                                expired: data.overview.expiredAccounts,
+                                suspended: data.overview.suspendedMembers,
+                                departed: data.overview.departedMembers,
+                              }[id]
+                            }
+                            명
+                          </strong>
+                          <ChevronRight size={18} aria-hidden />
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                  <section className="ma-card">
+                    <div className="mx-row">
+                      <h2>최근 변경</h2>
+                      <Button variant="ghost" size="sm" onClick={() => go('changes')}>
+                        전체 보기
+                        <ChevronRight size={16} />
+                      </Button>
+                    </div>
+                    <History entries={changes.slice(0, 3)} zone={session.timeZone} summary />
+                  </section>
+                </div>
                 <div className="ma-pair">
                   <section className="ma-card">
                     <div className="mx-row">
@@ -381,16 +419,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                         )
                       })}
                     </div>
-                  </section>
-                  <section className="ma-card">
-                    <div className="mx-row">
-                      <h2>최근 변경</h2>
-                      <Button variant="ghost" size="sm" onClick={() => go('changes')}>
-                        전체 보기
-                        <ChevronRight size={16} />
-                      </Button>
-                    </div>
-                    <History entries={changes.slice(0, 3)} zone={session.timeZone} summary />
                   </section>
                 </div>
               </>
@@ -475,8 +503,11 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                         onChange={(e) => filterMembers(e.target.value as typeof memberFilter)}
                       >
                         <option value="all">모든 상태</option>
-                        <option value="active">활성 구성원</option>
-                        <option value="pending">첫 로그인 대기</option>
+                        {memberStates.map(({ id, label }) => (
+                          <option key={id} value={id}>
+                            {label}
+                          </option>
+                        ))}
                       </Select>
                     </div>
                     {memberView === '권한' && (
@@ -507,10 +538,10 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                             <div className="mx-grow">
                               <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
                               {m.owner && <Badge>최고관리자</Badge>}
-                              {m.status === 'suspended' && <Badge tone="warning">정지</Badge>}
-                              {m.status === 'departed' && <Badge tone="neutral">퇴사</Badge>}
-                              {m.status === 'active' && m.firstLogin && (
-                                <Badge tone="warning">첫 로그인 대기</Badge>
+                              {memberState(m) !== 'active' && (
+                                <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>
+                                  {memberStates.find((state) => state.id === memberState(m))?.label}
+                                </Badge>
                               )}
                               <small>
                                 {memberView === '권한' ? (
