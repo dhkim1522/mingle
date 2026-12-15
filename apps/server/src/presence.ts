@@ -1,4 +1,5 @@
 import type { Schema } from '@mingle/contracts'
+import { meetingMembers } from './company-calendar'
 import { type Access, clean, emit, ok } from './core'
 
 type State = Schema['PresenceState']
@@ -17,9 +18,7 @@ export type PresenceFacts = {
 }
 
 // Returns the members (of `memberIds`) who are in an ongoing out-of-office
-// event or meeting on the company calendar right now. The company calendar
-// supplies its own source through `presences(ctx, ids, { meetings })`; until
-// then nobody is in a meeting.
+// event or meeting on the company calendar right now. Tests may pass their own source.
 export type MeetingSource = (ctx: Access, memberIds: string[]) => Promise<Set<string>>
 export const noMeetings: MeetingSource = async () => new Set()
 
@@ -69,7 +68,7 @@ async function facts(ctx: Access, memberIds: string[], meetings: MeetingSource) 
 export async function presences(
   ctx: Access,
   memberIds: string[],
-  { meetings = noMeetings }: { meetings?: MeetingSource } = {},
+  { meetings = meetingMembers }: { meetings?: MeetingSource } = {},
 ) {
   const all = await facts(ctx, memberIds, meetings)
   return new Map([...all].map(([id, value]) => [id, resolvePresence(value)]))
@@ -77,7 +76,7 @@ export async function presences(
 
 export async function myPresence(ctx: Access, options?: { meetings?: MeetingSource }) {
   const mine =
-    (await facts(ctx, [ctx.member], options?.meetings ?? noMeetings)).get(ctx.member) ??
+    (await facts(ctx, [ctx.member], options?.meetings ?? meetingMembers)).get(ctx.member) ??
     ({
       working: false,
       off: false,

@@ -45,16 +45,7 @@ import {
 import { live, type Client } from './api'
 import { Editor, editTitles, type AdminEdit } from './admin-edit'
 import { GroupsPanel } from './admin-groups'
-import {
-  Header,
-  Loading,
-  roleLabel,
-  stamp,
-  Starting,
-  useAction,
-  useDiscardGuard,
-  useLoad,
-} from './controls'
+import { Header, Loading, roleLabel, stamp, Starting, useAction, useDiscardGuard, useLoad } from './controls'
 
 import { IssuedAccounts } from './issued-accounts'
 import { activeDomain, CompanyDomain } from './account-policy'
@@ -543,11 +534,11 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           onChange={(e) => filterMembers(e.target.value as typeof memberFilter)}
                         >
                           <option value="all">모든 상태</option>
-                        {memberStates.map(({ id, label }) => (
-                          <option key={id} value={id}>
-                            {label}
-                          </option>
-                        ))}
+                          {memberStates.map(({ id, label }) => (
+                            <option key={id} value={id}>
+                              {label}
+                            </option>
+                          ))}
                         </Select>
                       </div>
                       {memberView === '권한' && (
@@ -578,10 +569,10 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                               <div className="mx-grow">
                                 <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
                                 {m.owner && <Badge>최고관리자</Badge>}
-                              {memberState(m) !== 'active' && (
-                                <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>
-                                  {memberStates.find((state) => state.id === memberState(m))?.label}
-                                </Badge>
+                                {memberState(m) !== 'active' && (
+                                  <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>
+                                    {memberStates.find((state) => state.id === memberState(m))?.label}
+                                  </Badge>
                                 )}
                                 <small>
                                   {memberView === '권한' ? (

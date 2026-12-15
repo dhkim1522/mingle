@@ -66,6 +66,22 @@ export async function companyCalendar(origin, keys) {
   assert.equal(byAdmin.title, '관리자 수정 ' + tag)
   await member.post('/company/events', { ...meetingInput, attendeeIds: ['nobody-' + tag] }, 422)
 
+  // An ongoing 외근·미팅 shows its author and attendees as 회의 중, then ends with the event.
+  const now = Date.now()
+  const live = await member.post('/company/events', {
+    ...meetingInput,
+    title: '지금 미팅 ' + tag,
+    startsAt: new Date(now - 60_000).toISOString(),
+    endsAt: new Date(now + 30 * 60_000).toISOString(),
+  })
+  assert.equal((await other.get('/me/presence')).auto, 'meeting')
+  assert.equal((await member.get('/members/' + solId)).presence?.state, 'meeting')
+  await member.post('/company/events/' + live.id + '/cancel', undefined, 200, {
+    'If-Match': live.etag,
+    'Idempotency-Key': randomUUID(),
+  })
+  assert.notEqual((await other.get('/me/presence')).auto, 'meeting')
+
   // 회사 행사: admins only.
   const holiday = {
     kind: 'company',
