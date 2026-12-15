@@ -81,13 +81,10 @@ export function ChoiceField({
   onChange?: (value: string) => void
   name?: string
 }) {
-  if (!list.length)
-    return (
-      <Input id={id} name={name} maxLength={60} value={value} onChange={(e) => onChange?.(e.target.value)} />
-    )
+  // Always a company list, so the same role is never spelled two ways.
   return (
     <Select id={id} name={name} value={value} onChange={(e) => onChange?.(e.target.value)}>
-      <option value="">선택 안 함</option>
+      <option value="">{list.length ? '선택 안 함' : '목록을 먼저 만들어 주세요'}</option>
       {value && !list.includes(value) && <option value={value}>{value} · 목록에 없음</option>}
       {list.map((item) => (
         <option key={item} value={item}>
@@ -95,6 +92,98 @@ export function ChoiceField({
         </option>
       ))}
     </Select>
+  )
+}
+// The first team is the main one; the rest are concurrent posts. Each has its own role.
+function TeamPicker({
+  teams,
+  teamIds,
+  leadTeamIds,
+  update,
+}: {
+  teams: Team[]
+  teamIds: string[]
+  leadTeamIds: string[]
+  update: (teamIds: string[], leadTeamIds: string[]) => void
+}) {
+  const name = (id: string) => teams.find((t) => t.id === id)?.name ?? ''
+  const set = (ids: string[], leads = leadTeamIds) =>
+    update(
+      ids,
+      leads.filter((id) => ids.includes(id)),
+    )
+  const free = (keep?: string) => teams.filter((t) => t.id === keep || !teamIds.includes(t.id))
+  const role = (id: string) => (
+    <Select
+      compact
+      aria-label={(name(id) || '주 소속 팀') + ' 팀 내 역할'}
+      value={!id ? 'none' : leadTeamIds.includes(id) ? 'lead' : 'member'}
+      disabled={!id}
+      onChange={(event) =>
+        set(teamIds, [...leadTeamIds.filter((v) => v !== id), ...(event.target.value === 'lead' ? [id] : [])])
+      }
+    >
+      {!id && <option value="none">미소속</option>}
+      <option value="member">일반 구성원</option>
+      <option value="lead">조직장</option>
+    </Select>
+  )
+  const [primary = '', ...extra] = teamIds
+  const left = free()
+  return (
+    <>
+      <div className="ma-team-pick">
+        <label htmlFor="mx-primary-team">주 소속 팀</label>
+        <Select
+          id="mx-primary-team"
+          compact
+          value={primary}
+          onChange={(e) =>
+            set(e.target.value ? [e.target.value, ...extra.filter((v) => v !== e.target.value)] : extra)
+          }
+        >
+          <option value="">선택 안 함</option>
+          {free(primary).map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </Select>
+        {role(primary)}
+      </div>
+      {extra.map((id, index) => (
+        <div className="ma-team-pick" key={id}>
+          <label htmlFor={'mx-extra-' + index}>겸직 팀</label>
+          <Select
+            id={'mx-extra-' + index}
+            compact
+            value={id}
+            onChange={(e) => set(teamIds.map((v) => (v === id ? e.target.value : v)))}
+          >
+            {free(id).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </Select>
+          {role(id)}
+          <IconButton label={name(id) + ' 겸직 해제'} onClick={() => set(teamIds.filter((v) => v !== id))}>
+            <X size={17} />
+          </IconButton>
+        </div>
+      ))}
+      {primary && left.length > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ma-team-add"
+          onClick={() => set([...teamIds, left[0].id])}
+        >
+          <Plus size={16} />
+          겸직 팀 추가
+        </Button>
+      )}
+    </>
   )
 }
 function CatalogList({
@@ -470,33 +559,21 @@ function MemberEditor({
           <small className="mx-muted">입력한 항목만 모든 구성원에게 공개돼요.</small>
           {(
             [
-              ['title', '직책', 60],
               ['workEmail', '업무 이메일', 160],
               ['workPhone', '업무 전화', 40],
             ] as const
-          )
-            .filter(([key]) => key !== 'title')
-            .map(([key, label, max]) => (
-              <label key={key} htmlFor={'mx-' + key}>
-                {label}
-                {key === 'title' ? (
-                  <ChoiceField
-                    id="mx-title"
-                    list={catalog.titles}
-                    value={card.title ?? ''}
-                    onChange={(title) => editCard({ ...card, title })}
-                  />
-                ) : (
-                  <Input
-                    id={'mx-' + key}
-                    maxLength={max}
-                    type={key === 'workEmail' ? 'email' : 'text'}
-                    value={card[key] ?? ''}
-                    onChange={(e) => editCard({ ...card, [key]: e.target.value })}
-                  />
-                )}
-              </label>
-            ))}
+          ).map(([key, label, max]) => (
+            <label key={key} htmlFor={'mx-' + key}>
+              {label}
+              <Input
+                id={'mx-' + key}
+                maxLength={max}
+                type={key === 'workEmail' ? 'email' : 'text'}
+                value={card[key] ?? ''}
+                onChange={(e) => editCard({ ...card, [key]: e.target.value })}
+              />
+            </label>
+          ))}
         </fieldset>
       </details>
       {restoring && (
@@ -515,46 +592,16 @@ function MemberEditor({
                 소속 팀
               </span>
             </legend>
-            <div className="ma-team-line ma-team-head" aria-hidden>
-              <span>팀 이름</span>
-              <span>소속</span>
-              <span>팀 내 역할</span>
-            </div>
-            {teams.map((t) => {
-              const joined = teamIds.includes(t.id)
-              return (
-                <div className="ma-team-line" key={t.id}>
-                  <label htmlFor={'join-' + t.id}>{t.name}</label>
-                  <input
-                    id={'join-' + t.id}
-                    className="mg-checkbox"
-                    type="checkbox"
-                    checked={joined}
-                    onChange={() => {
-                      confirmNoTeam(false)
-                      setTeams(toggle(teamIds, t.id))
-                      setLeads(leadTeamIds.filter((id) => id !== t.id))
-                    }}
-                  />
-                  <Select
-                    compact
-                    aria-label={t.name + ' 팀 내 역할'}
-                    value={!joined ? 'none' : leadTeamIds.includes(t.id) ? 'lead' : 'member'}
-                    disabled={!joined}
-                    onChange={(event) =>
-                      setLeads([
-                        ...leadTeamIds.filter((id) => id !== t.id),
-                        ...(event.target.value === 'lead' ? [t.id] : []),
-                      ])
-                    }
-                  >
-                    {!joined && <option value="none">미소속</option>}
-                    <option value="member">일반 구성원</option>
-                    <option value="lead">조직장</option>
-                  </Select>
-                </div>
-              )
-            })}
+            <TeamPicker
+              teams={teams}
+              teamIds={teamIds}
+              leadTeamIds={leadTeamIds}
+              update={(ids, leads) => {
+                confirmNoTeam(false)
+                setTeams(ids)
+                setLeads(leads)
+              }}
+            />
             {restoring && (
               <Checkbox
                 label="소속 팀 없이 복직"

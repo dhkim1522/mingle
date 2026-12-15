@@ -222,26 +222,11 @@ function memberProfile() {
   )
 }
 function teamMembership(add) {
-  const teams = [
-    ['제품팀', add, '일반 구성원'],
-    ['디자인팀', !add, '조직장'],
-  ]
-  return div(
-    'team-grid',
-    div('team-line team-head', '<span>팀 이름</span><span>소속</span><span>팀 내 역할</span>') +
-      teams
-        .map(([name, member, role]) =>
-          div(
-            'team-line',
-            b(name) +
-              tick('', member) +
-              div(
-                'input select' + (member ? '' : ' disabled'),
-                (member ? role : '미소속') + i('chevron-down', 16),
-              ),
-          ),
-        )
-        .join(''),
+  // The main team and its role come first; concurrent teams are added below one by one.
+  return (
+    two(sel('주 소속 팀', add ? '제품팀' : '디자인팀'), sel('팀 내 역할', add ? '일반 구성원' : '조직장')) +
+    (add ? '' : two(sel('겸직 팀', '제품팀'), sel('팀 내 역할', '일반 구성원'))) +
+    btn('겸직 팀 추가', null, 'plus', 'link')
   )
 }
 function members(id = 'members') {

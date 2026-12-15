@@ -39,11 +39,12 @@ export async function onboarding(browser, origin, keys) {
     const dialog = admin.getByRole('dialog')
     await field(dialog, 'username').fill(username)
     await field(dialog, 'displayName').fill('가상 신입')
-    await dialog
-      .locator('fieldset')
-      .filter({ hasText: '소속 팀' })
-      .getByRole('checkbox', { name: '제품팀', exact: true })
-      .check()
+    await dialog.getByLabel('주 소속 팀', { exact: true }).selectOption({ label: '제품팀' })
+    // A concurrent team can be added and removed without touching the main team.
+    await button(dialog, '겸직 팀 추가').click()
+    await expect(dialog.getByLabel('겸직 팀', { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: /겸직 해제$/ }).click()
+    await expect(dialog.getByLabel('겸직 팀', { exact: true })).toHaveCount(0)
     await button(dialog, '발급 내용 확인').click()
     await admin.keyboard.press('Escape')
     await button(admin, '계속 작성').click()

@@ -799,3 +799,40 @@ fieldset.ma-catalog {
   padding: 0;
   margin: 0;
 }
+.ma-team-pick {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1.4fr) minmax(112px, 1fr) 36px;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+  padding-block: 6px;
+}
+.ma-team-pick + .ma-team-pick {
+  border-top: 1px solid var(--divider);
+}
+.mx-form .ma-team-pick label {
+  color: var(--label);
+  font-weight: 650;
+}
+.ma-team-pick .mg-field {
+  min-height: 40px;
+  min-width: 0;
+  width: 100%;
+}
+.ma-team-pick .mg-field:disabled {
+  background-color: var(--canvas);
+  color: var(--muted);
+  opacity: 1;
+}
+.ma-team-add {
+  justify-self: start;
+}
+@media (max-width: 760px) {
+  .ma-team-pick {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 36px;
+    gap: 6px 8px;
+  }
+  .ma-team-pick > label {
+    grid-column: 1 / -1;
+  }
+}
