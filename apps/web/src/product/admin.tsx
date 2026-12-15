@@ -263,7 +263,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       bodyElement="main"
       variant="admin"
       scope={name}
-      logo={<ShellLogo client={client} logo={session.logo} company={name} />}
+      logo={session.logo && <ShellLogo client={client} logo={session.logo} company={name} />}
       profile={ownProfile?.displayName ?? '관리자'}
       items={sections}
       activeId={section}
