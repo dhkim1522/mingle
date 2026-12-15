@@ -22,6 +22,7 @@ import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
 import { measurePerformance } from './performance.mjs'
 import { preferences } from './preferences.mjs'
+import { presence } from './presence.mjs'
 import { realtime } from './realtime.mjs'
 import { rendering } from './rendering.mjs'
 import { restore } from './restore.mjs'
@@ -120,6 +121,8 @@ async function product() {
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
+  await presence(origin, keys)
+  console.log('PASS · member status, automatic attendance and leave, expiry and company isolation')
   await securityTest(browser, origin, keys)
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await managedAccounts(origin, keys)

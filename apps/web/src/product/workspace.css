@@ -605,3 +605,101 @@
     order: 1;
   }
 }
+
+/* Member status: a 10px dot always next to the state name. Colours reuse the status tones. */
+.msw-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-helper);
+  line-height: 1.5;
+}
+.msw-presence-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msw-presence-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gray);
+}
+:is(.msw-presence[data-state="working"]) .msw-presence-dot,
+.msw-presence-dot[data-state="working"] {
+  background: var(--mint);
+}
+:is(.msw-presence[data-state="meeting"]) .msw-presence-dot,
+.msw-presence-dot[data-state="meeting"] {
+  background: var(--blue);
+}
+:is(.msw-presence[data-state="leave"]) .msw-presence-dot,
+.msw-presence-dot[data-state="leave"] {
+  background: var(--peach);
+}
+:is(.msw-presence[data-state="busy"]) .msw-presence-dot,
+.msw-presence-dot[data-state="busy"] {
+  background: var(--rose);
+}
+.msw-presence[data-state="off"] .msw-presence-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--gray);
+}
+.msw-person > .msw-presence {
+  flex: 0 1 auto;
+  max-width: 45%;
+}
+.msw-room-heading .msw-presence {
+  display: flex;
+}
+/* The profile keeps the whole status and puts the message on its own line. */
+.msw-profile-data p > .msw-presence {
+  flex: 0 1 auto;
+  align-items: baseline;
+  color: var(--ink);
+  font-size: inherit;
+}
+.msw-profile-data .msw-presence-dot {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.msw-profile-data .msw-presence-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.msw-profile-data .msw-presence-message {
+  display: block;
+  color: var(--muted);
+}
+.msw-profile-data .msw-presence-sep {
+  display: none;
+}
+.msw-status-list {
+  max-height: none;
+}
+.msw-status-list .mg-check > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.msw-status-list .msw-status-mark {
+  flex: none;
+}
+.msw-status-list .mg-check input {
+  margin-inline-start: 0;
+}
+.msw-status-list div.mg-check {
+  cursor: default;
+}
+.msw-status > .mg-btn[data-variant="ghost"] {
+  align-self: flex-start;
+}
+@media (max-width: 700px) {
+  .msw-person .msw-presence-until {
+    display: none;
+  }
+}

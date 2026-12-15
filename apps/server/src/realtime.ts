@@ -127,6 +127,8 @@ function allowed(who: Scope, event: Notice) {
   if ('admins' in target) return event.type === 'permissions.changed' && who.admin
   // Company calendar changes reach every active member of the same company.
   if ('company' in target) return event.type === 'calendar.changed'
+  // Every active colleague in the company may see presence. The event names only the member.
+  if ('everyone' in target) return event.type === 'presence.changed'
   if ('memberId' in target && target.memberId !== who.member) return false
   if (event.type === 'room.changed')
     return (

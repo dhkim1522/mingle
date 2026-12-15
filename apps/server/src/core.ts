@@ -15,6 +15,7 @@ export type Notice = {
     | { memberId: string }
     | { admins: true }
     | { company: true }
+    | { everyone: true }
 }
 export interface Context {
   db: PoolClient

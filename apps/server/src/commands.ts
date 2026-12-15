@@ -8,6 +8,7 @@ import { identity, security } from './auth'
 import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { catalog, directory, members, settings, teams } from './directory'
 import { platform } from './platform'
+import { myPresence } from './presence'
 import { replayWork, work } from './work'
 
 function service(path: string) {
@@ -28,7 +29,7 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (ctx.op === 'loginOwner' || /^\/v1\/(auth|me$|realtime)\b/.test(path)) return identity(ctx)
   if (path.startsWith('/v1/platform/')) return platform(ctx)
   if (/^\/v1\/(admin\/)?groups\b/.test(path)) return memberGroups(ctx)
-  if (/^\/v1\/(admin|members|company)\b/.test(path) || path === '/v1/teams' || path === '/v1/catalog')
+  if (/^\/v1\/(admin|members|company)\b/.test(path) || path === '/v1/teams' || path === '/v1/catalog' || path === '/v1/me/presence')
     return directory(ctx)
   return work(ctx)
 }
@@ -58,6 +59,8 @@ async function replay(ctx: Access, id: string, status: number) {
       return ok(await settings(ctx))
     case 'applyCatalog':
       return ok(await catalog(ctx))
+    case 'setMyPresence':
+      return ok(await myPresence(ctx))
     case 'issueAccounts':
     case 'resetManagedPassword':
     case 'recoverTenant':

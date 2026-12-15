@@ -1,3 +1,15 @@
+// 구성원 상태: 색 점은 항상 상태 이름과 함께 표시한다. 색은 상태 태그의 글자색을 쓴다.
+const presence = {
+  working: ['근무 중', '#08745f', '출근하면 근무 중, 퇴근하면 퇴근으로 바뀌어요'],
+  meeting: ['회의 중', '#255fbc', '회사 캘린더 미팅 시간에 자동으로 바뀌어요'],
+  leave: ['휴가', '#a45214', '승인된 휴가 기간에 자동으로 바뀌어요'],
+  busy: ['바쁨', '#b02c60', '알림을 줄이고 싶을 때'],
+  away: ['자리 비움', '#566080', '잠시 자리를 비울 때'],
+}
+const sdot = (key) =>
+  `<span style="display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px;background:${presence[key][1]}"></span>`
+const status = (key, extra = '') => `<span style="white-space:nowrap">${sdot(key)}${presence[key][0]}${extra}</span>`
+const contactStatus = { 김하늘: 'meeting', 이윤서: 'leave', 박솔: 'working' }
 function chats(id) {
   const first = id === 'start',
     searchMode = id === 'message-search',
@@ -69,7 +81,7 @@ function chats(id) {
       flex(
         div('phone', ic('arrow-left', 'start')),
         dm ? av('이윤서', 'blue') : box('hash'),
-        dm ? copy('이윤서', '1:1 대화') : '<h3>신규 서비스 출시 준비</h3>',
+        dm ? copy('이윤서', status('leave')) : '<h3>신규 서비스 출시 준비</h3>',
       ) +
         flex(
           div('pc', dm ? '제품팀' : '참여자 3명'),
@@ -434,7 +446,11 @@ function work(id) {
               userRows
                 .slice(0, 3)
                 .map(([n, t, c]) =>
-                  line(person(n, t, c), i('message-circle', 18), n === '이윤서' ? 'profile' : null),
+                  line(
+                    person(n, t, c),
+                    flex(small(status(contactStatus[n])), i('message-circle', 18)),
+                    n === '이윤서' ? 'profile' : null,
+                  ),
                 )
                 .join(''),
             ),
@@ -496,6 +512,37 @@ function work(id) {
         ),
         footer('contacts-group', '대화 시작', 'chat'),
       )
+    case 'my-status':
+      return modal(
+        contacts(),
+        'contacts',
+        '내 상태',
+        stack(
+          note('평소에는 근태 기록과 회사 캘린더를 보고 자동으로 바뀌어요. 필요할 때만 직접 골라요.', 'mint', 'sparkles'),
+          div(
+            '',
+            Object.entries(presence)
+              .map(([key, [name, , desc]]) =>
+                line(
+                  flex(sdot(key), copy(name, desc)),
+                  key === 'working'
+                    ? tag('지금', 'mint')
+                    : key === 'busy' || key === 'away'
+                      ? i('circle', 20)
+                      : small('자동'),
+                  null,
+                ),
+              )
+              .join(''),
+          ),
+          inp('상태 메시지', '오후 3시까지 외근', '', '선택 · 동료가 주소록과 대화에서 봐요'),
+          sel('직접 고른 상태 유지', '1시간 뒤 자동으로 돌아가기'),
+        ),
+        footer('contacts', '적용', 'contacts'),
+        '',
+        false,
+        'narrow',
+      )
     case 'profile':
       return modal(
         contacts(),
@@ -506,6 +553,7 @@ function work(id) {
           div(
             'panel',
             facts([
+              ['상태', status('leave')],
               ['소속', '모래상자 · 제품팀'],
               ['아이디', 'yun@sand.mingle.test'],
             ]),

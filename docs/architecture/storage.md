@@ -9,6 +9,10 @@
 - [016](../../apps/server/sql/016-company-calendar.sql)의 `company_events`는 회사 공용 외근·미팅과 회사 행사다. 팀 캘린더의 `events`와 분리해 팀 일정 코드를 바꾸지 않는다. 취소는 행을 지우지 않고 취소 시각과 취소자를 남긴다. 참석자는 같은 회사의 활성 구성원만 서버에서 허용한다. 복귀가 필요하면 새 메뉴를 숨긴 뒤 표를 남겨 두고, 지울 때는 `DROP TABLE company_events`로 되돌린다.
 - [변경 적용 순서와 복귀 제한](../../infra/pilot.md)을 준수한다.
 
+## 구성원 상태 017
+
+- [017](../../apps/server/sql/017-presence.sql)의 `member_presence`는 회사·구성원별로 본인이 고른 상태(바쁨·자리 비움), 60자 이하 상태 메시지와 만료 시각만 저장한다. 근무 중·퇴근·휴가·회의 중은 저장하지 않고 조회할 때 출퇴근 기록, 승인된 휴가, 회사 캘린더에서 계산한다. 휴가 종류·사유·기간은 복사하지 않는다. 만료된 행은 조회에서 제외하고 다음 변경 때 덮어쓴다. 되돌릴 때는 `DROP TABLE member_presence`로 충분하며 다른 테이블이 참조하지 않는다.
+
 [논리 모델·ERD](domain-model.md) · [권한](access.md) · [계정](provisioning.md) · [동시성 처리](sequences.md)
 
 [마이그레이션 SQL](../../apps/server/sql)이 시범판의 실제 스키마다. 아래 계정 관련 제약은 [008-managed.sql](../../apps/server/sql/008-managed.sql)을 기준으로 한다. 나머지 표에는 정식 출시를 위한 제안도 포함한다.
