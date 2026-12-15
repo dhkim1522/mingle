@@ -37,7 +37,7 @@
 
 ## 로컬에서 재현하기
 
-Docker와 잠금 파일의 의존성, Chromium을 준비한다. `pnpm run test:layout`은 배치만, `pnpm run test:visual`은 배치와 스크린샷을 검사한다. 기능 검사와 테스트 DB를 공유하므로 로컬에서는 순서대로 실행한다.
+잠금 파일의 의존성과 Chromium을 준비한다. [로컬 제품 검사](../../../apps/server/README.md#반복-검사와-복구)는 Docker 없이 실행한다. CI와 같은 환경이 필요하면 명령 앞에 `MINGLE_DB=docker`를 붙인다. `pnpm run test:layout`은 배치만, `pnpm run test:visual`은 배치와 스크린샷을 검사한다. 기능 검사와 테스트 DB 포트가 같으므로 로컬에서는 순서대로 실행한다.
 
 GitHub는 Ubuntu 24.04 x64를 사용한다. OS별 글꼴 렌더링 차이 때문에 macOS 등 다른 환경에서는 `tests/visual/local-플랫폼-아키텍처`에 비교용 기준을 별도로 두고 Git에서 제외한다. 기준이 없으면 첫 실행이 실패한다. 변경 전 코드에서 찍은 결과를 검토하고 다음과 같이 로컬 기준을 한 번 만든다. 이미 있는 폴더는 덮어쓰지 않는다.
 

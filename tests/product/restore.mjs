@@ -5,9 +5,10 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fixture } from './managed-login.mjs'
+import { fixture, docker, localDirectory } from './managed-login.mjs'
 
-const { Client } = createRequire(new URL('../../apps/server/package.json', import.meta.url))('pg')
+const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
+const { Client } = server('pg')
 const origin = 'http://127.0.0.1:49850'
 const transient = [
   'sessions',
@@ -23,7 +24,7 @@ const digest = (data) => createHash('sha256').update(data).digest('hex')
 
 // No cloud URL, user-supplied target, or Docker service name is accepted.
 // The active connection and pg_dump must refer to the same disposable cluster.
-async function snapshot(db) {
+function dockerRunner() {
   const container = execFileSync('docker', [
     'ps',
     '-q',
@@ -35,12 +36,28 @@ async function snapshot(db) {
     .toString()
     .trim()
   assert.match(container, /^[0-9a-f]{12,64}$/)
-  const run = (command, args, input) =>
+  return (command, args, input) =>
     execFileSync('docker', ['exec', '-i', container, command, '-U', 'postgres', ...args], {
       input,
       maxBuffer: 32 * 1024 * 1024,
       timeout: 30000,
     })
+}
+
+function nativeRunner(password) {
+  const { binPath } = server('@serve-tools/postgres')
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PG/i.test(key)))
+  return (command, args, input) =>
+    execFileSync(binPath(command), ['-h', '127.0.0.1', '-p', '49851', '-U', 'postgres', '-w', ...args], {
+      env: { ...env, PGPASSWORD: password },
+      input,
+      maxBuffer: 32 * 1024 * 1024,
+      timeout: 30000,
+    })
+}
+
+async function snapshot(db) {
+  const run = docker ? dockerRunner() : nativeRunner(db.password)
   const identity = 'SELECT system_identifier::text AS id FROM pg_control_system()'
   assert.equal(
     run('psql', ['-XAt', '-d', 'mingle', '-c', identity]).toString().trim(),
@@ -220,7 +237,7 @@ export async function restore() {
     assert.ok((await db.query('SELECT 1 FROM sessions LIMIT 1')).rowCount)
     assert.ok((await db.query('SELECT 1 FROM realtime_events LIMIT 1')).rowCount)
     const load = await snapshot(db)
-    const objects = await files(db, (id) => readFile(join('apps/server/.local/test/assets/sand', id)))
+    const objects = await files(db, (id) => readFile(join(localDirectory('test'), 'assets/sand', id)))
     const dir = await mkdtemp(join(tmpdir(), 'mingle-drill-'))
     try {
       await isolated(db, load, async (target) => {

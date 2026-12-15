@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { setTimeout as pause } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
 import { access, isolation } from './access.mjs'
@@ -10,7 +11,7 @@ import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
-import { fixture } from './managed-login.mjs'
+import { docker, fixture, localDirectory } from './managed-login.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
 import { office } from './office.mjs'
@@ -28,9 +29,27 @@ import { visualInstant } from './visual-fixture.mjs'
 import { workspace } from './workspace.mjs'
 
 const origin = 'http://127.0.0.1:49850'
+process.env.MINGLE_TEST_RUN = randomBytes(16).toString('hex')
 const opts = { env: { UV_THREADPOOL_SIZE: '7', ...process.env, MINGLE_INSTANCE: 'test' }, stdio: 'inherit' }
 const local = (action) => execFileSync(process.execPath, ['apps/server/dist/local.js', action], opts)
 let server, browser
+function shutdownDatabase() {
+  local('down')
+  if (!docker && existsSync(localDirectory('test'))) throw Error('Test cluster was not removed')
+}
+// pg_ctl starts a detached process. Release the test port even after Ctrl+C.
+if (!docker) {
+  for (const [signal, code] of [
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+  ]) {
+    process.once(signal, () => {
+      server?.kill()
+      shutdownDatabase()
+      process.exit(code)
+    })
+  }
+}
 async function start() {
   const preload = process.argv[2] === '--performance' ? ['--import', './tests/product/db-latency.mjs'] : []
   const started = performance.now()
@@ -62,7 +81,7 @@ async function product() {
   await schema(origin)
   console.log('PASS · tenant isolation, login domain, owner and membership constraints')
   await start()
-  const keys = JSON.parse(readFileSync('apps/server/.local/test/accounts.json', 'utf8'))
+  const keys = JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8'))
   await legacyLogin(origin, keys)
   console.log('PASS · password-only sign-in for previously enrolled platform, admin and member accounts')
   await access(origin, keys)
@@ -114,20 +133,23 @@ try {
         browser,
         origin,
         startup,
-        JSON.parse(readFileSync('apps/server/.local/test/accounts.json', 'utf8')),
+        JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
       )
     }
   } else if (process.argv[2] === '--rendering') {
     local('up')
     await start()
-    await rendering(origin, JSON.parse(readFileSync('apps/server/.local/test/accounts.json', 'utf8')))
+    await rendering(origin, JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')))
   } else await product()
 } finally {
-  await browser?.close()
-  if (server?.exitCode === null && server.signalCode === null) {
-    const stopped = once(server, 'exit')
-    server.kill()
-    await stopped
+  try {
+    await browser?.close()
+    if (server?.exitCode === null && server.signalCode === null) {
+      const stopped = once(server, 'exit')
+      server.kill()
+      await stopped
+    }
+  } finally {
+    shutdownDatabase()
   }
-  local('down')
 }

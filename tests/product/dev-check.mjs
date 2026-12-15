@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
-import { address } from './managed-login.mjs'
+import { address, localDirectory } from './managed-login.mjs'
 
 const origin = 'http://127.0.0.1:49840'
 for (let i = 0; i < 90; i++) {
@@ -30,7 +30,7 @@ for (const route of ['/signup', '/invite', '/reset']) {
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
-  const keys = JSON.parse(readFileSync('apps/server/.local/dev/accounts.json', 'utf8'))
+  const keys = JSON.parse(readFileSync(localDirectory('dev') + '/accounts.json', 'utf8'))
   let connected = false
   page.on('websocket', (socket) => {
     if (socket.url() === 'ws://127.0.0.1:49840/v1/realtime') {
