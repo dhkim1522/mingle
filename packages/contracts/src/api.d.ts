@@ -1813,7 +1813,10 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        CompanyLogin: components["schemas"]["Account"] | components["schemas"]["Session"];
         Credentials: {
+            /** @description 공통 로그인에서 회사 계정의 업무 세션까지 시작한다. 운영자 로그인과 임시 비밀번호 변경 전에는 적용하지 않는다. */
+            startSession?: boolean;
             email: string & (unknown | unknown);
             /** Format: password */
             password: string;
@@ -1914,6 +1917,15 @@ export interface components {
             name: string;
         };
         Room: {
+            /** @description 참여한 방 목록의 마지막 메시지. 참여 전이거나 메시지가 없으면 null, 삭제된 경우 삭제 여부만 반환한다. */
+            preview?: null | {
+                /** @constant */
+                deleted: true;
+            } | {
+                excerpt: string;
+                /** Format: date-time */
+                at: string;
+            };
             version?: number;
             id: components["schemas"]["Id"];
             /** @enum {string} */
@@ -4878,7 +4890,15 @@ export interface operations {
             };
         };
         responses: {
-            200: components["responses"]["AccountResult"];
+            /** @description 회사 계정 정보. startSession이 true이면 서버가 확인한 유일한 활성 소속의 업무 세션을 바로 반환한다. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyLogin"];
+                };
+            };
             201: components["responses"]["OwnerSessionCreated"];
             /** @description 임시 비밀번호를 변경해야 한다. 변경 전에는 세션 권한을 부여하지 않는다. */
             202: {

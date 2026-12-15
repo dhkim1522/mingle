@@ -13,12 +13,20 @@ export async function account(browser, origin, keys) {
   let dialog = page.getByRole('dialog')
   const login = (path, alias) => loginPage(page, origin, keys, alias, path)
   try {
+    const extra = []
+    const record = (request) => {
+      const path = new URL(request.url()).pathname
+      if (['/v1/auth/memberships', '/v1/auth/sessions'].includes(path)) extra.push(path)
+    }
+    page.on('request', record)
     const request = page.waitForRequest(origin + '/v1/auth/login')
     await login('/login', 'yun')
     const loginRequest = await request
     expect(await loginRequest.headerValue('origin')).toBe(origin)
     expect(await loginRequest.headerValue('referer')).toBe(origin + '/')
     await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible()
+    page.off('request', record)
+    expect(extra).toEqual([])
     await expect(button('관리자')).toHaveCount(0)
     await page.goto(origin + '/admin')
     await expect(page.getByRole('heading', { name: '관리 권한이 필요해요' })).toBeVisible()

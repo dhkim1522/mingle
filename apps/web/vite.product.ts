@@ -35,6 +35,25 @@ export default defineConfig({
           })
       },
     },
+    {
+      name: 'mingle-preload-login',
+      apply: 'build',
+      transformIndexHtml(_, { bundle }) {
+        // Start the login code and CSS with the document. Keeping the stylesheet
+        // non-blocking preserves the inline loader and its module failure recovery.
+        const main = Object.values(bundle ?? {}).find(
+          (file) => file.type === 'chunk' && file.facadeModuleId?.endsWith('/src/product/main.tsx'),
+        )
+        if (main?.type !== 'chunk') throw Error('Missing product login chunk')
+        return [
+          { tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + main.fileName } },
+          ...Array.from(main.viteMetadata?.importedCss ?? [], (css) => ({
+            tag: 'link',
+            attrs: { rel: 'preload', as: 'style', href: '/' + css },
+          })),
+        ]
+      },
+    },
     react(),
     tailwindcss(),
   ],

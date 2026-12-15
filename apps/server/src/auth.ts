@@ -78,25 +78,23 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
   )
   if (!(await matches(input.password, row?.password_hash))) fail(401, 'INVALID_CREDENTIALS')
   await clear()
-  let version: number | undefined
+  let membership: { id: string; version: number } | undefined
   if (ctx.surface === 'app') {
     if (!row.company_id || row.company_id !== ctx.tenant) fail(401, 'INVALID_CREDENTIALS')
-    const {
-      rows: [membership],
-    } = await ctx.db.query<{ version: number }>(
-      `SELECT m.version FROM members m JOIN tenants t ON t.id=m.tenant_id
+    const result = await ctx.db.query<{ id: string; version: number }>(
+      `SELECT m.id,m.version FROM members m JOIN tenants t ON t.id=m.tenant_id
        WHERE m.tenant_id=$1 AND m.account_id=$2 AND t.state='active' AND m.status='active'`,
       [ctx.tenant, row.accountId],
     )
-    if (!membership) fail(401, 'INVALID_CREDENTIALS')
-    version = membership.version
+    if (result.rowCount !== 1) fail(401, 'INVALID_CREDENTIALS')
+    membership = result.rows[0]
   }
   if (row.temporary_until && row.temporary_until.getTime() <= Date.now()) fail(403, 'TEMP_EXPIRED')
-  return { row, version }
+  return { row, membership }
 }
 
 async function login(ctx: Access, input: Schema['Credentials']) {
-  const { row, version } = await credentials(ctx, input)
+  const { row, membership } = await credentials(ctx, input)
   const { db } = ctx
   const { accountId, email } = row
   const { newPassword } = input
@@ -124,7 +122,15 @@ async function login(ctx: Access, input: Schema['Credentials']) {
     await db.query('DELETE FROM sessions WHERE account_id=$1', [accountId])
     if (ctx.surface === 'app') await notifyAdmins(ctx)
   }
-  await rotate(ctx, accountId, undefined, version)
+  // Only the server-selected, active membership can enter directly. Rotate once,
+  // after the password change, and recheck the live permissions before commit.
+  const member = input.startSession ? membership?.id : undefined
+  await rotate(ctx, accountId, member, membership?.version)
+  if (member) {
+    const active = await current(ctx, member)
+    if (active.version !== ctx.auth.permission_version) fail(409, 'MEMBERSHIP_CHANGED')
+    return ok(await session(ctx))
+  }
   if (ctx.surface === 'app') return ok({ accountId, email })
   await db.query("INSERT INTO global_activity(owner_id,action,result) VALUES($1,'login','allowed')", [
     accountId,
@@ -150,7 +156,7 @@ async function rotate(ctx: Access, account?: string, member?: string, version?: 
       account && !platform ? ctx.tenant : null,
       member,
       version,
-      member ? ctx.auth.expires_at : null,
+      ctx.op === 'selectMembership' ? ctx.auth.expires_at : null,
       account ? (platform ? '2 hours' : '12 hours') : '30 minutes',
       platform ? '10 minutes' : '30 minutes',
       previous || null,
@@ -158,35 +164,48 @@ async function rotate(ctx: Access, account?: string, member?: string, version?: 
   )
   ctx.cookie = raw
 }
-export async function authenticate(ctx: Access, req: Request, access: string) {
+export function sessionCookie(req: Request) {
   const prefix = `${cookieName}=`
-  const raw = req.headers.cookie
+  return req.headers.cookie
     ?.split(';')
     .map((c) => c.trim())
     .find((c) => c.startsWith(prefix))
     ?.slice(prefix.length)
+}
+export async function authenticate(ctx: Access, req: Request, access: string) {
+  const raw = sessionCookie(req)
   if (raw) {
     ctx.sid = seal('session', raw)
     // Lock the company before the session. Suspending a member uses the same order.
     // This lookup only chooses a lock. The locked session and membership decide access below.
     if (access === 'member' || access === 'admin' || access === 'hr' || ctx.op === 'selectMembership') {
-      const candidate = await ctx.db.query(
-        "SELECT tenant_id FROM sessions WHERE digest=$1 AND surface='app'",
-        [ctx.sid],
-      )
       // Attendance writers share the company policy snapshot. current() locks
       // just their own membership, so colleagues can clock in concurrently.
       const exclusive =
         req.method !== 'GET' &&
         !['clockIn', 'clockOut', 'issueSocketTicket', 'selectMembership', 'searchMessages'].includes(ctx.op)
-      if (candidate.rows[0]?.tenant_id) await bind(ctx, candidate.rows[0].tenant_id, exclusive)
+      const locked = await ctx.db.query<{ tenant: string }>(
+        `SELECT set_config('mingle.tenant',id,true) AS tenant FROM (
+           SELECT id FROM tenants WHERE id=(SELECT tenant_id FROM sessions WHERE digest=$1 AND surface='app')
+           ${exclusive ? 'FOR UPDATE' : 'FOR SHARE'}
+         ) locked`,
+        [ctx.sid],
+      )
+      ctx.tenant = locked.rows[0]?.tenant ?? ''
     }
+    // Renewal and locking share a round trip. Any subsequent denial rolls back
+    // the renewal. Probes and socket traffic must never extend an idle session.
+    const crossRealm = ['getCsrf', 'getIdentity', 'login'].includes(ctx.op)
+    const renew = !crossRealm && !['getMe', 'issueSocketTicket', 'selectMembership'].includes(ctx.op)
+    const valid = `digest=$1 AND (surface=$2 OR $3::boolean) AND managed
+      AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()`
     ctx.auth = (
       await ctx.db.query(
-        `SELECT * FROM sessions WHERE digest=$1 AND (surface=$2 OR $3::boolean) AND managed
-   AND expires_at>clock_timestamp() AND idle_until>clock_timestamp() FOR UPDATE`,
-        // Only the login handshake and read-only session discovery span both realms.
-        [ctx.sid, ctx.surface, ['getCsrf', 'getIdentity', 'login'].includes(ctx.op)],
+        renew
+          ? `UPDATE sessions SET idle_until=greatest(idle_until,now()+CASE WHEN surface='platform'
+                THEN interval '10 minutes' ELSE interval '30 minutes' END) WHERE ${valid} RETURNING *`
+          : `SELECT * FROM sessions WHERE ${valid} FOR UPDATE`,
+        [ctx.sid, ctx.surface, crossRealm],
       )
     ).rows[0]
   }
@@ -235,12 +254,6 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
     if (ctx.params.id && ['changeTenant', 'recoverTenant'].includes(ctx.op) && ctx.params.id !== ctx.tenant)
       fail(404, 'NOT_FOUND')
   } else if (!['public', 'owner', 'account'].includes(access)) fail(403, 'FORBIDDEN')
-  if (ctx.op !== 'issueSocketTicket' && ctx.op !== 'getMe') {
-    await ctx.db.query('UPDATE sessions SET idle_until=now()+$2::interval WHERE digest=$1', [
-      ctx.sid,
-      ctx.surface === 'platform' ? '10 minutes' : '30 minutes',
-    ])
-  }
 }
 
 type MemberContext = Access & { isOwner?: boolean }

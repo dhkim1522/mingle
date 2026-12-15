@@ -7,12 +7,12 @@ import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import express, { type Request, type Response, type NextFunction } from 'express'
 import { Pool } from 'pg'
-import { authenticate, cookieName, none } from './auth'
+import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
 import { host, origin, runtimeDb, pilot, port, root } from './config'
 import { multipart, expireDrafts } from './files'
 import { route } from './contract'
-import { type Access, ApiFailure, audit, bind, type Login, type Notice } from './core'
+import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { loginSlot } from './throttle'
 import { connectSockets, persistEvents } from './realtime'
 
@@ -84,6 +84,12 @@ class ApiController {
   }
   private async execute(req: Request, res: Response) {
     const definition = route(req)
+    // Anonymous first visits can render the login form even when the pool is busy.
+    if (definition.op === 'getIdentity' && !sessionCookie(req)) {
+      definition.assertResult(empty)
+      res.status(empty.status).end()
+      return
+    }
     const release = ['login', 'loginOwner'].includes(definition.op) ? await loginSlot() : undefined
     if ((req.destroyed && !req.complete) || res.destroyed) {
       release?.()

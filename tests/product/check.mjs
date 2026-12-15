@@ -16,6 +16,7 @@ import { navigation } from './navigation.mjs'
 import { office } from './office.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
+import { measurePerformance } from './performance.mjs'
 import { preferences } from './preferences.mjs'
 import { realtime } from './realtime.mjs'
 import { rendering } from './rendering.mjs'
@@ -31,23 +32,24 @@ const opts = { env: { UV_THREADPOOL_SIZE: '7', ...process.env, MINGLE_INSTANCE: 
 const local = (action) => execFileSync(process.execPath, ['apps/server/dist/local.js', action], opts)
 let server, browser
 async function start() {
-  server = spawn(process.execPath, ['apps/server/dist/main.js'], opts)
+  const preload = process.argv[2] === '--performance' ? ['--import', './tests/product/db-latency.mjs'] : []
+  const started = performance.now()
+  server = spawn(process.execPath, [...preload, 'apps/server/dist/main.js'], opts)
   for (let attempt = 0; attempt < 100 && server.exitCode === null; attempt++) {
     await pause(150)
     const response = await fetch(origin + '/login', { signal: AbortSignal.timeout(750) }).catch(() => null)
-    if (response?.ok && server.exitCode === null) return
+    if (response?.ok && server.exitCode === null) return performance.now() - started
   }
   throw Error('Test app did not start')
 }
-async function layout() {
+async function sampleApp() {
   // The functional suite needs empty rooms and boards. Use a fresh test volume for UI scenarios.
   local('up')
   const sample = readFileSync('apps/server/sample.sql', 'utf8')
   const sql =
     process.env.MINGLE_VISUAL === '1' ? sample.replaceAll('now()', `TIMESTAMPTZ '${visualInstant}'`) : sample
   await fixture(origin, (db) => db.query(sql))
-  await start()
-  execFileSync(process.execPath, ['tests/product/layout.mjs'], opts)
+  return start()
 }
 
 async function product() {
@@ -103,8 +105,19 @@ async function product() {
 }
 
 try {
-  if (process.argv[2] === '--layout') await layout()
-  else if (process.argv[2] === '--rendering') {
+  if (process.argv[2] === '--layout' || process.argv[2] === '--performance') {
+    const startup = await sampleApp()
+    if (process.argv[2] === '--layout') execFileSync(process.execPath, ['tests/product/layout.mjs'], opts)
+    else {
+      browser = await chromium.launch()
+      await measurePerformance(
+        browser,
+        origin,
+        startup,
+        JSON.parse(readFileSync('apps/server/.local/test/accounts.json', 'utf8')),
+      )
+    }
+  } else if (process.argv[2] === '--rendering') {
     local('up')
     await start()
     await rendering(origin, JSON.parse(readFileSync('apps/server/.local/test/accounts.json', 'utf8')))

@@ -8,7 +8,6 @@ import { fail, seal } from './core'
 const limiter = new Pool({
   ...runtimeDb(),
   max: 2,
-  idleTimeoutMillis: 10000,
   allowExitOnIdle: true,
   onConnect: async (db) => {
     if (pilot) await db.query('SET search_path=mingle_release,pg_temp')

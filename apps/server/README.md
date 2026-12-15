@@ -39,7 +39,7 @@ pnpm run check
 pnpm run test:app
 ```
 
-[제품 테스트](../../tests/product/check.mjs)는 별도 `mingle-app-test` 프로젝트에서 49850~49852 포트로 실행한다. 테스트가 끝나면 테스트 전용 볼륨을 삭제한다. 개발용 `mingle-app` 프로젝트의 포트는 49840~49842다. [인프라 점검](../../infra/README.md)과 [디자인 검토](../../docs/design/design-system.md)는 각각 독립적으로 실행할 수 있다.
+[제품 테스트](../../tests/product/check.mjs)는 별도 `mingle-app-test` 프로젝트에서 49850~49852 포트로 실행한다. 테스트가 끝나면 테스트 전용 볼륨을 삭제한다. 개발용 `mingle-app` 프로젝트의 포트는 49840~49842다. 첫 접속·로그인·DB 조회와 저장은 `pnpm run test:performance`로 [시간 기준](../../docs/design/web/visual-checks.md#웹-응답-시간-검사)을 확인한다. [인프라 점검](../../infra/README.md)과 [디자인 검토](../../docs/design/design-system.md)는 각각 독립적으로 실행할 수 있다.
 
 제품 변경을 되돌리려면 앱과 개발용 컨테이너를 내린 뒤 변경 커밋을 되돌린다. 이전 버전의 서버에서 새 스키마를 사용하지 않는다. 데이터가 필요한 경우 먼저 전용 볼륨을 백업하고 호환되는 버전에서 복원한다. 이 단계는 외부 DB와 배포 대상을 변경하지 않는다.
 

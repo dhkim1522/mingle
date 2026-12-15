@@ -35,10 +35,11 @@
     "app:down": "node apps/server/dist/local.js down",
     "pilot:upgrade": "node infra/pilot.mjs upgrade",
     "test:functional": "pnpm run build:app && node tests/product/check.mjs",
+    "test:performance": "pnpm run build:app && node tests/product/check.mjs --performance",
     "test:rendering": "pnpm run build:app && node tests/product/check.mjs --rendering",
     "test:visual": "pnpm run build:app && node --test tests/product/visual.test.mjs && node tests/product/visual.mjs",
     "test:layout": "pnpm run build:app && node tests/product/check.mjs --layout",
-    "test:app": "pnpm run build:app && node tests/product/check.mjs && node tests/product/check.mjs --rendering && node tests/product/check.mjs --layout"
+    "test:app": "pnpm run build:app && node tests/product/check.mjs && node tests/product/check.mjs --rendering && node tests/product/check.mjs --performance && node tests/product/check.mjs --layout"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

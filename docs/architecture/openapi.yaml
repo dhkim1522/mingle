@@ -348,7 +348,11 @@ paths:
       - Csrf: []
       responses:
         "200":
-          $ref: "#/components/responses/AccountResult"
+          description: 회사 계정 정보. startSession이 true이면 서버가 확인한 유일한 활성 소속의 업무 세션을 바로 반환한다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyLogin"
         "201":
           $ref: "#/components/responses/OwnerSessionCreated"
         "202":
@@ -4931,10 +4935,17 @@ components:
         expiresAt:
           type: string
           format: date-time
+    CompanyLogin:
+      oneOf:
+      - $ref: "#/components/schemas/Account"
+      - $ref: "#/components/schemas/Session"
     Credentials:
       type: object
       additionalProperties: false
       properties:
+        startSession:
+          type: boolean
+          description: 공통 로그인에서 회사 계정의 업무 세션까지 시작한다. 운영자 로그인과 임시 비밀번호 변경 전에는 적용하지 않는다.
         email:
           type: string
           maxLength: 254
@@ -5280,6 +5291,26 @@ components:
       type: object
       additionalProperties: false
       properties:
+        preview:
+          description: 참여한 방 목록의 마지막 메시지. 참여 전이거나 메시지가 없으면 null, 삭제된 경우 삭제 여부만 반환한다.
+          oneOf:
+          - type: "null"
+          - type: object
+            additionalProperties: false
+            required: [deleted]
+            properties:
+              deleted:
+                const: true
+          - type: object
+            additionalProperties: false
+            required: [excerpt, at]
+            properties:
+              excerpt:
+                type: string
+                maxLength: 100
+              at:
+                type: string
+                format: date-time
         version:
           type: integer
           minimum: 1

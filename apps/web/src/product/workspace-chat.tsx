@@ -198,45 +198,16 @@ function groupsOfPartner(directory: Directory, room: Room) {
   return person ? groupsOf(directory, person) : ''
 }
 
-// Only request a one-line preview when the room is actually in the list's
-// viewport. Versions change on deletion too. Keep neither old text nor time
-// across versions, permission changes or sign-out.
 function RoomSummary({ directory, room }: { directory: Directory; room: Room }) {
-  const line = useRef<HTMLSpanElement>(null)
-  const { client, session } = directory
-  const [preview, setPreview] = useState<{ excerpt: string; at?: string }>()
-  const { id, lastSeq } = room
-  useEffect(() => {
-    const row = line.current
-    if (!row || !lastSeq) return
-    const controller = new AbortController()
-    const { signal } = controller
-    const visible = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return
-      visible.disconnect()
-      void client
-        .request<{ items: Message[] }>(`/rooms/${id}/messages?afterSeq=${lastSeq - 1}&limit=1`, { signal })
-        .then(({ items }) => {
-          if (signal.aborted) return
-          const message = items[0]
-          if (!message || message.seq !== lastSeq || message.deleted)
-            setPreview({ excerpt: message?.deleted ? '삭제된 메시지입니다.' : '' })
-          else setPreview({ excerpt: message.body.slice(0, 100), at: message.createdAt })
-        })
-        .catch(() => {
-          if (!signal.aborted) setPreview({ excerpt: '미리보기를 불러오지 못했어요.' })
-        })
-    })
-    visible.observe(row)
-    return () => {
-      visible.disconnect()
-      controller.abort()
-    }
-  }, [client, id, lastSeq])
+  const { session } = directory
+  const preview =
+    room.preview && 'deleted' in room.preview
+      ? { excerpt: '삭제된 메시지입니다.', at: undefined }
+      : room.preview
   const local = preview?.at && wallClock(preview.at, session.timeZone)
   const today = local && wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
   return (
-    <span className="msw-room-copy" ref={line}>
+    <span className="msw-room-copy">
       <span>
         <b>{room.name}</b>
         {local && (

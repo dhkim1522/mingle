@@ -191,7 +191,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
     // Keep the conversation and any unsent attachments in this tab.
     window.open('/admin', '_blank', 'noopener,noreferrer')
   }
-  const members = useRows<Member>(client, '/members', version.directory)
+  const members = useRows<Member>(client, '/members?limit=100', version.directory)
   const teams = useRows<Team>(client, '/teams', version.directory)
   const rooms = useRows<Room>(client, session.menus.includes('chat') ? '/rooms' : '', version.chat)
   // Persist only the room pointer for this tab and active login. Do not

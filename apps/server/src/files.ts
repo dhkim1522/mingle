@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
-import { PDFDocument } from 'pdf-lib'
 import { type Access, audit, emit, fail, ok, one, tag } from './core'
 import { approvalFile } from './business'
 import { contractFile } from './staff'
@@ -102,6 +101,7 @@ async function inspect({ name, mime, file }: Upload): Promise<Schema['Attachment
     return
   if (ext === 'pdf' && match('application/pdf') && file.subarray(0, 5).toString() === '%PDF-') {
     try {
+      const { PDFDocument } = await import('pdf-lib')
       const pdf = await PDFDocument.load(new Uint8Array(file), {
         throwOnInvalidObject: true,
         updateMetadata: false,

@@ -8,7 +8,7 @@ import { alertFor, Gate, read, submitted, useAction } from './controls'
 type CredentialsProps = {
   client: Client
   message?: string
-  onSuccess: (identity: 'app' | 'platform') => void
+  onSuccess: (identity: 'app' | 'platform', session?: Schema['Session']) => void
 }
 export function Credentials({ client, message, onSuccess }: CredentialsProps) {
   const [temporary, setTemporary] = useState<Pick<Schema['Credentials'], 'email' | 'password'>>()
@@ -44,10 +44,10 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
         }
         try {
           const result = await client.request<
-            Schema['Account'] | Schema['OwnerSession'] | Schema['LoginStep']
+            Schema['Session'] | Schema['OwnerSession'] | Schema['LoginStep']
           >('/auth/login', {
             method: 'POST',
-            body: { ...credentials, newPassword },
+            body: { ...credentials, newPassword, startSession: true },
           })
           if ('step' in result) {
             show(false)
@@ -55,7 +55,8 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
             return
           }
           setTemporary(undefined)
-          onSuccess('ownerId' in result ? 'platform' : 'app')
+          if ('ownerId' in result) onSuccess('platform')
+          else onSuccess('app', result)
         } catch (e) {
           if (e instanceof ApiError && ['TEMP_EXPIRED', 'INVALID_CREDENTIALS'].includes(e.code)) {
             setTemporary(undefined)
