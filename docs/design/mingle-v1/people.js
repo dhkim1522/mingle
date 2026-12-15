@@ -91,10 +91,9 @@ function entry(id) {
         returning
           ? inp('아이디', '아이디 입력', 'hint', '', '@sand.mingle.test')
           : inp('아이디', '예) yun@sand.mingle.test', 'hint'),
-        inp('비밀번호', '비밀번호 입력', 'pass'),
+        inp('비밀번호', '비밀번호 입력', 'pass hint'),
         main('로그인', 'start'),
-        row(tick('아이디 기억하기', false), returning ? btn('다른 계정으로 로그인', 'login', 'arrow-left', 'link') : ''),
-        small('아이디나 비밀번호를 잊었다면 회사 담당자에게 문의하세요.'),
+        tick('아이디 기억하기', false),
       )
     : first
       ? stack(
@@ -130,7 +129,7 @@ function entry(id) {
           '</h2>',
       ) +
         form +
-        (login ? btn(i('arrow-up-right', 17) + '서비스 소개', 'landing', '', 'link') : ''),
+        (returning ? btn('다른 계정으로 로그인', 'login', 'arrow-left', 'link') : ''),
     ),
   )
 }
@@ -171,7 +170,7 @@ function preferences(id) {
         password('새 비밀번호'),
         password('새 비밀번호 확인'),
       ),
-      footer('account', '변경 후 로그아웃', 'login'),
+      footer('account', '변경 후 로그아웃', 'login-return'),
     )
   const modes = div(
     'modes',

@@ -50,11 +50,21 @@ function sync(name, value) {
 }
 
 // The viewer uses the full page height, not the viewport height, to position its links.
-const measure = async (id) => {
+const measure = async ({ id, placeholder }) => {
   const markup = paint(id)
   await Promise.all(Array.from(document.images, (img) => img.decode()))
   await document.fonts.ready
   const root = document.documentElement
+  // Both login fields are empty in the reference, even if the hint class was omitted.
+  const login = id === 'login' || id === 'login-return'
+  const hints = document.querySelectorAll(login ? '.entrycard .input .fieldval' : '.input.hint .fieldval')
+  if (login && hints.length !== 2) throw Error(id + ' · 아이디와 비밀번호 입력 예시가 필요합니다.')
+  for (const hint of hints) {
+    if (getComputedStyle(hint).color !== placeholder)
+      throw Error(
+        id + ' · ' + hint.closest('.field').querySelector('strong').textContent + ' 입력 예시 색상 오류',
+      )
+  }
   const targets = []
   for (const element of document.querySelectorAll('[data-to]')) {
     const to = element.dataset.to
@@ -72,6 +82,15 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(file('frames.html').href)
   const screens = await page.evaluate(() => catalog)
+  const { colors } = JSON.parse(readFileSync(file('tokens.json'), 'utf8'))
+  const placeholder =
+    'rgb(' +
+    colors.placeholder
+      .slice(1)
+      .match(/../g)
+      .map((hex) => parseInt(hex, 16))
+      .join(', ') +
+    ')'
   const ids = new Set(screens.map((s) => s.id))
   assert.equal(ids.size, screens.length)
   for (const id of selected) assert.ok(write && ids.has(id), id)
@@ -107,7 +126,7 @@ try {
     await page.setViewportSize({ width, height })
     for (const id of order) {
       const name = `screens/${id}-${width}.png`
-      const [fullHeight, targets, fullWidth, markup] = await page.evaluate(measure, id)
+      const [fullHeight, targets, fullWidth, markup] = await page.evaluate(measure, { id, placeholder })
       assert.equal(fullWidth, width, name + ' · 가로 넘침')
       const capture = write && (!selected.length || selected.includes(id))
       // Keep the browser's paint sequence identical for selective and full

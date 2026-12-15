@@ -51,7 +51,7 @@ const inp = (label, v = '', kind = '', hint = '', suffix = '') =>
             ? i('chevron-down', 16)
             : kind === 'date'
               ? i('calendar-days', 17)
-              : kind === 'pass'
+              : kind.split(' ').includes('pass')
                 ? i('eye-off', 17)
                 : ''),
       ) +
