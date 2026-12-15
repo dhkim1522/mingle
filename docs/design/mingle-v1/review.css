@@ -410,6 +410,11 @@ body.fold main {
   padding: 12px;
   border-radius: 12px;
 }
+#destinations a[aria-current] {
+  color: var(--purple);
+  background: #efedff;
+  font-weight: 700;
+}
 #zoom {
   width: calc(100vw - 24px);
   height: calc(100dvh - 24px);

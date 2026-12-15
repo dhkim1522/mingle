@@ -135,6 +135,7 @@ if (!portable)
   add(
     '## 기준 관리',
     '이 문서는 v1 UI·UX의 적용 기준입니다. [공통 원본](mingle-v1/design-system.js)에서 HTML 가이드가 직접 값을 읽고, 같은 원본에서 이 문서와 JSON을 생성합니다. 기준 변경이 확정되면 원본과 해당 시안을 함께 갱신하고 저장소 루트에서 `node docs/design/mingle-v1/export-guide.mjs --write`를 실행합니다. `--check`는 파일을 바꾸지 않고 일치 여부를 확인합니다.',
+    '제품의 화면·문구·상태·동작을 바꾸면 [화면설계서 동기화 절차](mingle-v1/README.md#동기화)에 따라 같은 PR에서 해당 v1 화면과 설계 의도를 갱신합니다. 공통 컴포넌트는 적용 화면 전체를 확인합니다.',
     '[Phase 1 작업 기록과 로컬 실행 안내](design-system-phase-one.md)는 당시 구현 자료입니다. 현행 화면의 스타일과 배치는 위 v1 기준을 따릅니다.',
   )
 const document = md.join('\n\n') + '\n'

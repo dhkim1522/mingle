@@ -57,6 +57,8 @@ test('UI 작업 지침과 화면설계서가 같은 디자인 시스템을 사�
     const links = localLinks(file)
     assert.ok(links.includes(resolve(root, spec)), file)
     assert.ok(links.includes(resolve(root, viewer)), file)
+    assert.ok(links.includes(resolve(root, 'docs/design/mingle-v1/README.md')), file)
+    assert.ok(read(file).includes('UI·UX 변경과 화면설계서를 항상 같은 PR에서 갱신한다.'), file)
   }
   localLinks(spec)
   localLinks('docs/design/mingle-v1/README.md')

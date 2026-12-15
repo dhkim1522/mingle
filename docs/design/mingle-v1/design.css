@@ -522,6 +522,28 @@ h3,
 .work .me {
   padding: 0;
 }
+.work .brand {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  margin: -7px 0;
+}
+.work .brand .mark {
+  width: 31px;
+}
+.brand-name {
+  width: 55px;
+  height: 19px;
+  overflow: hidden;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+.brand-name .logo {
+  flex: none;
+  width: 80px;
+  max-width: none;
+}
 .work .me {
   border: 0;
   justify-content: center;
@@ -715,6 +737,19 @@ h3 .ico {
   }
   .mobiletop .flex {
     gap: 8px;
+  }
+  .mobiletop > .flex:first-child b {
+    padding-left: 11px;
+    margin-left: 3px;
+    border-left: 1px solid var(--stroke);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobiletop .iconbtn.active {
+    color: var(--deep);
+    background: var(--wash);
   }
   .mobilebottom {
     display: flex !important;

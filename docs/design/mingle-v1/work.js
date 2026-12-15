@@ -75,6 +75,7 @@ function chats(id) {
           div('pc', dm ? '제품팀' : '참여자 3명'),
           ic('search', 'message-search'),
           ic('users-round', 'contacts'),
+          div('phone', ic('ellipsis', 'workmenu')),
         ),
     ) +
       div(
@@ -121,6 +122,7 @@ function chats(id) {
               )
             : ''),
       ) +
+      (reply ? go(null, i('arrow-down', 16) + '최신 메시지', 'btn latest') : '') +
       div(
         'composer',
         (reply
@@ -213,6 +215,7 @@ function boards(id = 'board') {
         ],
         cal ? 'calendar' : 'board',
       ),
+      div('phone', ic('search')),
       flex(div('pc', search('업무 검색')), btn('모든 담당자', null, 'list-filter')),
     ) +
     (cal
@@ -408,12 +411,18 @@ function work(id) {
         src ? chats('chat') : boards(),
         back,
         pages[id].name,
-        stack(
+        div(
+          'stack task-fields',
           src
             ? sel('공개할 팀', '제품팀')
             : detail
               ? go('chat', note('연결된 대화 · 신규 서비스 출시 준비', 'lilac', 'messages-square'))
               : '',
+          note(
+            '제품팀 구성원 2명에게 공개돼요.' + (src ? ' 대화 원문과 첨부 파일은 복사하지 않아요.' : ''),
+            'mint',
+            'users-round',
+          ),
           inp('업무 제목', detail ? '자주 묻는 질문 업데이트' : '모바일 체험 신청 흐름 점검'),
           inp(
             '설명',
@@ -422,14 +431,9 @@ function work(id) {
               : '안드로이드와 iOS에서 신청 절차를 확인해요.',
             'area',
           ),
-          two(sel('상태', '할 일'), sel('담당자', detail ? '김하늘' : '이윤서')),
+          div('two task-pair', sel('상태', '할 일'), sel('담당자', detail ? '김하늘' : '이윤서')),
           sel('프로젝트', '홈페이지 개편'),
           two(date('시작일', '2026. 12. 15.'), date('마감일', detail ? '2026. 12. 17.' : '2026. 12. 16.')),
-          note(
-            '제품팀 구성원 2명에게 공개돼요.' + (src ? ' 대화 원문과 첨부 파일은 복사하지 않아요.' : ''),
-            'mint',
-            'users-round',
-          ),
         ),
         footer(
           back,
