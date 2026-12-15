@@ -83,6 +83,24 @@ async function review(owner, large) {
     for (const w of [1440, 1024, 820, 390, 320]) {
       await width(w)
       if (w === 1440) await recordMenuCoverage(page, menuCoverage)
+      if (id === 'start') {
+        await expect(page.locator('.msw-brand')).toHaveCount(1)
+        await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)
+        if (w < 701) await expect(btn('더보기')).toBeVisible()
+      }
+      if (id === 'task') await expect(btn('업무 만들기', dialog)).toBeInViewport({ ratio: 0.99 })
+      if (id === 'attendance') await expect(btn('출근 기록하기')).toBeInViewport({ ratio: 0.99 })
+      if (id === 'message-reply') {
+        const latest = page.locator('.msw-latest')
+        if (await latest.isVisible()) {
+          const list = await page.locator('.msw-history').boundingBox()
+          assert.ok(list.y + list.height <= (await latest.boundingBox()).y, '최근 메시지가 본문을 가립니다')
+        }
+      }
+      if (id === 'changes' && w < 701) {
+        await expect(page.locator('.mg-management-toggle')).toHaveAttribute('data-current', 'true')
+        await expect(btn('개인 설정')).toHaveText('개인 설정')
+      }
       if (w === (large ? 390 : 1440)) {
         const rules = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -240,6 +258,10 @@ async function review(owner, large) {
       await item('new-room', '새 대화', true)
       await item('chat', /신규 서비스 출시 준비/)
       await width(390)
+      await page.goBack()
+      await expect(btn('새 대화')).toBeVisible()
+      await page.goForward()
+      await expect(btn('대화 목록')).toBeVisible()
       await click('대화 목록')
       const keyword = page.getByLabel('대화방·메시지 검색')
       await keyword.fill('확인 메일')
@@ -262,10 +284,22 @@ async function review(owner, large) {
       await keyword.fill('')
       await item('unread', '안 읽음')
       await item('board', '업무')
+      await width(390)
+      await click('업무 검색')
+      const taskSearch = page.getByLabel('업무 제목 또는 설명 검색')
+      await expect(taskSearch).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(taskSearch).toBeHidden()
+      await width(1440)
       await item('task', '새 업무', true)
       await item('project', '새 프로젝트', true)
       await item('detail', /자주 묻는 질문/, true)
       await item('calendar', '캘린더')
+      await page.setViewportSize({ width: 375, height: 667 })
+      await page.locator('.msw-grid [data-faded="false"] .msw-pick-day').nth(3).click()
+      await expect(page.locator('.msw-agenda > :nth-child(2)')).toBeInViewport({ ratio: 0.99 })
+      await click('오늘')
+      await width(1440)
       await item('event', '새 일정', true)
       await item('contacts', '주소록')
       await item('profile', /이윤서/, true)

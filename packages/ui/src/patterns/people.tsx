@@ -311,7 +311,7 @@ export function ManagementLayout({
       onClick={() => choose(id)}
     >
       {shortcut ? <Settings2 size={20} /> : icon}
-      {shortcut ? '설정' : label}
+      {shortcut ? '개인 설정' : label}
     </button>
   )
   return (
@@ -327,7 +327,7 @@ export function ManagementLayout({
       >
         <div className="mg-management-brand">
           <img src={wordmark} className="mg-wordmark" alt="Mingle" width={119} />
-          <img src={mark} className="mg-mark" alt="" width={31} height={31} />
+          <img src={mark} className="mg-mark" alt="Mingle" width={31} height={31} />
           <strong>{owner ? role : scope + ' 관리'}</strong>
         </div>
         <div className="mg-management-scope">
@@ -364,6 +364,7 @@ export function ManagementLayout({
         <button
           type="button"
           className="mg-management-toggle"
+          data-current={!primary.includes(activeId) || undefined}
           ref={toggle}
           aria-label={open === 'menu' ? '메뉴 닫기' : '메뉴 열기'}
           aria-expanded={open === 'menu'}

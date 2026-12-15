@@ -27,7 +27,7 @@ import {
   SquareCheck,
   UsersRound,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useBoardMoves } from './board-moves'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
@@ -143,7 +143,13 @@ function TeamPanel({
   const [selected, move] = useState(snapshot.selected)
   const [project, filterProject] = useState(snapshot.project)
   const [query, search] = useState(snapshot.query)
-  const [expanded, setExpanded] = useState(!!snapshot.query || !!snapshot.project)
+  const [expanded, setExpanded] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchBox = useRef<HTMLInputElement>(null)
+  const searchToggle = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (searchOpen) searchBox.current?.focus()
+  }, [searchOpen])
   const [chosen, filterAssignee] = useState(snapshot.assignee)
   const people = directory.members.filter((m) => m.teamIds.includes(team.id))
   const assignee = chosen && people.some((p) => p.id === chosen) ? chosen : ''
@@ -335,7 +341,12 @@ function TeamPanel({
             </Button>
           </div>
         </header>
-        <div className="msw-filters" data-expanded={expanded} data-query={!!term} data-project={!!project}>
+        <div
+          className="msw-filters"
+          data-expanded={expanded}
+          data-query={!!query || searchOpen}
+          data-project={!!project}
+        >
           <fieldset className="mg-tabs" aria-label="업무 보기">
             <button type="button" aria-pressed={board} onClick={() => show('보드')}>
               <Columns3 size={16} />
@@ -346,7 +357,26 @@ function TeamPanel({
               캘린더
             </button>
           </fieldset>
+          <IconButton
+            ref={searchToggle}
+            className="msw-search-toggle"
+            label="업무 검색"
+            aria-expanded={!!query || searchOpen}
+            onClick={() => {
+              if (query) searchBox.current?.focus()
+              else setSearchOpen(!searchOpen)
+            }}
+          >
+            <Search size={19} />
+          </IconButton>
           <SearchField
+            ref={searchBox}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && searchToggle.current?.offsetWidth && !query) {
+                setSearchOpen(false)
+                searchToggle.current.focus()
+              }
+            }}
             label="업무 제목 또는 설명 검색"
             placeholder="업무 검색"
             value={query}
@@ -740,6 +770,18 @@ function Calendar({
     date,
     entries: spans.filter((span) => span.from <= date && date <= span.through),
   }))
+  const agendaRef = useRef<HTMLDivElement>(null)
+  function pickDay(date: string) {
+    select(date)
+    requestAnimationFrame(() => {
+      const list = agendaRef.current
+      const calendar = list?.closest('.msw-calendar')
+      if (!list?.offsetHeight || !calendar) return
+      const first = list.querySelector('.msw-agenda-line, p') ?? list
+      const delta = first.getBoundingClientRect().bottom - calendar.getBoundingClientRect().bottom
+      if (delta > 0) calendar.scrollTop += delta + 8
+    })
+  }
   const agenda = days.find((day) => day.date === selected)?.entries ?? []
   return (
     <>
@@ -759,7 +801,7 @@ function Calendar({
               className="msw-pick-day"
               aria-pressed={date === selected}
               aria-current={date === today ? 'date' : undefined}
-              onClick={() => select(date)}
+              onClick={() => pickDay(date)}
             >
               <span className="msw-sr">
                 {date.slice(0, 4)}년 {Number(date.slice(5, 7))}월{' '}
@@ -781,7 +823,7 @@ function Calendar({
           </section>
         ))}
       </div>
-      <div className="msw-agenda">
+      <div className="msw-agenda" ref={agendaRef}>
         <strong>
           {new Intl.DateTimeFormat('ko-KR', {
             month: 'long',

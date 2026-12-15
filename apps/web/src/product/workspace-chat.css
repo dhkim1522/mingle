@@ -147,9 +147,9 @@
   flex-direction: column;
 }
 .msw-thread .msw-latest {
-  position: absolute;
-  inset: auto 0 12px;
-  margin-inline: auto;
+  flex: none;
+  align-self: center;
+  margin: 4px auto 10px;
   width: max-content;
   border-radius: 20px;
   box-shadow: var(--shadow);
@@ -201,8 +201,8 @@
   flex: none;
 }
 .msw-message-actions .mg-icon {
-  width: 31px;
-  min-height: 34px;
+  width: 36px;
+  min-height: 41px;
 }
 .msw-thread .msw-message-trigger:is(:hover, :focus-visible, [data-state="open"]) {
   background: var(--accent-soft);
@@ -246,10 +246,6 @@
   }
   .msw-history .mg-bubble .mg-bubble-main {
     max-width: calc(78% + 37px);
-  }
-  .msw-message-actions .mg-icon {
-    min-height: 31px;
-    height: 31px;
   }
   .msw-history {
     padding-inline: 16px;

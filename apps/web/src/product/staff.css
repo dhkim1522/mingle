@@ -370,3 +370,24 @@
     padding-inline: 9px;
   }
 }
+
+@media (max-width: 700px) and (max-height: 810px) {
+  .staff-clock,
+  .staff-clock .staff-form {
+    gap: 10px;
+  }
+  .staff-clock .staff-pair {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .staff-clock .staff-pair .mg-field {
+    padding-inline: 8px;
+  }
+  .staff-clock .staff-time {
+    padding-block: 7px;
+  }
+  .staff-clock .staff-time time {
+    margin-block: 0;
+    font-size: 32px;
+  }
+}

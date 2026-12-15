@@ -171,7 +171,11 @@ export function TaskEditor({
       }}
     >
       {guard.dialog}
-      <form className="msw-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
+      <form
+        className="msw-form msw-task-form"
+        onChangeCapture={guard.markEdited}
+        onSubmit={submitted(submit)}
+      >
         {task && (
           <div className="msw-between">
             <span>

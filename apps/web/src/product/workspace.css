@@ -77,8 +77,21 @@
   align-items: center;
   gap: 4px;
 }
-.msw-rail > img {
-  margin-bottom: 14px;
+.msw-brand {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  flex: none;
+  margin: -7px 0 7px;
+}
+/* Use the lettering of the shared 195 × 54 SVG at 55 × 19 below the mark. */
+.msw-brand > span {
+  width: 55px;
+  height: 19px;
+  background: var(--ink);
+  mask-size: 80px auto;
+  mask-position: right center;
+  mask-repeat: no-repeat;
 }
 .msw-rail > button {
   --icon-size: 22px;
@@ -380,8 +393,8 @@
     padding-block: 10px;
     gap: 3px;
   }
-  .msw-rail > img {
-    margin-bottom: 4px;
+  .msw-brand {
+    margin: 0 0 3px;
   }
   .msw-rail > button:not(.msw-self) {
     min-height: clamp(48px, calc((100dvh - 150px) / 9), 64px);
@@ -420,7 +433,7 @@
   .msw-rail > .msw-more {
     display: grid;
   }
-  .msw-rail > img,
+  .msw-brand,
   .msw-rail > .msw-account,
   .msw-rail > .msw-extra,
   .msw:has(.msw-conversation) > :is(.msw-rail, .msw-mobile-bar) {
@@ -436,6 +449,10 @@
   }
   .msw-mobile-bar strong {
     flex: 1;
+    margin-left: 3px;
+    padding-left: 11px;
+    border-left: 1px solid var(--line);
+    line-height: 1.25;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -525,5 +542,29 @@
   }
   .msw-inbox .msw-read .mg-btn {
     padding-inline: 7px;
+  }
+}
+
+/* Keep the task form actions in reach without hiding the last field on focus. */
+.mg-modal:has(.msw-task-form) {
+  scroll-padding-bottom: calc(var(--action-height) + 32px);
+}
+.msw-task-form > .mx-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: 0 28px 0 var(--surface);
+}
+
+@media (max-width: 700px) {
+  .msw-task-form .msw-pair:has(#msw-status) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+@media (max-width: 700px) and (max-height: 780px) {
+  .msw-task-form > .mg-notice[data-tone="success"] {
+    order: -1;
   }
 }

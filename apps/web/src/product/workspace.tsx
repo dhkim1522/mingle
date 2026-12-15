@@ -1,4 +1,4 @@
-import { mark } from '@mingle/assets'
+import { mark, wordmark } from '@mingle/assets'
 import type { Schema } from '@mingle/contracts'
 import {
   Avatar,
@@ -83,16 +83,26 @@ const views = [
 
 type Area = (typeof views)[number]['id'] | 'inbox' | 'hr'
 
-// History stores only the top-level menu and a per-mount nonce. A previous
-// login, company or permission version cannot restore a stale destination.
+// Browser history has only a per-mount nonce, step and screen type.
+// Keep room IDs in this session's memory, outside URLs and history state.
 function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: WorkspaceProps) {
   const { openPreferences, options } = usePreferences()
   const active = views.filter((view) => session.menus.includes(view.id))
   const [area, displayArea] = useState<Area>(active[0]?.id)
   const [visit] = useState(() => crypto.randomUUID())
   const step = useRef(0)
+  const roomSteps = useRef(new Map<number, string>())
+  const pushStep = useCallback(
+    (next: Area, room = false) => {
+      for (const index of roomSteps.current.keys()) {
+        if (index > step.current) roomSteps.current.delete(index)
+      }
+      history.pushState({ visit, area: next, step: ++step.current, room }, '', '/app')
+    },
+    [visit],
+  )
   function setArea(next: Area) {
-    if (next !== area) history.pushState({ visit, area: next, step: ++step.current }, '', '/app')
+    if (next !== area) pushStep(next)
     displayArea(next)
   }
   const [more, showMore] = useState(false)
@@ -150,8 +160,13 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
         return
       }
       const next = known ? state.area : initial
+      const fromRoom = roomSteps.current.has(step.current)
       step.current = known ? state.step : 0
-      history.replaceState({ visit, area: next, step: step.current }, '', '/app')
+      const room = known && state.room ? roomSteps.current.get(step.current) : undefined
+      if (next === 'chat' && (room || fromRoom || window.matchMedia('(max-width: 700px)').matches)) {
+        setRoomId(room ?? '')
+      }
+      history.replaceState({ visit, area: next, step: step.current, room: !!room }, '', '/app')
       setWork(undefined)
       setApproval(undefined)
       setCorrection(undefined)
@@ -187,6 +202,21 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
       sessionStorage.setItem('mingle.lastRoom', roomScope + roomId)
     else sessionStorage.removeItem('mingle.lastRoom')
   }, [rooms.rows, roomId, roomScope])
+  // The mobile list and room occupy the same space. A restored room needs
+  // a list entry as well, including when rotating from a desktop layout.
+  const inRoom = area === 'chat' && roomId && rooms.rows?.some((room) => room.id === roomId)
+  useLayoutEffect(() => {
+    if (!inRoom) return
+    const mobile = window.matchMedia('(max-width: 700px)')
+    function sync() {
+      if (!mobile.matches || history.state?.visit !== visit) return
+      if (!history.state.room) pushStep('chat', true)
+      roomSteps.current.set(step.current, roomId)
+    }
+    sync()
+    mobile.addEventListener('change', sync)
+    return () => mobile.removeEventListener('change', sync)
+  }, [inRoom, roomId, visit, pushStep])
   const me = session.membership.membershipId
   const self = members.rows?.find((person) => person.id === me)
   const directory =
@@ -228,6 +258,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
   }
   function enter(id: string, seq?: number) {
     if (area === 'chat' && id === roomId && target === seq) return
+    if (!id && history.state?.visit === visit && history.state.room) {
+      history.back()
+      return
+    }
     setArea('chat')
     setRoomId(id)
     setTarget(seq)
@@ -238,7 +272,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
   return (
     <div className="msw">
       <header className="msw-mobile-bar">
-        <img src={mark} width={31} height={31} alt="밍글" />
+        <img src={mark} width={31} height={31} alt="Mingle" />
         <strong title={session.membership.tenantName}>{session.membership.tenantName}</strong>
         <IconButton
           label="알림"
@@ -248,12 +282,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
           <Bell size={19} />
           {indicator}
         </IconButton>
-        <IconButton label="메뉴 열기" aria-haspopup="dialog" onClick={() => showMore(true)}>
-          <Menu size={19} />
-        </IconButton>
       </header>
       <nav className="msw-rail mg-sidebar mg-navigation" aria-label="주 메뉴">
-        <img src={mark} width={39} height={39} alt="밍글" />
+        <span className="msw-brand" role="img" aria-label="Mingle">
+          <img src={mark} width={31} height={31} alt="" />
+          <span style={{ maskImage: `url("${wordmark}")` }} />
+        </span>
         {active.map(({ id, text, icon: Icon }) => (
           <button
             type="button"

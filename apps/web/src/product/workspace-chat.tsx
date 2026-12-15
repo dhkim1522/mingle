@@ -268,6 +268,16 @@ export function Chat(props: ChatProps) {
   const colleagues = directory.members.filter((member) => member.id !== directory.me).slice(0, 2)
   const searchInput = useRef<HTMLInputElement>(null)
   const room = rooms.rows?.find((item) => item.id === roomId)
+  const list = useRef<HTMLDivElement>(null)
+  const listTop = useRef(0)
+  const focusSearch = useRef(false)
+  useLayoutEffect(() => {
+    if (!room && list.current) {
+      list.current.scrollTop = listTop.current
+      if (focusSearch.current) searchInput.current?.focus({ preventScroll: true })
+      focusSearch.current = false
+    }
+  }, [room])
   const filtered =
     rooms.rows?.filter(
       (item) =>
@@ -307,7 +317,13 @@ export function Chat(props: ChatProps) {
             }}
           />
         )}
-        <div className="msw-room-list">
+        <div
+          className="msw-room-list"
+          ref={list}
+          onScroll={(e) => {
+            if (e.currentTarget.clientHeight) listTop.current = e.currentTarget.scrollTop
+          }}
+        >
           {!rooms.rows ? (
             <Loading {...rooms} />
           ) : (
@@ -391,8 +407,10 @@ export function Chat(props: ChatProps) {
       {room ? (
         <Conversation
           find={() => {
-            if (window.matchMedia('(max-width:700px)').matches) enter('')
-            requestAnimationFrame(() => searchInput.current?.focus())
+            if (window.matchMedia('(max-width:700px)').matches) {
+              focusSearch.current = true
+              enter('')
+            } else searchInput.current?.focus()
           }}
           key={`${room.id}:${props.target ?? ''}:${visit}`}
           {...props}
