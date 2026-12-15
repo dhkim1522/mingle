@@ -110,10 +110,13 @@ try {
       const [fullHeight, targets, fullWidth, markup] = await page.evaluate(measure, id)
       assert.equal(fullWidth, width, name + ' · 가로 넘침')
       const capture = write && (!selected.length || selected.includes(id))
-      if (capture || mode === '--pixels') {
+      // Keep the browser's paint sequence identical for selective and full
+      // exports. Skipping earlier paints changes antialiasing on later frames.
+      if (write || mode === '--pixels') {
         const png = await page.screenshot({ fullPage: true, animations: 'disabled' })
         if (capture) writeFileSync(file(name), png)
-        else assert.ok(png.equals(readFileSync(file(name))), name + ' · 이미지가 다릅니다')
+        if (mode === '--pixels')
+          assert.ok(png.equals(readFileSync(file(name))), name + ' · 이미지가 다릅니다')
       }
       const stored = readFileSync(file(name))
       assert.equal(stored.toString('ascii', 1, 4), 'PNG', name)

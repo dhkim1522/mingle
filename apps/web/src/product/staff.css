@@ -164,6 +164,12 @@
   border: 1px solid var(--line);
   white-space: pre-wrap;
 }
+.staff-reviews > .staff-row > .staff-inline {
+  flex-wrap: nowrap;
+}
+.staff-reviews > .staff-row > .staff-inline small {
+  min-width: 0;
+}
 .staff-reviews .staff-request {
   border: none;
   box-shadow: none;
@@ -365,6 +371,9 @@
 @media (max-width: 390px) {
   .staff-inline {
     gap: 6px;
+  }
+  .staff-reviews > .staff-row > .staff-inline {
+    gap: 4px;
   }
   .staff-header .staff-inline .mg-btn {
     padding-inline: 9px;
