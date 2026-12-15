@@ -6,7 +6,14 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
 import { fixDisplayTime } from './visual-fixture.mjs'
 import { address, localDirectory } from './managed-login.mjs'
+import { PNG } from 'pngjs'
 import { checkLanding } from './landing.mjs'
+
+const logoFixture = (() => {
+  const image = new PNG({ width: 96, height: 48 })
+  for (let i = 0; i < 96 * 48; i++) image.data.set([124, 92, 255, 255], i * 4)
+  return PNG.sync.write(image)
+})()
 
 const instance = process.env.MINGLE_INSTANCE ?? 'dev'
 assert.ok(instance === 'test' || instance === 'dev', 'Layout checks require local sample data')
@@ -108,6 +115,12 @@ async function review(owner, large) {
           const list = await page.locator('.msw-history').boundingBox()
           assert.ok(list.y + list.height <= (await latest.boundingBox()).y, '최근 메시지가 본문을 가립니다')
         }
+      }
+      if (id === 'theme-logo') {
+        const logo = page.locator(w < 701 ? '.mg-management-brand' : '.mg-management-scope')
+        await expect(logo.getByRole('img', { name: /로고$/ })).toBeVisible()
+        const box = await logo.locator('.mg-company-logo').boundingBox()
+        assert.equal(Math.round(box.width), w < 701 ? 24 : 28)
       }
       if (id === 'changes' && w < 701) {
         await expect(page.locator('.mg-management-toggle')).toHaveAttribute('data-current', 'true')
@@ -411,6 +424,21 @@ async function review(owner, large) {
       await item('approval-policy', '결재 정책')
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
+      if (!visual) {
+        // A set logo must keep the brand row and the card stable at every width.
+        // Removed again so later screens and the image baselines stay unchanged.
+        await click('테마·시간대')
+        const card = page.locator('.ma-logo')
+        await card.locator('input[type=file]').setInputFiles({
+          name: 'logo.png',
+          mimeType: 'image/png',
+          buffer: logoFixture,
+        })
+        await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()
+        await inspect('theme-logo')
+        await click('삭제', card)
+        await expect(btn('로고 등록', card)).toBeVisible()
+      }
     }
 
     for (const name of owner ? ['관리자 시스템'] : ['주 메뉴', '관리자 시스템']) {

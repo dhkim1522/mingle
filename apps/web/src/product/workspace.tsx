@@ -37,6 +37,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Client, live } from './api'
 import { Approvals } from './business'
+import { ShellLogo } from './company-logo'
 import { alertFor, Loading, read, Starting, submitted, useAction, useDiscardGuard } from './controls'
 import { Inbox } from './inbox'
 import { Attendance, HR } from './staff'
@@ -268,12 +269,18 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
     setCreated(undefined)
     if (id) refresh('room.changed')
   }
+  const companyLogo = (
+    <ShellLogo client={client} logo={session.logo} company={session.membership.tenantName} />
+  )
   if (!directory && !members.error && !teams.error) return <Starting />
   return (
     <div className="msw">
       <header className="msw-mobile-bar">
         <img src={mark} width={31} height={31} alt="Mingle" />
-        <strong title={session.membership.tenantName}>{session.membership.tenantName}</strong>
+        <strong title={session.membership.tenantName}>
+          {companyLogo}
+          <span>{session.membership.tenantName}</span>
+        </strong>
         <IconButton
           label="알림"
           aria-description={newNotices ? '새 메시지 알림' : undefined}
@@ -284,10 +291,18 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
         </IconButton>
       </header>
       <nav className="msw-rail mg-sidebar mg-navigation" aria-label="주 메뉴">
-        <span className="msw-brand" role="img" aria-label="Mingle">
-          <img src={mark} width={31} height={31} alt="" />
-          <span style={{ maskImage: `url("${wordmark}")` }} />
-        </span>
+        {session.logo ? (
+          // The company logo takes the mark's square; the Mingle lettering stays below it.
+          <span className="msw-brand">
+            {companyLogo}
+            <span role="img" aria-label="Mingle" style={{ maskImage: `url("${wordmark}")` }} />
+          </span>
+        ) : (
+          <span className="msw-brand" role="img" aria-label="Mingle">
+            <img src={mark} width={31} height={31} alt="" />
+            <span style={{ maskImage: `url("${wordmark}")` }} />
+          </span>
+        )}
         {active.map(({ id, text, icon: Icon }) => (
           <button
             type="button"

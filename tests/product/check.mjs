@@ -10,6 +10,7 @@ import { board } from './board.mjs'
 import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
+import { companyLogo } from './company-logo.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory } from './managed-login.mjs'
 import { migrateLegacy } from './migration.mjs'
@@ -109,6 +110,8 @@ async function product() {
   console.log('PASS · policies, approval, attachment, delegation and mobile half-day')
   await office(browser, origin, keys)
   console.log('PASS · work schedules, leave applications and document resubmission')
+  await companyLogo(browser, origin, keys)
+  console.log('PASS · company logo upload, validation, same-company display, isolation and removal')
   await businessTest(origin, keys)
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await boundaries(origin, keys)

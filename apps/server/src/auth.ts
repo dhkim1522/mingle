@@ -18,6 +18,7 @@ import {
 } from './core'
 import { hashPassword, matches, secret, weak } from './password'
 import { reserve } from './throttle'
+import { currentLogo } from './logo'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
 // Reauthentication is only for an already authenticated principal. Never use
@@ -273,7 +274,9 @@ async function current(ctx: MemberContext, id: string) {
 }
 async function session(ctx: MemberContext): Promise<Schema['Session']> {
   const company = await tenant(ctx)
+  const logo = await currentLogo(ctx)
   return {
+    ...(logo ? { logo } : {}),
     owner: ctx.isOwner === true,
     hrPermissions:
       ctx.roles.hrAll || ctx.roles.hrTeamIds.length

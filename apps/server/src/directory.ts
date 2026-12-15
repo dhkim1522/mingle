@@ -13,6 +13,7 @@ import {
   domainInfo,
   updateDomain,
 } from './managed'
+import { currentLogo, logoContent, removeLogo, uploadLogo } from './logo'
 
 export function zone(input: string) {
   try {
@@ -220,7 +221,8 @@ async function editCatalog(ctx: Access) {
 }
 export async function settings(ctx: Access) {
   const { theme, timeZone, version, etag } = await tenant(ctx)
-  return { theme, timeZone, version, etag }
+  const logo = await currentLogo(ctx)
+  return { theme, timeZone, ...(logo ? { logo } : {}), version, etag }
 }
 async function editSettings(ctx: Access) {
   const old = await settings(ctx)
@@ -280,6 +282,14 @@ export async function directory(ctx: Access) {
       return ok(await catalog(ctx))
     case 'applyCatalog':
       return editCatalog(ctx)
+    case 'uploadLogo':
+      await uploadLogo(ctx)
+      return ok(await settings(ctx))
+    case 'removeLogo':
+      await removeLogo(ctx)
+      return ok(await settings(ctx))
+    case 'getCompanyLogo':
+      return logoContent(ctx)
     case 'getAdminOverview':
       return overview(ctx)
     case 'listAdminChanges': {

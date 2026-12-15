@@ -234,6 +234,24 @@
   border-radius: 14px;
   font-weight: 700;
 }
+.mg-company-logo {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.mg-company-logo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .mg-management-scope > svg {
   color: var(--accent-ink);
 }
@@ -339,6 +357,22 @@
   .mg-management-brand strong,
   .mg-management .mg-mark {
     display: block;
+  }
+  /* The company logo sits after the divider, right before the company name. */
+  .mg-management-brand strong:has(> .mg-company-logo) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mg-management-brand strong > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mg-management-brand .mg-company-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
   }
   .mg-management-brand .mg-wordmark,
   .mg-management-scope,

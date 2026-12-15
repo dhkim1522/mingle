@@ -11,6 +11,7 @@ import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
 import { host, origin, runtimeDb, pilot, port, root } from './config'
 import { multipart, expireDrafts } from './files'
+import { logoMultipart } from './logo'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { loginSlot } from './throttle'
@@ -118,6 +119,7 @@ class ApiController {
       await db.query('BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
+      if (!authReply && ctx.op === 'uploadLogo') ctx.body = await logoMultipart(req)
       const response = authReply ?? (await run(ctx, req))
       definition.assertResult(response)
       await persistEvents(db, ctx.tenant, ctx.events)
@@ -216,6 +218,16 @@ async function start() {
       next()
     },
     express.raw({ type: 'multipart/form-data', limit: '5300kb', inflate: false }),
+  )
+  server.put(
+    '/v1/admin/settings/logo',
+    (req: Request, res: Response, next: NextFunction) => {
+      if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
+        return respondError(res, new ApiFailure(403, 'CSRF'))
+      next()
+    },
+    // The multipart envelope adds a little to the 1 MB image limit checked after parsing.
+    express.raw({ type: 'multipart/form-data', limit: '1100kb', inflate: false }),
   )
   app.use(express.json({ limit: '128kb' }))
   app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
