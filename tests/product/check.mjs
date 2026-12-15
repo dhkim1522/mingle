@@ -18,6 +18,8 @@ import { office } from './office.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
 import { measurePerformance } from './performance.mjs'
+import { measurePilot } from './pilot-performance.mjs'
+import { localParticipants, parallelLogin } from './pilot-concurrency.mjs'
 import { preferences } from './preferences.mjs'
 import { realtime } from './realtime.mjs'
 import { rendering } from './rendering.mjs'
@@ -31,6 +33,7 @@ import { workspace } from './workspace.mjs'
 const origin = 'http://127.0.0.1:49850'
 process.env.MINGLE_TEST_RUN = randomBytes(16).toString('hex')
 const opts = { env: { UV_THREADPOOL_SIZE: '7', ...process.env, MINGLE_INSTANCE: 'test' }, stdio: 'inherit' }
+if (['--pilot', '--performance'].includes(process.argv[2])) opts.env.MINGLE_LOGIN_TIMING = '1'
 const local = (action) => execFileSync(process.execPath, ['apps/server/dist/local.js', action], opts)
 let server, browser
 function shutdownDatabase() {
@@ -124,7 +127,24 @@ async function product() {
 }
 
 try {
-  if (process.argv[2] === '--layout' || process.argv[2] === '--performance') {
+  if (process.argv[2] === '--pilot') {
+    await sampleApp()
+    browser = await chromium.launch()
+    const keys = JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8'))
+    await measurePilot(
+      browser,
+      {
+        origin,
+        keys: () => keys,
+        async verify() {
+          const info = await fetch(origin + '/health/ready')
+          if (!info.ok || (await info.json()).release !== 'local') throw Error('Unexpected local build')
+        },
+      },
+      'warm',
+    )
+    await parallelLogin(origin, await localParticipants(origin, keys))
+  } else if (process.argv[2] === '--layout' || process.argv[2] === '--performance') {
     const startup = await sampleApp()
     if (process.argv[2] === '--layout') execFileSync(process.execPath, ['tests/product/layout.mjs'], opts)
     else {

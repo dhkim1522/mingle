@@ -5,8 +5,26 @@ export const test = process.env.MINGLE_INSTANCE === 'test'
 export const pilot = process.env.MINGLE_INSTANCE === 'pilot'
 export const port = pilot ? Number(process.env.PORT || 10000) : test ? 49850 : 49840
 export const host = pilot ? '0.0.0.0' : '127.0.0.1'
-export const origin = pilot ? `https://${required('RENDER_EXTERNAL_HOSTNAME')}` : `http://${host}:${port}`
-if (pilot && !/^https:\/\/[\w-]+\.onrender\.com$/.test(origin)) throw Error('Invalid pilot origin')
+// Never derive the public origin from request headers. Only one canonical HTTPS
+// origin is allowed, with no path, credentials, port, wildcard or alternate host.
+export function pilotSettings(env: NodeJS.ProcessEnv) {
+  const custom = env.MINGLE_PUBLIC_ORIGIN !== undefined || env.MINGLE_RELEASE_SHA !== undefined
+  const url = custom ? env.MINGLE_PUBLIC_ORIGIN : `https://${env.RENDER_EXTERNAL_HOSTNAME}`
+  const sha = custom ? env.MINGLE_RELEASE_SHA : env.RENDER_GIT_COMMIT
+  if (
+    !url ||
+    url.length > 261 ||
+    !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(url) ||
+    new URL(url).origin !== url ||
+    (!custom && !/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(url))
+  )
+    throw Error('Invalid pilot origin')
+  if (!sha || !/^[0-9a-f]{40}$/.test(sha)) throw Error('Invalid pilot release')
+  return { origin: url, release: sha.slice(0, 12) }
+}
+export const { origin, release } = pilot
+  ? pilotSettings(process.env)
+  : { origin: `http://${host}:${port}`, release: 'local' }
 export function databaseMode(env = process.env) {
   const mode = env.MINGLE_DB ?? (env.CI === 'true' || env.GITHUB_ACTIONS === 'true' ? 'docker' : 'local')
   if (mode !== 'local' && mode !== 'docker') throw Error('MINGLE_DB에는 local 또는 docker를 지정하세요.')

@@ -1,21 +1,14 @@
 // Pilot smoke test for the existing fictitious pilot. Never send credentials to CLI-provided hosts.
-import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { api } from './access.mjs'
 import { openLive } from './capacity.mjs'
 import { draft } from './boundaries.mjs'
-const origin = 'https://mingle-staging-probe.onrender.com'
-const expected = process.argv[2]
-assert.match(expected ?? '', /^[0-9a-f]{40}$/)
-const ready = await fetch(origin + '/health/ready', {
-  redirect: 'error',
-  signal: AbortSignal.timeout(120000),
-})
-const info = await ready.json()
-assert.equal(info.ready, true)
-assert.equal(info.release, expected.slice(0, 12))
-const keys = JSON.parse(readFileSync('apps/server/.local/pilot/accounts.json'))
+import { pilotTarget } from './pilot-target.mjs'
+const target = pilotTarget(process.argv[2], process.argv[3])
+const { origin } = target
+await target.verify()
+const keys = target.keys()
 const user = api(origin),
   member = api(origin)
 let live

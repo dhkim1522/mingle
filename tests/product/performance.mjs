@@ -19,7 +19,7 @@ const budgets = {
 const runs = 4
 const roomTitle = '신규 서비스 출시 준비'
 
-function observe() {
+export function observe() {
   new PerformanceObserver((list) => {
     window.lastLcp = list.getEntries().at(-1).startTime
   }).observe({ type: 'largest-contentful-paint', buffered: true })
@@ -34,7 +34,7 @@ function observe() {
 
 // Wait for a real frame containing the requested data. Playwright's locator
 // polling backoff must not become part of the browser's elapsed time.
-async function painted(page, selector, text = '', navigation = false) {
+export async function painted(page, selector, text = '', navigation = false) {
   await page.waitForFunction(
     ({ selector, text }) =>
       [...document.querySelectorAll(selector)].some(
@@ -51,7 +51,7 @@ async function painted(page, selector, text = '', navigation = false) {
   )
 }
 
-async function vitals(page) {
+export async function vitals(page) {
   await page.evaluate(async () => {
     await document.fonts.ready
     await Promise.all(
@@ -97,10 +97,14 @@ async function sample(browser, origin, keys, width, index) {
     ;[values.loginTTFB, values.loginLCP] = await vitals(page)
     await page.locator('#mx-email').fill(address('min'))
     await page.locator('#mx-password').fill(keys.min)
+    const loginResponse = page.waitForResponse(origin + '/v1/auth/login')
     await button('로그인').click()
     values.feedback = await painted(page, 'button[type=submit][aria-busy=true]')
     const rooms = '.msw-room-copy'
     values.signIn = await painted(page, rooms, roomTitle)
+    const login = await loginResponse
+    assert.match((await login.headerValue('x-request-id')) ?? '', /^[a-f0-9-]{36}$/)
+    assert.equal(await login.headerValue('server-timing'), null)
     await page.reload({ waitUntil: 'commit' })
     values.restore = await painted(page, rooms, roomTitle, true)
     await button('업무').click()

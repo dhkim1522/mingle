@@ -1,6 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { availableParallelism, totalmem } from 'node:os'
 import { pilot } from './config'
+import { measure } from './login-timing'
 import { listed } from './screening'
 
 export function secret(bytes = 32) {
@@ -23,9 +24,9 @@ let available = hashConcurrency
 const waiting: Array<() => void> = []
 async function derive(value: string, salt: string) {
   if (available > 0) available--
-  else await new Promise<void>((resolve) => waiting.push(resolve))
+  else await measure('hashWaitMs', () => new Promise<void>((resolve) => waiting.push(resolve)))
   try {
-    return await scryptOne(value, salt)
+    return await measure('hashMs', () => scryptOne(value, salt))
   } finally {
     const next = waiting.shift()
     if (next) next()
