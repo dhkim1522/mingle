@@ -69,6 +69,11 @@ async function review(owner, large) {
       await expect(html).toHaveAttribute('data-mode', large ? 'dark' : 'light')
       await expect(html).toHaveAttribute('data-text-size', large ? 'large' : 'normal')
     }
+    if (id === 'login' || id === 'login-return') {
+      await expect(page.getByRole('link', { name: '서비스 소개' })).toHaveCount(0)
+      await expect(page.getByText(/아이디나 비밀번호를 잊었다면/)).toHaveCount(0)
+      await expect(page.getByPlaceholder('비밀번호 입력')).toBeVisible()
+    }
     if (id === 'ops') {
       await expect(page.getByRole('button', { name: /달빛정원/ }).first()).toBeVisible()
       await expect(page.getByText('고객사 선택', { exact: true })).toHaveCount(0)

@@ -586,6 +586,7 @@
 }
 .mx-account-path {
   display: inline-flex;
+  min-height: 24px;
   align-items: center;
   justify-content: center;
   gap: 7px;
@@ -669,15 +670,9 @@
 .mx-login-field {
   margin-top: var(--field-gap);
 }
-.mx-login-options {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.mx-login-options > * {
-  min-height: 32px;
+.mx-card .mg-check {
+  align-self: flex-start;
+  min-height: 24px;
 }
 .mx-lead > strong {
   min-width: 0;
@@ -785,6 +780,7 @@
 }
 .mx-card .mx-auth-copy {
   margin: 0;
+  min-height: 24px;
 }
 .mg-modal:not(.mg-drawer) :is(.mx-actions, .mp-actions):last-child:has(> .mg-btn):not(:has(> :nth-child(3))) {
   display: grid;

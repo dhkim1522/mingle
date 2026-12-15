@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, Checkbox, Input, Notice, Steps } from '@mingle/ui'
-import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, Gate, read, submitted, useAction } from './controls'
@@ -181,8 +181,12 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
         <Button type="submit" size="lg" loading={busy}>
           {change ? '설정하고 시작하기' : '로그인'}
         </Button>
-        {!change && (
-          <div className="mx-login-options">
+        {!change &&
+          (busy && waiting ? (
+            <p className="mx-auth-copy" role="status">
+              로그인 요청을 처리하고 있어요.
+            </p>
+          ) : (
             <Checkbox
               label="아이디 기억하기"
               checked={remember}
@@ -192,41 +196,28 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
                 if (!event.target.checked && saved.username) saveLogin(savedLogin().suffix)
               }}
             />
-            {(saved.suffix || saved.username) && (
-              <button
-                className="mx-account-path"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setSaved({ username: '', suffix: '' })
-                  setRemember(false)
-                  setId('')
-                  show(false)
-                  setError('')
-                  input.current?.form?.reset()
-                  input.current?.focus()
-                }}
-              >
-                <ArrowLeft size={17} aria-hidden />
-                다른 계정으로 로그인
-              </button>
-            )}
-          </div>
-        )}
-        {!change && (
-          <p className="mx-auth-copy" role="status">
-            {busy && waiting
-              ? '로그인 요청을 처리하고 있어요. 잠시만 기다려 주세요.'
-              : '아이디나 비밀번호를 잊었다면 회사 담당자에게 문의하세요.'}
-          </p>
-        )}
+          ))}
       </form>
-      {!change ? (
-        <a className="mx-account-path" href="/">
-          <ArrowUpRight size={17} aria-hidden />
-          서비스 소개
-        </a>
-      ) : (
+      {!change && (saved.suffix || saved.username) && (
+        <button
+          className="mx-account-path"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setSaved({ username: '', suffix: '' })
+            setRemember(false)
+            setId('')
+            show(false)
+            setError('')
+            input.current?.form?.reset()
+            input.current?.focus()
+          }}
+        >
+          <ArrowLeft size={17} aria-hidden />
+          다른 계정으로 로그인
+        </button>
+      )}
+      {change && (
         <Button
           variant="ghost"
           disabled={busy}
