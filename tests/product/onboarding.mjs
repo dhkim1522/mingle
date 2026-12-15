@@ -103,13 +103,27 @@ export async function onboarding(browser, origin, keys) {
     await expect(member.getByText('on******@example.com')).toBeVisible()
     await expect(member.getByRole('button', { name: /이메일 다시 보내기/ })).toBeDisabled()
     const reset = await delivery(origin, email)
-    await member.goto(reset.url)
+    // A desktop with no access to the requesting phone's storage or cookies
+    // must be able to redeem the email. Only the email link crosses devices.
+    const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     const replacement = randomUUID()
-    await field(member, 'newPassword').fill(replacement)
-    assert.ok(member.url() === origin + '/login')
-    await field(member, 'confirm').fill(replacement)
-    await button(member, '비밀번호 재설정하기').click()
-    await button(member, '로그인하기').click()
+    try {
+      assert.equal((await desktop.context().cookies()).length, 0)
+      await desktop.goto(reset.url)
+      await field(desktop, 'newPassword').fill(replacement)
+      assert.ok(desktop.url() === origin + '/login')
+      await field(desktop, 'confirm').fill(replacement)
+      await button(desktop, '비밀번호 재설정하기').click()
+      await button(desktop, '로그인하기').click()
+      await expect(button(desktop, '로그인')).toBeVisible()
+    } finally {
+      await desktop.close()
+    }
+    await login(replacement)
+    await expect(member).toHaveURL(origin + '/app')
+    await button(member, '더보기').click()
+    await button(member.getByRole('dialog'), '로그아웃').click()
+    await button(member.getByRole('dialog'), '로그아웃').click()
     await expect(button(member, '로그인')).toBeVisible()
     // Reopening a spent link in a new page cannot create a session.
     await member.goto('about:blank')

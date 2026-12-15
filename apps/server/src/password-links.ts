@@ -2,14 +2,13 @@ import type { Schema } from '@mingle/contracts'
 import { type Access, audit, bind, empty, fail, notifyAdmins, ok, one, same, seal } from './core'
 import { hashPassword, matches, weak } from './password'
 import { reserve } from './throttle'
-import { checkDelivery, type LinkRow, signature } from './password-mail'
+import { deliverySettings, type LinkRow, signature } from './password-mail'
 
 function mask(address: string) {
   const [name, domain] = address.split('@')
   return name.slice(0, Math.min(2, name.length - 1)) + '******@' + domain
 }
 async function queueLink(ctx: Access, account: string, first: boolean) {
-  checkDelivery()
   const {
     rows: [row],
   } = await ctx.db.query<{ personal_email: string; link_expires: Date }>(
@@ -25,6 +24,8 @@ async function queueLink(ctx: Access, account: string, first: boolean) {
     [ctx.tenant, account, first],
   )
   if (!row) fail(429, 'LINK_WAIT')
+  // Reject unsupported recipients inside the transaction, before replacing any live link.
+  deliverySettings(row.personal_email)
   ctx.mail = true
   return { maskedEmail: mask(row.personal_email), expiresAt: row.link_expires.toISOString() }
 }

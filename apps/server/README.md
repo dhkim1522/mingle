@@ -69,4 +69,13 @@ pnpm run test:app
 
 로컬은 외부로 보내지 않는다. 가상 직원 계정을 발급한 뒤 개발 DB 전용 메일함 `apps/server/.local/native/dev/mail/`에서 생성된 HTML을 열어 최초 설정과 비밀번호 찾기를 확인한다. 계정별 최근 메일만 저장한다. 링크가 들어 있는 파일을 공유하거나 캡처하지 않는다.
 
-시범판에는 013 마이그레이션과 [Resend 발송 API](https://resend.com/docs/api-reference/emails/send-email)용 환경 변수 `RESEND_API_KEY`, `MINGLE_MAIL_FROM`이 필요하다. 인증된 발신 주소를 사용하고 링크 추적을 끈다. 설정이 빠지면 발급·발송 요청을 503으로 거부한다. API 성공은 발송 예약을 뜻한다. 커밋 후 발송하며 전송 실패 시 만료 전까지 1분 후부터 같은 발송 키로 재시도한다. 수신함 도착과 반송은 발송 서비스에서 별도로 확인한다. 계정 정보나 링크를 로그에 남기지 않는다.
+시범판은 013 마이그레이션 후 서버에서 [Resend 발송 API](https://resend.com/docs/api-reference/emails/send-email)를 호출한다. 사용자 PC의 설정과 무관하다. 메일 링크에는 배포 서버의 `RENDER_EXTERNAL_HOSTNAME`으로 구성한 HTTPS 주소를 쓴다. 요청한 브라우저와 링크를 여는 브라우저가 달라도 된다.
+
+| 발신 방식 | 서버 설정 | 수신 대상 |
+| --- | --- | --- |
+| 도메인 인증 전 시험 | `RESEND_API_KEY`와 `MINGLE_MAIL_TEST_TO`에 각각 키와 Resend 가입 이메일을 지정한다. `MINGLE_MAIL_FROM`을 비워 두면 `Mingle <onboarding@resend.dev>`를 사용한다. | 등록된 개인 이메일이 [Resend 가입 주소](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)와 일치하는 경우에 한한다. 다른 주소는 예약 전에 거부하며 수신자를 바꾸지 않는다. |
+| 발신 도메인 인증 후 | `RESEND_API_KEY`와 `MINGLE_MAIL_FROM`에 각각 발송 권한이 있는 키와 인증한 도메인의 발신 주소를 지정한다. 시험용 `MINGLE_MAIL_TEST_TO`는 제거한다. | 각 대상 계정의 개인 이메일 한 곳으로 보낸다. |
+
+시험 수신 주소를 지정한 동안에는 발신 도메인을 바꿔도 수신 제한이 유지된다. 설정이 빠졌거나 시험 수신 주소와 일치하지 않으면 발급·발송 요청을 503으로 거부하고 기존 로그인 자격과 링크를 유지한다.
+
+발신 도메인에서 링크 추적을 끈다. API 성공은 발송 예약을 뜻한다. 커밋 후 서버가 발송하며 접수 ID를 받아야 대기를 해제한다. 전송 실패 시 만료 전까지 1분 후부터 같은 발송 키로 재시도한다. 수신함 도착과 반송은 발송 서비스에서 별도로 확인한다. 계정 정보나 링크를 로그에 남기지 않는다.

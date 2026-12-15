@@ -16,9 +16,19 @@ type Delivery = LinkRow & { display_name: string; company: string }
 export function signature(row: LinkRow) {
   return seal('password-link-v1', row.company_id, row.id, row.personal_email, row.first, row.link_nonce)
 }
-export function checkDelivery() {
-  if (pilot && (!process.env.RESEND_API_KEY?.trim() || !process.env.MINGLE_MAIL_FROM?.trim()))
+// The sandbox address is an allowlist check only, never a substitute recipient.
+export function deliverySettings(recipient: string) {
+  if (!pilot) return
+  const key = process.env.RESEND_API_KEY?.trim()
+  const from = process.env.MINGLE_MAIL_FROM?.trim() || 'Mingle <onboarding@resend.dev>'
+  const address = (from.match(/<([^<>]+)>$/)?.[1] ?? from).toLowerCase()
+  if (!key || !/^[^@\s<>]+@[^@\s<>]+[.][^@\s<>]+$/.test(address) || /[\r\n]/.test(from))
     fail(503, 'MAIL_UNAVAILABLE')
+  const allowed = process.env.MINGLE_MAIL_TEST_TO?.trim().toLowerCase()
+  if (allowed && recipient.toLowerCase() !== allowed) fail(503, 'MAIL_UNAVAILABLE')
+  if (address.endsWith('@resend.dev') && (address !== 'onboarding@resend.dev' || !allowed))
+    fail(503, 'MAIL_UNAVAILABLE')
+  return { key, from }
 }
 function escapeText(s: string) {
   return s
@@ -63,8 +73,9 @@ function message(row: Delivery) {
 }
 
 async function deliver(row: Delivery) {
+  const settings = deliverySettings(row.personal_email)
   const body = message(row)
-  if (!pilot) {
+  if (!settings) {
     // Private local mailbox. No network and no credential-bearing output.
     const dir = resolve(local, 'mail')
     await mkdir(dir, { mode: 0o700, recursive: true })
@@ -73,20 +84,23 @@ async function deliver(row: Delivery) {
     await rename(file, resolve(dir, row.id + '.html'))
     return
   }
-  checkDelivery()
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(8000),
     headers: {
-      Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
+      Authorization: 'Bearer ' + settings.key,
       'Content-Type': 'application/json',
       'Idempotency-Key': row.link_nonce,
     },
-    body: JSON.stringify({ ...body, from: process.env.MINGLE_MAIL_FROM }),
+    body: JSON.stringify({ ...body, from: settings.from }),
   })
-  if (!response.ok) throw Error('Delivery failed')
-  await response.body?.cancel()
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw Error('Delivery failed')
+  }
+  const receipt = (await response.json()) as { id?: unknown }
+  if (typeof receipt.id !== 'string' || !receipt.id) throw Error('Missing delivery receipt')
 }
 
 // Claim only committed work. A crash or failed delivery leaves a retry due.
