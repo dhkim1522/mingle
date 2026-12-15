@@ -1,5 +1,4 @@
 import type { Schema } from '@mingle/contracts'
-import { meetingMembers } from './company-calendar'
 import { type Access, clean, emit, ok } from './core'
 
 type State = Schema['PresenceState']
@@ -16,11 +15,6 @@ export type PresenceFacts = {
   message: string | null
   until: Date | null
 }
-
-// Returns the members (of `memberIds`) who are in an ongoing out-of-office
-// event or meeting on the company calendar right now. Tests may pass their own source.
-export type MeetingSource = (ctx: Access, memberIds: string[]) => Promise<Set<string>>
-export const noMeetings: MeetingSource = async () => new Set()
 
 // Approved leave always wins so that a forgotten "busy" does not hide it.
 // A member's own choice comes next, then the calendar and attendance.
@@ -40,11 +34,12 @@ export function resolvePresence(facts: PresenceFacts): Schema['Presence'] {
   }
 }
 
-// One query for the whole directory. Row level security and the explicit
-// tenant filter keep other companies' shifts, leave and choices out.
-async function facts(ctx: Access, memberIds: string[], meetings: MeetingSource) {
+// One query for the whole directory, so the member list at sign-in costs a
+// single round trip. Row level security and the explicit tenant filter keep
+// other companies' shifts, leave, meetings and choices out.
+async function facts(ctx: Access, memberIds: string[]) {
   if (!memberIds.length) return new Map<string, PresenceFacts>()
-  const { rows } = await ctx.db.query<Omit<PresenceFacts, 'meeting'> & { id: string }>(
+  const { rows } = await ctx.db.query<PresenceFacts & { id: string }>(
     `SELECT m.id,
        EXISTS(SELECT 1 FROM staff_shifts s WHERE s.tenant_id=m.tenant_id AND s.member_id=m.id
          AND s.effective_end IS NULL AND s.effective_start<=now()) AS working,
@@ -54,6 +49,10 @@ async function facts(ctx: Access, memberIds: string[], meetings: MeetingSource) 
        EXISTS(SELECT 1 FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
          WHERE l.tenant_id=m.tenant_id AND l.member_id=m.id AND a.state='approved' AND l.cancelled_at IS NULL
          AND l.starts_at<=now() AND l.ends_at>now()) AS leave,
+       -- An ongoing meeting on the company calendar that the member created or attends.
+       EXISTS(SELECT 1 FROM company_events e WHERE e.tenant_id=m.tenant_id AND e.kind='meeting'
+         AND e.cancelled_at IS NULL AND e.starts_at<=clock_timestamp() AND e.ends_at>clock_timestamp()
+         AND (e.created_by=m.id OR m.id=ANY(e.attendee_ids))) AS meeting,
        p.choice,p.message,p.until
      FROM members m JOIN tenants t ON t.id=m.tenant_id
      LEFT JOIN member_presence p ON p.tenant_id=m.tenant_id AND p.member_id=m.id
@@ -61,22 +60,17 @@ async function facts(ctx: Access, memberIds: string[], meetings: MeetingSource) 
      WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'`,
     [ctx.tenant, memberIds],
   )
-  const busy = await meetings(ctx, memberIds)
-  return new Map(rows.map(({ id, ...row }) => [id, { ...row, meeting: busy.has(id) }]))
+  return new Map(rows.map(({ id, ...row }) => [id, row]))
 }
 
-export async function presences(
-  ctx: Access,
-  memberIds: string[],
-  { meetings = meetingMembers }: { meetings?: MeetingSource } = {},
-) {
-  const all = await facts(ctx, memberIds, meetings)
+export async function presences(ctx: Access, memberIds: string[]) {
+  const all = await facts(ctx, memberIds)
   return new Map([...all].map(([id, value]) => [id, resolvePresence(value)]))
 }
 
-export async function myPresence(ctx: Access, options?: { meetings?: MeetingSource }) {
+export async function myPresence(ctx: Access) {
   const mine =
-    (await facts(ctx, [ctx.member], options?.meetings ?? meetingMembers)).get(ctx.member) ??
+    (await facts(ctx, [ctx.member])).get(ctx.member) ??
     ({
       working: false,
       off: false,

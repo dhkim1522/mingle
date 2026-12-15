@@ -245,18 +245,3 @@ export async function currentMeeting(ctx: Context, memberId: string) {
   const row = rows[0]
   return row ? { id: row.id, title: row.title, endsAt: row.endsAt.toISOString() } : undefined
 }
-
-// Member status: everyone in `memberIds` who is in an ongoing 외근·미팅 right now,
-// as author or attendee. Company events (회사 행사) do not change anyone's status.
-export async function meetingMembers(ctx: Access, memberIds: string[]) {
-  if (!memberIds.length) return new Set<string>()
-  const { rows } = await ctx.db.query<{ id: string }>(
-    `SELECT DISTINCT m.id FROM unnest($2::text[]) AS m(id)
-      WHERE EXISTS (SELECT 1 FROM company_events e
-        WHERE e.tenant_id=$1 AND e.kind='meeting' AND e.cancelled_at IS NULL
-          AND e.starts_at<=clock_timestamp() AND e.ends_at>clock_timestamp()
-          AND (e.created_by=m.id OR m.id=ANY(e.attendee_ids)))`,
-    [ctx.tenant, memberIds],
-  )
-  return new Set(rows.map((r) => r.id))
-}

@@ -217,7 +217,15 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
   }, [members.rows])
   const [statusOpen, openStatus] = useState(false)
   const teams = useRows<Team>(client, '/teams', version.directory)
-  const memberGroups = useRows<Schema['PublicMemberGroup']>(client, '/groups', version.directory)
+  // Groups are only shown in the address book. Load them the first time it opens,
+  // so they do not compete with the room list right after sign-in.
+  const [groupsWanted, wantGroups] = useState(false)
+  if (area === 'directory' && !groupsWanted) wantGroups(true)
+  const memberGroups = useRows<Schema['PublicMemberGroup']>(
+    client,
+    groupsWanted ? '/groups' : '',
+    version.directory,
+  )
   const rooms = useRows<Room>(client, session.menus.includes('chat') ? '/rooms' : '', version.chat)
   // Persist only the room pointer for this tab and active login. Do not
   // restore drafts, messages or a room outside the current room list.
