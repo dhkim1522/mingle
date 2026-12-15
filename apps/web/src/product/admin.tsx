@@ -102,6 +102,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   titles: '직책·직급',
   logo: '회사 로고',
   group: '그룹',
+  calendar: '회사 캘린더',
 }
 const actions = {
   created: '등록',

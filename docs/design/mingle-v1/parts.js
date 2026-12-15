@@ -141,6 +141,7 @@ const adNav = [
 const workNav = [
   ['start', '대화', 'messages-square'],
   ['board', '업무', 'columns-3'],
+  ['company-calendar', '회사 캘린더', 'calendar-days'],
   ['contacts', '주소록', 'contact-round'],
   ['approvals', '결재', 'clipboard-check'],
   ['attendance', '근태·휴가', 'clock-3'],
@@ -200,7 +201,8 @@ function shell(active, content, type = 'work', extra = '') {
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? // 회사 캘린더는 모바일 하단 대신 더보기에서 열어요.
+        [...nav.filter(([id]) => id !== 'company-calendar').slice(0, 4), ['workmenu', '더보기', 'menu']]
       : ops
         ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
         : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]

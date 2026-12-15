@@ -293,6 +293,7 @@ async function session(ctx: MemberContext): Promise<Schema['Session']> {
     menus: [
       'chat',
       'tasks',
+      'calendar',
       'directory',
       'approvals',
       'attendance',

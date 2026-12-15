@@ -11,6 +11,7 @@ import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { companyLogo } from './company-logo.mjs'
+import { companyCalendar } from './company-calendar.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory } from './managed-login.mjs'
 import { memberGroups } from './member-groups.mjs'
@@ -101,6 +102,8 @@ async function product() {
   console.log('PASS · conversation, team board, conflicts and calendar')
   await board(browser, origin, keys)
   console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
+  await companyCalendar(origin, keys, browser)
+  console.log('PASS · company calendar absences, meeting and company event rights, team overlays and isolation')
   await preferences(browser, origin, keys)
   console.log('PASS · personal appearance, cross-account isolation, keyboard and default view settings')
   await navigation(browser, origin, keys)

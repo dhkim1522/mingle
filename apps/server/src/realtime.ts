@@ -125,6 +125,8 @@ type Scope = Identity & { digest: string; rooms: string[]; teams: string[]; admi
 function allowed(who: Scope, event: Notice) {
   const target = event.audience
   if ('admins' in target) return event.type === 'permissions.changed' && who.admin
+  // Company calendar changes reach every active member of the same company.
+  if ('company' in target) return event.type === 'calendar.changed'
   if ('memberId' in target && target.memberId !== who.member) return false
   if (event.type === 'room.changed')
     return (

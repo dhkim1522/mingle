@@ -1685,6 +1685,211 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
       - $ref: '#/components/parameters/Match'
+  /company/calendar:
+    get:
+      tags:
+      - 회사 캘린더
+      operationId: getCompanyCalendar
+      summary: 회사 공용 일정·전 직원 부재와 선택한 내 본부·팀 일정을 함께 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          description: 조회 결과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyCalendar'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: teamIds
+        in: query
+        description: 겹쳐 볼 팀 캘린더. 쉼표로 구분하며 내가 속한 팀과 그 상위 조직만 허용한다. 그 외 팀이 있으면 전체 요청을 거부한다.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,128}(,[A-Za-z0-9_-]{1,128}){0,49}$
+      - name: includeCancelled
+        in: query
+        description: 취소한 회사 일정도 함께 조회한다.
+        schema:
+          type: string
+          enum: ['true', 'false']
+      description: 회사 현지 날짜의 반열린 구간과 겹치는 외근·미팅, 회사 행사, 회사 전체 구성원의 승인된 부재를 반환한다. 부재에는 이름·기간만 담고 휴가 종류·사유·신청 식별자를 반환하지 않는다. 팀 일정은 요청한 허용 팀의 취소되지 않은 독립 일정만 포함한다.
+  /company/events:
+    post:
+      tags:
+      - 회사 캘린더
+      operationId: createCompanyEvent
+      summary: 외근·미팅(모든 구성원) 또는 회사 행사(관리자) 등록
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/CompanyEventWithTagCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyEventInput'
+  /company/events/{id}:
+    get:
+      tags:
+      - 회사 캘린더
+      operationId: getCompanyEvent
+      summary: 회사 일정 상세 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CompanyEventWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+    patch:
+      tags:
+      - 회사 캘린더
+      operationId: updateCompanyEvent
+      summary: 외근·미팅은 작성자 또는 관리자, 회사 행사는 관리자가 변경
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CompanyEventWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyEventPatch'
+  /company/events/{id}/cancel:
+    post:
+      tags:
+      - 회사 캘린더
+      operationId: cancelCompanyEvent
+      summary: 변경 권한이 있는 사용자가 회사 일정 취소 후 이력 보존
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CompanyEventWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
   /admin/teams:
     get:
       tags:
@@ -5456,6 +5661,7 @@ components:
             enum:
             - chat
             - tasks
+            - calendar
             - directory
             - approvals
             - attendance
@@ -6405,6 +6611,201 @@ components:
         - name
         - startsAt
         - endsAt
+    CompanyEventInput:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          description: meeting은 외근·미팅, company는 회사 행사
+          type: string
+          enum:
+          - meeting
+          - company
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        location:
+          type: string
+          maxLength: 100
+        attendeeIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 100
+        timeZone:
+          type: string
+          minLength: 1
+      required:
+      - kind
+      - title
+      - startsAt
+      - endsAt
+      - timeZone
+    CompanyEventPatch:
+      type: object
+      additionalProperties: false
+      description: 종류는 바꿀 수 없다. 장소는 빈 문자열로 지운다.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        location:
+          type: string
+          maxLength: 100
+        attendeeIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 100
+        timeZone:
+          type: string
+          minLength: 1
+      minProperties: 1
+    CompanyEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+        etag:
+          $ref: '#/components/schemas/ETag'
+        kind:
+          description: meeting은 외근·미팅, company는 회사 행사
+          type: string
+          enum:
+          - meeting
+          - company
+        createdBy:
+          $ref: '#/components/schemas/Id'
+        editable:
+          description: 현재 사용자가 변경·취소할 수 있는지
+          type: boolean
+        cancelledAt:
+          type: string
+          format: date-time
+        cancelledBy:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        location:
+          type: string
+          maxLength: 100
+        attendeeIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 100
+        timeZone:
+          type: string
+          minLength: 1
+      required:
+      - id
+      - version
+      - etag
+      - kind
+      - createdBy
+      - editable
+      - title
+      - startsAt
+      - endsAt
+      - allDay
+      - attendeeIds
+      - timeZone
+    CompanyCalendarItem:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          type:
+            type: string
+            enum:
+            - company
+          event:
+            $ref: '#/components/schemas/CompanyEvent'
+        required:
+        - type
+        - event
+      - type: object
+        additionalProperties: false
+        properties:
+          type:
+            type: string
+            enum:
+            - team
+          event:
+            $ref: '#/components/schemas/Event'
+        required:
+        - type
+        - event
+      - type: object
+        additionalProperties: false
+        description: 승인된 휴가에서 만든 부재. 휴가 종류·사유·신청 식별자는 포함하지 않는다.
+        properties:
+          type:
+            type: string
+            enum:
+            - absence
+          memberId:
+            $ref: '#/components/schemas/Id'
+          name:
+            type: string
+            minLength: 1
+          startsAt:
+            type: string
+            format: date-time
+          endsAt:
+            type: string
+            format: date-time
+        required:
+        - type
+        - memberId
+        - name
+        - startsAt
+        - endsAt
+    CompanyCalendar:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompanyCalendarItem'
+      required:
+      - items
     ProjectPage:
       type: object
       additionalProperties: false
@@ -9565,6 +9966,7 @@ components:
       - titles
       - logo
       - group
+      - calendar
     ChangeActor:
       oneOf:
       - type: object
@@ -10792,6 +11194,30 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Event'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    CompanyEventWithTagCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CompanyEvent'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    CompanyEventWithTagResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CompanyEvent'
       headers:
         ETag:
           required: true
