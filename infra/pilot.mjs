@@ -133,15 +133,17 @@ async function inspect(){
      has_table_privilege('anon',oid,'SELECT') OR has_table_privilege('authenticated',oid,'SELECT') AS exposed
      FROM pg_class WHERE oid='approval_recoveries'::regclass`)
    if(!recovery.rls||recovery.exposed||recovery.unscoped)throw Error('Unexpected recovery access')
-   console.log('PASS · 012 isolated outbox, replies, leave reversals and private recoveries')
+   await client.query('SELECT personal_email,link_nonce,link_expires,link_requested,mail_due FROM accounts LIMIT 0')
+   console.log('PASS · 013 account mail, isolated outbox, replies, leave reversals and private recoveries')
  }finally{await client.end()}
 }
 function upgrade(){
- const version=process.argv[3]??'012'
+ const version=process.argv[3]??'013'
  const plan={
    '008':['008-managed.sql'],
    '009':['009-release.sql'],
    '012':['010-chat.sql','011-leave.sql','012-draft.sql'],
+   '013':['013-password-links.sql'],
  }[version]
  if(!Array.isArray(plan))throw Error('Unknown migration')
  const previous=Number(plan[0].slice(0,3))-1

@@ -21,7 +21,7 @@
 1. `GET /auth/csrf?surface=app`에서 로그인 전 브라우저에 묶인 토큰을 받는다. 공통 로그인 이후 `/platform/*` 변경 요청부터 `surface=platform`을 쓴다. GET 이외 요청은 허용한 Origin, `X-CSRF-Token`과 `Idempotency-Key`를 확인한다. 인증이나 소속 변경으로 세션이 교체되면 토큰도 다시 받는다.
 2. `POST /auth/login`에 `email`(회사 아이디 또는 운영자 아이디)과 `password`를 보낸다. 유효한 임시 비밀번호를 사용하면 202와 `{"step":"change"}`를 받는다. 이때만 `newPassword`를 더해 같은 경로로 다시 제출한다. 입력은 완료 전까지 메모리에만 둔다. 성공 시 회사 계정은 200, 운영자는 201과 새 `__Host-mingle` 쿠키를 받는다. 새 탭에서는 `GET /auth/session`으로 세션을 연장하지 않고 계정 종류와 소속 선택 여부를 확인한다. `GET /auth/account`는 본인 계정 ID와 로그인 아이디만 반환한다.
 3. 웹은 `startSession: true`를 보낸다. 서버에서 회사 계정의 유일한 활성 소속을 확인한 뒤 회사·소속·권한 버전을 대조하고 200 응답에 `Session`을 반환한다. 임시 비밀번호 교체가 필요한 동안에는 소속 세션을 만들지 않는다. 기존 클라이언트는 이 옵션을 생략해 `Account`를 받은 후 `GET /auth/memberships`와 `POST /auth/sessions`로 소속을 선택할 수 있다. `GET /me`부터 소속이 필요한 모든 요청에 `X-Membership-Id`를 보낸다. 다른 탭에서 계정을 바꿨다면 이전 화면·소켓·대기 요청을 비운다.
-4. `DELETE /auth/sessions/current`로 현재 세션을 종료한다. 암호 분실 시 [관리자 재발급 절차](provisioning.md)를 따른다. 기존 자유 가입·초대·메일 복구 API는 폐쇄했다.
+4. `DELETE /auth/sessions/current`로 현재 세션을 종료한다. 암호 분실 시 [개인 이메일 재설정 또는 관리자 복구](provisioning.md)를 따른다. 기존 자유 가입·초대·메일 복구 API는 폐쇄했다.
 
 [내 계정](../design/managed-accounts.html#6)은 직원의 `/auth/security`와 운영자의 `/platform/security`로 구분한다. GET은 `email`과 `otherSessions`만 반환한다. POST는 현재 비밀번호를 확인한 뒤 다른 세션을 종료하거나 비밀번호를 변경하고 전체 세션을 종료한다.
 
@@ -75,8 +75,8 @@
 | --- | --- |
 | `GET /admin/overview` | 사용 중인 인원, 팀, 첫 로그인 대기 인원, 테마, 정책 버전, 기본 도메인과 보유 도메인 확인 상태를 반환한다. |
 | `GET /admin/change-history` | [회사 변경 이력](../design/review.html#54)에서 이 회사에 확정한 변경만 최신순으로 확인한다. |
-| `POST /admin/accounts` | 아이디·이름·팀·역할을 회사 도메인에 묶어 발급한다. 한 번에 최대 40명이며 두 명 이상이면 일반 구성원만 허용한다. 일괄 검증 후 전체를 함께 저장한다. 최초 응답에만 임시 비밀번호와 기한을 제공한다. |
-| `POST /admin/members/{id}/temporary-password` | 구성원 버전과 관리자 비밀번호를 확인하고 임시 비밀번호를 다시 발급한다. 관리·기능 담당자에게는 최고관리자만 재발급할 수 있다. |
+| `POST /admin/accounts` | 아이디·이름·개인 이메일·팀·역할을 회사 도메인에 묶어 발급한다. 한 번에 최대 40명이며 두 명 이상이면 일반 구성원만 허용한다. 일괄 검증 후 전체를 함께 저장한다. 발송 예약 후 마스킹된 개인 이메일과 기한을 제공한다. |
+| `POST /admin/members/{id}/temporary-password` | 구성원 버전과 관리자 비밀번호를 확인하고 등록된 개인 이메일로 설정 링크를 다시 보낸다. 미등록 계정은 임시 비밀번호를 재발급한다. 관리·기능 담당자에게는 최고관리자만 재발급할 수 있다. |
 | `POST /admin/members/{id}/transfer` | 최고관리자의 비밀번호와 후임 버전을 확인하고 첫 로그인을 마친 다른 활성 조직 관리자에게 권한을 이관한다. 양쪽 세션을 종료한다. |
 | `POST /admin/domain`, `POST /admin/domain/verify` | 최고관리자가 회사의 보유 도메인 확인 값을 발급받고 DNS TXT 등록을 검증한다. 성공하면 신규 발급부터 해당 도메인을 쓴다. |
 | `GET·POST /admin/teams`, `PATCH /admin/teams/{id}` | 상위 팀의 회사 일치와 순환을 검사한다. |

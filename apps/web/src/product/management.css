@@ -665,3 +665,11 @@
   max-width: 100%;
   white-space: normal;
 }
+
+.ma-required {
+  color: var(--accent-ink);
+}
+.mx-delivery-facts dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}

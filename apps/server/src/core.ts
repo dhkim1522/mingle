@@ -31,6 +31,7 @@ export interface Access extends Context {
   scope?: string
   events: Notice[]
   cookie?: string
+  mail?: boolean
   onRollback?: () => Promise<void>
 }
 export interface Login {

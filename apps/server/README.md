@@ -64,3 +64,9 @@ pnpm run test:app
 - [로컬 추가 검사](src/screening.ts)는 선택 설정이다. `MINGLE_BLOCKLIST`에 읽기 전용 SHA-256 지문 파일의 절대 경로를 지정한다. 한 줄당 64자리 16진수, 최대 8 MiB다. 형식이 틀리면 시작하지 않는다. 새 비밀번호 전체와 정규화한 전체 값을 대조한다. 기존 로그인에는 적용하지 않는다. [NIST 차단 목록 지침](https://pages.nist.gov/800-63-4/sp800-63b.html)을 참고했다.
 - `MINGLE_CLAMD_SOCKET`에 [ClamD](https://docs.clamav.net/manual/Usage/ClamdProtocol.html)의 로컬 Unix 소켓 경로를 설정하면 저장 전과 다운로드 시 추가 검사한다. 검사기 오류·응답 지연은 503으로 중단하며 검출 파일을 배포하지 않는다. 현재 가상 시범 서버는 두 설정이 비어 있어 기본 패턴 검사와 파일 형식·크기·PDF 동작·해시 검사를 사용한다. 추가 검사기는 합성 지문 및 모의 소켓으로 시험했다. 실제 도입 시 최신 차단 목록과 검사기를 연결하고 실제 사양에서 장시간 검증한다.
 - 실제 회사 자료를 사용하기 전에는 [인수 계획](../../tests/acceptance/README.md)과 [배포 계획](../../docs/architecture/delivery.md)을 따로 확인한다.
+
+## 비밀번호 메일
+
+로컬은 외부로 보내지 않는다. 가상 직원 계정을 발급한 뒤 개발 DB 전용 메일함 `apps/server/.local/native/dev/mail/`에서 생성된 HTML을 열어 최초 설정과 비밀번호 찾기를 확인한다. 계정별 최근 메일만 저장한다. 링크가 들어 있는 파일을 공유하거나 캡처하지 않는다.
+
+시범판에는 013 마이그레이션과 [Resend 발송 API](https://resend.com/docs/api-reference/emails/send-email)용 환경 변수 `RESEND_API_KEY`, `MINGLE_MAIL_FROM`이 필요하다. 인증된 발신 주소를 사용하고 링크 추적을 끈다. 설정이 빠지면 발급·발송 요청을 503으로 거부한다. API 성공은 발송 예약을 뜻한다. 커밋 후 발송하며 전송 실패 시 만료 전까지 1분 후부터 같은 발송 키로 재시도한다. 수신함 도착과 반송은 발송 서비스에서 별도로 확인한다. 계정 정보나 링크를 로그에 남기지 않는다.

@@ -17,7 +17,7 @@ paths:
         Csrf: []
       responses:
         "201":
-          description: 최초 응답에서만 임시 비밀번호를 확인할 수 있다.
+          description: 발급된 아이디와 마스킹된 이메일, 최초 설정 기한을 반환한다.
           content:
             application/json:
               schema:
@@ -55,13 +55,13 @@ paths:
       tags:
       - 회사 관리
       operationId: resetManagedPassword
-      summary: 비밀번호 재발급
+      summary: 비밀번호 설정 링크 재발송 또는 기존 계정 임시 비밀번호 재발급
       security:
       - Session: []
         Csrf: []
       responses:
         "201":
-          description: 최초 응답에서만 임시 비밀번호를 확인할 수 있다.
+          description: 개인 이메일이 있는 구성원은 마스킹된 주소와 설정 기한을 반환한다. 미등록 계정만 최초 응답에 임시 비밀번호를 제공한다.
           content:
             application/json:
               schema:
@@ -338,6 +338,128 @@ paths:
           $ref: "#/components/responses/Error401"
         "503":
           $ref: "#/components/responses/Error503"
+  /auth/password-links/request:
+    post:
+      tags:
+      - 계정
+      operationId: requestPasswordLink
+      summary: 등록된 개인 이메일로 재설정 링크 발송
+      security:
+      - Csrf: []
+      responses:
+        "200":
+          description: 등록된 개인 이메일로 재설정 링크 발송
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordDelivery"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "415":
+          $ref: "#/components/responses/Error415"
+        "422":
+          $ref: "#/components/responses/Error422"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-access: public
+      parameters:
+      - $ref: "#/components/parameters/Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkRequest"
+  /auth/password-links/check:
+    post:
+      tags:
+      - 계정
+      operationId: checkPasswordLink
+      summary: 링크 유효성 및 대상 아이디 확인
+      security:
+      - Csrf: []
+      responses:
+        "200":
+          description: 링크 유효성 및 대상 아이디 확인
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordLinkInfo"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "415":
+          $ref: "#/components/responses/Error415"
+        "422":
+          $ref: "#/components/responses/Error422"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-access: public
+      parameters:
+      - $ref: "#/components/parameters/Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkCheck"
+  /auth/password-links/complete:
+    post:
+      tags:
+      - 계정
+      operationId: completePasswordLink
+      summary: 최초 비밀번호 설정 또는 재설정
+      security:
+      - Csrf: []
+      responses:
+        "204":
+          description: 비밀번호 저장과 전체 세션 종료 완료
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "415":
+          $ref: "#/components/responses/Error415"
+        "422":
+          $ref: "#/components/responses/Error422"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-access: public
+      parameters:
+      - $ref: "#/components/parameters/Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkComplete"
   /auth/login:
     post:
       tags:
@@ -4746,9 +4868,64 @@ components:
       required:
       - step
       additionalProperties: false
+    PasswordLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+    PasswordDelivery:
+      type: object
+      additionalProperties: false
+      required: [maskedEmail]
+      properties:
+        maskedEmail:
+          type: string
+    PasswordLinkToken:
+      type: string
+      pattern: '^[a-f0-9-]{36}\.[a-zA-Z0-9_-]{43}$'
+      writeOnly: true
+    PasswordLinkCheck:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          $ref: "#/components/schemas/PasswordLinkToken"
+    PasswordLinkComplete:
+      type: object
+      additionalProperties: false
+      required: [token, newPassword]
+      properties:
+        token:
+          $ref: "#/components/schemas/PasswordLinkToken"
+        newPassword:
+          type: string
+          format: password
+          minLength: 15
+          maxLength: 128
+          writeOnly: true
+    PasswordLinkInfo:
+      type: object
+      additionalProperties: false
+      required: [email, first]
+      properties:
+        email:
+          type: string
+          format: email
+        first:
+          type: boolean
     StaffAccount:
       type: object
       properties:
+        personalEmail:
+          type: string
+          format: email
+          maxLength: 254
+          writeOnly: true
         username:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$
@@ -4766,6 +4943,7 @@ components:
         contact:
           $ref: "#/components/schemas/DirectoryCard"
       required:
+      - personalEmail
       - username
       - displayName
       - teamIds
@@ -4791,6 +4969,14 @@ components:
         email:
           type: string
           format: email
+        maskedEmail:
+          type: string
+        displayName:
+          type: string
+        team:
+          type: string
+        role:
+          type: string
         temporaryPassword:
           type: string
           minLength: 1
@@ -4800,8 +4986,10 @@ components:
       required:
       - id
       - email
-      - temporaryPassword
       - expiresAt
+      oneOf:
+      - required: [temporaryPassword]
+      - required: [maskedEmail, displayName, team, role]
       additionalProperties: false
     IssuedBatch:
       type: object
@@ -6058,6 +6246,8 @@ components:
           - suspended
           - departed
         owner:
+          type: boolean
+        emailDelivery:
           type: boolean
         firstLogin:
           type: boolean

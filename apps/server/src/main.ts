@@ -13,6 +13,7 @@ import { host, origin, runtimeDb, pilot, port, root } from './config'
 import { multipart, expireDrafts } from './files'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
+import { drainMail } from './password-mail'
 import { loginSlot } from './throttle'
 import { connectSockets, persistEvents } from './realtime'
 
@@ -90,7 +91,9 @@ class ApiController {
       res.status(empty.status).end()
       return
     }
-    const release = ['login', 'loginOwner'].includes(definition.op) ? await loginSlot() : undefined
+    const release = ['login', 'loginOwner', 'completePasswordLink'].includes(definition.op)
+      ? await loginSlot()
+      : undefined
     if ((req.destroyed && !req.complete) || res.destroyed) {
       release?.()
       return
@@ -123,6 +126,7 @@ class ApiController {
       await persistEvents(db, ctx.tenant, ctx.events)
       await db.query('COMMIT')
       ctx.onRollback = undefined
+      if (ctx.mail) void drainMail(pool)
       if (response.download) {
         res.set({
           'Content-Type': 'application/octet-stream',
@@ -178,7 +182,7 @@ async function start() {
   server.disable('etag')
   server.get('/health/ready', async (_req: Request, res: Response) => {
     try {
-      await pool.query(`SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
+      await pool.query(`SELECT link_nonce FROM accounts LIMIT 0; SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT reply_seq FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
         SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0`)
@@ -248,6 +252,7 @@ async function start() {
   await app.listen(watch ? port + 3 : port, host)
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)
+  setInterval(() => void drainMail(pool), 15000).unref()
   setInterval(async () => {
     const db = await pool.connect().catch(() => null)
     if (!db) return
@@ -279,6 +284,9 @@ async function start() {
       await orm.execute(sql`DELETE FROM login_attempts WHERE last_at<now()-interval '15 minutes'`)
       await orm.execute(sql`DELETE FROM tickets WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM commands WHERE expires_at<now()`)
+      await orm.execute(
+        sql`UPDATE accounts SET link_nonce=NULL,mail_due=NULL,link_expires=NULL WHERE link_expires<now()`,
+      )
       await orm.execute(sql`DELETE FROM pilot_mail WHERE expires_at<now()`)
     } catch {
       console.error('Expiry cleanup unavailable')

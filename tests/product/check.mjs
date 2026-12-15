@@ -93,7 +93,7 @@ async function product() {
   console.log('PASS · password sign-in, multi-tab logout, manager and operator')
   await onboarding(browser, origin, keys)
   console.log(
-    'PASS · single issuance, XLSX preview, CSV validation and issuance, mandatory mobile password change and re-login',
+    'PASS · single issuance, XLSX preview, CSV validation and issuance, mobile password setup, reset and link reuse rejection',
   )
   await workspace(browser, origin, keys)
   console.log('PASS · conversation, team board, conflicts and calendar')

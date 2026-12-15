@@ -2,6 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { Button, Checkbox, Input, Notice, Steps } from '@mingle/ui'
 import { ArrowLeft, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { FindPassword } from './password-links'
 import { ApiError, type Client } from './api'
 import { alertFor, Gate, read, submitted, useAction } from './controls'
 
@@ -31,9 +32,11 @@ function saveLogin(value: string) {
 type CredentialsProps = {
   client: Client
   message?: string
+  find?: boolean
   onSuccess: (identity: 'app' | 'platform', session?: Schema['Session']) => void
 }
-export function Credentials({ client, message, onSuccess }: CredentialsProps) {
+export function Credentials({ client, message, onSuccess, find = false }: CredentialsProps) {
+  const [finding, setFinding] = useState(find)
   const [saved, setSaved] = useState(savedLogin)
   const [remember, setRemember] = useState(!!saved.username)
   const [id, setId] = useState(saved.username)
@@ -99,6 +102,41 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
         }
       }),
   )
+  const field = (
+    <div>
+      <label htmlFor="mx-email">아이디</label>
+      <div className={suffix ? 'mx-id' : 'mx-login-field'}>
+        <Input
+          id="mx-email"
+          ref={input}
+          value={id}
+          onChange={(event) => setId(event.target.value)}
+          aria-describedby={suffix ? 'mx-domain-suffix' : undefined}
+          type="text"
+          name="email"
+          autoComplete="username"
+          required
+          maxLength={254}
+          placeholder={suffix ? '아이디 입력' : '예) yun@sand.mingle.test'}
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        {suffix && <span id="mx-domain-suffix">{suffix}</span>}
+      </div>
+    </div>
+  )
+  if (finding)
+    return (
+      <FindPassword
+        client={client}
+        field={field}
+        email={id.trim() + suffix}
+        back={() => {
+          setFinding(false)
+          requestAnimationFrame(() => input.current?.focus())
+        }}
+      />
+    )
   return (
     <Gate title={title} icon={KeyRound} tone="mint">
       {message && !change && <Notice tone="warning">{message}</Notice>}
@@ -112,29 +150,7 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
             </div>
           </>
         )}
-        {!change && (
-          <div>
-            <label htmlFor="mx-email">아이디</label>
-            <div className={suffix ? 'mx-id' : 'mx-login-field'}>
-              <Input
-                id="mx-email"
-                ref={input}
-                value={id}
-                onChange={(event) => setId(event.target.value)}
-                aria-describedby={suffix ? 'mx-domain-suffix' : undefined}
-                type="text"
-                name="email"
-                autoComplete="username"
-                required
-                maxLength={254}
-                placeholder={suffix ? '아이디 입력' : '예) yun@sand.mingle.test'}
-                autoCapitalize="none"
-                spellCheck={false}
-              />
-              {suffix && <span id="mx-domain-suffix">{suffix}</span>}
-            </div>
-          </div>
-        )}
+        {!change && field}
         <div>
           <label htmlFor="mx-password">{change ? '새 비밀번호' : '비밀번호'}</label>
           <span className="mx-password">
@@ -187,15 +203,30 @@ export function Credentials({ client, message, onSuccess }: CredentialsProps) {
               로그인 요청을 처리하고 있어요.
             </p>
           ) : (
-            <Checkbox
-              label="아이디 기억하기"
-              checked={remember}
-              disabled={busy}
-              onChange={(event) => {
-                setRemember(event.target.checked)
-                if (!event.target.checked && saved.username) saveLogin(savedLogin().suffix)
-              }}
-            />
+            <div className="mx-login-actions">
+              <Checkbox
+                label="아이디 기억하기"
+                checked={remember}
+                disabled={busy}
+                onChange={(event) => {
+                  setRemember(event.target.checked)
+                  if (!event.target.checked && saved.username) saveLogin(savedLogin().suffix)
+                }}
+              />
+              <button
+                className="mx-account-path"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  show(false)
+                  setError('')
+                  setFinding(true)
+                  requestAnimationFrame(() => input.current?.focus())
+                }}
+              >
+                비밀번호 찾기
+              </button>
+            </div>
           ))}
       </form>
       {!change && (saved.suffix || saved.username) && (

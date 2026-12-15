@@ -2,6 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { Resolver } from 'node:dns/promises'
 import { domainToASCII } from 'node:url'
 import { type Access, audit, change, check, clean, emit, empty, fail, ok, one, tenant } from './core'
+import { mailReceipt } from './password-links'
 import { verify } from './auth'
 import { secret, hashPassword } from './password'
 import { validateMembership } from './business'
@@ -88,7 +89,7 @@ export async function updateDomain(ctx: Access) {
 
 export async function issueAccounts(
   ctx: Access,
-  inputs: Schema['StaffAccount'][],
+  inputs: (Omit<Schema['StaffAccount'], 'personalEmail'> & { personalEmail?: string })[],
   bootstrap = false,
 ): Promise<Batch> {
   const info = await domainInfo(ctx)
@@ -120,13 +121,21 @@ export async function issueAccounts(
     const { teamIds, roles } = input
     const email = input.username.toLowerCase() + '@' + suffix
     const display = clean(input.displayName)
-    const password = secret(18)
+    const personalEmail = bootstrap ? null : input.personalEmail
+    if (
+      !bootstrap &&
+      (!personalEmail ||
+        personalEmail.toLowerCase() === email ||
+        !/^([^@\s]+)@([^@\s]+)\.([^@\s]+)$/.test(personalEmail))
+    )
+      fail(422, 'INVALID_INPUT')
+    const password = bootstrap ? secret(18) : undefined
     const {
       rows: [row],
     } = await ctx.db.query(
-      `INSERT INTO accounts(company_id,email,display_name,password_hash,surface,temporary_until)
- VALUES($1,$2,$3,$4,'app',clock_timestamp()+interval '72 hours') ON CONFLICT (surface,email) WHERE NOT archived DO NOTHING RETURNING id,temporary_until`,
-      [ctx.tenant, email, display, await hashPassword(password)],
+      `INSERT INTO accounts(company_id,email,display_name,password_hash,surface,temporary_until,personal_email)
+ VALUES($1,$2,$3,$4,'app',clock_timestamp()+interval '72 hours',$5) ON CONFLICT (surface,email) WHERE NOT archived DO NOTHING RETURNING id,temporary_until`,
+      [ctx.tenant, email, display, password ? await hashPassword(password) : '!pending', personalEmail],
     )
     if (!row) fail(409, 'ACCOUNT_EXISTS')
     const { id } = await one<{ id: string }>(
@@ -138,6 +147,10 @@ export async function issueAccounts(
     await ctx.db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [ctx.tenant, teamIds, id])
     await validateMembership(ctx, id)
     await change(ctx, 'membership', 'created', 1, id)
+    if (!bootstrap) {
+      batch.accounts.push(await mailReceipt(ctx, row.id, id, email, display, roles))
+      continue
+    }
     batch.accounts.push({
       id,
       email,
@@ -162,12 +175,13 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
     if (privileged(member.roles)) await requireOwner(ctx)
     await verify(ctx, (ctx.body as Schema['ReissueInput']).password)
   } else if (!ctx.scope || !member.owner) fail(403, 'FORBIDDEN')
-  const password = secret(18)
-  const row = await one<{ temporary_until: Date }>(
+  const mail = ctx.surface === 'app' && member.emailDelivery
+  const password = mail ? undefined : secret(18)
+  const row = await one<{ id: string; temporary_until: Date }>(
     ctx.db,
     `UPDATE accounts a SET password_hash=$3,temporary_until=clock_timestamp()+interval '72 hours'
- FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id RETURNING a.temporary_until`,
-    [ctx.tenant, member.id, await hashPassword(password)],
+ FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id AND a.company_id=$1 RETURNING a.id,a.temporary_until`,
+    [ctx.tenant, member.id, password ? await hashPassword(password) : '!pending'],
   )
   await invalidate(ctx, member.id)
   await ctx.db.query('UPDATE members SET version=version+1 WHERE tenant_id=$1 AND id=$2', [
@@ -175,6 +189,10 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
     member.id,
   ])
   await change(ctx, 'membership', 'updated', member.version + 1, member.id)
+  if (mail)
+    return {
+      accounts: [await mailReceipt(ctx, row.id, member.id, member.email, member.displayName, member.roles)],
+    }
   return {
     accounts: [
       {
