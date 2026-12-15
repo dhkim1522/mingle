@@ -857,6 +857,6 @@
 .mx-invalid small {
   color: var(--danger);
 }
-.mx-gate-copy {
+.mx-link-copy {
   text-wrap: balance;
 }

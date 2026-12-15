@@ -76,7 +76,7 @@ export function FindPassword({
         <div className="mx-form">
           <div className="mx-delivery" role="status">
             <strong>{result.address}</strong>
-            <p className="mx-gate-copy">메일을 열어 30분 안에 비밀번호를 재설정해 주세요.</p>
+            <p className="mx-gate-copy mx-link-copy">메일을 열어 30분 안에 비밀번호를 재설정해 주세요.</p>
           </div>
           <Button variant="secondary" disabled={seconds > 0} loading={busy} onClick={send}>
             <RefreshCw size={17} aria-hidden />
@@ -90,7 +90,7 @@ export function FindPassword({
   return (
     <Gate title="비밀번호 찾기" icon={KeyRound} tone="accent">
       <form className="mx-form" onSubmit={submitted(send)}>
-        <p className="mx-gate-copy">등록된 개인 이메일로 재설정 링크를 보내드려요.</p>
+        <p className="mx-gate-copy mx-link-copy">등록된 개인 이메일로 재설정 링크를 보내드려요.</p>
         <div className={missing ? 'mx-invalid' : ''}>
           {field}
           {missing && <small role="alert">회사 도메인까지 입력해 주세요.</small>}
@@ -175,7 +175,7 @@ export function SetPassword({
     return (
       <Gate title="링크가 만료됐어요" icon={Clock3}>
         <div className="mx-form">
-          <p className="mx-gate-copy">
+          <p className="mx-gate-copy mx-link-copy">
             {first
               ? '회사 관리자에게 비밀번호 설정 메일을 다시 요청해 주세요.'
               : '비밀번호 찾기에서 새 링크를 받아 주세요.'}
@@ -203,7 +203,7 @@ export function SetPassword({
         tone="mint"
       >
         <div className="mx-form">
-          <p className="mx-gate-copy">
+          <p className="mx-gate-copy mx-link-copy">
             {first ? (
               '아이디와 새 비밀번호로 로그인해 주세요.'
             ) : (
@@ -248,7 +248,9 @@ export function SetPassword({
           <NewPassword name="confirm" label="새 비밀번호 확인" />
           {mismatch && <small role="alert">두 비밀번호가 일치하지 않아요.</small>}
         </div>
-        {!first && <small className="mx-gate-copy">비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.</small>}
+        {!first && (
+          <small className="mx-gate-copy mx-link-copy">비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.</small>
+        )}
         {alertFor(error)}
         <Button size="lg" type="submit" loading={busy}>
           {first ? '비밀번호 설정하기' : '비밀번호 재설정하기'}
