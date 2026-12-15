@@ -669,7 +669,8 @@ function Conversation({
   const restored = useRef<number>(undefined)
   function remember(box: HTMLElement) {
     reading.current = undefined
-    if (pinned.current) return
+    // At the beginning, preserve scrollTop zero and let the responsive padding change.
+    if (pinned.current || box.scrollTop <= 0) return
     const top = box.getBoundingClientRect().top
     const children = box.children
     let low = 0
