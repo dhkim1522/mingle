@@ -329,6 +329,7 @@ async function review(owner, large) {
         await expect(btn('메시지 전송')).toBeInViewport()
         await chatDraft.fill('')
       }
+      await width(1440)
       await click('답장 취소')
       await keyword.fill('')
       await item('unread', '안 읽음')
