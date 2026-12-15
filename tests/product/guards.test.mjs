@@ -65,6 +65,7 @@ function fixture(author = owner, reviews = []) {
   const pr = {
     head,
     number: 16,
+    changed_files: 1,
     user: author,
     created_at: '2026-12-14T00:00:00Z',
     base: { ref: 'main', sha: 'base', repo },
@@ -92,6 +93,7 @@ function fixture(author = owner, reviews = []) {
     conclusion: 'success',
   }
   const responses = {
+    'pulls/16/files?per_page=100&page=1': [{ filename: 'README.md' }],
     user: owner,
     'pulls/16/reviews?per_page=100&page=1': reviews,
     'commits/abc/check-runs?filter=latest&per_page=100': { total_count: jobs.length, check_runs: jobs },
@@ -316,4 +318,12 @@ test('병합된 PR의 검사와 파일 내용, 병합자, 승인 시각을 배�
   data.merged()
   assert.throws(() => release({ ...event, forced: true }, data.api), /소유자/)
   assert.throws(() => release({ ...event, sender: { login: 'contributor' } }, data.api), /소유자/)
+})
+
+test('병합 직전에 이름 변경 전 경로까지 확인하고 화면 기록이 없으면 중단한다', () => {
+  const { api, responses, latest, writes } = fixture()
+  responses['pulls/16/files?per_page=100&page=1'][0].previous_filename = 'apps/web/src/product/home.css'
+  latest.body = '- [x] 사전 확정'
+  assert.throws(() => check(['--merge', '16'], api), /화면 변경 기록/)
+  assert.deepEqual(writes, [])
 })

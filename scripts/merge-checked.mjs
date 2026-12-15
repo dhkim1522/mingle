@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { checkUIEvidence } from './ui-evidence.mjs'
 
 export const owner = 'dhkim1522'
 export const repo = 'dhkim1522/mingle'
@@ -121,6 +122,12 @@ export function check(args, api) {
     0,
     '최신 main을 먼저 반영하세요.',
   )
+  const files = []
+  for (let page = 1; files.length < pr.changed_files; page++) {
+    const batch = api(path + '/files?per_page=100&page=' + page, '--jq', 'map({filename,previous_filename})')
+    assert.ok(batch.length, 'PR 변경 파일 목록이 불완전합니다.')
+    files.push(...batch)
+  }
   const latest = api(path)
   assert.ok(
     latest.number === pr.number &&
@@ -135,6 +142,11 @@ export function check(args, api) {
       latest.mergeable &&
       latest.mergeable_state === 'clean',
     'PR 변경 또는 병합 제한이 있습니다.',
+  )
+  assert.equal(files.length, latest.changed_files, 'PR 변경 파일 수가 일치하지 않습니다.')
+  checkUIEvidence(
+    files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)),
+    latest.body,
   )
   checkApproval(latest, api)
   console.log('PASS', required.map((c) => c.context).join(' · '), sha)
