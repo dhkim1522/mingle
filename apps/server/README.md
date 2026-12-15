@@ -4,24 +4,38 @@
 
 ## 실행하기
 
-Node 버전은 루트의 `.node-version`, pnpm 버전은 `packageManager`를 사용한다. Docker Compose v2 이상과 실행 중인 Docker 엔진이 필요하다. 루트에서 실행한다.
+Node 버전은 루트의 `.node-version`, pnpm 버전은 `packageManager`를 사용한다. 루트에서 실행하면 프로젝트 전용 PostgreSQL 18.4와 백업·복구 도구를 함께 설치한다. macOS와 Linux(glibc)는 arm64·x64, Windows는 x64 패키지를 제공한다. 일반 사용자 계정으로 실행한다. Docker와 시스템 PostgreSQL은 따로 설치하지 않아도 된다.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm run app:dev
 ```
 
-`app:dev`는 작업 브랜치에서 웹 화면을 바로 갱신하고 서버의 TypeScript 컴파일이 성공할 때마다 API를 재시작한다. `127.0.0.1:49840`에서 Vite가 화면과 API·실시간 요청을 처리하고 내부 API는 `49843`을 사용한다. DB와 테스트 메일은 `49841`, `49842`를 쓴다. 기본 개발 데이터는 브랜치를 바꿔도 유지된다. SQL 변경 시에는 실행 중인 프로세스를 종료하고 다시 시작한다. `pnpm run app:up`은 저장 시 자동 갱신 없이 배포용 빌드를 로컬에서 확인할 때 쓴다. 두 모드는 동시에 실행하지 않는다.
+`app:dev`는 작업 브랜치에서 웹 화면을 바로 갱신하고 서버의 TypeScript 컴파일이 성공할 때마다 API를 재시작한다. `127.0.0.1:49840`에서 Vite가 화면과 API·실시간 요청을 처리하고 내부 API는 `49843`을 사용한다. 로컬 DB는 `49844`를 쓴다. 기본 개발 데이터는 브랜치를 바꿔도 유지된다. SQL 변경 시에는 실행 중인 프로세스를 종료하고 다시 시작한다. `pnpm run app:up`은 저장 시 자동 갱신 없이 배포용 빌드를 로컬에서 확인할 때 쓴다. 두 모드는 동시에 실행하지 않는다.
 
 | 열어 볼 곳 | 확인할 내용 |
 | --- | --- |
 | [서비스 소개](http://127.0.0.1:49840/) | 서비스 미리보기, 자주 묻는 질문, 도입 문의 안내를 확인한다. |
-| [로그인](http://127.0.0.1:49840/login) | 실행할 때 생성한 `apps/server/.local/dev/accounts.md`에 가상 계정별 초기 비밀번호가 있다. 이 파일과 로컬 키는 공유하지 않는다. |
+| [로그인](http://127.0.0.1:49840/login) | 실행할 때 생성한 `apps/server/.local/native/dev/accounts.md`에 가상 계정별 초기 비밀번호가 있다. 이 파일과 로컬 키는 공유하지 않는다. |
 | [그룹웨어](http://127.0.0.1:49840/app) | 김하늘의 모래상자 아이디와 비밀번호로 로그인한다. 그룹 대화에서 업무를 만들고 제품팀 보드와 캘린더에 같은 마감일이 나타나는지 본다. 다른 브라우저 프로필에서 이윤서로 로그인하면 실시간 수신을 볼 수 있다. |
 | [관리자 시스템](http://127.0.0.1:49840/admin) | 김하늘은 모래상자에서 계정 발급·부서·역할·테마·변경 이력을 관리한다. 달빛정원에는 최진의 아이디로 따로 로그인한다. |
 | [관리자 시스템 · 운영자](http://127.0.0.1:49840/admin) | 운영자 전용 계정으로 고객사를 만들고 최고관리자의 임시 비밀번호를 발급한다. 회사별 자료를 열 때 비밀번호와 사유를 입력한다. 접근 종료 후 직전 기록을 확인한다. |
 
-`127.0.0.1` 주소를 그대로 쓴다. 앱과 API는 동일 출처이며 로컬 포트는 모두 루프백에만 바인딩한다. 초기 데이터는 [가상 계정](src/local.ts)과 [대화·업무 예시](sample.sql)에 있다. 다시 시작할 때 기존 데이터를 유지한다. 서버 터미널에서 Ctrl+C를 누른 뒤 `pnpm run app:down`으로 DB와 메일 컨테이너를 내린다. 개발 DB 볼륨과 접근 키는 유지된다. 메일함은 로컬 인프라 시험용이며 로그인과 계정 복구에는 사용하지 않는다.
+`127.0.0.1` 주소를 그대로 쓴다. 앱과 API는 동일 출처이며 로컬 포트는 모두 루프백에만 바인딩한다. 초기 데이터는 [가상 계정](src/local.ts)과 [대화·업무 예시](sample.sql)에 있다. 다시 시작할 때 기존 데이터를 유지한다. 서버 터미널에서 Ctrl+C를 누른 뒤 `pnpm run app:down`으로 프로젝트 전용 DB를 내린다. `apps/server/.local/native/dev`의 개발 DB, 첨부 파일과 접근 키는 유지된다.
+
+## Docker로 실행하기
+
+기존 Docker 데이터를 사용하거나 CI와 같은 PostgreSQL 17에서 검사하려면 Docker 엔진과 Compose v2 이상을 준비한다. 실행 중인 웹 서버를 먼저 종료하고 아래처럼 명령마다 방식을 지정한다.
+
+```sh
+MINGLE_DB=docker pnpm run app:dev
+MINGLE_DB=docker pnpm run test:functional
+MINGLE_DB=docker pnpm run app:down
+```
+
+PowerShell에서는 `$env:MINGLE_DB = "docker"`를 설정하고 같은 pnpm 명령을 실행한다. 기본값으로 돌아가려면 `Remove-Item Env:MINGLE_DB`를 실행한다. `CI=true` 또는 GitHub Actions에서는 Docker가 기본값이다. `MINGLE_DB=local`로 로컬 방식을 명시할 수도 있다.
+
+Docker는 기존 `mingle-app` 볼륨과 `apps/server/.local/dev/accounts.md`를 그대로 쓴다. DB는 `49841`, Mailpit은 `49842`를 사용한다. 실제 앱의 로그인과 계정 복구는 Mailpit을 사용하지 않는다. 두 방식은 웹 주소만 같고 DB·계정·첨부 파일은 별개다. 자동 이관하지 않으므로 전환 후 해당 방식의 계정으로 다시 로그인한다.
 
 ## 구현 경계
 
@@ -34,14 +48,14 @@ pnpm run app:dev
 ## 반복 검사와 복구
 
 ```sh
-pnpm exec playwright install --only-shell chromium
+pnpm exec playwright install --only-shell chromium webkit
 pnpm run check
 pnpm run test:app
 ```
 
-[제품 테스트](../../tests/product/check.mjs)는 별도 `mingle-app-test` 프로젝트에서 49850~49852 포트로 실행한다. 테스트가 끝나면 테스트 전용 볼륨을 삭제한다. 개발용 `mingle-app` 프로젝트의 포트는 49840~49842다. 첫 접속·로그인·DB 조회와 저장은 `pnpm run test:performance`로 [시간 기준](../../docs/design/web/visual-checks.md#웹-응답-시간-검사)을 확인한다. [인프라 점검](../../infra/README.md)과 [디자인 검토](../../docs/design/design-system.md)는 각각 독립적으로 실행할 수 있다.
+[제품 테스트](../../tests/product/check.mjs)는 웹 `49850`, DB `49851`을 사용한다. 한 번에 한 가지 검사를 실행한다. 로컬은 `apps/server/.local/native/test` 아래에 실행별 임시 DB와 가상 계정·파일을 만들고 종료 시 해당 실행 폴더만 삭제한다. Docker는 기존 `mingle-app-test` 프로젝트와 Mailpit `49852`를 쓰고 테스트 볼륨을 삭제한다. `pnpm run test:functional`은 백업·복구를 포함한다. 첫 접속·로그인·DB 조회와 저장은 `pnpm run test:performance`로 [시간 기준](../../docs/design/web/visual-checks.md#웹-응답-시간-검사)을 확인한다. [인프라 점검](../../infra/README.md)과 [디자인 검토](../../docs/design/design-system.md)는 각각 독립적으로 실행할 수 있다.
 
-제품 변경을 되돌리려면 앱과 개발용 컨테이너를 내린 뒤 변경 커밋을 되돌린다. 이전 버전의 서버에서 새 스키마를 사용하지 않는다. 데이터가 필요한 경우 먼저 전용 볼륨을 백업하고 호환되는 버전에서 복원한다. 이 단계는 외부 DB와 배포 대상을 변경하지 않는다.
+제품 변경을 되돌리려면 앱과 해당 방식의 개발 DB를 내린 뒤 변경 커밋을 되돌린다. 이전 버전의 서버에서 새 스키마를 사용하지 않는다. 데이터가 필요한 경우 먼저 개발 DB와 파일을 백업하고 호환되는 버전에서 복원한다. 이 단계는 외부 DB와 배포 대상을 변경하지 않는다.
 
 ## 운영 환경 설정과 검증
 

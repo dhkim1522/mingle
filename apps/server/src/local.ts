@@ -1,9 +1,18 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { devNull } from 'node:os'
 import { resolve } from 'node:path'
 import { Client } from 'pg'
-import { appSecrets, local, pgConfig, port, root, test } from './config'
+import { appSecrets, docker, local, pgConfig, pilot, port, root, test } from './config'
 import { hashPassword, secret } from './password'
 
 const people = [
@@ -116,13 +125,7 @@ async function migrate(admin: string) {
     await db.end()
   }
 }
-async function main() {
-  process.umask(0o077)
-  mkdirSync(local, { recursive: true, mode: 0o700 })
-  const admin = fresh('admin.json', () => secret())
-  fresh('runtime.json', () => ({ password: secret(), signing: secret() }))
-  const action = process.argv[2]
-  if (!['up', 'down'].includes(action)) throw Error('Expected up or down')
+function compose(action: string, admin: string) {
   const command = action === 'up' ? ['up', '-d', '--wait'] : test ? ['down', '--volumes'] : ['down']
   execFileSync('docker', ['compose', '-p', test ? 'mingle-app-test' : 'mingle-app', ...command], {
     cwd: root,
@@ -134,9 +137,90 @@ async function main() {
       MINGLE_MAIL_PORT: String(port + 2),
     },
   })
+}
+
+const data = resolve(local, 'postgres')
+function running(ctl: string) {
+  if (!existsSync(resolve(data, 'postmaster.pid'))) return false
+  const result = spawnSync(ctl, ['-D', data, 'status'], { stdio: 'ignore' })
+  if (result.status === 3) return false
+  if (result.status !== 0) throw Error('PostgreSQL status failed')
+  return true
+}
+
+function nativeDatabase(action: 'up' | 'down', admin = '') {
+  // Resolve only for local runs. The production image doesn't ship this dependency.
+  const { binPath } = require('@serve-tools/postgres') as typeof import('@serve-tools/postgres')
+  const ctl = binPath('pg_ctl')
+  // Prevent machine-wide PostgreSQL defaults from overriding this private cluster.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PG/i.test(key)))
+  const options = { stdio: 'ignore', windowsHide: true, env } as const
+  if (action === 'down') {
+    if (running(ctl)) execFileSync(ctl, ['-D', data, '-w', '-m', 'fast', 'stop'], options)
+    if (test) rmSync(local, { recursive: true, force: true, maxRetries: 3 })
+    return
+  }
+  if (!existsSync(resolve(data, 'PG_VERSION'))) {
+    const password = resolve(local, 'init-' + secret(12))
+    writeFileSync(password, admin + '\n', { mode: 0o600, flag: 'wx' })
+    try {
+      execFileSync(
+        binPath('initdb'),
+        [
+          '-D',
+          data,
+          '-U',
+          'postgres',
+          '--encoding=UTF8',
+          '--no-locale',
+          '--auth=scram-sha-256',
+          '--pwfile=' + password,
+        ],
+        options,
+      )
+    } finally {
+      rmSync(password)
+    }
+  }
+  if (!running(ctl)) {
+    const settings = '-h 127.0.0.1 -p ' + pgConfig.port + ' -c unix_socket_directories= -c timezone=UTC'
+    execFileSync(ctl, ['-D', data, '-w', '-l', devNull, '-o', settings, 'start'], options)
+  }
+}
+
+async function ensureDatabase(admin: string) {
+  const db = new Client({ ...pgConfig, database: 'postgres', user: 'postgres', password: admin })
+  await db.connect()
+  try {
+    const directory = (await db.query('SHOW data_directory')).rows[0].data_directory
+    if (realpathSync(directory) !== realpathSync(data)) throw Error('Unexpected PostgreSQL cluster')
+    if (!(await db.query("SELECT 1 FROM pg_database WHERE datname='mingle'")).rowCount) {
+      await db.query('CREATE DATABASE mingle')
+    }
+  } finally {
+    await db.end()
+  }
+}
+
+async function main() {
+  const action = process.argv[2]
+  if (pilot || !['up', 'down'].includes(action)) throw Error('Expected local up or down')
+  process.umask(0o077)
+  if (action === 'down' && !docker) return nativeDatabase('down')
+  mkdirSync(local, { recursive: true, mode: 0o700 })
+  const admin = fresh('admin.json', () => secret())
+  fresh('runtime.json', () => ({ password: secret(), signing: secret() }))
+  if (docker) compose(action, admin)
+  else {
+    nativeDatabase('up', admin)
+    await ensureDatabase(admin)
+  }
   if (action === 'up') await migrate(admin)
 }
 main().catch((err) => {
   console.error('Local setup failed', err.code ?? err.name, err.position ?? '')
+  if (!docker && !pilot) {
+    console.error('프로젝트 의존성 설치, 일반 사용자 실행 여부와 DB 포트 ' + pgConfig.port + '를 확인하세요.')
+  }
   process.exitCode = 1
 })

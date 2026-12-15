@@ -5,7 +5,7 @@ import { chromium, expect } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
 import { fixDisplayTime } from './visual-fixture.mjs'
-import { address } from './managed-login.mjs'
+import { address, localDirectory } from './managed-login.mjs'
 import { checkLanding } from './landing.mjs'
 
 const instance = process.env.MINGLE_INSTANCE ?? 'dev'
@@ -15,7 +15,7 @@ const visual = process.env.MINGLE_VISUAL === '1'
 if (visual) assert.equal(instance, 'test')
 const base = process.env.MINGLE_LAYOUT_DIR
 if (base) mkdirSync(base, { recursive: true })
-const keys = JSON.parse(readFileSync(`apps/server/.local/${instance}/accounts.json`, 'utf8'))
+const keys = JSON.parse(readFileSync(localDirectory(instance) + '/accounts.json', 'utf8'))
 const data = []
 const problems = []
 const stableTabs = new Map([
