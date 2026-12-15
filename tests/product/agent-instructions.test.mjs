@@ -75,3 +75,18 @@ test('UI 작업 지침과 화면설계서가 같은 디자인 시스템을 사�
   assert.match(read(viewer), /src="design-system\.js"/)
   execFileSync(process.execPath, ['docs/design/mingle-v1/export-guide.mjs', '--check'], { cwd: root })
 })
+
+test('첫 실행과 제품 검사 안내는 Docker 없는 기본 경로와 기존 Docker 선택 방법을 구분한다', () => {
+  const start = read('.agents/skills/mingle-start/SKILL.md')
+  assert.match(read('AGENTS.md'), /Docker 없이/)
+  assert.match(read('README.md'), /Docker 없이/)
+  for (const file of ['README.md', 'apps/server/README.md', '.agents/skills/mingle-start/SKILL.md']) {
+    assert.ok(read(file).includes('apps/server/.local/native/dev/accounts.md'), file)
+  }
+  assert.match(start, /Docker 없이/)
+  assert.match(start, /MINGLE_DB=docker/)
+  for (const file of ['docs/design/web/visual-checks.md', 'docs/design/web/visual-consistency.md']) {
+    assert.match(read(file), /Docker 없이/)
+    assert.match(read(file), /MINGLE_DB=docker/)
+  }
+})

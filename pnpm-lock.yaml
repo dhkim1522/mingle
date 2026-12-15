@@ -276,6 +276,9 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
     devDependencies:
+      '@serve-tools/postgres':
+        specifier: 0.1.0
+        version: 0.1.0
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -1817,6 +1820,37 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@serve-tools/postgres-darwin-arm64@0.1.0':
+    resolution: {integrity: sha512-dYsJkvfqUeUcT9X9YydwinGZbTGvKDuXI5QkfOLgxLEe4l/UWqcpoK9FWgPSZgkAUfm/NdN3gvmPZiICFysC2A==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@serve-tools/postgres-darwin-x64@0.1.0':
+    resolution: {integrity: sha512-C57N9IT/diURAIiSuCiLyllZn2eI3xOOrYEQVaLL+5JqRbH9/Rc//g4c2dzZRy53jZ9rH2T1qHlG+g1jnRs0TA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@serve-tools/postgres-linux-arm64-gnu@0.1.0':
+    resolution: {integrity: sha512-+tF4NcCrH91ekufwn2Uc4jxdYf7UQyT6OoN9/8FMM1vc596X8sOKw6TFscGCD+b8wJuGfmqnbamjjFdz139vQQ==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@serve-tools/postgres-linux-x64-gnu@0.1.0':
+    resolution: {integrity: sha512-eOS+j6ghmWicxHlrMXnXd3Lg8RfJzFv+O/GlB5Wawyx9B6msXzWT0b+6Ryz+4FaztVJyqYBPv/rFh0wM94nw4g==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@serve-tools/postgres-win32-x64@0.1.0':
+    resolution: {integrity: sha512-/cIMPQcDpPP01XbcOmgv67BNJHn49Pq0ae3PhDLsKaiHbYRnQSjON5GhAlD54tHmjRos9f9Q6u+YNflvk1UU2Q==}
+    cpu: [x64]
+    os: [win32]
+
+  '@serve-tools/postgres@0.1.0':
+    resolution: {integrity: sha512-JSPjr5fXX2L70FLRkU5rRoiXZA7KFQVQqHZnYNapCViyXas2UrGBdBG8+3tG8WPCgtuw7y5a6FhQ3EMYFds+Ag==}
+    engines: {node: '>=22'}
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -4248,6 +4282,29 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@serve-tools/postgres-darwin-arm64@0.1.0':
+    optional: true
+
+  '@serve-tools/postgres-darwin-x64@0.1.0':
+    optional: true
+
+  '@serve-tools/postgres-linux-arm64-gnu@0.1.0':
+    optional: true
+
+  '@serve-tools/postgres-linux-x64-gnu@0.1.0':
+    optional: true
+
+  '@serve-tools/postgres-win32-x64@0.1.0':
+    optional: true
+
+  '@serve-tools/postgres@0.1.0':
+    optionalDependencies:
+      '@serve-tools/postgres-darwin-arm64': 0.1.0
+      '@serve-tools/postgres-darwin-x64': 0.1.0
+      '@serve-tools/postgres-linux-arm64-gnu': 0.1.0
+      '@serve-tools/postgres-linux-x64-gnu': 0.1.0
+      '@serve-tools/postgres-win32-x64': 0.1.0
 
   '@standard-schema/spec@1.1.0': {}
 

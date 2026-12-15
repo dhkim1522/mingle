@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { address, fixture } from './managed-login.mjs'
+import { address, fixture, localDirectory } from './managed-login.mjs'
 import { readFileSync } from 'node:fs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
 export async function isolation() {
   const { Client } = server('pg')
-  const { password } = JSON.parse(readFileSync('apps/server/.local/test/runtime.json'))
+  const { password } = JSON.parse(readFileSync(localDirectory('test') + '/runtime.json'))
   const db = new Client({
     host: '127.0.0.1',
     database: 'mingle',

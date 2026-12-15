@@ -8,14 +8,16 @@
 
 Codex 또는 Claude Code에서 `mingle` 폴더를 열고 원하는 작업을 바로 요청하세요.
 
-직접 실행하려면 Node.js 24.24.0, pnpm 12.29.0, Docker를 준비하고 프로젝트 루트에서 실행하세요.
+직접 실행하려면 Node.js 24.24.0과 pnpm 12.29.0을 준비하고 프로젝트 루트에서 실행하세요. 프로젝트 전용 PostgreSQL이 함께 설치됩니다. 실제 앱과 제품 테스트 모두 Docker 없이 실행할 수 있습니다.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm run app:dev
 ```
 
-저장한 변경은 로컬에 바로 반영됩니다. [로그인](http://127.0.0.1:49840/login)용 계정은 `apps/server/.local/dev/accounts.md`에 생성됩니다. [종료 방법과 상세 안내](apps/server/README.md)
+저장한 변경은 로컬에 바로 반영됩니다. [로그인](http://127.0.0.1:49840/login)용 계정은 `apps/server/.local/native/dev/accounts.md`에 생성됩니다. [종료 방법과 상세 안내](apps/server/README.md)
+
+기능 검사는 최초 한 번 `pnpm exec playwright install --only-shell chromium`을 실행한 뒤 `pnpm run test:functional`로 시작하세요. 기존 Docker 데이터를 계속 쓰려면 [Docker 실행 방법](apps/server/README.md#docker로-실행하기)을 따르세요. 두 방식의 데이터는 분리됩니다.
 
 ## 협업
 

@@ -28,14 +28,14 @@
 
 2026-12-13 · 웹 스키마 009 · macOS arm64, Node 24.24.0, Docker PostgreSQL 17.12
 
-[통합 검사](../product/check.mjs)에서 가상 회사의 업무 데이터가 생긴 뒤 복구 시험을 수행한다. 저장소 루트에서 Docker를 실행한 상태로 아래 명령 중 하나를 선택한다. 두 명령은 같은 시험용 포트를 사용한다.
+[통합 검사](../product/check.mjs)에서 가상 회사의 업무 데이터가 생긴 뒤 복구 시험을 수행한다. 저장소 루트에서 아래 명령 중 하나를 선택한다. 기본 검사는 Docker 없이 실행하며 기존 Docker 환경은 명령 앞에 `MINGLE_DB=docker`를 붙여 선택한다. 두 명령은 같은 시험용 포트를 사용한다.
 
 | 명령 | 범위 |
 | --- | --- |
 | `pnpm run test:app` | 기본 제품 통합 검사와 가상 회사 한 곳의 복구 |
 | `MINGLE_CAPACITY=1 pnpm run test:app` | 기본 검사에 40명 일괄 발급과 40명·120명 동시 사용 추가 |
 
-시험은 `mingle-app-test` 전용 DB와 `.local/test`의 가상 계정 및 파일만 쓴다. [로컬 실행 방법](../../apps/server/README.md)에 필요한 도구와 포트를 정리했다. 아래 수치는 같은 스키마를 별도 포트와 Docker 프로젝트에서 실행해 측정한 예다.
+시험은 로컬의 실행별 임시 DB와 파일 또는 Docker의 `mingle-app-test` 전용 DB와 `.local/test`의 가상 계정 및 파일만 쓴다. [로컬 실행 방법](../../apps/server/README.md)에 필요한 도구와 포트를 정리했다. 아래 수치는 같은 스키마를 별도 포트와 Docker 프로젝트에서 실행해 측정한 예다.
 
 ## 40명·120명 동시 사용
 
