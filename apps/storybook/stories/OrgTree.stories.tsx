@@ -33,6 +33,11 @@ type Story = StoryObj<typeof meta>
 export const Teams: Story = {
   name: '팀 선택',
   play: async ({ canvas, userEvent }) => {
+    const expand = canvas.getByRole('button', { name: '스튜디오 봄 접기' })
+    await userEvent.click(expand)
+    await expect(expand).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.keyboard('{Enter}')
+    await expect(expand).toHaveAttribute('aria-expanded', 'true')
     const team = canvas.getByRole('button', { name: /프로덕트팀/ })
     await userEvent.click(team)
     await expect(team).toHaveAttribute('aria-pressed', 'true')

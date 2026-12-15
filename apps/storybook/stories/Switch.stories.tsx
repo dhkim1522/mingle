@@ -44,3 +44,14 @@ export const Locked: Story = {
   name: '정책 변경 권한 없음',
   args: { label: '고정 출퇴근', checked: true, disabled: true },
 }
+
+export const States: Story = {
+  name: '꺼짐 · 켜짐 · 비활성',
+  render: (args) => (
+    <div className="ms-stack">
+      <Policy {...args} label="업무 카드 간격 좁게" checked={false} />
+      <Policy {...args} label="메시지 알림" checked />
+      <Policy {...args} label="결재 알림" checked={false} disabled />
+    </div>
+  ),
+}

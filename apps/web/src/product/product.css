@@ -488,7 +488,7 @@
     justify-self: end;
   }
   .mx-tenants-heading select {
-    padding-inline: 6px;
+    padding-inline-start: 6px;
   }
   .mx-links-list button {
     padding: 14px 12px;

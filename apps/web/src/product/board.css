@@ -24,6 +24,7 @@
   gap: 7px;
 }
 .msw-mobile-team,
+.msw-filters .msw-search-toggle,
 .msw-team-choice,
 .msw-filters .msw-project-filter {
   display: none;
@@ -424,13 +425,35 @@
   }
   .msw-filters .msw-assignee {
     max-width: 120px;
-    padding-inline: 6px;
+    padding-inline-start: 6px;
   }
   .msw-grid > section {
     padding-inline: 2px;
   }
 }
-@media (max-width: 700px) {
+@media (min-width: 701px) and (max-width: 1120px) {
+  .msw:has(.msw-teams) {
+    display: grid;
+    grid-template-columns: var(--layout-nav) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .msw:has(.msw-teams) .msw-rail {
+    grid-row: span 2;
+  }
+  .msw-side.msw-teams {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    padding: 12px 15px 0;
+  }
+  .msw-mobile-team {
+    flex: 1;
+  }
+  .msw-team-choice {
+    max-width: 43%;
+  }
+}
+@media (max-width: 1120px) {
   .msw-side.msw-teams {
     flex: 0 1 auto;
     width: 100%;
@@ -453,6 +476,13 @@
   .msw-team-choice[data-open="true"] {
     display: block;
   }
+  .msw-filters:is([data-expanded="true"], [data-project="true"]) .msw-project-filter {
+    display: block;
+    order: 1;
+    flex: 1 0 40%;
+  }
+}
+@media (max-width: 700px) {
   .msw-team-panel {
     --edge: 14px;
     --board-gap: 15px;
@@ -475,20 +505,23 @@
   }
   .msw-filters .msw-assignee {
     margin-left: auto;
-    max-width: 45%;
+    flex: 1 1 88px;
+    max-width: 132px;
   }
-  .msw-filters[data-query="false"][data-expanded="false"] .mg-search {
+  .msw-filters .msw-search-toggle {
+    display: inline-flex;
+  }
+  .msw-search-toggle[aria-expanded="true"] {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+  .msw-filters[data-query="false"] .mg-search {
     display: none;
   }
   .msw-filters .mg-search {
     order: 2;
     max-width: none;
-    flex: 1 0 40%;
-  }
-  .msw-filters:is([data-expanded="true"], [data-project="true"]) .msw-project-filter {
-    display: block;
-    order: 1;
-    flex: 1 0 40%;
+    flex: 1 0 100%;
   }
   .msw-filters .mg-tabs button {
     padding-inline: 8px;
@@ -508,9 +541,6 @@
   .msw-month {
     gap: 3px;
     padding-bottom: 12px;
-  }
-  .msw-month > button {
-    width: 27px;
   }
   .msw-month .mg-btn {
     width: auto;

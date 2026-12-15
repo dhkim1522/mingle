@@ -468,6 +468,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                         onChange={(e) => search(e.target.value)}
                       />
                       <Select
+                        compact
                         aria-label="계정 상태"
                         className="mx-member-filter"
                         value={memberFilter}
@@ -816,6 +817,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
         <div className="mx-row">
           <div className="mx-inline">
             <Select
+              compact
               aria-label="변경 분류"
               name="category"
               onChange={(event) => event.currentTarget.form?.requestSubmit()}

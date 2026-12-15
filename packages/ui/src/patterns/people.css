@@ -26,8 +26,10 @@
   color: var(--accent-ink);
 }
 .mg-org-expand {
-  width: 34px;
-  height: 40px;
+  flex: none;
+  width: 36px;
+  min-height: 41px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
 }
@@ -301,7 +303,7 @@
   min-width: 0;
   overflow-y: auto;
 }
-@media (max-width: 800px) {
+@media (max-width: 700px) {
   .mg-management {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -319,6 +321,20 @@
     gap: 9px;
     flex: 1;
     min-width: 0;
+  }
+  .mg-management-brand strong {
+    padding-left: 11px;
+    border-left: 1px solid var(--line);
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mg-management-toggle[data-current],
+  .mg-profile-options button[aria-current] {
+    border-radius: 12px;
+    color: var(--accent-ink);
+    background: var(--accent-soft);
   }
   .mg-management-brand strong,
   .mg-management .mg-mark {

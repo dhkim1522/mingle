@@ -356,3 +356,23 @@
     padding: 17px;
   }
 }
+
+@media (max-width: 700px) and (max-height: 810px) {
+  .card:has(> .clockface) {
+    gap: 10px;
+  }
+  .clockface {
+    padding-block: 7px;
+  }
+  .clockface h1 {
+    margin-block: 0;
+    font-size: 32px;
+  }
+  .clockface + .two {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .clockface + .two .input {
+    padding-inline: 8px;
+  }
+}

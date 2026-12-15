@@ -29,3 +29,18 @@
 | 근태·휴가·인사 | [내 근태](index.html#attendance) · [내 휴가](index.html#leave) · [인사 정보](index.html#hr) |
 
 [화면 목록](screens.csv)에 화면 번호, 설계 의도, 기기별 PNG 경로를 담았습니다. 모든 이미지는 라이트 모드 기준입니다. 로고, 심볼, 일러스트는 밍글 자산이며 Noto Sans KR과 Lucide의 라이선스는 assets 폴더에 있습니다.
+
+[공통 컴포넌트](index.html#guide/components)에서 버튼, 입력창, 드롭다운, 체크박스 등의 상태를 비교합니다. 각 행의 직접 사용을 열면 키보드와 마우스로 예시를 시험할 수 있습니다. 예시의 값은 저장되지 않습니다.
+
+## 동기화
+
+상태 목록과 설명은 `design-system.js`의 `controlStates`, 예시 마크업은 `component-states.js`에서 관리합니다. `component-styles.js`는 공통 토큰·테마·UI 스타일에서 자동 생성합니다. 공통 CSS가 바뀌면 `node docs/design/mingle-v1/export-guide.mjs --write`로 갱신합니다.
+
+제품의 화면·문구·상태·탐색·반응형 동작이 달라질 때마다 같은 PR에서 이 설계서를 갱신합니다. 이 저장소의 v1이 현행본입니다.
+
+1. [화면 목록](screens.csv)에서 화면 ID를 찾고 공통 요소는 사용하는 모든 화면을 확인합니다. [설계 의도](catalog.js)와 [공통 배치](parts.js), 해당 영역의 원본(`admin.js`, `work.js`, `people.js`, CSS)을 갱신합니다. 화면 이동은 `data-to`와 `viewer.js`, 동작·권한은 [화면 명세](../screen-spec.md), 공통 규칙은 [디자인 원본](design-system.js)에 반영합니다. 정적 이미지로 보이지 않는 변화도 해당 화면의 설계 의도에 남깁니다.
+2. 저장소 루트에서 `pnpm run screens:write`를 실행합니다. Playwright Chromium으로 1440×900과 390×844에서 전체 길이를 촬영하고 클릭 위치, CSV, 가이드와 토큰을 다시 만듭니다. 개별 화면에 한정된 변경은 `pnpm run screens:write task detail`처럼 ID를 붙일 수 있습니다. 소개 페이지는 PC 업무 보드를 포함하므로 보드와 함께 갱신됩니다.
+3. `pnpm run screens:check`로 가이드·CSV·PNG 크기·클릭 위치와 이동 대상을 검사합니다. 화면별 원본과 PNG, 클릭 좌표를 한 쌍으로 기록한 `screen-pairs.json`을 대조합니다. 운영체제에 따라 글꼴 배치가 달라도 저장된 클릭 중심이 같은 대상에 닿는지 검사합니다. 스타일시트를 수정했다면 화면 전체를 다시 생성하세요. 같은 브라우저와 운영체제에서는 `node scripts/design-screens.mjs --pixels`로 모든 PNG와 클릭 좌표를 오차 없이 대조할 수 있습니다. 설치한 Chromium 경로를 지정할 때만 `MINGLE_DESIGN_BROWSER`를 설정합니다.
+4. [화면설계서](index.html)에서 PC·모바일의 화면과 클릭 영역을 실제 제품과 대조합니다. 고정 버튼과 스크롤, 키보드, 좁은 화면과 큰 글자는 [제품 검사](../../../tests/product/layout.mjs)에서도 확인합니다. 제품 회귀 검사용 이미지는 [별도 절차](../web/visual-checks.md)로 검토합니다.
+
+PR의 design 검사는 제품 화면이나 공통 UI 파일이 바뀌었는데 화면 PNG와 설계 의도가 모두 그대로이면 실패합니다. 자동 검사는 어느 화면이 바뀌어야 할지 판단하지 못합니다. PR에 대상 ID와 확인한 경로를 기록해 주세요.

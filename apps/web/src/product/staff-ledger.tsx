@@ -297,7 +297,7 @@ export function Ledger(props: MemberProps) {
             >
               {data.map((row) => (
                 <option key={key(row)} value={key(row)}>
-                  {row.leaveTypeName ?? '이전 정책 휴가'} · {dates(row.fromDate, row.untilDate)}
+                  {row.leaveTypeName ?? '이전 정책 휴가'} · {dates(row.fromDate, row.untilDate, true)}
                 </option>
               ))}
             </Select>

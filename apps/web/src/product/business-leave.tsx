@@ -182,7 +182,12 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                   onChange={(value) => filter(value === '전체' ? '' : value)}
                 />
                 {(history.length > 0 || detail) && (
-                  <Select aria-label="휴가 신청 상태" value={detail} onChange={(e) => filter(e.target.value)}>
+                  <Select
+                    compact
+                    aria-label="휴가 신청 상태"
+                    value={detail}
+                    onChange={(e) => filter(e.target.value)}
+                  >
                     <option value="">상세 상태</option>
                     <option value="cancelled">휴가 취소</option>
                     {Object.entries(stateLabels).map(([id, name]) => (

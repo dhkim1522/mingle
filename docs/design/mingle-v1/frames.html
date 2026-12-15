@@ -21,6 +21,7 @@
       const frame = admin(key) || work(key) || people(key)
       if (!frame) throw Error(key)
       document.getElementById('sheet').innerHTML = frame
+      return frame
     }
     paint(location.hash.slice(1) || 'home')
   </script>

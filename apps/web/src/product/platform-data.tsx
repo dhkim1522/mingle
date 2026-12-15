@@ -499,6 +499,7 @@ export function ScopedData(props: RecordsProps) {
     <>
       <div className="ma-scoped-select">
         <Select
+          compact
           aria-label="자료 종류"
           value={roomId ? 'selectedRoom' : (collection ?? '')}
           onChange={(e) => show(e.target.value as Collection)}

@@ -28,6 +28,10 @@ const btn = (txt, to, icon = '', c = '') => {
   return go(to, after ? txt + symbol : symbol + txt, 'btn ' + c)
 }
 const main = (txt, to, icon) => btn(txt, to, icon, 'primary')
+const orgRoot = (selected, to) =>
+  div('treerow orgroot' + (selected ? ' selected' : ''),
+    div('iconbtn', i('chevron-down', 18)),
+    go(to, between(flex(i('building-2', 18), '모래상자'), '3명'), 'orgname'))
 const ic = (key, to) => go(to, i(key, 19), 'iconbtn')
 const title = (key, txt, c = 'lilac') => `<h3>${box(key, c, 17)}${txt}</h3>`
 const header = (txt, actions = '', desc = '') =>
@@ -54,6 +58,7 @@ const inp = (label, v = '', kind = '', hint = '', suffix = '') =>
       (hint ? small(hint) : ''),
   )
 const sel = (label, v) => inp(label, v, 'select')
+const filterSelect = (value) => div('input select filter-select', div('fieldval', value) + i('chevron-down', 16))
 const date = (label, v) => inp(label, v, 'date')
 const password = (txt = '현재 비밀번호') => inp(txt, '••••••••••', 'pass')
 const tick = (t, on = true) => flex(div('tick ' + (on ? 'on' : ''), on ? i('check', 13) : ''), t)
@@ -80,7 +85,7 @@ const shortcut = (key, label, desc, to, c = 'lilac', end = '') =>
   line(flex(box(key, c), copy(label, desc)), end, to)
 const kit = `<img class="kit" alt="" src="assets/mingle-kit.svg">`
 const logo = `<img class="logo" alt="Mingle" src="assets/wordmark.svg">`
-const mark = `<img class="mark" alt="밍글" src="assets/mark.svg">`
+const mark = `<img class="mark" alt="Mingle" src="assets/mark.svg">`
 const steps = (a = '정보 입력', z = '등록 확인', next = false) =>
   div(
     'steps',
@@ -158,7 +163,7 @@ function shell(active, content, type = 'work', extra = '') {
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
     'side',
-    go(accessing ? null : ops ? 'ops' : desk ? 'start' : 'home', desk ? mark : logo, 'brand') +
+    go(accessing ? null : ops ? 'ops' : desk ? 'start' : 'home', desk ? mark + div('brand-name', logo) : logo, 'brand') +
       (desk
         ? ''
         : div('orglabel', ops ? '플랫폼 운영' : flex(box('building-2'), copy('모래상자', '관리자 시스템')))) +
@@ -181,6 +186,7 @@ function shell(active, content, type = 'work', extra = '') {
           ),
       ),
   )
+  const secondary = !desk && !ops && ['domain', 'theme', 'changes'].includes(active)
   const top = div(
     'mobiletop',
     flex(mark, b(ops ? '플랫폼 운영' : desk ? '모래상자' : '모래상자 관리')) +
@@ -188,7 +194,7 @@ function shell(active, content, type = 'work', extra = '') {
         ? tag('회사 자료 열람 중', 'peach')
         : flex(
             desk ? ic('bell', 'inbox') : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
-            ic('menu', desk ? 'workmenu' : ops ? 'opsmenu' : 'adminmenu'),
+            desk ? '' : go(ops ? 'opsmenu' : 'adminmenu', i('menu'), secondary ? 'iconbtn active' : 'iconbtn'),
           )),
   )
   const bottom = div(
@@ -196,8 +202,8 @@ function shell(active, content, type = 'work', extra = '') {
     (desk
       ? [...nav.slice(0, 4), ['workmenu', '더보기', 'menu']]
       : ops
-        ? [...nav, ['ops-settings', '설정', 'settings-2']]
-        : [...nav.slice(0, 2), ['rules', '정책', 'sliders-horizontal'], ['settings', '설정', 'settings-2']]
+        ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
+        : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]
     )
       .map(item)
       .join(''),

@@ -39,8 +39,9 @@ export function duration(value: number) {
       .join(' ')
   )
 }
-export function dates(from: string, until: string) {
-  return from + ' – ' + dayAt(until, -1)
+export function dates(from: string, until: string, compact = false) {
+  const last = dayAt(until, -1)
+  return from + ' – ' + (compact && from.slice(0, 5) === last.slice(0, 5) ? last.slice(5) : last)
 }
 export function shiftTimes(start: string, end: string | null, zone: string) {
   const a = wallClock(start, zone)

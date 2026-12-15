@@ -434,6 +434,7 @@ function Reviews(
         <div className="staff-inline">
           <small>{session.timeZone} 기준</small>
           <Select
+            compact
             aria-label="근태 정정 처리 상태"
             value={filter}
             onChange={(event) => select(event.target.value)}

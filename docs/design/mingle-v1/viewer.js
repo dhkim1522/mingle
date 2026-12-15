@@ -1,6 +1,6 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'attendance', 'hr', 'home', 'inbox', 'settings', 'account', 'login'],
+  workmenu: ['더보기', 'inbox', 'attendance', 'hr', 'home', 'settings', 'account', 'login'],
   adminmenu: ['관리자 시스템', 'home', 'members', 'domain', 'theme', 'rules', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
@@ -58,12 +58,19 @@ function showMenu(id) {
     ? recordBody(recordMenus[id])
     : items
         .map((x) => {
-          const [icon, label] = menuOptions[x] || [pages[x].icon, pages[x].name]
+          const workOption = id === 'workmenu' && {
+            inbox: ['bell', '알림'],
+            attendance: ['clock-3', '근태·휴가'],
+            hr: ['briefcase-business', '인사 관리'],
+            home: ['building-2', '관리자 시스템'],
+          }[x]
+          const [icon, label] = workOption || menuOptions[x] || [pages[x].icon, pages[x].name]
           const title =
             id === 'teammenu'
               ? { board: '제품팀', 'empty-board': '디자인팀', project: '새 프로젝트' }[x]
               : label
-          return '<a href="#' + x + '">' + sym(icon) + ' ' + title + '</a>'
+          const selected = x === key ? ' aria-current="page"' : ''
+          return `<a href="#${x}"${selected}>${sym(icon)} ${title}</a>`
         })
         .join('')
   if (!$('jumpMenu').open) $('jumpMenu').showModal()
@@ -330,6 +337,7 @@ $('zoom').addEventListener('close', () => {
   $('zoomBody').innerHTML = ''
 })
 window.addEventListener('keydown', (e) => {
+  if (e.target.matches('mingle-controls')) return
   if (e.ctrlKey || e.altKey || e.metaKey || $('zoom').open || $('jumpMenu').open) return
   if (e.key === 'Escape') {
     dismiss()

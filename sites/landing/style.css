@@ -110,6 +110,10 @@ input:not([type="checkbox"]),select,textarea { display:block; width:100%; min-wi
 ::placeholder { color:#62657c; opacity:1 }
 .consent { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:500 }
 .consent input { width:17px; height:17px; margin:0 }
+@media (forced-colors: none) {
+  .consent input:disabled { appearance:none; border:1px solid #68718c; border-radius:5px; background:#fff; opacity:.52 }
+  .consent input:disabled:checked { border-color:#6451ce; background:#6451ce url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 13px 13px no-repeat }
+}
 .btn:disabled { background:#666780 }
 footer { justify-content:space-between; padding:32px 0; gap:12px; color:var(--dim); font-size:13px }
 .brand,footer nav { display:flex; align-items:center; gap:clamp(14px,2.1vw,28px) }

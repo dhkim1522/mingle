@@ -14,3 +14,5 @@ description: 밍글의 화면·모바일 배치, 문구, 아이콘, 테마, 화�
 - 새 경로와 상태는 [제품 배치 검사](../../../tests/product/layout.mjs)에 추가한다. 공통 UI에는 `pnpm run check`, 실제 제품에는 `pnpm run test:layout` 또는 배치 검사도 포함하는 `pnpm run test:visual`을 실행한다. 기능·배치·이미지 검사는 테스트 DB를 공유하므로 로컬에서는 순서대로 실행한다.
 - [이미지 비교 절차](../../../docs/design/web/visual-checks.md)에 따라 의도한 차이만 검토한다. macOS·Windows 결과로 Linux 기준을 덮어쓰지 않는다. 비교가 불가하면 해당 환경과 이유를 PR에 적는다. 가상 데이터로 찍은 전후 이미지와 직접 확인할 경로를 제시한다.
 - 1440px와 390px에서 작업 결과를 직접 확인하고 참조한 화면 ID와 예외를 남긴다. 설계서만 수정한 경우 로컬 HTML의 화면 이동과 배치를 확인하고 `node docs/design/mingle-v1/export-guide.mjs --check`로 문서와 토큰을 확인한다.
+
+- UI·UX 변경과 화면설계서를 항상 같은 PR에서 갱신한다. [동기화 절차](../../../docs/design/mingle-v1/README.md#동기화)에 따라 화면 ID별 원본과 동작 설명, PC·모바일 이미지, 클릭 영역을 함께 확인한다. 변경된 동작은 제품 검사에 추가한다.
