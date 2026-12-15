@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
@@ -50,7 +51,7 @@ function sync(name, value) {
 
 // The viewer uses the full page height, not the viewport height, to position its links.
 const measure = async (id) => {
-  paint(id)
+  const markup = paint(id)
   await Promise.all(Array.from(document.images, (img) => img.decode()))
   await document.fonts.ready
   const root = document.documentElement
@@ -61,7 +62,7 @@ const measure = async (id) => {
     if (to === id || !width || !height || element.closest('.behind')) continue
     targets.push([to, ...[x, y, width, height].map(Math.round)])
   }
-  return [root.scrollHeight, targets, root.scrollWidth]
+  return [root.scrollHeight, targets, root.scrollWidth, markup]
 }
 
 const browser = await chromium.launch({ executablePath: process.env.MINGLE_DESIGN_BROWSER })
@@ -79,6 +80,19 @@ try {
   if (selected.includes('board')) selected.push('landing')
   const rows = [['화면 번호', '영역', '화면 이름', '설계 의도', 'PC', '모바일']]
   const links = {}
+  // The viewer displays PNGs at the coordinates of their capture browser.
+  // Keep their exact positions paired with the image and source across OSes.
+  const rebuild = write && !selected.length
+  const saved = rebuild ? {} : JSON.parse(readFileSync(file('links.js'), 'utf8').replace(/^const links=/, ''))
+  const previous = rebuild ? {} : JSON.parse(readFileSync(file('screen-pairs.json'), 'utf8'))
+  const pairs = {}
+  const styles = createHash('sha256')
+  for (const path of ['design.css', 'layouts.css', 'people.css', 'assets/font.css']) {
+    styles.update(readFileSync(file(path), 'utf8').replaceAll('\r\n', '\n'))
+  }
+  pairs.styles = styles.digest('hex')
+  if (!rebuild)
+    assert.equal(pairs.styles, previous.styles, '스타일 변경 후 pnpm run screens:write로 전체를 갱신하세요.')
   let count = 0
   for (const { id, group, no, name, why } of screens) {
     assert.match(id, /^[a-z][a-z0-9-]*$/)
@@ -93,9 +107,8 @@ try {
     await page.setViewportSize({ width, height })
     for (const id of order) {
       const name = `screens/${id}-${width}.png`
-      const [fullHeight, targets, fullWidth] = await page.evaluate(measure, id)
+      const [fullHeight, targets, fullWidth, markup] = await page.evaluate(measure, id)
       assert.equal(fullWidth, width, name + ' · 가로 넘침')
-      links[id][width] = [fullHeight, targets]
       const capture = write && (!selected.length || selected.includes(id))
       if (capture || mode === '--pixels') {
         const png = await page.screenshot({ fullPage: true, animations: 'disabled' })
@@ -106,42 +119,36 @@ try {
       assert.equal(stored.toString('ascii', 1, 4), 'PNG', name)
       assert.equal(stored.readUInt32BE(16), width, name)
       assert.equal(stored.readUInt32BE(20), fullHeight, name)
+      const measured = [fullHeight, targets]
+      const coordinates = capture ? measured : saved[id]?.[width]
+      assert.ok(coordinates, name)
+      const fingerprint = createHash('sha256')
+        .update(stored)
+        .update(markup)
+        .update(JSON.stringify(coordinates))
+        .digest('hex')
+      if (!capture)
+        assert.equal(fingerprint, previous[name], name + ' · 원본·이미지·클릭 위치를 함께 갱신하세요.')
+      pairs[name] = fingerprint
+      links[id][width] = coordinates
+      if (mode === '--pixels') assert.deepEqual(coordinates, measured, name)
+      // Different text shaping can shift the render. Confirm each saved click
+      // would still reach the same visible control, in the same order.
+      const [savedHeight, spots] = coordinates
+      assert.equal(savedHeight, fullHeight, name)
+      assert.equal(spots.length, targets.length, name)
+      for (const [index, [to, x, y, w, h]] of targets.entries()) {
+        const [dest, left, top, sw, sh] = spots[index]
+        assert.equal(dest, to, name)
+        const cx = left + sw / 2,
+          cy = top + sh / 2
+        assert.ok(cx >= x && cx <= x + w && cy >= y && cy <= y + h, name + ' → ' + to)
+      }
       count++
     }
   }
-  if (mode === '--check') {
-    // Fractional font metrics can round to adjacent CSS pixels across platforms.
-    // Check the ordered destinations and compare every edge, not the JS source.
-    const original = JSON.parse(readFileSync(file('links.js'), 'utf8').replace(/^const links=/, ''))
-    assert.deepEqual(Object.keys(original), [...ids])
-    const differences = []
-    let rounding = 0
-    for (const [id, variants] of Object.entries(links)) {
-      assert.deepEqual(Object.keys(original[id]), Object.keys(variants), id)
-      for (const [width, [height, targets]] of Object.entries(variants)) {
-        const [savedHeight, saved] = original[id][width]
-        assert.equal(height, savedHeight, id + '-' + width)
-        assert.deepEqual(
-          targets.map((t) => t[0]),
-          saved.map((t) => t[0]),
-          id + '-' + width,
-        )
-        for (const [idx, target] of targets.entries()) {
-          const coords = saved[idx]
-          assert.ok(coords.length === 5 && coords.slice(1).every(Number.isInteger), id)
-          const delta = Math.max(...target.slice(1).map((n, j) => Math.abs(n - coords[j + 1])))
-          if (delta > 1) differences.push([id, width, target, coords])
-          else if (delta) rounding++
-        }
-      }
-    }
-    console.log('1px rounding:', rounding, 'larger differences:', differences.length)
-    assert.deepEqual(
-      differences.slice(0, 10),
-      [],
-      '클릭 영역이 다릅니다. ' + JSON.stringify(differences.slice(0, 10)),
-    )
-  } else sync('links.js', 'const links=' + JSON.stringify(links) + '\n')
+  sync('links.js', 'const links=' + JSON.stringify(links) + '\n')
+  sync('screen-pairs.json', JSON.stringify(pairs, null, 2) + '\n')
   sync(
     'screens.csv',
     '\uFEFF' +
