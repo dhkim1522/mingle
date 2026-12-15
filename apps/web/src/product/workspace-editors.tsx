@@ -216,6 +216,12 @@ export function TaskEditor({
               </Select>
             </label>
           )}
+          {destination && (
+            <Notice tone="success">
+              공개 대상 · {destination.name} 구성원 {people.length}명
+              {sourceId && '에게 공개해요. 대화 원문과 첨부 파일은 복사하지 않아요.'}
+            </Notice>
+          )}
           <label htmlFor="msw-title">
             업무 제목
             <Input id="msw-title" required name="title" defaultValue={task?.title} />
@@ -294,12 +300,6 @@ export function TaskEditor({
             </label>
           </div>
         </fieldset>
-        {destination && (
-          <Notice tone="success">
-            공개 대상 · {destination.name} 구성원 {people.length}명
-            {sourceId && '에게 공개해요. 대화 원문과 첨부 파일은 복사하지 않아요.'}
-          </Notice>
-        )}
         {latest && (
           <Notice tone="warning">
             <div className="msw-conflict">

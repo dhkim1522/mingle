@@ -88,7 +88,14 @@ async function review(owner, large) {
         await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)
         if (w < 701) await expect(btn('더보기')).toBeVisible()
       }
-      if (id === 'task') await expect(btn('업무 만들기', dialog)).toBeInViewport({ ratio: 0.99 })
+      if (id === 'task' || id === 'detail') {
+        await expect(btn(id === 'task' ? '업무 만들기' : '변경 저장', dialog)).toBeInViewport({ ratio: 0.99 })
+        if (w <= 700) {
+          const notice = dialog.getByText(/공개 대상.*구성원 \d+명/)
+          await expect(notice).toBeInViewport({ ratio: 0.99 })
+          assert.ok((await notice.boundingBox()).y < (await dialog.locator('#msw-title').boundingBox()).y)
+        }
+      }
       if (id === 'attendance') await expect(btn('출근 기록하기')).toBeInViewport({ ratio: 0.99 })
       if (id === 'message-reply') {
         const latest = page.locator('.msw-latest')

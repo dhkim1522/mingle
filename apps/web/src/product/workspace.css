@@ -563,8 +563,8 @@
     gap: 10px;
   }
 }
-@media (max-width: 700px) and (max-height: 780px) {
-  .msw-task-form > .mg-notice[data-tone="success"] {
-    order: -1;
+@media (min-width: 701px) {
+  .msw-task-form .msw-fields > .mg-notice[data-tone="success"] {
+    order: 1;
   }
 }
