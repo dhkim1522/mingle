@@ -4,11 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <title>밍글 · 화면설계서 v1</title>
+    <title>밍글 · 통합 설계서 v1</title>
     <link rel="icon" href="assets/mark.svg" />
     <link rel="stylesheet" href="assets/font.css" />
     <link rel="stylesheet" href="review.css" />
     <link rel="stylesheet" href="guide.css" />
+    <link rel="stylesheet" href="handbook.css" />
   </head>
   <body>
     <header class="mast">
@@ -16,13 +17,14 @@
         id="menu"
         aria-controls="rail"
         aria-expanded="false"
-        aria-label="화면 목록"
-        title="화면 목록"
+        aria-label="문서와 화면 목록"
+        title="문서와 화면 목록"
         data-ico="panel-left"
       ></button>
       <img src="assets/wordmark.svg" alt="Mingle" />
-      <span class="divider"></span><strong>화면설계서</strong><span class="version">v1</span>
+      <span class="divider"></span><strong>통합 설계서</strong><span class="version">v1</span>
       <span class="gap"></span>
+      <button id="hub" data-ico="home" title="전체 문서" aria-label="전체 문서"><span>전체 문서</span></button>
       <button id="gallery" data-ico="layout-grid" title="화면 모아보기" aria-label="화면 모아보기">
         <span>화면 모아보기</span>
       </button>
@@ -38,10 +40,10 @@
           id="search"
           type="search"
           autocomplete="off"
-          placeholder="화면 이름 또는 번호"
+          placeholder="문서·화면 이름 또는 번호"
           aria-label="화면 검색"
       /></label>
-      <nav id="tree" aria-label="화면 목록"></nav>
+      <nav id="tree" aria-label="문서와 화면 목록"></nav>
     </aside>
     <main>
       <div class="head">
@@ -55,6 +57,7 @@
           ><button id="next" data-ico="arrow-right" aria-label="다음 화면" title="다음 화면"></button>
         </div>
       </div>
+      <div id="refs"></div>
       <div id="tools">
         <div class="segment" id="device" role="group" aria-label="기기 선택">
           <button data-value="1440" data-ico="monitor">PC</button
@@ -101,6 +104,8 @@
     <script src="component-styles.js"></script>
     <script src="component-states.js"></script>
     <script src="guide.js"></script>
+    <script src="handbook-data.js"></script>
+    <script src="handbook.js"></script>
     <script src="viewer.js"></script>
   </body>
 </html>
