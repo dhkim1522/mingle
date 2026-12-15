@@ -50,6 +50,16 @@ test('Claude Code와 Codex가 같은 루트 정책과 작업 절차를 참조한
   }
 })
 
+test('화면 변경은 비교 시안을 보여 주고 사용자가 확정한 뒤 설계서와 제품에 순서대로 반영한다', () => {
+  for (const file of ['AGENTS.md', 'CLAUDE.md', '.agents/skills/mingle-ui/SKILL.md']) {
+    assert.ok(
+      read(file).includes('기존·변경 비교 시안 표시 → 사용자 확정 → 화면설계서 반영 → 제품 구현'),
+      file,
+    )
+  }
+  assert.ok(read('.github/pull_request_template.md').includes('기존·변경 비교 시안'))
+})
+
 test('UI 작업 지침과 화면설계서가 같은 디자인 시스템을 사용한다', () => {
   const spec = 'docs/design/design-system.md'
   const viewer = 'docs/design/mingle-v1/index.html'

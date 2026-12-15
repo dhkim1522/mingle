@@ -53,6 +53,13 @@ export function appearanceIssues(landing = false) {
     if (!(rect.height >= minimum)) issues.add(`.mg-btn · ${button.dataset.size} · min-height ${minimum}`)
   })
   if (!matchMedia('(forced-colors: active)').matches) {
+    inspect('.mg-field[placeholder]', (_, match, field) => {
+      const placeholder = tokens.getPropertyValue('--placeholder').trim()
+      const rgb = placeholder.match(/[a-f\d]{2}/gi).map((hex) => parseInt(hex, 16))
+      const hint = getComputedStyle(field, '::placeholder')
+      if (hint.color !== 'rgb(' + rgb.join(', ') + ')') issues.add('입력 예시 색상 · ' + hint.color)
+      match('opacity', hint.opacity, 1, 0)
+    })
     inspect('select.mg-field', (style, match, select) => {
       if (select.multiple || select.size > 1) return
       const compact = select.hasAttribute('data-compact')
