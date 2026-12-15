@@ -1975,6 +1975,7 @@ export interface components {
         StaffAccount: {
             username: string;
             displayName: string;
+            /** @description 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다. */
             teamIds: components["schemas"]["Id"][];
             roles: components["schemas"]["Roles"];
             contact?: components["schemas"]["DirectoryCard"];
@@ -2546,6 +2547,7 @@ export interface components {
             /** Format: email */
             email: string;
             displayName: string;
+            /** @description 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다. */
             teamIds: components["schemas"]["Id"][];
             roles: components["schemas"]["Roles"];
             /** @enum {string} */
@@ -2559,6 +2561,7 @@ export interface components {
         MemberPatch: {
             contact?: components["schemas"]["DirectoryCard"];
             roles?: components["schemas"]["Roles"];
+            /** @description 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다. */
             teamIds?: components["schemas"]["Id"][];
             /** @enum {string} */
             status?: "active" | "suspended" | "departed";

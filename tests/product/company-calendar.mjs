@@ -20,6 +20,7 @@ export async function companyCalendar(origin, keys) {
   const secret = '비공개 사유 ' + tag
 
   // An approved absence of a member in another team appears for everyone, without type or reason.
+  // leave_type holds a policy type id, as in real leave requests.
   await fixture(origin, async (db) => {
     const { rows } = await db.query(
       `INSERT INTO approvals(tenant_id,author_id,kind,title,state,policy_version)
@@ -29,7 +30,7 @@ export async function companyCalendar(origin, keys) {
     await db.query(
       `INSERT INTO leave_requests(tenant_id,approval_id,member_id,leave_type,unit,starts_at,ends_at,reason,
          work_version,leave_version,minutes,portions,allow_overlap)
-       VALUES ('sand',$1,$2,'병가 ' || $3,'day','2031-05-14T00:00:00+09:00','2031-05-15T00:00:00+09:00',$4,1,1,480,'[]',false)`,
+       VALUES ('sand',$1,$2,'sick-' || $3,'day','2031-05-14T00:00:00+09:00','2031-05-15T00:00:00+09:00',$4,1,1,480,'[]',false)`,
       [rows[0].id, solId, tag, secret],
     )
   })
@@ -39,7 +40,7 @@ export async function companyCalendar(origin, keys) {
   assert.deepEqual(Object.keys(absence).sort(), ['endsAt', 'memberId', 'name', 'startsAt', 'type'])
   assert.equal(absence.name, sol.displayName)
   const text = JSON.stringify(seen)
-  assert.ok(!text.includes(secret) && !text.includes('병가 ' + tag) && !text.includes('연차 ' + tag))
+  assert.ok(!text.includes(secret) && !text.includes('sick-' + tag) && !text.includes('연차 ' + tag))
 
   // 외근·미팅: any member creates; only the author or an admin edits or cancels.
   const meetingInput = {

@@ -5,7 +5,7 @@ import { type Access, audit, change, check, clean, emit, empty, fail, ok, one, t
 import { verify } from './auth'
 import { secret, hashPassword } from './password'
 import { validateMembership } from './business'
-import { allowed } from './directory'
+import { allowed, primaryFirst } from './directory'
 import { openRecord } from './staff-records'
 
 type Member = Schema['AdminMember']
@@ -143,7 +143,7 @@ export async function issueAccounts(
  VALUES($1,$2,$3,$4,'active',$5,$6,$7) RETURNING id`,
       [ctx.tenant, row.id, display, roles, bootstrap, input.contact ?? {}, input.userType?.trim() ?? ''],
     )
-    await ctx.db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [ctx.tenant, teamIds, id])
+    await ctx.db.query(primaryFirst, [ctx.tenant, teamIds, id])
     await validateMembership(ctx, id)
     if (input.record) {
       const { rows: names } = await ctx.db.query<{ name: string }>(

@@ -64,7 +64,7 @@ export async function members(ctx: Access, id?: string): Promise<Schema['AdminMe
   const { rows } = await ctx.db.query(
     `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",m.user_type AS "userType",
  COALESCE(a.temporary_until<=clock_timestamp(),false) AS "temporaryExpired",
- ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY team_id) AS "teamIds"
+ ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY tm.is_primary DESC,team_id) AS "teamIds"
  FROM members m JOIN accounts a ON a.id=m.account_id
  WHERE m.tenant_id=$1 AND ($2::text IS NULL OR m.id=$2)
  AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id AND tm.team_id=$3))
@@ -102,6 +102,9 @@ export function profile({
     workPhone: contact?.workPhone,
   }
 }
+// The first team in the request is the member's main team (주 소속 팀).
+export const primaryFirst = `INSERT INTO team_members(tenant_id,team_id,member_id,is_primary)
+ SELECT $1,t,$3,o=1 FROM unnest($2::text[]) WITH ORDINALITY AS u(t,o)`
 async function editMember(ctx: Access) {
   const {
     db,
@@ -150,7 +153,7 @@ async function editMember(ctx: Access) {
     [org, id, roles, status, patch.contact, display, userType],
   )
   await db.query('DELETE FROM team_members WHERE tenant_id=$1 AND member_id=$2', [org, id])
-  await db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [org, teamIds, id])
+  await db.query(primaryFirst, [org, teamIds, id])
   const keepSession = id === ctx.member && !patch.roles && !patch.teamIds
   await invalidate(ctx, id, keepSession)
   if (status === 'departed')

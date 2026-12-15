@@ -5410,6 +5410,7 @@ components:
           minLength: 1
           maxLength: 100
         teamIds:
+          description: 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다.
           type: array
           items:
             $ref: "#/components/schemas/Id"
@@ -7150,6 +7151,7 @@ components:
           type: string
           minLength: 1
         teamIds:
+          description: 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다.
           type: array
           items:
             $ref: "#/components/schemas/Id"
@@ -7193,6 +7195,7 @@ components:
         roles:
           $ref: "#/components/schemas/Roles"
         teamIds:
+          description: 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다.
           type: array
           items:
             $ref: "#/components/schemas/Id"
@@ -7358,7 +7361,6 @@ components:
         titles:
           type: array
           maxItems: 50
-          uniqueItems: true
           items:
             type: string
             minLength: 1
@@ -7367,7 +7369,6 @@ components:
         ranks:
           type: array
           maxItems: 50
-          uniqueItems: true
           items:
             type: string
             minLength: 1
@@ -7376,7 +7377,6 @@ components:
         userTypes:
           type: array
           maxItems: 50
-          uniqueItems: true
           items:
             type: string
             minLength: 1

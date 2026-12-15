@@ -403,6 +403,7 @@ function MemberEditor({
     self &&
     owner &&
     (!sameIds(member.teamIds, teamIds) ||
+      member.teamIds[0] !== teamIds[0] ||
       !sameIds(member.roles.leadTeamIds, leadTeamIds) ||
       member.roles.hrAll !== hrAll ||
       !sameIds(member.roles.hrTeamIds, body.roles.hrTeamIds) ||
@@ -432,9 +433,15 @@ function MemberEditor({
         </strong>
         <dl className="mx-facts">
           <div>
-            <dt>소속 팀</dt>
-            <dd>{names(teamIds)}</dd>
+            <dt>주 소속 팀</dt>
+            <dd>{names(teamIds.slice(0, 1))}</dd>
           </div>
+          {teamIds.length > 1 && (
+            <div>
+              <dt>겸직 팀</dt>
+              <dd>{names(teamIds.slice(1))}</dd>
+            </div>
+          )}
           <div>
             <dt>팀장</dt>
             <dd>{names(leadTeamIds)}</dd>

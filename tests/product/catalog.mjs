@@ -112,6 +112,20 @@ export async function catalogChecks(origin, keys) {
     'INVALID_USER_TYPE',
   )
 
+  // 주 소속 팀: the first requested team is stored as the main team and listed first.
+  const design = await leader.post('/admin/teams', { name: '디자인팀' })
+  await issue(leader, { username: 'two-teams', teamIds: [design.id, team.id] })
+  const both = (await leader.get('/admin/members?q=two-teams')).items[0]
+  assert.deepEqual(both.teamIds, [design.id, team.id])
+  const swapped = await leader.patch(
+    '/admin/members/' + both.id,
+    { teamIds: [team.id, design.id] },
+    both.etag,
+  )
+  assert.deepEqual(swapped.teamIds, [team.id, design.id])
+  const single = await leader.patch('/admin/members/' + both.id, { teamIds: [design.id] }, swapped.etag)
+  assert.deepEqual(single.teamIds, [design.id])
+
   const counted = await leader.get('/catalog')
   assert.equal(counted.usage.titles['팀원'], 1)
   assert.equal(counted.usage.ranks['대리'], 1)
