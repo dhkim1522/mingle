@@ -85,7 +85,12 @@
   margin: -7px 0 7px;
 }
 /* Use the lettering of the shared 195 × 54 SVG at 55 × 19 below the mark. */
-.msw-brand > span {
+.msw-brand > .mg-company-logo {
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+}
+.msw-brand > span:not(.mg-company-logo) {
   width: 55px;
   height: 19px;
   background: var(--ink);
@@ -456,6 +461,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .msw-mobile-bar strong:has(> .mg-company-logo) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .msw-mobile-bar strong > span:not(.mg-company-logo) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .msw-mobile-bar .mg-company-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
   }
   .msw-mobile-bar button {
     position: relative;

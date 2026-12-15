@@ -56,6 +56,7 @@ import { IssuedAccounts } from './issued-accounts'
 import { activeDomain, CompanyDomain } from './account-policy'
 import { usePreferences } from './preferences'
 import { Policies } from './business'
+import { LogoCard, ShellLogo } from './company-logo'
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const logoutTab = { id: 'logout', utility: true, label: '로그아웃', icon: <LogOut size={20} /> }
 const adminTabs = [
@@ -82,6 +83,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   workPolicy: '근무 정책',
   leavePolicy: '휴가 정책',
   approvalPolicy: '결재 정책',
+  logo: '회사 로고',
 }
 const actions = {
   created: '등록',
@@ -247,6 +249,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       bodyElement="main"
       variant="admin"
       scope={name}
+      logo={<ShellLogo client={client} logo={session.logo} company={name} />}
       profile={ownProfile?.displayName ?? '관리자'}
       items={sections}
       activeId={section}
@@ -568,6 +571,16 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
             )}
             {section === 'settings' && (
               <div className="ma-pair">
+                <LogoCard
+                  client={client}
+                  company={name}
+                  settings={data.settings}
+                  onChange={(settings) => {
+                    onSettings(settings)
+                    refreshHistory((n) => n + 1)
+                    reload()
+                  }}
+                />
                 <section className="ma-card">
                   <h2>
                     <IconTile icon={Palette} size="section" />
@@ -586,7 +599,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                     <span className="ma-primary-sample">기본 버튼</span>
                   </div>
                 </section>
-                <section className="ma-card">
+                <section className="ma-card ma-wide">
                   <h2>
                     <IconTile icon={Clock3} tone="mint" size="section" />
                     회사 시간대

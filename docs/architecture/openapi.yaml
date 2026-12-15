@@ -3296,6 +3296,123 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ContractInput'
+  /admin/settings/logo:
+    put:
+      tags:
+      - 회사 관리
+      operationId: uploadLogo
+      summary: 회사 로고 등록 또는 교체
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoUpload'
+      description: PNG·JPEG·WEBP만 1MB 이하, 가로·세로 16~4096px로 받는다. SVG와 실행 가능한 형식은 거부한다. 회사 설정 버전을 올리고 변경 이력에 남긴다.
+    delete:
+      tags:
+      - 회사 관리
+      operationId: removeLogo
+      summary: 회사 로고 삭제
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      description: 로고가 없으면 404다. 삭제 후 화면은 밍글 기본 표시로 돌아간다.
+  /company/logo/{id}:
+    get:
+      tags:
+      - 회사 관리
+      operationId: getCompanyLogo
+      summary: 소속 회사의 현재 로고 이미지
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Download'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      description: 같은 회사의 활성 구성원만 받는다. 교체·삭제된 로고나 다른 회사의 로고 ID는 404다.
   /attachments:
     post:
       tags:
@@ -5032,6 +5149,8 @@ components:
         timeZone:
           type: string
           minLength: 1
+        logo:
+          $ref: '#/components/schemas/CompanyLogo'
         hrAll:
           type: boolean
         hrTeamIds:
@@ -6112,6 +6231,8 @@ components:
         timeZone:
           type: string
           minLength: 1
+        logo:
+          $ref: '#/components/schemas/CompanyLogo'
         version:
           type: integer
           minimum: 1
@@ -6122,6 +6243,41 @@ components:
       - timeZone
       - version
       - etag
+    CompanyLogo:
+      type: object
+      additionalProperties: false
+      description: 현재 회사 로고의 식별자와 형식. 이미지는 getCompanyLogo로 받는다.
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        mediaType:
+          type: string
+          enum:
+          - image/png
+          - image/jpeg
+          - image/webp
+        width:
+          type: integer
+          minimum: 16
+          maximum: 4096
+        height:
+          type: integer
+          minimum: 16
+          maximum: 4096
+      required:
+      - id
+      - mediaType
+      - width
+      - height
+    LogoUpload:
+      type: object
+      additionalProperties: false
+      properties:
+        file:
+          type: string
+          format: binary
+      required:
+      - file
     SettingsPatch:
       type: object
       additionalProperties: false
@@ -8858,6 +9014,7 @@ components:
       - workPolicy
       - leavePolicy
       - approvalPolicy
+      - logo
     ChangeActor:
       oneOf:
       - type: object

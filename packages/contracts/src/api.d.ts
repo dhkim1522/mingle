@@ -1161,6 +1161,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/settings/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 회사 로고 등록 또는 교체
+         * @description PNG·JPEG·WEBP만 1MB 이하, 가로·세로 16~4096px로 받는다. SVG와 실행 가능한 형식은 거부한다. 회사 설정 버전을 올리고 변경 이력에 남긴다.
+         */
+        put: operations["uploadLogo"];
+        post?: never;
+        /**
+         * 회사 로고 삭제
+         * @description 로고가 없으면 404다. 삭제 후 화면은 밍글 기본 표시로 돌아간다.
+         */
+        delete: operations["removeLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/company/logo/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 소속 회사의 현재 로고 이미지
+         * @description 같은 회사의 활성 구성원만 받는다. 교체·삭제된 로고나 다른 회사의 로고 ID는 404다.
+         */
+        get: operations["getCompanyLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/attachments": {
         parameters: {
             query?: never;
@@ -1847,6 +1891,7 @@ export interface components {
             /** @enum {string} */
             theme: "lilac" | "forest" | "ocean" | "terracotta";
             timeZone: string;
+            logo?: components["schemas"]["CompanyLogo"];
             hrAll: boolean;
             hrTeamIds: components["schemas"]["Id"][];
             leadTeamIds: components["schemas"]["Id"][];
@@ -2189,8 +2234,21 @@ export interface components {
             /** @enum {string} */
             theme: "lilac" | "forest" | "ocean" | "terracotta";
             timeZone: string;
+            logo?: components["schemas"]["CompanyLogo"];
             version: number;
             etag: components["schemas"]["ETag"];
+        };
+        /** @description 현재 회사 로고의 식별자와 형식. 이미지는 getCompanyLogo로 받는다. */
+        CompanyLogo: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            mediaType: "image/png" | "image/jpeg" | "image/webp";
+            width: number;
+            height: number;
+        };
+        LogoUpload: {
+            /** Format: binary */
+            file: string;
         };
         SettingsPatch: {
             /** @enum {string} */
@@ -3204,7 +3262,7 @@ export interface components {
             txtValue?: string;
         };
         /** @enum {string} */
-        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy";
+        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "logo";
         /** @description 회사 소속의 공개 표시명 또는 고정된 운영 주체 명칭만 제공한다. 운영자의 계정과 선택 사유는 제외한다. */
         ChangeActor: {
             /** @enum {string} */
@@ -7325,6 +7383,96 @@ export interface operations {
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    uploadLogo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["LogoUpload"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SettingsWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            413: components["responses"]["Error413"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    removeLogo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["SettingsWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getCompanyLogo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Download"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

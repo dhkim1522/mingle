@@ -234,7 +234,12 @@ function MemberApp({
                   onLeave('계정 권한이 변경됐어요. 다시 로그인해 주세요.')
                 }}
                 onSettings={(settings) =>
-                  setSession({ ...session, theme: settings.theme, timeZone: settings.timeZone })
+                  setSession({
+                    ...session,
+                    theme: settings.theme,
+                    timeZone: settings.timeZone,
+                    logo: settings.logo,
+                  })
                 }
                 {...actions}
               />

@@ -493,16 +493,32 @@ function admin(id) {
   if (['rules', 'leave-policy', 'approval-policy'].includes(id)) return policy(id)
   if (['members', 'org', 'permissions'].includes(id)) return members(id)
   if (['company', 'data'].includes(id)) return company(id)
+  // A company with a registered logo: it takes the company icon's square in the
+  // sidebar and sits beside the company name in the mobile top bar.
+  const logoBox = (size) =>
+    div(`markbox lilac" role="img" aria-label="모래상자 로고" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px`, '모')
+  const withLogo = (html) =>
+    html
+      .replace(/<div class="ico lilac">[^]*?<\/svg><\/div>/, logoBox(39))
+      .replace('<b>모래상자 관리</b>', b(flex(logoBox(24), '모래상자 관리')))
   const theme = () =>
-    adm(
-      header('테마·시간대', main('테마·시간대 변경', 'edit-theme', 'pencil')) +
-        two(
-          card(
-            title('palette', '회사 테마'),
-            hero('현재 테마', '라일락', '모래상자'),
-            palette(),
-            flex(main('기본 버튼', 'edit-theme'), tag('선택 상태')),
-          ),
+    withLogo(
+      adm(
+        header('테마·시간대', main('테마·시간대 변경', 'edit-theme', 'pencil')) +
+          two(
+            card(
+              title('image', '회사 로고', 'peach'),
+              flex(logoBox(64), copy('등록된 로고', 'PNG · 120×120px')),
+              muted('PNG·JPG·WEBP, 1MB 이하. 메뉴 왼쪽 위 회사 이름 옆에 보여요.'),
+              flex(btn('로고 변경', null, 'upload'), btn('삭제', null, '', 'link')),
+            ),
+            card(
+              title('palette', '회사 테마'),
+              hero('현재 테마', '라일락', '모래상자'),
+              palette(),
+              flex(main('기본 버튼', 'edit-theme'), tag('선택 상태')),
+            ),
+          ) +
           card(
             title('globe-2', '회사 시간대', 'mint'),
             facts([
@@ -512,8 +528,8 @@ function admin(id) {
             ]),
             note('근태 기록과 일정, 정책 적용일에 이 시간대를 사용해요.'),
           ),
-        ),
-      'theme',
+        'theme',
+      ),
     )
   switch (id) {
     case 'ops':

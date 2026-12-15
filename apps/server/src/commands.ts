@@ -26,7 +26,7 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (path.startsWith('/v1/attachments') || ctx.op === 'downloadAsOwner') return files(ctx)
   if (ctx.op === 'loginOwner' || /^\/v1\/(auth|me$|realtime)\b/.test(path)) return identity(ctx)
   if (path.startsWith('/v1/platform/')) return platform(ctx)
-  if (/^\/v1\/(admin|members)\b/.test(path) || path === '/v1/teams') return directory(ctx)
+  if (/^\/v1\/(admin|members|company)\b/.test(path) || path === '/v1/teams') return directory(ctx)
   return work(ctx)
 }
 async function replay(ctx: Access, id: string, status: number) {
@@ -46,6 +46,8 @@ async function replay(ctx: Access, id: string, status: number) {
     case 'updateAdminMember':
       return ok((await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND'))
     case 'applySettings':
+    case 'uploadLogo':
+    case 'removeLogo':
       return ok(await settings(ctx))
     case 'issueAccounts':
     case 'resetManagedPassword':
@@ -90,7 +92,7 @@ export async function run(ctx: Access, req: Request) {
   const fingerprint = seal(
     'input',
     ctx.match,
-    ctx.op === 'upload' ? { ...(ctx.body as object), file: undefined } : ctx.body,
+    ctx.op === 'upload' || ctx.op === 'uploadLogo' ? { ...(ctx.body as object), file: undefined } : ctx.body,
   )
   const { db } = ctx
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [digest])
