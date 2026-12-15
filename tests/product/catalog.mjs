@@ -131,6 +131,16 @@ export async function catalogChecks(origin, keys) {
   assert.equal(counted.usage.ranks['대리'], 1)
   assert.equal(counted.usage.userTypes['정규직'], 1)
 
+  // 인사 기록의 부서에는 주 소속 팀 이름만 들어간다.
+  const {
+    accounts: [mainOnly],
+  } = await issue(hr, {
+    username: 'main-only',
+    teamIds: [design.id, team.id],
+    record: { ...record, employeeNumber: 'QA-' + randomUUID().slice(0, 6) },
+  })
+  assert.equal((await hr.get('/hr/records/' + mainOnly.id)).department, '디자인팀')
+
   // Ordinary members can read the lists for their own forms but not the counts.
   const plain = await activate(hired)
   const visible = await plain.get('/catalog')

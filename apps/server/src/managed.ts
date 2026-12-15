@@ -146,11 +146,12 @@ export async function issueAccounts(
     await ctx.db.query(primaryFirst, [ctx.tenant, teamIds, id])
     await validateMembership(ctx, id)
     if (input.record) {
+      // 인사 기록의 부서는 주 소속 팀(teamIds 첫 항목) 이름 하나만 적는다.
       const { rows: names } = await ctx.db.query<{ name: string }>(
-        'SELECT name FROM teams WHERE tenant_id=$1 AND id=ANY($2::text[]) ORDER BY name',
-        [ctx.tenant, teamIds],
+        'SELECT name FROM teams WHERE tenant_id=$1 AND id=$2',
+        [ctx.tenant, teamIds[0] ?? null],
       )
-      await openRecord(ctx, id, input.record, names.map((t) => t.name).join(', '))
+      await openRecord(ctx, id, input.record, names[0]?.name ?? '')
     }
     await change(ctx, 'membership', 'created', 1, id)
     batch.accounts.push({
