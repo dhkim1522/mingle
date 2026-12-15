@@ -1,10 +1,10 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'inbox', 'attendance', 'hr', 'home', 'settings', 'account', 'login'],
+  workmenu: ['더보기', 'inbox', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
   adminmenu: ['관리자 시스템', 'home', 'members', 'domain', 'theme', 'rules', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
-  managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'start', 'login'],
+  managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'start', 'login-return'],
   ...Object.fromEntries(
     Object.entries(recordMenus).map(([id, { row, ops }]) => [
       id,
@@ -15,6 +15,7 @@ const sheets = {
 }
 const menuOptions = {
   login: ['log-out', '로그아웃'],
+  'login-return': ['log-out', '로그아웃'],
   account: ['user-round', '내 계정'],
   start: ['messages-square', '그룹웨어로 이동'],
   settings: ['settings-2', '개인 설정'],
@@ -161,7 +162,8 @@ const pathways = {
   access: ['company', 'data'],
   home: ['members', 'issue', 'rules'],
   members: ['org', 'permissions', 'roles', 'manage', 'issue', 'import'],
-  login: ['first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
+  'login-return': ['login', 'first-login', 'start', 'expired'],
+  login: ['login-return', 'first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
   chat: ['message-search', 'message-reply', 'from-chat', 'send-error'],
   start: ['chat', 'new-room', 'direct'],
   board: ['task', 'detail', 'calendar', 'empty-board'],

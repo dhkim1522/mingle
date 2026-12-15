@@ -82,15 +82,18 @@ function entry(id) {
     )
   }
   if (id === 'loading') return div('entry', div('center', mark + muted('밍글을 준비하고 있어요')))
-  const login = id === 'login',
+  const returning = id === 'login-return',
+    login = id === 'login' || returning,
     first = id === 'first-login',
     expired = id === 'expired'
   const form = login
     ? stack(
-        inp('아이디', '예) yun@sand.mingle.test', 'hint'),
-        inp('비밀번호', '비밀번호 입력', 'pass'),
+        returning
+          ? inp('아이디', '아이디 입력', 'hint', '', '@sand.mingle.test')
+          : inp('아이디', '예) yun@sand.mingle.test', 'hint'),
+        inp('비밀번호', '비밀번호 입력', 'pass hint'),
         main('로그인', 'start'),
-        small('아이디나 비밀번호를 잊었다면 회사 담당자에게 문의하세요.'),
+        tick('아이디 기억하기', false),
       )
     : first
       ? stack(
@@ -104,7 +107,7 @@ function entry(id) {
           muted(expired ? '계속하려면 다시 로그인해 주세요.' : '관리 권한이 있는 구성원만 들어올 수 있어요.'),
           main(
             i('arrow-right', 17) + (expired ? '다시 로그인' : '그룹웨어로 돌아가기'),
-            expired ? 'login' : 'start',
+            expired ? 'login-return' : 'start',
           ),
         )
   return div(
@@ -122,11 +125,11 @@ function entry(id) {
             ? '로그인 시간이 지났어요'
             : id === 'no-access'
               ? '관리 권한이 필요해요'
-              : pages[id].name) +
+              : login ? '로그인' : pages[id].name) +
           '</h2>',
       ) +
         form +
-        (login ? btn(i('arrow-up-right', 17) + '서비스 소개', 'landing', '', 'link') : ''),
+        (returning ? btn('다른 계정으로 로그인', 'login', 'arrow-left', 'link') : ''),
     ),
   )
 }
@@ -167,7 +170,7 @@ function preferences(id) {
         password('새 비밀번호'),
         password('새 비밀번호 확인'),
       ),
-      footer('account', '변경 후 로그아웃', 'login'),
+      footer('account', '변경 후 로그아웃', 'login-return'),
     )
   const modes = div(
     'modes',
@@ -444,7 +447,7 @@ function hr(id) {
   )
 }
 function people(id) {
-  if (['landing', 'login', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
+  if (['landing', 'login', 'login-return', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
   if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)

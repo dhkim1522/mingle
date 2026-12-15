@@ -50,6 +50,16 @@ test('Claude Code와 Codex가 같은 루트 정책과 작업 절차를 참조한
   }
 })
 
+test('화면 변경은 비교 시안을 보여 주고 사용자가 확정한 뒤 설계서와 제품에 순서대로 반영한다', () => {
+  for (const file of ['AGENTS.md', 'CLAUDE.md', '.agents/skills/mingle-ui/SKILL.md']) {
+    assert.ok(
+      read(file).includes('기존·변경 비교 시안 표시 → 사용자 확정 → 화면설계서 반영 → 제품 구현'),
+      file,
+    )
+  }
+  assert.ok(read('.github/pull_request_template.md').includes('기존·변경 비교 시안'))
+})
+
 test('UI 작업 지침과 화면설계서가 같은 디자인 시스템을 사용한다', () => {
   const spec = 'docs/design/design-system.md'
   const viewer = 'docs/design/mingle-v1/index.html'
@@ -64,4 +74,19 @@ test('UI 작업 지침과 화면설계서가 같은 디자인 시스템을 사�
   localLinks('docs/design/mingle-v1/README.md')
   assert.match(read(viewer), /src="design-system\.js"/)
   execFileSync(process.execPath, ['docs/design/mingle-v1/export-guide.mjs', '--check'], { cwd: root })
+})
+
+test('첫 실행과 제품 검사 안내는 Docker 없는 기본 경로와 기존 Docker 선택 방법을 구분한다', () => {
+  const start = read('.agents/skills/mingle-start/SKILL.md')
+  assert.match(read('AGENTS.md'), /Docker 없이/)
+  assert.match(read('README.md'), /Docker 없이/)
+  for (const file of ['README.md', 'apps/server/README.md', '.agents/skills/mingle-start/SKILL.md']) {
+    assert.ok(read(file).includes('apps/server/.local/native/dev/accounts.md'), file)
+  }
+  assert.match(start, /Docker 없이/)
+  assert.match(start, /MINGLE_DB=docker/)
+  for (const file of ['docs/design/web/visual-checks.md', 'docs/design/web/visual-consistency.md']) {
+    assert.match(read(file), /Docker 없이/)
+    assert.match(read(file), /MINGLE_DB=docker/)
+  }
 })

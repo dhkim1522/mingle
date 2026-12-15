@@ -7,7 +7,22 @@ export const port = pilot ? Number(process.env.PORT || 10000) : test ? 49850 : 4
 export const host = pilot ? '0.0.0.0' : '127.0.0.1'
 export const origin = pilot ? `https://${required('RENDER_EXTERNAL_HOSTNAME')}` : `http://${host}:${port}`
 if (pilot && !/^https:\/\/[\w-]+\.onrender\.com$/.test(origin)) throw Error('Invalid pilot origin')
-export const local = resolve(root, '.local', test ? 'test' : pilot ? 'pilot' : 'dev')
+export function databaseMode(env = process.env) {
+  const mode = env.MINGLE_DB ?? (env.CI === 'true' || env.GITHUB_ACTIONS === 'true' ? 'docker' : 'local')
+  if (mode !== 'local' && mode !== 'docker') throw Error('MINGLE_DB에는 local 또는 docker를 지정하세요.')
+  return mode
+}
+export const docker = !pilot && databaseMode() === 'docker'
+export function localDirectory(instance: 'dev' | 'test') {
+  if (docker) return resolve(root, '.local', instance)
+  const dir = resolve(root, '.local', 'native', instance)
+  if (instance === 'dev') return dir
+  // Only the runner's disposable directory may be removed by test teardown.
+  const run = required('MINGLE_TEST_RUN')
+  if (!/^[a-f0-9]{32}$/.test(run)) throw Error('Invalid local test run')
+  return resolve(dir, run)
+}
+export const local = pilot ? resolve(root, '.local', 'pilot') : localDirectory(test ? 'test' : 'dev')
 export function required(name: string) {
   const value = process.env[name]
   if (!value) throw Error('Missing setting ' + name)
@@ -28,7 +43,7 @@ export function appSecrets(): Settings {
 }
 export const pgConfig = {
   host,
-  port: port + 1,
+  port: !test && !docker ? 49844 : port + 1,
   database: 'mingle',
   connectionTimeoutMillis: 4000,
   statement_timeout: 12000,

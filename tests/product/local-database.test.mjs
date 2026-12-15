@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
+import test from 'node:test'
+import config from '../../apps/server/dist/config.js'
+
+test('로컬은 내장 DB, CI는 Docker가 기본이고 명시한 방식만 우선한다', () => {
+  assert.equal(config.databaseMode({}), 'local')
+  assert.equal(config.databaseMode({ CI: 'true' }), 'docker')
+  assert.equal(config.databaseMode({ GITHUB_ACTIONS: 'true' }), 'docker')
+  assert.equal(config.databaseMode({ MINGLE_DB: 'docker' }), 'docker')
+  assert.equal(config.databaseMode({ CI: 'true', MINGLE_DB: 'local' }), 'local')
+  assert.throws(() => config.databaseMode({ MINGLE_DB: 'typo' }), /MINGLE_DB/)
+})
+
+function settings(mode, instance, run = '') {
+  const code = `const {local, pgConfig} = require('./apps/server/dist/config.js')
+    console.log(JSON.stringify([local, pgConfig.port]))`
+  const env = { ...process.env, MINGLE_DB: mode, MINGLE_INSTANCE: instance, MINGLE_TEST_RUN: run }
+  return JSON.parse(execFileSync(process.execPath, ['-e', code], { env, stdio: 'pipe' }))
+}
+
+test('기존 Docker 경로와 개발 DB를 보존하고 로컬 테스트마다 다른 폴더만 정리한다', () => {
+  const base = resolve('apps/server/.local')
+  assert.deepEqual(settings('docker', 'dev'), [resolve(base, 'dev'), 49841])
+  assert.deepEqual(settings('docker', 'test'), [resolve(base, 'test'), 49851])
+  assert.deepEqual(settings('local', 'dev'), [resolve(base, 'native/dev'), 49844])
+  for (const run of ['a'.repeat(32), 'b'.repeat(32)]) {
+    assert.deepEqual(settings('local', 'test', run), [resolve(base, 'native/test', run), 49851])
+  }
+  assert.throws(() => settings('local', 'test'), /MINGLE_TEST_RUN/)
+  assert.throws(() => settings('local', 'test', '../dev'), /Invalid local test run/)
+})

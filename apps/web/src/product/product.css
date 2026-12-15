@@ -586,6 +586,7 @@
 }
 .mx-account-path {
   display: inline-flex;
+  min-height: 24px;
   align-items: center;
   justify-content: center;
   gap: 7px;
@@ -619,20 +620,59 @@
   border: 1px solid var(--line);
 }
 .mx-form .mx-id {
+  border: 1px solid var(--field-line);
+  background: var(--surface);
+  border-radius: 12px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin: 7px 0;
+  margin: var(--field-gap) 0;
+  padding-inline-end: 13px;
+  min-height: var(--field-height);
+  gap: 7px;
 }
-.mx-id input {
+.mx-id:focus-within {
+  outline: 2px solid var(--accent);
+}
+.mx-id:has([aria-invalid="true"]) {
+  border-color: var(--error-line);
+}
+.mx-id .mg-field {
+  flex: 1 1 auto;
   min-width: 0;
-  flex: 1 0 110px;
+  width: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: none;
+  padding-inline-end: 0;
+  min-height: calc(var(--field-height) - 2px);
 }
 .mx-id span {
-  color: var(--accent-ink);
-  font-size: 14px;
-  font-weight: 600;
+  color: var(--muted);
+  font-size: var(--font-helper);
+  font-weight: 500;
+  max-width: 65%;
+  overflow-wrap: anywhere;
+}
+.mx-card .mx-id {
+  margin-bottom: 0;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.mx-card .mx-id .mg-field {
+  flex-basis: 7em;
+}
+.mx-card .mx-id span {
+  max-width: 100%;
+  margin-inline-start: auto;
+  text-align: right;
+}
+.mx-login-field {
+  margin-top: var(--field-gap);
+}
+.mx-card .mg-check {
+  align-self: flex-start;
+  min-height: 24px;
 }
 .mx-lead > strong {
   min-width: 0;
@@ -740,6 +780,7 @@
 }
 .mx-card .mx-auth-copy {
   margin: 0;
+  min-height: 24px;
 }
 .mg-modal:not(.mg-drawer) :is(.mx-actions, .mp-actions):last-child:has(> .mg-btn):not(:has(> :nth-child(3))) {
   display: grid;
