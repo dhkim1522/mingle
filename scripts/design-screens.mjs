@@ -109,7 +109,39 @@ try {
       count++
     }
   }
-  sync('links.js', 'const links=' + JSON.stringify(links) + '\n')
+  if (mode === '--check') {
+    // Fractional font metrics can round to adjacent CSS pixels across platforms.
+    // Check the ordered destinations and compare every edge, not the JS source.
+    const original = JSON.parse(readFileSync(file('links.js'), 'utf8').replace(/^const links=/, ''))
+    assert.deepEqual(Object.keys(original), [...ids])
+    const differences = []
+    let rounding = 0
+    for (const [id, variants] of Object.entries(links)) {
+      assert.deepEqual(Object.keys(original[id]), Object.keys(variants), id)
+      for (const [width, [height, targets]] of Object.entries(variants)) {
+        const [savedHeight, saved] = original[id][width]
+        assert.equal(height, savedHeight, id + '-' + width)
+        assert.deepEqual(
+          targets.map((t) => t[0]),
+          saved.map((t) => t[0]),
+          id + '-' + width,
+        )
+        for (const [idx, target] of targets.entries()) {
+          const coords = saved[idx]
+          assert.ok(coords.length === 5 && coords.slice(1).every(Number.isInteger), id)
+          const delta = Math.max(...target.slice(1).map((n, j) => Math.abs(n - coords[j + 1])))
+          if (delta > 1) differences.push([id, width, target, coords])
+          else if (delta) rounding++
+        }
+      }
+    }
+    console.log('1px rounding:', rounding, 'larger differences:', differences.length)
+    assert.deepEqual(
+      differences.slice(0, 10),
+      [],
+      '클릭 영역이 다릅니다. ' + JSON.stringify(differences.slice(0, 10)),
+    )
+  } else sync('links.js', 'const links=' + JSON.stringify(links) + '\n')
   sync(
     'screens.csv',
     '\uFEFF' +
