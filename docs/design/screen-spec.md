@@ -43,9 +43,9 @@
 | 화면 | 살펴볼 내용 |
 | --- | --- |
 | [발급](mingle-v1/index.html#issue) → [발급 결과](mingle-v1/index.html#issued) | 개인 이메일을 필수로 입력하고 발급 직전에 확인한다. 일괄 발급도 아이디, 이름, 부서, 개인 이메일을 받는다. 주소록에 개인 이메일을 공개하지 않는다. |
-| [최초 설정 메일](mingle-v1/index.html#invite) → [비밀번호 설정](mingle-v1/index.html#first) | 72시간 이내 한 번만 사용한다. 만료되면 첫 로그인 대기를 유지하며 관리자가 재발송한다. 완료 후 로그인한다. |
+| [최초 설정 메일](mingle-v1/index.html#invite) → [비밀번호 설정](mingle-v1/index.html#first) | 메일 제목과 본문 제목은 “계정 생성이 완료되었어요.”로 통일한다. 링크는 72시간 이내 한 번만 사용한다. 만료되면 첫 로그인 대기를 유지하며 관리자가 재발송한다. 완료 후 로그인한다. |
 | [비밀번호 찾기](mingle-v1/index.html#remembered) → [발송 결과](mingle-v1/index.html#reset-sent) | 아이디만 입력한다. 마스킹한 주소와 유효 시간 아래에 PC 17px, 모바일 14px 간격으로 재발송 버튼을 둔다. 60초 뒤 다시 보낼 수 있다. |
-| [재설정 메일](mingle-v1/index.html#email) → [재설정](mingle-v1/index.html#reset) | 30분 내에 한 번만 사용한다. 새 비밀번호 저장 시 모든 세션을 종료하고 로그인으로 이동한다. |
+| [재설정 메일](mingle-v1/index.html#email) → [재설정](mingle-v1/index.html#reset) | 최초 설정 메일과 같은 형식으로 아이디와 유효 기간을 표시하고 버튼 아래에 안내문을 분리한다. 링크는 30분 내에 한 번만 사용한다. 새 비밀번호 저장 시 모든 세션을 종료하고 로그인으로 이동한다. |
 | [임시 로그인](mingle-v1/index.html#first-login) → [첫 대화](review.html#23) | 최고관리자와 개인 이메일이 없는 기존 계정은 임시 비밀번호 교체 절차를 유지한다. |
 | [로그인](review.html#46) → [대화](review.html#1) | 회사 아이디와 비밀번호를 확인하면 해당 회사로 자동 진입한다. |
 

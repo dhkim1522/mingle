@@ -518,7 +518,7 @@ function passwordLink(id) {
         'entrycard letter',
         div('mailhead', logo) +
           stack(
-            '<h2>' + (first ? '밍글 계정이 만들어졌어요' : '비밀번호 재설정 안내') + '</h2>',
+            '<h2>' + (first ? '계정 생성이 완료되었어요.' : '비밀번호 재설정 안내') + '</h2>',
             first
               ? '한가람님, 모래상자에서 사용할 비밀번호를 설정해 주세요.'
               : '한가람님, 아래 버튼을 눌러 새 비밀번호를 설정해 주세요.',

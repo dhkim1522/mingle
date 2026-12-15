@@ -79,6 +79,14 @@ test('시범판은 계정별 등록 주소에만 공개 HTTPS 링크를 보내�
     assert.ok(body.from === from && !body.cc && !body.bcc)
     assert.deepEqual(body.to, [row.personal_email])
     assert.ok(body.html.includes(row.email) && body.text.includes(row.email))
+    const title = row.first ? '계정 생성이 완료되었어요.' : '비밀번호 재설정 안내'
+    assert.ok(
+      body.subject === title && body.text.startsWith(title + '\n') && body.html.includes('>' + title + '<'),
+    )
+    const [logo] = body.attachments
+    assert.ok(logo.content_type === 'image/png' && logo.content.startsWith('iVBORw0KGgo'))
+    assert.ok(body.html.includes('src="cid:' + logo.content_id + '"'))
+    assert.ok(!body.html.includes('<main') && body.html.includes('<table role="presentation"'))
     const href = body.html.match(/href="([^"]+)"/)?.[1]
     assert.ok(href && body.text.includes(href))
     const link = new URL(href)

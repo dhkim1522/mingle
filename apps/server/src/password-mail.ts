@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mkdir, writeFile, rename } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Pool } from 'pg'
@@ -38,10 +39,20 @@ function escapeText(s: string) {
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
 }
+// Keep essential styles inline when webmail drops the head or rewrites semantic elements.
+const wordmark = readFileSync(resolve(__dirname, 'wordmark-mail.png'), 'base64')
+const contentId = 'mingle-wordmark'
+const logo = pilot ? 'cid:' + contentId : 'data:image/png;base64,' + wordmark
+const base =
+  'font-family:Apple SD Gothic Neo,Malgun Gothic,Arial,sans-serif;font-size:14px;line-height:22px;color:#222540;letter-spacing:-.35px;word-break:keep-all;overflow-wrap:anywhere;'
+const table = 'role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"'
+const fact = (k: string, v: string, p: number) =>
+  `<tr><td width="68" style="${base}color:#68718c;padding-top:${p}px">${k}</td><td style="${base}font-weight:700;text-align:right;padding-top:${p}px;word-break:break-all">${v}</td></tr>`
+
 function message(row: Delivery) {
   const first = row.first
   const url = origin + '/login#' + (first ? 'setup' : 'reset') + '=' + row.link_nonce + '.' + signature(row)
-  const subject = first ? '밍글 계정이 만들어졌어요' : '비밀번호 재설정 안내'
+  const subject = first ? '계정 생성이 완료되었어요.' : '비밀번호 재설정 안내'
   const copy =
     row.display_name +
     '님, ' +
@@ -62,13 +73,18 @@ function message(row: Delivery) {
     url,
     note,
   ].join('\n')
-  const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><body style="background:#f7f8fc;padding:16px;font:14px/1.55 sans-serif;color:#222540">
- <main style="background:white;max-width:464px;margin:auto;padding:28px 23px;border:1px solid #e3e6f1;border-radius:19px">
- <b style="font-size:22px;color:#6451ce">Mingle</b>
- <h2>${subject}</h2><p>${escapeText(copy)}</p>
- <div style="border-radius:14px;background:#f7f8fc;padding:17px;overflow-wrap:anywhere">아이디 &nbsp; <b>${escapeText(row.email)}</b><br>유효 기간 &nbsp; <b>발송 후 ${duration}</b></div>
- <a style="display:block;background:#6451ce;border-radius:12px;color:white;text-decoration:none;text-align:center;font-weight:bold;padding:13px;margin:17px 0" href="${url}">${button}</a>
- <small style="color:#68718c">${note}</small></main></body></html>`
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0} @media(max-width:560px){.box{padding:28px 23px!important}.space{padding-top:14px!important}.title{font-size:19px!important;line-height:28px!important}.info{padding:14px!important}}</style></head><body style="margin:0">
+<table ${table} bgcolor="#f7f8fc" style="table-layout:fixed"><tr><td align="center" style="padding:24px 16px">
+<table ${table} bgcolor="#ffffff" style="table-layout:fixed;max-width:540px;border:1px solid #e3e6f1;border-radius:19px"><tr><td class="box" style="padding:34px 38px">
+<table ${table} style="table-layout:fixed"><tr><td><img alt="Mingle" width="119" height="33" style="display:block;color:#6451ce;font:700 22px Arial" src="${logo}"></td></tr>
+<tr><td class="title" role="heading" aria-level="1" style="${base}text-align:left;padding-top:24px;font-size:22px;line-height:32px;font-weight:700;letter-spacing:-.7px">${subject}</td></tr>
+<tr><td class="space" style="${base}text-align:left;padding-top:17px">${escapeText(copy)}</td></tr>
+<tr><td class="space" style="padding-top:17px"><table ${table} style="table-layout:fixed;border-radius:14px" bgcolor="#f7f8fc"><tr><td class="info" style="padding:17px"><table ${table} style="table-layout:fixed">${fact('아이디', escapeText(row.email), 0)}${fact('유효 기간', '발송 후 ' + duration, 14)}</table></td></tr></table></td></tr>
+<tr><td class="space" style="padding-top:17px"><table ${table}><tr><td align="center" bgcolor="#6451ce" style="border-radius:12px"><a href="${url}" style="${base}display:block;text-align:center;color:white;text-decoration:none;line-height:24px;padding:12px 2px;font-size:16px;font-weight:700">${button}</a></td></tr></table></td></tr>
+<tr><td style="padding-top:24px"><table ${table}><tr><td style="${base}text-align:left;border-top:1px solid #eceef5;padding-top:17px;color:#68718c;font-size:12px;line-height:18px">${note}</td></tr></table></td></tr>
+</table></td></tr></table></td></tr></table>
+</body></html>`
   return { to: [row.personal_email], subject, text, html }
 }
 
@@ -93,7 +109,13 @@ async function deliver(row: Delivery) {
       'Content-Type': 'application/json',
       'Idempotency-Key': row.link_nonce,
     },
-    body: JSON.stringify({ ...body, from: settings.from }),
+    body: JSON.stringify({
+      ...body,
+      from: settings.from,
+      attachments: [
+        { filename: 'mingle.png', content: wordmark, content_id: contentId, content_type: 'image/png' },
+      ],
+    }),
   })
   if (!response.ok) {
     await response.body?.cancel()
