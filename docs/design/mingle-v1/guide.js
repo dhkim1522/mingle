@@ -150,7 +150,7 @@ function guide() {
     <nav class="ds-toc" aria-label="디자인 시스템 목차">${Object.entries(d.chapters)
       .map(([id, [title]]) => `<a href="#guide/${id}">${title}</a>`)
       .join('')}</nav>
-    ${section('type', typography)}${section('color', palette)}${section('space', space)}${section('components', components)}
+    ${section('type', typography)}${section('color', palette)}${section('space', space)}${section('components', '<mingle-controls></mingle-controls>' + components)}
     ${section('icons', iconsView)}${section('patterns', patterns)}${section('states', states)}
     <div class="ds-toast" role="status"></div></div>`
 }

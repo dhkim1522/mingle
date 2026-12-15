@@ -382,7 +382,7 @@ h3,
   border-radius: 5px;
   width: 17px;
   height: 17px;
-  border: 1px solid #ccd2e4;
+  border: 1px solid #68718c;
   background: #fff;
 }
 .on {
@@ -395,7 +395,7 @@ h3,
   width: 43px;
   height: 24px;
   border-radius: 20px;
-  background: #bdc3d6;
+  background: #68718c;
   padding: 3px;
   flex: none;
 }

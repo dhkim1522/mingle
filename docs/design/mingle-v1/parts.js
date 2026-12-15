@@ -28,6 +28,10 @@ const btn = (txt, to, icon = '', c = '') => {
   return go(to, after ? txt + symbol : symbol + txt, 'btn ' + c)
 }
 const main = (txt, to, icon) => btn(txt, to, icon, 'primary')
+const orgRoot = (selected, to) =>
+  div('treerow orgroot' + (selected ? ' selected' : ''),
+    div('iconbtn', i('chevron-down', 18)),
+    go(to, between(flex(i('building-2', 18), '모래상자'), '3명'), 'orgname'))
 const ic = (key, to) => go(to, i(key, 19), 'iconbtn')
 const title = (key, txt, c = 'lilac') => `<h3>${box(key, c, 17)}${txt}</h3>`
 const header = (txt, actions = '', desc = '') =>

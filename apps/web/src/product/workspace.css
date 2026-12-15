@@ -509,10 +509,6 @@
     min-height: 34px;
     font-size: var(--font-helper);
   }
-  .msw-org .mg-org-expand {
-    width: 26px;
-    height: 34px;
-  }
   .msw-form,
   .msw-fields {
     gap: 14px;

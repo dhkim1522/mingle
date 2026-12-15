@@ -269,11 +269,7 @@ function members(id = 'members') {
           title('network', '조직'),
           div(
             'orgtree',
-            go(
-              'members',
-              between(flex(i('building-2'), '모래상자'), '3'),
-              'treerow ' + (!org ? 'selected' : ''),
-            ) +
+            orgRoot(!org, 'members') +
               ['제품팀', '디자인팀']
                 .map((x, j) =>
                   go(

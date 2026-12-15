@@ -299,6 +299,7 @@ function MemberEditor({
                   <label htmlFor={'join-' + t.id}>{t.name}</label>
                   <input
                     id={'join-' + t.id}
+                    className="mg-checkbox"
                     type="checkbox"
                     checked={joined}
                     onChange={() => {

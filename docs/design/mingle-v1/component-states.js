@@ -1,0 +1,212 @@
+// Interactive specimens are isolated so the viewer cannot override product styles.
+function controlSample(kind, state, title) {
+  const locked = ['disabled', 'locked', 'busy'].includes(state)
+  const selected = ['selected', 'on', 'locked'].includes(state)
+  const focus = ['input', 'search', 'select', 'filter'].includes(kind) ? 'focus' : 'focus-visible'
+  const pose = state === 'focus' ? focus : state === 'pressed' ? 'active' : state
+  const props = `data-pose="${pose}" ${locked ? 'disabled' : ''} ${state === 'error' ? 'aria-invalid="true"' : ''}`
+  const icon = (name) => sym(name, 19).replace('<svg ', '<svg class="lucide" ')
+  const buttons = { primary: '저장', secondary: '취소', ghost: '더 보기', danger: '삭제' }
+  if (buttons[kind])
+    return `<button type="button" class="mg-btn" data-variant="${kind}" ${props} ${state === 'busy' ? 'aria-busy="true"' : ''}>${buttons[kind]}</button>`
+  if (kind === 'icon')
+    return `<button type="button" class="mg-icon" aria-label="다음 달" ${props}>${icon('chevron-right')}</button>`
+  if (kind === 'input' || kind === 'search') {
+    const search = kind === 'search'
+    const field = `<input class="mg-field" aria-label="${search ? '이름 검색' : '이름'}" placeholder="${search ? '검색' : '이름'}" value="${state === 'filled' ? '박솔' : state === 'error' ? '박' : ''}" ${props}>`
+    return search ? `<div class="mg-search">${icon('search')}${field}</div>` : field
+  }
+  if (kind === 'select' || kind === 'filter') {
+    const filter = kind === 'filter'
+    const options = filter ? ['모든 상태', '검토 대기', '완료'] : ['선택', '제품팀', '디자인팀']
+    return `<select class="mg-field" aria-label="${filter ? '상태' : '소속 팀'}" ${filter ? 'data-compact' : ''} ${props}>${options.map((name, i) =>
+      `<option ${selected && i === 1 ? 'selected' : ''}>${name}</option>`).join('')}</select>`
+  }
+  if (kind === 'checkbox')
+    return `<label class="mg-check"><input type="checkbox" ${props} ${selected ? 'checked' : ''}>제품팀</label>`
+  if (kind === 'switch') {
+    const value = selected ? 'checked' : 'unchecked'
+    return `<button type="button" role="switch" aria-label="업무 카드 간격 좁게" aria-checked="${selected}" data-state="${value}" class="mg-switch" ${props}><span data-state="${value}"></span></button>`
+  }
+  if (kind === 'tabs') {
+    const live = state === 'live'
+    return `<fieldset class="mg-tabs" aria-label="업무 보기">${live ? '<button type="button" aria-pressed="true">전체</button>' : ''}
+    <button type="button" aria-pressed="${selected}" ${props}>담당</button></fieldset>`
+  }
+  throw Error('Missing control ' + title)
+}
+
+function controlRow([kind, group, title, states, hint]) {
+  const labels = designSystem.controlStates.labels
+  const message = { input: '두 글자 이상 입력', select: '팀을 선택하세요', checkbox: '한 팀 이상 선택' }
+  const cells = states.map((state) => `<div class="sample" role="img" aria-label="${title} · ${labels[state]}${state === 'error' ? ' · ' + message[kind] : ''}">
+    <div class="example" inert>${controlSample(kind, state, title)}</div>
+    <span>${labels[state]}</span>${state === 'error' ? `<small>${message[kind]}</small>` : ''}
+  </div>`).join('')
+  return `<section data-group="${group}" data-kind="${kind}" aria-labelledby="title-${kind}">
+    <div class="line"><div class="name"><h4 id="title-${kind}">${title}</h4>
+    <button type="button" class="try" aria-label="${title} 직접 사용" aria-expanded="false" aria-controls="demo-${kind}">직접 사용 ${sym('chevron-down', 14)}</button></div>
+    <div class="samples" style="--count:${states.length}">${cells}</div></div>
+    <div class="demo" id="demo-${kind}" hidden>
+      <div class="live">${controlSample(kind, 'live', title)}</div>
+      <div class="help"><p>${hint}</p><output aria-live="polite"></output></div>
+      <button type="button" class="reset">초기화</button>
+    </div></section>`
+}
+
+customElements.define('mingle-controls', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return
+    const root = this.attachShadow({ mode: 'open' })
+    const { rows, groups } = designSystem.controlStates
+    const choices = (values, field) => Object.entries(values).map(([value, label], i) =>
+      `<button type="button" data-${field}="${value}" aria-pressed="${i === 0}">${label}</button>`).join('')
+    root.innerHTML = `<style>${componentStyles}\n${sampleLayout}</style>
+      <div class="tools">
+        <div class="groups" role="group" aria-label="컴포넌트 종류">${choices({ all: '전체', ...groups }, 'filter')}</div>
+        <div class="modes" role="group" aria-label="예시 색상 모드">${choices({ light: '라이트', dark: '다크' }, 'mode')}</div>
+      </div>
+      <div class="example-ui" data-mode="light" data-theme="lilac">${rows.map(controlRow).join('')}</div>
+      <p class="foot">직접 사용을 열어 클릭하거나 Tab 키로 이동해 보세요. 예시의 값은 저장되지 않습니다.</p>`
+    root.querySelector('[data-pose="mixed"]').indeterminate = true
+    const panel = root.querySelector('.example-ui')
+    const activate = (button) => {
+      for (const item of button.parentElement.children)
+        item.setAttribute('aria-pressed', String(item === button))
+    }
+    root.addEventListener('click', (event) => {
+      const button = event.target.closest('button')
+      if (!button) return
+      if (button.dataset.mode) {
+        activate(button)
+        panel.dataset.mode = button.dataset.mode
+      } else if (button.dataset.filter) {
+        activate(button)
+        const filter = button.dataset.filter
+        for (const row of panel.children)
+          row.hidden = filter !== 'all' && row.dataset.group !== filter
+      } else if (button.matches('.try')) {
+        const demo = root.getElementById(button.getAttribute('aria-controls'))
+        demo.hidden = !demo.hidden
+        button.setAttribute('aria-expanded', String(!demo.hidden))
+        if (!demo.hidden) demo.scrollIntoView({ block: 'nearest' })
+      }
+    })
+    for (const section of panel.children) bindDemo(section)
+  }
+})
+
+function bindDemo(section) {
+  const kind = section.dataset.kind
+  const demo = section.querySelector('.demo')
+  const live = demo.querySelector('.live')
+  const output = demo.querySelector('output')
+  const status = (text) => { output.textContent = text }
+  let timer
+  demo.querySelector('.reset').onclick = () => {
+    clearTimeout(timer)
+    live.innerHTML = controlSample(kind, 'live', section.querySelector('h4').textContent)
+    status('초기화했어요.')
+  }
+  live.addEventListener('input', (e) => {
+    const field = e.target
+    const error = kind === 'input' && field.value.trim().length === 1
+    field.setAttribute('aria-invalid', String(error))
+    status(error ? '두 글자 이상 입력하세요.' : field.type === 'checkbox' ? (field.checked ? '선택' : '선택 해제') : field.value)
+  })
+  live.addEventListener('click', (event) => {
+    const button = event.target.closest('button')
+    if (!button) return
+    if (kind === 'switch') {
+      const checked = button.getAttribute('aria-checked') !== 'true'
+      button.setAttribute('aria-checked', String(checked))
+      button.dataset.state = button.firstElementChild.dataset.state = checked ? 'checked' : 'unchecked'
+      status(checked ? '켜짐' : '꺼짐')
+    } else if (kind === 'tabs') {
+      for (const item of button.parentElement.children)
+        item.setAttribute('aria-pressed', String(item === button))
+      status(button.textContent + ' 선택')
+    } else if (kind === 'primary' || kind === 'danger') {
+      button.disabled = true
+      button.setAttribute('aria-busy', 'true')
+      status('처리 중')
+      timer = setTimeout(() => {
+        button.disabled = false
+        button.removeAttribute('aria-busy')
+        status('예시 동작을 마쳤어요.')
+      }, 1100)
+    } else status((button.getAttribute('aria-label') || button.textContent) + ' 버튼을 눌렀어요.')
+  })
+}
+
+const sampleLayout = `
+  :host { display:block; container-type:inline-size; margin-top:22px; color:#222540 }
+  :host,button,input,select { font-family:inherit }
+  [hidden] { display:none !important }
+  button,select,input { scroll-margin-block:175px 32px }
+  .tools,.groups,.modes,.line,.name,.try,.demo { display:flex; align-items:center }
+  .tools { flex-wrap:wrap; justify-content:space-between; margin:0 0 14px; gap:12px }
+  .tools button { color:#555f7a; font-weight:600; min-height:36px; padding:5px 13px; border-radius:10px }
+  .tools button:focus-visible { outline-color:#5742bd }
+  .groups,.modes { gap:3px; flex-wrap:wrap }
+  .groups button:hover,.modes button:hover { color:#5742bd }
+  .groups [aria-pressed=true] { background:#efedff; color:#5742bd }
+  .modes { background:#eceef6; padding:4px; border-radius:13px }
+  .modes button { min-height:34px; font-size:13px }
+  .modes [aria-pressed=true] { color:#5742bd; background:white; box-shadow:0 1px 6px #24235710 }
+  .example-ui { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:clip }
+  section:not([hidden]) ~ section:not([hidden]) { border-top:1px solid var(--divider) }
+  .line { padding:15px 16px; gap:10px }
+  .name { width:115px; flex:none; align-items:flex-start; flex-direction:column; gap:4px }
+  h4 { font-size:14px; margin:0; font-weight:700; letter-spacing:-.035em }
+  .try,.reset { gap:3px; font-size:12px; font-weight:600; color:var(--accent-ink); min-height:30px; border-radius:7px }
+  .try[aria-expanded=true] svg { transform:rotate(180deg) }
+  .try:hover,.reset:hover { text-decoration:underline }
+  .samples { flex:1; min-width:0; display:grid; grid-template-columns:repeat(var(--count),minmax(0,1fr)); gap:10px 12px; align-items:start }
+  .sample { min-width:0; text-align:center; color:var(--muted); font-size:12px }
+  .example { display:flex; align-items:center; justify-content:center; color:var(--ink); font-size:var(--font-body); min-height:54px; margin-bottom:3px; pointer-events:none }
+  .example .mg-field,.example .mg-search { width:100%; max-width:148px }
+  .example .mg-btn[aria-busy]::after { animation:none; transform:scaleX(.63) }
+  .sample small { display:block; color:var(--danger); font-size:12px }
+  .demo { gap:20px; padding:16px 20px; background:var(--canvas); border-top:1px solid var(--divider) }
+  .live { display:flex; align-items:center; min-width:0; width:clamp(138px,30%,230px); min-height:46px }
+  .live .mg-search { width:100% }
+  .help { flex:1; color:var(--label); font-size:13px; overflow-wrap:anywhere }
+  output { display:block; font-weight:600; color:var(--accent-ink) }
+  .live:has([aria-invalid=true]) + .help output { color:var(--danger) }
+  .reset { padding-inline:8px; border:1px solid var(--button-line); background:var(--surface) }
+  .foot { margin-top:12px; font-size:13px; color:#555f7a }
+  @container (min-width: 696px) {
+    [data-group=buttons] .samples { grid-template-columns:repeat(6,minmax(0,1fr)) }
+    [data-group=buttons] .sample:last-child { grid-column:-2 }
+  }
+  @container (max-width: 855px) {
+    .line { flex-direction:column; align-items:stretch; padding:16px; gap:8px }
+    .name { width:auto; flex-direction:row; align-items:center; justify-content:space-between }
+    .try { font-size:13px; min-height:36px }
+    .demo { gap:14px; padding:14px 16px }
+  }
+  @container (max-width: 695px) {
+    .samples { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 12px }
+    [data-kind=checkbox] .samples,[data-kind=tabs] .samples,[data-kind=search] .samples,[data-kind=filter] .samples { grid-template-columns:repeat(4,minmax(0,1fr)) }
+    .demo { display:grid; grid-template-columns:1fr auto }
+    .help { grid-column:1 / -1; grid-row:2 }
+    .live { width:100%; max-width:230px }
+  }
+  @container (max-width: 545px) {
+    .groups { width:100%; justify-content:space-between; gap:1px }
+    .tools button { font-size:13px; padding-inline:7px }
+    .modes button { padding-inline:12px }
+    .line { padding:10px 12px 16px }
+    .samples,section[data-kind] .samples { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    section[data-kind=icon] .samples,section[data-kind=switch] .samples { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .try { min-height:41px }
+  }
+  @container (max-width: 312px) {
+    [data-kind=filter] .line { padding-inline:6px }
+    [data-kind=filter] .samples { gap:12px 4px }
+    .tools button { font-size:12px; padding-inline:5px }
+    .modes button { padding-inline:12px }
+    .demo { padding-inline:10px; gap:10px }
+  }
+`

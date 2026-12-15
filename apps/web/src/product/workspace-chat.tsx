@@ -755,7 +755,7 @@ function Conversation({
         </div>
       </header>
       <div className="msw-thread">
-        <div className="msw-scroll msw-history" ref={scroll} onScroll={position}>
+        <div className="msw-scroll msw-history" data-pinned={!below} ref={scroll} onScroll={position}>
           {dated && messages.older && (
             <div className="msw-history-control">
               <Button

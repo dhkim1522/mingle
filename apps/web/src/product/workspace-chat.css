@@ -159,6 +159,11 @@
   padding: 24px 36px;
   --message-gap: 21px;
 }
+/* While following the latest message, let the resize observer anchor the bottom.
+   Otherwise automatic scroll anchoring can dispatch a scroll event first. */
+.msw-history[data-pinned="true"] {
+  overflow-anchor: none;
+}
 .msw-history-control {
   text-align: center;
   margin-block: 8px;

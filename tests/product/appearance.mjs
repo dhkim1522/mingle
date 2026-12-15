@@ -73,6 +73,32 @@ export function appearanceIssues(landing = false) {
       }
     })
   }
+  inspect('.msw-month .mg-icon, .mg-org-expand', (_, match, button, box) => {
+    if (box.width < 36 || box.height < 41) issues.add('아이콘 동작 영역 · 최소 36 × 41')
+    if (!button.getAttribute('aria-label')) issues.add('아이콘 동작 이름 누락')
+    const icon = button.querySelector('svg')?.getBoundingClientRect()
+    if (!icon) issues.add('아이콘 누락')
+    else {
+      match('icon-x', icon.left + icon.width / 2, box.left + box.width / 2, 1)
+      match('icon-y', icon.top + icon.height / 2, box.top + box.height / 2, 1)
+    }
+  })
+  inspect('input[type="checkbox"]', (style, match, check, box) => {
+    match('width', box.width, 17)
+    match('height', box.height, 17)
+    if (matchMedia('(forced-colors: active)').matches) return
+    match('radius', style.borderRadius, 5)
+    if (check.checked && style.backgroundImage === 'none') issues.add('체크박스 선택 표시 누락')
+  })
+  inspect('.mg-switch', (style, match, control, box) => {
+    match('width', box.width, 43)
+    match('height', box.height, 24)
+    if (control.getAttribute('aria-checked') === 'false' && !matchMedia('(forced-colors: active)').matches) {
+      const color = tokens.getPropertyValue('--muted').trim()
+      const rgb = color.match(/[a-f\d]{2}/gi).map((hex) => parseInt(hex, 16))
+      if (style.backgroundColor !== 'rgb(' + rgb.join(', ') + ')') issues.add('스위치 꺼짐 색상')
+    }
+  })
   inspect('svg.lucide', (style, match) => match('stroke-width', style.strokeWidth, 1.8, 0.01))
   inspect(
     ':is(.mg-btn, .mg-icon, .mg-tabs button, .mg-search, .mg-navigation > button) > svg.lucide',

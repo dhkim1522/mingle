@@ -475,3 +475,30 @@
     display: block !important;
   }
 }
+
+.orgtree .treerow.orgroot {
+  display: flex;
+  align-items: center;
+  padding: 0;
+}
+.orgroot .orgname {
+  flex: 1;
+  padding: 9px 10px 9px 6px;
+}
+.orgroot .iconbtn svg {
+  display: block;
+}
+.monthbar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 700px) {
+  .monthbar {
+    width: 100%;
+    gap: 3px;
+  }
+  .monthbar .btn {
+    margin-left: auto;
+  }
+}

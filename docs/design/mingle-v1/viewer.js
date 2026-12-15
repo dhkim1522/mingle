@@ -337,6 +337,7 @@ $('zoom').addEventListener('close', () => {
   $('zoomBody').innerHTML = ''
 })
 window.addEventListener('keydown', (e) => {
+  if (e.target.matches('mingle-controls')) return
   if (e.ctrlKey || e.altKey || e.metaKey || $('zoom').open || $('jumpMenu').open) return
   if (e.key === 'Escape') {
     dismiss()

@@ -208,6 +208,28 @@ globalThis.designSystem = {
     modal: ['모달', '0 24px 75px #22214724'],
     entry: ['인증 카드', '0 17px 74px #4E39961A'],
   },
+  controlStates: {
+    labels: {
+      rest: '기본', hover: '호버', focus: '키보드 초점', pressed: '누름', busy: '처리 중',
+      disabled: '비활성', error: '오류', filled: '입력 완료', selected: '선택', on: '켜짐',
+      off: '꺼짐', mixed: '일부 선택', locked: '선택 · 비활성',
+    },
+    groups: { buttons: '버튼', fields: '입력과 검색', choices: '탭과 선택' },
+    rows: [
+      ['primary', 'buttons', '주 버튼', ['rest', 'hover', 'focus', 'pressed', 'busy', 'disabled'], '처리 중에는 진행 표시를 남기고 중복 실행을 막습니다.'],
+      ['secondary', 'buttons', '보조 버튼', ['rest', 'hover', 'focus', 'pressed', 'disabled'], '취소나 이전 단계로 돌아갈 때 씁니다.'],
+      ['ghost', 'buttons', '텍스트 버튼', ['rest', 'hover', 'focus', 'pressed', 'disabled'], '추가 보기처럼 덜 강조하는 동작에 씁니다.'],
+      ['danger', 'buttons', '위험 버튼', ['rest', 'hover', 'focus', 'pressed', 'busy', 'disabled'], '결과를 설명하고 동작을 구체적으로 적습니다.'],
+      ['icon', 'buttons', '아이콘 버튼', ['rest', 'hover', 'focus', 'pressed', 'disabled'], '읽을 수 있는 이름을 지정하고 아이콘을 누르는 영역 중앙에 둡니다.'],
+      ['input', 'fields', '입력창', ['rest', 'focus', 'filled', 'error', 'disabled'], '오류가 나도 입력을 보존하고 고치는 방법을 함께 표시합니다.'],
+      ['search', 'fields', '검색창', ['rest', 'focus', 'filled', 'disabled'], '돋보기가 글자나 커서와 겹치지 않도록 왼쪽을 비웁니다.'],
+      ['select', 'fields', '드롭다운', ['rest', 'focus', 'selected', 'error', 'disabled'], '목록은 기기 기본 동작을 따릅니다. 선택 전 안내와 선택값을 구분합니다.'],
+      ['filter', 'fields', '좁은 필터', ['rest', 'focus', 'selected', 'disabled'], '화살표 끝 여백은 약 10px입니다. 짧은 상태 이름은 전부 표시합니다.'],
+      ['checkbox', 'choices', '체크박스', ['rest', 'hover', 'focus', 'selected', 'mixed', 'disabled', 'locked', 'error'], '이름을 눌러도 선택합니다. 일부 선택은 가로선, 전체 선택은 체크로 구분합니다.'],
+      ['switch', 'choices', '스위치', ['off', 'on', 'focus', 'disabled', 'locked'], '상태를 손잡이 위치로도 구분합니다. Space로 켜고 끕니다.'],
+      ['tabs', 'choices', '탭', ['rest', 'hover', 'focus', 'selected'], '선택한 탭은 흰색 또는 어두운 카드 바탕과 강조 글자로 구분합니다.'],
+    ],
+  },
   components: [
     {
       id: 'buttons',
@@ -228,7 +250,7 @@ globalThis.designSystem = {
           '아이콘만 있는 버튼',
           '36 × 최소 41',
           '36 × 최소 41',
-          '기본 아이콘 19. 닫기와 검색 등 기능을 설명하는 이름을 제공합니다.',
+          '기본 아이콘 19, 조직 펼치기는 18. 캘린더 월 이동과 조직 펼치기도 36 × 41 이상을 유지하고 조직명 선택과 누르는 영역을 분리합니다. 동작을 설명하는 이름을 제공합니다.',
         ],
         ['링크형 버튼', '좌우 4', '좌우 4', '딥 라일락 글자로 전체 보기와 보조 이동을 표현합니다.'],
       ],
@@ -283,12 +305,12 @@ globalThis.designSystem = {
           ...devicePair('tabMinHeight', '최소 '),
           `배경 #ECEEF6, 여백과 간격 4, 묶음 반경 13, 항목 반경 ${geometry.tabRadius.pc}. 선택은 흰 바탕과 진한 보라색 글자로 표시합니다.`,
         ],
-        ['체크박스', '17 × 17', '17 × 17', '반경 5, 기본 선 #CCD2E4. 선택하면 강조색에 흰 체크 13을 둡니다.'],
+        ['체크박스', '17 × 17', '17 × 17', '반경 5, 선 1. 라이트 #68718C, 다크 #B0B3CD. 선택하면 강조색에 흰 체크 13을 둡니다. 강제 색상에서는 기기 기본 표시를 유지합니다.'],
         [
           '스위치',
           '43 × 24',
           '43 × 24',
-          '흰 원 18, 안쪽 3. 꺼짐은 #BDC3D6, 켜짐은 강조색과 오른쪽 정렬로 구분합니다.',
+          '흰 원 18, 안쪽 3. 꺼짐은 라이트 #68718C, 다크 #B0B3CD, 켜짐은 강조색과 오른쪽 정렬로 구분합니다.',
         ],
         [
           '테마 색상',
@@ -297,7 +319,7 @@ globalThis.designSystem = {
           '간격 15, 선택 테두리 2, 바깥 간격 3, 흰 체크 18과 이름을 함께 둡니다.',
         ],
       ],
-      screens: ['alerts', 'edit-theme', 'permissions'],
+      screens: ['roles', 'settings-work', 'alerts', 'edit-theme', 'permissions'],
     },
     {
       id: 'cards',
@@ -469,7 +491,7 @@ globalThis.designSystem = {
     ],
     [
       '대화와 답장',
-      '대화 목록은 PC 311px, 모바일에서는 목록과 대화방을 한 번에 하나씩 표시합니다. 말풍선은 최대 70% / 78%, 여백은 12 / 17과 10 / 13, 메시지 간격은 21 / 18px입니다. 내 글은 오른쪽 라일락, 상대 글은 왼쪽 #F2F4FA입니다. 답장 원문은 입력창 위에 둡니다. 최신 메시지 버튼은 메시지 목록과 작성창 사이에 독립된 행으로 두고, 각 메시지 옆 동작은 36×41px 이상으로 만듭니다. 모바일에서 방을 열고 뒤로가면 목록의 검색어와 스크롤 위치를 복원합니다.',
+      '대화 목록은 PC 311px, 모바일에서는 목록과 대화방을 한 번에 하나씩 표시합니다. 말풍선은 최대 70% / 78%, 여백은 12 / 17과 10 / 13, 메시지 간격은 21 / 18px입니다. 내 글은 오른쪽 라일락, 상대 글은 왼쪽 #F2F4FA입니다. 답장 원문은 입력창 위에 둡니다. 최신 메시지 버튼은 메시지 목록과 작성창 사이에 독립된 행으로 두고, 각 메시지 옆 동작은 36×41px 이상으로 만듭니다. 화면 폭이 달라져도 맨 아래에서는 마지막 메시지, 이전 대화를 읽던 중에는 읽던 부분을 유지합니다. 모바일에서 방을 열고 뒤로가면 목록의 검색어와 스크롤 위치를 복원합니다.',
       ['chat', 'direct', 'message-reply', 'from-chat'],
     ],
     [

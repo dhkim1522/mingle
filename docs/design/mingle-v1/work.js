@@ -257,7 +257,7 @@ function calendar() {
   return div(
     'calendar card stack',
     row(
-      flex(ic('chevron-left'), `<h3>2026년 12월</h3>`, ic('chevron-right')),
+      div('monthbar', ic('chevron-left'), '<h3>2026년 12월</h3>', ic('chevron-right'), btn('오늘')),
       flex(tag('업무'), tag('일정', 'blue'), tag('부재', 'peach')),
     ) +
       div(
@@ -301,7 +301,7 @@ function work(id) {
             title('network', '조직도'),
             div(
               'orgtree',
-              div('treerow selected', '모래상자') + div('treerow', '제품팀') + div('treerow', '디자인팀'),
+              orgRoot(true) + div('treerow', '제품팀') + div('treerow', '디자인팀'),
             ),
           ),
           card(

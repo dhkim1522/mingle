@@ -393,12 +393,6 @@
   font-weight: 650;
   font-size: var(--font-helper);
 }
-.ma-team-line input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--accent);
-  margin: 0;
-}
 .mx-form .ma-team-line label {
   font-size: var(--font-body);
   color: var(--ink);

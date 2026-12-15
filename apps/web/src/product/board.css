@@ -542,9 +542,6 @@
     gap: 3px;
     padding-bottom: 12px;
   }
-  .msw-month > button {
-    width: 27px;
-  }
   .msw-month .mg-btn {
     width: auto;
     margin-left: auto;

@@ -26,8 +26,10 @@
   color: var(--accent-ink);
 }
 .mg-org-expand {
-  width: 34px;
-  height: 40px;
+  flex: none;
+  width: 36px;
+  min-height: 41px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
 }

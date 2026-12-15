@@ -30,7 +30,11 @@
 
 [화면 목록](screens.csv)에 화면 번호, 설계 의도, 기기별 PNG 경로를 담았습니다. 모든 이미지는 라이트 모드 기준입니다. 로고, 심볼, 일러스트는 밍글 자산이며 Noto Sans KR과 Lucide의 라이선스는 assets 폴더에 있습니다.
 
+[공통 컴포넌트](index.html#guide/components)에서 버튼, 입력창, 드롭다운, 체크박스 등의 상태를 비교합니다. 각 행의 직접 사용을 열면 키보드와 마우스로 예시를 시험할 수 있습니다. 예시의 값은 저장되지 않습니다.
+
 ## 동기화
+
+상태 목록과 설명은 `design-system.js`의 `controlStates`, 예시 마크업은 `component-states.js`에서 관리합니다. `component-styles.js`는 공통 토큰·테마·UI 스타일에서 자동 생성합니다. 공통 CSS가 바뀌면 `node docs/design/mingle-v1/export-guide.mjs --write`로 갱신합니다.
 
 제품의 화면·문구·상태·탐색·반응형 동작이 달라질 때마다 같은 PR에서 이 설계서를 갱신합니다. 이 저장소의 v1이 현행본입니다.
 
