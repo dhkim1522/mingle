@@ -6,6 +6,8 @@ const geometry = {
   actionHeight: { pc: 48, mobile: 46 },
   actionGap: { pc: 12, mobile: 10 },
   inputMinHeight: { pc: 45, mobile: 46 },
+  selectIconInset: { pc: 10, mobile: 10 },
+  compactSelectIconInset: { pc: 6, mobile: 6 },
   textAreaMinHeight: { pc: 104, mobile: 104 },
   searchMinHeight: { pc: 41, mobile: 41 },
   teamRoleMinHeight: { pc: 36, mobile: 40 },
@@ -243,6 +245,16 @@ globalThis.designSystem = {
           `${geometry.fieldBorder.pc}px 테두리, 반경 ${geometry.controlRadius.pc}, 상하 9, 좌우 13, 내부 간격 7. 오류에는 붉은 선과 글자를 함께 씁니다.`,
         ],
         [
+          '선택 화살표 · 기본',
+          ...devicePair('selectIconInset', '끝에서 '),
+          '16px chevron-down 아이콘 상자를 세로 중앙에 둡니다. 화살표 선 끝에서 테두리까지 약 14px, 글자 영역의 끝 여백은 32px입니다.',
+        ],
+        [
+          '선택 화살표 · 좁은 필터',
+          ...devicePair('compactSelectIconInset', '끝에서 '),
+          '목록 필터와 팀 내 역할에 씁니다. 화살표 선 끝 여백은 약 10px, 글자 영역의 끝 여백은 26px입니다. 긴 값은 화살표 앞에서 말줄임합니다. 고대비 강제 색상과 여러 항목 선택은 기기 기본 표시를 사용합니다.',
+        ],
+        [
           '여러 줄 입력',
           ...devicePair('textAreaMinHeight', '최소 '),
           '윗줄부터 왼쪽으로 정렬합니다. 처리 사유나 긴 설명에 사용합니다.',
@@ -259,7 +271,7 @@ globalThis.designSystem = {
           '반경 9, 글자 14 / 13. 미소속이면 글자 #7C849B, 바탕 #F6F7FB, 선 #EAEDF4를 씁니다.',
         ],
       ],
-      screens: ['invalid', 'issue', 'roles'],
+      screens: ['invalid', 'issue', 'roles', 'task', 'board'],
     },
     {
       id: 'choices',

@@ -279,6 +279,7 @@ function TeamPanel({
           )}
         </div>
         <Select
+          compact
           className="msw-team-choice"
           data-open={expanded}
           aria-label="업무 팀"
@@ -383,6 +384,7 @@ function TeamPanel({
             onChange={(e) => search(e.target.value)}
           />
           <Select
+            compact
             className="msw-project-filter"
             aria-label="프로젝트 필터"
             value={project}
@@ -398,6 +400,7 @@ function TeamPanel({
             ))}
           </Select>
           <Select
+            compact
             className="msw-assignee"
             aria-label="담당자 필터"
             value={assignee}

@@ -404,7 +404,7 @@ function hr(id) {
             btn('계약 기록 등록', null, 'plus'),
           )
         : stack(
-            sel('휴가 유형', '연차 · 2026. 01. 01. ~ 2026. 12. 31.'),
+            sel('휴가 종류와 사용 기간', '연차 · 2026-01-01 – 12-31'),
             div('balance lilac', b('남은 연차') + '<h2>120시간</h2>'),
             facts([
               ['부여', '120시간'],
@@ -415,7 +415,7 @@ function hr(id) {
             note('휴가 원장 조정 시 사유와 처리자를 함께 기록해요.'),
           )
   const corrections = card(
-    row(b('정정 요청 1건'), btn('모든 상태', null, 'list-filter')),
+    row(b('정정 요청 1건'), filterSelect('모든 상태')),
     person('이윤서', '제품팀 · 12월 14일 월요일', 'blue'),
     two(
       div('panel', copy('기존 기록', '09:00 ~ 18:00')),

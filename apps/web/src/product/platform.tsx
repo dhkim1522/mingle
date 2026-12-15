@@ -574,6 +574,7 @@ function Console({
                   onChange={(event) => search(event.target.value)}
                 />
                 <Select
+                  compact
                   aria-label="고객사 상태"
                   value={state ?? ''}
                   onChange={(event) =>

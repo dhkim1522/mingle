@@ -181,7 +181,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       </header>
       <div className="mx-row">
         <Tabs label="알림 읽음 상태" items={['전체', '안 읽음']} active={tab} onChange={select} />
-        <Select aria-label="알림 종류" value={filter} onChange={(e) => setFilter(e.target.value)}>
+        <Select compact aria-label="알림 종류" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">모든 종류</option>
           {Object.entries(kinds).map(([kind, { label }]) => (
             <option value={kind} key={kind}>

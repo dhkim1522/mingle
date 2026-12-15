@@ -216,7 +216,7 @@ function boards(id = 'board') {
         cal ? 'calendar' : 'board',
       ),
       div('phone', ic('search')),
-      flex(div('pc', search('업무 검색')), btn('모든 담당자', null, 'list-filter')),
+      flex(div('pc', search('업무 검색')), filterSelect('모든 담당자')),
     ) +
     (cal
       ? calendar()
@@ -377,7 +377,7 @@ function work(id) {
               ],
               'inbox',
             ),
-            btn('모든 종류', null, 'list-filter'),
+            filterSelect('모든 종류'),
           ) +
           card(
             div(

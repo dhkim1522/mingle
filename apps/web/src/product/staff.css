@@ -381,7 +381,7 @@
     gap: 8px;
   }
   .staff-clock .staff-pair .mg-field {
-    padding-inline: 8px;
+    padding-inline-start: 8px;
   }
   .staff-clock .staff-time {
     padding-block: 7px;

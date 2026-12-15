@@ -133,8 +133,12 @@ export function Input({ className = '', ...p }: ComponentProps<'input'>) {
 export function Textarea({ className = '', ...p }: ComponentProps<'textarea'>) {
   return <textarea className={'mg-field ' + className} {...p} />
 }
-export function Select({ className = '', ...p }: ComponentProps<'select'>) {
-  return <select className={'mg-field ' + className} {...p} />
+export function Select({
+  className = '',
+  compact = false,
+  ...p
+}: ComponentProps<'select'> & { compact?: boolean }) {
+  return <select className={'mg-field ' + className} data-compact={compact || undefined} {...p} />
 }
 export function Checkbox({ label, ...p }: Omit<ComponentProps<'input'>, 'type'> & { label: string }) {
   return (

@@ -25,3 +25,13 @@ type Story = StoryObj<typeof meta>
 
 export const State: Story = { name: '업무 상태 변경' }
 export const Disabled: Story = { name: '변경 불가', args: { disabled: true, defaultValue: 'done' } }
+
+export const Compact: Story = { name: '좁은 필터', args: { compact: true, style: { width: 132 } } }
+export const LongValue: Story = {
+  name: '긴 값과 아이콘 간격',
+  render: (args) => (
+    <Select {...args} aria-label="프로젝트" style={{ width: 160 }}>
+      <option value="todo">홈페이지 개편 및 사용성 개선 프로젝트</option>
+    </Select>
+  ),
+}

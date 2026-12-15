@@ -308,6 +308,7 @@ function MemberEditor({
                     }}
                   />
                   <Select
+                    compact
                     aria-label={t.name + ' 팀 내 역할'}
                     value={!joined ? 'none' : leadTeamIds.includes(t.id) ? 'lead' : 'member'}
                     disabled={!joined}

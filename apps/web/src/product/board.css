@@ -425,7 +425,7 @@
   }
   .msw-filters .msw-assignee {
     max-width: 120px;
-    padding-inline: 6px;
+    padding-inline-start: 6px;
   }
   .msw-grid > section {
     padding-inline: 2px;

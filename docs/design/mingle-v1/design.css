@@ -1238,3 +1238,38 @@ h3 .ico {
     background: #d4d9e7;
   }
 }
+
+.input.select {
+  padding-inline-end: 10px;
+  gap: 6px;
+}
+.input.select > svg {
+  color: #646d89;
+}
+.input.select .fieldval {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-line .input.select,
+.input.filter-select {
+  padding-inline-end: 6px;
+  gap: 4px;
+}
+.input.filter-select {
+  flex: none;
+  min-width: 104px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.workarea .filter-select {
+  width: 132px;
+  min-height: 41px;
+  padding-block: 6px;
+}
+@media (max-width: 700px) {
+  .workarea .filter-select {
+    padding-inline-start: 6px;
+    min-height: 43px;
+  }
+}

@@ -477,7 +477,7 @@ function HistoryDialog({ client, session, close }: BusinessProps & { close: () =
   return (
     <Modal open width="narrow" title="정책 발행 이력" onOpenChange={close}>
       <div className="biz-form">
-        <Select value={kind} onChange={(e) => choose(e.target.value)} aria-label="발행 종류">
+        <Select compact value={kind} onChange={(e) => choose(e.target.value)} aria-label="발행 종류">
           <option value="">모든 정책</option>
           {kinds.map((k) => (
             <option value={k} key={k}>

@@ -54,6 +54,7 @@ const inp = (label, v = '', kind = '', hint = '', suffix = '') =>
       (hint ? small(hint) : ''),
   )
 const sel = (label, v) => inp(label, v, 'select')
+const filterSelect = (value) => div('input select filter-select', div('fieldval', value) + i('chevron-down', 16))
 const date = (label, v) => inp(label, v, 'date')
 const password = (txt = '현재 비밀번호') => inp(txt, '••••••••••', 'pass')
 const tick = (t, on = true) => flex(div('tick ' + (on ? 'on' : ''), on ? i('check', 13) : ''), t)

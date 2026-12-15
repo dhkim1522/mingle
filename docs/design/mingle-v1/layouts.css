@@ -411,8 +411,8 @@
   .workarea > .row {
     gap: 4px;
   }
-  .workarea > .row .btn {
-    padding-inline: 10px;
+  .workarea > .row .tabs > div {
+    padding-inline: 8px;
   }
   .composer {
     margin: 0 12px 14px;

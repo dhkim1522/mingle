@@ -411,7 +411,7 @@
   font-size: var(--font-body);
 }
 .ma-team-line .mg-field:disabled {
-  background: var(--canvas);
+  background-color: var(--canvas);
   color: var(--muted);
   border-color: var(--divider);
   opacity: 1;
@@ -660,7 +660,7 @@
   .ma-team-line .mg-field {
     min-height: 40px;
     font-size: var(--font-label);
-    padding-inline: 7px;
+    padding-inline-start: 7px;
   }
   .ma-issue .mg-btn {
     padding-inline: 9px;
