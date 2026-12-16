@@ -54,16 +54,19 @@ export function checkActions(pr, api, merged = false) {
   const runs = new Map()
   const jobsToVerify = []
   for (const { context, integration_id } of required) {
-    const jobs = checks.check_runs.filter((c) => c.name === context && c.app?.id === integration_id)
-    assert.equal(jobs.length, 1, context + ' 검사 결과가 없거나 중복됐습니다.')
-    const [job] = jobs
-    assert.ok(
-      job.status === 'completed' &&
-        job.conclusion === 'success' &&
-        (!merged || Date.parse(job.completed_at) <= Date.parse(pr.merged_at)),
-      context + ' 미통과 · ' + (job.status === 'completed' ? job.conclusion : job.status),
-    )
-    jobsToVerify.push([context, job])
+    const jobs = checks.check_runs.filter((c) => c.name === context)
+    assert.ok(jobs.length, context + ' 검사 결과가 없습니다.')
+    // Reopening a PR can create another suite for the same SHA. Verify every result.
+    for (const job of jobs) {
+      assert.equal(job.app?.id, integration_id, context + ' 검사 결과의 출처가 다릅니다.')
+      assert.ok(
+        job.status === 'completed' &&
+          job.conclusion === 'success' &&
+          (!merged || Date.parse(job.completed_at) <= Date.parse(pr.merged_at)),
+        context + ' 미통과 · ' + (job.status === 'completed' ? job.conclusion : job.status),
+      )
+      jobsToVerify.push([context, job])
+    }
   }
   for (const [context, job] of jobsToVerify) {
     const id = job.details_url.match(/\/actions\/runs\/(\d+)\/job\//)?.[1]
