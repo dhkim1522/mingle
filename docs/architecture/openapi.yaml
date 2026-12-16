@@ -808,6 +808,7 @@ paths:
       - 업무 공간
       operationId: listNotifications
       summary: 현재 읽을 수 있는 알림 목록
+      description: 기기별 푸시 설정에 관계없이 원문 권한이 있는 모든 종류를 포함한다.
       security:
       - Session: []
       responses:
@@ -5383,16 +5384,16 @@ components:
     NotificationOptions:
       type: object
       additionalProperties: false
-      required: [modes, preview, sound, quiet, days, start, end]
+      required: [pushTypes, preview, sound, quiet, days, start, end]
       properties:
-        modes:
-          description: 1대1 대화, 그룹 대화, 내 업무 배정, 팀 업무 변경, 결재 요청, 결재 결과, 근태·휴가, 일정 변경, 업무 마감 전날 순
+        pushTypes:
+          description: 이 기기에서 푸시로 받을 종류. 빈 목록도 허용하며 알림 목록과 개수에는 영향을 주지 않는다.
           type: array
-          minItems: 9
+          uniqueItems: true
           maxItems: 9
           items:
             type: string
-            enum: [off, list, push]
+            enum: [direct, group, assigned, team, approvalRequest, approvalResult, attendance, calendar, due]
         preview:
           type: string
           enum: [hidden, sender, full]
@@ -5426,6 +5427,7 @@ components:
         enabled:
           type: boolean
         configured:
+          description: 현재 소속으로 이 기기에서 설정을 저장한 적이 있는지 여부
           type: boolean
         publicKey:
           type: [string, 'null']

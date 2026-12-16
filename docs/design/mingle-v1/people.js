@@ -571,8 +571,7 @@ function notificationSettings(id) {
   const line = (label, action, hint) => div('alert-line',between(copy(label,hint),action))
   const toggle = (enabled) => div('switch'+(enabled?' on':''),'')
   const categories = ['1:1 대화','그룹 대화','내 업무 배정','팀 업무 변경','결재 요청','결재 결과','근태·휴가','일정 변경','업무 마감 전날']
-  const channels = ['끄기','목록만','목록과 푸시']
-  const modes = [2,1,2,1,2,1,2,1,0]
+  const pushes = [true,false,true,false,true,false,true,false,false]
   const summary = go(on?'alerts':'alerts-on', i('bell',20)+copy('이 기기에서 푸시 받기',on?'':'켜면 알림 권한을 요청해요.')+toggle(on),'alert-push lilac')
   const details = on ? div('alert-options',
     line('메시지 미리보기',filterSelect('모두 숨김')),
@@ -585,7 +584,7 @@ function notificationSettings(id) {
   return modal(approvals(),'leave','개인 설정',stack(
     tabs([['settings','화면'],['settings-work','대화와 업무'],['alerts','알림']],'alerts'),
     div('alert-form',summary,details,
-      go(types?'alerts-on':'alerts-types',line('종류별 수신 설정',flex(small('기본값'),i(types?'chevron-up':'chevron-down',17)))),
-      types?small('알림을 꺼도 결재 대기와 업무 목록에는 남아요.') + categories.map((name,j)=>line(name,filterSelect(channels[modes[j]]),j===8?'오전 9시':'')).join(''):'',
-      between(small('이 계정에만 적용돼요.'),btn('기본값','alerts','history','link')))),footer('leave'),'',false,'alert-dialog')
+      on ? go(types?'alerts-on':'alerts-types',line('종류별 푸시 설정',flex(small('기본값'),i(types?'chevron-up':'chevron-down',17)))) : '',
+      types?categories.map((name,j)=>line(name,toggle(pushes[j]),j===8?'오전 9시':'')).join(''):'',
+      between(small('이 기기에서만 적용돼요.'),btn('기본값','alerts','history','link')))),footer('leave'),'',false,'alert-dialog')
 }

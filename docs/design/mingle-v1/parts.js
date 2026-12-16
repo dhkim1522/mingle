@@ -154,8 +154,8 @@ function shell(active, content, type = 'work', extra = '') {
     nav = ops ? opNav : desk ? workNav : adNav,
     settings = ops ? 'ops-settings' : 'settings'
   const accessing = ops && ['company', 'company-edit', 'status', 'recover', 'data'].includes(current)
-  const hasFeed = desk && ['inbox', 'inbox-read'].includes(current)
-  const count = current === 'inbox-read' ? 2 : 3
+  const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read'].includes(current)
+  const count = hasFeed && current.endsWith('-read') ? 2 : 3
   const badge = hasFeed ? div('feed-badge', count) : ''
   const item = ([id, text, key]) =>
     go(

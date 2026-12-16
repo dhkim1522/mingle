@@ -359,7 +359,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 현재 읽을 수 있는 알림 목록 */
+        /**
+         * 현재 읽을 수 있는 알림 목록
+         * @description 기기별 푸시 설정에 관계없이 원문 권한이 있는 모든 종류를 포함한다.
+         */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -1960,8 +1963,8 @@ export interface components {
             auth: string;
         };
         NotificationOptions: {
-            /** @description 1대1 대화, 그룹 대화, 내 업무 배정, 팀 업무 변경, 결재 요청, 결재 결과, 근태·휴가, 일정 변경, 업무 마감 전날 순 */
-            modes: ("off" | "list" | "push")[];
+            /** @description 이 기기에서 푸시로 받을 종류. 빈 목록도 허용하며 알림 목록과 개수에는 영향을 주지 않는다. */
+            pushTypes: ("direct" | "group" | "assigned" | "team" | "approvalRequest" | "approvalResult" | "attendance" | "calendar" | "due")[];
             /** @enum {string} */
             preview: "hidden" | "sender" | "full";
             sound: boolean;
@@ -1974,6 +1977,7 @@ export interface components {
         NotificationSettings: {
             options: components["schemas"]["NotificationOptions"];
             enabled: boolean;
+            /** @description 현재 소속으로 이 기기에서 설정을 저장한 적이 있는지 여부 */
             configured: boolean;
             publicKey: string | null;
         };

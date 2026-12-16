@@ -329,9 +329,9 @@ PC는 높이 39px의 머리행 아래 최소 50px 한 줄로 정리합니다. �
 
 ### 알림과 수신 설정
 
-1151px 이상에서는 작업 옆에 폭 360px의 알림 목록을 열고 좁은 PC에서는 겹쳐 엽니다. 모바일에서는 상단 종으로 전체 목록을 엽니다. 열린 봉투는 44px 정사각형으로 누를 수 있게 하며 읽음 처리와 원문 이동을 분리합니다. 알림 설정은 푸시를 켠 뒤 필요한 선택을 보여 주고 종류별 설정은 같은 창에서 펼칩니다.
+1151px 이상에서는 작업 옆에 폭 360px의 알림 목록을 열고 좁은 PC에서는 겹쳐 엽니다. 모바일에서는 상단 종으로 전체 목록을 엽니다. 열린 봉투는 44px 정사각형으로 누를 수 있게 하며 읽음 처리와 원문 이동을 분리합니다. 안 읽은 알림의 아이콘 오른쪽 위에 블루 8px 점과 표면색 2px 테두리를 표시합니다. 전체 탭에서 읽은 항목의 자리를 유지하고 점과 봉투를 지우며, 아이콘과 글자는 중립색으로 표시합니다. 안 읽음 탭에서는 읽는 즉시 사라집니다. 목록은 항상 제공하고 이 기기의 푸시를 켜면 같은 창에서 종류별 스위치를 펼칩니다.
 
-[알림](mingle-v1/index.html#inbox) · [알림 읽음 처리](mingle-v1/index.html#inbox-read) · [알림 설정](mingle-v1/index.html#alerts) · [푸시와 미리보기](mingle-v1/index.html#alerts-on) · [종류별 수신 설정](mingle-v1/index.html#alerts-types) · [방해 금지](mingle-v1/index.html#alerts-quiet)
+[알림](mingle-v1/index.html#inbox) · [알림 읽음 처리](mingle-v1/index.html#inbox-read) · [안 읽은 알림](mingle-v1/index.html#inbox-unread) · [안 읽은 알림 한 건 처리](mingle-v1/index.html#inbox-unread-read) · [알림 설정](mingle-v1/index.html#alerts) · [푸시와 미리보기](mingle-v1/index.html#alerts-on) · [종류별 푸시 설정](mingle-v1/index.html#alerts-types) · [방해 금지](mingle-v1/index.html#alerts-quiet)
 
 ### 업무 보드
 

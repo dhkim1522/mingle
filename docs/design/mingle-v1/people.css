@@ -393,7 +393,11 @@
 .feed-row{border-bottom:1px solid #eceef5;min-height:80px;gap:4px}
 .feed-row:last-child{border:0}
 .feed-target{gap:10px;flex:1;min-width:0;padding:16px 2px 16px 0}
-.feed-row.seen b{font-weight:550;color:#505874}
+.feed-row:not(.seen) .ico{position:relative}
+.feed-row:not(.seen) .ico::after{content:"";position:absolute;right:-1px;top:-1px;width:8px;height:8px;border-radius:50%;background:#255fbc;box-shadow:0 0 0 2px white}
+.feed-row.seen .feed-target{padding-right:50px}
+.feed-row.seen b{font-weight:500;color:#58617d}
+.feed-row.seen small{color:var(--muted)}
 .feed-row.seen .ico{background:#eff1f7;color:#68718c}
 .alert-dialog .inside{padding-bottom:10px}
 .alert-push,.alert-sample{border-radius:14px;padding:13px 15px;gap:12px;min-height:62px}
