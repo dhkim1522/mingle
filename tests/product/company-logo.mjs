@@ -131,7 +131,8 @@ export async function companyLogo(browser, origin, keys) {
     ['updated'],
   )
 
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const page = await context.newPage()
   try {
     await loginPage(page, origin, { [home.leader.email]: newPassword }, home.leader.email, '/admin')
     const alt = home.name + ' 로고'
@@ -165,7 +166,7 @@ export async function companyLogo(browser, origin, keys) {
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.msw-mobile-bar').getByRole('img', { name: alt })).toBeVisible()
     await expect(page.locator('.msw-mobile-bar')).toContainText(home.name)
-    const offline = await page.context().newPage()
+    const offline = await context.newPage()
     try {
       await offline.route('**/company/logo/*', (route) => route.fulfill({ status: 503 }))
       await Promise.all([offline.waitForResponse('**/company/logo/*'), offline.goto(origin + '/app')])
@@ -192,7 +193,7 @@ export async function companyLogo(browser, origin, keys) {
     await expect(card.getByRole('button', { name: '로고 등록' })).toBeVisible()
     await expect(page.locator('.mg-management-scope .mg-company-logo')).toHaveCount(0)
   } finally {
-    await page.close()
+    await context.close()
   }
   const removed = await admin.get('/admin/settings')
   assert.equal(removed.logo, undefined)
