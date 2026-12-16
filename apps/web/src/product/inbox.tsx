@@ -106,6 +106,7 @@ export function useInbox(client: Client, revision: number) {
   const open = !!panel
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width:1150px)').matches)
   const [count, setCount] = useState(0)
+  const [removed, setRemoved] = useState<string[]>([])
   const close = useCallback(() => setPanel(undefined), [])
   const toggle = () => setPanel((current) => (current ? undefined : { id: '' }))
   const load = useCallback(
@@ -129,14 +130,20 @@ export function useInbox(client: Client, revision: number) {
       const rows = legacy
         ? items.filter(({ kind }) => kind === 'calendar' || kind === 'policy' || options[kind])
         : items
-      return { count: rows.filter((item) => !item.read).length, rows, legacy }
+      return { rows, legacy }
     },
     [client, open, options],
   )
   const { data, error, reload } = useLoad(load, { keepOnReload: true, revision: String(revision) })
+  // A revoked item must disappear from both the list and badge before the next refresh.
+  const rows = removed.length ? data?.rows?.filter((item) => !removed.includes(item.id)) : data?.rows
+  const unreadCount = rows?.filter((item) => !item.read).length ?? data?.count
   useEffect(() => {
-    if (data || error) setCount(data?.count ?? 0)
-  }, [data, error])
+    if (unreadCount !== undefined || error) setCount(unreadCount ?? 0)
+  }, [unreadCount, error])
+  useEffect(() => {
+    if (!open) setRemoved([])
+  }, [open])
   useEffect(() => {
     const media = matchMedia('(max-width:1150px)')
     const resize = () => setNarrow(media.matches)
@@ -178,8 +185,9 @@ export function useInbox(client: Client, revision: number) {
     toggle,
     close,
     covered: open && narrow,
-    count,
-    rows: data?.rows,
+    count: unreadCount ?? count,
+    rows,
+    hide: (id: string) => setRemoved((previous) => [...previous, id]),
     legacy: data?.legacy,
     error,
     reload,
@@ -198,7 +206,6 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
   const [unread, setUnread] = useState(false)
   const [filter, setFilter] = useState('')
   const [detail, setDetail] = useState<Info>()
-  const [removed, hide] = useState<string[]>([])
   const [feedback, setFeedback] = useState('')
   const action = useAction()
   const opening = useRef<AbortController>(undefined)
@@ -220,6 +227,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     const handleEscape = (event: KeyboardEvent) => {
       if (
         event.key === 'Escape' &&
+        !event.isComposing &&
         !event.defaultPrevented &&
         !document.querySelector('[role="dialog"],[role="alertdialog"]')
       )
@@ -301,7 +309,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       } catch (error) {
         if (signal.aborted) return
         if (error instanceof ApiError && [403, 404].includes(error.status)) {
-          hide((current) => [...current, id])
+          data.hide(id)
           action.setError('삭제됐거나 열람 권한이 없는 알림이에요.')
         } else throw error
       } finally {
@@ -310,9 +318,16 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     })
   }
   const followPush = useEffectEvent((id: string) => read(id, true))
+  const handled = useRef<typeof data.panel>(undefined)
   useEffect(() => {
-    if (data.panel?.id) followPush(data.panel.id)
-  }, [data.panel])
+    const link = data.panel
+    if (!link?.id || action.busy || handled.current === link) return
+    const frame = requestAnimationFrame(() => {
+      handled.current = link
+      followPush(link.id)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [data.panel, action.busy])
   function readAll() {
     void action.run(async () => {
       const controller = new AbortController()
@@ -335,12 +350,11 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       setFeedback(filter ? '선택한 종류의 알림을 읽음 처리했어요.' : '알림을 모두 읽음 처리했어요.')
     })
   }
-  const list = (data.rows ?? []).filter((item) => !removed.includes(item.id))
+  const list = data.rows ?? []
   const showDetail = detail && list.some((item) => item.id === detail.id)
   const visible = list.filter(({ kind }) => !filter || filter === kind)
   const filtered = visible.filter((item) => !unread || !item.read)
-  const count = list.filter((item) => !item.read).length
-  const unreadLabel = count ? `안 읽음 ${count}` : '안 읽음'
+  const unreadLabel = data.count ? `안 읽음 ${data.count}` : '안 읽음'
   const positions = messagePositions(list)
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
   const yesterday = dayAt(today, -1)
