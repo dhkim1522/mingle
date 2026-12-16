@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { address, fixture, localDirectory } from './managed-login.mjs'
+import { address, fixture, localDirectory, testPort } from './managed-login.mjs'
 import { readFileSync } from 'node:fs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
@@ -11,7 +11,7 @@ export async function isolation() {
   const db = new Client({
     host: '127.0.0.1',
     database: 'mingle',
-    port: 49851,
+    port: testPort + 1,
     user: 'mingle_runtime',
     password,
   })

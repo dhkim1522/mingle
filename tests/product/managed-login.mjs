@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
-export const { localDirectory, docker } = server('./dist/config.js')
-const testSite = 'http://127.0.0.1:49850'
+export const { localDirectory, docker, testPort } = server('./dist/config.js')
+export const testSite = 'http://127.0.0.1:' + testPort
 
 export function address(alias) {
   if (alias.includes('@')) return alias
@@ -19,7 +19,7 @@ export async function fixture(origin, run) {
   const db = new (server('pg').Client)({
     host: '127.0.0.1',
     database: 'mingle',
-    port: 49851,
+    port: testPort + 1,
     user: 'postgres',
     password: JSON.parse(readFileSync(localDirectory('test') + '/admin.json')),
   })
