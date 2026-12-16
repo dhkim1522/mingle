@@ -331,6 +331,27 @@ async function review(owner, large) {
       }
       await width(1440)
       await click('답장 취소')
+      // Editing reuses the composer: the original text, a labelled save button and Esc to cancel.
+      const own = page.getByRole('article', { name: '내 메시지' }).filter({ hasText: '메일 제목도' })
+      await click('메시지 메뉴', own)
+      await page.getByRole('menuitem', { name: '메시지 수정' }).click()
+      const editField = page.getByLabel('수정할 내용')
+      await expect(editField).toBeFocused()
+      await expect(editField).toHaveValue(/메일 제목도/)
+      await inspect('message-edit')
+      for (const w of [1440, 390]) {
+        await width(w)
+        await editField.fill('')
+        await expect(btn('저장')).toBeDisabled()
+        await expect(page.getByText(/지우려면 메시지 삭제를 이용해요/)).toBeInViewport()
+        await editField.fill('메일 제목은 서비스 이름으로 시작하게 바꾸고 오늘 오후에 공유할게요.')
+        await expect(btn('저장')).toBeInViewport()
+        await expect(btn('수정 취소')).toBeInViewport()
+      }
+      await width(1440)
+      await editField.press('Escape')
+      await expect(chatDraft).toBeFocused()
+      await expect(own).toContainText('제가 메일 제목도')
       await keyword.fill('')
       // Fail only the outgoing POST. The fixture must not persist a real message.
       const pending = Promise.withResolvers()

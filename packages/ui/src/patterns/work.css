@@ -140,6 +140,15 @@
   width: 46px;
   height: 41px;
 }
+.mg-composer-send[data-label] {
+  display: flex;
+  gap: 6px;
+  width: auto;
+  padding-inline: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .mg-composer-send:disabled {
   opacity: 0.85;
   cursor: default;
@@ -151,6 +160,9 @@
   .mg-composer-send {
     width: 41px;
     height: 43px;
+  }
+  .mg-composer-send[data-label] {
+    width: auto;
   }
 }
 .mg-task-card {

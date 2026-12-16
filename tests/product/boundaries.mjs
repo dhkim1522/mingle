@@ -101,7 +101,34 @@ export async function boundaries(origin, keys) {
   const updated = await owner.patch(path, edit, task.etag, 200, h)
   assert.equal(updated.value.title, edit.changes.title)
   await owner.patch(path, edit, task.etag, 412, h)
+  // Only the sender edits text. Other members, other tenants and empty text are refused.
+  const editPath = messages + '/' + saved.id
+  const beforeEdit = await listRoom()
+  const fixed = { body: '첨부와 함께 확인해 주세요. 오늘 오후까지 부탁드려요.' }
+  await admin.request('PATCH', editPath, fixed, 403)
+  await other.request('PATCH', editPath, fixed, 404)
+  await moon.request('PATCH', editPath, fixed, 404)
+  await sender.request('PATCH', editPath, { body: '   ' }, 422)
+  await sender.request('PATCH', messages + '/' + randomUUID(), fixed, 404)
+  assert.equal((await sender.get(tail)).items[0].body, payload.body)
+  const editKey = { 'Idempotency-Key': randomUUID() }
+  const edited = await sender.request('PATCH', editPath, fixed, 200, editKey)
+  assert.equal(edited.body, fixed.body)
+  assert.ok(edited.editedAt)
+  assert.deepEqual(edited.attachmentIds, payload.attachmentIds)
+  assert.equal(edited.seq, saved.seq)
+  assert.deepEqual(await sender.request('PATCH', editPath, fixed, 200, editKey), edited)
+  const seen = (await admin.get(tail)).items[0]
+  assert.equal(seen.body, fixed.body)
+  assert.equal(seen.editedAt, edited.editedAt)
+  const afterEdit = await listRoom()
+  assert.equal(afterEdit.lastSeq, beforeEdit.lastSeq)
+  assert.equal(afterEdit.messageVersion, beforeEdit.messageVersion + 1)
+  // Saving the same text again changes nothing.
+  assert.equal((await sender.request('PATCH', editPath, fixed)).editedAt, edited.editedAt)
+  assert.equal((await listRoom()).messageVersion, afterEdit.messageVersion)
   await sender.request('DELETE', messages + '/' + saved.id, undefined, 204)
+  await sender.request('PATCH', editPath, fixed, 404)
   const removed = (await sender.get(ownIds)).items[0]
   assert.equal(removed.deleted, true)
   assert.equal(removed.clientMessageId, undefined)

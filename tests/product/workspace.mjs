@@ -59,6 +59,7 @@ export async function workspace(browser, origin, keys) {
     const position = await bubble.boundingBox()
     await messageMenu.click()
     await expect(member.getByRole('menuitem', { name: '메시지 삭제' })).toHaveCount(0)
+    await expect(member.getByRole('menuitem', { name: '메시지 수정' })).toHaveCount(0)
     expect(await bubble.boundingBox()).toEqual(position)
     await member.getByRole('menuitem', { name: '업무 만들기' }).click()
     await expect(dialog.getByLabel('업무 제목')).toHaveValue('')
@@ -181,6 +182,33 @@ export async function workspace(browser, origin, keys) {
     // Deleting the chat message must revoke search hits, previews and task links.
     await button(lead, '대화').click()
     const original = lead.getByRole('article', { name: '내 메시지' }).filter({ hasText: message })
+    // Edit: cancel keeps the text, empty text cannot be saved, a save reaches the other member.
+    const editCompose = lead.getByLabel('메시지 보내기')
+    const unsentDraft = '보내지 않은 초안 ' + suffix
+    await editCompose.fill(unsentDraft)
+    const beginEdit = async () => {
+      await button(original, '메시지 메뉴').click()
+      await lead.getByRole('menuitem', { name: '메시지 수정' }).click()
+      await expect(lead.getByLabel('수정할 내용')).toBeFocused()
+      await expect(lead.getByLabel('수정할 내용')).toHaveValue(message)
+      await expect(lead.locator('[data-editing=true]')).toContainText(message)
+    }
+    await beginEdit()
+    await lead.keyboard.press('Escape')
+    await expect(editCompose).toHaveValue(unsentDraft)
+    await expect(original).not.toContainText('수정됨')
+    await beginEdit()
+    await lead.getByLabel('수정할 내용').fill('')
+    await expect(button(lead, '저장')).toBeDisabled()
+    const revised = message + ' 수정본'
+    await lead.getByLabel('수정할 내용').fill(revised)
+    await button(lead, '저장').click()
+    await expect(original).toContainText(revised)
+    await expect(original).toContainText('수정됨')
+    await expect(editCompose).toHaveValue(unsentDraft)
+    await expect(received).toContainText(revised, { timeout: 10000 })
+    await expect(received).toContainText('수정됨')
+    await editCompose.fill('')
     await button(original, '메시지 메뉴').click()
     await lead.getByRole('menuitem', { name: '메시지 삭제' }).click()
     await expect(button(lead.getByRole('dialog'), '삭제하기')).toBeVisible()
