@@ -433,25 +433,30 @@ export function CompanyCalendar({
             saved={(event) => {
               // An immediate reopen must not restore the old audience while the
               // month is being fetched again.
+              // A 204 means the editor is outside the new audience.
+              const removeId = event?.cancelledAt
+                ? event.id
+                : !event && editing !== 'new'
+                  ? editing.id
+                  : undefined
               setState((previous) =>
                 previous?.items
                   ? {
                       ...previous,
                       items: previous.items
-                        .filter(
-                          (item) =>
-                            !(event.cancelledAt && item.type === 'company' && item.event.id === event.id),
-                        )
+                        .filter((item) => item.type !== 'company' || item.event.id !== removeId)
                         .map((item) =>
-                          item.type === 'company' && item.event.id === event.id ? { ...item, event } : item,
+                          event && item.type === 'company' && item.event.id === event.id
+                            ? { ...item, event }
+                            : item,
                         ),
                     }
                   : previous,
               )
-              select(wallClock(event.startsAt, zone).slice(0, 10))
+              if (event) select(wallClock(event.startsAt, zone).slice(0, 10))
               edit(undefined)
               refresh('calendar.changed')
-              notify(event.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
+              notify(event?.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
             }}
           />
         )}
@@ -465,7 +470,7 @@ export function CompanyCalendar({
             saved={(event) => {
               openTeamEvent(undefined)
               refresh('calendar.changed')
-              notify(event.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
+              notify(event?.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
             }}
           />
         )}
@@ -496,7 +501,7 @@ function CompanyEventEditor({
   live?: CompanyEvent
   expired: () => void
   close: () => void
-  saved: (event: CompanyEvent) => void
+  saved: (event: CompanyEvent | undefined) => void
 }) {
   const { client, me } = directory
   const zone = directory.session.timeZone
@@ -536,7 +541,7 @@ function CompanyEventEditor({
     const etag = latest?.etag ?? event?.etag
     try {
       saved(
-        await client.request<CompanyEvent>(path, {
+        await client.request<CompanyEvent | undefined>(path, {
           ...init,
           etag,
           key: command(path, init.body ?? null, etag),

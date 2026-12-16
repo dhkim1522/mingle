@@ -239,5 +239,7 @@ export async function updateCompanyEvent(ctx: Context) {
     if (current.kind === 'company') await change(ctx as Access, 'calendar', 'updated', version, id)
   }
   await emit(ctx, 'calendar.changed', 'schedule', Date.now(), { company: true })
-  return getCompanyEvent(ctx, id)
+  // The locked row was visible before the edit. A new audience can legitimately
+  // exclude the editor. Commit the change without returning restricted details.
+  return (await companyRows(ctx, { id }))[0]
 }

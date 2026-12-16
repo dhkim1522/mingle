@@ -228,7 +228,15 @@ export async function companyCalendar(origin, keys) {
     await member.get(sharedPath, 404)
 
     // If the admin no longer has access, idempotent replay cannot return old contents.
-    const reassigned = await member.patch(path, { audienceTeamIds: [hq] }, narrowed.etag)
+    // An authorized administrator can save a change which removes their own access.
+    const transferKey = { 'Idempotency-Key': randomUUID() }
+    const transfer = { audienceTeamIds: [hq] }
+    await admin.patch(path, transfer, narrowed.etag, 204, transferKey)
+    await admin.patch(path, transfer, narrowed.etag, 204, transferKey)
+    await admin.get(path, 404)
+    const reassigned = await member.get(path)
+    assert.deepEqual(reassigned.audienceTeamIds, [hq])
+    assert.equal(reassigned.version, narrowed.version + 1)
     await admin.patch(path, adminEdit, renamed.etag, 404, editKey)
     assert.equal((await member.get(path)).etag, reassigned.etag)
     await fixture(origin, async (db) => {

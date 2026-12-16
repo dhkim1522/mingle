@@ -1,5 +1,5 @@
 import { companyCalendar, createCompanyEvent, getCompanyEvent, updateCompanyEvent } from './company-calendar'
-import { type Context, fail, page } from './core'
+import { type Context, empty, fail, page } from './core'
 import { calendar, createEvent, getEvent, ownerEvents, updateEvent } from './work-calendar'
 import {
   advanceRead,
@@ -75,8 +75,10 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
     case 'getCompanyEvent':
       return { status: 200, body: await getCompanyEvent(ctx) }
     case 'cancelCompanyEvent':
-    case 'updateCompanyEvent':
-      return { status: 200, body: await updateCompanyEvent(ctx) }
+    case 'updateCompanyEvent': {
+      const event = await updateCompanyEvent(ctx)
+      return event ? { status: 200, body: event } : empty
+    }
     default:
       return fail(404, 'NOT_FOUND')
   }

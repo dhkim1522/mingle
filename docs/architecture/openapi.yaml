@@ -1886,6 +1886,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/CompanyEventWithTagResult'
+        '204':
+          description: 공개 대상 변경으로 수정자의 열람 권한이 사라진 경우 저장 후 본문 없이 응답
         '400':
           $ref: '#/components/responses/Error400'
         '401':

@@ -6709,6 +6709,13 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["CompanyEventWithTagResult"];
+            /** @description 공개 대상 변경으로 수정자의 열람 권한이 사라진 경우 저장 후 본문 없이 응답 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
