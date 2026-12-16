@@ -753,6 +753,7 @@ function AddressBook({
         id: team.id,
         name: team.name,
         count: members.filter((person) => person.teamIds.includes(team.id)).length,
+        organizationType: team.organizationType,
         children: branch(team.id),
       }))
   }

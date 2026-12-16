@@ -2,6 +2,38 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { loginPage } from './managed-login.mjs'
 
+function organizationFixture(name, organizationType, parentId = null) {
+  return { id: `preview-${randomUUID()}`, version: 1, name, organizationType, parentId }
+}
+
+async function expectSummary(scope, names) {
+  const heading = scope.locator('strong')
+  const show = scope.getByRole('button', { name: '전체 보기', exact: true })
+  if (names.length < 3) {
+    await expect(heading).toHaveText(names.join(' · '))
+    await expect(show).toHaveCount(0)
+    return
+  }
+  const brief = `${names[0]} 외 ${names.length - 1}개`
+  await expect(heading).toHaveText(brief)
+  await expect(show).toHaveAttribute('aria-expanded', 'false')
+  await show.press('Enter')
+  const hide = scope.getByRole('button', { name: '접기', exact: true })
+  const list = scope.getByRole('region', { name: '선택한 조직', exact: true })
+  await expect(hide).toHaveAttribute('aria-expanded', 'true')
+  await expect(heading).toHaveText(`선택한 조직 ${names.length}개`)
+  await expect(list).toBeVisible()
+  await expect(list).toHaveText(names.join(' · '))
+  if (names.length === 500) {
+    expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await list.press('End')
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  }
+  await hide.press('Space')
+  await expect(list).toBeHidden()
+  await expect(heading).toHaveText(brief)
+}
+
 export async function scheduleUI(browser, origin, keys) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await context.newPage()
@@ -9,20 +41,28 @@ export async function scheduleUI(browser, origin, keys) {
   const button = (name, root = page) => root.getByRole('button', { name, exact: true })
   const check = (name, root = page) => root.getByRole('checkbox', { name, exact: true })
   const dialog = page.getByRole('dialog')
-  const title = '공유 일정 ' + randomUUID().slice(0, 8)
+  const title = `공유 일정 ${randomUUID().slice(0, 8)}`
   const event = page.locator('.msw-grid .mg-schedule-item').filter({ hasText: title }).first()
-  // Only the directory response gets this synthetic root. No fixture rows
-  // change and actual calendar commands must use the original team IDs.
+  // Only the directory response changes. Saved commands must use the original team IDs.
   const teamsRoute = '**/v1/teams'
-  const parent = { id: 'preview-' + randomUUID(), version: 1, name: '공용본부', parentId: null }
+  const parent = organizationFixture('공용본부', 'division')
+  // These types deliberately contradict the name suffix and the presence of children.
+  const division = organizationFixture('연구소', 'division')
+  const team = organizationFixture('운영본부', 'team')
+  let children = [organizationFixture('운영지원팀', 'team', team.id)]
   const addParent = async (route) => {
     const response = await route.fetch()
     const data = await response.json()
     data.items = [
       parent,
-      ...data.items.map((team) =>
-        ['product', 'design'].includes(team.id) ? { ...team, parentId: parent.id } : team,
-      ),
+      division,
+      team,
+      ...children,
+      // Other tests can add descendants to the two real teams. Keep the
+      // preview tree deterministic and the actual memberships intact.
+      ...data.items
+        .filter(({ id }) => id === 'design' || id === 'product')
+        .map((item) => ({ ...item, parentId: parent.id })),
     ]
     await route.fulfill({ response, json: data })
   }
@@ -56,6 +96,8 @@ export async function scheduleUI(browser, origin, keys) {
     const desktop = organization(page)
     await expectTeams('product', 'design')
     await expect(desktop.parent).toBeChecked()
+    await expect(desktop.parent).toHaveAccessibleDescription('본부')
+    await expect(desktop.product).toHaveAccessibleDescription('팀')
     await expect(desktop.expand).toHaveAttribute('aria-expanded', 'true')
     await desktop.group.getByText('디자인팀', { exact: true }).click()
     await expectTeams('product')
@@ -91,7 +133,32 @@ export async function scheduleUI(browser, origin, keys) {
     await root.check()
     await expect(check('제품팀', dialog)).toBeChecked()
     await expect(check('디자인팀', dialog)).toBeChecked()
-    await expect(dialog.locator('.msw-public-summary')).toContainText('공용본부 전체')
+    const note = dialog.locator('.msw-audience-note')
+    const summary = dialog.locator('.msw-public-summary')
+    const bothSummaries = async (...names) => {
+      await expectSummary(note, names)
+      await expectSummary(summary, names)
+    }
+    await expect(note).toContainText('상위 조직을 고르면 하위 조직도 포함돼요.')
+    await bothSummaries('공용본부 전체')
+    const research = check(division.name, dialog)
+    const operations = check(team.name, dialog)
+    await expect(research).toHaveAccessibleDescription('본부')
+    await expect(operations).toHaveAccessibleDescription('팀')
+    const row = (name) => dialog.locator('label').filter({ has: check(name) })
+    await expect(row(division.name).locator('svg.lucide-building-2')).toBeVisible()
+    await expect(row(team.name).locator('svg.lucide-users-round')).toBeVisible()
+    await expect(button(`${division.name} 하위 조직`, dialog)).toHaveCount(0)
+    await expect(button(`${team.name} 하위 조직`, dialog)).toHaveAttribute('aria-expanded', 'true')
+    // The summary follows the tree, even when branches are selected out of order.
+    await operations.check()
+    await bothSummaries('공용본부 전체', '운영본부 전체')
+    await research.check()
+    await bothSummaries('공용본부 전체', '연구소', '운영본부 전체')
+    await expect(check('운영지원팀', dialog)).toBeChecked()
+    await operations.uncheck()
+    await bothSummaries('공용본부 전체', '연구소')
+    await research.uncheck()
     await check('디자인팀', dialog).uncheck()
     await expect(root).toHaveJSProperty('indeterminate', true)
     const expand = button('공용본부 하위 조직', dialog)
@@ -101,10 +168,14 @@ export async function scheduleUI(browser, origin, keys) {
     await expand.press('Enter')
     await expect(check('제품팀', dialog)).toBeChecked()
     await expect(check('디자인팀', dialog)).not.toBeChecked()
-    await expect(dialog.locator('.msw-public-summary strong')).toHaveText('제품팀')
+    await bothSummaries('제품팀')
+    await check('디자인팀', dialog).check()
+    // Checking the two children separately must not grant the parent.
+    await bothSummaries('디자인팀', '제품팀')
+    await check('디자인팀', dialog).uncheck()
     await dialog.locator('[name=title]').fill(title)
     const creating = page.waitForRequest(
-      (req) => req.method() === 'POST' && req.url() === origin + '/v1/company/events',
+      (req) => req.method() === 'POST' && req.url() === `${origin}/v1/company/events`,
     )
     await button('등록', dialog).click()
     expect((await creating).postDataJSON().audienceTeamIds).toEqual(['product'])
@@ -119,7 +190,7 @@ export async function scheduleUI(browser, origin, keys) {
     await check('디자인팀', dialog).check()
     await check('제품팀', dialog).uncheck()
     const updating = page.waitForRequest(
-      (req) => req.method() === 'PATCH' && req.url().startsWith(origin + '/v1/company/events/'),
+      (req) => req.method() === 'PATCH' && req.url().startsWith(`${origin}/v1/company/events/`),
     )
     await button('변경 저장', dialog).click()
     expect((await updating).postDataJSON().audienceTeamIds).toEqual(['design'])
@@ -183,6 +254,41 @@ export async function scheduleUI(browser, origin, keys) {
     await button('적용', dialog).click()
     await expect(button('캘린더 선택 · 0')).toBeVisible()
     await expectTeams()
+    // A single parent can cover 502 children. Excluding one then two children
+    // changes the explicit selection to 501 then 500 without hundreds of clicks.
+    children = Array.from({ length: 502 }, (_, i) =>
+      organizationFixture(`운영${String(i + 1).padStart(3, '0')}팀`, 'team', team.id),
+    )
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
+    await button('일정').click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await button('일정 등록').click()
+    const apply = button('선택 적용', chooser)
+    const warning = chooser.getByText('조직은 500개까지 선택할 수 있어요.', { exact: true })
+    const pending = chooser.locator('.msw-audience-note')
+    await check(team.name, chooser).check()
+    await expectSummary(pending, ['운영본부 전체'])
+    await expect(apply).toBeEnabled()
+    await check(children[0].name, chooser).uncheck()
+    await expect(pending.locator('strong')).toHaveText('운영002팀 외 500개')
+    await expect(warning).toBeVisible()
+    await expect(apply).toBeDisabled()
+    await check(children[1].name, chooser).uncheck()
+    await expect(warning).toBeHidden()
+    const selected = children.slice(2).map((child) => child.name)
+    await expectSummary(pending, selected)
+    await expect(apply).toBeEnabled()
+    await apply.click()
+    await expectSummary(summary, selected)
+    await button('변경', dialog).click()
+    await expect(check(children[0].name, chooser)).not.toBeChecked()
+    await expect(check(children[1].name, chooser)).not.toBeChecked()
+    await expect(check(children.at(-1).name, chooser)).toBeChecked()
+    await page.keyboard.press('Escape')
+    await button('취소', dialog).click()
+    await button('변경 사항 버리기').click()
+    await expect(dialog).toHaveCount(0)
     // Catch even an aborted intermediate request with the synthetic parent ID.
     expect(queries.flat()).not.toContain(parent.id)
   } finally {

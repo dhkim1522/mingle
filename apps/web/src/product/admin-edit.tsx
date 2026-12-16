@@ -37,8 +37,8 @@ export type AdminEdit =
   | { kind: 'delete-group'; group: Group }
 
 export const editTitles: Record<AdminEdit['kind'], string> = {
-  'create-team': '팀 만들기',
-  team: '팀 편집',
+  'create-team': '조직 만들기',
+  team: '조직 편집',
   issue: '새 계정 발급',
   bulk: '일괄 발급',
   member: '소속·역할 관리',
@@ -849,24 +849,25 @@ export function Editor(props: EditorProps) {
         onSubmit={submitted((values) => {
           const name = read(values, 'name')
           const parentId = read(values, 'parentId')
+          const organizationType = read(values, 'organizationType')
           save(
             () =>
               team
                 ? client.request('/admin/teams/' + team.id, {
                     method: 'PATCH',
                     etag: team.etag,
-                    body: { name, parentId: parentId || null },
+                    body: { name, organizationType, parentId: parentId || null },
                   })
                 : client.request('/admin/teams', {
                     method: 'POST',
-                    body: { name, parentId: parentId || undefined },
+                    body: { name, organizationType, parentId: parentId || undefined },
                   }),
-            '팀 정보를 저장했어요.',
+            '조직 정보를 저장했어요.',
           )
         })}
       >
         <label htmlFor="mx-team">
-          팀 이름
+          조직 이름
           <Input
             id="mx-team"
             name="name"
@@ -876,8 +877,20 @@ export function Editor(props: EditorProps) {
             defaultValue={team?.name}
           />
         </label>
+        <label htmlFor="mx-organization-type">
+          조직 유형
+          <Select
+            id="mx-organization-type"
+            name="organizationType"
+            defaultValue={team?.organizationType ?? 'team'}
+            required
+          >
+            <option value="team">팀</option>
+            <option value="division">본부</option>
+          </Select>
+        </label>
         <label htmlFor="mx-parent">
-          상위 팀
+          상위 조직
           <Select
             id="mx-parent"
             name="parentId"
@@ -903,7 +916,7 @@ export function Editor(props: EditorProps) {
             · 구성원 {members.filter((m) => m.teamIds.includes(team.id)).length}명
           </p>
         )}
-        {submit(team ? '변경 저장' : '팀 만들기')}
+        {submit(team ? '변경 저장' : '조직 만들기')}
       </form>
     )
   }

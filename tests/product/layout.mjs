@@ -115,6 +115,10 @@ async function review(owner, large) {
           .evaluateAll((checks) => checks.map((check) => check.getBoundingClientRect().right))
         assert.ok(edges.length >= 4 && Math.max(...edges) - Math.min(...edges) < 1, '체크박스 오른쪽 정렬')
       }
+      if (id === 'team' || id === 'team-edit') {
+        await expect(dialog.getByLabel('조직 유형')).toHaveValue('team')
+        await expect(dialog.getByLabel('상위 조직')).toBeVisible()
+      }
       if (id === 'task' || id === 'detail') {
         await expect(btn(id === 'task' ? '업무 만들기' : '변경 저장', dialog)).toBeInViewport({ ratio: 0.99 })
         if (w <= 700) {
@@ -466,6 +470,12 @@ async function review(owner, large) {
       await item('members-suspended', /^이용 정지/)
       await item('members', '조직·계정')
       await item('org', '조직')
+      await page
+        .locator('.ma-tree')
+        .getByRole('button', { name: /제품팀/ })
+        .click()
+      await item('team-edit', '조직 편집', true)
+      await click('전체 구성원')
       await item('permissions', '권한')
       await item('catalog', '직책·직급·유형')
       await item('catalog-edit', '목록 변경', true)
@@ -477,7 +487,7 @@ async function review(owner, large) {
       for (const [key, n] of [
         ['roles', '역할 관리'],
         ['manage', '계정 관리'],
-        ['team', '팀 만들기'],
+        ['team', '조직 만들기'],
         ['issue', '계정 발급'],
         ['import', '일괄 발급'],
       ])
@@ -511,6 +521,47 @@ async function review(owner, large) {
         await click('삭제', dialog)
         await expect(btn('로고 등록', card)).toBeVisible()
       }
+    }
+
+    if (!owner) {
+      // Read-only preview data keeps the regular two-team directory unchanged.
+      const directory = /\/v1\/teams(?:\?.*)?$/
+      await page.route(directory, async (route) => {
+        const response = await route.fetch()
+        const result = await response.json()
+        const extra = ['경영지원본부', '인사팀', '재무팀', '고객성공팀', '구매팀', '법무팀'].map(
+          (name, i) => ({
+            ...result.items[0],
+            id: 'preview-' + i,
+            name,
+            organizationType: i ? 'team' : 'division',
+            parentId: i === 1 || i === 2 ? 'preview-0' : null,
+          }),
+        )
+        await route.fulfill({ response, json: { ...result, items: [...extra, ...result.items] } })
+      })
+      await page.goto(origin + '/app')
+      await click('일정')
+      await width(390)
+      await click('일정 등록')
+      for (const name of ['경영지원본부', '고객성공팀', '구매팀', '법무팀'])
+        await dialog.getByRole('checkbox', { name, exact: true }).check()
+      await expect(dialog.locator('.msw-audience-note strong')).toHaveText('경영지원본부 전체 외 3개')
+      await inspect('audience-summary')
+      await click('전체 보기', dialog)
+      await expect(btn('접기', dialog)).toHaveAttribute('aria-expanded', 'true')
+      await inspect('audience-expanded')
+      await width(390)
+      await click('선택 적용', dialog)
+      await expect(dialog.locator('.msw-public-summary strong')).toHaveText('경영지원본부 전체 외 3개')
+      await inspect('audience-applied')
+      await click('전체 보기', dialog.locator('.msw-public-summary'))
+      await inspect('audience-applied-expanded')
+      await page.keyboard.press('Escape')
+      await click('변경 사항 버리기')
+      await page.unroute(directory)
+      await page.goto(origin + '/admin')
+      await btn('계정 발급').waitFor()
     }
 
     for (const name of owner ? ['관리자 시스템'] : ['주 메뉴', '관리자 시스템']) {

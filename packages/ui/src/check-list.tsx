@@ -9,6 +9,7 @@ export type CheckListItem = {
   disabled?: boolean
   children?: readonly CheckListItem[]
   expandLabel?: string
+  description?: string
 } & ({ icon: LucideIcon; dot?: never } | { dot: 'peach' | 'blue' | 'mint'; icon?: never })
 
 type Selection = {
@@ -57,6 +58,7 @@ function CheckRow({
           <span className="mg-check-name">{item.label}</span>
           <input
             type="checkbox"
+            aria-description={item.description}
             ref={(node) => {
               if (node) node.indeterminate = item.checked === 'mixed'
             }}

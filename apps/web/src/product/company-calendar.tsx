@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from './api'
-import { AudienceList, AudienceTree, CalendarTree } from './schedule-audience'
+import { AudienceList, AudienceSummary, AudienceTree, CalendarTree } from './schedule-audience'
 import './company-calendar.css'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import {
@@ -498,7 +498,9 @@ function CompanyEventEditor({
     !event && window.matchMedia('(max-width: 900px)').matches ? [] : undefined,
   )
   const [initial, setInitial] = useState(pending !== undefined)
-  const { valid, summary } = tree.describe(targets)
+  const selection = useMemo(() => tree.describe(targets), [tree, targets])
+  const { valid, summary } = selection
+  const draft = useMemo(() => pending && tree.describe(pending), [tree, pending])
   const [conflict, setLatest] = useState<CompanyEvent>()
   const latest = live && live.version > (conflict?.version ?? event?.version ?? 0) ? live : conflict
   const current = latest ?? event
@@ -590,7 +592,7 @@ function CompanyEventEditor({
     })
   }
   const title = event ? (editable ? '일정 수정' : '일정 상세') : admin ? '일정 등록' : '외근·미팅 등록'
-  const audiencePicker = pending && (
+  const audiencePicker = pending && draft && (
     <Modal
       title="일정 공개 대상"
       open
@@ -601,13 +603,13 @@ function CompanyEventEditor({
       }}
     >
       <div className="msw-form">
-        <AudienceList tree={tree} value={pending} change={setPending} />
+        <AudienceList tree={tree} selection={draft} value={pending} change={setPending} />
         <div className="mx-actions">
           <Button variant="secondary" onClick={() => setPending([])}>
             초기화
           </Button>
           <Button
-            disabled={!tree.describe(pending).valid}
+            disabled={!draft.valid}
             onClick={() => {
               setTargets(pending)
               setPending(undefined)
@@ -665,7 +667,13 @@ function CompanyEventEditor({
             <IconTile icon={Network} tone="lilac" size="section" />
             일정 공개 대상
           </h3>
-          <AudienceList tree={tree} value={targets} disabled={!editable || action.busy} change={setTargets} />
+          <AudienceList
+            tree={tree}
+            selection={selection}
+            value={targets}
+            disabled={!editable || action.busy}
+            change={setTargets}
+          />
         </aside>
         <div className="msw-form msw-event-card">
           {event ? (
@@ -793,9 +801,7 @@ function CompanyEventEditor({
                 </Button>
               )}
             </div>
-            <strong aria-live="polite">
-              {summary || (editable ? '공개할 조직을 선택해 주세요.' : '작성자만')}
-            </strong>
+            <AudienceSummary names={summary} editable={editable} />
             <small>등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.</small>
           </div>
           {latest && (

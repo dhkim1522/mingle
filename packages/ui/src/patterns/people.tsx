@@ -24,6 +24,7 @@ export type OrgNode = {
   id: string
   name: string
   count?: number
+  organizationType?: 'division' | 'team'
   children?: readonly OrgNode[]
 }
 
@@ -45,6 +46,7 @@ function OrgBranch({
   const [expanded, setExpanded] = useState(true)
   const childrenId = useId()
   const branch = Boolean(node.children?.length)
+  const division = node.organizationType ? node.organizationType === 'division' : branch
   return (
     <li>
       <div className="mg-org-row" data-selected={node.id === selectedId}>
@@ -64,9 +66,10 @@ function OrgBranch({
           type="button"
           className="mg-org-select"
           aria-pressed={node.id === selectedId}
+          aria-description={node.organizationType && (division ? '본부' : '팀')}
           onClick={() => select(node.id)}
         >
-          {branch ? <Building2 size={18} aria-hidden /> : <UsersRound size={18} aria-hidden />}
+          {division ? <Building2 size={18} aria-hidden /> : <UsersRound size={18} aria-hidden />}
           <span>{node.name}</span>
           {node.count !== undefined && <small>{node.count}명</small>}
         </button>

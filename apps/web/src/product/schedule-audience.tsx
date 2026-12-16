@@ -1,5 +1,6 @@
-import { CheckList, type CheckListItem, Notice } from '@mingle/ui'
-import { Building2, UsersRound } from 'lucide-react'
+import { Button, CheckList, type CheckListItem, Notice } from '@mingle/ui'
+import { Building2, ChevronDown, ChevronUp, UsersRound } from 'lucide-react'
+import { useId, useState } from 'react'
 import type { Team } from './workspace-data'
 
 class OrganizationTree {
@@ -7,10 +8,7 @@ class OrganizationTree {
   protected readonly children = new Map<string, Team[]>()
   protected readonly roots: Team[] = []
 
-  constructor(
-    teams: Team[],
-    private readonly parents = new Set(teams.map((team) => team.parentId)),
-  ) {
+  constructor(teams: Team[]) {
     for (const team of teams) this.byId.set(team.id, team)
     for (const team of teams) {
       if (!team.parentId || !this.byId.has(team.parentId)) this.roots.push(team)
@@ -27,8 +25,8 @@ class OrganizationTree {
       id: team.id,
       label: team.name,
       expandLabel: team.name + ' 하위 조직',
-      // Top-level teams can be leaves. Keep the same icon when filtering hides a branch.
-      icon: this.parents.has(team.id) || team.name.endsWith('본부') ? Building2 : UsersRound,
+      icon: team.organizationType === 'division' ? Building2 : UsersRound,
+      description: team.organizationType === 'division' ? '본부' : '팀',
       checked,
       children,
     }
@@ -49,10 +47,7 @@ export class CalendarTree extends OrganizationTree {
         node = node.parentId ? byId.get(node.parentId) : undefined
       }
     }
-    super(
-      teams.filter((team) => visible.has(team.id)),
-      new Set(teams.map((team) => team.parentId)),
-    )
+    super(teams.filter((team) => visible.has(team.id)))
     this.memberships = new Set(mine.map((team) => team.id).filter((id) => visible.has(id)))
   }
 
@@ -106,7 +101,7 @@ export class AudienceTree extends OrganizationTree {
     const items = this.roots.map((team) => visit(team, false))
     return {
       items,
-      summary: summary.join(' · '),
+      summary,
       valid: ids.length > 0 && ids.length <= 500 && ids.every((id) => this.byId.has(id)),
     }
   }
@@ -143,18 +138,69 @@ export class AudienceTree extends OrganizationTree {
   }
 }
 
+export function AudienceSummary({ names, editable }: { names: string[]; editable: boolean }) {
+  if (names.length > 2) return <ExpandableSummary names={names} />
+  return (
+    <strong aria-live="polite">
+      {names.join(' · ') || (editable ? '공개할 조직을 선택해 주세요.' : '작성자만')}
+    </strong>
+  )
+}
+
+function ExpandableSummary({ names }: { names: string[] }) {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
+  const Chevron = open ? ChevronUp : ChevronDown
+  return (
+    <>
+      <div className="msw-audience-count">
+        <strong aria-live="polite">
+          {open ? (
+            '선택한 조직 ' + names.length + '개'
+          ) : (
+            <>
+              <span>{names[0]}</span> 외 {names.length - 1}개
+            </>
+          )}
+        </strong>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-controls={listId}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? '접기' : '전체 보기'}
+          <Chevron size={14} aria-hidden />
+        </Button>
+      </div>
+      <section
+        id={listId}
+        className="msw-audience-names"
+        hidden={!open}
+        aria-label="선택한 조직"
+        tabIndex={open ? 0 : undefined}
+      >
+        {open && names.join(' · ')}
+      </section>
+    </>
+  )
+}
+
 export function AudienceList({
   tree,
+  selection,
   value,
   change,
   disabled,
 }: {
   tree: AudienceTree
+  selection: ReturnType<AudienceTree['describe']>
   value: string[]
   change: (ids: string[]) => void
   disabled?: boolean
 }) {
-  const { items, summary, valid } = tree.describe(value)
+  const { items, summary, valid } = selection
   return (
     <div className="msw-audience">
       <div className="msw-audience-tree">
@@ -173,10 +219,8 @@ export function AudienceList({
         </Notice>
       )}
       <div className="msw-audience-note">
-        <strong aria-live="polite">
-          {summary || (disabled ? '작성자만' : '공개할 조직을 선택해 주세요.')}
-        </strong>
-        <small>본부를 선택하면 하위 팀도 포함돼요.</small>
+        <AudienceSummary names={summary} editable={!disabled} />
+        <small>상위 조직을 고르면 하위 조직도 포함돼요.</small>
       </div>
     </div>
   )

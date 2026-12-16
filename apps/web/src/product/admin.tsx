@@ -259,6 +259,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       .map((t) => ({
         id: t.id,
         name: t.name,
+        organizationType: t.organizationType,
         count: members.filter((m) => m.teamIds.includes(t.id)).length,
         children: tree(t.id),
       }))
@@ -347,11 +348,11 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                 </div>
                 {teams.length === 0 ? (
                   <div className="mx-idcard">
-                    <strong>아직 등록된 팀이 없습니다</strong>
+                    <strong>아직 등록된 조직이 없습니다</strong>
                     <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어집니다.</p>
                     <div>
                       <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
-                        첫 팀 만들기
+                        첫 조직 만들기
                       </Button>
                     </div>
                   </div>
@@ -503,7 +504,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           variant="ghost"
                           onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
                         >
-                          <Plus size={16} />팀 만들기
+                          <Plus size={16} />
+                          조직 만들기
                         </Button>
                       </div>
                       <div className="ma-tree">
@@ -522,6 +524,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                             type="button"
                             key={t.id}
                             aria-pressed={t.id === current?.id}
+                            aria-description={t.organizationType === 'division' ? '본부' : '팀'}
                             onClick={() => selectTeam(t.id)}
                           >
                             {t.name} {members.filter((m) => m.teamIds.includes(t.id)).length}
@@ -530,7 +533,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       </div>
                       {current && (
                         <Button variant="secondary" onClick={() => open({ kind: 'team', team: current })}>
-                          팀 편집
+                          조직 편집
                         </Button>
                       )}
                     </div>
@@ -580,7 +583,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                             · 상위 조직 {teams.find((t) => t.id === current.parentId)?.name ?? name}
                           </Notice>
                         ) : (
-                          <Notice>팀을 먼저 만들어 주세요.</Notice>
+                          <Notice>조직을 먼저 만들어 주세요.</Notice>
                         ))}
                       {filtered.length ? (
                         <div className="mx-list ma-members">

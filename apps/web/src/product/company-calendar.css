@@ -134,6 +134,40 @@
   font-weight: 600;
   line-height: 1.7;
 }
+.msw-audience-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.msw-audience-count strong {
+  display: flex;
+  min-width: 0;
+  gap: 4px;
+  white-space: nowrap;
+}
+.msw-audience-count strong span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msw-audience-count .mg-btn[data-size="sm"] {
+  flex: none;
+  min-height: 36px;
+  padding-inline: 1px;
+  gap: 3px;
+}
+.msw-audience-names {
+  max-height: 100px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: var(--font-helper);
+  line-height: 1.8;
+  font-weight: 500;
+  padding: 0 5px 4px 0;
+}
+.msw-audience:has(.msw-audience-count [aria-expanded="true"]) .msw-audience-tree {
+  max-height: max(92px, 50dvh - 100px);
+}
 .msw-public-summary {
   background: var(--canvas);
   padding: 17px;
