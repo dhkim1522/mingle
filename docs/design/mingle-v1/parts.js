@@ -141,7 +141,7 @@ const adNav = [
 const workNav = [
   ['start', '대화', 'messages-square'],
   ['board', '업무', 'columns-3'],
-  ['company-calendar', '회사 캘린더', 'calendar-days'],
+  ['company-calendar', '일정', 'calendar-days'],
   ['contacts', '주소록', 'contact-round'],
   ['approvals', '결재', 'clipboard-check'],
   ['attendance', '근태·휴가', 'clock-3'],
@@ -159,7 +159,7 @@ function shell(active, content, type = 'work', extra = '') {
     go(
       id,
       i(key, desk ? 22 : 20) + text,
-      'navitem ' + ((accessing ? current === id : active === id) ? 'active' : ''),
+      'navitem ' + ((accessing ? current === id : (active === id || (active === 'company-calendar' && id === 'workmenu'))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(

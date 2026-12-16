@@ -300,39 +300,48 @@ function calendar() {
   )
 }
 // 회사 캘린더: 공용 캘린더와 내 본부·팀 캘린더를 체크해 함께 봐요.
-const calendarTone = { 부재: 'peach', '외근·미팅': 'blue', '회사 행사': 'mint', 팀: 'lilac' }
-const calendarInk = { peach: '#e08a2e', blue: '#2f6fd6', mint: '#1f9d74', lilac: '#6451ce', gray: '#9a97a8' }
-const calendarCheck = (label, tone, on = true, hint = '', indent = false) =>
-  `<label style="display:flex;align-items:center;gap:10px;padding:7px 0 7px ${indent ? 22 : 0}px;font-size:15px;color:var(--ink)">` +
-  `<span class="tick" style="display:grid;place-items:center;flex:none;${on ? `background:${calendarInk[tone]};border-color:${calendarInk[tone]};color:#fff` : `border-color:${calendarInk[tone]}`}">${on ? i('check', 13) : ''}</span>` +
-  `<span style="flex:1">${label}</span>${hint ? small(hint) : ''}</label>`
+const scheduleMobile = () => window.matchMedia('(max-width: 700px)').matches
+
+// 조회 체크는 내 달력에 겹쳐 볼 항목과 색을 표시한다.
 function calendarFilters() {
-  return stack(
+  const layer = (name, color, indent = false, checked = true) =>
+    `<div class="schedule-row${indent ? ' leaf' : ''}" style="--schedule-color:${color}">` +
+    div('tick' + (checked ? ' checked' : ''), checked ? i('check', 13) : '') +
+    name +
+    '</div>'
+  return div(
+    'stack schedule-list',
     div(
       '',
-      small('공용 캘린더') +
-        calendarCheck('부재', 'peach', true, '휴가 승인 시 자동') +
-        calendarCheck('외근·미팅', 'blue') +
-        calendarCheck('회사 행사', 'mint'),
+      small('공용 캘린더'),
+      layer('부재', '#e08a2e'),
+      layer('외근·미팅', '#2f6fd6'),
+      layer('회사 행사', '#1f9d74'),
     ),
     div(
       '',
-      small('내 본부·팀 캘린더') +
-        calendarCheck('제품본부', 'lilac') +
-        calendarCheck('제품팀', 'lilac', true, '', true) +
-        div('muted', small('내가 속한 본부와 팀만 보여요.')),
+      small('내 본부·팀 캘린더'),
+      layer('제품본부', 'var(--violet)'),
+      layer('제품팀', 'var(--violet)', true),
     ),
-    div('', small('구성원') + calendarCheck('내 일정만', 'gray', false)),
+    div('', small('구성원'), layer('내 일정만', '#9a97a8', false, false)),
+    div('schedule-note', small('선택한 일정만 내 달력에 표시돼요.')),
   )
 }
-function companyCalendar() {
+
+function companyCalendar(updated = false) {
+  const calendarTone = { 부재: 'peach', 외근·미팅: 'blue', '회사 행사': 'mint', 팀: 'lilac' }
+  const absence = updated ? '정다은 부재' : '박솔 부재'
   const events = {
     3: [['송년회 장소 답사', '회사 행사']],
     8: [['10:00 주간 전체 회의', '외근·미팅']],
     9: [['14:00 제품팀 출시 회의', '팀']],
     10: [['이윤서 부재', '부재']],
     11: [['이윤서 부재', '부재']],
-    15: [['10:00 주간 전체 회의', '외근·미팅'], ['박솔 부재', '부재']],
+    15: [
+      ['10:00 주간 전체 회의', '외근·미팅'],
+      [absence, '부재'],
+    ],
     16: [['16:00 제품팀 회고', '팀']],
     17: [['13:00 최은호 외근', '외근·미팅']],
     22: [['10:00 주간 전체 회의', '외근·미팅']],
@@ -343,7 +352,7 @@ function companyCalendar() {
   }
   const today = [
     ['calendar-days', '주간 전체 회의', '외근·미팅 · 10:00–11:00 · 3층 회의실', 'blue', 'company-event'],
-    ['clock-3', '박솔 부재', '부재 · 12-15 00:00–12-16 00:00', 'peach', null],
+    ['clock-3', absence, updated ? '오후 2시–6시' : '12월 15일 하루 종일', 'peach', null],
   ]
   const cal = div(
     'calendar card stack',
@@ -351,7 +360,10 @@ function companyCalendar() {
       div('monthbar', ic('chevron-left'), '<h3>2026년 12월</h3>', ic('chevron-right'), btn('오늘')),
       flex(tag('부재', 'peach'), tag('외근·미팅', 'blue'), tag('회사 행사', 'mint'), tag('팀 일정')),
     ) +
-      div('phone', btn('캘린더 선택 · 5', 'company-calendar-filter', 'list-filter')) +
+      div(
+        'phone',
+        between(btn('캘린더 선택 · 5', 'company-calendar-filter', 'list-filter'), small('서울 시간')),
+      ) +
       div(
         'calgrid',
         Array.from('일월화수목금토')
@@ -365,53 +377,147 @@ function companyCalendar() {
               'cell ' + (n < 1 || n > 31 ? 'out' : '') + (n === 15 ? ' today' : ''),
               `<b>${num}</b>` +
                 list
-                  .map(([t, k]) => go(k === '외근·미팅' ? 'company-event' : null, t, 'eventtag ' + calendarTone[k]))
+                  .map(([t, k]) =>
+                    go(
+                      n === 22 ? 'company-event' : n === 24 ? 'company-holiday' : null,
+                      t,
+                      'eventtag ' + calendarTone[k],
+                    ),
+                  )
                   .join(''),
             )
           }).join(''),
       ) +
-      div('phone', stack(b('12월 15일 화요일'), ...today.map(([k, t, d, c, to]) => shortcut(k, t, d, to, c)))),
+      div(
+        'phone',
+        stack(b('12월 15일 화요일'), ...today.map(([k, t, d, c, to]) => shortcut(k, t, d, to, c))),
+      ),
   )
   return desk(
     'company-calendar',
-    header('회사 캘린더', main('일정 등록', 'company-event', 'plus'), '보고 싶은 캘린더를 골라 함께 볼 수 있어요.') +
-      div('split', div('pc', card(title('list-filter', '캘린더'), calendarFilters())), cal),
+    header(
+      '회사 캘린더',
+      main('일정 등록', scheduleMobile() ? 'company-audience' : 'company-event', 'plus'),
+    ) + div('split', div('pc', card(title('list-filter', '캘린더'), calendarFilters())), cal),
   )
 }
+
+// 등록할 일정의 공개 범위는 왼쪽 조직도에서 선택한다. 일부 선택은 가로선으로 구분한다.
+function scheduleAudience(summary, full = false, toggle = null) {
+  const org = (name, level, state, to = null) =>
+    div(
+      'schedule-row ' + level,
+      level === 'branch' ? ic('chevron-down') : '',
+      i(level === 'child' ? 'users-round' : 'building-2', 17),
+      go(to, name, 'org-label'),
+      go(
+        to,
+        state === true ? i('check', 13) : '',
+        'tick' + (state ? ' checked' : '') + (state === 'mixed' ? ' mixed' : ''),
+      ),
+    )
+  return div(
+    'stack schedule-list',
+    div(
+      '',
+      org('경영지원본부', 'branch', true),
+      org('인사팀', 'child', true),
+      org('재무팀', 'child', true),
+      org('제품본부', 'branch', full || 'mixed', toggle),
+      org('디자인팀', 'child', true),
+      org('개발팀', 'child', full, toggle),
+      org('영업본부', 'leaf', false),
+    ),
+    div('schedule-note', summary, small('본부를 선택하면 하위 팀도 포함돼요.')),
+  )
+}
+
+function scheduleRegistration(id) {
+  const mobile = scheduleMobile()
+  const company = id === 'company-holiday'
+  const member = id === 'member-event'
+  const full = !mobile && id === 'company-audience'
+  const summary = div('schedule-summary', '경영지원본부 전체 · ' + (full ? '제품본부 전체' : '디자인팀'))
+  const toggle = mobile || company || member ? null : full ? 'company-event' : 'company-audience'
+  const audience = scheduleAudience(summary, full, toggle)
+  if (mobile && id === 'company-audience')
+    return modal(
+      companyCalendar(),
+      'company-calendar',
+      '일정 공개 대상',
+      audience,
+      footer(null, '선택 적용', 'company-event', '초기화'),
+      '',
+      false,
+      'narrow',
+    )
+
+  const heading = member ? '외근·미팅 등록' : '일정 등록'
+  const form = stack(
+    member
+      ? ''
+      : tabs(
+          [
+            ['company-event', '외근·미팅'],
+            ['company-holiday', '회사 행사'],
+          ],
+          company ? 'company-holiday' : 'company-event',
+        ),
+    inp('제목', company ? '송년회' : '주간 전체 회의'),
+    between(tick('하루 종일', company), small('서울 시간')),
+    company
+      ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
+      : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
+    inp('장소', company ? '본사 라운지' : '3층 회의실'),
+    sel('참석자', '김하늘, 이윤서 외 3명'),
+    div(
+      'panel',
+      between(
+        b('공개 대상'),
+        mobile ? btn('변경', member || company ? null : 'company-audience', '', 'soft') : '',
+      ),
+      summary,
+      small('등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.'),
+    ),
+  )
+  if (mobile)
+    return modal(
+      companyCalendar(),
+      'company-calendar',
+      heading,
+      form,
+      footer('company-calendar', '일정 등록'),
+      '',
+      false,
+      'narrow',
+    )
+  return desk(
+    'company-calendar',
+    header(heading, main('등록', 'company-calendar')) +
+      div(
+        'split schedule-editor',
+        card(title('network', '일정 공개 대상'), audience),
+        div('card schedule-form', form),
+      ),
+  )
+}
+
 function work(id) {
-  if (id === 'company-calendar') return companyCalendar()
+  if (id === 'company-calendar' || id === 'calendar-updated')
+    return companyCalendar(id === 'calendar-updated')
   if (id === 'company-calendar-filter')
     return modal(
       companyCalendar(),
       'company-calendar',
       '캘린더 선택',
       calendarFilters(),
-      footer('company-calendar', '적용', 'company-calendar', '모두 해제'),
+      footer(null, '적용', 'company-calendar', '모두 해제'),
       '',
       false,
       'narrow',
     )
-  if (id === 'company-event')
-    return modal(
-      companyCalendar(),
-      'company-calendar',
-      '일정 등록',
-      stack(
-        tabs(
-          [
-            ['company-event', '외근·미팅'],
-            [null, '회사 행사'],
-          ],
-          'company-event',
-        ),
-        inp('제목', '주간 전체 회의'),
-        two(date('날짜', '2026. 12. 22.'), inp('시간', '10:00 ~ 11:00', 'select')),
-        inp('장소', '3층 회의실'),
-        inp('참석자', '김하늘, 이윤서 외 3명', 'select'),
-        note('부재는 승인된 휴가에서 자동으로 표시돼요. 휴가 종류와 사유는 보이지 않아요.', 'peach', 'info'),
-      ),
-      footer('company-calendar', '등록', 'company-calendar'),
-    )
+  if (['company-event', 'company-audience', 'member-event', 'company-holiday'].includes(id))
+    return scheduleRegistration(id)
   if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'send-error'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)

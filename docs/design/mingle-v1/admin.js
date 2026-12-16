@@ -221,39 +221,37 @@ function memberProfile() {
       ),
   )
 }
-function teamMembership(add) {
-  // The main team and its role come first; concurrent teams are added below one by one.
-  return (
-    two(sel('주 소속 팀', add ? '제품팀' : '디자인팀'), sel('팀 내 역할', add ? '일반 구성원' : '조직장')) +
-    (add ? '' : two(sel('겸직 팀', '제품팀'), sel('팀 내 역할', '일반 구성원'))) +
-    btn('겸직 팀 추가', null, 'plus', 'link')
+function accountTabs(active) {
+  const phone = innerWidth <= 700
+  return div(
+    'categories',
+    tabs(
+      [
+        ['members', phone ? '구성원' : '전체 구성원'],
+        ['org', '조직'],
+        ['permissions', '권한'],
+        ['catalog', phone ? '목록' : '직책·직급·유형'],
+        ['groups', '그룹'],
+      ],
+      active,
+    ),
   )
 }
+const accountHeader = () =>
+  header(
+    '조직·계정',
+    flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
+  )
 function members(id = 'members') {
   const org = id === 'org',
     role = id === 'permissions'
   return adm(
-    header(
-      '조직·계정',
-      flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
-    ) +
-      row(
-        tabs(
-          [
-            ['members', '전체 구성원'],
-            ['org', '조직'],
-            ['permissions', '권한'],
-            ['catalog', '직책·직급·유형'],
-            ['groups', '그룹'],
-          ],
-          id,
-        ),
-        btn('팀 만들기', 'team', 'plus'),
-      ) +
+    accountHeader() +
+      accountTabs(id) +
       div(
         'split',
         card(
-          title('network', '조직'),
+          row(title('network', '조직'), btn('팀 만들기', 'team', 'plus', 'link')),
           div(
             'orgtree',
             orgRoot(!org, 'members') +
@@ -299,7 +297,9 @@ function members(id = 'members') {
                     small(
                       role
                         ? ['회사 관리 · 제품팀장', '인사 담당자', '디자인팀장'][j]
-                        : ['min', 'yun', 'sol'][j] + '@sand.mingle.test · ' + team.split(' ·')[0],
+                        : j === 2
+                          ? '디자인팀 · 제품팀 · sol@sand.mingle.test'
+                          : ['min', 'yun'][j] + '@sand.mingle.test · ' + team.split(' ·')[0],
                     ),
                 ),
               ) +
@@ -319,121 +319,28 @@ const groupRows = [
   ['사내 동호회', '제품팀 1 · 디자인팀 1', '2명', 'mint'],
   ['보안 점검반', '제품팀', '2명', 'blue'],
 ]
-function groups() {
-  return adm(
-    header(
-      '조직·계정',
-      flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
-    ) +
-      row(
-        tabs(
-          [
-            ['members', '전체 구성원'],
-            ['org', '조직'],
-            ['permissions', '권한'],
-            ['catalog', '직책·직급·유형'],
-            ['groups', '그룹'],
-          ],
-          'groups',
-        ),
-        btn('그룹 만들기', 'group-edit', 'plus'),
-      ) +
-      div(
-        'split',
-        card(
-          b('그룹 · 3개'),
-          search('그룹 검색'),
-          div(
-            '',
-            groupRows
-              .map(([n, d, c, t], j) =>
-                go(
-                  null,
-                  between(flex(box('users-round', t), copy(n, d)), flex(tag(c, t), i('chevron-right', 16))),
-                  'listrow' + (j ? '' : ' selected'),
-                ),
-              )
-              .join(''),
-          ),
-        ),
-        card(
-          row(
-            title('users-round', '신제품 TF'),
-            flex(btn('구성원 편집', 'group-edit', 'pencil', 'soft'), btn('삭제', null, '', 'link')),
-          ),
-          muted('팀과 상관없이 묶은 사람들이에요. 소속 팀과 권한은 바뀌지 않아요.'),
-          div('', '신제품 출시 준비 · 2027년 3월까지'),
-          div(
-            '',
-            userRows
-              .slice(0, 3)
-              .map(([n, t, c]) => line(person(n, t.split(' ·')[0], c), n === '김하늘' ? tag('그룹장') : ''))
-              .join(''),
-          ),
-        ),
-      ),
-    'members',
-  )
-}
-const catalogRows = [
-  ['대표', 1],
-  ['본부장', 2],
-  ['팀장', 6],
-  ['파트장', 4],
-  ['팀원', 27],
-]
-function catalogPage() {
-  return adm(
-    header(
-      '조직·계정',
-      flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
-    ) +
-      row(
-        tabs(
-          [
-            ['members', '전체 구성원'],
-            ['org', '조직'],
-            ['permissions', '권한'],
-            ['catalog', '직책·직급·유형'],
-            ['groups', '그룹'],
-          ],
-          'catalog',
-        ),
-      ) +
-      card(
-        row(title('user-round-check', '직책 목록'), btn('목록 변경', 'catalog-edit', 'pencil')),
-        tabs(
-          [
-            ['catalog', '직책'],
-            [null, '직급'],
-            [null, '사용자 유형'],
-          ],
-          'catalog',
-        ),
-        muted('주소록과 프로필에 공개돼요. 팀 안에서 맡은 역할이에요.'),
-        div(
-          '',
-          catalogRows
-            .map(([name, n], j) => line(flex(small(String(j + 1)), b(name)), small(n + '명'), j === 4 ? 'catalog-members' : null))
-            .join(''),
-        ),
-      ),
-    'members',
-  )
-}
 function memberStatus() {
-  const rows = [
-    ['사용 중', '36명', 'user-round-check', 'mint', ''],
-    ['첫 로그인 대기', '2명', 'clock-3', 'peach', ''],
-    ['재발급 필요', '1명', 'triangle-alert', 'pink', tag('임시 비밀번호 만료', 'pink')],
-    ['이용 정지', '1명', 'lock-keyhole', 'gray', ''],
-    ['퇴사', '0명', 'user-round-minus', 'gray', ''],
+  const list = [
+    ['사용 중', '36명', 'user-round-check', 'mint'],
+    ['첫 로그인 대기', '2명', 'clock-3', 'peach'],
+    ['재발급 필요', '1명', 'triangle-alert', 'pink'],
+    ['이용 정지', '1명', 'lock-keyhole', 'gray'],
+    ['퇴사', '0명', 'user-round-minus', 'gray'],
   ]
   return card(
     row(b('구성원 현황'), small('전체 40명')),
     div(
-      '',
-      rows.map(([l, n, icon, c, extra]) => line(flex(box(icon, c), b(l)), flex(extra, b(n)), 'members')).join(''),
+      'stats',
+      list
+        .map(([k, n, icon, c], j) =>
+          go(
+            j === 2 ? 'members-expired' : null,
+            flex(box(icon, c), copy(k, j === 2 ? '임시 비밀번호 만료' : '')) +
+              div('statuscount', b(n), i('chevron-right', 16)),
+            'listrow',
+          ),
+        )
+        .join(''),
     ),
   )
 }
@@ -596,46 +503,7 @@ function admin(id) {
   if (['issued', 'created'].includes(id)) return issued(id === 'created')
   if (['rules', 'leave-policy', 'approval-policy'].includes(id)) return policy(id)
   if (['members', 'org', 'permissions'].includes(id)) return members(id)
-  if (id === 'groups') return groups()
   if (['company', 'data'].includes(id)) return company(id)
-  // A company with a registered logo: it takes the company icon's square in the
-  // sidebar and sits beside the company name in the mobile top bar.
-  const logoBox = (size) =>
-    div(`markbox lilac" role="img" aria-label="모래상자 로고" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px`, '모')
-  const withLogo = (html) =>
-    html
-      .replace(/<div class="ico lilac">[^]*?<\/svg><\/div>/, logoBox(39))
-      .replace('<b>모래상자 관리</b>', b(flex(logoBox(24), '모래상자 관리')))
-  const theme = () =>
-    withLogo(
-      adm(
-        header('테마·시간대', main('테마·시간대 변경', 'edit-theme', 'pencil')) +
-          two(
-            card(
-              title('image', '회사 로고', 'peach'),
-              flex(logoBox(64), copy('등록된 로고', 'PNG · 120×120px')),
-              muted('PNG·JPG·WEBP, 1MB 이하. 메뉴 왼쪽 위 회사 이름 옆에 보여요.'),
-              flex(btn('로고 변경', null, 'upload'), btn('삭제', null, '', 'link')),
-            ),
-            card(
-              title('palette', '회사 테마'),
-              hero('현재 테마', '라일락', '모래상자'),
-              palette(),
-              flex(main('기본 버튼', 'edit-theme'), tag('선택 상태')),
-            ),
-          ) +
-          card(
-            title('globe-2', '회사 시간대', 'mint'),
-            facts([
-              ['지역', '대한민국 · 서울'],
-              ['표준 시간', 'UTC+09:00'],
-              ['시간대 이름', 'Asia/Seoul'],
-            ]),
-            note('근태 기록과 일정, 정책 적용일에 이 시간대를 사용해요.'),
-          ),
-        'theme',
-      ),
-    )
   switch (id) {
     case 'ops':
       return companies()
@@ -725,97 +593,6 @@ function admin(id) {
         false,
         'narrow',
       )
-    case 'roles':
-    case 'issue': {
-      const add = id === 'issue'
-      return modal(
-        members(),
-        'members',
-        add ? '새 계정 발급' : '소속·역할 관리',
-        (add
-          ? block(
-              'user-round',
-              '구성원 정보',
-              two(inp('이름', '한가람'), inp('아이디', 'garam', '', '', '@sand.mingle.test')) +
-                two(sel('사용자 유형', '정규직'), sel('직책', '팀원')),
-            )
-          : div(
-              'block stack',
-              memberProfile() +
-                two(sel('직책', '디자이너'), sel('사용자 유형', '정규직')) +
-                inp('업무 연락처', '디자인팀 내선 203'),
-            )) +
-          block('network', '팀과 소속', teamMembership(add), 'mint') +
-          (add
-            ? block(
-                'briefcase-business',
-                '인사 정보',
-                two(inp('사번', 'M-2026-041'), sel('직급', '대리')) +
-                  two(date('입사일', '2026. 12. 21.'), '') +
-                  small('인사 관리에 첫 인사 기록으로 저장돼요. 인사 담당 권한이 있는 사람만 볼 수 있어요.'),
-                'blue',
-              )
-            : '') +
-          block('shield-check', '회사 권한', checks(['고객사 관리자', '인사 담당자'], 0), 'peach'),
-        footer('members', add ? '계정 발급' : '변경 저장', add ? 'issued' : 'members'),
-      )
-    }
-    case 'catalog':
-      return catalogPage()
-    case 'group-edit':
-      return modal(
-        groups(),
-        'groups',
-        '그룹 만들기',
-        stack(
-          inp('그룹 이름', '신제품 TF'),
-          inp('설명', '신제품 출시 준비 · 2027년 3월까지'),
-          search('구성원 이름 또는 팀 검색'),
-          div(
-            '',
-            userRows
-              .slice(0, 4)
-              .map(([n, t, c], k) => line(person(n, t, c), i(k < 3 ? 'circle-check' : 'circle', 20)))
-              .join(''),
-          ),
-          sel('그룹장', '김하늘'),
-          note('그룹은 주소록에서 모든 구성원에게 보여요. 그룹에 넣어도 권한은 바뀌지 않아요.'),
-        ),
-        footer('groups', '만들기', 'groups'),
-      )
-    case 'catalog-edit':
-      return modal(
-        catalogPage(),
-        'catalog',
-        '직책 목록 변경',
-        stack(
-          row(inp('새 직책', '수석'), btn('추가', null, 'plus')),
-          div(
-            '',
-            catalogRows
-              .slice(0, 4)
-              .map(([name], j) =>
-                div('listrow', flex(small(String(j + 1)), b(name)) + flex(ic('chevron-up'), ic('chevron-down'), ic('x'))),
-              )
-              .join(''),
-          ),
-          note('이미 입력된 값은 그대로 유지돼요. 사용 중인 항목을 지워도 기존 기록은 바뀌지 않아요.'),
-        ),
-        footer('catalog', '변경 저장', 'catalog'),
-      )
-    case 'catalog-members':
-      return modal(
-        catalogPage(),
-        'catalog',
-        '팀원 · 3명',
-        div(
-          '',
-          userRows
-            .slice(1, 4)
-            .map(([n, t, c]) => line(person(n, t.split(' ·')[0], c), btn('계정 관리', 'manage', '', 'link'), null))
-            .join(''),
-        ),
-      )
     case 'manage':
       return modal(
         members(),
@@ -841,19 +618,6 @@ function admin(id) {
         false,
         'manage-account',
       )
-    case 'import':
-      return modal(
-        members(),
-        'members',
-        '계정 일괄 발급',
-        stack(
-          note('한 행에 한 사람씩 입력하세요. 관리자 권한은 발급 후 지정해요.'),
-          shortcut('file-spreadsheet', '예시 양식', '아이디 · 이름 · 부서 · 사용자 유형 · 직책 · 인사 정보', null, 'mint', i('download')),
-          note('사용자 유형·직책·직급은 회사 목록 이름으로 적어요. 사번·직급·입사일은 인사 담당자만 입력할 수 있어요.'),
-          div('drop', box('upload') + b('파일을 선택하세요') + small('CSV 또는 XLSX · 1MB 이하 · 최대 40명')),
-        ),
-        footer('members', '입력 내용 확인', 'members'),
-      )
     case 'domain':
       return adm(
         header('회사 도메인') +
@@ -876,16 +640,6 @@ function admin(id) {
             ),
           ),
         'domain',
-      )
-    case 'theme':
-      return theme()
-    case 'edit-theme':
-      return modal(
-        theme(),
-        'theme',
-        '테마·시간대 변경',
-        stack(themeFields(), note('개인 강조색을 설정한 구성원은 선택한 색상을 유지해요.')),
-        footer('theme'),
       )
     case 'versions':
       return modal(
@@ -926,13 +680,7 @@ function admin(id) {
     case 'changes':
       return adm(
         header('변경 이력', btn('새로고침', 'changes', 'refresh-cw')) +
-          card(
-            row(
-              filterSelect('전체'),
-              btn('12월 1일 ~ 12월 15일', null, 'calendar-days'),
-            ),
-            records(),
-          ),
+          card(row(filterSelect('전체'), btn('12월 1일 ~ 12월 15일', null, 'calendar-days')), records()),
         'changes',
       )
   }

@@ -7,6 +7,9 @@
   <link rel="stylesheet" href="design.css" />
   <link rel="stylesheet" href="layouts.css" />
   <link rel="stylesheet" href="people.css" />
+  <link rel="stylesheet" href="schedule.css" />
+  <link rel="stylesheet" href="admin-flows.css" />
+  <link rel="stylesheet" href="member-flows.css" />
   <div id="sheet"></div>
   <script src="assets/icons.js"></script>
   <script src="catalog.js"></script>
@@ -15,10 +18,12 @@
   <script src="admin.js"></script>
   <script src="work.js"></script>
   <script src="people.js"></script>
+  <script src="admin-flows.js"></script>
+  <script src="member-flows.js"></script>
   <script>
     function paint(key) {
       current = key
-      const frame = admin(key) || work(key) || people(key)
+      const frame = adminFlow(key) || memberFlow(key) || admin(key) || work(key) || people(key)
       if (!frame) throw Error(key)
       document.getElementById('sheet').innerHTML = frame
       return frame

@@ -1,6 +1,6 @@
 # 밍글 통합 설계서 v1
 
-2026년 12월 15일 기준 · 화면 85개 · PC와 모바일 PNG 170장
+2026년 12월 16일 기준 · 화면 126개 · PC와 모바일 PNG 252장
 
 [통합 설계서](index.html#hub)를 열면 제품과 정책, 화면설계서, 디자인 시스템, 시스템 설계, 검증과 배포, 작업 지침을 한곳에서 볼 수 있습니다. 저장소에서 HTML을 바로 여세요. 문서 본문과 화면 예시는 인터넷 없이 열립니다. 원본 파일과 외부 참고 자료는 별도 창에서 열립니다. 로그인, 입력, 저장은 실제로 실행되지 않습니다. 인물과 업무 정보는 가상 예시입니다.
 
@@ -26,7 +26,7 @@
 | 고객사 관리 | [관리 홈](index.html#home) · [조직·계정](index.html#members) · [정책 설정](index.html#rules) |
 | 시작·개인 설정 | [서비스 소개](index.html#landing) · [로그인](index.html#login) · [다시 로그인](index.html#login-return) · [화면 설정](index.html#settings) |
 | 대화·주소록 | [대화 시작](index.html#start) · [그룹 대화](index.html#chat) · [주소록](index.html#contacts) |
-| 업무·캘린더 | [업무 보드](index.html#board) · [팀 캘린더](index.html#calendar) |
+| 업무·캘린더 | [업무 보드](index.html#board) · [팀 캘린더](index.html#calendar) · [일정](index.html#company-calendar) · [공개 대상](index.html#company-audience) |
 | 전자결재 | [결재 대기](index.html#approvals) · [새 기안](index.html#compose) |
 | 근태·휴가·인사 | [내 근태](index.html#attendance) · [내 휴가](index.html#leave) · [인사 정보](index.html#hr) |
 
