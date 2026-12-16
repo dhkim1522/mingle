@@ -14,6 +14,8 @@ import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory } from './managed-login.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
+import { notificationDelivery } from './notification-delivery.mjs'
+import { notificationPreferences, notifications } from './notifications.mjs'
 import { office } from './office.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
@@ -113,13 +115,17 @@ async function product() {
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
+  await notifications(origin, keys)
+  await notificationPreferences(browser, origin, keys)
+  console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
+  notificationDelivery(origin)
   await securityTest(browser, origin, keys)
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await managedAccounts(origin, keys)
   console.log(
     'PASS · closed signup, batch rollback, functional role scoping, departure and ownership transfer',
   )
-  await restore()
+  await restore(keys)
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 }
 

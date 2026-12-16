@@ -1,12 +1,13 @@
 // Disposable test DB in CI. Direct local runs can target the seeded development server.
 import assert from 'node:assert/strict'
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { chromium, expect } from '@playwright/test'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
+import { chromium, expect } from '@playwright/test'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
-import { fixDisplayTime } from './visual-fixture.mjs'
-import { address, localDirectory } from './managed-login.mjs'
 import { checkLanding } from './landing.mjs'
+import { address, localDirectory } from './managed-login.mjs'
+import { seedNotifications, simulatePush } from './notifications.mjs'
+import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
 
 const instance = process.env.MINGLE_INSTANCE ?? 'dev'
 assert.ok(instance === 'test' || instance === 'dev', 'Layout checks require local sample data')
@@ -51,6 +52,8 @@ async function review(owner, large) {
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => problems.push([profile, 'pageerror', page.viewportSize().width, e.name]))
+  const sampleNotifications = !owner && instance === 'test'
+  const panel = page.getByRole('region', { name: '알림 목록' })
   const alias = owner ? 'owner' : 'min'
   const dialog = page.getByRole('dialog')
   const btn = (name, root = page) =>
@@ -92,6 +95,21 @@ async function review(owner, large) {
         await expect(page.locator('.msw-brand')).toHaveCount(1)
         await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)
         if (w < 701) await expect(btn('더보기')).toBeVisible()
+      }
+      if (id === 'inbox' || id === 'inbox-read') {
+        await expect(panel).toBeVisible()
+        const bounds = await panel.boundingBox()
+        assert.equal(Math.round(bounds.width), w <= 700 ? w : 360)
+        await expect(btn('알림 닫기', panel)).toBeInViewport()
+        if (w === 1440) {
+          const rail = page.getByRole('navigation', { name: '주 메뉴' })
+          await expect(rail.getByRole('button').nth(2)).toHaveAccessibleName('알림')
+          await expect(btn('새 기안')).toBeVisible()
+        }
+        if (w <= 700) {
+          await expect(page.locator('.msw-mobile-bar').getByRole('button', { name: '알림' })).toBeVisible()
+          await expect(btn('새 기안')).toBeHidden()
+        }
       }
       if (id === 'task' || id === 'detail') {
         await expect(btn(id === 'task' ? '업무 만들기' : '변경 저장', dialog)).toBeInViewport({ ratio: 0.99 })
@@ -198,6 +216,10 @@ async function review(owner, large) {
     }
   }
   try {
+    if (sampleNotifications) {
+      await seedNotifications(origin, visual ? visualInstant : new Date().toISOString())
+      await simulatePush(page)
+    }
     if (visual) await fixDisplayTime(page, origin)
     if (owner) {
       await page.goto(origin + '/platform')
@@ -344,8 +366,31 @@ async function review(owner, large) {
       await expect(branch).toHaveAttribute('aria-expanded', 'true')
       await width(1440)
       await item('profile', /이윤서/, true)
-      await item('inbox', '알림')
       await item('approvals', '결재')
+      const bell = btn('알림')
+      await bell.click()
+      await expect(panel).toBeVisible()
+      if (sampleNotifications) {
+        await expect(panel.locator('.msw-notification')).toHaveCount(3)
+        await expect(bell).toHaveAttribute('aria-description', '안 읽음 3건')
+      }
+      await inspect('inbox')
+      if (sampleNotifications) {
+        await panel.getByRole('button', { name: /자주 묻는 질문 업데이트.*읽음 처리/ }).press('Enter')
+        await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
+        await expect(dialog).toHaveCount(0)
+        await expect(panel.getByRole('status')).toHaveCount(0, { timeout: 7000 })
+        await inspect('inbox-read')
+        await click(/^안 읽음/, panel)
+        await expect(panel.locator('.msw-notification')).toHaveCount(2)
+        await panel.getByLabel('알림 종류').selectOption('approval')
+        await expect(panel.locator('.msw-notification')).toHaveCount(0)
+        await click('전체 알림 보기', panel)
+        await expect(panel.locator('.msw-notification')).toHaveCount(3)
+      }
+      await click('알림 닫기', panel)
+      await expect(bell).toBeFocused()
+      await expect(btn('결재')).toHaveAttribute('aria-current', 'page')
       await item('compose', '새 기안', true)
       for (const [key, n] of [
         ['sent', '내 기안'],
@@ -377,7 +422,23 @@ async function review(owner, large) {
       await click('대화와 업무', dialog)
       await inspect('settings-work')
       await click('알림', dialog)
+      const push = dialog.getByRole('switch', { name: '이 기기에서 푸시 받기' })
+      if (sampleNotifications) await expect(push).toHaveAttribute('aria-checked', 'false')
       await inspect('alerts')
+      if (sampleNotifications) {
+        await push.click()
+        await expect(dialog.getByLabel('메시지 미리보기')).toHaveValue('hidden')
+        await inspect('alerts-on')
+        await click(/종류별 수신 설정/, dialog)
+        await expect(dialog.getByLabel('업무 마감 전날')).toHaveValue('off')
+        await expect(dialog.getByRole('combobox')).toHaveCount(10)
+        await inspect('alerts-types')
+        await click(/종류별 수신 설정/, dialog)
+        await dialog.getByRole('switch', { name: '방해 금지' }).click()
+        await expect(dialog.getByLabel('시작 시간')).toHaveValue('22:00')
+        await expect(dialog.getByLabel('종료 시간')).toHaveValue('08:00')
+        await inspect('alerts-quiet')
+      }
       await click('취소', dialog)
       await expect(dialog).toHaveCount(0)
       await item('hr', '인사 관리')
@@ -447,7 +508,10 @@ try {
   }
   for (const profile of ['default', 'dark-large']) {
     const screens = new Set(data.filter((entry) => entry.profile === profile).map((entry) => entry.id))
-    assert.ok(screens.size >= 64, `${profile}: only ${screens.size} screen states checked`)
+    assert.ok(
+      screens.size >= (instance === 'test' ? 68 : 64),
+      `${profile}: only ${screens.size} screen states checked`,
+    )
   }
   if (base) writeFileSync(`${base}/report.json`, JSON.stringify({ data, problems }, null, 2))
   for (const [profile, screen, width, ...result] of problems)

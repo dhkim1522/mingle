@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { writeGallery } from './visual-report.mjs'
 import { compareScreens, tolerance } from './visual-compare.mjs'
+import { writeGallery } from './visual-report.mjs'
 
 const root = 'test-results/visual'
 const current = root + '/current'
@@ -32,7 +32,7 @@ const report = [
 writeFileSync(root + '/comparison.md', report)
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report)
 if (layout.status !== 0) throw layout.error ?? Error('Layout or accessibility checks failed')
-if (changes.length || count < 372) {
+if (changes.length || count < 396) {
   console.error(report)
   throw Error('Review current, expected and diff images in ' + root + ' before accepting changes')
 }

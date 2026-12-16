@@ -1,34 +1,57 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconTile, Modal, Select, Tabs } from '@mingle/ui'
+import { Button, EmptyState, IconButton, IconTile, Modal, Select } from '@mingle/ui'
 import {
   Bell,
   CalendarDays,
-  ChevronRight,
+  CircleCheck,
   ClipboardCheck,
   Clock3,
+  ListChecks,
+  MailOpen,
   MessagesSquare,
-  RefreshCw,
-  Search,
+  Settings2,
   SlidersHorizontal,
   SquareCheck,
+  X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { ApiError } from './api'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { ApiError, type Client } from './api'
 import { modeLabels, unitLabels, workLabels } from './business-common'
 import { useGrantClock } from './business-document'
-import { alertFor, Loading, stamp, useAction } from './controls'
+import { alertFor, Loading, useAction, useLoad } from './controls'
 import { usePreferences } from './preferences'
+import { devicePath } from './push-client'
 import { RequestCard } from './staff-common'
-import { type Directory, memberLabel, type Schedule, type Task, useRows, wallClock } from './workspace-data'
+import {
+  type Directory,
+  dayAt,
+  memberLabel,
+  type Schedule,
+  type Task,
+  useRows,
+  wallClock,
+} from './workspace-data'
 import type { WorkDestination } from './workspace-tasks'
 
 const kinds = {
-  message: { label: '새 메시지', icon: MessagesSquare },
-  approval: { label: '결재 진행 상황', icon: ClipboardCheck },
-  calendar: { label: '팀 일정 변경', icon: CalendarDays },
-  task: { label: '팀 업무 변경', icon: SquareCheck },
-  policy: { label: '회사 정책 변경', icon: SlidersHorizontal },
-  correction: { label: '근태 정정', icon: Clock3 },
+  message: { label: '대화', icon: MessagesSquare },
+  task: { label: '업무', icon: SquareCheck },
+  approval: { label: '결재', icon: ClipboardCheck },
+  correction: { label: '근태·휴가', icon: Clock3 },
+  calendar: { label: '일정', icon: CalendarDays },
+  policy: { label: '회사 정책', icon: SlidersHorizontal },
+}
+const descriptions: Record<Schema['NotificationCategory'], string> = {
+  direct: '새 메시지',
+  group: '새 메시지',
+  assigned: '내 업무 배정',
+  team: '팀 업무 변경',
+  approvalRequest: '결재 요청',
+  approvalResult: '결재 결과',
+  attendance: '근태·휴가',
+  calendar: '일정 변경',
+  due: '업무 마감 전날',
+  policy: '회사 정책 변경',
 }
 const tones = {
   message: 'lilac',
@@ -41,6 +64,7 @@ const tones = {
 type Item = Schema['Notification']
 type Props = {
   directory: Directory
+  data: ReturnType<typeof useInbox>
   revision: number
   openRoom: (id: string, seq: number) => void
   openApproval: (id: string) => void
@@ -71,34 +95,147 @@ function messagePositions(items: Item[]) {
   return positions
 }
 
-export function Inbox({ directory, revision, openRoom, openApproval, showWork, onReview }: Props) {
-  const { client, session, me } = directory
+const noticeId = /^[A-Za-z0-9_-]{1,128}$/
+
+export function useInbox(client: Client, revision: number) {
   const { options } = usePreferences()
-  const data = useRows<Item>(client, '/notifications?limit=100', revision)
+  const [panel, setPanel] = useState(() => {
+    const id = new URLSearchParams(location.hash.slice(1)).get('notification')
+    return id && noticeId.test(id) ? { id } : undefined
+  })
+  const open = !!panel
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width:1150px)').matches)
+  const [count, setCount] = useState(0)
+  const close = useCallback(() => setPanel(undefined), [])
+  const toggle = () => setPanel((current) => (current ? undefined : { id: '' }))
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      // Respect old per-browser opt-outs until this member has saved settings on any device.
+      let legacy = !options.message || !options.task || !options.approval || !options.correction
+      if (legacy) {
+        try {
+          const settings = await client.request<Schema['NotificationSettings']>(devicePath(), { signal })
+          legacy = !settings.configured
+        } catch (error) {
+          // Storage permissions can change during a session. Keep local opt-outs in that case.
+          if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error
+        }
+      }
+      if (!open && !legacy) {
+        const page = await client.request<Schema['NotificationPage']>('/notifications?limit=1', { signal })
+        return { count: page.unreadCount, legacy }
+      }
+      const items = await client.list<Item>('/notifications?limit=100', { signal })
+      const rows = legacy
+        ? items.filter(({ kind }) => kind === 'calendar' || kind === 'policy' || options[kind])
+        : items
+      return { count: rows.filter((item) => !item.read).length, rows, legacy }
+    },
+    [client, open, options],
+  )
+  const { data, error, reload } = useLoad(load, { keepOnReload: true, revision: String(revision) })
+  useEffect(() => {
+    if (data || error) setCount(data?.count ?? 0)
+  }, [data, error])
+  useEffect(() => {
+    const media = matchMedia('(max-width:1150px)')
+    const resize = () => setNarrow(media.matches)
+    media.addEventListener('change', resize)
+    const visible = () => {
+      if (!document.hidden) reload()
+    }
+    // Let an open editor finish before navigating from a system notification.
+    let waiting: MutationObserver | undefined
+    const receive = ({ data }: MessageEvent) => {
+      const id = data?.notificationId
+      if (data?.type !== 'mingle-open-notification' || typeof id !== 'string' || !noticeId.test(id)) return
+      waiting?.disconnect()
+      const openLink = () => {
+        if (document.querySelector('[role="dialog"],[role="alertdialog"]')) return
+        waiting?.disconnect()
+        setPanel({ id })
+      }
+      waiting = new MutationObserver(openLink)
+      waiting.observe(document.body, { childList: true, subtree: true })
+      openLink()
+    }
+    navigator.serviceWorker?.addEventListener('message', receive)
+    document.addEventListener('visibilitychange', visible)
+    window.addEventListener('mingle-notifications-changed', reload)
+    const timer = window.setInterval(visible, 60000)
+    return () => {
+      waiting?.disconnect()
+      media.removeEventListener('change', resize)
+      navigator.serviceWorker?.removeEventListener('message', receive)
+      document.removeEventListener('visibilitychange', visible)
+      window.removeEventListener('mingle-notifications-changed', reload)
+      window.clearInterval(timer)
+    }
+  }, [reload])
+  return {
+    open,
+    panel,
+    toggle,
+    close,
+    covered: open && narrow,
+    count,
+    rows: data?.rows,
+    legacy: data?.legacy,
+    error,
+    reload,
+  }
+}
+
+export function Inbox({ directory, revision, openRoom, openApproval, showWork, onReview, data }: Props) {
+  const { client, session, me } = directory
+  const { openPreferences } = usePreferences()
   const grants = useRows<Schema['Delegation']>(
     client,
     data.rows?.some((item) => item.kind === 'approval') ? '/me/delegations' : '',
     revision,
   )
   useGrantClock(grants.rows ?? [], data.reload)
-  const [tab, select] = useState('전체')
+  const [unread, setUnread] = useState(false)
   const [filter, setFilter] = useState('')
   const [detail, setDetail] = useState<Info>()
   const [removed, hide] = useState<string[]>([])
+  const [feedback, setFeedback] = useState('')
   const action = useAction()
   const opening = useRef<AbortController>(undefined)
-  useEffect(() => () => opening.current?.abort(), [])
+  const panel = useRef<HTMLElement>(null)
+  const { close } = data
+  const dismiss = useCallback(() => {
+    close()
+    requestAnimationFrame(() => {
+      const focus = Array.from(
+        document.querySelectorAll<HTMLElement>('.msw-bell,.msw-conversation [aria-label="더보기"]'),
+      ).find((el) => el.offsetWidth)
+      focus?.focus({ preventScroll: true })
+    })
+  }, [close])
+  useLayoutEffect(() => {
+    panel.current?.querySelector<HTMLButtonElement>('.mg-tabs button')?.focus({ preventScroll: true })
+  }, [])
   useEffect(() => {
-    const visible = () => {
-      if (!document.hidden) data.reload()
+    const handleEscape = (event: KeyboardEvent) => {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('[role="dialog"],[role="alertdialog"]')
+      )
+        dismiss()
     }
-    document.addEventListener('visibilitychange', visible)
-    const timer = window.setInterval(visible, 60000)
+    document.addEventListener('keydown', handleEscape)
     return () => {
-      document.removeEventListener('visibilitychange', visible)
-      window.clearInterval(timer)
+      opening.current?.abort()
+      document.removeEventListener('keydown', handleEscape)
     }
-  }, [data.reload])
+  }, [dismiss])
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(''), 3500)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
 
   async function follow(item: Item, signal: AbortSignal) {
     const { targetId, teamId, roomId, seq, id } = item
@@ -142,45 +279,99 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     }
     throw new ApiError(404, 'NOT_FOUND')
   }
-  function read(item: Item, open = false) {
+  function read(id: string, open = false) {
     void action.run(async () => {
       const controller = new AbortController()
       opening.current = controller
       const { signal } = controller
       try {
         // Even an already read notification is reauthorized on every open.
-        const fresh = await client.request<Item>(`/notifications/${item.id}/read`, { method: 'PUT', signal })
+        const fresh = await client.request<Item>(`/notifications/${id}/read`, { method: 'PUT', signal })
         if (open) await follow(fresh, signal)
+        else {
+          const current = panel.current
+          const target = unread
+            ? current?.querySelector<HTMLButtonElement>('.mg-tabs [aria-pressed="true"]')
+            : current?.querySelector<HTMLButtonElement>(`[data-notice="${id}"]`)
+          target?.focus({ preventScroll: true })
+          setFeedback(
+            fresh.kind === 'message' ? '알림만 읽었어요. 대화방은 그대로예요.' : '알림을 읽음 처리했어요.',
+          )
+        }
       } catch (error) {
         if (signal.aborted) return
         if (error instanceof ApiError && [403, 404].includes(error.status)) {
-          hide((current) => [...current, item.id])
-          action.setError('삭제됐거나 열람 권한이 없는 알림입니다.')
+          hide((current) => [...current, id])
+          action.setError('삭제됐거나 열람 권한이 없는 알림이에요.')
         } else throw error
       } finally {
         if (!signal.aborted) data.reload()
       }
     })
   }
+  const followPush = useEffectEvent((id: string) => read(id, true))
+  useEffect(() => {
+    if (data.panel?.id) followPush(data.panel.id)
+  }, [data.panel])
+  function readAll() {
+    void action.run(async () => {
+      const controller = new AbortController()
+      opening.current = controller
+      const { signal } = controller
+      // Legacy opt-outs are not yet known to the server. Limit reads to the displayed kinds.
+      const selected =
+        data.legacy && !filter
+          ? new Set(visible.filter((item) => !item.read).map((item) => item.kind))
+          : [filter]
+      try {
+        for (const kind of selected)
+          await client.request('/notifications/read', { method: 'PUT', body: kind ? { kind } : {}, signal })
+      } finally {
+        if (!signal.aborted) data.reload()
+      }
+      panel.current
+        ?.querySelector<HTMLButtonElement>('.mg-tabs [aria-pressed="true"]')
+        ?.focus({ preventScroll: true })
+      setFeedback(filter ? '선택한 종류의 알림을 읽음 처리했어요.' : '알림을 모두 읽음 처리했어요.')
+    })
+  }
   const list = (data.rows ?? []).filter((item) => !removed.includes(item.id))
   const showDetail = detail && list.some((item) => item.id === detail.id)
-  const visible = list.filter(({ kind }) =>
-    filter ? filter === kind : kind === 'policy' || kind === 'calendar' || options[kind] !== false,
-  )
-  const filtered = visible.filter((item) => tab === '전체' || !item.read)
-  const count = visible.filter((item) => !item.read).length
+  const visible = list.filter(({ kind }) => !filter || filter === kind)
+  const filtered = visible.filter((item) => !unread || !item.read)
+  const count = list.filter((item) => !item.read).length
+  const unreadLabel = count ? `안 읽음 ${count}` : '안 읽음'
   const positions = messagePositions(list)
+  const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
+  const yesterday = dayAt(today, -1)
+  const byDay = new Map<string, Item[]>()
+  for (const item of filtered) {
+    const day = wallClock(item.createdAt, session.timeZone).slice(0, 10)
+    const group = byDay.get(day) ?? []
+    group.push(item)
+    byDay.set(day, group)
+  }
   return (
-    <section className="msw-page msw-inbox">
-      <header className="msw-top">
-        <h1>알림 {count > 0 && <Badge>안 읽음 {count}</Badge>}</h1>
-        <Button variant="secondary" onClick={data.reload}>
-          <RefreshCw size={17} />
-          새로고침
+    <section className="msw-inbox" aria-label="알림 목록" ref={panel}>
+      <header>
+        <h1>알림</h1>
+        <Button variant="ghost" onClick={() => openPreferences('알림')} aria-haspopup="dialog">
+          <Settings2 size={17} />
+          알림 설정
         </Button>
+        <IconButton label="알림 닫기" onClick={dismiss}>
+          <X size={19} />
+        </IconButton>
       </header>
-      <div className="mx-row">
-        <Tabs label="알림 읽음 상태" items={['전체', '안 읽음']} active={tab} onChange={select} />
+      <div className="msw-notice-filters">
+        <fieldset className="mg-tabs" aria-label="알림 읽음 상태">
+          <button type="button" aria-pressed={!unread} onClick={() => setUnread(false)}>
+            전체
+          </button>
+          <button type="button" aria-pressed={unread} onClick={() => setUnread(true)}>
+            {unreadLabel}
+          </button>
+        </fieldset>
         <Select compact aria-label="알림 종류" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">모든 종류</option>
           {Object.entries(kinds).map(([kind, { label }]) => (
@@ -191,19 +382,24 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
         </Select>
       </div>
       {alertFor(action.error)}
+      {feedback && (
+        <div role="status" className="msw-notice-feedback">
+          {feedback}
+        </div>
+      )}
       {!data.rows ? (
         <Loading {...data} />
       ) : !filtered.length ? (
         <EmptyState
-          icon={list.length ? Search : Bell}
-          title={list.length ? '조건에 맞는 알림이 없습니다' : '알림이 없습니다'}
+          icon={unread ? CircleCheck : Bell}
+          title={unread ? '안 읽은 알림이 없어요' : '표시할 알림이 없어요'}
         >
-          {(filter || tab !== '전체') && (
+          {(filter || unread) && (
             <Button
               variant="secondary"
               size="sm"
               onClick={() => {
-                select('전체')
+                setUnread(false)
                 setFilter('')
               }}
             >
@@ -212,51 +408,70 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
           )}
         </EmptyState>
       ) : (
-        <div className="mx-list" aria-busy={action.busy}>
-          {filtered.map((item) => {
-            const { icon: Icon, label } = kinds[item.kind]
-            const team = directory.myTeams.find((t) => t.id === item.teamId)
-            const title = item.project ? '프로젝트 변경' : label
-            const subtitle = [team?.name !== item.subject && team?.name, item.subject]
-              .filter(Boolean)
-              .join(' · ')
-            return (
-              <div key={item.id} data-read={item.read}>
-                <button
-                  type="button"
-                  className="mx-grow msw-notification"
-                  aria-disabled={action.busy}
-                  onClick={() => read(item, true)}
-                >
-                  <IconTile icon={Icon} tone={tones[item.kind]} />
-                  <span>
-                    <strong>{subtitle || title}</strong>
-                    <small>
-                      {subtitle && title + ' · '}
-                      {stamp(item.createdAt, session.timeZone)}
-                      {positions.has(item.id) && ` · ${positions.get(item.id)}`}
-                    </small>
-                  </span>
-                </button>
-                <div className="msw-read">
-                  {item.read ? (
-                    <Badge tone="neutral">읽음</Badge>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      aria-disabled={action.busy}
-                      title={item.kind === 'message' ? '대화방의 읽음 상태는 바뀌지 않습니다' : undefined}
-                      onClick={() => read(item)}
-                    >
-                      읽음 처리
-                    </Button>
-                  )}
-                </div>
-                <ChevronRight size={16} aria-hidden />
+        <div aria-busy={action.busy}>
+          {Array.from(byDay, ([date, items], index) => (
+            <div key={date}>
+              <div className="msw-notice-day">
+                <strong>
+                  {date === today ? '오늘' : date === yesterday ? '어제' : date.replaceAll('-', '.')}
+                </strong>
+                {index === 0 && (
+                  <Button
+                    variant="ghost"
+                    disabled={!visible.some((item) => !item.read)}
+                    aria-disabled={action.busy}
+                    onClick={readAll}
+                  >
+                    <ListChecks size={17} />
+                    {filter ? '선택한 종류 모두 읽음' : '모두 읽음'}
+                  </Button>
+                )}
               </div>
-            )
-          })}
+              {items.map((item) => {
+                const { icon: Icon, label } = kinds[item.kind]
+                const title = item.subject || label
+                const subtitle = item.project
+                  ? '프로젝트 변경'
+                  : item.category
+                    ? descriptions[item.category]
+                    : label
+                return (
+                  <div className="msw-notice-row" key={item.id} data-read={item.read}>
+                    <button
+                      type="button"
+                      className="msw-notification"
+                      data-notice={item.id}
+                      aria-disabled={action.busy}
+                      onClick={() => read(item.id, true)}
+                    >
+                      <IconTile icon={Icon} tone={item.read ? 'gray' : tones[item.kind]} />
+                      <span>
+                        <strong>{title}</strong>
+                        <small>
+                          {subtitle !== title && `${subtitle} · `}
+                          <time dateTime={item.createdAt}>
+                            {wallClock(item.createdAt, session.timeZone).slice(11)}
+                          </time>
+                          {positions.has(item.id) && ` · ${positions.get(item.id)}`}
+                        </small>
+                      </span>
+                    </button>
+                    {!item.read && (
+                      <IconButton
+                        className="msw-read"
+                        label="읽음 처리"
+                        aria-label={`${title} 알림만 읽음 처리`}
+                        aria-disabled={action.busy}
+                        onClick={() => read(item.id)}
+                      >
+                        <MailOpen size={19} />
+                      </IconButton>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ))}
         </div>
       )}
       {showDetail && (
