@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
-import { api, checkActions, checkApproval, owner, repo } from './merge-checked.mjs'
+import { api, checkActions, checkApproval, checkPullRequestEvidence, owner, repo } from './merge-checked.mjs'
 
 export function release(event, request) {
   const { before, after } = event
@@ -38,6 +38,7 @@ export function release(event, request) {
   )
   checkActions(pr, request, true)
   checkApproval(pr, request, true)
+  checkPullRequestEvidence(pr, request)
   assert.equal(request('branches/main').commit.sha, after, '이미 더 최신 main 버전이 있습니다.')
   return pr.number
 }

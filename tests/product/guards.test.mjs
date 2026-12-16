@@ -101,6 +101,14 @@ function fixture(author = owner, reviews = []) {
     'actions/runs/2': { ...run, check_suite_id: 2, path: '.github/workflows/product.yml' },
     'branches/main': { commit: { sha: 'base' } },
     'compare/base...abc?per_page=1': { behind_by: 0 },
+    'contents/docs/design/mingle-v1/catalog.js?ref=base': {
+      encoding: 'base64',
+      content: Buffer.from('chat|그룹 대화|기존 설명').toString('base64'),
+    },
+    'contents/docs/design/mingle-v1/catalog.js?ref=abc': {
+      encoding: 'base64',
+      content: Buffer.from('chat|그룹 대화|변경 설명').toString('base64'),
+    },
   }
   const latest = structuredClone(pr)
   const writes = []
@@ -115,6 +123,7 @@ function fixture(author = owner, reviews = []) {
     return responses[path]
   }
   function merged() {
+    reads = 0
     Object.assign(pr, {
       merged: true,
       state: 'closed',
@@ -326,4 +335,44 @@ test('병합 직전에 이름 변경 전 경로까지 확인하고 화면 기록
   latest.body = '- [x] 사전 확정'
   assert.throws(() => check(['--merge', '16'], api), /화면 변경 기록/)
   assert.deepEqual(writes, [])
+})
+
+test('초안에서 건너뛴 작업이나 사전 검사로 필수 검사 성공을 대신할 수 없다', () => {
+  const data = fixture()
+  const checks = data.responses['commits/abc/check-runs?filter=latest&per_page=100']
+  const draft = { ...data.jobs[0], name: 'draft-design', conclusion: 'skipped' }
+  checks.check_runs.unshift(draft, { ...draft, name: 'draft-preflight', conclusion: 'success' })
+  checks.total_count = checks.check_runs.length
+  check(['--check', '16'], data.api)
+  data.jobs.find((job) => job.name === 'design').name = 'draft-design'
+  assert.throws(() => check(['--merge', '16'], data.api), /design 검사 결과/)
+  data.merged()
+  assert.throws(() => release(event, data.api), /design 검사 결과/)
+  assert.deepEqual(data.writes, [])
+})
+
+test('병합과 배포는 PR의 최신 본문을 실제 설계 변경과 대조한다', () => {
+  const body = (id) =>
+    [
+      '- 화면 ID: ' + id,
+      '- 기존·변경 비교 시안: 2026-12-14 첨부 1440px·390px',
+      '- 확정 구분: 사전 확정',
+      '- 사용자 확정 범위: 첨부 버튼 높이',
+      '- 구현 후 검증: PC와 모바일 확인',
+    ].join('\n')
+  for (const [id, ok] of [
+    ['chat', true],
+    ['message-reply', false],
+  ]) {
+    const data = fixture()
+    data.responses['pulls/16/files?per_page=100&page=1'][0].filename = 'apps/web/src/product/home.css'
+    data.latest.body = body(id)
+    const mergeCheck = () => check(['--check', '16'], data.api)
+    if (ok) mergeCheck()
+    else assert.throws(mergeCheck, /설계 화면과 PR의 화면 ID/)
+    const pr = data.merged()
+    pr.body = body(id)
+    if (ok) assert.equal(release(event, data.api), 16)
+    else assert.throws(() => release(event, data.api), /설계 화면과 PR의 화면 ID/)
+  }
 })
