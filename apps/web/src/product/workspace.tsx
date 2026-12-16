@@ -34,11 +34,11 @@ import {
   UserRound,
   UsersRound,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Client, live } from './api'
 import { Approvals } from './business'
 import { alertFor, Loading, read, Starting, submitted, useAction, useDiscardGuard } from './controls'
-import { Inbox } from './inbox'
+import { Inbox, useInbox } from './inbox'
 import { Attendance, HR } from './staff'
 import { Chat, useOutbox } from './workspace-chat'
 import {
@@ -56,6 +56,7 @@ import { TeamWork, type WorkDestination, type WorkViews } from './workspace-task
 import './workspace.css'
 import './workspace-chat.css'
 import './board.css'
+import './inbox.css'
 import { usePreferences } from './preferences'
 
 type WorkspaceProps = {
@@ -82,7 +83,7 @@ const views = [
   { id: 'attendance', text: '근태·휴가', icon: Clock3 },
 ] as const
 
-type Area = (typeof views)[number]['id'] | 'inbox' | 'hr'
+type Area = (typeof views)[number]['id'] | 'hr'
 
 // Browser history has only a per-mount nonce, step and screen type.
 // Keep room IDs in this session's memory, outside URLs and history state.
@@ -102,7 +103,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     },
     [visit],
   )
-  function setArea(next: Area) {
+  function setArea(next: Area, retainInbox = false) {
+    if (!retainInbox) inbox.close()
     if (next !== area) pushStep(next)
     displayArea(next)
   }
@@ -141,12 +143,15 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     }))
   }, [])
   const outbox = useOutbox(client, refresh, version.directory)
+  const inbox = useInbox(client, version.notices)
+  // Opening a second link to the same room, team or document must still resolve the target.
+  const [linkVisit, visitLink] = useState(0)
   const [correction, setCorrection] = useState<string>()
   const canReview = session.menus.includes('hr')
   const canManage = session.menus.includes('admin')
   useLayoutEffect(() => {
     const initial = active[0]?.id
-    const allowed = new Set<Area>([...active.map((v) => v.id), 'inbox'])
+    const allowed = new Set<Area>(active.map((v) => v.id))
     if (canReview) allowed.add('hr')
     history.replaceState({ visit, area: initial, step: 0 }, '', '/app')
     const restore = ({ state }: PopStateEvent) => {
@@ -159,6 +164,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
         return
       }
+      inbox.close()
       const next = known ? state.area : initial
       const fromRoom = roomSteps.current.has(step.current)
       step.current = known ? state.step : 0
@@ -180,7 +186,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     }
     window.addEventListener('popstate', restore)
     return () => window.removeEventListener('popstate', restore)
-  }, [visit])
+  }, [visit, inbox.close])
 
   function openHR(id?: string) {
     if (!canReview) return
@@ -286,28 +292,25 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         }
       : undefined
   const unread = rooms.rows?.reduce((n, room) => n + room.unreadCount, 0)
-  // Point to new incoming messages, not to the whole unread inbox. Reuse
-  // the authorized room summaries instead of polling for all notifications.
-  const previousRooms = useRef<Room[] | undefined>(undefined)
-  const [newNotices, markNotices] = useState(false)
-  useEffect(() => {
-    const previous = previousRooms.current
-    if (area === 'inbox' || options.message === false) markNotices(false)
-    else if (previous && rooms.rows) {
-      const seen = new Map(previous.map((room) => [room.id, room.lastSeq]))
-      if (rooms.rows.some((room) => room.unreadCount > 0 && room.lastSeq > (seen.get(room.id) ?? 0)))
-        markNotices(true)
-    }
-    if (rooms.rows) previousRooms.current = rooms.rows
-  }, [area, rooms.rows, options.message])
-  const indicator = newNotices ? <span className="msw-dot" aria-hidden="true" /> : null
-  function showWork(next: WorkDestination) {
+  const indicator = inbox.count ? (
+    <span className="msw-count" aria-hidden="true" data-count={inbox.count > 99 ? '99+' : inbox.count} />
+  ) : null
+  const bell = {
+    'aria-description': inbox.count ? `안 읽음 ${inbox.count}건` : undefined,
+    'aria-expanded': inbox.open,
+    onClick: inbox.toggle,
+  }
+  function showWork(next: WorkDestination, fromInbox = false) {
+    visitLink((previous) => previous + 1)
     setTeam(next.teamId)
     setWork(next)
-    setArea('tasks')
+    setArea('tasks', fromInbox && !!(next.task || next.event))
   }
   function enter(id: string, seq?: number) {
-    if (area === 'chat' && id === roomId && target === seq) return
+    if (area === 'chat' && id === roomId && target === seq) {
+      inbox.close()
+      return
+    }
     if (!id && history.state?.visit === visit && history.state.room) {
       history.back()
       return
@@ -320,60 +323,72 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   }
   if (!directory && !members.error && !teams.error) return <Starting />
   return (
-    <div className="msw">
+    <div className="msw" data-inbox={inbox.open}>
       <header className="msw-mobile-bar">
         <img src={mark} width={31} height={31} alt="Mingle" />
         <strong title={session.membership.tenantName}>{session.membership.tenantName}</strong>
-        <IconButton
-          label="알림"
-          aria-description={newNotices ? '새 메시지 알림' : undefined}
-          onClick={() => setArea('inbox')}
-        >
-          <Bell size={19} />
+        <div className="msw-bell-anchor">
+          <IconButton label="알림" className="msw-bell" {...bell}>
+            <Bell size={19} />
+          </IconButton>
           {indicator}
-        </IconButton>
+        </div>
       </header>
       <nav className="msw-rail mg-sidebar mg-navigation" aria-label="주 메뉴">
         <span className="msw-brand" role="img" aria-label="Mingle">
           <img src={mark} width={31} height={31} alt="" />
           <span style={{ maskImage: `url("${wordmark}")` }} />
         </span>
-        {active.map(({ id, text, icon: Icon }) => (
-          <button
-            type="button"
-            key={id}
-            className={id === 'attendance' ? 'msw-extra' : undefined}
-            aria-current={id === area ? 'page' : undefined}
-            onClick={() => {
-              if (area === id) return
-              setWork(undefined)
-              setApproval(undefined)
-              setTarget(undefined)
-              setArea(id)
-            }}
-          >
-            <Icon size={24} />
-            {text}
-            {id === 'chat' && !!unread && <span aria-hidden="true" className="msw-dot" />}
-          </button>
+        {views.map(({ id, text, icon: Icon }) => (
+          <Fragment key={id}>
+            {id === 'directory' && (
+              <button
+                type="button"
+                className="msw-account msw-bell"
+                aria-label="알림"
+                aria-current={inbox.open ? 'page' : undefined}
+                {...bell}
+              >
+                <Bell size={22} />
+                알림{indicator}
+              </button>
+            )}
+            {session.menus.includes(id) && (
+              <button
+                type="button"
+                className={id === 'attendance' ? 'msw-extra' : undefined}
+                aria-current={!inbox.open && id === area ? 'page' : undefined}
+                onClick={() => {
+                  if (area === id) return inbox.close()
+                  setWork(undefined)
+                  setApproval(undefined)
+                  setTarget(undefined)
+                  setArea(id)
+                }}
+              >
+                <Icon size={24} />
+                {text}
+                {id === 'chat' && !!unread && <span aria-hidden="true" className="msw-dot" />}
+              </button>
+            )}
+          </Fragment>
         ))}
         <button
           type="button"
           className="msw-more"
           data-utility=""
           aria-haspopup="dialog"
-          aria-current={area === 'inbox' || area === 'hr' || area === 'attendance' ? 'page' : undefined}
-          aria-description={newNotices ? '새 메시지 알림' : undefined}
+          aria-current={!inbox.open && (area === 'hr' || area === 'attendance') ? 'page' : undefined}
           onClick={() => showMore(true)}
         >
           <Menu size={22} />
-          더보기{indicator}
+          더보기
         </button>
         {canReview && (
           <button
             className="msw-extra"
             type="button"
-            aria-current={area === 'hr' ? 'page' : undefined}
+            aria-current={!inbox.open && area === 'hr' ? 'page' : undefined}
             onClick={() => openHR()}
           >
             <BriefcaseBusiness size={22} />
@@ -392,21 +407,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
           </button>
         )}
         <button
-          className="msw-account msw-bell"
-          aria-description={newNotices ? '새 메시지 알림' : undefined}
-          type="button"
-          aria-current={area === 'inbox' ? 'page' : undefined}
-          onClick={() => setArea('inbox')}
-        >
-          <Bell size={22} />
-          알림{indicator}
-        </button>
-        <button
           type="button"
           className="msw-settings msw-account"
           aria-haspopup="dialog"
           aria-label="개인 설정"
-          onClick={openPreferences}
+          onClick={() => openPreferences()}
         >
           <Settings2 size={22} />
           설정
@@ -446,21 +451,16 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               <strong>{self?.displayName}</strong>
               {session.membership.tenantName}
             </div>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                showMore(false)
-                setArea('inbox')
-              }}
-            >
-              <Bell size={18} />
-              알림
-              {newNotices && (
-                <span aria-hidden="true">
-                  <Badge>새 메시지</Badge>
-                </span>
-              )}
-            </Button>
+            {inRoom && !inbox.open && (
+              <Button
+                variant="secondary"
+                onClick={() => openFromMenu(inbox.toggle)}
+                aria-description={bell['aria-description']}
+              >
+                <Bell size={18} />
+                알림
+              </Button>
+            )}
             {active.some((view) => view.id === 'attendance') && (
               <Button variant="secondary" onClick={() => openFromMenu(() => setArea('attendance'))}>
                 <Clock3 size={18} />
@@ -503,86 +503,89 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         </main>
       ) : (
         <>
-          {area === 'approvals' && (
-            <main className="msw-section">
-              <Approvals
-                key={approval ?? 'default'}
-                client={client}
-                session={session}
-                initialApprovalId={approval}
-              />
-            </main>
-          )}
-          {area === 'hr' && canReview && (
-            <main className="msw-section">
-              <HR client={client} session={session} correctionId={correction} />
-            </main>
-          )}
-          {area === 'attendance' && (
-            <main className="msw-section">
-              <Attendance client={client} session={session} />
-            </main>
-          )}
-          {area === 'inbox' && (
-            <main className="msw-section">
-              <Inbox
-                directory={directory}
-                revision={version.notices}
-                openRoom={enter}
-                showWork={showWork}
-                onReview={openHR}
-                openApproval={(id) => {
-                  setApproval(id)
-                  setArea('approvals')
-                }}
-              />
-            </main>
-          )}
-          {area === 'directory' && (
-            <AddressBook directory={directory} start={(person) => setRoomDialog(person)} />
-          )}
-          {area === 'chat' && (
-            <Chat
-              more={() => showMore(true)}
-              outbox={outbox}
+          {inbox.open && (
+            <Inbox
               directory={directory}
-              rooms={rooms}
-              acknowledgeRead={acknowledgeRead}
-              roomId={roomId}
-              target={target}
-              enter={enter}
-              newRoom={(person) => setRoomDialog(person ?? 'new')}
-              connection={version.directory}
-              refresh={refresh}
-              convert={setConvert}
-              created={created}
-              showTask={() => setConvert('')}
-              showWork={showWork}
-            />
-          )}
-          {area === 'tasks' && (
-            <TeamWork
-              memory={workViews}
-              directory={directory}
-              revision={version.work}
-              sourceRevision={version.chat}
-              refresh={refresh}
-              openSource={enter}
-              initial={work}
-              teamId={team}
-              selectTeam={(id) => {
-                setWork(undefined)
-                setTeam(id)
+              revision={version.notices}
+              data={inbox}
+              openRoom={(id, seq) => {
+                visitLink((previous) => previous + 1)
+                enter(id, seq)
+              }}
+              showWork={(next) => showWork(next, true)}
+              onReview={openHR}
+              openApproval={(id) => {
+                visitLink((previous) => previous + 1)
+                setApproval(id)
+                setArea('approvals', true)
               }}
             />
           )}
-          {!area && (
-            <EmptyState
-              icon={LockKeyhole}
-              title="사용할 수 있는 메뉴가 없어요"
-              description="회사 관리자에게 권한을 요청해 주세요."
-            />
-          )}
+          <div className="msw-content" inert={inbox.covered}>
+            {area === 'approvals' && (
+              <main className="msw-section">
+                <Approvals key={linkVisit} client={client} session={session} initialApprovalId={approval} />
+              </main>
+            )}
+            {area === 'hr' && canReview && (
+              <main className="msw-section">
+                <HR client={client} session={session} correctionId={correction} />
+              </main>
+            )}
+            {area === 'attendance' && (
+              <main className="msw-section">
+                <Attendance client={client} session={session} />
+              </main>
+            )}
+            {area === 'directory' && (
+              <AddressBook directory={directory} start={(person) => setRoomDialog(person)} />
+            )}
+            {area === 'chat' && (
+              <Chat
+                linkVisit={linkVisit}
+                inboxOpen={inbox.open}
+                more={() => showMore(true)}
+                outbox={outbox}
+                directory={directory}
+                rooms={rooms}
+                acknowledgeRead={acknowledgeRead}
+                roomId={roomId}
+                target={target}
+                enter={enter}
+                newRoom={(person) => setRoomDialog(person ?? 'new')}
+                connection={version.directory}
+                refresh={refresh}
+                convert={setConvert}
+                created={created}
+                showTask={() => setConvert('')}
+                showWork={showWork}
+              />
+            )}
+            {area === 'tasks' && (
+              <TeamWork
+                key={linkVisit}
+                memory={workViews}
+                directory={directory}
+                revision={version.work}
+                sourceRevision={version.chat}
+                refresh={refresh}
+                openSource={enter}
+                initial={work}
+                teamId={team}
+                selectTeam={(id) => {
+                  setWork(undefined)
+                  setTeam(id)
+                }}
+              />
+            )}
+            {!area && (
+              <EmptyState
+                icon={LockKeyhole}
+                title="사용할 수 있는 메뉴가 없어요"
+                description="회사 관리자에게 권한을 요청해 주세요."
+              />
+            )}
+          </div>
           {roomDialog && (
             <NewRoom
               directory={directory}

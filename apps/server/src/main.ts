@@ -5,16 +5,18 @@ import { All, Controller, Module, Req, Res } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
-import express, { type Request, type Response, type NextFunction } from 'express'
+import express, { type NextFunction, type Request, type Response } from 'express'
 import { Pool } from 'pg'
 import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
-import { host, origin, runtimeDb, pilot, port, root } from './config'
-import { multipart, expireDrafts } from './files'
+import { host, origin, pilot, port, root, runtimeDb, release as revision } from './config'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
-import { loginSlot } from './throttle'
+import { expireDrafts, multipart } from './files'
+import { startNotificationWorker } from './notification-worker'
+import { connectDb, measure, traceLogin } from './login-timing'
 import { connectSockets, persistEvents } from './realtime'
+import { loginSlot } from './throttle'
 
 const pool = new Pool({
   ...runtimeDb(),
@@ -75,27 +77,35 @@ class ApiController {
   async handle(@Req() req: Request, @Res() res: Response) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        return await this.execute(req, res)
+        const definition = route(req)
+        const runRequest = () => this.execute(req, res, definition)
+        if (
+          ['login', 'loginOwner'].includes(definition.op) &&
+          (pilot || process.env.MINGLE_LOGIN_TIMING === '1')
+        )
+          return await traceLogin(res, runRequest)
+        return await runRequest()
       } catch (error) {
         // A PostgreSQL deadlock rolls the transaction back. No response or event has been sent.
         if ((error as { code?: string }).code !== '40P01' || attempt === 2) return respondError(res, error)
       }
     }
   }
-  private async execute(req: Request, res: Response) {
-    const definition = route(req)
+  private async execute(req: Request, res: Response, definition: ReturnType<typeof route>) {
     // Anonymous first visits can render the login form even when the pool is busy.
     if (definition.op === 'getIdentity' && !sessionCookie(req)) {
       definition.assertResult(empty)
       res.status(empty.status).end()
       return
     }
-    const release = ['login', 'loginOwner'].includes(definition.op) ? await loginSlot() : undefined
+    const release = ['login', 'loginOwner'].includes(definition.op)
+      ? await measure('loginWaitMs', loginSlot)
+      : undefined
     if ((req.destroyed && !req.complete) || res.destroyed) {
       release?.()
       return
     }
-    const db = await pool.connect().catch((error) => {
+    const db = await connectDb(pool).catch((error) => {
       release?.()
       throw error
     })
@@ -177,14 +187,13 @@ async function start() {
   server.disable('x-powered-by')
   server.disable('etag')
   server.get('/health/ready', async (_req: Request, res: Response) => {
+    res.set('Cache-Control', 'no-store')
     try {
       await pool.query(`SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
-        SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0`)
-      res
-        .set('Cache-Control', 'no-store')
-        .json({ ready: true, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12) ?? 'local' })
+        SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0`)
+      res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })
     }
@@ -192,6 +201,7 @@ async function start() {
   const web = resolve(root, '../web/dist-product')
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.locals.requestId = randomUUID()
+    res.locals.startedAt = performance.now()
     res.set({
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
@@ -234,6 +244,9 @@ async function start() {
       },
     }),
   )
+  for (const file of ['notification-worker.js', 'app.webmanifest', 'mingle.svg']) {
+    server.get('/' + file, (_req: Request, res: Response) => res.sendFile(file, { root: web }))
+  }
   const landing = resolve(root, '../../sites/landing')
   // Treat only the requested file as the URL path. A checkout may itself be inside a dot directory.
   server.get('/', (_req: Request, res: Response) => res.sendFile('index.html', { root: landing }))
@@ -246,6 +259,7 @@ async function start() {
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
   const watch = process.env.MINGLE_INSTANCE === 'watch'
   await app.listen(watch ? port + 3 : port, host)
+  startNotificationWorker(pool)
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)
   setInterval(async () => {

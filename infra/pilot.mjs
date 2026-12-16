@@ -139,7 +139,7 @@ async function inspect(){
    const trigger=await client.query(`SELECT 1 FROM pg_trigger
      WHERE tgrelid='messages'::regclass AND tgname='room_message_edits' AND tgenabled IN ('O','A')`)
    if(!trigger.rowCount)throw Error('Missing message version trigger')
-   console.log('PASS · 013 room message versions')
+   console.log('PASS · 015 room message versions')
  }finally{await client.end()}
 }
 function upgrade(){
@@ -168,6 +168,7 @@ BEGIN
 END $precheck$;
 ${changes}
 ${version==='012'?'REVOKE ALL ON approval_recoveries FROM PUBLIC,anon,authenticated;':''}
+${version==='014'?'REVOKE ALL ON notification_preferences,notification_devices,push_subscriptions,push_deliveries FROM PUBLIC,anon,authenticated;':''}
 SET CONSTRAINTS ALL IMMEDIATE;
 COMMIT;
 SELECT count(*) AS applied, '${version}' AS release FROM mingle_release.migrations;`

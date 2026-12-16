@@ -14,10 +14,14 @@ import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
+import { notificationDelivery } from './notification-delivery.mjs'
+import { notificationPreferences, notifications } from './notifications.mjs'
 import { office } from './office.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
 import { measurePerformance } from './performance.mjs'
+import { measurePilot } from './pilot-performance.mjs'
+import { localParticipants, parallelLogin } from './pilot-concurrency.mjs'
 import { preferences } from './preferences.mjs'
 import { realtime } from './realtime.mjs'
 import { rendering } from './rendering.mjs'
@@ -33,6 +37,7 @@ const lock = await acquireTestLock(testPort + 3, true)
 const origin = testSite
 process.env.MINGLE_TEST_RUN = randomBytes(16).toString('hex')
 const opts = { env: { UV_THREADPOOL_SIZE: '7', ...process.env, MINGLE_INSTANCE: 'test' }, stdio: 'inherit' }
+if (['--pilot', '--performance'].includes(process.argv[2])) opts.env.MINGLE_LOGIN_TIMING = '1'
 const local = (action) => execFileSync(process.execPath, ['apps/server/dist/local.js', action], opts)
 let server, browser
 function shutdownDatabase() {
@@ -115,18 +120,39 @@ async function product() {
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
+  await notifications(origin, keys)
+  await notificationPreferences(browser, origin, keys)
+  console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
+  notificationDelivery(origin)
   await securityTest(browser, origin, keys)
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await managedAccounts(origin, keys)
   console.log(
     'PASS · closed signup, batch rollback, functional role scoping, departure and ownership transfer',
   )
-  await restore()
+  await restore(keys)
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 }
 
 try {
-  if (process.argv[2] === '--layout' || process.argv[2] === '--performance') {
+  if (process.argv[2] === '--pilot') {
+    await sampleApp()
+    browser = await chromium.launch()
+    const keys = JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8'))
+    await measurePilot(
+      browser,
+      {
+        origin,
+        keys: () => keys,
+        async verify() {
+          const info = await fetch(origin + '/health/ready')
+          if (!info.ok || (await info.json()).release !== 'local') throw Error('Unexpected local build')
+        },
+      },
+      'warm',
+    )
+    await parallelLogin(origin, await localParticipants(origin, keys))
+  } else if (process.argv[2] === '--layout' || process.argv[2] === '--performance') {
     const startup = await sampleApp()
     if (process.argv[2] === '--layout') execFileSync(process.execPath, ['tests/product/layout.mjs'], opts)
     else {

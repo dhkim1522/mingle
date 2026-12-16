@@ -60,7 +60,7 @@ export async function migrateLegacy(origin) {
       for (const version of Object.keys(upgrades)
         .sort()
         .filter((v) => v > '008')) {
-        if (version === '013') {
+        if (version === '015') {
           // The same room ID in two companies must keep independent histories.
           await db.query(`INSERT INTO rooms(tenant_id,id,kind,name,last_seq) VALUES
             ('moon','shared','group','기존 대화',1),('sand','shared','group','기존 대화',1);
@@ -71,13 +71,41 @@ export async function migrateLegacy(origin) {
           for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
           await db.query('SET CONSTRAINTS ALL IMMEDIATE')
         }
+        const snapshot = async () =>
+          (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
+            .digest
+        const before = version === '013' ? await snapshot() : null
         await db.query('SAVEPOINT batch')
         await apply()
         await assert.rejects(db.query('SELECT 1/0'), { code: '22012' })
         await db.query('ROLLBACK TO SAVEPOINT batch')
+        if (before) assert.ok((await snapshot()) === before)
         await apply()
         await db.query('RELEASE SAVEPOINT batch')
-        if (version === '013') {
+        if (before) {
+          // Compare the full original rows without exposing credentials on failure.
+          const {
+            rows: [state],
+          } = await db.query(`
+            SELECT md5(jsonb_agg(to_jsonb(a) - ARRAY['personal_email','link_nonce','link_expires','link_requested','mail_due'] ORDER BY id)::text) AS digest,
+              bool_and(personal_email IS NULL AND link_nonce IS NULL AND link_expires IS NULL
+                AND link_requested IS NULL AND mail_due IS NULL) AS idle FROM accounts a`)
+          assert.ok(state.digest === before && state.idle)
+          await db.query('SAVEPOINT credentials')
+          await db.query("UPDATE accounts SET personal_email='test@example.com' WHERE id IN ('p','q')")
+          await db.query(`UPDATE accounts SET link_nonce=gen_random_uuid(),link_requested=now(),
+            link_expires=now()+interval '30 minutes',mail_due=now() WHERE id IN ('p','q')`)
+          await db.query("UPDATE accounts SET password_hash='!changed' WHERE id='p'")
+          const result = await db.query(`SELECT id,link_nonce IS NULL AS revoked,mail_due IS NULL AS idle
+            FROM accounts WHERE id IN ('p','q') ORDER BY id`)
+          assert.deepEqual(result.rows, [
+            { id: 'p', revoked: true, idle: true },
+            { id: 'q', revoked: false, idle: false },
+          ])
+          await db.query('ROLLBACK TO SAVEPOINT credentials')
+          await db.query('RELEASE SAVEPOINT credentials')
+        }
+        if (version === '015') {
           const histories = async () =>
             (
               await db.query(`SELECT r.tenant_id, last_seq, seq, body, message_edits

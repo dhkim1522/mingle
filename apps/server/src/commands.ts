@@ -1,12 +1,12 @@
 import type { Request } from 'express'
-import { business, replayBusiness } from './business'
-import { staff, replayStaff } from './staff'
-import { files } from './files'
-import { notices } from './notices'
 import { identity, security } from './auth'
+import { business, replayBusiness } from './business'
 import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { directory, members, settings, teams } from './directory'
+import { files } from './files'
+import { notices } from './notices'
 import { platform } from './platform'
+import { replayStaff, staff } from './staff'
 import { replayWork, work } from './work'
 
 function service(path: string) {
@@ -33,6 +33,10 @@ async function replay(ctx: Access, id: string, status: number) {
   switch (ctx.op) {
     case 'upload':
       return ok((await files({ ...ctx, op: 'getFileStatus', params: { id } })).body, 201)
+    case 'readNotifications':
+      return ok({ count: Number(id) })
+    case 'saveNotificationSettings':
+      return notices({ ...ctx, op: 'getNotificationSettings' })
     case 'readNotification':
       return notices(ctx)
     case 'modifyTenantData':
@@ -115,7 +119,9 @@ export async function run(ctx: Access, req: Request) {
       result.status,
       ctx.op === 'saveDraftRecovery'
         ? value?.etag
-        : (value?.versionId ?? value?.releaseId ?? value?.id ?? value?.membershipId ?? ctx.params.id),
+        : ctx.op === 'readNotifications'
+          ? String((result.body as { count: number }).count)
+          : (value?.versionId ?? value?.releaseId ?? value?.id ?? value?.membershipId ?? ctx.params.id),
     ])
   return result
 }

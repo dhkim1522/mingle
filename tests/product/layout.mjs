@@ -1,12 +1,13 @@
 // Disposable test DB in CI. Direct local runs can target the seeded development server.
 import assert from 'node:assert/strict'
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { chromium, expect } from '@playwright/test'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
+import { chromium, expect } from '@playwright/test'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
-import { fixDisplayTime } from './visual-fixture.mjs'
-import { address, localDirectory, testSite } from './managed-login.mjs'
 import { checkLanding } from './landing.mjs'
+import { address, localDirectory, testSite } from './managed-login.mjs'
+import { seedNotifications, simulatePush } from './notifications.mjs'
+import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
 
 import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 const instance = process.env.MINGLE_INSTANCE ?? 'dev'
@@ -56,6 +57,8 @@ async function review(owner, large) {
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => problems.push([profile, 'pageerror', page.viewportSize().width, e.name]))
+  const sampleNotifications = !owner && instance === 'test'
+  const panel = page.getByRole('region', { name: '알림 목록' })
   const alias = owner ? 'owner' : 'min'
   const dialog = page.getByRole('dialog')
   const btn = (name, root = page) =>
@@ -97,6 +100,33 @@ async function review(owner, large) {
         await expect(page.locator('.msw-brand')).toHaveCount(1)
         await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)
         if (w < 701) await expect(btn('더보기')).toBeVisible()
+      }
+      if (id.startsWith('inbox')) {
+        await expect(panel).toBeVisible()
+        const bounds = await panel.boundingBox()
+        assert.equal(Math.round(bounds.width), w <= 700 ? w : 360)
+        await expect(btn('알림 닫기', panel)).toBeInViewport()
+        if (sampleNotifications) {
+          const unread = id.startsWith('inbox-unread')
+          const count = id.endsWith('-read') ? 2 : 3
+          await expect(btn('알림')).toHaveAttribute('aria-description', `안 읽음 ${count}건`)
+          const badge = page.locator(w <= 700 ? '.msw-mobile-bar .msw-count' : '.msw-rail .msw-count')
+          await expect(badge).toBeVisible()
+          await expect(badge).toHaveAttribute('data-count', String(count))
+          await expect(btn(`안 읽음 ${count}`, panel)).toHaveAttribute('aria-pressed', String(unread))
+          await expect(btn('전체', panel)).toHaveAttribute('aria-pressed', String(!unread))
+          await expect(panel.locator('.msw-read')).toHaveCount(count)
+          await expect(panel.locator('.msw-notification')).toHaveCount(unread ? count : 3)
+        }
+        if (w === 1440) {
+          const rail = page.getByRole('navigation', { name: '주 메뉴' })
+          await expect(rail.getByRole('button').nth(2)).toHaveAccessibleName('알림')
+          await expect(btn('새 기안')).toBeVisible()
+        }
+        if (w <= 700) {
+          await expect(page.locator('.msw-mobile-bar').getByRole('button', { name: '알림' })).toBeVisible()
+          await expect(btn('새 기안')).toBeHidden()
+        }
       }
       if (id === 'task' || id === 'detail') {
         await expect(btn(id === 'task' ? '업무 만들기' : '변경 저장', dialog)).toBeInViewport({ ratio: 0.99 })
@@ -203,6 +233,7 @@ async function review(owner, large) {
     }
   }
   try {
+    if (sampleNotifications) await simulatePush(page)
     if (visual) await fixDisplayTime(page, origin)
     if (owner) {
       await page.goto(origin + '/platform')
@@ -336,7 +367,12 @@ async function review(owner, large) {
       }
       await width(1440)
       await click('답장 취소')
-      await keyword.fill('')
+      await expect(btn('답장 취소')).toBeHidden()
+      // Let the composer reclaim focus before clearing the search field.
+      await expect(page.getByLabel('메시지 보내기')).toBeFocused()
+      await keyword.clear()
+      await expect(keyword).toHaveValue('')
+      await expect(page.getByRole('group', { name: '대화 읽음 상태' })).toBeVisible()
       // Fail only the outgoing POST. The fixture must not persist a real message.
       const pending = Promise.withResolvers()
       await page.route(
@@ -406,8 +442,106 @@ async function review(owner, large) {
       await expect(branch).toHaveAttribute('aria-expanded', 'true')
       await width(1440)
       await item('profile', /이윤서/, true)
-      await item('inbox', '알림')
-      await item('approvals', '결재')
+      await click('결재')
+      const emptyQueue = page.getByText('문서가 없습니다', { exact: true })
+      if (sampleNotifications) await expect(emptyQueue).toBeVisible()
+      await inspect('approvals')
+      // Keep the unread fixture local to the inbox. Other screens also cover the empty badge.
+      if (sampleNotifications)
+        await seedNotifications(origin, visual ? visualInstant : new Date().toISOString())
+      const bell = btn('알림')
+      await bell.click()
+      await expect(panel).toBeVisible()
+      if (sampleNotifications) {
+        await expect(panel.locator('.msw-notification')).toHaveCount(3)
+        await expect(bell).toHaveAttribute('aria-description', '안 읽음 3건')
+      }
+      await inspect('inbox')
+      if (sampleNotifications) {
+        const rows = panel.locator('.msw-notification')
+        const ids = () => rows.evaluateAll((items) => items.map((item) => item.dataset.notice))
+        const initial = await ids()
+        const first = rows.first()
+        await expect(first).toContainText('자주 묻는 질문 업데이트')
+        await expect(first).toHaveAccessibleDescription('안 읽음')
+        const emphasis = () =>
+          first.evaluate((item) => {
+            const dot = getComputedStyle(item.querySelector('.mg-tile'), '::after')
+            const title = getComputedStyle(item.querySelector('strong'))
+            return {
+              dot: dot.content !== 'none' && parseFloat(dot.width) > 0,
+              weight: Number(title.fontWeight),
+              color: title.color,
+              opacity: getComputedStyle(item.closest('.msw-notice-row')).opacity,
+            }
+          })
+        const before = await emphasis()
+        assert.equal(before.dot, true)
+        await click('안 읽음 3', panel)
+        await inspect('inbox-unread')
+        const envelope = panel.getByRole('button', { name: /자주 묻는 질문 업데이트.*읽음 처리/ })
+        // A failed read must leave the same entry and counters available for retry.
+        await page.route(
+          `${origin}/v1/notifications/${initial[0]}/read`,
+          (route) => route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }),
+          { times: 1 },
+        )
+        await envelope.press('Enter')
+        await expect(panel.getByRole('alert')).toBeVisible()
+        assert.deepEqual(await ids(), initial)
+        await expect(bell).toHaveAttribute('aria-description', '안 읽음 3건')
+        await expect(btn('안 읽음 3', panel)).toHaveAttribute('aria-pressed', 'true')
+        // Hold the list refresh to verify the successful PUT updates both counts immediately.
+        const hold = Promise.withResolvers()
+        let refreshing = false
+        const delay = async (route) => {
+          refreshing = true
+          await hold.promise
+          // A realtime revision can cancel an older GET while the refresh is held.
+          await route.fallback()
+        }
+        const list = origin + '/v1/notifications?limit=100'
+        await page.route(list, delay)
+        try {
+          await envelope.press('Enter')
+          await expect.poll(() => refreshing).toBe(true)
+          await expect(rows).toHaveCount(2)
+          assert.deepEqual(await ids(), initial.slice(1))
+          await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
+          await expect(btn('안 읽음 2', panel)).toBeFocused()
+          await expect(panel.getByRole('alert')).toHaveCount(0)
+        } finally {
+          hold.resolve()
+          await page.unroute(list, delay)
+        }
+        await expect(emptyQueue).toBeVisible()
+        await expect(dialog).toHaveCount(0)
+        await expect(panel.getByRole('status')).toHaveCount(0, { timeout: 7000 })
+        await inspect('inbox-unread-read')
+        await click('전체', panel)
+        await expect(rows).toHaveCount(3)
+        assert.deepEqual(await ids(), initial)
+        await expect(first).toHaveAccessibleDescription('읽음')
+        await expect(envelope).toHaveCount(0)
+        const after = await emphasis()
+        assert.equal(after.dot, false)
+        assert.equal(after.opacity, '1')
+        assert.ok(after.weight < before.weight)
+        assert.notEqual(after.color, before.color)
+        await inspect('inbox-read')
+        await click('안 읽음 2', panel)
+        await expect(rows).toHaveCount(2)
+        await panel.getByLabel('알림 종류').selectOption('approval')
+        await expect(panel.locator('.msw-notification')).toHaveCount(0)
+        await click('전체 알림 보기', panel)
+        await expect(panel.locator('.msw-notification')).toHaveCount(3)
+        await click('모두 읽음', panel)
+        await expect(btn('모두 읽음', panel)).toBeDisabled()
+        await expect(bell).not.toHaveAttribute('aria-description', /.+/)
+      }
+      await click('알림 닫기', panel)
+      await expect(bell).toBeFocused()
+      await expect(btn('결재')).toHaveAttribute('aria-current', 'page')
       await item('compose', '새 기안', true)
       for (const [key, n] of [
         ['sent', '내 기안'],
@@ -439,7 +573,45 @@ async function review(owner, large) {
       await click('대화와 업무', dialog)
       await inspect('settings-work')
       await click('알림', dialog)
+      const push = dialog.getByRole('switch', { name: '이 기기에서 푸시 받기' })
+      if (sampleNotifications) {
+        await expect(push).toHaveAttribute('aria-checked', 'false')
+        await expect(dialog.getByRole('switch')).toHaveCount(1)
+        await expect(dialog.getByRole('combobox')).toHaveCount(0)
+        await expect(btn(/종류별 푸시 설정/, dialog)).toHaveCount(0)
+      }
       await inspect('alerts')
+      if (sampleNotifications) {
+        await push.click()
+        await expect(dialog.getByLabel('메시지 미리보기')).toHaveValue('hidden')
+        await inspect('alerts-on')
+        await click(/종류별 푸시 설정/, dialog)
+        const types = dialog.locator('#mn-types')
+        await expect(types.getByRole('switch')).toHaveCount(9)
+        for (const [name, on] of [
+          ['1:1 대화', true],
+          ['그룹 대화', false],
+          ['내 업무 배정', true],
+          ['팀 업무 변경', false],
+          ['결재 요청', true],
+          ['결재 결과', false],
+          ['근태·휴가', true],
+          ['일정 변경', false],
+          ['업무 마감 전날', false],
+        ]) {
+          await expect(types.getByRole('switch', { name, exact: true })).toHaveAttribute(
+            'aria-checked',
+            String(on),
+          )
+        }
+        await expect(dialog.getByRole('combobox')).toHaveCount(1)
+        await inspect('alerts-types')
+        await click(/종류별 푸시 설정/, dialog)
+        await dialog.getByRole('switch', { name: '방해 금지' }).click()
+        await expect(dialog.getByLabel('시작 시간')).toHaveValue('22:00')
+        await expect(dialog.getByLabel('종료 시간')).toHaveValue('08:00')
+        await inspect('alerts-quiet')
+      }
       await click('취소', dialog)
       await expect(dialog).toHaveCount(0)
       await item('hr', '인사 관리')
@@ -509,7 +681,10 @@ try {
   }
   for (const profile of ['default', 'dark-large']) {
     const screens = new Set(data.filter((entry) => entry.profile === profile).map((entry) => entry.id))
-    assert.ok(screens.size >= 64, `${profile}: only ${screens.size} screen states checked`)
+    assert.ok(
+      screens.size >= (instance === 'test' ? 70 : 64),
+      `${profile}: only ${screens.size} screen states checked`,
+    )
   }
   if (base) writeFileSync(`${base}/report.json`, JSON.stringify({ data, problems }, null, 2))
   for (const [profile, screen, width, ...result] of problems)

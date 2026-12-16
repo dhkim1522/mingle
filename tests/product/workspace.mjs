@@ -1,6 +1,6 @@
-import { loginPage } from './managed-login.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
+import { loginPage } from './managed-login.mjs'
 
 function button(parent, name) {
   return parent.getByRole('button', { name, exact: true })
@@ -95,9 +95,10 @@ export async function workspace(browser, origin, keys) {
     // Opening a notification must reauthorize and land on its team + item.
     await button(lead, '알림').click()
     await lead.getByLabel('알림 종류').selectOption('task')
-    await lead.getByRole('button', { name: new RegExp(title) }).click()
+    await lead.locator('.msw-notification').filter({ hasText: title }).click()
     await expect(lead.getByRole('dialog').getByLabel('업무 제목')).toHaveValue(title)
     await button(lead.getByRole('dialog'), '닫기').click()
+    await button(lead, '알림 닫기').click()
     await lead
       .getByRole('complementary')
       .getByRole('button', { name: /제품팀/ })
@@ -130,9 +131,10 @@ export async function workspace(browser, origin, keys) {
     await expect(button(member, meeting)).toHaveCount(0)
     await button(lead, '알림').click()
     await lead.getByLabel('알림 종류').selectOption('calendar')
-    await lead.getByRole('button', { name: new RegExp(meeting) }).click()
+    await lead.locator('.msw-notification').filter({ hasText: meeting }).click()
     await expect(lead.getByRole('dialog').getByLabel('일정 제목')).toHaveValue(meeting)
     await button(lead.getByRole('dialog'), '닫기').click()
+    await button(lead, '알림 닫기').click()
     await button(member, title).click()
     await expect(dialog.getByLabel('설명')).toHaveValue(`수정본 ${suffix}`)
     await button(dialog, '원문 열기').click()
@@ -140,6 +142,11 @@ export async function workspace(browser, origin, keys) {
     // A chat draft is private to its room, even across area changes.
     const draft = `작성 중 ${suffix}`
     await member.getByLabel('메시지 보내기').fill(draft)
+    await button(member, '알림').click()
+    await member.getByLabel('알림 종류').selectOption('message')
+    await member.keyboard.press('Escape')
+    await expect(button(member, '알림')).toBeFocused()
+    await expect(member.getByLabel('메시지 보내기')).toHaveValue(draft)
     await button(member, '알림').click()
     await member.getByLabel('알림 종류').selectOption('message')
     await member.getByRole('button', { name: /김하늘.*새 메시지/ }).click()
@@ -468,8 +475,12 @@ export async function workspace(browser, origin, keys) {
     await expect(summary).not.toHaveAttribute('aria-description', '안 읽음 1건')
     // New messages on the board update the room summary and inbox dot only.
     await lead.setViewportSize({ width: 1280, height: 800 })
-    await button(lead, '알림').click()
-    await expect(lead.getByLabel('알림 종류')).toBeVisible()
+    const bell = button(lead, '알림')
+    const panel = lead.getByRole('region', { name: '알림 목록' })
+    await bell.click()
+    await button(panel, '모두 읽음').click()
+    await expect(button(panel, '모두 읽음')).toBeDisabled()
+    await expect(bell).not.toHaveAttribute('aria-description', /.+/)
     const ready = ['tasks', 'projects'].map((part) =>
       lead.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/' + part) && r.ok()),
     )
@@ -485,19 +496,32 @@ export async function workspace(browser, origin, keys) {
       await send('새 알림 ' + i + ' ' + suffix)
       await changed
     }
-    const bell = button(lead, '알림')
-    await expect(bell).toHaveAttribute('aria-description', '새 메시지 알림')
+    await expect(bell).toHaveAttribute('aria-description', '안 읽음 3건')
     await bell.click()
+    await panel.getByLabel('알림 종류').selectOption('message')
+    await button(panel, '안 읽음 3').click()
+    const notices = panel.locator('.msw-notification').filter({ hasText: groupName })
+    await expect(notices).toHaveCount(3)
+    await expect(bell).toHaveAttribute('aria-description', '안 읽음 3건')
     lead.off('request', track)
     expect(queries).toEqual([])
-    await expect(bell).not.toHaveAttribute('aria-description', '새 메시지 알림')
-    const notices = lead.locator('.msw-notification').filter({ hasText: groupName })
     await expect(
       notices
         .locator('small')
         .filter({ hasText: /\d+\/\d+$/ })
         .first(),
     ).toBeVisible()
+    await panel
+      .getByRole('button', { name: /알림만 읽음 처리/ })
+      .first()
+      .press('Enter')
+    await expect(notices).toHaveCount(2)
+    await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
+    await expect(button(panel, '안 읽음 2')).toBeFocused()
+    await button(panel, '선택한 종류 모두 읽음').click()
+    await expect(panel).toContainText('안 읽은 알림이 없어요')
+    await expect(bell).not.toHaveAttribute('aria-description', /.+/)
+    await button(panel, '전체 알림 보기').click()
     await notices.first().click()
     await expect(lead.getByRole('heading', { name: groupName })).toBeVisible()
     await member
