@@ -5,5 +5,5 @@
   "013": ["013-password-links.sql"],
   "014": ["014-notifications.sql"],
   "015": ["015-chat-message-version.sql"],
-  "016": ["016-approval-forms.sql"]
+  "017": ["017-approval-forms.sql"]
 }
