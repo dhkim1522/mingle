@@ -21,6 +21,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator('.hb-card')).toHaveCount(6)
     await page.locator('main a[href="#docs/rules"]').first().click()
     await expect(title).toHaveText('새 기능과 디자인 변경')
+    await expect(page.locator('.article h2').first()).toHaveText('제1원칙 · 가볍고 간결한 인터페이스')
     await expect(page.getByRole('heading', { name: '설계서 확정 이력' })).toBeAttached()
     await expect(
       page.getByRole('row').filter({ hasText: 'v1.0' }).getByRole('link', { name: '#31' }),

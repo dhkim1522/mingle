@@ -36,7 +36,8 @@ globalThis.designSystem = {
   geometry,
   version: 'v1',
   scope: '밍글의 플랫폼 운영, 고객사 관리, 그룹웨어에 적용하는 라이트 모드 기준입니다.',
-  principle: '새 화면은 공통값으로 시작하고, 화면별 예외는 명시한 범위에서만 적용합니다.',
+  principle:
+    '제1원칙은 가볍고 간결한 인터페이스입니다. 복잡한 설정 없이 핵심 업무를 끝낼 수 있도록 설계합니다. 새 화면은 공통값으로 시작하고, 화면별 예외는 명시한 범위에서만 적용합니다.',
   devices: { pc: 1440, mobile: 390, mobileMax: 700 },
   chapters: {
     type: [
