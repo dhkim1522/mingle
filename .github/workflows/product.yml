@@ -2,6 +2,7 @@ name: Mingle application
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
@@ -13,6 +14,8 @@ permissions:
 
 jobs:
   product:
+    name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -61,6 +64,8 @@ jobs:
           '
 
   rendering:
+    name: ${{ github.event.pull_request.draft && 'draft-rendering' || 'rendering' }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -82,6 +87,8 @@ jobs:
         run: node tests/product/check.mjs --performance
 
   visual:
+    name: ${{ github.event.pull_request.draft && 'draft-visual' || 'visual' }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:

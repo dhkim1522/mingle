@@ -12,6 +12,8 @@ export function isSite(path) {
 export function screenIds(csv) {
   return new Set([...csv.matchAll(/"screens\/([a-z0-9-]+)-1440\.png"/g)].map((m) => m[1]))
 }
+export const catalogPath = 'docs/design/mingle-v1/catalog.js'
+
 export function changedScreens(paths, before = '', after = '') {
   const lines = (text) =>
     new Map(
