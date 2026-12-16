@@ -186,7 +186,7 @@ export async function onboarding(browser, origin, keys) {
       name: 'partial.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(
-        '아이디,이름,부서,사용자 유형,직책,사번,직급,입사일\r\npartial,가상 입사자,제품팀,,,M-1,,\r\n',
+        '아이디,이름,부서,개인 이메일,사용자 유형,직책,사번,직급,입사일\r\npartial,가상 입사자,제품팀,partial@example.com,,,M-1,,\r\n',
       ),
     })
     await expect(dialog.getByText('사번, 직급, 입사일을 모두 입력하거나 모두 비워 두세요.')).toBeVisible()
@@ -195,7 +195,7 @@ export async function onboarding(browser, origin, keys) {
       name: 'invalid-date.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(
-        '아이디,이름,부서,사용자 유형,직책,사번,직급,입사일\r\ninvalid-date,잘못된 일자,제품팀,,,M-2,사원,2026-02-29',
+        '아이디,이름,부서,개인 이메일,사용자 유형,직책,사번,직급,입사일\r\ninvalid-date,잘못된 일자,제품팀,invalid-date@example.com,,,M-2,사원,2026-02-29',
       ),
     })
     await expect(dialog.getByText(/입사일은 실제 날짜/)).toBeVisible()
