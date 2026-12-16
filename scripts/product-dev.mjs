@@ -32,6 +32,11 @@ const vite = await createServer({
   plugins: [
     {
       name: 'mingle-product-pages',
+      transformIndexHtml(html) {
+        return process.env.MINGLE_PASSWORD_LINKS_ENABLED === 'true'
+          ? html.replace('<html ', '<html data-password-links="true" ')
+          : html
+      },
       configureServer(server) {
         server.middlewares.use(async (req, res, next) => {
           res.setHeader('X-Mingle-Workspace', workspace)

@@ -1,3 +1,4 @@
+import { passwordLinksEnabled } from './password-link-mode'
 import type { Schema } from '@mingle/contracts'
 import { Button, Checkbox, Input, Notice, Steps } from '@mingle/ui'
 import { ArrowLeft, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
@@ -36,7 +37,7 @@ type CredentialsProps = {
   onSuccess: (identity: 'app' | 'platform', session?: Schema['Session']) => void
 }
 export function Credentials({ client, message, onSuccess, find = false }: CredentialsProps) {
-  const [finding, setFinding] = useState(find)
+  const [finding, setFinding] = useState(passwordLinksEnabled && find)
   const [saved, setSaved] = useState(savedLogin)
   const [remember, setRemember] = useState(!!saved.username)
   const [id, setId] = useState(saved.username)
@@ -203,7 +204,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
               로그인 요청을 처리하고 있어요.
             </p>
           ) : (
-            <div className="mx-login-actions">
+            <div className={passwordLinksEnabled ? 'mx-login-actions' : undefined}>
               <Checkbox
                 label="아이디 기억하기"
                 checked={remember}
@@ -213,19 +214,21 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
                   if (!event.target.checked && saved.username) saveLogin(savedLogin().suffix)
                 }}
               />
-              <button
-                className="mx-account-path"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  show(false)
-                  setError('')
-                  setFinding(true)
-                  requestAnimationFrame(() => input.current?.focus())
-                }}
-              >
-                비밀번호 찾기
-              </button>
+              {passwordLinksEnabled && (
+                <button
+                  className="mx-account-path"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    show(false)
+                    setError('')
+                    setFinding(true)
+                    requestAnimationFrame(() => input.current?.focus())
+                  }}
+                >
+                  비밀번호 찾기
+                </button>
+              )}
             </div>
           ))}
       </form>

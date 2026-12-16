@@ -1,3 +1,4 @@
+import { passwordLinksEnabled } from './password-link-mode'
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Notice } from '@mingle/ui'
 import {
@@ -344,6 +345,7 @@ function readLink(): Link | undefined {
   const match = /^#(setup|reset)=(.*)$/.exec(location.hash)
   if (!match) return
   go('/login')
+  if (!passwordLinksEnabled) return
   return { first: match[1] === 'setup', token: match[2] }
 }
 function Root() {

@@ -4,6 +4,7 @@ import test from 'node:test'
 
 // Runs in a separate node:test process. Never use deployment credentials.
 process.env.MINGLE_INSTANCE = 'pilot'
+process.env.MINGLE_PASSWORD_LINKS_ENABLED = 'true'
 process.env.RENDER_EXTERNAL_HOSTNAME = 'mingle-mail-test.onrender.com'
 process.env.MINGLE_WEB = Buffer.from(JSON.stringify({ signing: randomUUID() })).toString('base64url')
 delete process.env.RESEND_API_KEY

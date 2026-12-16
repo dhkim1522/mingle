@@ -1,5 +1,7 @@
 # 밍글 웹 API 계약
 
+직원 발급의 `personalEmail`은 이메일 링크 기능을 켰을 때만 필수다. 꺼진 상태에서는 이 필드를 생략하고 최초 응답에서만 임시 비밀번호를 제공한다. 이전 화면이 다른 방식으로 발급을 요청하면 422로 거부한다. 링크 요청·검사·완료 API는 기능을 끄면 404를 반환한다.
+
 [OpenAPI 3.1 원본](openapi.yaml) · [계정 발급과 복구](provisioning.md) · [접근 권한](access.md) · [업무 정책](../product/policies.md) · [도메인 모델](domain-model.md) · [처리 순서](sequences.md)
 
 [현재 구현과 제한](../../apps/server/README.md)을 포함한 웹 계약이다. 로컬 앱은 루프백 HTTP와 WS를 사용한다. 운영용 쿠키는 동일 출처 HTTPS로 교환한다. 메뉴와 역할은 세션에서 읽되 접근 권한은 서버가 요청마다 확인한다. Windows용 Tauri가 합류해도 업무 계약은 공유한다. 외부 계정 연동·SSO는 후속 범위다.

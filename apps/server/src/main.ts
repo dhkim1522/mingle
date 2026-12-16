@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { All, Controller, Module, Req, Res } from '@nestjs/common'
@@ -9,7 +10,7 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import { Pool } from 'pg'
 import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
-import { host, origin, runtimeDb, pilot, port, root } from './config'
+import { host, origin, runtimeDb, passwordLinksEnabled, pilot, port, root } from './config'
 import { multipart, expireDrafts } from './files'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
@@ -84,6 +85,8 @@ class ApiController {
     }
   }
   private async execute(req: Request, res: Response) {
+    if (!passwordLinksEnabled && req.path.startsWith('/v1/auth/password-links/'))
+      throw new ApiFailure(404, 'NOT_FOUND')
     const definition = route(req)
     // Anonymous first visits can render the login form even when the pool is busy.
     if (definition.op === 'getIdentity' && !sessionCookie(req)) {
@@ -182,7 +185,7 @@ async function start() {
   server.disable('etag')
   server.get('/health/ready', async (_req: Request, res: Response) => {
     try {
-      await pool.query(`SELECT link_nonce FROM accounts LIMIT 0; SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
+      await pool.query(`${passwordLinksEnabled ? 'SELECT link_nonce,personal_email,link_requested,link_expires,mail_due FROM accounts LIMIT 0;' : ''} SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT reply_seq FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
         SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0`)
@@ -242,17 +245,19 @@ async function start() {
   // Treat only the requested file as the URL path. A checkout may itself be inside a dot directory.
   server.get('/', (_req: Request, res: Response) => res.sendFile('index.html', { root: landing }))
   server.use(express.static(landing, { index: false, redirect: false }))
+  const watch = process.env.MINGLE_INSTANCE === 'watch'
+  const product = watch ? '' : readFileSync(resolve(web, 'product.html'), 'utf8')
+  const page = passwordLinksEnabled ? product.replace('<html ', '<html data-password-links="true" ') : product
   server.get(['/login', '/app', '/admin', '/platform'], (_req: Request, res: Response) =>
-    res.sendFile('product.html', { root: web }),
+    res.type('html').send(page),
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
   notify = connectSockets(app.getHttpServer(), pool)
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
-  const watch = process.env.MINGLE_INSTANCE === 'watch'
   await app.listen(watch ? port + 3 : port, host)
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)
-  setInterval(() => void drainMail(pool), 15000).unref()
+  if (passwordLinksEnabled) setInterval(() => void drainMail(pool), 15000).unref()
   setInterval(async () => {
     const db = await pool.connect().catch(() => null)
     if (!db) return
@@ -284,9 +289,10 @@ async function start() {
       await orm.execute(sql`DELETE FROM login_attempts WHERE last_at<now()-interval '15 minutes'`)
       await orm.execute(sql`DELETE FROM tickets WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM commands WHERE expires_at<now()`)
-      await orm.execute(
-        sql`UPDATE accounts SET link_nonce=NULL,mail_due=NULL,link_expires=NULL WHERE link_expires<now()`,
-      )
+      if (passwordLinksEnabled)
+        await orm.execute(
+          sql`UPDATE accounts SET link_nonce=NULL,mail_due=NULL,link_expires=NULL WHERE link_expires<now()`,
+        )
       await orm.execute(sql`DELETE FROM pilot_mail WHERE expires_at<now()`)
     } catch {
       console.error('Expiry cleanup unavailable')

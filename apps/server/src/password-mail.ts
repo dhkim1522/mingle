@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { mkdir, writeFile, rename } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Pool } from 'pg'
-import { local, origin, pilot } from './config'
+import { local, origin, pilot, passwordLinksEnabled } from './config'
 import { fail, seal } from './core'
 
 export interface LinkRow {
@@ -129,7 +129,7 @@ async function deliver(row: Delivery) {
 // A replacement link has a new nonce, so an old worker cannot clear it.
 let running = false
 export async function drainMail(pool: Pool) {
-  if (running) return
+  if (!passwordLinksEnabled || running) return
   running = true
   try {
     for (let i = 0; i < 40; i++) {

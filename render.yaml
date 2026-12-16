@@ -13,6 +13,7 @@ services:
     envVars:
       - key: MINGLE_WEB
         sync: false
+      # MINGLE_PASSWORD_LINKS_ENABLED defaults to OFF. Enable only after domain verification.
       # Server-only Resend settings. Existing services must add these in Render.
       - key: RESEND_API_KEY
         sync: false

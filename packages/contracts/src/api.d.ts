@@ -1821,8 +1821,11 @@ export interface components {
             first: boolean;
         };
         StaffAccount: {
-            /** Format: email */
-            personalEmail: string;
+            /**
+             * Format: email
+             * @description 이메일 링크를 켜면 필수이며 끄면 생략한다.
+             */
+            personalEmail?: string;
             username: string;
             displayName: string;
             teamIds: components["schemas"]["Id"][];
@@ -4676,7 +4679,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 발급된 아이디와 마스킹된 이메일, 최초 설정 기한을 반환한다. */
+            /** @description 기본 상태에서는 임시 비밀번호를 한 번만 제공하고 링크를 켜면 마스킹된 이메일과 설정 기한을 반환한다. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4719,7 +4722,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 개인 이메일이 있는 구성원은 마스킹된 주소와 설정 기한을 반환한다. 미등록 계정만 최초 응답에 임시 비밀번호를 제공한다. */
+            /** @description 링크 기능이 켜져 있고 개인 이메일이 있으면 마스킹된 주소와 기한을 반환한다. 그 외에는 최초 응답에 임시 비밀번호를 제공한다. */
             201: {
                 headers: {
                     [name: string]: unknown;

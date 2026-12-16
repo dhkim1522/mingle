@@ -1,3 +1,4 @@
+import { passwordLinksEnabled } from './config'
 import type { Schema } from '@mingle/contracts'
 import { Resolver } from 'node:dns/promises'
 import { domainToASCII } from 'node:url'
@@ -89,13 +90,14 @@ export async function updateDomain(ctx: Access) {
 
 export async function issueAccounts(
   ctx: Access,
-  inputs: (Omit<Schema['StaffAccount'], 'personalEmail'> & { personalEmail?: string })[],
+  inputs: Schema['StaffAccount'][],
   bootstrap = false,
 ): Promise<Batch> {
   const info = await domainInfo(ctx)
   const suffix = info.domainVerified ? info.customDomain : info.domain
   if (!suffix || !inputs.length || inputs.length > 40 || (bootstrap && inputs.length !== 1))
     fail(422, 'INVALID_INPUT')
+  const mail = passwordLinksEnabled && !bootstrap
   const batch: Batch = { accounts: [] }
   const seen = new Set<string>()
   for (const input of inputs) {
@@ -121,21 +123,28 @@ export async function issueAccounts(
     const { teamIds, roles } = input
     const email = input.username.toLowerCase() + '@' + suffix
     const display = clean(input.displayName)
-    const personalEmail = bootstrap ? null : input.personalEmail
+    const { personalEmail } = input
+    if (!mail && personalEmail !== undefined) fail(422, 'INVALID_INPUT')
     if (
-      !bootstrap &&
+      mail &&
       (!personalEmail ||
         personalEmail.toLowerCase() === email ||
         !/^([^@\s]+)@([^@\s]+)\.([^@\s]+)$/.test(personalEmail))
     )
       fail(422, 'INVALID_INPUT')
-    const password = bootstrap ? secret(18) : undefined
+    const password = mail ? undefined : secret(18)
     const {
       rows: [row],
     } = await ctx.db.query(
-      `INSERT INTO accounts(company_id,email,display_name,password_hash,surface,temporary_until,personal_email)
- VALUES($1,$2,$3,$4,'app',clock_timestamp()+interval '72 hours',$5) ON CONFLICT (surface,email) WHERE NOT archived DO NOTHING RETURNING id,temporary_until`,
-      [ctx.tenant, email, display, password ? await hashPassword(password) : '!pending', personalEmail],
+      `INSERT INTO accounts(company_id,email,display_name,password_hash,surface,temporary_until${mail ? ',personal_email' : ''})
+ VALUES($1,$2,$3,$4,'app',clock_timestamp()+interval '72 hours'${mail ? ',$5' : ''}) ON CONFLICT (surface,email) WHERE NOT archived DO NOTHING RETURNING id,temporary_until`,
+      [
+        ctx.tenant,
+        email,
+        display,
+        password ? await hashPassword(password) : '!pending',
+        ...(mail ? [personalEmail] : []),
+      ],
     )
     if (!row) fail(409, 'ACCOUNT_EXISTS')
     const { id } = await one<{ id: string }>(
@@ -147,7 +156,7 @@ export async function issueAccounts(
     await ctx.db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [ctx.tenant, teamIds, id])
     await validateMembership(ctx, id)
     await change(ctx, 'membership', 'created', 1, id)
-    if (!bootstrap) {
+    if (mail) {
       batch.accounts.push(await mailReceipt(ctx, row.id, id, email, display, roles))
       continue
     }
@@ -175,7 +184,7 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
     if (privileged(member.roles)) await requireOwner(ctx)
     await verify(ctx, (ctx.body as Schema['ReissueInput']).password)
   } else if (!ctx.scope || !member.owner) fail(403, 'FORBIDDEN')
-  const mail = ctx.surface === 'app' && member.emailDelivery
+  const mail = passwordLinksEnabled && ctx.surface === 'app' && member.emailDelivery
   const password = mail ? undefined : secret(18)
   const row = await one<{ id: string; temporary_until: Date }>(
     ctx.db,

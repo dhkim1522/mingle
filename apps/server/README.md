@@ -67,6 +67,8 @@ pnpm run test:app
 
 ## 비밀번호 메일
 
+서버 설정 `MINGLE_PASSWORD_LINKS_ENABLED`는 정확히 `true`일 때만 켜진다. 미설정 또는 `false`이면 012 DB에서도 임시 비밀번호 발급과 재발급을 유지하고 링크 API와 메일 작업을 중지한다. 아래 발송 절차는 기능을 켠 경우에 적용한다.
+
 로컬은 외부로 보내지 않는다. 가상 직원 계정을 발급한 뒤 개발 DB 전용 메일함 `apps/server/.local/native/dev/mail/`에서 생성된 HTML을 열어 최초 설정과 비밀번호 찾기를 확인한다. 계정별 최근 메일만 저장한다. 링크가 들어 있는 파일을 공유하거나 캡처하지 않는다.
 
 시범판은 013 마이그레이션 후 서버에서 [Resend 발송 API](https://resend.com/docs/api-reference/emails/send-email)를 호출한다. 사용자 PC의 설정과 무관하다. 메일 링크에는 배포 서버의 `RENDER_EXTERNAL_HOSTNAME`으로 구성한 HTTPS 주소를 쓴다. 요청한 브라우저와 링크를 여는 브라우저가 달라도 된다.

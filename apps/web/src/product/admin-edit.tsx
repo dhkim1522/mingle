@@ -1,3 +1,4 @@
+import { passwordLinksEnabled } from './password-link-mode'
 import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { UsersRound, ShieldCheck, UserRound } from 'lucide-react'
@@ -136,7 +137,11 @@ function MemberEditor({
     if (!member)
       return client.request('/admin/accounts', {
         method: 'POST',
-        body: { accounts: [{ ...body, username, personalEmail: personalEmail.trim() }] },
+        body: {
+          accounts: [
+            { ...body, username, ...(passwordLinksEnabled ? { personalEmail: personalEmail.trim() } : {}) },
+          ],
+        },
       })
     const patch: Schema['MemberPatch'] =
       self && !reauth
@@ -186,7 +191,9 @@ function MemberEditor({
         </dl>
         {!member && (
           <Notice>
-            {personalEmail}로 비밀번호 설정 링크를 보내요. 발송 후 72시간 안에 설정할 수 있어요.
+            {passwordLinksEnabled
+              ? personalEmail + '로 비밀번호 설정 링크를 보내요. 발송 후 72시간 안에 설정할 수 있어요.'
+              : '임시 비밀번호는 발급 직후 한 번만 표시돼요. 발급 후 72시간 안에 새 비밀번호를 설정해야 해요.'}
           </Notice>
         )}
         {reauth && <Notice tone="warning">변경하면 현재 계정의 모든 기기에서 로그아웃됩니다.</Notice>}
@@ -244,7 +251,7 @@ function MemberEditor({
           <AccountName username={username} update={update} domain={domain} />
         )}
       </div>
-      {!member && (
+      {!member && passwordLinksEnabled && (
         <div className="mx-account-input">
           <label htmlFor="personal-email">
             개인 이메일 <span className="ma-required">(필수)</span>
