@@ -4,6 +4,7 @@ import test from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pilotSettings } from '../../apps/server/dist/config.js'
 import { connectDb, measure, traceLogin } from '../../apps/server/dist/login-timing.js'
+import { runPilot } from './pilot.mjs'
 import { pilotTarget } from './pilot-target.mjs'
 import { evaluateBudget } from './pilot-performance.mjs'
 
@@ -42,6 +43,15 @@ test('기본 Render 설정과 별도 시범 주소는 하나의 출처와 전체
   ]) {
     assert.throws(() => pilotSettings({ MINGLE_PUBLIC_ORIGIN: url, MINGLE_RELEASE_SHA: sha }))
   }
+})
+
+test('시범판 검사 진입점에서 임의 주소와 축약 커밋을 파일 접근과 접속 전에 거부한다', async (t) => {
+  const read = t.mock.fn()
+  const request = t.mock.method(globalThis, 'fetch', async () => assert.fail('예상하지 않은 요청'))
+  await assert.rejects(runPilot(sha, origin, read), /Choose render or candidate/)
+  await assert.rejects(runPilot(sha.slice(0, 12), 'candidate', read), { code: 'ERR_ASSERTION' })
+  assert.equal(read.mock.callCount(), 0)
+  assert.equal(request.mock.callCount(), 0)
 })
 
 test('후보와 현행 서버의 가상 계정은 다른 경로에서만 읽는다', () => {
