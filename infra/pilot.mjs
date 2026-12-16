@@ -137,12 +137,9 @@ async function inspect(){
  }finally{await client.end()}
 }
 function upgrade(){
- const version=process.argv[3]??'012'
- const plan={
-   '008':['008-managed.sql'],
-   '009':['009-release.sql'],
-   '012':['010-chat.sql','011-leave.sql','012-draft.sql'],
- }[version]
+ const upgrades=JSON.parse(readFileSync(new URL('./upgrades.json',import.meta.url),'utf8'))
+ const version=process.argv[3]??Object.keys(upgrades).sort().at(-1)
+ const plan=upgrades[version]
  if(!Array.isArray(plan))throw Error('Unknown migration')
  const previous=Number(plan[0].slice(0,3))-1
  const changes=plan.map(name=>{
