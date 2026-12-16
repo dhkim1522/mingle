@@ -137,6 +137,11 @@ async function review(owner, large) {
         }
       }
       if (id === 'attendance') await expect(btn('출근 기록하기')).toBeInViewport({ ratio: 0.99 })
+      if (id === 'chat' || id === 'message-reply') {
+        const attachment = page.locator('.msw-attach input[type="file"]')
+        await expect(attachment).toHaveAccessibleName('파일 첨부')
+        await expect(attachment).toBeInViewport({ ratio: 0.99 })
+      }
       if (id === 'message-reply') {
         const latest = page.locator('.msw-latest')
         if (await latest.isVisible()) {
