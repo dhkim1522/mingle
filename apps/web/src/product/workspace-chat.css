@@ -418,7 +418,7 @@
   justify-content: center;
   color: var(--muted);
   width: 36px;
-  height: 36px;
+  min-height: 41px;
   gap: 0;
 }
 .msw-attach .mf-pick > svg {

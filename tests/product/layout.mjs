@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
+import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
 
-import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 const instance = process.env.MINGLE_INSTANCE ?? 'dev'
 assert.ok(instance === 'test' || instance === 'dev', 'Layout checks require local sample data')
 const origin = instance === 'test' ? testSite : 'http://127.0.0.1:' + developmentPort()
@@ -137,6 +137,20 @@ async function review(owner, large) {
         }
       }
       if (id === 'attendance') await expect(btn('출근 기록하기')).toBeInViewport({ ratio: 0.99 })
+      if (id === 'chat' || id === 'message-reply') {
+        const attachment = page.locator('.msw-attach input[type="file"]')
+        await expect(attachment).toHaveAccessibleName('파일 첨부')
+        await expect(attachment).toBeInViewport({ ratio: 0.99 })
+        await expect(attachment).toBeEnabled()
+        assert.ok(
+          await attachment.evaluate((input) => {
+            const { left, width, top, bottom } = input.getBoundingClientRect()
+            const x = left + width / 2
+            return [top + 1, bottom - 1].every((y) => document.elementFromPoint(x, y) === input)
+          }),
+          '파일 첨부 버튼의 위아래 끝에서 파일을 선택할 수 없습니다',
+        )
+      }
       if (id === 'message-reply') {
         const latest = page.locator('.msw-latest')
         if (await latest.isVisible()) {
