@@ -363,7 +363,10 @@ async function review(owner, large) {
       await expect(branch).toHaveAttribute('aria-expanded', 'true')
       await width(1440)
       await item('profile', /이윤서/, true)
-      await item('approvals', '결재')
+      await click('결재')
+      const emptyQueue = page.getByText('문서가 없습니다', { exact: true })
+      if (sampleNotifications) await expect(emptyQueue).toBeVisible()
+      await inspect('approvals')
       // Keep the unread fixture local to the inbox. Other screens also cover the empty badge.
       if (sampleNotifications)
         await seedNotifications(origin, visual ? visualInstant : new Date().toISOString())
@@ -378,6 +381,7 @@ async function review(owner, large) {
       if (sampleNotifications) {
         await panel.getByRole('button', { name: /자주 묻는 질문 업데이트.*읽음 처리/ }).press('Enter')
         await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
+        await expect(emptyQueue).toBeVisible()
         await expect(dialog).toHaveCount(0)
         await expect(panel.getByRole('status')).toHaveCount(0, { timeout: 7000 })
         await inspect('inbox-read')

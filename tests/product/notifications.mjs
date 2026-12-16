@@ -259,6 +259,7 @@ export async function notificationPreferences(browser, origin, keys) {
       .toEqual([{ title: '이윤서', body: '새 메시지가 도착했어요.', silent: false }])
     await preview.selectOption('full')
     await expect(dialog).toContainText('회의 자료 확인 부탁드려요.')
+    await verifyWorker(page.context())
     const sound = dialog.getByRole('switch', { name: '알림음' })
     await sound.click()
     await button('테스트 알림', dialog).click()
@@ -336,4 +337,64 @@ export async function notificationPreferences(browser, origin, keys) {
   } finally {
     await page.close()
   }
+}
+
+// The real registered worker handles both events. Stand in for the OS and
+// the preview endpoint so this also works without an external push provider.
+async function verifyWorker(context) {
+  const worker = context.serviceWorkers().find((sw) => sw.url().endsWith('/notification-worker.js'))
+  assert.ok(worker)
+  const { shown, opened, requests } = await worker.evaluate(async () => {
+    const shown = [],
+      opened = [],
+      requests = []
+    let allowed = true
+    const data = { id: 'sample-delivery', membershipId: 'sample-member' }
+    const dispatch = async (type, fields) => {
+      let pending
+      self.dispatchEvent(
+        Object.assign(new Event(type), fields, {
+          waitUntil(task) {
+            pending = task
+          },
+        }),
+      )
+      await pending
+    }
+    const push = (payload) => dispatch('push', { data: { json: () => payload } })
+    const click = () => dispatch('notificationclick', { notification: { data: shown[0].data, close() {} } })
+    try {
+      self.fetch = async (path, options) => {
+        requests.push([path, options.headers['X-Membership-Id'], options.cache])
+        return Response.json(
+          { title: '밍글', body: '새 메시지가 도착했어요.', notificationId: 'sample-note', sound: false },
+          { status: allowed ? 200 : 404 },
+        )
+      }
+      self.registration.showNotification = async (title, options) => shown.push({ title, ...options })
+      self.clients.matchAll = async () => [
+        { url: self.location.origin + '/app', postMessage: (event) => opened.push(event), focus() {} },
+      ]
+      await push(data)
+      await click()
+      allowed = false
+      await push(data)
+      await click()
+      await push({ ...data, id: '../invalid' })
+      return { shown, opened, requests }
+    } finally {
+      delete self.fetch
+      delete self.registration.showNotification
+      delete self.clients.matchAll
+    }
+  })
+  assert.equal(shown.length, 1)
+  assert.equal(shown[0].silent, true)
+  assert.equal(shown[0].body, '새 메시지가 도착했어요.')
+  assert.deepEqual(shown[0].data, { id: 'sample-delivery', membershipId: 'sample-member' })
+  assert.deepEqual(opened, [{ type: 'mingle-open-notification', notificationId: 'sample-note' }])
+  assert.deepEqual(
+    requests,
+    Array(4).fill(['/v1/notifications/push/sample-delivery', 'sample-member', 'no-store']),
+  )
 }
