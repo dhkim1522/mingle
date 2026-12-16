@@ -4,7 +4,8 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 
-const defaultModes = ['push', 'list', 'push', 'list', 'push', 'list', 'push', 'list', 'off']
+const defaultPush = ['direct', 'assigned', 'approvalRequest', 'attendance']
+const legacyModes = ['push', 'list', 'push', 'list', 'push', 'list', 'push', 'list', 'off']
 
 // The test worker never contacts a push provider. Generate fresh, disposable browser keys.
 export function registration() {
@@ -29,9 +30,10 @@ export async function notifications(origin, keys) {
     const browser = devices + randomUUID()
     const first = await recipient.get(phone)
     assert.equal(first.enabled, false)
+    assert.equal(first.configured, false)
     assert.match(first.publicKey, /^[A-Za-z0-9_-]{87}$/)
     assert.deepEqual(first.options, {
-      modes: defaultModes,
+      pushTypes: defaultPush,
       preview: 'hidden',
       sound: true,
       quiet: false,
@@ -58,9 +60,15 @@ export async function notifications(origin, keys) {
       { days: [1, 1] },
       { start: '24:00' },
       { end: options.start },
-      { modes: ['list'] },
+      { pushTypes: ['direct', 'direct'] },
+      { pushTypes: ['policy'] },
+      { pushTypes: ['unknown'] },
+      { modes: legacyModes },
     ])
       await put(phone, { ...save, options: { ...options, ...invalid } }, 422)
+    const legacy = { ...options, modes: legacyModes }
+    delete legacy.pushTypes
+    await put(phone, { ...save, options: legacy }, 422)
     await put(
       phone,
       { ...save, subscription: { ...subscription, endpoint: 'https://example.invalid/other' } },
@@ -73,6 +81,7 @@ export async function notifications(origin, keys) {
     for (const client of [coworker, other]) {
       const isolated = await client.get(phone)
       assert.equal(isolated.enabled, false)
+      assert.equal(isolated.configured, false)
       assert.deepEqual(isolated.options, first.options)
     }
     assert.deepEqual(await recipient.get(phone), enabled)
@@ -114,23 +123,30 @@ export async function notifications(origin, keys) {
     assert.equal(fresh.read, false)
     assert.equal(await position(), readPosition)
 
-    // A list opt-out follows this member across devices. Sound, preview and quiet time do not.
-    const muted = { ...first.options, modes: ['off', ...defaultModes.slice(1)] }
-    await put(browser, { options: muted, subscription: null })
-    assert.deepEqual((await recipient.get(phone)).options, { ...options, modes: muted.modes })
-    assert.deepEqual((await recipient.get(browser)).options, muted)
-    assert.equal(
-      (await inbox()).items.some((n) => n.id === fresh.id),
-      false,
+    // A device can opt out of every push without removing notices on this account.
+    assert.deepEqual(await recipient.get(browser), first)
+    const silent = { ...first.options, pushTypes: [] }
+    const second = await put(browser, { options: silent, subscription: registration() })
+    assert.equal(second.enabled, true)
+    assert.equal(second.configured, true)
+    assert.deepEqual(second.options, silent)
+    assert.deepEqual(await recipient.get(phone), enabled)
+    assert.deepEqual(await recipient.get(browser), second)
+    assert.deepEqual(await recipient.get(devices + randomUUID()), first)
+    assert.deepEqual(
+      (await inbox()).items.find((n) => n.id === fresh.id),
+      fresh,
     )
-    assert.equal((await inbox()).unreadCount, after.unreadCount)
+    assert.equal((await inbox()).unreadCount, after.unreadCount + 1)
     assert.deepEqual((await other.get(phone)).options, first.options)
-    await put(browser, { options: first.options, subscription: null })
+    const off = await put(browser, { options: silent, subscription: null })
+    assert.deepEqual(off, { ...second, enabled: false })
+    assert.deepEqual(await recipient.get(phone), enabled)
     await coworker.request('DELETE', messages + '/' + newer.id, undefined, 204)
     await put('/notifications/' + fresh.id + '/read', undefined, 404)
     assert.equal((await inbox()).unreadCount, after.unreadCount)
-    const disabled = await put(phone, { options: first.options, subscription: null })
-    assert.equal(disabled.enabled, false)
+    const disabled = await put(phone, { options, subscription: null })
+    assert.deepEqual(disabled, { ...enabled, enabled: false })
     await put(phone, save, 200, once)
     assert.deepEqual(await recipient.get(phone), disabled)
     await put(batch, {})
@@ -208,6 +224,10 @@ export async function notificationPreferences(browser, origin, keys) {
   const button = (name, root = page) => root.getByRole('button', { name, exact: typeof name === 'string' })
   const dialog = page.getByRole('dialog')
   const push = dialog.getByRole('switch', { name: '이 기기에서 푸시 받기' })
+  const types = button(/종류별 푸시 설정/, dialog)
+  const category = (name) => dialog.getByRole('switch', { name, exact: true })
+  const direct = category('1:1 대화')
+  const group = category('그룹 대화')
   const preview = dialog.getByRole('combobox', { name: '메시지 미리보기' })
   const state = () => page.evaluate(() => window.testPush)
   const open = () => button('알림 설정').click()
@@ -215,8 +235,38 @@ export async function notificationPreferences(browser, origin, keys) {
   page.setDefaultTimeout(10000)
   try {
     await simulatePush(page)
+    const session = page.waitForResponse(origin + '/v1/auth/sessions')
     await loginPage(page, origin, keys, 'yun')
+    await button('알림').waitFor()
+    const { membership } = await (await session).json()
+    const key = 'mingle.preferences.v1.' + JSON.stringify(['sand', membership.membershipId]) + '.message'
+    await page.evaluate((key) => localStorage.setItem(key, 'false'), key)
+
+    // The old browser switch may adjust the initial push selection, never list visibility.
+    const sender = api(origin)
+    await sender.login('min', keys.min, 'sand')
+    try {
+      const room = await sender.post(
+        '/rooms',
+        { kind: 'direct', otherMemberIds: [membership.membershipId] },
+        [200, 201],
+      )
+      await sender.post('/rooms/' + room.id + '/messages', {
+        body: '이전 설정과 알림 목록',
+        clientMessageId: randomUUID(),
+      })
+    } finally {
+      await sender.request('DELETE', '/auth/sessions/current', undefined, 204)
+    }
+    await page.reload()
+    const list = page.waitForResponse(origin + '/v1/notifications?limit=100')
     await button('알림').click()
+    const { unreadCount } = await (await list).json()
+    assert.ok(unreadCount > 0)
+    await expect(button('알림')).toHaveAttribute('aria-description', `안 읽음 ${unreadCount}건`)
+    const panel = page.getByRole('region', { name: '알림 목록' })
+    await panel.getByLabel('알림 종류').selectOption('message')
+    await expect(panel.locator('.msw-notice-row[data-read="false"]').first()).toBeVisible()
     const devices = origin + '/v1/notifications/devices/*'
     const failed = { status: 503, json: { code: 'UNAVAILABLE' } }
     const wait = Promise.withResolvers()
@@ -239,11 +289,20 @@ export async function notificationPreferences(browser, origin, keys) {
     await retry.click()
     await expect(push).toHaveAttribute('aria-checked', 'false')
     await expect(preview).toHaveCount(0)
-    await button(/종류별 수신 설정/, dialog).click()
-    await expect(dialog.getByRole('switch', { name: '1:1 대화 목록에 표시' })).toBeChecked()
+    await expect(types).toHaveCount(0)
+    await expect(dialog.getByRole('switch')).toHaveCount(1)
     assert.equal((await state()).requests, 0)
     await push.click()
     await expect(preview).toHaveValue('hidden')
+    await types.click()
+    await expect(direct).toHaveAttribute('aria-checked', 'false')
+    await expect(category('내 업무 배정')).toBeChecked()
+    await button('기본값', dialog).click()
+    await expect(push).toHaveAttribute('aria-checked', 'false')
+    await expect(types).toHaveCount(0)
+    await push.click()
+    await types.click()
+    await expect(direct).toBeChecked()
     await preview.selectOption('full')
     await button('취소', dialog).click()
     await expect(dialog).toHaveCount(0)
@@ -270,9 +329,12 @@ export async function notificationPreferences(browser, origin, keys) {
         body: '회의 자료 확인 부탁드려요.',
         silent: true,
       })
-    await button(/종류별 수신 설정/, dialog).click()
-    const direct = dialog.getByRole('combobox', { name: '1:1 대화', exact: true })
-    await direct.selectOption('list')
+    await types.click()
+    await expect(direct).toHaveAttribute('aria-checked', 'false')
+    await direct.click()
+    await group.click()
+    await expect(direct).toBeChecked()
+    await expect(group).toBeChecked()
     await dialog.getByRole('switch', { name: '방해 금지' }).click()
     const end = dialog.getByLabel('종료 시간')
     await end.fill('22:00')
@@ -290,6 +352,7 @@ export async function notificationPreferences(browser, origin, keys) {
     assert.equal((await state()).subscribed, false)
     await expect(preview).toHaveValue('full')
     await expect(end).toHaveValue('07:30')
+    await expect(group).toBeChecked()
     await save()
     await expect(dialog).toHaveCount(0)
     assert.equal((await state()).subscribed, true)
@@ -298,14 +361,32 @@ export async function notificationPreferences(browser, origin, keys) {
     await expect(end).toHaveValue('07:30')
     await expect(button('토요일', dialog)).toHaveAttribute('aria-pressed', 'false')
     await expect(sound).not.toBeChecked()
-    await button(/종류별 수신 설정/, dialog).click()
-    await expect(direct).toHaveValue('list')
+    await types.click()
+    await expect(direct).toBeChecked()
+    await expect(group).toBeChecked()
     await push.click()
+    await expect(types).toHaveCount(0)
+    await expect(dialog.getByRole('switch')).toHaveCount(1)
+    await expect(preview).toHaveCount(0)
     await save()
     await expect(dialog).toHaveCount(0)
     await expect.poll(async () => (await state()).subscribed).toBe(false)
     assert.equal((await state()).requests, 1)
-
+    // A stale browser flag cannot override this device after the first save.
+    await page.evaluate((key) => localStorage.setItem(key, 'false'), key)
+    await page.reload()
+    await button('알림').click()
+    await open()
+    await expect(push).toHaveAttribute('aria-checked', 'false')
+    await push.click()
+    await expect(preview).toHaveValue('full')
+    await expect(end).toHaveValue('07:30')
+    await expect(types).toHaveAttribute('aria-expanded', 'false')
+    await types.click()
+    await expect(direct).toBeChecked()
+    await expect(group).toBeChecked()
+    await button('취소', dialog).click()
+    await expect(dialog).toHaveCount(0)
     await page.reload()
     await page.evaluate(() => {
       window.testPush.decision = 'denied'
@@ -315,25 +396,23 @@ export async function notificationPreferences(browser, origin, keys) {
     await push.click()
     await expect(dialog).toContainText('차단')
     await expect(preview).toHaveCount(0)
-    await button(/종류별 수신 설정/, dialog).click()
-    await expect(dialog.getByRole('switch', { name: '1:1 대화 목록에 표시' })).toBeChecked()
+    await expect(types).toHaveCount(0)
+    await expect(dialog.getByRole('switch')).toHaveCount(0)
     await button('취소', dialog).click()
     await expect(page.getByLabel('알림 종류')).toBeVisible()
     assert.equal((await state()).subscribed, false)
 
-    // Browser support can disappear without invalidating account-level list choices.
+    // Even without browser push support the account still has its full list.
     await page.evaluate(() => Reflect.deleteProperty(window, 'Notification'))
     await open()
     await expect(dialog).toContainText('웹 푸시를 지원하지 않아요')
     await expect(push).toHaveCount(0)
-    await button(/종류별 수신 설정/, dialog).click()
-    const showDirect = dialog.getByRole('switch', { name: '1:1 대화 목록에 표시' })
-    await showDirect.click()
-    await expect(showDirect).not.toBeChecked()
-    await button('기본값', dialog).click()
-    await expect(showDirect).toBeChecked()
+    await expect(types).toHaveCount(0)
+    await expect(dialog.getByRole('switch')).toHaveCount(0)
     await button('취소', dialog).click()
     await expect(dialog).toHaveCount(0)
+    await panel.getByLabel('알림 종류').selectOption('message')
+    await expect(panel.locator('.msw-notice-row[data-read="false"]').first()).toBeVisible()
   } finally {
     await page.close()
   }

@@ -14,10 +14,9 @@ export async function reminders(db: PoolClient, tenant: string, now = new Date()
      SELECT task.tenant_id,task.assignee_id,'task',task.id,'due',task.due_on
        FROM tasks task JOIN members m ON m.tenant_id=task.tenant_id AND m.id=task.assignee_id
        JOIN team_members tm ON tm.tenant_id=task.tenant_id AND tm.team_id=task.team_id AND tm.member_id=m.id
-       JOIN notification_preferences p ON p.tenant_id=m.tenant_id AND p.member_id=m.id
        CROSS JOIN local_time
        WHERE task.tenant_id=$1 AND m.status='active' AND task.status<>'done'
-       AND task.due_on=local_time.at::date+1 AND local_time.at::time>='09:00' AND NOT 'due'=ANY(p.muted)
+       AND task.due_on=local_time.at::date+1 AND local_time.at::time>='09:00'
      ON CONFLICT DO NOTHING`,
     [tenant, now],
   )

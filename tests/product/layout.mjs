@@ -96,11 +96,23 @@ async function review(owner, large) {
         await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)
         if (w < 701) await expect(btn('더보기')).toBeVisible()
       }
-      if (id === 'inbox' || id === 'inbox-read') {
+      if (id.startsWith('inbox')) {
         await expect(panel).toBeVisible()
         const bounds = await panel.boundingBox()
         assert.equal(Math.round(bounds.width), w <= 700 ? w : 360)
         await expect(btn('알림 닫기', panel)).toBeInViewport()
+        if (sampleNotifications) {
+          const unread = id.startsWith('inbox-unread')
+          const count = id.endsWith('-read') ? 2 : 3
+          await expect(btn('알림')).toHaveAttribute('aria-description', `안 읽음 ${count}건`)
+          const badge = page.locator(w <= 700 ? '.msw-mobile-bar .msw-count' : '.msw-rail .msw-count')
+          await expect(badge).toBeVisible()
+          await expect(badge).toHaveAttribute('data-count', String(count))
+          await expect(btn(`안 읽음 ${count}`, panel)).toHaveAttribute('aria-pressed', String(unread))
+          await expect(btn('전체', panel)).toHaveAttribute('aria-pressed', String(!unread))
+          await expect(panel.locator('.msw-read')).toHaveCount(count)
+          await expect(panel.locator('.msw-notification')).toHaveCount(unread ? count : 3)
+        }
         if (w === 1440) {
           const rail = page.getByRole('navigation', { name: '주 메뉴' })
           await expect(rail.getByRole('button').nth(2)).toHaveAccessibleName('알림')
@@ -379,14 +391,75 @@ async function review(owner, large) {
       }
       await inspect('inbox')
       if (sampleNotifications) {
-        await panel.getByRole('button', { name: /자주 묻는 질문 업데이트.*읽음 처리/ }).press('Enter')
-        await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
+        const rows = panel.locator('.msw-notification')
+        const ids = () => rows.evaluateAll((items) => items.map((item) => item.dataset.notice))
+        const initial = await ids()
+        const first = rows.first()
+        await expect(first).toContainText('자주 묻는 질문 업데이트')
+        await expect(first).toHaveAccessibleDescription('안 읽음')
+        const emphasis = () =>
+          first.evaluate((item) => {
+            const dot = getComputedStyle(item.querySelector('.mg-tile'), '::after')
+            const title = getComputedStyle(item.querySelector('strong'))
+            return {
+              dot: dot.content !== 'none' && parseFloat(dot.width) > 0,
+              weight: Number(title.fontWeight),
+              color: title.color,
+              opacity: getComputedStyle(item.closest('.msw-notice-row')).opacity,
+            }
+          })
+        const before = await emphasis()
+        assert.equal(before.dot, true)
+        await click('안 읽음 3', panel)
+        await inspect('inbox-unread')
+        const envelope = panel.getByRole('button', { name: /자주 묻는 질문 업데이트.*읽음 처리/ })
+        // A failed read must leave the same entry and counters available for retry.
+        await page.route(
+          `${origin}/v1/notifications/${initial[0]}/read`,
+          (route) => route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }),
+          { times: 1 },
+        )
+        await envelope.press('Enter')
+        await expect(panel.getByRole('alert')).toBeVisible()
+        assert.deepEqual(await ids(), initial)
+        await expect(bell).toHaveAttribute('aria-description', '안 읽음 3건')
+        await expect(btn('안 읽음 3', panel)).toHaveAttribute('aria-pressed', 'true')
+        // Hold the list refresh to verify the successful PUT updates both counts immediately.
+        const hold = Promise.withResolvers()
+        const delay = async (route) => {
+          await hold.promise
+          await route.continue()
+        }
+        const list = origin + '/v1/notifications?limit=100'
+        await page.route(list, delay)
+        try {
+          await envelope.press('Enter')
+          await expect(rows).toHaveCount(2)
+          assert.deepEqual(await ids(), initial.slice(1))
+          await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
+          await expect(btn('안 읽음 2', panel)).toBeFocused()
+          await expect(panel.getByRole('alert')).toHaveCount(0)
+        } finally {
+          hold.resolve()
+          await page.unroute(list, delay)
+        }
         await expect(emptyQueue).toBeVisible()
         await expect(dialog).toHaveCount(0)
         await expect(panel.getByRole('status')).toHaveCount(0, { timeout: 7000 })
+        await inspect('inbox-unread-read')
+        await click('전체', panel)
+        await expect(rows).toHaveCount(3)
+        assert.deepEqual(await ids(), initial)
+        await expect(first).toHaveAccessibleDescription('읽음')
+        await expect(envelope).toHaveCount(0)
+        const after = await emphasis()
+        assert.equal(after.dot, false)
+        assert.equal(after.opacity, '1')
+        assert.ok(after.weight < before.weight)
+        assert.notEqual(after.color, before.color)
         await inspect('inbox-read')
-        await click(/^안 읽음/, panel)
-        await expect(panel.locator('.msw-notification')).toHaveCount(2)
+        await click('안 읽음 2', panel)
+        await expect(rows).toHaveCount(2)
         await panel.getByLabel('알림 종류').selectOption('approval')
         await expect(panel.locator('.msw-notification')).toHaveCount(0)
         await click('전체 알림 보기', panel)
@@ -430,17 +503,39 @@ async function review(owner, large) {
       await inspect('settings-work')
       await click('알림', dialog)
       const push = dialog.getByRole('switch', { name: '이 기기에서 푸시 받기' })
-      if (sampleNotifications) await expect(push).toHaveAttribute('aria-checked', 'false')
+      if (sampleNotifications) {
+        await expect(push).toHaveAttribute('aria-checked', 'false')
+        await expect(dialog.getByRole('switch')).toHaveCount(1)
+        await expect(dialog.getByRole('combobox')).toHaveCount(0)
+        await expect(btn(/종류별 푸시 설정/, dialog)).toHaveCount(0)
+      }
       await inspect('alerts')
       if (sampleNotifications) {
         await push.click()
         await expect(dialog.getByLabel('메시지 미리보기')).toHaveValue('hidden')
         await inspect('alerts-on')
-        await click(/종류별 수신 설정/, dialog)
-        await expect(dialog.getByLabel('업무 마감 전날')).toHaveValue('off')
-        await expect(dialog.getByRole('combobox')).toHaveCount(10)
+        await click(/종류별 푸시 설정/, dialog)
+        const types = dialog.locator('#mn-types')
+        await expect(types.getByRole('switch')).toHaveCount(9)
+        for (const [name, on] of [
+          ['1:1 대화', true],
+          ['그룹 대화', false],
+          ['내 업무 배정', true],
+          ['팀 업무 변경', false],
+          ['결재 요청', true],
+          ['결재 결과', false],
+          ['근태·휴가', true],
+          ['일정 변경', false],
+          ['업무 마감 전날', false],
+        ]) {
+          await expect(types.getByRole('switch', { name, exact: true })).toHaveAttribute(
+            'aria-checked',
+            String(on),
+          )
+        }
+        await expect(dialog.getByRole('combobox')).toHaveCount(1)
         await inspect('alerts-types')
-        await click(/종류별 수신 설정/, dialog)
+        await click(/종류별 푸시 설정/, dialog)
         await dialog.getByRole('switch', { name: '방해 금지' }).click()
         await expect(dialog.getByLabel('시작 시간')).toHaveValue('22:00')
         await expect(dialog.getByLabel('종료 시간')).toHaveValue('08:00')
@@ -516,7 +611,7 @@ try {
   for (const profile of ['default', 'dark-large']) {
     const screens = new Set(data.filter((entry) => entry.profile === profile).map((entry) => entry.id))
     assert.ok(
-      screens.size >= (instance === 'test' ? 68 : 64),
+      screens.size >= (instance === 'test' ? 70 : 64),
       `${profile}: only ${screens.size} screen states checked`,
     )
   }

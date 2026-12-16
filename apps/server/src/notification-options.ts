@@ -6,21 +6,9 @@ import { local, pilot } from './config'
 import { type Access, fail, ok } from './core'
 
 type Options = Schema['NotificationOptions']
-type Category = Schema['NotificationCategory']
 type Registration = Schema['PushRegistration']
-const categories: Category[] = [
-  'direct',
-  'group',
-  'assigned',
-  'team',
-  'approvalRequest',
-  'approvalResult',
-  'attendance',
-  'calendar',
-  'due',
-]
 const defaults: Options = {
-  modes: ['push', 'list', 'push', 'list', 'push', 'list', 'push', 'list', 'off'],
+  pushTypes: ['direct', 'assigned', 'approvalRequest', 'attendance'],
   preview: 'hidden',
   sound: true,
   quiet: false,
@@ -96,18 +84,37 @@ export async function notificationSettings(ctx: Access) {
       (subscription && (!key || !validRegistration(subscription)))
     )
       fail(422, 'INVALID_INPUT')
-    const muted = categories.filter((_, i) => options.modes[i] === 'off')
-    const enabled = categories.filter((_, i) => options.modes[i] === 'push')
+    const { pushTypes, ...settings } = options
+    const member = [ctx.tenant, ctx.member]
     await ctx.db.query(
-      `INSERT INTO notification_preferences(tenant_id, member_id, muted) VALUES ($1,$2,$3)
-      ON CONFLICT (tenant_id,member_id) DO UPDATE SET muted=excluded.muted`,
-      [ctx.tenant, ctx.member, muted],
+      `INSERT INTO notification_preferences(tenant_id,member_id,muted) VALUES ($1,$2,'{}')
+       ON CONFLICT DO NOTHING`,
+      member,
     )
+    // Keep old account-wide opt-outs on every other device when this one changes.
+    const {
+      rows: [previous],
+    } = await ctx.db.query<{ muted: string[] }>(
+      'SELECT muted FROM notification_preferences WHERE tenant_id=$1 AND member_id=$2 FOR UPDATE',
+      member,
+    )
+    if (previous.muted.length) {
+      await ctx.db.query(
+        `UPDATE notification_devices d
+         SET enabled_types=ARRAY(SELECT t FROM unnest(d.enabled_types) t WHERE NOT t=ANY($3::text[]))
+         WHERE tenant_id=$1 AND member_id=$2 AND enabled_types && $3::text[]`,
+        [...member, previous.muted],
+      )
+      await ctx.db.query(
+        "UPDATE notification_preferences SET muted='{}' WHERE tenant_id=$1 AND member_id=$2",
+        member,
+      )
+    }
     await ctx.db.query(
       `INSERT INTO notification_devices(tenant_id,member_id,device_id,options,enabled_types)
       VALUES($1,$2,$3,$4,$5) ON CONFLICT (tenant_id,member_id,device_id)
       DO UPDATE SET options=excluded.options,enabled_types=excluded.enabled_types`,
-      [...params, options, enabled],
+      [...params, settings, pushTypes],
     )
     // Invalidate in-flight references on opt-out, account switch or privacy change.
     await ctx.db.query(
@@ -124,28 +131,28 @@ export async function notificationSettings(ctx: Access) {
   }
   const {
     rows: [row],
-  } = await ctx.db.query<{ muted: string[]; options: Options | null; enabled: boolean }>(
-    `SELECT p.muted,d.options, s.device_id IS NOT NULL AS enabled FROM notification_preferences p
+  } = await ctx.db.query<{
+    muted: string[]
+    options: Omit<Options, 'pushTypes'> | null
+    types: Options['pushTypes'] | null
+    enabled: boolean
+  }>(
+    `SELECT p.muted,d.options - 'modes' AS options,d.enabled_types AS types,s.device_id IS NOT NULL AS enabled FROM notification_preferences p
       LEFT JOIN notification_devices d ON d.tenant_id=p.tenant_id AND d.member_id=p.member_id AND d.device_id=$3
       LEFT JOIN push_subscriptions s ON s.tenant_id=d.tenant_id AND s.member_id=d.member_id AND s.device_id=d.device_id AND s.session_digest=$4
       WHERE p.tenant_id=$1 AND p.member_id=$2`,
     [...params, ctx.sid],
   )
-  const options = row?.options ?? defaults
-  const modes: Options['modes'] = row
-    ? options.modes.map((mode, i) =>
-        row.muted.includes(categories[i]) ? 'off' : mode === 'off' ? 'list' : mode,
-      )
-    : defaults.modes
+  const pushTypes = (row?.types ?? defaults.pushTypes).filter((type) => !row?.muted.includes(type))
   return ok({
-    options: { ...options, modes },
+    options: { ...(row?.options ?? defaults), pushTypes },
     enabled: !!row?.enabled && !!key,
-    configured: !!row,
+    configured: !!row?.options,
     publicKey: key,
   } satisfies Schema['NotificationSettings'])
 }
 
-export function quietAt(options: Options, zone: string, at: Date) {
+export function quietAt(options: Omit<Options, 'pushTypes'>, zone: string, at: Date) {
   if (!options.quiet) return false
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: zone,

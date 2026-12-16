@@ -146,7 +146,7 @@ export function Preferences({
 
   function save(notificationsSaved: boolean) {
     if (!draft) return
-    // Once settings are migrated, list filtering belongs to the server.
+    // Retire the legacy opt-outs after this device has saved its push settings.
     const next = notificationsSaved ? { ...draft, ...legacyDefaults } : draft
     try {
       for (const name of optionNames) {
@@ -335,7 +335,7 @@ function PreferencesDialog({
         )}
         {alerts ? (
           <div className="mn-footer">
-            <p>이 계정에만 적용돼요.</p>
+            <p>이 기기에서만 적용돼요.</p>
             <Button size="sm" variant="ghost" disabled={!editor.value || busy} onClick={editor.reset}>
               <RotateCcw size={15} aria-hidden />
               기본값

@@ -117,9 +117,31 @@
   font-weight: 500;
   line-height: 1.5;
 }
+.msw-notice-row[data-read="false"] .mg-tile {
+  position: relative;
+}
+.msw-notice-row[data-read="false"] .mg-tile::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.msw-notice-row[data-read="true"] .msw-notification {
+  /* Keep the same line breaks when the 44px envelope and its 4px gap disappear. */
+  padding-right: 50px;
+}
 .msw-notice-row[data-read="true"] strong {
-  font-weight: 550;
+  font-weight: 500;
   color: var(--button-ink);
+}
+.msw-notice-row[data-read="true"] small,
+.msw-notice-row[data-read="true"] .mg-tile {
+  color: var(--muted);
 }
 .msw-notice-row .msw-notification:hover strong {
   text-decoration: underline;

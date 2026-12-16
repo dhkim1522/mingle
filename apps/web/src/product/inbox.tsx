@@ -20,7 +20,6 @@ import { modeLabels, unitLabels, workLabels } from './business-common'
 import { useGrantClock } from './business-document'
 import { alertFor, Loading, useAction, useLoad } from './controls'
 import { usePreferences } from './preferences'
-import { devicePath } from './push-client'
 import { RequestCard } from './staff-common'
 import {
   type Directory,
@@ -98,7 +97,6 @@ function messagePositions(items: Item[]) {
 const noticeId = /^[A-Za-z0-9_-]{1,128}$/
 
 export function useInbox(client: Client, revision: number) {
-  const { options } = usePreferences()
   const [panel, setPanel] = useState(() => {
     const id = new URLSearchParams(location.hash.slice(1)).get('notification')
     return id && noticeId.test(id) ? { id } : undefined
@@ -107,42 +105,38 @@ export function useInbox(client: Client, revision: number) {
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width:1150px)').matches)
   const [count, setCount] = useState(0)
   const [removed, setRemoved] = useState<string[]>([])
+  const [confirmed, setConfirmed] = useState<Set<string>>()
   const close = useCallback(() => setPanel(undefined), [])
   const toggle = () => setPanel((current) => (current ? undefined : { id: '' }))
   const load = useCallback(
     async (signal: AbortSignal) => {
-      // Respect old per-browser opt-outs until this member has saved settings on any device.
-      let legacy = !options.message || !options.task || !options.approval || !options.correction
-      if (legacy) {
-        try {
-          const settings = await client.request<Schema['NotificationSettings']>(devicePath(), { signal })
-          legacy = !settings.configured
-        } catch (error) {
-          // Storage permissions can change during a session. Keep local opt-outs in that case.
-          if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error
-        }
-      }
-      if (!open && !legacy) {
+      if (!open) {
         const page = await client.request<Schema['NotificationPage']>('/notifications?limit=1', { signal })
-        return { count: page.unreadCount, legacy }
+        return { count: page.unreadCount }
       }
-      const items = await client.list<Item>('/notifications?limit=100', { signal })
-      const rows = legacy
-        ? items.filter(({ kind }) => kind === 'calendar' || kind === 'policy' || options[kind])
-        : items
-      return { rows, legacy }
+      return { rows: await client.list<Item>('/notifications?limit=100', { signal }) }
     },
-    [client, open, options],
+    [client, open],
   )
   const { data, error, reload } = useLoad(load, { keepOnReload: true, revision: String(revision) })
-  // A revoked item must disappear from both the list and badge before the next refresh.
-  const rows = removed.length ? data?.rows?.filter((item) => !removed.includes(item.id)) : data?.rows
+  // Apply successful reads to the list and badge together, even if a previous GET is still in flight.
+  const allowed = removed.length ? data?.rows?.filter((item) => !removed.includes(item.id)) : data?.rows
+  const rows = confirmed
+    ? allowed?.map((item) => (!item.read && confirmed.has(item.id) ? { ...item, read: true } : item))
+    : allowed
+  function confirmRead(ids: string[]) {
+    setConfirmed((previous) => new Set([...(previous ?? []), ...ids]))
+    reload()
+  }
   const unreadCount = rows?.filter((item) => !item.read).length ?? data?.count
   useEffect(() => {
     if (unreadCount !== undefined || error) setCount(unreadCount ?? 0)
   }, [unreadCount, error])
   useEffect(() => {
-    if (!open) setRemoved([])
+    if (!open) {
+      setRemoved([])
+      setConfirmed(undefined)
+    }
   }, [open])
   useEffect(() => {
     const media = matchMedia('(max-width:1150px)')
@@ -168,14 +162,12 @@ export function useInbox(client: Client, revision: number) {
     }
     navigator.serviceWorker?.addEventListener('message', receive)
     document.addEventListener('visibilitychange', visible)
-    window.addEventListener('mingle-notifications-changed', reload)
     const timer = window.setInterval(visible, 60000)
     return () => {
       waiting?.disconnect()
       media.removeEventListener('change', resize)
       navigator.serviceWorker?.removeEventListener('message', receive)
       document.removeEventListener('visibilitychange', visible)
-      window.removeEventListener('mingle-notifications-changed', reload)
       window.clearInterval(timer)
     }
   }, [reload])
@@ -188,7 +180,7 @@ export function useInbox(client: Client, revision: number) {
     count: unreadCount ?? count,
     rows,
     hide: (id: string) => setRemoved((previous) => [...previous, id]),
-    legacy: data?.legacy,
+    confirmRead,
     error,
     reload,
   }
@@ -273,7 +265,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
         return setDetail({ id, policy: await client.request<Schema['Policies']>('/me/policies', { signal }) })
       case 'correction': {
         const find = async (base: string) =>
-          (await client.list<Schema['CorrectionRequest']>(base + '/shift-corrections', { signal })).find(
+          (await client.list<Schema['CorrectionRequest']>(`${base}/shift-corrections`, { signal })).find(
             (row) => row.id === targetId,
           )
         const own = await find('/me')
@@ -292,16 +284,21 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       const controller = new AbortController()
       opening.current = controller
       const { signal } = controller
+      setFeedback('')
       try {
         // Even an already read notification is reauthorized on every open.
         const fresh = await client.request<Item>(`/notifications/${id}/read`, { method: 'PUT', signal })
-        if (open) await follow(fresh, signal)
-        else {
+        if (signal.aborted) return
+        data.confirmRead([id])
+        if (unread || !open) {
           const current = panel.current
           const target = unread
             ? current?.querySelector<HTMLButtonElement>('.mg-tabs [aria-pressed="true"]')
             : current?.querySelector<HTMLButtonElement>(`[data-notice="${id}"]`)
           target?.focus({ preventScroll: true })
+        }
+        if (open) await follow(fresh, signal)
+        else {
           setFeedback(
             fresh.kind === 'message' ? '알림만 읽었어요. 대화방은 그대로예요.' : '알림을 읽음 처리했어요.',
           )
@@ -310,10 +307,9 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
         if (signal.aborted) return
         if (error instanceof ApiError && [403, 404].includes(error.status)) {
           data.hide(id)
+          data.reload()
           action.setError('삭제됐거나 열람 권한이 없는 알림이에요.')
         } else throw error
-      } finally {
-        if (!signal.aborted) data.reload()
       }
     })
   }
@@ -333,17 +329,14 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       const controller = new AbortController()
       opening.current = controller
       const { signal } = controller
-      // Legacy opt-outs are not yet known to the server. Limit reads to the displayed kinds.
-      const selected =
-        data.legacy && !filter
-          ? new Set(visible.filter((item) => !item.read).map((item) => item.kind))
-          : [filter]
-      try {
-        for (const kind of selected)
-          await client.request('/notifications/read', { method: 'PUT', body: kind ? { kind } : {}, signal })
-      } finally {
-        if (!signal.aborted) data.reload()
-      }
+      setFeedback('')
+      await client.request('/notifications/read', {
+        method: 'PUT',
+        body: filter ? { kind: filter } : {},
+        signal,
+      })
+      if (signal.aborted) return
+      data.confirmRead(visible.filter((item) => !item.read).map((item) => item.id))
       panel.current
         ?.querySelector<HTMLButtonElement>('.mg-tabs [aria-pressed="true"]')
         ?.focus({ preventScroll: true })
@@ -455,6 +448,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                       type="button"
                       className="msw-notification"
                       data-notice={item.id}
+                      aria-description={item.read ? '읽음' : '안 읽음'}
                       aria-disabled={action.busy}
                       onClick={() => read(item.id, true)}
                     >
@@ -478,7 +472,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                         aria-disabled={action.busy}
                         onClick={() => read(item.id)}
                       >
-                        <MailOpen size={19} />
+                        <MailOpen size={18} />
                       </IconButton>
                     )}
                   </div>

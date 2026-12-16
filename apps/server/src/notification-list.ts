@@ -9,10 +9,8 @@ type Row = Alert & { detail: Partial<Alert> }
 // Resolve destinations from the live records. A notice never stores a copy of
 // a private message, and its id alone is not a capability to open that item.
 export async function list(ctx: Access, owner = false, id?: string) {
-  const { rows } = await ctx.db.query<
-    Row & { muted: string[] | null; category: Schema['NotificationCategory'] }
-  >(
-    `SELECT pref.muted,coalesce(n.category, CASE n.kind
+  const { rows } = await ctx.db.query<Row & { category: Schema['NotificationCategory'] }>(
+    `SELECT coalesce(n.category, CASE n.kind
           WHEN 'message' THEN r.kind WHEN 'approval' THEN 'approvalResult' WHEN 'task' THEN 'team'
           WHEN 'correction' THEN 'attendance' ELSE n.kind END) AS category,
         n.id,n.kind,n.target_id AS "targetId",n.created_at AS "createdAt",n.read_at IS NOT NULL AS read,
@@ -23,7 +21,6 @@ export async function list(ctx: Access, owner = false, id?: string) {
              CASE WHEN m.id IS NOT NULL THEN concat_ws(' · ',r.name,person.display_name) END)
         )) AS detail
       FROM notices n
-      LEFT JOIN notification_preferences pref ON pref.tenant_id=n.tenant_id AND pref.member_id=n.member_id
       LEFT JOIN messages m ON n.kind='message' AND m.tenant_id=n.tenant_id AND m.id=n.target_id AND m.deleted_at IS NULL
       LEFT JOIN room_members rm ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id
           AND rm.member_id=n.member_id AND m.seq>=rm.first_seq
@@ -50,12 +47,11 @@ export async function list(ctx: Access, owner = false, id?: string) {
   )
   const visible: Alert[] = []
   const decisions = new Map<string, boolean>()
-  for (const { detail, muted, category, ...row } of rows) {
+  for (const { detail, category, ...row } of rows) {
     if (owner) {
       visible.push(row)
       continue
     }
-    if (muted?.includes(category)) continue
     const { kind, targetId } = row
     if (kind === 'approval' || kind === 'policy' || kind === 'correction') {
       const key = kind + ':' + targetId

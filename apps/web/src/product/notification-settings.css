@@ -38,7 +38,7 @@
   font-size: var(--font-name);
   font-weight: 700;
 }
-.mn-options .mp-row select {
+.mn-options .mn-preview select {
   width: 143px;
   flex: none;
 }
@@ -65,19 +65,11 @@
 .mn-device {
   background: var(--accent-soft);
 }
+.mn-device:only-child {
+  margin-bottom: 4px;
+}
 .mn-device > svg {
   color: var(--accent-ink);
-}
-.mp .mn-device p,
-.mp .mn-sample p {
-  color: var(--button-ink);
-}
-.mn-device.mn-unavailable,
-.mn-device.mn-unavailable p,
-.mn-device.mn-unavailable svg,
-.mn-device.mn-unavailable .mg-btn {
-  color: var(--peach);
-  background: var(--peach-bg);
 }
 .mn-sample {
   border: 1px solid var(--line);
@@ -112,6 +104,17 @@
   gap: 5px;
   font-size: var(--font-caption);
 }
+.mp .mn-device p,
+.mp .mn-sample p {
+  color: var(--button-ink);
+}
+.mn-device.mn-unavailable,
+.mn-device.mn-unavailable p,
+.mn-device.mn-unavailable svg,
+.mn-device.mn-unavailable .mg-btn {
+  color: var(--peach);
+  background: var(--peach-bg);
+}
 .mn-options .mn-preview {
   margin-top: 4px;
   border-top: 0;
@@ -121,20 +124,11 @@
   gap: 8px;
   width: 100%;
 }
-.mn-device + .mn-expand {
-  margin-top: 12px;
-}
 .mn-expand > span {
   margin-inline-start: auto;
   font-size: var(--font-helper);
   white-space: nowrap;
   color: var(--muted);
-}
-.mn-expand + div > p {
-  margin: 0 0 10px;
-}
-.mn-options #mn-types .mp-row {
-  min-height: 56px;
 }
 .mn-week,
 .mn-times {
@@ -192,7 +186,7 @@
   .mn-options .mp-row {
     gap: 8px;
   }
-  .mn-options .mp-row select {
+  .mn-options .mn-preview select {
     width: 134px;
   }
   .mn-device,
@@ -218,7 +212,7 @@
   .mn-week {
     gap: 3px;
   }
-  .mn-options .mp-row select {
+  .mn-options .mn-preview select {
     width: 124px;
   }
 }

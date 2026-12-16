@@ -12,7 +12,7 @@ type Delivery = {
   auth: Login
   roles: Schema['Roles']
   registration: Schema['PushRegistration']
-  options: Schema['NotificationOptions']
+  options: Omit<Schema['NotificationOptions'], 'pushTypes'>
   zone: string
   created: Date
   expires: Date
@@ -30,6 +30,7 @@ export async function delivery(db: PoolClient, tenant: string, id: string, viewe
       FROM push_deliveries q
       JOIN push_subscriptions s USING(tenant_id,member_id,device_id)
       JOIN notification_devices d USING(tenant_id,member_id,device_id)
+      JOIN notification_preferences p USING(tenant_id,member_id)
       JOIN sessions l ON l.digest=s.session_digest AND l.tenant_id=q.tenant_id AND l.member_id=q.member_id
       JOIN tenants t ON t.id=q.tenant_id
       JOIN members m ON m.tenant_id=q.tenant_id AND m.id=q.member_id AND m.account_id=l.account_id
@@ -37,7 +38,8 @@ export async function delivery(db: PoolClient, tenant: string, id: string, viewe
       JOIN notices n ON n.tenant_id=q.tenant_id AND n.id=q.notice_id AND n.member_id=q.member_id
       WHERE q.tenant_id=$1 AND q.id=$2 AND q.expires_at>clock_timestamp() AND q.attempts>0
         AND ($3::text IS NULL OR (s.session_digest=$3 AND q.member_id=$4))
-        AND n.read_at IS NULL AND n.category=ANY(d.enabled_types) AND t.state='active' AND m.status='active'
+        AND n.read_at IS NULL AND n.category=ANY(d.enabled_types) AND NOT n.category=ANY(p.muted)
+        AND t.state='active' AND m.status='active'
         AND l.permission_version=m.version AND l.managed AND l.surface='app' AND l.expires_at>clock_timestamp()
         AND l.idle_until>clock_timestamp() AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL
         AND (n.kind<>'message' OR EXISTS(SELECT 1 FROM messages msg JOIN room_members rm

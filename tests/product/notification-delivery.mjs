@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { createECDH, randomBytes, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { api } from './access.mjs'
 import { fixture, localDirectory } from './managed-login.mjs'
+import { registration } from './notifications.mjs'
 
 const site = 'http://127.0.0.1:49850'
 const file = fileURLToPath(import.meta.url)
@@ -30,11 +31,7 @@ async function exercise() {
   const sender = api(site)
   const other = api(site)
   const device = '/notifications/devices/' + randomUUID()
-  const subscription = {
-    endpoint: 'https://fcm.googleapis.com/fcm/send/' + randomUUID(),
-    auth: randomBytes(16).toString('base64url'),
-    p256dh: createECDH('prime256v1').generateKeys().toString('base64url'),
-  }
+  const subscription = registration()
   const sent = []
   const transport = async (target, payload, options) => {
     assert.equal(target.endpoint, subscription.endpoint)
@@ -107,9 +104,63 @@ async function exercise() {
     })
     assert.equal((await client.get(device)).enabled, false)
 
+    // An enabled subscription with no selected categories still receives the full list.
+    const silent = { ...options, pushTypes: [] }
+    await client.request('PUT', device, { options: silent, subscription })
+    const inbox = () => client.get('/notifications?limit=100')
+    const assertListedOnly = async () => {
+      const before = (await inbox()).unreadCount
+      const message = await send()
+      await run()
+      assert.equal(sent.length, 3)
+      const list = await inbox()
+      assert.equal(list.unreadCount, before + 1)
+      assert.equal(list.items.find((item) => item.targetId === message.id).read, false)
+    }
+    await assertListedOnly()
+
+    // A pre-upgrade account muted direct messages after saving an older device.
+    // Neither pending deliveries nor a newly selected device may re-enable that device.
+    await configure('hidden')
+    await send()
+    await fixture(site, async (db) => {
+      const modes = ['push', 'list', 'push', 'list', 'push', 'list', 'push', 'list', 'off']
+      const saved = await db.query(
+        `UPDATE notification_devices SET options=options || jsonb_build_object('modes',$3::text[])
+          WHERE tenant_id='sand' AND member_id=$1 AND device_id=$2`,
+        [membershipId, device.split('/').pop(), modes],
+      )
+      assert.equal(saved.rowCount, 1)
+      await db.query(
+        "UPDATE notification_preferences SET muted='{direct}' WHERE tenant_id='sand' AND member_id=$1",
+        [membershipId],
+      )
+    })
+    const tablet = '/notifications/devices/' + randomUUID()
+    const restricted = { ...options, pushTypes: options.pushTypes.filter((type) => type !== 'direct') }
+    const existing = await client.get(device)
+    assert.equal(existing.enabled, true)
+    assert.equal(existing.configured, true)
+    assert.deepEqual(existing.options, restricted)
+    const initial = await client.get(tablet)
+    assert.equal(initial.configured, false)
+    assert.deepEqual(initial.options, restricted)
+    await assertListedOnly()
+    const second = registration()
+    const saved = await client.request('PUT', tablet, { options, subscription: second })
+    assert.equal(saved.enabled, true)
+    assert.deepEqual((await client.get(tablet)).options, options)
+    assert.deepEqual(await client.get(device), existing)
+    assert.deepEqual((await client.get('/notifications/devices/' + randomUUID())).options, options)
+    const endpoints = []
+    await send()
+    await run(async (target) => endpoints.push(target.endpoint))
+    assert.deepEqual(endpoints, [second.endpoint])
+    await client.request('PUT', tablet, { options, subscription: null })
+    await assertListedOnly()
+    await client.request('PUT', device, { options, subscription: null })
+
     // Exercise the minute job with a fixed company-local calendar and no external delivery.
-    const due = { ...options, modes: options.modes.with(8, 'list') }
-    await client.request('PUT', device, { options: due, subscription: null })
     const task = await sender.post('/teams/product/tasks', {
       title: '날짜 확인',
       assigneeId: membershipId,
@@ -119,6 +170,13 @@ async function exercise() {
       await db.query('BEGIN')
       try {
         await db.query("UPDATE tenants SET time_zone='Asia/Seoul' WHERE id='sand'")
+        // No preference, subscription, or device is required for a deadline notice.
+        await db.query("DELETE FROM notification_devices WHERE tenant_id='sand' AND member_id=$1", [
+          membershipId,
+        ])
+        await db.query("DELETE FROM notification_preferences WHERE tenant_id='sand' AND member_id=$1", [
+          membershipId,
+        ])
         const count = async () =>
           (
             await db.query(
@@ -145,6 +203,12 @@ async function exercise() {
         await tick()
         await tick()
         assert.equal(await count(), 1)
+        const queued = await db.query(
+          `SELECT 1 FROM push_deliveries d JOIN notices n ON d.tenant_id=n.tenant_id AND n.id=d.notice_id
+            WHERE n.tenant_id='sand' AND n.category='due' AND n.target_id=$1`,
+          [task.id],
+        )
+        assert.equal(queued.rowCount, 0)
       } finally {
         await db.query('ROLLBACK')
       }

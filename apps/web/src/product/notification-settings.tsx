@@ -20,19 +20,21 @@ type Options = Schema['NotificationOptions']
 type Settings = Schema['NotificationSettings']
 type Draft = Pick<Settings, 'options' | 'enabled'>
 type Legacy = Record<'message' | 'task' | 'approval' | 'correction', boolean>
-const categories = [
-  '1:1 대화',
-  '그룹 대화',
-  '내 업무 배정',
-  '팀 업무 변경',
-  '결재 요청',
-  '결재 결과',
-  '근태·휴가',
-  '일정 변경',
-  '업무 마감 전날',
-]
+type PushType = Options['pushTypes'][number]
+const categories: Record<PushType, string> = {
+  direct: '1:1 대화',
+  group: '그룹 대화',
+  assigned: '내 업무 배정',
+  team: '팀 업무 변경',
+  approvalRequest: '결재 요청',
+  approvalResult: '결재 결과',
+  attendance: '근태·휴가',
+  calendar: '일정 변경',
+  due: '업무 마감 전날',
+}
+const types = Object.keys(categories) as PushType[]
 const defaults: Options = {
-  modes: ['push', 'list', 'push', 'list', 'push', 'list', 'push', 'list', 'off'],
+  pushTypes: ['direct', 'assigned', 'approvalRequest', 'attendance'],
   preview: 'hidden',
   sound: true,
   quiet: false,
@@ -41,13 +43,22 @@ const defaults: Options = {
   end: '08:00',
 }
 
-// Import only old opt-outs and only until the first server-side preference is saved.
+// Existing opt-outs only affect the first push configuration on this device.
 function initialOptions(settings: Settings, old: Legacy): Options {
   if (settings.configured) return settings.options
-  const enabled = [old.message, old.message, old.task, old.task, old.approval, old.approval, old.correction]
+  const enabled: Partial<Record<PushType, boolean>> = {
+    direct: old.message,
+    group: old.message,
+    assigned: old.task,
+    team: old.task,
+    due: old.task,
+    approvalRequest: old.approval,
+    approvalResult: old.approval,
+    attendance: old.correction,
+  }
   return {
     ...settings.options,
-    modes: settings.options.modes.map((mode, i) => (enabled[i] === false ? 'off' : mode)),
+    pushTypes: settings.options.pushTypes.filter((type) => enabled[type] !== false),
   }
 }
 
@@ -110,21 +121,16 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
         setPermission(status)
         if (status !== 'granted') return
       }
-      const options =
-        !next && validate(value.options)
-          ? { ...value.options, quiet: false, days: defaults.days, start: defaults.start, end: defaults.end }
-          : value.options
-      setEdit({ enabled: next, options })
+      setEdit({ enabled: next, options: value.options })
     })
   }
   async function save() {
     if (!value || !client || !data || (!edit && data.enabled === enabled && data.configured)) return true
     const options = { ...value.options }
-    // A temporarily cleared time field must not trap a user who turned
-    // quiet hours back off. Keep a valid schedule for next time.
-    if (!options.quiet && validate({ ...options, quiet: true })) {
-      const { days, start, end } = data.options
-      Object.assign(options, { days, start, end })
+    // An incomplete schedule cannot be corrected while its controls are hidden.
+    if ((!enabled || !options.quiet) && validate({ ...options, quiet: true })) {
+      const { quiet, days, start, end } = data.options
+      Object.assign(options, { quiet: options.quiet && quiet, days, start, end })
     }
     const issue = validate(options)
     if (issue) {
@@ -144,7 +150,6 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
         created = undefined
         if (!enabled && data.enabled) await unsubscribeDevice()
         await clearPushNotifications()
-        window.dispatchEvent(new Event('mingle-notifications-changed'))
         saved = true
       } catch {
         // A rejected opt-in must not leave a new push subscription behind.
@@ -170,7 +175,6 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
     error,
     reload,
     action,
-    initial: data?.options ?? defaults,
   }
 }
 type Editor = ReturnType<typeof useNotificationEditor>
@@ -356,27 +360,23 @@ function Delivery({
         <Switch label="방해 금지" checked={quiet} onCheckedChange={(quiet) => change({ quiet })} />
       </div>
       {quiet && <QuietHours options={options} change={change} timeZone={timeZone} />}
+      <PushTypes pushTypes={options.pushTypes} change={change} />
     </>
   )
 }
 
-export function NotificationSettings({ editor, timeZone }: { editor: Editor; timeZone: string }) {
+function PushTypes({ pushTypes, change }: { pushTypes: PushType[]; change: Editor['change'] }) {
   const [expanded, setExpanded] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (expanded) trigger.current?.scrollIntoView({ block: 'start' })
   }, [expanded])
-  const { value, enabled, change, action } = editor
-  if (!value) return <Loading error={editor.error} reload={editor.reload} />
-  const { options } = value
-  const { modes } = options
-  const common = modes.every((mode, i) => mode === defaults.modes[i])
-  const update = (index: number, mode: Options['modes'][number]) =>
-    change({ modes: modes.map((prev, i) => (i === index ? mode : prev)) })
+  const common = types.every((type) => pushTypes.includes(type) === defaults.pushTypes.includes(type))
+  function update(type: PushType, on: boolean) {
+    change({ pushTypes: types.filter((item) => (item === type ? on : pushTypes.includes(item))) })
+  }
   return (
-    <fieldset className="mn-options" aria-label="알림 수신 설정" disabled={action.busy}>
-      <Device editor={editor} />
-      {enabled && <Delivery options={options} change={change} action={action} timeZone={timeZone} />}
+    <>
       <button
         type="button"
         className="mp-row mn-expand"
@@ -385,40 +385,36 @@ export function NotificationSettings({ editor, timeZone }: { editor: Editor; tim
         aria-controls="mn-types"
         onClick={() => setExpanded(!expanded)}
       >
-        <strong>종류별 수신 설정</strong>
+        <strong>종류별 푸시 설정</strong>
         <span>{common ? '기본값' : '직접 설정'}</span>
         {expanded ? <ChevronUp size={17} aria-hidden /> : <ChevronDown size={17} aria-hidden />}
       </button>
       <div id="mn-types" hidden={!expanded}>
-        <p>알림을 꺼도 결재 대기와 업무 목록에는 남아요.</p>
-        {categories.map((name, index) => (
-          <div key={name} className="mp-row">
+        {types.map((type) => (
+          <div key={type} className="mp-row">
             <div>
-              <strong>{name}</strong>
-              {index === 8 && <p>오전 9시</p>}
+              <strong>{categories[type]}</strong>
+              {type === 'due' && <p>오전 9시</p>}
             </div>
-            {enabled ? (
-              <Select
-                aria-label={name}
-                value={modes[index]}
-                onChange={(e) => update(index, e.target.value as Options['modes'][number])}
-              >
-                <option value="off">끄기</option>
-                <option value="list">목록만</option>
-                <option value="push">목록과 푸시</option>
-              </Select>
-            ) : (
-              <Switch
-                label={name + ' 목록에 표시'}
-                checked={modes[index] !== 'off'}
-                onCheckedChange={(on) =>
-                  update(index, on ? (editor.initial.modes[index] === 'push' ? 'push' : 'list') : 'off')
-                }
-              />
-            )}
+            <Switch
+              label={categories[type]}
+              checked={pushTypes.includes(type)}
+              onCheckedChange={(on) => update(type, on)}
+            />
           </div>
         ))}
       </div>
+    </>
+  )
+}
+
+export function NotificationSettings({ editor, timeZone }: { editor: Editor; timeZone: string }) {
+  const { value, enabled, change, action } = editor
+  if (!value) return <Loading error={editor.error} reload={editor.reload} />
+  return (
+    <fieldset className="mn-options" aria-label="알림 수신 설정" disabled={action.busy}>
+      <Device editor={editor} />
+      {enabled && <Delivery options={value.options} change={change} action={action} timeZone={timeZone} />}
     </fieldset>
   )
 }
