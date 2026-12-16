@@ -88,7 +88,7 @@ type Area = (typeof views)[number]['id'] | 'hr'
 // Browser history has only a per-mount nonce, step and screen type.
 // Keep room IDs in this session's memory, outside URLs and history state.
 function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAccount }: WorkspaceProps) {
-  const { openPreferences, options } = usePreferences()
+  const { openPreferences } = usePreferences()
   const active = views.filter((view) => session.menus.includes(view.id))
   const [area, displayArea] = useState<Area>(active[0]?.id)
   const [visit] = useState(() => crypto.randomUUID())
