@@ -410,7 +410,9 @@ async function review(owner, large) {
       await expect(dialog.getByRole('radio')).toHaveCount(3)
       await item('my-status', null, true)
       await item('inbox', '알림')
-      await item('approvals', '결재')
+      await click('결재')
+      await expect(page.getByText('문서가 없습니다', { exact: true })).toBeVisible()
+      await inspect('approvals')
       await item('compose', '새 기안', true)
       for (const [key, n] of [
         ['sent', '내 기안'],
@@ -422,8 +424,10 @@ async function review(owner, large) {
         await item(key, n)
       await item('delegate', '위임 등록', true)
       await item('attendance', '근태·휴가')
-      await item('leave', '내 휴가')
+      await click('내 휴가')
       const leaveTabs = page.getByRole('group', { name: '휴가 신청 분류' })
+      await expect(leaveTabs).toBeVisible()
+      await inspect('leave')
       for (const name of ['진행 중', '완료', '전체']) {
         await click(name, leaveTabs)
         await expect(btn(name, leaveTabs)).toHaveAttribute('aria-pressed', 'true')
