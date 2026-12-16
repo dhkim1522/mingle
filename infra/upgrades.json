@@ -10,5 +10,6 @@
     "017-presence.sql",
     "018-primary-team.sql",
     "019-event-audience.sql"
-  ]
+  ],
+  "020": ["020-organization-type.sql"]
 }

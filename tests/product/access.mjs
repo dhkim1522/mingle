@@ -201,10 +201,33 @@ export async function access(origin, keys) {
   const key = { 'Idempotency-Key': randomUUID() }
   const name = '자료팀 ' + randomUUID().slice(0, 6)
   const team = await admin.post('/admin/teams', { name }, 201, key)
+  assert.equal(team.organizationType, 'team')
   assert.equal((await admin.post('/admin/teams', { name }, 201, key)).id, team.id)
   await admin.post('/admin/teams', { name: '변경' }, 409, key)
   await admin.patch('/admin/teams/' + team.id, { parentId: team.id }, team.etag, 422)
-  await admin.patch('/admin/teams/' + team.id, { name: name + ' 수정' }, team.etag)
+  const path = '/admin/teams/' + team.id
+  const division = { organizationType: 'division' }
+  await staff.patch(path, division, team.etag, 403)
+  await second.patch(path, division, team.etag, 404)
+  for (const organizationType of ['unknown', null]) {
+    await admin.patch(path, { organizationType }, team.etag, 422)
+    await admin.post('/admin/teams', { name, organizationType }, 422)
+  }
+  const updateKey = { 'Idempotency-Key': randomUUID() }
+  const updated = await admin.patch(path, division, team.etag, 200, updateKey)
+  assert.equal(updated.organizationType, 'division')
+  assert.equal(updated.version, team.version + 1)
+  assert.deepEqual(await admin.patch(path, division, team.etag, 200, updateKey), updated)
+  await admin.patch(path, { organizationType: 'team' }, team.etag, 409, updateKey)
+  const moved = await admin.patch(path, { name: name + ' 수정', parentId: 'product' }, updated.etag)
+  assert.equal(moved.organizationType, 'division')
+  assert.equal(moved.parentId, 'product')
+  assert.equal((await staff.get('/teams')).items.find((t) => t.id === team.id).organizationType, 'division')
+  const parentTeam = (await admin.get('/admin/teams')).items.find((t) => t.id === 'product')
+  assert.equal(parentTeam.organizationType, 'team')
+  const other = await second.post('/admin/teams', { name, ...division })
+  assert.equal(other.organizationType, 'division')
+  await admin.patch(path, { parentId: other.id }, moved.etag, 422)
   await admin.patch('/admin/teams/' + team.id, { name }, team.etag, 412)
   const { nextCursor } = await admin.get('/teams?limit=1')
   assert.ok(nextCursor)

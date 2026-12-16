@@ -236,6 +236,7 @@ async function recover(target, backup, objects, dir, verify) {
 
 export async function restore() {
   await fixture(origin, async (db) => {
+    const organizations = await fingerprint(db, ['teams'], 'sand')
     const expected = await fingerprint(db, tables, 'sand')
     const started = performance.now()
     assert.ok((await db.query('SELECT 1 FROM sessions LIMIT 1')).rowCount)
@@ -260,6 +261,7 @@ export async function restore() {
                 .map((row) => JSON.stringify(row))
                 .join('\n'),
             )
+          assert.deepEqual(await fingerprint(backup, ['teams'], 'sand'), organizations)
           const registrations = await dormant(db)
           assert.equal(await dormant(backup), registrations)
           const [id] = objects.keys()
@@ -267,6 +269,7 @@ export async function restore() {
           await assert.rejects(recover(target, backup, invalid, dir, verify), /attachment digest mismatch/)
           assert.equal((await target.query("SELECT 1 FROM tasks WHERE tenant_id='sand'")).rowCount, 0)
           const count = await recover(target, backup, objects, dir, verify)
+          assert.deepEqual(await fingerprint(target, ['teams'], 'sand'), organizations)
           assert.equal(await dormant(target), registrations)
           const now = performance.now()
           console.log(

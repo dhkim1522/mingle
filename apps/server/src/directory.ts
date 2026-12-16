@@ -28,7 +28,7 @@ export function zone(input: string) {
 }
 export async function teams(ctx: Access): Promise<Schema['Team'][]> {
   const { rows } = await ctx.db.query(
-    `SELECT id,name,parent_id AS "parentId",version FROM teams WHERE tenant_id=$1 ORDER BY name,id`,
+    `SELECT id,name,parent_id AS "parentId",organization_type AS "organizationType",version FROM teams WHERE tenant_id=$1 ORDER BY name,id`,
     [ctx.tenant],
   )
   return rows.map((r) => ({ ...r, etag: tag(r.version) }))
@@ -39,6 +39,7 @@ async function editTeam(ctx: Access) {
   const old = ctx.params.id ? (list.find((t) => t.id === ctx.params.id) ?? fail(404, 'NOT_FOUND')) : undefined
   if (old) check(ctx, old.version)
   const value = clean(input.name ?? old?.name ?? '')
+  const organizationType = input.organizationType ?? old?.organizationType ?? 'team'
   const parent = input.parentId === undefined ? (old?.parentId ?? null) : input.parentId
   let ancestor = parent
   while (ancestor) {
@@ -50,15 +51,18 @@ async function editTeam(ctx: Access) {
     rows: [{ id, version }],
   } = old
     ? await ctx.db.query(
-        'UPDATE teams SET name=$2,parent_id=$3,version=version+1 WHERE tenant_id=$1 AND id=$4 RETURNING id,version',
-        [ctx.tenant, value, parent, old.id],
+        'UPDATE teams SET name=$2,parent_id=$3,organization_type=$4,version=version+1 WHERE tenant_id=$1 AND id=$5 RETURNING id,version',
+        [ctx.tenant, value, parent, organizationType, old.id],
       )
     : await ctx.db.query(
-        'INSERT INTO teams(tenant_id,name,parent_id) VALUES($1,$2,$3) RETURNING id,version',
-        [ctx.tenant, value, parent],
+        'INSERT INTO teams(tenant_id,name,parent_id,organization_type) VALUES($1,$2,$3,$4) RETURNING id,version',
+        [ctx.tenant, value, parent, organizationType],
       )
   await change(ctx, 'organization', old ? 'updated' : 'created', version, id)
-  return ok({ id, name: value, parentId: parent, version, etag: tag(version) }, old ? 200 : 201)
+  return ok(
+    { id, name: value, parentId: parent, organizationType, version, etag: tag(version) },
+    old ? 200 : 201,
+  )
 }
 
 export async function members(ctx: Access, id?: string): Promise<Schema['AdminMember'][]> {

@@ -64,12 +64,36 @@ export async function migrateLegacy(origin) {
           for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
           await db.query('SET CONSTRAINTS ALL IMMEDIATE')
         }
+        if (version === '020') {
+          // A same-id parent in another company must not reclassify the original team.
+          await db.query(`INSERT INTO teams(tenant_id,id,name,parent_id) VALUES
+            ('sand','app','연구소',NULL),('sand','lab','연구팀','app'),('moon','hq','영업본부',NULL)`)
+        }
         await db.query('SAVEPOINT batch')
         await apply()
         await assert.rejects(db.query('SELECT 1/0'), { code: '22012' })
         await db.query('ROLLBACK TO SAVEPOINT batch')
         await apply()
         await db.query('RELEASE SAVEPOINT batch')
+        if (version === '020') {
+          const rows = await db.query(
+            'SELECT tenant_id,id,organization_type FROM teams ORDER BY tenant_id,id',
+          )
+          assert.deepEqual(rows.rows, [
+            { tenant_id: 'moon', id: 'app', organization_type: 'team' },
+            { tenant_id: 'moon', id: 'hq', organization_type: 'division' },
+            { tenant_id: 'sand', id: 'app', organization_type: 'division' },
+            { tenant_id: 'sand', id: 'lab', organization_type: 'team' },
+          ])
+          for (const [value, code] of [
+            ['other', '23514'],
+            [null, '23502'],
+          ]) {
+            await db.query('SAVEPOINT invalid_type')
+            await assert.rejects(db.query('UPDATE teams SET organization_type=$1', [value]), { code })
+            await db.query('ROLLBACK TO SAVEPOINT invalid_type')
+          }
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

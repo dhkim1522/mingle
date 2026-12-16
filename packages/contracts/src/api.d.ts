@@ -2097,7 +2097,13 @@ export interface components {
             items: components["schemas"]["Membership"][];
             nextCursor: string | null;
         };
+        /**
+         * @description 본부 또는 팀. 상위 조직과 독립적으로 지정한다.
+         * @enum {string}
+         */
+        OrganizationType: "division" | "team";
         Team: {
+            organizationType: components["schemas"]["OrganizationType"];
             id: components["schemas"]["Id"];
             version: number;
             etag: components["schemas"]["ETag"];
@@ -2513,10 +2519,12 @@ export interface components {
             nextCursor: string | null;
         };
         NewTeam: {
+            organizationType?: components["schemas"]["OrganizationType"];
             name: string;
             parentId?: components["schemas"]["Id"];
         };
         EditTeam: {
+            organizationType?: components["schemas"]["OrganizationType"];
             name?: string;
             parentId?: components["schemas"]["Id"] | null;
         };
