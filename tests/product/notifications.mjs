@@ -235,7 +235,7 @@ export async function notificationPreferences(browser, origin, keys) {
   page.setDefaultTimeout(10000)
   try {
     await simulatePush(page)
-    const session = page.waitForResponse(origin + '/v1/auth/sessions')
+    const session = page.waitForResponse(origin + '/v1/auth/login')
     await loginPage(page, origin, keys, 'yun')
     await button('알림').waitFor()
     const { membership } = await (await session).json()
@@ -243,6 +243,7 @@ export async function notificationPreferences(browser, origin, keys) {
     await page.evaluate((key) => localStorage.setItem(key, 'false'), key)
 
     // The old browser switch may adjust the initial push selection, never list visibility.
+    const title = `다음 주 공동 검토 회의 준비 자료에서 확인이 꼭 필요한 질문을 정리해 주세요 ${randomUUID().slice(0, 8)}`
     const sender = api(origin)
     await sender.login('min', keys.min, 'sand')
     try {
@@ -255,6 +256,7 @@ export async function notificationPreferences(browser, origin, keys) {
         body: '이전 설정과 알림 목록',
         clientMessageId: randomUUID(),
       })
+      await sender.post('/teams/product/tasks', { title, assigneeId: membership.membershipId })
     } finally {
       await sender.request('DELETE', '/auth/sessions/current', undefined, 204)
     }
@@ -413,6 +415,24 @@ export async function notificationPreferences(browser, origin, keys) {
     await expect(dialog).toHaveCount(0)
     await panel.getByLabel('알림 종류').selectOption('message')
     await expect(panel.locator('.msw-notice-row[data-read="false"]').first()).toBeVisible()
+
+    // On mobile the task replaces the list temporarily. Closing it restores the unread filter.
+    await panel.getByLabel('알림 종류').selectOption('task')
+    await button(`안 읽음 ${unreadCount}`, panel).click()
+    const task = panel.locator('.msw-notification').filter({ hasText: title })
+    await expect(task).toHaveAccessibleDescription('안 읽음')
+    assert.ok(await task.evaluate((item) => item.scrollWidth <= item.clientWidth + 1))
+    await task.click()
+    await expect(dialog.getByLabel('업무 제목')).toHaveValue(title)
+    await button('닫기', dialog).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(panel).toBeVisible()
+    await expect(panel.getByLabel('알림 종류')).toHaveValue('task')
+    await expect(button(`안 읽음 ${unreadCount - 1}`, panel)).toHaveAttribute('aria-pressed', 'true')
+    await expect(button('알림')).toHaveAttribute('aria-description', `안 읽음 ${unreadCount - 1}건`)
+    await expect(task).toHaveCount(0)
+    await button('전체', panel).click()
+    await expect(task).toHaveAccessibleDescription('읽음')
   } finally {
     await page.close()
   }

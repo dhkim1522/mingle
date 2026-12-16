@@ -346,7 +346,12 @@ async function review(owner, large) {
       await btn('답장 취소').waitFor()
       await inspect('message-reply')
       await click('답장 취소')
-      await keyword.fill('')
+      await expect(btn('답장 취소')).toBeHidden()
+      // Let the composer reclaim focus before clearing the search field.
+      await expect(page.getByLabel('메시지 보내기')).toBeFocused()
+      await keyword.clear()
+      await expect(keyword).toHaveValue('')
+      await expect(page.getByRole('group', { name: '대화 읽음 상태' })).toBeVisible()
       await item('unread', '안 읽음')
       await item('board', '업무')
       await width(390)
