@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as pause } from 'node:timers/promises'
 import { expect } from '@playwright/test'
-import { fixture, loginPage } from './managed-login.mjs'
+import { fixture, loginPage, testSite } from './managed-login.mjs'
 import { api } from './access.mjs'
 import { openLive } from './capacity.mjs'
 import { activateLink } from './password-links.mjs'
@@ -53,7 +53,7 @@ async function remoteEvent(origin, client, member) {
   }
 }
 export async function securityTest(browser, origin, keys) {
-  assert.equal(origin, 'http://127.0.0.1:49850')
+  assert.equal(origin, testSite)
   independentLimit()
   const manager = api(origin),
     client = api(origin)
