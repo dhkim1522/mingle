@@ -138,9 +138,9 @@ export function CompanyDomain({
 
 type Member = Schema['AdminMember']
 export function MemberProfile({ member, teams }: { member: Member; teams: Schema['Team'][] }) {
-  const names = teams
-    .filter((team) => member.teamIds.includes(team.id))
-    .map((team) => team.name)
+  const names = member.teamIds
+    .map((id) => teams.find((t) => t.id === id)?.name)
+    .filter(Boolean)
     .join(' · ')
   return (
     <div className="ma-profile">
@@ -151,7 +151,15 @@ export function MemberProfile({ member, teams }: { member: Member; teams: Schema
         <div className="mx-inline">
           <strong>{member.displayName}</strong>
           <Badge tone={member.status === 'active' && !member.firstLogin ? 'success' : 'warning'}>
-            {member.status === 'suspended' ? '정지' : member.firstLogin ? '첫 로그인 대기' : '활성'}
+            {member.status === 'departed'
+              ? '퇴사'
+              : member.status === 'suspended'
+                ? '이용 정지'
+                : member.temporaryExpired
+                  ? '재발급 필요'
+                  : member.firstLogin
+                    ? '첫 로그인 대기'
+                    : '사용 중'}
           </Badge>
         </div>
         <span>

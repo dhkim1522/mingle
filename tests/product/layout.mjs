@@ -3,12 +3,19 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
+import { PNG } from 'pngjs'
 import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
+
+const logoFixture = (() => {
+  const image = new PNG({ width: 96, height: 48 })
+  for (let i = 0; i < 96 * 48; i++) image.data.set([124, 92, 255, 255], i * 4)
+  return PNG.sync.write(image)
+})()
 
 const instance = process.env.MINGLE_INSTANCE ?? 'dev'
 assert.ok(instance === 'test' || instance === 'dev', 'Layout checks require local sample data')
@@ -101,6 +108,19 @@ async function review(owner, large) {
         await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)
         if (w < 701) await expect(btn('더보기')).toBeVisible()
       }
+      if ((id === 'company-calendar' && w > 900) || id === 'company-calendar-filter') {
+        const panel = page.locator('.msw-cal-filters:visible').last()
+        await expect(panel.getByRole('group', { name: '조직 캘린더' })).toBeVisible()
+        await expect(panel.locator('.mg-check-dot')).toHaveCount(3)
+        const edges = await panel
+          .locator('.mg-check-item input')
+          .evaluateAll((checks) => checks.map((check) => check.getBoundingClientRect().right))
+        assert.ok(edges.length >= 4 && Math.max(...edges) - Math.min(...edges) < 1, '체크박스 오른쪽 정렬')
+      }
+      if (id === 'team' || id === 'team-edit') {
+        await expect(dialog.getByLabel('조직 유형')).toHaveValue('team')
+        await expect(dialog.getByLabel('상위 조직')).toBeVisible()
+      }
       if (id.startsWith('inbox')) {
         await expect(panel).toBeVisible()
         const bounds = await panel.boundingBox()
@@ -120,7 +140,8 @@ async function review(owner, large) {
         }
         if (w === 1440) {
           const rail = page.getByRole('navigation', { name: '주 메뉴' })
-          await expect(rail.getByRole('button').nth(2)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button').nth(2)).toHaveAccessibleName('일정')
+          await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('알림')
           await expect(btn('새 기안')).toBeVisible()
         }
         if (w <= 700) {
@@ -157,6 +178,12 @@ async function review(owner, large) {
           const list = await page.locator('.msw-history').boundingBox()
           assert.ok(list.y + list.height <= (await latest.boundingBox()).y, '최근 메시지가 본문을 가립니다')
         }
+      }
+      if (id === 'theme-logo') {
+        const logo = page.locator(w < 701 ? '.mg-management-brand' : '.mg-management-scope')
+        await expect(logo.getByRole('img', { name: /로고$/ })).toBeVisible()
+        const box = await logo.locator('.mg-company-logo').boundingBox()
+        assert.equal(Math.round(box.width), w < 701 ? 24 : 28)
       }
       if (id === 'changes' && w < 701) {
         await expect(page.locator('.mg-management-toggle')).toHaveAttribute('data-current', 'true')
@@ -208,6 +235,22 @@ async function review(owner, large) {
           tiny: [...new Set(tiny)],
         }
       })
+      if (['members', 'org', 'permissions', 'catalog', 'groups'].includes(id)) {
+        const tabs = page.getByRole('group', { name: '구성원 보기', exact: true })
+        await expect(tabs.getByRole('button')).toHaveText(
+          w <= 700
+            ? ['구성원', '조직', '권한', '목록', '그룹']
+            : ['전체 구성원', '조직', '권한', '직책·직급·유형', '그룹'],
+        )
+        assert.ok(
+          await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          '조직·계정 탭 가로 넘침 ' + w,
+        )
+        const top = Math.round((await tabs.boundingBox()).y)
+        const key = 'members-' + w
+        if (!tabPositions.has(key)) tabPositions.set(key, top)
+        else assert.ok(Math.abs(top - tabPositions.get(key)) <= 1, '조직·계정 탭 위치 ' + id + ' ' + w)
+      }
       const styles = await page.evaluate(appearanceIssues, id === 'landing')
       if (styles.length) problems.push([profile, id, w, ...styles])
       for (const [group, states] of stableTabs) {
@@ -450,6 +493,24 @@ async function review(owner, large) {
       await click('오늘')
       await width(1440)
       await item('event', '새 일정', true)
+      await item('company-calendar', '일정')
+      await expect(page.getByRole('checkbox', { name: '외근·미팅' })).toBeChecked()
+      await click('일정 등록')
+      await expect(dialog.getByRole('checkbox', { name: '제품팀' })).toBeVisible()
+      await item('company-event', null, true)
+      await width(390)
+      await click('일정 등록')
+      await expect(page.getByRole('dialog', { name: '일정 공개 대상' })).toBeVisible()
+      await inspect('company-audience')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await width(390)
+      await click(/^캘린더 선택/)
+      await dialog.first().waitFor()
+      await inspect('company-calendar-filter')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await width(1440)
       await item('contacts', '주소록')
       await width(390)
       const branch = page.locator('.mg-org-expand').first()
@@ -458,7 +519,16 @@ async function review(owner, large) {
       await branch.press('Enter')
       await expect(branch).toHaveAttribute('aria-expanded', 'true')
       await width(1440)
+      await click(/신제품 TF/)
+      await inspect('contacts-group')
+      await item('group-room', '그룹 대화', true)
       await item('profile', /이윤서/, true)
+      await click(/내 프로필/)
+      await click('내 상태', dialog)
+      await dialog.getByRole('heading', { name: '내 상태' }).waitFor()
+      await expect(dialog.getByRole('radio', { name: /바쁨/ })).toBeVisible()
+      await expect(dialog.getByRole('radio')).toHaveCount(3)
+      await item('my-status', null, true)
       await click('결재')
       const emptyQueue = page.getByText('문서가 없습니다', { exact: true })
       if (sampleNotifications) await expect(emptyQueue).toBeVisible()
@@ -570,8 +640,10 @@ async function review(owner, large) {
         await item(key, n)
       await item('delegate', '위임 등록', true)
       await item('attendance', '근태·휴가')
-      await item('leave', '내 휴가')
+      await click('내 휴가')
       const leaveTabs = page.getByRole('group', { name: '휴가 신청 분류' })
+      await expect(leaveTabs).toBeVisible()
+      await inspect('leave')
       for (const name of ['진행 중', '완료', '전체']) {
         await click(name, leaveTabs)
         await expect(btn(name, leaveTabs)).toHaveAttribute('aria-pressed', 'true')
@@ -639,14 +711,27 @@ async function review(owner, large) {
       await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()
       await item('home')
+      await item('members-suspended', /^이용 정지/)
       await item('members', '조직·계정')
       await item('org', '조직')
+      await page
+        .locator('.ma-tree')
+        .getByRole('button', { name: /제품팀/ })
+        .click()
+      await item('team-edit', '조직 편집', true)
+      await click('전체 구성원')
       await item('permissions', '권한')
+      await item('catalog', '직책·직급·유형')
+      await item('catalog-edit', '목록 변경', true)
+      await item('groups', '그룹')
+      await item('group-edit', '구성원 편집', true)
+      await item('group-create', '그룹 만들기', true)
+      await item('group-delete', '삭제', true)
       await click('전체 구성원')
       for (const [key, n] of [
         ['roles', '역할 관리'],
         ['manage', '계정 관리'],
-        ['team', '팀 만들기'],
+        ['team', '조직 만들기'],
         ['issue', '계정 발급'],
         ['import', '일괄 발급'],
       ])
@@ -659,6 +744,68 @@ async function review(owner, large) {
       await item('approval-policy', '결재 정책')
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
+      if (!visual) {
+        // A set logo must keep the brand row and the card stable at every width.
+        // Removed again so later screens and the image baselines stay unchanged.
+        await click('테마·시간대')
+        const card = page.locator('.ma-logo')
+        await card.locator('input[type=file]').setInputFiles({
+          name: 'logo.png',
+          mimeType: 'image/png',
+          buffer: logoFixture,
+        })
+        await expect(dialog).toHaveAccessibleName('회사 로고 확인')
+        await inspect('logo-check')
+        await click('로고 등록', dialog)
+        await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()
+        await inspect('theme-logo')
+        await click('삭제', card)
+        await expect(dialog).toHaveAccessibleName('회사 로고를 삭제할까요?')
+        await inspect('logo-remove')
+        await click('삭제', dialog)
+        await expect(btn('로고 등록', card)).toBeVisible()
+      }
+    }
+
+    if (!owner) {
+      // Read-only preview data keeps the regular two-team directory unchanged.
+      const directory = /\/v1\/teams(?:\?.*)?$/
+      await page.route(directory, async (route) => {
+        const response = await route.fetch()
+        const result = await response.json()
+        const extra = ['경영지원본부', '인사팀', '재무팀', '고객성공팀', '구매팀', '법무팀'].map(
+          (name, i) => ({
+            ...result.items[0],
+            id: 'preview-' + i,
+            name,
+            organizationType: i ? 'team' : 'division',
+            parentId: i === 1 || i === 2 ? 'preview-0' : null,
+          }),
+        )
+        await route.fulfill({ response, json: { ...result, items: [...extra, ...result.items] } })
+      })
+      await page.goto(origin + '/app')
+      await click('일정')
+      await width(390)
+      await click('일정 등록')
+      for (const name of ['경영지원본부', '고객성공팀', '구매팀', '법무팀'])
+        await dialog.getByRole('checkbox', { name, exact: true }).check()
+      await expect(dialog.locator('.msw-audience-note strong')).toHaveText('경영지원본부 전체 외 3개')
+      await inspect('audience-summary')
+      await click('전체 보기', dialog)
+      await expect(btn('접기', dialog)).toHaveAttribute('aria-expanded', 'true')
+      await inspect('audience-expanded')
+      await width(390)
+      await click('선택 적용', dialog)
+      await expect(dialog.locator('.msw-public-summary strong')).toHaveText('경영지원본부 전체 외 3개')
+      await inspect('audience-applied')
+      await click('전체 보기', dialog.locator('.msw-public-summary'))
+      await inspect('audience-applied-expanded')
+      await page.keyboard.press('Escape')
+      await click('변경 사항 버리기')
+      await page.unroute(directory)
+      await page.goto(origin + '/admin')
+      await btn('계정 발급').waitFor()
     }
 
     for (const name of owner ? ['관리자 시스템'] : ['주 메뉴', '관리자 시스템']) {

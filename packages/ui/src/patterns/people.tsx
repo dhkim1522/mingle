@@ -24,6 +24,7 @@ export type OrgNode = {
   id: string
   name: string
   count?: number
+  organizationType?: 'division' | 'team'
   children?: readonly OrgNode[]
 }
 
@@ -45,6 +46,7 @@ function OrgBranch({
   const [expanded, setExpanded] = useState(true)
   const childrenId = useId()
   const branch = Boolean(node.children?.length)
+  const division = node.organizationType ? node.organizationType === 'division' : branch
   return (
     <li>
       <div className="mg-org-row" data-selected={node.id === selectedId}>
@@ -64,9 +66,10 @@ function OrgBranch({
           type="button"
           className="mg-org-select"
           aria-pressed={node.id === selectedId}
+          aria-description={node.organizationType && (division ? '본부' : '팀')}
           onClick={() => select(node.id)}
         >
-          {branch ? <Building2 size={18} aria-hidden /> : <UsersRound size={18} aria-hidden />}
+          {division ? <Building2 size={18} aria-hidden /> : <UsersRound size={18} aria-hidden />}
           <span>{node.name}</span>
           {node.count !== undefined && <small>{node.count}명</small>}
         </button>
@@ -254,12 +257,25 @@ export function AttendanceCard({
   )
 }
 
+/**
+ * A company's own logo in a fixed square. The box is reserved as soon as the
+ * company has a logo, so the image arriving later never moves the layout.
+ */
+export function CompanyLogo({ src, company }: { src?: string; company: string }) {
+  return (
+    <span className="mg-company-logo" data-loading={src ? undefined : true}>
+      {src && <img src={src} alt={company + ' 로고'} />}
+    </span>
+  )
+}
 export type ManagementItem = { id: string; label: string; icon?: ReactNode; utility?: boolean }
 export type ManagementLayoutProps = {
   bodyElement?: 'main' | 'section'
   variant: 'admin' | 'platform'
   profile?: string
   scope: string
+  /** Shown beside the company name in place of the company icon. */
+  logo?: ReactNode
   items: readonly ManagementItem[]
   activeId: string
   onSelect: (id: string) => void
@@ -271,6 +287,7 @@ export function ManagementLayout({
   bodyElement: Body = 'section',
   variant,
   scope,
+  logo,
   profile,
   items,
   activeId,
@@ -328,10 +345,13 @@ export function ManagementLayout({
         <div className="mg-management-brand">
           <img src={wordmark} className="mg-wordmark" alt="Mingle" width={119} />
           <img src={mark} className="mg-mark" alt="Mingle" width={31} height={31} />
-          <strong>{owner ? role : scope + ' 관리'}</strong>
+          <strong>
+            {!owner && logo}
+            <span>{owner ? role : scope + ' 관리'}</span>
+          </strong>
         </div>
         <div className="mg-management-scope">
-          {owner ? <ShieldCheck size={20} aria-hidden /> : <Building2 size={20} aria-hidden />}
+          {owner ? <ShieldCheck size={20} aria-hidden /> : (logo ?? <Building2 size={20} aria-hidden />)}
           <div>
             {owner ? role : scope}
             {!owner && <small>{role}</small>}

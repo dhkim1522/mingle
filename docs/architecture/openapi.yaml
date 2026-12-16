@@ -859,6 +859,138 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+  /catalog:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getCatalog
+      summary: 회사가 정한 직책·직급 목록
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CatalogWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+  /groups:
+    get:
+      tags:
+      - 업무 공간
+      operationId: listGroups
+      summary: 주소록에 보이는 회사 그룹
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicMemberGroupPageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+  /me/presence:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getMyPresence
+      summary: 내 상태와 직접 고른 상태·메시지 확인
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MyPresenceResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+    put:
+      tags:
+      - 업무 공간
+      operationId: setMyPresence
+      summary: 바쁨·자리 비움과 상태 메시지를 정한 시간 동안 표시
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MyPresenceResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresenceInput'
+      description: 본인 상태만 바꾼다. 근무 중·퇴근·휴가·회의 중은 근태 기록, 승인된 휴가, 회사 캘린더에서 자동으로 정해 직접 고를 수 없다. choice와 message가 모두 없으면 직접 고른 상태를 해제한다. 유지 시간이 지나면 자동 상태로 돌아간다.
   /members:
     get:
       tags:
@@ -1894,6 +2026,213 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
       - $ref: '#/components/parameters/Match'
+  /company/calendar:
+    get:
+      tags:
+      - 회사 캘린더
+      operationId: getCompanyCalendar
+      summary: 공개된 일정·승인 부재와 선택한 소속 팀 일정을 함께 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          description: 조회 결과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyCalendar'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: teamIds
+        in: query
+        description: 겹쳐 볼 팀 캘린더. 쉼표로 구분하며 직접 소속한 팀만 허용한다. 그 외 팀이 있으면 전체 요청을 거부한다.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,128}(,[A-Za-z0-9_-]{1,128}){0,49}$
+      - name: includeCancelled
+        in: query
+        description: 취소한 회사 일정도 함께 조회한다.
+        schema:
+          type: string
+          enum: ['true', 'false']
+      description: 최대 366일인 회사 현지 날짜의 반열린 구간과 겹치며 작성자이거나 공개 대상인 외근·미팅, 회사 행사, 회사 전체 구성원의 승인된 부재를 반환한다. 부재에는 이름·기간만 담고 휴가 종류·사유·신청 식별자를 반환하지 않는다. 팀 일정은 요청한 허용 팀의 취소되지 않은 독립 일정만 포함한다.
+  /company/events:
+    post:
+      tags:
+      - 회사 캘린더
+      operationId: createCompanyEvent
+      summary: 외근·미팅(모든 구성원) 또는 회사 행사(관리자) 등록
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/CompanyEventWithTagCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyEventInput'
+  /company/events/{id}:
+    get:
+      tags:
+      - 회사 캘린더
+      operationId: getCompanyEvent
+      summary: 회사 일정 상세 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CompanyEventWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+    patch:
+      tags:
+      - 회사 캘린더
+      operationId: updateCompanyEvent
+      summary: 외근·미팅은 작성자 또는 관리자, 회사 행사는 관리자가 변경
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CompanyEventWithTagResult'
+        '204':
+          description: 공개 대상 변경으로 수정자의 열람 권한이 사라진 경우 저장 후 본문 없이 응답
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyEventPatch'
+  /company/events/{id}/cancel:
+    post:
+      tags:
+      - 회사 캘린더
+      operationId: cancelCompanyEvent
+      summary: 변경 권한이 있는 사용자가 회사 일정 취소 후 이력 보존
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CompanyEventWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
   /admin/teams:
     get:
       tags:
@@ -2011,6 +2350,160 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EditTeam'
+  /admin/groups:
+    get:
+      tags:
+      - 회사 관리
+      operationId: listAdminGroups
+      summary: 팀과 별개로 묶은 회사 그룹 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberGroupPageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+    post:
+      tags:
+      - 회사 관리
+      operationId: createGroup
+      summary: 권한과 무관한 구성원 그룹 생성
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/MemberGroupWithTagCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMemberGroup'
+  /admin/groups/{id}:
+    patch:
+      tags:
+      - 회사 관리
+      operationId: editGroup
+      summary: 그룹 이름·설명·그룹장과 구성원 목록 교체
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberGroupWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditMemberGroup'
+    delete:
+      tags:
+      - 회사 관리
+      operationId: deleteGroup
+      summary: 그룹 삭제. 구성원의 팀과 권한은 그대로
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
   /admin/members:
     get:
       tags:
@@ -2196,6 +2689,51 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SettingsPatch'
+  /admin/catalog:
+    patch:
+      tags:
+      - 회사 관리
+      operationId: applyCatalog
+      summary: 직책·직급 목록 변경
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CatalogWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogPatch'
   /admin/policies/work:
     get:
       tags:
@@ -3567,6 +4105,123 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ContractInput'
+  /admin/settings/logo:
+    put:
+      tags:
+      - 회사 관리
+      operationId: uploadLogo
+      summary: 회사 로고 등록 또는 교체
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoUpload'
+      description: PNG·JPEG·WEBP만 1MB 이하, 가로·세로 16~4096px로 받는다. SVG와 실행 가능한 형식은 거부한다. 회사 설정 버전을 올리고 변경 이력에 남긴다.
+    delete:
+      tags:
+      - 회사 관리
+      operationId: removeLogo
+      summary: 회사 로고 삭제
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      description: 로고가 없으면 404다. 삭제 후 화면은 밍글 기본 표시로 돌아간다.
+  /company/logo/{id}:
+    get:
+      tags:
+      - 회사 관리
+      operationId: getCompanyLogo
+      summary: 소속 회사의 현재 로고 이미지
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Download'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      description: 같은 회사의 활성 구성원만 받는다. 교체·삭제된 로고나 다른 회사의 로고 ID는 404다.
   /attachments:
     post:
       tags:
@@ -5084,6 +5739,7 @@ components:
           minLength: 1
           maxLength: 100
         teamIds:
+          description: 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다.
           type: array
           items:
             $ref: "#/components/schemas/Id"
@@ -5092,6 +5748,31 @@ components:
           $ref: "#/components/schemas/Roles"
         contact:
           $ref: "#/components/schemas/DirectoryCard"
+        userType:
+          type: string
+          maxLength: 30
+        record:
+          description: First HR record, saved only when the issuer has HR scope over the new member.
+          type: object
+          additionalProperties: false
+          properties:
+            employeeNumber:
+              type: string
+              minLength: 1
+              maxLength: 100
+              pattern: \S
+            position:
+              type: string
+              minLength: 1
+              maxLength: 100
+              pattern: \S
+            joinedOn:
+              type: string
+              format: date
+          required:
+          - employeeNumber
+          - position
+          - joinedOn
       required:
       - username
       - displayName
@@ -5369,6 +6050,8 @@ components:
         timeZone:
           type: string
           minLength: 1
+        logo:
+          $ref: '#/components/schemas/CompanyLogo'
         hrAll:
           type: boolean
         hrTeamIds:
@@ -5388,6 +6071,7 @@ components:
             enum:
             - chat
             - tasks
+            - calendar
             - directory
             - approvals
             - attendance
@@ -5446,10 +6130,16 @@ components:
       required:
       - items
       - nextCursor
+    OrganizationType:
+      type: string
+      enum: [division, team]
+      description: 본부 또는 팀. 상위 조직과 독립적으로 지정한다.
     Team:
       type: object
       additionalProperties: false
       properties:
+        organizationType:
+          $ref: '#/components/schemas/OrganizationType'
         id:
           $ref: '#/components/schemas/Id'
         version:
@@ -5470,6 +6160,7 @@ components:
       - etag
       - name
       - parentId
+      - organizationType
     PublicMember:
       type: object
       additionalProperties: false
@@ -5493,10 +6184,244 @@ components:
         workPhone:
           type: string
           minLength: 1
+        presence:
+          $ref: '#/components/schemas/Presence'
       required:
       - id
       - displayName
       - teamIds
+    MemberGroup:
+      type: object
+      additionalProperties: false
+      description: 팀과 별개로 관리자가 묶은 구성원 목록. 역할·캘린더·업무·인사 범위에 영향을 주지 않는다.
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+        etag:
+          $ref: '#/components/schemas/ETag'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+        leaderId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        memberIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+      required:
+      - id
+      - version
+      - etag
+      - name
+      - description
+      - leaderId
+      - memberIds
+    PublicMemberGroup:
+      type: object
+      additionalProperties: false
+      description: 활성이며 첫 로그인을 마친 구성원만 포함한다.
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+        leaderId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        memberIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+      required:
+      - version
+      - id
+      - name
+      - description
+      - leaderId
+      - memberIds
+    MemberGroupPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberGroup'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
+    PublicMemberGroupPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicMemberGroup'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
+    NewMemberGroup:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 200
+        leaderId:
+          $ref: '#/components/schemas/Id'
+        memberIds:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/Id'
+      required:
+      - name
+    EditMemberGroup:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+        leaderId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        memberIds:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/Id'
+      minProperties: 1
+    PresenceState:
+      type: string
+      description: working·off·leave·meeting은 자동, busy·away는 본인이 고른 상태다. 출근 기록이 없는 날에는 상태를 표시하지 않는다.
+      enum:
+      - working
+      - off
+      - leave
+      - meeting
+      - busy
+      - away
+    Presence:
+      type: object
+      additionalProperties: false
+      description: 같은 회사의 활성 구성원에게만 공개한다. 휴가 종류·사유·기간은 포함하지 않는다.
+      properties:
+        state:
+          $ref: '#/components/schemas/PresenceState'
+        message:
+          type: string
+          minLength: 1
+          maxLength: 60
+        until:
+          type: string
+          format: date-time
+          description: 직접 고른 상태나 메시지가 자동으로 끝나는 시각
+    PresenceInput:
+      type: object
+      additionalProperties: false
+      properties:
+        choice:
+          anyOf:
+          - type: string
+            enum:
+            - busy
+            - away
+          - type: 'null'
+        message:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+        keep:
+          type: string
+          description: 30m·1h는 지금부터, today는 회사 시간대의 오늘 자정까지, manual은 직접 해제할 때까지, unchanged는 기존 만료 시각 유지
+          enum:
+          - 30m
+          - 1h
+          - today
+          - manual
+          - unchanged
+      required:
+      - choice
+      - keep
+    MyPresence:
+      type: object
+      additionalProperties: false
+      properties:
+        presence:
+          $ref: '#/components/schemas/Presence'
+        auto:
+          $ref: '#/components/schemas/PresenceState'
+        choice:
+          anyOf:
+          - type: string
+            enum:
+            - busy
+            - away
+          - type: 'null'
+        message:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 60
+          - type: 'null'
+        until:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      required:
+      - presence
+      - choice
+      - message
+      - until
     TeamPage:
       type: object
       additionalProperties: false
@@ -5697,6 +6622,19 @@ components:
       - unreadCount
       - items
       - nextCursor
+    SourceGroup:
+      type: object
+      additionalProperties: false
+      description: 주소록 그룹에서 시작할 때 확인한 그룹과 버전. 변경되면 409로 다시 확인한다.
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - version
     RoomInput:
       oneOf:
       - type: object
@@ -5706,6 +6644,8 @@ components:
             type: string
             enum:
             - direct
+          sourceGroup:
+            $ref: '#/components/schemas/SourceGroup'
           otherMemberIds:
             type: array
             items:
@@ -5723,6 +6663,8 @@ components:
             type: string
             enum:
             - group
+          sourceGroup:
+            $ref: '#/components/schemas/SourceGroup'
           otherMemberIds:
             type: array
             items:
@@ -6312,6 +7254,226 @@ components:
         - name
         - startsAt
         - endsAt
+    CompanyEventInput:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          description: meeting은 외근·미팅, company는 회사 행사
+          type: string
+          enum:
+          - meeting
+          - company
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        location:
+          type: string
+          maxLength: 100
+        audienceTeamIds:
+          type: array
+          description: 공개 조직 ID. 하위 조직 포함. 이전에 만든 대상 없는 일정은 작성자만 조회한다.
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 500
+          minItems: 1
+        attendeeIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 100
+        timeZone:
+          type: string
+          minLength: 1
+      required:
+      - kind
+      - audienceTeamIds
+      - title
+      - startsAt
+      - endsAt
+      - timeZone
+    CompanyEventPatch:
+      type: object
+      additionalProperties: false
+      description: 종류는 바꿀 수 없다. 장소는 빈 문자열로 지운다.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        location:
+          type: string
+          maxLength: 100
+        audienceTeamIds:
+          type: array
+          description: 공개 조직 ID. 하위 조직 포함. 이전에 만든 대상 없는 일정은 작성자만 조회한다.
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 500
+          minItems: 1
+        attendeeIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 100
+        timeZone:
+          type: string
+          minLength: 1
+      minProperties: 1
+    CompanyEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+        etag:
+          $ref: '#/components/schemas/ETag'
+        kind:
+          description: meeting은 외근·미팅, company는 회사 행사
+          type: string
+          enum:
+          - meeting
+          - company
+        createdBy:
+          $ref: '#/components/schemas/Id'
+        editable:
+          description: 현재 사용자가 변경·취소할 수 있는지
+          type: boolean
+        cancelledAt:
+          type: string
+          format: date-time
+        cancelledBy:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        location:
+          type: string
+          maxLength: 100
+        audienceTeamIds:
+          type: array
+          description: 공개 조직 ID. 하위 조직 포함. 이전에 만든 대상 없는 일정은 작성자만 조회한다.
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 500
+        attendeeIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 100
+        timeZone:
+          type: string
+          minLength: 1
+      required:
+      - id
+      - version
+      - etag
+      - kind
+      - createdBy
+      - editable
+      - audienceTeamIds
+      - title
+      - startsAt
+      - endsAt
+      - allDay
+      - attendeeIds
+      - timeZone
+    CompanyCalendarItem:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          type:
+            type: string
+            enum:
+            - company
+          event:
+            $ref: '#/components/schemas/CompanyEvent'
+        required:
+        - type
+        - event
+      - type: object
+        additionalProperties: false
+        properties:
+          type:
+            type: string
+            enum:
+            - team
+          event:
+            $ref: '#/components/schemas/Event'
+        required:
+        - type
+        - event
+      - type: object
+        additionalProperties: false
+        description: 승인된 휴가에서 만든 부재. 휴가 종류·사유·신청 식별자는 포함하지 않는다.
+        properties:
+          type:
+            type: string
+            enum:
+            - absence
+          memberId:
+            $ref: '#/components/schemas/Id'
+          name:
+            type: string
+            minLength: 1
+          startsAt:
+            type: string
+            format: date-time
+          endsAt:
+            type: string
+            format: date-time
+        required:
+        - type
+        - memberId
+        - name
+        - startsAt
+        - endsAt
+    CompanyCalendar:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompanyCalendarItem'
+      required:
+      - items
     ProjectPage:
       type: object
       additionalProperties: false
@@ -6364,6 +7526,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        organizationType:
+          $ref: '#/components/schemas/OrganizationType'
         name:
           type: string
           minLength: 1
@@ -6375,6 +7539,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        organizationType:
+          $ref: '#/components/schemas/OrganizationType'
         name:
           type: string
           minLength: 1
@@ -6501,6 +7667,7 @@ components:
           type: string
           minLength: 1
         teamIds:
+          description: 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다.
           type: array
           items:
             $ref: "#/components/schemas/Id"
@@ -6519,6 +7686,11 @@ components:
           type: boolean
         firstLogin:
           type: boolean
+        userType:
+          type: string
+        temporaryExpired:
+          type: boolean
+          description: 임시 비밀번호 사용 기한이 지나 재발급이 필요한 계정
       required:
       - id
       - version
@@ -6530,6 +7702,8 @@ components:
       - status
       - owner
       - firstLogin
+      - userType
+      - temporaryExpired
     MemberPatch:
       type: object
       additionalProperties: false
@@ -6539,6 +7713,7 @@ components:
         roles:
           $ref: "#/components/schemas/Roles"
         teamIds:
+          description: 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다.
           type: array
           items:
             $ref: "#/components/schemas/Id"
@@ -6555,6 +7730,9 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        userType:
+          type: string
+          maxLength: 30
       minProperties: 1
     Settings:
       type: object
@@ -6570,6 +7748,8 @@ components:
         timeZone:
           type: string
           minLength: 1
+        logo:
+          $ref: '#/components/schemas/CompanyLogo'
         version:
           type: integer
           minimum: 1
@@ -6580,6 +7760,41 @@ components:
       - timeZone
       - version
       - etag
+    CompanyLogo:
+      type: object
+      additionalProperties: false
+      description: 현재 회사 로고의 식별자와 형식. 이미지는 getCompanyLogo로 받는다.
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        mediaType:
+          type: string
+          enum:
+          - image/png
+          - image/jpeg
+          - image/webp
+        width:
+          type: integer
+          minimum: 16
+          maximum: 4096
+        height:
+          type: integer
+          minimum: 16
+          maximum: 4096
+      required:
+      - id
+      - mediaType
+      - width
+      - height
+    LogoUpload:
+      type: object
+      additionalProperties: false
+      properties:
+        file:
+          type: string
+          format: binary
+      required:
+      - file
     SettingsPatch:
       type: object
       additionalProperties: false
@@ -6594,6 +7809,97 @@ components:
         timeZone:
           type: string
           minLength: 1
+      minProperties: 1
+    Catalog:
+      type: object
+      additionalProperties: false
+      properties:
+        titles:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        ranks:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        userTypes:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        usage:
+          description: Members using each entry. Only company admins receive it.
+          type: object
+          additionalProperties: false
+          properties:
+            titles:
+              $ref: '#/components/schemas/UsageCount'
+            ranks:
+              $ref: '#/components/schemas/UsageCount'
+            userTypes:
+              $ref: '#/components/schemas/UsageCount'
+          required:
+          - titles
+          - ranks
+          - userTypes
+        version:
+          type: integer
+          minimum: 1
+        etag:
+          $ref: '#/components/schemas/ETag'
+      required:
+      - titles
+      - ranks
+      - userTypes
+      - version
+      - etag
+    UsageCount:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 0
+    CatalogPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        titles:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        ranks:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
+        userTypes:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 30
+            pattern: \S
       minProperties: 1
     AdminMemberPage:
       type: object
@@ -9231,6 +10537,9 @@ components:
           - leave.changed
           - settings.changed
           - permissions.changed
+          - presence.changed
+          - groups.changed
+          - organization.changed
           - session.revoked
         resourceId:
           $ref: '#/components/schemas/Id'
@@ -9289,6 +10598,17 @@ components:
         pendingAccounts:
           type: integer
           minimum: 0
+          description: 임시 비밀번호 사용 기한 안에서 첫 로그인을 기다리는 사용 중 구성원 수
+        expiredAccounts:
+          type: integer
+          minimum: 0
+          description: 임시 비밀번호 사용 기한이 지나 재발급이 필요한 사용 중 구성원 수
+        suspendedMembers:
+          type: integer
+          minimum: 0
+        departedMembers:
+          type: integer
+          minimum: 0
         domain:
           type: string
           minLength: 1
@@ -9306,6 +10626,9 @@ components:
       - theme
       - policyVersions
       - pendingAccounts
+      - expiredAccounts
+      - suspendedMembers
+      - departedMembers
       - domain
       - domainVerified
     ChangeCategory:
@@ -9320,6 +10643,10 @@ components:
       - workPolicy
       - leavePolicy
       - approvalPolicy
+      - titles
+      - logo
+      - group
+      - calendar
     ChangeActor:
       oneOf:
       - type: object
@@ -9378,6 +10705,7 @@ components:
           - reactivated
           - departed
           - published
+          - deleted
         version:
           type: integer
           minimum: 1
@@ -10390,6 +11718,42 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Ticket'
+    MemberGroupPageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberGroupPage'
+    PublicMemberGroupPageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PublicMemberGroupPage'
+    MemberGroupWithTagCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberGroup'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    MemberGroupWithTagResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberGroup'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
     TeamPageResult:
       description: 조회 또는 처리 결과
       content:
@@ -10402,6 +11766,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/PublicMemberPage'
+    MyPresenceResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MyPresence'
     PublicMemberResult:
       description: 조회 또는 처리 결과
       content:
@@ -10534,6 +11904,30 @@ components:
           description: 단건의 강한 검증자
           schema:
             $ref: '#/components/schemas/ETag'
+    CompanyEventWithTagCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CompanyEvent'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    CompanyEventWithTagResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CompanyEvent'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
     EventWithTagResult:
       description: 조회 또는 처리 결과
       content:
@@ -10594,6 +11988,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Settings'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    CatalogWithTagResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Catalog'
       headers:
         ETag:
           required: true

@@ -40,6 +40,7 @@ import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
 import { Files } from './files'
 import { usePreferences } from './preferences'
+import { PresenceText } from './presence'
 import {
   avatarTone,
   type Directory,
@@ -860,6 +861,10 @@ function Conversation({
     })
   }, [directory, last, me, messages.rows])
   const canCreate = session.menus.includes('tasks') && directory.myTeams.length > 0
+  const directPresence =
+    room.kind === 'direct'
+      ? directory.members.find((person) => person.id === partner(room, me))?.presence
+      : undefined
   const dated = messages.rows?.map((message) => ({
     message,
     local: message.deleted ? '' : wallClock(message.createdAt, session.timeZone),
@@ -882,7 +887,18 @@ function Conversation({
             <h1 title={room.name} data-direct={room.kind === 'direct'}>
               {room.name}
             </h1>
-            {room.kind === 'direct' && <small>1:1 대화</small>}
+            {room.kind === 'direct' && (
+              <span className="msw-direct-summary">
+                {directPresence ? (
+                  <PresenceText presence={directPresence} timeZone={session.timeZone} />
+                ) : (
+                  <small>1:1 대화</small>
+                )}
+                {groupsOfPartner(directory, room) && (
+                  <small className="msw-direct-team"> · {groupsOfPartner(directory, room)}</small>
+                )}
+              </span>
+            )}
           </div>
         </div>
         <div className="msw-header-tools">

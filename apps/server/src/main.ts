@@ -20,6 +20,7 @@ import {
   runtimeDb,
   release as revision,
 } from './config'
+import { logoMultipart } from './logo'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { expireDrafts, multipart } from './files'
@@ -141,6 +142,7 @@ class ApiController {
       await db.query('BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
+      if (!authReply && ctx.op === 'uploadLogo') ctx.body = await logoMultipart(req)
       const response = authReply ?? (await run(ctx, req))
       definition.assertResult(response)
       await persistEvents(db, ctx.tenant, ctx.events)
@@ -206,7 +208,10 @@ async function start() {
       await pool.query(`${passwordLinksEnabled ? 'SELECT link_nonce,personal_email,link_requested,link_expires,mail_due FROM accounts LIMIT 0;' : ''} SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
-        SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0`)
+        SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0;
+    SELECT until FROM member_presence LIMIT 0; SELECT team_id FROM company_event_audiences LIMIT 0;
+        SELECT organization_type FROM teams LIMIT 0`)
+
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })
@@ -240,6 +245,16 @@ async function start() {
       next()
     },
     express.raw({ type: 'multipart/form-data', limit: '5300kb', inflate: false }),
+  )
+  server.put(
+    '/v1/admin/settings/logo',
+    (req: Request, res: Response, next: NextFunction) => {
+      if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
+        return respondError(res, new ApiFailure(403, 'CSRF'))
+      next()
+    },
+    // The multipart envelope adds a little to the 1 MB image limit checked after parsing.
+    express.raw({ type: 'multipart/form-data', limit: '1100kb', inflate: false }),
   )
   app.use(express.json({ limit: '128kb' }))
   app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
