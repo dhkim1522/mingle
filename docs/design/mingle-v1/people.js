@@ -88,12 +88,10 @@ function entry(id) {
     expired = id === 'expired'
   const form = login
     ? stack(
-        returning
-          ? inp('아이디', '아이디 입력', 'hint', '', '@sand.mingle.test')
-          : inp('아이디', '예) yun@sand.mingle.test', 'hint'),
+        accountField(returning),
         inp('비밀번호', '비밀번호 입력', 'pass hint'),
         main('로그인', 'start'),
-        tick('아이디 기억하기', false),
+        between(tick('아이디 기억하기', false), btn('비밀번호 찾기', returning ? 'remembered' : 'ask', '', 'link')),
       )
     : first
       ? stack(
@@ -441,8 +439,163 @@ function hr(id) {
         : div('split hrgrid', list + card(person('김하늘', '제품팀 · 대표'), tabsHr, mainHr))),
   )
 }
+icons['mail']='<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>'
+icons['mail-check'] =
+  '<path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="m16 19 2 2 4-4"/>'
+function accountField(returning, value = '', error = '') {
+  const domain = returning && !value.includes('@') ? '@sand.mingle.test' : ''
+  return inp(
+    '아이디',
+    value || (domain ? '아이디 입력' : '예) yun@sand.mingle.test'),
+    error ? 'error' : value ? '' : 'hint',
+    error,
+    domain,
+  )
+}
+const passwordStyles = `<style>
+.delivery{text-align:center;display:grid;gap:7px}
+.delivery b{font-size:17px;color:var(--deep);letter-spacing:0}
+.delivery .muted,.entrycard .stack>small,.entrycard .stack>.muted{text-wrap:balance}
+.pending{color:var(--muted)}
+.mailbg{background:var(--surface)}
+.letter{width:min(100%,540px);border:1px solid var(--stroke);border-radius:19px;box-shadow:var(--shadow)}
+.mailfoot{border-top:1px solid #eceef5;padding-top:17px}
+</style>`
+function passwordLink(id) {
+  const info = note('garam@sand.mingle.test', 'lilac', 'user-round')
+  const masked = 'ga******@example.com'
+  const user = 'garam@sand.mingle.test'
+  const back = btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link')
+  function show(title, icon, content, foot = '', tone = 'lilac') {
+    return div(
+      'entry',
+      div('entrycard', div('center', logo + box(icon, tone, 22) + '<h2>' + title + '</h2>') + content + foot),
+    )
+  }
+  if (id === 'ask' || id === 'remembered' || id === 'bad') {
+    return show(
+      '비밀번호 찾기',
+      'key-round',
+      stack(
+        muted('등록된 개인 이메일로 재설정 링크를 보내드려요.'),
+        accountField(
+          id === 'remembered',
+          id === 'bad' ? 'garam' : '',
+          id === 'bad' ? '회사 도메인까지 입력해 주세요.' : '',
+        ),
+        main('재설정 링크 보내기', 'reset-sent'),
+      ),
+      btn('로그인으로 돌아가기', id === 'remembered' ? 'login-return' : 'login', 'arrow-left', 'link'),
+    )
+  } else if (id === 'reset-sent' || id === 'resent' || id === 'ready') {
+    return show(
+      id === 'resent' ? '재설정 링크를 다시 보냈어요' : '재설정 링크를 보냈어요',
+      'mail-check',
+      stack(
+        div('delivery', b(masked) + muted('메일을 열어 30분 안에 비밀번호를 재설정해 주세요.')),
+        id === 'ready'
+          ? btn('이메일 다시 보내기', 'resent', 'refresh-cw')
+          : btn(
+              '이메일 다시 보내기 (' + (id === 'resent' ? '60' : '59') + '초)',
+              null,
+              'refresh-cw',
+              'soft pending',
+            ),
+      ),
+      back,
+      'mint',
+    )
+  } else if (id === 'invite' || id === 'email') {
+    const first = id === 'invite'
+    return div(
+      'entry mailbg',
+      div(
+        'entrycard letter',
+        div('mailhead', logo) +
+          stack(
+            '<h2>' + (first ? '계정 생성이 완료되었어요.' : '비밀번호 재설정 안내') + '</h2>',
+            first
+              ? '한가람님, 모래상자에서 사용할 비밀번호를 설정해 주세요.'
+              : '한가람님, 아래 버튼을 눌러 새 비밀번호를 설정해 주세요.',
+            div(
+              'panel',
+              facts([
+                ['아이디', user],
+                ['유효 기간', first ? '발송 후 72시간' : '발송 후 30분'],
+              ]),
+            ),
+            main(first ? '비밀번호 설정하기' : '비밀번호 재설정하기', first ? 'first' : 'reset'),
+          ) +
+          div(
+            'mailfoot',
+            small(
+              first
+                ? '이 메일을 잘못 받으셨다면 링크를 열지 말고 삭제해 주세요.'
+                : '직접 요청하지 않았다면 이 메일을 무시해 주세요. 기존 비밀번호는 그대로 유지돼요.',
+            ),
+          ),
+      ),
+    )
+  } else if (id === 'first' || id === 'reset' || id === 'mismatch') {
+    const first = id === 'first'
+    return show(
+      first ? '최초 비밀번호 설정' : '비밀번호 재설정',
+      'key-round',
+      stack(
+        info,
+        id === 'mismatch'
+          ? password('새 비밀번호')
+          : inp('새 비밀번호', '새 비밀번호 입력', 'pass hint', '15~128자 · 한글과 공백도 사용할 수 있어요.'),
+        id === 'mismatch'
+          ? inp('새 비밀번호 확인', '••••••••••', 'error', '두 비밀번호가 일치하지 않아요.')
+          : inp('새 비밀번호 확인', '새 비밀번호 다시 입력', 'pass hint'),
+        first ? '' : small('비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.'),
+        main(first ? '비밀번호 설정하기' : '비밀번호 재설정하기', first ? 'created-password' : 'done'),
+      ),
+      '',
+      'mint',
+    )
+  } else if (id === 'expire' || id === 'expired-invite') {
+    const first = id === 'expired-invite'
+    return show(
+      '링크가 만료됐어요',
+      'clock-3',
+      stack(
+        muted(
+          first
+            ? '회사 관리자에게 비밀번호 설정 메일을 다시 요청해 주세요.'
+            : '비밀번호 찾기에서 새 링크를 받아 주세요.',
+        ),
+        first ? main('로그인으로 돌아가기', 'login', 'arrow-left') : main('새 링크 요청하기', 'ask'),
+      ),
+      first ? '' : back,
+      'peach',
+    )
+  } else if (id === 'done' || id === 'created-password') {
+    const first = id === 'created-password'
+    return show(
+      first ? '비밀번호를 설정했어요' : '비밀번호를 재설정했어요',
+      'circle-check',
+      stack(
+        muted(
+          first
+            ? '아이디와 새 비밀번호로 로그인해 주세요.'
+            : '모든 기기에서 로그아웃됐어요.<br>새 비밀번호로 다시 로그인해 주세요.',
+        ),
+        main('로그인하기', 'login'),
+      ),
+      '',
+      'mint',
+    )
+  }
+}
+
 function people(id) {
-  if (['landing', 'login', 'login-return', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
+  const link = passwordLink(id)
+  if (link) return link + passwordStyles
+  if (['login', 'login-return'].includes(id)) return entry(id) +
+    '<style>.entrycard .between>.link{padding-inline:4px}.entrycard .stack>.between{flex-wrap:wrap}</style>'
+  if (['landing', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
   if (id.startsWith('alerts-')) return notificationSettings(id)
   if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
     return preferences(id)

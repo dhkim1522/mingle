@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 export const root = resolve(__dirname, '..')
 export const test = process.env.MINGLE_INSTANCE === 'test'
+export const passwordLinksEnabled = process.env.MINGLE_PASSWORD_LINKS_ENABLED === 'true'
 export const pilot = process.env.MINGLE_INSTANCE === 'pilot'
 export function databaseMode(env = process.env) {
   const mode = env.MINGLE_DB ?? (env.CI === 'true' || env.GITHUB_ACTIONS === 'true' ? 'docker' : 'local')

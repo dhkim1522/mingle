@@ -195,7 +195,14 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
     }
     // Renewal and locking share a round trip. Any subsequent denial rolls back
     // the renewal. Probes and socket traffic must never extend an idle session.
-    const crossRealm = ['getCsrf', 'getIdentity', 'login'].includes(ctx.op)
+    const crossRealm = [
+      'getCsrf',
+      'getIdentity',
+      'login',
+      'checkPasswordLink',
+      'requestPasswordLink',
+      'completePasswordLink',
+    ].includes(ctx.op)
     const renew =
       !crossRealm &&
       ![

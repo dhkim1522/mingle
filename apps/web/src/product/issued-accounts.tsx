@@ -48,7 +48,32 @@ export function AccountName({
 function Issued({ item, close }: { item: Schema['IssuedBatch']['accounts'][number]; close?: () => void }) {
   const [visible, show] = useState(false)
   const [feedback, tell] = useState('')
+  if (item.maskedEmail)
+    return (
+      <>
+        <div className="mx-inline">
+          <IconTile icon={CircleCheck} tone="mint" />
+          <span className="mx-grow">
+            <strong>
+              {item.displayName} · {item.team}
+            </strong>
+            <small>{item.role}</small>
+          </span>
+        </div>
+        <dl className="mx-facts mx-delivery-facts">
+          <div>
+            <dt>아이디</dt>
+            <dd>{item.email}</dd>
+          </div>
+          <div>
+            <dt>개인 이메일</dt>
+            <dd>{item.maskedEmail}</dd>
+          </div>
+        </dl>
+      </>
+    )
   async function copy() {
+    if (!item.temporaryPassword) return
     try {
       await navigator.clipboard.writeText(item.temporaryPassword)
       tell('임시 비밀번호를 복사했어요.')
@@ -123,13 +148,14 @@ export function IssuedAccounts({
   close: () => void
 }) {
   const guard = useDiscardGuard('issued')
+  const mail = batch.accounts.every((item) => !!item.maskedEmail)
   return (
     <Modal
       title={registration ? '고객사 등록 완료' : '계정 발급 완료'}
       width="narrow"
       open
       onOpenChange={(v) => {
-        if (!v) guard.request(close)
+        if (!v) guard.request(close, !mail)
       }}
     >
       {guard.dialog}
@@ -137,7 +163,19 @@ export function IssuedAccounts({
         {batch.accounts.map((item) => (
           <Issued item={item} key={item.id} close={batch.accounts.length === 1 ? close : undefined} />
         ))}
-        {batch.accounts.length !== 1 && (
+        {mail && (
+          <>
+            <Notice>
+              개인 이메일로 비밀번호 설정 링크를 보냈어요.
+              <br />
+              발송 후 72시간 안에 설정할 수 있어요.
+            </Notice>
+            <div className="mx-actions">
+              <Button onClick={close}>완료</Button>
+            </div>
+          </>
+        )}
+        {!mail && batch.accounts.length !== 1 && (
           <>
             <DeliveryNote />
             <div className="mx-actions">

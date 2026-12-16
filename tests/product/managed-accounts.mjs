@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
 import { openLive } from './capacity.mjs'
 import { address, fixture } from './managed-login.mjs'
+import { activateLink, delivery, links } from './password-links.mjs'
 
 const member = { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] }
 const make = (username, roles = member) => ({
   username,
+  personalEmail: username + '@example.com',
   displayName: '검증 ' + username,
   teamIds: ['product'],
   roles,
@@ -92,6 +94,8 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   await admin.post(accounts, batch({ ...user, username: 'invalid..id' }), 422)
   await admin.post(accounts, batch({ ...user, teamIds: ['unknown'] }), 422)
   await admin.post(accounts, batch(user, make('MiN')), 409)
+  await admin.post(accounts, batch(user, { ...next, personalEmail: undefined }), 422)
+  await admin.post(accounts, batch({ ...user, personalEmail: 'bad' }), 422)
   const people = await admin.get('/admin/members')
   assert.ok(!people.items.some((row) => row.displayName === user.displayName))
   const resp = await admin.post(accounts, batch(user, next), 201, key)
@@ -99,20 +103,25 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   assert.equal(resp.accounts.length, 2)
   const [issued, second] = resp.accounts
   assert.equal(issued.email, user.username + '@sand.mingle.test')
-  assert.ok(issued.temporaryPassword !== second.temporaryPassword)
+  assert.ok(resp.accounts.every((a) => a.maskedEmail && !a.temporaryPassword && !a.token))
+  assert.ok(!JSON.stringify(resp).includes(user.personalEmail))
   assert.ok(Math.abs(Date.parse(issued.expiresAt) - Date.now() - 72 * 3600000) < 60000)
   const initial = await admin.get(path(issued.id))
   assert.ok(initial.firstLogin && !initial.owner && !('mfaEnabled' in initial))
   assert.equal(initial.temporaryPassword, undefined)
   assert.ok((await admin.get('/admin/overview')).pendingAccounts >= 2)
   const newcomer = api(origin)
-  const auth = { email: issued.email, password: issued.temporaryPassword }
-  assert.equal((await newcomer.post(signIn, auth, 202)).step, 'change')
+  const anon = api(origin)
+  await anon.post(links + 'request', { email: address('yun') }, 404)
+  await anon.post(links + 'request', { email: user.username + '@moon.mingle.test' }, 404)
+  await anon.post(links + 'request', { email: issued.email, personalEmail: next.personalEmail }, 422)
+  const { email } = issued
+  await anon.post(links + 'request', { email }, 404)
   await newcomer.get('/auth/memberships', 401)
   await newcomer.post('/auth/sessions', { membershipId: issued.id }, 401)
-  await newcomer.post(signIn, { ...auth, newPassword: auth.password }, 422)
   const newPassword = randomUUID()
-  await newcomer.post(signIn, { ...auth, newPassword }, 200)
+  const firstToken = await activateLink(origin, newcomer, issued, newPassword)
+  await anon.post(links + 'complete', { token: firstToken, newPassword }, 404)
   await newcomer.post('/auth/sessions', { membershipId: ownerId }, 404)
   for (const route of ['/me', '/rooms', '/members', '/admin/overview', '/hr/records', '/notifications']) {
     await newcomer.get(route, 409, { 'X-Membership-Id': ownerId })
@@ -120,7 +129,35 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   await newcomer.post('/realtime/tickets', undefined, 409, { 'X-Membership-Id': ownerId })
   const session = await newcomer.post('/auth/sessions', { membershipId: issued.id })
   assert.ok(!session.owner && !session.menus.includes('admin'))
-  await api(origin).post(signIn, auth, 401)
+  const reset = await anon.post(links + 'request', { email }, 200)
+  assert.deepEqual(reset, { maskedEmail: issued.maskedEmail })
+  await anon.post(links + 'request', { email }, 429)
+  const { token } = await delivery(origin, email)
+  await anon.post(links + 'check', { token }, 200)
+  await anon.post(links + 'complete', { token, newPassword }, 422)
+  await newcomer.get('/me')
+  assert.ok(!JSON.stringify(await staff.get('/members')).includes(user.personalEmail))
+  // Make the resend window elapse without sleeping in the test.
+  await fixture(origin, (db) =>
+    db.query("UPDATE accounts SET link_requested=now()-interval '61 seconds' WHERE email=$1", [email]),
+  )
+  await anon.post(links + 'request', { email }, 200)
+  const replacement = await delivery(origin, email)
+  await anon.post(links + 'check', { token }, 404)
+  assert.deepEqual(await anon.post(links + 'check', { token: replacement.token }, 200), {
+    email,
+    first: false,
+  })
+  const renewed = randomUUID()
+  const save = () =>
+    api(origin).post(links + 'complete', { token: replacement.token, newPassword: renewed }, [204, 404])
+  const results = await Promise.all([save(), save()])
+  assert.equal(results.filter((result) => result === 'LINK_INVALID').length, 1)
+  await newcomer.get('/me', 401)
+  const loggedIn = api(origin)
+  await loggedIn.login(email, renewed, 'sand')
+  await anon.post(links + 'request', { email }, 200)
+  const beforeReissue = await delivery(origin, email)
   const current = await admin.get(path(issued.id))
   assert.ok(!current.firstLogin)
   const temporary = path(issued.id) + '/temporary-password'
@@ -128,30 +165,31 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   await admin.post(temporary, reissue, 428)
   await admin.post(temporary, { ...reissue, password: randomUUID() }, 401, match(current))
   const replaced = await admin.post(temporary, reissue, 201, match(current))
-  await newcomer.get('/me', 401)
+  await loggedIn.get('/me', 401)
   await admin.post(temporary, reissue, 412, match(current))
   const changed = replaced.accounts[0]
-  assert.ok(changed.temporaryPassword !== auth.password)
-  await api(origin).post(signIn, { email: issued.email, password: newPassword }, 401)
+  assert.ok(changed.maskedEmail && !changed.temporaryPassword)
+  await anon.post(links + 'check', { token: beforeReissue.token }, 404)
+  await api(origin).post(signIn, { email, password: renewed }, 401)
   const fresh = api(origin)
   const pw = randomUUID()
-  await fresh.post(signIn, { email: issued.email, password: changed.temporaryPassword, newPassword: pw }, 200)
+  await activateLink(origin, fresh, changed, pw)
   await fresh.post('/auth/sessions', { membershipId: issued.id })
+  const old = await delivery(origin, second.email)
   await fixture(origin, (db) =>
-    db.query("UPDATE accounts SET temporary_until=now()-interval '1 hour' WHERE email=$1", [second.email]),
+    db.query("UPDATE accounts SET link_expires=now()-interval '1 hour' WHERE email=$1", [second.email]),
   )
-  const expired = await api(origin).post(
-    signIn,
-    { email: second.email, password: second.temporaryPassword },
-    403,
-  )
-  assert.equal(expired, 'TEMP_EXPIRED')
+  await anon.post(links + 'complete', { token: old.token, newPassword }, 404)
+  assert.ok((await admin.get(path(second.id))).firstLogin)
+  await anon.post(links + 'request', { email }, 200)
+  const beforeSuspension = await delivery(origin, email)
   const info = await admin.get(path(issued.id))
   const held = await admin.patch(path(issued.id), { status: 'suspended' }, info.etag)
   await fresh.get('/me', 401)
   await api(origin).post(signIn, { email: issued.email, password: pw }, 401)
   await admin.patch(path(issued.id), { status: 'active', roles: member, teamIds: ['product'] }, held.etag)
   await fresh.get('/me', 401)
+  await anon.post(links + 'check', { token: beforeSuspension.token }, 404)
   const returning = api(origin)
   await returning.login(issued.email, pw, 'sand')
   const task = await returning.post('/teams/product/tasks', {
@@ -209,14 +247,12 @@ async function delegatedAccess(origin, admin, keys, ownerId) {
   })
   const [issued] = (await admin.post(accounts, batch(grant))).accounts
   const account = api(origin)
-  const credentials = { email: issued.email, password: issued.temporaryPassword, newPassword: randomUUID() }
-  const prompt = await account.post(signIn, { email: issued.email, password: issued.temporaryPassword }, 202)
-  assert.deepEqual(prompt, { step: 'change' })
+  const password = randomUUID()
   await account.get('/auth/memberships', 401)
-  await account.post(signIn, credentials, 200)
+  await activateLink(origin, account, issued, password)
   const session = await account.post('/auth/sessions', { membershipId: issued.id })
   assert.deepEqual(session.hrPermissions, ['attendance'])
-  const attempt = { email: issued.email, password: credentials.newPassword }
+  const attempt = { email: issued.email, password }
   const other = api(origin)
   await other.post(signIn, { ...attempt, otp: '000000' }, 422)
   await other.get('/auth/memberships', 401)
@@ -293,11 +329,7 @@ async function ownership(origin, keys) {
   assert.equal(await first.post(transfer, { password: keys.jin }, 409, match(before)), 'SUCCESSOR_NOT_READY')
   const after = api(origin)
   const password = randomUUID()
-  await after.post(
-    signIn,
-    { email: issued.email, password: issued.temporaryPassword, newPassword: password },
-    200,
-  )
+  await activateLink(origin, after, issued, password)
   assert.ok(!(await after.post('/auth/sessions', { membershipId: issued.id })).owner)
   await after.post(accounts, batch({ ...candidate, username: 'forbidden' }), 403)
   await after.post(accounts, batch(make('blockedhr', { ...member, hrAll: true })), 403)
@@ -311,6 +343,7 @@ async function ownership(origin, keys) {
   await first.post(transfer, { password: keys.jin }, 204, match(eligible))
   await first.get('/me', 401)
   await after.get('/me', 401)
+  await api(origin).post(links + 'request', { email: issued.email }, 404)
   const successor = api(origin)
   await successor.post(signIn, { email: issued.email, password }, 200)
   assert.ok((await successor.post('/auth/sessions', { membershipId: issued.id })).owner)
@@ -338,7 +371,9 @@ export async function managedAccounts(origin, keys) {
     await admin.post(accounts, batch(...group, make('pastlimit')), 422)
     const result = await admin.post(accounts, batch(...group))
     assert.equal(result.accounts.length, 40)
-    assert.equal(new Set(result.accounts.map((row) => row.temporaryPassword)).size, 40)
+    const tokens = new Set()
+    for (const row of result.accounts) tokens.add((await delivery(origin, row.email)).token)
+    assert.equal(tokens.size, 40)
     console.log('PASS · issued 40 distinct credentials in one atomic batch')
   }
   const who = await admin.get(path(membershipId))

@@ -252,6 +252,9 @@ async function review(owner, large) {
     if (!owner) {
       await expect(btn('다른 계정으로 로그인')).toHaveCount(0)
       await inspect('login')
+      await click('비밀번호 찾기')
+      await expect(page.getByLabel('아이디', { exact: true })).toHaveAccessibleDescription('')
+      await click('로그인으로 돌아가기')
     }
     await expect(page.getByText('시범 환경', { exact: false })).toHaveCount(0)
     const loginId = page.locator('[name=email]')
@@ -605,6 +608,28 @@ async function review(owner, large) {
       await expect(loginId).toHaveAccessibleDescription('@sand.mingle.test')
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
       await inspect('login-return')
+      await click('비밀번호 찾기')
+      await expect(loginId).toHaveAccessibleDescription('@sand.mingle.test')
+      await loginId.fill(address('jin'))
+      await expect(loginId).toHaveAccessibleDescription('')
+      await loginId.fill('yun')
+      const delivery = origin + '/v1/auth/password-links/request'
+      await page.route(delivery, (route) => route.fulfill({ json: { maskedEmail: 'yu******@example.com' } }))
+      const checkCard = async () => {
+        for (const w of [1440, 390, 320]) {
+          await width(w)
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+          await expect(btn('로그인으로 돌아가기')).toBeVisible()
+        }
+      }
+      await checkCard()
+      await click('재설정 링크 보내기')
+      await expect(page.getByText('yu******@example.com')).toBeVisible()
+      await expect(btn(/이메일 다시 보내기/)).toBeDisabled()
+      await checkCard()
+      await page.unroute(delivery)
+      await click('로그인으로 돌아가기')
+      await expect(loginId).toBeFocused()
       await click('다른 계정으로 로그인')
       await expect(loginId).toBeFocused()
       await expect(loginId).toHaveAccessibleDescription('')

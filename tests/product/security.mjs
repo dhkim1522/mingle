@@ -6,6 +6,7 @@ import { expect } from '@playwright/test'
 import { fixture, loginPage, testSite } from './managed-login.mjs'
 import { api } from './access.mjs'
 import { openLive } from './capacity.mjs'
+import { activateLink } from './password-links.mjs'
 
 // Different processes, same PostgreSQL window. No real login or personal data.
 function independentLimit() {
@@ -64,6 +65,7 @@ export async function securityTest(browser, origin, keys) {
     accounts: [
       {
         username,
+        personalEmail: username + '@example.com',
         displayName: '내 계정 시험',
         teamIds: ['product'],
         roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
@@ -77,9 +79,9 @@ export async function securityTest(browser, origin, keys) {
   assert.notEqual(first.items[0].id, second.items[0].id)
   await manager.get('/admin/change-history?limit=1&category=organization&cursor=' + cursor, 400)
   await manager.get('/admin/change-history?limit=1&cursor=' + cursor + '-invalid', 400)
-  const { email, temporaryPassword } = issued
+  const { email } = issued
   const password = randomUUID()
-  await client.post('/auth/login', { email, password: temporaryPassword, newPassword: password }, 200)
+  await activateLink(origin, client, issued, password)
   const {
     items: [{ membershipId }],
   } = await client.get('/auth/memberships')
