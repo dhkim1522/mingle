@@ -4,14 +4,16 @@ import { once } from 'node:events'
 import { existsSync, readFileSync } from 'node:fs'
 import { setTimeout as pause } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
+import { acquireTestLock } from '../../scripts/local-runtime.mjs'
 import { access, isolation } from './access.mjs'
 import { account } from './account.mjs'
+import { approvalFormsTest } from './approval-forms.mjs'
 import { board } from './board.mjs'
 import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
-import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
+import { docker, fixture, localDirectory, testPort, testSite } from './managed-login.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
 import { office } from './office.mjs'
@@ -30,7 +32,6 @@ import { staffTest } from './staff.mjs'
 import { visualInstant } from './visual-fixture.mjs'
 import { workspace } from './workspace.mjs'
 
-import { acquireTestLock } from '../../scripts/local-runtime.mjs'
 const lock = await acquireTestLock(testPort + 3, true)
 const origin = testSite
 process.env.MINGLE_TEST_RUN = randomBytes(16).toString('hex')
@@ -116,6 +117,8 @@ async function product() {
   console.log('PASS · work schedules, leave applications and document resubmission')
   await businessTest(origin, keys)
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
+  await approvalFormsTest(origin, keys)
+  console.log('PASS · approval forms by company, required items and pinned versions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
   await securityTest(browser, origin, keys)

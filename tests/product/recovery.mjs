@@ -49,6 +49,8 @@ export async function recoveryTest(origin, keys, author, reviewer) {
 
   const panel = author.getByRole('dialog')
   await button(author, '새 기안').click()
+  // Without a saved copy the dialog starts with the form picker.
+  await button(panel, '다음').click()
   await expect(panel.getByLabel('문서 제목')).toBeVisible()
   // Commit a PUT but lose the response. Discard must replay that exact PUT then erase its revision.
   await author.route(
@@ -69,6 +71,7 @@ export async function recoveryTest(origin, keys, author, reviewer) {
   assert.deepEqual(await app.get(path), { etag: empty })
 
   await button(author, '새 기안').click()
+  await button(panel, '다음').click()
   await panel.getByLabel('문서 제목').fill(value.title)
   await panel.getByLabel('본문').fill(value.body)
   // A manual save can race the debounce. Even a failed POST must leave a recoverable copy.
@@ -90,6 +93,7 @@ export async function recoveryTest(origin, keys, author, reviewer) {
     false,
   )
   await button(reviewer, '새 기안').click()
+  await button(reviewer.getByRole('dialog'), '다음').click()
   await expect(reviewer.getByLabel('문서 제목')).toHaveValue('')
   await reviewer.keyboard.press('Escape')
 

@@ -376,3 +376,122 @@
     padding-inline: 8px;
   }
 }
+/* 결재 양식 */
+.form-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 48px 16px;
+}
+.form-fields,
+.form-pick {
+  display: grid;
+  gap: 8px;
+}
+.form-pick {
+  gap: 10px;
+}
+.form-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #e3e6f1;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fff;
+}
+.form-grip {
+  color: #9aa1b8;
+  display: flex;
+}
+.form-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form-kind {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.form-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #d6dbee;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fff;
+}
+.form-choice.chosen {
+  border-color: var(--violet);
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--violet);
+}
+.form-radio {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid #b9bfd6;
+  flex: none;
+  margin-left: auto;
+}
+.form-choice.chosen .form-radio {
+  border: 5px solid var(--violet);
+}
+.form-table {
+  border: 1px solid #d6dbee;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+  font-size: 14px;
+}
+.form-tr {
+  display: grid;
+  grid-template-columns: 1fr 120px 36px;
+  gap: 8px;
+  padding: 9px 12px;
+  align-items: center;
+}
+.form-tr + .form-tr {
+  border-top: 1px solid #eceef5;
+}
+.form-th {
+  background: #f7f8fc;
+  font-size: 12px;
+  color: #484f70;
+  font-weight: 700;
+}
+.form-num {
+  text-align: right;
+}
+.form-drop {
+  border: 1px dashed #b9bfd6;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+  background: #fff;
+}
+.form-required {
+  color: var(--red);
+  margin-left: 2px;
+}
+@media (max-width: 700px) {
+  .form-tr {
+    grid-template-columns: 1fr 96px 28px;
+  }
+  .form-kind {
+    display: none;
+  }
+  .form-choice {
+    padding: 11px 12px;
+  }
+}

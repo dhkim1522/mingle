@@ -26,7 +26,9 @@ import {
   useWrite,
   workLabels,
 } from './business-common'
-import { type Discard, DraftForm, useRecovery } from './business-recovery'
+import { type FormDef, FormPicker, FormValuesView, formSteps, snapshotOf } from './business-form-fields'
+import type { ApprovalForm } from './business-forms'
+import { type Discard, DraftForm, uploadNotes, useRecovery } from './business-recovery'
 import { LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { Files } from './files'
@@ -38,7 +40,11 @@ type DocumentProps = BusinessProps & {
   close: () => void
   saved: (item: Approval, closeAfterSave?: boolean) => void
 }
-type ContentProps = Omit<DocumentProps, 'id'> & { item: Approval; reload: () => void }
+type ContentProps = Omit<DocumentProps, 'id'> & {
+  item: Approval
+  reload: () => void
+  activeForms?: ApprovalForm[]
+}
 export function DocumentDialog(props: DocumentProps) {
   const { client, id, close } = props
   const guard = useDiscardGuard()
@@ -62,6 +68,20 @@ export function DocumentDialog(props: DocumentProps) {
   const [editing, edit] = useState(false)
   const [copying, copy] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Active forms of this company. A form document checks whether its form is still in use.
+  const forms = useBusinessData(
+    useCallback(
+      async (signal: AbortSignal) =>
+        (await client.request<Schema['ApprovalFormList']>('/approval-forms', { signal })).items,
+      [client],
+    ),
+    { live: false },
+  )
+  const fresh = useRecovery(client, creating ? 'new' : undefined)
+  const [picking, setPicking] = useState<boolean>()
+  // '' is a general document. undefined keeps the form of the document or the saved copy.
+  const [chosen, choose] = useState<string>()
+  const [pickValue, setPickValue] = useState('')
   const canCopy =
     item?.authorId === props.session.membership.membershipId &&
     (['rejected', 'systemClosed', 'withdrawn'].includes(item.state) ||
@@ -70,6 +90,22 @@ export function DocumentDialog(props: DocumentProps) {
     return (
       <LeaveForm {...props} previous={item.leave} close={() => copy(false)} created={props.openLeaveDraft} />
     )
+  }
+  const resumedId = fresh.data?.draft ? (fresh.data.draft.formId ?? '') : undefined
+  const showPicker = picking ?? (creating && fresh.data !== undefined && resumedId === undefined)
+  const source = copying ? item : creating ? undefined : item
+  const currentId = chosen ?? (creating ? resumedId : source?.form?.id) ?? ''
+  const latest = forms.data?.find((f) => f.id === currentId)
+  const form: FormDef | undefined = latest
+    ? snapshotOf(latest)
+    : currentId && source?.form?.id === currentId
+      ? source.form
+      : undefined
+  const formInactive = !!currentId && !!forms.data && !latest
+  const general = !item?.leave
+  function openPicker() {
+    setPickValue(currentId)
+    setPicking(true)
   }
   const title = copying
     ? '다시 기안'
@@ -96,8 +132,8 @@ export function DocumentDialog(props: DocumentProps) {
       }}
     >
       {guard.dialog}
-      {(creating || editing || copying || (item?.state === 'draft' && !item.leave)) && (
-        <Steps items={['문서 작성', '결재선 확인']} current={creating || copying || editing ? 0 : 1} />
+      {(creating || editing || copying || (item?.state === 'draft' && general)) && (
+        <Steps items={formSteps} current={showPicker ? 0 : creating || copying || editing ? 1 : 2} />
       )}
       <RefreshNotice retry={props.readers.retryRefresh} />
       <RefreshNotice retry={doc.retryRefresh} />
@@ -105,13 +141,39 @@ export function DocumentDialog(props: DocumentProps) {
         className="biz-form"
         onChangeCapture={creating || editing || copying ? guard.markEdited : undefined}
       >
-        {creating ? (
+        {(creating || editing || copying) && (!forms.data || (creating && !fresh.data)) ? (
+          <Loading {...(forms.data ? fresh : forms)} />
+        ) : showPicker ? (
+          <form
+            className="biz-stack"
+            onSubmit={(event) => {
+              event.preventDefault()
+              choose(pickValue)
+              setPicking(false)
+            }}
+          >
+            <FormPicker forms={forms.data ?? []} chosen={pickValue} choose={setPickValue} />
+            <div className="mx-actions">
+              <Button
+                variant="secondary"
+                onClick={() => (creating && picking === undefined ? leaveEditor(close) : setPicking(false))}
+              >
+                취소
+              </Button>
+              <Button type="submit">다음</Button>
+            </div>
+          </form>
+        ) : creating ? (
           <DraftForm
             {...props}
+            key={currentId}
             discard={discard}
             markEdited={guard.markEdited}
             lock={setBusy}
             saved={saved}
+            form={form}
+            formInactive={formInactive}
+            changeForm={openPicker}
           />
         ) : !item ? (
           <Loading {...doc} />
@@ -120,11 +182,15 @@ export function DocumentDialog(props: DocumentProps) {
             <Notice>새 기안에는 파일과 결재선을 다시 지정하세요.</Notice>
             <DraftForm
               {...props}
+              key={currentId}
               lock={setBusy}
               discard={discard}
               markEdited={guard.markEdited}
               template={item}
               saved={saved}
+              form={form}
+              formInactive={formInactive}
+              changeForm={openPicker}
               cancel={() =>
                 leaveEditor(() => {
                   guard.reset()
@@ -136,11 +202,15 @@ export function DocumentDialog(props: DocumentProps) {
         ) : editing && item.authorId === props.session.membership.membershipId ? (
           <DraftForm
             {...props}
+            key={currentId}
             lock={setBusy}
             discard={discard}
             markEdited={guard.markEdited}
             item={item}
             saved={saved}
+            form={form}
+            formInactive={formInactive}
+            changeForm={openPicker}
             cancel={() =>
               leaveEditor(() => {
                 guard.reset()
@@ -153,6 +223,7 @@ export function DocumentDialog(props: DocumentProps) {
             <DocumentBody
               {...props}
               item={item}
+              activeForms={forms.data}
               reload={doc.reload}
               edit={() => edit(true)}
               saved={saved}
@@ -195,6 +266,13 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const zone = session.timeZone
   const leave = item.leave
   const recovery = useRecovery(client, draft && !leave ? item.id : undefined)
+  const formRetired =
+    !!item.form && !!props.activeForms && !props.activeForms.some((f) => f.id === item.form?.id)
+  const [uploadNote] = useState(() => {
+    const note = uploadNotes.get(item.id)
+    uploadNotes.delete(item.id)
+    return note
+  })
   return (
     <>
       <div className="biz-between">
@@ -202,7 +280,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           <Avatar name={nameOf(people, item.authorId)} tone="blue" />
           <div className="biz-grow">
             <strong>{nameOf(people, item.authorId)}</strong>
-            <small>{kindLabels[item.kind]}</small>
+            <small>{item.form?.name ?? kindLabels[item.kind]}</small>
           </div>
         </div>
         <State state={item.state} />
@@ -223,7 +301,16 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
         </div>
       ) : (
         <>
-          {item.amountKrw !== undefined && <strong>금액 · {item.amountKrw.toLocaleString('ko-KR')}원</strong>}
+          {draft && formRetired && (
+            <Notice tone="warning">
+              이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 고르세요.
+            </Notice>
+          )}
+          {item.form ? (
+            <FormValuesView form={item.form} values={item.values} />
+          ) : (
+            item.amountKrw !== undefined && <strong>금액 · {item.amountKrw.toLocaleString('ko-KR')}원</strong>
+          )}
           {item.body && <p className="biz-text">{item.body}</p>}
           {draft && recovery.data?.draft && <Notice>자동 저장된 수정 내용이 있어요.</Notice>}
           {draft && (
@@ -234,6 +321,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           )}
         </>
       )}
+      {uploadNote && <Notice tone="warning">{uploadNote}</Notice>}
       {(draft || item.attachmentIds.length > 0) && (
         <Files
           client={client}
@@ -263,17 +351,33 @@ function SubmitRoute({
   saved,
   lock,
   uploading,
+  activeForms,
 }: ContentProps & Lock & { uploading: boolean }) {
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
   const auto = item.kind === 'general' && item.amountKrw !== undefined && modes.includes('amountRoute')
-  const suggestion = item.leave ? policy?.leaveDefault : undefined
+  const route = activeForms?.find((f) => f.id === item.form?.id)
+  const formRoute =
+    route?.approverIds.length && modes.includes('sequential')
+      ? {
+          source: 'form' as const,
+          stages: route.approverIds.map((id) => ({ mode: 'sequential' as const, approverIds: [id] })),
+        }
+      : undefined
+  const suggestion = item.leave ? policy?.leaveDefault : formRoute
   const [manual, update] = useState<Stage[]>()
   const stages = manual ?? suggestion?.stages ?? [emptyStage(modes)]
   const defaultLabel =
     suggestion &&
-    { company: '회사 기본 결재선', teamLead: '소속 팀장 추천', hr: '휴가 담당자 추천' }[suggestion.source]
-  const [refs, setRefs] = useState<string[]>([])
+    {
+      company: '회사 기본 결재선',
+      teamLead: '소속 팀장 추천',
+      hr: '휴가 담당자 추천',
+      form: '양식 기본 결재선',
+    }[suggestion.source]
+  const [refs, setRefs] = useState<string[]>(() =>
+    modes.includes('reference') ? (route?.referenceIds ?? []) : [],
+  )
   const [review, setPreview] = useState<{ signature: string; response: Schema['RoutePreview'] }>()
   const flow = useAction()
   const send = useWrite(client)
@@ -348,9 +452,13 @@ function SubmitRoute({
         </>
       ) : (
         <fieldset className="biz-stack" disabled={flow.busy}>
-          {item.leave && suggestion && (
+          {suggestion && !auto && (
             <div className="biz-between">
-              <small>{manual ? '직접 지정한 결재선' : defaultLabel}</small>
+              {suggestion.source === 'form' && !manual ? (
+                <Badge>양식 기본 결재선</Badge>
+              ) : (
+                <small>{manual ? '직접 지정한 결재선' : defaultLabel}</small>
+              )}
               {manual && (
                 <Button size="sm" variant="secondary" onClick={() => update(undefined)}>
                   추천 결재선 복원
@@ -370,6 +478,9 @@ function SubmitRoute({
             <small>병렬 합의는 전원이 승인해야 완료됩니다.</small>
           )}
           {references.length > 0 && <small>참조자는 문서만 열람할 수 있습니다.</small>}
+          {suggestion?.source === 'form' && !manual && (
+            <Notice>양식에 지정된 결재선이에요. 필요하면 바꿀 수 있어요.</Notice>
+          )}
         </fieldset>
       )}
       {alertFor(flow.error)}

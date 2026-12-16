@@ -8,6 +8,7 @@ import {
   revokeDelegation,
 } from './business-documents'
 import { decide, draft, submit, withdraw } from './business-flow'
+import { approvalForms, replayForms } from './business-forms'
 import { cancelLeave, scheduledLeaves, replayCancel } from './business-cancel'
 import { leaveRows, ownLeave, previewLeave, requestLeave } from './business-leave'
 import { addEntry, balances, entries, entryValue, listEntries, replayEntry } from './business-ledger'
@@ -63,6 +64,12 @@ export async function business(ctx: Access): Promise<Reply> {
     case 'saveDraftRecovery':
     case 'discardDraftRecovery':
       return recovery(ctx)
+    case 'listApprovalForms':
+    case 'listManagedApprovalForms':
+    case 'createApprovalForm':
+    case 'addDefaultApprovalForms':
+    case 'replaceApprovalForm':
+      return approvalForms(ctx)
     case 'listApprovals':
       return listApprovals(ctx)
     case 'createDraft':
@@ -107,6 +114,10 @@ export async function replayBusiness(ctx: Access, id: string): Promise<Reply> {
       return ok(await getDelegation(ctx, id), ctx.op === 'createDelegation' ? 201 : 200)
     case 'saveDraftRecovery':
       return recovery(ctx, id)
+    case 'createApprovalForm':
+    case 'replaceApprovalForm':
+    case 'addDefaultApprovalForms':
+      return replayForms(ctx, id)
     case 'discardDraftRecovery':
       return empty
     case 'createDraft':

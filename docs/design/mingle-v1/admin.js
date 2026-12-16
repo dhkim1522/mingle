@@ -415,6 +415,12 @@ function records(ops = false) {
         .join(''),
   )
 }
+const policyTabs = [
+  ['rules', '근무 정책'],
+  ['leave-policy', '휴가 정책'],
+  ['approval-policy', '결재 정책'],
+  ['approval-forms', '결재 양식'],
+]
 function policy(id) {
   const k = ['rules', 'leave-policy', 'approval-policy'].indexOf(id)
   const body = [
@@ -463,11 +469,7 @@ function policy(id) {
   return adm(
     header('정책 설정', btn('발행 이력', 'versions', 'history')) +
       tabs(
-        [
-          ['rules', '근무 정책'],
-          ['leave-policy', '휴가 정책'],
-          ['approval-policy', '결재 정책'],
-        ],
+        policyTabs,
         id,
       ) +
       div(

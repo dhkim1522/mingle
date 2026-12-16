@@ -272,7 +272,7 @@ function approvals(id = 'approvals') {
     .join('')
   return desk(
     'approvals',
-    header('전자결재', main('새 기안', 'compose', 'plus')) +
+    header('전자결재', main('새 기안', 'compose-pick', 'plus')) +
       tabs(approvalTabs, id) +
       card(
         row(
@@ -460,13 +460,14 @@ function people(id) {
         'approvals',
         '새 기안',
         stack(
+          between(flex(box('file-text', 'lilac', 15), b('일반 기안')), btn('양식 바꾸기', 'compose-pick', 'refresh-cw', 'link')),
           inp('문서 제목', '연말 워크숍 진행 요청'),
           inp('금액 (선택)', '450,000원'),
           inp('내용', '팀 워크숍을 위한 공간 대관비와 준비물 구입비를 요청합니다.', 'area'),
           small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
         ),
         footer('draft', '결재선 확인', 'route', '임시 저장'),
-        steps('문서 작성', '결재선 확인'),
+        flow(draftSteps, 1),
       )
     case 'route':
       return modal(
@@ -481,7 +482,7 @@ function people(id) {
           note('제출하면 결재자와 참조자가 문서를 열람할 수 있어요.'),
         ),
         footer('compose', '결재 요청', 'sent', '이전'),
-        steps('문서 작성', '결재선 확인', true),
+        flow(draftSteps, 2),
       )
     case 'document':
       return modal(

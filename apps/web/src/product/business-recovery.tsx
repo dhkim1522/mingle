@@ -1,9 +1,20 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, Input, Notice, Textarea } from '@mingle/ui'
+import { Button, IconTile, Input, Notice, Textarea } from '@mingle/ui'
+import { FileText, RefreshCw } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type Approval, type BusinessProps, problem, useBusinessData, useWrite } from './business-common'
-import { alertFor, Loading, read, stamp, useAction } from './controls'
+import {
+  carryValues,
+  type FormDef,
+  FormInputs,
+  invalidNumbers,
+  missing,
+  payload,
+  type Values,
+} from './business-form-fields'
+import { formIcon } from './business-forms'
+import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
 
 type Copy = Schema['DraftRecovery']
 type InputValue = Schema['DraftRecoveryInput']
@@ -17,9 +28,15 @@ type Props = BusinessProps & {
   saved: (item: Approval, closeAfterSave?: boolean) => void
   discard: RefObject<Discard | null>
   markEdited: () => void
+  /** The latest active version of the chosen form, or the saved one when the form was retired. */
+  form?: FormDef
+  formInactive?: boolean
+  changeForm?: () => void
 }
 
 const pathFor = (slot: string) => '/approvals/recovery/' + slot
+/** Upload problems after the first save, keyed by document. Read once by the next step. */
+export const uploadNotes = new Map<string, string>()
 
 // The editor and the list never persist document fields in browser storage.
 export function useRecovery(client: Client, slot?: string) {
@@ -49,6 +66,9 @@ function DraftEditor({
   markEdited,
   discard,
   recovery,
+  form,
+  formInactive,
+  changeForm,
 }: Props & { recovery: Copy }) {
   const action = useAction()
   const send = useWrite(client)
@@ -66,6 +86,15 @@ function DraftEditor({
   const [status, setStatus] = useState<'ready' | 'typing' | 'saving' | 'saved' | 'error' | 'changed'>('ready')
   const [savedAt, setSavedAt] = useState(recovery.updatedAt)
   const changed = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  const [values, setValues] = useState<Values>(() =>
+    form ? carryValues(form.fields, recovery.draft?.values ?? initial?.values) : {},
+  )
+  const valuesRef = useRef(values)
+  const [files, setFiles] = useState<File[]>([])
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [gaps, setGaps] = useState(0)
+  const existingFiles = base?.attachmentIds.length ?? 0
 
   const uncertain = useRef<Checkpoint | undefined>(undefined)
   const filed = !!item && item.state !== 'draft'
@@ -143,13 +172,14 @@ function DraftEditor({
     if (recovery.draft) markEdited()
   }, [markEdited, recovery])
 
-  function queue(form: HTMLFormElement) {
-    const data = new FormData(form)
+  function queue(element: HTMLFormElement) {
+    const data = new FormData(element)
     pending.current = {
       title: String(data.get('title') ?? ''),
       body: String(data.get('body') ?? ''),
       amount: String(data.get('amount') ?? ''),
       baseEtag: base?.etag,
+      ...(form ? { formId: form.id, values: valuesRef.current } : {}),
     }
     if (changed.current || conflict) return
     setStatus('typing')
@@ -198,13 +228,36 @@ function DraftEditor({
     }
   }, [action.setError, client, discard, finish, path, acknowledge])
 
-  function save(form: FormData, closeAfterSave: boolean) {
-    const body: Schema['Draft'] = { title: read(form, 'title'), body: read(form, 'body') }
-    const amount = read(form, 'amount')
-    if (amount) body.amountKrw = Number(amount)
+  function setValue(id: string, value: Values[string]) {
+    valuesRef.current = { ...valuesRef.current, [id]: value }
+    setValues(valuesRef.current)
+    if (errors[id]) setErrors(Object.fromEntries(Object.entries(errors).filter(([k]) => k !== id)))
+    markEdited()
+    if (formRef.current) queue(formRef.current)
+  }
+  function save(data: FormData, closeAfterSave: boolean) {
+    const body: Schema['Draft'] = { title: read(data, 'title'), body: read(data, 'body') }
+    const amount = read(data, 'amount')
+    if (amount && !form) body.amountKrw = Number(amount)
     if (!body.title) {
       action.setError('문서 제목을 입력하세요.')
       return
+    }
+    if (form) {
+      const bad = invalidNumbers(form.fields, valuesRef.current)
+      const empty = closeAfterSave
+        ? []
+        : missing(form.fields, valuesRef.current, files.length + existingFiles)
+      setGaps(empty.length)
+      const next = { ...bad, ...Object.fromEntries(empty.map((id) => [id, '필수 항목이에요.'])) }
+      setErrors(next)
+      if (Object.keys(next).length) {
+        action.setError('')
+        document.getElementById('biz-value-' + Object.keys(next)[0])?.focus()
+        return
+      }
+      body.formId = form.id
+      body.values = payload(form.fields, valuesRef.current)
     }
     const separate = status === 'changed' || filed
     finish(async () => {
@@ -222,13 +275,36 @@ function DraftEditor({
       const destination = base && !separate ? '/approvals/' + base.id : '/approvals'
       try {
         if (!separate) body.recoveryEtag = version.current
-        const next = await send<Approval>(
+        let next = await send<Approval>(
           destination,
           body,
           separate ? undefined : base?.etag,
           base && !separate ? 'PATCH' : 'POST',
         )
         pending.current = undefined
+        // Files need the saved document. Upload them now and continue with the latest version.
+        if (files.length) {
+          const failed: string[] = []
+          for (const file of files) {
+            const upload = new FormData()
+            upload.append('parentType', 'approval')
+            upload.append('parentId', next.id)
+            upload.append('file', file)
+            try {
+              const item = await client.request<Schema['Attachment']>('/attachments', {
+                method: 'POST',
+                body: upload,
+              })
+              if (item.state !== 'clean') failed.push(file.name)
+            } catch (e) {
+              failed.push(`${file.name} (${errorMessage(e)})`)
+            }
+          }
+          next = await client.request<Approval>('/approvals/' + next.id)
+          setFiles([])
+          // The dialog reopens on the saved document. It shows this note next to the file list.
+          if (failed.length) uploadNotes.set(next.id, `첨부하지 못한 파일이 있어요 · ${failed.join(', ')}`)
+        }
         saved(next, closeAfterSave)
       } catch (e) {
         if (e instanceof ApiError && e.code === 'DRAFT_RECOVERY_CHANGED') {
@@ -247,6 +323,7 @@ function DraftEditor({
   }
   return (
     <form
+      ref={formRef}
       className="biz-stack"
       onSubmit={(event) => {
         event.preventDefault()
@@ -259,6 +336,21 @@ function DraftEditor({
       onChange={(event) => queue(event.currentTarget)}
     >
       <fieldset className="biz-stack" disabled={action.busy}>
+        {formInactive ? (
+          <Notice tone="warning">이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 고르세요.</Notice>
+        ) : (
+          gaps > 0 && <Notice tone="danger">필수 항목 {gaps}개를 입력하세요.</Notice>
+        )}
+        {changeForm && (
+          <div className="biz-form-head">
+            <IconTile icon={form ? formIcon(form) : FileText} tone={form ? 'mint' : undefined} />
+            <strong>{form?.name ?? '일반 기안'}</strong>
+            <Button size="sm" variant="ghost" onClick={changeForm}>
+              <RefreshCw size={15} />
+              양식 바꾸기
+            </Button>
+          </div>
+        )}
         {recovery.draft && (
           <Notice>
             자동 저장한 내용을 불러왔습니다.{' '}
@@ -266,7 +358,14 @@ function DraftEditor({
           </Notice>
         )}
         <label htmlFor="biz-title">
-          문서 제목
+          <span>
+            문서 제목
+            {form && (
+              <span className="biz-required" aria-hidden>
+                *
+              </span>
+            )}
+          </span>
           <Input
             id="biz-title"
             name="title"
@@ -275,21 +374,54 @@ function DraftEditor({
             defaultValue={recovery.draft?.title ?? initial?.title}
           />
         </label>
-        <label htmlFor="biz-amount">
-          금액 (원, 선택)
-          <Input
-            id="biz-amount"
-            name="amount"
-            type="number"
-            min={0}
-            max={Number.MAX_SAFE_INTEGER}
-            defaultValue={recovery.draft?.amount ?? initial?.amountKrw}
-          />
-        </label>
+        {form ? (
+          <div className="biz-form-grid">
+            <FormInputs
+              form={form}
+              values={values}
+              set={setValue}
+              errors={errors}
+              files={files}
+              existingFiles={existingFiles}
+              addFile={(file) => {
+                if (file.size === 0 || file.size > 5242880) {
+                  action.setError(
+                    file.size ? '파일은 5MB까지 첨부할 수 있습니다.' : '빈 파일은 첨부할 수 없습니다.',
+                  )
+                  return
+                }
+                action.setError('')
+                setFiles([...files, file])
+                setErrors(
+                  Object.fromEntries(
+                    Object.entries(errors).filter(
+                      ([k]) => !form.fields.some((f) => f.id === k && f.kind === 'file'),
+                    ),
+                  ),
+                )
+                markEdited()
+              }}
+              removeFile={(index) => setFiles(files.filter((_, i) => i !== index))}
+            />
+          </div>
+        ) : (
+          <label htmlFor="biz-amount">
+            금액 (원, 선택)
+            <Input
+              id="biz-amount"
+              name="amount"
+              type="number"
+              min={0}
+              max={Number.MAX_SAFE_INTEGER}
+              defaultValue={recovery.draft?.amount ?? initial?.amountKrw}
+            />
+          </label>
+        )}
         <label htmlFor="biz-body">
-          본문
+          {form ? '내용 (선택)' : '본문'}
           <Textarea id="biz-body" name="body" rows={4} defaultValue={recovery.draft?.body ?? initial?.body} />
         </label>
+        {form && <small className="biz-muted">결재를 요청하기 전까지 나만 볼 수 있어요.</small>}
       </fieldset>
       {status !== 'changed' && (
         <small role="status" className="biz-muted">
@@ -340,7 +472,12 @@ function DraftEditor({
       {alertFor(action.error)}
       <div className="mx-actions">
         {!cancel && status !== 'changed' && (
-          <Button type="submit" value="draft" variant="secondary" disabled={action.busy || !!conflict}>
+          <Button
+            type="submit"
+            value="draft"
+            variant="secondary"
+            disabled={action.busy || !!conflict || formInactive}
+          >
             임시 저장
           </Button>
         )}
@@ -349,9 +486,13 @@ function DraftEditor({
             편집 취소
           </Button>
         )}
-        <Button type="submit" disabled={!!conflict && status !== 'changed'} loading={action.busy}>
-          {status === 'changed' ? '별도 초안으로 저장' : '결재선 확인'}
-        </Button>
+        {formInactive && changeForm ? (
+          <Button onClick={changeForm}>양식 바꾸기</Button>
+        ) : (
+          <Button type="submit" disabled={!!conflict && status !== 'changed'} loading={action.busy}>
+            {status === 'changed' ? '별도 초안으로 저장' : '결재선 확인'}
+          </Button>
+        )}
       </div>
     </form>
   )

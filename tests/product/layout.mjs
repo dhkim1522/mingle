@@ -24,7 +24,15 @@ const keys = JSON.parse(readFileSync(localDirectory(instance) + '/accounts.json'
 const data = []
 const problems = []
 const stableTabs = new Map([
-  ['정책 종류', { rules: '근무 정책', 'leave-policy': '휴가 정책', 'approval-policy': '결재 정책' }],
+  [
+    '정책 종류',
+    {
+      rules: '근무 정책',
+      'leave-policy': '휴가 정책',
+      'approval-policy': '결재 정책',
+      'approval-forms': '결재 양식',
+    },
+  ],
   ['구성원별 인사 메뉴', { hr: '인사 정보', contracts: '계약 문서', ledger: '휴가 원장' }],
   [
     '결재함',
@@ -355,7 +363,15 @@ async function review(owner, large) {
       await item('profile', /이윤서/, true)
       await item('inbox', '알림')
       await item('approvals', '결재')
-      await item('compose', '새 기안', true)
+      // New documents start with the form picker, then the writing step.
+      await click('새 기안')
+      await dialog.first().waitFor()
+      await inspect('compose')
+      await click('다음', dialog)
+      await dialog.getByLabel('문서 제목').waitFor()
+      await inspect('compose-write')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
         ['sent', '내 기안'],
         ['draft', '임시 저장'],
@@ -415,6 +431,20 @@ async function review(owner, large) {
       await item('rules', '정책 설정')
       await item('leave-policy', '휴가 정책')
       await item('approval-policy', '결재 정책')
+      await item('approval-forms', '결재 양식')
+      const defaults = btn('기본 양식 불러오기')
+      if (await defaults.isVisible()) {
+        await defaults.click()
+        await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
+        await inspect('approval-forms-list')
+      }
+      await item('approval-form-new', '양식 만들기', true)
+      await click(/^지출결의서/)
+      await dialog.first().waitFor()
+      await inspect('approval-form-edit')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await click('결재 정책')
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
     }

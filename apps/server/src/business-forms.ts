@@ -1,0 +1,312 @@
+import type { Schema } from '@mingle/contracts'
+import { activeMembers } from './business-policy'
+import { type Access, audit, check, clean, fail, ok, tag } from './core'
+
+type Form = Schema['ApprovalForm']
+type Field = Schema['FormField']
+type Values = Schema['FormValues']
+export type Snapshot = Schema['FormSnapshot']
+
+const MAX_FORMS = 100
+const select = `SELECT id,version,name,description,fields,approver_ids AS "approverIds",reference_ids AS "referenceIds",
+  active,updated_at AS "updatedAt" FROM approval_forms`
+
+type Row = Omit<Form, 'etag' | 'updatedAt' | 'description'> & { description: string | null; updatedAt: Date }
+function shape(row: Row): Form {
+  const { description, updatedAt, ...rest } = row
+  return {
+    ...rest,
+    ...(description ? { description } : {}),
+    etag: tag(row.version),
+    updatedAt: updatedAt.toISOString(),
+  }
+}
+
+// Every query is scoped to the session's company; row level security enforces the same boundary.
+export async function forms(
+  ctx: Access,
+  { id, activeOnly = false }: { id?: string; activeOnly?: boolean } = {},
+) {
+  const { rows } = await ctx.db.query<Row>(
+    `${select} WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) AND (NOT $3::boolean OR active)
+      ORDER BY active DESC,lower(name),id`,
+    [ctx.tenant, id ?? null, activeOnly],
+  )
+  return rows.map(shape)
+}
+async function form(ctx: Access, id: string) {
+  return (await forms(ctx, { id }))[0] ?? fail(404, 'NOT_FOUND')
+}
+
+function validFields(fields: Field[]) {
+  const ids = new Set<string>()
+  let files = 0
+  const out = fields.map((field) => {
+    if (ids.has(field.id)) fail(422, 'INVALID_INPUT')
+    ids.add(field.id)
+    const label = clean(field.label, 40)
+    if (field.kind === 'file') files++
+    const item: Field = { id: field.id, label, kind: field.kind, required: field.required }
+    if (field.kind === 'choice') {
+      const options = (field.options ?? []).map((o) => clean(o, 40))
+      if (!options.length || new Set(options).size !== options.length) fail(422, 'INVALID_INPUT')
+      item.options = options
+    } else if (field.options) fail(422, 'INVALID_INPUT')
+    if (field.kind === 'table') {
+      const columns = field.columns ?? []
+      if (!columns.length || new Set(columns.map((c) => c.id)).size !== columns.length)
+        fail(422, 'INVALID_INPUT')
+      item.columns = columns.map((c) => ({ id: c.id, label: clean(c.label, 40), kind: c.kind }))
+    } else if (field.columns) fail(422, 'INVALID_INPUT')
+    return item
+  })
+  // Files belong to the document, so a form may ask for them once.
+  if (files > 1) fail(422, 'INVALID_INPUT')
+  return out
+}
+
+async function validInput(ctx: Access) {
+  const input = ctx.body as Schema['ApprovalFormInput']
+  const fields = validFields(input.fields)
+  const name = clean(input.name, 60)
+  const description = input.description?.trim() || null
+  if (description && ([...description].length > 200 || description.includes('\0'))) fail(422, 'INVALID_INPUT')
+  if (input.approverIds.some((id) => input.referenceIds.includes(id))) fail(422, 'INVALID_ROUTE')
+  if (!(await activeMembers(ctx, [...input.approverIds, ...input.referenceIds])))
+    fail(409, 'APPROVER_UNAVAILABLE')
+  return { ...input, name, description, fields }
+}
+
+async function unique(ctx: Access, name: string, id?: string) {
+  const { rowCount } = await ctx.db.query(
+    `SELECT 1 FROM approval_forms WHERE tenant_id=$1 AND lower(btrim(name))=lower($2) AND ($3::text IS NULL OR id<>$3)`,
+    [ctx.tenant, name, id ?? null],
+  )
+  if (rowCount) fail(409, 'DUPLICATE_ENTRY')
+}
+
+async function insert(ctx: Access, input: Awaited<ReturnType<typeof validInput>>) {
+  const { rows } = await ctx.db.query<{ id: string }>(
+    `INSERT INTO approval_forms(tenant_id,name,description,fields,approver_ids,reference_ids,active,created_by)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [
+      ctx.tenant,
+      input.name,
+      input.description,
+      JSON.stringify(input.fields),
+      input.approverIds,
+      input.referenceIds,
+      input.active,
+      ctx.member,
+    ],
+  )
+  await audit(ctx, 'created', 'approvalForms', rows[0].id)
+  return rows[0].id
+}
+
+async function count(ctx: Access) {
+  const { rows } = await ctx.db.query<{ n: number }>(
+    'SELECT count(*)::int AS n FROM approval_forms WHERE tenant_id=$1',
+    [ctx.tenant],
+  )
+  return rows[0].n
+}
+
+// Serialize form writes within one company so the name and count limits hold under concurrency.
+async function lock(ctx: Access) {
+  await ctx.db.query("SELECT pg_advisory_xact_lock(hashtextextended('approval_forms:'||$1,0))", [ctx.tenant])
+}
+
+export const defaults: Schema['ApprovalFormInput'][] = [
+  {
+    name: '품의서',
+    description: '안건과 기대 효과를 정리해 승인받아요.',
+    fields: [
+      { id: 'subject', label: '안건', kind: 'text', required: true },
+      { id: 'reason', label: '추진 배경', kind: 'longText', required: true },
+      { id: 'effect', label: '기대 효과', kind: 'longText', required: false },
+      { id: 'amount', label: '예상 금액', kind: 'amount', required: false },
+    ],
+    approverIds: [],
+    referenceIds: [],
+    active: true,
+  },
+  {
+    name: '지출결의서',
+    description: '업무에 쓴 비용을 정산해요.',
+    fields: [
+      { id: 'purpose', label: '지출 목적', kind: 'text', required: true },
+      { id: 'spentOn', label: '지출 일자', kind: 'date', required: true },
+      { id: 'total', label: '합계 금액', kind: 'amount', required: true },
+      {
+        id: 'items',
+        label: '지출 내역',
+        kind: 'table',
+        required: false,
+        columns: [
+          { id: 'item', label: '항목', kind: 'text' },
+          { id: 'cost', label: '금액', kind: 'amount' },
+        ],
+      },
+      { id: 'receipt', label: '영수증', kind: 'file', required: false },
+    ],
+    approverIds: [],
+    referenceIds: [],
+    active: true,
+  },
+  {
+    name: '출장 신청서',
+    description: '출장 일정과 경비를 요청해요.',
+    fields: [
+      { id: 'place', label: '출장지', kind: 'text', required: true },
+      { id: 'from', label: '출발일', kind: 'date', required: true },
+      { id: 'to', label: '복귀일', kind: 'date', required: true },
+      { id: 'purpose', label: '출장 목적', kind: 'longText', required: true },
+      {
+        id: 'travel',
+        label: '교통편',
+        kind: 'choice',
+        required: false,
+        options: ['대중교통', '자가용', '항공'],
+      },
+      { id: 'budget', label: '예상 경비', kind: 'amount', required: false },
+    ],
+    approverIds: [],
+    referenceIds: [],
+    active: true,
+  },
+]
+
+export async function approvalForms(ctx: Access) {
+  switch (ctx.op) {
+    case 'listApprovalForms':
+      return ok({ items: await forms(ctx, { activeOnly: true }) })
+    case 'listManagedApprovalForms':
+      return ok({ items: await forms(ctx) })
+    case 'createApprovalForm': {
+      await lock(ctx)
+      const input = await validInput(ctx)
+      await unique(ctx, input.name)
+      if ((await count(ctx)) >= MAX_FORMS) fail(409, 'LIMIT_REACHED')
+      return ok(await form(ctx, await insert(ctx, input)), 201)
+    }
+    case 'addDefaultApprovalForms': {
+      await lock(ctx)
+      if (await count(ctx)) fail(409, 'CONFLICT')
+      for (const item of defaults) await insert(ctx, item as Awaited<ReturnType<typeof validInput>>)
+      return ok({ items: await forms(ctx) }, 201)
+    }
+    case 'replaceApprovalForm': {
+      await lock(ctx)
+      const current = await form(ctx, ctx.params.id)
+      check(ctx, current.version)
+      const input = await validInput(ctx)
+      await unique(ctx, input.name, current.id)
+      await ctx.db.query(
+        `UPDATE approval_forms SET name=$3,description=$4,fields=$5,approver_ids=$6,reference_ids=$7,active=$8,
+           version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,
+        [
+          ctx.tenant,
+          current.id,
+          input.name,
+          input.description,
+          JSON.stringify(input.fields),
+          input.approverIds,
+          input.referenceIds,
+          input.active,
+        ],
+      )
+      await audit(
+        ctx,
+        current.active && !input.active ? 'deactivated' : 'updated',
+        'approvalForms',
+        current.id,
+      )
+      return ok(await form(ctx, current.id))
+    }
+    default:
+      return fail(404, 'NOT_FOUND')
+  }
+}
+
+export async function replayForms(ctx: Access, id?: string) {
+  if (ctx.op === 'addDefaultApprovalForms') return ok({ items: await forms(ctx) }, 201)
+  return ok(await form(ctx, id ?? ctx.params.id), ctx.op === 'createApprovalForm' ? 201 : 200)
+}
+
+const isDate = (v: unknown) =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00Z'))
+const isAmount = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+
+function cell(kind: string, v: unknown) {
+  if (kind === 'text') return typeof v === 'string' && [...v].length <= 500
+  return kind === 'amount' ? isAmount(v) : isNumber(v)
+}
+
+// Drafts may be incomplete. Each provided value must still match its item.
+export function cleanValues(fields: Field[], values: Values): Values {
+  const out: Values = {}
+  for (const [key, value] of Object.entries(values)) {
+    const field = fields.find((f) => f.id === key)
+    if (!field || field.kind === 'file') fail(422, 'INVALID_INPUT')
+    if (value === '' || (Array.isArray(value) && !value.length)) continue
+    const valid =
+      field.kind === 'text'
+        ? typeof value === 'string' && [...value].length <= 500
+        : field.kind === 'longText'
+          ? typeof value === 'string'
+          : field.kind === 'number'
+            ? isNumber(value)
+            : field.kind === 'amount'
+              ? isAmount(value)
+              : field.kind === 'date'
+                ? isDate(value)
+                : field.kind === 'choice'
+                  ? typeof value === 'string' && !!field.options?.includes(value)
+                  : Array.isArray(value) &&
+                    value.every((row) =>
+                      Object.entries(row).every(([col, v]) => {
+                        const column = field.columns?.find((c) => c.id === col)
+                        return !!column && (v === '' || cell(column.kind, v))
+                      }),
+                    )
+    if (!valid || (typeof value === 'string' && value.includes('\0'))) fail(422, 'INVALID_INPUT')
+    out[key] = typeof value === 'string' ? value.trim() : value
+  }
+  return out
+}
+
+// The first amount item drives the document amount and therefore the company's amount routes.
+export function formAmount(fields: Field[], values: Values) {
+  const field = fields.find((f) => f.kind === 'amount')
+  const value = field ? values[field.id] : undefined
+  return typeof value === 'number' ? value : undefined
+}
+
+export async function snapshotFor(ctx: Access, formId: string): Promise<Snapshot> {
+  const current = (await forms(ctx, { id: formId, activeOnly: true }))[0] ?? fail(409, 'FORM_INACTIVE')
+  return { id: current.id, version: current.version, name: current.name, fields: current.fields }
+}
+
+// Called before route preview and submission.
+export async function requireComplete(
+  ctx: Access,
+  doc: { form?: Snapshot; values?: Values; attachmentIds: string[] },
+) {
+  if (!doc.form) return
+  const latest = (await forms(ctx, { id: doc.form.id }))[0]
+  if (!latest?.active) fail(409, 'FORM_INACTIVE')
+  if (latest.version !== doc.form.version) fail(409, 'FORM_CHANGED')
+  const values = doc.values ?? {}
+  for (const field of doc.form.fields) {
+    if (!field.required) continue
+    const filled =
+      field.kind === 'file'
+        ? doc.attachmentIds.length > 0
+        : field.kind === 'table'
+          ? Array.isArray(values[field.id]) && (values[field.id] as unknown[]).length > 0
+          : values[field.id] !== undefined && values[field.id] !== ''
+    if (!filled) fail(422, 'REQUIRED_MISSING')
+  }
+}
