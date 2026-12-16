@@ -150,6 +150,7 @@ export async function recoveryTest(origin, keys, author, reviewer) {
 
   // A newer copy from another tab must survive even if this editor closes.
   await button(author, '새 기안').click()
+  await button(panel, '다음').click()
   await panel.getByLabel('문서 제목').fill('다른 창 확인')
   await expect(panel.getByText(/자동 저장 ·/)).toBeVisible()
   const previous = await app.get(path)
