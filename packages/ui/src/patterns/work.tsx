@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronDown, CircleCheck, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
-import { type DragEvent, type ReactNode, useRef, useState } from 'react'
+import { type DragEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { Avatar, IconButton } from '../primitives'
 import './work.css'
 
@@ -18,7 +18,7 @@ export function Mention({ name }: { name: string }) {
 export interface MessageBubbleProps {
   author: string
   children: ReactNode
-  time: string
+  time: ReactNode
   mine?: boolean
   tone?: Tone
   actions?: ReactNode
@@ -32,7 +32,7 @@ export function MessageBubble({ author, time, mine, tone, children, actions }: M
         <div className="mg-bubble-line">
           {!mine && <b className="mg-bubble-author">{author}</b>}
           <div className="mg-bubble-body">{children}</div>
-          <time>{time}</time>
+          {typeof time === 'string' ? <time>{time}</time> : time}
         </div>
         {actions}
       </div>
@@ -72,6 +72,12 @@ export function Composer({
   const [emojis, setEmojis] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
+  useLayoutEffect(() => {
+    const node = field.current
+    if (!node || CSS.supports('field-sizing', 'content')) return
+    node.style.height = 'auto'
+    node.style.height = node.scrollHeight + 'px'
+  }, [text])
   const ready = !disabled && (text.trim() !== '' || canSendEmpty)
 
   function send() {
@@ -110,7 +116,7 @@ export function Composer({
       {quote}
       <textarea
         ref={field}
-        rows={2}
+        rows={1}
         value={text}
         disabled={disabled}
         aria-label={placeholder}

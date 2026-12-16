@@ -1,10 +1,28 @@
+function pendingMessage(expanded) {
+  const text = '신청 완료 화면에서 확인 메일을 보낸 주소를 보여주면 좋겠어요. 메일이 오지 않았을 때 다시 받을 수 있는 방법도 함께 안내해 주세요. 모바일에서는 안내 문구가 길어져도 신청 내역을 확인하는 버튼이 바로 보여야 해요. 확인 메일 제목에는 서비스 이름을 먼저 적고 신청 날짜도 넣어 주세요.'
+  const toggle = go(expanded ? 'send-error' : 'send-error-full',
+    (expanded ? '접기' : '전체 보기') + i(expanded ? 'chevron-up' : 'chevron-down', 16), 'btn ghost')
+  const style = expanded
+    ? 'max-height:7.75em;overflow:auto;border-left:2px solid #d6dbee;padding-left:10px'
+    : 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'
+  return `<div class="card" style="display:grid;gap:7px;margin:0 clamp(12px, 2vw, 28px) 10px;padding:10px 12px">
+    ${between(`<strong class="flex" style="color:#b7304c">${i('triangle-alert',17)}전송 대기 중</strong>`, toggle)}
+    <div style="color:#484f70;line-height:1.55;${style}">${text}</div>
+    <small>연결되면 전송 여부를 확인하고 다시 시도해요.</small>
+    <div class="flex" style="justify-content:flex-end;gap:8px">${btn('전송 대기에서 제거','chat','','ghost')}${btn('다시 보내기','message-sending','refresh-cw','pink')}</div>
+  </div>`
+}
+
 function chats(id) {
   const first = id === 'start',
     searchMode = id === 'message-search',
     unread = id === 'unread',
     dm = id === 'direct',
     reply = id === 'message-reply',
-    error = id === 'send-error'
+    expanded = id === 'send-error-full',
+    error = id === 'send-error' || expanded,
+    sending = id === 'message-sending',
+    refreshError = id === 'room-refresh-error'
   const room = (personName, info, time, key, badge, c) =>
     go(
       key,
@@ -78,6 +96,9 @@ function chats(id) {
           div('phone', ic('ellipsis', 'workmenu')),
         ),
     ) +
+      (refreshError
+        ? `<div class="note peach between" style="margin: 8px 12px 0; padding-block: 8px">${flex(i('triangle-alert', 17), '대화 목록을 갱신하지 못했어요.')}${btn('다시 시도', 'chat')}</div>`
+        : '') +
       div(
         'messages',
         div('dateline', '2026년 12월 14일 월요일') +
@@ -113,15 +134,11 @@ function chats(id) {
                 '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?',
                 action,
               )) +
-          (error
-            ? bubble(
-                '',
-                '전송 실패',
-                '네, 제가 확인할게요.',
-                btn('다시 보내기', 'chat', 'refresh-cw', 'pink'),
-              )
+          (sending
+            ? bubble('', `<span class="flex" style="gap:5px;color:#5742bd">${i('clock-3', 16)}전송 중…</span>`, '네, 검토한 뒤 오후에 공유드릴게요.')
             : ''),
       ) +
+      (error ? pendingMessage(expanded) : '') +
       (reply ? go(null, i('arrow-down', 16) + '최신 메시지', 'btn latest') : '') +
       div(
         'composer',
@@ -131,8 +148,15 @@ function chats(id) {
               between(copy('이윤서에게 답장', '모바일에서 체험 신청부터 메일 확인까지…'), ic('x', 'chat')),
             )
           : '') +
-          muted(reply ? '제가 안드로이드에서 확인할게요.' : '메시지 보내기') +
-          between(flex(ic('paperclip'), ic('smile')), main('', 'chat', 'send-horizontal')),
+          (reply
+            ? div(
+                '',
+                '첫 방문 흐름은 제가 확인할게요.<br>신청 완료 화면의 문구도 함께 볼게요.<br>모바일은 글자 크기를 키운 상태로 볼게요.<br>내일 오전에 정리해서 공유할게요.',
+              )
+            : refreshError
+              ? div('', '화면 흐름은 제가 확인할게요.')
+              : muted('메시지 보내기')) +
+          between(flex(ic('paperclip'), ic('smile')), main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal')),
       ),
   )
   const welcome = div(
@@ -288,7 +312,7 @@ function calendar() {
   )
 }
 function work(id) {
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'send-error'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = () =>

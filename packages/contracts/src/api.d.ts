@@ -2192,6 +2192,8 @@ export interface components {
                 at: string;
             };
             version?: number;
+            /** @description 방 목록의 메시지 변경 버전. 읽은 위치 갱신에는 증가하지 않는다. */
+            messageVersion?: number;
             id: components["schemas"]["Id"];
             /** @enum {string} */
             kind: "direct" | "group";
@@ -2224,6 +2226,7 @@ export interface components {
         };
         /** @description 삭제된 메시지는 순번과 삭제 표시만 반환한다. 내용·첨부·발신자 정보는 제외한다. */
         Message: {
+            clientMessageId?: components["schemas"]["Id"];
             id: components["schemas"]["Id"];
             roomId: components["schemas"]["Id"];
             seq: number;
@@ -3519,6 +3522,8 @@ export interface components {
             type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "session.revoked";
             resourceId: components["schemas"]["Id"];
             version: number;
+            /** @description 읽은 위치 갱신 이벤트에서만 해당 구성원의 세션에 전달하는 순번. */
+            readSeq?: number;
         };
         AdminOverview: {
             activeMembers: number;
@@ -6061,6 +6066,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 한 번에 반환할 최대 항목 수 */
                 limit?: components["parameters"]["Limit"];
+                /** @description 전송 중인 말풍선과 대조할 때 본인이 보낸 삭제되지 않은 글에만 요청 ID를 포함한다. */
+                includeOwnIds?: "true";
                 /** @description 발신자 본인이 이 대화방에 보낸 요청의 저장 여부를 확인한다. */
                 clientMessageId?: components["schemas"]["Id"];
                 /** @description 이 순번 이후. 커서를 쓸 때도 최초 기준 유지 */

@@ -133,8 +133,19 @@ async function inspect(){
      has_table_privilege('anon',oid,'SELECT') OR has_table_privilege('authenticated',oid,'SELECT') AS exposed
      FROM pg_class WHERE oid='approval_recoveries'::regclass`)
    if(!recovery.rls||recovery.exposed||recovery.unscoped)throw Error('Unexpected recovery access')
+   console.log('PASS · 012 isolated outbox, replies, leave reversals and private recoveries')
+   if(process.argv[3]==='012')return
    await client.query('SELECT personal_email,link_nonce,link_expires,link_requested,mail_due FROM accounts LIMIT 0')
    console.log('PASS · 013 account mail, isolated outbox, replies, leave reversals and private recoveries')
+   if(process.argv[3]==='013')return
+   await client.query('SELECT notice_id FROM push_deliveries LIMIT 0')
+   console.log('PASS · 014 notification delivery')
+   if(process.argv[3]==='014')return
+   await client.query('SELECT message_edits FROM rooms LIMIT 0')
+   const trigger=await client.query(`SELECT 1 FROM pg_trigger
+     WHERE tgrelid='messages'::regclass AND tgname='room_message_edits' AND tgenabled IN ('O','A')`)
+   if(!trigger.rowCount)throw Error('Missing message version trigger')
+   console.log('PASS · 015 room message versions')
  }finally{await client.end()}
 }
 function upgrade(){

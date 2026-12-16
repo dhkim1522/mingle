@@ -50,9 +50,9 @@ pnpm run test:visual
 
 검사마다 `test-results/visual`을 비우므로 보존할 자료는 먼저 다른 폴더에 복사한다. Linux 기준은 해당 PR의 GitHub 실행 결과로만 갱신한다.
 
-## 비공개 저장소의 병합 절차
+## 병합 절차
 
-GitHub Free에서 비공개 저장소를 유지한다. [브랜치 보호 적용 범위](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) 때문에 GitHub 웹의 병합 버튼이나 다른 클라이언트에서는 이 절차를 강제할 수 없다. [검사 목록](../../../.github/main-checks.json)은 로컬 병합 도구가 읽는다.
+공개 저장소의 [main 보호 규칙](../../../.github/main-checks.json)은 PR과 최신 기준 반영, 필수 검사 4종을 요구하고 강제 푸시와 삭제를 차단한다. 병합 도구는 검사 출처와 실제 성공 여부, 협업자 PR의 소유자 승인까지 확인한다. 공개 범위나 요금제를 바꾸면 [보호 규칙 지원 범위](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)를 확인한다.
 
 1. 새 복제본마다 루트에서 `pnpm run guard:install`을 한 번 실행한다. [Git 훅](../../../scripts/git/pre-push)이 이 저장소의 모든 원격 `main`에 대한 직접 푸시, 강제 푸시, 삭제를 막는다. 설치할 때 복사한 훅은 브랜치를 바꿔도 유지된다. 기존에 다른 훅이나 별도 경로를 쓰고 있으면 설치를 중단한다.
 2. 작업 브랜치를 푸시하고 `main` 대상 PR을 연다. 같은 PR에 새 커밋이 올라오면 이전에 실행 중이던 검사를 취소해 Actions 사용량을 줄인다. 수동 실행은 유지한다.
