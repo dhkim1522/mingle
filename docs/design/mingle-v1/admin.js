@@ -242,6 +242,34 @@ const accountHeader = () =>
     '조직·계정',
     flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
   )
+function organizationTree(active) {
+  const mobile = innerWidth <= 700
+  const rows = [
+    ['경영지원본부', 'division', 0],
+    ['인사팀', 'team', 0, true],
+    ['재무팀', 'team', 0, true],
+    ['디자인팀', 'team', 2],
+    ['연구소', 'team', 0],
+    ['제품팀', 'team', 2],
+  ]
+  return div(
+    'orgtree',
+    mobile
+      ? go('members', '모래상자 3', 'treerow' + (!active ? ' selected' : ''))
+      : orgRoot(!active, 'members'),
+    rows
+      .map(([name, type, count, nested]) => {
+        const icon = type === 'division' ? 'building-2' : 'users-round'
+        const label = flex(nested ? i('corner-down-right', 15) : '', i(icon, 17), name)
+        return go(
+          name === '연구소' ? 'org' : null,
+          mobile ? name + ' ' + count : between(label, small(count + '명')),
+          'treerow' + (active && name === '연구소' ? ' selected' : ''),
+        )
+      })
+      .join(''),
+  )
+}
 function members(id = 'members') {
   const org = id === 'org',
     role = id === 'permissions'
@@ -251,20 +279,9 @@ function members(id = 'members') {
       div(
         'split',
         card(
-          row(title('network', '조직'), btn('팀 만들기', 'team', 'plus', 'link')),
-          div(
-            'orgtree',
-            orgRoot(!org, 'members') +
-              ['제품팀', '디자인팀']
-                .map((x, j) =>
-                  go(
-                    j ? null : 'org',
-                    between(flex(i('corner-down-right', 15), x), '2'),
-                    'treerow ' + (org && !j ? 'selected' : ''),
-                  ),
-                )
-                .join(''),
-          ),
+          row(title('network', '조직'), btn('조직 만들기', 'team', 'plus', 'link')),
+          organizationTree(org),
+          org ? btn('조직 편집', 'team-edit') : '',
         ),
         cardList(),
       ),
@@ -273,44 +290,46 @@ function members(id = 'members') {
   function cardList() {
     return card(
       row(
-        b(org ? '제품팀 · 2명' : role ? '관리 권한 · 3명' : '전체 구성원 · 3명'),
+        b(org ? '연구소 · 0명' : role ? '관리 권한 · 3명' : '전체 구성원 · 3명'),
         search('이름 또는 아이디 검색'),
         filterSelect('모든 상태'),
       ),
       role
         ? note('회사 역할은 전체 조직에, 조직장 권한은 소속 팀에만 적용돼요.')
         : org
-          ? note('팀장 김하늘 · 상위 조직 모래상자', 'mint', 'users-round')
+          ? note('팀장 미지정 · 상위 조직 모래상자', 'mint', 'circle-check')
           : '',
-      div(
-        '',
-        userRows
-          .slice(0, org ? 2 : 3)
-          .map(([n, team, c], j) =>
-            div(
-              'memberrow',
-              flex(
-                av(n, c),
+      org
+        ? div('center', muted('해당하는 구성원이 없어요.'))
+        : div(
+            '',
+            userRows
+              .slice(0, 3)
+              .map(([n, team, c], j) =>
                 div(
-                  'copy',
-                  flex(b(n), j === 0 ? tag('최고관리자') : '') +
-                    small(
-                      role
-                        ? ['회사 관리 · 제품팀장', '인사 담당자', '디자인팀장'][j]
-                        : j === 2
-                          ? '디자인팀 · 제품팀 · sol@sand.mingle.test'
-                          : ['min', 'yun'][j] + '@sand.mingle.test · ' + team.split(' ·')[0],
+                  'memberrow',
+                  flex(
+                    av(n, c),
+                    div(
+                      'copy',
+                      flex(b(n), j === 0 ? tag('최고관리자') : '') +
+                        small(
+                          role
+                            ? ['회사 관리 · 제품팀장', '인사 담당자', '디자인팀장'][j]
+                            : j === 2
+                              ? '디자인팀 · 제품팀 · sol@sand.mingle.test'
+                              : ['min', 'yun'][j] + '@sand.mingle.test · ' + team.split(' ·')[0],
+                        ),
+                    ),
+                  ) +
+                    flex(
+                      btn('소속·역할', j === 2 ? 'roles' : null, '', 'soft'),
+                      j ? btn('계정 관리', j === 2 ? 'manage' : null, '', 'link') : '',
                     ),
                 ),
-              ) +
-                flex(
-                  btn('소속·역할', j === 2 ? 'roles' : null, '', 'soft'),
-                  j ? btn('계정 관리', j === 2 ? 'manage' : null, '', 'link') : '',
-                ),
-            ),
-          )
-          .join(''),
-      ),
+              )
+              .join(''),
+          ),
     )
   }
 }
@@ -583,16 +602,24 @@ function admin(id) {
     case 'home':
       return adminHome()
     case 'team':
+    case 'team-edit': {
+      const editing = id === 'team-edit'
       return modal(
-        members(),
-        'members',
-        '팀 만들기',
-        stack(inp('팀 이름', '서비스기획팀'), sel('상위 조직', '모래상자')),
-        footer('members', '팀 만들기'),
-        ' ',
+        members('org'),
+        'org',
+        editing ? '조직 편집' : '조직 만들기',
+        stack(
+          inp('조직 이름', editing ? '연구소' : '서비스기획팀'),
+          sel('조직 유형', editing ? '본부' : '팀'),
+          sel('상위 조직', editing ? '없음 · 회사 직속' : '경영지원본부'),
+          editing ? '팀장 없음 · 구성원 0명' : '',
+        ),
+        footer('org', editing ? '변경 저장' : '조직 만들기'),
+        '',
         false,
         'narrow',
       )
+    }
     case 'manage':
       return modal(
         members(),

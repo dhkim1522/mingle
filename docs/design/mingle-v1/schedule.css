@@ -75,3 +75,40 @@
     min-height: 46px;
   }
 }
+.schedule-many {
+  max-height: 440px;
+  overflow-y: auto;
+}
+.schedule-many.expanded {
+  max-height: 352px;
+}
+.schedule-show {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.schedule-names {
+  max-height: 120px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.8;
+}
+.schedule-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 700px) {
+  .schedule-many {
+    max-height: 414px;
+  }
+  .schedule-many.expanded {
+    max-height: 322px;
+  }
+}

@@ -5793,10 +5793,16 @@ components:
       required:
       - items
       - nextCursor
+    OrganizationType:
+      type: string
+      enum: [division, team]
+      description: 본부 또는 팀. 상위 조직과 독립적으로 지정한다.
     Team:
       type: object
       additionalProperties: false
       properties:
+        organizationType:
+          $ref: '#/components/schemas/OrganizationType'
         id:
           $ref: '#/components/schemas/Id'
         version:
@@ -5817,6 +5823,7 @@ components:
       - etag
       - name
       - parentId
+      - organizationType
     PublicMember:
       type: object
       additionalProperties: false
@@ -7063,6 +7070,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        organizationType:
+          $ref: '#/components/schemas/OrganizationType'
         name:
           type: string
           minLength: 1
@@ -7074,6 +7083,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        organizationType:
+          $ref: '#/components/schemas/OrganizationType'
         name:
           type: string
           minLength: 1

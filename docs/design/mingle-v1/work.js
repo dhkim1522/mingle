@@ -407,27 +407,47 @@ function companyCalendar(updated = false, folded = false) {
     'company-calendar',
     header(
       '회사 캘린더',
-      main('일정 등록', scheduleMobile() ? 'company-audience' : 'company-event', 'plus'),
+      main('일정 등록', updated ? 'audience-summary' : scheduleMobile() ? 'company-audience' : 'company-event', 'plus'),
     ) + div('split', div('pc', card(title('list-filter', '캘린더'), calendarFilters(folded))), cal),
   )
 }
 
 // 등록할 일정의 공개 범위는 왼쪽 조직도에서 선택한다. 일부 선택은 가로선으로 구분한다.
-function scheduleAudience(summary, full = false, toggle = null, folded = false) {
+const audienceNames = [
+  '경영지원본부 전체', '고객성공팀', '구매팀', '기획팀', '디자인팀', '마케팅팀', '법무팀',
+  '영업1팀', '영업2팀', '운영팀', '정보보호팀', '품질관리팀',
+]
+
+function audienceSummary(expanded, next) {
+  const count = audienceNames.length
+  return div(
+    'schedule-summary',
+    between(
+      expanded ? '선택한 조직 ' + count + '개' : audienceNames[0] + ' 외 ' + (count - 1) + '개',
+      go(next, (expanded ? '접기' : '전체 보기') + i(expanded ? 'chevron-up' : 'chevron-down', 14), 'schedule-show'),
+    ),
+    expanded ? div('schedule-names', audienceNames.join(' · ')) : '',
+  )
+}
+
+function scheduleAudience(summary, full = false, toggle = null, folded = false, many = false, expanded = false) {
   const open = scheduleMobile() ? 'company-audience' : 'company-event'
   return div(
     'stack schedule-list',
     div(
-      '',
+      many ? 'schedule-many' + (expanded ? ' expanded' : '') : '',
       orgRow('경영지원본부', 'branch', true),
       orgRow('인사팀', 'child', true),
       orgRow('재무팀', 'child', true),
-      orgRow('제품본부', 'branch', full || 'mixed', toggle, full ? null : folded ? open : 'audience-folded', folded),
-      folded ? '' : orgRow('디자인팀', 'child', true),
-      folded ? '' : orgRow('개발팀', 'child', full, toggle),
-      orgRow('영업본부', 'leaf', false),
+      many
+        ? audienceNames.slice(1, 7).map((name) => checkRow(name, i('users-round', 17), true, 'leaf')).join('') +
+          orgRow('연구소', 'leaf', false) +
+          audienceNames.slice(7).map((name) => checkRow(name, i('users-round', 17), true, 'leaf')).join('')
+        : orgRow('제품본부', 'branch', full || 'mixed', toggle, full ? null : folded ? open : 'audience-folded', folded) +
+          (folded ? '' : orgRow('디자인팀', 'child', true) + orgRow('개발팀', 'child', full, toggle)) +
+          orgRow('영업본부', 'leaf', false),
     ),
-    div('schedule-note', summary, small('본부를 선택하면 하위 팀도 포함돼요.')),
+    div('schedule-note', summary, small('상위 조직을 고르면 하위 조직도 포함돼요.')),
   )
 }
 
@@ -436,16 +456,26 @@ function scheduleRegistration(id) {
   const company = id === 'company-holiday'
   const member = id === 'member-event'
   const full = !mobile && id === 'company-audience'
-  const summary = div('schedule-summary', '경영지원본부 전체 · ' + (full ? '제품본부 전체' : '디자인팀'))
+  const many = ['audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id)
+  const expanded = id === 'audience-expanded' || id === 'audience-applied-expanded'
+  const applied = id === 'audience-applied' || id === 'audience-applied-expanded'
+  const summary = many
+    ? audienceSummary(
+        expanded,
+        applied
+          ? expanded ? 'audience-applied' : 'audience-applied-expanded'
+          : expanded ? 'audience-summary' : 'audience-expanded',
+      )
+    : div('schedule-summary', '경영지원본부 전체 · ' + (full ? '제품본부 전체' : '디자인팀'))
   const toggle = mobile || company || member ? null : full ? 'company-event' : 'company-audience'
-  const audience = scheduleAudience(summary, full, toggle, id === 'audience-folded')
-  if (mobile && (id === 'company-audience' || id === 'audience-folded'))
+  const audience = scheduleAudience(summary, full, toggle, id === 'audience-folded', many, expanded)
+  if (mobile && (id === 'company-audience' || id === 'audience-folded' || (many && !applied)))
     return modal(
       companyCalendar(),
       'company-calendar',
       '일정 공개 대상',
       audience,
-      footer(null, '선택 적용', 'company-event', '초기화'),
+      footer(null, '선택 적용', many ? 'audience-applied' : 'company-event', '초기화'),
       '',
       false,
       'narrow',
@@ -462,18 +492,20 @@ function scheduleRegistration(id) {
           ],
           company ? 'company-holiday' : 'company-event',
         ),
-    inp('제목', company ? '송년회' : '주간 전체 회의'),
+    inp('제목', many ? '' : company ? '송년회' : '주간 전체 회의'),
     between(tick('하루 종일', company), small('서울 시간')),
-    company
-      ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
-      : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
-    inp('장소', company ? '본사 라운지' : '3층 회의실'),
-    sel('참석자', '김하늘, 이윤서 외 3명'),
+    many
+      ? two(date('날짜', '2026. 12. 16.'), div('schedule-times', inp('시작 시간', '09:00'), inp('끝 시간', '10:00')))
+      : company
+        ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
+        : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
+    inp('장소', many ? '' : company ? '본사 라운지' : '3층 회의실'),
+    many ? div('input', flex(i('chevron-right', 15), '참석자 · 선택')) : sel('참석자', '김하늘, 이윤서 외 3명'),
     div(
       'panel',
       between(
         b('공개 대상'),
-        mobile ? btn('변경', member || company ? null : 'company-audience', '', 'soft') : '',
+        mobile ? btn('변경', many ? 'audience-summary' : member || company ? null : 'company-audience', '', 'soft') : '',
       ),
       summary,
       small('등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.'),
@@ -485,14 +517,14 @@ function scheduleRegistration(id) {
       'company-calendar',
       heading,
       form,
-      footer('company-calendar', '일정 등록'),
+      footer('company-calendar', many ? '등록' : '일정 등록'),
       '',
       false,
       'narrow',
     )
   return desk(
     'company-calendar',
-    header(heading, main('등록', 'company-calendar')) +
+    header(heading, many ? flex(main('등록', 'company-calendar'), ic('x', 'company-calendar')) : main('등록', 'company-calendar')) +
       div(
         'split schedule-editor',
         card(title('network', '일정 공개 대상'), audience),
@@ -516,7 +548,7 @@ function work(id) {
       false,
       'narrow',
     )
-  if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded'].includes(id))
+  if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
   if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'send-error'].includes(id))
     return chats(id)

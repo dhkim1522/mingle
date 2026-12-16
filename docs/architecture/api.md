@@ -31,6 +31,7 @@
 
 | 동작 | 경로와 반환 범위 |
 | --- | --- |
+| 조직 유형 | `POST /admin/teams`와 `PATCH /admin/teams/{id}`는 선택 필드 `organizationType`에 `division` 또는 `team`을 받는다. 생략하면 생성 시 팀, 편집 시 기존 값을 쓴다. null과 미지원 값은 거절한다. 기존 권한과 버전 조건을 적용한다. Team 응답은 유형을 포함한다. |
 | 조직도와 동료 찾기 | `GET /teams`, `GET /members?q=…&teamId=…`, `GET /members/{id}`는 업무용 공개 필드만 반환한다. |
 | 대화 시작 | `GET·POST /rooms`에서 참여 방을 조회하거나 만든다. 목록의 `preview`는 본인의 참여 시작 순번 이상인 마지막 메시지의 앞 100자와 시각만 제공한다. 삭제 시 삭제 여부만, 열람 범위 밖이거나 빈 방이면 null을 반환한다. 기존 1:1 방은 200, 새 방은 201이다. [그룹 대화](../design/review.html#84)는 이름과 본인을 제외한 서로 다른 두 명 이상의 활성 소속을 지정한다. 생성 후 반환한 방 ID로 [새 그룹 대화](../design/review.html#114)를 연다. |
 | 메시지와 읽은 위치 | `GET·POST /rooms/{id}/messages`, `PUT /rooms/{id}/read`, `DELETE /rooms/{id}/messages/{messageId}`를 쓴다. 삭제한 메시지는 순번과 삭제 표시만 제공한다. 읽음 요청이 늦게 도착해도 읽은 위치를 되돌리지 않는다. |
