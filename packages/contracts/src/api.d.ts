@@ -700,8 +700,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 회사 공용 일정·전 직원 부재와 선택한 내 본부·팀 일정을 함께 조회
-         * @description 회사 현지 날짜의 반열린 구간과 겹치는 외근·미팅, 회사 행사, 회사 전체 구성원의 승인된 부재를 반환한다. 부재에는 이름·기간만 담고 휴가 종류·사유·신청 식별자를 반환하지 않는다. 팀 일정은 요청한 허용 팀의 취소되지 않은 독립 일정만 포함한다.
+         * 공개된 일정·승인 부재와 선택한 소속 팀 일정을 함께 조회
+         * @description 최대 366일인 회사 현지 날짜의 반열린 구간과 겹치며 작성자이거나 공개 대상인 외근·미팅, 회사 행사, 회사 전체 구성원의 승인된 부재를 반환한다. 부재에는 이름·기간만 담고 휴가 종류·사유·신청 식별자를 반환하지 않는다. 팀 일정은 요청한 허용 팀의 취소되지 않은 독립 일정만 포함한다.
          */
         get: operations["getCompanyCalendar"];
         put?: never;
@@ -2126,6 +2126,7 @@ export interface components {
         };
         /** @description 활성이며 첫 로그인을 마친 구성원만 포함한다. */
         PublicMemberGroup: {
+            version: number;
             id: components["schemas"]["Id"];
             name: string;
             description: string | null;
@@ -2171,10 +2172,10 @@ export interface components {
             choice: ("busy" | "away") | null;
             message?: string | null;
             /**
-             * @description 30m·1h는 지금부터, today는 회사 시간대의 오늘 자정까지, manual은 직접 해제할 때까지
+             * @description 30m·1h는 지금부터, today는 회사 시간대의 오늘 자정까지, manual은 직접 해제할 때까지, unchanged는 기존 만료 시각 유지
              * @enum {string}
              */
-            keep: "30m" | "1h" | "today" | "manual";
+            keep: "30m" | "1h" | "today" | "manual" | "unchanged";
         };
         MyPresence: {
             presence: components["schemas"]["Presence"];
@@ -2209,14 +2210,21 @@ export interface components {
             items: components["schemas"]["Notification"][];
             nextCursor: string | null;
         };
+        /** @description 주소록 그룹에서 시작할 때 확인한 그룹과 버전. 변경되면 409로 다시 확인한다. */
+        SourceGroup: {
+            id: components["schemas"]["Id"];
+            version: number;
+        };
         /** @description 그룹 방에는 비어 있지 않은 이름과 본인 외 두 명 이상의 서로 다른 활성 소속이 필요하다. */
         RoomInput: {
             /** @enum {string} */
             kind: "direct";
+            sourceGroup?: components["schemas"]["SourceGroup"];
             otherMemberIds: components["schemas"]["Id"][];
         } | {
             /** @enum {string} */
             kind: "group";
+            sourceGroup?: components["schemas"]["SourceGroup"];
             otherMemberIds: components["schemas"]["Id"][];
             name: string;
         };
@@ -2425,6 +2433,8 @@ export interface components {
             endsAt: string;
             allDay?: boolean;
             location?: string;
+            /** @description 공개 조직 ID. 하위 조직 포함. 이전에 만든 대상 없는 일정은 작성자만 조회한다. */
+            audienceTeamIds: components["schemas"]["Id"][];
             attendeeIds?: components["schemas"]["Id"][];
             timeZone: string;
         };
@@ -2437,6 +2447,8 @@ export interface components {
             endsAt?: string;
             allDay?: boolean;
             location?: string;
+            /** @description 공개 조직 ID. 하위 조직 포함. 이전에 만든 대상 없는 일정은 작성자만 조회한다. */
+            audienceTeamIds?: components["schemas"]["Id"][];
             attendeeIds?: components["schemas"]["Id"][];
             timeZone?: string;
         };
@@ -2462,6 +2474,8 @@ export interface components {
             endsAt: string;
             allDay: boolean;
             location?: string;
+            /** @description 공개 조직 ID. 하위 조직 포함. 이전에 만든 대상 없는 일정은 작성자만 조회한다. */
+            audienceTeamIds: components["schemas"]["Id"][];
             attendeeIds: components["schemas"]["Id"][];
             timeZone: string;
         };
@@ -3601,7 +3615,7 @@ export interface components {
         PresenceEvent: {
             eventId: components["schemas"]["Id"];
             /** @enum {string} */
-            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "session.revoked";
+            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "session.revoked";
             resourceId: components["schemas"]["Id"];
             version: number;
         };
@@ -6582,7 +6596,7 @@ export interface operations {
                 from: components["parameters"]["From"];
                 /** @description 회사 현지 날짜, 제외 */
                 to: components["parameters"]["To"];
-                /** @description 겹쳐 볼 팀 캘린더. 쉼표로 구분하며 내가 속한 팀과 그 상위 조직만 허용한다. 그 외 팀이 있으면 전체 요청을 거부한다. */
+                /** @description 겹쳐 볼 팀 캘린더. 쉼표로 구분하며 직접 소속한 팀만 허용한다. 그 외 팀이 있으면 전체 요청을 거부한다. */
                 teamIds?: string;
                 /** @description 취소한 회사 일정도 함께 조회한다. */
                 includeCancelled?: "true" | "false";

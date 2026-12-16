@@ -265,6 +265,8 @@ export async function refreshAbsences(ctx: Access, member: string) {
   )
   for (const row of rows)
     await emit(ctx, 'calendar.changed', row.team_id, Date.now(), { teamId: row.team_id })
+  // Colleagues in other teams see the absence, but no leave or approval identifier.
+  await emit(ctx, 'calendar.changed', 'schedule', Date.now(), { company: true })
   await presenceChanged(ctx, member)
 }
 

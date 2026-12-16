@@ -16,9 +16,10 @@ import {
   seal,
   tenant,
 } from './core'
+import { groupsChanged } from './groups'
+import { currentLogo } from './logo'
 import { hashPassword, matches, secret, weak } from './password'
 import { reserve } from './throttle'
-import { currentLogo } from './logo'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
 // Reauthentication is only for an already authenticated principal. Never use
@@ -121,7 +122,10 @@ async function login(ctx: Access, input: Schema['Credentials']) {
     )
     if (!changed.rowCount) fail(403, 'TEMP_EXPIRED')
     await db.query('DELETE FROM sessions WHERE account_id=$1', [accountId])
-    if (ctx.surface === 'app') await notifyAdmins(ctx)
+    if (ctx.surface === 'app') {
+      await notifyAdmins(ctx)
+      await groupsChanged(ctx)
+    }
   }
   // Only the server-selected, active membership can enter directly. Rotate once,
   // after the password change, and recheck the live permissions before commit.

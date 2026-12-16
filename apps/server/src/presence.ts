@@ -1,5 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, clean, emit, ok } from './core'
+import { type Access, clean, emit, fail, ok } from './core'
+import { eventVisibleTo } from './event-audience'
 
 type State = Schema['PresenceState']
 type Choice = 'busy' | 'away'
@@ -40,7 +41,17 @@ export function resolvePresence(facts: PresenceFacts): Schema['Presence'] {
 async function facts(ctx: Access, memberIds: string[]) {
   if (!memberIds.length) return new Map<string, PresenceFacts>()
   const { rows } = await ctx.db.query<PresenceFacts & { id: string }>(
-    `SELECT m.id,
+    `WITH meeting_members AS MATERIALIZED (
+       -- One scan of ongoing meetings for this page. Attendance alone grants
+       -- no access: both the reader and the participant must see the event.
+       SELECT DISTINCT p.member_id
+       FROM company_events e
+       CROSS JOIN LATERAL unnest(array_prepend(e.created_by,e.attendee_ids)) AS p(member_id)
+       WHERE e.tenant_id=$1 AND e.kind='meeting' AND e.cancelled_at IS NULL
+         AND e.starts_at<=now() AND e.ends_at>now() AND ${eventVisibleTo('$3')}
+         AND p.member_id=ANY($2::text[]) AND (p.member_id=$3 OR ${eventVisibleTo('p.member_id')})
+     )
+     SELECT m.id,
        EXISTS(SELECT 1 FROM staff_shifts s WHERE s.tenant_id=m.tenant_id AND s.member_id=m.id
          AND s.effective_end IS NULL AND s.effective_start<=now()) AS working,
        EXISTS(SELECT 1 FROM staff_shifts s WHERE s.tenant_id=m.tenant_id AND s.member_id=m.id
@@ -49,16 +60,14 @@ async function facts(ctx: Access, memberIds: string[]) {
        EXISTS(SELECT 1 FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
          WHERE l.tenant_id=m.tenant_id AND l.member_id=m.id AND a.state='approved' AND l.cancelled_at IS NULL
          AND l.starts_at<=now() AND l.ends_at>now()) AS leave,
-       -- An ongoing meeting on the company calendar that the member created or attends.
-       EXISTS(SELECT 1 FROM company_events e WHERE e.tenant_id=m.tenant_id AND e.kind='meeting'
-         AND e.cancelled_at IS NULL AND e.starts_at<=clock_timestamp() AND e.ends_at>clock_timestamp()
-         AND (e.created_by=m.id OR m.id=ANY(e.attendee_ids))) AS meeting,
+       mm.member_id IS NOT NULL AS meeting,
        p.choice,p.message,p.until
      FROM members m JOIN tenants t ON t.id=m.tenant_id
+     LEFT JOIN meeting_members mm ON mm.member_id=m.id
      LEFT JOIN member_presence p ON p.tenant_id=m.tenant_id AND p.member_id=m.id
        AND (p.until IS NULL OR p.until>now())
      WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'`,
-    [ctx.tenant, memberIds],
+    [ctx.tenant, memberIds, ctx.member],
   )
   return new Map(rows.map(({ id, ...row }) => [id, row]))
 }
@@ -100,7 +109,15 @@ export async function setPresence(ctx: Access) {
       ctx.tenant,
       ctx.member,
     ])
-  else
+  else if (input.keep === 'unchanged') {
+    // Do not revive an expired choice when the editor was left open.
+    const result = await ctx.db.query(
+      `UPDATE member_presence SET choice=$3,message=$4,updated_at=clock_timestamp()
+        WHERE tenant_id=$1 AND member_id=$2 AND (until IS NULL OR until>clock_timestamp())`,
+      [ctx.tenant, ctx.member, choice, message],
+    )
+    if (!result.rowCount) fail(409, 'PRESENCE_EXPIRED')
+  } else
     await ctx.db.query(
       `INSERT INTO member_presence(tenant_id,member_id,choice,message,until,updated_at)
        SELECT t.id,$2,$3,$4,CASE $5::text

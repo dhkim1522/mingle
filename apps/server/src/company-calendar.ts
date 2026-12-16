@@ -1,13 +1,12 @@
 import type { Schema } from '@mingle/contracts'
 import type { Access, Context } from './core'
-import { change, check, emit, fail, tag } from './core'
-import { nonblank } from './work-team'
+import { change, check, clean, emit, fail, tag } from './core'
+import { EventAudience, eventVisibleTo } from './event-audience'
 
 type CompanyEvent = Schema['CompanyEvent']
 type Kind = CompanyEvent['kind']
 
-// Who may do what in the company calendar. Keep every permission decision here
-// so that the policy can change in one place.
+// Editing is checked only after resolving visibility. Admin role alone never grants access.
 // - 외근·미팅 (meeting): any active member creates; the author or a company admin edits and cancels.
 // - 회사 행사 (company): only company admins create, edit and cancel.
 export const companyCalendarRules = {
@@ -25,6 +24,7 @@ type Row = {
   allDay: boolean
   location: string | null
   attendeeIds: string[]
+  audienceTeamIds: string[]
   timeZone: string
   createdBy: string
   version: number
@@ -38,16 +38,19 @@ const range = (from: number, to: number) =>
 
 async function companyRows(
   ctx: Context,
-  options: { id?: string; from?: string; to?: string; lock?: boolean },
+  options: { id?: string; from?: string; to?: string; lock?: boolean; activeOnly?: boolean },
 ): Promise<CompanyEvent[]> {
   const { rows } = await ctx.db.query<Row>(
     `SELECT e.id,e.kind,e.title,e.starts_at AS "startsAt",e.ends_at AS "endsAt",e.all_day AS "allDay",
             e.location,e.attendee_ids AS "attendeeIds",e.time_zone AS "timeZone",e.created_by AS "createdBy",
-            e.version,e.cancelled_at AS "cancelledAt",e.cancelled_by AS "cancelledBy"
+            e.version,e.cancelled_at AS "cancelledAt",e.cancelled_by AS "cancelledBy",
+            ${EventAudience.projection}
        FROM company_events e JOIN tenants t ON t.id=e.tenant_id
       WHERE e.tenant_id=$1 AND ($2::text IS NULL OR e.id=$2) AND ${range(3, 4)}
+        AND ${eventVisibleTo('$5')}
+        ${options.activeOnly ? 'AND e.cancelled_at IS NULL' : ''}
       ORDER BY e.starts_at,e.id ${options.lock ? 'FOR UPDATE OF e' : ''}`,
-    [ctx.tenant, options.id, options.from, options.to],
+    [ctx.tenant, options.id, options.from, options.to, ctx.member],
   )
   return rows.map(({ cancelledAt, cancelledBy, location, startsAt, endsAt, ...row }) => ({
     ...row,
@@ -83,25 +86,14 @@ async function companyAbsences(ctx: Context, from: string, to: string) {
   }))
 }
 
-// Teams the member belongs to and every parent organization above them (본부).
-export async function calendarTeams(ctx: Context) {
-  const { rows } = await ctx.db.query<{ id: string }>(
-    `WITH RECURSIVE up AS (
-       SELECT t.id,t.parent_id FROM teams t JOIN team_members tm ON tm.tenant_id=t.tenant_id AND tm.team_id=t.id
-        WHERE t.tenant_id=$1 AND tm.member_id=$2
-       UNION
-       SELECT p.id,p.parent_id FROM teams p JOIN up ON p.id=up.parent_id WHERE p.tenant_id=$1)
-     SELECT id FROM up`,
-    [ctx.tenant, ctx.member],
-  )
-  return new Set(rows.map((row) => row.id))
-}
-
+// Team calendars retain the same direct-membership rule as the team workspace.
 async function teamEvents(ctx: Context, teamIds: string[], from: string, to: string) {
   if (!teamIds.length) return []
-  const allowed = await calendarTeams(ctx)
-  // Reject the whole request: other teams' events must never be mixed into the answer.
-  if (teamIds.some((id) => !allowed.has(id))) fail(403, 'FORBIDDEN')
+  const allowed = await ctx.db.query(
+    'SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=$2 AND team_id=ANY($3::text[])',
+    [ctx.tenant, ctx.member, teamIds],
+  )
+  if (allowed.rowCount !== teamIds.length) fail(403, 'FORBIDDEN')
   const { rows } = await ctx.db.query<
     Omit<Schema['Event'], 'etag' | 'startsAt' | 'endsAt'> & { startsAt: Date; endsAt: Date }
   >(
@@ -127,15 +119,16 @@ async function teamEvents(ctx: Context, teamIds: string[], from: string, to: str
 
 export async function companyCalendar(ctx: Context): Promise<Schema['CompanyCalendar']> {
   const { from, to, teamIds, includeCancelled } = ctx.query
-  if (from >= to) fail(422, 'INVALID_INPUT')
+  const span = (Date.parse(to) - Date.parse(from)) / 86_400_000
+  if (!Number.isFinite(span) || span <= 0 || span > 366 || from.startsWith('0000-'))
+    fail(422, 'INVALID_INPUT')
   const teams = [...new Set(teamIds ? teamIds.split(',') : [])]
-  const events = await companyRows(ctx, { from, to })
+  const teamItems = await teamEvents(ctx, teams, from, to)
+  const events = await companyRows(ctx, { from, to, activeOnly: includeCancelled !== 'true' })
   return {
     items: [
-      ...events
-        .filter((event) => !event.cancelledAt || includeCancelled === 'true')
-        .map((event) => ({ type: 'company' as const, event })),
-      ...(await teamEvents(ctx, teams, from, to)),
+      ...events.map((event) => ({ type: 'company' as const, event })),
+      ...teamItems,
       ...(await companyAbsences(ctx, from, to)),
     ],
   }
@@ -147,10 +140,19 @@ export async function getCompanyEvent(ctx: Context, id = ctx.params.id) {
 
 type Input = Omit<Schema['CompanyEventInput'], 'kind'>
 async function validate(ctx: Context, input: Input) {
-  const start = Date.parse(input.startsAt)
-  const end = Date.parse(input.endsAt)
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) fail(422, 'INVALID_INPUT')
-  const zone = await ctx.db.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [input.timeZone])
+  const startsAt = new Date(input.startsAt)
+  const endsAt = new Date(input.endsAt)
+  if (!(startsAt < endsAt) || startsAt.getUTCFullYear() < 1 || endsAt.getUTCFullYear() > 9999)
+    fail(422, 'INVALID_INPUT')
+  if (input.timeZone.includes('\0')) fail(422, 'INVALID_INPUT')
+  // Test both local midnights instead of assuming every day lasts 24 hours.
+  const zone = await ctx.db.query(
+    `SELECT 1 FROM tenants WHERE id=$1 AND time_zone=$2
+       AND (NOT $3::boolean OR (
+         ($4::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'
+         AND ($5::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'))`,
+    [ctx.tenant, input.timeZone, input.allDay ?? false, startsAt, endsAt],
+  )
   if (!zone.rowCount) fail(422, 'INVALID_INPUT')
   const attendees = [...new Set(input.attendeeIds ?? [])]
   if (attendees.length) {
@@ -161,8 +163,10 @@ async function validate(ctx: Context, input: Input) {
     if (found.rowCount !== attendees.length) fail(422, 'INVALID_INPUT')
   }
   return {
-    title: nonblank(input.title),
-    location: input.location?.trim() || null,
+    startsAt,
+    endsAt,
+    title: clean(input.title),
+    location: input.location?.trim() ? clean(input.location) : null,
     attendees,
   }
 }
@@ -170,26 +174,28 @@ async function validate(ctx: Context, input: Input) {
 export async function createCompanyEvent(ctx: Context) {
   const input = ctx.body as Schema['CompanyEventInput']
   if (!companyCalendarRules.create(input.kind, ctx.roles)) fail(403, 'FORBIDDEN')
-  const { title, location, attendees } = await validate(ctx, input)
+  const audience = await EventAudience.select(ctx, input.audienceTeamIds)
+  const event = await validate(ctx, input)
   const { rows } = await ctx.db.query<{ id: string }>(
     `INSERT INTO company_events (tenant_id,kind,title,starts_at,ends_at,all_day,location,attendee_ids,time_zone,created_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
     [
       ctx.tenant,
       input.kind,
-      title,
-      input.startsAt,
-      input.endsAt,
+      event.title,
+      event.startsAt,
+      event.endsAt,
       input.allDay ?? false,
-      location,
-      attendees,
+      event.location,
+      event.attendees,
       input.timeZone,
       ctx.member,
     ],
   )
   const { id } = rows[0]
+  await audience.save(ctx, id)
   if (input.kind === 'company') await change(ctx as Access, 'calendar', 'created', 1, id)
-  await emit(ctx, 'calendar.changed', id, 1, { company: true })
+  await emit(ctx, 'calendar.changed', 'schedule', Date.now(), { company: true })
   return getCompanyEvent(ctx, id)
 }
 
@@ -210,6 +216,10 @@ export async function updateCompanyEvent(ctx: Context) {
   } else {
     const patch = ctx.body as Schema['CompanyEventPatch']
     const next = await validate(ctx, { ...current, ...patch })
+    if (patch.audienceTeamIds) {
+      const audience = await EventAudience.select(ctx, patch.audienceTeamIds)
+      await audience.save(ctx, id)
+    }
     await ctx.db.query(
       `UPDATE company_events SET title=$3,starts_at=coalesce($4,starts_at),ends_at=coalesce($5,ends_at),
          all_day=coalesce($6,all_day),location=$7,attendee_ids=$8,time_zone=coalesce($9,time_zone),version=version+1
@@ -218,8 +228,8 @@ export async function updateCompanyEvent(ctx: Context) {
         ctx.tenant,
         id,
         next.title,
-        patch.startsAt,
-        patch.endsAt,
+        patch.startsAt ? next.startsAt : undefined,
+        patch.endsAt ? next.endsAt : undefined,
         patch.allDay,
         next.location,
         next.attendees,
@@ -228,20 +238,6 @@ export async function updateCompanyEvent(ctx: Context) {
     )
     if (current.kind === 'company') await change(ctx as Access, 'calendar', 'updated', version, id)
   }
-  await emit(ctx, 'calendar.changed', id, version, { company: true })
+  await emit(ctx, 'calendar.changed', 'schedule', Date.now(), { company: true })
   return getCompanyEvent(ctx, id)
-}
-
-// For member status integration: the 외근·미팅 a member is in right now, as author or attendee.
-export async function currentMeeting(ctx: Context, memberId: string) {
-  const { rows } = await ctx.db.query<{ id: string; title: string; endsAt: Date }>(
-    `SELECT id,title,ends_at AS "endsAt" FROM company_events
-      WHERE tenant_id=$1 AND kind='meeting' AND cancelled_at IS NULL
-        AND starts_at<=clock_timestamp() AND ends_at>clock_timestamp()
-        AND (created_by=$2 OR $2=ANY(attendee_ids))
-      ORDER BY starts_at DESC,id LIMIT 1`,
-    [ctx.tenant, memberId],
-  )
-  const row = rows[0]
-  return row ? { id: row.id, title: row.title, endsAt: row.endsAt.toISOString() } : undefined
 }

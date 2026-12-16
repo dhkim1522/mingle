@@ -1760,7 +1760,7 @@ paths:
       tags:
       - 회사 캘린더
       operationId: getCompanyCalendar
-      summary: 회사 공용 일정·전 직원 부재와 선택한 내 본부·팀 일정을 함께 조회
+      summary: 공개된 일정·승인 부재와 선택한 소속 팀 일정을 함께 조회
       security:
       - Session: []
       responses:
@@ -1793,7 +1793,7 @@ paths:
       - $ref: '#/components/parameters/To'
       - name: teamIds
         in: query
-        description: 겹쳐 볼 팀 캘린더. 쉼표로 구분하며 내가 속한 팀과 그 상위 조직만 허용한다. 그 외 팀이 있으면 전체 요청을 거부한다.
+        description: 겹쳐 볼 팀 캘린더. 쉼표로 구분하며 직접 소속한 팀만 허용한다. 그 외 팀이 있으면 전체 요청을 거부한다.
         schema:
           type: string
           pattern: ^[A-Za-z0-9_-]{1,128}(,[A-Za-z0-9_-]{1,128}){0,49}$
@@ -1803,7 +1803,7 @@ paths:
         schema:
           type: string
           enum: ['true', 'false']
-      description: 회사 현지 날짜의 반열린 구간과 겹치는 외근·미팅, 회사 행사, 회사 전체 구성원의 승인된 부재를 반환한다. 부재에는 이름·기간만 담고 휴가 종류·사유·신청 식별자를 반환하지 않는다. 팀 일정은 요청한 허용 팀의 취소되지 않은 독립 일정만 포함한다.
+      description: 최대 366일인 회사 현지 날짜의 반열린 구간과 겹치며 작성자이거나 공개 대상인 외근·미팅, 회사 행사, 회사 전체 구성원의 승인된 부재를 반환한다. 부재에는 이름·기간만 담고 휴가 종류·사유·신청 식별자를 반환하지 않는다. 팀 일정은 요청한 허용 팀의 취소되지 않은 독립 일정만 포함한다.
   /company/events:
     post:
       tags:
@@ -5887,6 +5887,9 @@ components:
       additionalProperties: false
       description: 활성이며 첫 로그인을 마친 구성원만 포함한다.
       properties:
+        version:
+          type: integer
+          minimum: 1
         id:
           $ref: '#/components/schemas/Id'
         name:
@@ -5908,6 +5911,7 @@ components:
           items:
             $ref: '#/components/schemas/Id'
       required:
+      - version
       - id
       - name
       - description
@@ -6031,12 +6035,13 @@ components:
           - type: 'null'
         keep:
           type: string
-          description: 30m·1h는 지금부터, today는 회사 시간대의 오늘 자정까지, manual은 직접 해제할 때까지
+          description: 30m·1h는 지금부터, today는 회사 시간대의 오늘 자정까지, manual은 직접 해제할 때까지, unchanged는 기존 만료 시각 유지
           enum:
           - 30m
           - 1h
           - today
           - manual
+          - unchanged
       required:
       - choice
       - keep
@@ -6158,6 +6163,19 @@ components:
       required:
       - items
       - nextCursor
+    SourceGroup:
+      type: object
+      additionalProperties: false
+      description: 주소록 그룹에서 시작할 때 확인한 그룹과 버전. 변경되면 409로 다시 확인한다.
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - version
     RoomInput:
       oneOf:
       - type: object
@@ -6167,6 +6185,8 @@ components:
             type: string
             enum:
             - direct
+          sourceGroup:
+            $ref: '#/components/schemas/SourceGroup'
           otherMemberIds:
             type: array
             items:
@@ -6184,6 +6204,8 @@ components:
             type: string
             enum:
             - group
+          sourceGroup:
+            $ref: '#/components/schemas/SourceGroup'
           otherMemberIds:
             type: array
             items:
@@ -6792,6 +6814,14 @@ components:
         location:
           type: string
           maxLength: 100
+        audienceTeamIds:
+          type: array
+          description: 공개 조직 ID. 하위 조직 포함. 이전에 만든 대상 없는 일정은 작성자만 조회한다.
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 500
+          minItems: 1
         attendeeIds:
           type: array
           items:
@@ -6803,6 +6833,7 @@ components:
           minLength: 1
       required:
       - kind
+      - audienceTeamIds
       - title
       - startsAt
       - endsAt
@@ -6827,6 +6858,14 @@ components:
         location:
           type: string
           maxLength: 100
+        audienceTeamIds:
+          type: array
+          description: 공개 조직 ID. 하위 조직 포함. 이전에 만든 대상 없는 일정은 작성자만 조회한다.
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 500
+          minItems: 1
         attendeeIds:
           type: array
           items:
@@ -6879,6 +6918,13 @@ components:
         location:
           type: string
           maxLength: 100
+        audienceTeamIds:
+          type: array
+          description: 공개 조직 ID. 하위 조직 포함. 이전에 만든 대상 없는 일정은 작성자만 조회한다.
+          items:
+            $ref: '#/components/schemas/Id'
+          uniqueItems: true
+          maxItems: 500
         attendeeIds:
           type: array
           items:
@@ -6895,6 +6941,7 @@ components:
       - kind
       - createdBy
       - editable
+      - audienceTeamIds
       - title
       - startsAt
       - endsAt
@@ -10020,6 +10067,7 @@ components:
           - settings.changed
           - permissions.changed
           - presence.changed
+          - groups.changed
           - session.revoked
         resourceId:
           $ref: '#/components/schemas/Id'

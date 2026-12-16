@@ -26,6 +26,7 @@ import { presence } from './presence.mjs'
 import { realtime } from './realtime.mjs'
 import { rendering } from './rendering.mjs'
 import { restore } from './restore.mjs'
+import { schedulePerformance } from './schedule-performance.mjs'
 import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
 import { staffTest } from './staff.mjs'
@@ -149,6 +150,10 @@ try {
         browser,
         origin,
         startup,
+        JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
+      )
+      await schedulePerformance(
+        origin,
         JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
       )
     }

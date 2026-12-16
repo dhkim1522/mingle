@@ -1,8 +1,8 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, change, check, clean, empty, fail, ok, page, tag } from './core'
+import { type Access, type Context, change, check, clean, emit, empty, fail, ok, page, tag } from './core'
 
 // Groups only label people. Unlike teams they never grant roles, calendars,
-// task boards or HR scope, so nothing else in the server reads them.
+// task boards or HR scope. Room creation reads the group only as an invitation source.
 type Group = Schema['MemberGroup']
 
 export async function groups(ctx: Access, visible = false, id?: string): Promise<Group[]> {
@@ -13,7 +13,7 @@ export async function groups(ctx: Access, visible = false, id?: string): Promise
        ARRAY(SELECT gm.member_id FROM group_members gm JOIN members m ON m.tenant_id=gm.tenant_id AND m.id=gm.member_id
          JOIN accounts a ON a.id=m.account_id
          WHERE gm.tenant_id=g.tenant_id AND gm.group_id=g.id
-           AND (CASE WHEN $3 THEN m.status='active' AND a.temporary_until IS NULL ELSE m.status<>'departed' END)
+           AND (CASE WHEN $3 THEN m.status='active' AND a.temporary_until IS NULL AND NOT a.archived ELSE m.status<>'departed' END)
          ORDER BY m.display_name,m.id) AS "memberIds",
        g.leader_id AS "leaderId"
      FROM member_groups g WHERE g.tenant_id=$1 AND ($2::text IS NULL OR g.id=$2)
@@ -26,6 +26,53 @@ export async function groups(ctx: Access, visible = false, id?: string): Promise
     etag: tag(r.version),
   }))
 }
+
+// A saved group is a suggestion, never an instruction to add everyone.
+// Check the user's exact selection while the room transaction holds the tenant lock.
+export class RoomInvitation {
+  constructor(
+    private readonly ctx: Context,
+    private readonly input: Schema['RoomInput'],
+  ) {}
+
+  async participants() {
+    const { db, tenant, member } = this.ctx
+    const { sourceGroup, otherMemberIds } = this.input
+    const ids = [member, ...otherMemberIds].sort()
+    if (new Set(ids).size !== ids.length) fail(422, 'INVALID_INPUT')
+    if (sourceGroup) {
+      const source = await db.query(
+        `SELECT id FROM member_groups
+          WHERE tenant_id=$1 AND id=$2 AND version=$3 FOR SHARE`,
+        [tenant, sourceGroup.id, sourceGroup.version],
+      )
+      if (!source.rowCount) fail(409, 'GROUP_CHANGED')
+    }
+
+    // Starting a conversation from the public directory does not require the
+    // caller to belong to the group. Every other participant must still belong.
+    const result = await db.query(
+      `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
+          AND a.temporary_until IS NULL AND NOT a.archived
+          AND ($3::text IS NULL OR m.id=$4 OR EXISTS (
+            SELECT 1 FROM group_members gm
+             WHERE gm.tenant_id=m.tenant_id AND gm.group_id=$3 AND gm.member_id=m.id))
+        ORDER BY m.id FOR SHARE OF m`,
+      [tenant, ids, sourceGroup?.id, member],
+    )
+    if (result.rowCount !== ids.length) {
+      if (sourceGroup) fail(409, 'GROUP_CHANGED')
+      fail(404, 'NOT_FOUND')
+    }
+    return ids
+  }
+}
+
+export function groupsChanged(ctx: Access) {
+  return emit(ctx, 'groups.changed', 'groups', 1, { everyone: true })
+}
+
 async function validMembers(ctx: Access, ids: string[]) {
   const unique = [...new Set(ids)]
   if (unique.length !== ids.length) fail(422, 'INVALID_INPUT')
@@ -73,6 +120,7 @@ async function save(ctx: Access) {
   await ctx.db.query('DELETE FROM group_members WHERE tenant_id=$1 AND group_id=$2', [ctx.tenant, id])
   await ctx.db.query('INSERT INTO group_members SELECT $1,$2,unnest($3::text[])', [ctx.tenant, id, memberIds])
   await change(ctx, 'group', old ? 'updated' : 'created', version, id)
+  await groupsChanged(ctx)
   return ok((await groups(ctx, false, id))[0], old ? 200 : 201)
 }
 async function remove(ctx: Access) {
@@ -80,6 +128,7 @@ async function remove(ctx: Access) {
   check(ctx, old.version)
   await ctx.db.query('DELETE FROM member_groups WHERE tenant_id=$1 AND id=$2', [ctx.tenant, old.id])
   await change(ctx, 'group', 'deleted', old.version + 1, old.id)
+  await groupsChanged(ctx)
   return empty
 }
 export async function memberGroups(ctx: Access) {
@@ -88,8 +137,9 @@ export async function memberGroups(ctx: Access) {
       return ok(
         page(
           ctx,
-          (await groups(ctx, true)).map(({ id, name, description, memberIds, leaderId }) => ({
+          (await groups(ctx, true)).map(({ id, version, name, description, memberIds, leaderId }) => ({
             id,
+            version,
             name,
             description,
             memberIds,

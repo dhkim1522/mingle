@@ -41,6 +41,28 @@ export async function catalogChecks(origin, keys) {
     await leader.patch('/admin/catalog', { titles: ['팀장', '팀장'] }, empty.etag, 422),
     'DUPLICATE_ENTRY',
   )
+  assert.equal(
+    await leader.post(
+      '/admin/accounts',
+      {
+        accounts: [
+          {
+            username: 'unknown-title',
+            displayName: '비어 있는 목록',
+            contact: { title: '임의 직책' },
+            teamIds: [team.id],
+            roles: none,
+          },
+        ],
+      },
+      422,
+    ),
+    'INVALID_TITLE',
+  )
+  assert.equal(
+    await leader.patch('/admin/catalog', { titles: ['팀장', ' 팀장 '] }, empty.etag, 422),
+    'DUPLICATE_ENTRY',
+  )
   const saved = await leader.patch(
     '/admin/catalog',
     { titles: ['팀장', '팀원'], ranks: ['사원', '대리'], userTypes: ['정규직', '계약직'] },
@@ -114,7 +136,11 @@ export async function catalogChecks(origin, keys) {
 
   // 주 소속 팀: the first requested team is stored as the main team and listed first.
   const design = await leader.post('/admin/teams', { name: '디자인팀' })
-  await issue(leader, { username: 'two-teams', teamIds: [design.id, team.id] })
+  await issue(leader, {
+    username: 'two-teams',
+    teamIds: [design.id, team.id],
+    roles: { ...none, leadTeamIds: [design.id] },
+  })
   const both = (await leader.get('/admin/members?q=two-teams')).items[0]
   assert.deepEqual(both.teamIds, [design.id, team.id])
   const swapped = await leader.patch(
@@ -123,6 +149,11 @@ export async function catalogChecks(origin, keys) {
     both.etag,
   )
   assert.deepEqual(swapped.teamIds, [team.id, design.id])
+  assert.deepEqual(swapped.roles.leadTeamIds, [design.id])
+  assert.equal(
+    await leader.patch('/admin/members/' + both.id, { teamIds: [team.id] }, swapped.etag, 422),
+    'INVALID_TEAM',
+  )
   const single = await leader.patch('/admin/members/' + both.id, { teamIds: [design.id] }, swapped.etag)
   assert.deepEqual(single.teamIds, [design.id])
 
@@ -147,6 +178,82 @@ export async function catalogChecks(origin, keys) {
   assert.deepEqual(visible.titles, ['팀장', '팀원'])
   assert.equal(visible.usage, undefined)
   assert.equal(await plain.patch('/admin/catalog', { titles: [] }, visible.etag, 403), 'FORBIDDEN')
+
+  const {
+    accounts: [limitedAccount],
+  } = await issue(leader, {
+    username: 'limited-hr',
+    roles: { ...none, admin: true, hrTeamIds: [team.id], hrPermissions: ['records'] },
+  })
+  const limited = await activate(limitedAccount)
+  const candidate = { displayName: '일괄 발급 검증', teamIds: [team.id], roles: none }
+  const batch = (second) => ({
+    accounts: [
+      { ...candidate, username: 'batch-first' },
+      { ...candidate, username: 'batch-last', ...second },
+    ],
+  })
+  // A secondary assignment alone never grants access to the primary department's initial record.
+  assert.equal(
+    await limited.post(
+      '/admin/accounts',
+      batch({ teamIds: [design.id, team.id], record: { ...record, employeeNumber: 'SECONDARY' } }),
+      403,
+    ),
+    'FORBIDDEN',
+  )
+  assert.equal(
+    await hr.post('/admin/accounts', batch({ record: { ...record, joinedOn: '2026-02-29' } }), 422),
+    'INVALID_INPUT',
+  )
+  // The duplicate is found at the last insert. Roll back both accounts, including their memberships.
+  assert.equal(await hr.post('/admin/accounts', batch({ record }), 409), 'EMPLOYEE_NUMBER_TAKEN')
+  assert.equal((await leader.get('/admin/members?q=batch-')).items.length, 0)
+  const accepted = await limited.post(
+    '/admin/accounts',
+    batch({ record: { ...record, employeeNumber: 'BATCH-OK' } }),
+  )
+  assert.equal(accepted.accounts.length, 2)
+  assert.equal((await limited.get('/hr/records/' + accepted.accounts[1].id)).department, '제품팀')
+
+  const leaderId = (await leader.get('/admin/members?q=leader')).items[0].id
+  const ownerPath = '/admin/members/' + leaderId
+  const owner = await leader.get(ownerPath)
+  const self = await leader.patch(ownerPath, { userType: '정규직' }, owner.etag)
+  assert.equal((await leader.get(ownerPath)).userType, '정규직')
+  await leader.patch('/admin/catalog', { titles: [], ranks: [], userTypes: [] }, counted.etag)
+  assert.equal(await leader.patch(ownerPath, { userType: '계약직' }, self.etag, 422), 'INVALID_USER_TYPE')
+  const updated = await leader.patch(
+    '/admin/members/' + member.id,
+    { userType: '정규직', contact: { title: '팀원', workPhone: '내선 123' } },
+    changed.etag,
+  )
+  assert.equal(updated.contact.title, '팀원')
+  assert.equal(updated.userType, '정규직')
+  assert.equal(
+    await issue(hr, { username: 'empty-rank', record: { ...record, employeeNumber: 'EMPTY' } }, 422),
+    'INVALID_RANK',
+  )
+  const preserved = await hr.patch(
+    '/hr/records/' + hired.id,
+    {
+      position: opened.position,
+      department: '고객지원팀',
+      effectiveFrom: opened.joinedOn,
+      reason: '직급 목록 변경 후 부서만 정정',
+    },
+    opened.etag,
+  )
+  assert.equal(preserved.position, opened.position)
+  assert.equal(
+    await hr.patch(
+      '/hr/records/' + hired.id,
+      { position: '사원', effectiveFrom: opened.joinedOn, reason: '목록에 없는 직급' },
+      preserved.etag,
+      422,
+    ),
+    'INVALID_RANK',
+  )
 
   // Another company starts from its own empty lists.
   const other = await company('목록 분리')

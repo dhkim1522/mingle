@@ -17,7 +17,7 @@ export async function boundaries(origin, keys) {
     owner = api(origin, 'platform')
   const id = (await admin.login('min', keys.min, 'sand')).find((m) => m.tenantId === 'sand').membershipId
   const yun = (await admin.get('/admin/members')).items.find((m) => m.email === 'yun@sand.mingle.test')
-  const contact = { title: '기획', workEmail: 'public@sand.test', workPhone: '내선 10' }
+  const contact = { title: yun.contact.title, workEmail: 'public@sand.test', workPhone: '내선 10' }
   await admin.patch('/admin/members/' + yun.id, { contact }, yun.etag)
   await sender.login('yun', keys.yun, 'sand')
   await other.login('sol', keys.sol, 'sand')

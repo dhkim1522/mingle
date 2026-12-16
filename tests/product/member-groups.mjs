@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { loginPage } from './managed-login.mjs'
+import { listen } from './presence.mjs'
 
 // Groups label people without granting anything. Two fresh companies keep the
 // membership changes away from the shared fixtures.
@@ -86,15 +87,70 @@ export async function memberGroups(browser, origin, keys) {
 
   // Colleagues only see active members who finished the first login.
   const [visible] = (await gaClient.get('/groups')).items
-  assert.deepEqual(Object.keys(visible).sort(), ['description', 'id', 'leaderId', 'memberIds', 'name'])
+  assert.deepEqual(Object.keys(visible).sort(), [
+    'description',
+    'id',
+    'leaderId',
+    'memberIds',
+    'name',
+    'version',
+  ])
   assert.deepEqual([...visible.memberIds].sort(), [ga.id, na.id].sort())
+
+  assert.equal(visible.version, group.version)
+  const direct = ({ id, version }, recipient) => ({
+    kind: 'direct',
+    otherMemberIds: [recipient],
+    sourceGroup: { id, version },
+  })
+  // No login, an unrelated colleague, or a foreign group may not become
+  // eligible by submitting their raw identifiers.
+  for (const id of [ra.id, da.id, away.issued.accounts[0].id]) {
+    assert.equal(await gaClient.post('/rooms', direct(visible, id), 409), 'GROUP_CHANGED')
+  }
+  await gaClient.post('/rooms', { kind: 'direct', otherMemberIds: [ra.id] }, 404)
+  assert.equal(await outsider.post('/rooms', direct(visible, na.id), 409), 'GROUP_CHANGED')
+  assert.equal((await gaClient.get('/rooms')).items.length, 0)
 
   // Replacing the member list needs the current version and replays safely.
   await admin.request('PATCH', path + group.id, { name: '버전 없음' }, 428)
   await admin.patch(path + group.id, { name: '오래된 버전' }, '"v99"', 412)
   const key = randomUUID()
   const body = { memberIds: [ga.id, na.id, da.id], description: null }
-  const edited = await admin.patch(path + group.id, body, group.etag, 200, { 'Idempotency-Key': key })
+  const local = await listen(origin, gaClient)
+  const foreign = await listen(origin, outsider)
+  let edited
+  try {
+    edited = await admin.patch(path + group.id, body, group.etag, 200, { 'Idempotency-Key': key })
+    await local.until((f) => f.type === 'groups.changed', 'group edit')
+    const signal = local.frames.find((f) => f.type === 'groups.changed')
+    assert.equal(signal.resourceId, 'groups')
+    assert.deepEqual(Object.keys(signal).sort(), ['eventId', 'resourceId', 'type', 'version'])
+    assert.ok(!foreign.frames.some((f) => f.type === 'groups.changed'))
+  } finally {
+    local.close()
+    foreign.close()
+  }
+  assert.equal(await gaClient.post('/rooms', direct(visible, na.id), 409), 'GROUP_CHANGED')
+  assert.equal(
+    await gaClient.post(
+      '/rooms',
+      {
+        kind: 'group',
+        name: '수정 전',
+        otherMemberIds: [na.id, da.id],
+        sourceGroup: { id: visible.id, version: visible.version },
+      },
+      409,
+    ),
+    'GROUP_CHANGED',
+  )
+  // The omitted colleague stays out. Replaying never creates a second room.
+  const invited = direct(edited, da.id)
+  const command = { 'Idempotency-Key': randomUUID() }
+  const createdRoom = await gaClient.post('/rooms', invited, 201, command)
+  assert.deepEqual([...createdRoom.memberIds].sort(), [ga.id, da.id].sort())
+  assert.equal((await gaClient.post('/rooms', invited, 201, command)).id, createdRoom.id)
   assert.deepEqual(
     await admin.patch(path + group.id, body, group.etag, 200, { 'Idempotency-Key': key }),
     edited,
@@ -106,6 +162,7 @@ export async function memberGroups(browser, origin, keys) {
   // A departed member leaves every view and cannot be added again.
   const naRecord = await admin.get('/admin/members/' + na.id)
   await admin.patch('/admin/members/' + na.id, { status: 'departed' }, naRecord.etag)
+  assert.equal(await gaClient.post('/rooms', direct(edited, na.id), 409), 'GROUP_CHANGED')
   const [current] = (await admin.get('/admin/groups')).items
   assert.deepEqual([...current.memberIds].sort(), [ga.id, da.id].sort())
   assert.equal((await gaClient.get('/groups')).items[0].memberIds.includes(na.id), false)
@@ -117,6 +174,8 @@ export async function memberGroups(browser, origin, keys) {
   const spare = await admin.post('/admin/groups', { name: '사내 동호회', memberIds: [ga.id, da.id] })
   await admin.request('DELETE', path + spare.id, undefined, 412, { 'If-Match': '"v99"' })
   await admin.request('DELETE', path + spare.id, undefined, 204, { 'If-Match': spare.etag })
+  assert.equal(await gaClient.post('/rooms', direct(spare, da.id), 409), 'GROUP_CHANGED')
+  assert.equal((await gaClient.get('/rooms')).items.length, 1)
   assert.equal((await admin.get('/admin/groups')).items.length, 1)
   const history = (await admin.get('/admin/change-history?category=group')).items.map((c) => c.action)
   assert.deepEqual([...new Set(history)].sort(), ['created', 'deleted', 'updated'])

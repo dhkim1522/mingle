@@ -12,7 +12,7 @@ const put = (client, body, status = 200, headers) =>
   client.request('PUT', '/me/presence', body, status, headers)
 const find = async (client, id) => (await client.get('/members?limit=100')).items.find((m) => m.id === id)
 
-async function listen(origin, client) {
+export async function listen(origin, client) {
   const { ticket } = await client.post('/realtime/tickets')
   const frames = []
   const socket = new WebSocket(`${origin.replace(/^http/, 'ws')}/v1/realtime`, {
@@ -23,7 +23,7 @@ async function listen(origin, client) {
   const until = async (predicate, label) => {
     const deadline = Date.now() + 4000
     while (!frames.some(predicate)) {
-      if (Date.now() > deadline) throw Error('presence event timeout · ' + label)
+      if (Date.now() > deadline) throw Error('directory event timeout · ' + label)
       await pause(20)
     }
   }
@@ -73,6 +73,27 @@ export async function presence(origin, keys) {
   const now = await sol.get('/me/shifts/current')
   if (now.active)
     await sol.post('/me/shifts/' + now.active.id + '/end', undefined, 200, { 'If-Match': now.active.etag })
+
+  // A restricted meeting must not be detectable through profile or directory
+  // lookups by someone who could not open it, even a named attendee.
+  const live = await yun.post('/company/events', {
+    title: '제품팀 진행 회의',
+    kind: 'meeting',
+    startsAt: new Date(Date.now() - 60_000).toISOString(),
+    endsAt: new Date(Date.now() + 60_000).toISOString(),
+    timeZone: 'Asia/Seoul',
+    attendeeIds: [solId],
+    audienceTeamIds: ['product'],
+  })
+  try {
+    assert.equal((await yun.get('/me/presence')).auto, 'meeting')
+    assert.notEqual((await sol.get('/me/presence')).auto, 'meeting')
+    assert.notEqual((await find(sol, yunId)).presence?.state, 'meeting')
+    assert.notEqual((await sol.get('/members/' + yunId)).presence?.state, 'meeting')
+    assert.notEqual((await yun.get('/members/' + solId)).presence?.state, 'meeting')
+  } finally {
+    await yun.post('/company/events/' + live.id + '/cancel', undefined, 200, { 'If-Match': live.etag })
+  }
 
   // Choose busy for 30 minutes with a message.
   const watcher = await listen(origin, yun)
@@ -126,6 +147,11 @@ export async function presence(origin, keys) {
   await put(sol, { choice: 'busy', keep: '1h', memberId: yunId }, 422)
   assert.equal((await sol.get('/me/presence')).message, '오후 3시까지 외근')
 
+  const messageOnly = await put(sol, { choice: 'busy', message: '복귀 예정', keep: 'unchanged' })
+  assert.equal(messageOnly.until, mine.until)
+  assert.equal(messageOnly.message, '복귀 예정')
+  assert.equal((await find(yun, solId)).presence.message, '복귀 예정')
+
   // Automatic states: working after clock-in, off after clock-out.
   await put(sol, { choice: null, message: null, keep: 'manual' })
   const { work } = await sol.get('/me/policies')
@@ -144,6 +170,10 @@ export async function presence(origin, keys) {
       "UPDATE member_presence SET until=now()-interval '1 second' WHERE tenant_id='sand' AND member_id=$1",
       [solId],
     ),
+  )
+  assert.equal(
+    await put(sol, { choice: 'away', message: '만료 후 편집', keep: 'unchanged' }, 409),
+    'PRESENCE_EXPIRED',
   )
   assert.deepEqual((await find(yun, solId)).presence, { state: 'working' })
   await sol.post('/me/shifts/' + shift.id + '/end', undefined, 200, { 'If-Match': shift.etag })
@@ -174,6 +204,16 @@ export async function presence(origin, keys) {
     const listed = JSON.stringify(await yun.get('/members?limit=100'))
     assert.ok(!listed.includes(reason) && !listed.includes(leaveType))
     assert.equal((await sol.get('/me/presence')).auto, 'leave')
+    await fixture(origin, (db) =>
+      db.query(
+        "UPDATE member_presence SET until=now()-interval '1 second' WHERE tenant_id='sand' AND member_id=$1",
+        [solId],
+      ),
+    )
+    const expired = await sol.get('/me/presence')
+    assert.equal(expired.presence.state, 'leave')
+    assert.equal(expired.choice, null)
+    assert.equal(expired.until, null)
   } finally {
     await fixture(origin, async (db) => {
       const { rows } = await db.query(

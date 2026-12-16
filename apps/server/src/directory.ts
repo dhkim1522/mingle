@@ -1,20 +1,22 @@
 import type { Schema } from '@mingle/contracts'
-import { suspended as revokeApprovals, validateMembership, policyVersions } from './business'
 import { none } from './auth'
-import { myPresence, presences, setPresence } from './presence'
-import { type Access, change, check, clean, fail, ok, one, page, seal, same, tag, tenant } from './core'
+import { policyVersions, suspended as revokeApprovals, validateMembership } from './business'
+import { CompanyCatalog, type Kind } from './company-catalog'
+import { type Access, change, check, clean, fail, ok, one, page, same, seal, tag, tenant } from './core'
+import { groupsChanged } from './groups'
+import { currentLogo, logoContent, removeLogo, uploadLogo } from './logo'
 import {
-  validateTeams,
-  requireOwner,
+  AccountTeams,
+  domainInfo,
+  handover,
+  invalidate,
   issueAccounts,
   manageCredentials,
   privileged,
-  handover,
-  invalidate,
-  domainInfo,
+  requireOwner,
   updateDomain,
 } from './managed'
-import { currentLogo, logoContent, removeLogo, uploadLogo } from './logo'
+import { myPresence, presences, setPresence } from './presence'
 
 export function zone(input: string) {
   try {
@@ -63,7 +65,7 @@ export async function members(ctx: Access, id?: string): Promise<Schema['AdminMe
   const { teamId, q } = ctx.query
   const { rows } = await ctx.db.query(
     `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",m.user_type AS "userType",
- COALESCE(a.temporary_until<=clock_timestamp(),false) AS "temporaryExpired",
+ COALESCE(a.temporary_until<=statement_timestamp(),false) AS "temporaryExpired",
  ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY tm.is_primary DESC,team_id) AS "teamIds"
  FROM members m JOIN accounts a ON a.id=m.account_id
  WHERE m.tenant_id=$1 AND ($2::text IS NULL OR m.id=$2)
@@ -111,8 +113,7 @@ async function editMember(ctx: Access) {
     tenant: org,
     params: { id },
   } = ctx
-  const list = await members(ctx)
-  const old = list.find((m) => m.id === id) ?? fail(404, 'NOT_FOUND')
+  const old = (await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
   check(ctx, old.version)
   const patch = ctx.body as Schema['MemberPatch']
   const status = patch.status ?? old.status
@@ -135,10 +136,9 @@ async function editMember(ctx: Access) {
   const suspended = status !== 'active'
   const roles = suspended ? none : (patch.roles ?? old.roles)
   const teamIds = patch.teamIds ?? old.teamIds
-  if (patch.contact?.title !== undefined && patch.contact.title !== old.contact?.title)
-    await allowed(ctx, 'titles', patch.contact.title)
-  if (patch.userType !== undefined && patch.userType !== old.userType)
-    await allowed(ctx, 'userTypes', patch.userType)
+  const catalog = new CompanyCatalog(ctx)
+  await catalog.requireChoice('titles', patch.contact?.title, old.contact?.title)
+  await catalog.requireChoice('userTypes', patch.userType, old.userType)
   const userType =
     patch.userType === undefined ? old.userType : patch.userType.trim() && clean(patch.userType, 30)
   const display = patch.displayName === undefined ? old.displayName : clean(patch.displayName)
@@ -147,13 +147,15 @@ async function editMember(ctx: Access) {
       'UPDATE accounts SET display_name=$3 FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND accounts.id=m.account_id',
       [org, id, display],
     )
-  await validateTeams(ctx, teamIds, roles)
+  if (patch.teamIds || patch.roles) (await AccountTeams.load(ctx)).validate(teamIds, roles)
   await db.query(
     'UPDATE members SET roles=$3,status=$4,contact=coalesce($5::jsonb,contact),display_name=$6,user_type=$7,version=version+1 WHERE tenant_id=$1 AND id=$2',
     [org, id, roles, status, patch.contact, display, userType],
   )
-  await db.query('DELETE FROM team_members WHERE tenant_id=$1 AND member_id=$2', [org, id])
-  await db.query(primaryFirst, [org, teamIds, id])
+  if (patch.teamIds) {
+    await db.query('DELETE FROM team_members WHERE tenant_id=$1 AND member_id=$2', [org, id])
+    await db.query(primaryFirst, [org, teamIds, id])
+  }
   const keepSession = id === ctx.member && !patch.roles && !patch.teamIds
   await invalidate(ctx, id, keepSession)
   if (status === 'departed')
@@ -174,20 +176,11 @@ async function editMember(ctx: Access) {
           ? 'reactivated'
           : 'updated'
   await change(ctx, patch.roles && action === 'updated' ? 'role' : 'membership', action, old.version + 1, id)
+  if (status !== old.status) await groupsChanged(ctx)
   return ok((await members(ctx, id))[0])
 }
-type Kind = 'titles' | 'ranks' | 'userTypes'
-const invalid: Record<Kind, string> = {
-  titles: 'INVALID_TITLE',
-  ranks: 'INVALID_RANK',
-  userTypes: 'INVALID_USER_TYPE',
-}
 export async function catalog(ctx: Access): Promise<Schema['Catalog']> {
-  const row = await one<{ titles: string[]; ranks: string[]; userTypes: string[]; version: number }>(
-    ctx.db,
-    'SELECT titles,ranks,user_types AS "userTypes",catalog_version AS version FROM tenants WHERE id=$1',
-    [ctx.tenant],
-  )
+  const row = await new CompanyCatalog(ctx).choices()
   return { ...row, ...(ctx.roles.admin ? { usage: await usage(ctx) } : {}), etag: tag(row.version) }
 }
 // Counts only: admins see how many people use an entry, not their HR records.
@@ -201,15 +194,13 @@ async function usage(ctx: Access): Promise<NonNullable<Schema['Catalog']['usage'
  WHERE r.tenant_id=$1 AND m.status<>'departed' AND r.ended_on IS NULL AND r.position<>'' GROUP BY 2`,
     [ctx.tenant],
   )
-  const result = { titles: {}, ranks: {}, userTypes: {} } as Record<Kind, Record<string, number>>
+  const result: Record<Kind, Record<string, number>> = {
+    titles: Object.create(null),
+    ranks: Object.create(null),
+    userTypes: Object.create(null),
+  }
   for (const row of rows) result[row.kind][row.value] = row.n
   return result
-}
-// An empty list means the company has not chosen fixed values yet.
-export async function allowed(ctx: Access, kind: Kind, value: string | undefined) {
-  if (!value) return
-  const list = (await catalog(ctx))[kind]
-  if (list.length && !list.includes(value)) fail(422, invalid[kind])
 }
 function entries(input: string[] | undefined, old: string[]) {
   if (!input) return old
@@ -218,13 +209,13 @@ function entries(input: string[] | undefined, old: string[]) {
   return list
 }
 async function editCatalog(ctx: Access) {
-  const old = await catalog(ctx)
+  const old = await new CompanyCatalog(ctx).choices()
   check(ctx, old.version)
   const patch = ctx.body as Schema['CatalogPatch']
   const titles = entries(patch.titles, old.titles)
   const ranks = entries(patch.ranks, old.ranks)
   const userTypes = entries(patch.userTypes, old.userTypes)
-  const same = (a: string[], b: string[]) => a.join('\n') === b.join('\n')
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i])
   if (same(titles, old.titles) && same(ranks, old.ranks) && same(userTypes, old.userTypes))
     fail(422, 'NO_CHANGES')
   await ctx.db.query(
@@ -364,16 +355,31 @@ export async function directory(ctx: Access) {
 }
 
 async function overview(ctx: Access) {
-  const all = await members(ctx)
+  const counts = await one<
+    Pick<
+      Schema['AdminOverview'],
+      | 'activeMembers'
+      | 'pendingAccounts'
+      | 'expiredAccounts'
+      | 'suspendedMembers'
+      | 'departedMembers'
+      | 'teamCount'
+    >
+  >(
+    ctx.db,
+    `SELECT count(*) FILTER (WHERE m.status='active' AND a.temporary_until IS NULL)::int AS "activeMembers",
+       count(*) FILTER (WHERE m.status='active' AND a.temporary_until>statement_timestamp())::int AS "pendingAccounts",
+       count(*) FILTER (WHERE m.status='active' AND a.temporary_until<=statement_timestamp())::int AS "expiredAccounts",
+       count(*) FILTER (WHERE m.status='suspended')::int AS "suspendedMembers",
+       count(*) FILTER (WHERE m.status='departed')::int AS "departedMembers",
+       (SELECT count(*)::int FROM teams WHERE tenant_id=$1) AS "teamCount"
+      FROM members m JOIN accounts a ON a.id=m.account_id WHERE m.tenant_id=$1`,
+    [ctx.tenant],
+  )
   return ok({
     ...(await domainInfo(ctx)),
-    activeMembers: all.filter((m) => m.status === 'active' && !m.firstLogin).length,
-    pendingAccounts: all.filter((m) => m.status === 'active' && m.firstLogin && !m.temporaryExpired).length,
-    expiredAccounts: all.filter((m) => m.status === 'active' && m.temporaryExpired).length,
-    suspendedMembers: all.filter((m) => m.status === 'suspended').length,
-    departedMembers: all.filter((m) => m.status === 'departed').length,
-    teamCount: (await teams(ctx)).length,
-    theme: (await settings(ctx)).theme,
+    ...counts,
+    theme: (await tenant(ctx)).theme,
     policyVersions: await policyVersions(ctx),
   })
 }

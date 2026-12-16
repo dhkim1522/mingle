@@ -17,6 +17,11 @@ export async function companyCalendar(origin, keys) {
   const sol = people.find((person) => person.id === solId)
   const tag = randomUUID().slice(0, 8)
   const month = '/company/calendar?from=2031-05-01&to=2031-06-01'
+  const has = (result, id) => result.items.some((item) => item.type === 'company' && item.event.id === id)
+  await member.get('/company/calendar?from=2032-01-01&to=2033-01-01')
+  await member.get('/company/calendar?from=2032-01-01&to=2033-01-02', 422)
+  await member.get('/company/calendar?from=2031-05-01&to=2031-05-01', 422)
+  await member.get('/company/calendar?from=2031-02-30&to=2031-05-01', 400)
   const secret = '비공개 사유 ' + tag
 
   // An approved absence of a member in another team appears for everyone, without type or reason.
@@ -50,9 +55,18 @@ export async function companyCalendar(origin, keys) {
     endsAt: '2031-05-12T02:00:00.000Z',
     location: '3층 회의실',
     attendeeIds: [solId],
+    audienceTeamIds: ['product', 'design'],
     timeZone: 'Asia/Seoul',
   }
-  const meeting = await member.post('/company/events', meetingInput)
+  for (const audienceTeamIds of [undefined, [], ['product', 'product'], ['product', 'unknown-' + tag]]) {
+    await member.post('/company/events', { ...meetingInput, audienceTeamIds }, 422)
+  }
+  const createKey = { 'Idempotency-Key': randomUUID() }
+  const meeting = await member.post('/company/events', meetingInput, 201, createKey)
+  assert.deepEqual(await member.post('/company/events', meetingInput, 201, createKey), meeting)
+  await member.post('/company/events', { ...meetingInput, audienceTeamIds: ['product'] }, 409, createKey)
+  assert.deepEqual(meeting.audienceTeamIds, ['design', 'product'])
+  assert.equal((await admin.get(month)).items.filter((item) => item.event?.id === meeting.id).length, 1)
   assert.equal(meeting.kind, 'meeting')
   assert.equal(meeting.createdBy, yunId)
   assert.equal(meeting.editable, true)
@@ -63,10 +77,24 @@ export async function companyCalendar(origin, keys) {
   await member.patch(path, { title: '오래된 버전' }, '"v9"', 412)
   const renamed = await member.patch(path, { title: '고객사 미팅 변경 ' + tag, location: '' }, meeting.etag)
   assert.equal(renamed.location, undefined)
-  const byAdmin = await admin.patch(path, { title: '관리자 수정 ' + tag }, renamed.etag)
+  assert.deepEqual(renamed.audienceTeamIds, meeting.audienceTeamIds)
+  const adminEdit = { title: '관리자 수정 ' + tag }
+  const editKey = { 'Idempotency-Key': randomUUID() }
+  const byAdmin = await admin.patch(path, adminEdit, renamed.etag, 200, editKey)
   assert.equal(byAdmin.title, '관리자 수정 ' + tag)
   await member.post('/company/events', { ...meetingInput, attendeeIds: ['nobody-' + tag] }, 422)
 
+  // Changing the audience must not grant readers access through the old attendee list.
+  await member.patch(path, { audienceTeamIds: [] }, byAdmin.etag, 422)
+  await member.patch(path, { audienceTeamIds: ['product', 'missing-' + tag] }, byAdmin.etag, 422)
+  assert.deepEqual((await other.get(path)).audienceTeamIds, meeting.audienceTeamIds)
+  const narrowed = await member.patch(path, { audienceTeamIds: ['product'] }, byAdmin.etag)
+  assert.deepEqual(narrowed.audienceTeamIds, ['product'])
+  assert.equal(has(await other.get(month + '&includeCancelled=true'), meeting.id), false)
+  await other.get(path, 404)
+  await other.patch(path, { title: '열람 불가' }, narrowed.etag, 404)
+  await other.post(path + '/cancel', undefined, 404, { 'If-Match': narrowed.etag })
+  assert.equal((await member.get(path)).etag, narrowed.etag)
   // An ongoing 외근·미팅 shows its author and attendees as 회의 중, then ends with the event.
   const now = Date.now()
   const live = await member.post('/company/events', {
@@ -77,8 +105,16 @@ export async function companyCalendar(origin, keys) {
   })
   assert.equal((await other.get('/me/presence')).auto, 'meeting')
   assert.equal((await member.get('/members/' + solId)).presence?.state, 'meeting')
+  const privateLive = await member.patch(
+    '/company/events/' + live.id,
+    { audienceTeamIds: ['product'] },
+    live.etag,
+  )
+  assert.notEqual((await other.get('/me/presence')).auto, 'meeting')
+  assert.notEqual((await other.get('/members/' + yunId)).presence?.state, 'meeting')
+  assert.notEqual((await member.get('/members/' + solId)).presence?.state, 'meeting')
   await member.post('/company/events/' + live.id + '/cancel', undefined, 200, {
-    'If-Match': live.etag,
+    'If-Match': privateLive.etag,
     'Idempotency-Key': randomUUID(),
   })
   assert.notEqual((await other.get('/me/presence')).auto, 'meeting')
@@ -90,10 +126,17 @@ export async function companyCalendar(origin, keys) {
     startsAt: '2031-05-19T15:00:00.000Z',
     endsAt: '2031-05-20T15:00:00.000Z',
     allDay: true,
+    audienceTeamIds: ['product'],
     timeZone: 'Asia/Seoul',
   }
   assert.equal(await member.post('/company/events', holiday, 403), 'FORBIDDEN')
+  await admin.post('/company/events', { ...holiday, startsAt: '2031-05-19T15:00:01.000Z' }, 422)
+  await admin.post('/company/events', { ...holiday, endsAt: '2031-05-20T15:30:00.000Z' }, 422)
+  await admin.post('/company/events', { ...holiday, timeZone: 'UTC' }, 422)
   const event = await admin.post('/company/events', holiday)
+  assert.equal(has(await member.get('/company/calendar?from=2031-05-19&to=2031-05-20'), event.id), false)
+  assert.equal(has(await member.get('/company/calendar?from=2031-05-20&to=2031-05-21'), event.id), true)
+  assert.equal(has(await member.get('/company/calendar?from=2031-05-21&to=2031-05-22'), event.id), false)
   assert.equal(event.allDay, true)
   const eventPath = '/company/events/' + event.id
   const viewed = await member.get(eventPath)
@@ -128,7 +171,9 @@ export async function companyCalendar(origin, keys) {
   const withCancelled = await member.get(month + '&includeCancelled=true')
   assert.ok(withCancelled.items.some((item) => item.type === 'company' && item.event.id === event.id))
 
-  // Team overlays: only my teams and their parent organizations; other teams are refused.
+  assert.equal(has(await other.get(month + '&includeCancelled=true'), event.id), false)
+  await other.get(eventPath, 404)
+  // Team overlays remain limited to direct memberships, even under a shared parent.
   const teamEvent = (team, title) =>
     admin.post(`/teams/${team}/events`, {
       title,
@@ -153,23 +198,59 @@ export async function companyCalendar(origin, keys) {
     await db.query("UPDATE teams SET parent_id=$1 WHERE tenant_id='sand' AND id='product'", [hq])
   })
   try {
-    const parent = await admin.post(`/teams/design/events`, {
-      title: '본부 외 일정 ' + tag,
-      startsAt: '2031-05-22T01:00:00.000Z',
-      endsAt: '2031-05-22T02:00:00.000Z',
-      timeZone: 'Asia/Seoul',
-    })
-    // yun belongs to 제품팀 only; 제품본부 above it is allowed, 디자인팀 still is not.
-    const overlay = await member.get(month + `&teamIds=${hq},product`)
-    assert.ok(!overlay.items.some((item) => item.type === 'team' && item.event.id === parent.id))
-    await member.get(month + `&teamIds=${hq},design`, 403)
+    await member.get(month + `&teamIds=${hq},product`, 403)
     await other.get(month + `&teamIds=${hq}`, 403)
+    await outsider.post('/company/events', { ...holiday, audienceTeamIds: [hq] }, 422)
+
+    // A parent as an explicit audience includes current descendants, not siblings.
+    const shared = await other.post('/company/events', { ...meetingInput, audienceTeamIds: [hq] })
+    const sharedPath = '/company/events/' + shared.id
+    assert.equal(has(await member.get(month), shared.id), true)
+    assert.equal((await member.get(sharedPath)).editable, false)
+    assert.equal((await other.get(sharedPath)).editable, true)
+    await fixture(origin, (db) =>
+      db.query("UPDATE teams SET parent_id=NULL WHERE tenant_id='sand' AND id='product'"),
+    )
+    await member.get(sharedPath, 404)
+    await admin.get(sharedPath, 404)
+    await admin.patch(sharedPath, { title: '열람 범위 밖' }, shared.etag, 404)
+    assert.equal(has(await member.get(month), shared.id), false)
+
+    // Add and remove a second membership without changing the event itself.
+    await fixture(origin, (db) =>
+      db.query("INSERT INTO team_members(tenant_id,team_id,member_id) VALUES ('sand',$1,$2)", [hq, yunId]),
+    )
+    assert.equal((await member.get(sharedPath)).id, shared.id)
+    await member.get(month + `&teamIds=${hq},product`)
+    await fixture(origin, (db) =>
+      db.query("DELETE FROM team_members WHERE tenant_id='sand' AND team_id=$1", [hq]),
+    )
+    await member.get(sharedPath, 404)
+
+    // If the admin no longer has access, idempotent replay cannot return old contents.
+    const reassigned = await member.patch(path, { audienceTeamIds: [hq] }, narrowed.etag)
+    await admin.patch(path, adminEdit, renamed.etag, 404, editKey)
+    assert.equal((await member.get(path)).etag, reassigned.etag)
+    await fixture(origin, async (db) => {
+      const { rows } = await db.query(
+        `SELECT resource_id FROM realtime_events
+         WHERE tenant_id='sand' AND topic='calendar.changed' AND audience->>'company'='true'`,
+      )
+      assert.ok(rows.length && rows.every((row) => row.resource_id === 'schedule'))
+    })
   } finally {
     await fixture(origin, async (db) => {
+      await db.query("DELETE FROM team_members WHERE tenant_id='sand' AND team_id=$1", [hq])
       await db.query("UPDATE teams SET parent_id=NULL WHERE tenant_id='sand' AND id='product'")
       await db.query("DELETE FROM teams WHERE tenant_id='sand' AND id=$1", [hq])
     })
   }
+  // As with an upgraded pre-audience event, no target rows means author-only.
+  assert.deepEqual((await member.get(path)).audienceTeamIds, [])
+  await admin.get(path, 404)
+  await other.get(path, 404)
+  await member.patch(path, { audienceTeamIds: ['design'] }, (await member.get(path)).etag)
+  assert.equal((await other.get(path)).id, meeting.id)
   for (const client of [admin, member, other, outsider])
     await client.request('DELETE', '/auth/sessions/current', undefined, 204)
 }

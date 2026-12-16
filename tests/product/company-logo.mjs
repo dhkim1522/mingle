@@ -109,6 +109,12 @@ export async function companyLogo(browser, origin, keys) {
     height: 120,
   })
   assert.equal(saved.version, settings.version + 1)
+  // A damaged pixel stream still has the correct magic bytes, IHDR and IEND.
+  const broken = Buffer.from(logo)
+  broken[broken.indexOf('IDAT') + 4] ^= 0xff
+  assert.equal(await put(admin, form(broken, 'broken.png', 'image/png'), saved.etag, 422), 'LOGO_FORMAT')
+  assert.equal(await put(admin, form(logo, 'fake.jpg', 'image/jpeg'), saved.etag, 422), 'LOGO_FORMAT')
+  assert.deepEqual(await admin.get('/admin/settings'), saved)
   // A retried request returns the same result without storing the logo twice.
   assert.deepEqual(await put(admin, form(logo, 'logo.png', 'image/png'), settings.etag, 200, key), saved)
   assert.equal(await put(admin, form(logo, 'logo.png', 'image/png'), settings.etag, 412), 'VERSION_CONFLICT')
