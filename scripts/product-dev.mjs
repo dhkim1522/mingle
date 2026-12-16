@@ -5,6 +5,7 @@ import { createServer as tcpServer } from 'node:net'
 import { resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { developmentPort, workspace } from './local-runtime.mjs'
 import ts from 'typescript'
 import { createServer } from 'vite'
 
@@ -14,7 +15,7 @@ if (process.env.MINGLE_INSTANCE && process.env.MINGLE_INSTANCE !== 'dev') {
   throw Error('app:dev는 로컬 개발 환경에서만 실행하세요.')
 }
 const host = '127.0.0.1'
-const port = 49840
+const port = developmentPort()
 const target = 'http://' + host + ':' + (port + 3)
 for (const p of [port, port + 3]) {
   const probe = tcpServer()
@@ -33,6 +34,7 @@ const vite = await createServer({
       name: 'mingle-product-pages',
       configureServer(server) {
         server.middlewares.use(async (req, res, next) => {
+          res.setHeader('X-Mingle-Workspace', workspace)
           const route = req.url?.split('?')[0]
           if (
             route?.startsWith('/v1/') ||
