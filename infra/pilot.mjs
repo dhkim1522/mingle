@@ -142,9 +142,12 @@ function upgrade(){
    '008':['008-managed.sql'],
    '009':['009-release.sql'],
    '012':['010-chat.sql','011-leave.sql','012-draft.sql'],
+   '014':['014-notifications.sql'],
  }[version]
  if(!Array.isArray(plan))throw Error('Unknown migration')
- const previous=Number(plan[0].slice(0,3))-1
+ // 013 is reserved for account mail on its own branch. Verify all migrations
+ // actually present in this checkout, including 013 when both features ship.
+ const previous=version==='014'&&!existsSync(resolve(root,'sql','013-password-links.sql'))?12:Number(plan[0].slice(0,3))-1
  const changes=plan.map(name=>{
    const source=readFileSync(resolve(root,'sql',name),'utf8')
    const checksum=createHash('sha256').update(source).digest('hex')
@@ -165,6 +168,7 @@ BEGIN
 END $precheck$;
 ${changes}
 ${version==='012'?'REVOKE ALL ON approval_recoveries FROM PUBLIC,anon,authenticated;':''}
+${version==='014'?'REVOKE ALL ON notification_preferences,notification_devices,push_subscriptions,push_deliveries FROM PUBLIC,anon,authenticated;':''}
 SET CONSTRAINTS ALL IMMEDIATE;
 COMMIT;
 SELECT count(*) AS applied, '${version}' AS release FROM mingle_release.migrations;`

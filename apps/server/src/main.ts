@@ -5,16 +5,17 @@ import { All, Controller, Module, Req, Res } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
-import express, { type Request, type Response, type NextFunction } from 'express'
+import express, { type NextFunction, type Request, type Response } from 'express'
 import { Pool } from 'pg'
 import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
-import { host, origin, runtimeDb, pilot, port, root } from './config'
-import { multipart, expireDrafts } from './files'
+import { host, origin, pilot, port, root, runtimeDb } from './config'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
-import { loginSlot } from './throttle'
+import { expireDrafts, multipart } from './files'
+import { startNotificationWorker } from './notification-worker'
 import { connectSockets, persistEvents } from './realtime'
+import { loginSlot } from './throttle'
 
 const pool = new Pool({
   ...runtimeDb(),
@@ -181,7 +182,7 @@ async function start() {
       await pool.query(`SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT reply_seq FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
-        SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0`)
+        SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0`)
       res
         .set('Cache-Control', 'no-store')
         .json({ ready: true, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12) ?? 'local' })
@@ -234,6 +235,9 @@ async function start() {
       },
     }),
   )
+  for (const file of ['notification-worker.js', 'app.webmanifest', 'mingle.svg']) {
+    server.get('/' + file, (_req: Request, res: Response) => res.sendFile(file, { root: web }))
+  }
   const landing = resolve(root, '../../sites/landing')
   // Treat only the requested file as the URL path. A checkout may itself be inside a dot directory.
   server.get('/', (_req: Request, res: Response) => res.sendFile('index.html', { root: landing }))
@@ -246,6 +250,7 @@ async function start() {
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
   const watch = process.env.MINGLE_INSTANCE === 'watch'
   await app.listen(watch ? port + 3 : port, host)
+  startNotificationWorker(pool)
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)
   setInterval(async () => {
