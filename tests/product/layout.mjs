@@ -172,6 +172,22 @@ async function review(owner, large) {
           tiny: [...new Set(tiny)],
         }
       })
+      if (['members', 'org', 'permissions', 'catalog', 'groups'].includes(id)) {
+        const tabs = page.getByRole('group', { name: '구성원 보기', exact: true })
+        await expect(tabs.getByRole('button')).toHaveText(
+          w <= 700
+            ? ['구성원', '조직', '권한', '목록', '그룹']
+            : ['전체 구성원', '조직', '권한', '직책·직급·유형', '그룹'],
+        )
+        assert.ok(
+          await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          '조직·계정 탭 가로 넘침 ' + w,
+        )
+        const top = Math.round((await tabs.boundingBox()).y)
+        const key = 'members-' + w
+        if (!tabPositions.has(key)) tabPositions.set(key, top)
+        else assert.ok(Math.abs(top - tabPositions.get(key)) <= 1, '조직·계정 탭 위치 ' + id + ' ' + w)
+      }
       const styles = await page.evaluate(appearanceIssues, id === 'landing')
       if (styles.length) problems.push([profile, id, w, ...styles])
       for (const [group, states] of stableTabs) {
@@ -348,9 +364,17 @@ async function review(owner, large) {
       await click('오늘')
       await width(1440)
       await item('event', '새 일정', true)
-      await item('company-calendar', '회사 캘린더')
+      await item('company-calendar', '일정')
       await expect(page.getByRole('checkbox', { name: '외근·미팅' })).toBeChecked()
-      await item('company-event', '일정 등록', true)
+      await click('일정 등록')
+      await expect(dialog.getByRole('checkbox', { name: '제품팀' })).toBeVisible()
+      await item('company-event', null, true)
+      await width(390)
+      await click('일정 등록')
+      await expect(page.getByRole('dialog', { name: '일정 공개 대상' })).toBeVisible()
+      await inspect('company-audience')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
       await width(390)
       await click(/^캘린더 선택/)
       await dialog.first().waitFor()
@@ -368,12 +392,13 @@ async function review(owner, large) {
       await width(1440)
       await click(/신제품 TF/)
       await inspect('contacts-group')
+      await item('group-room', '그룹 대화', true)
       await item('profile', /이윤서/, true)
       await click(/내 프로필/)
       await click('내 상태', dialog)
       await dialog.getByRole('heading', { name: '내 상태' }).waitFor()
       await expect(dialog.getByRole('radio', { name: /바쁨/ })).toBeVisible()
-      await expect(dialog.getByRole('radio')).toHaveCount(2)
+      await expect(dialog.getByRole('radio')).toHaveCount(3)
       await item('my-status', null, true)
       await item('inbox', '알림')
       await item('approvals', '결재')
@@ -456,9 +481,15 @@ async function review(owner, large) {
           mimeType: 'image/png',
           buffer: logoFixture,
         })
+        await expect(dialog).toHaveAccessibleName('회사 로고 확인')
+        await inspect('logo-check')
+        await click('로고 등록', dialog)
         await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()
         await inspect('theme-logo')
         await click('삭제', card)
+        await expect(dialog).toHaveAccessibleName('회사 로고를 삭제할까요?')
+        await inspect('logo-remove')
+        await click('삭제', dialog)
         await expect(btn('로고 등록', card)).toBeVisible()
       }
     }

@@ -1,8 +1,8 @@
-import { loginPage } from './managed-login.mjs'
-import { adminUpdates } from './admin-updates.mjs'
-import { catalogChecks } from './catalog.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
+import { adminUpdates } from './admin-updates.mjs'
+import { catalogChecks } from './catalog.mjs'
+import { loginPage } from './managed-login.mjs'
 
 export async function account(browser, origin, keys) {
   const context = await browser.newContext({ viewport: { width: 1260, height: 860 } })
@@ -191,5 +191,5 @@ export async function account(browser, origin, keys) {
     await context.close()
   }
   await adminUpdates(browser, origin, keys)
-  await catalogChecks(origin, keys)
+  await catalogChecks(browser, origin, keys)
 }

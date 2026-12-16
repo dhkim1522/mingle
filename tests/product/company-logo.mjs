@@ -146,6 +146,11 @@ export async function companyLogo(browser, origin, keys) {
       mimeType: 'image/png',
       buffer: png(240, 120, [40, 160, 120]),
     })
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toHaveAccessibleName('회사 로고 확인')
+    await expect(dialog.getByRole('img', { name: /미리보기/ })).toBeVisible()
+    assert.equal((await admin.get('/admin/settings')).logo.id, saved.logo.id)
+    await dialog.getByRole('button', { name: '로고 등록' }).click()
     await expect(card).toContainText('회사 로고를 바꿨어요.')
     await expect(card).toContainText('PNG · 240×120px')
     await card.locator('input[type=file]').setInputFiles({
@@ -160,11 +165,29 @@ export async function companyLogo(browser, origin, keys) {
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.msw-mobile-bar').getByRole('img', { name: alt })).toBeVisible()
     await expect(page.locator('.msw-mobile-bar')).toContainText(home.name)
+    const offline = await page.context().newPage()
+    try {
+      await offline.route('**/company/logo/*', (route) => route.fulfill({ status: 503 }))
+      await Promise.all([offline.waitForResponse('**/company/logo/*'), offline.goto(origin + '/app')])
+      await expect(offline.locator('.msw-brand img[width="31"]')).toBeVisible()
+      await offline.setViewportSize({ width: 390, height: 844 })
+      await expect(offline.locator('.msw-mobile-bar')).toContainText(home.name)
+      await expect(
+        offline.locator('.msw-mobile-bar strong svg, .msw-mobile-bar .mg-company-logo'),
+      ).toHaveCount(0)
+    } finally {
+      await offline.close()
+    }
     await page.goto(origin + '/admin')
     await expect(page.locator('.mg-management-brand').getByRole('img', { name: alt })).toBeVisible()
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('button', { name: '테마·시간대' }).click()
     await card.getByRole('button', { name: '삭제', exact: true }).click()
+    await expect(dialog).toHaveAccessibleName('회사 로고를 삭제할까요?')
+    await dialog.getByRole('button', { name: '취소' }).click()
+    await expect(card).toContainText('PNG · 240×120px')
+    await card.getByRole('button', { name: '삭제', exact: true }).click()
+    await dialog.getByRole('button', { name: '삭제', exact: true }).click()
     await expect(card).toContainText('회사 로고를 삭제했어요.')
     await expect(card.getByRole('button', { name: '로고 등록' })).toBeVisible()
     await expect(page.locator('.mg-management-scope .mg-company-logo')).toHaveCount(0)

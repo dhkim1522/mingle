@@ -18,11 +18,12 @@ export class CompanyCatalog {
   constructor(private readonly ctx: Access) {}
 
   choices() {
-    return (this.snapshot ??= one<Choices>(
+    this.snapshot ??= one<Choices>(
       this.ctx.db,
       'SELECT titles,ranks,user_types AS "userTypes",catalog_version AS version FROM tenants WHERE id=$1',
       [this.ctx.tenant],
-    ))
+    )
+    return this.snapshot
   }
 
   async requireChoice(kind: Kind, value?: string, previous?: string) {

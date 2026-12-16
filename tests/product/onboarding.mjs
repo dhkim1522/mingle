@@ -43,6 +43,16 @@ export async function onboarding(browser, origin, keys) {
     // A concurrent team can be added and removed without touching the main team.
     await button(dialog, '겸직 팀 추가').click()
     await expect(dialog.getByLabel('겸직 팀', { exact: true })).toBeVisible()
+    await dialog.getByLabel('겸직 팀', { exact: true }).selectOption({ label: '디자인팀' })
+    const role = dialog.getByLabel('제품팀 팀 내 역할', { exact: true })
+    const primary = dialog.getByLabel('주 소속 팀', { exact: true })
+    await role.selectOption('lead')
+    await primary.selectOption({ label: '디자인팀' })
+    await expect(dialog.getByLabel('겸직 팀', { exact: true }).locator('option:checked')).toHaveText('제품팀')
+    await expect(role).toHaveValue('lead')
+    await primary.selectOption({ label: '제품팀' })
+    await expect(role).toHaveValue('lead')
+    await role.selectOption('member')
     await dialog.getByRole('button', { name: /겸직 해제$/ }).click()
     await expect(dialog.getByLabel('겸직 팀', { exact: true })).toHaveCount(0)
     await button(dialog, '발급 내용 확인').click()
@@ -135,6 +145,15 @@ export async function onboarding(browser, origin, keys) {
       ),
     })
     await expect(dialog.getByText('사번, 직급, 입사일을 모두 입력하거나 모두 비워 두세요.')).toBeVisible()
+    await expect(button(dialog, '1명 계정 발급')).toBeDisabled()
+    await file.setInputFiles({
+      name: 'invalid-date.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        '아이디,이름,부서,사용자 유형,직책,사번,직급,입사일\r\ninvalid-date,잘못된 일자,제품팀,,,M-2,사원,2026-02-29',
+      ),
+    })
+    await expect(dialog.getByText(/입사일은 실제 날짜/)).toBeVisible()
     await expect(button(dialog, '1명 계정 발급')).toBeDisabled()
     const prefix = randomUUID().slice(0, 8)
     await file.setInputFiles({

@@ -189,18 +189,16 @@ export async function memberGroups(browser, origin, keys) {
     await button(page, '조직·계정').click()
     await button(page.getByRole('group', { name: '구성원 보기' }), '그룹').click()
     await expect(page.getByRole('heading', { name: '그룹 · 1개' })).toBeVisible()
-    await expect(
-      page.getByText('팀과 상관없이 묶은 사람들이에요. 소속 팀과 권한은 바뀌지 않아요.'),
-    ).toBeVisible()
     await button(page, '그룹 만들기').click()
     const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('모든 직원이 주소록에서 이 그룹을 볼 수 있어요.')
     await dialog.getByLabel('그룹 이름').fill('보안 점검반')
     await dialog.getByLabel('설명').fill('분기별 점검')
     await dialog.getByRole('searchbox', { name: '구성원 검색' }).fill('다온')
     await dialog.getByRole('checkbox', { name: /다온/ }).check()
     await dialog.getByRole('searchbox', { name: '구성원 검색' }).fill('')
     await dialog.getByRole('checkbox', { name: /가람/ }).check()
-    await dialog.getByLabel('그룹장').selectOption({ label: '다온' })
+    await dialog.getByLabel('그룹장').selectOption({ label: '다온 · 제품팀' })
     await button(dialog, '만들기').click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByText('그룹을 만들었어요.')).toBeVisible()
@@ -211,7 +209,13 @@ export async function memberGroups(browser, origin, keys) {
 
     // Address book: the group filters the list and starts a group chat with the existing flow.
     await loginPage(member, origin, { [ga.email]: gaPassword }, ga.email)
+    const groupList = '**/v1/groups*'
+    await member.route(groupList, (route) => route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }))
     await button(member, '주소록').click()
+    await expect(member.getByText('그룹을 불러오지 못했어요.')).toBeVisible()
+    await expect(member.locator('.msw-person b', { hasText: /^다온$/ })).toBeVisible()
+    await member.unroute(groupList)
+    await button(member, '다시 시도').click()
     await button(member.getByRole('list', { name: '그룹' }), /신제품 TF/).click()
     await expect(member.locator('.msw-person b', { hasText: /^다온$/ })).toBeVisible()
     await expect(member.locator('.msw-person b', { hasText: /^라온$/ })).toHaveCount(0)
@@ -229,7 +233,7 @@ export async function memberGroups(browser, origin, keys) {
   }
 
   // Group chat with ≥2 others: the address book preset reuses POST /rooms.
-  await admin.post('/admin/groups', { name: '세 명 모임', memberIds: [ga.id, da.id, leader.id] })
+  const trio = await admin.post('/admin/groups', { name: '세 명 모임', memberIds: [ga.id, da.id, leader.id] })
   const viewer = await browser.newPage()
   try {
     await loginPage(viewer, origin, { [ga.email]: gaPassword }, ga.email)
@@ -238,12 +242,20 @@ export async function memberGroups(browser, origin, keys) {
     await button(viewer.locator('.msw-group-actions'), '그룹 대화').click()
     const dialog = viewer.getByRole('dialog')
     await expect(dialog.getByLabel('대화방 이름')).toHaveValue('세 명 모임')
+    const chosen = dialog.getByRole('checkbox', { name: /다온/ })
+    await chosen.uncheck()
+    const updated = await admin.patch(path + trio.id, { name: '변경된 모임' }, trio.etag)
+    await expect(dialog.getByLabel('대화방 이름')).toHaveValue(updated.name)
+    await expect(chosen).not.toBeChecked()
+    await expect(button(dialog, '확인 후 대화 시작')).toBeDisabled()
+    await chosen.check()
     const created = viewer.waitForResponse(
       (r) => r.url().endsWith('/v1/rooms') && r.request().method() === 'POST',
     )
-    await button(dialog, '대화 시작').click()
+    await button(dialog, '확인 후 대화 시작').click()
     const response = await created
     assert.equal(response.status(), 201)
+    assert.deepEqual(response.request().postDataJSON().sourceGroup, { id: trio.id, version: updated.version })
     const room = await response.json()
     assert.equal(room.kind, 'group')
     assert.deepEqual([...room.memberIds].sort(), [ga.id, da.id, leader.id].sort())

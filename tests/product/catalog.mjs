@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
 import { api } from './access.mjs'
+import { loginPage } from './managed-login.mjs'
 
 const none = { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] }
 
 // 직책·직급·사용자 유형 lists, and the first HR record written while issuing an account.
-export async function catalogChecks(origin, keys) {
+export async function catalogChecks(browser, origin, keys) {
   const operator = api(origin, 'platform')
   await operator.login('owner', keys.owner)
   async function company(label) {
@@ -21,11 +23,11 @@ export async function catalogChecks(origin, keys) {
     })
     return activate(created.issued.accounts[0])
   }
-  async function activate(account) {
+  async function activate(account, newPassword = randomUUID()) {
     const client = api(origin)
     await client.post(
       '/auth/login',
-      { email: account.email, password: account.temporaryPassword, newPassword: randomUUID() },
+      { email: account.email, password: account.temporaryPassword, newPassword },
       200,
     )
     await client.post('/auth/sessions', { membershipId: account.id })
@@ -106,7 +108,8 @@ export async function catalogChecks(origin, keys) {
     displayName: '인사 담당',
     roles: { admin: true, hrAll: true, hrTeamIds: [], leadTeamIds: [], hrPermissions: ['records'] },
   })
-  const hr = await activate(hrAccount)
+  const hrPassword = randomUUID()
+  const hr = await activate(hrAccount, hrPassword)
   assert.equal(
     await issue(hr, { username: 'wrong-rank', record: { ...record, position: '부장' } }, 422),
     'INVALID_RANK',
@@ -124,6 +127,31 @@ export async function catalogChecks(origin, keys) {
   assert.equal(opened.position, '대리')
   assert.equal(opened.joinedOn, '2026-12-21')
   assert.equal(opened.department, '제품팀')
+
+  assert.ok(!(await hr.get('/members')).items.some((item) => item.id === hired.id))
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  try {
+    await loginPage(page, origin, { [hrAccount.email]: hrPassword }, hrAccount.email)
+    await page.getByRole('button', { name: '인사 관리', exact: true }).click()
+    const row = page.locator('.staff-person-list button').filter({ hasText: record.employeeNumber })
+    await expect(row).toContainText('제품팀')
+    await expect(row).not.toContainText('이전 구성원')
+    const original = await hr.get('/catalog')
+    const amended = await hr.patch(
+      '/admin/catalog',
+      { titles: [...original.titles, '__proto__', 'constructor'] },
+      original.etag,
+    )
+    await page.goto(origin + '/admin')
+    await page.getByText('조직·계정', { exact: true }).first().click()
+    await page.getByText('직책·직급·유형', { exact: true }).first().click()
+    for (const value of ['__proto__', 'constructor']) {
+      await expect(page.getByRole('button', { name: value + ' 구성원 0명 보기' })).toBeVisible()
+    }
+    await hr.patch('/admin/catalog', { titles: original.titles }, amended.etag)
+  } finally {
+    await page.close()
+  }
 
   const member = (await leader.get('/admin/members?q=hired')).items[0]
   assert.equal(member.userType, '계약직')

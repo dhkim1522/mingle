@@ -52,10 +52,32 @@ import { activeDomain, CompanyDomain } from './account-policy'
 import { usePreferences } from './preferences'
 import { Policies } from './business'
 import { CatalogView, catalogLabels } from './admin-catalog'
-const catalogTab = '직책·직급·유형'
 import { LogoCard, ShellLogo } from './company-logo'
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const logoutTab = { id: 'logout', utility: true, label: '로그아웃', icon: <LogOut size={20} /> }
+const catalogTab = '직책·직급·유형'
+const memberTabs = ['전체 구성원', '조직', '권한', catalogTab, '그룹']
+const compactTabs = ['구성원', '조직', '권한', '목록', '그룹']
+const compactQuery = '(max-width: 700px)'
+function MemberTabs({ active, onSelect }: { active: string; onSelect: (tab: string) => void }) {
+  const [compact, setCompact] = useState(() => window.matchMedia(compactQuery).matches)
+  useEffect(() => {
+    const media = window.matchMedia(compactQuery)
+    const resize = () => setCompact(media.matches)
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
+  const labels = compact ? compactTabs : memberTabs
+  return (
+    <Tabs
+      label="구성원 보기"
+      items={labels}
+      active={labels[memberTabs.indexOf(active)]}
+      onChange={(item) => onSelect(memberTabs[labels.indexOf(item)])}
+    />
+  )
+}
+
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={20} /> },
   { id: 'members', label: '조직·계정', icon: <UsersRound size={20} /> },
@@ -129,7 +151,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const [groupId, pickGroup] = useState('')
   const [query, search] = useState('')
   const [memberFilter, filterMembers] = useState<'all' | MemberState>('all')
-  const [edit, open] = useState<AdminEdit>()
+  const [edit, setEdit] = useState<AdminEdit>()
+  const [reviewTitle, setReviewTitle] = useState<string>()
+  const open = (next?: AdminEdit) => {
+    setReviewTitle(undefined)
+    setEdit(next)
+  }
   const [issued, share] = useState<Schema['IssuedBatch']>()
   const [feedback, notify] = useState('')
   const { run, busy, error, setError } = useAction()
@@ -172,7 +199,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const pendingRefresh = useRef(false)
   const refreshOverview = useEffectEvent(() => {
     // Defer background reads while editing. A transient failure in any of
-    // the five requests must not unmount the form or erase the draft.
+    // the requests must not unmount the form or erase the draft.
     if (edit || unsaved) pendingRefresh.current = true
     else reload()
   })
@@ -187,7 +214,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     return live(
       client,
       (type) => {
-        if (type === 'ready' || type === 'permissions.changed') refreshOverview()
+        if (type === 'ready' || type === 'permissions.changed' || type === 'groups.changed') refreshOverview()
       },
       () => revoked(),
     )
@@ -235,14 +262,16 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
         count: members.filter((m) => m.teamIds.includes(t.id)).length,
         children: tree(t.id),
       }))
+  const teamNames = new Map(teams.map((t) => [t.id, t.name]))
   const names = (ids: string[]) =>
-    teams
-      .filter((t) => ids.includes(t.id))
-      .map((t) => t.name)
+    ids
+      .map((id) => teamNames.get(id))
+      .filter(Boolean)
       .join(' · ') || '소속 팀 없음'
   const ownProfile = members.find((m) => m.id === me)
   const selectTeam = (id: string) => {
     team(id)
+    if (!id) filterMembers('all')
     if (memberView !== '권한') selectView(id ? '조직' : '전체 구성원')
   }
   const issue = (
@@ -341,7 +370,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                   <section className="ma-card">
                     <div className="mx-row">
                       <h2>구성원 현황</h2>
-                      <small className="mx-muted">
+                      <Button size="sm" variant="ghost" onClick={() => go('members')}>
                         전체{' '}
                         {data.overview.activeMembers +
                           data.overview.pendingAccounts +
@@ -349,7 +378,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           data.overview.suspendedMembers +
                           data.overview.departedMembers}
                         명
-                      </small>
+                      </Button>
                     </div>
                     <div className="ma-shortcuts">
                       {memberStates.map(({ id, label, icon, tone }) => (
@@ -362,8 +391,10 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           }}
                         >
                           <IconTile icon={icon} size="section" tone={tone} />
-                          <strong className="mx-grow">{label}</strong>
-                          {id === 'expired' && <Badge tone="rose">임시 비밀번호 만료</Badge>}
+                          <span className="mx-grow">
+                            <strong>{label}</strong>
+                            {id === 'expired' && <small>임시 비밀번호 만료</small>}
+                          </span>
                           <strong className="ma-count">
                             {
                               {
@@ -429,31 +460,16 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
             )}
             {section === 'members' && (
               <>
-                <div className="mx-row mx-member-actions">
-                  <Tabs
-                    label="구성원 보기"
-                    items={['전체 구성원', '조직', '권한', catalogTab, '그룹']}
+                <div className="ma-member-tabs">
+                  <MemberTabs
                     active={memberView}
-                    onChange={(next) => {
+                    onSelect={(next) => {
                       selectView(next)
                       team(next === '조직' ? (current?.id ?? teams[0]?.id ?? '') : '')
                       search('')
                       filterMembers('all')
                     }}
                   />
-                  {memberView === catalogTab ? null : memberView === '그룹' ? (
-                    <Button variant="secondary" onClick={() => open({ kind: 'create-group' })}>
-                      <Plus size={16} />
-                      그룹 만들기
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
-                    >
-                      <Plus size={16} />팀 만들기
-                    </Button>
-                  )}
                 </div>
                 {memberView === catalogTab ? (
                   <CatalogView
@@ -461,7 +477,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                     members={members}
                     teams={teams}
                     onEdit={(list) => open({ kind: 'catalog', list })}
-                    onMember={(member) => open({ kind: 'member', member })}
+                    onMember={(member) => open({ kind: 'access', member })}
                   />
                 ) : memberView === '그룹' ? (
                   <GroupsPanel
@@ -477,10 +493,19 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                 ) : (
                   <div className="mx-organization ma-organization">
                     <div className="ma-card">
-                      <h2>
-                        <IconTile icon={Network} size="section" />
-                        조직
-                      </h2>
+                      <div className="mx-row">
+                        <h2>
+                          <IconTile icon={Network} size="section" />
+                          조직
+                        </h2>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
+                        >
+                          <Plus size={16} />팀 만들기
+                        </Button>
+                      </div>
                       <div className="ma-tree">
                         <OrgTree
                           nodes={[{ id: '', name, count: members.length, children: tree(null) }]}
@@ -700,11 +725,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
           if (!v && !busy) editorGuard.request(close)
         }}
         title={
-          edit?.kind === 'catalog'
+          reviewTitle ??
+          (edit?.kind === 'catalog'
             ? catalogLabels[edit.list] + ' 목록 변경'
             : edit
               ? editTitles[edit.kind]
-              : ''
+              : '')
         }
       >
         {editorGuard.dialog}
@@ -721,6 +747,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
             }
           >
             <Editor
+              onReviewTitle={setReviewTitle}
+              onEdited={editorGuard.markEdited}
               edit={edit}
               cancel={() => {
                 if (!busy) editorGuard.request(close)

@@ -1,0 +1,302 @@
+/* Company calendar: calendar choices beside the month on wide screens, in a sheet on narrow ones. */
+.msw-cal-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.msw-cal-filters fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.msw-cal-filters legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.msw-cal-filters small {
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.msw-cal-check {
+  --cal: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.msw-cal-check .mg-check {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.msw-cal-check[data-tone="peach"] {
+  --cal: var(--peach);
+}
+.msw-cal-check[data-tone="blue"] {
+  --cal: var(--blue);
+}
+.msw-cal-check[data-tone="mint"] {
+  --cal: var(--mint);
+}
+.msw-cal-check[data-tone="lilac"] {
+  --cal: var(--lilac);
+}
+.msw-cal-check[data-tone="gray"] {
+  --cal: var(--muted);
+}
+@media (forced-colors: none) {
+  .msw-cal-check .mg-check input[type="checkbox"] {
+    border-color: var(--cal);
+  }
+  .msw-cal-check .mg-check input[type="checkbox"]:checked {
+    background-color: var(--cal);
+    border-color: var(--cal);
+  }
+}
+.msw-company-calendar .msw-top > div {
+  min-width: 0;
+  flex: 1;
+}
+.msw-company-calendar .msw-cal-pick {
+  display: none;
+}
+.msw-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.msw-attendees {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.msw-attendees summary {
+  cursor: pointer;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.msw-attendees > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px 12px;
+  max-height: 148px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.msw-attendees .mg-check {
+  justify-content: flex-start;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .msw-cal-side {
+    display: none;
+  }
+  .msw-company-calendar .msw-cal-pick {
+    display: inline-flex;
+  }
+}
+@media (max-width: 700px) {
+  .msw-company-calendar .msw-month .msw-cal-pick {
+    margin-left: 0;
+    order: 2;
+  }
+  .msw-company-calendar .msw-key {
+    flex: 1 0 100%;
+    margin-block: 8px;
+  }
+  .msw-company-calendar .msw-month small {
+    margin-left: auto;
+  }
+}
+.msw-company-calendar {
+  background: var(--canvas);
+}
+.msw-schedule-body {
+  display: flex;
+  align-items: flex-start;
+  min-height: 0;
+  gap: 20px;
+  margin-inline: var(--edge);
+  flex: 1;
+}
+.msw-schedule-body .msw-calendar {
+  background: var(--surface);
+  min-width: 0;
+  max-height: 100%;
+  margin: 0;
+}
+.msw-cal-side,
+.msw-audience-card {
+  padding: 23px;
+  background: var(--surface);
+  border-radius: 19px;
+  border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
+  overflow: auto;
+  max-height: 100%;
+  flex: 0 0 274px;
+}
+.msw-cal-side h2,
+.msw-audience-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 17px;
+  font-size: var(--font-section);
+}
+.msw-audience-card,
+.msw-change-targets.mg-btn {
+  display: none;
+}
+.msw-cal-check .mg-check,
+.msw-audience-row .mg-check {
+  min-height: 44px;
+  gap: 10px;
+  font-size: var(--font-body);
+  overflow-wrap: anywhere;
+}
+.msw-audience-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 36px minmax(0, 1fr);
+  margin-left: -8px;
+}
+.msw-audience-row .mg-check span {
+  flex: 1;
+}
+.msw-audience-row .mg-check svg {
+  flex: none;
+  color: var(--muted);
+}
+.msw-audience-row:has(button) .mg-check {
+  font-weight: 650;
+}
+.msw-audience-note {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 14px;
+}
+.msw-audience-note strong,
+.msw-public-summary strong {
+  display: block;
+  color: var(--accent-ink);
+  font-weight: 600;
+  line-height: 1.7;
+}
+.msw-public-summary {
+  background: var(--canvas);
+  padding: 17px;
+  border-radius: 14px;
+}
+.msw-audience-tree {
+  min-height: 0;
+  max-height: 50dvh;
+  overflow: auto;
+  padding-inline: 4px;
+}
+@media (max-width: 900px) {
+  .msw-register-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--action-gap);
+    padding-top: 10px;
+  }
+  .msw-register-actions .mg-btn {
+    min-height: var(--action-height);
+    font-size: var(--font-action);
+  }
+  .msw-change-targets.mg-btn {
+    display: inline-flex;
+  }
+  .msw-audience-row .mg-check,
+  .msw-cal-check .mg-check {
+    min-height: 46px;
+  }
+}
+@media (min-width: 901px) {
+  .msw-team-panel.msw-company-calendar > .msw-top,
+  .msw-schedule-body {
+    width: min(1122px, calc(100% - 2 * var(--edge)));
+    margin-inline: auto;
+    padding-inline: 0;
+  }
+  .msw-schedule-body .msw-month small {
+    display: none;
+  }
+  .mg-overlay:has(+ .mg-modal .msw-schedule-editor) {
+    backdrop-filter: none;
+    background: transparent;
+  }
+  .mg-modal:has(.msw-schedule-editor) {
+    inset: 0 0 0 var(--layout-nav);
+    height: 100dvh;
+    max-height: none;
+    width: auto;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--canvas);
+    padding: 29px 28px;
+  }
+  .mg-modal:has(.msw-schedule-editor) > .mg-modal-title,
+  .msw-form.msw-schedule-editor {
+    max-width: 1122px;
+    margin-inline: auto;
+  }
+  .mg-modal:has(.msw-schedule-editor) > .mg-modal-title {
+    padding-bottom: 21px;
+    min-height: 62px;
+  }
+  .msw-form.msw-schedule-editor {
+    display: grid;
+    align-items: start;
+    grid-template-columns: 302px minmax(0, 720px);
+    gap: 20px;
+  }
+  .msw-audience-card {
+    display: block;
+  }
+  .msw-event-card {
+    padding: 23px;
+    border-radius: 19px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--card-shadow);
+  }
+  .msw-register-actions {
+    position: absolute;
+    top: 29px;
+    right: max(82px, calc((100% - 1122px) / 2 + 54px));
+    margin: 0;
+    padding: 0;
+    display: block;
+    width: auto;
+  }
+  .msw-register-actions .mg-btn {
+    width: auto;
+    height: auto;
+    min-height: 41px;
+  }
+  .msw-register-actions .mg-btn[type="button"] {
+    display: none;
+  }
+}
+@media (min-width: 1160px) {
+  .msw-schedule-editor .msw-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .msw-schedule-editor .msw-fields > :not(.msw-two),
+  .msw-schedule-editor .msw-two:has(#msw-company-last) {
+    grid-column: 1 / -1;
+  }
+}

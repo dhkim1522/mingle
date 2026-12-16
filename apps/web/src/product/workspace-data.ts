@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { useCallback, useEffect, useState } from 'react'
-import type { Client } from './api'
+import { ApiError, type Client } from './api'
 import { errorMessage } from './controls'
 
 export type Member = Schema['PublicMember']
@@ -30,13 +30,23 @@ export function canEdit({ session, me }: Directory, item: Task | Schedule) {
 
 // A refresh of the same collection preserves scroll and focus. Switching
 // companies, teams or rooms must never render the previous collection.
-export function useRows<T>(client: Client, path: string, revision: number) {
+export function useRows<T>(
+  client: Client,
+  path: string,
+  revision: number,
+  background?: {
+    scope: number
+    onTransientError: (item: T) => T
+  },
+) {
+  const { scope, onTransientError } = background ?? {}
   const [state, setState] = useState<{
     client: Client
     path: string
     rows?: T[]
     error?: string
     revision: number
+    scope?: number
   }>()
   const [retry, setRetry] = useState(0)
   const reload = useCallback(() => setRetry((n) => n + 1), [])
@@ -47,13 +57,27 @@ export function useRows<T>(client: Client, path: string, revision: number) {
     void client
       .list<T>(path, { signal })
       .then((rows) => {
-        if (!signal.aborted) setState({ client, path, rows, revision })
+        if (!signal.aborted) setState({ client, path, rows, revision, scope })
       })
       .catch((e) => {
-        if (!signal.aborted) setState({ client, path, revision, error: errorMessage(e) })
+        if (signal.aborted) return
+        const transient = e instanceof TypeError || (e instanceof ApiError && e.status >= 500)
+        setState((previous) => {
+          // A failed presence poll should not unmount the composer and discard
+          // edits. Never retain data across a permission change or a denial.
+          const rows =
+            onTransientError &&
+            transient &&
+            previous?.client === client &&
+            previous.path === path &&
+            previous.scope === scope
+              ? previous.rows?.map(onTransientError)
+              : undefined
+          return { client, path, revision, scope, rows, error: errorMessage(e) }
+        })
       })
     return () => controller.abort()
-  }, [client, path, revision, retry])
+  }, [client, path, revision, retry, scope, onTransientError])
   const result = state?.client === client && state.path === path ? state : undefined
   return {
     revision: result?.revision ?? 0,
@@ -67,9 +91,9 @@ export function memberLabel(directory: Directory, id: string) {
   return directory.members.find((member) => member.id === id)?.displayName ?? '이전 구성원'
 }
 export function groupsOf(directory: Directory, member: Member) {
-  return directory.teams
-    .filter((team) => member.teamIds.includes(team.id))
-    .map((team) => team.name)
+  return member.teamIds
+    .map((id) => directory.teams.find((team) => team.id === id)?.name)
+    .filter(Boolean)
     .join(' · ')
 }
 export function matches(directory: Directory, member: Member, query: string) {

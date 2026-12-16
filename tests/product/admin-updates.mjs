@@ -70,7 +70,7 @@ export async function adminUpdates(browser, origin, keys) {
     await button(dialog, /^계정 정지/).click()
     await button(dialog, '계정 정지').click()
     await button(admin, '재활성화').click()
-    const membership = dialog.getByRole('group', { name: '소속 팀' })
+    const membership = dialog.getByRole('group', { name: '팀과 소속' })
     const teamChoice = membership.getByLabel('주 소속 팀', { exact: true })
     await expect(teamChoice).toHaveValue('')
     await expect(button(dialog, '변경 내용 확인')).toBeDisabled()

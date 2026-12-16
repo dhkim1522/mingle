@@ -12,15 +12,10 @@ const tones = ['lilac', 'mint', 'blue', 'peach', 'rose'] as const
 export const groupNotice = '팀과 상관없이 묶은 사람들이에요. 소속 팀과 권한은 바뀌지 않아요.'
 
 // "제품팀 2 · 디자인팀 2 · 개발 1": the teams people come from, largest first.
-export function composition(
-  ids: string[],
-  members: { id: string; teamIds: string[] }[],
-  teams: { id: string; name: string }[],
-) {
+function composition(ids: string[], primaryTeams: Map<string, string>) {
   const counts = new Map<string, number>()
   for (const id of ids) {
-    const team = teams.find((t) => t.id === members.find((m) => m.id === id)?.teamIds[0])
-    const name = team?.name ?? '소속 팀 없음'
+    const name = primaryTeams.get(id) ?? '소속 팀 없음'
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
   if (!counts.size) return '아직 구성원이 없어요'
@@ -30,11 +25,11 @@ export function composition(
     .map(([name, count]) => (counts.size === 1 ? name : `${name} ${count}`))
     .join(' · ')
 }
-function teamNames(member: Member, teams: Team[]) {
+function teamNames(member: Member, names: Map<string, string>) {
   return (
-    teams
-      .filter((t) => member.teamIds.includes(t.id))
-      .map((t) => t.name)
+    member.teamIds
+      .map((id) => names.get(id))
+      .filter(Boolean)
       .join(' · ') || '소속 팀 없음'
   )
 }
@@ -59,21 +54,28 @@ export function GroupsPanel({
   onDelete: (group: Group) => void
 }) {
   const [query, search] = useState('')
+  const names = new Map(teams.map((t) => [t.id, t.name]))
+  const primaryTeams = new Map(members.map((m) => [m.id, names.get(m.teamIds[0]) ?? '소속 팀 없음']))
   const shown = groups.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))
-  const current = groups.find((g) => g.id === selectedId) ?? groups[0]
-  const people = current ? current.memberIds.flatMap((id) => members.filter((m) => m.id === id)) : []
+  const current = shown.find((g) => g.id === selectedId) ?? shown[0]
+  const included = new Set(current?.memberIds)
+  const people = members.filter((m) => included.has(m.id))
   return (
     <div className="mx-organization ma-organization ma-groups">
       <section className="ma-card" aria-label="그룹 목록">
-        <div className="ma-filters">
+        <div className="mx-row">
           <h2>그룹 · {groups.length}개</h2>
-          <SearchField
-            label="그룹 검색"
-            value={query}
-            placeholder="그룹 검색"
-            onChange={(e) => search(e.target.value)}
-          />
+          <Button size="sm" onClick={onCreate}>
+            <Plus size={16} />
+            그룹 만들기
+          </Button>
         </div>
+        <SearchField
+          label="그룹 검색"
+          value={query}
+          placeholder="그룹 검색"
+          onChange={(e) => search(e.target.value)}
+        />
         {shown.length ? (
           <div className="ma-shortcuts ma-group-list">
             {shown.map((g, index) => (
@@ -86,7 +88,7 @@ export function GroupsPanel({
                 <IconTile icon={UsersRound} size="section" tone={tones[index % tones.length]} />
                 <span className="mx-grow">
                   <strong>{g.name}</strong>
-                  <small>{composition(g.memberIds, members, teams)}</small>
+                  <small>{composition(g.memberIds, primaryTeams)}</small>
                 </span>
                 <Badge tone="neutral">{g.memberIds.length}명</Badge>
                 <ChevronRight size={18} aria-hidden />
@@ -115,7 +117,6 @@ export function GroupsPanel({
                 </Button>
               </div>
             </div>
-            <p className="mx-muted">{groupNotice}</p>
             {current.description && <p>{current.description}</p>}
             {people.length ? (
               <div className="mx-list ma-members">
@@ -129,7 +130,7 @@ export function GroupsPanel({
                     <div className="mx-grow">
                       <b>{m.displayName}</b> {m.id === current.leaderId && <Badge>그룹장</Badge>}
                       {m.status === 'suspended' && <Badge tone="warning">정지</Badge>}
-                      <small>{teamNames(m, teams)}</small>
+                      <small>{teamNames(m, names)}</small>
                     </div>
                   </div>
                 ))}
@@ -140,13 +141,7 @@ export function GroupsPanel({
           </>
         ) : (
           <div className="mx-idcard">
-            <strong>프로젝트나 모임처럼 팀과 별개로 사람을 묶어 보세요</strong>
-            <p className="mx-muted">{groupNotice}</p>
-            <div>
-              <Button onClick={onCreate}>
-                <Plus size={16} />첫 그룹 만들기
-              </Button>
-            </div>
+            <p className="mx-muted">{groups.length ? '검색한 그룹이 없어요.' : groupNotice}</p>
           </div>
         )}
       </section>
@@ -179,10 +174,12 @@ export function GroupEditor({
   const [leaderId, lead] = useState(group?.leaderId ?? '')
   const [query, search] = useState('')
   const term = query.trim().toLowerCase()
+  const names = new Map(teams.map((t) => [t.id, t.name]))
+  const details = (m: Member) => [teamNames(m, names), m.contact?.title].filter(Boolean).join(' · ')
   const visible = members.filter(
     (m) =>
       m.status !== 'departed' &&
-      (!term || [m.displayName, teamNames(m, teams)].join(' ').toLowerCase().includes(term)),
+      (!term || [m.displayName, details(m)].join(' ').toLowerCase().includes(term)),
   )
   const chosen = members.filter((m) => picked.includes(m.id))
   const leader = picked.includes(leaderId) ? leaderId : ''
@@ -232,7 +229,7 @@ export function GroupEditor({
         <SearchField
           label="구성원 검색"
           value={query}
-          placeholder="구성원 이름 또는 팀 검색"
+          placeholder="이름 또는 팀 검색"
           onChange={(e) => search(e.target.value)}
         />
         {visible.length ? (
@@ -240,11 +237,12 @@ export function GroupEditor({
             {visible.map((m) => (
               <Checkbox
                 key={m.id}
-                label={m.displayName + ' · ' + teamNames(m, teams)}
+                label={m.displayName + ' · ' + details(m)}
                 checked={picked.includes(m.id)}
-                onChange={() =>
-                  pick(picked.includes(m.id) ? picked.filter((id) => id !== m.id) : [...picked, m.id])
-                }
+                onChange={(e) => {
+                  if (!e.target.checked && leaderId === m.id) lead('')
+                  pick(e.target.checked ? [...picked, m.id] : picked.filter((id) => id !== m.id))
+                }}
               />
             ))}
           </div>
@@ -263,12 +261,12 @@ export function GroupEditor({
           <option value="">지정하지 않음</option>
           {chosen.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.displayName}
+              {m.displayName} · {details(m)}
             </option>
           ))}
         </Select>
       </label>
-      <Notice>그룹은 주소록에서 모든 구성원에게 보여요. 그룹에 넣어도 권한은 바뀌지 않아요.</Notice>
+      <Notice>모든 직원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.</Notice>
       {alertFor(error)}
       {error && (
         <Button variant="secondary" onClick={refresh}>
@@ -315,9 +313,9 @@ export function GroupDelete({
       )}
     >
       <p>
-        <b>{group.name}</b> 그룹을 삭제할까요? 구성원 {group.memberIds.length}명의 소속 팀과 권한은
-        그대로예요. 그룹 대화방은 지워지지 않아요.
+        <b>{group.name}</b> · 구성원 {group.memberIds.length}명
       </p>
+      <p>주소록에서 그룹이 사라져요. 기존 대화방과 구성원의 소속, 권한은 유지돼요.</p>
       {alertFor(error)}
       {error && (
         <Button variant="secondary" onClick={refresh}>
@@ -329,7 +327,7 @@ export function GroupDelete({
           취소
         </Button>
         <Button type="submit" variant="danger" loading={busy}>
-          삭제
+          그룹 삭제
         </Button>
       </div>
     </form>

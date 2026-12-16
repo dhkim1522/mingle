@@ -836,3 +836,27 @@ fieldset.ma-catalog {
     grid-column: 1 / -1;
   }
 }
+.ma-member-tabs {
+  min-width: 0;
+}
+.ma-member-tabs .mg-tabs {
+  max-width: 100%;
+}
+.ma-shortcuts .mx-grow > small {
+  display: block;
+  color: var(--muted);
+}
+.ma-groups .ma-card > .mg-search {
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .ma-member-tabs .mg-tabs {
+    display: flex;
+    width: 100%;
+    gap: 0;
+  }
+  .ma-member-tabs .mg-tabs button {
+    flex: 1 1 auto;
+    padding-inline: var(--space-1);
+  }
+}

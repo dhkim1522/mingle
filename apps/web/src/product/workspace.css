@@ -686,19 +686,68 @@
   flex: 1;
   min-width: 0;
 }
-.msw-status-list .msw-status-mark {
-  flex: none;
+.msw-status .msw-status-list .mg-check {
+  min-height: 0;
+  padding-block: 10px;
+}
+.msw-status-current {
+  padding: 14px 17px;
+  background: var(--canvas);
+  border-radius: 14px;
+}
+.msw-status-list .mg-check b {
+  font-size: var(--font-body);
+}
+.msw-status-list .mg-check small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.msw-room-invite .msw-pick .mg-check {
+  padding-block: 8px;
+  min-height: 55px;
+}
+.msw-group-failure {
+  display: grid;
+  gap: 12px;
+  color: var(--muted);
+}
+.msw-address-head {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.msw-address-head .msw-row {
+  flex: 1 1 94px;
+}
+.msw-org .mg-org-tree[aria-label="그룹"] .mg-org-select {
+  min-height: 41px;
+}
+.msw-direct-summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.msw-direct-team {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .msw-direct-team {
+    display: block;
+    white-space: nowrap;
+    max-width: 48%;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
 }
 .msw-status-list .mg-check input {
   margin-inline-start: 0;
 }
-.msw-status-list div.mg-check {
-  cursor: default;
-}
-.msw-status > .mg-btn[data-variant="ghost"] {
-  align-self: flex-start;
-}
 @media (max-width: 700px) {
+  .msw-org .mg-org-tree[aria-label="그룹"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
   .msw-person .msw-presence-until {
     display: none;
   }

@@ -1,13 +1,14 @@
-import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { Button, Notice } from '@mingle/ui'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
+import { useState } from 'react'
 import { alertFor } from './controls'
 import './file.css'
-import { usernamePattern } from './issued-accounts'
 import type { Client } from './api'
+import { usernamePattern } from './issued-accounts'
 
 type Props = {
+  onReviewTitle: (title?: string) => void
   cancel: () => void
   client: Client
   busy: boolean
@@ -24,7 +25,11 @@ type Entry = { row: number; account: Schema['StaffAccount']; issue: string; team
 const basic = ['아이디', '이름', '부서']
 const extra = ['사용자 유형', '직책', '사번', '직급', '입사일']
 const header = [...basic, ...extra].join(',')
-const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00Z'))
+function isDate(v: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith('0000')) return false
+  const parsed = new Date(v + 'T00:00:00Z')
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === v
+}
 // Spreadsheet date cells arrive as Date objects; keep them as calendar dates.
 const cell = (value: unknown) =>
   value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '').trim()
@@ -83,14 +88,18 @@ async function readFile(file: File) {
   return parseCsv(await file.text())
 }
 function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Props): Entry[] {
-  const first = rows[0]?.values.filter((v, i, all) => v || all.slice(i).some(Boolean)) ?? []
-  const columns = first.join(',') === header ? 8 : first.join(',') === basic.join(',') ? 3 : 0
+  const first = rows[0]?.values ?? []
+  const matchesHeader = (names: string[]) =>
+    names.every((name, i) => first[i] === name) && !first.slice(names.length).some(Boolean)
+  const columns = matchesHeader([...basic, ...extra]) ? 8 : matchesHeader(basic) ? 3 : 0
   if (!columns) throw Error('첫 행은 양식의 열 이름과 순서를 그대로 사용하세요.')
   if (rows.length < 2 || rows.length > 41) throw Error('한 번에 1~40명까지 발급할 수 있어요.')
   const mine = members.find((m) => m.id === me)?.roles
   const records = !!mine && (!mine.hrPermissions || mine.hrPermissions.includes('records'))
-  const listed = (list: string[], value: string) => !value || !list.length || list.includes(value)
+  const listed = (list: string[], value: string) => !value || list.includes(value)
   const seen = new Set<string>()
+  const numbers = new Set<string>()
+  const existing = new Set(members.map((member) => member.email.toLowerCase()))
   return rows.slice(1).map(({ row, values }) => {
     const [
       id = '',
@@ -107,33 +116,27 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
     const hr = [employeeNumber, position, joinedOn]
     const record = hr.every(Boolean) ? { employeeNumber, position, joinedOn } : undefined
     const scoped = records && !!mine && (mine.hrAll || matches.some((t) => mine.hrTeamIds.includes(t.id)))
-    const issue = values.slice(columns).some(Boolean)
-      ? '열 개수를 확인하세요.'
-      : !pattern.test(username)
-        ? '아이디 형식 오류'
-        : seen.has(username)
-          ? '명단에 중복된 아이디'
-          : members.some((m) => m.email === username + '@' + domain)
-            ? '이미 사용 중인 아이디'
-            : !displayName || displayName.length > 100
-              ? '이름을 확인하세요.'
-              : matches.length > 1
-                ? '같은 이름의 팀은 개별 발급하세요.'
-                : !matches.length
-                  ? '등록된 부서 이름을 입력하세요.'
-                  : !listed(catalog.userTypes, userType) || userType.length > 30
-                    ? '사용자 유형 목록에 없는 값'
-                    : !listed(catalog.titles, title) || title.length > 60
-                      ? '직책 목록에 없는 값'
-                      : hr.some(Boolean) && !record
-                        ? '사번, 직급, 입사일을 모두 입력하거나 모두 비워 두세요.'
-                        : record && !scoped
-                          ? '인사 정보는 이 부서의 인사 담당자만 입력할 수 있어요.'
-                          : record && (!listed(catalog.ranks, position) || position.length > 100)
-                            ? '직급 목록에 없는 값'
-                            : record && (!isDate(joinedOn) || employeeNumber.length > 100)
-                              ? '입사일은 2026-03-02처럼 입력하세요.'
-                              : ''
+    function validate() {
+      if (values.slice(columns).some(Boolean)) return '열 개수를 확인하세요.'
+      if (!pattern.test(username)) return '아이디 형식 오류'
+      if (seen.has(username)) return '명단에 중복된 아이디'
+      if (existing.has(username + '@' + domain)) return '이미 사용 중인 아이디'
+      if (!displayName || displayName.length > 100) return '이름을 확인하세요.'
+      if (matches.length > 1) return '같은 이름의 팀은 개별 발급하세요.'
+      if (!matches.length) return '등록된 부서 이름을 입력하세요.'
+      if (!listed(catalog.userTypes, userType)) return '사용자 유형 목록에 없는 값'
+      if (!listed(catalog.titles, title)) return '직책 목록에 없는 값'
+      if (hr.some(Boolean) && !record) return '사번, 직급, 입사일을 모두 입력하거나 모두 비워 두세요.'
+      if (!record) return ''
+      if (!scoped) return '인사 정보는 이 부서의 인사 담당자만 입력할 수 있어요.'
+      if (employeeNumber.length > 100) return '사번은 100자 이내로 입력하세요.'
+      if (numbers.has(employeeNumber)) return '명단에 중복된 사번'
+      if (!isDate(joinedOn)) return '입사일은 실제 날짜로 입력하세요. 예) 2026-03-02'
+      if (!listed(catalog.ranks, position)) return '직급 목록에 없는 값'
+      return ''
+    }
+    const issue = validate()
+    if (employeeNumber) numbers.add(employeeNumber)
     seen.add(username)
     return {
       row,
@@ -158,6 +161,7 @@ export function BulkAccounts(props: Props) {
   const [reading, wait] = useState(false)
   const [issue, report] = useState('')
   async function preview(file?: File) {
+    props.onReviewTitle()
     setFilename(file?.name ?? '')
     report('')
     load([])
@@ -166,6 +170,7 @@ export function BulkAccounts(props: Props) {
     try {
       const source = await readFile(file)
       load(review(source, props))
+      props.onReviewTitle('발급 내용 확인')
     } catch (e) {
       report(
         e instanceof Error && /^(CSV|1MB|첫 행|한 번에)/.test(e.message)
@@ -179,32 +184,45 @@ export function BulkAccounts(props: Props) {
   const errors = rows.filter((r) => r.issue).length
   return (
     <div className="mx-form">
-      <Notice>일반 구성원을 한 번에 40명까지 발급해요. 관리자 권한은 발급 후 지정해 주세요.</Notice>
-      <div className="mx-stack">
-        <div className="mx-inline">
-          <FileSpreadsheet size={18} />
-          <b>아이디 · 이름 · 부서</b>
-        </div>
-        <p className="mx-muted">
-          첫 시트의 부서명은 등록된 팀 이름과 같아야 해요. 아이디에 @{domain}이 자동으로 붙어요.
-        </p>
-        <p className="mx-muted">
-          사용자 유형·직책·직급은 회사 목록의 이름으로 적고, 사번·직급·입사일은 인사 담당자만 함께 입력할 수
-          있어요. 선택 항목은 비워 두어도 돼요.
-        </p>
-        <a
-          className="mx-download"
-          href={'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + header + '\r\n')}
-          download="밍글-구성원.csv"
-        >
-          <Download size={16} />
-          CSV 양식 받기
-        </a>
-      </div>
-      <div className="mx-stack ma-upload">
+      {!rows.length && (
+        <>
+          <div className="ma-bulk-template">
+            <div className="mx-inline">
+              <FileSpreadsheet size={18} />
+              <b>예시 양식</b>
+            </div>
+            <a
+              className="mx-download"
+              href={'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + header + '\r\n')}
+              download="밍글-구성원.csv"
+            >
+              <Download size={16} />
+              CSV 양식 받기
+            </a>
+          </div>
+          <dl className="mx-facts">
+            <div>
+              <dt>필수 3열</dt>
+              <dd>아이디, 이름, 부서</dd>
+            </div>
+            <div>
+              <dt>선택 2열</dt>
+              <dd>사용자 유형, 직책</dd>
+            </div>
+            <div>
+              <dt>인사 3열</dt>
+              <dd>사번, 직급, 입사일</dd>
+            </div>
+          </dl>
+          <Notice>
+            기존 3열 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 세 항목을 함께 입력해 주세요.
+          </Notice>
+        </>
+      )}
+      <div className={rows.length ? 'ma-bulk-change mx-inline' : 'mx-stack ma-upload'}>
         <label className="mf-pick mx-upload">
           <Upload size={16} aria-hidden />
-          {filename ? '명단 다시 선택' : '직원 명단 선택'}
+          {filename ? '파일 다시 선택' : '파일 선택'}
           <input
             aria-label="직원 명단"
             aria-describedby="mx-file-formats"
@@ -218,8 +236,8 @@ export function BulkAccounts(props: Props) {
             }}
           />
         </label>
-        <small id="mx-file-formats" className="mx-muted">
-          CSV · XLSX · 1MB 이하
+        <small id="mx-file-formats" className="mx-muted" hidden={!!rows.length}>
+          CSV 또는 XLSX · 1MB 이하 · 최대 40명
         </small>
         {filename && <span>{filename}</span>}
       </div>
@@ -227,11 +245,11 @@ export function BulkAccounts(props: Props) {
       {rows.length > 0 && (
         <>
           <strong>
-            총 {rows.length}명 · 오류 {errors}건
+            {errors ? rows.length + '명 중 ' + errors + '명 확인 필요' : rows.length + '명 발급 준비 완료'}
           </strong>
           <div className="mx-list mx-bulk">
             {rows.map(({ row, account, team, issue }) => (
-              <div key={row}>
+              <div key={row} className="ma-bulk-entry">
                 <div className="mx-grow">
                   <b>
                     {row}행　{account.displayName} · {team}
@@ -243,6 +261,7 @@ export function BulkAccounts(props: Props) {
                         account.contact?.title,
                         account.record?.position,
                         account.record?.employeeNumber,
+                        account.record?.joinedOn,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -256,7 +275,11 @@ export function BulkAccounts(props: Props) {
               </div>
             ))}
           </div>
-          {errors > 0 && <Notice tone="warning">오류를 모두 수정한 뒤 파일을 다시 선택해 주세요.</Notice>}
+          {errors > 0 && (
+            <Notice tone="warning">
+              오류를 수정한 파일을 다시 선택해 주세요. 아직 발급된 계정은 없어요.
+            </Notice>
+          )}
         </>
       )}
       {alertFor(issue || error)}
@@ -278,7 +301,7 @@ export function BulkAccounts(props: Props) {
             )
           }
         >
-          {rows.length ? rows.length + '명 계정 발급' : '계정 발급'}
+          {rows.length ? rows.length + '명 계정 발급' : '입력 내용 확인'}
         </Button>
       </div>
     </div>

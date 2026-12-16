@@ -26,6 +26,7 @@ import { presence } from './presence.mjs'
 import { realtime } from './realtime.mjs'
 import { rendering } from './rendering.mjs'
 import { restore } from './restore.mjs'
+import { scheduleUI } from './schedule-ui.mjs'
 import { schedulePerformance } from './schedule-performance.mjs'
 import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
@@ -104,7 +105,9 @@ async function product() {
   console.log('PASS · conversation, team board, conflicts and calendar')
   await board(browser, origin, keys)
   console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
-  await companyCalendar(origin, keys, browser)
+  await companyCalendar(origin, keys)
+  await scheduleUI(browser, origin, keys)
+  console.log('PASS · desktop and mobile schedule audience, editing and calendar filters')
   console.log(
     'PASS · company calendar absences, meeting and company event rights, team overlays and isolation',
   )

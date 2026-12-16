@@ -32,6 +32,7 @@ import {
 } from './staff-common'
 import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
+import './account-forms.css'
 
 const labels: Record<string, string> = {
   department: '부서',
@@ -40,29 +41,37 @@ const labels: Record<string, string> = {
   joinedOn: '입사일',
   endedOn: '퇴사일',
 }
-function Editor({ person, client, saved, close }: MemberProps & { saved: () => void; close: () => void }) {
+function Editor({
+  person,
+  client,
+  saved,
+  close,
+}: MemberProps & { person: Person & { primaryTeam?: string }; saved: () => void; close: () => void }) {
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
   const record = person.record
   const [issue, setIssue] = useState<{ field: 'number' | 'effectiveFrom'; message: string }>()
   const [conflict, setConflict] = useState(false)
-  // The company list decides the choices; until it loads, free text keeps the form usable.
-  const [ranks, setRanks] = useState<string[]>()
-  useEffect(() => {
-    const controller = new AbortController()
-    client
-      .request<Schema['Catalog']>('/catalog', { signal: controller.signal })
-      .then((catalog) => setRanks(catalog.ranks))
-      .catch(() => {})
-    return () => controller.abort()
-  }, [client])
+  const {
+    data: ranks,
+    error: rankError,
+    reload: retryRanks,
+  } = useLoad(
+    useCallback(
+      async (signal: AbortSignal) => (await client.request<Schema['Catalog']>('/catalog', { signal })).ranks,
+      [client],
+    ),
+  )
+  const rankBlocked = !ranks || (!ranks.length && !record)
+  const [joined, setJoined] = useState('')
   useEffect(() => {
     if (issue) document.getElementById('staff-' + issue.field)?.focus()
   }, [issue])
   const submit = submitted(
     (values) =>
       void action.run(async () => {
+        if (rankBlocked) return
         setIssue(undefined)
         setConflict(false)
         const params = {
@@ -122,9 +131,11 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
     >
       {guard.dialog}
       <form
-        className="staff-form"
+        className="staff-form ma-staff-editor"
         onChangeCapture={(event) => {
           guard.markEdited()
+          if (event.target instanceof HTMLInputElement && event.target.name === 'joinedOn')
+            setJoined(event.target.value)
           if (
             issue &&
             event.target instanceof HTMLInputElement &&
@@ -142,71 +153,97 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
             <small>{person.teams}</small>
           </div>
         </div>
-        <label htmlFor="staff-number">
-          사번
-          <Input
-            id="staff-number"
-            name="employeeNumber"
-            aria-invalid={issue?.field === 'number' || undefined}
-            aria-describedby={issue?.field === 'number' ? 'staff-number-error' : undefined}
-            defaultValue={record?.employeeNumber}
-            maxLength={100}
-            required
-          />
-        </label>
-        {issue?.field === 'number' && (
-          <div id="staff-number-error">
-            <Notice tone="danger">{issue.message}</Notice>
-          </div>
-        )}
         <div className="staff-pair">
+          <label htmlFor="staff-number">
+            사번
+            <Input
+              id="staff-number"
+              name="employeeNumber"
+              aria-invalid={issue?.field === 'number' || undefined}
+              aria-describedby={issue?.field === 'number' ? 'staff-number-error' : undefined}
+              defaultValue={record?.employeeNumber}
+              maxLength={100}
+              required
+            />
+          </label>
           <label htmlFor="staff-dept">
             부서
             <Input
               id="staff-dept"
               name="department"
-              defaultValue={record?.department}
+              defaultValue={record?.department ?? person.primaryTeam}
               maxLength={100}
               required
             />
           </label>
+        </div>
+        {issue?.field === 'number' && (
+          <div id="staff-number-error">
+            <Notice tone="danger">{issue.message}</Notice>
+          </div>
+        )}
+
+        <div className="staff-pair">
           <label htmlFor="staff-position">
             직급
-            {ranks?.length ? (
-              <Select id="staff-position" name="position" defaultValue={record?.position ?? ''} required>
-                <option value="" disabled>
-                  직급 선택
+            <Select
+              id="staff-position"
+              name="position"
+              defaultValue={record?.position ?? ''}
+              required
+              disabled={rankBlocked}
+            >
+              <option value="" disabled>
+                {rankError
+                  ? '목록 조회 실패'
+                  : !ranks
+                    ? '목록 불러오는 중'
+                    : ranks.length
+                      ? '직급 선택'
+                      : '등록된 직급 없음'}
+              </option>
+              {record?.position && !ranks?.includes(record.position) && (
+                <option value={record.position}>
+                  {record.position}
+                  {ranks ? ' · 목록에 없음' : ''}
                 </option>
-                {record?.position && !ranks.includes(record.position) && (
-                  <option value={record.position}>{record.position} · 목록에 없음</option>
-                )}
-                {ranks.map((rank) => (
-                  <option key={rank} value={rank}>
-                    {rank}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <Input
-                id="staff-position"
-                name="position"
-                defaultValue={record?.position}
-                maxLength={100}
-                required
-              />
-            )}
+              )}
+              {ranks?.map((rank) => (
+                <option key={rank} value={rank}>
+                  {rank}
+                </option>
+              ))}
+            </Select>
           </label>
-        </div>
-        <div className="staff-pair">
           <DateField name="joinedOn" label="입사일" value={record?.joinedOn} />
-          <DateField name="endedOn" label="퇴사일 (선택)" value={record?.endedOn} required={false} />
         </div>
-        {record && (
-          <DateField
-            name="effectiveFrom"
-            label="발령 적용일"
-            invalid={issue?.field === 'effectiveFrom' ? 'staff-date-error' : undefined}
-          />
+        {rankError && (
+          <>
+            <Notice tone="danger">직급 목록을 불러오지 못했어요.</Notice>
+            <Button variant="secondary" onClick={retryRanks}>
+              다시 시도
+            </Button>
+          </>
+        )}
+        {ranks?.length === 0 && (
+          <Notice tone="warning">
+            회사에 등록된 직급이 없어요. 조직 관리자에게 직급 등록을 요청해 주세요.
+          </Notice>
+        )}
+        {record ? (
+          <div className="staff-pair">
+            <DateField
+              name="effectiveFrom"
+              label="발령 적용일"
+              invalid={issue?.field === 'effectiveFrom' ? 'staff-date-error' : undefined}
+            />
+            <DateField name="endedOn" label="퇴사일 (선택)" value={record.endedOn} required={false} />
+          </div>
+        ) : (
+          <label htmlFor="staff-first-effective">
+            적용 시작일
+            <Input type="date" id="staff-first-effective" value={joined} readOnly />
+          </label>
         )}
         {issue?.field === 'effectiveFrom' && (
           <div id="staff-date-error">
@@ -214,11 +251,16 @@ function Editor({ person, client, saved, close }: MemberProps & { saved: () => v
           </div>
         )}
         <Reason label={record ? '변경 사유' : '등록 사유'} />
-        <Notice tone="warning">
-          인사 기록은 즉시 반영돼요. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
-        </Notice>
+        {record ? (
+          <Notice tone="warning">
+            인사 기록은 즉시 반영돼요. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
+          </Notice>
+        ) : (
+          <small className="mx-muted">등록 사유와 처리자가 인사 이력에 남아요.</small>
+        )}
         <Submit
-          label={record ? '변경 저장' : '인사 기록 등록'}
+          label={record ? '변경 저장' : '기록 등록'}
+          disabled={rankBlocked}
           {...action}
           cancel={() => guard.request(close)}
           refresh={conflict ? () => guard.request(close) : undefined}
@@ -539,23 +581,28 @@ export function HR(props: StaffProps & { correctionId?: string }) {
           canRead ? client.list<Schema['HRRecord']>('/hr/records', { signal }) : [],
         ])
         const allowed = new Set(teamScope.split('|'))
-        const rows: Person[] = members
+        const teamNames = new Map(teams.map((t) => [t.id, t.name]))
+        const recordsByMember = new Map(records.map((record) => [record.memberId, record]))
+        const rows: (Person & { primaryTeam?: string })[] = members
           .filter((m) => session.hrAll || m.teamIds.some((id) => allowed.has(id)))
           .map((m) => ({
             id: m.id,
             name: m.displayName,
+            primaryTeam: teamNames.get(m.teamIds[0]),
             teams:
-              teams
-                .filter((t) => m.teamIds.includes(t.id))
-                .map((t) => t.name)
+              m.teamIds
+                .map((id) => teamNames.get(id))
+                .filter(Boolean)
                 .join(' · ') || '소속 팀 없음',
-            record: records.find((r) => r.memberId === m.id),
+            record: recordsByMember.get(m.id),
           }))
+        const visible = new Set(rows.map((p) => p.id))
         for (const record of records)
-          if (!rows.some((person) => person.id === record.memberId)) {
+          if (!visible.has(record.memberId)) {
             rows.push({
               id: record.memberId,
-              name: '이전 구성원 · ' + record.employeeNumber,
+              // First-login accounts are also absent from the public directory.
+              name: record.employeeNumber,
               teams: record.department,
               record,
             })
@@ -658,7 +705,9 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                         <div className="staff-grow">
                           <strong>{p.name}</strong>
                           <small>
-                            {canRead && (p.record?.employeeNumber ?? '미등록') + ' · '}
+                            {canRead &&
+                              p.name !== p.record?.employeeNumber &&
+                              (p.record?.employeeNumber ?? '미등록') + ' · '}
                             {p.teams}
                           </small>
                         </div>

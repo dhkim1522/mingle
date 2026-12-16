@@ -1,7 +1,8 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Input, Modal, Notice, Select } from '@mingle/ui'
-import { useEffect, useState } from 'react'
-import type { Client } from './api'
+import { Badge, Button, IconTile, Input, Modal, Notice, Select } from '@mingle/ui'
+import { Clock3 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
 import { useCommand } from './workspace-editors'
 
@@ -17,13 +18,11 @@ export const presenceNames: Record<State, string> = {
   away: '자리 비움',
   off: '퇴근',
 }
-const rows: [State, string][] = [
-  ['working', '출근하면 근무 중, 퇴근하면 퇴근으로 바뀌어요'],
-  ['meeting', '회사 캘린더 미팅 시간에 자동으로 바뀌어요'],
-  ['leave', '승인된 휴가 기간에 자동으로 바뀌어요'],
-  ['busy', '알림을 줄이고 싶을 때'],
+const rows = [
+  [null, '근태, 회의, 승인된 휴가에 따라 표시돼요.'],
+  ['busy', '집중이 필요할 때'],
   ['away', '잠시 자리를 비울 때'],
-]
+] as const
 const keeps: [Keep, string][] = [
   ['30m', '30분 뒤 자동으로 돌아가기'],
   ['1h', '1시간 뒤 자동으로 돌아가기'],
@@ -106,11 +105,13 @@ export function PresenceText({
 export function MyStatus({
   client,
   timeZone,
+  revision,
   close,
   saved,
 }: {
   client: Client
   timeZone: string
+  revision: number
   close: () => void
   saved: (value: Schema['MyPresence']) => void
 }) {
@@ -119,24 +120,31 @@ export function MyStatus({
   const [choice, setChoice] = useState<Choice | null>(null)
   const [message, setMessage] = useState('')
   const [keep, setKeep] = useState<Keep>('1h')
+  const [retry, setRetry] = useState(0)
+  const edited = useRef(false)
   const action = useAction()
   const command = useCommand()
   useEffect(() => {
     const controller = new AbortController()
+    setFailure('')
     client
       .request<Schema['MyPresence']>('/me/presence', { signal: controller.signal })
       .then((value) => {
+        if (controller.signal.aborted) return
         setCurrent(value)
-        setChoice(value.choice)
-        setMessage(value.message ?? '')
-        if (value.until === null && (value.choice || value.message)) setKeep('manual')
+        if (!edited.current) {
+          setChoice(value.choice)
+          setMessage(value.message ?? '')
+          setKeep(value.until ? 'unchanged' : value.choice || value.message ? 'manual' : '1h')
+        }
       })
       .catch((error) => {
         if (!controller.signal.aborted) setFailure(errorMessage(error))
       })
     return () => controller.abort()
-  }, [client])
-  const now = choice ?? current?.auto
+  }, [client, revision, retry])
+  const now = current?.presence.state
+  const expired = keep === 'unchanged' && !current?.until && !!(choice || message.trim())
   return (
     <Modal
       open
@@ -147,103 +155,130 @@ export function MyStatus({
       }}
     >
       {!current ? (
-        <Loading error={failure} />
+        <Loading error={failure} reload={() => setRetry((n) => n + 1)} />
       ) : (
         <form
           className="msw-form msw-status"
+          onChange={() => {
+            edited.current = true
+          }}
           onSubmit={(event) => {
             event.preventDefault()
             void action.run(async () => {
+              if (expired) return
               const body: Schema['PresenceInput'] = { choice, message: message.trim() || null, keep }
-              const result = await client.request<Schema['MyPresence']>('/me/presence', {
-                method: 'PUT',
-                body,
-                key: command('/me/presence', body),
-              })
-              saved(result)
+              try {
+                const result = await client.request<Schema['MyPresence']>('/me/presence', {
+                  method: 'PUT',
+                  body,
+                  key: command('/me/presence', body),
+                })
+                saved(result)
+              } catch (error) {
+                if (!(error instanceof ApiError) || error.code !== 'PRESENCE_EXPIRED') throw error
+                setRetry((n) => n + 1)
+              }
             })
           }}
         >
-          <Notice tone="success">
-            평소에는 근태 기록과 회사 캘린더를 보고 자동으로 바뀌어요. 필요할 때만 직접 골라요.
-          </Notice>
+          <div className="msw-between msw-status-current" role="status">
+            <b>지금 동료에게 보이는 상태</b>
+            <Badge
+              tone={
+                now === 'working'
+                  ? 'success'
+                  : now === 'leave'
+                    ? 'warning'
+                    : now === 'busy'
+                      ? 'rose'
+                      : now === 'meeting'
+                        ? 'blue'
+                        : 'neutral'
+              }
+            >
+              {now ? presenceNames[now] : '표시 안 함'}
+            </Badge>
+          </div>
+          {now === 'leave' && choice && (
+            <Notice tone="warning">
+              휴가 중에는 휴가가 먼저 표시돼요. 휴가가 끝나면 남은 시간 동안 {presenceNames[choice]}으로
+              표시돼요.
+            </Notice>
+          )}
           <fieldset className="msw-fields msw-pick msw-status-list" aria-label="상태">
             {rows.map(([state, description]) => {
-              const manual = state === 'busy' || state === 'away'
-              const copy = (
-                <>
-                  <span className="msw-presence-dot" data-state={state} aria-hidden />
+              const label = state ? presenceNames[state] : '자동 상태'
+              return (
+                <label className="mg-check" key={label}>
+                  {state ? (
+                    <span className="msw-presence-dot" data-state={state} aria-hidden />
+                  ) : (
+                    <IconTile icon={Clock3} tone="mint" size="section" />
+                  )}
                   <span>
-                    <b>{presenceNames[state]}</b>
+                    <b>{label}</b>
                     <small>{description}</small>
                   </span>
-                  <span className="msw-status-mark">
-                    {state === now ? <Badge tone="success">지금</Badge> : !manual && <small>자동</small>}
-                  </span>
-                </>
-              )
-              return manual ? (
-                <label className="mg-check" key={state}>
-                  {copy}
                   <input
                     type="radio"
                     name="choice"
-                    value={state}
-                    aria-label={`${presenceNames[state]} · ${description}`}
+                    value={state ?? 'auto'}
+                    aria-label={label}
                     checked={choice === state}
                     onChange={() => setChoice(state)}
                   />
                 </label>
-              ) : (
-                <div className="mg-check" key={state}>
-                  {copy}
-                </div>
               )
             })}
           </fieldset>
-          {choice && (
-            <Button variant="ghost" size="sm" onClick={() => setChoice(null)}>
-              자동 상태로 돌아가기
-            </Button>
-          )}
           <label htmlFor="msw-status-message">
             상태 메시지
             <Input
               id="msw-status-message"
               name="message"
               maxLength={60}
-              placeholder="예: 오후 3시까지 외근"
+              placeholder="예) 오후 3시까지 외근"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               aria-describedby="msw-status-message-help"
             />
-            <small id="msw-status-message-help">선택 · 동료가 주소록과 대화에서 봐요</small>
+            <small id="msw-status-message-help">주소록과 대화에서 동료에게 보여요.</small>
           </label>
-          <label htmlFor="msw-status-keep">
-            직접 고른 상태 유지
-            <Select
-              id="msw-status-keep"
-              name="keep"
-              value={keep}
-              disabled={!choice && !message.trim()}
-              onChange={(e) => setKeep(e.target.value as Keep)}
-            >
-              {keeps.map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {current.until && (
-            <small role="status">지금 고른 상태는 {untilText(current.until, timeZone)} 유지돼요.</small>
+          {(choice || message.trim()) && (
+            <label htmlFor="msw-status-keep">
+              유지 시간
+              <Select
+                id="msw-status-keep"
+                name="keep"
+                value={keep}
+                onChange={(e) => setKeep(e.target.value as Keep)}
+              >
+                {current.until && (
+                  <option value="unchanged">
+                    기존 종료 시각 유지 · {untilText(current.until, timeZone)}
+                  </option>
+                )}
+                {expired && (
+                  <option value="unchanged" disabled>
+                    유지 시간 선택
+                  </option>
+                )}
+                {keeps.map(([value, text]) => (
+                  <option key={value} value={value}>
+                    {text}
+                  </option>
+                ))}
+              </Select>
+            </label>
           )}
+          {expired && <Notice tone="warning">기존 상태가 만료됐어요. 유지 시간을 선택해 주세요.</Notice>}
+          {failure && <Loading error={failure} reload={() => setRetry((n) => n + 1)} />}
           {alertFor(action.error)}
           <div className="mx-actions">
             <Button variant="secondary" disabled={action.busy} onClick={close}>
               취소
             </Button>
-            <Button type="submit" loading={action.busy}>
+            <Button type="submit" loading={action.busy} disabled={expired}>
               적용
             </Button>
           </div>

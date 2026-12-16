@@ -712,12 +712,18 @@ function Conversation({
             <h1 title={room.name} data-direct={room.kind === 'direct'}>
               {room.name}
             </h1>
-            {room.kind === 'direct' &&
-              (directPresence ? (
-                <PresenceText presence={directPresence} timeZone={session.timeZone} />
-              ) : (
-                <small>1:1 대화</small>
-              ))}
+            {room.kind === 'direct' && (
+              <span className="msw-direct-summary">
+                {directPresence ? (
+                  <PresenceText presence={directPresence} timeZone={session.timeZone} />
+                ) : (
+                  <small>1:1 대화</small>
+                )}
+                {groupsOfPartner(directory, room) && (
+                  <small className="msw-direct-team"> · {groupsOfPartner(directory, room)}</small>
+                )}
+              </span>
+            )}
           </div>
         </div>
         <div className="msw-header-tools">
