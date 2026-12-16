@@ -1,0 +1,277 @@
+:root {
+  --ink: var(--handbook-ink);
+  --bg: var(--handbook-canvas);
+  --line: var(--handbook-stroke);
+  --purple: var(--handbook-link);
+  --lilac: var(--handbook-selected);
+}
+.mast button,
+.docnav .jump {
+  min-height: var(--control-pc);
+}
+.find input::placeholder {
+  color: var(--handbook-placeholder);
+  opacity: 1;
+}
+.docnav {
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+  margin: 1px 0 10px;
+}
+.docnav .jump {
+  font-weight: 600;
+  gap: 10px;
+  padding-left: 12px;
+}
+.docnav .jump svg {
+  color: var(--handbook-muted);
+}
+.docnav .jump[aria-current] svg {
+  color: var(--purple);
+}
+.docnav .jump[aria-current] {
+  background: var(--handbook-selected);
+  color: var(--handbook-link);
+}
+.hub .ds-intro {
+  padding: 22px 28px;
+}
+.hub .ds-intro > img {
+  max-width: 186px;
+}
+.hub .ds-intro h2 {
+  font-size: var(--heading-pc);
+}
+.hub .ds-intro p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin-top: 7px;
+}
+.hub .ds-files {
+  margin-top: 14px;
+  gap: 8px;
+}
+.hub .ds-files a {
+  gap: 7px;
+  min-height: var(--control-pc);
+}
+.hub h2,
+.hub h3,
+.head h1 {
+  letter-spacing: -0.035em;
+  line-height: 1.45;
+}
+.head h1 {
+  font-size: var(--page-pc);
+}
+.hub .hb-group {
+  margin: 22px 0 13px;
+  font-size: var(--section-pc);
+}
+.hb-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.hb-card {
+  padding: 17px 18px 10px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 16px;
+}
+.hub .hb-card h3 {
+  display: flex;
+  align-items: center;
+  font-size: var(--section-pc);
+  gap: 10px;
+  padding-bottom: 13px;
+}
+.hub .hb-card h3 span {
+  background: var(--lilac);
+  color: var(--purple);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.hub .hb-card a {
+  padding: 8px 0;
+  min-height: var(--control-pc);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--handbook-label);
+  font-weight: 500;
+  font-size: 14px;
+  border-radius: 0;
+  border-top: 1px solid var(--handbook-divider);
+}
+.hub .hb-card a svg {
+  color: var(--handbook-muted);
+}
+.hub .hb-card a:hover {
+  color: var(--handbook-link);
+  background: var(--handbook-canvas);
+}
+.hub .hb-card a em {
+  font-size: 12px;
+  line-height: 1.55;
+  font-weight: 650;
+  font-style: normal;
+  margin-left: auto;
+  padding: 2px 7px;
+  color: var(--handbook-link);
+  background: var(--handbook-selected);
+  border-radius: 7px;
+}
+.hub .article {
+  padding: 26px 30px;
+  background: var(--handbook-card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.hub .article h2 {
+  font-size: 20px;
+  margin: 24px 0 8px;
+}
+.hub .article h2:first-child {
+  margin-top: 0;
+}
+.hub .article :is(p, li) {
+  font-size: 14px;
+  line-height: 1.8;
+  max-width: 83ch;
+}
+.hub .article .mdtbl {
+  overflow: auto;
+  margin: 13px 0 22px;
+}
+.hub .article table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.hub .article td,
+.hub .article th {
+  padding: 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--handbook-divider);
+  min-width: 100px;
+  font-size: 13px;
+}
+.hub .article th {
+  background: var(--handbook-canvas);
+  color: var(--handbook-label);
+}
+.hub .article img {
+  max-width: 100%;
+}
+.hub .article pre {
+  white-space: pre-wrap;
+}
+#refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 14px 0;
+  color: var(--handbook-muted);
+  font-size: 13px;
+}
+#refs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--handbook-link);
+  font-weight: 650;
+}
+#refs:empty {
+  display: none;
+}
+@media (max-width: 1080px) {
+  .hb-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .head h1 {
+    font-size: var(--page-mobile);
+  }
+  .hub .hb-group {
+    margin: 17px 0 12px;
+    font-size: var(--section-mobile);
+  }
+  .hub .ds-intro,
+  .hub .article {
+    padding: 16px;
+  }
+  .hub .ds-intro h2 {
+    font-size: var(--heading-mobile);
+    margin-bottom: 12px;
+  }
+  .hub .ds-intro p {
+    font-size: 13px;
+  }
+  .hub .ds-files {
+    display: flex;
+    gap: 8px;
+  }
+  .hub .ds-files a {
+    padding: 8px 10px;
+    font-size: 13px;
+    min-height: var(--control-mobile);
+  }
+  .hub .hb-card {
+    padding: 14px 15px 7px;
+  }
+  .hub .hb-card h3 {
+    font-size: var(--section-mobile);
+    padding-bottom: 10px;
+  }
+  .hub .hb-card a {
+    min-height: var(--control-mobile);
+  }
+  .hb-cards {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .mast button,
+  .docnav .jump {
+    min-height: var(--control-mobile);
+  }
+  .mast button {
+    padding: 7px;
+  }
+  .mast .divider {
+    margin-inline: 1px;
+  }
+}
+.hub .article .diagram {
+  overflow-x: auto;
+  margin: 14px 0 18px;
+}
+.hub .article .diagram img {
+  max-width: none;
+  margin-inline: auto;
+}
+.hub .article [id] {
+  scroll-margin-top: 12px;
+}
+.hub .article code {
+  font-size: 0.93em;
+  overflow-wrap: anywhere;
+}
+.hub .article h3 {
+  margin-top: 16px;
+}
+.hub .article pre {
+  overflow: auto;
+  padding: 14px;
+  background: var(--bg);
+}
+.hub .article .source {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}

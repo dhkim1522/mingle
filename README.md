@@ -21,6 +21,8 @@ pnpm run app:dev
 
 ## 협업
 
+[세션 재개·검수 명령·인수인계](docs/quality.md)에서 작업 기준과 변경별 검사 방법을 확인하세요.
+
 작업 브랜치에서 PR을 열고 `@dhkim1522`에게 리뷰를 요청하세요. 소유자가 검토하고 병합하면 GitHub Actions 검사 후 시범판에 자동 배포됩니다.
 
-[공통 작업 지침](AGENTS.md) · [Claude Code](CLAUDE.md) · [화면 설계](docs/design/screen-spec.md) · [기술 설계](docs/architecture/system-design.md)
+[통합 설계서](docs/design/mingle-v1/index.html) · [새 기능과 디자인 변경](docs/working-agreements.md) · [공통 작업 지침](AGENTS.md) · [Claude Code](CLAUDE.md) · [화면 설계](docs/design/screen-spec.md) · [기술 설계](docs/architecture/system-design.md)

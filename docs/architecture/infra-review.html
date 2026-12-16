@@ -2,7 +2,7 @@
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>밍글 · 인프라 선택과 비용 비교</title>
+<title>밍글 · 시범판 인프라 v2 검토</title>
 <style>
 :root{--ink:#1e2139;--secondary:#535d77;--accent:#5742bf;--line:#dfe3ee;--quiet:#f3f4fa;--good:#087558;--over:#ac451e}
 *{box-sizing:border-box}body{margin:0;background:#f6f7fb;color:var(--ink);font:15px/1.66 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;letter-spacing:-.022em;word-break:keep-all;overflow-wrap:anywhere}body,button,input{font-family:inherit}html{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}a:hover{color:#23106c}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #8873e9;outline-offset:4px}
@@ -11,20 +11,56 @@ h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.36;letter-spacing:-.045em}h1{font-siz
 .panel{margin-top:17px;padding:24px 28px}.split{display:grid;grid-template-columns: .89fr 1.2fr;gap:32px;margin-top:16px}.presets{gap:6px;background:#f0f0f7;border-radius:11px;padding:5px}button{border:0;border-radius:8px;background:transparent;padding:8px 15px;font-size:14px;cursor:pointer;color:var(--secondary);font-weight:600}button[aria-pressed=true]{background:var(--accent);color:white}label{display:block;margin-bottom:10px;font-weight:600;font-size:14px}output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700}input{display:block;width:100%;margin:8px 0;accent-color:var(--accent);cursor:pointer}.results{border-left:1px solid var(--line);padding-left:30px;align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:16px}.line b{font-size:20px;letter-spacing:-.025em;font-variant-numeric:tabular-nums}.line .row{font-size:14px;gap:6px}.note,footer,small{font-size:13px;color:var(--secondary)}.bar{height:9px;border-radius:20px;background:#e9ebf4;margin:7px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--good);border-radius:inherit}.warn i{background:#dd7642}.line .label{color:var(--good);margin:0;font-weight:600}.warn .label{color:var(--over)}.interpret{background:var(--quiet);border-radius:13px;padding:14px 18px;margin-top:16px}.interpret p{margin:0;font-size:14px}.interpret p+p{margin-top:6px}.note{margin-top:14px}.list article{display:grid;grid-template-columns:195px 1fr;gap:15px;padding:22px 0;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}.list article:first-child{padding-top:2px}.list article:last-child{padding-bottom:0;border-bottom:none}.list p{margin:0;font-size:15px}.list small{margin:7px 0 0}.list p+p{margin-top:8px;font-size:13px}
 .num{font-size:24px;font-weight:700;margin-top:4px}.bottom{margin:18px 0}summary{font-weight:700;cursor:pointer}details{border-bottom:1px solid var(--line);padding:14px 0}details:first-child{padding-top:0}details:last-child{border-bottom:none;padding-bottom:0}footer{margin:26px 0 42px;padding-top:18px;border-top:1px solid var(--line)}.sub{font-size:14px}
 @media(max-width:820px){.grid{grid-template-columns:1fr}.split{grid-template-columns:1fr;gap:14px}.results{border:0;border-top:1px solid var(--line);padding:17px 0 0}.list article{grid-template-columns:1fr;gap:10px}.top{padding:15px 0}h2{font-size:22px}section{margin:28px 0}article,.panel{padding:18px}.wrap{padding:0 17px}nav{gap:16px}.row{gap:6px}nav a{font-size:13px}.line b{font-size:17px}.meta{font-size:12px}.hero{margin-top:24px}}@media print{body{background:white}.presets,nav,input{display:none}.panel,article{break-inside:avoid}}
+
+#goals table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+#goals th,#goals td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line)}
+#goals th:first-child{text-align:left}
+#goals thead{color:var(--secondary);background:var(--quiet)}
+#goals tbody th{font-weight:500}
+#goals td:last-child{color:var(--accent);font-weight:700}
+#goals .login{background:#f5f2ff}
+#goals .login th{font-weight:750}
+#goals .panel{padding:12px 16px 16px}
+#goals .note{margin:12px 10px 0}
+@media(max-width:600px){
+  #goals .panel{padding:8px}
+  #goals table{font-size:13px;letter-spacing:-.03em}
+  #goals th,#goals td{padding:10px 5px}
+  #goals th:first-child{width:42%}
+  #goals .note{margin:12px 5px 6px}
+  nav{gap:8px 12px}
+  .hero h1{font-size:26px}
+}
 </style></head><body>
-<header><div class="wrap top"><div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6451ce"/><path d="M10 27V13v4q1-4 5-4 5 0 5 5v9-9q0-5 5-5t5 5v9q0 3 3 4" stroke="white" stroke-linecap="round" fill="none" stroke-width="3.5"/></svg> mingle <span>인프라 검토</span></div><nav><a href="#load">사용량 계산</a><a href="#options">구성 비교</a><a href="#cost">운영 비용</a><a href="#verify">검증 계획</a></nav></div></header>
+<header><div class="wrap top"><div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6451ce"/><path d="M10 27V13v4q1-4 5-4 5 0 5 5v9-9q0-5 5-5t5 5v9q0 3 3 4" stroke="white" stroke-linecap="round" fill="none" stroke-width="3.5"/></svg> mingle <span>인프라 검토</span></div><nav><a href="#goals">응답 시간</a><a href="#load">사용량 계산</a><a href="#options">서버 비교</a><a href="#cost">운영 비용</a><a href="#verify">검증 계획</a></nav></div></header>
 <main class="wrap">
 <section class="hero">
-<div class="meta"><span class="badge">추천안 · 검토 중</span>2026. 12. 13　/　무료 시범 → 40명 운영</div>
-<h1>웹소켓은 API와 함께, 첨부파일은 전송량에 따라</h1>
-<p>첫 시범은 가상 자료로 진행해요. 업무 기록과 권한은 PostgreSQL에 두고, 새 알림을 받으면 허용된 데이터만 다시 읽어요.</p>
+<div class="meta"><span class="badge">시범판 인프라 v2 · 검토 중</span>2026. 12. 15</div>
+<h1>로그인 3.58초, 어디서 줄일 수 있을까?</h1>
+<p>Render 시범판에서 PC로 로그인한 결과예요. 앱 서버를 먼저 비교하고 공개 파일 캐시가 첫 접속에 미치는 영향도 따로 확인해요.</p>
 <div class="grid">
-<article><small>01　대표 사용자 9명</small><h3>무료 시범으로 시작</h3><p>Render 한 곳에 웹·NestJS·WSS를 배치해요. Supabase에서 DB와 비공개 파일을 관리해요. Cloudflare에는 공개용 정적 사이트만 분리해요.</p></article>
-<article><small>02　전사 40명</small><h3>서버를 상시 실행</h3><p>시범 결과가 좋으면 출근 전에도 서버가 응답하도록 전환해요. 먼저 백업 복원과 권한 회수, 동시 접속을 검증해요.</p></article>
-<article><small>03　여러 고객사로 확장</small><h3>부하가 큰 기능부터 분리</h3><p>첨부 전송이 부담되면 Workers와 R2를, 소켓 연결이 병목이면 Durable Objects를 비교해요. 두 선택은 서로 독립적이에요.</p></article>
+<article><small>01　앱 서버 교체 후보</small><h3>Oracle Cloud A1</h3><p>기존 로그인·API·실시간 대화와 정리 작업을 한 대에서 실행해요. 서버를 확보하거나 관리하기 어려우면 Northflank를 시험해요.</p></article>
+<article><small>02　접속 경로 추가</small><h3>Cloudflare</h3><p>같은 주소에서 웹과 대화 연결을 받아요. 이름에 해시가 붙은 공개 파일만 캐시하고 로그인, API, 첨부파일은 앱 서버로 전달해요.</p></article>
+<article><small>03　데이터 유지</small><h3>Supabase</h3><p>회사별 업무 기록과 비공개 파일은 그대로 둬요. 후보 서버는 별도 가상 자료로 검증하고 권한 확인은 계속 밍글 서버가 맡아요.</p></article>
+</div></section>
+<section id="goals"><h2>현재 시범판과 v2 목표</h2>
+<p class="sub">Render에서 측정한 시간과 새 후보를 평가할 기준이에요. 아직 후보 서버는 배포하지 않았어요.</p>
+<div class="panel">
+<table aria-label="현재 PC와 모바일 화면 응답 시간 및 v2 목표, 단위 밀리초">
+<thead><tr><th scope="col">구간 (ms)</th><th scope="col">PC</th><th scope="col">모바일</th><th scope="col">v2 목표</th></tr></thead>
+<tbody>
+<tr><th scope="row">첫 접속 · 소개 화면 LCP</th><td>636</td><td>476</td><td>500</td></tr>
+<tr><th scope="row">15분 이상 미사용 뒤 LCP</th><td>미측정</td><td>미측정</td><td>2,000</td></tr>
+<tr><th scope="row">로그인 API</th><td>2,775</td><td>2,926</td><td>700</td></tr>
+<tr class="login"><th scope="row">로그인 → 대화 목록</th><td>3,583</td><td>3,549</td><td>1,500</td></tr>
+<tr><th scope="row">업무 → 첫 카드</th><td>181</td><td>166</td><td>300</td></tr>
+<tr><th scope="row">대화방 → 메시지</th><td>165</td><td>181</td><td>300</td></tr>
+</tbody></table>
+<p class="note">배포본 ac8fcbd082f1에서 서버가 켜진 상태로 측정했어요. Chromium의 PC와 모바일 화면 크기별 4회 중 세 번째로 빠른 값(p75)이에요. LCP는 가장 큰 콘텐츠가 표시되기까지 걸린 시간이에요.</p>
+<div class="interpret"><p><strong>현재 로그인 기준은 2초예요.</strong> 로그인 API가 전체 대기 시간의 74~84%를 차지했어요. 비밀번호 검증과 DB 대기 시간이 각각 얼마나 걸렸는지는 서버에서 따로 측정해야 해요.</p></div>
 </div></section>
 <section id="load"><h2>어디서 무료 한도에 먼저 닿을까?</h2>
-<p class="sub">같은 사용량을 서로 다른 후보에 적용해요. 모든 수치는 가정이며 실제 청구액이나 실측 결과가 아니에요.</p>
+<p class="sub">아래 계산은 첨부파일과 알림 사용량을 가정한 예시예요. 기존 Render와 Supabase의 한도를 기준으로 비교해요.</p>
 <div class="panel"><div class="row"><h3>사용량 시나리오</h3><div class="presets" role="group" aria-label="참여자 수"><button data-n="9">9명</button><button data-n="40" aria-pressed="true">40명</button><button data-n="120">120명</button></div></div>
 <div class="split"><div id="inputs">
 <label><span class="row">일인당 주간 첨부 수<output for="count"></output></span><input id="count" type="range" min="0" max="10" value="2" data-unit="개"></label>
@@ -38,26 +74,29 @@ h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.36;letter-spacing:-.045em}h1{font-siz
 <p class="note">첨부는 4주, 알림은 22근무일 기준이며 1GB는 1,000MB예요. 저장량은 삭제 없이 빈 버킷에 추가한 양이에요. 전송량은 캐시 없이 매번 전체를 내려받는 경우예요. 실제 DB·API·웹 전송량과 다른 서비스의 사용량은 추가로 발생해요.</p>
 <p class="note">비교 기준은 <a href="https://supabase.com/pricing">Supabase Free</a>의 저장 1GB와 <a href="https://supabase.com/docs/guides/platform/manage-your-usage/egress">일반 전송 5GB</a>, <a href="https://render.com/docs/outbound-bandwidth">Render Hobby</a>의 외부 전송 5GB예요. <a href="https://supabase.com/docs/guides/realtime/limits">Realtime 연결</a>과 <a href="https://supabase.com/docs/guides/platform/manage-your-usage/realtime-messages">Broadcast 메시지</a>는 해당 대안을 택할 때만 적용해요.</p>
 </div></section>
-<section id="options"><h2>실시간 연결 방식 비교</h2><p>메시지 저장, 휴가 승인, 근태 정정을 DB에 먼저 확정해요. 알림이 늦어져도 업무 처리는 중복되지 않아야 해요.</p>
+<section id="options"><h2>서버와 실시간 연결 방식 비교</h2><p>메시지 저장, 휴가 승인, 근태 정정을 DB에 먼저 확정해요. 알림이 늦어져도 업무 처리는 중복되지 않아야 해요.</p>
 <div class="panel list">
-<article><div><h3>NestJS + Render</h3><small>첫 시범 추천</small></div><div><p>같은 서버에서 HTTP와 WSS를 받아요. 대화방에서 내보낸 직후부터 알림도 차단하기 쉽고, 연결이 끊겨도 새 티켓과 마지막 순번으로 복구할 수 있어요. 서버를 배포할 때 소켓도 다시 연결해야 해요.</p><p><a href="https://render.com/docs/free">무료 웹 서비스</a>는 15분간 HTTP 요청이나 웹소켓 수신이 없으면 정지할 수 있고, 복귀에는 약 1분이 걸릴 수 있어요. 중단 중에는 백그라운드 작업도 멈춰요. <a href="https://render.com/docs/websocket">연결과 재배포</a></p></div></article>
+<article><div><h3>Oracle Cloud A1</h3><small>v2 우선 후보</small></div><div><p>홈 리전에서 Arm 서버 한 대에 2 OCPU와 12GB를 무료 범위로 배정할 수 있어요. DB까지의 왕복 시간과 기존 컨테이너의 Arm64 실행을 확인해요.</p><p>카드 인증과 서버 관리가 필요해요. 지역에 따라 서버를 확보하기 어렵고, 7일간 저사용 조건을 충족하면 서버가 회수될 수 있어요. <a href="https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm">무료 범위와 회수 조건</a> · <a href="https://www.oracle.com/cloud/free/faq/">가입과 가용 물량</a></p></div></article>
+<article><div><h3>Northflank Sandbox</h3><small>v2 대안</small></div><div><p>서버가 유휴 상태에서도 계속 실행돼요. 서비스 2개, 작업 2개, DB 1개에 월 최대 20달러 상당의 리소스를 제공해요.</p><p>결제 수단을 등록해야 해요. 무료로 선택할 수 있는 리전과 CPU·메모리, 전송량, 장시간 대화 연결을 확인해요. <a href="https://northflank.com/pricing">무료 제공 조건</a></p></div></article>
+<article><div><h3>NestJS + Render</h3><small>현재 시범판 · 비교 기준</small></div><div><p>같은 서버에서 HTTP와 WSS를 받아요. 대화방에서 내보낸 직후부터 알림도 차단하기 쉽고, 연결이 끊겨도 새 티켓과 마지막 순번으로 복구할 수 있어요. 서버를 배포할 때 소켓도 다시 연결해야 해요.</p><p><a href="https://render.com/docs/free">무료 웹 서비스</a>는 15분간 HTTP 요청이나 웹소켓 수신이 없으면 정지할 수 있고, 복귀에는 약 1분이 걸릴 수 있어요. 중단 중에는 백그라운드 작업도 멈춰요. <a href="https://render.com/docs/websocket">연결과 재배포</a></p></div></article>
 <article><div><h3>Workers + Durable Objects</h3><small>실시간 서버 분리 후보</small></div><div><p>여러 연결을 조율하고 유휴 중에도 소켓을 유지할 수 있어요. 예를 들어 대화방에서 내보낸 사람의 탭에 새 알림이 도착하면 안 돼요. 구독 해제와 DB 발행 기록 재전송을 두 환경에서 일치시키고, 권한이 불확실할 때는 전달을 보류해야 해요. API가 잠들면 소켓이 연결돼 있어도 메시지 저장과 출근 처리는 늦어져요.</p><p><a href="https://developers.cloudflare.com/durable-objects/platform/pricing/">Durable Objects 무료 한도</a>는 하루 10만 요청과 13,000 GB·초예요. 수신 웹소켓 메시지 20건당 1요청 환산은 HTTP로 전달하는 알림에 적용되지 않아요. <a href="https://developers.cloudflare.com/durable-objects/best-practices/websockets/">유휴 처리 방식</a>에 따라 실행 시간이 달라져요. 가령 객체 4개가 하루에 각각 8시간 깨어 있으면 4 × 28,800초 × 0.128GB = 14,745.6 GB·초예요. 사용자 4명을 뜻하지 않아요.</p></div></article>
 <article><div><h3>Supabase Realtime</h3><small>관리형 채널 후보</small></div><div><p>실시간 채널 운영을 위임할 수 있어요. 밍글 전용 세션과 비공개 채널의 JWT·RLS 규칙을 연결하고 구독 중 권한이 회수되는 경우를 검증해야 해요. 무료 한도는 200개 동시 연결, 초당 100개 메시지, 월 200만 메시지예요.</p><p><a href="https://supabase.com/docs/guides/realtime/authorization">채널 권한</a> · <a href="https://supabase.com/docs/guides/realtime/limits">처리 한도</a> · <a href="https://supabase.com/docs/guides/platform/manage-your-usage/realtime-messages">전송 집계</a></p></div></article>
 <article><div><h3>Cloudflare 중심 구성</h3><small>API 실행 환경까지 바꿀 경우</small></div><div><p>웹과 API를 Workers로 옮기고 Hyperdrive로 PostgreSQL에 연결하는 방안이에요. 기존 NestJS 모듈과 작업 처리기의 호환성, 인증 처리 CPU, 트랜잭션과 쿼리 수를 따로 검증해야 해요.</p><p><a href="https://developers.cloudflare.com/workers/platform/pricing/">Workers Free</a>는 하루 동적 요청 10만 건과 호출당 CPU 10ms, <a href="https://developers.cloudflare.com/hyperdrive/platform/pricing/">Hyperdrive Free</a>는 하루 DB 쿼리 10만 건이 기준이에요. 기존 서버를 <a href="https://developers.cloudflare.com/containers/pricing/">Containers</a>로 실행하는 방법은 유료 플랜이 필요해요.</p></div></article>
 </div></section>
-<section id="cost"><h2>실사용 월 비용 예시</h2><p>USD 기준으로 한 달 내내 실행한다고 가정했어요. 아래 사양이 40명에게 충분한지는 부하 시험으로 확인해야 해요.</p>
+<section id="cost"><h2>향후 유료 운영 비용 예시</h2><p>2026년 12월 13일에 검토한 Render 유료 구성의 월 비용이에요. v2 무료 시범과 별도로 비교해요. 아래 사양이 40명에게 충분한지는 부하 시험으로 확인해야 해요.</p>
 <div class="grid bottom">
-<article><small>기존 구조 유지 · 우선 검증</small><h3>Render + Supabase Pro</h3><div class="num">$32 / 월</div><p>Hobby 워크스페이스 $0 + 상시 앱 512MB $7 + Supabase Pro 한 프로젝트 $25. 기존 DB와 파일 저장소를 그대로 운영할 수 있어요.</p></article>
+<article><small>기존 구조 유지</small><h3>Render + Supabase Pro</h3><div class="num">$32 / 월</div><p>Hobby 워크스페이스 $0 + 상시 앱 512MB $7 + Supabase Pro 한 프로젝트 $25. 기존 DB와 파일 저장소를 그대로 운영할 수 있어요.</p></article>
 <article><small>운영팀 협업이 필요한 경우</small><h3>Render Pro + Supabase Pro</h3><div class="num">$57 / 월</div><p>앞 구성에 Render Pro 워크스페이스 $25를 더한 예예요. 앱 서버와 워크스페이스 비용을 구분해야 해요.</p></article>
 <article><small>DB·파일 이전 대안</small><h3>Render Postgres + R2</h3><div class="num">$27.50 / 월</div><p>Hobby $0 + 앱 $7 + DB 메모리 1GB $19 + 디스크 5GB $1.50. R2와 Workers가 무료량 안일 때예요. 이전·복원 검증이 추가돼요.</p></article>
 </div>
 <p class="note">앱을 2GB·1 CPU로 올리면 예시마다 $18가 추가돼요. 별도 시범 서버, 메일, 도메인, 초과 전송, 파일 검사, 백업 사본, 세금은 제외했어요. <a href="https://render.com/pricing.md">Render 가격표</a> · <a href="https://supabase.com/pricing">Supabase 가격표</a> · <a href="https://developers.cloudflare.com/r2/pricing/">R2 가격표</a></p>
 <div class="panel"><h3>파일을 옮겨도 전송 경로가 같으면 비용은 남아요</h3>
-<p>현재 가정은 브라우저 → NestJS 권한 확인 → 비공개 저장소 → NestJS → 브라우저예요. R2로 파일만 옮겨도 앱이 다시 전송한 용량은 Render에 잡혀요. 40명 기본 예시에서는 4주마다 0.64GB가 추가돼서 삭제하지 않으면 8주 후에는 1.28GB를 저장하게 돼요.</p>
+<p>현재 가정은 브라우저 → NestJS 권한 확인 → 비공개 저장소 → NestJS → 브라우저예요. R2로 파일만 옮겨도 앱이 다시 전송한 용량은 앱 서버의 전송량에 잡혀요. 40명 기본 예시에서는 4주마다 0.64GB가 추가돼서 삭제하지 않으면 8주 후에는 1.28GB를 저장하게 돼요.</p>
 <p>전송량이 커지면 브라우저 → Worker → NestJS의 현재 사용자·원본 접근·검사 상태·감사 기록 확인 → 허용한 객체만 R2에서 브라우저로 스트리밍하는 경로를 검증해요. 매 요청마다 확인하고 승인 결과를 캐시하지 않아요. 계약 파일은 권한 회수 시험을 통과하기 전까지 원래 경로를 유지해요.</p>
 <p class="note"><a href="https://developers.cloudflare.com/r2/pricing/">R2 Standard</a>의 월 무료 범위는 10GB·월과 A형 100만, B형 1,000만 요청이에요. 인터넷 전송료는 무료지만 <a href="https://developers.cloudflare.com/r2/get-started/">구독 등록</a>과 초과 과금 확인이 필요해요. <a href="https://developers.cloudflare.com/r2/api/workers/workers-api-usage/">Worker 연동</a></p></div></section>
 <section id="verify"><h2>도입 전에 확인할 것</h2><div class="panel">
-<details open><summary>지금 검증한 범위</summary><p>로컬 Docker와 GitHub Linux에서 가상 DB와 객체 복원, 익명 다운로드 차단, HTTPS·WSS 연결, 테스트 메일, 저장소 장애와 버전 롤백을 점검했어요. 싱가포르의 무료 시험 환경에서는 Render 서버에 HTTPS와 WSS로 접속하고 Supabase DB와 비공개 버킷 연결을 확인했어요. 제품 기능과 40명·120명 부하 시험, 운영 백업 복원은 남아 있어요. 실제 인사 자료는 사용하지 않았어요.</p></details>
+<details open><summary>v2로 전환할 조건과 복귀 방법</summary><p>Render와 후보 서버, Cloudflare를 추가한 후보 서버를 같은 버전으로 비교해요. 화면별 p75가 목표를 넘거나 한 번이라도 목표의 1.5배를 초과하면 전환을 보류해요. 가상 계정 10개의 동시 로그인과 두 회사의 데이터 격리, 대화 재접속과 첨부 권한도 확인해요.</p><p>승인 후 한 서버만 쓰기와 정리 작업을 맡아요. 문제가 생기면 후보를 멈추고 직전 Render 버전과 주소를 복원해요. 기존 DB와 버킷을 유지하고 다시 로그인해 권한과 대화 기록을 확인해요.</p></details>
+<details open><summary>지금 검증한 범위</summary><p>로컬 Docker와 GitHub Linux에서 가상 DB와 객체 복원, 익명 다운로드 차단, HTTPS·WSS 연결, 테스트 메일, 저장소 장애와 버전 롤백을 점검했어요. 싱가포르의 무료 시험 환경에서는 Render 서버에 HTTPS와 WSS로 접속하고 Supabase DB와 비공개 버킷 연결을 확인했어요. 40명·120명 동시 사용은 로컬에서 검증했어요. 후보 서버의 부하 시험과 운영 백업 복원은 남아 있어요. 실제 인사 자료는 사용하지 않았어요.</p></details>
 <details open><summary>9명 시범에서 기록할 값</summary><p>첫 접속과 평상시 지연을 나눠 측정해요. 실제 파일 크기와 반복 다운로드 수, API 응답량, 외부 DB 통신, 읽음·재접속 이벤트를 일별로 확인해요. 무료량의 70%에 도달할 것으로 보이면 시험 범위나 비용을 재검토하는 기준을 제안해요.</p></details>
 <details open><summary>40명 운영으로 전환할 조건</summary><p>가상 사용자 40명과 120명, 회사 두 곳으로 동시에 시험해요. 준비된 서버의 API 응답 95백분위 500ms와 메시지 표시 1초를 목표로 둬요. 권한 밖 노출, 메시지 유실, 중복 차감은 한 건도 허용하지 않아요. 상시 실행, 소유자 계정 보호, 담당자 알림, 독립 파일 백업과 회사별 복구를 검증해요.</p><p class="note"><a href="https://supabase.com/docs/guides/platform/backups">Supabase DB 백업</a>은 파일 원본을 포함하지 않아요. 운영용 로그와 복구 목표를 확정하고 복원 시간을 측정해요.</p></details>
 </div></section>

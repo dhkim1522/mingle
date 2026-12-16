@@ -5,12 +5,17 @@ import { chromium, expect } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
 import { fixDisplayTime } from './visual-fixture.mjs'
-import { address, localDirectory } from './managed-login.mjs'
+import { address, localDirectory, testSite } from './managed-login.mjs'
 import { checkLanding } from './landing.mjs'
 
+import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 const instance = process.env.MINGLE_INSTANCE ?? 'dev'
 assert.ok(instance === 'test' || instance === 'dev', 'Layout checks require local sample data')
-const origin = instance === 'test' ? 'http://127.0.0.1:49850' : 'http://127.0.0.1:49840'
+const origin = instance === 'test' ? testSite : 'http://127.0.0.1:' + developmentPort()
+if (instance === 'dev' && process.env.MINGLE_DEV_PORT) {
+  const response = await fetch(origin + '/health/ready')
+  assert.equal(response.headers.get('x-mingle-workspace'), workspace, '다른 작업 폴더의 앱입니다.')
+}
 const visual = process.env.MINGLE_VISUAL === '1'
 if (visual) assert.equal(instance, 'test')
 const base = process.env.MINGLE_LAYOUT_DIR

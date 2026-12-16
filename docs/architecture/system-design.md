@@ -1,5 +1,7 @@
 # 밍글 시스템 설계
 
+**[시범판 인프라 v2](#시범판-인프라-v2) · 출시 전 재검토**　[성능과 전환 조건](delivery.md#시범판-전환-판정) · [인프라 비교와 사용량 계산](infra-review.html) · [현재 시범판 운영 안내](../../infra/pilot.md)
+
 [웹 시범판 012](../design/web/pilot-follow-ups.md) · [추가 데이터 구조](storage.md) · [동시 로그인 시험](../../tests/acceptance/recovery.md). 비밀번호 해시 작업은 자원 한도 안에서 공유 대기열로 처리한다. 대화 검색과 답장, 결재 및 휴가 변경은 현재 세션의 회사와 권한을 확인한다.
 
 [회사별 계정 발급과 복구](provisioning.md) · [권한과 검증](access.md) · [데이터 모델](domain-model.md) · [PostgreSQL 설계](storage.md) · [처리 순서](sequences.md) · [API 계약](api.md) · [개발 표준](engineering.md)
@@ -33,14 +35,9 @@ flowchart TB
     L["/ · 서비스 소개"] --> D["미리보기 · FAQ · 도입 문의 안내"]
     I["/login · 공통 인증"]
     I --> U["/app · 구성원과 인사 담당자"]
-    I --> A
-    I --> P
-    A["/admin · 회사 관리자"]
-    P["/admin · 슈퍼관리자"]
+    I --> A["/admin · 회사 관리자"]
+    I --> P["/admin · 슈퍼관리자"]
     U -->|조직 관리자만 새 탭| A
-    U -->|HTTPS · WSS| G
-    A -->|HTTPS| G
-    P -->|회사 접근 시 비밀번호 재확인| O
     subgraph S["NestJS · TypeScript 단일 배포"]
         G["회사 발급 계정 · 단일 소속 · 역할"]
         O["운영자 세션 · 선택한 회사 한 곳"]
@@ -51,6 +48,9 @@ flowchart TB
         O --> M
         W --> R
     end
+    U -->|HTTPS · WSS| G
+    A -->|HTTPS| G
+    P -->|회사 접근 시 비밀번호 재확인| O
     M -->|업무 변경과 outbox| DB[("PostgreSQL · Drizzle + SQL · RLS")]
     W -->|회사별 작업| DB
     M --> F[("비공개 객체 저장소")]
@@ -61,6 +61,42 @@ flowchart TB
 1. **웹**　React와 TypeScript로 구성원·회사 관리·플랫폼 운영 화면을 분리한다. 외부망과 개인 기기에서 새로고침·다중 탭·연결 복구를 시험한다. 외근자의 휴대폰 브라우저 출퇴근과 당일 기록 조회를 첫 출시부터 지원한다.
 2. **Windows → macOS**　웹 화면과 API 계약을 공유하는 Tauri 2 앱을 순차 제공한다. 운영체제별 설치 서명 준비가 필요하다. 업데이트를 알린 뒤 사용자가 설치를 선택하며 [업데이트 서명](https://v2.tauri.app/plugin/updater/)을 검증한다. [플랫폼별 웹뷰](https://v2.tauri.app/reference/webview-versions/)에서 한글 조합, 키보드 이동, 절전 복귀를 각각 확인한다.
 3. **모바일 앱**　웹 시범 결과를 보고 iOS·Android의 작성·알림 범위를 정한다.
+
+## 시범판 인프라 v2
+
+**2026-12-15 운영 결정**　개발과 가상 회사 두 곳의 시범 운영에는 Render Free와 Supabase Free를 유지한다. 인프라 전환은 보류하고 실제 출시 전에 [메신저 성능과 복구 결과](delivery.md#시범판-전환-판정)를 바탕으로 필요성을 다시 판단한다.
+
+[PR #28](https://github.com/dhkim1522/mingle/pull/28) 배포 뒤 로그인 클릭부터 대화 목록까지 PC 3.58초, 모바일 화면 3.55초가 걸렸다. 이 중 로그인 요청 하나가 매회 전체의 74~84%를 차지했다. 이미 켜진 서버에서도 2초 목표를 넘었으므로 **휴면 후 첫 접속과 로그인 연산을 따로 검증한다.** 서버의 비밀번호 검증, 대기열, DB 왕복이 각각 차지한 시간은 아직 모른다.
+
+로그인 후 대화방을 열어 기존 메시지를 표시하는 데는 p75 기준 PC 165ms, 모바일 화면 181ms가 걸렸다. 시범판에서 새 메시지가 상대방 화면에 나타날 때까지의 시간은 아직 측정하지 않았다.
+
+아래 표와 구성도는 웹 요청 경로와 앱 서버를 바꾸는 초기 검토안이다. 공급자는 확정하지 않았다. 서비스 신청, 도메인 연결, 시험 배포와 실제 전환은 별도 결정이다. 제품 버전과 API 경로 `/v1`은 유지한다.
+
+| 책임 | 현재 시범판 | v2 후보 |
+| --- | --- | --- |
+| 브라우저가 접속하는 주소 | Render 기본 주소 한 곳 | 관리할 수 있는 시범 도메인 한 곳에 Cloudflare 프록시 적용 |
+| 공개 자산과 웹 문서 | NestJS가 빌드 파일과 HTML 제공 | 해시가 붙은 공개 자산만 Cloudflare에서 캐시. HTML은 같은 버전의 앱 서버가 제공 |
+| 로그인·API·실시간 대화·정리 작업 | Render Free에서 NestJS 한 인스턴스 | Oracle Cloud Always Free A1 한 대에서 기존 컨테이너 실행. 확보·운영이 어려우면 Northflank Sandbox를 같은 조건으로 시험 |
+| 업무 원장과 파일 | Supabase PostgreSQL과 비공개 버킷 | 전환 후에도 기존 프로젝트, 회사별 행 정책과 객체 경로 유지. 후보 검증에는 별도 가상 자료 사용 |
+
+```mermaid
+flowchart TB
+    B["브라우저 · 한 출처"] -->|HTTPS · WSS| E["Cloudflare"]
+    E -->|공개 자산만| C["해시가 붙은 정적 파일 캐시"]
+    C -->|캐시에 없을 때| N["NestJS 한 인스턴스<br/>Oracle A1 또는 Northflank"]
+    E -->|HTML · API · 첨부 · WSS| N
+    N -->|세션 · 권한 · 업무 · 이벤트| DB[("Supabase PostgreSQL")]
+    N -->|권한 확인 후 읽기·쓰기| F[("Supabase 비공개 버킷")]
+```
+
+### 요청 처리와 격리
+
+- **웹과 인증**　소개, 로그인, 앱, 관리 화면과 API에 같은 공개 주소를 쓴다. HTTPS만 허용하고 [원본 서버 인증서까지 검증](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/)한다. [출처 검사와 세션 쿠키](access.md), CSRF 검증, 회사와 팀별 권한 검사는 NestJS에 둔다. 프록시를 통해 검증한 접속자 주소만 로그인 시도 제한에 사용한다. 원본 서버로 직접 접근해 이 검사를 우회할 수 없도록 한다.
+- **캐시**　배포본의 공개 `/assets/` 목록에 있는 해시 파일의 정상 응답만 공유한다. HTML, `/v1` 전체, 첨부, 상태 확인, 오류와 쿠키 설정 응답은 캐시를 우회하고 `no-store`를 유지한다. 이전 배포의 해시 파일은 열린 탭과 복귀 시험이 끝날 때까지 보존한다. 공개 소개 사이트 두 곳에 내부 자료를 올리지 않는다.
+- **실시간과 작업 처리**　[/v1/realtime 연결](https://developers.cloudflare.com/network/websockets/)은 같은 공개 주소에서 앱 서버까지 전달한다. 연결이 바뀌면 새 티켓과 현재 권한으로 마지막 순번 이후의 변경을 복구한다. 만료 세션과 미완료 파일을 정리하는 작업은 같은 데이터에 대해 한 서버에서만 실행한다.
+- **데이터**　브라우저에서 DB나 비공개 버킷으로 직접 연결하지 않는다. [저장 구조](storage.md), [권한 회수](access.md), 명령 중복 방지와 감사 기록을 유지한다. 인증 서비스 교체, 저장소 이전, 실시간 채널 분리는 이번 전환 범위에서 제외한다.
+
+앱 서버를 먼저 비교하고 Cloudflare를 붙인 뒤 동일한 시험을 반복한다. [배포 설계](delivery.md#인프라-v2-후보)에서 무료 한도, 전환 순서와 Render 복귀 조건을 확인한다.
 
 ## 서버 결정
 

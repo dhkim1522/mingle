@@ -13,10 +13,17 @@ test('로컬은 내장 DB, CI는 Docker가 기본이고 명시한 방식만 우�
   assert.throws(() => config.databaseMode({ MINGLE_DB: 'typo' }), /MINGLE_DB/)
 })
 
-function settings(mode, instance, run = '') {
+function settings(mode, instance, run = '', devPort = '', testPort = '') {
   const code = `const {local, pgConfig} = require('./apps/server/dist/config.js')
     console.log(JSON.stringify([local, pgConfig.port]))`
-  const env = { ...process.env, MINGLE_DB: mode, MINGLE_INSTANCE: instance, MINGLE_TEST_RUN: run }
+  const env = {
+    ...process.env,
+    MINGLE_DEV_PORT: devPort,
+    MINGLE_TEST_PORT: testPort,
+    MINGLE_DB: mode,
+    MINGLE_INSTANCE: instance,
+    MINGLE_TEST_RUN: run,
+  }
   return JSON.parse(execFileSync(process.execPath, ['-e', code], { env, stdio: 'pipe' }))
 }
 
@@ -30,4 +37,14 @@ test('기존 Docker 경로와 개발 DB를 보존하고 로컬 테스트마다 �
   }
   assert.throws(() => settings('local', 'test'), /MINGLE_TEST_RUN/)
   assert.throws(() => settings('local', 'test', '../dev'), /Invalid local test run/)
+})
+
+test('별도 개발 포트는 테스트와 Docker 설정을 바꾸지 않는다', () => {
+  assert.equal(settings('local', 'dev', '', '51965')[1], 51969)
+  assert.equal(settings('local', 'test', 'b'.repeat(32), '', '51970')[1], 51971)
+  assert.throws(() => settings('docker', 'test', '', '', '51970'), /MINGLE_TEST_PORT/)
+  assert.throws(() => settings('local', 'test', 'b'.repeat(32), '', '49840'), /MINGLE_TEST_PORT/)
+  assert.equal(settings('local', 'test', 'a'.repeat(32), '51965')[1], 49851)
+  assert.throws(() => settings('docker', 'dev', '', '51965'), /MINGLE_DEV_PORT/)
+  assert.throws(() => settings('local', 'dev', '', '49850'), /MINGLE_DEV_PORT/)
 })

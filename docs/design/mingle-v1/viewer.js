@@ -59,12 +59,14 @@ function showMenu(id) {
     ? recordBody(recordMenus[id])
     : items
         .map((x) => {
-          const workOption = id === 'workmenu' && {
-            inbox: ['bell', '알림'],
-            attendance: ['clock-3', '근태·휴가'],
-            hr: ['briefcase-business', '인사 관리'],
-            home: ['building-2', '관리자 시스템'],
-          }[x]
+          const workOption =
+            id === 'workmenu' &&
+            {
+              inbox: ['bell', '알림'],
+              attendance: ['clock-3', '근태·휴가'],
+              hr: ['briefcase-business', '인사 관리'],
+              home: ['building-2', '관리자 시스템'],
+            }[x]
           const [icon, label] = workOption || menuOptions[x] || [pages[x].icon, pages[x].name]
           const title =
             id === 'teammenu'
@@ -88,8 +90,9 @@ let key = 'ops',
   reveal = false
 const closed = new Set()
 const screenPath = (s) => `screens/${s.id}-${width}.png`
+const query = () => $('search').value.trim().replaceAll(' ', '').toLowerCase()
 function filtered() {
-  const q = $('search').value.trim().replaceAll(' ', '').toLowerCase()
+  const q = query()
   return catalog.filter((s) =>
     [s.group, s.name, s.id, s.no].some((x) => x.replaceAll(' ', '').toLowerCase().includes(q)),
   )
@@ -97,24 +100,25 @@ function filtered() {
 function side() {
   const list = filtered()
   const groups = [...new Set(list.map((s) => s.group))]
-  $('tree').innerHTML =
-    groups
-      .map((group) => {
-        const rows = list.filter((s) => s.group === group)
-        const open = !closed.has(group) || $('search').value !== ''
-        return (
-          `<button class="section" data-section="${group}" aria-expanded="${open}">${sym(rows[0].icon, 18)}${group}<span class="count">${rows.length}</span>${sym(open ? 'chevron-down' : 'chevron-right', 15)}</button>` +
-          (open
-            ? rows
-                .map(
-                  (s) =>
-                    `<a class="jump" href="#${s.id}" ${s.id === key && page === 'sheet' ? 'aria-current="page"' : ''}><span>${s.no}</span>${s.name}</a>`,
-                )
-                .join('')
-            : '')
-        )
-      })
-      .join('') || '<p class="why">검색 결과가 없어요.</p>'
+  const navigation = documentNav(page, query())
+  const screens = groups
+    .map((group) => {
+      const rows = list.filter((s) => s.group === group)
+      const open = !closed.has(group) || $('search').value !== ''
+      return (
+        `<button class="section" data-section="${group}" aria-expanded="${open}">${sym(rows[0].icon, 18)}${group}<span class="count">${rows.length}</span>${sym(open ? 'chevron-down' : 'chevron-right', 15)}</button>` +
+        (open
+          ? rows
+              .map(
+                (s) =>
+                  `<a class="jump" href="#${s.id}" ${s.id === key && page === 'sheet' ? 'aria-current="page"' : ''}><span>${s.no}</span>${s.name}</a>`,
+              )
+              .join('')
+          : '')
+      )
+    })
+    .join('')
+  $('tree').innerHTML = navigation + screens || '<p class="why">검색 결과가 없어요.</p>'
 }
 function menu(show) {
   document.body.classList.toggle('drawer', show && narrow.matches)
@@ -199,18 +203,23 @@ function render(scroll = false) {
     el.setAttribute('aria-pressed', String(Number(el.dataset.value) === width))
   $('gallery').setAttribute('aria-pressed', String(gallery))
   $('guide').setAttribute('aria-pressed', String(help))
-  $('heading').textContent = gallery ? '화면 모아보기' : help ? '디자인 가이드' : s.name
-  document.title = $('heading').textContent + ' · 밍글 화면설계서 v1'
-  $('crumb').textContent = gallery
-    ? `화면 ${list.length}개`
-    : help
-      ? 'Mingle  /  UI·UX'
-      : 'No. ' + s.no + '　/　' + s.group
+  const reading = page === 'hub' || page.startsWith('docs/')
+  $('hub').setAttribute('aria-pressed', String(reading))
+  $('heading').textContent = single ? s.name : page === 'hub' ? '전체 문서' : docTitle(page)
+  document.title = $('heading').textContent + ' · 밍글 통합 설계서 v1'
+  $('refs').innerHTML = relatedLinks(single ? key : page)
+  $('crumb').textContent = reading
+    ? groupFor.get(page)?.[1] || 'Mingle  /  통합 설계서'
+    : gallery
+      ? `화면 ${list.length}개`
+      : help
+        ? 'Mingle  /  UI·UX'
+        : 'No. ' + s.no + '　/　' + s.group
   $('position').textContent = idx + 1 + ' / ' + list.length
   $('prev').disabled = idx <= 0
   $('next').disabled = idx >= list.length - 1
   $('position').parentElement.hidden = !single || idx < 0
-  $('tools').hidden = help
+  $('tools').hidden = help || reading
   $('hints').hidden = !single
   $('expand').hidden = !single
   $('dimensions').textContent = single ? `${width} × ${links[s.id][width][0]}` : ''
@@ -218,7 +227,9 @@ function render(scroll = false) {
   document.body.classList.toggle('showlinks', reveal)
   const view = $('view')
   view.className = single ? (width === 390 ? 'screen mobile' : 'screen') : ''
-  if (gallery) {
+  if (reading) {
+    view.innerHTML = handbook(page)
+  } else if (gallery) {
     view.innerHTML = list.length
       ? `<div class="gallery-grid ${width === 390 ? 'mobilegallery' : ''}">${list.map((x) => `<a href="#${x.id}"><div class="thumbs"><img loading="lazy" alt="" src="${screenPath(x)}"></div><div class="catalogbar"><span>${x.no}</span>${x.name}</div></a>`).join('')}</div>`
       : '검색 결과가 없어요.'
@@ -231,19 +242,30 @@ function render(scroll = false) {
   if (scroll) {
     const selected = $('tree').querySelector('[aria-current]')
     selected?.scrollIntoView({ block: 'nearest' })
-    if (help) goToChapter()
+    if (reading) {
+      window.scrollTo(0, 0)
+      const anchor = location.hash.slice(1)
+      if (anchor.startsWith(page + '/')) {
+        const heading = [...view.querySelectorAll('[id]')].find((el) => encodeURI(el.id) === anchor)
+        heading?.scrollIntoView()
+      }
+    } else if (help) goToChapter()
     else window.scrollTo(0, 0)
   } else if (help) guideChapter()
 }
 function openHash() {
-  const k = location.hash.slice(1)
+  const k = location.hash.slice(1) || 'hub'
   const chapter = k.startsWith('guide/') && Object.hasOwn(designSystem.chapters, k.slice(6))
   if (page === 'guide' && (chapter || k === 'guide')) {
     dismiss()
     goToChapter()
     return
   }
-  if (chapter) page = 'guide'
+  if (k === 'hub' || k.startsWith('docs/')) {
+    const id = k.split('/')[1]
+    page = Object.hasOwn(handbookDocs, id) ? 'docs/' + id : 'hub'
+    $('search').value = ''
+  } else if (chapter) page = 'guide'
   else if (k === 'gallery' || k === 'guide') page = k
   else {
     page = 'sheet'
@@ -303,6 +325,11 @@ document.addEventListener('click', (e) => {
 })
 $('menu').onclick = () => menu(getComputedStyle($('rail')).display === 'none')
 $('veil').onclick = dismiss
+$('hub').onclick = () => {
+  $('search').value = ''
+  if (location.hash === '#hub') openHash()
+  else location.hash = 'hub'
+}
 $('gallery').onclick = () => {
   if (page !== 'gallery') $('search').value = ''
   location.hash = page === 'gallery' ? key : 'gallery'
@@ -312,13 +339,15 @@ $('prev').onclick = () => move(-1)
 $('next').onclick = () => move(1)
 $('search').oninput = () => {
   closed.clear()
-  if (page === 'guide') side()
-  else render()
+  if (page === 'gallery') render()
+  else side()
   $('tree').scrollTop = 0
 }
 $('search').onkeydown = (e) => {
-  if (e.key === 'Enter' && !e.isComposing && filtered().length) {
-    location.hash = filtered()[0].id
+  if (e.key === 'Enter' && !e.isComposing) {
+    const first = $('tree').querySelector('a.jump')
+    if (!first) return
+    location.hash = first.hash
     $('search').blur()
     dismiss()
   }

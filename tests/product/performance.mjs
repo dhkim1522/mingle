@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { address } from './managed-login.mjs'
+import { address, testSite } from './managed-login.mjs'
 
 // Fixed lab profile. The landing page and sign-in form have separate LCP
 // samples. Time to useful content excludes neither authorization nor rendering.
@@ -131,7 +131,7 @@ async function sample(browser, origin, keys, width, index) {
 }
 
 export async function measurePerformance(browser, origin, startup, keys) {
-  assert.equal(origin, 'http://127.0.0.1:49850')
+  assert.equal(origin, testSite)
   console.log(`Server startup to first HTML ${Math.ceil(startup)}ms / 2500ms`)
   assert.ok(startup > 0 && startup <= 2500, 'First HTML after server start exceeded 2500ms')
   const failures = []

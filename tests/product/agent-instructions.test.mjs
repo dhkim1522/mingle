@@ -5,6 +5,8 @@ import { dirname, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { checkUIEvidence, fields } from '../../scripts/ui-evidence.mjs'
+
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const read = (path) => readFileSync(resolve(root, path), 'utf8').replaceAll('\r\n', '\n')
 const skillNames = (dir) =>
@@ -32,7 +34,10 @@ test('처음 참여하는 사람이 안내 문서에서 프로젝트 파일을 �
 })
 
 test('Claude Code와 Codex가 같은 루트 정책과 작업 절차를 참조한다', () => {
-  assert.match(read('CLAUDE.md'), /^@AGENTS\.md$/m)
+  const entryPoint = read('CLAUDE.md')
+  assert.ok(entryPoint.startsWith('@AGENTS.md\n'))
+  assert.deepEqual(localLinks('CLAUDE.md'), [resolve(root, 'AGENTS.md')])
+  assert.doesNotMatch(entryPoint, /^## /m)
   const links = localLinks('AGENTS.md')
   const names = skillNames('.agents/skills')
   assert.ok(names.length > 0)
@@ -51,19 +56,49 @@ test('Claude Code와 Codex가 같은 루트 정책과 작업 절차를 참조한
 })
 
 test('화면 변경은 비교 시안을 보여 주고 사용자가 확정한 뒤 설계서와 제품에 순서대로 반영한다', () => {
-  for (const file of ['AGENTS.md', 'CLAUDE.md', '.agents/skills/mingle-ui/SKILL.md']) {
-    assert.ok(
-      read(file).includes('기존·변경 비교 시안 표시 → 사용자 확정 → 화면설계서 반영 → 제품 구현'),
-      file,
-    )
+  assert.match(read('AGENTS.md'), /기존·변경 비교 시안 표시 → 사용자 확정 → 화면설계서 반영 → 제품 구현/)
+  for (const name of ['mingle-ui', 'mingle-feature', 'mingle-pr']) {
+    assert.match(read('.agents/skills/' + name + '/SKILL.md'), /AGENTS\.md#ui-변경-사전-확정/)
   }
-  assert.ok(read('.github/pull_request_template.md').includes('기존·변경 비교 시안'))
+})
+
+test('화면 변경 PR은 기능별 비교 시안과 결정, 구현 후 검증을 구분한다', () => {
+  const template = read('.github/pull_request_template.md')
+  const paths = ['apps/web/src/product/admin.tsx']
+  const record = [
+    '- 화면 ID: home',
+    '- 기존·변경 비교 시안: 12월 15일 홈 A안 1440px·390px',
+    '- 확정 구분: 사전 확정',
+    '- 사용자 확정 범위: 홈 카드 순서',
+    '- 구현 후 검증: 두 크기에서 순서 일치',
+  ].join('\n')
+  for (const field of fields) {
+    assert.ok(template.includes('- ' + field + ':'))
+    assert.throws(() => checkUIEvidence(paths, record.replace('- ' + field + ':', '')))
+  }
+  checkUIEvidence(['AGENTS.md'], null)
+  checkUIEvidence(paths, record + '\n' + record.replace('home', 'members'))
+  checkUIEvidence(paths, record.replace('사전 확정', '사후 재확정'))
+  for (const body of [
+    null,
+    template,
+    '<!--' + record + '-->',
+    record + '\n' + template,
+    record.replace('사전 확정', '추천안 동의'),
+    record.replace('390px', ''),
+    '- [x] 구현 후 비교했습니다.',
+  ]) {
+    assert.throws(() => checkUIEvidence(paths, body))
+  }
+  for (const path of ['packages/ui/src/button.tsx', 'sites/main/index.html']) {
+    assert.throws(() => checkUIEvidence([path], null))
+  }
 })
 
 test('UI 작업 지침과 화면설계서가 같은 디자인 시스템을 사용한다', () => {
   const spec = 'docs/design/design-system.md'
   const viewer = 'docs/design/mingle-v1/index.html'
-  for (const file of ['AGENTS.md', 'CLAUDE.md', '.agents/skills/mingle-ui/SKILL.md']) {
+  for (const file of ['AGENTS.md', '.agents/skills/mingle-ui/SKILL.md']) {
     const links = localLinks(file)
     assert.ok(links.includes(resolve(root, spec)), file)
     assert.ok(links.includes(resolve(root, viewer)), file)
@@ -89,4 +124,20 @@ test('첫 실행과 제품 검사 안내는 Docker 없는 기본 경로와 기�
     assert.match(read(file), /Docker 없이/)
     assert.match(read(file), /MINGLE_DB=docker/)
   }
+})
+
+test('기능·디자인·PR 작업은 통합 설계서의 같은 원본을 참조한다', () => {
+  const rules = resolve(root, 'docs/working-agreements.md')
+  const viewer = resolve(root, 'docs/design/mingle-v1/index.html')
+  for (const file of [
+    'AGENTS.md',
+    '.agents/skills/mingle-feature/SKILL.md',
+    '.agents/skills/mingle-ui/SKILL.md',
+    '.agents/skills/mingle-pr/SKILL.md',
+  ]) {
+    const links = localLinks(file)
+    assert.ok(links.includes(rules) && links.includes(viewer), file)
+  }
+  localLinks('docs/working-agreements.md')
+  assert.match(read('.github/pull_request_template.md'), /docs\/working-agreements\.md/)
 })
