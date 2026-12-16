@@ -107,20 +107,42 @@ function registration(id) {
   )
 }
 function issued(ops) {
-  const target = ops ? 'ops' : 'members'
-  return modal(
-    ops ? companies() : members(),
-    target,
-    ops ? '고객사 등록 완료' : '계정 발급 완료',
-    stack(
-      flex(
-        box('circle-check', 'mint'),
-        copy(ops ? '모아컴퍼니 · 김지우' : '한가람 · 제품팀', ops ? '최고관리자' : '일반 구성원'),
+  if (!ops)
+    return modal(
+      members(),
+      'members',
+      '계정 발급 완료',
+      stack(
+        flex(box('circle-check', 'mint'), copy('한가람 · 제품팀', '일반 구성원')),
+        div(
+          'panel',
+          facts([
+            ['아이디', 'garam@sand.mingle.test'],
+            ['개인 이메일', 'ga******@example.com'],
+          ]),
+        ),
+        note(
+          '개인 이메일로 비밀번호 설정 링크를 보냈어요.<br>발송 후 72시간 안에 설정할 수 있어요.',
+          'lilac',
+          'mail-check',
+        ),
       ),
+      div('actions single-action', main('완료', 'members')),
+      '',
+      false,
+      'narrow',
+    )
+  const target = 'ops'
+  return modal(
+    companies(),
+    target,
+    '고객사 등록 완료',
+    stack(
+      flex(box('circle-check', 'mint'), copy('모아컴퍼니 · 김지우', '최고관리자')),
       div(
         'panel',
         facts([
-          ['아이디', ops ? 'jiwoo@moa.mingle.test' : 'garam@sand.mingle.test'],
+          ['아이디', 'jiwoo@moa.mingle.test'],
           ['임시 비밀번호', '•••• •••• ••••'],
           ['유효 기간', '발급 후 72시간'],
         ]),
@@ -137,6 +159,7 @@ function issued(ops) {
     'narrow',
   )
 }
+
 function company(id) {
   const data = id === 'data'
   return opsPage(
@@ -617,7 +640,9 @@ function admin(id) {
           ? block(
               'user-round',
               '구성원 정보',
-              two(inp('이름', '한가람'), inp('아이디', 'garam', '', '', '@sand.mingle.test')),
+              two(inp('이름', '한가람'), inp('아이디', 'garam', '', '', '@sand.mingle.test')) +
+              inp('개인 이메일 <span style="color:var(--deep);font-weight:650">(필수)</span>', 'garam.han@example.com', '',
+                '최초 비밀번호 설정과 비밀번호 재설정 링크를 이 주소로 보내요.'),
             )
           : div(
               'block stack',
@@ -637,7 +662,7 @@ function admin(id) {
           memberProfile(),
           div(
             '',
-            shortcut('key-round', '임시 비밀번호 재발급', '기존 로그인 정보가 만료돼요.', 'members') +
+            shortcut('key-round', '비밀번호 설정 링크 재발송', '기존 비밀번호와 로그인 세션이 만료돼요.', 'issued') +
               shortcut(
                 'circle-pause',
                 '계정 정지',
@@ -660,7 +685,7 @@ function admin(id) {
         '계정 일괄 발급',
         stack(
           note('한 행에 한 사람씩 입력하세요. 관리자 권한은 발급 후 지정해요.'),
-          shortcut('file-spreadsheet', '예시 양식', '이름 · 아이디 · 소속 팀', null, 'mint', i('download')),
+          shortcut('file-spreadsheet', '예시 양식', '아이디 · 이름 · 부서 · 개인 이메일', null, 'mint', i('download')),
           div('drop', box('upload') + b('파일을 선택하세요') + small('CSV 또는 XLSX · 1MB 이하 · 최대 40명')),
         ),
         footer('members', '입력 내용 확인', 'members'),

@@ -5,6 +5,7 @@ import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { directory, members, settings, teams } from './directory'
 import { files } from './files'
 import { notices } from './notices'
+import { passwordLink } from './password-links'
 import { platform } from './platform'
 import { replayStaff, staff } from './staff'
 import { replayWork, work } from './work'
@@ -19,6 +20,7 @@ function service(path: string) {
   if (/^\/v1\/(hr\/|me\/shift)/.test(path)) return staff
 }
 async function dispatch(ctx: Access, path: string): Promise<Reply> {
+  if (path.startsWith('/v1/auth/password-links/')) return passwordLink(ctx)
   if (path === '/v1/auth/security' || path === '/v1/platform/security') return security(ctx)
   const handler = service(path)
   if (handler) return handler(ctx)
@@ -51,6 +53,8 @@ async function replay(ctx: Access, id: string, status: number) {
       return ok((await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND'))
     case 'applySettings':
       return ok(await settings(ctx))
+    case 'requestPasswordLink':
+    case 'completePasswordLink':
     case 'issueAccounts':
     case 'resetManagedPassword':
     case 'recoverTenant':
@@ -79,7 +83,11 @@ export async function run(ctx: Access, req: Request) {
         : 'records'
     if (ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes(feature)) fail(403, 'FORBIDDEN')
   }
-  if (req.method === 'GET' || ['previewLeave', 'previewApprovalRoute', 'searchMessages'].includes(ctx.op))
+  if (
+    ctx.op === 'checkPasswordLink' ||
+    req.method === 'GET' ||
+    ['previewLeave', 'previewApprovalRoute', 'searchMessages'].includes(ctx.op)
+  )
     return dispatch(ctx, req.path)
   const actor = ctx.member || ctx.auth.account_id || ctx.sid
   const digest = seal(

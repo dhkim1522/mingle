@@ -19,6 +19,7 @@ import { navigation } from './navigation.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
 import { notificationPreferences, notifications } from './notifications.mjs'
 import { office } from './office.mjs'
+import { passwordLinksOff } from './password-links-off.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
 import { measurePerformance } from './performance.mjs'
@@ -37,7 +38,15 @@ import { workspace } from './workspace.mjs'
 const lock = await acquireTestLock(testPort + 3, true)
 const origin = testSite
 process.env.MINGLE_TEST_RUN = randomBytes(16).toString('hex')
-const opts = { env: { UV_THREADPOOL_SIZE: '7', ...process.env, MINGLE_INSTANCE: 'test' }, stdio: 'inherit' }
+const opts = {
+  env: {
+    UV_THREADPOOL_SIZE: '7',
+    ...process.env,
+    MINGLE_INSTANCE: 'test',
+    MINGLE_PASSWORD_LINKS_ENABLED: 'true',
+  },
+  stdio: 'inherit',
+}
 if (['--pilot', '--performance'].includes(process.argv[2])) opts.env.MINGLE_LOGIN_TIMING = '1'
 const local = (action) => execFileSync(process.execPath, ['apps/server/dist/local.js', action], opts)
 let server, browser
@@ -58,10 +67,19 @@ if (!docker) {
     })
   }
 }
-async function start() {
+async function stopServer() {
+  if (server?.exitCode === null && server.signalCode === null) {
+    const stopped = once(server, 'exit')
+    server.kill()
+    await stopped
+  }
+}
+async function start(enabled = true) {
   const preload = process.argv[2] === '--performance' ? ['--import', './tests/product/db-latency.mjs'] : []
   const started = performance.now()
-  server = spawn(process.execPath, [...preload, 'apps/server/dist/main.js'], opts)
+  const env = { ...opts.env }
+  if (!enabled) delete env.MINGLE_PASSWORD_LINKS_ENABLED
+  server = spawn(process.execPath, [...preload, 'apps/server/dist/main.js'], { ...opts, env })
   for (let attempt = 0; attempt < 100 && server.exitCode === null; attempt++) {
     await pause(150)
     const response = await fetch(origin + '/login', { signal: AbortSignal.timeout(750) }).catch(() => null)
@@ -83,6 +101,17 @@ async function product() {
   await screening()
   console.log('PASS · local denylist and antivirus interface, unavailable and rejected responses')
   local('up')
+  await start(false)
+  browser = await chromium.launch()
+  await passwordLinksOff(
+    browser,
+    origin,
+    JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
+  )
+  console.log('PASS · default OFF, temporary issuance and reissue, hidden recovery and disabled endpoints')
+  await stopServer()
+  shutdownDatabase()
+  local('up')
   await migrateLegacy(origin)
   console.log('PASS · legacy account split, conflicting signup, owner migration and author retention')
   await isolation()
@@ -96,12 +125,11 @@ async function product() {
   console.log('PASS · sessions, company provisioning and recovery, tenant isolation and audit')
   await realtime(origin, keys)
   console.log('PASS · live subscription and invalidation')
-  browser = await chromium.launch()
   await account(browser, origin, keys)
   console.log('PASS · password sign-in, multi-tab logout, manager and operator')
   await onboarding(browser, origin, keys)
   console.log(
-    'PASS · single issuance, XLSX preview, CSV validation and issuance, mandatory mobile password change and re-login',
+    'PASS · single issuance, XLSX preview, CSV validation and issuance, mobile password setup, reset and link reuse rejection',
   )
   await workspace(browser, origin, keys)
   console.log('PASS · conversation, team board, conflicts and calendar')
@@ -175,11 +203,7 @@ try {
 } finally {
   try {
     await browser?.close()
-    if (server?.exitCode === null && server.signalCode === null) {
-      const stopped = once(server, 'exit')
-      server.kill()
-      await stopped
-    }
+    await stopServer()
   } finally {
     try {
       shutdownDatabase()

@@ -133,7 +133,8 @@ async function inspect(){
      has_table_privilege('anon',oid,'SELECT') OR has_table_privilege('authenticated',oid,'SELECT') AS exposed
      FROM pg_class WHERE oid='approval_recoveries'::regclass`)
    if(!recovery.rls||recovery.exposed||recovery.unscoped)throw Error('Unexpected recovery access')
-   console.log('PASS · 012 isolated outbox, replies, leave reversals and private recoveries')
+   await client.query('SELECT personal_email,link_nonce,link_expires,link_requested,mail_due FROM accounts LIMIT 0')
+   console.log('PASS · 013 account mail, isolated outbox, replies, leave reversals and private recoveries')
  }finally{await client.end()}
 }
 function upgrade(){
