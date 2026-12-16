@@ -64,12 +64,14 @@ async function review(owner, large) {
   const btn = (name, root = page) =>
     root.getByRole('button', { name, exact: typeof name === 'string' }).first()
   const click = (name, root) => btn(name, root).click()
-  const wait = (ms) => page.waitForTimeout(ms)
+  const nextPaint = () =>
+    page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const width = async (w) => {
     await page.setViewportSize({ width: w, height: w < 380 ? 700 : w < 800 ? 844 : w < 1300 ? 768 : 900 })
     if (visual) await page.mouse.move(1, 1)
     await page.evaluate(() => document.fonts.ready)
-    await wait(75)
+    if (visual) await nextPaint()
+    else await page.waitForTimeout(75)
   }
   async function inspect(id) {
     const html = page.locator('html')
@@ -92,7 +94,8 @@ async function review(owner, large) {
       await expect(dialog.getByText(/공개 대상.*구성원 \d+명/)).toBeVisible()
       await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
     }
-    await wait(165)
+    if (visual) await nextPaint()
+    else await page.waitForTimeout(165)
     for (const w of [1440, 1024, 820, 390, 320]) {
       await width(w)
       if (w === 1440) await recordMenuCoverage(page, menuCoverage)
