@@ -1,7 +1,7 @@
 name: Mingle application
 on:
   pull_request:
-    branches: [main]
+    branches: [main, bench/ci-docs-base]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
