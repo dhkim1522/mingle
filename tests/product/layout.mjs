@@ -216,10 +216,7 @@ async function review(owner, large) {
     }
   }
   try {
-    if (sampleNotifications) {
-      await seedNotifications(origin, visual ? visualInstant : new Date().toISOString())
-      await simulatePush(page)
-    }
+    if (sampleNotifications) await simulatePush(page)
     if (visual) await fixDisplayTime(page, origin)
     if (owner) {
       await page.goto(origin + '/platform')
@@ -367,6 +364,9 @@ async function review(owner, large) {
       await width(1440)
       await item('profile', /이윤서/, true)
       await item('approvals', '결재')
+      // Keep the unread fixture local to the inbox. Other screens also cover the empty badge.
+      if (sampleNotifications)
+        await seedNotifications(origin, visual ? visualInstant : new Date().toISOString())
       const bell = btn('알림')
       await bell.click()
       await expect(panel).toBeVisible()
@@ -387,6 +387,9 @@ async function review(owner, large) {
         await expect(panel.locator('.msw-notification')).toHaveCount(0)
         await click('전체 알림 보기', panel)
         await expect(panel.locator('.msw-notification')).toHaveCount(3)
+        await click('모두 읽음', panel)
+        await expect(btn('모두 읽음', panel)).toBeDisabled()
+        await expect(bell).not.toHaveAttribute('aria-description', /.+/)
       }
       await click('알림 닫기', panel)
       await expect(bell).toBeFocused()

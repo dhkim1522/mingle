@@ -14,7 +14,16 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
+.msw-count::after {
+  content: attr(data-count);
+}
+.msw-bell-anchor {
+  position: relative;
+  display: flex;
+}
 .msw-mobile-bar .msw-count {
+  text-align: center;
+  pointer-events: none;
   right: -5px;
   top: -4px;
 }

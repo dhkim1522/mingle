@@ -243,9 +243,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
       : undefined
   const unread = rooms.rows?.reduce((n, room) => n + room.unreadCount, 0)
   const indicator = inbox.count ? (
-    <span className="msw-count" aria-hidden="true">
-      {inbox.count > 99 ? '99+' : inbox.count}
-    </span>
+    <span className="msw-count" aria-hidden="true" data-count={inbox.count > 99 ? '99+' : inbox.count} />
   ) : null
   const bell = {
     'aria-description': inbox.count ? `안 읽음 ${inbox.count}건` : undefined,
@@ -279,10 +277,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
       <header className="msw-mobile-bar">
         <img src={mark} width={31} height={31} alt="Mingle" />
         <strong title={session.membership.tenantName}>{session.membership.tenantName}</strong>
-        <IconButton label="알림" className="msw-bell" {...bell}>
-          <Bell size={19} />
+        <div className="msw-bell-anchor">
+          <IconButton label="알림" className="msw-bell" {...bell}>
+            <Bell size={19} />
+          </IconButton>
           {indicator}
-        </IconButton>
+        </div>
       </header>
       <nav className="msw-rail mg-sidebar mg-navigation" aria-label="주 메뉴">
         <span className="msw-brand" role="img" aria-label="Mingle">
