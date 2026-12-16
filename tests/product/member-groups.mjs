@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { loginPage } from './managed-login.mjs'
+import { activateIssuedAccount } from './password-links.mjs'
 import { listen } from './presence.mjs'
 
 // Groups label people without granting anything. Two fresh companies keep the
@@ -24,11 +25,7 @@ export async function memberGroups(browser, origin, keys) {
   async function activate(account) {
     const client = api(origin)
     const newPassword = randomUUID()
-    await client.post(
-      '/auth/login',
-      { email: account.email, password: account.temporaryPassword, newPassword },
-      200,
-    )
+    await activateIssuedAccount(origin, client, account, newPassword)
     await client.post('/auth/sessions', { membershipId: account.id })
     return { client, newPassword }
   }
@@ -42,6 +39,7 @@ export async function memberGroups(browser, origin, keys) {
   const { accounts } = await admin.post('/admin/accounts', {
     accounts: ['ga', 'na', 'da', 'ra'].map((username, index) => ({
       username,
+      personalEmail: username + '@example.com',
       displayName: ['가람', '나래', '다온', '라온'][index],
       teamIds: [team.id],
       roles,

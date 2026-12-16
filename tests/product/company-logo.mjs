@@ -4,6 +4,7 @@ import { expect } from '@playwright/test'
 import { PNG } from 'pngjs'
 import { api } from './access.mjs'
 import { loginPage } from './managed-login.mjs'
+import { activateIssuedAccount } from './password-links.mjs'
 
 const png = (width, height, color = [124, 92, 255]) => {
   const image = new PNG({ width, height })
@@ -39,11 +40,7 @@ export async function companyLogo(browser, origin, keys) {
   async function activate(account) {
     const client = api(origin)
     const newPassword = randomUUID()
-    await client.post(
-      '/auth/login',
-      { email: account.email, password: account.temporaryPassword, newPassword },
-      200,
-    )
+    await activateIssuedAccount(origin, client, account, newPassword)
     await client.post('/auth/sessions', { membershipId: account.id })
     return { client, newPassword }
   }
@@ -57,6 +54,7 @@ export async function companyLogo(browser, origin, keys) {
     accounts: [
       {
         username: 'staff',
+        personalEmail: 'staff@example.com',
         displayName: '일반 구성원',
         teamIds: [],
         roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },

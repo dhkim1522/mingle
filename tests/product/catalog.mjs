@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { loginPage } from './managed-login.mjs'
+import { activateIssuedAccount } from './password-links.mjs'
 
 const none = { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] }
 
@@ -25,11 +26,7 @@ export async function catalogChecks(browser, origin, keys) {
   }
   async function activate(account, newPassword = randomUUID()) {
     const client = api(origin)
-    await client.post(
-      '/auth/login',
-      { email: account.email, password: account.temporaryPassword, newPassword },
-      200,
-    )
+    await activateIssuedAccount(origin, client, account, newPassword)
     await client.post('/auth/sessions', { membershipId: account.id })
     return client
   }
@@ -50,6 +47,7 @@ export async function catalogChecks(browser, origin, keys) {
         accounts: [
           {
             username: 'unknown-title',
+            personalEmail: 'unknown-title@example.com',
             displayName: '비어 있는 목록',
             contact: { title: '임의 직책' },
             teamIds: [team.id],
@@ -83,7 +81,17 @@ export async function catalogChecks(browser, origin, keys) {
   const issue = (client, input, status = 201) =>
     client.post(
       '/admin/accounts',
-      { accounts: [{ displayName: '새 구성원', teamIds: [team.id], roles: none, ...input }] },
+      {
+        accounts: [
+          {
+            displayName: '새 구성원',
+            personalEmail: input.username + '@example.com',
+            teamIds: [team.id],
+            roles: none,
+            ...input,
+          },
+        ],
+      },
       status,
     )
   assert.equal(await issue(leader, { username: 'odd-type', userType: '파견' }, 422), 'INVALID_USER_TYPE')
@@ -217,8 +225,8 @@ export async function catalogChecks(browser, origin, keys) {
   const candidate = { displayName: '일괄 발급 검증', teamIds: [team.id], roles: none }
   const batch = (second) => ({
     accounts: [
-      { ...candidate, username: 'batch-first' },
-      { ...candidate, username: 'batch-last', ...second },
+      { ...candidate, username: 'batch-first', personalEmail: 'batch-first@example.com' },
+      { ...candidate, username: 'batch-last', personalEmail: 'batch-last@example.com', ...second },
     ],
   })
   // A secondary assignment alone never grants access to the primary department's initial record.

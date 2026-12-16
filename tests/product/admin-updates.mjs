@@ -90,6 +90,7 @@ export async function adminUpdates(browser, origin, keys) {
     // Every member state on 관리 홈 opens the account list with the same filter.
     const issue = (username) => ({
       username,
+      personalEmail: username + '@example.com',
       displayName: '상태 ' + username,
       teamIds: [team.id],
       roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
