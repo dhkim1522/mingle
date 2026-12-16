@@ -1,5 +1,14 @@
 {
   "008": ["008-managed.sql"],
   "009": ["009-release.sql"],
-  "012": ["010-chat.sql", "011-leave.sql", "012-draft.sql"]
+  "012": ["010-chat.sql", "011-leave.sql", "012-draft.sql"],
+  "019": [
+    "013-titles.sql",
+    "014-company-logo.sql",
+    "015-member-groups.sql",
+    "016-company-calendar.sql",
+    "017-presence.sql",
+    "018-primary-team.sql",
+    "019-event-audience.sql"
+  ]
 }
