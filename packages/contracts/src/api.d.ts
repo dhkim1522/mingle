@@ -386,6 +386,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 선택한 종류 모두 읽음 */
+        put: operations["readNotifications"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 알림 설정과 기기 공개 키 */
+        get: operations["getNotificationSettings"];
+        /** 이 기기의 구독과 알림 설정 저장 */
+        put: operations["saveNotificationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/push/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 현재 기기에 허용된 알림 표시 정보 */
+        get: operations["getPushPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rooms": {
         parameters: {
             query?: never;
@@ -1887,7 +1939,50 @@ export interface components {
             items: components["schemas"]["PublicMember"][];
             nextCursor: string | null;
         };
+        /** @enum {string} */
+        NotificationCategory: "direct" | "group" | "assigned" | "team" | "approvalRequest" | "approvalResult" | "attendance" | "calendar" | "due" | "policy";
+        ReadNotifications: {
+            /** @enum {string} */
+            kind?: "message" | "task" | "approval" | "calendar" | "correction" | "policy";
+        };
+        ReadCount: {
+            count: number;
+        };
+        PushPreview: {
+            notificationId: components["schemas"]["Id"];
+            title: string;
+            body: string;
+            sound: boolean;
+        };
+        PushRegistration: {
+            endpoint: string;
+            p256dh: string;
+            auth: string;
+        };
+        NotificationOptions: {
+            /** @description 1대1 대화, 그룹 대화, 내 업무 배정, 팀 업무 변경, 결재 요청, 결재 결과, 근태·휴가, 일정 변경, 업무 마감 전날 순 */
+            modes: ("off" | "list" | "push")[];
+            /** @enum {string} */
+            preview: "hidden" | "sender" | "full";
+            sound: boolean;
+            quiet: boolean;
+            /** @description 시작 요일. 월요일 1부터 일요일 7까지 */
+            days: number[];
+            start: string;
+            end: string;
+        };
+        NotificationSettings: {
+            options: components["schemas"]["NotificationOptions"];
+            enabled: boolean;
+            configured: boolean;
+            publicKey: string | null;
+        };
+        NotificationInput: {
+            options: components["schemas"]["NotificationOptions"];
+            subscription: components["schemas"]["PushRegistration"] | null;
+        };
         Notification: {
+            category?: components["schemas"]["NotificationCategory"];
             roomId?: components["schemas"]["Id"];
             seq?: number;
             teamId?: components["schemas"]["Id"];
@@ -1902,6 +1997,7 @@ export interface components {
             read: boolean;
         };
         NotificationPage: {
+            unreadCount: number;
             items: components["schemas"]["Notification"][];
             nextCursor: string | null;
         };
@@ -3844,6 +3940,33 @@ export interface components {
                 "application/json": components["schemas"]["NotificationPage"];
             };
         };
+        /** @description 성공 */
+        ReadCountResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ReadCount"];
+            };
+        };
+        /** @description 성공 */
+        NotificationSettingsResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["NotificationSettings"];
+            };
+        };
+        /** @description 성공 */
+        PushPreviewResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PushPreview"];
+            };
+        };
         /** @description 조회 또는 처리 결과 */
         NotificationResult: {
             headers: {
@@ -5323,6 +5446,121 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["NotificationResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    readNotifications: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadNotifications"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ReadCountResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getNotificationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["NotificationSettingsResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    saveNotificationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["NotificationSettingsResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getPushPreview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PushPreviewResult"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

@@ -376,3 +376,48 @@
     padding-inline: 8px;
   }
 }
+
+/* 알림은 원문 화면을 유지하는 보조 패널이다. */
+.work:has(> .feed) {grid-template-columns:95px 360px minmax(0,1fr)}
+.work :is(.navitem,.iconbtn):has(.feed-badge){position:relative}
+.feed-badge{position:absolute;top:2px;right:9px;background:var(--violet);color:white;min-width:19px;line-height:19px;font-size:12px;border-radius:12px;text-align:center;box-shadow:0 0 0 2px white}
+.mobiletop .feed-badge{top:-4px;right:-5px}
+.feed{padding:36px 18px 20px;background:white;border-right:1px solid var(--stroke)}
+.feed>.between:first-child .flex{gap:4px}
+.feed>.between:nth-child(2){margin-top:22px}
+.feed .filter-select{width:112px;min-width:112px}
+.feed .iconbtn{height:44px;width:44px}
+.feed-day{margin-top:12px;font-size:13px;border-bottom:1px solid var(--stroke);color:#58617d}
+.feed .btn.link,.alert-form .btn.link{font-size:13px;gap:6px}
+.feed-row,.feed-target,.alert-sample,.alert-push,.alert-week{display:flex;align-items:center}
+.feed-row{border-bottom:1px solid #eceef5;min-height:80px;gap:4px}
+.feed-row:last-child{border:0}
+.feed-target{gap:10px;flex:1;min-width:0;padding:16px 2px 16px 0}
+.feed-row.seen b{font-weight:550;color:#505874}
+.feed-row.seen .ico{background:#eff1f7;color:#68718c}
+.alert-dialog .inside{padding-bottom:10px}
+.alert-push,.alert-sample{border-radius:14px;padding:13px 15px;gap:12px;min-height:62px}
+.alert-sample{background:var(--surface);border:1px solid #eceef5}
+.alert-sample .mark{width:34px;height:34px}
+.alert-push .copy,.alert-sample .copy{flex:1}
+.alert-push b{color:var(--ink)}
+.alert-line>.between{min-height:60px}
+.alert-line,.alert-form>.between{border-top:1px solid #eceef5}
+.alert-form>.between,.alert-push+.alert-options,.alert-options>.stack{padding-top:4px}
+.alert-options>.alert-line:first-child{border:0}
+.alert-push+.alert-options>.alert-line:first-child,.alert-push+div:not(.alert-options){margin-top:4px}
+.alert-week{gap:5px}
+.alert-week>div{flex:1;text-align:center;line-height:42px;border:1px solid var(--violet);border-radius:12px}
+.alert-options>.stack{padding-bottom:14px}
+.alert-form .filter-select{width:143px;min-width:0}
+.alert-form>.between{margin-top:1px}
+@media(max-width:700px){
+  .work:has(>.feed)>.body{display:none}
+  .feed{padding:19px 16px 22px;flex:1;border:0}
+  .feed>.between:nth-child(2){margin-top:17px}
+  .feed-day{margin-top:10px}
+  .feed-row{min-height:75px}
+  .feed-target{gap:8px;padding:14px 2px 14px 0}
+  .alert-sample,.alert-push{padding:12px 13px;gap:9px}
+  .alert-form .filter-select{width:134px}
+}
