@@ -10,7 +10,16 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { Pool } from 'pg'
 import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
-import { host, origin, passwordLinksEnabled, pilot, port, root, runtimeDb, release as revision } from './config'
+import {
+  host,
+  origin,
+  passwordLinksEnabled,
+  pilot,
+  port,
+  root,
+  runtimeDb,
+  release as revision,
+} from './config'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { expireDrafts, multipart } from './files'
