@@ -22,6 +22,8 @@ function chats(id) {
     expanded = id === 'send-error-full',
     error = id === 'send-error' || expanded,
     sending = id === 'message-sending',
+    edit = id === 'message-edit',
+    edited = id === 'message-edited',
     refreshError = id === 'room-refresh-error'
   const room = (personName, info, time, key, badge, c) =>
     go(
@@ -73,12 +75,21 @@ function chats(id) {
   const bubble = (n, time, text, extra = '', highlight = false) => {
     const me = !n
     return div(
-      'bubble ' + (me ? 'own' : '') + (highlight ? ' hit' : ''),
+      'bubble ' + (me ? 'own' : '') + (highlight === true ? ' hit' : ''),
       (me ? '' : av(n, n === '이윤서' ? 'blue' : 'pink')) +
-        div('msg', (me ? '' : b(n)) + div('msgbody', text) + small(time)) +
+        div(
+          'msg',
+          (me ? '' : b(n)) +
+            (highlight === 'editing'
+              ? `<div class="msgbody" style="box-shadow:0 0 0 2px #fff,0 0 0 4px var(--violet)">${text}</div>`
+              : div('msgbody', text)) +
+            small(time),
+        ) +
         extra,
     )
   }
+  const originalText = '좋아요. 제가 메일 제목도 서비스 이름으로 시작하게 바꿀게요.'
+  const editedText = '좋아요. 메일 제목은 서비스 이름으로 시작하게 바꾸고 오늘 오후에 공유할게요.'
   const action = div('msgacts', ic('reply', 'message-reply') + ic('square-check', 'from-chat'))
   const talk = div(
     'talk',
@@ -126,7 +137,13 @@ function chats(id) {
                 '오전 11:42',
                 '신청 완료 화면에 받은편지함을 확인해 달라는 문구를 넣어 볼게요.',
               ) +
-              bubble('', '오전 11:49', '좋아요. 제가 메일 제목도 서비스 이름으로 시작하게 바꿀게요.') +
+              bubble(
+                '',
+                edited ? '오전 11:49 · 수정됨' : '오전 11:49',
+                edited ? editedText : originalText,
+                '',
+                edit && 'editing',
+              ) +
               div('dateline fresh', '여기부터 새 메시지') +
               bubble(
                 '이윤서',
@@ -147,8 +164,12 @@ function chats(id) {
               'quoted',
               between(copy('이윤서에게 답장', '모바일에서 체험 신청부터 메일 확인까지…'), ic('x', 'chat')),
             )
-          : '') +
-          (reply
+          : edit
+            ? div('quoted', between(copy('메시지 수정', originalText), ic('x', 'chat')))
+            : '') +
+          (edit
+            ? div('', editedText)
+            : reply
             ? div(
                 '',
                 '첫 방문 흐름은 제가 확인할게요.<br>신청 완료 화면의 문구도 함께 볼게요.<br>모바일은 글자 크기를 키운 상태로 볼게요.<br>내일 오전에 정리해서 공유할게요.',
@@ -156,7 +177,10 @@ function chats(id) {
             : refreshError
               ? div('', '화면 흐름은 제가 확인할게요.')
               : muted('메시지 보내기')) +
-          between(flex(ic('paperclip'), ic('smile')), main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal')),
+          between(
+            flex(ic('paperclip'), ic('smile')),
+            edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal'),
+          ),
       ),
   )
   const welcome = div(
@@ -312,7 +336,7 @@ function calendar() {
   )
 }
 function work(id) {
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = () =>
