@@ -134,15 +134,31 @@ async function inspect(){
      FROM pg_class WHERE oid='approval_recoveries'::regclass`)
    if(!recovery.rls||recovery.exposed||recovery.unscoped)throw Error('Unexpected recovery access')
    console.log('PASS · 012 isolated outbox, replies, leave reversals and private recoveries')
+   if(process.argv[3]==='012')return
+   await client.query('SELECT personal_email,link_nonce,link_expires,link_requested,mail_due FROM accounts LIMIT 0')
+   console.log('PASS · 013 account mail, isolated outbox, replies, leave reversals and private recoveries')
+   if(process.argv[3]==='013')return
+   await client.query('SELECT notice_id FROM push_deliveries LIMIT 0')
+   console.log('PASS · 014 notification delivery')
+   if(process.argv[3]==='014')return
+   await client.query('SELECT message_edits FROM rooms LIMIT 0')
+   const trigger=await client.query(`SELECT 1 FROM pg_trigger
+     WHERE tgrelid='messages'::regclass AND tgname='room_message_edits' AND tgenabled IN ('O','A')`)
+   if(!trigger.rowCount)throw Error('Missing message version trigger')
+   console.log('PASS · 015 room message versions')
+   if(process.argv[3]==='015')return
+   await client.query('SELECT edited_at FROM messages LIMIT 0')
+   const edits=await client.query(`SELECT 1 FROM pg_trigger
+     WHERE tgrelid='messages'::regclass AND tgname='room_message_edits' AND tgenabled IN ('O','A')
+       AND pg_get_triggerdef(oid) LIKE '%edited_at%'`)
+   if(!edits.rowCount)throw Error('Missing message edit trigger')
+   console.log('PASS · 016 message edits')
  }finally{await client.end()}
 }
 function upgrade(){
- const version=process.argv[3]??'012'
- const plan={
-   '008':['008-managed.sql'],
-   '009':['009-release.sql'],
-   '012':['010-chat.sql','011-leave.sql','012-draft.sql'],
- }[version]
+ const upgrades=JSON.parse(readFileSync(new URL('./upgrades.json',import.meta.url),'utf8'))
+ const version=process.argv[3]??Object.keys(upgrades).sort().at(-1)
+ const plan=upgrades[version]
  if(!Array.isArray(plan))throw Error('Unknown migration')
  const previous=Number(plan[0].slice(0,3))-1
  const changes=plan.map(name=>{
@@ -165,6 +181,7 @@ BEGIN
 END $precheck$;
 ${changes}
 ${version==='012'?'REVOKE ALL ON approval_recoveries FROM PUBLIC,anon,authenticated;':''}
+${version==='014'?'REVOKE ALL ON notification_preferences,notification_devices,push_subscriptions,push_deliveries FROM PUBLIC,anon,authenticated;':''}
 SET CONSTRAINTS ALL IMMEDIATE;
 COMMIT;
 SELECT count(*) AS applied, '${version}' AS release FROM mingle_release.migrations;`

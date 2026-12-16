@@ -13,6 +13,15 @@ services:
     envVars:
       - key: MINGLE_WEB
         sync: false
+      # MINGLE_PASSWORD_LINKS_ENABLED defaults to OFF. Enable only after domain verification.
+      # Server-only Resend settings. Existing services must add these in Render.
+      - key: RESEND_API_KEY
+        sync: false
+      # Use the Resend account email for sandbox delivery, or a verified From for all recipients.
+      - key: MINGLE_MAIL_TEST_TO
+        sync: false
+      - key: MINGLE_MAIL_FROM
+        sync: false
       - key: APP_ENV
         value: staging
       - key: DATABASE_URL

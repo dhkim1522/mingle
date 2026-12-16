@@ -5,6 +5,7 @@ on:
     paths: ['infra/**', 'render.yaml', '.github/workflows/infra.yml', 'docs/architecture/openapi.yaml']
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ['infra/**', 'render.yaml', '.github/workflows/infra.yml', 'docs/architecture/openapi.yaml']
   workflow_dispatch:
     inputs:
@@ -18,6 +19,7 @@ permissions:
 
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:

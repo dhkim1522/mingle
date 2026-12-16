@@ -140,7 +140,7 @@ function enlarge() {
   $('zoomBody').scrollTo(0, 0)
   $('za').hidden = $('zoomBody').clientWidth - 32 >= width
 }
-const personalPages = new Set(['settings', 'settings-work', 'alerts', 'account', 'password', 'ops-settings'])
+const personalPages = new Set(['settings', 'settings-work', 'alerts', 'alerts-on', 'alerts-types', 'alerts-quiet', 'account', 'password', 'ops-settings'])
 let profileOrigin = null
 function picture(s) {
   const [h, raw] = links[s.id][width]
@@ -166,8 +166,13 @@ const pathways = {
   access: ['company', 'data'],
   home: ['members', 'issue', 'rules'],
   members: ['org', 'permissions', 'roles', 'manage', 'issue', 'import'],
-  'login-return': ['login', 'first-login', 'start', 'expired'],
-  login: ['login-return', 'first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
+  'login-return': ['remembered', 'login', 'first-login', 'start', 'expired'],
+  issued: ['invite', 'first', 'expired-invite'],
+  ask: ['remembered', 'bad', 'reset-sent'],
+  'reset-sent': ['ready', 'resent', 'email', 'expire'],
+  reset: ['mismatch', 'done', 'expire'],
+  invite: ['first', 'expired-invite'],
+  login: ['ask', 'login-return', 'first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
   chat: ['message-search', 'message-reply', 'message-edit', 'from-chat', 'message-sending', 'send-error'],
   'message-edit': ['message-edited', 'chat'],
   start: ['chat', 'new-room', 'direct'],
@@ -177,6 +182,10 @@ const pathways = {
   hr: ['register', 'ledger', 'correction'],
   request: ['draft', 'document', 'calendar'],
   account: ['password', 'settings'],
+  inbox: ['inbox-read', 'inbox-unread', 'alerts', 'document'],
+  'inbox-unread': ['inbox-unread-read', 'inbox'],
+  'inbox-unread-read': ['inbox-read', 'inbox-unread'],
+  alerts: ['alerts-on', 'alerts-types', 'alerts-quiet'],
   settings: ['settings-work', 'alerts', 'account'],
   landing: ['board', 'login', 'chat'],
   loading: ['login'],

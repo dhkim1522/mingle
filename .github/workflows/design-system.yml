@@ -2,7 +2,7 @@ name: Mingle design system
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
@@ -14,6 +14,8 @@ permissions:
 
 jobs:
   design:
+    name: ${{ github.event.pull_request.draft && 'draft-design' || 'design' }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:

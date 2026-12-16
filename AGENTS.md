@@ -2,6 +2,12 @@
 
 Codex와 Claude Code를 포함한 모든 에이전트의 공통 정책은 이 파일에, 작업별 절차는 `.agents/skills`에만 작성한다. `CLAUDE.md`와 `.claude/skills`는 공통 원본을 여는 진입점으로 유지한다.
 
+## 제1원칙 · 가볍고 간결한 인터페이스
+
+모든 기능 설계와 디자인, 구현, 리뷰에 가장 먼저 적용한다. 사용자가 복잡한 설정 없이 핵심 업무를 끝낼 수 있게 한다. 안전한 기본값을 먼저 정하고, 직접 선택해야 할 이유가 있는 항목만 남긴다. 같은 일을 하는 안이라면 판단과 조작이 더 적은 안을 택한다.
+
+시안과 PR을 검토할 때 [필수 판단 기준](docs/working-agreements.md#제1원칙--가볍고-간결한-인터페이스)에 따라 기본 경로와 추가한 선택의 필요성을 확인한다. 권한·공개 범위·되돌릴 수 없는 결과와 접근성은 지킨다.
+
 ## 처음 요청을 받으면
 
 밍글은 대화·업무·결재·인사를 연결하는 한국어 그룹웨어다. 업무 공간, 고객사 관리, 플랫폼 운영을 구분하고 모든 변경에서 고객사별 데이터와 권한을 분리한다.
@@ -18,6 +24,14 @@ Codex와 Claude Code를 포함한 모든 에이전트의 공통 정책은 이 �
 | 화면, 문구, 정렬, 접근성, 동작 중 흔들림 | [mingle-ui](.agents/skills/mingle-ui/SKILL.md) |
 | 기능 오류, 계정·권한, 업무 규칙, API·DB 변경 | [mingle-feature](.agents/skills/mingle-feature/SKILL.md) |
 | 변경 검토, 커밋, PR 작성, 검사 실패, 리뷰 반영 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
+| 서버 모듈, API 계약, 동시성, 실시간 처리 | [mingle-backend](.agents/skills/mingle-backend/SKILL.md) |
+| 스키마, SQL 번호, 데이터 이전·복구 | [mingle-db](.agents/skills/mingle-db/SKILL.md) |
+| 인증, 권한, 개인정보와 고객사 격리 | [mingle-security](.agents/skills/mingle-security/SKILL.md) |
+| 테스트 설계, 회귀 검사와 독립 검토 | [mingle-qa](.agents/skills/mingle-qa/SKILL.md) |
+| 작업 재개, 인수인계, 병렬 작업과 통합 | [mingle-integration](.agents/skills/mingle-integration/SKILL.md) |
+| 인프라, 성능, 배포 준비와 장애 복구 | [mingle-infra](.agents/skills/mingle-infra/SKILL.md) |
+
+요청의 의미로 먼저 선택하고 수정 중에는 `pnpm run scope:check`가 제시하는 절차를 함께 확인한다. 파일 분류가 놓친 사용자 동작과 권한 변화도 포함한다. [검수 기준과 인수인계](docs/quality.md)를 따른다.
 
 ## 모든 작업의 협업 규칙
 
@@ -30,7 +44,8 @@ Codex와 Claude Code를 포함한 모든 에이전트의 공통 정책은 이 �
 
 ## 작업 재개와 병렬 작업
 
-- **기준 확인** 수정 시작·재개, 위임 전과 통합·PR 직전에 `git fetch origin main`으로 기준을 확인한다. `git diff HEAD origin/main -- AGENTS.md CLAUDE.md .agents/skills .claude/skills .github/pull_request_template.md`로 차이를 보고, 로컬 미커밋 변경도 확인한다. 원격에 새 지침이 있으면 해당 원본을 다시 읽고 이미 한 작업과 대조한다. 확인이 막히면 최신이라고 보고하지 않는다.
+- **기준 확인** 수정 시작·재개, 위임 전과 통합·PR 직전에 `git fetch origin main`으로 기준을 확인한다. `git diff HEAD origin/main -- AGENTS.md CLAUDE.md .agents/skills .claude/skills .github/pull_request_template.md docs/quality.md scripts/quality*.mjs`로 차이를 보고, 로컬 미커밋 변경도 확인한다. 원격에 새 지침이 있으면 해당 원본을 다시 읽고 이미 한 작업과 대조한다. 확인이 막히면 최신이라고 보고하지 않는다.
+- **재개와 인수인계** 최신 지침을 읽은 뒤 `pnpm run agent:check`를 실행한다. 진행 중인 작업은 작업 폴더별 기록이나 PR의 확정 범위, 담당 파일, 기준 커밋, 검사 결과와 남은 작업을 대조한다. 중단·위임·제출 전에는 기록을 갱신한다.
 - **위임 전** 병렬 작업을 하는 경우 총괄은 기준 커밋, 공통 지침과 해당 절차, 확정된 범위와 근거, 담당 파일, 검사 방법을 전달한다. 각 담당자는 자신의 작업 공간에서 기준과 범위를 대조한다. 기준이 다르거나 확정 근거가 없으면 해당 구현을 멈추고 총괄에게 알린다.
 - **통합 전** 아래 [통합 방식](#통합-방식)에 따라 실제 변경 파일을 담당 범위와 대조한다. 겹치는 변경은 한 담당자가 순서대로 통합한다. 통합 결과에서 원본을 기준으로 생성물을 다시 만들고 전체 변경에 대한 검사를 수행한다. 개별 작업의 통과 기록으로 대체하지 않는다.
 

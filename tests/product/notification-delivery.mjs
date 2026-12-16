@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { api } from './access.mjs'
+import { fixture, localDirectory, testSite as site } from './managed-login.mjs'
+import { registration } from './notifications.mjs'
+
+const file = fileURLToPath(import.meta.url)
+export function notificationDelivery(origin) {
+  assert.equal(origin, site)
+  // The worker needs the exact same isolated runtime configuration as the test server.
+  execFileSync(process.execPath, [file], {
+    stdio: 'inherit',
+    env: { ...process.env, MINGLE_INSTANCE: 'test' },
+  })
+}
+
+async function exercise() {
+  assert.equal(process.env.MINGLE_INSTANCE, 'test')
+  const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
+  const { runtimeDb } = server('./dist/config')
+  const { quietAt } = server('./dist/notification-options')
+  const { processNotifications, reminders } = server('./dist/notification-worker')
+  const pool = new (server('pg').Pool)(runtimeDb())
+  const users = JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8'))
+  const client = api(site)
+  const sender = api(site)
+  const other = api(site)
+  const device = '/notifications/devices/' + randomUUID()
+  const subscription = registration()
+  const sent = []
+  const transport = async (target, payload, options) => {
+    assert.equal(target.endpoint, subscription.endpoint)
+    const data = JSON.parse(payload)
+    assert.deepEqual(Object.keys(data).sort(), ['id', 'membershipId'])
+    assert.equal(options.topic, data.id.replaceAll('-', ''))
+    assert.ok(options.TTL > 0 && options.TTL <= 900)
+    sent.push('/notifications/push/' + data.id)
+  }
+  const run = (send = transport) => processNotifications(pool, 'sand', send)
+  try {
+    const [{ membershipId }] = await client.login('min', users.min, 'sand')
+    await sender.login('yun', users.yun, 'sand')
+    await other.login('jin', users.jin, 'moon')
+    const { options } = await client.get(device)
+    const quiet = (iso) => quietAt({ ...options, quiet: true, days: [7] }, 'Asia/Seoul', new Date(iso))
+    assert.equal(quiet('2026-12-13T12:59:00Z'), false)
+    assert.equal(quiet('2026-12-13T13:00:00Z'), true)
+    assert.equal(quiet('2026-12-13T22:59:00Z'), true)
+    assert.equal(quiet('2026-12-13T23:00:00Z'), false)
+    assert.equal(quiet('2026-12-14T13:00:00Z'), false)
+    const configure = (preview) =>
+      client.request('PUT', device, { options: { ...options, preview }, subscription })
+    const room = await sender.post('/rooms', { kind: 'direct', otherMemberIds: [membershipId] }, [200, 201])
+    const text = '예약 회의 자료 확인 부탁드려요'
+    const send = () =>
+      sender.post('/rooms/' + room.id + '/messages', { clientMessageId: randomUUID(), body: text })
+    await configure('hidden')
+    await send()
+    await Promise.all([run(), run()])
+    assert.equal(sent.length, 1)
+    assert.equal((await client.get(sent[0])).title, '밍글')
+    assert.equal((await client.get(sent[0])).body, '새 메시지가 도착했어요.')
+    await other.get(sent[0], 404)
+    await configure('sender')
+    await client.get(sent[0], 404)
+    await send()
+    await run()
+    const limited = await client.get(sent.at(-1))
+    assert.notEqual(limited.title, '밍글')
+    assert.equal(limited.body, '새 메시지가 도착했어요.')
+    await configure('full')
+    await send()
+    let attempts = 0
+    await run(async () => {
+      attempts++
+      throw Object.assign(Error('temporary'), { statusCode: 503 })
+    })
+    assert.equal(attempts, 1)
+    await run()
+    assert.equal(sent.length, 2)
+    await fixture(site, (db) =>
+      db.query("UPDATE push_deliveries SET next_at=now() WHERE tenant_id='sand' AND device_id=$1", [
+        device.split('/').pop(),
+      ]),
+    )
+    await run()
+    assert.equal(sent.length, 3)
+    const detail = await client.get(sent.at(-1))
+    assert.equal(detail.body, text)
+    await client.request('PUT', '/notifications/' + detail.notificationId + '/read')
+    await client.get(sent.at(-1), 404)
+    await send()
+    await client.request('PUT', '/notifications/read', { kind: 'message' })
+    await run()
+    assert.equal(sent.length, 3)
+    await send()
+    await run(async () => {
+      throw Object.assign(Error('expired'), { statusCode: 410 })
+    })
+    assert.equal((await client.get(device)).enabled, false)
+
+    // An enabled subscription with no selected categories still receives the full list.
+    const silent = { ...options, pushTypes: [] }
+    await client.request('PUT', device, { options: silent, subscription })
+    const inbox = () => client.get('/notifications?limit=100')
+    const assertListedOnly = async () => {
+      const before = (await inbox()).unreadCount
+      const message = await send()
+      await run()
+      assert.equal(sent.length, 3)
+      const list = await inbox()
+      assert.equal(list.unreadCount, before + 1)
+      assert.equal(list.items.find((item) => item.targetId === message.id).read, false)
+    }
+    await assertListedOnly()
+
+    // A pre-upgrade account muted direct messages after saving an older device.
+    // Neither pending deliveries nor a newly selected device may re-enable that device.
+    await configure('hidden')
+    await send()
+    await fixture(site, async (db) => {
+      const modes = ['push', 'list', 'push', 'list', 'push', 'list', 'push', 'list', 'off']
+      const saved = await db.query(
+        `UPDATE notification_devices SET options=options || jsonb_build_object('modes',$3::text[])
+          WHERE tenant_id='sand' AND member_id=$1 AND device_id=$2`,
+        [membershipId, device.split('/').pop(), modes],
+      )
+      assert.equal(saved.rowCount, 1)
+      await db.query(
+        "UPDATE notification_preferences SET muted='{direct}' WHERE tenant_id='sand' AND member_id=$1",
+        [membershipId],
+      )
+    })
+    const tablet = '/notifications/devices/' + randomUUID()
+    const restricted = { ...options, pushTypes: options.pushTypes.filter((type) => type !== 'direct') }
+    const existing = await client.get(device)
+    assert.equal(existing.enabled, true)
+    assert.equal(existing.configured, true)
+    assert.deepEqual(existing.options, restricted)
+    const initial = await client.get(tablet)
+    assert.equal(initial.configured, false)
+    assert.deepEqual(initial.options, restricted)
+    await assertListedOnly()
+    const second = registration()
+    const saved = await client.request('PUT', tablet, { options, subscription: second })
+    assert.equal(saved.enabled, true)
+    assert.deepEqual((await client.get(tablet)).options, options)
+    assert.deepEqual(await client.get(device), existing)
+    assert.deepEqual((await client.get('/notifications/devices/' + randomUUID())).options, options)
+    const endpoints = []
+    await send()
+    await run(async (target) => endpoints.push(target.endpoint))
+    assert.deepEqual(endpoints, [second.endpoint])
+    await client.request('PUT', tablet, { options, subscription: null })
+    await assertListedOnly()
+    await client.request('PUT', device, { options, subscription: null })
+
+    // Exercise the minute job with a fixed company-local calendar and no external delivery.
+    const task = await sender.post('/teams/product/tasks', {
+      title: '날짜 확인',
+      assigneeId: membershipId,
+      dueOn: '2030-03-11',
+    })
+    await fixture(site, async (db) => {
+      await db.query('BEGIN')
+      try {
+        await db.query("UPDATE tenants SET time_zone='Asia/Seoul' WHERE id='sand'")
+        // No preference, subscription, or device is required for a deadline notice.
+        await db.query("DELETE FROM notification_devices WHERE tenant_id='sand' AND member_id=$1", [
+          membershipId,
+        ])
+        await db.query("DELETE FROM notification_preferences WHERE tenant_id='sand' AND member_id=$1", [
+          membershipId,
+        ])
+        const count = async () =>
+          (
+            await db.query(
+              "SELECT id FROM notices WHERE tenant_id='sand' AND category='due' AND target_id=$1",
+              [task.id],
+            )
+          ).rowCount
+        const tick = () => reminders(db, 'sand', new Date('2030-03-10T00:00:00Z'))
+        await reminders(db, 'sand', new Date('2030-03-09T23:59:00Z'))
+        assert.equal(await count(), 0)
+        await db.query("UPDATE tasks SET status='done',rank=1000001 WHERE id=$1", [task.id])
+        await tick()
+        assert.equal(await count(), 0)
+        await db.query("UPDATE tasks SET status='todo',assignee_id=NULL WHERE id=$1", [task.id])
+        await tick()
+        assert.equal(await count(), 0)
+        await db.query("UPDATE tasks SET assignee_id=$2,due_on='2030-03-12' WHERE id=$1", [
+          task.id,
+          membershipId,
+        ])
+        await tick()
+        assert.equal(await count(), 0)
+        await db.query("UPDATE tasks SET due_on='2030-03-11' WHERE id=$1", [task.id])
+        await tick()
+        await tick()
+        assert.equal(await count(), 1)
+        const queued = await db.query(
+          `SELECT 1 FROM push_deliveries d JOIN notices n ON d.tenant_id=n.tenant_id AND n.id=d.notice_id
+            WHERE n.tenant_id='sand' AND n.category='due' AND n.target_id=$1`,
+          [task.id],
+        )
+        assert.equal(queued.rowCount, 0)
+      } finally {
+        await db.query('ROLLBACK')
+      }
+    })
+    await configure('hidden')
+    await send()
+    await client.request('DELETE', '/auth/sessions/current', undefined, 204)
+    await run()
+    assert.equal(sent.length, 3)
+    await sender.request('DELETE', '/auth/sessions/current', undefined, 204)
+    await other.request('DELETE', '/auth/sessions/current', undefined, 204)
+  } finally {
+    await pool.end()
+  }
+}
+if (process.argv[1] === file) await exercise()

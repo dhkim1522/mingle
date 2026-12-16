@@ -55,6 +55,80 @@ export async function migrateLegacy(origin) {
         login: 'min@sand.mingle.test',
         author: 'min@moon.mingle.test',
       })
+      // Replay the same upgrade batches on populated data. A failed batch must be retryable.
+      const upgrades = JSON.parse(readFileSync('infra/upgrades.json', 'utf8'))
+      for (const version of Object.keys(upgrades)
+        .sort()
+        .filter((v) => v > '008')) {
+        if (version === '015') {
+          // The same room ID in two companies must keep independent histories.
+          await db.query(`INSERT INTO rooms(tenant_id,id,kind,name,last_seq) VALUES
+            ('moon','shared','group','기존 대화',1),('sand','shared','group','기존 대화',1);
+            INSERT INTO messages(tenant_id,room_id,seq,sender_id,client_message_id,body) VALUES
+            ('moon','shared',1,'staff3','first','기존 글'),('sand','shared',1,'staff1','first','기존 글')`)
+        }
+        const apply = async () => {
+          for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
+          await db.query('SET CONSTRAINTS ALL IMMEDIATE')
+        }
+        const snapshot = async () =>
+          (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
+            .digest
+        const before = version === '013' ? await snapshot() : null
+        await db.query('SAVEPOINT batch')
+        await apply()
+        await assert.rejects(db.query('SELECT 1/0'), { code: '22012' })
+        await db.query('ROLLBACK TO SAVEPOINT batch')
+        if (before) assert.ok((await snapshot()) === before)
+        await apply()
+        await db.query('RELEASE SAVEPOINT batch')
+        if (before) {
+          // Compare the full original rows without exposing credentials on failure.
+          const {
+            rows: [state],
+          } = await db.query(`
+            SELECT md5(jsonb_agg(to_jsonb(a) - ARRAY['personal_email','link_nonce','link_expires','link_requested','mail_due'] ORDER BY id)::text) AS digest,
+              bool_and(personal_email IS NULL AND link_nonce IS NULL AND link_expires IS NULL
+                AND link_requested IS NULL AND mail_due IS NULL) AS idle FROM accounts a`)
+          assert.ok(state.digest === before && state.idle)
+          await db.query('SAVEPOINT credentials')
+          await db.query("UPDATE accounts SET personal_email='test@example.com' WHERE id IN ('p','q')")
+          await db.query(`UPDATE accounts SET link_nonce=gen_random_uuid(),link_requested=now(),
+            link_expires=now()+interval '30 minutes',mail_due=now() WHERE id IN ('p','q')`)
+          await db.query("UPDATE accounts SET password_hash='!changed' WHERE id='p'")
+          const result = await db.query(`SELECT id,link_nonce IS NULL AS revoked,mail_due IS NULL AS idle
+            FROM accounts WHERE id IN ('p','q') ORDER BY id`)
+          assert.deepEqual(result.rows, [
+            { id: 'p', revoked: true, idle: true },
+            { id: 'q', revoked: false, idle: false },
+          ])
+          await db.query('ROLLBACK TO SAVEPOINT credentials')
+          await db.query('RELEASE SAVEPOINT credentials')
+        }
+        if (version === '015') {
+          const histories = async () =>
+            (
+              await db.query(`SELECT r.tenant_id, last_seq, seq, body, message_edits
+            FROM rooms r JOIN messages m ON (m.tenant_id,m.room_id)=(r.tenant_id,r.id)
+            WHERE r.id='shared' ORDER BY r.tenant_id`)
+            ).rows
+          const initial = ['moon', 'sand'].map((tenant_id) => ({
+            tenant_id,
+            last_seq: 1,
+            seq: 1,
+            body: '기존 글',
+            message_edits: 0,
+          }))
+          assert.deepEqual(await histories(), initial)
+          await db.query(`UPDATE messages SET file_ids=file_ids WHERE room_id='shared';
+            UPDATE messages SET body=NULL,deleted_at=now() WHERE tenant_id='sand' AND room_id='shared'`)
+          assert.deepEqual(await histories(), [initial[0], { ...initial[1], body: null, message_edits: 1 }])
+        }
+        const counts = await db.query(
+          'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
+        )
+        assert.deepEqual(counts.rows[0], { companies: 2, tasks: 1 })
+      }
     } finally {
       await db.query('ROLLBACK')
     }

@@ -187,6 +187,8 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
 }
 
 type ChatProps = {
+  inboxOpen: boolean
+  linkVisit: number
   more: () => void
   directory: Directory
   rooms: ReturnType<typeof useRows<Room>>
@@ -399,7 +401,7 @@ export function Chat(props: ChatProps) {
               enter('')
             } else searchInput.current?.focus()
           }}
-          key={`${room.id}:${props.target ?? ''}:${visit}`}
+          key={`${room.id}:${props.target ?? ''}:${visit}:${props.linkVisit}`}
           {...props}
           room={room}
           jump={jump}
@@ -643,6 +645,7 @@ function SendFailure({
 
 function Conversation({
   directory,
+  inboxOpen,
   room,
   rooms,
   acknowledgeRead,
@@ -834,7 +837,8 @@ function Conversation({
   const read = useRef(room.readSeq)
   const [readError, report] = useState('')
   const mark = useCallback(() => {
-    if (!pinned.current || document.hidden || last <= Math.max(read.current, room.readSeq)) return
+    if (inboxOpen || !pinned.current || document.hidden || last <= Math.max(read.current, room.readSeq))
+      return
     read.current = last
     report('')
     void client
@@ -846,7 +850,7 @@ function Conversation({
           report(errorMessage(e))
         }
       })
-  }, [client, last, acknowledgeRead, room.id, room.readSeq])
+  }, [client, inboxOpen, last, acknowledgeRead, room.id, room.readSeq])
   useEffect(() => {
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { checkUIEvidence } from './ui-evidence.mjs'
+import { catalogPath, changedScreens, checkUIEvidence, isProductUI } from './ui-evidence.mjs'
 
 export const owner = 'dhkim1522'
 export const repo = 'dhkim1522/mingle'
@@ -54,16 +54,19 @@ export function checkActions(pr, api, merged = false) {
   const runs = new Map()
   const jobsToVerify = []
   for (const { context, integration_id } of required) {
-    const jobs = checks.check_runs.filter((c) => c.name === context && c.app?.id === integration_id)
-    assert.equal(jobs.length, 1, context + ' 검사 결과가 없거나 중복됐습니다.')
-    const [job] = jobs
-    assert.ok(
-      job.status === 'completed' &&
-        job.conclusion === 'success' &&
-        (!merged || Date.parse(job.completed_at) <= Date.parse(pr.merged_at)),
-      context + ' 미통과 · ' + (job.status === 'completed' ? job.conclusion : job.status),
-    )
-    jobsToVerify.push([context, job])
+    const jobs = checks.check_runs.filter((c) => c.name === context)
+    assert.ok(jobs.length, context + ' 검사 결과가 없습니다.')
+    // Reopening a PR can create another suite for the same SHA. Verify every result.
+    for (const job of jobs) {
+      assert.equal(job.app?.id, integration_id, context + ' 검사 결과의 출처가 다릅니다.')
+      assert.ok(
+        job.status === 'completed' &&
+          job.conclusion === 'success' &&
+          (!merged || Date.parse(job.completed_at) <= Date.parse(pr.merged_at)),
+        context + ' 미통과 · ' + (job.status === 'completed' ? job.conclusion : job.status),
+      )
+      jobsToVerify.push([context, job])
+    }
   }
   for (const [context, job] of jobsToVerify) {
     const id = job.details_url.match(/\/actions\/runs\/(\d+)\/job\//)?.[1]
@@ -94,6 +97,31 @@ export function checkActions(pr, api, merged = false) {
   )
 }
 
+export function checkPullRequestEvidence(pr, request) {
+  assert.ok(Number.isSafeInteger(pr.changed_files) && pr.changed_files >= 0, 'PR 변경 파일 수를 확인하세요.')
+  const files = []
+  for (let page = 1; files.length < pr.changed_files; page++) {
+    const batch = request(
+      'pulls/' + pr.number + '/files?per_page=100&page=' + page,
+      '--jq',
+      'map({filename,previous_filename})',
+    )
+    assert.ok(batch.length, 'PR 변경 파일 목록이 불완전합니다.')
+    files.push(...batch)
+  }
+  assert.equal(files.length, pr.changed_files, 'PR 변경 파일 수가 일치하지 않습니다.')
+  const paths = files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean))
+  const catalogAt = (sha) => {
+    const { encoding, content } = request('contents/' + catalogPath + '?ref=' + sha)
+    assert.equal(encoding, 'base64', '화면설계 원본을 확인할 수 없습니다.')
+    return Buffer.from(content, 'base64').toString('utf8')
+  }
+  const changed = paths.some(isProductUI)
+    ? changedScreens(paths, catalogAt(pr.base.sha), catalogAt(pr.head.sha))
+    : undefined
+  checkUIEvidence(paths, pr.body, changed)
+}
+
 export function check(args, api) {
   const merge = args.includes('--merge')
   const mode = merge ? '--merge' : '--check'
@@ -122,12 +150,6 @@ export function check(args, api) {
     0,
     '최신 main을 먼저 반영하세요.',
   )
-  const files = []
-  for (let page = 1; files.length < pr.changed_files; page++) {
-    const batch = api(path + '/files?per_page=100&page=' + page, '--jq', 'map({filename,previous_filename})')
-    assert.ok(batch.length, 'PR 변경 파일 목록이 불완전합니다.')
-    files.push(...batch)
-  }
   const latest = api(path)
   assert.ok(
     latest.number === pr.number &&
@@ -143,11 +165,7 @@ export function check(args, api) {
       latest.mergeable_state === 'clean',
     'PR 변경 또는 병합 제한이 있습니다.',
   )
-  assert.equal(files.length, latest.changed_files, 'PR 변경 파일 수가 일치하지 않습니다.')
-  checkUIEvidence(
-    files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)),
-    latest.body,
-  )
+  checkPullRequestEvidence(latest, api)
   checkApproval(latest, api)
   console.log('PASS', required.map((c) => c.context).join(' · '), sha)
   if (!merge) return

@@ -80,9 +80,16 @@ export function appearanceIssues(landing = false) {
       }
     })
   }
-  inspect('.msw-month .mg-icon, .mg-org-expand', (_, match, button, box) => {
+  inspect('.mg-icon, .mg-org-expand, .msw-attach .mf-pick', (_, match, button, box) => {
     if (box.width < 36 || box.height < 41) issues.add('아이콘 동작 영역 · 최소 36 × 41')
-    if (!button.getAttribute('aria-label')) issues.add('아이콘 동작 이름 누락')
+    const control = button instanceof HTMLLabelElement ? button.control : button
+    if (!control?.getAttribute('aria-label')?.trim()) issues.add('아이콘 동작 이름 누락')
+    if (control && control !== button) {
+      const input = control.getBoundingClientRect()
+      for (const edge of ['left', 'top', 'right', 'bottom']) {
+        match('파일 선택 영역 ' + edge, input[edge], box[edge])
+      }
+    }
     const icon = button.querySelector('svg')?.getBoundingClientRect()
     if (!icon) issues.add('아이콘 누락')
     else {
@@ -144,7 +151,8 @@ export async function recordMenuCoverage(page, coverage) {
       .filter((button) => !button.matches('[data-utility], .mg-management-exit, .msw-account:not(.msw-bell)'))
       .map((button) => ({
         menu: button.parentElement.getAttribute('aria-label'),
-        label: button.innerText.trim(),
+        // The unread count changes independently of the bell's destination.
+        label: button.matches('.msw-bell') ? button.getAttribute('aria-label') : button.innerText.trim(),
         current: button.getAttribute('aria-current') === 'page',
       })),
   )

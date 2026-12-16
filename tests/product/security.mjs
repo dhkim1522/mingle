@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as pause } from 'node:timers/promises'
 import { expect } from '@playwright/test'
-import { fixture, loginPage } from './managed-login.mjs'
+import { fixture, loginPage, testSite } from './managed-login.mjs'
 import { api } from './access.mjs'
 import { openLive } from './capacity.mjs'
+import { activateLink } from './password-links.mjs'
 
 // Different processes, same PostgreSQL window. No real login or personal data.
 function independentLimit() {
@@ -52,7 +53,7 @@ async function remoteEvent(origin, client, member) {
   }
 }
 export async function securityTest(browser, origin, keys) {
-  assert.equal(origin, 'http://127.0.0.1:49850')
+  assert.equal(origin, testSite)
   independentLimit()
   const manager = api(origin),
     client = api(origin)
@@ -64,6 +65,7 @@ export async function securityTest(browser, origin, keys) {
     accounts: [
       {
         username,
+        personalEmail: username + '@example.com',
         displayName: '내 계정 시험',
         teamIds: ['product'],
         roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
@@ -77,9 +79,9 @@ export async function securityTest(browser, origin, keys) {
   assert.notEqual(first.items[0].id, second.items[0].id)
   await manager.get('/admin/change-history?limit=1&category=organization&cursor=' + cursor, 400)
   await manager.get('/admin/change-history?limit=1&cursor=' + cursor + '-invalid', 400)
-  const { email, temporaryPassword } = issued
+  const { email } = issued
   const password = randomUUID()
-  await client.post('/auth/login', { email, password: temporaryPassword, newPassword: password }, 200)
+  await activateLink(origin, client, issued, password)
   const {
     items: [{ membershipId }],
   } = await client.get('/auth/memberships')

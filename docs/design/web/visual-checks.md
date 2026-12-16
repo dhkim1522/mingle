@@ -15,7 +15,7 @@
 
 매 프레임 실제 텍스트 범위를 측정한다. 고정된 제목과 메뉴의 위치 또는 크기가 1px보다 크게 바뀌거나 로딩 표시가 가운데를 벗어나면 실패한다. 초기 검사는 글꼴이 도착하기 전부터 측정하고, 최종 이미지 비교는 가상 문서의 한글 글꼴을 미리 준비해 안정된 화면끼리 비교한다. `rendering` 오류를 기준 이미지 변경으로 처리하지 않는다.
 
-`visual`은 가상 회사의 64개 화면 상태를 5가지 너비에서 두 번 확인한다. 스크린샷은 1440px, 390px, 320px의 보이는 영역을 비교한다. 기본 화면 64개와 로그인 후 다크 모드·큰 글자 60개를 합쳐 372장이다. 긴 화면의 아래쪽, 터치감, 자연스러운 문구와 키보드 동선은 직접 검토한다.
+`visual`은 가상 회사의 70개 화면 상태를 5가지 너비에서 두 번 확인한다. 스크린샷은 1440px, 390px, 320px의 보이는 영역을 비교한다. 기본 화면 70개와 로그인 후 다크 모드·큰 글자 66개를 합쳐 408장이다. 긴 화면의 아래쪽, 터치감, 자연스러운 문구와 키보드 동선은 직접 검토한다.
 
 [가상 데이터 설정](../../../tests/product/visual-fixture.mjs)은 업무 날짜와 운영 기록 예시, 표시 시각과 휴가 기간을 맞춘다. 구성원별 아바타 색은 테스트 전용 ID로 고정한다. 로그인 화면은 빈 양식과 가상 회사 도메인이 표시된 양식을 촬영하며 비밀번호, 회사 자료, 인증값을 캡처하지 않는다. 기능 검사는 실제 시각과 임의의 구성원 ID를 사용한다.
 
@@ -50,9 +50,9 @@ pnpm run test:visual
 
 검사마다 `test-results/visual`을 비우므로 보존할 자료는 먼저 다른 폴더에 복사한다. Linux 기준은 해당 PR의 GitHub 실행 결과로만 갱신한다.
 
-## 비공개 저장소의 병합 절차
+## 병합 절차
 
-GitHub Free에서 비공개 저장소를 유지한다. [브랜치 보호 적용 범위](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) 때문에 GitHub 웹의 병합 버튼이나 다른 클라이언트에서는 이 절차를 강제할 수 없다. [검사 목록](../../../.github/main-checks.json)은 로컬 병합 도구가 읽는다.
+공개 저장소의 [main 보호 규칙](../../../.github/main-checks.json)은 PR과 최신 기준 반영, 필수 검사 4종을 요구하고 강제 푸시와 삭제를 차단한다. 병합 도구는 검사 출처와 실제 성공 여부, 협업자 PR의 소유자 승인까지 확인한다. 공개 범위나 요금제를 바꾸면 [보호 규칙 지원 범위](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)를 확인한다.
 
 1. 새 복제본마다 루트에서 `pnpm run guard:install`을 한 번 실행한다. [Git 훅](../../../scripts/git/pre-push)이 이 저장소의 모든 원격 `main`에 대한 직접 푸시, 강제 푸시, 삭제를 막는다. 설치할 때 복사한 훅은 브랜치를 바꿔도 유지된다. 기존에 다른 훅이나 별도 경로를 쓰고 있으면 설치를 중단한다.
 2. 작업 브랜치를 푸시하고 `main` 대상 PR을 연다. 같은 PR에 새 커밋이 올라오면 이전에 실행 중이던 검사를 취소해 Actions 사용량을 줄인다. 수동 실행은 유지한다.
