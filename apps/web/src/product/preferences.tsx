@@ -10,6 +10,8 @@ import {
   useRef,
   useState,
 } from 'react'
+import type { Client } from './api'
+import { NotificationSettings, useNotificationEditor } from './notification-settings'
 import './preferences.css'
 
 const modes = [
@@ -17,8 +19,8 @@ const modes = [
   { id: 'dark', label: '다크', Icon: Moon },
   { id: 'system', label: '기기 설정', Icon: Monitor },
 ] as const
-type NotificationKind = 'message' | 'task' | 'approval' | 'correction'
-type Options = Record<NotificationKind, boolean> & {
+const legacyDefaults = { message: true, task: true, approval: true, correction: true }
+type DisplayOptions = {
   mode: (typeof modes)[number]['id']
   theme: Theme | 'default'
   larger: boolean
@@ -27,7 +29,8 @@ type Options = Record<NotificationKind, boolean> & {
   compact: boolean
   calendar: boolean
 }
-const defaults: Options = {
+type Options = typeof legacyDefaults & DisplayOptions
+const displayDefaults: DisplayOptions = {
   mode: 'light',
   theme: 'default',
   larger: false,
@@ -35,11 +38,8 @@ const defaults: Options = {
   modifier: false,
   compact: false,
   calendar: false,
-  message: true,
-  task: true,
-  approval: true,
-  correction: true,
 }
+const defaults: Options = { ...displayDefaults, ...legacyDefaults }
 
 const optionNames = Object.keys(defaults) as (keyof Options)[]
 function readOptions(key: string): Options {
@@ -77,7 +77,10 @@ function mergeOptions(latest: Options, original: Options, edits: Options) {
   return merged
 }
 
-const PreferencesContext = createContext<{ options: Options; openPreferences: () => void } | null>(null)
+const PreferencesContext = createContext<{
+  options: Options
+  openPreferences: (tab?: '알림') => void
+} | null>(null)
 export function usePreferences() {
   const value = useContext(PreferencesContext)
   if (!value) throw new Error('Missing preferences context')
@@ -86,15 +89,20 @@ export function usePreferences() {
 
 export function Preferences({
   scope,
+  client,
+  timeZone,
   companyTheme,
   children,
 }: {
   scope: string
+  client?: Client
+  timeZone?: string
   companyTheme?: Theme
   children: ReactNode
 }) {
   const key = 'mingle.preferences.v1.' + scope
   const [options, apply] = useState(() => readOptions(key))
+  const [start, setStart] = useState('화면')
   const [draft, preview] = useState<Options>()
   const opened = useRef(options)
   const [error, setError] = useState(false)
@@ -136,12 +144,14 @@ export function Preferences({
     }
   }, [companyTheme, current])
 
-  function save() {
+  function save(notificationsSaved: boolean) {
     if (!draft) return
+    // Retire the legacy opt-outs after this device has saved its push settings.
+    const next = notificationsSaved ? { ...draft, ...legacyDefaults } : draft
     try {
       for (const name of optionNames) {
-        if (draft[name] !== opened.current[name])
-          localStorage.setItem(key + '.' + name, JSON.stringify(draft[name]))
+        if (next[name] !== opened.current[name])
+          localStorage.setItem(key + '.' + name, JSON.stringify(next[name]))
       }
       apply(readOptions(key))
       preview(undefined)
@@ -153,7 +163,8 @@ export function Preferences({
     <PreferencesContext.Provider
       value={{
         options,
-        openPreferences: () => {
+        openPreferences: (tab) => {
+          setStart(tab ?? '화면')
           setError(false)
           opened.current = options
           preview(options)
@@ -163,6 +174,9 @@ export function Preferences({
       {children}
       {draft && (
         <PreferencesDialog
+          client={client}
+          timeZone={timeZone ?? 'Asia/Seoul'}
+          start={start}
           draft={draft}
           preview={preview}
           companyTheme={companyTheme}
@@ -176,20 +190,36 @@ export function Preferences({
 }
 
 type DialogProps = {
+  client?: Client
+  timeZone: string
+  start: string
   draft: Options
   companyTheme?: Theme
   preview: (value: Options) => void
   cancel: () => void
-  save: () => void
+  save: (notificationsSaved: boolean) => void
   failed: boolean
 }
-function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed }: DialogProps) {
-  const [tab, setTab] = useState('화면')
-  function toggle(
-    key: 'larger' | 'reduced' | 'modifier' | 'compact' | NotificationKind,
-    label: string,
-    help?: string,
-  ) {
+function PreferencesDialog({
+  client,
+  timeZone,
+  start,
+  draft,
+  companyTheme,
+  preview,
+  save,
+  cancel,
+  failed,
+}: DialogProps) {
+  const [tab, setTab] = useState(start)
+  const alerts = tab === '알림'
+  const editor = useNotificationEditor(client, alerts, draft)
+  const busy = editor.action.busy
+  async function commit() {
+    if (await editor.save()) save(!!editor.value)
+    else setTab('알림')
+  }
+  function toggle(key: 'larger' | 'reduced' | 'modifier' | 'compact', label: string, help?: string) {
     return (
       <div className="mp-row">
         <div>
@@ -206,19 +236,21 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
       title="개인 설정"
       open
       onOpenChange={(v) => {
-        if (!v) cancel()
+        if (!v && !busy) cancel()
       }}
     >
-      <div className="mp">
+      <div className="mp" data-alerts={alerts || undefined}>
         {companyTheme && (
           <Tabs
             label="개인 설정 항목"
             items={['화면', '대화와 업무', '알림']}
             active={tab}
-            onChange={setTab}
+            onChange={(tab) => {
+              if (!busy) setTab(tab)
+            }}
           />
         )}
-        <div className="mp-content">
+        <div className="mp-content" key={tab}>
           {tab === '화면' ? (
             <>
               <fieldset>
@@ -268,15 +300,8 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
               {toggle('larger', '본문 글자 크게', '대화와 업무 본문을 크게 표시해요.')}
               {toggle('reduced', '화면 효과 줄이기', '전환할 때 움직임을 줄여요.')}
             </>
-          ) : tab === '알림' ? (
-            <>
-              <h3>알림 목록에 표시할 항목</h3>
-              {toggle('message', '새 메시지')}
-              {toggle('task', '팀 업무 변경')}
-              {toggle('approval', '결재 진행 상황')}
-              {toggle('correction', '근태 정정')}
-              <p>끄더라도 알림은 삭제되지 않아요. 알림 종류를 선택하면 다시 볼 수 있어요.</p>
-            </>
+          ) : alerts ? (
+            <NotificationSettings editor={editor} timeZone={timeZone} />
           ) : (
             <>
               <h3>대화</h3>
@@ -302,27 +327,42 @@ function PreferencesDialog({ draft, companyTheme, preview, save, cancel, failed 
             </>
           )}
         </div>
+        {alerts && editor.action.error && <Notice tone="danger">{editor.action.error}</Notice>}
         {failed && (
           <Notice tone="danger">
             이 브라우저에 설정을 저장하지 못했습니다. 사이트 데이터 저장을 허용해 주세요.
           </Notice>
         )}
-        <p>
-          {companyTheme
-            ? '이 브라우저에서 내 계정에만 적용됩니다.'
-            : '이 브라우저의 플랫폼 운영 화면에만 적용됩니다.'}
-        </p>
-        <div className="mp-reset">
-          <Button size="sm" variant="ghost" onClick={() => preview(defaults)}>
-            <RotateCcw size={16} />
-            기본값
-          </Button>
-        </div>
+        {alerts ? (
+          <div className="mn-footer">
+            <p>이 기기에서만 적용돼요.</p>
+            <Button size="sm" variant="ghost" disabled={!editor.value || busy} onClick={editor.reset}>
+              <RotateCcw size={15} aria-hidden />
+              기본값
+            </Button>
+          </div>
+        ) : (
+          <>
+            <p>
+              {companyTheme
+                ? '이 브라우저에서 내 계정에만 적용됩니다.'
+                : '이 브라우저의 플랫폼 운영 화면에만 적용됩니다.'}
+            </p>
+            <div className="mp-reset">
+              <Button size="sm" variant="ghost" onClick={() => preview({ ...draft, ...displayDefaults })}>
+                <RotateCcw size={16} />
+                기본값
+              </Button>
+            </div>
+          </>
+        )}
         <div className="mp-actions">
-          <Button variant="secondary" onClick={cancel}>
+          <Button variant="secondary" disabled={busy} onClick={cancel}>
             취소
           </Button>
-          <Button onClick={save}>저장</Button>
+          <Button onClick={() => void commit()} loading={busy} disabled={alerts && !editor.value}>
+            저장
+          </Button>
         </div>
       </div>
     </Modal>

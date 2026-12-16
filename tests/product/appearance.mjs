@@ -144,7 +144,8 @@ export async function recordMenuCoverage(page, coverage) {
       .filter((button) => !button.matches('[data-utility], .mg-management-exit, .msw-account:not(.msw-bell)'))
       .map((button) => ({
         menu: button.parentElement.getAttribute('aria-label'),
-        label: button.innerText.trim(),
+        // The unread count changes independently of the bell's destination.
+        label: button.matches('.msw-bell') ? button.getAttribute('aria-label') : button.innerText.trim(),
         current: button.getAttribute('aria-current') === 'page',
       })),
   )

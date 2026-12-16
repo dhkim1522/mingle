@@ -3,5 +3,6 @@
   "009": ["009-release.sql"],
   "012": ["010-chat.sql", "011-leave.sql", "012-draft.sql"],
   "013": ["013-password-links.sql"],
+  "014": ["014-notifications.sql"],
   "020": ["020-approval-forms.sql"]
 }

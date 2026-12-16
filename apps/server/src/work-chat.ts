@@ -135,8 +135,9 @@ async function roomAccess(ctx: Context, write: boolean) {
     read_seq: number
     last_seq: number
     version: number
+    kind: 'direct' | 'group'
   }>(
-    `SELECT rm.first_seq, rm.read_seq, r.last_seq, r.version
+    `SELECT rm.first_seq, rm.read_seq, r.last_seq, r.version, r.kind
        FROM rooms r JOIN room_members rm ON rm.tenant_id=r.tenant_id AND rm.room_id=r.id
       WHERE r.tenant_id=$1 AND r.id=$2 AND rm.member_id=$3
       ${write ? 'FOR NO KEY UPDATE OF r FOR UPDATE OF rm' : 'FOR SHARE OF rm'}`,
@@ -288,6 +289,7 @@ export async function sendMessage(ctx: Context) {
     'message',
     rows[0].id,
     targets.rows.map((r) => r.member_id),
+    access.kind,
   )
   await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
   return messageValue({ ...rows[0], quote })

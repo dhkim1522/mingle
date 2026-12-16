@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -12,6 +12,7 @@ import {
 import { devNull } from 'node:os'
 import { resolve } from 'node:path'
 import { Client } from 'pg'
+import { generateVAPIDKeys } from 'web-push'
 import { appSecrets, docker, local, pgConfig, pilot, port, root, test } from './config'
 import { hashPassword, secret } from './password'
 
@@ -209,6 +210,7 @@ async function main() {
   if (action === 'down' && !docker) return nativeDatabase('down')
   mkdirSync(local, { recursive: true, mode: 0o700 })
   const admin = fresh('admin.json', () => secret())
+  fresh('vapid.json', () => ({ ...generateVAPIDKeys(), subject: 'mailto:dev@mingle.test' }))
   fresh('runtime.json', () => ({ password: secret(), signing: secret() }))
   if (docker) compose(action, admin)
   else {

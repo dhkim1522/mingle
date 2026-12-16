@@ -808,6 +808,7 @@ paths:
       - 업무 공간
       operationId: listNotifications
       summary: 현재 읽을 수 있는 알림 목록
+      description: 기기별 푸시 설정에 관계없이 원문 권한이 있는 모든 종류를 포함한다.
       security:
       - Session: []
       responses:
@@ -867,6 +868,148 @@ paths:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
+  /notifications/read:
+    put:
+      tags:
+      - 업무 공간
+      operationId: readNotifications
+      summary: 선택한 종류 모두 읽음
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ReadCountResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadNotifications'
+  /notifications/devices/{id}:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getNotificationSettings
+      summary: 알림 설정과 기기 공개 키
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/NotificationSettingsResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+    put:
+      tags:
+      - 업무 공간
+      operationId: saveNotificationSettings
+      summary: 이 기기의 구독과 알림 설정 저장
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/NotificationSettingsResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationInput'
+  /notifications/push/{id}:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getPushPreview
+      summary: 현재 기기에 허용된 알림 표시 정보
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PushPreviewResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
   /rooms:
     get:
       tags:
@@ -5376,10 +5519,119 @@ components:
       required:
       - items
       - nextCursor
+    NotificationCategory:
+      type: string
+      enum: [direct, group, assigned, team, approvalRequest, approvalResult, attendance, calendar, due, policy]
+    ReadNotifications:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [message, task, approval, calendar, correction, policy]
+    ReadCount:
+      type: object
+      additionalProperties: false
+      required: [count]
+      properties:
+        count:
+          type: integer
+          minimum: 0
+    PushPreview:
+      type: object
+      additionalProperties: false
+      required: [notificationId, title, body, sound]
+      properties:
+        notificationId:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        body:
+          type: string
+        sound:
+          type: boolean
+    PushRegistration:
+      type: object
+      additionalProperties: false
+      required: [endpoint, p256dh, auth]
+      properties:
+        endpoint:
+          type: string
+          minLength: 12
+          maxLength: 2048
+        p256dh:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{87}$
+        auth:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22}$
+    NotificationOptions:
+      type: object
+      additionalProperties: false
+      required: [pushTypes, preview, sound, quiet, days, start, end]
+      properties:
+        pushTypes:
+          description: 이 기기에서 푸시로 받을 종류. 빈 목록도 허용하며 알림 목록과 개수에는 영향을 주지 않는다.
+          type: array
+          uniqueItems: true
+          maxItems: 9
+          items:
+            type: string
+            enum: [direct, group, assigned, team, approvalRequest, approvalResult, attendance, calendar, due]
+        preview:
+          type: string
+          enum: [hidden, sender, full]
+        sound:
+          type: boolean
+        quiet:
+          type: boolean
+        days:
+          description: 시작 요일. 월요일 1부터 일요일 7까지
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        start:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        end:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+    NotificationSettings:
+      type: object
+      additionalProperties: false
+      required: [options, enabled, configured, publicKey]
+      properties:
+        options:
+          $ref: '#/components/schemas/NotificationOptions'
+        enabled:
+          type: boolean
+        configured:
+          description: 현재 소속으로 이 기기에서 설정을 저장한 적이 있는지 여부
+          type: boolean
+        publicKey:
+          type: [string, 'null']
+    NotificationInput:
+      type: object
+      additionalProperties: false
+      required: [options, subscription]
+      properties:
+        options:
+          $ref: '#/components/schemas/NotificationOptions'
+        subscription:
+          anyOf:
+          - $ref: '#/components/schemas/PushRegistration'
+          - type: 'null'
     Notification:
       type: object
       additionalProperties: false
       properties:
+        category:
+          $ref: '#/components/schemas/NotificationCategory'
         roomId:
           $ref: '#/components/schemas/Id'
         seq:
@@ -5419,6 +5671,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        unreadCount:
+          type: integer
+          minimum: 0
         items:
           type: array
           items:
@@ -5429,6 +5684,7 @@ components:
             minLength: 1
           - type: 'null'
       required:
+      - unreadCount
       - items
       - nextCursor
     RoomInput:
@@ -10354,6 +10610,24 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/NotificationPage'
+    ReadCountResult:
+      description: 성공
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ReadCount'
+    NotificationSettingsResult:
+      description: 성공
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NotificationSettings'
+    PushPreviewResult:
+      description: 성공
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PushPreview'
     NotificationResult:
       description: 조회 또는 처리 결과
       content:

@@ -153,12 +153,12 @@ const adNav = [
 const workNav = [
   ['start', '대화', 'messages-square'],
   ['board', '업무', 'columns-3'],
+  ['inbox', '알림', 'bell'],
   ['contacts', '주소록', 'contact-round'],
   ['approvals', '결재', 'clipboard-check'],
   ['attendance', '근태·휴가', 'clock-3'],
   ['hr', '인사 관리', 'briefcase-business'],
   ['home', '관리자', 'building-2'],
-  ['inbox', '알림', 'bell'],
 ]
 function shell(active, content, type = 'work', extra = '') {
   const ops = type === 'ops',
@@ -166,11 +166,14 @@ function shell(active, content, type = 'work', extra = '') {
     nav = ops ? opNav : desk ? workNav : adNav,
     settings = ops ? 'ops-settings' : 'settings'
   const accessing = ops && ['company', 'company-edit', 'status', 'recover', 'data'].includes(current)
+  const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read'].includes(current)
+  const count = hasFeed && current.endsWith('-read') ? 2 : 3
+  const badge = hasFeed ? div('feed-badge', count) : ''
   const item = ([id, text, key]) =>
     go(
       id,
-      i(key, desk ? 22 : 20) + text,
-      'navitem ' + ((accessing ? current === id : active === id) ? 'active' : ''),
+      i(key, desk ? 22 : 20) + text + (id === 'inbox' ? badge : ''),
+      'navitem ' + ((accessing ? current === id : hasFeed ? id === 'inbox' : active === id) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
@@ -205,14 +208,14 @@ function shell(active, content, type = 'work', extra = '') {
       (accessing
         ? tag('회사 자료 열람 중', 'peach')
         : flex(
-            desk ? ic('bell', 'inbox') : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
+            desk ? go(hasFeed ? 'approvals' : 'inbox', i('bell') + badge, 'iconbtn' + (hasFeed ? ' active' : '')) : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
             desk ? '' : go(ops ? 'opsmenu' : 'adminmenu', i('menu'), secondary ? 'iconbtn active' : 'iconbtn'),
           )),
   )
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? [...nav.filter(([id]) => id !== 'inbox').slice(0, 4), ['workmenu', '더보기', 'menu']]
       : ops
         ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
         : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]
@@ -220,7 +223,7 @@ function shell(active, content, type = 'work', extra = '') {
       .map(item)
       .join(''),
   )
-  return div('shell ' + type + ' ' + extra, side + top + div('body', content) + (accessing ? '' : bottom))
+  return div('shell ' + type + ' ' + extra, side + top + (hasFeed ? notificationPanel(count) : '') + div('body', content) + (accessing ? '' : bottom))
 }
 const opsPage = (x, id = 'ops') => shell(id, x, 'ops')
 const adm = (x, id = 'home') => shell(id, x, 'admin')

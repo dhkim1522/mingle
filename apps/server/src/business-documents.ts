@@ -156,7 +156,19 @@ export async function notifyApproval(ctx: Access, docId: string) {
   for (const step of doc.steps) {
     if (step.state === 'active' || doc.state !== 'pending') recipients.add(step.approverId)
   }
-  await notify(ctx, 'approval', docId, Array.from(recipients))
+  const reviewers = [
+    ...doc.steps.filter((s) => s.state === 'active').map((s) => s.approverId),
+    ...rows.map((r) => r.delegate),
+  ]
+  await notify(
+    ctx,
+    'approval',
+    docId,
+    Array.from(recipients),
+    doc.kind === 'leave' && doc.state !== 'pending' ? 'attendance' : 'approvalResult',
+    doc.state === 'pending' ? reviewers : [],
+    'approvalRequest',
+  )
   return doc
 }
 

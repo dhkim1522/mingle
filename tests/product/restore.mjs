@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fixture, docker, localDirectory, testSite, testPort } from './managed-login.mjs'
+import { api } from './access.mjs'
+import { docker, fixture, localDirectory, testPort, testSite } from './managed-login.mjs'
+import { registration } from './notifications.mjs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
 const { Client } = server('pg')
 const origin = testSite
 const transient = [
   'sessions',
+  'push_subscriptions',
+  'push_deliveries',
   'resets',
   'tickets',
   'commands',
@@ -234,13 +238,42 @@ async function recover(target, backup, objects, dir, verify) {
   }
 }
 
-export async function restore() {
+// Make the no-replay checks meaningful even when earlier tests signed out.
+async function snapshotWithPush(db, keys) {
+  const recipient = api(origin)
+  const sender = api(origin)
+  const [{ membershipId }] = await recipient.login('min', keys.min, 'sand')
+  await sender.login('yun', keys.yun, 'sand')
+  try {
+    const id = randomUUID()
+    const device = '/notifications/devices/' + id
+    const { options } = await recipient.get(device)
+    await recipient.request('PUT', device, { options, subscription: registration() })
+    const room = await sender.post('/rooms', { kind: 'direct', otherMemberIds: [membershipId] }, [200, 201])
+    await sender.post('/rooms/' + room.id + '/messages', {
+      clientMessageId: randomUUID(),
+      body: '복구 후 다시 보내지 않을 알림',
+    })
+    const queued = await db.query(
+      `SELECT 1 FROM push_subscriptions JOIN push_deliveries USING (tenant_id,member_id,device_id)
+        WHERE tenant_id='sand' AND device_id=$1 AND next_at IS NOT NULL`,
+      [id],
+    )
+    assert.equal(queued.rowCount, 1)
+    return await snapshot(db)
+  } finally {
+    for (const client of [recipient, sender])
+      await client.request('DELETE', '/auth/sessions/current', undefined, 204)
+  }
+}
+export async function restore(keys) {
   await fixture(origin, async (db) => {
-    const expected = await fingerprint(db, tables, 'sand')
     const started = performance.now()
     assert.ok((await db.query('SELECT 1 FROM sessions LIMIT 1')).rowCount)
     assert.ok((await db.query('SELECT 1 FROM realtime_events LIMIT 1')).rowCount)
-    const load = await snapshot(db)
+    const load = await snapshotWithPush(db, keys)
+    const retained = [...tables, 'notification_preferences', 'notification_devices', 'notices']
+    const expected = await fingerprint(db, retained, 'sand')
     const objects = await files(db, (id) => readFile(join(localDirectory('test'), 'assets/sand', id)))
     const dir = await mkdtemp(join(tmpdir(), 'mingle-drill-'))
     try {
@@ -248,7 +281,7 @@ export async function restore() {
         const verify = await simulate(target)
         const incident = performance.now()
         await isolated(db, load, async (backup) => {
-          assert.deepEqual(await fingerprint(backup, tables, 'sand'), expected)
+          assert.deepEqual(await fingerprint(backup, retained, 'sand'), expected)
           // Compare hashes of dormant registration data without opening any legacy keys.
           const dormant = async (client) =>
             digest(

@@ -201,12 +201,7 @@ function preferences(id) {
       'mint',
     ),
   )
-  const notice = stack(
-    togg('새 메시지', '참여 중인 대화방의 새 메시지', true),
-    togg('업무 배정', '새로운 업무를 맡을 때', true),
-    togg('결재 요청', '결재할 문서가 도착할 때', true),
-    togg('근태·휴가', '신청 처리 결과가 바뀔 때'),
-  )
+  if (alerts) return notificationSettings(id)
   return modal(
     base,
     back,
@@ -222,7 +217,7 @@ function preferences(id) {
             ],
             id,
           ),
-      workTab ? workForm : alerts ? notice : display,
+      workTab ? workForm : display,
       small('이 설정은 내 계정에만 적용돼요.'),
     ),
     footer(back),
@@ -448,6 +443,7 @@ function hr(id) {
 }
 function people(id) {
   if (['landing', 'login', 'login-return', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
+  if (id.startsWith('alerts-')) return notificationSettings(id)
   if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
@@ -567,4 +563,29 @@ function people(id) {
         footer('attendance', '정정 요청'),
       )
   }
+}
+
+function notificationSettings(id) {
+  const on = id !== 'alerts'
+  const types = id === 'alerts-types'
+  const quiet = id === 'alerts-quiet'
+  const line = (label, action, hint) => div('alert-line',between(copy(label,hint),action))
+  const toggle = (enabled) => div('switch'+(enabled?' on':''),'')
+  const categories = ['1:1 대화','그룹 대화','내 업무 배정','팀 업무 변경','결재 요청','결재 결과','근태·휴가','일정 변경','업무 마감 전날']
+  const pushes = [true,false,true,false,true,false,true,false,false]
+  const summary = go(on?'alerts':'alerts-on', i('bell',20)+copy('이 기기에서 푸시 받기',on?'':'켜면 알림 권한을 요청해요.')+toggle(on),'alert-push lilac')
+  const details = on ? div('alert-options',
+    line('메시지 미리보기',filterSelect('모두 숨김')),
+    div('alert-sample',mark,copy('밍글','새 메시지가 도착했어요.'),small('지금')),
+    between(flex(i('lock-keyhole',14),small('이름과 내용을 숨겨요.')),btn('테스트 알림',null,'','link')),
+    line('알림음',toggle(true)),
+    go(quiet?'alerts-on':'alerts-quiet',line('방해 금지',toggle(quiet),quiet?'푸시와 알림음을 멈춰요.':'')),
+    quiet ? stack(b('시작 요일'),div('alert-week',[...'월화수목금토일'].map(day=>div('lilac',day)).join('')),
+      two(inp('시작','22:00'),inp('종료','08:00')),small('서울 시간 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
+  return modal(approvals(),'leave','개인 설정',stack(
+    tabs([['settings','화면'],['settings-work','대화와 업무'],['alerts','알림']],'alerts'),
+    div('alert-form',summary,details,
+      on ? go(types?'alerts-on':'alerts-types',line('종류별 푸시 설정',flex(small('기본값'),i(types?'chevron-up':'chevron-down',17)))) : '',
+      types?categories.map((name,j)=>line(name,toggle(pushes[j]),j===8?'오전 9시':'')).join(''):'',
+      between(small('이 기기에서만 적용돼요.'),btn('기본값','alerts','history','link')))),footer('leave'),'',false,'alert-dialog')
 }
