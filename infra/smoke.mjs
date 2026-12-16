@@ -4,10 +4,12 @@ import { setTimeout as sleep } from 'node:timers/promises'
 const [origin, expected, mode = 'ready'] = process.argv.slice(2)
 const base = new URL(origin)
 assert(base.protocol === 'https:' && base.origin === origin && expected)
-assert(['ready','outage'].includes(mode))
+assert(['ready','outage','pilot'].includes(mode))
+const pilot = mode === 'pilot' || base.hostname.endsWith('.onrender.com')
+if (pilot) assert.match(expected, /^[a-f0-9]{40}$/)
 const outage = mode === 'outage'
 async function check() {
-  if(base.hostname.endsWith('.onrender.com')){
+  if(pilot){
     const options={redirect:'error',signal:AbortSignal.timeout(8000)}
     const res=await fetch(origin+'/health/ready',options)
     assert.equal(res.status,200)
@@ -42,7 +44,7 @@ const max = base.hostname === 'localhost' ? 12 : 75
 for (let attempt=1; attempt<=max; attempt++) {
   try {
     await check()
-    console.log(base.hostname.endsWith('.onrender.com')?'PASS pilot HTTPS, release, database and login page':'PASS HTTPS, WSS, release, private paths and ' + mode + ' state')
+    console.log(pilot?'PASS pilot HTTPS, release, database and login page':'PASS HTTPS, WSS, release, private paths and ' + mode + ' state')
     break
   } catch (err) {
     if (attempt===max) throw err

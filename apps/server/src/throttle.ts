@@ -1,6 +1,7 @@
 import { Pool } from 'pg'
 import { pilot, runtimeDb } from './config'
 import { hashConcurrency } from './password'
+import { connectDb } from './login-timing'
 import { fail, seal } from './core'
 
 // Authentication failures roll back API transactions. Use an independent auto-commit
@@ -15,10 +16,22 @@ const limiter = new Pool({
 })
 limiter.on('error', () => console.error('Login limiter unavailable'))
 
+async function claimQuery<T extends Record<string, unknown>>(text: string, values: unknown[]) {
+  const db = await connectDb(limiter)
+  try {
+    const result = await db.query<T>(text, values)
+    db.release()
+    return result
+  } catch (error) {
+    db.release(true)
+    throw error
+  }
+}
+
 export async function reserve(key: string, maximum: number) {
   const bucket = seal('rate-v1', key)
   // A row update serializes claims for the same bucket. Only keep recent attempts.
-  const result = await limiter.query<{ stamp: string }>(
+  const result = await claimQuery<{ stamp: string }>(
     `INSERT INTO login_attempts(bucket,attempts,last_at)
      VALUES($1,ARRAY[clock_timestamp()],clock_timestamp())
      ON CONFLICT(bucket) DO UPDATE SET
@@ -33,7 +46,7 @@ export async function reserve(key: string, maximum: number) {
   if (!result.rowCount) fail(429, 'RATE_LIMIT')
   // A concurrent later failure must survive confirmation of this attempt.
   return async () => {
-    await limiter.query('DELETE FROM login_attempts WHERE bucket=$1 AND last_at<=$2::timestamptz', [
+    await claimQuery('DELETE FROM login_attempts WHERE bucket=$1 AND last_at<=$2::timestamptz', [
       bucket,
       result.rows[0].stamp,
     ])
