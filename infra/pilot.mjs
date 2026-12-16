@@ -162,6 +162,7 @@ BEGIN
 END $precheck$;
 ${changes}
 ${version==='012'?'REVOKE ALL ON approval_recoveries FROM PUBLIC,anon,authenticated;':''}
+${version==='014'?'REVOKE ALL ON notification_preferences,notification_devices,push_subscriptions,push_deliveries FROM PUBLIC,anon,authenticated;':''}
 SET CONSTRAINTS ALL IMMEDIATE;
 COMMIT;
 SELECT count(*) AS applied, '${version}' AS release FROM mingle_release.migrations;`

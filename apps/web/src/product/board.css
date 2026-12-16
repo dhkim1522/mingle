@@ -377,37 +377,64 @@
 .msw-agenda {
   display: none;
 }
-@media (min-width: 701px) and (max-width: 1120px) {
-  .msw-team-panel {
-    --edge: 15px;
-    --board-gap: 15px;
-    padding-block: 18px;
-  }
-  .msw-side.msw-teams {
-    flex-basis: 160px;
-    padding-inline: 10px;
-  }
-  .msw-filters {
-    gap: 6px;
-  }
-  .msw-board {
-    gap: 10px;
-  }
-  .msw-board > section {
-    padding: 10px;
-  }
-  .msw-board .mg-task-card {
-    padding: 12px;
-  }
-  .msw-column-heading {
-    gap: 4px;
-    padding-left: 0;
-  }
-  .msw-column-heading h2 {
-    gap: 4px;
+/* The docked inbox takes 360px out of the work area. Reuse the tablet
+   controls at the same available width, including the team/project picker. */
+.msw:has(.msw-teams) {
+  container: work / inline-size;
+}
+@media (min-width: 1151px) and (max-width: 1480px) {
+  .msw[data-inbox="true"] .msw-content:has(.msw-teams) {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    container: work / inline-size;
   }
 }
-@media (max-width: 900px) {
+@media (min-width: 701px) and (max-width: 1120px) {
+  .msw:has(.msw-teams) {
+    display: grid;
+    grid-template-columns: var(--layout-nav) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .msw:has(.msw-teams) .msw-rail {
+    grid-row: span 2;
+  }
+}
+@media (min-width: 701px) {
+  @container work (max-width: 1120px) {
+    .msw-team-panel {
+      --edge: 15px;
+      --board-gap: 15px;
+      padding-block: 18px;
+    }
+    .msw-side.msw-teams {
+      flex-basis: 160px;
+      padding-inline: 10px;
+    }
+    .msw-filters {
+      gap: 6px;
+    }
+    .msw-board {
+      gap: 10px;
+    }
+    .msw-board > section {
+      padding: 10px;
+    }
+    .msw-board .mg-task-card {
+      padding: 12px;
+    }
+    .msw-column-heading {
+      gap: 4px;
+      padding-left: 0;
+    }
+    .msw-column-heading h2 {
+      gap: 4px;
+    }
+  }
+}
+@container work (max-width: 900px) {
   .msw-side.msw-teams {
     flex-basis: 132px;
     gap: 9px;
@@ -431,29 +458,23 @@
     padding-inline: 2px;
   }
 }
-@media (min-width: 701px) and (max-width: 1120px) {
-  .msw:has(.msw-teams) {
-    display: grid;
-    grid-template-columns: var(--layout-nav) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .msw:has(.msw-teams) .msw-rail {
-    grid-row: span 2;
-  }
-  .msw-side.msw-teams {
-    display: flex;
-    flex-direction: row;
-    gap: 12px;
-    padding: 12px 15px 0;
-  }
-  .msw-mobile-team {
-    flex: 1;
-  }
-  .msw-team-choice {
-    max-width: 43%;
+@media (min-width: 701px) {
+  @container work (max-width: 1120px) {
+    .msw-side.msw-teams {
+      display: flex;
+      flex-direction: row;
+      gap: 12px;
+      padding: 12px 15px 0;
+    }
+    .msw-mobile-team {
+      flex: 1;
+    }
+    .msw-team-choice {
+      max-width: 43%;
+    }
   }
 }
-@media (max-width: 1120px) {
+@container work (max-width: 1120px) {
   .msw-side.msw-teams {
     flex: 0 1 auto;
     width: 100%;
