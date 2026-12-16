@@ -93,6 +93,8 @@ export function MessageSearch({
   }, [keyword, client, pages, revision, retry])
   const names = new Map(rooms.map((room) => [room.id, room.name]))
   const items = data?.items.filter((hit) => names.has(hit.roomId))
+  // Invitees never see earlier history. Say so without counting hidden hits.
+  const invited = rooms.some((room) => room.joinedAt)
   return (
     <section className="msw-hits" aria-label="메시지 검색 결과" aria-busy={busy}>
       <header className="msw-between">
@@ -101,6 +103,7 @@ export function MessageSearch({
           <X size={19} />
         </IconButton>
       </header>
+      {invited && <p>참여 이후의 메시지에서만 찾아요</p>}
       {!items ? (
         <Loading
           error={error}

@@ -207,6 +207,12 @@
   background: #f5f6fa;
   text-align: center;
 }
+.hitsnote {
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
 .joinedline {
   display: flex;
   align-items: center;

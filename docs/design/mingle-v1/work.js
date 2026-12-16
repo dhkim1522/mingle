@@ -40,6 +40,7 @@ function chats(id) {
       (searchMode
         ? stack(
             between(b('메시지 2건'), ic('x', 'chat')),
+            div('hitsnote', '참여 이후의 메시지에서만 찾아요'),
             go(
               'chat',
               copy('신규 서비스 출시 준비', '체험 신청하신 분들이 확인 메일을 어디서 찾는지…'),
