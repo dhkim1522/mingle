@@ -46,6 +46,8 @@ export interface ComposerProps {
   onDraftChange?: (value: string) => void
   placeholder?: string
   tools?: ReactNode
+  /** 이모지 버튼 다음에 두는 도구 */
+  trailingTools?: ReactNode
   quote?: ReactNode
   disabled?: boolean
   canSendEmpty?: boolean
@@ -59,6 +61,7 @@ export function Composer({
   placeholder = '메시지 보내기',
   disabled = false,
   tools,
+  trailingTools,
   quote,
   canSendEmpty = false,
   requireModifier = false,
@@ -161,6 +164,7 @@ export function Composer({
             ))}
           </fieldset>
         )}
+        {trailingTools}
         <button
           type="button"
           className="mg-composer-send"

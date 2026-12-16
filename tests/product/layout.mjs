@@ -246,6 +246,94 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
     }
   }
+  // 영역 캡처: 화면 덮기 → 영역 고르기 → 도구 막대·세부 줄이 화면 안 → 키보드 → 작성창 칩
+  async function checkCapture() {
+    const editor = page.getByRole('dialog', { name: '영역 캡처' })
+    const inside = async (locator, label) => {
+      const box = await locator.boundingBox()
+      const view = page.viewportSize()
+      assert.ok(
+        box &&
+          box.x >= 0 &&
+          box.y >= 0 &&
+          box.x + box.width <= view.width &&
+          box.y + box.height <= view.height,
+        `${label} · ${view.width}px 화면 밖으로 나갑니다`,
+      )
+    }
+    for (const w of [1440, 390]) {
+      await width(w)
+      const view = page.viewportSize()
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      await expect(editor).toBeFocused()
+      await expect(editor.getByText('드래그해서 캡처할 영역을 고르세요 · Esc 취소')).toBeVisible()
+      // 위쪽에서 시작해 화면 너비 거의 전체를 고른다. 도구 막대는 영역 아래에 붙는다.
+      const from = [12, Math.round(view.height * 0.15)]
+      const to = [view.width - 12, Math.round(view.height * 0.45)]
+      await page.mouse.move(...from)
+      await page.mouse.down()
+      await page.mouse.move(...to, { steps: 4 })
+      await page.mouse.up()
+      await expect(editor.locator('.mc-size')).toHaveText(/^\d+ × \d+ · 테두리를 끌면 이동$/)
+      const bar = editor.getByRole('toolbar', { name: '캡처 편집' })
+      await inside(bar, '캡처 도구 막대')
+      assert.deepEqual(
+        await bar
+          .getByRole('button')
+          .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))),
+        [
+          '실행 취소 (Ctrl+Z)',
+          '다시 실행 (Ctrl+Shift+Z)',
+          '모자이크',
+          '사각형',
+          '텍스트',
+          '펜',
+          '취소 (Esc)',
+          '저장',
+          '확인 (Enter)',
+        ],
+      )
+      await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeEnabled()
+      await click('사각형', bar)
+      await expect(btn('사각형', bar)).toHaveAttribute('aria-pressed', 'true')
+      const row = editor.getByRole('group', { name: '도구 설정' })
+      await inside(row, '색·굵기 줄')
+      await expect(row.getByRole('button')).toHaveCount(10)
+      await click('텍스트', bar)
+      await expect(row.getByRole('button', { name: /^글씨/ })).toHaveCount(3)
+      await click('모자이크', bar)
+      await expect(btn('흐림', row)).toHaveAttribute('aria-pressed', 'true')
+      await click('모자이크', bar)
+      await expect(btn('모자이크', bar)).toHaveAttribute('aria-pressed', 'false')
+      await expect(row).toHaveCount(0)
+      // 테두리를 끌면 이동하고, 실행 취소로 되돌린다.
+      const before = await editor.locator('.mc-sel').boundingBox()
+      // 가운데 손잡이를 피해 위 테두리의 왼쪽 4분의 1 지점을 끈다.
+      await page.mouse.move(before.x + before.width / 4, before.y + 1)
+      await page.mouse.down()
+      await page.mouse.move(before.x + before.width / 4, before.y + 41, { steps: 3 })
+      await page.mouse.up()
+      assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
+      await page.keyboard.press('Control+z')
+      assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y), Math.round(before.y))
+      await page.keyboard.press('Control+y')
+      assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
+      if (w === 1440) {
+        await page.keyboard.press('Enter')
+        await expect(editor).toHaveCount(0)
+        const chip = page.locator('.msw-capture-chip')
+        await expect(chip).toContainText('캡처 이미지')
+        await expect(btn('영역 캡처')).toBeFocused()
+        await click('캡처 이미지 첨부 빼기', chip)
+        await expect(chip).toHaveCount(0)
+      } else {
+        await page.keyboard.press('Escape')
+        await expect(editor).toHaveCount(0)
+        await expect(btn('영역 캡처')).toBeFocused()
+      }
+    }
+  }
   try {
     if (sampleNotifications) await simulatePush(page)
     if (visual) await fixDisplayTime(page, origin)
@@ -325,6 +413,7 @@ async function review(owner, large) {
       await item('start')
       await item('new-room', '새 대화', true)
       await item('chat', /신규 서비스 출시 준비/)
+      await checkCapture()
       const history = page.locator('.msw-history')
       const latest = page.locator('.msw-latest')
       const distance = () => history.evaluate((box) => box.scrollHeight - box.clientHeight - box.scrollTop)

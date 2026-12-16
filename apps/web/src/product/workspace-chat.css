@@ -550,3 +550,46 @@ button.msw-quote:hover b {
 button.msw-quote:focus-visible {
   outline: 2px solid currentColor;
 }
+/* 작성창 첨부 칩 · 캡처 이미지는 축소 이미지로 보여 준다 */
+.msw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.msw-chips > .mf-files:empty {
+  display: none;
+}
+.msw-capture-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--rail);
+  color: var(--ink);
+  font-size: 13px;
+}
+.msw-capture-chip img {
+  display: block;
+  width: auto;
+  max-width: 96px;
+  height: 64px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.msw-capture-chip b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.msw-capture-error {
+  order: 2;
+  flex: 0 0 100%;
+  padding-inline: 6px;
+  color: var(--danger);
+}
