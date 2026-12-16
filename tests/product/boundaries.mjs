@@ -110,12 +110,14 @@ export async function boundaries(origin, keys) {
   await moon.request('PATCH', editPath, fixed, 404)
   await sender.request('PATCH', editPath, { body: '   ' }, 422)
   await sender.request('PATCH', messages + '/' + randomUUID(), fixed, 404)
-  assert.equal((await sender.get(tail)).items[0].body, payload.body)
+  // A later upload attached one more file to this message, so compare with its current list.
+  const unedited = (await sender.get(tail)).items[0]
+  assert.equal(unedited.body, payload.body)
   const editKey = { 'Idempotency-Key': randomUUID() }
   const edited = await sender.request('PATCH', editPath, fixed, 200, editKey)
   assert.equal(edited.body, fixed.body)
   assert.ok(edited.editedAt)
-  assert.deepEqual(edited.attachmentIds, payload.attachmentIds)
+  assert.deepEqual(edited.attachmentIds, unedited.attachmentIds)
   assert.equal(edited.seq, saved.seq)
   assert.deepEqual(await sender.request('PATCH', editPath, fixed, 200, editKey), edited)
   const seen = (await admin.get(tail)).items[0]
