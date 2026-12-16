@@ -234,6 +234,71 @@ test('검사 미통과, 실행 출처 불일치, 오래된 기준, 검사 후 �
   }
 })
 
+test('PR 재개로 중복된 필수 검사는 병합과 배포 모두 모든 결과와 출처를 확인한다', () => {
+  function repeated() {
+    const data = fixture()
+    const { jobs, responses } = data
+    const extra = {
+      ...jobs[0],
+      check_suite: { id: 3 },
+      details_url: 'https://github.com/dhkim1522/mingle/actions/runs/3/job/5',
+    }
+    jobs.push(extra)
+    responses['commits/abc/check-runs?filter=latest&per_page=100'].total_count = jobs.length
+    const run = { ...responses['actions/runs/1'], check_suite_id: 3 }
+    responses['actions/runs/3'] = run
+    return { ...data, extra, run }
+  }
+  const ok = repeated()
+  check(['--merge', '16'], ok.api)
+  assert.equal(ok.writes.length, 1)
+  ok.merged()
+  assert.equal(release(event, ok.api), 16)
+  for (const change of [
+    ({ extra }) => {
+      extra.conclusion = 'cancelled'
+    },
+    ({ extra }) => {
+      extra.status = 'in_progress'
+    },
+    ({ jobs }) => {
+      jobs[0].conclusion = 'failure'
+    },
+    ({ extra }) => {
+      extra.conclusion = 'skipped'
+    },
+    ({ extra }) => {
+      extra.app = { id: 1 }
+    },
+    ({ run }) => {
+      run.head_sha = 'other'
+    },
+    ({ run }) => {
+      run.pull_requests = [{ number: 15 }]
+    },
+    ({ run }) => {
+      run.path = '.github/workflows/other.yml'
+    },
+    ({ run }) => {
+      run.check_suite_id = 2
+    },
+    ({ run }) => {
+      run.conclusion = 'failure'
+    },
+  ]) {
+    const data = repeated()
+    change(data)
+    assert.throws(() => check(['--merge', '16'], data.api), /design/)
+    assert.deepEqual(data.writes, [])
+    data.merged()
+    assert.throws(() => release(event, data.api), /design/)
+  }
+  const late = repeated()
+  late.extra.completed_at = '2026-12-14T04:00:00Z'
+  late.merged()
+  assert.throws(() => release(event, late.api), /design 미통과/)
+})
+
 test('소유자만 병합한다. 협업자 PR에는 최신 변경에 대한 소유자의 유효한 승인이 필요하다', () => {
   const collaborator = { login: 'contributor' }
   for (const reviews of [
