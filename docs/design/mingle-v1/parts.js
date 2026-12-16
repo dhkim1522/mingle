@@ -105,7 +105,14 @@ function modal(base, close, name, body, actions = '', sub = '', art = false, ext
         'shade',
         div(
           'modal ' + extra,
-          div('cap ' + (art ? 'art' : ''), `<h2>${name}</h2>` + sub + (art ? kit : '') + ic('x', close)) +
+          div(
+            'cap ' + (art ? 'art' : ''),
+            (sub.includes('modalback') ? sub : '') +
+              `<h2>${name}</h2>` +
+              (sub.includes('modalback') ? '' : sub) +
+              (art ? kit : '') +
+              ic('x', close),
+          ) +
             div('inside stack', body) +
             actions,
         ),

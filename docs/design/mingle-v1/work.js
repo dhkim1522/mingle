@@ -22,7 +22,8 @@ function chats(id) {
     expanded = id === 'send-error-full',
     error = id === 'send-error' || expanded,
     sending = id === 'message-sending',
-    refreshError = id === 'room-refresh-error'
+    refreshError = id === 'room-refresh-error',
+    joined = id === 'chat-joined'
   const room = (personName, info, time, key, badge, c) =>
     go(
       key,
@@ -90,9 +91,9 @@ function chats(id) {
         dm ? copy('이윤서', '1:1 대화') : '<h3>신규 서비스 출시 준비</h3>',
       ) +
         flex(
-          div('pc', dm ? '제품팀' : '참여자 3명'),
+          div('pc', dm ? '제품팀' : joined ? '참여자 4명' : '참여자 3명'),
           ic('search', 'message-search'),
-          ic('users-round', 'contacts'),
+          ic('users-round', dm ? 'contacts' : 'chat-people'),
           div('phone', ic('ellipsis', 'workmenu')),
         ),
     ) +
@@ -102,7 +103,18 @@ function chats(id) {
       div(
         'messages',
         div('dateline', '2026년 12월 14일 월요일') +
-          (dm
+          (joined
+            ? div('joinedline', i('lock-keyhole', 16) + '오전 11시 50분에 참여했어요. 참여 이전의 대화와 첨부는 볼 수 없어요.') +
+              div('syspill', '이윤서님이 김하늘님을 초대했어요') +
+              bubble(
+                '이윤서',
+                '오전 11:57',
+                div('lockedquote', i('lock-keyhole', 14) + '참여 이전 메시지라 볼 수 없어요') +
+                  '이 문구로 정리하면 될 것 같아요. 김하늘님도 확인 부탁드려요.',
+                action,
+              ) +
+              bubble('', '오후 12:03', '네, 지금부터 함께 볼게요.')
+            : dm
             ? bubble(
                 '이윤서',
                 '오전 11:06',
@@ -312,7 +324,7 @@ function calendar() {
   )
 }
 function work(id) {
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'chat-joined'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = () =>
@@ -343,6 +355,46 @@ function work(id) {
         ),
     )
   switch (id) {
+    case 'chat-people':
+      return modal(
+        chats('chat'),
+        'chat',
+        '대화 참여자',
+        div(
+          '',
+          go('chat-invite', flex(box('user-round-plus'), b('참여자 초대')), 'listrow invite-open') +
+            userRows
+              .slice(0, 3)
+              .map(([n, , c]) =>
+                div('listrow', flex(av(n, c), n, n === '김하늘' ? tag('나') : '')),
+              )
+              .join(''),
+        ),
+      )
+    case 'chat-invite':
+      return modal(
+        chats('chat'),
+        'chat',
+        '참여자 초대',
+        stack(
+          search('이름이나 팀으로 검색'),
+          div('chips', go(null, '정다은' + i('x', 14), 'tag lilac pickchip')),
+          div(
+            '',
+            userRows
+              .slice(3)
+              .map(([n, t, c], j) => line(person(n, t, c), i(j ? 'circle' : 'circle-check', 20)))
+              .join(''),
+          ),
+          note(
+            b('새 참여자는 참여 이후의 대화부터 볼 수 있어요.') +
+              '<br>이전 메시지와 첨부는 검색과 답장 인용에서도 열리지 않아요.',
+            'peach',
+          ),
+        ),
+        footer('chat', '1명 초대', 'chat-people'),
+        go('chat-people', i('arrow-left', 19), 'iconbtn modalback'),
+      )
     case 'new-room':
       return modal(
         chats('start'),

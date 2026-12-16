@@ -146,6 +146,9 @@ async function inspect(){
      WHERE tgrelid='messages'::regclass AND tgname='room_message_edits' AND tgenabled IN ('O','A')`)
    if(!trigger.rowCount)throw Error('Missing message version trigger')
    console.log('PASS · 015 room message versions')
+   if(process.argv[3]==='015')return
+   await client.query('SELECT joined_at,invited_by FROM room_members LIMIT 0; SELECT kind,invited_ids FROM messages LIMIT 0')
+   console.log('PASS · 016 chat invitations')
  }finally{await client.end()}
 }
 function upgrade(){

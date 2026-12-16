@@ -4,5 +4,6 @@
   "012": ["010-chat.sql", "011-leave.sql", "012-draft.sql"],
   "013": ["013-password-links.sql"],
   "014": ["014-notifications.sql"],
-  "015": ["015-chat-message-version.sql"]
+  "015": ["015-chat-message-version.sql"],
+  "016": ["016-chat-invite.sql"]
 }

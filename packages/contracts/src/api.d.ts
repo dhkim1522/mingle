@@ -557,6 +557,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rooms/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 대화 참여자 초대
+         * @description 참여자 누구나 같은 회사의 활성 동료를 초대한다. 다른 회사·비활성·존재하지 않는 소속이 하나라도 있으면 404로 거부하고 아무것도 바꾸지 않는다. 그룹 대화는 초대 안내를 남기고 새 참여자의 열람 시작 순번을 그 안내로 정한다. 이전 메시지와 첨부는 목록·검색·인용·다운로드·미리보기에서 제외한다. 1:1 대화에서 초대하면 기존 방은 그대로 두고 두 사람과 초대한 동료로 새 그룹 대화를 만들어 201로 반환한다. 이미 참여 중인 사람은 건너뛰며 모두 참여 중이면 그룹 대화는 변경 없이 200을 반환한다. 같은 요청 키의 재시도는 처음 결과를 다시 반환한다.
+         */
+        post: operations["inviteMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rooms/{id}/read": {
         parameters: {
             query?: never;
@@ -2097,7 +2117,18 @@ export interface components {
             otherMemberIds: components["schemas"]["Id"][];
             name: string;
         };
+        RoomInvite: {
+            /** @description 초대할 같은 회사 동료. 이미 참여 중인 사람은 건너뛴다. */
+            memberIds: components["schemas"]["Id"][];
+        };
         Room: {
+            /**
+             * Format: date-time
+             * @description 내가 초대로 참여한 시각. 처음부터 참여했다면 생략한다. 이 시각 이전의 메시지와 첨부는 볼 수 없다.
+             */
+            joinedAt?: string;
+            /** @description 대화 도중 초대로 참여한 사람 */
+            newMemberIds?: components["schemas"]["Id"][];
             /** @description 참여한 방 목록의 마지막 메시지. 참여 전이거나 메시지가 없으면 null, 삭제된 경우 삭제 여부만 반환한다. */
             preview?: null | {
                 /** @constant */
@@ -2151,6 +2182,18 @@ export interface components {
             createdAt: string;
             /** @constant */
             deleted: false;
+            /** @description 초대 안내처럼 서버가 남긴 메시지. 본문은 표시용 문장이다. 답장·삭제·업무 만들기·검색 대상이 아니다. */
+            system?: {
+                /** @enum {string} */
+                kind: "invite";
+                actorId: components["schemas"]["Id"];
+                memberIds: components["schemas"]["Id"][];
+            };
+            /**
+             * @description 원문이 내가 참여하기 전의 메시지라 replyTo를 null로 숨겼다.
+             * @constant
+             */
+            replyBeforeJoin?: true;
             /** @description 답장인 경우에만 포함하며 원문을 더 이상 읽을 수 없으면 null을 반환한다. */
             replyTo?: {
                 seq: number;
@@ -5927,6 +5970,48 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["MessageCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    inviteMembers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomInvite"];
+            };
+        };
+        responses: {
+            /** @description 초대 결과 또는 변경 없는 그룹 대화 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            201: components["responses"]["RoomCreated"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

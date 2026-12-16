@@ -2,6 +2,7 @@ import { type Context, fail, page } from './core'
 import { calendar, createEvent, getEvent, ownerEvents, updateEvent } from './work-calendar'
 import {
   advanceRead,
+  inviteMembers,
   listMessages,
   openRoom,
   ownerChatRows,
@@ -32,6 +33,8 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return { status: 200, body: page(ctx, await rooms(ctx)) }
     case 'openRoom':
       return openRoom(ctx)
+    case 'inviteMembers':
+      return inviteMembers(ctx)
     case 'searchMessages':
       return { status: 200, body: await searchMessages(ctx) }
     case 'listMessages':
@@ -75,6 +78,7 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
 export async function replayWork(ctx: Context, id: string): Promise<unknown> {
   switch (ctx.op) {
     case 'openRoom':
+    case 'inviteMembers':
     case 'sendMessage':
     case 'advanceRead':
       return replayChat(ctx, id)

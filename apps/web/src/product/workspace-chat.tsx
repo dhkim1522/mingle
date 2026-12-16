@@ -22,6 +22,7 @@ import {
   Ellipsis,
   Hash,
   ListPlus,
+  LockKeyhole,
   MessagesSquare,
   Paperclip,
   Plus,
@@ -53,6 +54,7 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
+import { People } from './workspace-invite'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -563,6 +565,13 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
 }
 
 const calendarDay = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' })
+// "오후 8시 20분", with the date when it was not today.
+function joinLabel(local: string, now: string) {
+  const hour = Number(local.slice(11, 13))
+  const time = `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}시 ${Number(local.slice(14, 16))}분`
+  if (local.slice(0, 10) === now.slice(0, 10)) return time
+  return `${Number(local.slice(5, 7))}월 ${Number(local.slice(8, 10))}일 ${time}`
+}
 function timeLabel(local: string) {
   const hour = Number(local.slice(11, 13))
   return (hour < 12 ? '오전 ' : '오후 ') + (hour % 12 || 12) + local.slice(13)
@@ -864,6 +873,15 @@ function Conversation({
     message,
     local: message.deleted ? '' : wallClock(message.createdAt, session.timeZone),
   }))
+  // An invited participant's history begins at the notice that added them.
+  const head = messages.rows?.[0]
+  const joined =
+    room.joinedAt && head && !head.deleted && head.system?.memberIds.includes(me)
+      ? joinLabel(
+          wallClock(room.joinedAt, session.timeZone),
+          wallClock(new Date().toISOString(), session.timeZone),
+        )
+      : undefined
   return (
     <main className="msw-main msw-conversation">
       <header className="msw-top">
@@ -906,7 +924,13 @@ function Conversation({
       </div>
       <div className="msw-thread">
         <div className="msw-scroll msw-history" data-pinned={!below} ref={scroll} onScroll={() => position()}>
-          {dated && messages.older && (
+          {joined && (
+            <p className="msw-joined">
+              <LockKeyhole size={16} aria-hidden />
+              {joined}에 참여했어요. 참여 이전의 대화와 첨부는 볼 수 없어요.
+            </p>
+          )}
+          {dated && messages.older && !joined && (
             <div className="msw-history-control">
               <Button
                 disabled={messages.busy}
@@ -939,6 +963,21 @@ function Conversation({
                     삭제된 메시지입니다.
                   </p>
                 )
+              const day = local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
+                <div className="msw-day">
+                  <time dateTime={local.slice(0, 10)}>
+                    {calendarDay.format(new Date(local.slice(0, 10)))}
+                  </time>
+                </div>
+              )
+              if (m.system)
+                return (
+                  <div key={m.seq} tabIndex={-1} data-seq={m.seq} data-source={target === m.seq}>
+                    {day}
+                    {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
+                    <p className="msw-system">{m.body}</p>
+                  </div>
+                )
               const mine = m.senderId === me
               return (
                 <div
@@ -948,13 +987,7 @@ function Conversation({
                   data-source={target === m.seq}
                   data-mine={mine}
                 >
-                  {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
-                    <div className="msw-day">
-                      <time dateTime={local.slice(0, 10)}>
-                        {calendarDay.format(new Date(local.slice(0, 10)))}
-                      </time>
-                    </div>
-                  )}
+                  {day}
                   {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                   <MessageBubble
                     author={memberLabel(directory, m.senderId)}
@@ -1048,6 +1081,11 @@ function Conversation({
                         </b>
                         <span>{m.replyTo.excerpt}</span>
                       </button>
+                    ) : m.replyTo === null && m.replyBeforeJoin ? (
+                      <span className="msw-quote msw-quote-locked">
+                        <LockKeyhole size={14} aria-hidden />
+                        참여 이전 메시지라 볼 수 없어요
+                      </span>
                     ) : m.replyTo === null ? (
                       <span className="msw-quote">원문을 볼 수 없습니다.</span>
                     ) : null}
@@ -1251,17 +1289,13 @@ function Conversation({
         />
       </footer>
       {participants && (
-        <Modal open title="대화 참여자" onOpenChange={() => showPeople(false)}>
-          <div className="msw-form">
-            {room.memberIds.map((id) => (
-              <div key={id} className="msw-row">
-                <Avatar name={memberLabel(directory, id)} tone={avatarTone(id)} />
-                {memberLabel(directory, id)}
-                {id === me && <Badge>나</Badge>}
-              </div>
-            ))}
-          </div>
-        </Modal>
+        <People
+          directory={directory}
+          room={room}
+          close={() => showPeople(false)}
+          enter={enter}
+          refresh={() => refresh('room.changed')}
+        />
       )}
       {removing && (
         <Modal

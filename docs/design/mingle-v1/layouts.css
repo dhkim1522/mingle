@@ -197,6 +197,55 @@
   border-radius: 19px;
   box-shadow: 0 3px 14px #24235707;
 }
+.joinedline,
+.syspill {
+  justify-self: center;
+  max-width: min(520px, 100%);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  background: #f5f6fa;
+  text-align: center;
+}
+.joinedline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+.syspill {
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+.lockedquote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 2px 0 2px 9px;
+  border-left: 2px solid currentColor;
+  font-size: 14px;
+  opacity: 0.8;
+}
+.invite-open,
+.invite-open b {
+  color: var(--deep);
+}
+.pickchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cap:has(> .modalback) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.cap > .iconbtn.modalback {
+  position: static;
+  margin-left: -10px;
+}
 .quoted {
   background: var(--surface);
   border-radius: 10px;
