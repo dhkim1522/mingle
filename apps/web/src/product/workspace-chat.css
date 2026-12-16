@@ -139,6 +139,29 @@
 .msw-header-tools > span {
   max-width: 13vw;
 }
+.msw-room-refresh {
+  flex: none;
+  margin: 10px 28px 0;
+}
+.msw-room-list > .msw-room-refresh {
+  margin: 8px 0;
+}
+.msw-room-refresh .mg-notice {
+  align-items: center;
+  padding: 8px 12px;
+}
+.msw-room-refresh .mg-notice > span {
+  flex: 1;
+  min-width: 0;
+}
+.msw-room-refresh .mg-notice > button {
+  flex: none;
+}
+@media (max-width: 700px) {
+  .msw-room-refresh {
+    margin: 8px 12px 0;
+  }
+}
 .msw-thread {
   flex: 1;
   min-height: 0;
@@ -233,13 +256,65 @@
   max-height: 52%;
   overflow: auto;
 }
+.msw-conversation footer:has(.msw-pending) {
+  max-height: 65%;
+}
+.msw-history > * + .msw-outgoing {
+  margin-top: var(--message-gap);
+}
+.msw-sending {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: var(--font-caption);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
 .msw-pending {
-  white-space: pre-wrap;
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
   overflow-wrap: anywhere;
 }
+.msw-pending strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--danger);
+}
+.msw-pending .msw-between .mg-btn {
+  padding-inline: 4px;
+}
+.msw-pending .msw-row {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.msw-pending .msw-row .mg-btn[data-variant="ghost"] {
+  color: var(--button-ink);
+}
+.msw-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.msw-preview[data-expanded="true"] {
+  display: block;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  max-height: min(5lh, 14dvh);
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line);
+}
 .msw-pending p {
-  font-size: var(--font-caption);
-  margin: 4px 0;
+  font-size: var(--font-helper);
+  color: var(--button-ink);
+  margin: 0;
 }
 .msw-pending .mg-btn[data-variant="secondary"] {
   color: var(--rose);

@@ -15,6 +15,10 @@ import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
   ArrowDown,
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  Clock3,
+  TriangleAlert,
   Ellipsis,
   Hash,
   ListPlus,
@@ -45,6 +49,7 @@ import {
   memberLabel,
   type Room,
   type Task,
+  useRefreshQueue,
   type useRows,
   wallClock,
 } from './workspace-data'
@@ -58,6 +63,7 @@ type Pending = {
   replyToSeq?: number
   clientMessageId: string
   body: string
+  onSaved: (message: Message) => void
   error?: string
   retryable?: boolean
   checking?: boolean
@@ -125,26 +131,33 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
         const page = await client.request<{ items: Message[] }>(
           url + '?clientMessageId=' + encodeURIComponent(clientMessageId),
         )
-        return page.items.length > 0
+        return page.items[0]
       }
-      const finish = () => {
+      const finish = (message: Message) => {
+        item.onSaved(message)
         discard(clientMessageId)
         refresh('room.changed')
       }
       try {
-        if (item.checking && (await confirmed())) return finish()
-        if (item.checking) patch({ checking: false })
-        await client.request<Message>(url, {
+        if (item.checking) {
+          const saved = await confirmed()
+          if (saved) return finish(saved)
+          patch({ checking: false })
+        }
+        const saved = await client.request<Message>(url, {
           method: 'POST',
           key: clientMessageId,
           body: { body, clientMessageId, attachmentIds, replyToSeq },
         })
-        finish()
+        finish(saved)
       } catch (error) {
         const retryable = !(error instanceof ApiError) || error.status >= 500 || error.status === 429
         if (retryable) {
           patch({ checking: true })
-          if (navigator.onLine && (await confirmed().catch(() => false))) return finish()
+          if (navigator.onLine) {
+            const saved = await confirmed().catch(() => undefined)
+            if (saved) return finish(saved)
+          }
           // An online event can race a failed fetch. Don't wait for another one.
           if (started !== resumed.current && navigator.onLine) {
             patch({ checking: true, error: undefined })
@@ -154,7 +167,7 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
         patch({
           checking: false,
           retryable,
-          error: retryable ? '전송 여부를 확인하지 못했어요. 연결되면 다시 시도합니다.' : errorMessage(error),
+          error: retryable ? '연결되면 전송 여부를 확인하고 다시 시도해요.' : errorMessage(error),
         })
       } finally {
         running.current.delete(roomId)
@@ -178,6 +191,7 @@ type ChatProps = {
   more: () => void
   directory: Directory
   rooms: ReturnType<typeof useRows<Room>>
+  acknowledgeRead: (roomId: string, seq: number) => void
   roomId: string
   target?: number
   enter: (id: string, seq?: number) => void
@@ -301,6 +315,7 @@ export function Chat(props: ChatProps) {
             <Loading {...rooms} />
           ) : (
             <>
+              {rooms.error && !room && <RoomRefreshNotice rooms={rooms} />}
               {(['group', 'direct'] as const).map((kind) => {
                 const group = filtered.filter((item) => item.kind === kind)
                 if (!group.length) return null
@@ -443,9 +458,21 @@ export function Chat(props: ChatProps) {
   )
 }
 
-// Room versions count sends, deletes and read acknowledgements. An increase
-// fully explained by sends and our own read cursor cannot hide a deletion.
-// Otherwise refresh the loaded window, including tombstones, on reconnect.
+function RoomRefreshNotice({ rooms }: { rooms: ChatProps['rooms'] }) {
+  return (
+    <div className="msw-room-refresh">
+      <Notice tone="warning">
+        <span>{rooms.loading ? '대화 목록을 다시 불러오고 있어요.' : '대화 목록을 갱신하지 못했어요.'}</span>
+        <Button size="sm" variant="secondary" disabled={rooms.loading} onClick={rooms.reload}>
+          {rooms.loading ? '불러오는 중' : '다시 시도'}
+        </Button>
+      </Notice>
+    </div>
+  )
+}
+
+// Only a change fully explained by new sequences can append to the current
+// window. Existing message changes and reconnects revalidate the whole window.
 const windowSize = 60
 type History = {
   rows: Message[]
@@ -453,7 +480,6 @@ type History = {
   through: number
   connection: number
   version?: number
-  read: number
   last: number
 }
 function useMessages(client: Client, room: Room, connection: number, target?: number) {
@@ -468,51 +494,55 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
   const [state, setState] = useState<History>()
   const [error, fail] = useState('')
   const [retry, again] = useState(0)
-  const { id, version, readSeq, lastSeq } = room
+  const { id, lastSeq } = room
+  const version = room.messageVersion ?? room.version
+  const enqueue = useRefreshQueue(
+    client,
+    JSON.stringify([id, after, until, retry, version === undefined ? null : version - lastSeq]),
+    connection,
+  )
   useEffect(() => {
-    const current = snapshot.current
-    const unchanged =
-      current &&
-      current.version !== undefined &&
-      version !== undefined &&
-      current.connection === connection &&
-      lastSeq >= current.last &&
-      version - current.version === lastSeq - current.last + Number(readSeq > current.read)
-    const append = unchanged && current.after === after && through >= current.through
-    const prepend = unchanged && current.after > after && through === current.through
-    const controller = new AbortController()
-    const { signal } = controller
-    async function load() {
-      const page: Message[] = []
-      const end = prepend ? current.after : through
-      let cursor = append ? current.through : after
-      while (cursor < end) {
-        const limit = Math.min(100, end - cursor)
-        const { items } = await client.request<{ items: Message[] }>(
-          `/rooms/${id}/messages?afterSeq=${cursor}&limit=${limit}`,
-          { signal },
-        )
-        const batch = items.filter((m) => m.seq > cursor && m.seq <= end)
-        const last = batch.at(-1)?.seq
-        if (!last) break
-        page.push(...batch)
-        cursor = last
+    void enqueue(async (signal) => {
+      const current = snapshot.current
+      const unchanged =
+        current &&
+        current.version !== undefined &&
+        version !== undefined &&
+        current.connection === connection &&
+        lastSeq >= current.last &&
+        version - current.version === lastSeq - current.last
+      const append = unchanged && current.after === after && through >= current.through
+      const prepend = unchanged && current.after > after && through === current.through
+      try {
+        const page: Message[] = []
+        const end = prepend ? current.after : through
+        let cursor = append ? current.through : after
+        while (cursor < end) {
+          const limit = Math.min(100, end - cursor)
+          const { items } = await client.request<{ items: Message[] }>(
+            `/rooms/${id}/messages?afterSeq=${cursor}&limit=${limit}&includeOwnIds=true`,
+            { signal },
+          )
+          const batch = items.filter((m) => m.seq > cursor && m.seq <= end)
+          const last = batch.at(-1)?.seq
+          if (!last) break
+          page.push(...batch)
+          cursor = last
+        }
+        if (signal.aborted) return
+        const rows = append ? [...current.rows, ...page] : prepend ? [...page, ...current.rows] : page
+        const result = { rows, after, through, connection, version, last: lastSeq }
+        snapshot.current = result
+        setState(result)
+        fail('')
+      } catch (e) {
+        if (signal.aborted) return
+        snapshot.current = undefined
+        setState(undefined)
+        fail(errorMessage(e))
       }
-      if (signal.aborted) return
-      const rows = append ? [...current.rows, ...page] : prepend ? [...page, ...current.rows] : page
-      const result = { rows, after, through, connection, version, read: readSeq, last: lastSeq }
-      snapshot.current = result
-      setState(result)
-      fail('')
-    }
-    void load().catch((e) => {
-      if (signal.aborted) return
-      snapshot.current = undefined
-      setState(undefined)
-      fail(errorMessage(e))
     })
-    return () => controller.abort()
-  }, [client, id, version, readSeq, lastSeq, after, through, connection, retry])
+  }, [client, id, version, lastSeq, after, until, through, connection, retry, enqueue])
   const rows = state?.rows
   const busy = state?.after !== after || state?.through !== through
   return {
@@ -538,10 +568,83 @@ function timeLabel(local: string) {
   return (hour < 12 ? '오전 ' : '오후 ') + (hour % 12 || 12) + local.slice(13)
 }
 
+function SendFailure({
+  entry,
+  waiting,
+  retry,
+  discard,
+  edit,
+}: {
+  entry: Pending
+  waiting: number
+  retry: () => void
+  discard: () => void
+  edit?: () => void
+}) {
+  const [expanded, expand] = useState(false)
+  const [clipped, setClipped] = useState(false)
+  const preview = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = preview.current
+    if (!node || expanded) return
+    const measure = () => setClipped(node.scrollHeight > node.clientHeight + 1)
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    measure()
+    return () => observer.disconnect()
+  }, [expanded])
+  return (
+    <div className="msw-pending">
+      <div className="msw-between">
+        <strong role="alert">
+          <TriangleAlert size={17} aria-hidden />
+          {entry.retryable ? '전송 대기 중' : '전송 실패'}
+        </strong>
+        {(clipped || expanded) && (
+          <Button variant="ghost" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+            {expanded ? (
+              <>
+                접기 <ChevronUp size={16} />
+              </>
+            ) : (
+              <>
+                전체 보기 <ChevronDown size={16} />
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+      <div ref={preview} className="msw-preview" data-expanded={expanded} tabIndex={expanded ? 0 : undefined}>
+        {entry.body}
+      </div>
+      <p>{entry.error}</p>
+      {waiting > 0 && <p>다음 메시지 {waiting}건도 기다리고 있어요.</p>}
+      <div className="msw-row">
+        <Button variant="ghost" onClick={discard}>
+          전송 대기에서 제거
+        </Button>
+        {entry.retryable && (
+          <Button variant="secondary" onClick={retry}>
+            <RefreshCw size={16} />
+            다시 보내기
+          </Button>
+        )}
+        {edit && (
+          <Button variant="secondary" onClick={edit}>
+            본문 다시 작성
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function Conversation({
   directory,
   inboxOpen,
   room,
+  rooms,
+  acknowledgeRead,
   connection,
   refresh,
   target,
@@ -562,13 +665,40 @@ function Conversation({
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
-  // Reflow from a narrower viewport or an expanded composer must leave the
-  // newest message visible without pulling users away from older messages.
+  // A browser may clamp scrollTop and fire scroll before ResizeObserver runs.
+  // Remember a message, not just a pixel offset that depends on line wrapping.
+  const reading = useRef<{ node: HTMLElement; offset: number }>(undefined)
+  const viewport = useRef({ width: 0, height: 0 })
+  const restored = useRef<number>(undefined)
+  function remember(box: HTMLElement) {
+    reading.current = undefined
+    // At the beginning, preserve scrollTop zero and let the responsive padding change.
+    if (pinned.current || box.scrollTop <= 0) return
+    const top = box.getBoundingClientRect().top
+    const children = box.children
+    let low = 0
+    let high = children.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (children[mid].getBoundingClientRect().bottom <= top) low = mid + 1
+      else high = mid
+    }
+    const node = children[low] as HTMLElement | undefined
+    if (node?.dataset.seq) reading.current = { node, offset: node.getBoundingClientRect().top - top }
+  }
   useLayoutEffect(() => {
     const box = scroll.current
     if (!box) return
     const resize = new ResizeObserver(() => {
+      viewport.current = { width: box.clientWidth, height: box.clientHeight }
+      const prior = reading.current
       if (pinned.current) box.scrollTop = box.scrollHeight
+      else if (prior && box.contains(prior.node)) {
+        const rect = prior.node.getBoundingClientRect()
+        const offset = Math.max(prior.offset, 1 - rect.height)
+        box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
+        restored.current = box.scrollTop
+      }
     })
     resize.observe(box)
     return () => resize.disconnect()
@@ -620,8 +750,22 @@ function Conversation({
   }
   const scanning = draft.scanning ?? false
   const canAttach = fileIds.length < 5 && !scanning
-  const pending = outbox.pending.filter((m) => m.roomId === room.id)
+  // The POST and the socket-driven history may finish in either order.
+  // Keep acknowledgements only in this mounted conversation until history catches up.
   const last = messages.rows?.at(-1)?.seq ?? 0
+  const [receipts, setReceipts] = useState<Message[]>([])
+  useEffect(() => {
+    if (receipts.some((m) => m.seq <= last)) setReceipts((items) => items.filter((m) => m.seq > last))
+  }, [last, receipts])
+  const saved = receipts.filter((m) => !m.deleted && m.seq > last)
+  const echoed = new Set(
+    messages.rows?.flatMap((m) =>
+      !m.deleted && m.senderId === me && m.clientMessageId ? [m.clientMessageId] : [],
+    ),
+  )
+  const pending = outbox.pending.filter((m) => m.roomId === room.id && !echoed.has(m.clientMessageId))
+  const sending = pending.filter((entry) => !entry.error)
+  const outgoing = saved.length + sending.length
   const read = useRef(room.readSeq)
   const [readError, report] = useState('')
   const mark = useCallback(() => {
@@ -630,24 +774,32 @@ function Conversation({
     read.current = last
     report('')
     void client
-      .request(`/rooms/${room.id}/read`, { method: 'PUT', body: { seq: last } })
-      .then(() => refresh('room.changed'))
+      .request<{ seq: number }>(`/rooms/${room.id}/read`, { method: 'PUT', body: { seq: last } })
+      .then(({ seq }) => acknowledgeRead(room.id, seq))
       .catch((e) => {
         if (read.current === last) {
           read.current = room.readSeq
           report(errorMessage(e))
         }
       })
-  }, [client, inboxOpen, last, refresh, room.id, room.readSeq])
+  }, [client, inboxOpen, last, acknowledgeRead, room.id, room.readSeq])
   useEffect(() => {
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)
   }, [mark])
-  function position() {
+  function position(explicit = false) {
     const box = scroll.current
     if (!box) return
+    const { width, height } = viewport.current
+    if (
+      !explicit &&
+      (box.clientWidth !== width || box.clientHeight !== height || box.scrollTop === restored.current)
+    )
+      return
+    restored.current = undefined
     pinned.current = !messages.newer && box.scrollHeight - box.clientHeight - box.scrollTop <= 24
     setBelow(!pinned.current)
+    remember(box)
     mark()
   }
   function latest() {
@@ -658,7 +810,7 @@ function Conversation({
       messages.latest()
     } else {
       if (box) box.scrollTop = box.scrollHeight
-      position()
+      position(true)
     }
   }
   useLayoutEffect(() => {
@@ -686,8 +838,27 @@ function Conversation({
       box.scrollTop = box.scrollHeight
       setBelow(false)
     } else setBelow(true)
+    if (pinned.current || prior || !reading.current?.node.isConnected) remember(box)
     mark()
-  }, [messages.rows, target, firstUnread, !!messages.newer, mark])
+  }, [messages.rows, target, firstUnread, !!messages.newer, mark, outgoing])
+  const announcedThrough = useRef(room.lastSeq)
+  const [announcement, announce] = useState<{ seq: number; text: string }>()
+  useEffect(() => {
+    if (last <= announcedThrough.current || !messages.rows) return
+    const incoming = messages.rows.filter(
+      (m) => m.seq > announcedThrough.current && !m.deleted && m.senderId !== me,
+    )
+    announcedThrough.current = last
+    if (document.hidden || incoming.length === 0) return
+    const first = incoming[0]
+    announce({
+      seq: last,
+      text:
+        incoming.length === 1 && !first.deleted
+          ? `${memberLabel(directory, first.senderId)}님의 새 메시지가 도착했어요.`
+          : `새 메시지 ${incoming.length}건이 도착했어요.`,
+    })
+  }, [directory, last, me, messages.rows])
   const canCreate = session.menus.includes('tasks') && directory.myTeams.length > 0
   const dated = messages.rows?.map((message) => ({
     message,
@@ -729,8 +900,12 @@ function Conversation({
           </IconButton>
         </div>
       </header>
+      {rooms.error && <RoomRefreshNotice rooms={rooms} />}
+      <div className="msw-sr" role="status" aria-atomic="true">
+        {announcement && <span key={announcement.seq}>{announcement.text}</span>}
+      </div>
       <div className="msw-thread">
-        <div className="msw-scroll msw-history" data-pinned={!below} ref={scroll} onScroll={position}>
+        <div className="msw-scroll msw-history" data-pinned={!below} ref={scroll} onScroll={() => position()}>
           {dated && messages.older && (
             <div className="msw-history-control">
               <Button
@@ -754,7 +929,7 @@ function Conversation({
           )}
           {!dated ? (
             <Loading {...messages} />
-          ) : !dated.length ? (
+          ) : !dated.length && !outgoing ? (
             <EmptyState icon={MessagesSquare} title="아직 메시지가 없습니다" />
           ) : (
             dated.map(({ message: m, local }, i) => {
@@ -883,6 +1058,41 @@ function Conversation({
               )
             })
           )}
+          {dated &&
+            !messages.newer &&
+            saved.map(
+              (m) =>
+                !m.deleted && (
+                  <div key={m.id} className="msw-outgoing">
+                    <MessageBubble
+                      mine
+                      author={memberLabel(directory, me)}
+                      time={timeLabel(wallClock(m.createdAt, session.timeZone))}
+                    >
+                      {m.body}
+                    </MessageBubble>
+                  </div>
+                ),
+            )}
+          {dated &&
+            !messages.newer &&
+            sending.map((entry) => (
+              <div key={entry.clientMessageId} className="msw-outgoing">
+                <MessageBubble
+                  mine
+                  author={memberLabel(directory, me)}
+                  time={
+                    <span className="msw-sending" role="status">
+                      <Clock3 size={15} aria-hidden />
+                      {entry !== pending[0] ? '전송 대기 중' : entry.checking ? '전송 확인 중…' : '전송 중…'}
+                      {entry === pending[0] && pending.length > 1 && ` · 대기 ${pending.length - 1}건`}
+                    </span>
+                  }
+                >
+                  {entry.body}
+                </MessageBubble>
+              </div>
+            ))}
           {dated && messages.newer && (
             <div className="msw-history-control">
               <Button variant="secondary" size="sm" disabled={messages.busy} onClick={messages.newer}>
@@ -929,41 +1139,23 @@ function Conversation({
             </span>
           </Notice>
         )}
-        {pending
-          .filter((entry) => entry.error)
-          .map((entry) => (
-            <Notice key={entry.clientMessageId} tone="danger">
-              <div className="msw-pending">
-                <strong>{entry.body}</strong>
-                <p>
-                  {!entry.retryable && '전송 실패 · '}
-                  {entry.error}
-                </p>
-                {pending.length > 1 && <p>다음 메시지 {pending.length - 1}건도 기다리고 있어요.</p>}
-                {entry.retryable && (
-                  <Button size="sm" variant="secondary" onClick={() => outbox.retry(entry.clientMessageId)}>
-                    <RefreshCw size={16} />
-                    다시 보내기
-                  </Button>
-                )}
-                {!entry.retryable && !draft.body && !scanning && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      outbox.save(room.id, draft, (current) => ({ ...current, body: entry.body }))
-                      outbox.discard(entry.clientMessageId)
-                    }}
-                  >
-                    본문 다시 작성
-                  </Button>
-                )}
-                <Button size="sm" variant="ghost" onClick={() => outbox.discard(entry.clientMessageId)}>
-                  전송 대기에서 제거
-                </Button>
-              </div>
-            </Notice>
-          ))}
+        {pending[0]?.error && (
+          <SendFailure
+            key={pending[0].clientMessageId}
+            entry={pending[0]}
+            waiting={pending.length - 1}
+            retry={() => outbox.retry(pending[0].clientMessageId)}
+            discard={() => outbox.discard(pending[0].clientMessageId)}
+            edit={
+              !pending[0].retryable && !draft.body && !scanning
+                ? () => {
+                    outbox.save(room.id, draft, (current) => ({ ...current, body: pending[0].body }))
+                    outbox.discard(pending[0].clientMessageId)
+                  }
+                : undefined
+            }
+          />
+        )}
         {readError && (
           <Notice tone="warning">
             <span>
@@ -1036,14 +1228,7 @@ function Conversation({
                   onUploaded={(file) => setFiles((old) => [...old, file.id])}
                 />
               </div>
-              {scanning ? (
-                <small role="status">파일 확인 중…</small>
-              ) : pending[0] && !pending[0].error ? (
-                <small role="status">
-                  {pending[0].checking ? '전송 확인 중…' : '전송 중…'}
-                  {pending.length > 1 && ` · 대기 ${pending.length - 1}건`}
-                </small>
-              ) : null}
+              {scanning ? <small role="status">파일 확인 중…</small> : null}
             </>
           }
           canSendEmpty={!!fileIds.length}
@@ -1053,6 +1238,7 @@ function Conversation({
           onSend={(body) => {
             latest()
             outbox.send({
+              onSaved: (message) => setReceipts((items) => [...items, message]),
               body: body || `첨부파일 ${fileIds.length}개`,
               roomId: room.id,
               clientMessageId: draftId,

@@ -263,6 +263,7 @@ function MemberApp({
             <Workspace
               key={key}
               workViews={workViews}
+              onRevoked={leave}
               session={session}
               client={client}
               onAccount={(name) => showSecurity(name ?? '내 계정')}

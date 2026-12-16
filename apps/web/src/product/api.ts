@@ -140,7 +140,11 @@ export function createClient(
   }
 }
 
-export function live(client: Client, refresh: (type: string) => void, onRevoked?: () => void) {
+export function live(
+  client: Client,
+  refresh: (type: string, event?: Schema['PresenceEvent']) => void,
+  onRevoked?: () => void,
+) {
   let socket: WebSocket | undefined
   let timer: number | undefined
   let retry = 500
@@ -164,9 +168,11 @@ export function live(client: Client, refresh: (type: string) => void, onRevoked?
       ws.onopen = () => ws.send(JSON.stringify({ type: 'authenticate', ticket }))
       ws.onmessage = ({ data }) => {
         if (stop.signal.aborted) return
-        const { type } = JSON.parse(data)
-        if (type === 'ready') retry = 500
-        refresh(type)
+        const event = JSON.parse(data) as Schema['PresenceEvent'] | { type: 'ready' }
+        if (event.type === 'ready') {
+          retry = 500
+          refresh('ready')
+        } else refresh(event.type, event)
       }
       ws.onclose = ({ code, reason }) => {
         if (stop.signal.aborted) return
