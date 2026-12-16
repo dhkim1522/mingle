@@ -98,8 +98,42 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
 }
-.ma-pair > .ma-card:only-child {
+.ma-pair > .ma-card:only-child,
+.ma-pair > .ma-wide {
   grid-column: 1 / -1;
+}
+/* A fixed preview box: the image fits inside and never resizes the card. */
+.ma-logo-current {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.ma-logo-current small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.ma-logo-preview {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--canvas);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ma-logo-preview > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ma-logo-guide {
+  color: var(--muted);
 }
 .ma-blocks,
 .ma-block {
@@ -208,11 +242,19 @@
   color: var(--muted);
 }
 .ma-shortcuts .mx-grow strong,
+.ma-shortcuts strong.mx-grow,
 .ma-company-name .mx-grow strong,
 .ma-members .mx-grow b {
   font-size: var(--font-name);
   letter-spacing: -0.035em;
   font-weight: 700;
+  line-height: var(--leading-name);
+}
+.ma-shortcuts .ma-count {
+  flex: none;
+  font-size: var(--font-name);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: var(--leading-name);
 }
 .ma-company .ma-shortcuts .mx-grow strong {
@@ -310,6 +352,35 @@
 }
 .ma-team-list {
   display: none;
+}
+.ma-group-list button {
+  padding-inline: var(--space-2);
+  border-radius: 12px;
+}
+.ma-group-list button[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+.ma-group-list button[aria-pressed="true"] small {
+  color: var(--accent-ink);
+}
+.ma-group-list button + button {
+  border-top-color: transparent;
+}
+.ma-group-pick {
+  display: grid;
+  gap: var(--space-1);
+}
+.ma-group-candidates {
+  display: grid;
+  max-height: 264px;
+  overflow-y: auto;
+  padding: var(--space-0) var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ma-group-candidates .mg-check {
+  min-height: 40px;
+  overflow-wrap: anywhere;
 }
 .ma-log-row time {
   font-size: var(--font-helper);
@@ -664,6 +735,130 @@
 .ma-change-filter .mg-btn {
   max-width: 100%;
   white-space: normal;
+}
+/* 직책·직급: company-managed choices. Chips wrap long Korean names inside the card. */
+.ma-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ma-chips li {
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: var(--lilac-bg);
+  color: var(--lilac);
+  font-size: var(--font-caption);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+fieldset.ma-catalog {
+  min-width: 0;
+}
+.ma-catalog-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.ma-catalog-add .mg-field {
+  min-width: 0;
+  width: 100%;
+}
+.ma-catalog-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.ma-catalog-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 3px 6px 3px 14px;
+  overflow-wrap: anywhere;
+}
+.ma-catalog-list li + li {
+  border-top: 1px solid var(--divider);
+}
+.ma-catalog-list .mg-icon:disabled {
+  opacity: 0.35;
+}
+.ma-catalog .mg-table td:first-child {
+  color: var(--muted);
+  width: 56px;
+}
+.ma-hr {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.ma-team-pick {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1.4fr) minmax(112px, 1fr) 36px;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+  padding-block: 6px;
+}
+.ma-team-pick + .ma-team-pick {
+  border-top: 1px solid var(--divider);
+}
+.mx-form .ma-team-pick label {
+  color: var(--label);
+  font-weight: 650;
+}
+.ma-team-pick .mg-field {
+  min-height: 40px;
+  min-width: 0;
+  width: 100%;
+}
+.ma-team-pick .mg-field:disabled {
+  background-color: var(--canvas);
+  color: var(--muted);
+  opacity: 1;
+}
+.ma-team-add {
+  justify-self: start;
+}
+@media (max-width: 760px) {
+  .ma-team-pick {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 36px;
+    gap: 6px 8px;
+  }
+  .ma-team-pick > label {
+    grid-column: 1 / -1;
+  }
+}
+.ma-member-tabs {
+  min-width: 0;
+}
+.ma-member-tabs .mg-tabs {
+  max-width: 100%;
+}
+.ma-shortcuts .mx-grow > small {
+  display: block;
+  color: var(--muted);
+}
+.ma-groups .ma-card > .mg-search {
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .ma-member-tabs .mg-tabs {
+    display: flex;
+    width: 100%;
+    gap: 0;
+  }
+  .ma-member-tabs .mg-tabs button {
+    flex: 1 1 auto;
+    padding-inline: var(--space-1);
+  }
 }
 
 .ma-required {

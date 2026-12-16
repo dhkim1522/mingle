@@ -209,12 +209,12 @@
   color: var(--peach);
 }
 .mg-task-project[data-tone="blue"],
-.mg-schedule-item[data-kind="event"] {
+.mg-schedule-item:is([data-kind="event"], [data-kind="meeting"]) {
   background: var(--blue-bg);
   color: var(--blue);
 }
 .mg-task-project[data-tone="mint"],
-.mg-schedule-item[data-kind="done"] {
+.mg-schedule-item:is([data-kind="done"], [data-kind="company"]) {
   background: var(--mint-bg);
   color: var(--mint);
 }
@@ -283,4 +283,8 @@ button.mg-task-title::after {
 }
 button.mg-schedule-item:hover {
   text-decoration: underline;
+}
+.mg-schedule-item[data-kind="team"] {
+  background: var(--lilac-bg);
+  color: var(--lilac);
 }

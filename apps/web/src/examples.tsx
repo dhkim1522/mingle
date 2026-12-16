@@ -402,6 +402,9 @@ export function Demo({
           <ScheduleItem title="온보딩 가이드 마감" done={checked} kind="task" onClick={() => set(!checked)} />
           <ScheduleItem title="10:30 디자인 리뷰" kind="event" />
           <ScheduleItem title="김하린 부재" kind="absence" />
+          <ScheduleItem title="10:00 주간 전체 회의" kind="meeting" />
+          <ScheduleItem title="창립기념일" kind="company" />
+          <ScheduleItem title="제품팀 회고" kind="team" />
         </div>
       )
     case 'AttendanceCard':
