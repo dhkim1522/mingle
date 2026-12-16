@@ -60,6 +60,13 @@ export async function migrateLegacy(origin) {
       for (const version of Object.keys(upgrades)
         .sort()
         .filter((v) => v > '008')) {
+        if (version === '013') {
+          // The same room ID in two companies must keep independent histories.
+          await db.query(`INSERT INTO rooms(tenant_id,id,kind,name,last_seq) VALUES
+            ('moon','shared','group','기존 대화',1),('sand','shared','group','기존 대화',1);
+            INSERT INTO messages(tenant_id,room_id,seq,sender_id,client_message_id,body) VALUES
+            ('moon','shared',1,'staff3','first','기존 글'),('sand','shared',1,'staff1','first','기존 글')`)
+        }
         const apply = async () => {
           for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
           await db.query('SET CONSTRAINTS ALL IMMEDIATE')
@@ -70,6 +77,25 @@ export async function migrateLegacy(origin) {
         await db.query('ROLLBACK TO SAVEPOINT batch')
         await apply()
         await db.query('RELEASE SAVEPOINT batch')
+        if (version === '013') {
+          const histories = async () =>
+            (
+              await db.query(`SELECT r.tenant_id, last_seq, seq, body, message_edits
+            FROM rooms r JOIN messages m ON (m.tenant_id,m.room_id)=(r.tenant_id,r.id)
+            WHERE r.id='shared' ORDER BY r.tenant_id`)
+            ).rows
+          const initial = ['moon', 'sand'].map((tenant_id) => ({
+            tenant_id,
+            last_seq: 1,
+            seq: 1,
+            body: '기존 글',
+            message_edits: 0,
+          }))
+          assert.deepEqual(await histories(), initial)
+          await db.query(`UPDATE messages SET file_ids=file_ids WHERE room_id='shared';
+            UPDATE messages SET body=NULL,deleted_at=now() WHERE tenant_id='sand' AND room_id='shared'`)
+          assert.deepEqual(await histories(), [initial[0], { ...initial[1], body: null, message_edits: 1 }])
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )
