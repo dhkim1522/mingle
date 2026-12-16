@@ -48,3 +48,17 @@ test('별도 개발 포트는 테스트와 Docker 설정을 바꾸지 않는다'
   assert.throws(() => settings('docker', 'dev', '', '51965'), /MINGLE_DEV_PORT/)
   assert.throws(() => settings('local', 'dev', '', '49850'), /MINGLE_DEV_PORT/)
 })
+
+test('비밀번호 링크는 명시적인 true에서만 활성화된다', () => {
+  for (const value of ['', 'false', 'TRUE', '1', 'true']) {
+    const flag = execFileSync(
+      process.execPath,
+      ['-p', "require('./apps/server/dist/config.js').passwordLinksEnabled"],
+      {
+        env: { ...process.env, MINGLE_PASSWORD_LINKS_ENABLED: value },
+        encoding: 'utf8',
+      },
+    )
+    assert.equal(flag.trim(), String(value === 'true'))
+  }
+})

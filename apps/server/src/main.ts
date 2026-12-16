@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { All, Controller, Module, Req, Res } from '@nestjs/common'
@@ -9,12 +10,22 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { Pool } from 'pg'
 import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
-import { host, origin, pilot, port, root, runtimeDb, release as revision } from './config'
+import {
+  host,
+  origin,
+  passwordLinksEnabled,
+  pilot,
+  port,
+  root,
+  runtimeDb,
+  release as revision,
+} from './config'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { expireDrafts, multipart } from './files'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
+import { drainMail } from './password-mail'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
 
@@ -77,6 +88,8 @@ class ApiController {
   async handle(@Req() req: Request, @Res() res: Response) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
+        if (!passwordLinksEnabled && req.path.startsWith('/v1/auth/password-links/'))
+          throw new ApiFailure(404, 'NOT_FOUND')
         const definition = route(req)
         const runRequest = () => this.execute(req, res, definition)
         if (
@@ -98,7 +111,7 @@ class ApiController {
       res.status(empty.status).end()
       return
     }
-    const release = ['login', 'loginOwner'].includes(definition.op)
+    const release = ['login', 'loginOwner', 'completePasswordLink'].includes(definition.op)
       ? await measure('loginWaitMs', loginSlot)
       : undefined
     if ((req.destroyed && !req.complete) || res.destroyed) {
@@ -133,6 +146,7 @@ class ApiController {
       await persistEvents(db, ctx.tenant, ctx.events)
       await db.query('COMMIT')
       ctx.onRollback = undefined
+      if (ctx.mail) void drainMail(pool)
       if (response.download) {
         res.set({
           'Content-Type': 'application/octet-stream',
@@ -189,7 +203,7 @@ async function start() {
   server.get('/health/ready', async (_req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store')
     try {
-      await pool.query(`SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
+      await pool.query(`${passwordLinksEnabled ? 'SELECT link_nonce,personal_email,link_requested,link_expires,mail_due FROM accounts LIMIT 0;' : ''} SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
         SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0`)
@@ -251,17 +265,20 @@ async function start() {
   // Treat only the requested file as the URL path. A checkout may itself be inside a dot directory.
   server.get('/', (_req: Request, res: Response) => res.sendFile('index.html', { root: landing }))
   server.use(express.static(landing, { index: false, redirect: false }))
+  const watch = process.env.MINGLE_INSTANCE === 'watch'
+  const product = watch ? '' : readFileSync(resolve(web, 'product.html'), 'utf8')
+  const page = passwordLinksEnabled ? product.replace('<html ', '<html data-password-links="true" ') : product
   server.get(['/login', '/app', '/admin', '/platform'], (_req: Request, res: Response) =>
-    res.sendFile('product.html', { root: web }),
+    res.type('html').send(page),
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
   notify = connectSockets(app.getHttpServer(), pool)
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
-  const watch = process.env.MINGLE_INSTANCE === 'watch'
   await app.listen(watch ? port + 3 : port, host)
   startNotificationWorker(pool)
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)
+  if (passwordLinksEnabled) setInterval(() => void drainMail(pool), 15000).unref()
   setInterval(async () => {
     const db = await pool.connect().catch(() => null)
     if (!db) return
@@ -293,6 +310,10 @@ async function start() {
       await orm.execute(sql`DELETE FROM login_attempts WHERE last_at<now()-interval '15 minutes'`)
       await orm.execute(sql`DELETE FROM tickets WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM commands WHERE expires_at<now()`)
+      if (passwordLinksEnabled)
+        await orm.execute(
+          sql`UPDATE accounts SET link_nonce=NULL,mail_due=NULL,link_expires=NULL WHERE link_expires<now()`,
+        )
       await orm.execute(sql`DELETE FROM pilot_mail WHERE expires_at<now()`)
     } catch {
       console.error('Expiry cleanup unavailable')

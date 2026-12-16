@@ -30,7 +30,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 비밀번호 재발급 */
+        /** 비밀번호 설정 링크 재발송 또는 기존 계정 임시 비밀번호 재발급 */
         post: operations["resetManagedPassword"];
         delete?: never;
         options?: never;
@@ -137,6 +137,57 @@ export interface paths {
         get: operations["getIdentity"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-links/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 등록된 개인 이메일로 재설정 링크 발송 */
+        post: operations["requestPasswordLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-links/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 링크 유효성 및 대상 아이디 확인 */
+        post: operations["checkPasswordLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-links/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 최초 비밀번호 설정 또는 재설정 */
+        post: operations["completePasswordLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1803,7 +1854,33 @@ export interface components {
             /** @enum {string} */
             step: "change";
         };
+        PasswordLinkRequest: {
+            /** Format: email */
+            email: string;
+        };
+        PasswordDelivery: {
+            maskedEmail: string;
+        };
+        PasswordLinkToken: string;
+        PasswordLinkCheck: {
+            token: components["schemas"]["PasswordLinkToken"];
+        };
+        PasswordLinkComplete: {
+            token: components["schemas"]["PasswordLinkToken"];
+            /** Format: password */
+            newPassword: string;
+        };
+        PasswordLinkInfo: {
+            /** Format: email */
+            email: string;
+            first: boolean;
+        };
         StaffAccount: {
+            /**
+             * Format: email
+             * @description 이메일 링크를 켜면 필수이며 끄면 생략한다.
+             */
+            personalEmail?: string;
             username: string;
             displayName: string;
             teamIds: components["schemas"]["Id"][];
@@ -1817,10 +1894,14 @@ export interface components {
             id: components["schemas"]["Id"];
             /** Format: email */
             email: string;
-            temporaryPassword: string;
+            maskedEmail?: string;
+            displayName?: string;
+            team?: string;
+            role?: string;
+            temporaryPassword?: string;
             /** Format: date-time */
             expiresAt: string;
-        };
+        } & (unknown | unknown);
         IssuedBatch: {
             accounts: components["schemas"]["IssuedAccount"][];
         };
@@ -2277,6 +2358,7 @@ export interface components {
             /** @enum {string} */
             status: "active" | "suspended" | "departed";
             owner: boolean;
+            emailDelivery?: boolean;
             firstLogin: boolean;
         };
         MemberPatch: {
@@ -4729,7 +4811,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 최초 응답에서만 임시 비밀번호를 확인할 수 있다. */
+            /** @description 기본 상태에서는 임시 비밀번호를 한 번만 제공하고 링크를 켜면 마스킹된 이메일과 설정 기한을 반환한다. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4772,7 +4854,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 최초 응답에서만 임시 비밀번호를 확인할 수 있다. */
+            /** @description 링크 기능이 켜져 있고 개인 이메일이 있으면 마스킹된 주소와 기한을 반환한다. 그 외에는 최초 응답에 임시 비밀번호를 제공한다. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -5003,6 +5085,112 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    requestPasswordLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description 등록된 개인 이메일로 재설정 링크 발송 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordDelivery"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    checkPasswordLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkCheck"];
+            };
+        };
+        responses: {
+            /** @description 링크 유효성 및 대상 아이디 확인 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkInfo"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    completePasswordLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkComplete"];
+            };
+        };
+        responses: {
+            /** @description 비밀번호 저장과 전체 세션 종료 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
     };

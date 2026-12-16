@@ -1,3 +1,4 @@
+import { passwordLinksEnabled } from './password-link-mode'
 import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { Button, Notice } from '@mingle/ui'
@@ -19,7 +20,8 @@ type Props = {
 }
 
 type Entry = { row: number; account: Schema['StaffAccount']; issue: string; team: string }
-const header = '아이디,이름,부서'
+const columns = passwordLinksEnabled ? ['아이디', '이름', '부서', '개인 이메일'] : ['아이디', '이름', '부서']
+const header = columns.join(',')
 const pattern = new RegExp('^(?:' + usernamePattern + ')$')
 
 type SourceRow = { row: number; values: string[] }
@@ -75,30 +77,35 @@ async function readFile(file: File) {
   return parseCsv(await file.text())
 }
 function review(rows: SourceRow[], { teams, members, domain }: Props): Entry[] {
-  if (rows[0]?.values.length !== 3 || rows[0].values.join(',') !== header)
-    throw Error('첫 행은 아이디, 이름, 부서 순서로 작성하세요.')
+  if (rows[0]?.values.length !== columns.length || rows[0].values.join(',') !== header)
+    throw Error('첫 행은 ' + columns.join(', ') + ' 순서로 작성하세요.')
   if (rows.length < 2 || rows.length > 41) throw Error('한 번에 1~40명까지 발급할 수 있어요.')
   const seen = new Set<string>()
   return rows.slice(1).map(({ row, values }) => {
-    const [id = '', displayName = '', team = ''] = values
+    const [id = '', displayName = '', team = '', personalEmail = ''] = values
     const username = id.toLowerCase()
     const matches = teams.filter((t) => t.name === team)
     const issue =
-      values.length > 3
+      values.length > columns.length
         ? '열 개수를 확인하세요.'
-        : !pattern.test(username)
-          ? '아이디 형식 오류'
-          : seen.has(username)
-            ? '명단에 중복된 아이디'
-            : members.some((m) => m.email === username + '@' + domain)
-              ? '이미 사용 중인 아이디'
-              : !displayName || displayName.length > 100
-                ? '이름을 확인하세요.'
-                : matches.length > 1
-                  ? '같은 이름의 팀은 개별 발급하세요.'
-                  : !matches.length
-                    ? '등록된 부서 이름을 입력하세요.'
-                    : ''
+        : passwordLinksEnabled &&
+            (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(personalEmail) ||
+              personalEmail.length > 254 ||
+              personalEmail.toLowerCase() === username + '@' + domain)
+          ? '개인 이메일을 확인하세요.'
+          : !pattern.test(username)
+            ? '아이디 형식 오류'
+            : seen.has(username)
+              ? '명단에 중복된 아이디'
+              : members.some((m) => m.email === username + '@' + domain)
+                ? '이미 사용 중인 아이디'
+                : !displayName || displayName.length > 100
+                  ? '이름을 확인하세요.'
+                  : matches.length > 1
+                    ? '같은 이름의 팀은 개별 발급하세요.'
+                    : !matches.length
+                      ? '등록된 부서 이름을 입력하세요.'
+                      : ''
     seen.add(username)
     return {
       row,
@@ -106,6 +113,7 @@ function review(rows: SourceRow[], { teams, members, domain }: Props): Entry[] {
       team,
       account: {
         username,
+        ...(passwordLinksEnabled ? { personalEmail } : {}),
         displayName,
         teamIds: matches.map((t) => t.id),
         roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
@@ -145,7 +153,7 @@ export function BulkAccounts(props: Props) {
       <div className="mx-stack">
         <div className="mx-inline">
           <FileSpreadsheet size={18} />
-          <b>아이디 · 이름 · 부서</b>
+          <b>{columns.join(' · ')}</b>
         </div>
         <p className="mx-muted">
           첫 시트의 부서명은 등록된 팀 이름과 같아야 해요. 아이디에 @{domain}이 자동으로 붙어요.
@@ -197,6 +205,7 @@ export function BulkAccounts(props: Props) {
                   <small>
                     {account.username}@{domain}
                   </small>
+                  {passwordLinksEnabled && <small>{account.personalEmail}</small>}
                 </div>
                 {issue && <Notice tone="danger">{issue}</Notice>}
               </div>
