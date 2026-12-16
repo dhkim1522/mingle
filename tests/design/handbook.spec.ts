@@ -85,3 +85,29 @@ for (const width of [1440, 390]) {
     expect(errors).toEqual([])
   })
 }
+
+for (const width of [1440, 390]) {
+  test(`디자인 시스템 · 체크 목록의 접기와 일부 선택 · ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto(handbook + '#guide/components')
+    const guide = page.locator('mingle-controls')
+    await guide.getByRole('button', { name: '탭과 선택' }).click()
+    const sample = guide.locator('[data-kind=checklist]')
+    const parent = sample.getByRole('checkbox', { name: '제품본부' })
+    const child = sample.getByRole('checkbox', { name: '개발팀' })
+    const toggle = sample.getByRole('button', { name: '제품본부 하위 조직' })
+    await expect(parent).toHaveJSProperty('indeterminate', true)
+    await toggle.press('Enter')
+    await expect(child).toBeHidden()
+    await expect(parent).toHaveJSProperty('indeterminate', true)
+    await parent.press('Space')
+    await toggle.click()
+    await expect(child).toBeChecked()
+    await guide.getByRole('button', { name: '다크', exact: true }).click()
+    await sample.getByText('개발팀', { exact: true }).click()
+    await expect(parent).toHaveJSProperty('indeterminate', true)
+    await expect(sample.locator('.mg-check-dot')).toBeVisible()
+    await expect(sample.locator('.mg-check-item')).toHaveCount(5)
+    expect(await sample.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  })
+}

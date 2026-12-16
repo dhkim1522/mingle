@@ -1,5 +1,17 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Checkbox, IconButton, IconTile, Input, Modal, Notice, Tabs, Toast } from '@mingle/ui'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  CheckList,
+  IconButton,
+  IconTile,
+  Input,
+  Modal,
+  Notice,
+  Tabs,
+  Toast,
+} from '@mingle/ui'
 import { ScheduleItem } from '@mingle/ui/patterns/work'
 import {
   CalendarDays,
@@ -10,11 +22,12 @@ import {
   ListFilter,
   Network,
   Plus,
+  UserRound,
   UsersRound,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from './api'
-import { AudienceList, AudienceTree } from './schedule-audience'
+import { AudienceList, AudienceTree, CalendarTree } from './schedule-audience'
 import './company-calendar.css'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import {
@@ -37,13 +50,6 @@ type Kind = CompanyEvent['kind']
 const kindLabel: Record<Kind, string> = { meeting: '외근·미팅', company: '회사 행사' }
 
 type Filters = { absence: boolean; meeting: boolean; company: boolean; teams: string[]; mine: boolean }
-
-// Overlay choices are independent of disclosure. A parent is available only
-// when the viewer is a direct member, just like in the team workspace.
-function teamTree(teams: Directory['myTeams']) {
-  const tree = new AudienceTree(teams)
-  return tree.describe([]).rows
-}
 
 function useFilters(directory: Directory, teams: string[]) {
   const key = `mingle.companyCalendar.${directory.session.membership.tenantId}.${directory.me}`
@@ -79,7 +85,7 @@ function FilterList({
   value,
   change,
 }: {
-  tree: ReturnType<typeof teamTree>
+  tree: CalendarTree
   value: Filters
   change: (next: Filters) => void
 }) {
@@ -88,52 +94,33 @@ function FilterList({
     ['meeting', '외근·미팅', 'blue'],
     ['company', '회사 행사', 'mint'],
   ] as const
+  const items = tree.items(value.teams)
   return (
     <div className="msw-cal-filters">
       <fieldset>
         <legend>공용 캘린더</legend>
-        {shared.map(([id, label, tone]) => (
-          <div key={id} className="msw-cal-check" data-tone={tone}>
-            <Checkbox
-              label={label}
-              checked={value[id]}
-              onChange={(e) => change({ ...value, [id]: e.target.checked })}
-            />
-          </div>
-        ))}
+        <CheckList
+          items={shared.map(([id, label, dot]) => ({ id, label, dot, checked: value[id] }))}
+          onChange={(id, checked) => change({ ...value, [id]: checked })}
+        />
       </fieldset>
       <fieldset>
-        <legend>내 본부·팀 캘린더</legend>
-        {tree.map(({ team, depth }) => (
-          <div
-            key={team.id}
-            className="msw-cal-check"
-            data-tone="lilac"
-            style={{ paddingLeft: Math.min(3, depth) * 22 }}
-          >
-            <Checkbox
-              label={team.name}
-              checked={value.teams.includes(team.id)}
-              onChange={(e) => {
-                const teams = e.target.checked
-                  ? [...value.teams, team.id]
-                  : value.teams.filter((id) => id !== team.id)
-                change({ ...value, teams })
-              }}
-            />
-          </div>
-        ))}
-        {!tree.length && <small>소속된 팀이 없어요.</small>}
+        <legend>조직 캘린더</legend>
+        {items.length ? (
+          <CheckList
+            items={items}
+            onChange={(id, checked) => change({ ...value, teams: tree.toggle(value.teams, id, checked) })}
+          />
+        ) : (
+          <small>소속된 팀이 없어요.</small>
+        )}
       </fieldset>
       <fieldset>
         <legend>구성원</legend>
-        <div className="msw-cal-check" data-tone="gray">
-          <Checkbox
-            label="내 일정만"
-            checked={value.mine}
-            onChange={(e) => change({ ...value, mine: e.target.checked })}
-          />
-        </div>
+        <CheckList
+          items={[{ id: 'mine', label: '내 일정만', checked: value.mine, icon: UserRound }]}
+          onChange={(_, mine) => change({ ...value, mine })}
+        />
       </fieldset>
       <small className="msw-audience-note">선택한 일정만 내 달력에 표시돼요.</small>
     </div>
@@ -156,15 +143,15 @@ export function CompanyCalendar({
   const zone = session.timeZone
   const admin = session.menus.includes('admin')
   const today = wallClock(new Date().toISOString(), zone).slice(0, 10)
-  const tree = teamTree(directory.myTeams)
+  const tree = useMemo(
+    () => new CalendarTree(directory.teams, directory.myTeams),
+    [directory.teams, directory.myTeams],
+  )
   const [stored, setFilters] = useFilters(
     directory,
-    tree.map((row) => row.team.id),
+    directory.myTeams.map((team) => team.id),
   )
-  const filters = {
-    ...stored,
-    teams: tree.filter(({ team }) => stored.teams.includes(team.id)).map(({ team }) => team.id),
-  }
+  const filters = { ...stored, teams: tree.eligible(stored.teams) }
   const [sheet, setSheet] = useState<Filters>()
   const [selected, select] = useState(today)
   const [editing, edit] = useState<CompanyEvent | 'new'>()

@@ -100,6 +100,15 @@ async function review(owner, large) {
         await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)
         if (w < 701) await expect(btn('더보기')).toBeVisible()
       }
+      if ((id === 'company-calendar' && w > 900) || id === 'company-calendar-filter') {
+        const panel = page.locator('.msw-cal-filters:visible').last()
+        await expect(panel.getByRole('group', { name: '조직 캘린더' })).toBeVisible()
+        await expect(panel.locator('.mg-check-dot')).toHaveCount(3)
+        const edges = await panel
+          .locator('.mg-check-item input')
+          .evaluateAll((checks) => checks.map((check) => check.getBoundingClientRect().right))
+        assert.ok(edges.length >= 4 && Math.max(...edges) - Math.min(...edges) < 1, '체크박스 오른쪽 정렬')
+      }
       if (id === 'task' || id === 'detail') {
         await expect(btn(id === 'task' ? '업무 만들기' : '변경 저장', dialog)).toBeInViewport({ ratio: 0.99 })
         if (w <= 700) {

@@ -23,42 +23,6 @@
   color: var(--muted);
   font-size: var(--font-caption);
 }
-.msw-cal-check {
-  --cal: var(--accent);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-}
-.msw-cal-check .mg-check {
-  flex: 1;
-  justify-content: flex-start;
-  min-width: 0;
-}
-.msw-cal-check[data-tone="peach"] {
-  --cal: var(--peach);
-}
-.msw-cal-check[data-tone="blue"] {
-  --cal: var(--blue);
-}
-.msw-cal-check[data-tone="mint"] {
-  --cal: var(--mint);
-}
-.msw-cal-check[data-tone="lilac"] {
-  --cal: var(--lilac);
-}
-.msw-cal-check[data-tone="gray"] {
-  --cal: var(--muted);
-}
-@media (forced-colors: none) {
-  .msw-cal-check .mg-check input[type="checkbox"] {
-    border-color: var(--cal);
-  }
-  .msw-cal-check .mg-check input[type="checkbox"]:checked {
-    background-color: var(--cal);
-    border-color: var(--cal);
-  }
-}
 .msw-company-calendar .msw-top > div {
   min-width: 0;
   flex: 1;
@@ -158,29 +122,6 @@
 .msw-change-targets.mg-btn {
   display: none;
 }
-.msw-cal-check .mg-check,
-.msw-audience-row .mg-check {
-  min-height: 44px;
-  gap: 10px;
-  font-size: var(--font-body);
-  overflow-wrap: anywhere;
-}
-.msw-audience-row {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 36px minmax(0, 1fr);
-  margin-left: -8px;
-}
-.msw-audience-row .mg-check span {
-  flex: 1;
-}
-.msw-audience-row .mg-check svg {
-  flex: none;
-  color: var(--muted);
-}
-.msw-audience-row:has(button) .mg-check {
-  font-weight: 650;
-}
 .msw-audience-note {
   border-top: 1px solid var(--line);
   margin-top: 12px;
@@ -217,10 +158,6 @@
   }
   .msw-change-targets.mg-btn {
     display: inline-flex;
-  }
-  .msw-audience-row .mg-check,
-  .msw-cal-check .mg-check {
-    min-height: 46px;
   }
 }
 @media (min-width: 901px) {

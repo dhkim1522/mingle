@@ -43,7 +43,7 @@ function checklistSample(title, hint) {
   return `<section data-group="choices" data-kind="checklist" class="checklist-sample" aria-labelledby="title-checklist">
     <div><h4 id="title-checklist">${title}</h4>
       <div class="mg-check-list">${row('외근·미팅', '', true)}
-        <div class="mg-check-row"><button type="button" class="mg-check-expand" aria-label="제품본부 하위 조직" aria-expanded="true" aria-controls="sample-children">${sym('chevron-down')}</button>
+        <div class="mg-check-row"><button type="button" class="mg-icon mg-check-expand" aria-label="제품본부 하위 조직" aria-expanded="true" aria-controls="sample-children">${sym('chevron-down')}</button>
           ${row('제품본부', 'building-2')}</div>
         <div id="sample-children" class="mg-check-children">${row('디자인팀', 'users-round', true)}${row('개발팀', 'users-round')}</div>
         ${row('내 일정만', 'user-round')}
@@ -195,6 +195,7 @@ const sampleLayout = `
   .example-ui { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:clip }
   section:not([hidden]) ~ section:not([hidden]) { border-top:1px solid var(--divider) }
   .checklist-sample { display:grid; grid-template-columns:minmax(260px,315px) 1fr; gap:24px; align-items:center; padding:14px 20px }
+  .checklist-sample .mg-check-children {padding-inline-start:50px}
   .checklist-sample p { font-size:14px; line-height:1.7 }
   @container (max-width:695px) { .checklist-sample { grid-template-columns:1fr; gap:12px; padding:12px } }
   .line { padding:15px 16px; gap:10px }

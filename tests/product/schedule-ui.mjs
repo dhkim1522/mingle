@@ -26,11 +26,65 @@ export async function scheduleUI(browser, origin, keys) {
     ]
     await route.fulfill({ response, json: data })
   }
+  const queries = []
+  const recordTeams = (request) => {
+    const url = new URL(request.url())
+    if (url.pathname !== '/v1/company/calendar' || request.method() !== 'GET') return
+    const ids = url.searchParams.getAll('teamIds').flatMap((ids) => ids.split(','))
+    queries.push(ids.sort())
+  }
+  const expectTeams = async (...ids) => {
+    await expect.poll(() => queries.at(-1)).toEqual(ids.sort())
+    await expect(page.locator('.msw-grid')).toBeVisible()
+  }
+  const organization = (scope) => {
+    const group = scope.getByRole('group', { name: '조직 캘린더', exact: true })
+    return {
+      group,
+      parent: check('공용본부', group),
+      expand: button('공용본부 하위 조직', group),
+      product: check('제품팀', group),
+      design: check('디자인팀', group),
+    }
+  }
+  page.on('request', recordTeams)
   await page.route(teamsRoute, addParent)
   try {
     await loginPage(page, origin, keys, 'min')
     await button('일정').click()
-    await expect(page.locator('.msw-grid')).toBeVisible()
+    // The parent groups two authorized calendars. It is not itself a membership.
+    const desktop = organization(page)
+    await expectTeams('product', 'design')
+    await expect(desktop.parent).toBeChecked()
+    await expect(desktop.expand).toHaveAttribute('aria-expanded', 'true')
+    await desktop.group.getByText('디자인팀', { exact: true }).click()
+    await expectTeams('product')
+    await expect(desktop.parent).toHaveJSProperty('indeterminate', true)
+    await desktop.expand.press('Enter')
+    await expect(desktop.expand).toHaveAttribute('aria-expanded', 'false')
+    await expect(desktop.product).toBeHidden()
+    await expect(desktop.parent).toHaveJSProperty('indeterminate', true)
+    await desktop.expand.press('Space')
+    await expect(desktop.product).toBeChecked()
+    await expect(desktop.design).not.toBeChecked()
+    await desktop.expand.click()
+    await desktop.parent.press('Space')
+    await expectTeams('product', 'design')
+    await expect(desktop.parent).toBeChecked()
+    await expect(desktop.product).toBeHidden()
+    await desktop.group.getByText('공용본부', { exact: true }).click()
+    await expectTeams()
+    await expect(desktop.parent).not.toBeChecked()
+    await expect(desktop.parent).toHaveJSProperty('indeterminate', false)
+    await expect(desktop.expand).toHaveAttribute('aria-expanded', 'false')
+    await desktop.expand.click()
+    await expect(desktop.product).not.toBeChecked()
+    await expect(desktop.design).not.toBeChecked()
+    await desktop.parent.check()
+    await expectTeams('product', 'design')
+    await expect(desktop.product).toBeChecked()
+    await expect(desktop.design).toBeChecked()
+
     await button('일정 등록').click()
     await expect(button('등록', dialog)).toBeDisabled()
     const root = check('공용본부', dialog)
@@ -93,11 +147,46 @@ export async function scheduleUI(browser, origin, keys) {
     await button('취소', dialog).click()
     await button('변경 사항 버리기').click()
     await expect(dialog).toHaveCount(0)
-    await page.getByRole('button', { name: /^캘린더 선택/ }).click()
+    // Mobile stages the overlay separately. Closing the sheet discards edits,
+    // and applying while collapsed keeps the selected child rather than its parent.
+    const pick = page.getByRole('button', { name: /^캘린더 선택/ })
+    const mobile = organization(dialog)
+    await pick.click()
+    await expect(mobile.parent).toBeChecked()
+    await mobile.design.press('Space')
+    await expect(mobile.parent).toHaveJSProperty('indeterminate', true)
+    await mobile.expand.click()
+    await expect(mobile.product).toBeHidden()
+    await expect(mobile.parent).toHaveJSProperty('indeterminate', true)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expectTeams('product', 'design')
+    await pick.click()
+    await expect(mobile.design).toBeChecked()
+    await expect(mobile.product).toBeChecked()
+    await mobile.group.getByText('제품팀', { exact: true }).click()
+    await mobile.expand.press('Enter')
+    await expect(mobile.expand).toHaveAttribute('aria-expanded', 'false')
+    await button('적용', dialog).click()
+    await expectTeams('design')
+    await pick.click()
+    await expect(mobile.parent).toHaveJSProperty('indeterminate', true)
+    await expect(mobile.design).toBeChecked()
+    await expect(mobile.product).not.toBeChecked()
+    await mobile.parent.press('Space')
+    await expect(mobile.design).toBeChecked()
+    await expect(mobile.product).toBeChecked()
+    await button('적용', dialog).click()
+    await expectTeams('product', 'design')
+    await pick.click()
     await button('모두 해제', dialog).click()
     await button('적용', dialog).click()
     await expect(button('캘린더 선택 · 0')).toBeVisible()
+    await expectTeams()
+    // Catch even an aborted intermediate request with the synthetic parent ID.
+    expect(queries.flat()).not.toContain(parent.id)
   } finally {
+    page.off('request', recordTeams)
     await page.unroute(teamsRoute, addParent)
     await context.close()
   }

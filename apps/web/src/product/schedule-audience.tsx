@@ -1,15 +1,16 @@
-import { IconButton, Notice } from '@mingle/ui'
-import { Building2, ChevronDown, ChevronRight, UsersRound } from 'lucide-react'
-import { useState } from 'react'
+import { CheckList, type CheckListItem, Notice } from '@mingle/ui'
+import { Building2, UsersRound } from 'lucide-react'
 import type { Team } from './workspace-data'
 
-// Persist explicit roots only. Checking every child separately must never
-// silently include employees attached directly to the parent organization.
-export class AudienceTree {
-  private readonly byId = new Map<string, Team>()
-  private readonly children = new Map<string, Team[]>()
-  private readonly roots: Team[] = []
-  constructor(teams: Team[]) {
+class OrganizationTree {
+  protected readonly byId = new Map<string, Team>()
+  protected readonly children = new Map<string, Team[]>()
+  protected readonly roots: Team[] = []
+
+  constructor(
+    teams: Team[],
+    private readonly parents = new Set(teams.map((team) => team.parentId)),
+  ) {
     for (const team of teams) this.byId.set(team.id, team)
     for (const team of teams) {
       if (!team.parentId || !this.byId.has(team.parentId)) this.roots.push(team)
@@ -21,31 +22,98 @@ export class AudienceTree {
     }
   }
 
+  protected item(team: Team, children: CheckListItem[], checked: CheckListItem['checked']): CheckListItem {
+    return {
+      id: team.id,
+      label: team.name,
+      expandLabel: team.name + ' 하위 조직',
+      // Top-level teams can be leaves. Keep the same icon when filtering hides a branch.
+      icon: this.parents.has(team.id) || team.name.endsWith('본부') ? Building2 : UsersRound,
+      checked,
+      children,
+    }
+  }
+}
+
+// Ancestors connect the visible branches. Only direct memberships can be sent to the calendar API.
+export class CalendarTree extends OrganizationTree {
+  private readonly memberships: Set<string>
+
+  constructor(teams: Team[], mine: Team[]) {
+    const byId = new Map(teams.map((team) => [team.id, team]))
+    const visible = new Set<string>()
+    for (const team of mine) {
+      let node = byId.get(team.id)
+      while (node && !visible.has(node.id)) {
+        visible.add(node.id)
+        node = node.parentId ? byId.get(node.parentId) : undefined
+      }
+    }
+    super(
+      teams.filter((team) => visible.has(team.id)),
+      new Set(teams.map((team) => team.parentId)),
+    )
+    this.memberships = new Set(mine.map((team) => team.id).filter((id) => visible.has(id)))
+  }
+
+  eligible(ids: string[]) {
+    return [...new Set(ids)].filter((id) => this.memberships.has(id))
+  }
+
+  items(ids: string[]) {
+    const selected = new Set(ids)
+    const visit = (team: Team): CheckListItem => {
+      const children = (this.children.get(team.id) ?? []).map(visit)
+      const own = this.memberships.has(team.id)
+      const any = (own && selected.has(team.id)) || children.some((child) => child.checked)
+      const all = (!own || selected.has(team.id)) && children.every((child) => child.checked === true)
+      return this.item(team, children, all ? true : any ? 'mixed' : false)
+    }
+    return this.roots.map(visit)
+  }
+
+  toggle(ids: string[], id: string, checked: boolean) {
+    const next = new Set(this.eligible(ids))
+    const visit = (key: string) => {
+      if (this.memberships.has(key)) {
+        if (checked) next.add(key)
+        else next.delete(key)
+      }
+      for (const child of this.children.get(key) ?? []) visit(child.id)
+    }
+    visit(id)
+    return [...next]
+  }
+}
+
+// Publishing stores explicit roots. Choosing every child separately never adds
+// people who belong only to the parent or to teams created in the future.
+export class AudienceTree extends OrganizationTree {
   describe(ids: string[]) {
     const selected = new Set(ids)
-    const rows: { team: Team; depth: number; branch: boolean; checked: boolean; partial: boolean }[] = []
     const summary: string[] = []
-    const visit = (team: Team, depth: number, inherited: boolean): boolean => {
+    const visit = (team: Team, inherited: boolean): CheckListItem => {
       const checked = inherited || selected.has(team.id)
-      const children = this.children.get(team.id)
-      const row = { team, depth, branch: !!children, checked, partial: false }
-      rows.push(row)
-      if (!inherited && checked) summary.push(team.name + (children ? ' 전체' : ''))
-      for (const child of children ?? []) {
-        const included = visit(child, depth + 1, checked)
-        if (!checked && included) row.partial = true
-      }
-      return checked || row.partial
+      const branch = this.children.get(team.id)
+      if (!inherited && checked) summary.push(team.name + (branch ? ' 전체' : ''))
+      const children = (branch ?? []).map((child) => visit(child, checked))
+      return this.item(
+        team,
+        children,
+        checked ? true : children.some((child) => child.checked) ? 'mixed' : false,
+      )
     }
-    for (const root of this.roots) visit(root, 0, false)
+    const items = this.roots.map((team) => visit(team, false))
     return {
-      rows,
+      items,
       summary: summary.join(' · '),
       valid: ids.length > 0 && ids.length <= 500 && ids.every((id) => this.byId.has(id)),
     }
   }
 
-  toggle(ids: string[], team: Team, checked: boolean) {
+  toggle(ids: string[], id: string, checked: boolean) {
+    const team = this.byId.get(id)
+    if (!team) return ids
     const selected = new Set(ids)
     // When removing a child of a checked root, retain only its sibling branches.
     const path = [team]
@@ -86,53 +154,17 @@ export function AudienceList({
   change: (ids: string[]) => void
   disabled?: boolean
 }) {
-  const [collapsed, setCollapsed] = useState(new Set<string>())
-  const { rows, summary, valid } = tree.describe(value)
-  let hiddenAt = Infinity
+  const { items, summary, valid } = tree.describe(value)
   return (
     <div className="msw-audience">
       <div className="msw-audience-tree">
-        {rows.map(({ team, depth, branch, checked, partial }) => {
-          if (depth > hiddenAt) return null
-          const folded = collapsed.has(team.id)
-          hiddenAt = folded ? depth : Infinity
-          const OrgIcon = branch || !depth ? Building2 : UsersRound
-          return (
-            <div className="msw-audience-row" key={team.id} style={{ paddingLeft: Math.min(depth, 3) * 22 }}>
-              {branch ? (
-                <IconButton
-                  label={team.name + ' 하위 조직'}
-                  aria-expanded={!folded}
-                  onClick={() => {
-                    const next = new Set(collapsed)
-                    if (folded) next.delete(team.id)
-                    else next.add(team.id)
-                    setCollapsed(next)
-                  }}
-                >
-                  {folded ? <ChevronRight size={17} /> : <ChevronDown size={17} />}
-                </IconButton>
-              ) : (
-                <span />
-              )}
-              <label className="mg-check">
-                <OrgIcon size={17} aria-hidden />
-                <span>{team.name}</span>
-                <input
-                  type="checkbox"
-                  ref={(node) => {
-                    if (node) node.indeterminate = partial
-                  }}
-                  checked={checked}
-                  disabled={disabled}
-                  onChange={(e) => change(tree.toggle(value, team, e.target.checked))}
-                />
-              </label>
-            </div>
-          )
-        })}
+        <CheckList
+          items={items}
+          disabled={disabled}
+          onChange={(id, checked) => change(tree.toggle(value, id, checked))}
+        />
       </div>
-      {!rows.length && <Notice tone="warning">공개할 수 있는 조직이 없어요.</Notice>}
+      {!items.length && <Notice tone="warning">공개할 수 있는 조직이 없어요.</Notice>}
       {value.length > 0 && !valid && (
         <Notice tone="warning">
           {value.length > 500
