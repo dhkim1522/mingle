@@ -5,10 +5,9 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { api } from './access.mjs'
-import { fixture, localDirectory } from './managed-login.mjs'
+import { fixture, localDirectory, testSite as site } from './managed-login.mjs'
 import { registration } from './notifications.mjs'
 
-const site = 'http://127.0.0.1:49850'
 const file = fileURLToPath(import.meta.url)
 export function notificationDelivery(origin) {
   assert.equal(origin, site)

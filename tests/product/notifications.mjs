@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createECDH, randomBytes, randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
-import { fixture, loginPage } from './managed-login.mjs'
+import { fixture, loginPage, testSite } from './managed-login.mjs'
 
 const defaultPush = ['direct', 'assigned', 'approvalRequest', 'attendance']
 const legacyModes = ['push', 'list', 'push', 'list', 'push', 'list', 'push', 'list', 'off']
@@ -17,7 +17,7 @@ export function registration() {
 }
 
 export async function notifications(origin, keys) {
-  assert.equal(origin, 'http://127.0.0.1:49850')
+  assert.equal(origin, testSite)
   const recipient = api(origin)
   const coworker = api(origin)
   const other = api(origin)
@@ -219,7 +219,7 @@ export async function simulatePush(page) {
 }
 
 export async function notificationPreferences(browser, origin, keys) {
-  assert.equal(origin, 'http://127.0.0.1:49850')
+  assert.equal(origin, testSite)
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const button = (name, root = page) => root.getByRole('button', { name, exact: typeof name === 'string' })
   const dialog = page.getByRole('dialog')

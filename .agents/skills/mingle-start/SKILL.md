@@ -16,3 +16,5 @@ description: 밍글을 처음 열었거나 로컬 실행, 개발 환경 준비, 
 디자인 시안만 요청받으면 `pnpm run dev`로 [시안](http://127.0.0.1:49830/)을 보여 주고 실제 로그인·저장은 검증하지 못했다고 명시한다. 기능 검사에 Chromium이 없으면 `pnpm exec playwright install --only-shell chromium`으로 준비한다. 렌더링과 전체 제품 검사에는 WebKit도 설치한다.
 
 앱 설치나 인증이 막히면 사용자의 OS에서 눌러야 할 항목을 한 번에 하나씩 한국어로 설명한다. 비밀번호와 일회용 코드는 사용자가 직접 입력한다. 완료되면 실패한 단계부터 재개한다.
+
+수정 시작과 재개 시 [통합 절차](../mingle-integration/SKILL.md)에 따라 `pnpm run agent:check`와 `pnpm run scope:check`를 실행한다. 기존 앱은 같은 작업 폴더인지 확인한 뒤에만 재사용한다. 다른 앱이 포트를 쓰면 [별도 포트](../../../docs/quality.md#로컬-실행)를 사용한다.

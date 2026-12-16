@@ -11,7 +11,7 @@ import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
-import { docker, fixture, localDirectory } from './managed-login.mjs'
+import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
@@ -30,7 +30,9 @@ import { staffTest } from './staff.mjs'
 import { visualInstant } from './visual-fixture.mjs'
 import { workspace } from './workspace.mjs'
 
-const origin = 'http://127.0.0.1:49850'
+import { acquireTestLock } from '../../scripts/local-runtime.mjs'
+const lock = await acquireTestLock(testPort + 3, true)
+const origin = testSite
 process.env.MINGLE_TEST_RUN = randomBytes(16).toString('hex')
 const opts = { env: { UV_THREADPOOL_SIZE: '7', ...process.env, MINGLE_INSTANCE: 'test' }, stdio: 'inherit' }
 const local = (action) => execFileSync(process.execPath, ['apps/server/dist/local.js', action], opts)
@@ -156,6 +158,10 @@ try {
       await stopped
     }
   } finally {
-    shutdownDatabase()
+    try {
+      shutdownDatabase()
+    } finally {
+      lock.close()
+    }
   }
 }

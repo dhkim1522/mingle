@@ -5,10 +5,14 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
 import { address, localDirectory } from './managed-login.mjs'
 
-const origin = 'http://127.0.0.1:49840'
+import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
+const origin = 'http://127.0.0.1:' + developmentPort()
 for (let i = 0; i < 90; i++) {
   const ready = await fetch(origin + '/health/ready', { signal: AbortSignal.timeout(2000) }).catch(() => null)
-  if (ready?.ok) break
+  if (ready?.ok) {
+    assert.equal(ready.headers.get('x-mingle-workspace'), workspace, '다른 작업 폴더의 앱입니다.')
+    break
+  }
   if (i === 89) throw Error('Local development server did not start')
   await wait(1000)
 }
@@ -33,7 +37,7 @@ try {
   const keys = JSON.parse(readFileSync(localDirectory('dev') + '/accounts.json', 'utf8'))
   let connected = false
   page.on('websocket', (socket) => {
-    if (socket.url() === 'ws://127.0.0.1:49840/v1/realtime') {
+    if (socket.url() === origin.replace('http:', 'ws:') + '/v1/realtime') {
       socket.on('framereceived', () => {
         connected = true
       })

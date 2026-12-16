@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { checkUIEvidence, isProductUI } from './ui-evidence.mjs'
+import { changedScreens, checkUIEvidence, isProductUI } from './ui-evidence.mjs'
 import { chromium } from '@playwright/test'
 
 // CI checks the PR merge tree against its base. An explanatory catalog change
@@ -17,7 +17,13 @@ if (base) {
   const ui = paths.filter(isProductUI)
   if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
-    checkUIEvidence(paths, event.pull_request.body)
+    const catalog = 'docs/design/mingle-v1/catalog.js'
+    const changed = changedScreens(
+      paths,
+      execFileSync('git', ['show', base + ':' + catalog], { encoding: 'utf8' }),
+      readFileSync(catalog, 'utf8'),
+    )
+    checkUIEvidence(paths, event.pull_request.body, changed)
   }
   const synced = paths.some((path) =>
     /^docs\/design\/mingle-v1\/(catalog\.js|screens\/[a-z0-9-]+-(390|1440)\.png)$/.test(path),
