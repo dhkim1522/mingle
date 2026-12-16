@@ -431,14 +431,18 @@ async function review(owner, large) {
         await expect(btn('안 읽음 3', panel)).toHaveAttribute('aria-pressed', 'true')
         // Hold the list refresh to verify the successful PUT updates both counts immediately.
         const hold = Promise.withResolvers()
+        let refreshing = false
         const delay = async (route) => {
+          refreshing = true
           await hold.promise
-          await route.continue()
+          // A realtime revision can cancel an older GET while the refresh is held.
+          await route.fallback()
         }
         const list = origin + '/v1/notifications?limit=100'
         await page.route(list, delay)
         try {
           await envelope.press('Enter')
+          await expect.poll(() => refreshing).toBe(true)
           await expect(rows).toHaveCount(2)
           assert.deepEqual(await ids(), initial.slice(1))
           await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
