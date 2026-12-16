@@ -1,0 +1,12 @@
+{
+  "name": "밍글",
+  "short_name": "밍글",
+  "lang": "ko",
+  "id": "/app",
+  "start_url": "/app",
+  "scope": "/app",
+  "display": "standalone",
+  "background_color": "#f7f8fc",
+  "theme_color": "#6451ce",
+  "icons": [{ "src": "/mingle.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

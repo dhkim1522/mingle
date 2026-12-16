@@ -88,12 +88,10 @@ function entry(id) {
     expired = id === 'expired'
   const form = login
     ? stack(
-        returning
-          ? inp('아이디', '아이디 입력', 'hint', '', '@sand.mingle.test')
-          : inp('아이디', '예) yun@sand.mingle.test', 'hint'),
+        accountField(returning),
         inp('비밀번호', '비밀번호 입력', 'pass hint'),
         main('로그인', 'start'),
-        tick('아이디 기억하기', false),
+        between(tick('아이디 기억하기', false), btn('비밀번호 찾기', returning ? 'remembered' : 'ask', '', 'link')),
       )
     : first
       ? stack(
@@ -201,12 +199,7 @@ function preferences(id) {
       'mint',
     ),
   )
-  const notice = stack(
-    togg('새 메시지', '참여 중인 대화방의 새 메시지', true),
-    togg('업무 배정', '새로운 업무를 맡을 때', true),
-    togg('결재 요청', '결재할 문서가 도착할 때', true),
-    togg('근태·휴가', '신청 처리 결과가 바뀔 때'),
-  )
+  if (alerts) return notificationSettings(id)
   return modal(
     base,
     back,
@@ -222,7 +215,7 @@ function preferences(id) {
             ],
             id,
           ),
-      workTab ? workForm : alerts ? notice : display,
+      workTab ? workForm : display,
       small('이 설정은 내 계정에만 적용돼요.'),
     ),
     footer(back),
@@ -446,8 +439,164 @@ function hr(id) {
         : div('split hrgrid', list + card(person('김하늘', '제품팀 · 대표'), tabsHr, mainHr))),
   )
 }
+icons['mail']='<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>'
+icons['mail-check'] =
+  '<path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="m16 19 2 2 4-4"/>'
+function accountField(returning, value = '', error = '') {
+  const domain = returning && !value.includes('@') ? '@sand.mingle.test' : ''
+  return inp(
+    '아이디',
+    value || (domain ? '아이디 입력' : '예) yun@sand.mingle.test'),
+    error ? 'error' : value ? '' : 'hint',
+    error,
+    domain,
+  )
+}
+const passwordStyles = `<style>
+.delivery{text-align:center;display:grid;gap:7px}
+.delivery b{font-size:17px;color:var(--deep);letter-spacing:0}
+.delivery .muted,.entrycard .stack>small,.entrycard .stack>.muted{text-wrap:balance}
+.pending{color:var(--muted)}
+.mailbg{background:var(--surface)}
+.letter{width:min(100%,540px);border:1px solid var(--stroke);border-radius:19px;box-shadow:var(--shadow)}
+.mailfoot{border-top:1px solid #eceef5;padding-top:17px}
+</style>`
+function passwordLink(id) {
+  const info = note('garam@sand.mingle.test', 'lilac', 'user-round')
+  const masked = 'ga******@example.com'
+  const user = 'garam@sand.mingle.test'
+  const back = btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link')
+  function show(title, icon, content, foot = '', tone = 'lilac') {
+    return div(
+      'entry',
+      div('entrycard', div('center', logo + box(icon, tone, 22) + '<h2>' + title + '</h2>') + content + foot),
+    )
+  }
+  if (id === 'ask' || id === 'remembered' || id === 'bad') {
+    return show(
+      '비밀번호 찾기',
+      'key-round',
+      stack(
+        muted('등록된 개인 이메일로 재설정 링크를 보내드려요.'),
+        accountField(
+          id === 'remembered',
+          id === 'bad' ? 'garam' : '',
+          id === 'bad' ? '회사 도메인까지 입력해 주세요.' : '',
+        ),
+        main('재설정 링크 보내기', 'reset-sent'),
+      ),
+      btn('로그인으로 돌아가기', id === 'remembered' ? 'login-return' : 'login', 'arrow-left', 'link'),
+    )
+  } else if (id === 'reset-sent' || id === 'resent' || id === 'ready') {
+    return show(
+      id === 'resent' ? '재설정 링크를 다시 보냈어요' : '재설정 링크를 보냈어요',
+      'mail-check',
+      stack(
+        div('delivery', b(masked) + muted('메일을 열어 30분 안에 비밀번호를 재설정해 주세요.')),
+        id === 'ready'
+          ? btn('이메일 다시 보내기', 'resent', 'refresh-cw')
+          : btn(
+              '이메일 다시 보내기 (' + (id === 'resent' ? '60' : '59') + '초)',
+              null,
+              'refresh-cw',
+              'soft pending',
+            ),
+      ),
+      back,
+      'mint',
+    )
+  } else if (id === 'invite' || id === 'email') {
+    const first = id === 'invite'
+    return div(
+      'entry mailbg',
+      div(
+        'entrycard letter',
+        div('mailhead', logo) +
+          stack(
+            '<h2>' + (first ? '계정 생성이 완료되었어요.' : '비밀번호 재설정 안내') + '</h2>',
+            first
+              ? '한가람님, 모래상자에서 사용할 비밀번호를 설정해 주세요.'
+              : '한가람님, 아래 버튼을 눌러 새 비밀번호를 설정해 주세요.',
+            div(
+              'panel',
+              facts([
+                ['아이디', user],
+                ['유효 기간', first ? '발송 후 72시간' : '발송 후 30분'],
+              ]),
+            ),
+            main(first ? '비밀번호 설정하기' : '비밀번호 재설정하기', first ? 'first' : 'reset'),
+          ) +
+          div(
+            'mailfoot',
+            small(
+              first
+                ? '이 메일을 잘못 받으셨다면 링크를 열지 말고 삭제해 주세요.'
+                : '직접 요청하지 않았다면 이 메일을 무시해 주세요. 기존 비밀번호는 그대로 유지돼요.',
+            ),
+          ),
+      ),
+    )
+  } else if (id === 'first' || id === 'reset' || id === 'mismatch') {
+    const first = id === 'first'
+    return show(
+      first ? '최초 비밀번호 설정' : '비밀번호 재설정',
+      'key-round',
+      stack(
+        info,
+        id === 'mismatch'
+          ? password('새 비밀번호')
+          : inp('새 비밀번호', '새 비밀번호 입력', 'pass hint', '15~128자 · 한글과 공백도 사용할 수 있어요.'),
+        id === 'mismatch'
+          ? inp('새 비밀번호 확인', '••••••••••', 'error', '두 비밀번호가 일치하지 않아요.')
+          : inp('새 비밀번호 확인', '새 비밀번호 다시 입력', 'pass hint'),
+        first ? '' : small('비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.'),
+        main(first ? '비밀번호 설정하기' : '비밀번호 재설정하기', first ? 'created-password' : 'done'),
+      ),
+      '',
+      'mint',
+    )
+  } else if (id === 'expire' || id === 'expired-invite') {
+    const first = id === 'expired-invite'
+    return show(
+      '링크가 만료됐어요',
+      'clock-3',
+      stack(
+        muted(
+          first
+            ? '회사 관리자에게 비밀번호 설정 메일을 다시 요청해 주세요.'
+            : '비밀번호 찾기에서 새 링크를 받아 주세요.',
+        ),
+        first ? main('로그인으로 돌아가기', 'login', 'arrow-left') : main('새 링크 요청하기', 'ask'),
+      ),
+      first ? '' : back,
+      'peach',
+    )
+  } else if (id === 'done' || id === 'created-password') {
+    const first = id === 'created-password'
+    return show(
+      first ? '비밀번호를 설정했어요' : '비밀번호를 재설정했어요',
+      'circle-check',
+      stack(
+        muted(
+          first
+            ? '아이디와 새 비밀번호로 로그인해 주세요.'
+            : '모든 기기에서 로그아웃됐어요.<br>새 비밀번호로 다시 로그인해 주세요.',
+        ),
+        main('로그인하기', 'login'),
+      ),
+      '',
+      'mint',
+    )
+  }
+}
+
 function people(id) {
-  if (['landing', 'login', 'login-return', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
+  const link = passwordLink(id)
+  if (link) return link + passwordStyles
+  if (['login', 'login-return'].includes(id)) return entry(id) +
+    '<style>.entrycard .between>.link{padding-inline:4px}.entrycard .stack>.between{flex-wrap:wrap}</style>'
+  if (['landing', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
+  if (id.startsWith('alerts-')) return notificationSettings(id)
   if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
@@ -566,4 +715,29 @@ function people(id) {
         footer('attendance', '정정 요청'),
       )
   }
+}
+
+function notificationSettings(id) {
+  const on = id !== 'alerts'
+  const types = id === 'alerts-types'
+  const quiet = id === 'alerts-quiet'
+  const line = (label, action, hint) => div('alert-line',between(copy(label,hint),action))
+  const toggle = (enabled) => div('switch'+(enabled?' on':''),'')
+  const categories = ['1:1 대화','그룹 대화','내 업무 배정','팀 업무 변경','결재 요청','결재 결과','근태·휴가','일정 변경','업무 마감 전날']
+  const pushes = [true,false,true,false,true,false,true,false,false]
+  const summary = go(on?'alerts':'alerts-on', i('bell',20)+copy('이 기기에서 푸시 받기',on?'':'켜면 알림 권한을 요청해요.')+toggle(on),'alert-push lilac')
+  const details = on ? div('alert-options',
+    line('메시지 미리보기',filterSelect('모두 숨김')),
+    div('alert-sample',mark,copy('밍글','새 메시지가 도착했어요.'),small('지금')),
+    between(flex(i('lock-keyhole',14),small('이름과 내용을 숨겨요.')),btn('테스트 알림',null,'','link')),
+    line('알림음',toggle(true)),
+    go(quiet?'alerts-on':'alerts-quiet',line('방해 금지',toggle(quiet),quiet?'푸시와 알림음을 멈춰요.':'')),
+    quiet ? stack(b('시작 요일'),div('alert-week',[...'월화수목금토일'].map(day=>div('lilac',day)).join('')),
+      two(inp('시작','22:00'),inp('종료','08:00')),small('서울 시간 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
+  return modal(approvals(),'leave','개인 설정',stack(
+    tabs([['settings','화면'],['settings-work','대화와 업무'],['alerts','알림']],'alerts'),
+    div('alert-form',summary,details,
+      on ? go(types?'alerts-on':'alerts-types',line('종류별 푸시 설정',flex(small('기본값'),i(types?'chevron-up':'chevron-down',17)))) : '',
+      types?categories.map((name,j)=>line(name,toggle(pushes[j]),j===8?'오전 9시':'')).join(''):'',
+      between(small('이 기기에서만 적용돼요.'),btn('기본값','alerts','history','link')))),footer('leave'),'',false,'alert-dialog')
 }

@@ -860,3 +860,11 @@ fieldset.ma-catalog {
     padding-inline: var(--space-1);
   }
 }
+
+.ma-required {
+  color: var(--accent-ink);
+}
+.mx-delivery-facts dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}

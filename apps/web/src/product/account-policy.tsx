@@ -204,6 +204,7 @@ export function AccountChange({
   onAccessChange,
 }: ChangeProps) {
   const [action, choose] = useState<Action>()
+  const reissue = member.emailDelivery ? '비밀번호 설정 링크 재발송' : labels.reissue
   const active = member.status === 'active'
   const transfer = owner && member.roles.admin && active
   const sameTeam = (m: Member) => m.teamIds.some((id) => member.teamIds.includes(id))
@@ -221,8 +222,12 @@ export function AccountChange({
               <button type="button" onClick={() => choose('reissue')}>
                 <IconTile icon={KeyRound} size="section" />
                 <span className="mx-grow">
-                  <strong>{labels.reissue}</strong>
-                  <small>로그인 정보를 다시 발급해요.</small>
+                  <strong>{reissue}</strong>
+                  <small>
+                    {member.emailDelivery
+                      ? '기존 비밀번호와 로그인 세션이 만료돼요.'
+                      : '로그인 정보를 다시 발급해요.'}
+                  </small>
                 </span>
                 <ChevronRight size={16} />
               </button>
@@ -278,7 +283,7 @@ export function AccountChange({
             etag,
             body: { password },
           }),
-        '임시 비밀번호를 재발급했어요.',
+        member.emailDelivery ? '비밀번호 설정 링크를 다시 보냈어요.' : '임시 비밀번호를 재발급했어요.',
       )
     } else if (action === 'transfer') {
       save(async () => {
@@ -347,7 +352,7 @@ export function AccountChange({
           돌아가기
         </Button>
         <Button type="submit" loading={busy} variant={action === 'reissue' ? 'primary' : 'danger'}>
-          {action === 'suspend' ? '계정 정지' : labels[action]}
+          {action === 'suspend' ? '계정 정지' : action === 'reissue' ? reissue : labels[action]}
         </Button>
       </div>
     </form>

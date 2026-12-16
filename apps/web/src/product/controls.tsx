@@ -166,7 +166,7 @@ export function Gate({
   title: string
   children: ReactNode
   icon?: typeof ShieldCheck
-  tone?: 'mint' | 'peach'
+  tone?: 'mint' | 'peach' | 'accent'
 }) {
   return (
     <main className="mx-gate">

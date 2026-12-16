@@ -10,13 +10,31 @@ const sdot = (key) =>
   `<span style="display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px;background:${presence[key][1]}"></span>`
 const status = (key, extra = '') => `<span style="white-space:nowrap">${sdot(key)}${presence[key][0]}${extra}</span>`
 const contactStatus = { 김하늘: 'meeting', 이윤서: 'leave', 박솔: 'working' }
+function pendingMessage(expanded) {
+  const text = '신청 완료 화면에서 확인 메일을 보낸 주소를 보여주면 좋겠어요. 메일이 오지 않았을 때 다시 받을 수 있는 방법도 함께 안내해 주세요. 모바일에서는 안내 문구가 길어져도 신청 내역을 확인하는 버튼이 바로 보여야 해요. 확인 메일 제목에는 서비스 이름을 먼저 적고 신청 날짜도 넣어 주세요.'
+  const toggle = go(expanded ? 'send-error' : 'send-error-full',
+    (expanded ? '접기' : '전체 보기') + i(expanded ? 'chevron-up' : 'chevron-down', 16), 'btn ghost')
+  const style = expanded
+    ? 'max-height:7.75em;overflow:auto;border-left:2px solid #d6dbee;padding-left:10px'
+    : 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'
+  return `<div class="card" style="display:grid;gap:7px;margin:0 clamp(12px, 2vw, 28px) 10px;padding:10px 12px">
+    ${between(`<strong class="flex" style="color:#b7304c">${i('triangle-alert',17)}전송 대기 중</strong>`, toggle)}
+    <div style="color:#484f70;line-height:1.55;${style}">${text}</div>
+    <small>연결되면 전송 여부를 확인하고 다시 시도해요.</small>
+    <div class="flex" style="justify-content:flex-end;gap:8px">${btn('전송 대기에서 제거','chat','','ghost')}${btn('다시 보내기','message-sending','refresh-cw','pink')}</div>
+  </div>`
+}
+
 function chats(id) {
   const first = id === 'start',
     searchMode = id === 'message-search',
     unread = id === 'unread',
     dm = id === 'direct',
     reply = id === 'message-reply',
-    error = id === 'send-error'
+    expanded = id === 'send-error-full',
+    error = id === 'send-error' || expanded,
+    sending = id === 'message-sending',
+    refreshError = id === 'room-refresh-error'
   const room = (personName, info, time, key, badge, c) =>
     go(
       key,
@@ -90,6 +108,9 @@ function chats(id) {
           div('phone', ic('ellipsis', 'workmenu')),
         ),
     ) +
+      (refreshError
+        ? `<div class="note peach between" style="margin: 8px 12px 0; padding-block: 8px">${flex(i('triangle-alert', 17), '대화 목록을 갱신하지 못했어요.')}${btn('다시 시도', 'chat')}</div>`
+        : '') +
       div(
         'messages',
         div('dateline', '2026년 12월 14일 월요일') +
@@ -125,15 +146,11 @@ function chats(id) {
                 '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?',
                 action,
               )) +
-          (error
-            ? bubble(
-                '',
-                '전송 실패',
-                '네, 제가 확인할게요.',
-                btn('다시 보내기', 'chat', 'refresh-cw', 'pink'),
-              )
+          (sending
+            ? bubble('', `<span class="flex" style="gap:5px;color:#5742bd">${i('clock-3', 16)}전송 중…</span>`, '네, 검토한 뒤 오후에 공유드릴게요.')
             : ''),
       ) +
+      (error ? pendingMessage(expanded) : '') +
       (reply ? go(null, i('arrow-down', 16) + '최신 메시지', 'btn latest') : '') +
       div(
         'composer',
@@ -143,8 +160,15 @@ function chats(id) {
               between(copy('이윤서에게 답장', '모바일에서 체험 신청부터 메일 확인까지…'), ic('x', 'chat')),
             )
           : '') +
-          muted(reply ? '제가 안드로이드에서 확인할게요.' : '메시지 보내기') +
-          between(flex(ic('paperclip'), ic('smile')), main('', 'chat', 'send-horizontal')),
+          (reply
+            ? div(
+                '',
+                '첫 방문 흐름은 제가 확인할게요.<br>신청 완료 화면의 문구도 함께 볼게요.<br>모바일은 글자 크기를 키운 상태로 볼게요.<br>내일 오전에 정리해서 공유할게요.',
+              )
+            : refreshError
+              ? div('', '화면 흐름은 제가 확인할게요.')
+              : muted('메시지 보내기')) +
+          between(flex(ic('paperclip'), ic('smile')), main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal')),
       ),
   )
   const welcome = div(
@@ -550,7 +574,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'send-error'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
@@ -703,41 +727,10 @@ function work(id) {
         'narrow',
       )
     case 'inbox':
-      return desk(
-        'inbox',
-        header('알림', btn('새로고침', 'inbox', 'refresh-cw')) +
-          row(
-            tabs(
-              [
-                ['inbox', '전체'],
-                [null, '안 읽음'],
-              ],
-              'inbox',
-            ),
-            filterSelect('모든 종류'),
-          ) +
-          card(
-            div(
-              '',
-              [
-                [
-                  'messages-square',
-                  '이윤서님이 답장을 남겼어요',
-                  '신규 서비스 출시 준비 · 11:57',
-                  'chat',
-                  'lilac',
-                ],
-                ['square-check', '새 업무를 맡았어요', '자주 묻는 질문 업데이트 · 11:51', 'detail', 'blue'],
-                ['clipboard-check', '결재 요청이 도착했어요', '휴가 신청 · 10:30', 'document', 'mint'],
-                ['clock-3', '근태 정정 요청이 도착했어요', '인사 관리 · 어제', 'correction', 'peach'],
-              ]
-                .map(([key, t, d, to, c], j) =>
-                  shortcut(key, t, d, to, c, j < 2 ? tag('읽음 처리', 'gray') : ''),
-                )
-                .join(''),
-            ),
-          ),
-      )
+    case 'inbox-unread':
+    case 'inbox-unread-read':
+    case 'inbox-read':
+      return approvals()
     case 'task':
     case 'detail':
     case 'from-chat': {
@@ -824,4 +817,27 @@ function work(id) {
       )
     }
   }
+}
+
+function notificationPanel(count) {
+  const onlyUnread = current.startsWith('inbox-unread')
+  const allTab = count === 3 ? 'inbox' : 'inbox-read'
+  const unreadTab = count === 3 ? 'inbox-unread' : 'inbox-unread-read'
+  const rows = [
+    ['clipboard-check','mint','휴가 신청 · 연차 1일','결재 요청 · 이윤서 · 11:57','document'],
+    ['messages-square','lilac','신규 서비스 출시 준비','새 메시지 3개 · 11:54','chat'],
+    ['square-check','blue','자주 묻는 질문 업데이트','내 업무 배정 · 11:51','detail'],
+    ['calendar-days','blue','팀 정기 회의','일정 변경 · 09:40','event-detail'],
+    ['clock-3','peach','근태 정정 요청','근태 정정 · 이윤서 · 09:06','correction'],
+  ]
+  return div('feed',
+    between('<h1>알림</h1>', flex(btn('알림 설정','alerts','settings-2','link'),ic('x','approvals'))),
+    between(tabs([[allTab,'전체'],[unreadTab,'안 읽음 '+count]],current),filterSelect('모든 종류')),
+    div('feed-day',between(b('오늘'),btn('모두 읽음',null,'list-checks','link'))),
+    rows.map(([icon,tone,title,description,to],j)=>{
+      const unread = j<3 && j>=3-count
+      if (onlyUnread && !unread) return ''
+      return div('feed-row'+(unread?'':' seen'), go(to, box(icon,tone)+copy(title,description),'feed-target'),
+        unread ? go(j===0?(onlyUnread?'inbox-unread-read':'inbox-read'):null,i('mail-open',18),'iconbtn') : '')
+    }).join(''))
 }

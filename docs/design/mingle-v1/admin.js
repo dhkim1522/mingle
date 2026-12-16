@@ -107,20 +107,42 @@ function registration(id) {
   )
 }
 function issued(ops) {
-  const target = ops ? 'ops' : 'members'
-  return modal(
-    ops ? companies() : members(),
-    target,
-    ops ? '고객사 등록 완료' : '계정 발급 완료',
-    stack(
-      flex(
-        box('circle-check', 'mint'),
-        copy(ops ? '모아컴퍼니 · 김지우' : '한가람 · 제품팀', ops ? '최고관리자' : '일반 구성원'),
+  if (!ops)
+    return modal(
+      members(),
+      'members',
+      '계정 발급 완료',
+      stack(
+        flex(box('circle-check', 'mint'), copy('한가람 · 제품팀', '일반 구성원')),
+        div(
+          'panel',
+          facts([
+            ['아이디', 'garam@sand.mingle.test'],
+            ['개인 이메일', 'ga******@example.com'],
+          ]),
+        ),
+        note(
+          '개인 이메일로 비밀번호 설정 링크를 보냈어요.<br>발송 후 72시간 안에 설정할 수 있어요.',
+          'lilac',
+          'mail-check',
+        ),
       ),
+      div('actions single-action', main('완료', 'members')),
+      '',
+      false,
+      'narrow',
+    )
+  const target = 'ops'
+  return modal(
+    companies(),
+    target,
+    '고객사 등록 완료',
+    stack(
+      flex(box('circle-check', 'mint'), copy('모아컴퍼니 · 김지우', '최고관리자')),
       div(
         'panel',
         facts([
-          ['아이디', ops ? 'jiwoo@moa.mingle.test' : 'garam@sand.mingle.test'],
+          ['아이디', 'jiwoo@moa.mingle.test'],
           ['임시 비밀번호', '•••• •••• ••••'],
           ['유효 기간', '발급 후 72시간'],
         ]),
@@ -137,6 +159,7 @@ function issued(ops) {
     'narrow',
   )
 }
+
 function company(id) {
   const data = id === 'data'
   return opsPage(
@@ -629,7 +652,7 @@ function admin(id) {
           memberProfile(),
           div(
             '',
-            shortcut('key-round', '임시 비밀번호 재발급', '기존 로그인 정보가 만료돼요.', 'members') +
+            shortcut('key-round', '비밀번호 설정 링크 재발송', '기존 비밀번호와 로그인 세션이 만료돼요.', 'issued') +
               shortcut(
                 'circle-pause',
                 '계정 정지',

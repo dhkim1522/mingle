@@ -12,7 +12,7 @@ export type Notice = {
   audience:
     | { roomId: string }
     | { teamId: string }
-    | { memberId: string }
+    | { memberId: string; readSeq?: number }
     | { admins: true }
     | { company: true }
     | { everyone: true }
@@ -37,6 +37,7 @@ export interface Access extends Context {
   scope?: string
   events: Notice[]
   cookie?: string
+  mail?: boolean
   onRollback?: () => Promise<void>
 }
 export interface Login {
@@ -115,6 +116,7 @@ export async function emit(
   resourceId: string,
   version: number,
   audience: Notice['audience'],
+  assignedTo?: string | null,
 ) {
   if ((type === 'task.changed' || type === 'calendar.changed') && 'teamId' in audience) {
     const { rows } = await ctx.db.query(
@@ -126,6 +128,9 @@ export async function emit(
       type === 'task.changed' ? 'task' : 'calendar',
       resourceId,
       rows.map((r) => r.member_id),
+      type === 'task.changed' ? 'team' : 'calendar',
+      assignedTo ? [assignedTo] : [],
+      'assigned',
     )
   }
   const events = (ctx as Access).events
@@ -218,13 +223,16 @@ export async function notify(
   kind: Schema['Notification']['kind'],
   targetId: string,
   members: string[],
+  category: Schema['NotificationCategory'] = kind === 'correction' ? 'attendance' : 'policy',
+  specialMembers: string[] = [],
+  specialCategory: Schema['NotificationCategory'] = category,
 ) {
   if (!members.length) return
   const { rows } = await ctx.db.query(
-    `INSERT INTO notices(tenant_id,member_id,kind,target_id)
-    SELECT tenant_id,id,$3,$4 FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'
+    `INSERT INTO notices(tenant_id,member_id,kind,target_id,category)
+    SELECT tenant_id,id,$3,$4,CASE WHEN id=ANY($6::text[]) THEN $7::text ELSE $5::text END FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'
     RETURNING id,member_id`,
-    [ctx.tenant, members, kind, targetId],
+    [ctx.tenant, members, kind, targetId, category, specialMembers, specialCategory],
   )
   if (['message', 'calendar', 'task'].includes(kind)) return
   for (const row of rows) {

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
+import { activateLink } from './password-links.mjs'
 
 // A separate company keeps suspension and recovery isolated from the other suites.
 export async function adminUpdates(browser, origin, keys) {
@@ -21,15 +22,17 @@ export async function adminUpdates(browser, origin, keys) {
   async function activate(account) {
     const client = api(origin)
     const newPassword = randomUUID()
-    await client.post(
-      '/auth/login',
-      {
-        email: account.email,
-        password: account.temporaryPassword,
-        newPassword,
-      },
-      200,
-    )
+    if (!account.temporaryPassword) await activateLink(origin, client, account, newPassword)
+    else
+      await client.post(
+        '/auth/login',
+        {
+          email: account.email,
+          password: account.temporaryPassword,
+          newPassword,
+        },
+        200,
+      )
     await client.post('/auth/sessions', { membershipId: account.id })
     return { client, newPassword }
   }
@@ -43,6 +46,7 @@ export async function adminUpdates(browser, origin, keys) {
     accounts: [
       {
         username: 'newbie',
+        personalEmail: 'newbie@example.com',
         displayName: '신규 구성원',
         teamIds: [team.id],
         roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },

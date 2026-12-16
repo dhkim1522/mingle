@@ -1,0 +1,211 @@
+.msw-count {
+  position: absolute;
+  top: 2px;
+  right: 9px;
+  min-width: 19px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  color: white;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+  font-size: var(--font-caption);
+  font-weight: 700;
+  line-height: 19px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.msw-count::after {
+  content: attr(data-count);
+}
+.msw-bell-anchor {
+  position: relative;
+  display: flex;
+}
+.msw-mobile-bar .msw-count {
+  text-align: center;
+  pointer-events: none;
+  right: -5px;
+  top: -4px;
+}
+.msw-mobile-bar .msw-bell[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.msw-inbox {
+  flex: 0 0 360px;
+  min-height: 0;
+  min-width: 0;
+  padding: 36px 18px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 3px 0 16px rgb(34 37 64 / 3%);
+}
+.msw-inbox > header,
+.msw-notice-filters,
+.msw-notice-day,
+.msw-notice-row,
+.msw-notification {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.msw-inbox > header h1 {
+  margin-right: auto;
+}
+.msw-inbox .mg-btn[data-variant="ghost"] {
+  padding-inline: 4px;
+  font-size: 13px;
+  gap: 6px;
+}
+.msw-inbox .mg-icon {
+  width: 44px;
+  min-height: 44px;
+}
+.msw-notice-filters {
+  margin-top: 22px;
+  margin-bottom: 12px;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.msw-notice-filters .mg-tabs {
+  min-width: 0;
+}
+.msw-notice-filters .mg-field {
+  flex: none;
+  width: 112px;
+  min-width: 0;
+}
+.msw-notice-day {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 42px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--button-ink);
+}
+.msw-notice-row + .msw-notice-row {
+  border-top: 1px solid var(--divider);
+}
+.msw-notification {
+  text-align: left;
+  flex: 1;
+  min-height: 79px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 16px 2px 16px 0;
+  gap: 10px;
+  border-radius: var(--radius);
+}
+.msw-notification > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.msw-notification strong {
+  font-size: var(--font-name);
+  line-height: var(--leading-name);
+  letter-spacing: -0.035em;
+}
+.msw-notification small {
+  font-variant-numeric: tabular-nums;
+  color: var(--button-ink);
+  font-size: var(--font-helper);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.msw-notice-row[data-read="false"] .mg-tile {
+  position: relative;
+}
+.msw-notice-row[data-read="false"] .mg-tile::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.msw-notice-row[data-read="true"] .msw-notification {
+  /* Keep the same line breaks when the 44px envelope and its 4px gap disappear. */
+  padding-right: 50px;
+}
+.msw-notice-row[data-read="true"] strong {
+  font-weight: 500;
+  color: var(--button-ink);
+}
+.msw-notice-row[data-read="true"] small,
+.msw-notice-row[data-read="true"] .mg-tile {
+  color: var(--muted);
+}
+.msw-notice-row .msw-notification:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--accent-ink);
+}
+.msw-inbox [aria-busy="true"] button {
+  cursor: progress;
+}
+.msw-notice-feedback {
+  position: fixed;
+  bottom: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 13px 18px;
+  border-radius: 13px;
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: 0 8px 42px rgb(34 37 64 / 15%);
+  pointer-events: none;
+}
+@media (min-width: 701px) and (max-width: 1150px) {
+  .msw-inbox {
+    position: absolute;
+    z-index: 5;
+    inset: 0 auto 0 var(--layout-nav);
+    width: 360px;
+    box-shadow: 6px 0 32px rgb(34 37 64 / 10%);
+  }
+}
+@media (max-width: 700px) {
+  .msw[data-inbox="true"] .msw-content {
+    display: none;
+  }
+  .msw-inbox {
+    flex: 1;
+    padding: 19px 16px 22px;
+    border-right: 0;
+  }
+  .msw-notice-filters {
+    margin-block: 17px 10px;
+  }
+  .msw-notice-filters .mg-tabs button {
+    padding-inline: 12px;
+  }
+  .msw-notification {
+    gap: 8px;
+    padding-block: 14px;
+    min-height: 74px;
+  }
+  .msw-notice-feedback {
+    bottom: 94px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  .msw-notice-filters .mg-tabs button {
+    padding-inline: 8px;
+  }
+  .msw-notice-filters .mg-field {
+    width: 105px;
+    padding-left: 8px;
+  }
+}

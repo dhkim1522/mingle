@@ -824,3 +824,39 @@
   background: transparent;
   padding: 0;
 }
+
+.mx-login-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mx-login-actions .mx-account-path {
+  padding-inline: 4px;
+}
+.mx-delivery {
+  text-align: center;
+  display: grid;
+  gap: var(--field-gap);
+  overflow-wrap: anywhere;
+}
+.mx-delivery strong {
+  font-size: var(--font-section);
+  color: var(--accent-ink);
+}
+.mx-invalid :is(.mg-field, .mx-password, .mx-id) {
+  border-color: var(--danger);
+}
+.mx-invalid small,
+.mx-card #pw-rule {
+  display: block;
+  margin-top: var(--field-gap);
+  font-size: var(--font-helper);
+}
+.mx-invalid small {
+  color: var(--danger);
+}
+.mx-link-copy {
+  text-wrap: balance;
+}

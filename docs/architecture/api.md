@@ -1,5 +1,7 @@
 # 밍글 웹 API 계약
 
+직원 발급의 `personalEmail`은 이메일 링크 기능을 켰을 때만 필수다. 꺼진 상태에서는 이 필드를 생략하고 최초 응답에서만 임시 비밀번호를 제공한다. 이전 화면이 다른 방식으로 발급을 요청하면 422로 거부한다. 링크 요청·검사·완료 API는 기능을 끄면 404를 반환한다.
+
 [OpenAPI 3.1 원본](openapi.yaml) · [계정 발급과 복구](provisioning.md) · [접근 권한](access.md) · [업무 정책](../product/policies.md) · [도메인 모델](domain-model.md) · [처리 순서](sequences.md)
 
 [현재 구현과 제한](../../apps/server/README.md)을 포함한 웹 계약이다. 로컬 앱은 루프백 HTTP와 WS를 사용한다. 운영용 쿠키는 동일 출처 HTTPS로 교환한다. 메뉴와 역할은 세션에서 읽되 접근 권한은 서버가 요청마다 확인한다. Windows용 Tauri가 합류해도 업무 계약은 공유한다. 외부 계정 연동·SSO는 후속 범위다.
@@ -21,7 +23,7 @@
 1. `GET /auth/csrf?surface=app`에서 로그인 전 브라우저에 묶인 토큰을 받는다. 공통 로그인 이후 `/platform/*` 변경 요청부터 `surface=platform`을 쓴다. GET 이외 요청은 허용한 Origin, `X-CSRF-Token`과 `Idempotency-Key`를 확인한다. 인증이나 소속 변경으로 세션이 교체되면 토큰도 다시 받는다.
 2. `POST /auth/login`에 `email`(회사 아이디 또는 운영자 아이디)과 `password`를 보낸다. 유효한 임시 비밀번호를 사용하면 202와 `{"step":"change"}`를 받는다. 이때만 `newPassword`를 더해 같은 경로로 다시 제출한다. 입력은 완료 전까지 메모리에만 둔다. 성공 시 회사 계정은 200, 운영자는 201과 새 `__Host-mingle` 쿠키를 받는다. 새 탭에서는 `GET /auth/session`으로 세션을 연장하지 않고 계정 종류와 소속 선택 여부를 확인한다. `GET /auth/account`는 본인 계정 ID와 로그인 아이디만 반환한다.
 3. 웹은 `startSession: true`를 보낸다. 서버에서 회사 계정의 유일한 활성 소속을 확인한 뒤 회사·소속·권한 버전을 대조하고 200 응답에 `Session`을 반환한다. 임시 비밀번호 교체가 필요한 동안에는 소속 세션을 만들지 않는다. 기존 클라이언트는 이 옵션을 생략해 `Account`를 받은 후 `GET /auth/memberships`와 `POST /auth/sessions`로 소속을 선택할 수 있다. `GET /me`부터 소속이 필요한 모든 요청에 `X-Membership-Id`를 보낸다. 다른 탭에서 계정을 바꿨다면 이전 화면·소켓·대기 요청을 비운다.
-4. `DELETE /auth/sessions/current`로 현재 세션을 종료한다. 암호 분실 시 [관리자 재발급 절차](provisioning.md)를 따른다. 기존 자유 가입·초대·메일 복구 API는 폐쇄했다.
+4. `DELETE /auth/sessions/current`로 현재 세션을 종료한다. 암호 분실 시 [개인 이메일 재설정 또는 관리자 복구](provisioning.md)를 따른다. 기존 자유 가입·초대·메일 복구 API는 폐쇄했다.
 
 [내 계정](../design/managed-accounts.html#6)은 직원의 `/auth/security`와 운영자의 `/platform/security`로 구분한다. GET은 `email`과 `otherSessions`만 반환한다. POST는 현재 비밀번호를 확인한 뒤 다른 세션을 종료하거나 비밀번호를 변경하고 전체 세션을 종료한다.
 
@@ -34,7 +36,7 @@
 | 조직 유형 | `POST /admin/teams`와 `PATCH /admin/teams/{id}`는 선택 필드 `organizationType`에 `division` 또는 `team`을 받는다. 생략하면 생성 시 팀, 편집 시 기존 값을 쓴다. null과 미지원 값은 거절한다. 기존 권한과 버전 조건을 적용한다. Team 응답은 유형을 포함한다. |
 | 조직도와 동료 찾기 | `GET /teams`, `GET /members?q=…&teamId=…`, `GET /members/{id}`는 업무용 공개 필드만 반환한다. |
 | 대화 시작 | `GET·POST /rooms`에서 참여 방을 조회하거나 만든다. 목록의 `preview`는 본인의 참여 시작 순번 이상인 마지막 메시지의 앞 100자와 시각만 제공한다. 삭제 시 삭제 여부만, 열람 범위 밖이거나 빈 방이면 null을 반환한다. 기존 1:1 방은 200, 새 방은 201이다. [그룹 대화](../design/review.html#84)는 이름과 본인을 제외한 서로 다른 두 명 이상의 활성 소속을 지정한다. 생성 후 반환한 방 ID로 [새 그룹 대화](../design/review.html#114)를 연다. |
-| 메시지와 읽은 위치 | `GET·POST /rooms/{id}/messages`, `PUT /rooms/{id}/read`, `DELETE /rooms/{id}/messages/{messageId}`를 쓴다. 삭제한 메시지는 순번과 삭제 표시만 제공한다. 읽음 요청이 늦게 도착해도 읽은 위치를 되돌리지 않는다. |
+| 메시지와 읽은 위치 | `GET·POST /rooms/{id}/messages`, `PUT /rooms/{id}/read`, `DELETE /rooms/{id}/messages/{messageId}`를 쓴다. 방 목록의 `messageVersion`은 글 추가·삭제와 첨부 변경에 따라 증가한다. 읽은 위치 갱신에는 증가하지 않는다. 메시지 목록에서 `includeOwnIds=true`를 요청하면 현재 참여자가 보낸 삭제되지 않은 글에만 `clientMessageId`를 포함한다. 삭제한 메시지는 순번과 삭제 표시만 제공한다. 읽음 요청이 늦게 도착해도 읽은 위치를 되돌리지 않는다. |
 | 메시지 검색과 답장 | `POST /messages/search`에 `keyword`를 본문으로 보내 참여한 방의 메시지를 찾는다. 검색어는 1~100자다. 대소문자를 구분하지 않고 기호를 그대로 찾는다. 결과는 방 ID, 발신자 ID, 원문 순번과 발신 시각, 발췌문을 최신순으로 제공한다. 커서는 같은 세션·소속·권한과 동일 검색 조건에만 유효하다. 답장은 전송할 때 같은 방의 원문 순번 `replyToSeq`를 지정한다. 서버는 원문 순번만 저장하고, 조회와 재시도 때 원문이 삭제됐거나 현재 열람 범위 밖이면 `replyTo`를 `null`로 반환한다. 인용문과 첨부는 본문 검색에 포함하지 않는다. |
 | 팀 프로젝트와 보드 | `GET·POST /teams/{id}/projects`, `GET·POST /teams/{id}/tasks`, `GET·PATCH /tasks/{id}`. 팀장은 프로젝트를 만들고 업무를 조정한다. 팀원은 본인이 작성하거나 맡은 업무를 바꾼다. 업무 생성 시 선택한 열의 `status`를 보낸다. 생략하면 `todo`다. 이동 시 `If-Match`와 `status`, `beforeTaskId`를 보내며 다음 업무가 없으면 `null`로 보낸다. |
 | 회사 캘린더 | `GET /company/calendar?from=…&to=…&teamIds=…`, `POST /company/events`, `GET·PATCH /company/events/{id}`, `POST /company/events/{id}/cancel`. 외근·미팅은 모든 구성원이 등록하고 작성자·관리자가 변경한다. 회사 행사는 관리자만 다룬다. 부재는 이름·기간만 반환한다. `teamIds`는 직접 소속한 팀만 허용하고 그 외 팀이 있으면 요청 전체를 거부한다. 공개 조직은 별도 필드 `audienceTeamIds`로 지정한다. 등록 시 1~500개, 수정 시 생략하면 유지한다. 열람 가능 범위 안에서만 수정할 수 있다. 관리자가 수정한 결과 본인이 공개 대상에서 제외되면 변경을 저장하고 본문 없이 204를 반환한다. 같은 요청을 재시도해도 본문은 반환하지 않는다. |
@@ -77,8 +79,8 @@
 | --- | --- |
 | `GET /admin/overview` | 사용 중인 인원, 팀, 첫 로그인 대기 인원, 테마, 정책 버전, 기본 도메인과 보유 도메인 확인 상태를 반환한다. |
 | `GET /admin/change-history` | [회사 변경 이력](../design/review.html#54)에서 이 회사에 확정한 변경만 최신순으로 확인한다. |
-| `POST /admin/accounts` | 아이디·이름·팀·역할을 회사 도메인에 묶어 발급한다. 한 번에 최대 40명이며 두 명 이상이면 일반 구성원만 허용한다. 일괄 검증 후 전체를 함께 저장한다. 최초 응답에만 임시 비밀번호와 기한을 제공한다. |
-| `POST /admin/members/{id}/temporary-password` | 구성원 버전과 관리자 비밀번호를 확인하고 임시 비밀번호를 다시 발급한다. 관리·기능 담당자에게는 최고관리자만 재발급할 수 있다. |
+| `POST /admin/accounts` | 아이디·이름·개인 이메일·팀·역할을 회사 도메인에 묶어 발급한다. 한 번에 최대 40명이며 두 명 이상이면 일반 구성원만 허용한다. 일괄 검증 후 전체를 함께 저장한다. 발송 예약 후 마스킹된 개인 이메일과 기한을 제공한다. |
+| `POST /admin/members/{id}/temporary-password` | 구성원 버전과 관리자 비밀번호를 확인하고 등록된 개인 이메일로 설정 링크를 다시 보낸다. 미등록 계정은 임시 비밀번호를 재발급한다. 관리·기능 담당자에게는 최고관리자만 재발급할 수 있다. |
 | `POST /admin/members/{id}/transfer` | 최고관리자의 비밀번호와 후임 버전을 확인하고 첫 로그인을 마친 다른 활성 조직 관리자에게 권한을 이관한다. 양쪽 세션을 종료한다. |
 | `POST /admin/domain`, `POST /admin/domain/verify` | 최고관리자가 회사의 보유 도메인 확인 값을 발급받고 DNS TXT 등록을 검증한다. 성공하면 신규 발급부터 해당 도메인을 쓴다. |
 | `GET·POST /admin/teams`, `PATCH /admin/teams/{id}` | 상위 팀의 회사 일치와 순환을 검사한다. |
@@ -160,7 +162,7 @@
 
 | 이벤트 | 다시 읽을 대상 |
 | --- | --- |
-| `room.changed` | 방 목록과 열린 방의 마지막 연속 순번 이후 메시지. 삭제된 순번도 진행한다. |
+| `room.changed` | 읽음 갱신은 해당 구성원의 연결에만 `readSeq`를 보낸다. 그 외에는 방 목록을 갱신하고 열린 방의 마지막 순번과 이력 버전이 같은 폭으로 증가했을 때만 새 글을 이어 읽는다. 삭제·첨부 변경이나 재접속 시 열린 범위를 다시 조회한다. |
 | `task.changed`, `calendar.changed` | 해당 업무와 활성 보드·달력. 부재는 팀 ID만 보낸다. |
 | `approval.changed`, `leave.changed` | 허용된 결재함·문서 또는 본인의 신청·잔액. 팀에는 휴가 이벤트를 보내지 않는다. |
 | `settings.changed`, `permissions.changed` | 메뉴·테마·정책을 다시 읽는다. 접근 회수 시 기존 데이터를 먼저 지운다. |
@@ -169,6 +171,13 @@
 | `session.revoked` | 연결과 재시도를 중단하고 세션을 폐기한다. 통지가 유실돼도 서버가 다음 요청을 차단한다. |
 
 같은 이벤트 ID와 대상별 이전 버전은 버린다. 연결을 복구하면 새 티켓과 권한을 확인하고 현재 화면을 다시 읽는다. 조회 중 받은 변경은 다시 조회해 ID로 합친다. 확정되지 않은 메시지만 기존 `clientMessageId`로 재시도한다. 다른 계정으로 로그인한 뒤 이전 대기열을 자동 전송하지 않는다.
+
+## 알림과 기기
+
+- GET /notifications는 기기의 푸시 선택과 관계없이 권한이 있는 모든 종류의 목록과 페이지 구분 전 안 읽은 수를 반환한다. PUT /notifications/{id}/read와 PUT /notifications/read는 각각 한 건과 선택한 종류 전체를 읽는다. 작성과 결재, 대화 읽음에 영향을 주지 않는다.
+- GET, PUT /notifications/devices/{id}는 설치별 무작위 ID와 현재 소속으로 이 기기의 푸시 종류, 미리보기, 알림음, 방해 금지를 조회하고 한 번에 저장한다. pushTypes는 중복 없는 종류 목록이며 빈 배열은 모든 종류의 푸시를 끈다. 구독을 끄더라도 선택값을 보존한다. 구독 주소와 키는 입력 전용이다. 꺼진 상태에서는 구독을 해제한다.
+- GET /notifications/push/{id}는 표시 직전에 전송 대상과 원문을 다시 확인한다. 읽었거나 권한이 사라진 경우 내용을 제공하지 않는다. 전송 실패는 업무 명령의 성공 여부를 바꾸지 않는다.
+
 
 ## 조직 변경과 일정 재조회
 

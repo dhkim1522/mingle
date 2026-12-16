@@ -1,3 +1,4 @@
+import { passwordLinksEnabled } from './config'
 import type { Schema } from '@mingle/contracts'
 import { none } from './auth'
 import { policyVersions, suspended as revokeApprovals, validateMembership } from './business'
@@ -70,7 +71,7 @@ async function editTeam(ctx: Access) {
 export async function members(ctx: Access, id?: string): Promise<Schema['AdminMember'][]> {
   const { teamId, q } = ctx.query
   const { rows } = await ctx.db.query(
-    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",m.user_type AS "userType",
+    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",${passwordLinksEnabled ? 'a.personal_email IS NOT NULL' : 'false'} AS "emailDelivery",m.user_type AS "userType",
  COALESCE(a.temporary_until<=statement_timestamp(),false) AS "temporaryExpired",
  ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY tm.is_primary DESC,team_id) AS "teamIds"
  FROM members m JOIN accounts a ON a.id=m.account_id
@@ -164,11 +165,20 @@ async function editMember(ctx: Access) {
   }
   const keepSession = id === ctx.member && !patch.roles && !patch.teamIds
   await invalidate(ctx, id, keepSession)
-  if (status === 'departed')
+  if (status === 'departed') {
+    // A rollback to OFF must still erase a previously collected recovery address on 013.
+    const hasAddress =
+      passwordLinksEnabled ||
+      (
+        await ctx.db.query(
+          "SELECT 1 FROM pg_attribute WHERE attrelid='accounts'::regclass AND attname='personal_email' AND NOT attisdropped",
+        )
+      ).rowCount
     await ctx.db.query(
-      `UPDATE accounts a SET password_hash='!departed',temporary_until=NULL,totp_secret=NULL,totp_last=NULL FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id`,
+      `UPDATE accounts a SET ${hasAddress ? 'personal_email=NULL,' : ''}password_hash='!departed',temporary_until=NULL,totp_secret=NULL,totp_last=NULL FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id`,
       [org, id],
     )
+  }
   if (suspended) await revokeApprovals(ctx, id)
   else await validateMembership(ctx, id)
   if (keepSession)

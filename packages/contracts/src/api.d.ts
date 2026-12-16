@@ -30,7 +30,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 비밀번호 재발급 */
+        /** 비밀번호 설정 링크 재발송 또는 기존 계정 임시 비밀번호 재발급 */
         post: operations["resetManagedPassword"];
         delete?: never;
         options?: never;
@@ -137,6 +137,57 @@ export interface paths {
         get: operations["getIdentity"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-links/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 등록된 개인 이메일로 재설정 링크 발송 */
+        post: operations["requestPasswordLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-links/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 링크 유효성 및 대상 아이디 확인 */
+        post: operations["checkPasswordLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-links/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 최초 비밀번호 설정 또는 재설정 */
+        post: operations["completePasswordLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -414,7 +465,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 현재 읽을 수 있는 알림 목록 */
+        /**
+         * 현재 읽을 수 있는 알림 목록
+         * @description 기기별 푸시 설정에 관계없이 원문 권한이 있는 모든 종류를 포함한다.
+         */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -434,6 +488,58 @@ export interface paths {
         get?: never;
         /** 알림을 읽음으로 표시 */
         put: operations["readNotification"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 선택한 종류 모두 읽음 */
+        put: operations["readNotifications"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 알림 설정과 기기 공개 키 */
+        get: operations["getNotificationSettings"];
+        /** 이 기기의 구독과 알림 설정 저장 */
+        put: operations["saveNotificationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/push/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 현재 기기에 허용된 알림 표시 정보 */
+        get: operations["getPushPreview"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1972,7 +2078,33 @@ export interface components {
             /** @enum {string} */
             step: "change";
         };
+        PasswordLinkRequest: {
+            /** Format: email */
+            email: string;
+        };
+        PasswordDelivery: {
+            maskedEmail: string;
+        };
+        PasswordLinkToken: string;
+        PasswordLinkCheck: {
+            token: components["schemas"]["PasswordLinkToken"];
+        };
+        PasswordLinkComplete: {
+            token: components["schemas"]["PasswordLinkToken"];
+            /** Format: password */
+            newPassword: string;
+        };
+        PasswordLinkInfo: {
+            /** Format: email */
+            email: string;
+            first: boolean;
+        };
         StaffAccount: {
+            /**
+             * Format: email
+             * @description 이메일 링크를 켜면 필수이며 끄면 생략한다.
+             */
+            personalEmail?: string;
             username: string;
             displayName: string;
             /** @description 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다. */
@@ -1995,10 +2127,14 @@ export interface components {
             id: components["schemas"]["Id"];
             /** Format: email */
             email: string;
-            temporaryPassword: string;
+            maskedEmail?: string;
+            displayName?: string;
+            team?: string;
+            role?: string;
+            temporaryPassword?: string;
             /** Format: date-time */
             expiresAt: string;
-        };
+        } & (unknown | unknown);
         IssuedBatch: {
             accounts: components["schemas"]["IssuedAccount"][];
         };
@@ -2198,7 +2334,51 @@ export interface components {
             items: components["schemas"]["PublicMember"][];
             nextCursor: string | null;
         };
+        /** @enum {string} */
+        NotificationCategory: "direct" | "group" | "assigned" | "team" | "approvalRequest" | "approvalResult" | "attendance" | "calendar" | "due" | "policy";
+        ReadNotifications: {
+            /** @enum {string} */
+            kind?: "message" | "task" | "approval" | "calendar" | "correction" | "policy";
+        };
+        ReadCount: {
+            count: number;
+        };
+        PushPreview: {
+            notificationId: components["schemas"]["Id"];
+            title: string;
+            body: string;
+            sound: boolean;
+        };
+        PushRegistration: {
+            endpoint: string;
+            p256dh: string;
+            auth: string;
+        };
+        NotificationOptions: {
+            /** @description 이 기기에서 푸시로 받을 종류. 빈 목록도 허용하며 알림 목록과 개수에는 영향을 주지 않는다. */
+            pushTypes: ("direct" | "group" | "assigned" | "team" | "approvalRequest" | "approvalResult" | "attendance" | "calendar" | "due")[];
+            /** @enum {string} */
+            preview: "hidden" | "sender" | "full";
+            sound: boolean;
+            quiet: boolean;
+            /** @description 시작 요일. 월요일 1부터 일요일 7까지 */
+            days: number[];
+            start: string;
+            end: string;
+        };
+        NotificationSettings: {
+            options: components["schemas"]["NotificationOptions"];
+            enabled: boolean;
+            /** @description 현재 소속으로 이 기기에서 설정을 저장한 적이 있는지 여부 */
+            configured: boolean;
+            publicKey: string | null;
+        };
+        NotificationInput: {
+            options: components["schemas"]["NotificationOptions"];
+            subscription: components["schemas"]["PushRegistration"] | null;
+        };
         Notification: {
+            category?: components["schemas"]["NotificationCategory"];
             roomId?: components["schemas"]["Id"];
             seq?: number;
             teamId?: components["schemas"]["Id"];
@@ -2213,6 +2393,7 @@ export interface components {
             read: boolean;
         };
         NotificationPage: {
+            unreadCount: number;
             items: components["schemas"]["Notification"][];
             nextCursor: string | null;
         };
@@ -2245,6 +2426,8 @@ export interface components {
                 at: string;
             };
             version?: number;
+            /** @description 방 목록의 메시지 변경 버전. 읽은 위치 갱신에는 증가하지 않는다. */
+            messageVersion?: number;
             id: components["schemas"]["Id"];
             /** @enum {string} */
             kind: "direct" | "group";
@@ -2277,6 +2460,7 @@ export interface components {
         };
         /** @description 삭제된 메시지는 순번과 삭제 표시만 반환한다. 내용·첨부·발신자 정보는 제외한다. */
         Message: {
+            clientMessageId?: components["schemas"]["Id"];
             id: components["schemas"]["Id"];
             roomId: components["schemas"]["Id"];
             seq: number;
@@ -2575,6 +2759,7 @@ export interface components {
             /** @enum {string} */
             status: "active" | "suspended" | "departed";
             owner: boolean;
+            emailDelivery?: boolean;
             firstLogin: boolean;
             userType: string;
             /** @description 임시 비밀번호 사용 기한이 지나 재발급이 필요한 계정 */
@@ -3626,6 +3811,8 @@ export interface components {
             type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "organization.changed" | "session.revoked";
             resourceId: components["schemas"]["Id"];
             version: number;
+            /** @description 읽은 위치 갱신 이벤트에서만 해당 구성원의 세션에 전달하는 순번. */
+            readSeq?: number;
         };
         AdminOverview: {
             activeMembers: number;
@@ -4336,6 +4523,33 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["NotificationPage"];
+            };
+        };
+        /** @description 성공 */
+        ReadCountResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ReadCount"];
+            };
+        };
+        /** @description 성공 */
+        NotificationSettingsResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["NotificationSettings"];
+            };
+        };
+        /** @description 성공 */
+        PushPreviewResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PushPreview"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -5124,7 +5338,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 최초 응답에서만 임시 비밀번호를 확인할 수 있다. */
+            /** @description 기본 상태에서는 임시 비밀번호를 한 번만 제공하고 링크를 켜면 마스킹된 이메일과 설정 기한을 반환한다. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -5167,7 +5381,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 최초 응답에서만 임시 비밀번호를 확인할 수 있다. */
+            /** @description 링크 기능이 켜져 있고 개인 이메일이 있으면 마스킹된 주소와 기한을 반환한다. 그 외에는 최초 응답에 임시 비밀번호를 제공한다. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -5398,6 +5612,112 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Error401"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    requestPasswordLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description 등록된 개인 이메일로 재설정 링크 발송 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordDelivery"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    checkPasswordLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkCheck"];
+            };
+        };
+        responses: {
+            /** @description 링크 유효성 및 대상 아이디 확인 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkInfo"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    completePasswordLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkComplete"];
+            };
+        };
+        responses: {
+            /** @description 비밀번호 저장과 전체 세션 종료 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
     };
@@ -5964,6 +6284,121 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    readNotifications: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadNotifications"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ReadCountResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getNotificationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["NotificationSettingsResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    saveNotificationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["NotificationSettingsResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getPushPreview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PushPreviewResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listRooms: {
         parameters: {
             query?: {
@@ -6071,6 +6506,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 한 번에 반환할 최대 항목 수 */
                 limit?: components["parameters"]["Limit"];
+                /** @description 전송 중인 말풍선과 대조할 때 본인이 보낸 삭제되지 않은 글에만 요청 ID를 포함한다. */
+                includeOwnIds?: "true";
                 /** @description 발신자 본인이 이 대화방에 보낸 요청의 저장 여부를 확인한다. */
                 clientMessageId?: components["schemas"]["Id"];
                 /** @description 이 순번 이후. 커서를 쓸 때도 최초 기준 유지 */

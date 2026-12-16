@@ -10,6 +10,7 @@
 !apps/web/src/**
 !apps/web/vite.product.ts
 !apps/web/product.html
+!apps/web/product-public/**
 !packages/**
 !docs/architecture/openapi.yaml
 !sites/landing/**

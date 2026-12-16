@@ -1,3 +1,4 @@
+import { passwordLinksEnabled } from './password-link-mode'
 import type { Schema } from '@mingle/contracts'
 import { Button, Checkbox, IconButton, IconTile, Input, Notice, Select } from '@mingle/ui'
 import {
@@ -412,6 +413,7 @@ function MemberEditor({
       .filter(([, v]) => v?.trim())
       .map(([k, v]) => [k, v.trim()]),
   )
+  const [personalEmail, setPersonalEmail] = useState('')
   const [username, update] = useState('')
   const [displayName, setName] = useState(member?.displayName ?? '')
   const originalPermissions =
@@ -451,7 +453,16 @@ function MemberEditor({
     if (!member)
       return client.request('/admin/accounts', {
         method: 'POST',
-        body: { accounts: [{ ...body, username, ...(record ? { record } : {}) }] },
+        body: {
+          accounts: [
+            {
+              ...body,
+              username,
+              ...(record ? { record } : {}),
+              ...(passwordLinksEnabled ? { personalEmail: personalEmail.trim() } : {}),
+            },
+          ],
+        },
       })
     const patch: Schema['MemberPatch'] =
       self && !reauth
@@ -535,7 +546,9 @@ function MemberEditor({
         )}
         {!member && (
           <Notice>
-            임시 비밀번호는 발급 직후 한 번만 표시돼요. 발급 후 72시간 안에 새 비밀번호를 설정해야 해요.
+            {passwordLinksEnabled
+              ? personalEmail + '로 비밀번호 설정 링크를 보내요. 발송 후 72시간 안에 설정할 수 있어요.'
+              : '임시 비밀번호는 발급 직후 한 번만 표시돼요. 발급 후 72시간 안에 새 비밀번호를 설정해야 해요.'}
           </Notice>
         )}
         {reauth && <Notice tone="warning">변경하면 현재 계정의 모든 기기에서 로그아웃됩니다.</Notice>}
@@ -603,6 +616,28 @@ function MemberEditor({
           <ChoiceField id="mx-user-type" list={catalog.userTypes} value={userType} onChange={setUserType} />
         </label>
       </div>
+      {!member && passwordLinksEnabled && (
+        <div className="mx-account-input">
+          <label htmlFor="personal-email">
+            개인 이메일 <span className="ma-required">(필수)</span>
+          </label>
+          <Input
+            id="personal-email"
+            name="personalEmail"
+            type="email"
+            autoComplete="off"
+            required
+            maxLength={254}
+            value={personalEmail}
+            onChange={(e) => setPersonalEmail(e.target.value)}
+            aria-describedby="personal-email-hint"
+            pattern=".+@.+\..+"
+          />
+          <small className="mx-muted" id="personal-email-hint">
+            최초 비밀번호 설정과 비밀번호 재설정 링크를 이 주소로 보내요.
+          </small>
+        </div>
+      )}
       {duplicate && <Notice tone="danger">이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.</Notice>}
       <details className="ma-optional">
         <summary>주소록에 공개할 업무 연락처</summary>

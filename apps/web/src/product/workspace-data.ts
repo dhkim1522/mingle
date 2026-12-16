@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { errorMessage } from './controls'
 
@@ -28,12 +28,47 @@ export function canEdit({ session, me }: Directory, item: Task | Schedule) {
   )
 }
 
+type Refresh = (signal: AbortSignal) => Promise<void>
+
+// A live event must not starve a slower in-flight read. Keep only the newest
+// follow-up, but cancel immediately on scope, access or history-window changes.
+export function useRefreshQueue(client: Client, scope: string, generation: number) {
+  type Job = { controller: AbortController; next?: Refresh }
+  const active = useRef<Job>(undefined)
+  useEffect(
+    () => () => {
+      active.current?.controller.abort()
+      active.current = undefined
+    },
+    [client, scope, generation],
+  )
+  return useCallback(async (load: Refresh) => {
+    if (active.current) {
+      active.current.next = load
+      return
+    }
+    const job: Job = { controller: new AbortController() }
+    active.current = job
+    try {
+      let task: Refresh | undefined = load
+      while (task && !job.controller.signal.aborted) {
+        job.next = undefined
+        await task(job.controller.signal)
+        task = job.next
+      }
+    } finally {
+      if (active.current === job) active.current = undefined
+    }
+  }, [])
+}
+
 // A refresh of the same collection preserves scroll and focus. Switching
 // companies, teams or rooms must never render the previous collection.
 export function useRows<T>(
   client: Client,
   path: string,
   revision: number,
+  liveGeneration?: number,
   background?: {
     scope: number
     onTransientError: (item: T) => T
@@ -47,42 +82,56 @@ export function useRows<T>(
     error?: string
     revision: number
     scope?: number
+    loading?: boolean
   }>()
   const [retry, setRetry] = useState(0)
   const reload = useCallback(() => setRetry((n) => n + 1), [])
+  const keepOnTransientError = liveGeneration !== undefined
+  const enqueue = useRefreshQueue(client, path, scope ?? liveGeneration ?? revision)
   useEffect(() => {
     if (!path) return
-    const controller = new AbortController()
-    const { signal } = controller
-    void client
-      .list<T>(path, { signal })
-      .then((rows) => {
-        if (!signal.aborted) setState({ client, path, rows, revision, scope })
-      })
-      .catch((e) => {
-        if (signal.aborted) return
-        const transient = e instanceof TypeError || (e instanceof ApiError && e.status >= 500)
-        setState((previous) => {
-          // A failed presence poll should not unmount the composer and discard
-          // edits. Never retain data across a permission change or a denial.
-          const rows =
-            onTransientError &&
-            transient &&
-            previous?.client === client &&
-            previous.path === path &&
-            previous.scope === scope
-              ? previous.rows?.map(onTransientError)
-              : undefined
-          return { client, path, revision, scope, rows, error: errorMessage(e) }
+    if (keepOnTransientError)
+      setState((previous) =>
+        previous?.client === client && previous.path === path && previous.error
+          ? { ...previous, loading: true }
+          : previous,
+      )
+    void enqueue((signal) =>
+      client
+        .list<T>(path, { signal })
+        .then((rows) => {
+          if (!signal.aborted) setState({ client, path, rows, revision, scope })
         })
-      })
-    return () => controller.abort()
-  }, [client, path, revision, retry, scope, onTransientError])
+        .catch((e) => {
+          if (signal.aborted) return
+          const transient =
+            e instanceof TypeError || (e instanceof ApiError && (e.status >= 500 || e.status === 429))
+          setState((previous) => ({
+            client,
+            path,
+            revision,
+            scope,
+            error: errorMessage(e),
+            rows:
+              (keepOnTransientError || onTransientError) &&
+              transient &&
+              previous?.client === client &&
+              previous.path === path &&
+              previous.scope === scope
+                ? onTransientError
+                  ? previous.rows?.map(onTransientError)
+                  : previous.rows
+                : undefined,
+          }))
+        }),
+    )
+  }, [client, path, revision, retry, keepOnTransientError, liveGeneration, scope, onTransientError, enqueue])
   const result = state?.client === client && state.path === path ? state : undefined
   return {
     revision: result?.revision ?? 0,
     rows: path ? result?.rows : [],
     error: result?.error,
+    loading: result?.loading ?? false,
     reload,
   }
 }

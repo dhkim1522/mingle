@@ -52,6 +52,29 @@ export async function boundaries(origin, keys) {
   const payload = { clientMessageId: code, body: '첨부를 확인해 주세요.', attachmentIds: [item.id] }
   await sender.post(messages, { ...payload, clientMessageId: randomUUID() }, 409)
   const saved = await sender.post(messages, payload)
+  const tail = messages + '?afterSeq=' + (saved.seq - 1)
+  const ownIds = tail + '&includeOwnIds=true'
+  assert.equal(saved.clientMessageId, undefined)
+  assert.equal((await sender.get(tail)).items[0].clientMessageId, undefined)
+  assert.equal((await sender.get(ownIds)).items[0].clientMessageId, code)
+  assert.equal((await admin.get(ownIds)).items[0].clientMessageId, undefined)
+  await other.get(ownIds, 404)
+  await moon.get(ownIds, 404)
+  const listRoom = async () => (await sender.get('/rooms')).items.find((row) => row.id === direct.id)
+  const beforeAttachment = await listRoom()
+  const existingMessage = new FormData()
+  existingMessage.append('parentType', 'message')
+  existingMessage.append('parentId', saved.id)
+  existingMessage.append(
+    'file',
+    new Blob(['기존 메시지에 추가한 자료'], { type: 'text/plain' }),
+    '추가 자료.txt',
+  )
+  const extra = await sender.post('/attachments', existingMessage)
+  assert.equal(extra.state, 'clean')
+  const afterAttachment = await listRoom()
+  assert.equal(afterAttachment.lastSeq, beforeAttachment.lastSeq)
+  assert.equal(afterAttachment.messageVersion, beforeAttachment.messageVersion + 1)
   assert.equal((await admin.get(file)).toString(), bytes)
   await other.get(file, 404)
   await moon.get(file, 404)
@@ -79,6 +102,9 @@ export async function boundaries(origin, keys) {
   assert.equal(updated.value.title, edit.changes.title)
   await owner.patch(path, edit, task.etag, 412, h)
   await sender.request('DELETE', messages + '/' + saved.id, undefined, 204)
+  const removed = (await sender.get(ownIds)).items[0]
+  assert.equal(removed.deleted, true)
+  assert.equal(removed.clientMessageId, undefined)
   await owner.get('/platform' + file, 404, h)
   await admin.get(file, 404)
   assert.ok(!(await admin.get('/notifications')).items.some((n) => n.targetId === saved.id))

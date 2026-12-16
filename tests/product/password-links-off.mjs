@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
+import { api } from './access.mjs'
+import { fixture, loginPage } from './managed-login.mjs'
+
+export async function passwordLinksOff(browser, origin, keys) {
+  assert.equal((await fetch(origin + '/health/ready')).status, 200)
+  const anonymous = api(origin)
+  const token = randomUUID() + '.' + 'x'.repeat(43)
+  const email = 'offtest@sand.mingle.test'
+  for (const [name, body] of Object.entries({
+    request: { email },
+    check: { token },
+    complete: { token, newPassword: randomUUID() },
+  }))
+    await anonymous.post('/auth/password-links/' + name, body, 404)
+  const admin = api(origin)
+  await admin.login('min', keys.min, 'sand')
+  const account = {
+    username: 'offtest',
+    displayName: '가상 직원',
+    teamIds: ['product'],
+    roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
+  }
+  await admin.post('/admin/accounts', { accounts: [{ ...account, personalEmail: 'test@example.com' }] }, 422)
+  const {
+    accounts: [issued],
+  } = await admin.post('/admin/accounts', { accounts: [account] })
+  assert.ok(issued.temporaryPassword && !issued.maskedEmail)
+  const path = '/admin/members/' + issued.id
+  const member = await admin.get(path)
+  assert.ok(!member.emailDelivery)
+  const {
+    accounts: [replacement],
+  } = await admin.post(path + '/temporary-password', { password: keys.min }, 201, { 'If-Match': member.etag })
+  assert.ok(replacement.temporaryPassword && !replacement.maskedEmail)
+  await anonymous.post('/auth/login', { email, password: issued.temporaryPassword }, 401)
+  const login = { email, password: replacement.temporaryPassword }
+  assert.equal((await anonymous.post('/auth/login', login, 202)).step, 'change')
+  await anonymous.post('/auth/login', { ...login, newPassword: randomUUID() }, 200)
+  await fixture(origin, async (db) => {
+    const { rowCount } = await db.query(
+      'SELECT 1 FROM accounts WHERE email=$1 AND personal_email IS NULL AND link_nonce IS NULL AND mail_due IS NULL',
+      [email],
+    )
+    assert.equal(rowCount, 1)
+  })
+  for (const width of [1440, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } })
+    try {
+      await page.goto(origin + '/login#reset=unused')
+      await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible()
+      await expect(page).toHaveURL(origin + '/login')
+      await expect(page.getByRole('button', { name: '비밀번호 찾기' })).toHaveCount(0)
+      await loginPage(page, origin, keys, 'min', '/admin')
+      const button = (name) => page.getByRole('button', { name, exact: true })
+      await button('조직·계정').click()
+      await button('계정 발급').click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.locator('[name=username]')).toBeVisible()
+      await expect(dialog.locator('[name=personalEmail]')).toHaveCount(0)
+      await dialog.locator('[name=username]').fill('legacy' + width)
+      await dialog.locator('[name=displayName]').fill('가상 신입')
+      await dialog
+        .getByRole('group', { name: '소속 팀' })
+        .getByRole('checkbox', { name: '제품팀', exact: true })
+        .check()
+      await button('발급 내용 확인').click()
+      await expect(dialog.getByText(/임시 비밀번호는 발급 직후/)).toBeVisible()
+      await dialog.getByRole('button', { name: '계정 발급', exact: true }).click()
+      await expect(dialog.locator('[name=temporaryPassword]')).toBeVisible()
+      await button('완료').click()
+      await expect(dialog).toHaveCount(0)
+      await button('일괄 발급').click()
+      await expect(dialog.getByText('아이디 · 이름 · 부서', { exact: true })).toBeVisible()
+    } finally {
+      await page.close()
+    }
+  }
+}

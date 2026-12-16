@@ -1,4 +1,4 @@
--- Keep pre-019 rows author-only until their author explicitly selects organizations.
+-- Keep pre-022 rows author-only until their author explicitly selects organizations.
 -- A root grants access to current members throughout its subtree. Never copy member IDs.
 CREATE TABLE company_event_audiences (
   tenant_id text NOT NULL,

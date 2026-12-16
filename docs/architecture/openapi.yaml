@@ -17,7 +17,7 @@ paths:
         Csrf: []
       responses:
         "201":
-          description: 최초 응답에서만 임시 비밀번호를 확인할 수 있다.
+          description: 기본 상태에서는 임시 비밀번호를 한 번만 제공하고 링크를 켜면 마스킹된 이메일과 설정 기한을 반환한다.
           content:
             application/json:
               schema:
@@ -55,13 +55,13 @@ paths:
       tags:
       - 회사 관리
       operationId: resetManagedPassword
-      summary: 비밀번호 재발급
+      summary: 비밀번호 설정 링크 재발송 또는 기존 계정 임시 비밀번호 재발급
       security:
       - Session: []
         Csrf: []
       responses:
         "201":
-          description: 최초 응답에서만 임시 비밀번호를 확인할 수 있다.
+          description: 링크 기능이 켜져 있고 개인 이메일이 있으면 마스킹된 주소와 기한을 반환한다. 그 외에는 최초 응답에 임시 비밀번호를 제공한다.
           content:
             application/json:
               schema:
@@ -338,6 +338,128 @@ paths:
           $ref: "#/components/responses/Error401"
         "503":
           $ref: "#/components/responses/Error503"
+  /auth/password-links/request:
+    post:
+      tags:
+      - 계정
+      operationId: requestPasswordLink
+      summary: 등록된 개인 이메일로 재설정 링크 발송
+      security:
+      - Csrf: []
+      responses:
+        "200":
+          description: 등록된 개인 이메일로 재설정 링크 발송
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordDelivery"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "415":
+          $ref: "#/components/responses/Error415"
+        "422":
+          $ref: "#/components/responses/Error422"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-access: public
+      parameters:
+      - $ref: "#/components/parameters/Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkRequest"
+  /auth/password-links/check:
+    post:
+      tags:
+      - 계정
+      operationId: checkPasswordLink
+      summary: 링크 유효성 및 대상 아이디 확인
+      security:
+      - Csrf: []
+      responses:
+        "200":
+          description: 링크 유효성 및 대상 아이디 확인
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordLinkInfo"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "415":
+          $ref: "#/components/responses/Error415"
+        "422":
+          $ref: "#/components/responses/Error422"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-access: public
+      parameters:
+      - $ref: "#/components/parameters/Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkCheck"
+  /auth/password-links/complete:
+    post:
+      tags:
+      - 계정
+      operationId: completePasswordLink
+      summary: 최초 비밀번호 설정 또는 재설정
+      security:
+      - Csrf: []
+      responses:
+        "204":
+          description: 비밀번호 저장과 전체 세션 종료 완료
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "415":
+          $ref: "#/components/responses/Error415"
+        "422":
+          $ref: "#/components/responses/Error422"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-access: public
+      parameters:
+      - $ref: "#/components/parameters/Key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLinkComplete"
   /auth/login:
     post:
       tags:
@@ -940,6 +1062,7 @@ paths:
       - 업무 공간
       operationId: listNotifications
       summary: 현재 읽을 수 있는 알림 목록
+      description: 기기별 푸시 설정에 관계없이 원문 권한이 있는 모든 종류를 포함한다.
       security:
       - Session: []
       responses:
@@ -999,6 +1122,148 @@ paths:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
+  /notifications/read:
+    put:
+      tags:
+      - 업무 공간
+      operationId: readNotifications
+      summary: 선택한 종류 모두 읽음
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ReadCountResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadNotifications'
+  /notifications/devices/{id}:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getNotificationSettings
+      summary: 알림 설정과 기기 공개 키
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/NotificationSettingsResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+    put:
+      tags:
+      - 업무 공간
+      operationId: saveNotificationSettings
+      summary: 이 기기의 구독과 알림 설정 저장
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/NotificationSettingsResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationInput'
+  /notifications/push/{id}:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getPushPreview
+      summary: 현재 기기에 허용된 알림 표시 정보
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PushPreviewResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
   /rooms:
     get:
       tags:
@@ -1152,6 +1417,12 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: includeOwnIds
+        in: query
+        description: 전송 중인 말풍선과 대조할 때 본인이 보낸 삭제되지 않은 글에만 요청 ID를 포함한다.
+        schema:
+          type: string
+          enum: ['true']
       - name: clientMessageId
         in: query
         description: 발신자 본인이 이 대화방에 보낸 요청의 저장 여부를 확인한다.
@@ -5401,9 +5672,65 @@ components:
       required:
       - step
       additionalProperties: false
+    PasswordLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+    PasswordDelivery:
+      type: object
+      additionalProperties: false
+      required: [maskedEmail]
+      properties:
+        maskedEmail:
+          type: string
+    PasswordLinkToken:
+      type: string
+      pattern: '^[a-f0-9-]{36}\.[a-zA-Z0-9_-]{43}$'
+      writeOnly: true
+    PasswordLinkCheck:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          $ref: "#/components/schemas/PasswordLinkToken"
+    PasswordLinkComplete:
+      type: object
+      additionalProperties: false
+      required: [token, newPassword]
+      properties:
+        token:
+          $ref: "#/components/schemas/PasswordLinkToken"
+        newPassword:
+          type: string
+          format: password
+          minLength: 15
+          maxLength: 128
+          writeOnly: true
+    PasswordLinkInfo:
+      type: object
+      additionalProperties: false
+      required: [email, first]
+      properties:
+        email:
+          type: string
+          format: email
+        first:
+          type: boolean
     StaffAccount:
       type: object
       properties:
+        personalEmail:
+          description: 이메일 링크를 켜면 필수이며 끄면 생략한다.
+          type: string
+          format: email
+          maxLength: 254
+          writeOnly: true
         username:
           type: string
           pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$
@@ -5472,6 +5799,14 @@ components:
         email:
           type: string
           format: email
+        maskedEmail:
+          type: string
+        displayName:
+          type: string
+        team:
+          type: string
+        role:
+          type: string
         temporaryPassword:
           type: string
           minLength: 1
@@ -5481,8 +5816,10 @@ components:
       required:
       - id
       - email
-      - temporaryPassword
       - expiresAt
+      oneOf:
+      - required: [temporaryPassword]
+      - required: [maskedEmail, displayName, team, role]
       additionalProperties: false
     IssuedBatch:
       type: object
@@ -6117,10 +6454,119 @@ components:
       required:
       - items
       - nextCursor
+    NotificationCategory:
+      type: string
+      enum: [direct, group, assigned, team, approvalRequest, approvalResult, attendance, calendar, due, policy]
+    ReadNotifications:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [message, task, approval, calendar, correction, policy]
+    ReadCount:
+      type: object
+      additionalProperties: false
+      required: [count]
+      properties:
+        count:
+          type: integer
+          minimum: 0
+    PushPreview:
+      type: object
+      additionalProperties: false
+      required: [notificationId, title, body, sound]
+      properties:
+        notificationId:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        body:
+          type: string
+        sound:
+          type: boolean
+    PushRegistration:
+      type: object
+      additionalProperties: false
+      required: [endpoint, p256dh, auth]
+      properties:
+        endpoint:
+          type: string
+          minLength: 12
+          maxLength: 2048
+        p256dh:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{87}$
+        auth:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22}$
+    NotificationOptions:
+      type: object
+      additionalProperties: false
+      required: [pushTypes, preview, sound, quiet, days, start, end]
+      properties:
+        pushTypes:
+          description: 이 기기에서 푸시로 받을 종류. 빈 목록도 허용하며 알림 목록과 개수에는 영향을 주지 않는다.
+          type: array
+          uniqueItems: true
+          maxItems: 9
+          items:
+            type: string
+            enum: [direct, group, assigned, team, approvalRequest, approvalResult, attendance, calendar, due]
+        preview:
+          type: string
+          enum: [hidden, sender, full]
+        sound:
+          type: boolean
+        quiet:
+          type: boolean
+        days:
+          description: 시작 요일. 월요일 1부터 일요일 7까지
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        start:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        end:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+    NotificationSettings:
+      type: object
+      additionalProperties: false
+      required: [options, enabled, configured, publicKey]
+      properties:
+        options:
+          $ref: '#/components/schemas/NotificationOptions'
+        enabled:
+          type: boolean
+        configured:
+          description: 현재 소속으로 이 기기에서 설정을 저장한 적이 있는지 여부
+          type: boolean
+        publicKey:
+          type: [string, 'null']
+    NotificationInput:
+      type: object
+      additionalProperties: false
+      required: [options, subscription]
+      properties:
+        options:
+          $ref: '#/components/schemas/NotificationOptions'
+        subscription:
+          anyOf:
+          - $ref: '#/components/schemas/PushRegistration'
+          - type: 'null'
     Notification:
       type: object
       additionalProperties: false
       properties:
+        category:
+          $ref: '#/components/schemas/NotificationCategory'
         roomId:
           $ref: '#/components/schemas/Id'
         seq:
@@ -6160,6 +6606,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        unreadCount:
+          type: integer
+          minimum: 0
         items:
           type: array
           items:
@@ -6170,6 +6619,7 @@ components:
             minLength: 1
           - type: 'null'
       required:
+      - unreadCount
       - items
       - nextCursor
     SourceGroup:
@@ -6256,6 +6706,10 @@ components:
         version:
           type: integer
           minimum: 1
+        messageVersion:
+          description: 방 목록의 메시지 변경 버전. 읽은 위치 갱신에는 증가하지 않는다.
+          type: integer
+          minimum: 0
         id:
           $ref: '#/components/schemas/Id'
         kind:
@@ -6361,6 +6815,8 @@ components:
       - type: object
         additionalProperties: false
         properties:
+          clientMessageId:
+            $ref: '#/components/schemas/Id'
           id:
             $ref: '#/components/schemas/Id'
           roomId:
@@ -7225,6 +7681,8 @@ components:
           - suspended
           - departed
         owner:
+          type: boolean
+        emailDelivery:
           type: boolean
         firstLogin:
           type: boolean
@@ -10088,6 +10546,10 @@ components:
         version:
           type: integer
           minimum: 1
+        readSeq:
+          description: 읽은 위치 갱신 이벤트에서만 해당 구성원의 세션에 전달하는 순번.
+          type: integer
+          minimum: 1
       required:
       - eventId
       - type
@@ -11322,6 +11784,24 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/NotificationPage'
+    ReadCountResult:
+      description: 성공
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ReadCount'
+    NotificationSettingsResult:
+      description: 성공
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NotificationSettings'
+    PushPreviewResult:
+      description: 성공
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PushPreview'
     NotificationResult:
       description: 조회 또는 처리 결과
       content:

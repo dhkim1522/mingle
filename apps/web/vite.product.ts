@@ -18,6 +18,15 @@ export default defineConfig({
   plugins: [
     {
       name: 'mingle-startup',
+      configureServer(server) {
+        server.middlewares.use('/mingle.svg', (_request, response) => {
+          response.setHeader('Content-Type', 'image/svg+xml')
+          response.end(mark)
+        })
+      },
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'mingle.svg', source: mark })
+      },
       enforce: 'pre',
       transformIndexHtml: {
         order: 'pre',
@@ -57,7 +66,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
-  publicDir: false,
+  publicDir: 'product-public',
   build: {
     outDir: 'dist-product',
     rollupOptions: { input: fileURLToPath(new URL('./product.html', import.meta.url)) },

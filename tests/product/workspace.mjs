@@ -1,6 +1,6 @@
-import { loginPage } from './managed-login.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
+import { loginPage } from './managed-login.mjs'
 
 function button(parent, name) {
   return parent.getByRole('button', { name, exact: true })
@@ -95,9 +95,10 @@ export async function workspace(browser, origin, keys) {
     // Opening a notification must reauthorize and land on its team + item.
     await button(lead, '알림').click()
     await lead.getByLabel('알림 종류').selectOption('task')
-    await lead.getByRole('button', { name: new RegExp(title) }).click()
+    await lead.locator('.msw-notification').filter({ hasText: title }).click()
     await expect(lead.getByRole('dialog').getByLabel('업무 제목')).toHaveValue(title)
     await button(lead.getByRole('dialog'), '닫기').click()
+    await button(lead, '알림 닫기').click()
     await lead
       .getByRole('complementary')
       .getByRole('button', { name: /제품팀/ })
@@ -130,9 +131,10 @@ export async function workspace(browser, origin, keys) {
     await expect(button(member, meeting)).toHaveCount(0)
     await button(lead, '알림').click()
     await lead.getByLabel('알림 종류').selectOption('calendar')
-    await lead.getByRole('button', { name: new RegExp(meeting) }).click()
+    await lead.locator('.msw-notification').filter({ hasText: meeting }).click()
     await expect(lead.getByRole('dialog').getByLabel('일정 제목')).toHaveValue(meeting)
     await button(lead.getByRole('dialog'), '닫기').click()
+    await button(lead, '알림 닫기').click()
     await button(member, title).click()
     await expect(dialog.getByLabel('설명')).toHaveValue(`수정본 ${suffix}`)
     await button(dialog, '원문 열기').click()
@@ -140,6 +142,11 @@ export async function workspace(browser, origin, keys) {
     // A chat draft is private to its room, even across area changes.
     const draft = `작성 중 ${suffix}`
     await member.getByLabel('메시지 보내기').fill(draft)
+    await button(member, '알림').click()
+    await member.getByLabel('알림 종류').selectOption('message')
+    await member.keyboard.press('Escape')
+    await expect(button(member, '알림')).toBeFocused()
+    await expect(member.getByLabel('메시지 보내기')).toHaveValue(draft)
     await button(member, '알림').click()
     await member.getByLabel('알림 종류').selectOption('message')
     await member.getByRole('button', { name: /김하늘.*새 메시지/ }).click()
@@ -247,6 +254,70 @@ export async function workspace(browser, origin, keys) {
     await expect(button(member, groupName)).toBeVisible()
     await button(member, groupName).click()
     await expect(member.getByLabel('메시지 보내기')).toHaveValue('')
+
+    // A failed refresh must leave the mounted conversation, history and focused draft in place.
+    const leadDraft = lead.getByLabel('메시지 보내기')
+    const longDraft = ['첫 줄', '다음 줄', '세 번째 줄', '네 번째 줄'].join('\n')
+    const initialHeight = await leadDraft.evaluate((field) => field.clientHeight)
+    await leadDraft.fill(longDraft)
+    expect(await leadDraft.evaluate((field) => field.clientHeight)).toBeGreaterThan(initialHeight * 2)
+    const brokenRefresh = '갱신 실패 복구 ' + suffix
+    const roomsUrl = origin + '/v1/rooms'
+    await lead.route(roomsUrl, (route) => route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }), {
+      times: 1,
+    })
+    await member.getByLabel('메시지 보내기').fill(brokenRefresh)
+    await button(member, '메시지 전송').click()
+    await expect(lead.getByText('대화 목록을 갱신하지 못했어요.')).toBeVisible()
+    await expect(lead.getByRole('heading', { name: groupName })).toBeVisible()
+    await expect(leadDraft).toHaveValue(longDraft)
+    await expect(leadDraft).toBeFocused()
+    const retryRooms = Promise.withResolvers()
+    await lead.route(
+      roomsUrl,
+      async (route) => {
+        await retryRooms.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    await button(lead, '다시 시도').click()
+    try {
+      await expect(button(lead, '불러오는 중')).toBeDisabled()
+    } finally {
+      retryRooms.resolve()
+    }
+    await expect(lead.getByRole('article').filter({ hasText: brokenRefresh })).toHaveCount(1)
+    await expect(lead.locator('.msw-sr[role=status]')).toContainText('이윤서님의 새 메시지가 도착했어요.')
+    await expect(lead.getByText('대화 목록을 갱신하지 못했어요.')).toHaveCount(0)
+    await expect(leadDraft).toHaveValue(longDraft)
+    await leadDraft.fill('')
+
+    // A read in the other view changes the room revision without invalidating its message history.
+    const previousSequence = await lead.locator('.msw-history [data-seq]').last().getAttribute('data-seq')
+    const delta = lead.waitForRequest((request) => {
+      const path = new URL(request.url())
+      return request.method() === 'GET' && /\/rooms\/[^/]+\/messages$/.test(path.pathname)
+    })
+    const incremental = '이어서 수신 ' + suffix
+    await member.getByLabel('메시지 보내기').fill(incremental)
+    await button(member, '메시지 전송').click()
+    const query = new URL((await delta).url()).searchParams
+    expect(query.get('afterSeq')).toBe(previousSequence)
+    expect(query.get('limit')).toBe('1')
+    await expect(lead.getByRole('article').filter({ hasText: incremental })).toHaveCount(1)
+
+    // An authorization error must discard the visible snapshot even after a successful refresh.
+    await lead.route(roomsUrl, (route) => route.fulfill({ status: 403, json: { code: 'FORBIDDEN' } }), {
+      times: 1,
+    })
+    await member.getByLabel('메시지 보내기').fill('접근 재확인 ' + suffix)
+    await button(member, '메시지 전송').click()
+    await expect(leadDraft).toHaveCount(0)
+    await expect(lead.getByRole('article').filter({ hasText: incremental })).toHaveCount(0)
+    await button(lead, '다시 불러오기').click()
+    await expect(lead.getByRole('heading', { name: groupName })).toBeVisible()
+
     await lead.route(origin + '/v1/attachments/*', (route) => route.abort('connectionreset'), { times: 1 })
     const attachment = `그룹자료-${suffix}.txt`
     await member.getByLabel('파일 첨부', { exact: true }).setInputFiles({
@@ -303,6 +374,8 @@ export async function workspace(browser, origin, keys) {
       await started.promise
       await send(second)
       await expect(member.getByText(/전송 중… · 대기 1건/)).toBeVisible()
+      await expect(member.locator('.msw-outgoing').filter({ hasText: first })).toBeVisible()
+      await expect(member.locator('.msw-outgoing').filter({ hasText: second })).toContainText('전송 대기 중')
       await expect(lead.getByRole('article').filter({ hasText: second })).toHaveCount(0)
     } finally {
       gate.resolve()
@@ -311,6 +384,28 @@ export async function workspace(browser, origin, keys) {
     await expect(ordered).toHaveCount(2)
     await expect(ordered.first()).toContainText(first)
     await expect(ordered.last()).toContainText(second)
+    await expect(member.locator('.msw-outgoing')).toHaveCount(0)
+    await expect(member.getByRole('article').filter({ hasText: /첫째 |둘째 / })).toHaveCount(2)
+
+    // The socket can deliver a committed message before the POST returns.
+    const ackGate = Promise.withResolvers()
+    const delayed = '응답 대기 ' + suffix
+    await member.route(
+      endpoint,
+      async (route) => {
+        const response = await route.fetch()
+        await ackGate.promise
+        await route.fulfill({ response })
+      },
+      { times: 1 },
+    )
+    try {
+      await send(delayed)
+      await expect(member.locator('.msw-history [data-seq]').filter({ hasText: delayed })).toHaveCount(1)
+      await expect(member.getByRole('article').filter({ hasText: delayed })).toHaveCount(1)
+    } finally {
+      ackGate.resolve()
+    }
     const offline = '오프라인 ' + suffix
     // Drop only the send. Other in-flight subscriptions keep their WebSocket;
     // recovery must also work with no socket reconnect.
@@ -320,10 +415,72 @@ export async function workspace(browser, origin, keys) {
     await member.evaluate(() => window.dispatchEvent(new Event('online')))
     await expect(lead.getByRole('article').filter({ hasText: offline })).toHaveCount(1, { timeout: 10000 })
     await expect(button(member, '다시 보내기')).toHaveCount(0)
+    // Hold the receiver's list read while the sender gets multiple socket echoes.
+    const blocked = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    let attempts = 0
+    const countRefresh = (request) => {
+      if (request.url() === roomsUrl) attempts++
+    }
+    const burst = '연속 수신 ' + suffix
+    const line = (i) => burst + ' ' + i + ' ' + '대화방에서 신청 내역과 처리 상태를 확인해 주세요. '.repeat(6)
+    lead.on('request', countRefresh)
+    await lead.route(
+      roomsUrl,
+      async (route) => {
+        blocked.resolve()
+        await release.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    try {
+      await send(line(1))
+      await blocked.promise
+      for (let i = 2; i <= 10; i++) await send(line(i))
+      await expect(member.locator('.msw-history [data-seq]').filter({ hasText: burst })).toHaveCount(10)
+      expect(attempts).toBe(1)
+    } finally {
+      release.resolve()
+      lead.off('request', countRefresh)
+    }
+    const history = lead.locator('.msw-history')
+    const burstRows = history.locator('[data-seq]').filter({ hasText: burst })
+    await expect(burstRows).toHaveCount(10)
+    // Reflow must not silently move the read cursor to the bottom.
+    await lead.setViewportSize({ width: 390, height: 844 })
+    const summary = lead.locator('.msw-room-list').getByTitle(groupName, { exact: true })
+    const latest = button(lead, '최신 메시지')
+    if (await latest.isVisible()) await latest.click()
+    await expect(summary).not.toHaveAttribute('aria-description', /안 읽음/)
+    const anchor = burstRows.nth(2)
+    await anchor.evaluate((row) => {
+      const box = row.parentElement
+      box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - 2
+    })
+    await expect(button(lead, '최신 메시지')).toBeVisible()
+    await send(line(11))
+    await expect(burstRows).toHaveCount(11)
+    await expect(summary).toHaveAttribute('aria-description', '안 읽음 1건')
+    await lead.setViewportSize({ width: 1440, height: 900 })
+    await expect
+      .poll(() =>
+        anchor.evaluate((row) =>
+          Math.round(row.getBoundingClientRect().top - row.parentElement.getBoundingClientRect().top),
+        ),
+      )
+      .toBeCloseTo(2, 0)
+    await expect(summary).toHaveAttribute('aria-description', '안 읽음 1건')
+    await button(lead, '최신 메시지').click()
+    await expect(summary).not.toHaveAttribute('aria-description', '안 읽음 1건')
     // New messages on the board update the room summary and inbox dot only.
     await lead.setViewportSize({ width: 1280, height: 800 })
-    await button(lead, '알림').click()
-    await expect(lead.getByLabel('알림 종류')).toBeVisible()
+    const bell = button(lead, '알림')
+    const panel = lead.getByRole('region', { name: '알림 목록' })
+    await bell.click()
+    await button(panel, '모두 읽음').click()
+    await expect(button(panel, '모두 읽음')).toBeDisabled()
+    await expect(bell).not.toHaveAttribute('aria-description', /.+/)
     const ready = ['tasks', 'projects'].map((part) =>
       lead.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/' + part) && r.ok()),
     )
@@ -339,19 +496,32 @@ export async function workspace(browser, origin, keys) {
       await send('새 알림 ' + i + ' ' + suffix)
       await changed
     }
-    const bell = button(lead, '알림')
-    await expect(bell).toHaveAttribute('aria-description', '새 메시지 알림')
+    await expect(bell).toHaveAttribute('aria-description', '안 읽음 3건')
     await bell.click()
+    await panel.getByLabel('알림 종류').selectOption('message')
+    await button(panel, '안 읽음 3').click()
+    const notices = panel.locator('.msw-notification').filter({ hasText: groupName })
+    await expect(notices).toHaveCount(3)
+    await expect(bell).toHaveAttribute('aria-description', '안 읽음 3건')
     lead.off('request', track)
     expect(queries).toEqual([])
-    await expect(bell).not.toHaveAttribute('aria-description', '새 메시지 알림')
-    const notices = lead.locator('.msw-notification').filter({ hasText: groupName })
     await expect(
       notices
         .locator('small')
         .filter({ hasText: /\d+\/\d+$/ })
         .first(),
     ).toBeVisible()
+    await panel
+      .getByRole('button', { name: /알림만 읽음 처리/ })
+      .first()
+      .press('Enter')
+    await expect(notices).toHaveCount(2)
+    await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
+    await expect(button(panel, '안 읽음 2')).toBeFocused()
+    await button(panel, '선택한 종류 모두 읽음').click()
+    await expect(panel).toContainText('안 읽은 알림이 없어요')
+    await expect(bell).not.toHaveAttribute('aria-description', /.+/)
+    await button(panel, '전체 알림 보기').click()
     await notices.first().click()
     await expect(lead.getByRole('heading', { name: groupName })).toBeVisible()
     await member

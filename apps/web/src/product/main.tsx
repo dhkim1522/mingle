@@ -1,3 +1,4 @@
+import { passwordLinksEnabled } from './password-link-mode'
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Notice } from '@mingle/ui'
 import {
@@ -20,11 +21,13 @@ import '@mingle/ui/styles.css'
 import { AccountSecurity } from './account-security'
 import { ApiError, createClient } from './api'
 import { alertFor, Gate, Starting, useAction } from './controls'
+import { SetPassword, type Link } from './password-links'
 import { Credentials } from './credentials'
 import { managementFonts, memberFonts, signInFonts } from './font-ranges'
 
 import './product.css'
 import { Preferences } from './preferences'
+import { clearPushNotifications } from './push-client'
 
 // Load additional ranges alongside the corresponding screen, after authentication.
 const Admin = lazy(async () => {
@@ -52,11 +55,16 @@ function backToMingle() {
 }
 const channel = new BroadcastChannel('mingle.identity')
 function announce() {
+  void clearPushNotifications()
   channel.postMessage('invalidate')
 }
 
 function go(path: string) {
-  history.replaceState(null, '', path)
+  const notification =
+    path === '/app' &&
+    location.pathname === '/app' &&
+    /^#notification=[A-Za-z0-9_-]{1,128}$/.test(location.hash)
+  history.replaceState(null, '', notification ? path + location.hash : path)
 }
 
 type Session = Schema['Session']
@@ -218,6 +226,8 @@ function MemberApp({
     return (
       <Preferences
         key={membership}
+        client={client}
+        timeZone={session.timeZone}
         scope={JSON.stringify([session.membership.tenantId, membership])}
         companyTheme={session.theme}
       >
@@ -258,6 +268,7 @@ function MemberApp({
             <Workspace
               key={key}
               workViews={workViews}
+              onRevoked={leave}
               session={session}
               client={client}
               onAccount={(name) => showSecurity(name ?? '내 계정')}
@@ -343,7 +354,25 @@ async function prepareTypography(ranges: Record<string, string>) {
 
 const typography = prepareTypography(signInFonts)
 
+function readLink(): Link | undefined {
+  if (location.pathname !== '/login') return
+  const match = /^#(setup|reset)=(.*)$/.exec(location.hash)
+  if (!match) return
+  go('/login')
+  if (!passwordLinksEnabled) return
+  return { first: match[1] === 'setup', token: match[2] }
+}
 function Root() {
+  const [link, setLink] = useState(readLink)
+  const [find, setFind] = useState(false)
+  useEffect(() => {
+    const open = () => {
+      const value = readLink()
+      if (value) setLink(value)
+    }
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [])
   const [fontsReady, setFontsReady] = useState(false)
   useEffect(() => {
     void typography.then(() => setFontsReady(true))
@@ -354,8 +383,10 @@ function Root() {
   const [initialId, setInitialId] = useState<string>()
   const [initialSession, setInitialSession] = useState<Session>()
   const account = useMemo(() => createClient('app'), [])
+  useEffect(() => () => account.close(), [account])
   const leave = useCallback(
     (note = '') => {
+      void clearPushNotifications()
       sessionStorage.removeItem('mingle.lastRoom')
       document.title = '로그인'
       go(admin ? '/login?next=admin' : '/login')
@@ -377,6 +408,9 @@ function Root() {
   useEffect(() => {
     if (destination !== 'login' && destination !== 'platform' && !admin) return
     const restorePath = () => {
+      // Same-document email links fire popstate before hashchange.
+      const incoming = readLink()
+      if (incoming) return setLink(incoming)
       if (destination === 'login') go(admin ? '/login?next=admin' : '/login')
       else if (destination === 'platform' || admin) go('/admin')
     }
@@ -385,6 +419,7 @@ function Root() {
   }, [admin, destination])
 
   useEffect(() => {
+    if (link) return
     const probe = new AbortController()
     const invalidate = () => {
       probe.abort()
@@ -399,6 +434,8 @@ function Root() {
       .request<Schema['Identity'] | undefined>('/auth/session', { signal: probe.signal })
       .then((identity) => {
         if (probe.signal.aborted) return
+        const incoming = readLink()
+        if (incoming) return setLink(incoming)
         if (!identity) return leave()
         setInitialId(identity.membershipId)
         enter(identity.surface)
@@ -410,12 +447,24 @@ function Root() {
       })
     return () => {
       probe.abort()
-      account.close()
       channel.removeEventListener('message', invalidate)
       window.removeEventListener('pageshow', restore)
     }
-  }, [account, enter, leave])
+  }, [account, enter, leave, link])
 
+  if (link && fontsReady)
+    return (
+      <SetPassword
+        key={link.token}
+        client={account}
+        link={link}
+        finish={(request) => {
+          setFind(request)
+          setLink(undefined)
+          leave()
+        }}
+      />
+    )
   if (destination === 'checking' || !fontsReady) return <Starting />
   if (destination === 'error')
     return (
@@ -438,9 +487,11 @@ function Root() {
   if (destination === 'login')
     return (
       <Credentials
+        find={find}
         client={account}
         message={message}
         onSuccess={(surface, session) => {
+          setFind(false)
           setInitialSession(session)
           announce()
           enter(surface)

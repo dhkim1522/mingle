@@ -1,3 +1,4 @@
+import { passwordLinksEnabled } from './password-link-mode'
 import type { Schema } from '@mingle/contracts'
 import { Button, Notice } from '@mingle/ui'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
@@ -23,6 +24,7 @@ type Props = {
 
 type Entry = { row: number; account: Schema['StaffAccount']; issue: string; team: string }
 const basic = ['아이디', '이름', '부서']
+if (passwordLinksEnabled) basic.push('개인 이메일')
 const extra = ['사용자 유형', '직책', '사번', '직급', '입사일']
 const header = [...basic, ...extra].join(',')
 function isDate(v: string) {
@@ -91,7 +93,11 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
   const first = rows[0]?.values ?? []
   const matchesHeader = (names: string[]) =>
     names.every((name, i) => first[i] === name) && !first.slice(names.length).some(Boolean)
-  const columns = matchesHeader([...basic, ...extra]) ? 8 : matchesHeader(basic) ? 3 : 0
+  const columns = matchesHeader([...basic, ...extra])
+    ? basic.length + extra.length
+    : matchesHeader(basic)
+      ? basic.length
+      : 0
   if (!columns) throw Error('첫 행은 양식의 열 이름과 순서를 그대로 사용하세요.')
   if (rows.length < 2 || rows.length > 41) throw Error('한 번에 1~40명까지 발급할 수 있어요.')
   const mine = members.find((m) => m.id === me)?.roles
@@ -101,16 +107,11 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
   const numbers = new Set<string>()
   const existing = new Set(members.map((member) => member.email.toLowerCase()))
   return rows.slice(1).map(({ row, values }) => {
-    const [
-      id = '',
-      displayName = '',
-      team = '',
-      userType = '',
-      title = '',
-      employeeNumber = '',
-      position = '',
-      joinedOn = '',
-    ] = values
+    const [id = '', displayName = '', team = ''] = values
+    const personalEmail = passwordLinksEnabled ? (values[3] ?? '') : ''
+    const [userType = '', title = '', employeeNumber = '', position = '', joinedOn = ''] = values.slice(
+      basic.length,
+    )
     const username = id.toLowerCase()
     const matches = teams.filter((t) => t.name === team)
     const hr = [employeeNumber, position, joinedOn]
@@ -118,6 +119,13 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
     const scoped = records && !!mine && (mine.hrAll || matches.some((t) => mine.hrTeamIds.includes(t.id)))
     function validate() {
       if (values.slice(columns).some(Boolean)) return '열 개수를 확인하세요.'
+      if (
+        passwordLinksEnabled &&
+        (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(personalEmail) ||
+          personalEmail.length > 254 ||
+          personalEmail.toLowerCase() === username + '@' + domain)
+      )
+        return '개인 이메일을 확인하세요.'
       if (!pattern.test(username)) return '아이디 형식 오류'
       if (seen.has(username)) return '명단에 중복된 아이디'
       if (existing.has(username + '@' + domain)) return '이미 사용 중인 아이디'
@@ -144,6 +152,7 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
       team,
       account: {
         username,
+        ...(passwordLinksEnabled ? { personalEmail } : {}),
         displayName,
         teamIds: matches.map((t) => t.id),
         roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
@@ -202,8 +211,8 @@ export function BulkAccounts(props: Props) {
           </div>
           <dl className="mx-facts">
             <div>
-              <dt>필수 3열</dt>
-              <dd>아이디, 이름, 부서</dd>
+              <dt>필수 {basic.length}열</dt>
+              <dd>{basic.join(', ')}</dd>
             </div>
             <div>
               <dt>선택 2열</dt>
@@ -215,7 +224,7 @@ export function BulkAccounts(props: Props) {
             </div>
           </dl>
           <Notice>
-            기존 3열 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 세 항목을 함께 입력해 주세요.
+            필수 열만 있는 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 세 항목을 함께 입력해 주세요.
           </Notice>
         </>
       )}
@@ -270,6 +279,7 @@ export function BulkAccounts(props: Props) {
                   <small>
                     {account.username}@{domain}
                   </small>
+                  {passwordLinksEnabled && <small>{account.personalEmail}</small>}
                 </div>
                 {issue && <Notice tone="danger">{issue}</Notice>}
               </div>
