@@ -102,6 +102,8 @@ async function review(owner, large) {
         }
       }
       if (id === 'attendance') await expect(btn('출근 기록하기')).toBeInViewport({ ratio: 0.99 })
+      if (id === 'message-edit')
+        await expect(page.locator('[data-editing=true] .mg-bubble-body')).toBeInViewport({ ratio: 0.99 })
       if (id === 'message-reply') {
         const latest = page.locator('.msw-latest')
         if (await latest.isVisible()) {

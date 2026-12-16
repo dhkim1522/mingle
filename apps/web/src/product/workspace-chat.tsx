@@ -700,6 +700,8 @@ function Conversation({
         box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
         restored.current = box.scrollTop
       }
+      // While editing, keep the highlighted bubble in view when the width or composer changes.
+      box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     })
     resize.observe(box)
     return () => resize.disconnect()
@@ -761,6 +763,14 @@ function Conversation({
     setEditing({ id: message.id, seq: message.seq, original: message.body })
     setEditText(message.body)
     focusComposer()
+    // The edit banner grows the composer. Keep the highlighted bubble visible above it.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        scroll.current
+          ?.querySelector(`[data-seq="${message.seq}"]`)
+          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      ),
+    )
   }
   const editedRow = editing && messages.rows?.find((row) => row.seq === editing.seq)
   useEffect(() => {

@@ -206,8 +206,10 @@ export async function workspace(browser, origin, keys) {
     await expect(original).toContainText(revised)
     await expect(original).toContainText('수정됨')
     await expect(editCompose).toHaveValue(unsentDraft)
-    await expect(received).toContainText(revised, { timeout: 10000 })
-    await expect(received).toContainText('수정됨')
+    // The member's reply quotes the same text, so pick the original bubble only.
+    const receivedOriginal = received.filter({ hasNot: member.locator('.msw-quote') })
+    await expect(receivedOriginal).toContainText(revised, { timeout: 10000 })
+    await expect(receivedOriginal).toContainText('수정됨')
     await editCompose.fill('')
     await button(original, '메시지 메뉴').click()
     await lead.getByRole('menuitem', { name: '메시지 삭제' }).click()
