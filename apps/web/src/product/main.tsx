@@ -27,6 +27,7 @@ import { managementFonts, memberFonts, signInFonts } from './font-ranges'
 
 import './product.css'
 import { Preferences } from './preferences'
+import { clearPushNotifications } from './push-client'
 
 // Load additional ranges alongside the corresponding screen, after authentication.
 const Admin = lazy(async () => {
@@ -54,11 +55,16 @@ function backToMingle() {
 }
 const channel = new BroadcastChannel('mingle.identity')
 function announce() {
+  void clearPushNotifications()
   channel.postMessage('invalidate')
 }
 
 function go(path: string) {
-  history.replaceState(null, '', path)
+  const notification =
+    path === '/app' &&
+    location.pathname === '/app' &&
+    /^#notification=[A-Za-z0-9_-]{1,128}$/.test(location.hash)
+  history.replaceState(null, '', notification ? path + location.hash : path)
 }
 
 type Session = Schema['Session']
@@ -220,6 +226,8 @@ function MemberApp({
     return (
       <Preferences
         key={membership}
+        client={client}
+        timeZone={session.timeZone}
         scope={JSON.stringify([session.membership.tenantId, membership])}
         companyTheme={session.theme}
       >
@@ -372,6 +380,7 @@ function Root() {
   useEffect(() => () => account.close(), [account])
   const leave = useCallback(
     (note = '') => {
+      void clearPushNotifications()
       sessionStorage.removeItem('mingle.lastRoom')
       document.title = '로그인'
       go(admin ? '/login?next=admin' : '/login')

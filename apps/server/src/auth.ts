@@ -203,7 +203,16 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
       'requestPasswordLink',
       'completePasswordLink',
     ].includes(ctx.op)
-    const renew = !crossRealm && !['getMe', 'issueSocketTicket', 'selectMembership'].includes(ctx.op)
+    const renew =
+      !crossRealm &&
+      ![
+        'getMe',
+        'issueSocketTicket',
+        'selectMembership',
+        'getPushPreview',
+        'listNotifications',
+        'getNotificationSettings',
+      ].includes(ctx.op)
     const valid = `digest=$1 AND (surface=$2 OR $3::boolean) AND managed
       AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()`
     ctx.auth = (

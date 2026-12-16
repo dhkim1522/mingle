@@ -282,7 +282,7 @@ export async function createTask(ctx: Context) {
       input.sourceMessageId,
     ])
   }
-  await emit(ctx, 'task.changed', id, 1, { teamId })
+  await emit(ctx, 'task.changed', id, 1, { teamId }, input.assigneeId)
   return getTask(ctx, id)
 }
 
@@ -326,7 +326,14 @@ export async function updateTask(ctx: Context) {
     ],
   )
   if (!change.rowCount) fail(412, 'VERSION_CONFLICT')
-  await emit(ctx, 'task.changed', id, current.version + 1, { teamId })
+  await emit(
+    ctx,
+    'task.changed',
+    id,
+    current.version + 1,
+    { teamId },
+    current.assigneeId !== next.assigneeId ? next.assigneeId : null,
+  )
   return getTask(ctx, id)
 }
 

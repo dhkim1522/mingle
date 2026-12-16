@@ -17,7 +17,10 @@
   min-width: 0;
   min-height: 0;
 }
-.msw > .msw-section {
+.msw-content {
+  display: contents;
+}
+.msw-content > .msw-section {
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -352,42 +355,6 @@
 .msw-person button:hover b {
   color: var(--accent-ink);
 }
-.msw-inbox .mx-row > select {
-  width: auto;
-  max-width: 50%;
-}
-.msw-notification {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-align: start;
-  border-radius: 8px;
-}
-.msw-notification > span:last-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.msw-notification:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  color: var(--accent-ink);
-}
-.msw-inbox .msw-read {
-  display: flex;
-  align-items: center;
-  justify-content: end;
-}
-.msw-inbox [aria-busy="true"] button {
-  cursor: progress;
-}
-.msw-inbox .msw-read + svg {
-  color: var(--muted);
-}
-.msw-inbox .msw-read .mg-btn {
-  background: var(--soft);
-  border: 0;
-  white-space: nowrap;
-}
 @media (min-width: 701px) and (max-height: 825px) {
   .msw-rail {
     padding-block: 10px;
@@ -436,7 +403,7 @@
   .msw-brand,
   .msw-rail > .msw-account,
   .msw-rail > .msw-extra,
-  .msw:has(.msw-conversation) > :is(.msw-rail, .msw-mobile-bar) {
+  .msw[data-inbox="false"]:has(.msw-conversation) > :is(.msw-rail, .msw-mobile-bar) {
     display: none;
   }
   .msw-mobile-bar {
@@ -519,25 +486,6 @@
   .msw-profile-data {
     gap: 12px;
     padding: 14px;
-  }
-  .msw-inbox .mx-row {
-    gap: 8px;
-  }
-  .msw-inbox .mx-row > select {
-    min-width: 0;
-    max-width: 45%;
-    padding-inline-start: 8px;
-  }
-  .msw-inbox .mx-list > div {
-    gap: 6px;
-  }
-  .msw-notification {
-    gap: 8px;
-    flex: 1;
-    min-width: 0;
-  }
-  .msw-inbox .msw-read .mg-btn {
-    padding-inline: 7px;
   }
 }
 

@@ -22,8 +22,26 @@ const devPort = test ? 49840 : localPort('MINGLE_DEV_PORT', 49840)
 if (!pilot && devPort === testPort) throw Error('Separate development and test ports required')
 export const port = pilot ? Number(process.env.PORT || 10000) : test ? testPort : devPort
 export const host = pilot ? '0.0.0.0' : '127.0.0.1'
-export const origin = pilot ? `https://${required('RENDER_EXTERNAL_HOSTNAME')}` : `http://${host}:${port}`
-if (pilot && !/^https:\/\/[\w-]+\.onrender\.com$/.test(origin)) throw Error('Invalid pilot origin')
+// Never derive the public origin from request headers. Only one canonical HTTPS
+// origin is allowed, with no path, credentials, port, wildcard or alternate host.
+export function pilotSettings(env: NodeJS.ProcessEnv) {
+  const custom = env.MINGLE_PUBLIC_ORIGIN !== undefined || env.MINGLE_RELEASE_SHA !== undefined
+  const url = custom ? env.MINGLE_PUBLIC_ORIGIN : `https://${env.RENDER_EXTERNAL_HOSTNAME}`
+  const sha = custom ? env.MINGLE_RELEASE_SHA : env.RENDER_GIT_COMMIT
+  if (
+    !url ||
+    url.length > 261 ||
+    !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(url) ||
+    new URL(url).origin !== url ||
+    (!custom && !/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(url))
+  )
+    throw Error('Invalid pilot origin')
+  if (!sha || !/^[0-9a-f]{40}$/.test(sha)) throw Error('Invalid pilot release')
+  return { origin: url, release: sha.slice(0, 12) }
+}
+export const { origin, release } = pilot
+  ? pilotSettings(process.env)
+  : { origin: `http://${host}:${port}`, release: 'local' }
 export function localDirectory(instance: 'dev' | 'test') {
   if (docker) return resolve(root, '.local', instance)
   const dir = resolve(root, '.local', 'native', instance)

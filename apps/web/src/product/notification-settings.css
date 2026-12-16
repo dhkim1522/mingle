@@ -1,0 +1,218 @@
+/* Keep the panel's heading, tabs, and final save within reach when details expand. */
+.mg-modal:has(.mp[data-alerts]) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 60px);
+}
+.mg-modal:has(.mp[data-alerts]) > .mg-modal-title {
+  flex: none;
+}
+.mp[data-alerts] {
+  /* Let focus outlines extend beyond the scrollable form's inner edge. */
+  margin-inline: -6px;
+  padding-inline: 6px;
+  min-height: 0;
+  gap: 0;
+}
+.mp[data-alerts] > :not(.mp-content) {
+  flex: none;
+}
+.mp[data-alerts] .mp-content {
+  display: block;
+  min-height: 0;
+  margin: 17px -6px 0;
+  padding: 1px 6px 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.mp[data-alerts] fieldset.mn-options {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.mn-options .mp-row {
+  min-height: 60px;
+  padding-block: 6px;
+}
+.mn-options strong {
+  font-size: var(--font-name);
+  font-weight: 700;
+}
+.mn-options .mn-preview select {
+  width: 143px;
+  flex: none;
+}
+.mn-device,
+.mn-sample,
+.mn-footer,
+.mn-privacy,
+.mn-privacy p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mn-device,
+.mn-sample {
+  padding: 12px 15px;
+  min-height: 62px;
+  border-radius: 14px;
+}
+.mn-device > div,
+.mn-sample > div {
+  flex: 1;
+  min-width: 0;
+}
+.mn-device {
+  background: var(--accent-soft);
+}
+.mn-device:only-child {
+  margin-bottom: 4px;
+}
+.mn-device > svg {
+  color: var(--accent-ink);
+}
+.mn-sample {
+  border: 1px solid var(--line);
+  background: var(--canvas);
+}
+.mn-sample strong {
+  font-size: var(--font-body);
+}
+.mn-sample span {
+  align-self: flex-start;
+  font-size: var(--font-caption);
+  color: var(--button-ink);
+}
+.mn-footer,
+.mn-privacy {
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 8px;
+}
+.mn-footer {
+  margin: 2px 0 6px;
+}
+.mn-footer .mg-btn,
+.mn-options .mg-btn {
+  font-size: var(--font-helper);
+  min-height: 41px;
+  color: var(--accent-ink);
+  padding-inline: 3px;
+  flex: none;
+}
+.mn-privacy p {
+  gap: 5px;
+  font-size: var(--font-caption);
+}
+.mp .mn-device p,
+.mp .mn-sample p {
+  color: var(--button-ink);
+}
+.mn-device.mn-unavailable,
+.mn-device.mn-unavailable p,
+.mn-device.mn-unavailable svg,
+.mn-device.mn-unavailable .mg-btn {
+  color: var(--peach);
+  background: var(--peach-bg);
+}
+.mn-options .mn-preview {
+  margin-top: 4px;
+  border-top: 0;
+}
+.mn-options .mn-expand {
+  text-align: start;
+  gap: 8px;
+  width: 100%;
+}
+.mn-expand > span {
+  margin-inline-start: auto;
+  font-size: var(--font-helper);
+  white-space: nowrap;
+  color: var(--muted);
+}
+.mn-week,
+.mn-times {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 16px;
+}
+.mn-week button {
+  min-height: 43px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  font-weight: 600;
+}
+.mn-week [aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.mn-times {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.mn-times label {
+  min-width: 0;
+}
+.mn-times input {
+  margin-top: var(--field-gap);
+  padding: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.mn-times label,
+.mp .mn-quiet legend {
+  font-size: var(--font-helper);
+  font-weight: 700;
+}
+.mp[data-alerts] .mn-footer + .mp-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--action-gap);
+  min-height: var(--action-height);
+}
+.mn-footer + .mp-actions .mg-btn {
+  min-height: var(--action-height);
+}
+@media (max-width: 700px) {
+  .mg-modal:has(.mp[data-alerts]) {
+    max-height: calc(100dvh - 40px);
+  }
+  .mp[data-alerts] .mp-content {
+    margin-top: 14px;
+  }
+  .mn-options strong {
+    font-size: var(--font-body);
+  }
+  .mn-options .mp-row {
+    gap: 8px;
+  }
+  .mn-options .mn-preview select {
+    width: 134px;
+  }
+  .mn-device,
+  .mn-sample {
+    padding: 11px 13px;
+    gap: 9px;
+  }
+  .mn-unavailable > svg {
+    display: none;
+  }
+  .mn-footer {
+    margin-bottom: 2px;
+  }
+  .mn-times {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 365px) {
+  .mn-device > svg,
+  .mn-privacy svg {
+    display: none;
+  }
+  .mn-week {
+    gap: 3px;
+  }
+  .mn-options .mn-preview select {
+    width: 124px;
+  }
+}

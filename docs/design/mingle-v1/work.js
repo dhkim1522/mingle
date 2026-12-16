@@ -366,41 +366,10 @@ function work(id) {
         'narrow',
       )
     case 'inbox':
-      return desk(
-        'inbox',
-        header('알림', btn('새로고침', 'inbox', 'refresh-cw')) +
-          row(
-            tabs(
-              [
-                ['inbox', '전체'],
-                [null, '안 읽음'],
-              ],
-              'inbox',
-            ),
-            filterSelect('모든 종류'),
-          ) +
-          card(
-            div(
-              '',
-              [
-                [
-                  'messages-square',
-                  '이윤서님이 답장을 남겼어요',
-                  '신규 서비스 출시 준비 · 11:57',
-                  'chat',
-                  'lilac',
-                ],
-                ['square-check', '새 업무를 맡았어요', '자주 묻는 질문 업데이트 · 11:51', 'detail', 'blue'],
-                ['clipboard-check', '결재 요청이 도착했어요', '휴가 신청 · 10:30', 'document', 'mint'],
-                ['clock-3', '근태 정정 요청이 도착했어요', '인사 관리 · 어제', 'correction', 'peach'],
-              ]
-                .map(([key, t, d, to, c], j) =>
-                  shortcut(key, t, d, to, c, j < 2 ? tag('읽음 처리', 'gray') : ''),
-                )
-                .join(''),
-            ),
-          ),
-      )
+    case 'inbox-unread':
+    case 'inbox-unread-read':
+    case 'inbox-read':
+      return approvals()
     case 'task':
     case 'detail':
     case 'from-chat': {
@@ -487,4 +456,27 @@ function work(id) {
       )
     }
   }
+}
+
+function notificationPanel(count) {
+  const onlyUnread = current.startsWith('inbox-unread')
+  const allTab = count === 3 ? 'inbox' : 'inbox-read'
+  const unreadTab = count === 3 ? 'inbox-unread' : 'inbox-unread-read'
+  const rows = [
+    ['clipboard-check','mint','휴가 신청 · 연차 1일','결재 요청 · 이윤서 · 11:57','document'],
+    ['messages-square','lilac','신규 서비스 출시 준비','새 메시지 3개 · 11:54','chat'],
+    ['square-check','blue','자주 묻는 질문 업데이트','내 업무 배정 · 11:51','detail'],
+    ['calendar-days','blue','팀 정기 회의','일정 변경 · 09:40','event-detail'],
+    ['clock-3','peach','근태 정정 요청','근태 정정 · 이윤서 · 09:06','correction'],
+  ]
+  return div('feed',
+    between('<h1>알림</h1>', flex(btn('알림 설정','alerts','settings-2','link'),ic('x','approvals'))),
+    between(tabs([[allTab,'전체'],[unreadTab,'안 읽음 '+count]],current),filterSelect('모든 종류')),
+    div('feed-day',between(b('오늘'),btn('모두 읽음',null,'list-checks','link'))),
+    rows.map(([icon,tone,title,description,to],j)=>{
+      const unread = j<3 && j>=3-count
+      if (onlyUnread && !unread) return ''
+      return div('feed-row'+(unread?'':' seen'), go(to, box(icon,tone)+copy(title,description),'feed-target'),
+        unread ? go(j===0?(onlyUnread?'inbox-unread-read':'inbox-read'):null,i('mail-open',18),'iconbtn') : '')
+    }).join(''))
 }
