@@ -272,6 +272,7 @@ async function review(owner, large) {
       await click('비밀번호 찾기')
       await expect(page.getByLabel('아이디', { exact: true })).toHaveAccessibleDescription('')
       await click('로그인으로 돌아가기')
+      await expect(page.getByLabel('아이디', { exact: true })).toBeFocused()
     }
     await expect(page.getByText('시범 환경', { exact: false })).toHaveCount(0)
     const loginId = page.locator('[name=email]')
