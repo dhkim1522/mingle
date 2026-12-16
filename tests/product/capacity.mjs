@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { fixture } from './managed-login.mjs'
+import { fixture, testSite } from './managed-login.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { api } from './access.mjs'
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
@@ -33,7 +33,7 @@ export async function openLive(origin, client, receive = () => {}) {
   })
 }
 
-const origin = 'http://127.0.0.1:49850'
+const origin = testSite
 const receipt = () => ({ 'Idempotency-Key': randomUUID() })
 
 // Give each run a separate team, room, account, membership and session per participant.

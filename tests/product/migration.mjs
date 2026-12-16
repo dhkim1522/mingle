@@ -55,6 +55,26 @@ export async function migrateLegacy(origin) {
         login: 'min@sand.mingle.test',
         author: 'min@moon.mingle.test',
       })
+      // Replay the same upgrade batches on populated data. A failed batch must be retryable.
+      const upgrades = JSON.parse(readFileSync('infra/upgrades.json', 'utf8'))
+      for (const version of Object.keys(upgrades)
+        .sort()
+        .filter((v) => v > '008')) {
+        const apply = async () => {
+          for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
+          await db.query('SET CONSTRAINTS ALL IMMEDIATE')
+        }
+        await db.query('SAVEPOINT batch')
+        await apply()
+        await assert.rejects(db.query('SELECT 1/0'), { code: '22012' })
+        await db.query('ROLLBACK TO SAVEPOINT batch')
+        await apply()
+        await db.query('RELEASE SAVEPOINT batch')
+        const counts = await db.query(
+          'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
+        )
+        assert.deepEqual(counts.rows[0], { companies: 2, tasks: 1 })
+      }
     } finally {
       await db.query('ROLLBACK')
     }

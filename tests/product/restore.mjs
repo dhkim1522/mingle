@@ -5,11 +5,11 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fixture, docker, localDirectory } from './managed-login.mjs'
+import { fixture, docker, localDirectory, testSite, testPort } from './managed-login.mjs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
 const { Client } = server('pg')
-const origin = 'http://127.0.0.1:49850'
+const origin = testSite
 const transient = [
   'sessions',
   'resets',
@@ -48,12 +48,16 @@ function nativeRunner(password) {
   const { binPath } = server('@serve-tools/postgres')
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PG/i.test(key)))
   return (command, args, input) =>
-    execFileSync(binPath(command), ['-h', '127.0.0.1', '-p', '49851', '-U', 'postgres', '-w', ...args], {
-      env: { ...env, PGPASSWORD: password },
-      input,
-      maxBuffer: 32 * 1024 * 1024,
-      timeout: 30000,
-    })
+    execFileSync(
+      binPath(command),
+      ['-h', '127.0.0.1', '-p', String(testPort + 1), '-U', 'postgres', '-w', ...args],
+      {
+        env: { ...env, PGPASSWORD: password },
+        input,
+        maxBuffer: 32 * 1024 * 1024,
+        timeout: 30000,
+      },
+    )
 }
 
 async function snapshot(db) {
@@ -79,7 +83,7 @@ async function isolated(db, load, fn) {
   await db.query('CREATE DATABASE ' + database)
   const copy = new Client({
     host: '127.0.0.1',
-    port: 49851,
+    port: testPort + 1,
     user: 'postgres',
     password: db.password,
     database,
