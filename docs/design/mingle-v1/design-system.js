@@ -226,6 +226,7 @@ globalThis.designSystem = {
       ['select', 'fields', '드롭다운', ['rest', 'focus', 'selected', 'error', 'disabled'], '목록은 기기 기본 동작을 따릅니다. 선택 전 안내와 선택값을 구분합니다.'],
       ['filter', 'fields', '좁은 필터', ['rest', 'focus', 'selected', 'disabled'], '화살표 끝 여백은 약 10px입니다. 짧은 상태 이름은 전부 표시합니다.'],
       ['checkbox', 'choices', '체크박스', ['rest', 'hover', 'focus', 'selected', 'mixed', 'disabled', 'locked', 'error'], '이름을 눌러도 선택합니다. 일부 선택은 가로선, 전체 선택은 체크로 구분합니다.'],
+      ['checklist', 'choices', '체크 목록', ['rest', 'selected', 'mixed', 'disabled'], '왼쪽에는 분류 색상이나 아이콘을, 오른쪽에는 체크박스를 둡니다. 이름이나 체크박스를 누르면 선택하고, 화살표로 하위 항목을 접거나 펼칩니다. 가로선은 일부 선택을 뜻합니다.'],
       ['switch', 'choices', '스위치', ['off', 'on', 'focus', 'disabled', 'locked'], '상태를 손잡이 위치로도 구분합니다. Space로 켜고 끕니다.'],
       ['tabs', 'choices', '탭', ['rest', 'hover', 'focus', 'selected'], '선택한 탭은 흰색 또는 어두운 카드 바탕과 강조 글자로 구분합니다.'],
     ],
@@ -305,6 +306,7 @@ globalThis.designSystem = {
           ...devicePair('tabMinHeight', '최소 '),
           `배경 #ECEEF6, 여백과 간격 4, 묶음 반경 13, 항목 반경 ${geometry.tabRadius.pc}. 선택은 흰 바탕과 진한 보라색 글자로 표시합니다.`,
         ],
+        ['체크 목록', '행 최소 44', '행 최소 46', 'CheckList를 사용합니다. 왼쪽에 색상 점 11 또는 아이콘 17, 이름, 오른쪽에 체크박스 17을 둡니다. 간격 10, 단계별 들여쓰기 22, 펼침 버튼은 36 × 42 이상입니다. 긴 이름은 줄바꿈하고 접을 때 선택은 유지합니다. 선택 가능 범위와 상위 항목의 일괄 선택 규칙은 호출 화면이 정합니다.'],
         ['체크박스', '17 × 17', '17 × 17', '반경 5, 선 1. 라이트 #68718C, 다크 #B0B3CD. 선택하면 강조색에 흰 체크 13을 둡니다. 강제 색상에서는 기기 기본 표시를 유지합니다.'],
         [
           '스위치',
@@ -319,7 +321,7 @@ globalThis.designSystem = {
           '간격 15, 선택 테두리 2, 바깥 간격 3, 흰 체크 18과 이름을 함께 둡니다.',
         ],
       ],
-      screens: ['roles', 'settings-work', 'alerts', 'edit-theme', 'permissions'],
+      screens: ['roles', 'settings-work', 'alerts', 'edit-theme', 'permissions', 'company-calendar', 'company-audience'],
     },
     {
       id: 'cards',

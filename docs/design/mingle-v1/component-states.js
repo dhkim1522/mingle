@@ -36,7 +36,44 @@ function controlSample(kind, state, title) {
   throw Error('Missing control ' + title)
 }
 
+function checklistSample(title, hint) {
+  const row = (name, icon, checked = false) =>
+    `<label class="mg-check mg-check-item">${icon ? sym(icon) : '<span class="mg-check-dot" data-tone="blue"></span>'}
+      <span class="mg-check-name">${name}</span><input type="checkbox" ${checked ? 'checked' : ''}></label>`
+  return `<section data-group="choices" data-kind="checklist" class="checklist-sample" aria-labelledby="title-checklist">
+    <div><h4 id="title-checklist">${title}</h4>
+      <div class="mg-check-list">${row('외근·미팅', '', true)}
+        <div class="mg-check-row"><button type="button" class="mg-check-expand" aria-label="제품본부 하위 조직" aria-expanded="true" aria-controls="sample-children">${sym('chevron-down')}</button>
+          ${row('제품본부', 'building-2')}</div>
+        <div id="sample-children" class="mg-check-children">${row('디자인팀', 'users-round', true)}${row('개발팀', 'users-round')}</div>
+        ${row('내 일정만', 'user-round')}
+      </div>
+    </div><p>${hint}</p></section>`
+}
+
+function bindChecklist(section) {
+  const expand = section.querySelector('.mg-check-expand')
+  const children = section.querySelector('.mg-check-children')
+  const parent = section.querySelector('.mg-check-row input')
+  const teams = [...children.querySelectorAll('input')]
+  const sync = () => {
+    parent.checked = teams.every(team => team.checked)
+    parent.indeterminate = !parent.checked && teams.some(team => team.checked)
+  }
+  expand.onclick = () => {
+    children.hidden = !children.hidden
+    expand.setAttribute('aria-expanded', String(!children.hidden))
+  }
+  parent.onchange = () => {
+    for (const team of teams) team.checked = parent.checked
+    sync()
+  }
+  children.onchange = sync
+  sync()
+}
+
 function controlRow([kind, group, title, states, hint]) {
+  if (kind === 'checklist') return checklistSample(title, hint)
   const labels = designSystem.controlStates.labels
   const message = { input: '두 글자 이상 입력', select: '팀을 선택하세요', checkbox: '한 팀 이상 선택' }
   const cells = states.map((state) => `<div class="sample" role="img" aria-label="${title} · ${labels[state]}${state === 'error' ? ' · ' + message[kind] : ''}">
@@ -98,6 +135,7 @@ customElements.define('mingle-controls', class extends HTMLElement {
 
 function bindDemo(section) {
   const kind = section.dataset.kind
+  if (kind === 'checklist') return bindChecklist(section)
   const demo = section.querySelector('.demo')
   const live = demo.querySelector('.live')
   const output = demo.querySelector('output')
@@ -156,6 +194,9 @@ const sampleLayout = `
   .modes [aria-pressed=true] { color:#5742bd; background:white; box-shadow:0 1px 6px #24235710 }
   .example-ui { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:clip }
   section:not([hidden]) ~ section:not([hidden]) { border-top:1px solid var(--divider) }
+  .checklist-sample { display:grid; grid-template-columns:minmax(260px,315px) 1fr; gap:24px; align-items:center; padding:14px 20px }
+  .checklist-sample p { font-size:14px; line-height:1.7 }
+  @container (max-width:695px) { .checklist-sample { grid-template-columns:1fr; gap:12px; padding:12px } }
   .line { padding:15px 16px; gap:10px }
   .name { width:115px; flex:none; align-items:flex-start; flex-direction:column; gap:4px }
   h4 { font-size:14px; margin:0; font-weight:700; letter-spacing:-.035em }

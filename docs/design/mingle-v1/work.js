@@ -299,37 +299,47 @@ function calendar() {
       ),
   )
 }
-// 회사 캘린더: 공용 캘린더와 내 본부·팀 캘린더를 체크해 함께 봐요.
 const scheduleMobile = () => window.matchMedia('(max-width: 700px)').matches
 
-// 조회 체크는 내 달력에 겹쳐 볼 항목과 색을 표시한다.
-function calendarFilters() {
-  const layer = (name, color, indent = false, checked = true) =>
-    `<div class="schedule-row${indent ? ' leaf' : ''}" style="--schedule-color:${color}">` +
-    div('tick' + (checked ? ' checked' : ''), checked ? i('check', 13) : '') +
-    name +
-    '</div>'
+function checkRow(name, symbol, state, level = '', to = null, expand = null, folded = false) {
+  return div(
+    'schedule-row ' + level,
+    level === 'branch' ? ic(folded ? 'chevron-right' : 'chevron-down', expand) : '',
+    symbol,
+    go(to, name, 'org-label'),
+    go(to, state === true ? i('check', 13) : '',
+      'tick' + (state ? ' checked' : '') + (state === 'mixed' ? ' mixed' : '')),
+  )
+}
+
+function orgRow(name, level, state, to, expand, folded) {
+  return checkRow(name, i(level === 'child' ? 'users-round' : 'building-2', 17), state, level, to, expand, folded)
+}
+
+function calendarFilters(folded = false) {
+  const dot = (color) => `<span class="schedule-dot" style="--spot:${color}"></span>`
+  const open = scheduleMobile() ? 'company-calendar-filter' : 'company-calendar'
   return div(
     'stack schedule-list',
     div(
       '',
       small('공용 캘린더'),
-      layer('부재', '#e08a2e'),
-      layer('외근·미팅', '#2f6fd6'),
-      layer('회사 행사', '#1f9d74'),
+      checkRow('부재', dot('#e08a2e'), true),
+      checkRow('외근·미팅', dot('#2f6fd6'), true),
+      checkRow('회사 행사', dot('#1f9d74'), true),
     ),
     div(
       '',
-      small('내 본부·팀 캘린더'),
-      layer('제품본부', 'var(--violet)'),
-      layer('제품팀', 'var(--violet)', true),
+      small('조직 캘린더'),
+      orgRow('제품본부', 'branch', 'mixed', null, folded ? open : 'calendar-folded', folded),
+      folded ? '' : orgRow('디자인팀', 'child', true) + orgRow('개발팀', 'child', false),
     ),
-    div('', small('구성원'), layer('내 일정만', '#9a97a8', false, false)),
+    div('', small('구성원'), checkRow('내 일정만', i('user-round', 17), false)),
     div('schedule-note', small('선택한 일정만 내 달력에 표시돼요.')),
   )
 }
 
-function companyCalendar(updated = false) {
+function companyCalendar(updated = false, folded = false) {
   const calendarTone = { 부재: 'peach', 외근·미팅: 'blue', '회사 행사': 'mint', 팀: 'lilac' }
   const absence = updated ? '정다은 부재' : '박솔 부재'
   const events = {
@@ -362,7 +372,7 @@ function companyCalendar(updated = false) {
     ) +
       div(
         'phone',
-        between(btn('캘린더 선택 · 5', 'company-calendar-filter', 'list-filter'), small('서울 시간')),
+        between(btn('캘린더 선택 · 4', 'company-calendar-filter', 'list-filter'), small('서울 시간')),
       ) +
       div(
         'calgrid',
@@ -398,35 +408,24 @@ function companyCalendar(updated = false) {
     header(
       '회사 캘린더',
       main('일정 등록', scheduleMobile() ? 'company-audience' : 'company-event', 'plus'),
-    ) + div('split', div('pc', card(title('list-filter', '캘린더'), calendarFilters())), cal),
+    ) + div('split', div('pc', card(title('list-filter', '캘린더'), calendarFilters(folded))), cal),
   )
 }
 
 // 등록할 일정의 공개 범위는 왼쪽 조직도에서 선택한다. 일부 선택은 가로선으로 구분한다.
-function scheduleAudience(summary, full = false, toggle = null) {
-  const org = (name, level, state, to = null) =>
-    div(
-      'schedule-row ' + level,
-      level === 'branch' ? ic('chevron-down') : '',
-      i(level === 'child' ? 'users-round' : 'building-2', 17),
-      go(to, name, 'org-label'),
-      go(
-        to,
-        state === true ? i('check', 13) : '',
-        'tick' + (state ? ' checked' : '') + (state === 'mixed' ? ' mixed' : ''),
-      ),
-    )
+function scheduleAudience(summary, full = false, toggle = null, folded = false) {
+  const open = scheduleMobile() ? 'company-audience' : 'company-event'
   return div(
     'stack schedule-list',
     div(
       '',
-      org('경영지원본부', 'branch', true),
-      org('인사팀', 'child', true),
-      org('재무팀', 'child', true),
-      org('제품본부', 'branch', full || 'mixed', toggle),
-      org('디자인팀', 'child', true),
-      org('개발팀', 'child', full, toggle),
-      org('영업본부', 'leaf', false),
+      orgRow('경영지원본부', 'branch', true),
+      orgRow('인사팀', 'child', true),
+      orgRow('재무팀', 'child', true),
+      orgRow('제품본부', 'branch', full || 'mixed', toggle, full ? null : folded ? open : 'audience-folded', folded),
+      folded ? '' : orgRow('디자인팀', 'child', true),
+      folded ? '' : orgRow('개발팀', 'child', full, toggle),
+      orgRow('영업본부', 'leaf', false),
     ),
     div('schedule-note', summary, small('본부를 선택하면 하위 팀도 포함돼요.')),
   )
@@ -439,8 +438,8 @@ function scheduleRegistration(id) {
   const full = !mobile && id === 'company-audience'
   const summary = div('schedule-summary', '경영지원본부 전체 · ' + (full ? '제품본부 전체' : '디자인팀'))
   const toggle = mobile || company || member ? null : full ? 'company-event' : 'company-audience'
-  const audience = scheduleAudience(summary, full, toggle)
-  if (mobile && id === 'company-audience')
+  const audience = scheduleAudience(summary, full, toggle, id === 'audience-folded')
+  if (mobile && (id === 'company-audience' || id === 'audience-folded'))
     return modal(
       companyCalendar(),
       'company-calendar',
@@ -505,18 +504,19 @@ function scheduleRegistration(id) {
 function work(id) {
   if (id === 'company-calendar' || id === 'calendar-updated')
     return companyCalendar(id === 'calendar-updated')
-  if (id === 'company-calendar-filter')
+  if (id === 'calendar-folded' && !scheduleMobile()) return companyCalendar(false, true)
+  if (id === 'company-calendar-filter' || id === 'calendar-folded')
     return modal(
       companyCalendar(),
       'company-calendar',
       '캘린더 선택',
-      calendarFilters(),
+      calendarFilters(id === 'calendar-folded'),
       footer(null, '적용', 'company-calendar', '모두 해제'),
       '',
       false,
       'narrow',
     )
-  if (['company-event', 'company-audience', 'member-event', 'company-holiday'].includes(id))
+  if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded'].includes(id))
     return scheduleRegistration(id)
   if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'send-error'].includes(id))
     return chats(id)
