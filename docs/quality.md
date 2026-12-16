@@ -34,7 +34,7 @@
 
 ## Actions 사용량
 
-[일일 보고서](../.github/workflows/actions-usage.yml)는 한국 시간 매일 02시 17분에 전날 생성된 워크플로를 조회한다. GitHub Actions에서 **Mingle Actions usage** 실행의 요약을 연다. 특정 날짜는 수동 실행의 날짜 입력란이나 GitHub CLI 로그인 후 `pnpm run ci:usage 2026-12-15`로 확인한다.
+[사용량 보고서](../.github/workflows/actions-usage.yml)는 필요할 때만 직접 실행한다. GitHub Actions에서 **Mingle Actions usage → Run workflow**를 선택한 뒤 실행 요약을 연다. 로컬에서는 GitHub CLI 로그인 후 `pnpm run ci:usage 2026-12-15`로 조회하면 별도 Actions 작업이 실행되지 않는다. 두 방법 모두 한국 시간 기준으로 지정한 날짜에 생성된 워크플로를 조회하며, 날짜를 생략하면 전날을 조회한다.
 
 작업별 실행 시간을 분 단위로 올림해 합산한다. 취소·재실행은 이미 합계에 들어 있으며, 실행 단계가 없는 작업과 진행 중인 작업은 합산에서 제외한다. 자정이 지나 완료되거나 다시 실행된 작업은 원래 워크플로 생성일을 다시 조회해 반영한다. 조회가 하루 1,000건을 넘거나 목록이 불완전하면 보고서를 중단한다. 이 수치는 공개 저장소 표준 러너의 사용 추정치다. 실제 청구액과 계정 한도는 GitHub 결제 화면에서 확인한다.
 

@@ -1,7 +1,5 @@
 name: Mingle Actions usage
 on:
-  schedule:
-    - cron: '17 17 * * *' # 02:17 KST
   workflow_dispatch:
     inputs:
       day:
