@@ -1,5 +1,6 @@
 {
   "008": ["008-managed.sql"],
   "009": ["009-release.sql"],
-  "012": ["010-chat.sql", "011-leave.sql", "012-draft.sql"]
+  "012": ["010-chat.sql", "011-leave.sql", "012-draft.sql"],
+  "013": ["013-password-links.sql"]
 }
