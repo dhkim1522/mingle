@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
+import { api } from './access.mjs'
 import { loginPage } from './managed-login.mjs'
 
 function organizationFixture(name, organizationType, parentId = null) {
@@ -295,5 +296,54 @@ export async function scheduleUI(browser, origin, keys) {
     page.off('request', recordTeams)
     await page.unroute(teamsRoute, addParent)
     await context.close()
+  }
+  await liveOrganization(browser, origin, keys)
+}
+
+// A separate member session must lose an open detail when its team leaves the audience.
+async function liveOrganization(browser, origin, keys) {
+  const admin = api(origin)
+  await admin.login('min', keys.min, 'sand')
+  const tag = randomUUID().slice(0, 8)
+  const product = (await admin.get('/admin/teams?limit=100')).items.find((t) => t.id === 'product')
+  const parent = await admin.post('/admin/teams', { name: '운영실 ' + tag, organizationType: 'team' })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(10_000)
+  const restore = (team) => admin.patch('/admin/teams/product', { parentId: product.parentId }, team.etag)
+  let moved, meeting
+  try {
+    moved = await admin.patch('/admin/teams/product', { parentId: parent.id }, product.etag)
+    const now = Date.now()
+    meeting = await admin.post('/company/events', {
+      kind: 'meeting',
+      title: '조직 이동 ' + tag,
+      startsAt: new Date(now).toISOString(),
+      endsAt: new Date(now + 30 * 60_000).toISOString(),
+      timeZone: 'Asia/Seoul',
+      audienceTeamIds: [parent.id],
+    })
+    await loginPage(page, origin, keys, 'yun')
+    await page.getByRole('button', { name: '일정', exact: true }).click()
+    const group = page.getByRole('group', { name: '조직 캘린더', exact: true })
+    const box = group.getByRole('checkbox', { name: parent.name, exact: true })
+    await expect(box).toHaveAccessibleDescription('팀')
+    await admin.patch('/admin/teams/' + parent.id, { organizationType: 'division' }, parent.etag)
+    await expect(box).toHaveAccessibleDescription('본부')
+    const event = page.locator('.msw-grid .mg-schedule-item').filter({ hasText: meeting.title }).first()
+    await event.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await restore(moved)
+    moved = undefined
+    await expect(dialog).toHaveCount(0)
+    await expect(event).toHaveCount(0)
+    await expect(box).toHaveCount(0)
+  } finally {
+    await page.close()
+    if (moved) await restore(moved)
+    if (meeting)
+      await admin.post('/company/events/' + meeting.id + '/cancel', undefined, 200, {
+        'If-Match': meeting.etag,
+      })
   }
 }

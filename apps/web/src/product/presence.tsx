@@ -3,8 +3,7 @@ import { Badge, Button, IconTile, Input, Modal, Notice, Select } from '@mingle/u
 import { Clock3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { alertFor, errorMessage, Loading, useAction } from './controls'
-import { useCommand } from './workspace-editors'
+import { useCommand, alertFor, errorMessage, Loading, useAction } from './controls'
 
 type State = Schema['PresenceState']
 type Choice = 'busy' | 'away'

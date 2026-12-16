@@ -29,7 +29,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from './api'
 import { AudienceList, AudienceSummary, AudienceTree, CalendarTree } from './schedule-audience'
 import './company-calendar.css'
-import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { useCommand, alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import {
   type Directory,
   dayAt,
@@ -41,7 +41,7 @@ import {
   type Schedule,
   wallClock,
 } from './workspace-data'
-import { EventEditor, useCommand } from './workspace-editors'
+import { EventEditor } from './workspace-editors'
 import { type CalendarSpan, MonthView } from './workspace-tasks'
 
 type CompanyEvent = Schema['CompanyEvent']

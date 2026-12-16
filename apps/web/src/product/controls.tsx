@@ -21,6 +21,17 @@ export function errorMessage(error: unknown) {
     : '요청을 완료하지 못했어요. 연결 상태와 처리 결과를 확인해 주세요.'
 }
 
+// A lost response can be retried from the same form. A changed body,
+// destination or version is a distinct user action.
+export function useCommand() {
+  const previous = useRef<{ signature: string; key: string }>(undefined)
+  return (path: string, body: unknown, etag?: string) => {
+    const signature = JSON.stringify([path, body, etag])
+    if (previous.current?.signature !== signature) previous.current = { signature, key: crypto.randomUUID() }
+    return previous.current.key
+  }
+}
+
 export function useAction() {
   const lock = useRef(false)
   const [busy, setBusy] = useState(false)

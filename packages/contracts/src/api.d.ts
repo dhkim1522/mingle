@@ -3623,7 +3623,7 @@ export interface components {
         PresenceEvent: {
             eventId: components["schemas"]["Id"];
             /** @enum {string} */
-            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "session.revoked";
+            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "organization.changed" | "session.revoked";
             resourceId: components["schemas"]["Id"];
             version: number;
         };

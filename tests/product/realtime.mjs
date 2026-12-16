@@ -95,6 +95,17 @@ export async function realtime(origin, keys) {
     await until(() => receiver.frames.length && outsider.frames.length, '수신자 준비')
     for (const peer of [sender, receiver, outsider]) assert.deepEqual(peer.frames.shift(), { type: 'ready' })
 
+    await lead.request('POST', '/admin/teams', {
+      name: '실시간 조직 ' + randomUUID(),
+      organizationType: 'division',
+    })
+    await until(() => sender.frames.length && receiver.frames.length, '같은 회사의 조직 변경 수신')
+    const org = receiver.frames.shift()
+    assert.equal(org.type, 'organization.changed')
+    assert.equal(org.resourceId, 'directory')
+    assert.deepEqual(Object.keys(org).sort(), ['eventId', 'resourceId', 'type', 'version'])
+    assert.deepEqual(sender.frames.shift(), org)
+    assert.equal(outsider.frames.length, 0)
     const base = `/rooms/${room.id}`
     const payload = { body: '실시간 수신 확인', clientMessageId: randomUUID() }
     const message = await lead.request('POST', `${base}/messages`, payload)

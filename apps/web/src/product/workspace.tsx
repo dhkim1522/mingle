@@ -41,7 +41,16 @@ import { ApiError, type Client, live } from './api'
 import { Approvals } from './business'
 import { CompanyCalendar } from './company-calendar'
 import { useLogo } from './company-logo'
-import { alertFor, Loading, read, Starting, submitted, useAction, useDiscardGuard } from './controls'
+import {
+  useCommand,
+  alertFor,
+  Loading,
+  read,
+  Starting,
+  submitted,
+  useAction,
+  useDiscardGuard,
+} from './controls'
 import { Inbox } from './inbox'
 import { MyStatus, PresenceText } from './presence'
 import { Attendance, HR } from './staff'
@@ -56,7 +65,7 @@ import {
   type Team,
   useRows,
 } from './workspace-data'
-import { TaskEditor, useCommand } from './workspace-editors'
+import { TaskEditor } from './workspace-editors'
 import { TeamWork, type WorkDestination, type WorkViews } from './workspace-tasks'
 import './workspace.css'
 import './workspace-chat.css'
@@ -140,6 +149,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onAccount }: Wo
     if (['ready', 'approval.changed', 'leave.changed', 'settings.changed'].includes(type))
       window.dispatchEvent(new Event('mingle:business'))
     const all = ['ready', 'permissions.changed', 'settings.changed'].includes(type)
+    if (type === 'organization.changed') {
+      update((v) => ({ ...v, directory: v.directory + 1, work: v.work + 1 }))
+      return
+    }
     if (type === 'presence.changed' || type === 'groups.changed') {
       update((v) => ({
         ...v,

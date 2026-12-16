@@ -10081,6 +10081,7 @@ components:
           - permissions.changed
           - presence.changed
           - groups.changed
+          - organization.changed
           - session.revoked
         resourceId:
           $ref: '#/components/schemas/Id'

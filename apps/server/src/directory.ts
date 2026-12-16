@@ -2,7 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { none } from './auth'
 import { policyVersions, suspended as revokeApprovals, validateMembership } from './business'
 import { CompanyCatalog, type Kind } from './company-catalog'
-import { type Access, change, check, clean, fail, ok, one, page, same, seal, tag, tenant } from './core'
+import { type Access, change, check, clean, emit, fail, ok, one, page, same, seal, tag, tenant } from './core'
 import { groupsChanged } from './groups'
 import { currentLogo, logoContent, removeLogo, uploadLogo } from './logo'
 import {
@@ -59,6 +59,8 @@ async function editTeam(ctx: Access) {
         [ctx.tenant, value, parent, organizationType],
       )
   await change(ctx, 'organization', old ? 'updated' : 'created', version, id)
+  // A move can also revoke access to an open event under the previous parent.
+  await emit(ctx, 'organization.changed', 'directory', version, { everyone: true })
   return ok(
     { id, name: value, parentId: parent, organizationType, version, etag: tag(version) },
     old ? 200 : 201,

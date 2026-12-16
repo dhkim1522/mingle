@@ -16,7 +16,7 @@ import { type CatalogKind, catalogLabels } from './admin-catalog'
 import { GroupDelete, GroupEditor } from './admin-groups'
 import type { Client } from './api'
 import { BulkAccounts } from './bulk-accounts'
-import { alertFor, read, SettingsFields, submitted } from './controls'
+import { alertFor, read, SettingsFields, submitted, useCommand } from './controls'
 import { AccountName } from './issued-accounts'
 import './account-forms.css'
 
@@ -812,6 +812,7 @@ function MemberEditor({
 
 export function Editor(props: EditorProps) {
   const { edit, client, teams, members, settings, onSettings, busy, error, save, refresh } = props
+  const command = useCommand()
   const [theme, setTheme] = useState(settings.theme)
   const submit = (label: string, back?: () => void) => (
     <>
@@ -850,18 +851,16 @@ export function Editor(props: EditorProps) {
           const name = read(values, 'name')
           const parentId = read(values, 'parentId')
           const organizationType = read(values, 'organizationType')
+          const path = team ? '/admin/teams/' + team.id : '/admin/teams'
+          const body = { name, organizationType, parentId: parentId || (team ? null : undefined) }
           save(
             () =>
-              team
-                ? client.request('/admin/teams/' + team.id, {
-                    method: 'PATCH',
-                    etag: team.etag,
-                    body: { name, organizationType, parentId: parentId || null },
-                  })
-                : client.request('/admin/teams', {
-                    method: 'POST',
-                    body: { name, organizationType, parentId: parentId || undefined },
-                  }),
+              client.request(path, {
+                method: team ? 'PATCH' : 'POST',
+                etag: team?.etag,
+                body,
+                key: command(path, body, team?.etag),
+              }),
             '조직 정보를 저장했어요.',
           )
         })}

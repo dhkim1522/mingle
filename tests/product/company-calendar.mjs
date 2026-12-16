@@ -61,6 +61,25 @@ export async function companyCalendar(origin, keys) {
   for (const audienceTeamIds of [undefined, [], ['product', 'product'], ['product', 'unknown-' + tag]]) {
     await member.post('/company/events', { ...meetingInput, audienceTeamIds }, 422)
   }
+  const scopeIds = Array.from({ length: 501 }, (_, i) => 'scope-' + tag + '-' + String(i).padStart(3, '0'))
+  await fixture(origin, (db) =>
+    db.query("INSERT INTO teams(tenant_id,id,name) SELECT 'sand',id,id FROM unnest($1::text[]) id", [
+      scopeIds,
+    ]),
+  )
+  try {
+    await member.post('/company/events', { ...meetingInput, audienceTeamIds: scopeIds }, 422)
+    const audienceTeamIds = scopeIds.slice(0, 500)
+    const large = await member.post('/company/events', { ...meetingInput, audienceTeamIds })
+    const largePath = '/company/events/' + large.id
+    assert.deepEqual((await member.get(largePath)).audienceTeamIds, audienceTeamIds)
+    await outsider.get(largePath, 404)
+    await member.post(largePath + '/cancel', undefined, 200, { 'If-Match': large.etag })
+  } finally {
+    await fixture(origin, (db) =>
+      db.query("DELETE FROM teams WHERE tenant_id='sand' AND id=ANY($1::text[])", [scopeIds]),
+    )
+  }
   const createKey = { 'Idempotency-Key': randomUUID() }
   const meeting = await member.post('/company/events', meetingInput, 201, createKey)
   assert.deepEqual(await member.post('/company/events', meetingInput, 201, createKey), meeting)

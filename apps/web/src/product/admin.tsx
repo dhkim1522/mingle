@@ -214,7 +214,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     return live(
       client,
       (type) => {
-        if (type === 'ready' || type === 'permissions.changed' || type === 'groups.changed') refreshOverview()
+        if (['ready', 'permissions.changed', 'groups.changed', 'organization.changed'].includes(type))
+          refreshOverview()
       },
       () => revoked(),
     )

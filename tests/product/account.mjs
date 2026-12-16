@@ -75,14 +75,36 @@ export async function account(browser, origin, keys) {
     await page.keyboard.press('Escape')
     await button('계속 작성').click()
     await expect(dialog.getByLabel('조직 이름')).toHaveValue(name)
-    await button('조직 만들기', dialog).click()
+    const retrySave = async (method, label) => {
+      const path = /\/v1\/admin\/teams(?:\/[^/?]+)?$/
+      const keys = []
+      const loseFirstResponse = async (route) => {
+        if (route.request().method() !== method) return route.continue()
+        keys.push(route.request().headers()['idempotency-key'])
+        const response = await route.fetch()
+        expect(response.ok()).toBe(true)
+        if (keys.length === 1) return route.abort('failed')
+        await route.fulfill({ response })
+      }
+      await page.route(path, loseFirstResponse)
+      try {
+        await button(label, dialog).click()
+        await expect(button('닫고 최신 정보 확인', dialog)).toBeVisible()
+        await button(label, dialog).click()
+        await expect(dialog).toHaveCount(0)
+        expect(keys.length === 2 && !!keys[0] && keys[0] === keys[1]).toBe(true)
+      } finally {
+        await page.unroute(path, loseFirstResponse)
+      }
+    }
+    await retrySave('POST', '조직 만들기')
     const node = page.getByRole('list', { name: '조직도' }).getByRole('button', { name: new RegExp(name) })
     await expect(node).toHaveAccessibleDescription('팀')
     await node.click()
     await button('조직 편집').click()
     await expect(type).toHaveValue('team')
     await type.selectOption('division')
-    await button('변경 저장', dialog).click()
+    await retrySave('PATCH', '변경 저장')
     await expect(node).toHaveAccessibleDescription('본부')
     await page.reload()
     await button('조직·계정').click()

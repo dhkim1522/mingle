@@ -30,7 +30,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useBoardMoves } from './board-moves'
-import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { useCommand, alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { usePreferences } from './preferences'
 import { TaskBoard } from './workspace-board'
 import {
@@ -46,7 +46,7 @@ import {
   useRows,
   wallClock,
 } from './workspace-data'
-import { EventEditor, TaskEditor, useCommand } from './workspace-editors'
+import { EventEditor, TaskEditor } from './workspace-editors'
 
 export type WorkDestination = {
   teamId: string
