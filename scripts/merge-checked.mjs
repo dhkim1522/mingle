@@ -172,13 +172,29 @@ export function check(args, api) {
   const result = api(path + '/merge', '--method', 'PUT', '-f', 'sha=' + sha, '-f', 'merge_method=squash')
   assert.ok(result.merged, '병합하지 못했습니다.')
   console.log('Merged', result.sha)
+  return result.sha
 }
 
 if (import.meta.main) {
   try {
-    check(process.argv.slice(2), api)
+    const merged = check(process.argv.slice(2), api)
+    if (merged) {
+      // Render waits for Actions to finish. Poll from the owner's CLI, never the release runner.
+      try {
+        assert.match(merged, /^[a-f0-9]{40}$/)
+        execFileSync(
+          process.execPath,
+          ['infra/smoke.mjs', 'https://mingle-staging-probe.onrender.com', merged],
+          { stdio: 'inherit' },
+        )
+      } catch {
+        throw Error(
+          '병합은 완료됐지만 배포를 확인하지 못했습니다. release 검사와 Render 배포 기록을 확인하세요.',
+        )
+      }
+    }
   } catch (err) {
-    console.error('병합 중단 ·', err.message)
+    console.error('처리 중단 ·', err.message)
     process.exitCode = 1
   }
 }

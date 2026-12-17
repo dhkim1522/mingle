@@ -29,12 +29,24 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - id: scope
+        name: Check whether the PR only changes documentation
+        env:
+          MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci-scope.mjs
       - name: Install the locked UI workspace
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           npm install --global --ignore-scripts --no-audit pnpm@12.29.0
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps --only-shell chromium
       - name: Verify components, mock screens, accessibility and Storybook
+        if: steps.scope.outputs.docs_only != 'true'
         env:
           MINGLE_SCREEN_BASE: ${{ github.event.pull_request.base.sha }}
         run: pnpm run check
+      - name: Check the design guide and design coverage
+        if: steps.scope.outputs.docs_only == 'true'
+        run: |
+          node docs/design/mingle-v1/export-guide.mjs --check
+          node --test tests/design/coverage.test.mjs

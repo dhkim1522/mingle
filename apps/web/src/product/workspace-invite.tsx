@@ -2,8 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { Avatar, Badge, Button, IconButton, Modal, Notice, SearchField } from '@mingle/ui'
 import { UserRoundPlus, X } from 'lucide-react'
 import { useState } from 'react'
-import { alertFor, useAction } from './controls'
-import { useCommand } from './workspace-editors'
+import { alertFor, useAction, useCommand } from './controls'
 import { avatarTone, type Directory, groupsOf, matches, memberLabel, type Room } from './workspace-data'
 
 // One dialog with two steps. Anyone in the room may invite colleagues of the

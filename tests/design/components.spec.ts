@@ -9,13 +9,13 @@ test('v1 component states work offline at desktop and mobile widths', async ({ p
   await page.goto(url)
   await page.evaluate(() => document.fonts.ready)
   const guide = page.locator('mingle-controls')
-  await expect(guide.locator('[data-kind]')).toHaveCount(12)
+  await expect(guide.locator('[data-kind]')).toHaveCount(13)
   await expect(guide.locator('[data-pose="mixed"]')).toHaveJSProperty('indeterminate', true)
   for (const width of [1440, 1024, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await expect(guide.locator('.example-ui')).toBeVisible()
     const cropped = await guide
-      .locator('.example, .samples, .line, .tools')
+      .locator('.example, .samples, .line, .tools, .checklist-sample')
       .evaluateAll((nodes) =>
         nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.className),
       )

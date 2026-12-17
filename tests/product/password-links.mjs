@@ -35,3 +35,15 @@ export async function activateLink(origin, client, { email }, newPassword) {
   await client.post('/auth/login', { email, password: newPassword }, 200)
   return token
 }
+
+export async function activateIssuedAccount(origin, client, account, newPassword) {
+  if (!account.temporaryPassword) {
+    await activateLink(origin, client, account, newPassword)
+    return
+  }
+  await client.post(
+    '/auth/login',
+    { email: account.email, password: account.temporaryPassword, newPassword },
+    200,
+  )
+}
