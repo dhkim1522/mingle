@@ -24,6 +24,7 @@ async function rewrite(page) {
   const panel = dialog(page)
   await button(page, '결재').click()
   await button(page, '새 기안').click()
+  await button(panel, '다음').click()
   await panel.getByLabel('문서 제목').fill(title)
   await panel.getByLabel('본문').fill('수정 전 문서')
   await page.keyboard.press('Escape')

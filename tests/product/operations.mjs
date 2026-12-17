@@ -75,6 +75,7 @@ async function submit(page, reference = false) {
 async function draft(page, title, edit = false) {
   const panel = doc(page)
   await button(page, '새 기안').click()
+  await button(panel, '다음').click()
   await panel.getByLabel('문서 제목').fill(title)
   await panel.getByLabel('본문').fill('공개 전 초안')
   if (edit) {

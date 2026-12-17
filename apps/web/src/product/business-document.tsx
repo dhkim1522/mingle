@@ -26,7 +26,9 @@ import {
   useWrite,
   workLabels,
 } from './business-common'
-import { type Discard, DraftForm, useRecovery } from './business-recovery'
+import { type FormDef, FormPicker, FormValuesView, formSteps, snapshotOf } from './business-form-fields'
+import type { ApprovalForm } from './business-forms'
+import { type Discard, DraftForm, uploadNotes, useRecovery } from './business-recovery'
 import { LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { Files } from './files'
@@ -38,7 +40,11 @@ type DocumentProps = BusinessProps & {
   close: () => void
   saved: (item: Approval, closeAfterSave?: boolean) => void
 }
-type ContentProps = Omit<DocumentProps, 'id'> & { item: Approval; reload: () => void }
+type ContentProps = Omit<DocumentProps, 'id'> & {
+  item: Approval
+  reload: () => void
+  activeForms?: ApprovalForm[]
+}
 export function DocumentDialog(props: DocumentProps) {
   const { client, id, close } = props
   const guard = useDiscardGuard()
@@ -62,6 +68,36 @@ export function DocumentDialog(props: DocumentProps) {
   const [editing, edit] = useState(false)
   const [copying, copy] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Active forms of this company. A form document checks whether its form is still in use.
+  const forms = useBusinessData(
+    useCallback(
+      async (signal: AbortSignal) =>
+        (await client.request<Schema['ApprovalFormList']>('/approval-forms', { signal })).items,
+      [client],
+    ),
+    { live: false },
+  )
+  const fresh = useRecovery(client, creating ? 'new' : undefined)
+  const [picking, setPicking] = useState<boolean>()
+  // '' is a general document. undefined keeps the form of the document or the saved copy.
+  const [chosen, choose] = useState<string>()
+  const [pickValue, setPickValue] = useState('')
+  const pickerRef = useRef<HTMLFormElement>(null)
+  const pickerTrigger = useRef<HTMLButtonElement>(null)
+  const editorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (picking) {
+      ;(
+        pickerRef.current?.querySelector<HTMLInputElement>('input:checked') ??
+        pickerRef.current?.querySelector<HTMLInputElement>('input')
+      )?.focus()
+    } else if (pickerTrigger.current) {
+      const trigger = pickerTrigger.current
+      pickerTrigger.current = null
+      if (trigger.isConnected) trigger.focus()
+      else editorRef.current?.querySelector<HTMLInputElement>('#biz-title')?.focus()
+    }
+  }, [picking])
   const canCopy =
     item?.authorId === props.session.membership.membershipId &&
     (['rejected', 'systemClosed', 'withdrawn'].includes(item.state) ||
@@ -70,6 +106,23 @@ export function DocumentDialog(props: DocumentProps) {
     return (
       <LeaveForm {...props} previous={item.leave} close={() => copy(false)} created={props.openLeaveDraft} />
     )
+  }
+  const resumedId = fresh.data?.draft ? (fresh.data.draft.formId ?? '') : undefined
+  const showPicker = picking ?? (creating && fresh.data !== undefined && resumedId === undefined)
+  const source = copying ? item : creating ? undefined : item
+  const currentId = chosen ?? (creating ? resumedId : source?.form?.id) ?? ''
+  const latest = forms.data?.find((f) => f.id === currentId)
+  const form: FormDef | undefined = latest
+    ? snapshotOf(latest)
+    : currentId && source?.form?.id === currentId
+      ? source.form
+      : undefined
+  const formInactive = !!currentId && !!forms.data && !latest
+  const general = !item?.leave
+  function openPicker(trigger: HTMLButtonElement) {
+    pickerTrigger.current = trigger
+    setPickValue(currentId)
+    setPicking(true)
   }
   const title = copying
     ? '다시 기안'
@@ -96,81 +149,130 @@ export function DocumentDialog(props: DocumentProps) {
       }}
     >
       {guard.dialog}
-      {(creating || editing || copying || (item?.state === 'draft' && !item.leave)) && (
-        <Steps items={['문서 작성', '결재선 확인']} current={creating || copying || editing ? 0 : 1} />
+      {(creating || editing || copying || (item?.state === 'draft' && general)) && (
+        <Steps items={formSteps} current={showPicker ? 0 : creating || copying || editing ? 1 : 2} />
       )}
       <RefreshNotice retry={props.readers.retryRefresh} />
       <RefreshNotice retry={doc.retryRefresh} />
-      <div
-        className="biz-form"
-        onChangeCapture={creating || editing || copying ? guard.markEdited : undefined}
-      >
-        {creating ? (
-          <DraftForm
-            {...props}
-            discard={discard}
-            markEdited={guard.markEdited}
-            lock={setBusy}
-            saved={saved}
-          />
-        ) : !item ? (
-          <Loading {...doc} />
-        ) : copying && canCopy ? (
-          <>
-            <Notice>새 기안에는 파일과 결재선을 다시 지정하세요.</Notice>
-            <DraftForm
-              {...props}
-              lock={setBusy}
-              discard={discard}
-              markEdited={guard.markEdited}
-              template={item}
-              saved={saved}
-              cancel={() =>
-                leaveEditor(() => {
-                  guard.reset()
-                  copy(false)
-                })
-              }
-            />
-          </>
-        ) : editing && item.authorId === props.session.membership.membershipId ? (
-          <DraftForm
-            {...props}
-            lock={setBusy}
-            discard={discard}
-            markEdited={guard.markEdited}
-            item={item}
-            saved={saved}
-            cancel={() =>
-              leaveEditor(() => {
-                guard.reset()
-                edit(false)
-              })
-            }
-          />
+      <div className="biz-form">
+        {(creating || editing || copying) && (!forms.data || (creating && !fresh.data)) ? (
+          <Loading {...(forms.data ? fresh : forms)} />
         ) : (
           <>
-            <DocumentBody
-              {...props}
-              item={item}
-              reload={doc.reload}
-              edit={() => edit(true)}
-              saved={saved}
-              lock={setBusy}
-            />
-            {canCopy && (
-              <Button
-                disabled={busy}
-                variant={item.state === 'draft' ? 'secondary' : 'primary'}
-                onClick={() => copy(true)}
+            {showPicker && (
+              <form
+                ref={pickerRef}
+                className="biz-stack"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  choose(pickValue)
+                  setPicking(false)
+                }}
               >
-                <RotateCcw size={16} />
-                {item.state === 'draft'
-                  ? '휴가를 다시 계산해 새 초안 작성'
-                  : item.leave
-                    ? '휴가 다시 신청'
-                    : '다시 기안'}
-              </Button>
+                <FormPicker forms={forms.data ?? []} chosen={pickValue} choose={setPickValue} />
+                <div className="mx-actions">
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      creating && picking === undefined ? leaveEditor(close) : setPicking(false)
+                    }
+                  >
+                    취소
+                  </Button>
+                  <Button type="submit">다음</Button>
+                </div>
+              </form>
+            )}
+            {(!showPicker || picking === true) && (
+              <div
+                ref={editorRef}
+                hidden={showPicker}
+                className="biz-editor"
+                onChangeCapture={creating || editing || copying ? guard.markEdited : undefined}
+              >
+                {creating ? (
+                  <DraftForm
+                    {...props}
+                    key={currentId}
+                    discard={discard}
+                    markEdited={guard.markEdited}
+                    lock={setBusy}
+                    saved={saved}
+                    form={form}
+                    formInactive={formInactive}
+                    changeForm={openPicker}
+                  />
+                ) : !item ? (
+                  <Loading {...doc} />
+                ) : copying && canCopy ? (
+                  <>
+                    <Notice>새 기안에는 파일과 결재선을 다시 지정하세요.</Notice>
+                    <DraftForm
+                      {...props}
+                      key={currentId}
+                      lock={setBusy}
+                      discard={discard}
+                      markEdited={guard.markEdited}
+                      template={item}
+                      saved={saved}
+                      form={form}
+                      formInactive={formInactive}
+                      changeForm={openPicker}
+                      cancel={() =>
+                        leaveEditor(() => {
+                          guard.reset()
+                          copy(false)
+                        })
+                      }
+                    />
+                  </>
+                ) : editing && item.authorId === props.session.membership.membershipId ? (
+                  <DraftForm
+                    {...props}
+                    key={currentId}
+                    lock={setBusy}
+                    discard={discard}
+                    markEdited={guard.markEdited}
+                    item={item}
+                    saved={saved}
+                    form={form}
+                    formInactive={formInactive}
+                    changeForm={openPicker}
+                    cancel={() =>
+                      leaveEditor(() => {
+                        guard.reset()
+                        edit(false)
+                      })
+                    }
+                  />
+                ) : (
+                  <>
+                    <DocumentBody
+                      {...props}
+                      item={item}
+                      activeForms={forms.data}
+                      reload={doc.reload}
+                      edit={() => edit(true)}
+                      saved={saved}
+                      lock={setBusy}
+                    />
+                    {canCopy && (
+                      <Button
+                        disabled={busy}
+                        variant={item.state === 'draft' ? 'secondary' : 'primary'}
+                        onClick={() => copy(true)}
+                      >
+                        <RotateCcw size={16} />
+                        {item.state === 'draft'
+                          ? '휴가를 다시 계산해 새 초안 작성'
+                          : item.leave
+                            ? '휴가 다시 신청'
+                            : '다시 기안'}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
             )}
           </>
         )}
@@ -195,6 +297,21 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const zone = session.timeZone
   const leave = item.leave
   const recovery = useRecovery(client, draft && !leave ? item.id : undefined)
+  const formRetired =
+    !!item.form && !!props.activeForms && !props.activeForms.some((f) => f.id === item.form?.id)
+  const [uploadNote] = useState(() => {
+    const note = uploadNotes.get(item.id)
+    uploadNotes.delete(item.id)
+    return note
+  })
+  if (draft && item.form && !formRetired && !recovery.data?.draft) {
+    return (
+      <>
+        {uploadNote && <Notice tone="warning">{uploadNote}</Notice>}
+        <SubmitRoute {...props} uploading={uploading} previous={edit} />
+      </>
+    )
+  }
   return (
     <>
       <div className="biz-between">
@@ -202,7 +319,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           <Avatar name={nameOf(people, item.authorId)} tone="blue" />
           <div className="biz-grow">
             <strong>{nameOf(people, item.authorId)}</strong>
-            <small>{kindLabels[item.kind]}</small>
+            <small>{item.form?.name ?? kindLabels[item.kind]}</small>
           </div>
         </div>
         <State state={item.state} />
@@ -223,7 +340,16 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
         </div>
       ) : (
         <>
-          {item.amountKrw !== undefined && <strong>금액 · {item.amountKrw.toLocaleString('ko-KR')}원</strong>}
+          {draft && formRetired && (
+            <Notice tone="warning">
+              이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 고르세요.
+            </Notice>
+          )}
+          {item.form ? (
+            <FormValuesView form={item.form} values={item.values} />
+          ) : (
+            item.amountKrw !== undefined && <strong>금액 · {item.amountKrw.toLocaleString('ko-KR')}원</strong>
+          )}
           {item.body && <p className="biz-text">{item.body}</p>}
           {draft && recovery.data?.draft && <Notice>자동 저장된 수정 내용이 있어요.</Notice>}
           {draft && (
@@ -234,6 +360,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           )}
         </>
       )}
+      {uploadNote && <Notice tone="warning">{uploadNote}</Notice>}
       {(draft || item.attachmentIds.length > 0) && (
         <Files
           client={client}
@@ -247,7 +374,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
         />
       )}
       {draft ? (
-        !recovery.data?.draft && <SubmitRoute {...props} uploading={uploading} />
+        !formRetired && !recovery.data?.draft && <SubmitRoute {...props} uploading={uploading} />
       ) : (
         <DecisionPanel {...props} key={item.etag} />
       )}
@@ -263,17 +390,51 @@ function SubmitRoute({
   saved,
   lock,
   uploading,
-}: ContentProps & Lock & { uploading: boolean }) {
+  activeForms,
+  previous,
+}: ContentProps & Lock & { uploading: boolean; previous?: () => void }) {
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
-  const auto = item.kind === 'general' && item.amountKrw !== undefined && modes.includes('amountRoute')
-  const suggestion = item.leave ? policy?.leaveDefault : undefined
+  const amount = item.amountKrw
+  const auto = item.kind === 'general' && amount !== undefined && modes.includes('amountRoute')
+  const path = `/approvals/${item.id}`
+  const policyVersion = policy?.version
+  const policyRoute = useBusinessData(
+    useCallback(
+      async (signal: AbortSignal) => {
+        if (!auto || policyVersion === undefined) return undefined
+        return client.request<Schema['RoutePreview']>(`${path}/route-preview`, {
+          method: 'POST',
+          body: { policyVersion },
+          etag: item.etag,
+          signal,
+        })
+      },
+      [auto, client, item.etag, path, policyVersion],
+    ),
+    { live: false },
+  )
+  const route = activeForms?.find((f) => f.id === item.form?.id)
+  const formRoute =
+    route?.approverIds.length && modes.includes('sequential')
+      ? {
+          source: 'form' as const,
+          stages: route.approverIds.map((id) => ({ mode: 'sequential' as const, approverIds: [id] })),
+        }
+      : undefined
+  const suggestion = item.leave ? policy?.leaveDefault : formRoute
   const [manual, update] = useState<Stage[]>()
   const stages = manual ?? suggestion?.stages ?? [emptyStage(modes)]
   const defaultLabel =
     suggestion &&
-    { company: '회사 기본 결재선', teamLead: '소속 팀장 추천', hr: '휴가 담당자 추천' }[suggestion.source]
-  const [refs, setRefs] = useState<string[]>([])
+    {
+      company: '회사 기본 결재선',
+      teamLead: '소속 팀장 추천',
+      hr: '휴가 담당자 추천',
+      form: '양식 기본 결재선',
+    }[suggestion.source]
+  const [refs, setRefs] = useState<string[]>()
+  const [editingRoute, setEditingRoute] = useState(false)
   const [review, setPreview] = useState<{ signature: string; response: Schema['RoutePreview'] }>()
   const flow = useAction()
   const send = useWrite(client)
@@ -282,10 +443,11 @@ function SubmitRoute({
       <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 고객사 관리자에게 설정을 요청하세요.</Notice>
     )
   const candidates = people.filter((p) => p.id !== item.authorId)
-  const blocked = new Set(auto ? [] : stages.flatMap((stage) => stage.approverIds))
+  const shownStages = auto ? (policyRoute.data?.stages ?? []) : stages
+  const blocked = new Set(shownStages.flatMap((stage) => stage.approverIds))
   const available = candidates.filter((p) => !blocked.has(p.id))
   const references = modes.includes('reference')
-    ? refs.filter((id) => available.some((person) => person.id === id))
+    ? (refs ?? route?.referenceIds ?? []).filter((id) => available.some((person) => person.id === id))
     : []
   const body: Schema['Submit'] = {
     policyVersion: policy.version,
@@ -294,13 +456,20 @@ function SubmitRoute({
   }
   const signature = JSON.stringify([item.etag, body])
   const preview = review?.signature === signature ? review.response : undefined
-  const path = `/approvals/${item.id}`
+  const collapsed = !!previous && !editingRoute && !preview
+  const mainAction = (
+    <Button onClick={act} loading={flow.busy} disabled={uploading || (auto && !policyRoute.data)}>
+      {preview ? '상신하기' : '결재선 검토'}
+      <ChevronRight size={16} />
+    </Button>
+  )
   function act() {
     void flow.run(async () => {
       if (!auto) {
         const invalid = stageProblem(stages, modes, candidates)
         if (invalid) {
           flow.setError(invalid)
+          if (previous) setEditingRoute(true)
           return
         }
       }
@@ -324,6 +493,75 @@ function SubmitRoute({
       }
     })
   }
+  if (collapsed)
+    return (
+      <section className="biz-stack">
+        <div className="biz-inset">
+          <strong>{item.title}</strong>
+          <small>
+            {[
+              item.form?.name,
+              nameOf(people, item.authorId),
+              amount !== undefined ? `${amount.toLocaleString('ko-KR')}원` : undefined,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+        </div>
+        {item.attachmentIds.length > 0 && <Files client={client} ids={item.attachmentIds} block />}
+        <div className="biz-between">
+          <h3>
+            {shownStages.length && shownStages.every((stage) => stage.mode === 'sequential')
+              ? '순차 결재'
+              : '결재선'}
+          </h3>
+          {auto ? (
+            <small>금액 기준으로 지정된 결재선</small>
+          ) : (
+            defaultLabel && !manual && <Badge>{defaultLabel}</Badge>
+          )}
+        </div>
+        {shownStages.flatMap((stage, index) =>
+          stage.approverIds.map((id) => (
+            <div className="biz-person" key={`${index}-${id}`}>
+              <Avatar name={nameOf(people, id)} />
+              <div className="biz-grow">
+                <strong>{nameOf(people, id)}</strong>
+                <small>
+                  {index + 1}단계{stage.mode === 'parallel' ? ' · 병렬 합의' : ''}
+                </small>
+              </div>
+            </div>
+          )),
+        )}
+        {auto && !policyRoute.data && <Loading {...policyRoute} />}
+        {!auto && blocked.size === 0 && (
+          <small>{auto ? '적용되는 결재선을 찾을 수 없어요.' : '결재자를 지정해 주세요.'}</small>
+        )}
+        {modes.includes('reference') && (
+          <div className="biz-grow">
+            <strong>참조자</strong>
+            <small>
+              {references.length
+                ? references.map((id) => nameOf(people, id)).join(', ')
+                : '지정된 참조자가 없어요.'}
+            </small>
+          </div>
+        )}
+        {alertFor(flow.error)}
+        <div className="mx-actions">
+          <Button variant="secondary" disabled={flow.busy} onClick={previous}>
+            이전
+          </Button>
+          {(!auto || (policyRoute.data && modes.includes('reference'))) && (
+            <Button variant="secondary" disabled={flow.busy} onClick={() => setEditingRoute(true)}>
+              {auto ? '참조자 수정' : '결재선 수정'}
+            </Button>
+          )}
+          {mainAction}
+        </div>
+      </section>
+    )
   return (
     <section className="biz-stack biz-separator">
       <div className="biz-between">
@@ -348,9 +586,13 @@ function SubmitRoute({
         </>
       ) : (
         <fieldset className="biz-stack" disabled={flow.busy}>
-          {item.leave && suggestion && (
+          {suggestion && !auto && (
             <div className="biz-between">
-              <small>{manual ? '직접 지정한 결재선' : defaultLabel}</small>
+              {suggestion.source === 'form' && !manual ? (
+                <Badge>양식 기본 결재선</Badge>
+              ) : (
+                <small>{manual ? '직접 지정한 결재선' : defaultLabel}</small>
+              )}
               {manual && (
                 <Button size="sm" variant="secondary" onClick={() => update(undefined)}>
                   추천 결재선 복원
@@ -359,17 +601,24 @@ function SubmitRoute({
             </div>
           )}
           {auto ? (
-            <Notice>금액에 따라 결재선이 자동으로 정해집니다.</Notice>
+            policyRoute.data ? (
+              <Notice>금액에 따라 결재선이 자동으로 정해집니다.</Notice>
+            ) : (
+              <Loading {...policyRoute} />
+            )
           ) : (
             <StageBuilder enabled={modes} people={candidates} stages={stages} onChange={update} />
           )}
-          {modes.includes('reference') && (
+          {modes.includes('reference') && (!auto || policyRoute.data) && (
             <PeoplePicker title="참조자" people={available} ids={references} onChange={setRefs} />
           )}
           {!auto && stages.some((step) => step.mode === 'parallel') && (
             <small>병렬 합의는 전원이 승인해야 완료됩니다.</small>
           )}
           {references.length > 0 && <small>참조자는 문서만 열람할 수 있습니다.</small>}
+          {suggestion?.source === 'form' && !manual && (
+            <Notice>양식에 지정된 결재선이에요. 필요하면 바꿀 수 있어요.</Notice>
+          )}
         </fieldset>
       )}
       {alertFor(flow.error)}
@@ -386,10 +635,19 @@ function SubmitRoute({
             결재선 수정
           </Button>
         )}
-        <Button onClick={act} loading={flow.busy} disabled={uploading}>
-          {preview ? '상신하기' : '결재선 검토'}
-          <ChevronRight size={16} />
-        </Button>
+        {previous && editingRoute && !preview && (
+          <Button
+            variant="secondary"
+            disabled={flow.busy}
+            onClick={() => {
+              flow.setError('')
+              setEditingRoute(false)
+            }}
+          >
+            요약 보기
+          </Button>
+        )}
+        {mainAction}
       </div>
     </section>
   )

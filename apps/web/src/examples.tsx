@@ -1,54 +1,65 @@
-import { useState, type ReactNode } from 'react'
 import {
-  Plus,
-  Star,
-  Send,
-  ArrowUpRight,
-  Mail,
-  UsersRound,
-  CalendarDays,
-  MessagesSquare,
-  ClipboardCheck,
-} from 'lucide-react'
-import {
-  Button,
-  IconButton,
+  AppShell,
+  AttachmentRow,
   Avatar,
   Badge,
-  Input,
-  Textarea,
-  Select,
-  Switch,
+  Button,
   Checkbox,
-  Modal,
-  Drawer,
-  Tooltip,
   DataTable,
+  Drawer,
+  EmptyState,
+  FilePicker,
+  IconButton,
+  Input,
+  Modal,
+  Notice,
   Pagination,
   SearchField,
-  Tabs,
-  ThemePicker,
+  Select,
   Skeleton,
-  Notice,
-  EmptyState,
-  AppShell,
+  Switch,
+  Tabs,
+  Textarea,
+  ThemePicker,
+  Tooltip,
 } from '@mingle/ui'
-import {
-  MessageBubble,
-  Mention,
-  Composer,
-  TaskCard,
-  ScheduleItem,
-  taskLabels,
-  type TaskStatus,
-} from '@mingle/ui/patterns/work'
-import { ApprovalLine, AttendanceCard, OrgTree, ManagementLayout } from '@mingle/ui/patterns/people'
 import { coverage } from '@mingle/ui/coverage'
+import { ApprovalLine, AttendanceCard, ManagementLayout, OrgTree } from '@mingle/ui/patterns/people'
+import {
+  Composer,
+  Mention,
+  MessageBubble,
+  ScheduleItem,
+  TaskCard,
+  type TaskStatus,
+  taskLabels,
+} from '@mingle/ui/patterns/work'
+import {
+  ArrowUpRight,
+  CalendarDays,
+  ClipboardCheck,
+  Mail,
+  MessagesSquare,
+  Plus,
+  Send,
+  Star,
+  UsersRound,
+} from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import type { Preferences } from './main'
 
 export const categories = {
   '기본 요소': ['Button', 'IconButton', 'Avatar', 'Badge', 'Tooltip'],
-  '입력과 선택': ['Input', 'Textarea', 'Select', 'Checkbox', 'Switch', 'SearchField', 'ThemePicker'],
+  '입력과 선택': [
+    'Input',
+    'Textarea',
+    'Select',
+    'Checkbox',
+    'Switch',
+    'SearchField',
+    'ThemePicker',
+    'FilePicker',
+  ],
   '탐색과 레이아웃': ['Tabs', 'Pagination', 'DataTable', 'Modal', 'Drawer', 'AppShell', 'ManagementLayout'],
   '상태와 안내': ['Toast', 'Notice', 'EmptyState', 'Skeleton'],
   '업무 패턴': [
@@ -68,6 +79,7 @@ const titles: Record<string, string> = {
   Avatar: '프로필',
   Badge: '상태 배지',
   Input: '입력란',
+  FilePicker: '파일 첨부',
   Textarea: '여러 줄 입력',
   Select: '선택 메뉴',
   Checkbox: '체크박스',
@@ -127,6 +139,7 @@ export function Demo({
   const [value, setValue] = useState('')
   const [index, setIndex] = useState(1)
   const [checked, set] = useState(true)
+  const [files, setFiles] = useState<File[]>([])
   const [status, move] = useState<TaskStatus>('doing')
   const say = () => notify('변경 사항을 저장했어요.')
   const selected = teams[index - 1]
@@ -195,6 +208,25 @@ export function Demo({
           <Badge tone="danger">반려</Badge>
           <Badge tone="neutral">대기</Badge>
         </Row>
+      )
+    case 'FilePicker':
+      return (
+        <div className="mg-attachment-list">
+          <FilePicker
+            accept=".pdf,.jpg,.jpeg,.png,.txt"
+            hint="PDF · JPG · PNG · TXT · 파일당 최대 5MB"
+            multiple
+            onFiles={(picked) => setFiles((old) => [...old, ...picked])}
+          />
+          {files.map((file, index) => (
+            <AttachmentRow
+              key={file.name + index}
+              name={file.name}
+              sizeBytes={file.size}
+              onRemove={() => setFiles((old) => old.filter((_, i) => i !== index))}
+            />
+          ))}
+        </div>
       )
     case 'Input':
       return (

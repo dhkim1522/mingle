@@ -43,7 +43,7 @@ async function documentRows(ctx: Access, id?: string, internal = false, memberId
     `SELECT permitted.delegated,jsonb_strip_nulls(jsonb_build_object(
        'id',a.id,'title',a.title,'authorId',a.author_id,'version',a.version,'kind',a.kind,'body',a.body,
        'amountKrw',a.amount_krw,'policyVersion',a.policy_version,'referenceIds',a.reference_ids,
-       'attachmentIds',a.attachment_ids,'state',a.state,
+       'attachmentIds',a.attachment_ids,'state',a.state,'form',a.form,'values',a.form_values,
        'closedReason',CASE WHEN a.state='systemClosed' THEN 'approverSuspended' END,
        'steps',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'order',s.position,'mode',s.mode,
              'approverId',s.approver_id,'actualActorId',s.actual_actor_id,'delegationId',s.delegation_id,

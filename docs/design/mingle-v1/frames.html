@@ -18,12 +18,13 @@
   <script src="admin.js"></script>
   <script src="work.js"></script>
   <script src="people.js"></script>
+  <script src="forms.js"></script>
   <script src="admin-flows.js"></script>
   <script src="member-flows.js"></script>
   <script>
     function paint(key) {
       current = key
-      const frame = adminFlow(key) || memberFlow(key) || admin(key) || work(key) || people(key)
+      const frame = forms(key) || adminFlow(key) || memberFlow(key) || admin(key) || work(key) || people(key)
       if (!frame) throw Error(key)
       document.getElementById('sheet').innerHTML = frame
       return frame
