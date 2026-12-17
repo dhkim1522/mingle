@@ -530,6 +530,134 @@ async function review(owner, large) {
       }
       await click('전송 대기에서 제거')
       await expect(preview).toHaveCount(0)
+      // One ⋯ per message. The confirmed order, with edit and delete only on my own message.
+      const thread = page.locator('.msw-thread')
+      for (const name of ['답장', '업무 만들기'])
+        await expect(thread.getByRole('button', { name, exact: true })).toHaveCount(0)
+      const menuItems = page.getByRole('menuitem')
+      await click('메시지 메뉴', source)
+      await expect(menuItems).toHaveText(['답장', '전달', '업무 만들기', '공지로 설정'])
+      await page.keyboard.press('Escape')
+      await click('메시지 메뉴', own)
+      await expect(menuItems).toHaveText([
+        '답장',
+        '전달',
+        '업무 만들기',
+        '공지로 설정',
+        '메시지 수정',
+        '메시지 삭제',
+      ])
+      for (const w of [1440, 390]) {
+        await width(w)
+        await expect(page.getByRole('menuitem', { name: '메시지 삭제' })).toBeInViewport()
+      }
+      await page.keyboard.press('Escape')
+      await width(1440)
+      // Forwarding: empty search, multi-select count and a failed send that keeps the choice.
+      await click('메시지 메뉴', source)
+      await page.getByRole('menuitem', { name: '전달' }).click()
+      await dialog.waitFor()
+      await expect(dialog.getByText(/의 메시지$/)).toBeVisible()
+      await expect(btn('전달', dialog)).toBeDisabled()
+      const forwardSearch = dialog.getByLabel('대화방 또는 이름 검색')
+      await forwardSearch.fill('찾을 수 없는 이름')
+      await expect(dialog.getByText('일치하는 대화방이나 동료가 없어요.')).toBeVisible()
+      await forwardSearch.clear()
+      const picks = dialog.getByRole('checkbox')
+      await picks.nth(0).check()
+      await picks.nth(1).check()
+      await expect(btn('2곳에 전달', dialog)).toBeEnabled()
+      await inspect('message-forward')
+      await page.route(
+        origin + '/v1/rooms/*/messages/*/forwards',
+        (route) => route.abort('internetdisconnected'),
+        {
+          times: 1,
+        },
+      )
+      await click('2곳에 전달', dialog)
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(picks.nth(0)).toBeChecked()
+      await expect(btn('2곳에 전달', dialog)).toBeEnabled()
+      await click('취소', dialog)
+      await expect(dialog).toHaveCount(0)
+      // The notice bar states come from a stubbed room list so the fixture keeps no notice.
+      const noticeBody =
+        '제가 메일 제목도 서비스 이름으로 시작하게 바꿀게요. ' +
+        '공지 내용을 끝까지 확인해 주세요. '.repeat(40)
+      const stubNotice = async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const response = await route.fetch()
+        const json = await response.json()
+        const list = (value) => (Array.isArray(value) ? value : value.items)
+        const room = list(json).find((item) => item.name === '신규 서비스 출시 준비')
+        assert.ok(room, '공지를 붙일 대화방이 필요합니다')
+        const url = new URL(route.request().url())
+        url.pathname += `/${room.id}/messages`
+        url.search = '?afterSeq=0&limit=50&includeOwnIds=true'
+        const history = list(await (await route.fetch({ url: url.href })).json())
+        const mine = history.find((m) => m.clientMessageId && m.body?.includes('메일 제목도'))
+        assert.ok(mine, '공지로 쓸 내 메시지가 필요합니다')
+        room.notice = {
+          seq: mine.seq,
+          senderId: mine.senderId,
+          body: noticeBody,
+          sentAt: mine.createdAt,
+          setBy: mine.senderId,
+          setAt: mine.createdAt,
+          reachable: true,
+        }
+        await route.fulfill({ response, json })
+      }
+      const roomList = (url) => url.pathname === '/v1/rooms'
+      await page.route(roomList, stubNotice)
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      const summary = page.locator('.msw-notice-summary')
+      await summary.waitFor()
+      await inspect('room-notice')
+      for (const w of [1440, 390, 320]) {
+        await width(w)
+        await expect(btn('공지 펼치기')).toBeInViewport({ ratio: 0.99 })
+        await expect(summary.locator('b')).toHaveCSS('text-overflow', 'ellipsis')
+      }
+      await width(1440)
+      await click('공지 펼치기')
+      const opened = page.getByRole('region', { name: '공지' })
+      await expect(btn('공지 내리기', opened)).toBeVisible()
+      await inspect('notice-open')
+      for (const w of [1440, 390, 320]) {
+        await width(w)
+        for (const name of ['메시지로 이동', '접어두기', '공지 내리기'])
+          await expect(btn(name, opened)).toBeInViewport()
+        const body = opened.locator('.msw-notice-body')
+        await body.focus()
+        await page.keyboard.press('End')
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+      }
+      await width(1440)
+      await click('메시지로 이동', opened)
+      await expect(page.locator('[data-source=true]')).toContainText('메일 제목도')
+      if (await btn('공지 펼치기').isVisible()) await click('공지 펼치기')
+      await click('접어두기', opened)
+      await expect(opened).toHaveCount(0)
+      await inspect('notice-folded')
+      for (const w of [1440, 390]) {
+        await width(w)
+        await expect(btn('공지 다시 보기')).toBeInViewport()
+      }
+      await width(1440)
+      await click('공지 다시 보기')
+      await expect(opened).toBeVisible()
+      await click('공지 접기')
+      await expect(summary).toBeVisible()
+      await page.unroute(roomList, stubNotice)
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      await expect(chatDraft).toBeVisible()
+      await expect(summary).toHaveCount(0)
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')

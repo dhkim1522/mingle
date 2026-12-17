@@ -17,6 +17,7 @@ import { companyCalendar } from './company-calendar.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
 import { memberGroups } from './member-groups.mjs'
+import { messageNotices } from './message-notice.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
@@ -165,6 +166,8 @@ async function product() {
   console.log('PASS · approval forms by company, required items and pinned versions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
+  await messageNotices(origin, keys)
+  console.log('PASS · room notices, late member notice, setter-only removal and same-company forwarding')
   await presence(origin, keys)
   console.log('PASS · member status, automatic attendance and leave, expiry and company isolation')
   await notifications(origin, keys)

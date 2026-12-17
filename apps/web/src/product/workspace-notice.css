@@ -78,7 +78,7 @@
 }
 .msw-notice-body {
   padding-right: 8px;
-  font-size: var(--font-body);
+  font-size: 16px;
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
