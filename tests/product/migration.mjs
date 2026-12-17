@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { checkDatabaseReceipt } from '../../scripts/db-release.mjs'
+import { digest, migrate } from '../../scripts/staging-db/plan.mjs'
 import { fixture } from './managed-login.mjs'
 
 // Recreate the old two-company pilot in a transactional schema. The fixture
@@ -18,6 +19,7 @@ export async function migrateLegacy(origin) {
     checkDatabaseReceipt(ledger.receipt)
     await db.query('BEGIN')
     try {
+      await rehearseStaging(db)
       await db.query('CREATE SCHEMA rehearsal; SET LOCAL search_path = rehearsal, pg_temp')
       const folder = 'apps/server/sql/'
       for (const file of readdirSync(folder)
@@ -187,4 +189,37 @@ export async function migrateLegacy(origin) {
       await db.query('ROLLBACK')
     }
   })
+}
+
+// Reuse the same disposable DB. Never point this rehearsal at a remote database.
+async function rehearseStaging(db) {
+  const query = async (text, params) => (await db.query(text, params)).rows
+  await db.query('SAVEPOINT staging')
+  await db.query(
+    'CREATE SCHEMA mingle_release; CREATE TABLE mingle_release.migrations AS TABLE public.migrations',
+  )
+  const files = await query('SELECT name,checksum FROM mingle_release.migrations ORDER BY name')
+  const next = async (offset, source) => ({
+    name: String(files.length + offset).padStart(3, '0') + '-test.sql',
+    source,
+    checksum: await digest(source),
+  })
+  const add = await next(1, 'CREATE TABLE probe(i int); INSERT INTO probe VALUES (42);')
+  const remove = await next(2, 'UPDATE probe SET i=7; DELETE FROM probe; DROP TABLE probe;')
+  const broken = await next(2, 'SELECT 1/0;')
+  assert.equal((await migrate(query, files)).applied, 0)
+  await assert.rejects(migrate(query, [...files, { ...add, source: 'SELECT 1;' }]), /invalid_source/)
+  await assert.rejects(
+    migrate(query, [{ ...files[0], checksum: '0'.repeat(64) }, ...files.slice(1)]),
+    /ledger_mismatch/,
+  )
+  await db.query('SAVEPOINT pending')
+  await assert.rejects(migrate(query, [...files, add, broken]), (e) => e.code === '22012')
+  await db.query('ROLLBACK TO SAVEPOINT pending')
+  assert.equal((await query("SELECT to_regclass('mingle_release.probe') AS t"))[0].t, null)
+  assert.equal((await migrate(query, [...files, add, remove])).applied, 2)
+  assert.equal((await migrate(query, [...files, add, remove])).applied, 0)
+  await assert.rejects(migrate(query, files), /ledger_mismatch/)
+  await db.query('ROLLBACK TO SAVEPOINT staging')
+  await db.query('RELEASE SAVEPOINT staging')
 }
