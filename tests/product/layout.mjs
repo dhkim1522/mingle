@@ -450,7 +450,7 @@ async function review(owner, large) {
       const toolPositions = new Map()
       for (const w of [1440, 390]) {
         await width(w)
-        const attach = await page.locator('.msw-attach .mf-pick').boundingBox()
+        const attach = await page.locator('.msw-attach .mg-file-picker').boundingBox()
         const emoji = await btn('이모지').boundingBox()
         assert.ok(attach && emoji, '첨부와 이모지 버튼이 보여야 합니다')
         toolPositions.set(w, { attach: attach.x, emoji: emoji.x })
