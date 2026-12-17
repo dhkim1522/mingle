@@ -11,6 +11,7 @@ import {
 } from '../../scripts/quality-rules.mjs'
 import { changedScreens, checkUIEvidence } from '../../scripts/ui-evidence.mjs'
 import { developmentPort, acquireTestLock } from '../../scripts/local-runtime.mjs'
+import { checkReview, reviewTrigger } from '../../scripts/review-gate.mjs'
 
 test('SQL 중복·누락·기존 변경·시범판 이전 누락을 차단한다', () => {
   const files = Array.from({ length: 9 }, (_, i) => '00' + (i + 1) + '-schema.sql')
@@ -180,4 +181,64 @@ test('공통 절차에서 안내한 검사 명령을 실제로 실행할 수 있
     const source = readFileSync('.agents/skills/mingle-' + name + '/SKILL.md', 'utf8')
     for (const [, command] of source.matchAll(/pnpm run ([a-z:-]+)/g)) assert.ok(scripts[command], command)
   }
+})
+
+test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별한다', () => {
+  for (const command of [
+    'gh pr create --title x --body y',
+    'git push -u origin feat/x && gh pr create --fill',
+    'gh pr ready 60',
+    'gh -R dhkim1522/mingle pr create --fill',
+    'GH_PROMPT_DISABLED=1 gh pr new --fill',
+    '(gh pr create --fill)',
+    'gh pr create --title x --body "use -d flag"',
+  ])
+    assert.equal(reviewTrigger(command), 'share', command)
+  for (const command of [
+    'git push',
+    'git push -u origin feat/x',
+    'git -C ../mingle push origin HEAD',
+    '& git.exe push',
+    'env GH_TOKEN=x /usr/bin/git push',
+    "cat > note.md <<'EOF'\nok\nEOF\ngit push",
+    'pnpm run test:guards && git push',
+    'git push -u origin feat/x && gh pr create --draft --fill',
+  ])
+    assert.equal(reviewTrigger(command), 'push', command)
+  for (const command of [
+    'gh pr create --draft --fill',
+    'gh pr create -d',
+    'gh pr ready 60 --undo',
+    'gh pr view 60',
+    'git push --dry-run',
+    'git push origin --delete feat/x',
+    'git pull',
+    'echo gh pr create',
+    'echo git push',
+    'git commit -m "a\ngh pr create later\ngit push"',
+    "cat > review.md <<'EOF'\n발견: (gh pr create 차단; git push\nEOF",
+    'git commit -F - <<EOF\r\n제목\r\ngit push 전 확인\r\nEOF',
+    'cat <<<"gh pr create"',
+  ])
+    assert.equal(reviewTrigger(command), null, command)
+})
+
+test('독립 리뷰 기록은 최신 커밋의 통과 판정과 모든 항목이 있어야 유효하다', () => {
+  const head = 'a'.repeat(40)
+  const record = [
+    '커밋 ' + head,
+    '검토자: mingle-reviewer',
+    '판정: 통과',
+    '검사: db:check 성공',
+    '발견: 없음',
+  ].join('\n')
+  checkReview(record, head)
+  checkReview(record.replaceAll('\n', '\r\n'), head)
+  for (const invalid of [
+    record.replace(head, 'b'.repeat(40)),
+    record.replace('판정: 통과', '판정: 보완 필요'),
+    record.replace('검사: db:check 성공', '검사: '),
+    record.replace('발견: 없음\n', '').replace('발견: 없음', ''),
+  ])
+    assert.throws(() => checkReview(invalid, head))
 })
