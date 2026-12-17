@@ -141,3 +141,18 @@ test('기능·디자인·PR 작업은 통합 설계서의 같은 원본을 참�
   localLinks('docs/working-agreements.md')
   assert.match(read('.github/pull_request_template.md'), /docs\/working-agreements\.md/)
 })
+
+test('PR 공유 전 독립 리뷰를 두 도구의 공통 절차와 Claude Code 훅에서 함께 확인한다', () => {
+  const qa = resolve(root, '.agents/skills/mingle-qa/SKILL.md')
+  for (const file of ['AGENTS.md', '.agents/skills/mingle-pr/SKILL.md', '.claude/agents/mingle-reviewer.md'])
+    assert.ok(localLinks(file).includes(qa), file)
+  assert.match(read('.agents/skills/mingle-qa/SKILL.md'), /^## PR 전 독립 리뷰$/m)
+  const hooks = JSON.parse(read('.claude/settings.json')).hooks.PreToolUse
+  assert.ok(
+    hooks.some((h) =>
+      h.hooks.some((x) => x.command.includes('scripts/review-gate.mjs') && x.command.endsWith(' hook')),
+    ),
+  )
+  const scripts = JSON.parse(read('package.json')).scripts
+  assert.equal(scripts['review:check'], 'node scripts/review-gate.mjs check')
+})

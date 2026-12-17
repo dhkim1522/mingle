@@ -33,6 +33,13 @@ assert.ok(
   write || mode === '--check' || mode === '--pixels',
   'design-screens.mjs --write [id ...] | --check | --pixels',
 )
+// CI renders on Linux. Elsewhere fonts wrap differently, so a full rebuild would
+// also change screens the work never touched.
+assert.ok(
+  !write || selected.length || process.platform === 'linux' || process.env.MINGLE_DESIGN_ALL === '1',
+  'Linux 밖에서는 바꾼 화면 ID만 다시 만드세요. 예: pnpm run screens:write task detail\n' +
+    '스타일시트를 바꿔 전체가 필요하면 MINGLE_DESIGN_ALL=1로 실행하고 CI design 결과로 확인하세요.',
+)
 execFileSync(process.execPath, [fileURLToPath(file('export-guide.mjs')), write ? '--write' : '--check'], {
   stdio: 'inherit',
 })

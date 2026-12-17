@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { checkMigrations, checkHistory, checkQA, scope, checkApi } from '../../scripts/quality-rules.mjs'
 import { changedScreens, checkUIEvidence } from '../../scripts/ui-evidence.mjs'
 import { developmentPort, acquireTestLock } from '../../scripts/local-runtime.mjs'
+import { checkReview, needsReview, sqlConflicts } from '../../scripts/review-gate.mjs'
 
 test('SQL 중복·누락·기존 변경·시범판 이전 누락을 차단한다', () => {
   const files = Array.from({ length: 9 }, (_, i) => '00' + (i + 1) + '-schema.sql')
@@ -133,4 +134,52 @@ test('공통 절차에서 안내한 검사 명령을 실제로 실행할 수 있
     const source = readFileSync('.agents/skills/mingle-' + name + '/SKILL.md', 'utf8')
     for (const [, command] of source.matchAll(/pnpm run ([a-z:-]+)/g)) assert.ok(scripts[command], command)
   }
+})
+
+test('PR 공유 명령 전에만 독립 리뷰를 요구하고 초안과 다른 명령은 통과시킨다', () => {
+  for (const command of [
+    'gh pr create --title x --body y',
+    'git push -u origin feat/x && gh pr create --fill',
+    'gh pr ready 60',
+  ])
+    assert.ok(needsReview(command), command)
+  for (const command of [
+    'gh pr create --draft --fill',
+    'gh pr create -d',
+    'gh pr ready 60 --undo',
+    'gh pr view 60',
+    'git push -u origin feat/x',
+    'echo gh pr create',
+  ])
+    assert.ok(!needsReview(command), command)
+})
+
+test('독립 리뷰 기록은 최신 커밋의 통과 판정과 모든 항목이 있어야 유효하다', () => {
+  const head = 'a'.repeat(40)
+  const record = [
+    '커밋 ' + head,
+    '검토자: mingle-reviewer',
+    '판정: 통과',
+    '검사: db:check 성공',
+    '발견: 없음',
+  ].join('\n')
+  checkReview(record, head)
+  checkReview(record.replaceAll('\n', '\r\n'), head)
+  for (const invalid of [
+    record.replace(head, 'b'.repeat(40)),
+    record.replace('판정: 통과', '판정: 보완 필요'),
+    record.replace('검사: db:check 성공', '검사: '),
+    record.replace('발견: 없음\n', '').replace('발견: 없음', ''),
+  ])
+    assert.throws(() => checkReview(invalid, head))
+})
+
+test('열린 다른 PR과 같은 SQL 번호를 찾는다', () => {
+  const mine = ['apps/server/sql/027-room-notice.sql', 'infra/upgrades.json']
+  const others = [
+    { number: 48, files: ['apps/server/sql/026-room-invite.sql'] },
+    { number: 61, files: ['apps/server/sql/027-room-menu.sql', 'docs/a.md'] },
+  ]
+  assert.deepEqual(sqlConflicts(mine, others), [{ sql: '027', pr: 61 }])
+  assert.deepEqual(sqlConflicts(['docs/a.md'], others), [])
 })

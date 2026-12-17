@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, relative } from 'node:path'
 import { checkApi, checkHistory, checkMigrations, checkQA, scope } from './quality-rules.mjs'
+import { openSqlConflicts } from './review-gate.mjs'
 
 const read = (p) => readFileSync(p, 'utf8').replaceAll('\r\n', '\n')
 const git = (...args) =>
@@ -131,6 +132,7 @@ function plan() {
   console.log('기준', main.slice(0, 10), '· HEAD', head.slice(0, 10), '· 변경', paths.length, '개')
   console.log('절차', skills.join(' · '))
   console.log('검사', 'integration:check', ...tasks)
+  if (!ciBase) openSqlConflicts(paths)
 }
 function integration() {
   plan()
