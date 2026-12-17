@@ -33,6 +33,7 @@ import { presence } from './presence.mjs'
 import { realtime } from './realtime.mjs'
 import { rendering } from './rendering.mjs'
 import { restore } from './restore.mjs'
+import { roomMenu } from './room-menu.mjs'
 import { scheduleUI } from './schedule-ui.mjs'
 import { schedulePerformance } from './schedule-performance.mjs'
 import { screening } from './screening.mjs'
@@ -167,6 +168,10 @@ async function product() {
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
   await presence(origin, keys)
   console.log('PASS · member status, automatic attendance and leave, expiry and company isolation')
+  await roomMenu(origin, keys)
+  console.log(
+    'PASS · unnamed groups, rename versions, personal pin and alerts, leaving groups and direct rooms',
+  )
   await notifications(origin, keys)
   await notificationPreferences(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')

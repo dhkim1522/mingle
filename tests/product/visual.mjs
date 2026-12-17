@@ -32,7 +32,7 @@ const report = [
 writeFileSync(root + '/comparison.md', report)
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report)
 if (layout.status !== 0) throw layout.error ?? Error('Layout or accessibility checks failed')
-if (changes.length || count < 408) {
+if (changes.length || count < 426) {
   console.error(report)
   throw Error('Review current, expected and diff images in ' + root + ' before accepting changes')
 }

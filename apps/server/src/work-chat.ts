@@ -15,6 +15,7 @@ type MessageRow = {
   sender_id: string
   body: string | null
   file_ids?: string[]
+  kind?: 'text' | 'invite' | 'notice' | 'leave' | 'rename'
   created_at: Date
   edited_at?: Date | null
 }
@@ -31,6 +32,9 @@ export function messageValue(row: MessageRow): Schema['Message'] {
     senderId: row.sender_id,
     body: row.body,
     ...(row.reply_seq != null ? { replyTo: row.quote ?? null } : {}),
+    ...(row.kind === 'leave' || row.kind === 'rename'
+      ? { system: { kind: row.kind, actorId: row.sender_id } }
+      : {}),
     ...(row.file_ids?.length ? { attachmentIds: row.file_ids } : {}),
     createdAt: row.created_at.toISOString(),
     ...(row.edited_at ? { editedAt: row.edited_at.toISOString() } : {}),
@@ -63,7 +67,12 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
   const messageVersion =
     ctx.op === 'listRooms' ? '(r.last_seq::float8+r.message_edits) AS "messageVersion",' : ''
   const { rows } = await ctx.db.query<RoomRow>(
-    `SELECT r.id, r.kind, r.version, ${messageVersion} COALESCE(r.name, participants.names) AS name,
+    `SELECT r.id, r.kind, r.version, ${messageVersion}
+            COALESCE(r.name, NULLIF(CASE WHEN cardinality(participants.names) > 3
+              THEN array_to_string(participants.names[1:3], ', ') || ' 외 ' || (cardinality(participants.names) - 3) || '명'
+              ELSE array_to_string(participants.names, ', ') END, ''), '참여자 없음') AS name,
+            r.name IS NOT NULL AS named, r.name_version AS "nameVersion",
+            me.pinned_at IS NOT NULL AS pinned, COALESCE(me.alerts, 'all') AS alerts,
             ${preview} participants.ids AS "memberIds", r.last_seq AS "lastSeq",
             COALESCE(me.read_seq,0) AS "readSeq",
             (SELECT count(*)::int FROM messages m
@@ -73,12 +82,13 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
        LEFT JOIN room_members me ON me.tenant_id=r.tenant_id AND me.room_id=r.id AND me.member_id=$2
        JOIN LATERAL (
          SELECT array_agg(p.member_id ORDER BY p.member_id) AS ids,
-                string_agg(m.display_name, ', ' ORDER BY p.member_id)
+                array_agg(m.display_name ORDER BY m.display_name, p.member_id)
                   FILTER (WHERE p.member_id IS DISTINCT FROM $2) AS names
            FROM room_members p JOIN members m ON m.tenant_id=p.tenant_id AND m.id=p.member_id
           WHERE p.tenant_id=r.tenant_id AND p.room_id=r.id
        ) participants ON true
-      WHERE r.tenant_id=$1 AND ($3::boolean OR me.member_id IS NOT NULL)
+      WHERE r.tenant_id=$1 AND ($3::boolean OR (me.member_id IS NOT NULL
+        AND (me.hidden_seq IS NULL OR r.last_seq > me.hidden_seq)))
         AND ($4::text IS NULL OR r.id=$4) AND ($5::text IS NULL OR $5=ANY(participants.ids))
         AND ($6::text IS NULL OR r.id=$6)
       ORDER BY r.updated_at DESC, r.id`,
@@ -101,8 +111,8 @@ export async function rooms(ctx: Context, id?: string) {
 export async function openRoom(ctx: Context) {
   const { db, tenant } = ctx
   const input = ctx.body as Schema['RoomInput']
-  const name = input.kind === 'group' ? input.name.trim() : null
-  if (name === '') fail(422, 'INVALID_INPUT')
+  // An unnamed group shows the other participants and follows membership changes.
+  const name = input.kind === 'group' ? input.name?.trim() || null : null
   const ids = await new RoomInvitation(ctx, input).participants()
 
   const direct = input.kind === 'direct'
@@ -128,6 +138,12 @@ export async function openRoom(ctx: Context) {
     )
     roomId = existing.rows[0]?.id ?? fail(404, 'NOT_FOUND')
   }
+  // Starting the conversation again brings a direct room the caller left back to the list.
+  if (direct)
+    await db.query(
+      'UPDATE room_members SET hidden_seq=NULL WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3 AND hidden_seq IS NOT NULL',
+      [tenant, roomId, ctx.member],
+    )
   const body = (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND')
   return { status: inserted.rowCount ? 201 : 200, body }
 }
@@ -176,7 +192,7 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
        FROM messages m
        JOIN room_members rm ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id
                           AND rm.member_id=$2 AND m.seq>=rm.first_seq
-      WHERE m.tenant_id=$1 AND m.deleted_at IS NULL AND strpos(lower(m.body),lower($3))>0
+      WHERE m.tenant_id=$1 AND m.deleted_at IS NULL AND m.kind='text' AND strpos(lower(m.body),lower($3))>0
         AND ($4::text IS NULL OR (m.created_at,m.id) <
           (SELECT created_at,id FROM messages WHERE tenant_id=$1 AND id=$4))
       ORDER BY m.created_at DESC,m.id DESC LIMIT $5`,
@@ -197,11 +213,12 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
 // Only project one level. No quoted text or attachments are copied to the reply.
 // The source's visibility is checked even on replay and after a member rejoins.
 const visibleMessages = `SELECT m.client_message_id,m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.edited_at,m.file_ids,m.reply_seq,
+  m.kind,
   CASE WHEN src.id IS NOT NULL THEN json_build_object(
     'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120)) END AS quote
   FROM messages m LEFT JOIN messages src
     ON src.tenant_id=m.tenant_id AND src.room_id=m.room_id AND src.seq=m.reply_seq
-   AND src.seq>=$3 AND src.deleted_at IS NULL
+   AND src.seq>=$3 AND src.deleted_at IS NULL AND src.kind='text'
   WHERE m.tenant_id=$1 AND m.room_id=$2 AND m.seq>=$3`
 
 export async function listMessages(ctx: Context) {
@@ -265,7 +282,7 @@ export async function sendMessage(ctx: Context) {
       : ((
           await db.query<Quote>(
             `SELECT seq,sender_id AS "senderId",left(body,120) AS excerpt FROM messages
-      WHERE tenant_id=$1 AND room_id=$2 AND seq=$3 AND seq>=$4 AND deleted_at IS NULL`,
+      WHERE tenant_id=$1 AND room_id=$2 AND seq=$3 AND seq>=$4 AND deleted_at IS NULL AND kind='text'`,
             [tenant, roomId, replyToSeq, access.first_seq],
           )
         ).rows[0] ?? fail(404, 'NOT_FOUND'))
@@ -288,8 +305,10 @@ export async function sendMessage(ctx: Context) {
     )
     if (result.rowCount !== ids.length) fail(409, 'FILE_BLOCKED')
   }
+  // A room's own alert setting outranks the notification types in settings.
+  // Mention matching arrives with mentions; until then 'mentions' stays quiet.
   const targets = await db.query(
-    'SELECT member_id FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id<>$3',
+    "SELECT member_id FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id<>$3 AND alerts='all'",
     [tenant, roomId, member],
   )
   await notify(
@@ -334,11 +353,11 @@ export async function removeMessage(ctx: Context) {
   } = ctx
   const access = await roomAccess(ctx, true)
   const { rows } = await db.query<MessageRow>(
-    `SELECT sender_id,body FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4`,
+    `SELECT sender_id,body,kind FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4`,
     [tenant, roomId, messageId, access.first_seq],
   )
   const message = rows[0] ?? fail(404, 'NOT_FOUND')
-  if (message.sender_id !== member) fail(403, 'FORBIDDEN')
+  if (message.sender_id !== member || message.kind !== 'text') fail(403, 'FORBIDDEN')
   if (message.body !== null) {
     await db.query(
       'UPDATE messages SET body=NULL,deleted_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
@@ -347,6 +366,108 @@ export async function removeMessage(ctx: Context) {
     await db.query('UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2', [tenant, roomId])
     await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
   }
+  return { status: 204 }
+}
+
+async function actorName(ctx: Context) {
+  const { rows } = await ctx.db.query<{ display_name: string }>(
+    'SELECT display_name FROM members WHERE tenant_id=$1 AND id=$2',
+    [ctx.tenant, ctx.member],
+  )
+  return rows[0]?.display_name ?? fail(404, 'NOT_FOUND')
+}
+
+// A notice line shares the room sequence like any message, so every
+// participant sees it in order and the list preview follows it.
+async function systemLine(ctx: Context, seq: number, kind: 'leave' | 'rename', body: string) {
+  await ctx.db.query(
+    `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,kind)
+     VALUES ($1,$2,$3,$4,gen_random_uuid()::text,$5,$6)`,
+    [ctx.tenant, ctx.params.id, seq, ctx.member, body, kind],
+  )
+  await ctx.db.query(
+    'UPDATE rooms SET last_seq=$3,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
+    [ctx.tenant, ctx.params.id, seq],
+  )
+}
+
+// Any participant of a group may rename it. The name version, not the room
+// version that reads and sends advance, detects a rename made in the meantime.
+export async function renameRoom(ctx: Context) {
+  const { name: input, nameVersion } = ctx.body as Schema['RoomRename']
+  const access = await roomAccess(ctx, true)
+  if (access.kind !== 'group') fail(422, 'INVALID_INPUT')
+  const { rows } = await ctx.db.query<{ name: string | null; name_version: number }>(
+    'SELECT name,name_version FROM rooms WHERE tenant_id=$1 AND id=$2',
+    [ctx.tenant, ctx.params.id],
+  )
+  const current = rows[0] ?? fail(404, 'NOT_FOUND')
+  const name = input?.trim() || null
+  if (current.name !== name) {
+    if (current.name_version !== nameVersion) fail(409, 'NAME_CHANGED')
+    const actor = await actorName(ctx)
+    await systemLine(
+      ctx,
+      access.last_seq + 1,
+      'rename',
+      name
+        ? `${actor}님이 대화방 이름을 ‘${name}’(으)로 변경했어요`
+        : `${actor}님이 대화방 이름을 참여자 이름으로 변경했어요`,
+    )
+    await ctx.db.query('UPDATE rooms SET name=$3,name_version=name_version+1 WHERE tenant_id=$1 AND id=$2', [
+      ctx.tenant,
+      ctx.params.id,
+      name,
+    ])
+    await emit(ctx, 'room.changed', ctx.params.id, access.version + 1, { roomId: ctx.params.id })
+  }
+  return (await rooms(ctx, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND')
+}
+
+// Pinning and alerts are personal. Only the caller's own sessions hear about it.
+export async function setRoomPreferences(ctx: Context) {
+  const { pinned, alerts } = ctx.body as Schema['RoomPreferences']
+  const access = await roomAccess(ctx, true)
+  await ctx.db.query(
+    `UPDATE room_members SET alerts=$5,
+       pinned_at=CASE WHEN $4::boolean THEN COALESCE(pinned_at,clock_timestamp()) END
+     WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3`,
+    [ctx.tenant, ctx.params.id, ctx.member, pinned, alerts],
+  )
+  await ctx.db.query('UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2', [
+    ctx.tenant,
+    ctx.params.id,
+  ])
+  await emit(ctx, 'room.changed', ctx.params.id, access.version + 1, { memberId: ctx.member })
+  return (await rooms(ctx, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND')
+}
+
+// Leaving a group removes the membership and tells the others. A direct room
+// only disappears from the caller's list and the partner is not told; a later
+// message brings it back without the history from before leaving.
+export async function leaveRoom(ctx: Context) {
+  const access = await roomAccess(ctx, true)
+  if (access.kind === 'direct') {
+    await ctx.db.query(
+      `UPDATE room_members SET first_seq=$4+1,read_seq=$4,hidden_seq=$4,pinned_at=NULL
+        WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3`,
+      [ctx.tenant, ctx.params.id, ctx.member, access.last_seq],
+    )
+    await ctx.db.query('UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2', [
+      ctx.tenant,
+      ctx.params.id,
+    ])
+    await emit(ctx, 'room.changed', ctx.params.id, access.version + 1, { memberId: ctx.member })
+    return { status: 204 }
+  }
+  const actor = await actorName(ctx)
+  await systemLine(ctx, access.last_seq + 1, 'leave', `${actor}님이 나갔어요`)
+  await ctx.db.query('DELETE FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3', [
+    ctx.tenant,
+    ctx.params.id,
+    ctx.member,
+  ])
+  await emit(ctx, 'room.changed', ctx.params.id, access.version + 1, { roomId: ctx.params.id })
   return { status: 204 }
 }
 
@@ -364,7 +485,7 @@ export async function editMessage(ctx: Context) {
   const access = await roomAccess(ctx, true)
   const { rows } = await db.query<MessageRow & { expired: boolean }>(
     `SELECT sender_id,body,created_at < clock_timestamp() - make_interval(hours => $5) AS expired
-       FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 FOR UPDATE`,
+       FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND kind='text' FOR UPDATE`,
     [tenant, roomId, messageId, access.first_seq, EDIT_WINDOW_HOURS],
   )
   const message = rows[0] ?? fail(404, 'NOT_FOUND')
@@ -396,7 +517,7 @@ export async function ownerChatRows(ctx: Context, collection: string, id?: strin
   }
   if (collection !== 'messages') fail(404, 'NOT_FOUND')
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at,edited_at,file_ids FROM messages
+    `SELECT id,room_id,seq,sender_id,body,created_at,edited_at,file_ids,kind FROM messages
       WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) AND ($3::text IS NULL OR room_id=$3)
         AND ($4::text IS NULL OR sender_id=$4) ORDER BY created_at DESC, id`,
     [ctx.tenant, id, ctx.query.roomId, ctx.query.memberId],
@@ -406,7 +527,8 @@ export async function ownerChatRows(ctx: Context, collection: string, id?: strin
 
 // Replays dereference the current row, never a cached message body.
 export async function replayChat(ctx: Context, id: string) {
-  if (ctx.op === 'openRoom') return (await rooms(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
+  if (ctx.op === 'openRoom' || ctx.op === 'renameRoom' || ctx.op === 'setRoomPreferences')
+    return (await rooms(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
   const access = await roomAccess(ctx, false)
   if (ctx.op === 'advanceRead') return { seq: access.read_seq }
   const { rows } = await ctx.db.query<MessageRow>(

@@ -221,7 +221,9 @@ export async function memberGroups(browser, origin, keys) {
     await button(groupAction, '1:1 대화').click()
     const room = member.getByRole('dialog')
     // Only one other visible member (다온) remains, so the 1:1 flow opens.
-    await expect(room.getByRole('radio', { name: /다온/ })).toBeChecked()
+    await expect(room.getByRole('checkbox', { name: /다온/ })).toBeChecked()
+    await expect(button(room, '1:1 대화 시작')).toBeEnabled()
+    await expect(room.getByLabel('대화방 이름')).toHaveCount(0)
     await button(room, '취소').click()
     await button(member.getByRole('list', { name: '그룹' }), /보안 점검반/).click()
     await expect(button(groupAction, '1:1 대화')).toBeEnabled()
@@ -242,11 +244,13 @@ export async function memberGroups(browser, origin, keys) {
     await expect(dialog.getByLabel('대화방 이름')).toHaveValue('세 명 모임')
     const chosen = dialog.getByRole('checkbox', { name: /다온/ })
     await chosen.uncheck()
+    // One remaining person turns the address book group into a 1:1 start.
+    await expect(dialog.getByLabel('대화방 이름')).toHaveCount(0)
+    await expect(button(dialog, '1:1 대화 시작')).toBeEnabled()
     const updated = await admin.patch(path + trio.id, { name: '변경된 모임' }, trio.etag)
-    await expect(dialog.getByLabel('대화방 이름')).toHaveValue(updated.name)
     await expect(chosen).not.toBeChecked()
-    await expect(button(dialog, '확인 후 대화 시작')).toBeDisabled()
     await chosen.check()
+    await expect(dialog.getByLabel('대화방 이름')).toHaveValue(updated.name)
     const created = viewer.waitForResponse(
       (r) => r.url().endsWith('/v1/rooms') && r.request().method() === 'POST',
     )

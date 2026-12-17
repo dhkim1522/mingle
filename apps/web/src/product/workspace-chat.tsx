@@ -15,6 +15,7 @@ import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
   ArrowDown,
   ArrowLeft,
+  BellOff,
   ChevronDown,
   ChevronUp,
   Clock3,
@@ -24,6 +25,7 @@ import {
   MessagesSquare,
   Paperclip,
   Pencil,
+  Pin,
   Plus,
   RefreshCw,
   Reply,
@@ -55,6 +57,7 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
+import { RoomMenu } from './workspace-room-menu'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -228,11 +231,15 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
     <span className="msw-room-copy">
       <span>
         <b>{room.name}</b>
-        {local && (
-          <time dateTime={preview?.at}>
-            {local.slice(0, 10) === today ? local.slice(11) : local.slice(5, 10).replace('-', '.')}
-          </time>
-        )}
+        <span className="msw-room-marks">
+          {room.alerts === 'off' && <BellOff size={14} role="img" aria-label="알림 꺼짐" />}
+          {room.pinned && <Pin size={14} role="img" aria-label="고정됨" />}
+          {local && (
+            <time dateTime={preview?.at}>
+              {local.slice(0, 10) === today ? local.slice(11) : local.slice(5, 10).replace('-', '.')}
+            </time>
+          )}
+        </span>
       </span>
       <span>
         <small>{preview?.excerpt}</small>
@@ -248,6 +255,8 @@ export function Chat(props: ChatProps) {
   const [filter, choose] = useState('전체')
   const [scope, select] = useState('전체')
   const [visit, revisit] = useState(0)
+  const [menuError, setMenuError] = useState('')
+  const myName = directory.members.find((member) => member.id === directory.me)?.displayName ?? ''
   const keyword = query.trim()
   function jump(id: string, seq: number) {
     // Re-open the same match even after scrolling away to the latest message.
@@ -318,12 +327,23 @@ export function Chat(props: ChatProps) {
           ) : (
             <>
               {rooms.error && !room && <RoomRefreshNotice rooms={rooms} />}
-              {(['group', 'direct'] as const).map((kind) => {
-                const group = filtered.filter((item) => item.kind === kind)
+              {menuError && (
+                <Notice tone="danger">
+                  <span>{menuError}</span>
+                  <IconButton label="안내 닫기" onClick={() => setMenuError('')}>
+                    <X size={16} />
+                  </IconButton>
+                </Notice>
+              )}
+              {(['pinned', 'group', 'direct'] as const).map((section) => {
+                // Pinned rooms move to their own section above both kinds.
+                const group = filtered.filter((item) =>
+                  section === 'pinned' ? item.pinned : !item.pinned && item.kind === section,
+                )
                 if (!group.length) return null
                 return (
-                  <section key={kind}>
-                    <h3>{kind === 'group' ? '그룹 대화' : '1:1 대화'}</h3>
+                  <section key={section}>
+                    <h3>{section === 'pinned' ? '고정' : section === 'group' ? '그룹 대화' : '1:1 대화'}</h3>
                     {group.map((item) => {
                       const draft = outbox.drafts.get(item.id)
                       const writing =
@@ -331,32 +351,47 @@ export function Chat(props: ChatProps) {
                         draft &&
                         (draft.body.trim() || draft.replyToSeq || draft.ids.length > 0)
                       const failed = outbox.pending.some((m) => m.roomId === item.id && m.error)
+                      const kind = item.kind
                       return (
-                        <button
-                          type="button"
+                        <RoomMenu
                           key={item.id}
-                          aria-pressed={item.id === roomId}
-                          title={item.name}
-                          aria-description={
-                            item.unreadCount > 0 ? `안 읽음 ${item.unreadCount}건` : undefined
-                          }
-                          onClick={() => enter(item.id)}
+                          client={directory.client}
+                          room={item}
+                          me={directory.me}
+                          myName={myName}
+                          changed={rooms.reload}
+                          report={setMenuError}
+                          left={(id) => {
+                            if (id === roomId) enter('')
+                            rooms.reload()
+                          }}
                         >
-                          {kind === 'group' ? (
-                            <IconTile icon={Hash} />
-                          ) : (
-                            <span aria-hidden>
-                              <Avatar name={item.name} tone={avatarTone(partner(item, directory.me))} />
-                            </span>
-                          )}
-                          <RoomSummary
-                            key={`${item.id}:${item.version}:${item.lastSeq}`}
-                            directory={directory}
-                            room={item}
-                          />
-                          {writing && <Badge tone="neutral">작성 중</Badge>}
-                          {failed && <Badge tone="danger">전송 대기</Badge>}
-                        </button>
+                          <button
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-pressed={item.id === roomId}
+                            title={item.name}
+                            aria-description={
+                              item.unreadCount > 0 ? `안 읽음 ${item.unreadCount}건` : undefined
+                            }
+                            onClick={() => enter(item.id)}
+                          >
+                            {kind === 'group' ? (
+                              <IconTile icon={Hash} />
+                            ) : (
+                              <span aria-hidden>
+                                <Avatar name={item.name} tone={avatarTone(partner(item, directory.me))} />
+                              </span>
+                            )}
+                            <RoomSummary
+                              key={`${item.id}:${item.version}:${item.lastSeq}`}
+                              directory={directory}
+                              room={item}
+                            />
+                            {writing && <Badge tone="neutral">작성 중</Badge>}
+                            {failed && <Badge tone="danger">전송 대기</Badge>}
+                          </button>
+                        </RoomMenu>
                       )
                     })}
                   </section>
@@ -1104,6 +1139,21 @@ function Conversation({
                   <p key={m.seq} data-seq={m.seq} tabIndex={-1} className="msw-removed">
                     삭제된 메시지입니다.
                   </p>
+                )
+              // Leaving and renaming leave a centered notice without message actions.
+              if (m.system)
+                return (
+                  <div key={m.seq} tabIndex={-1} data-seq={m.seq} data-source={target === m.seq}>
+                    {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
+                      <div className="msw-day">
+                        <time dateTime={local.slice(0, 10)}>
+                          {calendarDay.format(new Date(local.slice(0, 10)))}
+                        </time>
+                      </div>
+                    )}
+                    {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
+                    <p className="msw-system">{m.body}</p>
+                  </div>
                 )
               const mine = m.senderId === me
               const pendingEdit = edited.get(m.id)

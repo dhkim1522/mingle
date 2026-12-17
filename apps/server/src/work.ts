@@ -4,14 +4,17 @@ import { calendar, createEvent, getEvent, ownerEvents, updateEvent } from './wor
 import {
   advanceRead,
   editMessage,
+  leaveRoom,
   listMessages,
   openRoom,
   ownerChatRows,
   removeMessage,
+  renameRoom,
   replayChat,
   rooms,
   searchMessages,
   sendMessage,
+  setRoomPreferences,
 } from './work-chat'
 import {
   createProject,
@@ -34,6 +37,12 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return { status: 200, body: page(ctx, await rooms(ctx)) }
     case 'openRoom':
       return openRoom(ctx)
+    case 'renameRoom':
+      return { status: 200, body: await renameRoom(ctx) }
+    case 'setRoomPreferences':
+      return { status: 200, body: await setRoomPreferences(ctx) }
+    case 'leaveRoom':
+      return leaveRoom(ctx)
     case 'searchMessages':
       return { status: 200, body: await searchMessages(ctx) }
     case 'listMessages':
@@ -90,6 +99,8 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
 export async function replayWork(ctx: Context, id: string): Promise<unknown> {
   switch (ctx.op) {
     case 'openRoom':
+    case 'renameRoom':
+    case 'setRoomPreferences':
     case 'sendMessage':
     case 'editMessage':
     case 'advanceRead':
