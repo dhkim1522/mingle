@@ -60,25 +60,36 @@ export function MentionPicker({
   const [caret, setCaret] = useState<number>()
   const [closedAt, close] = useState<number>()
   const [active, setActive] = useState(0)
+  const composing = useRef(false)
+  const shown = useRef<Candidate[]>([])
   const group = room.kind === 'group'
   const typed = group && caret !== undefined ? typedMention(text, caret) : undefined
-  const others = room.memberIds.filter((id) => id !== directory.me)
+  // Only people in the directory can be called; the server ignores anyone else,
+  // so former members are neither offered nor counted in @모두.
+  const others = room.memberIds.flatMap((id) => {
+    const member = id === directory.me ? undefined : directory.members.find((m) => m.id === id)
+    return member ? [member] : []
+  })
   const query = typed?.query.toLowerCase() ?? ''
   const people: Candidate[] = others
-    .map((id) => {
-      const member = directory.members.find((m) => m.id === id)
-      const detail = member ? [groupsOf(directory, member), member.title].filter(Boolean).join(' · ') : ''
-      return { id, name: memberLabel(directory, id), detail }
-    })
+    .map((member) => ({
+      id: member.id,
+      name: memberLabel(directory, member.id),
+      detail: [groupsOf(directory, member), member.title].filter(Boolean).join(' · '),
+    }))
     .filter((person) => person.name.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
   const everyone = others.length > 1 && EVERYONE.startsWith(typed?.query ?? '')
-  const options: Candidate[] = [
+  const found: Candidate[] = [
     ...(everyone
       ? [{ id: '', name: EVERYONE, detail: `이 대화방 참여자 ${others.length}명에게 알려요` }]
       : []),
     ...people,
   ]
+  // A half-built Korean syllable ("바" on the way to "박") matches nobody for a
+  // moment. Keep the last list until the syllable is done instead of blinking.
+  const options = !found.length && composing.current && typed ? shown.current : found
+  if (found.length) shown.current = found
   const open = !!typed && typed.at !== closedAt && options.length > 0
   const current = Math.min(active, options.length - 1)
   // The footer scrolls, so the list floats above the composer instead of inside it.
@@ -95,15 +106,27 @@ export function MentionPicker({
         })
     }
     measure()
+    // The field grows with more lines and phones' keyboards shrink the view.
+    const composer = host.current?.querySelector('.mg-composer')
+    const watch = composer ? new ResizeObserver(measure) : undefined
+    if (composer) watch?.observe(composer)
     window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    window.visualViewport?.addEventListener('resize', measure)
+    window.visualViewport?.addEventListener('scroll', measure)
+    return () => {
+      watch?.disconnect()
+      window.removeEventListener('resize', measure)
+      window.visualViewport?.removeEventListener('resize', measure)
+      window.visualViewport?.removeEventListener('scroll', measure)
+    }
   }, [open])
 
   // The shared composer owns the field, so the list attributes are set on it here.
   useEffect(() => {
     const field = host.current?.querySelector('textarea')
     if (!field) return
-    field.setAttribute('aria-autocomplete', 'list')
+    if (group) field.setAttribute('aria-autocomplete', 'list')
+    else field.removeAttribute('aria-autocomplete')
     if (open) {
       field.setAttribute('aria-controls', list)
       field.setAttribute('aria-activedescendant', `${list}-${current}`)
@@ -111,7 +134,7 @@ export function MentionPicker({
       field.removeAttribute('aria-controls')
       field.removeAttribute('aria-activedescendant')
     }
-  }, [open, list, current])
+  }, [group, open, list, current])
 
   function track() {
     const field = host.current?.querySelector('textarea')
@@ -134,12 +157,13 @@ export function MentionPicker({
   }
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Keys and caret moves come from the composer field inside.
     <div
       ref={host}
       className="msw-mention-host"
       onKeyDownCapture={(e) => {
         if (!open || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+        // Shift+Enter still breaks the line and Ctrl+Enter still sends.
+        if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault()
           e.stopPropagation()
@@ -159,11 +183,21 @@ export function MentionPicker({
         setActive(0)
         requestAnimationFrame(track)
       }}
+      onCompositionStartCapture={() => {
+        composing.current = true
+      }}
+      onCompositionEndCapture={() => {
+        composing.current = false
+        requestAnimationFrame(track)
+      }}
       onKeyUpCapture={track}
       onClickCapture={track}
       onFocusCapture={track}
       onBlurCapture={() => setCaret(undefined)}
     >
+      <span className="msw-sr" aria-live="polite">
+        {open ? `멘션할 참여자 ${options.length}명, 위아래 화살표로 고르고 Enter로 넣어요` : ''}
+      </span>
       {open && (
         <div className="msw-mention-list" style={place}>
           <b aria-hidden>이 대화방 참여자</b>

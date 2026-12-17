@@ -82,12 +82,14 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
             (SELECT count(*)::int FROM messages m
               WHERE m.tenant_id=r.tenant_id AND m.room_id=r.id AND m.seq>me.read_seq
                 AND m.seq>=me.first_seq AND m.sender_id<>me.member_id AND m.deleted_at IS NULL) AS "unreadCount",
-            EXISTS (SELECT 1 FROM messages m
+            (EXISTS (SELECT 1 FROM message_mentions mm
+              JOIN messages m ON m.tenant_id=mm.tenant_id AND m.id=mm.message_id
+              WHERE mm.tenant_id=r.tenant_id AND mm.member_id=me.member_id AND mm.room_id=r.id
+                AND m.seq>me.read_seq AND m.seq>=me.first_seq AND m.deleted_at IS NULL)
+            OR EXISTS (SELECT 1 FROM messages m
               WHERE m.tenant_id=r.tenant_id AND m.room_id=r.id AND m.seq>me.read_seq
                 AND m.seq>=me.first_seq AND m.sender_id<>me.member_id AND m.deleted_at IS NULL
-                AND (m.mention_all OR EXISTS (SELECT 1 FROM message_mentions mm
-                  WHERE mm.tenant_id=m.tenant_id AND mm.message_id=m.id AND mm.member_id=me.member_id))
-            ) AS "mentioned"
+                AND m.mention_all)) AS "mentioned"
        FROM rooms r
        LEFT JOIN room_members me ON me.tenant_id=r.tenant_id AND me.room_id=r.id AND me.member_id=$2
        JOIN LATERAL (
@@ -317,8 +319,11 @@ export async function sendMessage(ctx: Context) {
     )
     if (result.rowCount !== ids.length) fail(409, 'FILE_BLOCKED')
   }
+  // A message without @ cannot call anyone, so it skips the mention queries.
   const called =
-    access.kind === 'group' ? await saveMentions(ctx, rows[0].id, next, body) : { ids: [], all: false }
+    access.kind === 'group' && body.includes('@')
+      ? await saveMentions(ctx, rows[0].id, next, body)
+      : { ids: [], all: false }
   // A room's own alert setting outranks the notification types in settings:
   // 'all' hears every message, 'mentions' only a call by name or @모두, 'off' nothing.
   const targets = await db.query<{ member_id: string; alerts: string }>(
@@ -384,12 +389,15 @@ export async function removeMessage(ctx: Context) {
 
 type Called = { ids: string[]; all: boolean }
 
-// At each @ the longest participant name wins, so "@박솔이" does not also call
-// "박솔". People who share that name are all called. @모두 calls the group.
+// An @ counts only at the start or after a space, as in the composer, so an
+// address such as abc@모두 calls nobody. At each @ the longest participant name
+// wins, so "@박솔이" does not also call "박솔". People who share that name are
+// all called. @모두 calls the group.
 export function findMentions(body: string, people: { id: string; name: string }[]): Called {
   const ids = new Set<string>()
   let all = false
   for (let at = body.indexOf('@'); at >= 0; at = body.indexOf('@', at + 1)) {
+    if (at > 0 && !/\s/.test(body[at - 1])) continue
     const rest = body.slice(at + 1)
     const length = Math.max(
       0,
@@ -495,11 +503,8 @@ export async function setRoomPreferences(ctx: Context) {
      WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3`,
     [ctx.tenant, ctx.params.id, ctx.member, pinned, alerts],
   )
-  await ctx.db.query('UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2', [
-    ctx.tenant,
-    ctx.params.id,
-  ])
-  await emit(ctx, 'room.changed', ctx.params.id, access.version + 1, { memberId: ctx.member })
+  // The shared room version stays, so the other participants' lists do not redraw.
+  await emit(ctx, 'room.changed', ctx.params.id, access.version, { memberId: ctx.member })
   return (await rooms(ctx, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND')
 }
 
@@ -514,11 +519,7 @@ export async function leaveRoom(ctx: Context) {
         WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3`,
       [ctx.tenant, ctx.params.id, ctx.member, access.last_seq],
     )
-    await ctx.db.query('UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2', [
-      ctx.tenant,
-      ctx.params.id,
-    ])
-    await emit(ctx, 'room.changed', ctx.params.id, access.version + 1, { memberId: ctx.member })
+    await emit(ctx, 'room.changed', ctx.params.id, access.version, { memberId: ctx.member })
     return { status: 204 }
   }
   const actor = await actorName(ctx)
@@ -546,7 +547,7 @@ export async function editMessage(ctx: Context) {
   const access = await roomAccess(ctx, true)
   const { rows } = await db.query<MessageRow & { expired: boolean }>(
     `SELECT sender_id,body,seq,created_at < clock_timestamp() - make_interval(hours => $5) AS expired,
-            (SELECT array_agg(member_id) FROM message_mentions mm WHERE mm.tenant_id=messages.tenant_id
+            mention_all,(SELECT array_agg(member_id) FROM message_mentions mm WHERE mm.tenant_id=messages.tenant_id
               AND mm.message_id=messages.id) AS mention_ids
        FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND kind='text' FOR UPDATE`,
     [tenant, roomId, messageId, access.first_seq, EDIT_WINDOW_HOURS],
@@ -561,16 +562,20 @@ export async function editMessage(ctx: Context) {
       messageId,
       body,
     ])
-    if (access.kind === 'group') {
-      // Only people newly called by name hear about an edit. @모두 never
-      // notifies again, and a removed name just loses its highlight.
+    const mentioned = message.mention_all || Boolean(message.mention_ids?.length)
+    if (access.kind === 'group' && (mentioned || body.includes('@'))) {
+      // Only people never told about this message as a mention hear about an
+      // edit: @모두 and a name removed and added again do not notify twice.
       const before = new Set(message.mention_ids ?? [])
       const called = await saveMentions(ctx, messageId, message.seq, body)
       const added = called.ids.filter((id) => !before.has(id))
       if (added.length) {
         const targets = await db.query<{ member_id: string }>(
-          "SELECT member_id FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id=ANY($3::text[]) AND alerts<>'off'",
-          [tenant, roomId, added],
+          `SELECT p.member_id FROM room_members p WHERE p.tenant_id=$1 AND p.room_id=$2
+              AND p.member_id=ANY($3::text[]) AND p.alerts<>'off'
+              AND NOT EXISTS (SELECT 1 FROM notices n WHERE n.tenant_id=p.tenant_id AND n.member_id=p.member_id
+                AND n.kind='message' AND n.target_id=$4 AND n.mention)`,
+          [tenant, roomId, added, messageId],
         )
         const ids = targets.rows.map((r) => r.member_id)
         await notify(ctx as Access, 'message', messageId, ids, access.kind, [], access.kind, true)

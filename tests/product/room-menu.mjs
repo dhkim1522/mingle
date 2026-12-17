@@ -91,7 +91,10 @@ export async function roomMenu(origin, keys) {
   assert.equal(pinned.pinned, true)
   assert.equal(pinned.alerts, 'off')
   assert.equal((await room(min, group.id)).pinned, false)
+  // A personal setting leaves the shared room version, so other lists do not redraw.
+  const shared = (await room(min, group.id)).version
   await prefs(yun, { pinned: false, alerts: 'mentions' })
+  assert.equal((await room(min, group.id)).version, shared)
   const quiet = await send(min, group.id, '알림 설정 확인')
   assert.equal(await notices(solId, quiet.id), 0)
   assert.equal(await notices(yunId, quiet.id), 0)
@@ -164,8 +167,20 @@ export async function roomMenu(origin, keys) {
   assert.equal((await edit('@모두 @이윤서 확인 부탁해요!')).mentionAll, true)
   assert.equal(await notices(solId, draft.id), 1)
   assert.equal(await calls(solId, draft.id), 0)
-  // Removing a name removes the call.
+  // Removing a name removes the call, and adding it back does not call again.
   assert.equal((await edit('확인 부탁해요')).mentionIds, undefined)
+  assert.deepEqual((await edit('@이윤서 다시 확인 부탁해요')).mentionIds, [yunId])
+  assert.equal(await calls(yunId, draft.id), 1)
+  // Someone already called by @모두 is not called again when named in an edit.
+  const together = await send(min, group.id, '@모두 내일 회의')
+  assert.equal(await calls(solId, together.id), 1)
+  await min.request('PATCH', path + '/messages/' + together.id, { body: '@모두 @박솔 내일 회의' }, 200)
+  assert.equal(await calls(solId, together.id), 1)
+  // An @ inside a word, as in an address, calls nobody.
+  const address = await send(min, group.id, '메일은 team@모두 주소로 보내요')
+  assert.equal(address.mentionAll, undefined)
+  assert.equal(await calls(yunId, address.id), 0)
+  await readAll(yun)
   // Deleting the message removes the @ marker.
   await readAll(yun)
   const gone = await send(min, group.id, '@이윤서 지울 메시지')

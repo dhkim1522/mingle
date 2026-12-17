@@ -58,7 +58,7 @@ import {
   wallClock,
 } from './workspace-data'
 import { MentionPicker, MentionText, mentionsMe } from './workspace-mention'
-import { RoomMenu } from './workspace-room-menu'
+import { type RoomDialog, RoomDialogs, RoomMenu, useNarrow, useRoomPreferences } from './workspace-room-menu'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -262,6 +262,10 @@ export function Chat(props: ChatProps) {
   const [scope, select] = useState('전체')
   const [visit, revisit] = useState(0)
   const [menuError, setMenuError] = useState('')
+  const narrow = useNarrow()
+  const savePreferences = useRoomPreferences(directory.client, rooms.reload, setMenuError)
+  const [roomDialog, setRoomDialog] = useState<{ room: Room; dialog: RoomDialog }>()
+  const openRoomDialog = (room: Room, dialog: RoomDialog) => setRoomDialog({ room, dialog })
   const myName = directory.members.find((member) => member.id === directory.me)?.displayName ?? ''
   const keyword = query.trim()
   function jump(id: string, seq: number) {
@@ -361,20 +365,14 @@ export function Chat(props: ChatProps) {
                       return (
                         <RoomMenu
                           key={item.id}
-                          client={directory.client}
                           room={item}
-                          me={directory.me}
-                          myName={myName}
-                          changed={rooms.reload}
-                          report={setMenuError}
-                          left={(id) => {
-                            if (id === roomId) enter('')
-                            rooms.reload()
-                          }}
+                          narrow={narrow}
+                          save={savePreferences}
+                          open={openRoomDialog}
                         >
                           <button
                             type="button"
-                            aria-haspopup="menu"
+                            aria-keyshortcuts={narrow ? undefined : 'Shift+F10'}
                             aria-pressed={item.id === roomId}
                             title={item.name}
                             aria-description={
@@ -434,6 +432,23 @@ export function Chat(props: ChatProps) {
         <Button className="msw-new-room" onClick={() => newRoom()}>
           <Plus size={16} aria-hidden />새 대화
         </Button>
+        {roomDialog && (
+          <RoomDialogs
+            client={directory.client}
+            room={rooms.rows?.find((item) => item.id === roomDialog.room.id) ?? roomDialog.room}
+            dialog={roomDialog.dialog}
+            me={directory.me}
+            myName={myName}
+            save={savePreferences}
+            open={openRoomDialog}
+            close={() => setRoomDialog(undefined)}
+            changed={rooms.reload}
+            left={(id) => {
+              if (id === roomId) enter('')
+              rooms.reload()
+            }}
+          />
+        )}
       </aside>
       {room ? (
         <Conversation

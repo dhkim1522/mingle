@@ -8,7 +8,7 @@ import type { Room } from './workspace-data'
 import './workspace-room-menu.css'
 
 type Alerts = Room['alerts']
-type Dialogs = 'sheet' | 'leave' | 'rename' | undefined
+export type RoomDialog = 'sheet' | 'leave' | 'rename'
 
 const NARROW = '(max-width:700px)'
 const LONG_PRESS = 500
@@ -19,7 +19,8 @@ const alertChoices: [Alerts, string, typeof Bell][] = [
   ['off', '알림 끄기', BellOff],
 ]
 
-function useNarrow() {
+// The chat list asks once for every row whether phones' long press applies.
+export function useNarrow() {
   const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
   useEffect(() => {
     const query = window.matchMedia(NARROW)
@@ -30,39 +31,18 @@ function useNarrow() {
   return narrow
 }
 
-export type RoomMenuProps = {
-  client: Client
-  room: Room
-  me: string
-  myName: string
-  // Reload the list after a change and leave the room view when the room is gone.
-  changed: () => void
-  left: (roomId: string) => void
-  report: (message: string) => void
-  children: ReactElement
-}
+type Save = (room: Room, pinned: boolean, alerts: Alerts) => void
 
-// PC opens this with a right click, Shift+F10 or the menu key; phones open the
-// same items in a bottom sheet with a long press. Pinning and alerts only
-// affect the caller.
-export function RoomMenu({ client, room, me, myName, changed, left, report, children }: RoomMenuProps) {
-  const narrow = useNarrow()
-  const [open, show] = useState<Dialogs>()
-  const command = useCommand()
-  const timer = useRef<number>(undefined)
-  const start = useRef<{ x: number; y: number }>(undefined)
-  const pressed = useRef(false)
-  const keyed = useRef(false)
+// Each click is a new request, so choosing a value again after another device
+// changed it is not mistaken for a retry of the earlier click.
+export function useRoomPreferences(client: Client, changed: () => void, report: (message: string) => void) {
   const busy = useRef(false)
-  const group = room.kind === 'group'
-
-  async function save(pinned: boolean, alerts: Alerts) {
+  return async (room: Room, pinned: boolean, alerts: Alerts) => {
     if (busy.current) return
     busy.current = true
     const path = `/rooms/${room.id}/preferences`
-    const body = { pinned, alerts }
     try {
-      await client.request<Room>(path, { method: 'PUT', body, key: command(path, body) })
+      await client.request<Room>(path, { method: 'PUT', body: { pinned, alerts }, key: crypto.randomUUID() })
       changed()
     } catch (error) {
       report(error instanceof ApiError ? error.message : '설정을 저장하지 못했어요. 다시 시도해 주세요.')
@@ -70,12 +50,34 @@ export function RoomMenu({ client, room, me, myName, changed, left, report, chil
       busy.current = false
     }
   }
+}
+
+export type RoomMenuProps = {
+  room: Room
+  narrow: boolean
+  save: Save
+  open: (room: Room, dialog: RoomDialog) => void
+  children: ReactElement
+}
+
+// PC opens this with a right click, Shift+F10 or the menu key; phones open the
+// same items in a bottom sheet with a long press. Pinning and alerts only
+// affect the caller. The sheet and dialogs belong to the list, so they stay
+// open when the row moves or leaves the filtered list.
+export function RoomMenu({ room, narrow, save, open, children }: RoomMenuProps) {
+  const timer = useRef<number>(undefined)
+  const start = useRef<{ x: number; y: number }>(undefined)
+  const pressed = useRef(false)
+  const keyed = useRef(false)
+  const group = room.kind === 'group'
+  const show = (dialog: RoomDialog) => open(room, dialog)
+
   function cancelPress() {
     window.clearTimeout(timer.current)
     timer.current = undefined
   }
   // A dialog opened from the menu waits for the menu to return focus first.
-  const later = (next: Dialogs) => () => queueMicrotask(() => show(next))
+  const later = (next: RoomDialog) => () => queueMicrotask(() => show(next))
 
   const trigger = (
     <ContextMenu.Trigger
@@ -139,12 +141,11 @@ export function RoomMenu({ client, room, me, myName, changed, left, report, chil
   )
 
   return (
-    <>
-      <ContextMenu.Root modal={false}>
+    <ContextMenu.Root modal={false}>
         {trigger}
         <ContextMenu.Portal>
           <ContextMenu.Content className="msw-message-menu msw-room-menu" collisionPadding={8}>
-            <ContextMenu.Item onSelect={() => save(!room.pinned, room.alerts)}>
+            <ContextMenu.Item onSelect={() => save(room, !room.pinned, room.alerts)}>
               {room.pinned ? <PinOff size={17} /> : <Pin size={17} />}
               {room.pinned ? '고정 해제' : '상단 고정'}
             </ContextMenu.Item>
@@ -158,7 +159,7 @@ export function RoomMenu({ client, room, me, myName, changed, left, report, chil
             <ContextMenu.Label className="msw-room-menu-label">이 대화방 알림</ContextMenu.Label>
             <ContextMenu.RadioGroup
               value={room.alerts}
-              onValueChange={(value) => save(room.pinned, value as Alerts)}
+              onValueChange={(value) => save(room, room.pinned, value as Alerts)}
             >
               {alertChoices.map(([value, label, Icon]) => (
                 <ContextMenu.RadioItem key={value} value={value}>
@@ -178,33 +179,61 @@ export function RoomMenu({ client, room, me, myName, changed, left, report, chil
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>
-      {open === 'sheet' && (
-        <RoomSheet
-          room={room}
-          close={() => show(undefined)}
-          pin={() => save(!room.pinned, room.alerts)}
-          alert={(value) => save(room.pinned, value)}
-          rename={() => show('rename')}
-          leave={() => show('leave')}
-        />
-      )}
-      {open === 'leave' && (
-        <LeaveRoom
-          client={client}
-          room={room}
-          myName={myName}
-          close={() => show(undefined)}
-          done={() => {
-            show(undefined)
-            left(room.id)
-          }}
-        />
-      )}
-      {open === 'rename' && (
-        <RenameRoom client={client} room={room} me={me} changed={changed} close={() => show(undefined)} />
-      )}
-    </>
   )
+}
+
+export type RoomDialogsProps = {
+  client: Client
+  // The room as the list shows it now, or as it was when the dialog opened.
+  room: Room
+  dialog: RoomDialog
+  me: string
+  myName: string
+  save: Save
+  open: (room: Room, dialog: RoomDialog) => void
+  close: () => void
+  // Reload the list after a change and leave the room view when the room is gone.
+  changed: () => void
+  left: (roomId: string) => void
+}
+
+export function RoomDialogs({
+  client,
+  room,
+  dialog,
+  me,
+  myName,
+  save,
+  open,
+  close,
+  changed,
+  left,
+}: RoomDialogsProps) {
+  if (dialog === 'sheet')
+    return (
+      <RoomSheet
+        room={room}
+        close={close}
+        pin={() => save(room, !room.pinned, room.alerts)}
+        alert={(value) => save(room, room.pinned, value)}
+        rename={() => open(room, 'rename')}
+        leave={() => open(room, 'leave')}
+      />
+    )
+  if (dialog === 'leave')
+    return (
+      <LeaveRoom
+        client={client}
+        room={room}
+        myName={myName}
+        close={close}
+        done={() => {
+          close()
+          left(room.id)
+        }}
+      />
+    )
+  return <RenameRoom client={client} room={room} me={me} changed={changed} close={close} />
 }
 
 function RoomSheet({
