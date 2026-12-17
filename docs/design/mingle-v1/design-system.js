@@ -6,6 +6,7 @@ const geometry = {
   actionHeight: { pc: 48, mobile: 46 },
   actionGap: { pc: 12, mobile: 10 },
   inputMinHeight: { pc: 45, mobile: 46 },
+  filePickerMinHeight: { pc: 76, mobile: 72 },
   selectIconInset: { pc: 10, mobile: 10 },
   compactSelectIconInset: { pc: 6, mobile: 6 },
   textAreaMinHeight: { pc: 104, mobile: 104 },
@@ -222,6 +223,7 @@ globalThis.designSystem = {
       ['ghost', 'buttons', '텍스트 버튼', ['rest', 'hover', 'focus', 'pressed', 'disabled'], '추가 보기처럼 덜 강조하는 동작에 씁니다.'],
       ['danger', 'buttons', '위험 버튼', ['rest', 'hover', 'focus', 'pressed', 'busy', 'disabled'], '결과를 설명하고 동작을 구체적으로 적습니다.'],
       ['icon', 'buttons', '아이콘 버튼', ['rest', 'hover', 'focus', 'pressed', 'disabled'], '읽을 수 있는 이름을 지정하고 아이콘을 누르는 영역 중앙에 둡니다.'],
+      ['file', 'fields', '파일 첨부', ['rest', 'focus', 'filled', 'disabled'], '블록을 눌러 파일을 선택하고 PC에서는 블록 안에 끌어 놓습니다. 선택한 파일 목록은 블록 아래에 표시합니다.'],
       ['input', 'fields', '입력창', ['rest', 'focus', 'filled', 'error', 'disabled'], '오류가 나도 입력을 보존하고 고치는 방법을 함께 표시합니다.'],
       ['search', 'fields', '검색창', ['rest', 'focus', 'filled', 'disabled'], '돋보기가 글자나 커서와 겹치지 않도록 왼쪽을 비웁니다.'],
       ['select', 'fields', '드롭다운', ['rest', 'focus', 'selected', 'error', 'disabled'], '목록은 기기 기본 동작을 따릅니다. 선택 전 안내와 선택값을 구분합니다.'],
@@ -279,6 +281,11 @@ globalThis.designSystem = {
           '목록 필터와 팀 내 역할에 씁니다. 화살표 선 끝 여백은 약 10px, 글자 영역의 끝 여백은 26px입니다. 자동 너비 상태 필터는 한글 네 글자와 공백이 보이도록 최소 폭을 4.5em + 41px로 잡습니다. 긴 값은 화살표 앞에서 말줄임합니다. 고대비 강제 색상과 여러 항목 선택은 기기 기본 표시를 사용합니다.',
         ],
         [
+          '파일 첨부 블록',
+          ...devicePair('filePickerMinHeight', '최소 '),
+          '폼에서는 블록 전체를 눌러 파일을 선택하거나 PC에서 파일을 끌어 놓습니다. 끌어 놓을 수 있을 때 블록 경계를 강조합니다. 파일 종류와 한도는 아래에 표시하고 선택한 파일은 독립된 목록에 추가합니다.',
+        ],
+        [
           '여러 줄 입력',
           ...devicePair('textAreaMinHeight', '최소 '),
           '윗줄부터 왼쪽으로 정렬합니다. 처리 사유나 긴 설명에 사용합니다.',
@@ -295,7 +302,7 @@ globalThis.designSystem = {
           '반경 9, 글자 14 / 13. 미소속이면 글자 #7C849B, 바탕 #F6F7FB, 선 #EAEDF4를 씁니다.',
         ],
       ],
-      screens: ['invalid', 'issue', 'roles', 'task', 'board'],
+      screens: ['invalid', 'issue', 'roles', 'task', 'board', 'compose-form', 'contracts'],
     },
     {
       id: 'choices',

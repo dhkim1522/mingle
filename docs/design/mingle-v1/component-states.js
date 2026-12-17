@@ -11,6 +11,16 @@ function controlSample(kind, state, title) {
     return `<button type="button" class="mg-btn" data-variant="${kind}" ${props} ${state === 'busy' ? 'aria-busy="true"' : ''}>${buttons[kind]}</button>`
   if (kind === 'icon')
     return `<button type="button" class="mg-icon" aria-label="다음 달" ${props}>${icon('chevron-right')}</button>`
+  if (kind === 'file')
+    return `<div class="mg-file-field">
+      <label class="mg-file-picker" ${state === 'focus' ? 'style="outline:2px solid var(--accent);outline-offset:2px"' : ''} ${locked ? 'data-disabled="true"' : ''}>
+        ${icon('paperclip')}<span class="mg-file-picker-copy"><strong>파일 첨부</strong>
+        <small class="mg-file-picker-pc">파일을 끌어 놓거나 눌러서 선택하세요.</small>
+        <small class="mg-file-picker-mobile">눌러서 파일을 선택하세요.</small></span>
+        <input type="file" multiple aria-label="파일 첨부" ${props}>
+      </label>
+      ${state === 'filled' ? `<div class="mg-attachment-row"><span class="mg-attachment-file">${icon('file-text')}<b>영수증.txt</b><small>1 KB</small></span></div>` : ''}
+    </div>`
   if (kind === 'input' || kind === 'search') {
     const search = kind === 'search'
     const field = `<input class="mg-field" aria-label="${search ? '이름 검색' : '이름'}" placeholder="${search ? '검색' : '이름'}" value="${state === 'filled' ? '박솔' : state === 'error' ? '박' : ''}" ${props}>`
@@ -145,6 +155,32 @@ function bindDemo(section) {
     clearTimeout(timer)
     live.innerHTML = controlSample(kind, 'live', section.querySelector('h4').textContent)
     status('초기화했어요.')
+  }
+  if (kind === 'file') {
+    const files = []
+    function add(selected) {
+      files.push(...selected)
+      status(files.map((file) => file.name).join(', '))
+    }
+    demo.querySelector('.reset').addEventListener('click', () => { files.length = 0 })
+    live.addEventListener('change', (event) => {
+      add(event.target.files)
+      event.target.value = ''
+    })
+    live.addEventListener('dragover', (event) => {
+      if (!event.dataTransfer.types.includes('Files')) return
+      event.preventDefault()
+      live.querySelector('label').dataset.dragging = ''
+    })
+    live.addEventListener('dragleave', (event) => {
+      if (!live.contains(event.relatedTarget)) delete live.querySelector('label').dataset.dragging
+    })
+    live.addEventListener('drop', (event) => {
+      event.preventDefault()
+      delete live.querySelector('label').dataset.dragging
+      add(event.dataTransfer.files)
+    })
+    return
   }
   live.addEventListener('input', (e) => {
     const field = e.target

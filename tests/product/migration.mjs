@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { checkDatabaseReceipt } from '../../scripts/db-release.mjs'
 import { digest, migrate } from '../../scripts/staging-db/plan.mjs'
 import { fixture } from './managed-login.mjs'
@@ -88,6 +88,11 @@ export async function migrateLegacy(origin) {
           await db.query(`INSERT INTO teams(tenant_id,id,name,parent_id) VALUES
             ('sand','app','연구소',NULL),('sand','lab','연구팀','app'),('moon','hq','영업본부',NULL)`)
         }
+        if (version === '025') {
+          await db.query(`INSERT INTO approvals(tenant_id,id,author_id,kind,title,body) VALUES
+            ('moon','existing','staff3','general','기존 결재','달빛정원'),
+            ('sand','existing','staff1','general','기존 결재','모래상자')`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -97,6 +102,10 @@ export async function migrateLegacy(origin) {
         await assert.rejects(db.query('SELECT 1/0'), { code: '22012' })
         await db.query('ROLLBACK TO SAVEPOINT batch')
         if (before) assert.ok((await snapshot()) === before)
+        if (version === '025') {
+          const { rows } = await db.query("SELECT to_regclass('rehearsal.approval_forms') AS forms")
+          assert.equal(rows[0].forms, null)
+        }
         await apply()
         await db.query('RELEASE SAVEPOINT batch')
         if (version === '023') {
@@ -178,6 +187,14 @@ export async function migrateLegacy(origin) {
           assert.deepEqual(await edits(), [
             { tenant_id: 'moon', body: '고친 글', edited: true, message_edits: 1 },
             { tenant_id: 'sand', body: null, edited: false, message_edits: 1 },
+          ])
+        }
+        if (version === '025') {
+          const { rows } = await db.query(`SELECT tenant_id,body,form_id,form,form_values
+            FROM approvals WHERE id='existing' ORDER BY tenant_id`)
+          assert.deepEqual(rows, [
+            { tenant_id: 'moon', body: '달빛정원', form_id: null, form: null, form_values: null },
+            { tenant_id: 'sand', body: '모래상자', form_id: null, form: null, form_values: null },
           ])
         }
         const counts = await db.query(

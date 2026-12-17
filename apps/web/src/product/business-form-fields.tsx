@@ -1,0 +1,440 @@
+import type { Schema } from '@mingle/contracts'
+import {
+  AttachmentRow,
+  Button,
+  FilePicker,
+  IconButton,
+  IconTile,
+  Input,
+  Notice,
+  SearchField,
+  Select,
+  Textarea,
+} from '@mingle/ui'
+import { FileText, Plus, X } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import { type ApprovalForm, type FormField, formIcon, formTone } from './business-forms'
+
+import { documentAttachmentAccept, documentAttachmentHint } from './files'
+
+export type FormDef = Schema['FormSnapshot']
+export type Values = Schema['FormValues']
+type Row = Record<string, string | number>
+
+export const formSteps = ['양식 선택', '문서 작성', '결재선 확인']
+
+export function snapshotOf(form: ApprovalForm): FormDef {
+  return { id: form.id, version: form.version, name: form.name, fields: form.fields }
+}
+
+/** Keeps only values that still belong to the given items. Text kept as typed; numbers parsed on save. */
+export function carryValues(fields: FormField[], values: Values = {}, previous?: FormField[]): Values {
+  const out: Values = {}
+  for (const field of fields) {
+    const value = values[field.id]
+    if (value === undefined || field.kind === 'file') continue
+    const old = previous?.find((f) => f.id === field.id)
+    if (previous && old?.kind !== field.kind) continue
+    if (field.kind === 'table') {
+      if (!Array.isArray(value)) continue
+      const ids = new Set(
+        field.columns
+          ?.filter(
+            (c) => !previous || old?.columns?.some((column) => column.id === c.id && column.kind === c.kind),
+          )
+          .map((c) => c.id),
+      )
+      out[field.id] = value.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => ids.has(k))))
+    } else if (field.kind === 'choice' && !field.options?.includes(String(value))) continue
+    else out[field.id] = typeof value === 'number' ? String(value) : value
+  }
+  return out
+}
+
+const numeric = (kind: string) => kind === 'number' || kind === 'amount'
+function parse(kind: string, value: string | number) {
+  if (!numeric(kind) || typeof value === 'number') return value
+  const text = value.replaceAll(',', '').trim()
+  if (!text) return ''
+  const n = Number(text)
+  return Number.isFinite(n) ? n : value
+}
+
+/** The request body for the server. Empty values are omitted. */
+export function payload(fields: FormField[], values: Values): Values {
+  const out: Values = {}
+  for (const field of fields) {
+    const value = values[field.id]
+    if (value === undefined || field.kind === 'file') continue
+    if (field.kind === 'table') {
+      const rows = (Array.isArray(value) ? value : [])
+        .map((row) =>
+          Object.fromEntries(
+            Object.entries(row)
+              .map(([k, v]) => [k, parse(field.columns?.find((c) => c.id === k)?.kind ?? 'text', v)] as const)
+              .filter(([, v]) => typeof v === 'number' || !!v.trim()),
+          ),
+        )
+        .filter((row) => Object.keys(row).length)
+      if (rows.length) out[field.id] = rows
+      continue
+    }
+    const parsed = parse(field.kind, value as string | number)
+    if (typeof parsed === 'string' && !parsed.trim()) continue
+    out[field.id] = typeof parsed === 'string' ? parsed.trim() : parsed
+  }
+  return out
+}
+
+export function invalidNumbers(fields: FormField[], values: Values) {
+  const bad: Record<string, string> = {}
+  for (const field of fields) {
+    const value = values[field.id]
+    if (numeric(field.kind) && typeof value === 'string' && value.trim()) {
+      const n = parse(field.kind, value)
+      if (typeof n !== 'number' || (field.kind === 'amount' && (!Number.isSafeInteger(n) || n < 0)))
+        bad[field.id] = field.kind === 'amount' ? '0 이상의 원 단위 숫자로 입력하세요.' : '숫자로 입력하세요.'
+    }
+  }
+  return bad
+}
+
+export function missing(fields: FormField[], values: Values, files: number) {
+  const sent = payload(fields, values)
+  return fields
+    .filter((f) => f.required && (f.kind === 'file' ? files === 0 : sent[f.id] === undefined))
+    .map((f) => f.id)
+}
+
+export function FormPicker({
+  forms,
+  chosen,
+  choose,
+}: {
+  forms: ApprovalForm[]
+  chosen: string
+  choose: (id: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const term = query.trim().toLowerCase()
+  const visible = forms.filter((f) => !term || f.name.toLowerCase().includes(term))
+  const general = !term || '일반 기안'.includes(term)
+  return (
+    <>
+      {forms.length > 0 && (
+        <SearchField
+          label="양식 이름 검색"
+          placeholder="양식 이름 검색"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      <fieldset className="biz-pick">
+        <legend className="msw-sr">양식</legend>
+        {general && (
+          <label>
+            <IconTile icon={FileText} />
+            <span className="biz-grow">
+              <strong>일반 기안</strong>
+              <small>제목과 내용을 자유롭게 작성해요.</small>
+            </span>
+            <input type="radio" name="biz-form" checked={chosen === ''} onChange={() => choose('')} />
+          </label>
+        )}
+        {visible.map((form, index) => (
+          <label key={form.id}>
+            <IconTile icon={formIcon(form)} tone={formTone(index)} />
+            <span className="biz-grow">
+              <strong>{form.name}</strong>
+              {form.description && <small>{form.description}</small>}
+            </span>
+            <input
+              type="radio"
+              name="biz-form"
+              checked={chosen === form.id}
+              onChange={() => choose(form.id)}
+            />
+          </label>
+        ))}
+      </fieldset>
+      {!general && !visible.length && <p className="biz-muted">찾는 양식이 없어요.</p>}
+      {forms.length ? (
+        <small className="biz-muted">회사에서 사용 중인 양식만 보여요.</small>
+      ) : (
+        <Notice tone="neutral">회사에서 만든 양식이 아직 없어요. 일반 기안으로 작성할 수 있어요.</Notice>
+      )}
+    </>
+  )
+}
+
+function Label({ field }: { field: FormField }) {
+  return (
+    <>
+      {field.label}
+      {field.required ? (
+        <span className="biz-required" aria-hidden>
+          *
+        </span>
+      ) : (
+        ' (선택)'
+      )}
+    </>
+  )
+}
+
+export function FormInputs({
+  form,
+  values,
+  set,
+  errors,
+  files,
+  existingFiles,
+  disabled,
+  addFiles,
+  removeFile,
+}: {
+  form: FormDef
+  values: Values
+  set: (id: string, value: Values[string]) => void
+  errors: Record<string, string>
+  files: File[]
+  existingFiles: ReactNode
+  disabled: boolean
+  addFiles: (files: File[]) => void
+  removeFile: (index: number) => void
+}) {
+  return (
+    <>
+      {form.fields.map((field) => {
+        const id = 'biz-value-' + field.id
+        const error = errors[field.id]
+        const described = error ? id + '-error' : undefined
+        const value = values[field.id]
+        const text = typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+        // Required items are checked by the dialog, which lists every gap at once.
+        const common = {
+          id,
+          'aria-required': field.required,
+          'aria-invalid': !!error || undefined,
+          'aria-describedby': described,
+        }
+        const note = error && (
+          <small id={described} className="biz-error">
+            {error}
+          </small>
+        )
+        if (field.kind === 'table') {
+          const rows = (Array.isArray(value) ? value : []) as Row[]
+          const columns = field.columns ?? []
+          const update = (next: Row[]) => set(field.id, next)
+          return (
+            <div key={field.id} className="biz-stack" data-invalid={!!error || undefined}>
+              <div className="biz-between">
+                <strong id={id}>
+                  <Label field={field} />
+                </strong>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={rows.length >= 50}
+                  onClick={() => update([...rows, {}])}
+                >
+                  <Plus size={15} />행 추가
+                </Button>
+              </div>
+              <div className="biz-table">
+                <table aria-labelledby={id} aria-describedby={described}>
+                  <thead>
+                    <tr>
+                      {columns.map((c) => (
+                        <th key={c.id} className={numeric(c.kind) ? 'biz-number' : undefined}>
+                          {c.label}
+                        </th>
+                      ))}
+                      <th>
+                        <span className="msw-sr">삭제</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row, r) => (
+                      // Rows have no identity beyond their position while editing.
+                      // biome-ignore lint/suspicious/noArrayIndexKey: positional rows
+                      <tr key={r}>
+                        {columns.map((c) => (
+                          <td key={c.id}>
+                            <Input
+                              aria-label={`${r + 1}행 ${c.label}`}
+                              className={numeric(c.kind) ? 'biz-number' : undefined}
+                              inputMode={numeric(c.kind) ? 'numeric' : undefined}
+                              maxLength={500}
+                              value={row[c.id] === undefined ? '' : String(row[c.id])}
+                              onChange={(e) =>
+                                update(rows.map((x, i) => (i === r ? { ...x, [c.id]: e.target.value } : x)))
+                              }
+                            />
+                          </td>
+                        ))}
+                        <td>
+                          <IconButton
+                            label={`${r + 1}행 삭제`}
+                            onClick={() => update(rows.filter((_, i) => i !== r))}
+                          >
+                            <X size={15} />
+                          </IconButton>
+                        </td>
+                      </tr>
+                    ))}
+                    {!rows.length && (
+                      <tr>
+                        <td colSpan={columns.length + 1}>
+                          <small className="biz-muted">행 추가를 눌러 내용을 입력하세요.</small>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {note}
+            </div>
+          )
+        }
+        if (field.kind === 'file') {
+          return (
+            <div key={field.id} className="biz-stack" data-invalid={!!error || undefined}>
+              <strong>
+                <Label field={field} />
+              </strong>
+              <FilePicker
+                accept={documentAttachmentAccept}
+                hint={documentAttachmentHint}
+                multiple
+                disabled={disabled}
+                invalid={!!error}
+                describedBy={described}
+                onFiles={addFiles}
+              />
+              {existingFiles}
+              {files.length > 0 && (
+                <div className="mg-attachment-list">
+                  {files.map((file, index) => (
+                    <AttachmentRow
+                      key={file.name + index}
+                      name={file.name}
+                      sizeBytes={file.size}
+                      onRemove={() => removeFile(index)}
+                    />
+                  ))}
+                </div>
+              )}
+              {note}
+            </div>
+          )
+        }
+        return (
+          <label
+            key={field.id}
+            htmlFor={id}
+            className={error ? 'biz-invalid' : undefined}
+            data-half={['date', 'number', 'amount', 'choice'].includes(field.kind) || undefined}
+          >
+            <span>
+              <Label field={field} />
+            </span>
+            {field.kind === 'longText' ? (
+              <Textarea {...common} rows={4} value={text} onChange={(e) => set(field.id, e.target.value)} />
+            ) : field.kind === 'choice' ? (
+              <Select {...common} value={text} onChange={(e) => set(field.id, e.target.value)}>
+                <option value="">선택하세요</option>
+                {field.options?.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </Select>
+            ) : field.kind === 'amount' ? (
+              <span className="biz-suffix">
+                <Input
+                  {...common}
+                  inputMode="numeric"
+                  value={text}
+                  onChange={(e) => set(field.id, e.target.value)}
+                />
+                <small className="biz-unit">원</small>
+              </span>
+            ) : (
+              <Input
+                {...common}
+                type={field.kind === 'date' ? 'date' : 'text'}
+                inputMode={field.kind === 'number' ? 'decimal' : undefined}
+                maxLength={field.kind === 'text' ? 500 : undefined}
+                value={text}
+                onChange={(e) => set(field.id, e.target.value)}
+              />
+            )}
+            {note}
+          </label>
+        )
+      })}
+    </>
+  )
+}
+
+function show(field: FormField, value: unknown) {
+  if (field.kind === 'amount' && typeof value === 'number') return value.toLocaleString('ko-KR') + '원'
+  if (typeof value === 'number') return value.toLocaleString('ko-KR')
+  return String(value)
+}
+
+/** Read-only view of a filed or saved form document. */
+export function FormValuesView({ form, values }: { form: FormDef; values?: Values }) {
+  const rows = form.fields.filter((f) => f.kind !== 'file' && values?.[f.id] !== undefined)
+  if (!rows.length) return null
+  return (
+    <dl className="biz-values">
+      {rows.map((field) => {
+        const value = values?.[field.id]
+        return (
+          <div key={field.id}>
+            <dt>{field.label}</dt>
+            <dd>
+              {field.kind === 'table' && Array.isArray(value) ? (
+                <div className="biz-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        {field.columns?.map((c) => (
+                          <th key={c.id} className={numeric(c.kind) ? 'biz-number' : undefined}>
+                            {c.label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {value.map((row, r) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: filed rows never reorder
+                        <tr key={r}>
+                          {field.columns?.map((c) => (
+                            <td key={c.id} className={numeric(c.kind) ? 'biz-number' : undefined}>
+                              {row[c.id] === undefined
+                                ? ''
+                                : c.kind === 'amount' && typeof row[c.id] === 'number'
+                                  ? (row[c.id] as number).toLocaleString('ko-KR') + '원'
+                                  : String(row[c.id])}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                show(field, value)
+              )}
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
+  )
+}

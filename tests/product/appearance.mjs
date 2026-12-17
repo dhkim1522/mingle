@@ -80,7 +80,7 @@ export function appearanceIssues(landing = false) {
       }
     })
   }
-  inspect('.mg-icon, .mg-org-expand, .msw-attach .mf-pick', (_, match, button, box) => {
+  inspect('.mg-icon, .mg-org-expand, .msw-attach .mg-file-picker', (_, match, button, box) => {
     if (box.width < 36 || box.height < 41) issues.add('아이콘 동작 영역 · 최소 36 × 41')
     const control = button instanceof HTMLLabelElement ? button.control : button
     if (!control?.getAttribute('aria-label')?.trim()) issues.add('아이콘 동작 이름 누락')
