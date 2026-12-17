@@ -114,6 +114,9 @@ export async function boundaries(origin, keys) {
   // A later upload attached one more file to this message, so compare with its current list.
   const unedited = (await sender.get(tail)).items[0]
   assert.equal(unedited.body, payload.body)
+  const secondTab = api(origin)
+  await secondTab.login('yun', keys.yun, 'sand')
+  assert.equal((await secondTab.get(tail)).items[0].body, unedited.body)
   const editKey = { 'Idempotency-Key': randomUUID() }
   const edited = await sender.request('PATCH', editPath, fixed, 200, editKey)
   assert.equal(edited.body, fixed.body)
@@ -130,6 +133,12 @@ export async function boundaries(origin, keys) {
   // Saving the same text again changes nothing.
   assert.equal((await sender.request('PATCH', editPath, fixed)).editedAt, edited.editedAt)
   assert.equal((await listRoom()).messageVersion, afterEdit.messageVersion)
+  // Both sessions saw the original text. The later save wins, and replaying the first save cannot undo it.
+  const latest = { body: '다른 탭에서 저장한 최신 본문' }
+  assert.equal((await secondTab.request('PATCH', editPath, latest)).body, latest.body)
+  assert.equal((await sender.request('PATCH', editPath, fixed, 200, editKey)).body, latest.body)
+  assert.equal((await admin.get(tail)).items[0].body, latest.body)
+  assert.equal((await listRoom()).messageVersion, afterEdit.messageVersion + 1)
   const moveSentTime = (age) =>
     fixture(origin, (db) =>
       db.query(

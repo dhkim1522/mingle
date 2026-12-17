@@ -644,6 +644,92 @@ function SendFailure({
   )
 }
 
+type EditSession = { id: string; seq: number; original: string; key: string }
+
+function MessageEditor({
+  original,
+  requireModifier,
+  cancel,
+  save,
+}: {
+  original: string
+  requireModifier: boolean
+  cancel: () => void
+  save: (body: string, key: string) => Promise<void>
+}) {
+  const action = useAction()
+  const [text, setText] = useState(original)
+  const attempt = useRef<{ body: string; key: string } | undefined>(undefined)
+  function close() {
+    if (!action.busy) cancel()
+  }
+  function submit(body: string) {
+    if (body === original) {
+      close()
+      return
+    }
+    void action.run(async () => {
+      // A lost response can leave the save committed. Retry the same command.
+      const previous = attempt.current
+      const key = previous?.body === body ? previous.key : crypto.randomUUID()
+      attempt.current = { body, key }
+      try {
+        await save(body, key)
+      } catch (error) {
+        setText(body)
+        throw error
+      }
+    })
+  }
+  return (
+    <>
+      {alertFor(action.error)}
+      <Composer
+        quote={
+          <div className="msw-answer">
+            <div role="status">
+              <b className="msw-row">
+                <Pencil size={15} aria-hidden />
+                메시지 수정
+              </b>
+              <span>{original}</span>
+            </div>
+            <IconButton label="수정 취소" onClick={close}>
+              <X size={18} />
+            </IconButton>
+          </div>
+        }
+        placeholder="수정할 내용"
+        requireModifier={requireModifier}
+        submitLabel="저장"
+        onCancel={close}
+        tools={
+          <>
+            <IconButton
+              label="파일 첨부"
+              aria-description="메시지 수정 중에는 첨부를 바꿀 수 없어요."
+              disabled
+            >
+              <Paperclip size={20} />
+            </IconButton>
+            {text.trim() || action.busy ? (
+              <small className="msw-edit-hint">Esc 키로 취소</small>
+            ) : (
+              <small className="msw-edit-hint" data-error="true" role="status">
+                내용을 입력해 주세요. 지우려면 메시지 삭제를 이용해요.
+              </small>
+            )}
+          </>
+        }
+        disabled={action.busy}
+        draftText={text}
+        onDraftChange={setText}
+        onSend={submit}
+      />
+    </>
+  )
+}
+
 function Conversation({
   directory,
   inboxOpen,
@@ -717,11 +803,10 @@ function Conversation({
   const deletion = useAction()
   const afterMenu = useRef<(() => void) | undefined>(undefined)
   // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
-  const [editing, setEditing] = useState<{ id: string; seq: number; original: string }>()
-  const [editText, setEditText] = useState('')
+  const [editing, setEditing] = useState<EditSession>()
+  const activeEdit = useRef<EditSession | undefined>(undefined)
   const [editError, setEditError] = useState('')
   const [edited, setEdited] = useState<Map<string, Extract<Message, { deleted: false }>>>(() => new Map())
-  const editAction = useAction()
   const [blank] = useState<Draft>(() => ({ id: crypto.randomUUID(), body: '', ids: [] }))
   const draft = outbox.drafts.get(room.id) ?? blank
   const { id: draftId, ids: fileIds, replyToSeq } = draft
@@ -763,9 +848,9 @@ function Conversation({
   }
   function startEdit(message: Extract<Message, { deleted: false }>) {
     setEditError('')
-    editAction.setError('')
-    setEditing({ id: message.id, seq: message.seq, original: message.body })
-    setEditText(message.body)
+    const session = { id: message.id, seq: message.seq, original: message.body, key: crypto.randomUUID() }
+    activeEdit.current = session
+    setEditing(session)
     focusComposer()
     // The edit banner grows the composer. Keep the highlighted bubble visible above it.
     requestAnimationFrame(() =>
@@ -779,40 +864,37 @@ function Conversation({
   const editedRow = editing && messages.rows?.find((row) => row.seq === editing.seq)
   useEffect(() => {
     if (!editedRow?.deleted) return
+    activeEdit.current = undefined
     setEditing(undefined)
     setEditError('삭제된 메시지는 수정할 수 없어요.')
   }, [editedRow?.deleted])
-  function cancelEdit() {
-    if (editAction.busy) return
+  function closeEdit(target: EditSession, error = '') {
+    if (activeEdit.current !== target) return
+    activeEdit.current = undefined
     setEditing(undefined)
-    editAction.setError('')
+    setEditError(error)
     focusComposer()
   }
-  function saveEdit(body: string) {
-    const target = editing
-    if (!target) return
-    void editAction.run(async () => {
-      try {
-        const message = await client.request<Message>(`/rooms/${room.id}/messages/${target.id}`, {
-          method: 'PATCH',
-          body: { body },
+  async function saveEdit(target: EditSession, body: string, key: string) {
+    try {
+      const message = await client.request<Message>(`/rooms/${room.id}/messages/${target.id}`, {
+        method: 'PATCH',
+        body: { body },
+        key,
+      })
+      if (!message.deleted)
+        setEdited((items) => {
+          const previous = items.get(message.id)?.editedAt
+          if (previous && (!message.editedAt || previous >= message.editedAt)) return items
+          return new Map(items).set(message.id, message)
         })
-        if (!message.deleted) setEdited((items) => new Map(items).set(message.id, message))
-        setEditing(undefined)
-        refresh('room.changed')
-        focusComposer()
-      } catch (e) {
-        // A refusal keeps the original text; leave edit mode and explain why.
-        if (e instanceof ApiError && [403, 404, 409].includes(e.status)) {
-          setEditing(undefined)
-          setEditError(e.message)
-          refresh('room.changed')
-          return
-        }
-        setEditText(body)
-        throw e
-      }
-    })
+      closeEdit(target)
+      refresh('room.changed')
+    } catch (e) {
+      if (!(e instanceof ApiError) || ![403, 404, 409].includes(e.status)) throw e
+      closeEdit(target, e.message)
+      refresh('room.changed')
+    }
   }
   function setFiles(update: (ids: string[]) => string[]) {
     outbox.save(room.id, draft, (current) => ({ ...current, ids: update(current.ids) }))
@@ -1265,7 +1347,6 @@ function Conversation({
             </span>
           </Notice>
         )}
-        {editing && alertFor(editAction.error)}
         {readError && (
           <Notice tone="warning">
             <span>
@@ -1284,42 +1365,12 @@ function Conversation({
           />
         )}
         {editing ? (
-          <Composer
-            key={editing.id}
-            quote={
-              <div className="msw-answer">
-                <div role="status">
-                  <b className="msw-row">
-                    <Pencil size={15} aria-hidden />
-                    메시지 수정
-                  </b>
-                  <span>{editing.original}</span>
-                </div>
-                <IconButton label="수정 취소" onClick={cancelEdit}>
-                  <X size={18} />
-                </IconButton>
-              </div>
-            }
-            placeholder="수정할 내용"
+          <MessageEditor
+            key={editing.key}
+            original={editing.original}
             requireModifier={options.modifier}
-            submitLabel="저장"
-            onCancel={cancelEdit}
-            tools={
-              editText.trim() || editAction.busy ? (
-                <small className="msw-edit-hint">Esc 키로 취소</small>
-              ) : (
-                <small className="msw-edit-hint" data-error="true" role="status">
-                  내용을 입력해 주세요. 지우려면 메시지 삭제를 이용해요.
-                </small>
-              )
-            }
-            disabled={editAction.busy}
-            draftText={editText}
-            onDraftChange={setEditText}
-            onSend={(body) => {
-              if (body === editing.original) cancelEdit()
-              else saveEdit(body)
-            }}
+            cancel={() => closeEdit(editing)}
+            save={(body, key) => saveEdit(editing, body, key)}
           />
         ) : (
           <Composer

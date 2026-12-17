@@ -177,7 +177,13 @@ function chats(id) {
               between(copy('이윤서에게 답장', '모바일에서 체험 신청부터 메일 확인까지…'), ic('x', 'chat')),
             )
           : edit
-            ? div('quoted', between(copy('메시지 수정', originalText), ic('x', 'chat')))
+            ? div(
+                'quoted',
+                between(
+                  `<div class="copy" style="flex:1;min-width:0"><b>메시지 수정</b><small style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${originalText}</small></div>`,
+                  ic('x', 'chat'),
+                ),
+              )
             : '') +
           (edit
             ? div('', editedText)
@@ -190,7 +196,13 @@ function chats(id) {
               ? div('', '화면 흐름은 제가 확인할게요.')
               : muted('메시지 보내기')) +
           between(
-            flex(ic('paperclip'), ic('smile')),
+            flex(
+              edit
+                ? `<button class="iconbtn" type="button" aria-label="파일 첨부" disabled style="opacity:.52">${i('paperclip')}</button>`
+                : ic('paperclip'),
+              ic('smile'),
+              edit && !scheduleMobile() ? small('Esc 키로 취소') : '',
+            ),
             edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal'),
           ),
       ),

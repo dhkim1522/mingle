@@ -1,11 +1,21 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { checkDatabaseReceipt } from '../../scripts/db-release.mjs'
 import { fixture } from './managed-login.mjs'
 
 // Recreate the old two-company pilot in a transactional schema. The fixture
 // connection can only point at the disposable PostgreSQL instance.
 export async function migrateLegacy(origin) {
   await fixture(origin, async (db) => {
+    // Use the existing disposable DB to check the operator query against real file hashes.
+    const query = readFileSync('scripts/db-receipt.sql', 'utf8').replace(
+      'mingle_release.migrations',
+      'public.migrations',
+    )
+    const {
+      rows: [ledger],
+    } = await db.query(query)
+    checkDatabaseReceipt(ledger.receipt)
     await db.query('BEGIN')
     try {
       await db.query('CREATE SCHEMA rehearsal; SET LOCAL search_path = rehearsal, pg_temp')
