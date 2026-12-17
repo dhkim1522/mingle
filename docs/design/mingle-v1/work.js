@@ -27,6 +27,9 @@ function pendingMessage(expanded) {
 
 const ROOM_MENU_CSS = `.shell.messenger{ position: relative;} .roommenu{ position: absolute; top: 262px; left: 232px; z-index: 3; width: 206px; padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .roommenu hr, .roomsheet hr{ border: 0; border-top: 1px solid var(--stroke); margin: 5px 4px;} .roommenu > small, .roomsheet > small{ display: block; padding: 6px 10px 2px; font-size: 12px; color: var(--muted);} .roommenu-item{ padding: 9px 10px; border-radius: 9px; font-size: 14px; color: var(--ink);} .roommenu-item .flex{ gap: 10px;} .roommenu-item.checked{ background: #ece9ff; color: #4736a1;} .roommenu-item.leave{ color: var(--red);} .roomsheet-shade{ position: absolute; inset: 0; z-index: 3; background: #292c5038;} .roomsheet{ position: absolute; inset: auto 0 0; padding: 8px 14px 22px; border-radius: 22px 22px 0 0; background: #fff;} .roomsheet > .flex{ gap: 10px; padding: 8px 6px 10px; font-size: 16px;} .roomsheet .roommenu-item{ padding: 13px 10px; font-size: 15px;} .roomsheet .grab{ width: 36px; height: 4px; margin: 2px auto 8px; border-radius: 2px; background: #d6dbee;} .sysline{ justify-self: center; padding: 5px 12px; border-radius: 999px; background: #f1f2f8; color: #5b6283; font-size: 12px;}`
 
+// 멘션 목록·강조·알림도 대화 화면 몇 곳에서만 쓰므로 여기서 정의한다.
+const MENTION_CSS = `.shell.messenger{ position: relative;} .composer{ position: relative;} .mentionlist{ position: absolute; left: 8px; bottom: calc(100% + 8px); z-index: 3; width: min(320px, calc(100% - 16px)); padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .mentionlist > small{ display: block; padding: 6px 10px 4px; font-size: 12px; font-weight: 650; color: var(--muted);} .mentionlist .opt{ gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 9px;} .mentionlist .opt.sel{ background: #ece9ff;} .mentionlist .opt b{ display: block; font-size: 14px;} .mentionlist .opt small{ display: block; font-size: 12px; color: var(--muted);} .mentionall{ display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--violet); color: #fff; font-weight: 700;} .mention{ padding: 0 3px; border-radius: 5px; background: #ece9ff; color: #4736a1;} .bubble.own .mention{ background: #ffffff33; color: inherit;} .bubble.mentioned{ margin: -6px -8px; padding: 6px 8px; border-radius: 12px; background: #f2f0ff; box-shadow: inset 3px 0 0 var(--violet);} .bubble.mentioned .mention{ background: #fff;} .roomat{ display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%; background: var(--violet); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle;} .mentionalert{ position: absolute; top: 20px; right: 24px; z-index: 3; width: 360px; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px #292c5030; align-items: flex-start;} .mentionalert .copy{ display: grid; gap: 3px; min-width: 0;} .mentionalert .copy span{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px;} @media (max-width: 700px){ .mentionalert{ left: 10px; right: 10px; top: 10px; width: auto;}}`
+
 function chats(id) {
   const first = id === 'start',
     searchMode = id === 'message-search',
@@ -41,17 +44,20 @@ function chats(id) {
     refreshError = id === 'room-refresh-error',
     menu = id === 'room-menu',
     pinned = id === 'room-pinned',
-    renamed = id === 'room-renamed'
+    renamed = id === 'room-renamed',
+    picking = id === 'mention-pick',
+    called = id === 'mention-shown'
+  const mention = (name) => `<strong class="mention">@${name}</strong>`
   const groupName = renamed ? '출시 TF' : '신규 서비스 출시 준비'
   // 고정 핀과 알림 끔 표시는 시각 자리 앞에 작은 아이콘으로 둔다.
   const mark = (icon, label) =>
     `<span role="img" aria-label="${label}" style="display:inline-flex;color:#8a90ad;margin-right:3px;vertical-align:-2px">${i(icon, 14)}</span>`
-  const room = (personName, info, time, key, badge, c, extra = '') =>
+  const room = (personName, info, time, key, badge, c, extra = '', after = '') =>
     go(
       key,
       flex(
         personName === groupName ? box('hash') : av(personName, c),
-        div('copy', between(b(personName), small(extra + time)) + between(small(info), badge ? tag(badge) : '')),
+        div('copy', between(b(personName), small(extra + time + after)) + between(small(info), badge ? tag(badge) : '')),
       ),
       'room ' + (key && dm === (key === 'direct') && !first && !unread && !menu && !pinned ? 'picked' : ''),
     )
@@ -73,7 +79,31 @@ function chats(id) {
     menuItem('log-out', '대화방 나가기', 'room-leave')
   // 대화방 메뉴와 시스템 안내는 이 화면들에서만 쓰므로 공통 스타일시트 대신 여기서 정의한다.
   const roomStyle = `<style>${ROOM_MENU_CSS}</style>`
-  const roomMenu = (menu || pinned || renamed ? roomStyle : '') + (menu
+  // @모두는 나를 뺀 참여자 수를 알려 준다. 1:1 대화에서는 목록을 띄우지 않는다.
+  const option = (face, name, detail, on = false) =>
+    div('opt flex' + (on ? ' sel' : ''), face + div('', b(name) + small(detail)))
+  const mentionList = picking
+    ? div(
+        'mentionlist',
+        small('이 대화방 참여자') +
+          option('<span class="mentionall">@</span>', '모두', '이 대화방 참여자 2명에게 알려요', true) +
+          option(av('박솔', 'pink'), '박솔', '디자인팀 · 디자이너') +
+          option(av('이윤서', 'blue'), '이윤서', '제품팀 · 기획자'),
+      )
+    : ''
+  const mentionAlert = called
+    ? div(
+        'mentionalert flex',
+        av('이윤서', 'blue') +
+          div(
+            'copy',
+            b('이윤서님이 회원님을 멘션했어요') +
+              small(groupName) +
+              '<span>@김하늘 모바일에서 체험 신청부터 메일 확인까지…</span>',
+          ),
+      )
+    : ''
+  const roomMenu = (picking || called ? `<style>${MENTION_CSS}</style>` : '') + mentionAlert + (menu || pinned || renamed ? roomStyle : '') + (menu
     ? div('pc roommenu', menuBody) +
       div('phone roomsheet-shade', div('roomsheet', div('grab', '') + flex(box('hash'), b(groupName)) + menuBody))
     : '')
@@ -108,6 +138,7 @@ function chats(id) {
               first || unread || menu || pinned ? '3' : '',
               undefined,
               pinned ? mark('pin', '고정됨') : '',
+              called ? '<span class="roomat" role="img" aria-label="나를 멘션한 메시지">@</span>' : '',
             ),
             !unread
               ? small('1:1 대화') +
@@ -120,7 +151,7 @@ function chats(id) {
   const bubble = (n, time, text, extra = '', highlight = false) => {
     const me = !n
     return div(
-      'bubble ' + (me ? 'own' : '') + (highlight === true ? ' hit' : ''),
+      'bubble ' + (me ? 'own' : '') + (highlight === true ? ' hit' : '') + (highlight === 'mention' ? ' mentioned' : ''),
       (me ? '' : av(n, n === '이윤서' ? 'blue' : 'pink')) +
         div(
           'msg',
@@ -185,7 +216,7 @@ function chats(id) {
               bubble(
                 '',
                 edited ? '오전 11:49 · 수정됨' : '오전 11:49',
-                edited ? editedText : originalText,
+                edited ? editedText : called ? mention('박솔') + ' ' + originalText : originalText,
                 '',
                 edit && 'editing',
               ) +
@@ -193,8 +224,9 @@ function chats(id) {
               bubble(
                 '이윤서',
                 '오전 11:57',
-                '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?',
+                (called ? mention('김하늘') + ' ' : '') + '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?',
                 action,
+                called && 'mention',
               )) +
           (sending
             ? bubble('', `<span class="flex" style="gap:5px;color:#5742bd">${i('clock-3', 16)}전송 중…</span>`, '네, 검토한 뒤 오후에 공유드릴게요.')
@@ -205,6 +237,7 @@ function chats(id) {
       (reply ? go(null, i('arrow-down', 16) + '최신 메시지', 'btn latest') : '') +
       div(
         'composer',
+        mentionList +
         (reply
           ? div(
               'quoted',
@@ -228,7 +261,9 @@ function chats(id) {
               )
             : refreshError
               ? div('', '화면 흐름은 제가 확인할게요.')
-              : muted('메시지 보내기')) +
+              : picking
+                ? div('', '내일 시안 확인 부탁해요 @')
+                : muted('메시지 보내기')) +
           between(
             flex(
               edit
@@ -644,7 +679,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'room-menu', 'room-pinned', 'room-renamed'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'room-menu', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
