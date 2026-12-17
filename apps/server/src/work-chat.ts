@@ -495,29 +495,54 @@ export async function forwardMessage(ctx: Context) {
   const { roomIds, memberIds } = ctx.body as Schema['ForwardInput']
   if (!roomIds.length && !memberIds.length) fail(422, 'INVALID_INPUT')
   const sourceRoom = ctx.params.id
+  // Outsiders learn nothing about the targets. No lock yet: locks are taken below in one order.
+  const joined = await db.query(
+    'SELECT 1 FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3',
+    [tenant, sourceRoom, member],
+  )
+  if (!joined.rowCount) fail(404, 'NOT_FOUND')
   const targets = new Set(roomIds)
-  for (const other of memberIds) {
-    if (other === member) fail(422, 'INVALID_INPUT')
-    const ids = await new RoomInvitation(ctx, { kind: 'direct', otherMemberIds: [other] }).participants()
-    const inserted = await db.query<{ id: string }>(
-      `INSERT INTO rooms (tenant_id,kind,low_id,high_id) VALUES ($1,'direct',$2,$3)
-         ON CONFLICT (tenant_id,low_id,high_id) DO NOTHING RETURNING id`,
-      [tenant, ids[0], ids[1]],
+  const others = [...new Set(memberIds)].sort()
+  if (others.length !== memberIds.length || others.includes(member)) fail(422, 'INVALID_INPUT')
+  if (others.length) {
+    // Same rule as starting a direct conversation, for every colleague at once and in id order.
+    const valid = await db.query(
+      `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
+          AND a.temporary_until IS NULL AND NOT a.archived
+        ORDER BY m.id FOR SHARE OF m`,
+      [tenant, others],
     )
-    if (inserted.rowCount) {
+    if (valid.rowCount !== others.length) fail(404, 'NOT_FOUND')
+    const pairs = others.map((other) => [member, other].sort())
+    const lows = pairs.map((pair) => pair[0])
+    const highs = pairs.map((pair) => pair[1])
+    const created = await db.query<{ id: string; low_id: string; high_id: string }>(
+      `INSERT INTO rooms (tenant_id,kind,low_id,high_id)
+       SELECT $1,'direct',p.low,p.high FROM unnest($2::text[],$3::text[]) AS p(low,high) ORDER BY p.low,p.high
+       ON CONFLICT (tenant_id,low_id,high_id) DO NOTHING RETURNING id,low_id,high_id`,
+      [tenant, lows, highs],
+    )
+    if (created.rowCount) {
       await db.query(
-        'INSERT INTO room_members (tenant_id,room_id,member_id) SELECT $1,$2,unnest($3::text[])',
-        [tenant, inserted.rows[0].id, ids],
+        `INSERT INTO room_members (tenant_id,room_id,member_id)
+         SELECT $1,c.id,unnest(ARRAY[c.low,c.high]) FROM unnest($2::text[],$3::text[],$4::text[]) AS c(id,low,high)`,
+        [
+          tenant,
+          created.rows.map((row) => row.id),
+          created.rows.map((row) => row.low_id),
+          created.rows.map((row) => row.high_id),
+        ],
       )
-      await emit(ctx, 'room.changed', inserted.rows[0].id, 1, { roomId: inserted.rows[0].id })
-      targets.add(inserted.rows[0].id)
-    } else {
-      const existing = await db.query<{ id: string }>(
-        'SELECT id FROM rooms WHERE tenant_id=$1 AND low_id=$2 AND high_id=$3',
-        [tenant, ...ids],
-      )
-      targets.add(existing.rows[0]?.id ?? fail(404, 'NOT_FOUND'))
+      for (const row of created.rows) await emit(ctx, 'room.changed', row.id, 1, { roomId: row.id })
     }
+    const direct = await db.query<{ id: string }>(
+      `SELECT r.id FROM rooms r JOIN unnest($2::text[],$3::text[]) AS p(low,high)
+          ON r.low_id=p.low AND r.high_id=p.high WHERE r.tenant_id=$1`,
+      [tenant, lows, highs],
+    )
+    if (direct.rowCount !== others.length) fail(404, 'NOT_FOUND')
+    for (const row of direct.rows) targets.add(row.id)
   }
   const forwardId = randomUUID()
   const destinations = [...targets].sort()
@@ -551,6 +576,8 @@ export async function forwardMessage(ctx: Context) {
     [tenant, destinations],
   )
   // Same rows notify() writes for a sent message, for every destination at once.
+  // Per-room alert settings (#59) are not on main yet: whoever merges them must
+  // apply the same room setting here as in sendMessage.
   await db.query(
     `INSERT INTO notices(tenant_id,member_id,kind,target_id,category)
      SELECT m.tenant_id,rm.member_id,'message',m.id,r.kind

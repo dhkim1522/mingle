@@ -61,11 +61,15 @@ import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
 // Each system kind has its own sentence; a new kind fails the type check until it is added here.
-const systemLine: Record<
-  NonNullable<Extract<Message, { deleted: false }>['system']>['kind'],
-  (actor: string) => string
-> = {
-  notice: (actor) => `${actor}님이 공지를 등록했어요`,
+// Lines get the whole system value, so kinds that name other people (an invitation) fit too.
+type SystemValue = NonNullable<Extract<Message, { deleted: false }>['system']>
+const systemLine: {
+  [K in SystemValue['kind']]: (
+    system: Extract<SystemValue, { kind: K }>,
+    name: (id: string) => string,
+  ) => string
+} = {
+  notice: (system, name) => `${name(system.actorId)}님이 공지를 등록했어요`,
 }
 
 type Draft = { id: string; body: string; ids: string[]; scanning?: boolean; replyToSeq?: number }
@@ -1151,7 +1155,7 @@ function Conversation({
                     {dayLine}
                     {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                     <p className="msw-system">
-                      {systemLine[m.system.kind](memberLabel(directory, m.system.actorId))}
+                      {systemLine[m.system.kind](m.system, (id) => memberLabel(directory, id))}
                     </p>
                   </div>
                 )
