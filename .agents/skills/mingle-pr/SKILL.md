@@ -32,10 +32,11 @@ description: 밍글 변경을 검토하거나 커밋·푸시·PR 작성, CI 실�
 2. 대상이 `dhkim1522/mingle`의 열린 협업자 PR이고 승인받은 전체 커밋 SHA가 현재 최신 커밋과 일치하는지 확인한다. 이미 같은 커밋에 유효한 소유자 승인이 있으면 그 기록을 사용한다. 커밋이 바뀌면 새 변경에 대한 결정을 받는다.
 3. [GitHub 리뷰 API](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request)에 `event`는 `APPROVE`, `commit_id`는 승인받은 전체 SHA로 지정한다. 리뷰 본문에 소유자의 요청으로 등록했다는 사실을 밝힌다. 등록 후 리뷰 작성자가 `dhkim1522`이고 상태와 커밋이 각각 `APPROVED`와 해당 SHA인지 확인한다.
 
-## 소유자가 병합을 요청했을 때만
+## 소유자 작업과 병합 위임
 
+- 소유자 `@dhkim1522`가 직접 진행하는 작업인지 확인한다. 연결된 GitHub 계정과 PR 작성자가 모두 소유자이며 병합 조건이 충족되면 별도 확인 없이 병합과 표준 시범판 배포 검증까지 진행한다. 소유자가 로컬이나 PR까지만 요청했다면 그 범위를 지킨다. 협업자 PR을 에이전트가 병합하려면 해당 PR에 대한 소유자의 명시적 요청과 유효한 GitHub 승인이 필요하다.
 - 계정, PR 작성자, 대상 브랜치와 최신 커밋을 확인한다. 협업자가 작성한 PR이라면 소유자의 최신 유효 리뷰가 해당 커밋에 대한 `APPROVED`인지 GitHub에서 직접 확인한다. 취소·변경 요청·새 커밋이 있거나 확인할 수 없으면 병합하지 않는다. 소유자 본인 PR에 자기 승인을 요구하지 않는다.
-- `pnpm run pr:check <PR 번호>`로 최신 main 포함 여부와 CI를 확인한다. [병합 도구](../../../scripts/merge-checked.mjs)는 협업자 PR의 최신 커밋 승인도 검사한다. 확인한 커밋과 리뷰가 유지되는지 다시 보고 소유자가 요청한 PR만 `pnpm run pr:merge <PR 번호>`로 병합한다. 실패하면 우회하지 않는다. 완료 후 GitHub의 병합 커밋과 [배포 검사](../../../.github/workflows/release.yml)의 성공을 확인한다. 병합 명령이 로컬에서 실제 배포까지 자동 확인한다. 중단됐거나 GitHub에서 직접 병합했을 때만 `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <병합된 전체 SHA>`로 실제 시범판의 버전과 로그인을 확인한다. 배포가 확인되기 전에는 완료로 알리지 않는다.
+- `pnpm run pr:check <PR 번호>`로 최신 main 포함 여부와 CI를 확인한다. [병합 도구](../../../scripts/merge-checked.mjs)는 협업자 PR의 최신 커밋 승인도 검사한다. 확인한 커밋과 필요한 리뷰가 유지되는지 다시 보고 위 조건을 충족하는 PR을 `pnpm run pr:merge <PR 번호>`로 병합한다. 실패하면 우회하지 않는다. 완료 후 GitHub의 병합 커밋과 [배포 검사](../../../.github/workflows/release.yml)의 성공을 확인한다. 병합 명령이 로컬에서 실제 배포까지 자동 확인한다. 중단됐거나 GitHub에서 직접 병합했을 때만 `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <병합된 전체 SHA>`로 실제 시범판의 버전과 로그인을 확인한다. 배포가 확인되기 전에는 완료로 알리지 않는다.
 
 제출 전에 [인수인계와 검수 기준](../../../docs/quality.md)에 따라 `pnpm run verify` 결과와 미실행 항목을 기록한다. 통합 후 커밋이 바뀌면 이전 검증을 구분한다. 초안은 검토 준비 전 상태다. 검토 가능한 상태로 전환한 뒤 리뷰 요청과 최신 검사를 확인한다.
 
