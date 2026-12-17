@@ -64,19 +64,30 @@ export function useRefreshQueue(client: Client, scope: string, generation: numbe
 
 // A refresh of the same collection preserves scroll and focus. Switching
 // companies, teams or rooms must never render the previous collection.
-export function useRows<T>(client: Client, path: string, revision: number, liveGeneration?: number) {
+export function useRows<T>(
+  client: Client,
+  path: string,
+  revision: number,
+  liveGeneration?: number,
+  background?: {
+    scope: number
+    onTransientError: (item: T) => T
+  },
+) {
+  const { scope, onTransientError } = background ?? {}
   const [state, setState] = useState<{
     client: Client
     path: string
     rows?: T[]
     error?: string
     revision: number
+    scope?: number
     loading?: boolean
   }>()
   const [retry, setRetry] = useState(0)
   const reload = useCallback(() => setRetry((n) => n + 1), [])
   const keepOnTransientError = liveGeneration !== undefined
-  const enqueue = useRefreshQueue(client, path, liveGeneration ?? revision)
+  const enqueue = useRefreshQueue(client, path, scope ?? liveGeneration ?? revision)
   useEffect(() => {
     if (!path) return
     if (keepOnTransientError)
@@ -89,7 +100,7 @@ export function useRows<T>(client: Client, path: string, revision: number, liveG
       client
         .list<T>(path, { signal })
         .then((rows) => {
-          if (!signal.aborted) setState({ client, path, rows, revision })
+          if (!signal.aborted) setState({ client, path, rows, revision, scope })
         })
         .catch((e) => {
           if (signal.aborted) return
@@ -99,15 +110,22 @@ export function useRows<T>(client: Client, path: string, revision: number, liveG
             client,
             path,
             revision,
+            scope,
             error: errorMessage(e),
             rows:
-              keepOnTransientError && transient && previous?.client === client && previous.path === path
-                ? previous.rows
+              (keepOnTransientError || onTransientError) &&
+              transient &&
+              previous?.client === client &&
+              previous.path === path &&
+              previous.scope === scope
+                ? onTransientError
+                  ? previous.rows?.map(onTransientError)
+                  : previous.rows
                 : undefined,
           }))
         }),
     )
-  }, [client, path, revision, retry, keepOnTransientError, liveGeneration, enqueue])
+  }, [client, path, revision, retry, keepOnTransientError, liveGeneration, scope, onTransientError, enqueue])
   const result = state?.client === client && state.path === path ? state : undefined
   return {
     revision: result?.revision ?? 0,
@@ -122,9 +140,9 @@ export function memberLabel(directory: Directory, id: string) {
   return directory.members.find((member) => member.id === id)?.displayName ?? '이전 구성원'
 }
 export function groupsOf(directory: Directory, member: Member) {
-  return directory.teams
-    .filter((team) => member.teamIds.includes(team.id))
-    .map((team) => team.name)
+  return member.teamIds
+    .map((id) => directory.teams.find((team) => team.id === id)?.name)
+    .filter(Boolean)
     .join(' · ')
 }
 export function matches(directory: Directory, member: Member, query: string) {

@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fixture } from './managed-login.mjs'
 
 // Recreate the old two-company pilot in a transactional schema. The fixture
@@ -71,6 +71,16 @@ export async function migrateLegacy(origin) {
           for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
           await db.query('SET CONSTRAINTS ALL IMMEDIATE')
         }
+        if (version === '023') {
+          // A same-id parent in another company must not reclassify the original team.
+          await db.query(`INSERT INTO teams(tenant_id,id,name,parent_id) VALUES
+            ('sand','app','연구소',NULL),('sand','lab','연구팀','app'),('moon','hq','영업본부',NULL)`)
+        }
+        if (version === '025') {
+          await db.query(`INSERT INTO approvals(tenant_id,id,author_id,kind,title,body) VALUES
+            ('moon','existing','staff3','general','기존 결재','달빛정원'),
+            ('sand','existing','staff1','general','기존 결재','모래상자')`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -80,8 +90,31 @@ export async function migrateLegacy(origin) {
         await assert.rejects(db.query('SELECT 1/0'), { code: '22012' })
         await db.query('ROLLBACK TO SAVEPOINT batch')
         if (before) assert.ok((await snapshot()) === before)
+        if (version === '025') {
+          const { rows } = await db.query("SELECT to_regclass('rehearsal.approval_forms') AS forms")
+          assert.equal(rows[0].forms, null)
+        }
         await apply()
         await db.query('RELEASE SAVEPOINT batch')
+        if (version === '023') {
+          const rows = await db.query(
+            'SELECT tenant_id,id,organization_type FROM teams ORDER BY tenant_id,id',
+          )
+          assert.deepEqual(rows.rows, [
+            { tenant_id: 'moon', id: 'app', organization_type: 'team' },
+            { tenant_id: 'moon', id: 'hq', organization_type: 'division' },
+            { tenant_id: 'sand', id: 'app', organization_type: 'division' },
+            { tenant_id: 'sand', id: 'lab', organization_type: 'team' },
+          ])
+          for (const [value, code] of [
+            ['other', '23514'],
+            [null, '23502'],
+          ]) {
+            await db.query('SAVEPOINT invalid_type')
+            await assert.rejects(db.query('UPDATE teams SET organization_type=$1', [value]), { code })
+            await db.query('ROLLBACK TO SAVEPOINT invalid_type')
+          }
+        }
         if (before) {
           // Compare the full original rows without exposing credentials on failure.
           const {
@@ -123,6 +156,14 @@ export async function migrateLegacy(origin) {
           await db.query(`UPDATE messages SET file_ids=file_ids WHERE room_id='shared';
             UPDATE messages SET body=NULL,deleted_at=now() WHERE tenant_id='sand' AND room_id='shared'`)
           assert.deepEqual(await histories(), [initial[0], { ...initial[1], body: null, message_edits: 1 }])
+        }
+        if (version === '025') {
+          const { rows } = await db.query(`SELECT tenant_id,body,form_id,form,form_values
+            FROM approvals WHERE id='existing' ORDER BY tenant_id`)
+          assert.deepEqual(rows, [
+            { tenant_id: 'moon', body: '달빛정원', form_id: null, form: null, form_values: null },
+            { tenant_id: 'sand', body: '모래상자', form_id: null, form: null, form_values: null },
+          ])
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',

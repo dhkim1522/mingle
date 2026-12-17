@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
+import { fixture } from './managed-login.mjs'
 
 const url = '/admin/approval-forms'
 const match = (item) => ({ 'If-Match': item.etag })
@@ -30,7 +31,7 @@ export async function approvalFormsTest(origin, keys) {
         id: 'items',
         label: '지출 내역',
         kind: 'table',
-        required: false,
+        required: true,
         columns: [
           { id: 'item', label: '항목', kind: 'text' },
           { id: 'cost', label: '금액', kind: 'number' },
@@ -75,7 +76,11 @@ export async function approvalFormsTest(origin, keys) {
   await moon.request('PUT', `${url}/${created.id}`, input, 404, match(created))
   const moonForm = await moon.post(url, { ...input, approverIds: [] }, 201)
   assert.ok(!(await admin.get(url)).items.some((f) => f.id === moonForm.id))
-  await employee.post('/approvals', { title: '다른 회사 양식', body: '', formId: moonForm.id }, 409)
+  await employee.post(
+    '/approvals',
+    { title: '다른 회사 양식', body: '', formId: moonForm.id, formVersion: moonForm.version },
+    409,
+  )
 
   // Members pick active forms of their company.
   const usable = (await employee.get('/approval-forms')).items
@@ -98,8 +103,14 @@ export async function approvalFormsTest(origin, keys) {
     policy = (await employee.get('/me/policies')).approval
   }
   const title = `워크숍 정산 ${token}`
-  await employee.post('/approvals', { title, body: '', formId: created.id, values: { kind: '기타' } }, 422)
-  await employee.post('/approvals', { title, body: '', formId: created.id, values: { nope: '값' } }, 422)
+  const data = { title, body: '', formId: created.id, formVersion: created.version }
+  await employee.post('/approvals', { title, body: '', formId: created.id }, 422)
+  await employee.post('/approvals', { ...data, values: { kind: '기타' } }, 422)
+  await employee.post('/approvals', { ...data, values: { nope: '값' } }, 422)
+  await employee.post('/approvals', { ...data, values: { spentOn: '2026-02-30' } }, 422)
+  await employee.post('/approvals', { ...data, values: { spentOn: '2026-02-29' } }, 422)
+  const leapDay = await employee.post('/approvals', { ...data, values: { spentOn: '2028-02-29' } }, 201)
+  assert.equal(leapDay.values.spentOn, '2028-02-29')
   await employee.post('/approvals', { title, body: '', values: { purpose: '값' } }, 422)
   const values = {
     purpose: '팀 워크숍',
@@ -109,7 +120,7 @@ export async function approvalFormsTest(origin, keys) {
       { item: '준비물', cost: 100000 },
     ],
   }
-  const draft = await employee.post('/approvals', { title, body: '', formId: created.id, values })
+  const draft = await employee.post('/approvals', { ...data, values }, 201)
   assert.deepEqual(draft.form, {
     id: created.id,
     version: 1,
@@ -122,10 +133,29 @@ export async function approvalFormsTest(origin, keys) {
   // A required item blocks the route preview and submission.
   const route = { policyVersion: policy.version, stages: [seq(adminId)] }
   await act(employee, draft, 'route-preview', route, 422)
+  const blankTable = await employee.post(
+    '/approvals',
+    {
+      ...data,
+      values: { purpose: '팀 워크숍', spentOn: '2026-12-12', items: [{}, { item: '  ' }] },
+    },
+    201,
+  )
+  assert.equal(await act(employee, blankTable, 'route-preview', route, 422), 'REQUIRED_MISSING')
+  assert.equal(await act(employee, blankTable, 'submit', route, 422), 'REQUIRED_MISSING')
+  const zero = await employee.post(
+    '/approvals',
+    {
+      ...data,
+      values: { purpose: '팀 워크숍', spentOn: '2026-12-12', items: [{ cost: 0 }] },
+    },
+    201,
+  )
+  await act(employee, zero, 'route-preview', route)
   const complete = await employee.request(
     'PATCH',
     `/approvals/${draft.id}`,
-    { title, body: '', formId: created.id, values: { ...values, spentOn: '2026-12-12' } },
+    { ...data, values: { ...values, spentOn: '2026-12-12' } },
     200,
     match(draft),
   )
@@ -144,7 +174,8 @@ export async function approvalFormsTest(origin, keys) {
   assert.deepEqual(kept.values, { ...values, spentOn: '2026-12-12' })
 
   // A draft written with an older form version must be saved again with the latest one.
-  const older = await employee.post('/approvals', { title, body: '', formId: created.id, values })
+  const editedData = { ...data, formVersion: edited.version, values }
+  const older = await employee.post('/approvals', editedData, 201)
   const latest = await admin.request(
     'PUT',
     `${url}/${created.id}`,
@@ -152,7 +183,13 @@ export async function approvalFormsTest(origin, keys) {
     200,
     match(edited),
   )
-  await act(employee, { ...older }, 'route-preview', route, 409)
+  assert.equal(await employee.post('/approvals', editedData, 409), 'FORM_CHANGED')
+  assert.equal(
+    await employee.request('PATCH', `/approvals/${older.id}`, editedData, 409, match(older)),
+    'FORM_CHANGED',
+  )
+  assert.equal((await employee.get(`/approvals/${older.id}`)).etag, older.etag)
+  assert.equal(await act(employee, older, 'route-preview', route, 409), 'FORM_CHANGED')
 
   // A retired form disappears from new documents and blocks pending drafts.
   const retired = await admin.request(
@@ -165,7 +202,10 @@ export async function approvalFormsTest(origin, keys) {
   assert.equal(retired.active, false)
   assert.ok(!(await employee.get('/approval-forms')).items.some((f) => f.id === created.id))
   assert.ok((await admin.get(url)).items.some((f) => f.id === created.id && !f.active))
-  await employee.post('/approvals', { title, body: '', formId: created.id, values }, 409)
+  assert.equal(
+    await employee.post('/approvals', { ...data, formVersion: latest.version, values }, 409),
+    'FORM_INACTIVE',
+  )
   await act(employee, older, 'route-preview', route, 409)
   // The draft can switch to a plain document.
   const plain = await employee.request(
@@ -177,4 +217,32 @@ export async function approvalFormsTest(origin, keys) {
   )
   assert.equal(plain.form, undefined)
   assert.equal(plain.values, undefined)
+
+  // A retired approver must not prevent deactivating an unchanged form.
+  const colleague = api(origin)
+  const colleagueId = memberId(await colleague.login('sol', keys.sol, 'sand'), 'sand')
+  const toDeactivate = { ...input, name: `사용 중지 ${token}`, approverIds: [colleagueId] }
+  const active = await admin.post(url, toDeactivate, 201)
+  const setAvailable = (status) =>
+    fixture(origin, (db) =>
+      db.query("UPDATE members SET status=$1 WHERE tenant_id='sand' AND id=$2", [status, colleagueId]),
+    )
+  try {
+    await setAvailable('suspended')
+    const target = `${url}/${active.id}`
+    const disabled = { ...toDeactivate, active: false }
+    assert.equal(
+      await admin.request('PUT', target, { ...disabled, name: title }, 409, match(active)),
+      'APPROVER_UNAVAILABLE',
+    )
+    const inactive = await admin.request('PUT', target, disabled, 200, match(active))
+    assert.equal(inactive.active, false)
+    assert.deepEqual(inactive.approverIds, [colleagueId])
+    assert.equal(
+      await admin.request('PUT', target, toDeactivate, 409, match(inactive)),
+      'APPROVER_UNAVAILABLE',
+    )
+  } finally {
+    await setAvailable('active')
+  }
 }

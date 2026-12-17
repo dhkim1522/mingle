@@ -27,10 +27,10 @@ import {
   SquareCheck,
   UsersRound,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useBoardMoves } from './board-moves'
-import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { useCommand, alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { usePreferences } from './preferences'
 import { TaskBoard } from './workspace-board'
 import {
@@ -46,7 +46,7 @@ import {
   useRows,
   wallClock,
 } from './workspace-data'
-import { EventEditor, TaskEditor, useCommand } from './workspace-editors'
+import { EventEditor, TaskEditor } from './workspace-editors'
 
 export type WorkDestination = {
   teamId: string
@@ -689,7 +689,7 @@ function Calendar({
   edit: (task: Task) => void
   schedule: (event: Schedule) => void
 }) {
-  const spans = items.map((item, index) => {
+  const spans = items.map((item, index): CalendarSpan => {
     if (item.type === 'task') {
       const { task } = item
       return {
@@ -769,6 +769,46 @@ function Calendar({
         ),
     }
   })
+  return (
+    <MonthView
+      spans={spans}
+      selected={selected}
+      select={select}
+      dates={dates}
+      today={today}
+      month={month}
+      empty="등록된 업무나 일정이 없어요."
+    />
+  )
+}
+
+export type CalendarSpan = {
+  id: string
+  from: string
+  through: string
+  kind: string
+  agenda: ReactNode
+  entry: ReactNode
+}
+
+// The month grid and day agenda shared by the team calendar and the company calendar.
+export function MonthView({
+  spans,
+  selected,
+  select,
+  dates,
+  today,
+  month,
+  empty,
+}: {
+  spans: CalendarSpan[]
+  selected: string
+  select: (date: string) => void
+  dates: string[]
+  today: string
+  month: string
+  empty: string
+}) {
   const days = dates.map((date) => ({
     date,
     entries: spans.filter((span) => span.from <= date && date <= span.through),
@@ -842,7 +882,7 @@ function Calendar({
             </div>
           ))
         ) : (
-          <p>등록된 업무나 일정이 없어요.</p>
+          <p>{empty}</p>
         )}
       </div>
     </>

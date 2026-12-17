@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import { activeMembers } from './business-policy'
 import { type Access, audit, check, clean, fail, ok, tag } from './core'
@@ -65,14 +66,22 @@ function validFields(fields: Field[]) {
   return out
 }
 
-async function validInput(ctx: Access) {
+async function validInput(ctx: Access, current?: Form) {
   const input = ctx.body as Schema['ApprovalFormInput']
   const fields = validFields(input.fields)
   const name = clean(input.name, 60)
   const description = input.description?.trim() || null
   if (description && ([...description].length > 200 || description.includes('\0'))) fail(422, 'INVALID_INPUT')
   if (input.approverIds.some((id) => input.referenceIds.includes(id))) fail(422, 'INVALID_ROUTE')
-  if (!(await activeMembers(ctx, [...input.approverIds, ...input.referenceIds])))
+  const onlyDeactivating =
+    current?.active &&
+    !input.active &&
+    name === current.name &&
+    description === (current.description ?? null) &&
+    isDeepStrictEqual(fields, current.fields) &&
+    isDeepStrictEqual(input.approverIds, current.approverIds) &&
+    isDeepStrictEqual(input.referenceIds, current.referenceIds)
+  if (!onlyDeactivating && !(await activeMembers(ctx, [...input.approverIds, ...input.referenceIds])))
     fail(409, 'APPROVER_UNAVAILABLE')
   return { ...input, name, description, fields }
 }
@@ -200,7 +209,7 @@ export async function approvalForms(ctx: Access) {
       await lock(ctx)
       const current = await form(ctx, ctx.params.id)
       check(ctx, current.version)
-      const input = await validInput(ctx)
+      const input = await validInput(ctx, current)
       await unique(ctx, input.name, current.id)
       await ctx.db.query(
         `UPDATE approval_forms SET name=$3,description=$4,fields=$5,approver_ids=$6,reference_ids=$7,active=$8,
@@ -234,8 +243,11 @@ export async function replayForms(ctx: Access, id?: string) {
   return ok(await form(ctx, id ?? ctx.params.id), ctx.op === 'createApprovalForm' ? 201 : 200)
 }
 
-const isDate = (v: unknown) =>
-  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00Z'))
+function isDate(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
 const isAmount = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 
@@ -284,8 +296,9 @@ export function formAmount(fields: Field[], values: Values) {
   return typeof value === 'number' ? value : undefined
 }
 
-export async function snapshotFor(ctx: Access, formId: string): Promise<Snapshot> {
+export async function snapshotFor(ctx: Access, formId: string, version: number): Promise<Snapshot> {
   const current = (await forms(ctx, { id: formId, activeOnly: true }))[0] ?? fail(409, 'FORM_INACTIVE')
+  if (version !== current.version) fail(409, 'FORM_CHANGED')
   return { id: current.id, version: current.version, name: current.name, fields: current.fields }
 }
 
@@ -301,12 +314,15 @@ export async function requireComplete(
   const values = doc.values ?? {}
   for (const field of doc.form.fields) {
     if (!field.required) continue
+    const value = values[field.id]
     const filled =
       field.kind === 'file'
         ? doc.attachmentIds.length > 0
-        : field.kind === 'table'
-          ? Array.isArray(values[field.id]) && (values[field.id] as unknown[]).length > 0
-          : values[field.id] !== undefined && values[field.id] !== ''
+        : Array.isArray(value)
+          ? value.some((row) =>
+              Object.values(row).some((cell) => typeof cell === 'number' || cell.trim() !== ''),
+            )
+          : value !== undefined && value !== ''
     if (!filled) fail(422, 'REQUIRED_MISSING')
   }
 }

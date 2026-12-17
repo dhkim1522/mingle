@@ -395,8 +395,9 @@ function hr(id) {
               '2025. 03. 04. ~ 기간 제한 없음',
               null,
               'blue',
-              tag('계약 중', 'mint'),
+              tag('파일 대기', 'peach'),
             ),
+            fileAttachment(),
             btn('계약 기록 등록', null, 'plus'),
           )
         : stack(

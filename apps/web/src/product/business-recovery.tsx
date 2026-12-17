@@ -15,6 +15,7 @@ import {
 } from './business-form-fields'
 import { formIcon } from './business-forms'
 import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
+import { Files } from './files'
 
 type Copy = Schema['DraftRecovery']
 type InputValue = Schema['DraftRecoveryInput']
@@ -31,7 +32,7 @@ type Props = BusinessProps & {
   /** The latest active version of the chosen form, or the saved one when the form was retired. */
   form?: FormDef
   formInactive?: boolean
-  changeForm?: () => void
+  changeForm?: (trigger: HTMLButtonElement) => void
 }
 
 const pathFor = (slot: string) => '/approvals/recovery/' + slot
@@ -257,6 +258,7 @@ function DraftEditor({
         return
       }
       body.formId = form.id
+      body.formVersion = form.version
       body.values = payload(form.fields, valuesRef.current)
     }
     const separate = status === 'changed' || filed
@@ -345,7 +347,7 @@ function DraftEditor({
           <div className="biz-form-head">
             <IconTile icon={form ? formIcon(form) : FileText} tone={form ? 'mint' : undefined} />
             <strong>{form?.name ?? '일반 기안'}</strong>
-            <Button size="sm" variant="ghost" onClick={changeForm}>
+            <Button size="sm" variant="ghost" onClick={(event) => changeForm(event.currentTarget)}>
               <RefreshCw size={15} />
               양식 바꾸기
             </Button>
@@ -382,16 +384,22 @@ function DraftEditor({
               set={setValue}
               errors={errors}
               files={files}
-              existingFiles={existingFiles}
-              addFile={(file) => {
-                if (file.size === 0 || file.size > 5242880) {
-                  action.setError(
-                    file.size ? '파일은 5MB까지 첨부할 수 있습니다.' : '빈 파일은 첨부할 수 없습니다.',
-                  )
-                  return
-                }
-                action.setError('')
-                setFiles([...files, file])
+              existingFiles={
+                base?.attachmentIds.length ? <Files client={client} ids={base.attachmentIds} block /> : null
+              }
+              disabled={action.busy}
+              addFiles={(picked) => {
+                const valid = picked.filter((file) => file.size > 0 && file.size <= 5242880)
+                const invalid = picked.find((file) => !valid.includes(file))
+                action.setError(
+                  invalid
+                    ? invalid.size
+                      ? '파일은 5MB까지 첨부할 수 있습니다.'
+                      : '빈 파일은 첨부할 수 없습니다.'
+                    : '',
+                )
+                if (!valid.length) return
+                setFiles((previous) => [...previous, ...valid])
                 setErrors(
                   Object.fromEntries(
                     Object.entries(errors).filter(
@@ -487,7 +495,7 @@ function DraftEditor({
           </Button>
         )}
         {formInactive && changeForm ? (
-          <Button onClick={changeForm}>양식 바꾸기</Button>
+          <Button onClick={(event) => changeForm(event.currentTarget)}>양식 바꾸기</Button>
         ) : (
           <Button type="submit" disabled={!!conflict && status !== 'changed'} loading={action.busy}>
             {status === 'changed' ? '별도 초안으로 저장' : '결재선 확인'}

@@ -8,16 +8,16 @@ import { clearRecovery, requireNoRecovery } from './business-recovery'
 import { type Access, audit, check, clean, fail, ok, one } from './core'
 
 export async function draft(ctx: Access) {
-  const { title, body, recoveryEtag, formId, values } = ctx.body as Schema['Draft']
+  const { title, body, recoveryEtag, formId, formVersion, values } = ctx.body as Schema['Draft']
   let { amountKrw } = ctx.body as Schema['Draft']
   const heading = clean(title, 500)
   if (amountKrw !== undefined && !Number.isSafeInteger(amountKrw)) fail(422, 'INVALID_INPUT')
-  if (!formId && values) fail(422, 'INVALID_INPUT')
-  // A form document always takes the latest active form. Its values must match that version.
+  if (formId ? formVersion === undefined : formVersion !== undefined || values) fail(422, 'INVALID_INPUT')
+  // The snapshot must be the same active version the author used to enter the values.
   let form: Snapshot | undefined
   let entered: Schema['FormValues'] | undefined
-  if (formId) {
-    form = await snapshotFor(ctx, formId)
+  if (formId && formVersion !== undefined) {
+    form = await snapshotFor(ctx, formId, formVersion)
     entered = cleanValues(form.fields, values ?? {})
     amountKrw = formAmount(form.fields, entered)
   }

@@ -82,6 +82,22 @@ export function DocumentDialog(props: DocumentProps) {
   // '' is a general document. undefined keeps the form of the document or the saved copy.
   const [chosen, choose] = useState<string>()
   const [pickValue, setPickValue] = useState('')
+  const pickerRef = useRef<HTMLFormElement>(null)
+  const pickerTrigger = useRef<HTMLButtonElement>(null)
+  const editorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (picking) {
+      ;(
+        pickerRef.current?.querySelector<HTMLInputElement>('input:checked') ??
+        pickerRef.current?.querySelector<HTMLInputElement>('input')
+      )?.focus()
+    } else if (pickerTrigger.current) {
+      const trigger = pickerTrigger.current
+      pickerTrigger.current = null
+      if (trigger.isConnected) trigger.focus()
+      else editorRef.current?.querySelector<HTMLInputElement>('#biz-title')?.focus()
+    }
+  }, [picking])
   const canCopy =
     item?.authorId === props.session.membership.membershipId &&
     (['rejected', 'systemClosed', 'withdrawn'].includes(item.state) ||
@@ -103,7 +119,8 @@ export function DocumentDialog(props: DocumentProps) {
       : undefined
   const formInactive = !!currentId && !!forms.data && !latest
   const general = !item?.leave
-  function openPicker() {
+  function openPicker(trigger: HTMLButtonElement) {
+    pickerTrigger.current = trigger
     setPickValue(currentId)
     setPicking(true)
   }
@@ -137,111 +154,125 @@ export function DocumentDialog(props: DocumentProps) {
       )}
       <RefreshNotice retry={props.readers.retryRefresh} />
       <RefreshNotice retry={doc.retryRefresh} />
-      <div
-        className="biz-form"
-        onChangeCapture={creating || editing || copying ? guard.markEdited : undefined}
-      >
+      <div className="biz-form">
         {(creating || editing || copying) && (!forms.data || (creating && !fresh.data)) ? (
           <Loading {...(forms.data ? fresh : forms)} />
-        ) : showPicker ? (
-          <form
-            className="biz-stack"
-            onSubmit={(event) => {
-              event.preventDefault()
-              choose(pickValue)
-              setPicking(false)
-            }}
-          >
-            <FormPicker forms={forms.data ?? []} chosen={pickValue} choose={setPickValue} />
-            <div className="mx-actions">
-              <Button
-                variant="secondary"
-                onClick={() => (creating && picking === undefined ? leaveEditor(close) : setPicking(false))}
-              >
-                취소
-              </Button>
-              <Button type="submit">다음</Button>
-            </div>
-          </form>
-        ) : creating ? (
-          <DraftForm
-            {...props}
-            key={currentId}
-            discard={discard}
-            markEdited={guard.markEdited}
-            lock={setBusy}
-            saved={saved}
-            form={form}
-            formInactive={formInactive}
-            changeForm={openPicker}
-          />
-        ) : !item ? (
-          <Loading {...doc} />
-        ) : copying && canCopy ? (
-          <>
-            <Notice>새 기안에는 파일과 결재선을 다시 지정하세요.</Notice>
-            <DraftForm
-              {...props}
-              key={currentId}
-              lock={setBusy}
-              discard={discard}
-              markEdited={guard.markEdited}
-              template={item}
-              saved={saved}
-              form={form}
-              formInactive={formInactive}
-              changeForm={openPicker}
-              cancel={() =>
-                leaveEditor(() => {
-                  guard.reset()
-                  copy(false)
-                })
-              }
-            />
-          </>
-        ) : editing && item.authorId === props.session.membership.membershipId ? (
-          <DraftForm
-            {...props}
-            key={currentId}
-            lock={setBusy}
-            discard={discard}
-            markEdited={guard.markEdited}
-            item={item}
-            saved={saved}
-            form={form}
-            formInactive={formInactive}
-            changeForm={openPicker}
-            cancel={() =>
-              leaveEditor(() => {
-                guard.reset()
-                edit(false)
-              })
-            }
-          />
         ) : (
           <>
-            <DocumentBody
-              {...props}
-              item={item}
-              activeForms={forms.data}
-              reload={doc.reload}
-              edit={() => edit(true)}
-              saved={saved}
-              lock={setBusy}
-            />
-            {canCopy && (
-              <Button
-                disabled={busy}
-                variant={item.state === 'draft' ? 'secondary' : 'primary'}
-                onClick={() => copy(true)}
+            {showPicker && (
+              <form
+                ref={pickerRef}
+                className="biz-stack"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  choose(pickValue)
+                  setPicking(false)
+                }}
               >
-                <RotateCcw size={16} />
-                {item.state === 'draft'
-                  ? '휴가를 다시 계산해 새 초안 작성'
-                  : item.leave
-                    ? '휴가 다시 신청'
-                    : '다시 기안'}
-              </Button>
+                <FormPicker forms={forms.data ?? []} chosen={pickValue} choose={setPickValue} />
+                <div className="mx-actions">
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      creating && picking === undefined ? leaveEditor(close) : setPicking(false)
+                    }
+                  >
+                    취소
+                  </Button>
+                  <Button type="submit">다음</Button>
+                </div>
+              </form>
+            )}
+            {(!showPicker || picking === true) && (
+              <div
+                ref={editorRef}
+                hidden={showPicker}
+                className="biz-editor"
+                onChangeCapture={creating || editing || copying ? guard.markEdited : undefined}
+              >
+                {creating ? (
+                  <DraftForm
+                    {...props}
+                    key={currentId}
+                    discard={discard}
+                    markEdited={guard.markEdited}
+                    lock={setBusy}
+                    saved={saved}
+                    form={form}
+                    formInactive={formInactive}
+                    changeForm={openPicker}
+                  />
+                ) : !item ? (
+                  <Loading {...doc} />
+                ) : copying && canCopy ? (
+                  <>
+                    <Notice>새 기안에는 파일과 결재선을 다시 지정하세요.</Notice>
+                    <DraftForm
+                      {...props}
+                      key={currentId}
+                      lock={setBusy}
+                      discard={discard}
+                      markEdited={guard.markEdited}
+                      template={item}
+                      saved={saved}
+                      form={form}
+                      formInactive={formInactive}
+                      changeForm={openPicker}
+                      cancel={() =>
+                        leaveEditor(() => {
+                          guard.reset()
+                          copy(false)
+                        })
+                      }
+                    />
+                  </>
+                ) : editing && item.authorId === props.session.membership.membershipId ? (
+                  <DraftForm
+                    {...props}
+                    key={currentId}
+                    lock={setBusy}
+                    discard={discard}
+                    markEdited={guard.markEdited}
+                    item={item}
+                    saved={saved}
+                    form={form}
+                    formInactive={formInactive}
+                    changeForm={openPicker}
+                    cancel={() =>
+                      leaveEditor(() => {
+                        guard.reset()
+                        edit(false)
+                      })
+                    }
+                  />
+                ) : (
+                  <>
+                    <DocumentBody
+                      {...props}
+                      item={item}
+                      activeForms={forms.data}
+                      reload={doc.reload}
+                      edit={() => edit(true)}
+                      saved={saved}
+                      lock={setBusy}
+                    />
+                    {canCopy && (
+                      <Button
+                        disabled={busy}
+                        variant={item.state === 'draft' ? 'secondary' : 'primary'}
+                        onClick={() => copy(true)}
+                      >
+                        <RotateCcw size={16} />
+                        {item.state === 'draft'
+                          ? '휴가를 다시 계산해 새 초안 작성'
+                          : item.leave
+                            ? '휴가 다시 신청'
+                            : '다시 기안'}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
             )}
           </>
         )}

@@ -1,0 +1,104 @@
+.member-flow .listrow .copy b {
+  line-height: 1.5;
+}
+.member-flow .inset {
+  border-radius: 14px;
+  padding: 14px 17px;
+  background: var(--surface);
+}
+.member-flow .weak {
+  color: #717a95;
+}
+.member-flow .member-tag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.member-flow .modal .listrow > .flex:last-child {
+  gap: 6px;
+}
+.member-flow .listrow .tick {
+  margin-inline: 4px;
+}
+.member-flow .tabs > .selected {
+  color: var(--deep);
+}
+.member-flow .logo-sample {
+  background: var(--wash);
+  color: var(--deep);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.member-flow .brand .logo-sample {
+  width: 38px;
+  height: 38px;
+  font-size: 18px;
+  border-radius: 12px;
+}
+.member-flow .mobiletop .logo-sample {
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.member-flow .compact-choice .copy small {
+  color: var(--muted);
+}
+.member-flow .compact-choice .listrow {
+  padding: 10px 0;
+}
+.member-flow .compact-choice .copy b {
+  font-size: 14px;
+}
+.member-flow .group-dialog .listrow {
+  min-height: 55px;
+  padding: 8px 0;
+}
+.member-flow .radio {
+  width: 18px;
+  height: 18px;
+  display: inline-block;
+  border-radius: 50%;
+  border: 1px solid #858da5;
+}
+.member-flow .radio.on {
+  border: 5px solid var(--violet);
+  background: white !important;
+}
+.member-flow .orgtree .treerow {
+  min-height: 41px;
+}
+.member-flow .listrow .tick.on svg {
+  color: #fff;
+}
+.member-flow .listrow .copy small {
+  word-break: keep-all;
+}
+@media (max-width: 700px) {
+  .member-flow .listrow > .flex:first-child {
+    flex-wrap: nowrap;
+  }
+  .member-flow .note,
+  .member-flow .note > div {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .member-flow .split .listrow > .flex:last-child {
+    gap: 5px;
+  }
+}
+@media (max-width: 365px) {
+  .member-flow .modal .listrow > .flex:last-child {
+    gap: 2px;
+  }
+  .member-flow .modal .listrow {
+    gap: 6px;
+  }
+  .member-flow .modal .listrow .avatar {
+    width: 32px;
+    height: 32px;
+  }
+}

@@ -1,12 +1,14 @@
 import type { Request } from 'express'
+import { memberGroups, replayGroup } from './groups'
 import { identity, security } from './auth'
 import { business, replayBusiness } from './business'
 import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
-import { directory, members, settings, teams } from './directory'
+import { catalog, directory, members, settings, teams } from './directory'
 import { files } from './files'
 import { notices } from './notices'
 import { passwordLink } from './password-links'
 import { platform } from './platform'
+import { myPresence } from './presence'
 import { replayStaff, staff } from './staff'
 import { replayWork, work } from './work'
 
@@ -28,7 +30,14 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (path.startsWith('/v1/attachments') || ctx.op === 'downloadAsOwner') return files(ctx)
   if (ctx.op === 'loginOwner' || /^\/v1\/(auth|me$|realtime)\b/.test(path)) return identity(ctx)
   if (path.startsWith('/v1/platform/')) return platform(ctx)
-  if (/^\/v1\/(admin|members)\b/.test(path) || path === '/v1/teams') return directory(ctx)
+  if (/^\/v1\/(admin\/)?groups\b/.test(path)) return memberGroups(ctx)
+  if (
+    /^\/v1\/(admin|members|company\/logo)\b/.test(path) ||
+    path === '/v1/teams' ||
+    path === '/v1/catalog' ||
+    path === '/v1/me/presence'
+  )
+    return directory(ctx)
   return work(ctx)
 }
 async function replay(ctx: Access, id: string, status: number) {
@@ -51,8 +60,18 @@ async function replay(ctx: Access, id: string, status: number) {
       return ok((await teams(ctx)).find((r) => r.id === id) ?? fail(404, 'NOT_FOUND'), status)
     case 'updateAdminMember':
       return ok((await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND'))
+    case 'createGroup':
+    case 'editGroup':
+    case 'deleteGroup':
+      return replayGroup(ctx, id, status)
     case 'applySettings':
+    case 'uploadLogo':
+    case 'removeLogo':
       return ok(await settings(ctx))
+    case 'applyCatalog':
+      return ok(await catalog(ctx))
+    case 'setMyPresence':
+      return ok(await myPresence(ctx))
     case 'requestPasswordLink':
     case 'completePasswordLink':
     case 'issueAccounts':
@@ -102,7 +121,7 @@ export async function run(ctx: Access, req: Request) {
   const fingerprint = seal(
     'input',
     ctx.match,
-    ctx.op === 'upload' ? { ...(ctx.body as object), file: undefined } : ctx.body,
+    ctx.op === 'upload' || ctx.op === 'uploadLogo' ? { ...(ctx.body as object), file: undefined } : ctx.body,
   )
   const { db } = ctx
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [digest])

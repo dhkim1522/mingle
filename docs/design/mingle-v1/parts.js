@@ -102,6 +102,20 @@ const flow = (names, at) =>
       })
       .join('<hr>'),
   )
+// File-upload fields reuse this block in the screen specifications.
+function fileAttachment(name) {
+  const picker = div(
+    'file-attachment-block',
+    i('paperclip', 17) + div('file-attachment-copy', b('파일 첨부') +
+      '<small class="file-attachment-pc">파일을 끌어 놓거나 눌러서 선택하세요.</small>' +
+      '<small class="file-attachment-mobile">눌러서 파일을 선택하세요.</small>'),
+  )
+  const row = name
+    ? div('file-attachment-row', i('file-text', 16) + b(name) + small('1 KB') + i('x', 16))
+    : ''
+  return div('file-attachment', picker + small('PDF · JPG · PNG · TXT · 파일당 최대 5MB') + row)
+}
+
 const draftSteps = ['양식 선택', '문서 작성', '결재선 확인']
 const footer = (to, label = '저장', target, back = '취소', danger = false) =>
   div(
@@ -153,6 +167,7 @@ const adNav = [
 const workNav = [
   ['start', '대화', 'messages-square'],
   ['board', '업무', 'columns-3'],
+  ['company-calendar', '일정', 'calendar-days'],
   ['inbox', '알림', 'bell'],
   ['contacts', '주소록', 'contact-round'],
   ['approvals', '결재', 'clipboard-check'],
@@ -173,7 +188,7 @@ function shell(active, content, type = 'work', extra = '') {
     go(
       id,
       i(key, desk ? 22 : 20) + text + (id === 'inbox' ? badge : ''),
-      'navitem ' + ((accessing ? current === id : hasFeed ? id === 'inbox' : active === id) ? 'active' : ''),
+      'navitem ' + ((accessing ? current === id : hasFeed ? id === 'inbox' : (active === id || (active === 'company-calendar' && id === 'workmenu'))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
@@ -215,7 +230,7 @@ function shell(active, content, type = 'work', extra = '') {
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.filter(([id]) => id !== 'inbox').slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? [...nav.filter(([id]) => id !== 'inbox' && id !== 'company-calendar').slice(0, 4), ['workmenu', '더보기', 'menu']]
       : ops
         ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
         : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]

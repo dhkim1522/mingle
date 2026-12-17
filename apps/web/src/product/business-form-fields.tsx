@@ -1,8 +1,21 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, IconButton, IconTile, Input, Notice, SearchField, Select, Textarea } from '@mingle/ui'
-import { FileText, Paperclip, Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import {
+  AttachmentRow,
+  Button,
+  FilePicker,
+  IconButton,
+  IconTile,
+  Input,
+  Notice,
+  SearchField,
+  Select,
+  Textarea,
+} from '@mingle/ui'
+import { FileText, Plus, X } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { type ApprovalForm, type FormField, formIcon, formTone } from './business-forms'
+
+import { documentAttachmentAccept, documentAttachmentHint } from './files'
 
 export type FormDef = Schema['FormSnapshot']
 export type Values = Schema['FormValues']
@@ -168,7 +181,8 @@ export function FormInputs({
   errors,
   files,
   existingFiles,
-  addFile,
+  disabled,
+  addFiles,
   removeFile,
 }: {
   form: FormDef
@@ -176,8 +190,9 @@ export function FormInputs({
   set: (id: string, value: Values[string]) => void
   errors: Record<string, string>
   files: File[]
-  existingFiles: number
-  addFile: (file: File) => void
+  existingFiles: ReactNode
+  disabled: boolean
+  addFiles: (files: File[]) => void
   removeFile: (index: number) => void
 }) {
   return (
@@ -282,36 +297,28 @@ export function FormInputs({
               <strong>
                 <Label field={field} />
               </strong>
-              <div className="biz-drop">
-                <label htmlFor={id}>
-                  <Paperclip size={17} aria-hidden />
-                  파일을 끌어 놓거나 눌러서 선택하세요
-                  <input
-                    id={id}
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.txt"
-                    aria-describedby={described}
-                    onChange={(e) => {
-                      const file = e.currentTarget.files?.[0]
-                      e.currentTarget.value = ''
-                      if (file) addFile(file)
-                    }}
-                  />
-                </label>
-                {(files.length > 0 || existingFiles > 0) && (
-                  <div className="biz-chips">
-                    {existingFiles > 0 && <span className="biz-chip">첨부 {existingFiles}개</span>}
-                    {files.map((file, i) => (
-                      <span key={file.name + i} className="biz-chip">
-                        {file.name}
-                        <IconButton label={`${file.name} 빼기`} onClick={() => removeFile(i)}>
-                          <X size={14} />
-                        </IconButton>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <FilePicker
+                accept={documentAttachmentAccept}
+                hint={documentAttachmentHint}
+                multiple
+                disabled={disabled}
+                invalid={!!error}
+                describedBy={described}
+                onFiles={addFiles}
+              />
+              {existingFiles}
+              {files.length > 0 && (
+                <div className="mg-attachment-list">
+                  {files.map((file, index) => (
+                    <AttachmentRow
+                      key={file.name + index}
+                      name={file.name}
+                      sizeBytes={file.size}
+                      onRemove={() => removeFile(index)}
+                    />
+                  ))}
+                </div>
+              )}
               {note}
             </div>
           )

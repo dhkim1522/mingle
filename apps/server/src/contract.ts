@@ -88,7 +88,7 @@ export function route(req: Request) {
     if (!p.validate(p.schema.type === 'integer' ? Number(value) : value)) fail(400, 'BAD_REQUEST')
   }
   const validate = payload(def.requestBody)
-  if (def.operationId !== 'upload') {
+  if (def.operationId !== 'upload' && def.operationId !== 'uploadLogo') {
     if (def.requestBody && !req.is('application/json')) fail(415, 'UNSUPPORTED_MEDIA')
     if (validate ? !validate(req.body) : def.requestBody || req.body !== undefined) fail(422, 'INVALID_INPUT')
   }

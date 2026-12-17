@@ -277,13 +277,20 @@ export function TaskCard({
 
 export interface ScheduleItemProps {
   title: string
-  kind: 'task' | 'event' | 'absence'
+  kind: 'task' | 'event' | 'absence' | 'meeting' | 'company' | 'team'
   done?: boolean
   onClick?: () => void
 }
 
 export function ScheduleItem({ title, kind, done, onClick }: ScheduleItemProps) {
-  const label = { task: done ? '완료한 업무' : '업무', event: '일정', absence: '부재' }[kind]
+  const label = {
+    task: done ? '완료한 업무' : '업무',
+    event: '일정',
+    absence: '부재',
+    meeting: '외근·미팅',
+    company: '회사 행사',
+    team: '팀 일정',
+  }[kind]
   const props = {
     className: 'mg-schedule-item',
     'data-kind': done && kind === 'task' ? 'done' : kind,

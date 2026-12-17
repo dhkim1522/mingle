@@ -62,10 +62,7 @@ export async function passwordLinksOff(browser, origin, keys) {
       await expect(dialog.locator('[name=personalEmail]')).toHaveCount(0)
       await dialog.locator('[name=username]').fill('legacy' + width)
       await dialog.locator('[name=displayName]').fill('가상 신입')
-      await dialog
-        .getByRole('group', { name: '소속 팀' })
-        .getByRole('checkbox', { name: '제품팀', exact: true })
-        .check()
+      await dialog.getByLabel('주 소속 팀', { exact: true }).selectOption({ label: '제품팀' })
       await button('발급 내용 확인').click()
       await expect(dialog.getByText(/임시 비밀번호는 발급 직후/)).toBeVisible()
       await dialog.getByRole('button', { name: '계정 발급', exact: true }).click()
@@ -73,7 +70,10 @@ export async function passwordLinksOff(browser, origin, keys) {
       await button('완료').click()
       await expect(dialog).toHaveCount(0)
       await button('일괄 발급').click()
-      await expect(dialog.getByText('아이디 · 이름 · 부서', { exact: true })).toBeVisible()
+      const template = dialog.getByRole('link', { name: 'CSV 양식 받기' })
+      await expect(template).toBeVisible()
+      const csv = decodeURIComponent((await template.getAttribute('href')).split(',').slice(1).join(','))
+      assert.equal(csv.trim(), '아이디,이름,부서,사용자 유형,직책,사번,직급,입사일')
     } finally {
       await page.close()
     }

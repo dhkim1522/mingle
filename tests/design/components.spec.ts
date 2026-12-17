@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test'
-import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { expect, test } from '@playwright/test'
 
 test('v1 component states work offline at desktop and mobile widths', async ({ page }) => {
   const errors: string[] = []
@@ -9,13 +9,13 @@ test('v1 component states work offline at desktop and mobile widths', async ({ p
   await page.goto(url)
   await page.evaluate(() => document.fonts.ready)
   const guide = page.locator('mingle-controls')
-  await expect(guide.locator('[data-kind]')).toHaveCount(12)
+  await expect(guide.locator('[data-kind]')).toHaveCount(14)
   await expect(guide.locator('[data-pose="mixed"]')).toHaveJSProperty('indeterminate', true)
   for (const width of [1440, 1024, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await expect(guide.locator('.example-ui')).toBeVisible()
     const cropped = await guide
-      .locator('.example, .samples, .line, .tools')
+      .locator('.example, .samples, .line, .tools, .checklist-sample')
       .evaluateAll((nodes) =>
         nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.className),
       )
@@ -40,6 +40,16 @@ test('v1 component states work offline at desktop and mobile widths', async ({ p
   await control.click()
   await expect(control).toBeChecked()
   await guide.locator('[data-filter="fields"]').click()
+  const upload = guide.locator('[data-kind="file"]')
+  await upload.locator('.try').click()
+  await upload.locator('.live input').setInputFiles({
+    name: '영수증.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('가상 영수증'),
+  })
+  await expect(upload.locator('output')).toHaveText('영수증.txt')
+  await upload.locator('.reset').click()
+  await expect(upload.locator('output')).toHaveText('초기화했어요.')
   const dropdown = guide.locator('[data-kind="select"]')
   await dropdown.locator('.try').click()
   await dropdown.locator('.live select').selectOption({ label: '제품팀' })

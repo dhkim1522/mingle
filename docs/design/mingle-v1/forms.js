@@ -148,7 +148,7 @@ function formCompose(state = '') {
           : inp(required('합계 금액'), '450,000', '', '', '원'),
       ),
       stack(between(b('지출 내역 (선택)'), btn('행 추가', 'compose-form', 'plus', 'link')), table),
-      stack(b('영수증 (선택)'), div('form-drop', i('paperclip', 17) + '파일을 끌어 놓거나 눌러서 선택하세요')),
+      stack(b('영수증 (선택)'), fileAttachment('영수증.txt')),
       inp('내용 (선택)', '세부 영수증을 첨부합니다.', 'area'),
       small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
     ),

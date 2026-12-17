@@ -12,8 +12,11 @@ import { board } from './board.mjs'
 import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
+import { companyLogo } from './company-logo.mjs'
+import { companyCalendar } from './company-calendar.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
-import { docker, fixture, localDirectory, testPort, testSite } from './managed-login.mjs'
+import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
+import { memberGroups } from './member-groups.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
@@ -26,9 +29,12 @@ import { measurePerformance } from './performance.mjs'
 import { measurePilot } from './pilot-performance.mjs'
 import { localParticipants, parallelLogin } from './pilot-concurrency.mjs'
 import { preferences } from './preferences.mjs'
+import { presence } from './presence.mjs'
 import { realtime } from './realtime.mjs'
 import { rendering } from './rendering.mjs'
 import { restore } from './restore.mjs'
+import { scheduleUI } from './schedule-ui.mjs'
+import { schedulePerformance } from './schedule-performance.mjs'
 import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
 import { staffTest } from './staff.mjs'
@@ -135,6 +141,12 @@ async function product() {
   console.log('PASS · conversation, team board, conflicts and calendar')
   await board(browser, origin, keys)
   console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
+  await companyCalendar(origin, keys)
+  await scheduleUI(browser, origin, keys)
+  console.log('PASS · desktop and mobile schedule audience, editing and calendar filters')
+  console.log(
+    'PASS · company calendar absences, meeting and company event rights, team overlays and isolation',
+  )
   await preferences(browser, origin, keys)
   console.log('PASS · personal appearance, cross-account isolation, keyboard and default view settings')
   await navigation(browser, origin, keys)
@@ -145,12 +157,16 @@ async function product() {
   console.log('PASS · policies, approval, attachment, delegation and mobile half-day')
   await office(browser, origin, keys)
   console.log('PASS · work schedules, leave applications and document resubmission')
+  await companyLogo(browser, origin, keys)
+  console.log('PASS · company logo upload, validation, same-company display, isolation and removal')
   await businessTest(origin, keys)
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await approvalFormsTest(origin, keys)
   console.log('PASS · approval forms by company, required items and pinned versions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
+  await presence(origin, keys)
+  console.log('PASS · member status, automatic attendance and leave, expiry and company isolation')
   await notifications(origin, keys)
   await notificationPreferences(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
@@ -160,6 +176,10 @@ async function product() {
   await managedAccounts(origin, keys)
   console.log(
     'PASS · closed signup, batch rollback, functional role scoping, departure and ownership transfer',
+  )
+  await memberGroups(browser, origin, keys)
+  console.log(
+    'PASS · member groups, company isolation, departed members and group chat from the address book',
   )
   await restore(keys)
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
@@ -192,6 +212,10 @@ try {
         browser,
         origin,
         startup,
+        JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
+      )
+      await schedulePerformance(
+        origin,
         JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
       )
     }

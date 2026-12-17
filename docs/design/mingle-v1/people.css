@@ -415,7 +415,18 @@
 .alert-options>.stack{padding-bottom:14px}
 .alert-form .filter-select{width:143px;min-width:0}
 .alert-form>.between{margin-top:1px}
+/* Common file field in form mockups. */
+.file-attachment{display:grid;gap:7px}
+.file-attachment small{font-size:12px;color:var(--muted)}
+.file-attachment-block{display:flex;align-items:center;justify-content:center;gap:10px;min-height:76px;border:1px dashed #d6dbee;border-radius:12px;padding:12px;background:var(--surface)}
+.file-attachment-copy{display:grid;gap:2px}
+.file-attachment-row{display:flex;align-items:center;gap:8px;min-height:36px;border-radius:8px;background:#eff1f7;padding:6px 10px}
+.file-attachment-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-attachment-mobile{display:none}
 @media(max-width:700px){
+  .file-attachment-block{min-height:72px}
+  .file-attachment-pc{display:none}
+  .file-attachment-mobile{display:initial}
   .work:has(>.feed)>.body{display:none}
   .feed{padding:19px 16px 22px;flex:1;border:0}
   .feed>.between:nth-child(2){margin-top:17px}

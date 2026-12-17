@@ -2,9 +2,9 @@ import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
 import { type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { CalendarDays, MessageSquareText } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError } from './api'
-import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDiscardGuard } from './controls'
 import {
   canEdit,
   type Directory,
@@ -33,17 +33,6 @@ type TaskProps = EditorProps & {
   saved: (task: Task) => void
 }
 const states = Object.keys(taskLabels) as TaskStatus[]
-
-// A lost response can be retried from the same form. A changed body,
-// destination or version is a distinct user action.
-export function useCommand() {
-  const previous = useRef<{ signature: string; key: string }>(undefined)
-  return (path: string, body: unknown, etag?: string) => {
-    const signature = JSON.stringify([path, body, etag])
-    if (previous.current?.signature !== signature) previous.current = { signature, key: crypto.randomUUID() }
-    return previous.current.key
-  }
-}
 
 function changed(input: Record<string, unknown>, original: Record<string, unknown>) {
   return Object.fromEntries(

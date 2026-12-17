@@ -16,6 +16,8 @@ import {
   seal,
   tenant,
 } from './core'
+import { groupsChanged } from './groups'
+import { currentLogo } from './logo'
 import { hashPassword, matches, secret, weak } from './password'
 import { reserve } from './throttle'
 
@@ -120,7 +122,10 @@ async function login(ctx: Access, input: Schema['Credentials']) {
     )
     if (!changed.rowCount) fail(403, 'TEMP_EXPIRED')
     await db.query('DELETE FROM sessions WHERE account_id=$1', [accountId])
-    if (ctx.surface === 'app') await notifyAdmins(ctx)
+    if (ctx.surface === 'app') {
+      await notifyAdmins(ctx)
+      await groupsChanged(ctx)
+    }
   }
   // Only the server-selected, active membership can enter directly. Rotate once,
   // after the password change, and recheck the live permissions before commit.
@@ -194,7 +199,7 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
       ctx.tenant = locked.rows[0]?.tenant ?? ''
     }
     // Renewal and locking share a round trip. Any subsequent denial rolls back
-    // the renewal. Probes and socket traffic must never extend an idle session.
+    // the renewal. Probes, automatic directory refreshes and socket traffic must never extend an idle session.
     const crossRealm = [
       'getCsrf',
       'getIdentity',
@@ -212,6 +217,9 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
         'getPushPreview',
         'listNotifications',
         'getNotificationSettings',
+        'listMembers',
+        'listGroups',
+        'getMyPresence',
       ].includes(ctx.op)
     const valid = `digest=$1 AND (surface=$2 OR $3::boolean) AND managed
       AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()`
@@ -289,7 +297,9 @@ async function current(ctx: MemberContext, id: string) {
 }
 async function session(ctx: MemberContext): Promise<Schema['Session']> {
   const company = await tenant(ctx)
+  const logo = await currentLogo(ctx)
   return {
+    ...(logo ? { logo } : {}),
     owner: ctx.isOwner === true,
     hrPermissions:
       ctx.roles.hrAll || ctx.roles.hrTeamIds.length
@@ -306,6 +316,7 @@ async function session(ctx: MemberContext): Promise<Schema['Session']> {
     menus: [
       'chat',
       'tasks',
+      'calendar',
       'directory',
       'approvals',
       'attendance',
