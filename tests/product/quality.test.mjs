@@ -198,6 +198,9 @@ test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별�
     'git push',
     'git push -u origin feat/x',
     'git -C ../mingle push origin HEAD',
+    '& git.exe push',
+    'env GH_TOKEN=x /usr/bin/git push',
+    "cat > note.md <<'EOF'\nok\nEOF\ngit push",
     'pnpm run test:guards && git push',
     'git push -u origin feat/x && gh pr create --draft --fill',
   ])
@@ -213,6 +216,9 @@ test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별�
     'echo gh pr create',
     'echo git push',
     'git commit -m "a\ngh pr create later\ngit push"',
+    "cat > review.md <<'EOF'\n발견: (gh pr create 차단; git push\nEOF",
+    'git commit -F - <<EOF\r\n제목\r\ngit push 전 확인\r\nEOF',
+    'cat <<<"gh pr create"',
   ])
     assert.equal(reviewTrigger(command), null, command)
 })

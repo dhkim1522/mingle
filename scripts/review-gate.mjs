@@ -9,16 +9,35 @@ import { fileURLToPath } from 'node:url'
 const fields = ['검토자', '판정', '검사', '발견']
 const sql = /^apps\/server\/sql\/\d{3}-[^/]+\.sql$/
 
+// Heredoc bodies (cat > file <<'EOF' ... EOF) are data such as review notes or commit messages.
+function dropHeredocs(text) {
+  const kept = []
+  let end = null
+  for (const line of text.split('\n')) {
+    if (end !== null) {
+      if (line.trim() === end) end = null
+      continue
+    }
+    kept.push(line)
+    end = /(?<!<)<<-?\s*(['"]?)([A-Za-z_][\w-]*)\1/.exec(line)?.[2] ?? null
+  }
+  return kept.join('\n')
+}
+
 // 'share' when a command opens a PR for review, 'push' when it pushes commits
 // that may update one. Quoted text such as a PR body or commit message is not a command.
 export function reviewTrigger(command) {
   let found = null
-  for (const part of String(command)
+  for (const part of dropHeredocs(String(command).replaceAll('\r\n', '\n'))
     .replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, 'x')
     .split(/&&|\|\||[;|\n()]/)) {
     const words = part.trim().split(/\s+/)
-    while (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0] ?? '')) words.shift()
-    const tool = words.shift()
+    while (/^([A-Za-z_][A-Za-z0-9_]*=|&$|env$|command$|time$|sudo$)/.test(words[0] ?? '')) words.shift()
+    const tool = words
+      .shift()
+      ?.split(/[\\/]/)
+      .pop()
+      .replace(/\.exe$/i, '')
     if (tool === 'git') {
       while (/^(-C|-c)$/.test(words[0] ?? '')) words.splice(0, 2)
       while (words[0]?.startsWith('-')) words.shift()
@@ -79,6 +98,8 @@ function openForReview() {
     )
     return pr.state === 'OPEN' && !pr.isDraft
   } catch {
+    // No PR for this branch, or GitHub is unreachable: the push is not blocked.
+    console.warn('검토 중인 PR 없음 또는 GitHub 확인 실패 · 이 푸시는 독립 리뷰 기록을 확인하지 않았습니다.')
     return false
   }
 }
@@ -95,7 +116,8 @@ function clean() {
 }
 
 function check() {
-  clean()
+  if (git('status', '--porcelain', '--untracked-files=no'))
+    console.warn('커밋하지 않은 변경은 공유되지 않습니다. 검토한 커밋만 확인합니다.')
   const head = git('rev-parse', 'HEAD')
   const file = record(head)
   assert.ok(
@@ -140,7 +162,8 @@ function hook() {
   try {
     check()
   } catch (e) {
-    console.error('PR 공유·갱신 전 독립 리뷰가 필요합니다 · ' + (e.message || e))
+    const kind = trigger === 'push' ? '검토 중인 PR 브랜치 푸시' : 'PR 생성·검토 가능 전환'
+    console.error(kind + ' 명령으로 판별해 독립 리뷰를 확인했습니다 · ' + (e.message || e))
     process.exitCode = 2
   }
 }
