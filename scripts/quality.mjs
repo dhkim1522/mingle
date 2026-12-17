@@ -229,7 +229,10 @@ const commands = {
     agent()
     run('--test', 'tests/product/agent-instructions.test.mjs')
   },
-  scope: plan,
+  scope() {
+    plan()
+    pulls()
+  },
   db,
   api,
   policy,
