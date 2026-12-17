@@ -66,6 +66,26 @@ export function checkMigrations(names, previous, plans, priorPlans) {
   )
 }
 
+// Open PRs are checked against main only, so a shared SQL number or common file only shows up after one merges.
+export function openOverlaps(mine, pulls) {
+  const sql = (p) => /^apps\/server\/sql\/(\d{3})-[^/]+\.sql$/.exec(p)?.[1]
+  const own = new Set(mine.map(sql).filter(Boolean))
+  return pulls
+    .map(({ number, title, files }) => {
+      const numbers = [...new Set(files.map(sql).filter(Boolean))].sort()
+      const shared = files.filter((p) => mine.includes(p) && !sql(p))
+      return {
+        number,
+        title,
+        sql: own.size ? numbers : [],
+        same: numbers.filter((n) => own.has(n)),
+        history: shared.includes('docs/working-agreements.md'),
+        shared,
+      }
+    })
+    .filter((pr) => pr.sql.length || pr.shared.length)
+}
+
 export function checkHistory(before, after) {
   function rows(text) {
     const section = text.split(/^## 설계서 확정 이력\s*$/m)[1]?.split(/^## /m)[0] ?? ''

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { checkMigrations, checkHistory, checkQA, scope, checkApi } from '../../scripts/quality-rules.mjs'
+import {
+  checkMigrations,
+  checkHistory,
+  checkQA,
+  scope,
+  checkApi,
+  openOverlaps,
+} from '../../scripts/quality-rules.mjs'
 import { changedScreens, checkUIEvidence } from '../../scripts/ui-evidence.mjs'
 import { developmentPort, acquireTestLock } from '../../scripts/local-runtime.mjs'
 
@@ -20,6 +27,46 @@ test('SQL 중복·누락·기존 변경·시범판 이전 누락을 차단한다
   ])
     assert.throws(() => check(names))
   assert.throws(() => check(files, { '009': files.slice(7) }))
+})
+test('열린 PR과 같은 SQL 번호, 설계서 이력, 같은 파일을 찾는다', () => {
+  const mine = [
+    'apps/server/sql/026-room-preferences.sql',
+    'apps/web/src/product/workspace-chat.tsx',
+    'docs/working-agreements.md',
+  ]
+  const pulls = [
+    {
+      number: 48,
+      title: '초대',
+      files: ['apps/server/sql/026-chat-invite.sql', 'docs/working-agreements.md'],
+    },
+    {
+      number: 60,
+      title: '공지',
+      files: ['apps/server/sql/027-notice.sql', 'apps/web/src/product/workspace-chat.tsx'],
+    },
+    { number: 50, title: '캡처', files: ['apps/web/src/product/capture.tsx'] },
+  ]
+  assert.deepEqual(openOverlaps(mine, pulls), [
+    {
+      number: 48,
+      title: '초대',
+      sql: ['026'],
+      same: ['026'],
+      history: true,
+      shared: ['docs/working-agreements.md'],
+    },
+    {
+      number: 60,
+      title: '공지',
+      sql: ['027'],
+      same: [],
+      history: false,
+      shared: ['apps/web/src/product/workspace-chat.tsx'],
+    },
+  ])
+  // Without new SQL of our own, other PRs' SQL is not reported.
+  assert.deepEqual(openOverlaps(['apps/web/src/product/capture.tsx'], pulls.slice(0, 1)), [])
 })
 test('설계 이력 보존과 버전 증분, PR 연결을 함께 확인한다', () => {
   const history = (...versions) =>
