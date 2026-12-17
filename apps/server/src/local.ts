@@ -1,8 +1,17 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { devNull } from 'node:os'
-import { resolve } from 'node:path'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { devNull, tmpdir } from 'node:os'
+import { isAbsolute, resolve } from 'node:path'
 import { Client } from 'pg'
 import { generateVAPIDKeys } from 'web-push'
 import { appSecrets, docker, local, pgConfig, pilot, port, root, test } from './config'
@@ -134,6 +143,48 @@ function compose(action: string, admin: string) {
 }
 
 const data = resolve(local, 'postgres')
+
+const ascii = (path: string) => Buffer.byteLength(path) === path.length
+
+function windowsInitTemp() {
+  const temp = tmpdir()
+  if (ascii(temp)) return temp
+
+  // The Windows profile and its temp folder can also contain non-ASCII characters.
+  const result = spawnSync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      '(New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:MINGLE_INIT_TEMP).ShortPath',
+    ],
+    { encoding: 'utf8', windowsHide: true, env: { ...process.env, MINGLE_INIT_TEMP: temp } },
+  )
+  const short = result.stdout?.trim()
+  if (result.status === 0 && short && ascii(short) && isAbsolute(short) && existsSync(short)) return short
+
+  console.error('PostgreSQL을 처음 시작하려면 TEMP와 TMP를 영문 경로의 쓰기 가능한 임시 폴더로 지정하세요.')
+  throw Error('ASCII temporary folder unavailable')
+}
+
+export function initializePostgres(initdb: string, share: string, args: string[], env: NodeJS.ProcessEnv) {
+  const options = { stdio: 'ignore', windowsHide: true, env } as const
+  if (process.platform !== 'win32' || ascii(share)) {
+    execFileSync(initdb, args, options)
+    return
+  }
+
+  // initdb embeds the path to share/sql_features.txt in UTF-8 bootstrap SQL.
+  const staging = mkdtempSync(resolve(windowsInitTemp(), 'mingle-pg-init-'))
+  try {
+    cpSync(share, staging, { recursive: true })
+    execFileSync(initdb, [...args, '-L', staging], options)
+  } finally {
+    rmSync(staging, { recursive: true, force: true, maxRetries: 3 })
+  }
+}
+
 function running(ctl: string) {
   if (!existsSync(resolve(data, 'postmaster.pid'))) return false
   const result = spawnSync(ctl, ['-D', data, 'status'], { stdio: 'ignore' })
@@ -144,7 +195,7 @@ function running(ctl: string) {
 
 function nativeDatabase(action: 'up' | 'down', admin = '') {
   // Resolve only for local runs. The production image doesn't ship this dependency.
-  const { binPath } = require('@serve-tools/postgres') as typeof import('@serve-tools/postgres')
+  const { binPath, pgHome } = require('@serve-tools/postgres') as typeof import('@serve-tools/postgres')
   const ctl = binPath('pg_ctl')
   // Prevent machine-wide PostgreSQL defaults from overriding this private cluster.
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PG/i.test(key)))
@@ -158,8 +209,9 @@ function nativeDatabase(action: 'up' | 'down', admin = '') {
     const password = resolve(local, 'init-' + secret(12))
     writeFileSync(password, admin + '\n', { mode: 0o600, flag: 'wx' })
     try {
-      execFileSync(
+      initializePostgres(
         binPath('initdb'),
+        resolve(pgHome(), 'share'),
         [
           '-D',
           data,
@@ -170,7 +222,7 @@ function nativeDatabase(action: 'up' | 'down', admin = '') {
           '--auth=scram-sha-256',
           '--pwfile=' + password,
         ],
-        options,
+        env,
       )
     } finally {
       rmSync(password)
