@@ -1,6 +1,6 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'inbox', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
+  workmenu: ['더보기', 'my-status', 'inbox', 'company-calendar', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
   adminmenu: ['관리자 시스템', 'home', 'members', 'domain', 'theme', 'rules', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
@@ -62,7 +62,9 @@ function showMenu(id) {
           const workOption =
             id === 'workmenu' &&
             {
+              'my-status': ['circle-dot', '내 상태'],
               inbox: ['bell', '알림'],
+              'company-calendar': ['calendar-days', '일정'],
               attendance: ['clock-3', '근태·휴가'],
               hr: ['briefcase-business', '인사 관리'],
               home: ['building-2', '관리자 시스템'],
@@ -165,7 +167,7 @@ const pathways = {
   'create-company': ['invalid', 'custom', 'review'],
   access: ['company', 'data'],
   home: ['members', 'issue', 'rules'],
-  members: ['org', 'permissions', 'roles', 'manage', 'issue', 'import'],
+  members: ['members-expired', 'groups', 'catalog', 'org', 'permissions', 'roles', 'manage', 'issue', 'import'],
   'login-return': ['remembered', 'login', 'first-login', 'start', 'expired'],
   issued: ['invite', 'first', 'expired-invite'],
   ask: ['remembered', 'bad', 'reset-sent'],
@@ -176,6 +178,18 @@ const pathways = {
   chat: ['message-search', 'message-reply', 'message-edit', 'from-chat', 'message-sending', 'send-error'],
   'message-edit': ['message-edited', 'chat'],
   start: ['chat', 'new-room', 'direct'],
+  contacts: ['profile', 'my-status', 'direct'],
+  'company-calendar': ['company-calendar-filter', 'company-event', 'member-event', 'company-holiday', 'calendar-updated'],
+  'company-event': ['company-audience', 'company-holiday'],
+  'company-audience': ['company-event'],
+  'my-status': ['status-busy', 'status-away', 'status-leave', 'status-off'],
+  'contacts-group': ['group-room', 'group-error', 'group-changed', 'confirmed-room'],
+  groups: ['group-edit', 'group-modify', 'group-delete'],
+  roles: ['roles-single', 'single-check', 'roles-check'],
+  issue: ['issue-check', 'issue-limited', 'limited-check', 'import', 'import-check'],
+  catalog: ['catalog-edit', 'catalog-members', 'ranks', 'rank-edit', 'types', 'type-edit'],
+  theme: ['logo-empty', 'logo-check', 'logo-remove', 'logo-work'],
+  register: ['register-empty'],
   board: ['task', 'detail', 'calendar', 'empty-board'],
   approvals: ['compose', 'document', 'delegation'],
   attendance: ['on-duty', 'correct-request', 'leave'],

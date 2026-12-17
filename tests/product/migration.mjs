@@ -71,6 +71,11 @@ export async function migrateLegacy(origin) {
           for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
           await db.query('SET CONSTRAINTS ALL IMMEDIATE')
         }
+        if (version === '023') {
+          // A same-id parent in another company must not reclassify the original team.
+          await db.query(`INSERT INTO teams(tenant_id,id,name,parent_id) VALUES
+            ('sand','app','연구소',NULL),('sand','lab','연구팀','app'),('moon','hq','영업본부',NULL)`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -82,6 +87,25 @@ export async function migrateLegacy(origin) {
         if (before) assert.ok((await snapshot()) === before)
         await apply()
         await db.query('RELEASE SAVEPOINT batch')
+        if (version === '023') {
+          const rows = await db.query(
+            'SELECT tenant_id,id,organization_type FROM teams ORDER BY tenant_id,id',
+          )
+          assert.deepEqual(rows.rows, [
+            { tenant_id: 'moon', id: 'app', organization_type: 'team' },
+            { tenant_id: 'moon', id: 'hq', organization_type: 'division' },
+            { tenant_id: 'sand', id: 'app', organization_type: 'division' },
+            { tenant_id: 'sand', id: 'lab', organization_type: 'team' },
+          ])
+          for (const [value, code] of [
+            ['other', '23514'],
+            [null, '23502'],
+          ]) {
+            await db.query('SAVEPOINT invalid_type')
+            await assert.rejects(db.query('UPDATE teams SET organization_type=$1', [value]), { code })
+            await db.query('ROLLBACK TO SAVEPOINT invalid_type')
+          }
+        }
         if (before) {
           // Compare the full original rows without exposing credentials on failure.
           const {
@@ -124,7 +148,7 @@ export async function migrateLegacy(origin) {
             UPDATE messages SET body=NULL,deleted_at=now() WHERE tenant_id='sand' AND room_id='shared'`)
           assert.deepEqual(await histories(), [initial[0], { ...initial[1], body: null, message_edits: 1 }])
         }
-        if (version === '016') {
+        if (version === '024') {
           // Existing messages stay unedited. An edit bumps only its own company's room history.
           const edits = async () =>
             (

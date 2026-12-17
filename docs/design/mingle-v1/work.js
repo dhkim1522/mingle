@@ -1,3 +1,15 @@
+// 구성원 상태: 색 점은 항상 상태 이름과 함께 표시한다. 색은 상태 태그의 글자색을 쓴다.
+const presence = {
+  working: ['근무 중', '#08745f', '출근하면 근무 중, 퇴근하면 퇴근으로 바뀌어요'],
+  meeting: ['회의 중', '#255fbc', '회사 캘린더 미팅 시간에 자동으로 바뀌어요'],
+  leave: ['휴가', '#a45214', '승인된 휴가 기간에 자동으로 바뀌어요'],
+  busy: ['바쁨', '#b02c60', '알림을 줄이고 싶을 때'],
+  away: ['자리 비움', '#566080', '잠시 자리를 비울 때'],
+}
+const sdot = (key) =>
+  `<span style="display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px;background:${presence[key][1]}"></span>`
+const status = (key, extra = '') => `<span style="white-space:nowrap">${sdot(key)}${presence[key][0]}${extra}</span>`
+const contactStatus = { 김하늘: 'meeting', 이윤서: 'leave', 박솔: 'working' }
 function pendingMessage(expanded) {
   const text = '신청 완료 화면에서 확인 메일을 보낸 주소를 보여주면 좋겠어요. 메일이 오지 않았을 때 다시 받을 수 있는 방법도 함께 안내해 주세요. 모바일에서는 안내 문구가 길어져도 신청 내역을 확인하는 버튼이 바로 보여야 해요. 확인 메일 제목에는 서비스 이름을 먼저 적고 신청 날짜도 넣어 주세요.'
   const toggle = go(expanded ? 'send-error' : 'send-error-full',
@@ -98,7 +110,7 @@ function chats(id) {
       flex(
         div('phone', ic('arrow-left', 'start')),
         dm ? av('이윤서', 'blue') : box('hash'),
-        dm ? copy('이윤서', '1:1 대화') : '<h3>신규 서비스 출시 준비</h3>',
+        dm ? copy('이윤서', status('leave')) : '<h3>신규 서비스 출시 준비</h3>',
       ) +
         flex(
           div('pc', dm ? '제품팀' : '참여자 3명'),
@@ -335,11 +347,261 @@ function calendar() {
       ),
   )
 }
+const scheduleMobile = () => window.matchMedia('(max-width: 700px)').matches
+
+function checkRow(name, symbol, state, level = '', to = null, expand = null, folded = false) {
+  return div(
+    'schedule-row ' + level,
+    level === 'branch' ? ic(folded ? 'chevron-right' : 'chevron-down', expand) : '',
+    symbol,
+    go(to, name, 'org-label'),
+    go(to, state === true ? i('check', 13) : '',
+      'tick' + (state ? ' checked' : '') + (state === 'mixed' ? ' mixed' : '')),
+  )
+}
+
+function orgRow(name, level, state, to, expand, folded) {
+  return checkRow(name, i(level === 'child' ? 'users-round' : 'building-2', 17), state, level, to, expand, folded)
+}
+
+function calendarFilters(folded = false) {
+  const dot = (color) => `<span class="schedule-dot" style="--spot:${color}"></span>`
+  const open = scheduleMobile() ? 'company-calendar-filter' : 'company-calendar'
+  return div(
+    'stack schedule-list',
+    div(
+      '',
+      small('공용 캘린더'),
+      checkRow('부재', dot('#e08a2e'), true),
+      checkRow('외근·미팅', dot('#2f6fd6'), true),
+      checkRow('회사 행사', dot('#1f9d74'), true),
+    ),
+    div(
+      '',
+      small('조직 캘린더'),
+      orgRow('제품본부', 'branch', 'mixed', null, folded ? open : 'calendar-folded', folded),
+      folded ? '' : orgRow('디자인팀', 'child', true) + orgRow('개발팀', 'child', false),
+    ),
+    div('', small('구성원'), checkRow('내 일정만', i('user-round', 17), false)),
+    div('schedule-note', small('선택한 일정만 내 달력에 표시돼요.')),
+  )
+}
+
+function companyCalendar(updated = false, folded = false) {
+  const calendarTone = { 부재: 'peach', 외근·미팅: 'blue', '회사 행사': 'mint', 팀: 'lilac' }
+  const absence = updated ? '정다은 부재' : '박솔 부재'
+  const events = {
+    3: [['송년회 장소 답사', '회사 행사']],
+    8: [['10:00 주간 전체 회의', '외근·미팅']],
+    9: [['14:00 제품팀 출시 회의', '팀']],
+    10: [['이윤서 부재', '부재']],
+    11: [['이윤서 부재', '부재']],
+    15: [
+      ['10:00 주간 전체 회의', '외근·미팅'],
+      [absence, '부재'],
+    ],
+    16: [['16:00 제품팀 회고', '팀']],
+    17: [['13:00 최은호 외근', '외근·미팅']],
+    22: [['10:00 주간 전체 회의', '외근·미팅']],
+    24: [['송년회', '회사 행사']],
+    25: [['성탄절 휴무', '회사 행사']],
+    29: [['정다은 부재', '부재']],
+    31: [['종무식', '회사 행사']],
+  }
+  const today = [
+    ['calendar-days', '주간 전체 회의', '외근·미팅 · 10:00–11:00 · 3층 회의실', 'blue', 'company-event'],
+    ['clock-3', absence, updated ? '오후 2시–6시' : '12월 15일 하루 종일', 'peach', null],
+  ]
+  const cal = div(
+    'calendar card stack',
+    row(
+      div('monthbar', ic('chevron-left'), '<h3>2026년 12월</h3>', ic('chevron-right'), btn('오늘')),
+      flex(tag('부재', 'peach'), tag('외근·미팅', 'blue'), tag('회사 행사', 'mint'), tag('팀 일정')),
+    ) +
+      div(
+        'phone',
+        between(btn('캘린더 선택 · 4', 'company-calendar-filter', 'list-filter'), small('서울 시간')),
+      ) +
+      div(
+        'calgrid',
+        Array.from('일월화수목금토')
+          .map((x) => div('day', x))
+          .join('') +
+          Array.from({ length: 35 }, (_, j) => {
+            const n = j - 1,
+              list = events[n] || [],
+              num = n < 1 ? 30 + n : n > 31 ? n - 31 : n
+            return div(
+              'cell ' + (n < 1 || n > 31 ? 'out' : '') + (n === 15 ? ' today' : ''),
+              `<b>${num}</b>` +
+                list
+                  .map(([t, k]) =>
+                    go(
+                      n === 22 ? 'company-event' : n === 24 ? 'company-holiday' : null,
+                      t,
+                      'eventtag ' + calendarTone[k],
+                    ),
+                  )
+                  .join(''),
+            )
+          }).join(''),
+      ) +
+      div(
+        'phone',
+        stack(b('12월 15일 화요일'), ...today.map(([k, t, d, c, to]) => shortcut(k, t, d, to, c))),
+      ),
+  )
+  return desk(
+    'company-calendar',
+    header(
+      '회사 캘린더',
+      main('일정 등록', updated ? 'audience-summary' : scheduleMobile() ? 'company-audience' : 'company-event', 'plus'),
+    ) + div('split', div('pc', card(title('list-filter', '캘린더'), calendarFilters(folded))), cal),
+  )
+}
+
+// 등록할 일정의 공개 범위는 왼쪽 조직도에서 선택한다. 일부 선택은 가로선으로 구분한다.
+const audienceNames = [
+  '경영지원본부 전체', '고객성공팀', '구매팀', '기획팀', '디자인팀', '마케팅팀', '법무팀',
+  '영업1팀', '영업2팀', '운영팀', '정보보호팀', '품질관리팀',
+]
+
+function audienceSummary(expanded, next) {
+  const count = audienceNames.length
+  return div(
+    'schedule-summary',
+    between(
+      expanded ? '선택한 조직 ' + count + '개' : audienceNames[0] + ' 외 ' + (count - 1) + '개',
+      go(next, (expanded ? '접기' : '전체 보기') + i(expanded ? 'chevron-up' : 'chevron-down', 14), 'schedule-show'),
+    ),
+    expanded ? div('schedule-names', audienceNames.join(' · ')) : '',
+  )
+}
+
+function scheduleAudience(summary, full = false, toggle = null, folded = false, many = false, expanded = false) {
+  const open = scheduleMobile() ? 'company-audience' : 'company-event'
+  return div(
+    'stack schedule-list',
+    div(
+      many ? 'schedule-many' + (expanded ? ' expanded' : '') : '',
+      orgRow('경영지원본부', 'branch', true),
+      orgRow('인사팀', 'child', true),
+      orgRow('재무팀', 'child', true),
+      many
+        ? audienceNames.slice(1, 7).map((name) => checkRow(name, i('users-round', 17), true, 'leaf')).join('') +
+          orgRow('연구소', 'leaf', false) +
+          audienceNames.slice(7).map((name) => checkRow(name, i('users-round', 17), true, 'leaf')).join('')
+        : orgRow('제품본부', 'branch', full || 'mixed', toggle, full ? null : folded ? open : 'audience-folded', folded) +
+          (folded ? '' : orgRow('디자인팀', 'child', true) + orgRow('개발팀', 'child', full, toggle)) +
+          orgRow('영업본부', 'leaf', false),
+    ),
+    div('schedule-note', summary, small('상위 조직을 고르면 하위 조직도 포함돼요.')),
+  )
+}
+
+function scheduleRegistration(id) {
+  const mobile = scheduleMobile()
+  const company = id === 'company-holiday'
+  const member = id === 'member-event'
+  const full = !mobile && id === 'company-audience'
+  const many = ['audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id)
+  const expanded = id === 'audience-expanded' || id === 'audience-applied-expanded'
+  const applied = id === 'audience-applied' || id === 'audience-applied-expanded'
+  const summary = many
+    ? audienceSummary(
+        expanded,
+        applied
+          ? expanded ? 'audience-applied' : 'audience-applied-expanded'
+          : expanded ? 'audience-summary' : 'audience-expanded',
+      )
+    : div('schedule-summary', '경영지원본부 전체 · ' + (full ? '제품본부 전체' : '디자인팀'))
+  const toggle = mobile || company || member ? null : full ? 'company-event' : 'company-audience'
+  const audience = scheduleAudience(summary, full, toggle, id === 'audience-folded', many, expanded)
+  if (mobile && (id === 'company-audience' || id === 'audience-folded' || (many && !applied)))
+    return modal(
+      companyCalendar(),
+      'company-calendar',
+      '일정 공개 대상',
+      audience,
+      footer(null, '선택 적용', many ? 'audience-applied' : 'company-event', '초기화'),
+      '',
+      false,
+      'narrow',
+    )
+
+  const heading = member ? '외근·미팅 등록' : '일정 등록'
+  const form = stack(
+    member
+      ? ''
+      : tabs(
+          [
+            ['company-event', '외근·미팅'],
+            ['company-holiday', '회사 행사'],
+          ],
+          company ? 'company-holiday' : 'company-event',
+        ),
+    inp('제목', many ? '' : company ? '송년회' : '주간 전체 회의'),
+    between(tick('하루 종일', company), small('서울 시간')),
+    many
+      ? two(date('날짜', '2026. 12. 16.'), div('schedule-times', inp('시작 시간', '09:00'), inp('끝 시간', '10:00')))
+      : company
+        ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
+        : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
+    inp('장소', many ? '' : company ? '본사 라운지' : '3층 회의실'),
+    many ? div('input', flex(i('chevron-right', 15), '참석자 · 선택')) : sel('참석자', '김하늘, 이윤서 외 3명'),
+    div(
+      'panel',
+      between(
+        b('공개 대상'),
+        mobile ? btn('변경', many ? 'audience-summary' : member || company ? null : 'company-audience', '', 'soft') : '',
+      ),
+      summary,
+      small('등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.'),
+    ),
+  )
+  if (mobile)
+    return modal(
+      companyCalendar(),
+      'company-calendar',
+      heading,
+      form,
+      footer('company-calendar', many ? '등록' : '일정 등록'),
+      '',
+      false,
+      'narrow',
+    )
+  return desk(
+    'company-calendar',
+    header(heading, many ? flex(main('등록', 'company-calendar'), ic('x', 'company-calendar')) : main('등록', 'company-calendar')) +
+      div(
+        'split schedule-editor',
+        card(title('network', '일정 공개 대상'), audience),
+        div('card schedule-form', form),
+      ),
+  )
+}
+
 function work(id) {
+  if (id === 'company-calendar' || id === 'calendar-updated')
+    return companyCalendar(id === 'calendar-updated')
+  if (id === 'calendar-folded' && !scheduleMobile()) return companyCalendar(false, true)
+  if (id === 'company-calendar-filter' || id === 'calendar-folded')
+    return modal(
+      companyCalendar(),
+      'company-calendar',
+      '캘린더 선택',
+      calendarFilters(id === 'calendar-folded'),
+      footer(null, '적용', 'company-calendar', '모두 해제'),
+      '',
+      false,
+      'narrow',
+    )
+  if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
+    return scheduleRegistration(id)
   if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
-  const contacts = () =>
+  const contacts = (group = false) =>
     desk(
       'contacts',
       header('주소록', search('이름 또는 팀 검색', 'profile')) +
@@ -349,17 +611,32 @@ function work(id) {
             title('network', '조직도'),
             div(
               'orgtree',
-              orgRoot(true) + div('treerow', '제품팀') + div('treerow', '디자인팀'),
+              orgRoot(!group, group ? 'contacts' : undefined) +
+                div('treerow', '제품팀') +
+                div('treerow', '디자인팀'),
+            ),
+            title('users-round', '그룹', 'mint'),
+            div(
+              'orgtree',
+              go(group ? null : 'contacts-group', '신제품 TF', 'treerow' + (group ? ' selected' : '')) +
+                div('treerow', '사내 동호회'),
             ),
           ),
           card(
-            row(b('전체 구성원'), tag('3명')),
+            group
+              ? row(b('신제품 TF'), flex(tag('3명'), main('그룹 대화', 'group-room', 'messages-square')))
+              : row(b('전체 구성원'), tag('3명')),
+            group ? muted('신제품 출시 준비 · 2027년 3월까지') : '',
             div(
               '',
               userRows
                 .slice(0, 3)
                 .map(([n, t, c]) =>
-                  line(person(n, t, c), i('message-circle', 18), n === '이윤서' ? 'profile' : null),
+                  line(
+                    person(n, t, c),
+                    flex(small(status(contactStatus[n])), i('message-circle', 18)),
+                    n === '이윤서' ? 'profile' : null,
+                  ),
                 )
                 .join(''),
             ),
@@ -393,6 +670,65 @@ function work(id) {
       )
     case 'contacts':
       return contacts()
+    case 'contacts-group':
+      return contacts(true)
+    case 'group-room':
+      return modal(
+        contacts(true),
+        'contacts-group',
+        '새 대화',
+        stack(
+          tabs(
+            [
+              [null, '1:1 대화'],
+              ['group-room', '그룹 대화'],
+            ],
+            'group-room',
+          ),
+          inp('대화방 이름', '신제품 TF'),
+          search('이름 또는 팀 검색'),
+          div(
+            '',
+            userRows
+              .slice(1, 3)
+              .map(([n, t, c]) => line(person(n, t, c), i('circle-check', 20)))
+              .join(''),
+          ),
+          muted('2명 선택'),
+        ),
+        footer('contacts-group', '대화 시작', 'chat'),
+      )
+    case 'my-status':
+      return modal(
+        contacts(),
+        'contacts',
+        '내 상태',
+        stack(
+          note('평소에는 근태 기록과 회사 캘린더를 보고 자동으로 바뀌어요. 필요할 때만 직접 골라요.', 'mint', 'sparkles'),
+          div(
+            '',
+            Object.entries(presence)
+              .map(([key, [name, , desc]]) =>
+                line(
+                  flex(sdot(key), copy(name, desc)),
+                  key === 'working'
+                    ? tag('지금', 'mint')
+                    : key === 'busy' || key === 'away'
+                      ? i('circle', 20)
+                      : small('자동'),
+                  null,
+                ),
+              )
+              .join(''),
+          ),
+          inp('상태 메시지', '오후 3시까지 외근', '', '선택 · 동료가 주소록과 대화에서 봐요'),
+          sel('직접 고른 상태 유지', '1시간 뒤 자동으로 돌아가기'),
+        ),
+        footer('contacts', '적용', 'contacts'),
+        '',
+        false,
+        'narrow',
+      )
     case 'profile':
       return modal(
         contacts(),
@@ -403,6 +739,7 @@ function work(id) {
           div(
             'panel',
             facts([
+              ['상태', status('leave')],
               ['소속', '모래상자 · 제품팀'],
               ['아이디', 'yun@sand.mingle.test'],
             ]),

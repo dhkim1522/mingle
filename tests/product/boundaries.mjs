@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
+import { fixture } from './managed-login.mjs'
 export function draft(roomId, clientMessageId, body, name = '점검.txt') {
   const form = new FormData()
   form.append('parentType', 'messageDraft')
@@ -17,7 +18,7 @@ export async function boundaries(origin, keys) {
     owner = api(origin, 'platform')
   const id = (await admin.login('min', keys.min, 'sand')).find((m) => m.tenantId === 'sand').membershipId
   const yun = (await admin.get('/admin/members')).items.find((m) => m.email === 'yun@sand.mingle.test')
-  const contact = { title: '기획', workEmail: 'public@sand.test', workPhone: '내선 10' }
+  const contact = { title: yun.contact.title, workEmail: 'public@sand.test', workPhone: '내선 10' }
   await admin.patch('/admin/members/' + yun.id, { contact }, yun.etag)
   await sender.login('yun', keys.yun, 'sand')
   await other.login('sol', keys.sol, 'sand')
@@ -129,6 +130,20 @@ export async function boundaries(origin, keys) {
   // Saving the same text again changes nothing.
   assert.equal((await sender.request('PATCH', editPath, fixed)).editedAt, edited.editedAt)
   assert.equal((await listRoom()).messageVersion, afterEdit.messageVersion)
+  const moveSentTime = (age) =>
+    fixture(origin, (db) =>
+      db.query(
+        "UPDATE messages SET created_at=clock_timestamp()-$1::interval WHERE tenant_id='sand' AND room_id=$2 AND id=$3",
+        [age, direct.id, saved.id],
+      ),
+    )
+  await moveSentTime('23 hours 59 minutes')
+  const nearDeadline = { body: '마감 전 메시지 수정' }
+  assert.equal((await sender.request('PATCH', editPath, nearDeadline)).body, nearDeadline.body)
+  await moveSentTime('24 hours 1 second')
+  const expired = await sender.request('PATCH', editPath, { body: '마감 후 메시지 수정' }, 409)
+  assert.equal(expired, 'EDIT_EXPIRED')
+  assert.equal((await sender.get(tail)).items[0].body, nearDeadline.body)
   await sender.request('DELETE', messages + '/' + saved.id, undefined, 204)
   await sender.request('PATCH', editPath, fixed, 404)
   const removed = (await sender.get(ownIds)).items[0]

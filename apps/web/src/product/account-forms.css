@@ -1,0 +1,136 @@
+.ma-assignment {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 36px;
+  gap: 10px;
+  align-items: end;
+}
+.ma-assignment label {
+  min-width: 0;
+}
+.ma-assignment .mg-field {
+  width: 100%;
+  min-width: 0;
+}
+.ma-assignment .mg-icon {
+  min-height: 41px;
+}
+.ma-assignment + .ma-assignment,
+.ma-account-editor .ma-team-add {
+  margin-top: 12px;
+}
+.ma-account-editor .ma-title {
+  margin: 0;
+}
+.ma-account-editor .ma-hr legend {
+  margin-bottom: 13px;
+}
+.ma-account-editor .ma-rights,
+.ma-account-editor .ma-hr,
+.ma-account-editor .ma-membership {
+  position: relative;
+  margin-top: var(--form-gap);
+}
+.ma-account-editor :is(.ma-rights, .ma-hr, .ma-membership) > legend {
+  border-top: 1px solid var(--divider);
+  padding-top: var(--form-gap);
+  width: 100%;
+}
+.ma-account-editor .ma-optional summary {
+  color: var(--accent-ink);
+}
+.ma-account-facts dd,
+.ma-account-editor .ma-hr small,
+.ma-catalog-rows strong {
+  overflow-wrap: anywhere;
+}
+.ma-catalog-rows > button,
+.ma-catalog-rows > div {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+.ma-catalog-rows > button {
+  border-inline: none;
+  border-bottom: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.ma-catalog-rows > button:first-child {
+  border-top: 0;
+}
+.ma-catalog-rows small {
+  min-width: 2ch;
+}
+.ma-catalog-rows > button > svg:last-child {
+  color: var(--accent-ink);
+}
+.ma-bulk-entry {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ma-bulk-entry > small {
+  display: block;
+  color: var(--muted);
+}
+.ma-bulk-entry > .mg-notice {
+  width: 100%;
+}
+.ma-bulk-template {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 700px) {
+  .ma-assignment {
+    grid-template-columns: minmax(0, 1fr) 36px;
+  }
+  .ma-assignment label {
+    grid-column: 1 / -1;
+  }
+  .ma-assignment:has(.mg-icon) label:first-child {
+    grid-column: 1;
+  }
+  .ma-assignment .mg-icon {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.ma-choice-editor fieldset.ma-catalog {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+.ma-choice-editor fieldset.ma-catalog legend {
+  padding: 0;
+  font-weight: 700;
+  color: var(--label);
+  font-size: var(--font-label);
+  margin-bottom: var(--field-gap);
+}
+.ma-bulk-change {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.mg-modal:has(.ma-account-editor, .ma-account-review, .ma-choice-editor, .ma-staff-editor) {
+  --account-bottom: 27px;
+  scroll-padding-bottom: 96px;
+}
+:is(.ma-account-editor, .ma-account-review, .ma-choice-editor, .ma-staff-editor) .mx-actions:last-child {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(-1 * var(--account-bottom));
+  margin-bottom: calc(-1 * var(--account-bottom));
+  background: var(--surface);
+  padding: 10px 0 var(--account-bottom);
+}
+@media (max-width: 700px) {
+  .mg-modal:has(.ma-account-editor, .ma-account-review, .ma-choice-editor, .ma-staff-editor) {
+    --account-bottom: 20px;
+  }
+}

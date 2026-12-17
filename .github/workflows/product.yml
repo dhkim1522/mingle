@@ -29,11 +29,15 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - id: scope
+        name: Check whether the PR only changes documentation
+        env:
+          MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci-scope.mjs
       - name: Install locked dependencies
         run: |
           npm install --global --ignore-scripts --no-audit pnpm@12.29.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps --only-shell chromium
       - name: Check integration, generated types and policy
         env:
           MINGLE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -41,9 +45,14 @@ jobs:
           pnpm run integration:check
           pnpm run typecheck
           pnpm run lint
+      - name: Install Chromium
+        if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: Run the application against disposable PostgreSQL and Mailpit
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm run test:functional
       - name: Start a new developer's workspace and check login and WebSocket
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           set -euo pipefail
           node scripts/product-dev.mjs &
@@ -51,6 +60,7 @@ jobs:
           trap 'kill "$dev" 2>/dev/null || true' EXIT
           node tests/product/dev-check.mjs
       - name: Verify pilot image
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           docker build -t mingle-web:pilot .
           docker run --rm --network none mingle-web:pilot sh -ec '
@@ -72,18 +82,27 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - id: scope
+        name: Check whether the PR only changes documentation
+        env:
+          MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci-scope.mjs
       - name: Install locked dependencies and browsers
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           npm install --global --ignore-scripts --no-audit pnpm@12.29.0
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps --only-shell chromium webkit
       - name: Check first paint, role transitions, fonts and caching
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm run test:rendering
       - name: Enforce page, sign-in and database latency budgets
+        if: steps.scope.outputs.docs_only != 'true'
         run: node tests/product/check.mjs --performance
 
   visual:
@@ -97,16 +116,24 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - id: scope
+        name: Check whether the PR only changes documentation
+        env:
+          MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci-scope.mjs
       - name: Install locked dependencies
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           npm install --global --ignore-scripts --no-audit pnpm@12.29.0
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps --only-shell chromium
       - name: Check layout, accessibility and screenshot changes
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm run test:visual
       - name: Keep comparison images for review
         if: failure()
