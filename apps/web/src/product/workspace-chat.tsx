@@ -23,6 +23,7 @@ import {
   ListPlus,
   MessagesSquare,
   Paperclip,
+  Pencil,
   Plus,
   RefreshCw,
   Reply,
@@ -564,6 +565,9 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
 }
 
 const calendarDay = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' })
+// Mirrors the server's EDIT_WINDOW_HOURS. The server remains the authority.
+const EDIT_WINDOW = 24 * 60 * 60 * 1000
+
 function timeLabel(local: string) {
   const hour = Number(local.slice(11, 13))
   return (hour < 12 ? '오전 ' : '오후 ') + (hour % 12 || 12) + local.slice(13)
@@ -640,6 +644,92 @@ function SendFailure({
   )
 }
 
+type EditSession = { id: string; seq: number; original: string; key: string }
+
+function MessageEditor({
+  original,
+  requireModifier,
+  cancel,
+  save,
+}: {
+  original: string
+  requireModifier: boolean
+  cancel: () => void
+  save: (body: string, key: string) => Promise<void>
+}) {
+  const action = useAction()
+  const [text, setText] = useState(original)
+  const attempt = useRef<{ body: string; key: string } | undefined>(undefined)
+  function close() {
+    if (!action.busy) cancel()
+  }
+  function submit(body: string) {
+    if (body === original) {
+      close()
+      return
+    }
+    void action.run(async () => {
+      // A lost response can leave the save committed. Retry the same command.
+      const previous = attempt.current
+      const key = previous?.body === body ? previous.key : crypto.randomUUID()
+      attempt.current = { body, key }
+      try {
+        await save(body, key)
+      } catch (error) {
+        setText(body)
+        throw error
+      }
+    })
+  }
+  return (
+    <>
+      {alertFor(action.error)}
+      <Composer
+        quote={
+          <div className="msw-answer">
+            <div role="status">
+              <b className="msw-row">
+                <Pencil size={15} aria-hidden />
+                메시지 수정
+              </b>
+              <span>{original}</span>
+            </div>
+            <IconButton label="수정 취소" onClick={close}>
+              <X size={18} />
+            </IconButton>
+          </div>
+        }
+        placeholder="수정할 내용"
+        requireModifier={requireModifier}
+        submitLabel="저장"
+        onCancel={close}
+        tools={
+          <>
+            <IconButton
+              label="파일 첨부"
+              aria-description="메시지 수정 중에는 첨부를 바꿀 수 없어요."
+              disabled
+            >
+              <Paperclip size={20} />
+            </IconButton>
+            {text.trim() || action.busy ? (
+              <small className="msw-edit-hint">Esc 키로 취소</small>
+            ) : (
+              <small className="msw-edit-hint" data-error="true" role="status">
+                내용을 입력해 주세요. 지우려면 메시지 삭제를 이용해요.
+              </small>
+            )}
+          </>
+        }
+        disabled={action.busy}
+        draftText={text}
+        onDraftChange={setText}
+        onSend={submit}
+      />
+    </>
+  )
+}
+
 function Conversation({
   directory,
   inboxOpen,
@@ -700,6 +790,8 @@ function Conversation({
         box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
         restored.current = box.scrollTop
       }
+      // While editing, keep the highlighted bubble in view when the width or composer changes.
+      box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     })
     resize.observe(box)
     return () => resize.disconnect()
@@ -710,6 +802,11 @@ function Conversation({
   const [removing, remove] = useState<string>()
   const deletion = useAction()
   const afterMenu = useRef<(() => void) | undefined>(undefined)
+  // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
+  const [editing, setEditing] = useState<EditSession>()
+  const activeEdit = useRef<EditSession | undefined>(undefined)
+  const [editError, setEditError] = useState('')
+  const [edited, setEdited] = useState<Map<string, Extract<Message, { deleted: false }>>>(() => new Map())
   const [blank] = useState<Draft>(() => ({ id: crypto.randomUUID(), body: '', ids: [] }))
   const draft = outbox.drafts.get(room.id) ?? blank
   const { id: draftId, ids: fileIds, replyToSeq } = draft
@@ -745,6 +842,59 @@ function Conversation({
     setOutside(undefined)
     outbox.save(room.id, draft, (current) => ({ ...current, replyToSeq: seq }))
     requestAnimationFrame(() => footer.current?.querySelector('textarea')?.focus({ preventScroll: true }))
+  }
+  function focusComposer() {
+    requestAnimationFrame(() => footer.current?.querySelector('textarea')?.focus({ preventScroll: true }))
+  }
+  function startEdit(message: Extract<Message, { deleted: false }>) {
+    setEditError('')
+    const session = { id: message.id, seq: message.seq, original: message.body, key: crypto.randomUUID() }
+    activeEdit.current = session
+    setEditing(session)
+    focusComposer()
+    // The edit banner grows the composer. Keep the highlighted bubble visible above it.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        scroll.current
+          ?.querySelector(`[data-seq="${message.seq}"]`)
+          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      ),
+    )
+  }
+  const editedRow = editing && messages.rows?.find((row) => row.seq === editing.seq)
+  useEffect(() => {
+    if (!editedRow?.deleted) return
+    activeEdit.current = undefined
+    setEditing(undefined)
+    setEditError('삭제된 메시지는 수정할 수 없어요.')
+  }, [editedRow?.deleted])
+  function closeEdit(target: EditSession, error = '') {
+    if (activeEdit.current !== target) return
+    activeEdit.current = undefined
+    setEditing(undefined)
+    setEditError(error)
+    focusComposer()
+  }
+  async function saveEdit(target: EditSession, body: string, key: string) {
+    try {
+      const message = await client.request<Message>(`/rooms/${room.id}/messages/${target.id}`, {
+        method: 'PATCH',
+        body: { body },
+        key,
+      })
+      if (!message.deleted)
+        setEdited((items) => {
+          const previous = items.get(message.id)?.editedAt
+          if (previous && (!message.editedAt || previous >= message.editedAt)) return items
+          return new Map(items).set(message.id, message)
+        })
+      closeEdit(target)
+      refresh('room.changed')
+    } catch (e) {
+      if (!(e instanceof ApiError) || ![403, 404, 409].includes(e.status)) throw e
+      closeEdit(target, e.message)
+      refresh('room.changed')
+    }
   }
   function setFiles(update: (ids: string[]) => string[]) {
     outbox.save(room.id, draft, (current) => ({ ...current, ids: update(current.ids) }))
@@ -956,12 +1106,17 @@ function Conversation({
                   </p>
                 )
               const mine = m.senderId === me
+              const pendingEdit = edited.get(m.id)
+              const shown =
+                pendingEdit?.editedAt && (!m.editedAt || m.editedAt < pendingEdit.editedAt) ? pendingEdit : m
+              const editable = mine && Date.now() - Date.parse(m.createdAt) < EDIT_WINDOW
               return (
                 <div
                   key={m.seq}
                   tabIndex={-1}
                   data-seq={m.seq}
                   data-source={target === m.seq}
+                  data-editing={editing?.id === m.id || undefined}
                   data-mine={mine}
                 >
                   {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
@@ -976,7 +1131,7 @@ function Conversation({
                     author={memberLabel(directory, m.senderId)}
                     mine={mine}
                     tone={avatarTone(m.senderId)}
-                    time={timeLabel(local)}
+                    time={shown.editedAt ? `${timeLabel(local)} · 수정됨` : timeLabel(local)}
                     actions={
                       <div className="msw-message-actions">
                         {!mine && (
@@ -1030,6 +1185,16 @@ function Conversation({
                                   업무 만들기
                                 </DropdownMenu.Item>
                               )}
+                              {editable && (
+                                <DropdownMenu.Item
+                                  onSelect={() => {
+                                    afterMenu.current = () => startEdit(shown)
+                                  }}
+                                >
+                                  <Pencil size={16} />
+                                  메시지 수정
+                                </DropdownMenu.Item>
+                              )}
                               {mine && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
@@ -1067,7 +1232,7 @@ function Conversation({
                     ) : m.replyTo === null ? (
                       <span className="msw-quote">원문을 볼 수 없습니다.</span>
                     ) : null}
-                    {m.body}
+                    {shown.body}
                   </MessageBubble>
                   {m.attachmentIds?.length ? <Files client={directory.client} ids={m.attachmentIds} /> : null}
                 </div>
@@ -1172,6 +1337,16 @@ function Conversation({
             }
           />
         )}
+        {editError && (
+          <Notice tone="danger">
+            <span>
+              {editError}{' '}
+              <IconButton label="안내 닫기" onClick={() => setEditError('')}>
+                <X size={16} />
+              </IconButton>
+            </span>
+          </Notice>
+        )}
         {readError && (
           <Notice tone="warning">
             <span>
@@ -1182,90 +1357,100 @@ function Conversation({
             </span>
           </Notice>
         )}
-        {!!fileIds.length && (
+        {!editing && !!fileIds.length && (
           <Files
             client={client}
             ids={fileIds}
             onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
           />
         )}
-        <Composer
-          quote={
-            replyToSeq && (
-              <div className="msw-answer">
-                <div role="status">
-                  {source && !source.deleted ? (
-                    <>
-                      <b>{memberLabel(directory, source.senderId)}님에게 답장</b>
-                      <span>{source.body}</span>
-                    </>
-                  ) : external?.error ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOutside(undefined)
-                        retrySource((n) => n + 1)
-                      }}
-                    >
-                      원문 다시 확인
-                    </button>
-                  ) : source || external ? (
-                    '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
-                  ) : (
-                    '원문 확인 중…'
-                  )}
-                </div>
-                <IconButton label="답장 취소" onClick={() => reply()}>
-                  <X size={18} />
-                </IconButton>
-              </div>
-            )
-          }
-          requireModifier={options.modifier}
-          tools={
-            <>
-              <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
-                {!canAttach && (
-                  <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
-                    <Paperclip size={20} />
+        {editing ? (
+          <MessageEditor
+            key={editing.key}
+            original={editing.original}
+            requireModifier={options.modifier}
+            cancel={() => closeEdit(editing)}
+            save={(body, key) => saveEdit(editing, body, key)}
+          />
+        ) : (
+          <Composer
+            quote={
+              replyToSeq && (
+                <div className="msw-answer">
+                  <div role="status">
+                    {source && !source.deleted ? (
+                      <>
+                        <b>{memberLabel(directory, source.senderId)}님에게 답장</b>
+                        <span>{source.body}</span>
+                      </>
+                    ) : external?.error ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOutside(undefined)
+                          retrySource((n) => n + 1)
+                        }}
+                      >
+                        원문 다시 확인
+                      </button>
+                    ) : source || external ? (
+                      '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
+                    ) : (
+                      '원문 확인 중…'
+                    )}
+                  </div>
+                  <IconButton label="답장 취소" onClick={() => reply()}>
+                    <X size={18} />
                   </IconButton>
-                )}
-                <Files
-                  client={client}
-                  ids={[]}
-                  compact
-                  onBusy={(active) =>
-                    outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))
-                  }
-                  upload={
-                    canAttach
-                      ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
-                      : undefined
-                  }
-                  onUploaded={(file) => setFiles((old) => [...old, file.id])}
-                />
-              </div>
-              {scanning ? <small role="status">파일 확인 중…</small> : null}
-            </>
-          }
-          canSendEmpty={!!fileIds.length}
-          disabled={!messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))}
-          draftText={draft.body}
-          onDraftChange={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
-          onSend={(body) => {
-            latest()
-            outbox.send({
-              onSaved: (message) => setReceipts((items) => [...items, message]),
-              body: body || `첨부파일 ${fileIds.length}개`,
-              roomId: room.id,
-              clientMessageId: draftId,
-              attachmentIds: fileIds,
-              replyToSeq,
-            })
-            const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
-            outbox.save(room.id, draft, () => fresh)
-          }}
-        />
+                </div>
+              )
+            }
+            requireModifier={options.modifier}
+            tools={
+              <>
+                <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
+                  {!canAttach && (
+                    <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
+                      <Paperclip size={20} />
+                    </IconButton>
+                  )}
+                  <Files
+                    client={client}
+                    ids={[]}
+                    compact
+                    onBusy={(active) =>
+                      outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))
+                    }
+                    upload={
+                      canAttach
+                        ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
+                        : undefined
+                    }
+                    onUploaded={(file) => setFiles((old) => [...old, file.id])}
+                  />
+                </div>
+                {scanning ? <small role="status">파일 확인 중…</small> : null}
+              </>
+            }
+            canSendEmpty={!!fileIds.length}
+            disabled={!messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))}
+            draftText={draft.body}
+            onDraftChange={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
+            onSend={(body) => {
+              latest()
+              outbox.send({
+                onSaved: (message) => setReceipts((items) => [...items, message]),
+                body: body || `첨부파일 ${fileIds.length}개`,
+                roomId: room.id,
+                clientMessageId: draftId,
+                attachmentIds: fileIds,
+                replyToSeq,
+              })
+              const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
+              outbox.save(room.id, draft, () => fresh)
+            }}
+          />
+        )}
       </footer>
       {participants && (
         <Modal open title="대화 참여자" onOpenChange={() => showPeople(false)}>

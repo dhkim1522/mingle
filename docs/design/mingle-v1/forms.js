@@ -168,11 +168,20 @@ function formRoute() {
       between(title('workflow', '순차 결재'), tag('양식 기본 결재선', 'lilac')),
       person('정다은', '디자인팀 · 팀장 · 1단계', 'mint'),
       person('김하늘', '제품팀 · 대표 · 2단계', 'lilac'),
-      sel('참조자', '이윤서 · 제품팀'),
-      note('양식에 지정된 결재선이에요. 필요하면 바꿀 수 있어요.'),
+      stack(b('참조자'), small('지정된 참조자가 없어요.')),
+      flex(btn('결재선 수정', 'route')),
     ),
-    footer('compose-form', '결재 요청', 'sent', '이전'),
+    footer('compose-form', '결재선 검토', 'route', '이전'),
     flow(draftSteps, 2),
+  )
+}
+function formChanged() {
+  return modal(
+    formCompose(),
+    'compose-form',
+    '양식이 변경됐어요',
+    small('작성한 내용과 첨부는 그대로예요. 최신 양식에서도 같은 항목은 이어서 작성할 수 있어요.'),
+    footer('compose-form', '최신 양식 확인', 'compose-form', '계속 작성'),
   )
 }
 function forms(id) {
@@ -186,6 +195,7 @@ function forms(id) {
     'compose-form': () => formCompose(),
     'compose-form-missing': () => formCompose('missing'),
     'compose-form-inactive': () => formCompose('inactive'),
+    'compose-form-changed': () => formChanged(),
     'route-form': () => formRoute(),
   }
   return screens[id]?.() ?? ''

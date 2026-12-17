@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture } from './managed-login.mjs'
 
@@ -63,6 +64,9 @@ export async function approvalFormsTest(origin, keys) {
     422,
   )
   await admin.post(url, { ...input, approverIds: [moonId] }, 409)
+  const ids = Array.from({ length: 11 }, (_, i) => `test-person-${i}`)
+  await admin.post(url, { ...input, approverIds: ids.slice(0, 6) }, 422)
+  await admin.post(url, { ...input, referenceIds: ids }, 422)
 
   const receipt = { 'Idempotency-Key': randomUUID() }
   const created = await admin.post(url, input, 201, receipt)
@@ -245,4 +249,120 @@ export async function approvalFormsTest(origin, keys) {
   } finally {
     await setAvailable('active')
   }
+}
+
+// Run after other layout captures because this fixture publishes an amount-based policy.
+export async function approvalFormLayout(page, origin, keys, inspect) {
+  const admin = api(origin)
+  const reviewer = api(origin)
+  const [member] = await admin.login('min', keys.min, 'sand')
+  const [second] = await reviewer.login('sol', keys.sol, 'sand')
+  const current = await admin.get('/admin/policies/approval')
+  const effectiveFrom = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
+  await admin.request(
+    'PUT',
+    '/admin/policies/approval',
+    {
+      effectiveFrom,
+      reason: '결재 양식 화면 검증',
+      rules: {
+        enabledModes: ['sequential', 'reference', 'amountRoute'],
+        parallelRule: 'all',
+        amountRoutes: [{ minKrw: 0, maxExclusiveKrw: null, stages: [seq(member.membershipId)] }],
+      },
+    },
+    200,
+    match(current),
+  )
+  const input = {
+    name: '결재 화면 검증용 양식',
+    fields: [
+      { id: 'purpose', label: '검증 목적', kind: 'text', required: true },
+      { id: 'amount', label: '검증 금액', kind: 'amount', required: false },
+      { id: 'receipt', label: '검증 파일', kind: 'file', required: false },
+    ],
+    active: true,
+    approverIds: [second.membershipId],
+    referenceIds: [member.membershipId],
+  }
+  const form = await admin.post(url, input, 201)
+  const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
+  const draft = page.getByRole('dialog', { name: '새 기안', exact: true })
+  await button('그룹웨어로 돌아가기').click()
+  await button('결재').click()
+  await button('새 기안').click()
+  await draft.getByText(input.name, { exact: true }).click()
+  await button('다음', draft).click()
+  const title = '양식 버전 확인용 기안'
+  await draft.getByLabel('문서 제목').fill(title)
+  await inspect('compose-form')
+  await button('결재선 확인', draft).click()
+  await expect(draft.getByText('필수 항목이에요.', { exact: true })).toBeVisible()
+  await inspect('compose-form-missing')
+  await draft.getByLabel('검증 목적').fill('기존 입력')
+  await draft.getByLabel('검증 금액').fill('450000')
+  await draft.getByLabel('파일 첨부').setInputFiles({
+    name: '영수증.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('가상 영수증'),
+  })
+  const updatedInput = {
+    ...input,
+    fields: [{ ...input.fields[0], label: '바뀐 목적' }, ...input.fields.slice(1)],
+  }
+  const updated = await admin.request('PUT', `${url}/${form.id}`, updatedInput, 200, match(form))
+  await button('결재선 확인', draft).click()
+  const update = page.getByRole('dialog', { name: '양식이 변경됐어요', exact: true })
+  await expect(update).toBeVisible()
+  await inspect('compose-form-changed')
+  await button('계속 작성', update).click()
+  await expect(draft.getByLabel('검증 목적')).toHaveValue('기존 입력')
+  await button('결재선 확인', draft).click()
+  await button('최신 양식 확인', update).click()
+  await expect(draft.getByLabel('바뀐 목적')).toHaveValue('기존 입력')
+  await expect(draft.getByText('영수증.txt', { exact: true })).toBeVisible()
+  await button('결재선 확인', draft).click()
+  const route = page.getByRole('dialog', { name: '결재선 확인', exact: true })
+  await expect(route.getByText('금액 기준으로 지정된 결재선', { exact: true })).toBeVisible()
+  await expect(route.getByText('지정된 참조자가 없어요.', { exact: true })).toBeVisible()
+  await inspect('route-form')
+  await button('결재선 검토', route).click()
+  await expect(button('상신하기', route)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(route).toHaveCount(0)
+  await admin.request('PUT', `${url}/${form.id}`, { ...updatedInput, active: false }, 200, match(updated))
+  await button('임시 저장').click()
+  await page.getByRole('button', { name: new RegExp(title) }).click()
+  await expect(page.getByText(/이 양식은 사용이 중지/)).toBeVisible()
+  await inspect('compose-form-inactive')
+  await page.keyboard.press('Escape')
+
+  const memberForm = await admin.post(url, { ...input, name: '기본 참조자 검증' }, 201)
+  const memberClient = api(origin)
+  await memberClient.login('yun', keys.yun, 'sand')
+  const savedTitle = '기본 참조자 검증 기안'
+  await memberClient.post(
+    '/approvals',
+    {
+      title: savedTitle,
+      body: '',
+      formId: memberForm.id,
+      formVersion: memberForm.version,
+      values: { purpose: '기본 참조자 확인' },
+    },
+    201,
+  )
+  const formList = origin + '/v1/approval-forms'
+  await page.route(formList, async (request) => {
+    const response = await request.fetch()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await request.fulfill({ response })
+  })
+  await page.goto(origin + '/app')
+  await button('결재').click()
+  await button('임시 저장').click()
+  await page.getByRole('button', { name: new RegExp(savedTitle) }).click()
+  const references = route.getByText('참조자', { exact: true }).locator('..')
+  await expect(references.getByText('김하늘', { exact: true })).toBeVisible()
+  await page.unroute(formList)
 }

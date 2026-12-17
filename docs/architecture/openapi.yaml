@@ -1552,6 +1552,48 @@ paths:
       - $ref: '#/components/parameters/pathmessageId'
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
+    patch:
+      tags:
+      - 대화
+      operationId: editMessage
+      summary: 보낸 지 24시간 이내의 본인 메시지 본문 수정
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MessageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/pathmessageId'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageEdit'
+      description: 참여 중인 방에서 발신자 본인의 삭제되지 않은 메시지만 고친다. 다른 구성원의 메시지는 403, 열람할 수 없거나 삭제된 메시지는 404, 보낸 지 24시간이 지나면 409 EDIT_EXPIRED를 반환한다. 이전 본문은 보관하지 않고 editedAt을 기록하며 첨부와 답장 대상은 그대로 둔다. 같은 본문이면 변경 없이 현재 메시지를 반환한다. 서로 다른 저장 요청은 마지막으로 저장된 본문을 반영한다. 같은 Idempotency-Key와 본문을 재전송하면 새로 저장하지 않고 현재 메시지를 반환한다.
   /teams/{id}/projects:
     get:
       tags:
@@ -6994,6 +7036,15 @@ components:
       required:
       - clientMessageId
       - body
+    MessageEdit:
+      type: object
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+          minLength: 1
+      required:
+      - body
     Message:
       oneOf:
       - type: object
@@ -7011,6 +7062,10 @@ components:
           senderId:
             $ref: '#/components/schemas/Id'
           createdAt:
+            type: string
+            format: date-time
+          editedAt:
+            description: 발신자가 본문을 고친 마지막 시각. 고친 적이 없으면 생략한다.
             type: string
             format: date-time
           deleted:
@@ -8875,6 +8930,8 @@ components:
           $ref: '#/components/schemas/ETag'
         formId:
           $ref: '#/components/schemas/Id'
+        form:
+          $ref: '#/components/schemas/FormSnapshot'
         values:
           $ref: '#/components/schemas/FormValues'
       required:
@@ -8988,14 +9045,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Id'
-          maxItems: 10
+          maxItems: 5
           uniqueItems: true
           description: 순서대로 한 명씩 결재하는 기본 결재선이다. 비어 있으면 기안자가 직접 지정한다.
         referenceIds:
           type: array
           items:
             $ref: '#/components/schemas/Id'
-          maxItems: 20
+          maxItems: 10
           uniqueItems: true
         active:
           type: boolean

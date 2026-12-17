@@ -14,7 +14,7 @@ CREATE TABLE approval_forms (
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (tenant_id,id),
   FOREIGN KEY (tenant_id,created_by) REFERENCES members(tenant_id,id),
-  CHECK (cardinality(approver_ids)<=10 AND cardinality(reference_ids)<=20 AND NOT approver_ids && reference_ids)
+  CHECK (cardinality(approver_ids)<=5 AND cardinality(reference_ids)<=10 AND NOT approver_ids && reference_ids)
 );
 CREATE UNIQUE INDEX approval_form_name ON approval_forms (tenant_id,lower(btrim(name)));
 SELECT secure_table('approval_forms');

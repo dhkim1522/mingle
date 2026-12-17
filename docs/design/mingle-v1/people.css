@@ -435,6 +435,7 @@
   .feed-target{gap:8px;padding:14px 2px 14px 0}
   .alert-sample,.alert-push{padding:12px 13px;gap:9px}
   .alert-form .filter-select{width:134px}
+}
 /* 결재 양식 */
 .form-empty {
   display: grid;

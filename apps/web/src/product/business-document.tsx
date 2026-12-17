@@ -304,6 +304,14 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
     uploadNotes.delete(item.id)
     return note
   })
+  if (draft && item.form && !formRetired && !recovery.data?.draft) {
+    return (
+      <>
+        {uploadNote && <Notice tone="warning">{uploadNote}</Notice>}
+        <SubmitRoute {...props} uploading={uploading} previous={edit} />
+      </>
+    )
+  }
   return (
     <>
       <div className="biz-between">
@@ -366,7 +374,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
         />
       )}
       {draft ? (
-        !recovery.data?.draft && <SubmitRoute {...props} uploading={uploading} />
+        !formRetired && !recovery.data?.draft && <SubmitRoute {...props} uploading={uploading} />
       ) : (
         <DecisionPanel {...props} key={item.etag} />
       )}
@@ -383,10 +391,29 @@ function SubmitRoute({
   lock,
   uploading,
   activeForms,
-}: ContentProps & Lock & { uploading: boolean }) {
+  previous,
+}: ContentProps & Lock & { uploading: boolean; previous?: () => void }) {
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
-  const auto = item.kind === 'general' && item.amountKrw !== undefined && modes.includes('amountRoute')
+  const amount = item.amountKrw
+  const auto = item.kind === 'general' && amount !== undefined && modes.includes('amountRoute')
+  const path = `/approvals/${item.id}`
+  const policyVersion = policy?.version
+  const policyRoute = useBusinessData(
+    useCallback(
+      async (signal: AbortSignal) => {
+        if (!auto || policyVersion === undefined) return undefined
+        return client.request<Schema['RoutePreview']>(`${path}/route-preview`, {
+          method: 'POST',
+          body: { policyVersion },
+          etag: item.etag,
+          signal,
+        })
+      },
+      [auto, client, item.etag, path, policyVersion],
+    ),
+    { live: false },
+  )
   const route = activeForms?.find((f) => f.id === item.form?.id)
   const formRoute =
     route?.approverIds.length && modes.includes('sequential')
@@ -406,9 +433,8 @@ function SubmitRoute({
       hr: '휴가 담당자 추천',
       form: '양식 기본 결재선',
     }[suggestion.source]
-  const [refs, setRefs] = useState<string[]>(() =>
-    modes.includes('reference') ? (route?.referenceIds ?? []) : [],
-  )
+  const [refs, setRefs] = useState<string[]>()
+  const [editingRoute, setEditingRoute] = useState(false)
   const [review, setPreview] = useState<{ signature: string; response: Schema['RoutePreview'] }>()
   const flow = useAction()
   const send = useWrite(client)
@@ -417,10 +443,11 @@ function SubmitRoute({
       <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 고객사 관리자에게 설정을 요청하세요.</Notice>
     )
   const candidates = people.filter((p) => p.id !== item.authorId)
-  const blocked = new Set(auto ? [] : stages.flatMap((stage) => stage.approverIds))
+  const shownStages = auto ? (policyRoute.data?.stages ?? []) : stages
+  const blocked = new Set(shownStages.flatMap((stage) => stage.approverIds))
   const available = candidates.filter((p) => !blocked.has(p.id))
   const references = modes.includes('reference')
-    ? refs.filter((id) => available.some((person) => person.id === id))
+    ? (refs ?? route?.referenceIds ?? []).filter((id) => available.some((person) => person.id === id))
     : []
   const body: Schema['Submit'] = {
     policyVersion: policy.version,
@@ -429,13 +456,20 @@ function SubmitRoute({
   }
   const signature = JSON.stringify([item.etag, body])
   const preview = review?.signature === signature ? review.response : undefined
-  const path = `/approvals/${item.id}`
+  const collapsed = !!previous && !editingRoute && !preview
+  const mainAction = (
+    <Button onClick={act} loading={flow.busy} disabled={uploading || (auto && !policyRoute.data)}>
+      {preview ? '상신하기' : '결재선 검토'}
+      <ChevronRight size={16} />
+    </Button>
+  )
   function act() {
     void flow.run(async () => {
       if (!auto) {
         const invalid = stageProblem(stages, modes, candidates)
         if (invalid) {
           flow.setError(invalid)
+          if (previous) setEditingRoute(true)
           return
         }
       }
@@ -459,6 +493,75 @@ function SubmitRoute({
       }
     })
   }
+  if (collapsed)
+    return (
+      <section className="biz-stack">
+        <div className="biz-inset">
+          <strong>{item.title}</strong>
+          <small>
+            {[
+              item.form?.name,
+              nameOf(people, item.authorId),
+              amount !== undefined ? `${amount.toLocaleString('ko-KR')}원` : undefined,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+        </div>
+        {item.attachmentIds.length > 0 && <Files client={client} ids={item.attachmentIds} block />}
+        <div className="biz-between">
+          <h3>
+            {shownStages.length && shownStages.every((stage) => stage.mode === 'sequential')
+              ? '순차 결재'
+              : '결재선'}
+          </h3>
+          {auto ? (
+            <small>금액 기준으로 지정된 결재선</small>
+          ) : (
+            defaultLabel && !manual && <Badge>{defaultLabel}</Badge>
+          )}
+        </div>
+        {shownStages.flatMap((stage, index) =>
+          stage.approverIds.map((id) => (
+            <div className="biz-person" key={`${index}-${id}`}>
+              <Avatar name={nameOf(people, id)} />
+              <div className="biz-grow">
+                <strong>{nameOf(people, id)}</strong>
+                <small>
+                  {index + 1}단계{stage.mode === 'parallel' ? ' · 병렬 합의' : ''}
+                </small>
+              </div>
+            </div>
+          )),
+        )}
+        {auto && !policyRoute.data && <Loading {...policyRoute} />}
+        {!auto && blocked.size === 0 && (
+          <small>{auto ? '적용되는 결재선을 찾을 수 없어요.' : '결재자를 지정해 주세요.'}</small>
+        )}
+        {modes.includes('reference') && (
+          <div className="biz-grow">
+            <strong>참조자</strong>
+            <small>
+              {references.length
+                ? references.map((id) => nameOf(people, id)).join(', ')
+                : '지정된 참조자가 없어요.'}
+            </small>
+          </div>
+        )}
+        {alertFor(flow.error)}
+        <div className="mx-actions">
+          <Button variant="secondary" disabled={flow.busy} onClick={previous}>
+            이전
+          </Button>
+          {(!auto || (policyRoute.data && modes.includes('reference'))) && (
+            <Button variant="secondary" disabled={flow.busy} onClick={() => setEditingRoute(true)}>
+              {auto ? '참조자 수정' : '결재선 수정'}
+            </Button>
+          )}
+          {mainAction}
+        </div>
+      </section>
+    )
   return (
     <section className="biz-stack biz-separator">
       <div className="biz-between">
@@ -498,11 +601,15 @@ function SubmitRoute({
             </div>
           )}
           {auto ? (
-            <Notice>금액에 따라 결재선이 자동으로 정해집니다.</Notice>
+            policyRoute.data ? (
+              <Notice>금액에 따라 결재선이 자동으로 정해집니다.</Notice>
+            ) : (
+              <Loading {...policyRoute} />
+            )
           ) : (
             <StageBuilder enabled={modes} people={candidates} stages={stages} onChange={update} />
           )}
-          {modes.includes('reference') && (
+          {modes.includes('reference') && (!auto || policyRoute.data) && (
             <PeoplePicker title="참조자" people={available} ids={references} onChange={setRefs} />
           )}
           {!auto && stages.some((step) => step.mode === 'parallel') && (
@@ -528,10 +635,19 @@ function SubmitRoute({
             결재선 수정
           </Button>
         )}
-        <Button onClick={act} loading={flow.busy} disabled={uploading}>
-          {preview ? '상신하기' : '결재선 검토'}
-          <ChevronRight size={16} />
-        </Button>
+        {previous && editingRoute && !preview && (
+          <Button
+            variant="secondary"
+            disabled={flow.busy}
+            onClick={() => {
+              flow.setError('')
+              setEditingRoute(false)
+            }}
+          >
+            요약 보기
+          </Button>
+        )}
+        {mainAction}
       </div>
     </section>
   )

@@ -28,14 +28,22 @@ export function snapshotOf(form: ApprovalForm): FormDef {
 }
 
 /** Keeps only values that still belong to the given items. Text kept as typed; numbers parsed on save. */
-export function carryValues(fields: FormField[], values: Values = {}): Values {
+export function carryValues(fields: FormField[], values: Values = {}, previous?: FormField[]): Values {
   const out: Values = {}
   for (const field of fields) {
     const value = values[field.id]
     if (value === undefined || field.kind === 'file') continue
+    const old = previous?.find((f) => f.id === field.id)
+    if (previous && old?.kind !== field.kind) continue
     if (field.kind === 'table') {
       if (!Array.isArray(value)) continue
-      const ids = new Set(field.columns?.map((c) => c.id))
+      const ids = new Set(
+        field.columns
+          ?.filter(
+            (c) => !previous || old?.columns?.some((column) => column.id === c.id && column.kind === c.kind),
+          )
+          .map((c) => c.id),
+      )
       out[field.id] = value.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => ids.has(k))))
     } else if (field.kind === 'choice' && !field.options?.includes(String(value))) continue
     else out[field.id] = typeof value === 'number' ? String(value) : value
@@ -64,7 +72,7 @@ export function payload(fields: FormField[], values: Values): Values {
           Object.fromEntries(
             Object.entries(row)
               .map(([k, v]) => [k, parse(field.columns?.find((c) => c.id === k)?.kind ?? 'text', v)] as const)
-              .filter(([, v]) => v !== ''),
+              .filter(([, v]) => typeof v === 'number' || !!v.trim()),
           ),
         )
         .filter((row) => Object.keys(row).length)

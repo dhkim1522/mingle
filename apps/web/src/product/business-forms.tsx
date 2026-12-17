@@ -416,7 +416,7 @@ function FormEditor({
             people={people}
             available={available}
             ids={draft.approverIds}
-            max={10}
+            max={5}
             change={(approverIds) => set({ approverIds })}
           />
           <PeopleChain
@@ -424,7 +424,7 @@ function FormEditor({
             people={people}
             available={available}
             ids={draft.referenceIds}
-            max={20}
+            max={10}
             change={(referenceIds) => set({ referenceIds })}
           />
         </div>

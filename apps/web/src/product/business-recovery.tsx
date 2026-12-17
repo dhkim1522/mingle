@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, IconTile, Input, Notice, Textarea } from '@mingle/ui'
+import { Button, IconTile, Input, Modal, Notice, Textarea } from '@mingle/ui'
 import { FileText, RefreshCw } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
@@ -11,6 +11,7 @@ import {
   invalidNumbers,
   missing,
   payload,
+  snapshotOf,
   type Values,
 } from './business-form-fields'
 import { formIcon } from './business-forms'
@@ -67,14 +68,24 @@ function DraftEditor({
   markEdited,
   discard,
   recovery,
-  form,
-  formInactive,
+  form: latestForm,
+  formInactive: inactiveFromList,
   changeForm,
 }: Props & { recovery: Copy }) {
   const action = useAction()
   const send = useWrite(client)
   const [base, reset] = useState(item)
   const initial = base ?? template
+  const previousForm = recovery.draft?.form ?? initial?.form
+  const [form, setForm] = useState(() =>
+    previousForm && (latestForm?.id === previousForm.id || (!latestForm && inactiveFromList))
+      ? previousForm
+      : latestForm,
+  )
+  const [inactive, setInactive] = useState(false)
+  const formInactive = inactive || inactiveFromList
+  const [showUpdate, setShowUpdate] = useState(false)
+  const latestAction = useAction()
   const [conflict, setConflict] = useState<Approval | undefined>(
     recovery.draft && item && item.etag !== recovery.draft.baseEtag ? item : undefined,
   )
@@ -89,7 +100,7 @@ function DraftEditor({
   const changed = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
   const [values, setValues] = useState<Values>(() =>
-    form ? carryValues(form.fields, recovery.draft?.values ?? initial?.values) : {},
+    form ? carryValues(form.fields, recovery.draft?.values ?? initial?.values, previousForm?.fields) : {},
   )
   const valuesRef = useRef(values)
   const [files, setFiles] = useState<File[]>([])
@@ -173,14 +184,14 @@ function DraftEditor({
     if (recovery.draft) markEdited()
   }, [markEdited, recovery])
 
-  function queue(element: HTMLFormElement) {
+  function queue(element: HTMLFormElement, snapshot = form) {
     const data = new FormData(element)
     pending.current = {
       title: String(data.get('title') ?? ''),
       body: String(data.get('body') ?? ''),
       amount: String(data.get('amount') ?? ''),
       baseEtag: base?.etag,
-      ...(form ? { formId: form.id, values: valuesRef.current } : {}),
+      ...(snapshot ? { formId: snapshot.id, form: snapshot, values: valuesRef.current } : {}),
     }
     if (changed.current || conflict) return
     setStatus('typing')
@@ -236,7 +247,32 @@ function DraftEditor({
     markEdited()
     if (formRef.current) queue(formRef.current)
   }
+  function useLatestForm() {
+    void latestAction.run(async () => {
+      if (!form) return
+      const result = await client.request<Schema['ApprovalFormList']>('/approval-forms')
+      const next = result.items.find((item) => item.id === form.id)
+      if (!next) {
+        setInactive(true)
+        setShowUpdate(false)
+        return
+      }
+      const snapshot = snapshotOf(next)
+      valuesRef.current = carryValues(snapshot.fields, valuesRef.current, form.fields)
+      setForm(snapshot)
+      setValues(valuesRef.current)
+      setErrors({})
+      setGaps(0)
+      action.setError('')
+      setShowUpdate(false)
+      if (formRef.current) queue(formRef.current, snapshot)
+    })
+  }
   function save(data: FormData, closeAfterSave: boolean) {
+    if (form && latestForm?.id === form.id && latestForm.version > form.version) {
+      setShowUpdate(true)
+      return
+    }
     const body: Schema['Draft'] = { title: read(data, 'title'), body: read(data, 'body') }
     const amount = read(data, 'amount')
     if (amount && !form) body.amountKrw = Number(amount)
@@ -309,7 +345,11 @@ function DraftEditor({
         }
         saved(next, closeAfterSave)
       } catch (e) {
-        if (e instanceof ApiError && e.code === 'DRAFT_RECOVERY_CHANGED') {
+        if (e instanceof ApiError && e.code === 'FORM_CHANGED') {
+          setShowUpdate(true)
+        } else if (e instanceof ApiError && e.code === 'FORM_INACTIVE') {
+          setInactive(true)
+        } else if (e instanceof ApiError && e.code === 'DRAFT_RECOVERY_CHANGED') {
           changed.current = true
           setStatus('changed')
         } else if (base && e instanceof ApiError && e.status === 412) {
@@ -337,6 +377,27 @@ function DraftEditor({
       }}
       onChange={(event) => queue(event.currentTarget)}
     >
+      {showUpdate && (
+        <Modal
+          open
+          width="narrow"
+          title="양식이 변경됐어요"
+          description="작성한 내용과 첨부는 그대로예요. 최신 양식에서도 같은 항목은 이어서 작성할 수 있어요."
+          onOpenChange={() => {
+            if (!latestAction.busy) setShowUpdate(false)
+          }}
+        >
+          {alertFor(latestAction.error)}
+          <div className="mx-actions">
+            <Button variant="secondary" disabled={latestAction.busy} onClick={() => setShowUpdate(false)}>
+              계속 작성
+            </Button>
+            <Button loading={latestAction.busy} onClick={useLatestForm}>
+              최신 양식 확인
+            </Button>
+          </div>
+        </Modal>
+      )}
       <fieldset className="biz-stack" disabled={action.busy}>
         {formInactive ? (
           <Notice tone="warning">이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 고르세요.</Notice>
