@@ -530,8 +530,6 @@ export async function leaveRoom(ctx: Context) {
     ctx.member,
   ])
   await emit(ctx, 'room.changed', ctx.params.id, access.version + 1, { roomId: ctx.params.id })
-  // The room audience no longer includes the leaver, so their other sessions are told directly.
-  await emit(ctx, 'room.changed', ctx.params.id, access.version + 1, { memberId: ctx.member })
   return { status: 204 }
 }
 
