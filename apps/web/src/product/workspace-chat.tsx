@@ -40,7 +40,7 @@ import { DropdownMenu } from 'radix-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
-import { CaptureEditor, captureName, snapshotScreen } from './capture'
+import { CaptureEditor, captureName, captureThumb, snapshotScreen } from './capture'
 import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
 import { PresenceText } from './presence'
@@ -935,7 +935,7 @@ function Conversation({
       )
       if (result.error !== undefined) setCaptureError(result.error)
       else {
-        captureThumbs.set(result.item.id, URL.createObjectURL(blob))
+        captureThumbs.set(result.item.id, await captureThumb(blob))
         outbox.save(roomId, draft, (current) => ({ ...current, ids: [...current.ids, result.item.id] }))
       }
     } finally {
@@ -1408,7 +1408,7 @@ function Conversation({
               .filter((id) => captureThumbs.has(id))
               .map((id) => (
                 <span key={id} className="msw-capture-chip">
-                  <img src={captureThumbs.get(id)} alt="" />
+                  {captureThumbs.get(id) ? <img src={captureThumbs.get(id)} alt="" /> : null}
                   <b>캡처 이미지</b>
                   <IconButton
                     label="캡처 이미지 첨부 빼기"

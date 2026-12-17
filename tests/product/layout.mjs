@@ -381,6 +381,10 @@ async function review(owner, large) {
         await expect(editor).toHaveCount(0)
         const chip = page.locator('.msw-capture-chip')
         await expect(chip).toContainText('캡처 이미지')
+        // 서버 보안 정책(img-src)에 막히지 않고 축소 이미지가 실제로 그려져야 한다.
+        await expect
+          .poll(() => chip.locator('img').evaluate((img) => img.complete && img.naturalWidth))
+          .toBeGreaterThan(0)
         await expect(btn('영역 캡처')).toBeFocused()
         await click('캡처 이미지 첨부 빼기', chip)
         await expect(chip).toHaveCount(0)

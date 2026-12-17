@@ -64,7 +64,9 @@ function shrink(
   let h = Math.max(1, Math.round(sh))
   canvas.width = w
   canvas.height = h
-  canvas.getContext('2d')?.drawImage(source, sx, sy, sw, sh, 0, 0, w, h)
+  const first = canvas.getContext('2d')
+  if (!first) return null
+  first.drawImage(source, sx, sy, sw, sh, 0, 0, w, h)
   while (w > tw * 2 || h > th * 2) {
     const next = document.createElement('canvas')
     w = Math.max(tw, Math.ceil(w / 2))
@@ -72,22 +74,23 @@ function shrink(
     next.width = w
     next.height = h
     const ctx = next.getContext('2d')
-    if (ctx) {
-      ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(canvas, 0, 0, w, h)
-    }
+    if (!ctx) return null
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(canvas, 0, 0, w, h)
     canvas = next
   }
   const last = document.createElement('canvas')
   last.width = tw
   last.height = th
   const ctx = last.getContext('2d')
-  if (ctx) {
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(canvas, 0, 0, tw, th)
-  }
+  if (!ctx) return null
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(canvas, 0, 0, tw, th)
   return last
 }
+
+// 표시는 바뀔 때마다 새 객체가 되므로, 같은 모자이크는 한 번만 줄여 그린다.
+const shrunk = new WeakMap<object, { scale: number; small: HTMLCanvasElement | null }>()
 
 function paintMosaic(
   ctx: CanvasRenderingContext2D,
@@ -98,12 +101,21 @@ function paintMosaic(
   const cell = m.mode === 'blur' ? 9 : 12
   const tw = Math.max(1, Math.ceil(m.w / cell))
   const th = Math.max(1, Math.ceil(m.h / cell))
-  const small = shrink(base, m.x * scale, m.y * scale, m.w * scale, m.h * scale, tw, th)
+  let cached = shrunk.get(m)
+  if (!cached || cached.scale !== scale) {
+    cached = { scale, small: shrink(base, m.x * scale, m.y * scale, m.w * scale, m.h * scale, tw, th) }
+    shrunk.set(m, cached)
+  }
+  const small = cached.small
   ctx.save()
   ctx.beginPath()
   ctx.rect(m.x, m.y, m.w, m.h)
   ctx.clip()
-  if (m.mode === 'pixel') {
+  if (!small) {
+    // 줄인 그림을 만들지 못하면 원문이 드러나지 않도록 단색으로 덮는다.
+    ctx.fillStyle = '#8A8FA3'
+    ctx.fillRect(m.x, m.y, m.w, m.h)
+  } else if (m.mode === 'pixel') {
     ctx.imageSmoothingEnabled = false
     ctx.drawImage(small, m.x, m.y, tw * cell, th * cell)
   } else {
@@ -163,18 +175,53 @@ function paint(
   ctx.restore()
 }
 
-/** 선택 영역만 잘라 PNG로 만든다. */
-function exportPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mark[]) {
+/** 첨부 한도(5MB) */
+const captureLimit = 5242880
+
+function renderPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mark[], factor: number) {
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(sel.w * scale))
-  canvas.height = Math.max(1, Math.round(sel.h * scale))
+  canvas.width = Math.max(1, Math.round(sel.w * scale * factor))
+  canvas.height = Math.max(1, Math.round(sel.h * scale * factor))
   const ctx = canvas.getContext('2d')
   if (!ctx) return Promise.reject(new Error('canvas'))
+  ctx.scale(factor, factor)
   ctx.translate(-sel.x * scale, -sel.y * scale)
   paint(ctx, base, scale, marks, sel)
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('png'))), 'image/png'),
   )
+}
+
+/** 선택 영역만 잘라 PNG로 만든다. 첨부할 때 한도를 넘으면 해상도를 낮춰 다시 만든다. */
+async function exportPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mark[], fit: boolean) {
+  let blob = await renderPng(base, scale, sel, marks, 1)
+  for (const factor of [0.75, 0.5, 0.35, 0.25]) {
+    if (!fit || blob.size <= captureLimit) break
+    blob = await renderPng(base, scale, sel, marks, factor)
+  }
+  return blob
+}
+
+/**
+ * 작성창 칩에 쓸 작은 축소 이미지. 서버의 보안 정책은 blob: 이미지를 막으므로 data: URL로 만든다.
+ * 만들지 못하면 빈 문자열을 돌려주고, 칩은 이름만 보여 준다.
+ */
+export async function captureThumb(blob: Blob, size = 192) {
+  try {
+    const image = await createImageBitmap(blob)
+    const ratio = Math.min(1, size / Math.max(image.width, image.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.width * ratio))
+    canvas.height = Math.max(1, Math.round(image.height * ratio))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return ''
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+    image.close()
+    return canvas.toDataURL('image/png')
+  } catch {
+    return ''
+  }
 }
 
 export function captureName(at = new Date()) {
@@ -204,7 +251,7 @@ async function savePng(blob: Blob, name: string) {
       return true
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return false
-      throw e
+      // 보안 정책 등으로 위치 선택을 쓸 수 없으면 아래 다운로드로 저장한다.
     }
   }
   const url = URL.createObjectURL(blob)
@@ -261,6 +308,12 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
   const sub = useRef<HTMLFieldSetElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const drag = useRef<Drag | null>(null)
+  // 확인 후 이미지를 만드는 사이 취소하면 첨부하지 않는다.
+  const closed = useRef(false)
+  const cancel = () => {
+    closed.current = true
+    onCancel()
+  }
   const [sel, setSel] = useState<Rect | null>(null)
   const [marks, setMarks] = useState<Mark[]>([])
   const [draft, setDraft] = useState<Mark | null>(null)
@@ -503,7 +556,8 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
     const list = extra ? [...marks, extra] : marks
     setBusy(true)
     try {
-      const blob = await exportPng(base, scale, sel, list)
+      const blob = await exportPng(base, scale, sel, list, !save)
+      if (closed.current) return
       if (!save) return onConfirm(blob)
       if (await savePng(blob, captureName())) setNote('PNG로 저장했어요.')
     } catch {
@@ -523,7 +577,7 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
     if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
-      onCancel()
+      cancel()
     } else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('button')) {
       e.preventDefault()
       void finish(false)
@@ -652,7 +706,7 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
                   {toolButton('pen', '펜', <Pencil />)}
                 </div>
                 <div>
-                  {button('cancel', '취소 (Esc)', <X />, onCancel)}
+                  {button('cancel', '취소 (Esc)', <X />, cancel)}
                   {button('save', '저장', <Download />, () => void finish(true), { disabled: busy })}
                   {button('ok', '확인 (Enter)', <Check />, () => void finish(false), {
                     disabled: busy,
