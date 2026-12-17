@@ -1,8 +1,41 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import config from '../../apps/server/dist/config.js'
+import { assertLocalCluster } from '../../apps/server/dist/local.js'
+
+test('한글 경로에서 DB 연결마다 새 표식을 확인하고 실패해도 정리한다', async (t) => {
+  const data = mkdtempSync(resolve(tmpdir(), '밍글 개발(테스트)-'))
+  t.after(() => rmSync(data, { recursive: true, force: true }))
+  const names = new Set()
+  const db = (read) => ({
+    async query(sql, [name]) {
+      assert.match(sql, /pg_catalog\.pg_read_file\(\$1,/)
+      assert.match(name, /^mingle-check-[a-zA-Z0-9_-]+$/)
+      assert.ok(!names.has(name))
+      names.add(name)
+      const marker = readFileSync(resolve(data, name), 'utf8')
+      return { rows: [{ marker: read(marker) }] }
+    },
+  })
+  const matching = db((value) => value)
+  await Promise.all([assertLocalCluster(matching, data), assertLocalCluster(matching, data)])
+  assert.equal(names.size, 2)
+  assert.deepEqual(readdirSync(data), [])
+  for (const value of [null, 'wrong-cluster']) {
+    const other = db(() => value)
+    await assert.rejects(assertLocalCluster(other, data), /Unexpected PostgreSQL cluster/)
+    assert.deepEqual(readdirSync(data), [])
+  }
+  const failed = db(() => {
+    throw Error('connection lost')
+  })
+  await assert.rejects(assertLocalCluster(failed, data), /connection lost/)
+  assert.deepEqual(readdirSync(data), [])
+})
 
 test('로컬은 내장 DB, CI는 Docker가 기본이고 명시한 방식만 우선한다', () => {
   assert.equal(config.databaseMode({}), 'local')
