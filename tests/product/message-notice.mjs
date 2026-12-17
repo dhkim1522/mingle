@@ -143,6 +143,26 @@ export async function messageNotices(origin, keys) {
   )
   assert.equal(new Set(crossed.map((r) => r.id)).size, 4)
 
+  // Colleagues are handled together: an existing and a new direct room at once, in any order.
+  const directs = async () =>
+    (await min.get('/rooms')).items.filter((r) => r.kind === 'direct').map((r) => r.id)
+  const beforeDirects = await directs()
+  const both = await min.post(forwardPath, { roomIds: [], memberIds: [solId, yunId] }, 201)
+  assert.equal(both.roomIds.length, 2)
+  assert.ok(both.roomIds.includes(directId))
+  const solDirect = both.roomIds.find((id) => id !== directId)
+  const solRoom = (await sol.get('/rooms')).items.find((r) => r.id === solDirect)
+  assert.deepEqual([...solRoom.memberIds].sort(), [minId, solId].sort())
+  const solItems = (await sol.get(`/rooms/${solDirect}/messages`)).items
+  assert.ok(solItems.some((m) => m.forwarded && m.body === second.body && m.senderId === minId))
+  assert.ok(beforeDirects.includes(directId))
+  await min.post(forwardPath, { roomIds: [], memberIds: [yunId, yunId] }, 422)
+  const reversed = await Promise.all([
+    min.post(forwardPath, { roomIds: [], memberIds: [yunId, solId] }, 201),
+    min.post(forwardPath, { roomIds: [], memberIds: [solId, yunId] }, 201),
+  ])
+  for (const r of reversed) assert.deepEqual([...r.roomIds].sort(), [...both.roomIds].sort())
+
   // Other companies, rooms the forwarder is not in and attachments are refused; nothing is sent.
   const afterSeq = (await min.get('/rooms')).items.find((r) => r.id === target.id).lastSeq
   const moonRoom = (await jin.get('/rooms')).items[0]

@@ -505,15 +505,15 @@ export async function forwardMessage(ctx: Context) {
   const others = [...new Set(memberIds)].sort()
   if (others.length !== memberIds.length || others.includes(member)) fail(422, 'INVALID_INPUT')
   if (others.length) {
-    // Same rule as starting a direct conversation, for every colleague at once and in id order.
+    // Same rule as starting a direct conversation (the forwarder included), for everyone at once in id order.
     const valid = await db.query(
       `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
         WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
           AND a.temporary_until IS NULL AND NOT a.archived
         ORDER BY m.id FOR SHARE OF m`,
-      [tenant, others],
+      [tenant, [member, ...others].sort()],
     )
-    if (valid.rowCount !== others.length) fail(404, 'NOT_FOUND')
+    if (valid.rowCount !== others.length + 1) fail(404, 'NOT_FOUND')
     const pairs = others.map((other) => [member, other].sort())
     const lows = pairs.map((pair) => pair[0])
     const highs = pairs.map((pair) => pair[1])
