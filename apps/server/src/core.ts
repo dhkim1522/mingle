@@ -226,13 +226,14 @@ export async function notify(
   category: Schema['NotificationCategory'] = kind === 'correction' ? 'attendance' : 'policy',
   specialMembers: string[] = [],
   specialCategory: Schema['NotificationCategory'] = category,
+  mention = false,
 ) {
   if (!members.length) return
   const { rows } = await ctx.db.query(
-    `INSERT INTO notices(tenant_id,member_id,kind,target_id,category)
-    SELECT tenant_id,id,$3,$4,CASE WHEN id=ANY($6::text[]) THEN $7::text ELSE $5::text END FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'
+    `INSERT INTO notices(tenant_id,member_id,kind,target_id,category,mention)
+    SELECT tenant_id,id,$3,$4,CASE WHEN id=ANY($6::text[]) THEN $7::text ELSE $5::text END,$8 FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'
     RETURNING id,member_id`,
-    [ctx.tenant, members, kind, targetId, category, specialMembers, specialCategory],
+    [ctx.tenant, members, kind, targetId, category, specialMembers, specialCategory, mention],
   )
   if (['message', 'calendar', 'task'].includes(kind)) return
   for (const row of rows) {

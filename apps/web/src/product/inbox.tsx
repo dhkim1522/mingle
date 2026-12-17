@@ -439,9 +439,11 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                 const title = item.subject || label
                 const subtitle = item.project
                   ? '프로젝트 변경'
-                  : item.category
-                    ? descriptions[item.category]
-                    : label
+                  : item.mention
+                    ? '회원님을 멘션했어요'
+                    : item.category
+                      ? descriptions[item.category]
+                      : label
                 return (
                   <div className="msw-notice-row" key={item.id} data-read={item.read}>
                     <button

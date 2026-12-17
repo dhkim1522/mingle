@@ -16,6 +16,8 @@ type MessageRow = {
   body: string | null
   file_ids?: string[]
   kind?: 'text' | 'invite' | 'notice' | 'leave' | 'rename'
+  mention_ids?: string[] | null
+  mention_all?: boolean
   created_at: Date
   edited_at?: Date | null
 }
@@ -36,6 +38,8 @@ export function messageValue(row: MessageRow): Schema['Message'] {
       ? { system: { kind: row.kind, actorId: row.sender_id } }
       : {}),
     ...(row.file_ids?.length ? { attachmentIds: row.file_ids } : {}),
+    ...(row.mention_ids?.length ? { mentionIds: row.mention_ids } : {}),
+    ...(row.mention_all ? { mentionAll: true } : {}),
     createdAt: row.created_at.toISOString(),
     ...(row.edited_at ? { editedAt: row.edited_at.toISOString() } : {}),
     deleted: false,
@@ -77,7 +81,13 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
             COALESCE(me.read_seq,0) AS "readSeq",
             (SELECT count(*)::int FROM messages m
               WHERE m.tenant_id=r.tenant_id AND m.room_id=r.id AND m.seq>me.read_seq
-                AND m.seq>=me.first_seq AND m.sender_id<>me.member_id AND m.deleted_at IS NULL) AS "unreadCount"
+                AND m.seq>=me.first_seq AND m.sender_id<>me.member_id AND m.deleted_at IS NULL) AS "unreadCount",
+            EXISTS (SELECT 1 FROM messages m
+              WHERE m.tenant_id=r.tenant_id AND m.room_id=r.id AND m.seq>me.read_seq
+                AND m.seq>=me.first_seq AND m.sender_id<>me.member_id AND m.deleted_at IS NULL
+                AND (m.mention_all OR EXISTS (SELECT 1 FROM message_mentions mm
+                  WHERE mm.tenant_id=m.tenant_id AND mm.message_id=m.id AND mm.member_id=me.member_id))
+            ) AS "mentioned"
        FROM rooms r
        LEFT JOIN room_members me ON me.tenant_id=r.tenant_id AND me.room_id=r.id AND me.member_id=$2
        JOIN LATERAL (
@@ -213,7 +223,9 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
 // Only project one level. No quoted text or attachments are copied to the reply.
 // The source's visibility is checked even on replay and after a member rejoins.
 const visibleMessages = `SELECT m.client_message_id,m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.edited_at,m.file_ids,m.reply_seq,
-  m.kind,
+  m.kind,m.mention_all,
+  (SELECT array_agg(mm.member_id ORDER BY mm.member_id) FROM message_mentions mm
+    WHERE mm.tenant_id=m.tenant_id AND mm.message_id=m.id) AS mention_ids,
   CASE WHEN src.id IS NOT NULL THEN json_build_object(
     'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120)) END AS quote
   FROM messages m LEFT JOIN messages src
@@ -305,21 +317,22 @@ export async function sendMessage(ctx: Context) {
     )
     if (result.rowCount !== ids.length) fail(409, 'FILE_BLOCKED')
   }
-  // A room's own alert setting outranks the notification types in settings.
-  // Mention matching arrives with mentions; until then 'mentions' stays quiet.
-  const targets = await db.query(
-    "SELECT member_id FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id<>$3 AND alerts='all'",
+  const called =
+    access.kind === 'group' ? await saveMentions(ctx, rows[0].id, next, body) : { ids: [], all: false }
+  // A room's own alert setting outranks the notification types in settings:
+  // 'all' hears every message, 'mentions' only a call by name or @모두, 'off' nothing.
+  const targets = await db.query<{ member_id: string; alerts: string }>(
+    "SELECT member_id,alerts FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id<>$3 AND alerts<>'off'",
     [tenant, roomId, member],
   )
-  await notify(
-    ctx as Access,
-    'message',
-    rows[0].id,
-    targets.rows.map((r) => r.member_id),
-    access.kind,
-  )
+  const isCalled = (id: string) => called.all || called.ids.includes(id)
+  const plain = targets.rows.filter((r) => r.alerts === 'all' && !isCalled(r.member_id))
+  const mentioned = targets.rows.filter((r) => isCalled(r.member_id))
+  const memberIds = (list: typeof plain) => list.map((r) => r.member_id)
+  await notify(ctx as Access, 'message', rows[0].id, memberIds(plain), access.kind)
+  await notify(ctx as Access, 'message', rows[0].id, memberIds(mentioned), access.kind, [], access.kind, true)
   await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
-  return messageValue({ ...rows[0], quote })
+  return messageValue({ ...rows[0], quote, mention_ids: called.ids, mention_all: called.all })
 }
 
 export async function advanceRead(ctx: Context) {
@@ -367,6 +380,54 @@ export async function removeMessage(ctx: Context) {
     await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
   }
   return { status: 204 }
+}
+
+type Called = { ids: string[]; all: boolean }
+
+// At each @ the longest participant name wins, so "@박솔이" does not also call
+// "박솔". People who share that name are all called. @모두 calls the group.
+export function findMentions(body: string, people: { id: string; name: string }[]): Called {
+  const ids = new Set<string>()
+  let all = false
+  for (let at = body.indexOf('@'); at >= 0; at = body.indexOf('@', at + 1)) {
+    const rest = body.slice(at + 1)
+    const length = Math.max(
+      0,
+      ...people.filter((p) => p.name && rest.startsWith(p.name)).map((p) => p.name.length),
+    )
+    if (length) {
+      for (const p of people) if (p.name.length === length && rest.startsWith(p.name)) ids.add(p.id)
+    } else if (rest.startsWith('모두')) all = true
+  }
+  return { ids: [...ids].sort(), all }
+}
+
+// Only people who can read this message are callable: active participants
+// whose history includes its sequence. The sender never calls themself.
+async function saveMentions(ctx: Context, messageId: string, seq: number, body: string) {
+  const { rows } = await ctx.db.query<{ id: string; name: string }>(
+    `SELECT p.member_id AS id, m.display_name AS name FROM room_members p
+       JOIN members m ON m.tenant_id=p.tenant_id AND m.id=p.member_id
+      WHERE p.tenant_id=$1 AND p.room_id=$2 AND p.member_id<>$3 AND p.first_seq<=$4 AND m.status='active'`,
+    [ctx.tenant, ctx.params.id, ctx.member, seq],
+  )
+  const called = findMentions(body, rows)
+  await ctx.db.query('DELETE FROM message_mentions WHERE tenant_id=$1 AND message_id=$2', [
+    ctx.tenant,
+    messageId,
+  ])
+  if (called.ids.length)
+    await ctx.db.query(
+      `INSERT INTO message_mentions (tenant_id,message_id,room_id,member_id)
+       SELECT $1,$2,$3,unnest($4::text[])`,
+      [ctx.tenant, messageId, ctx.params.id, called.ids],
+    )
+  await ctx.db.query('UPDATE messages SET mention_all=$3 WHERE tenant_id=$1 AND id=$2', [
+    ctx.tenant,
+    messageId,
+    called.all,
+  ])
+  return called
 }
 
 async function actorName(ctx: Context) {
@@ -484,7 +545,9 @@ export async function editMessage(ctx: Context) {
   if (!body.trim()) fail(422, 'INVALID_INPUT')
   const access = await roomAccess(ctx, true)
   const { rows } = await db.query<MessageRow & { expired: boolean }>(
-    `SELECT sender_id,body,created_at < clock_timestamp() - make_interval(hours => $5) AS expired
+    `SELECT sender_id,body,seq,created_at < clock_timestamp() - make_interval(hours => $5) AS expired,
+            (SELECT array_agg(member_id) FROM message_mentions mm WHERE mm.tenant_id=messages.tenant_id
+              AND mm.message_id=messages.id) AS mention_ids
        FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND kind='text' FOR UPDATE`,
     [tenant, roomId, messageId, access.first_seq, EDIT_WINDOW_HOURS],
   )
@@ -498,6 +561,21 @@ export async function editMessage(ctx: Context) {
       messageId,
       body,
     ])
+    if (access.kind === 'group') {
+      // Only people newly called by name hear about an edit. @모두 never
+      // notifies again, and a removed name just loses its highlight.
+      const before = new Set(message.mention_ids ?? [])
+      const called = await saveMentions(ctx, messageId, message.seq, body)
+      const added = called.ids.filter((id) => !before.has(id))
+      if (added.length) {
+        const targets = await db.query<{ member_id: string }>(
+          "SELECT member_id FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id=ANY($3::text[]) AND alerts<>'off'",
+          [tenant, roomId, added],
+        )
+        const ids = targets.rows.map((r) => r.member_id)
+        await notify(ctx as Access, 'message', messageId, ids, access.kind, [], access.kind, true)
+      }
+    }
     await db.query('UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2', [tenant, roomId])
     await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
   }
@@ -517,7 +595,9 @@ export async function ownerChatRows(ctx: Context, collection: string, id?: strin
   }
   if (collection !== 'messages') fail(404, 'NOT_FOUND')
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at,edited_at,file_ids,kind FROM messages
+    `SELECT id,room_id,seq,sender_id,body,created_at,edited_at,file_ids,kind,mention_all,
+            (SELECT array_agg(mm.member_id ORDER BY mm.member_id) FROM message_mentions mm
+              WHERE mm.tenant_id=messages.tenant_id AND mm.message_id=messages.id) AS mention_ids FROM messages
       WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) AND ($3::text IS NULL OR room_id=$3)
         AND ($4::text IS NULL OR sender_id=$4) ORDER BY created_at DESC, id`,
     [ctx.tenant, id, ctx.query.roomId, ctx.query.memberId],

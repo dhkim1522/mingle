@@ -216,9 +216,11 @@ async function inspect() {
     console.log('PASS · 024 message edits')
     if (['024', '025'].includes(process.argv[3])) return
     await client.query(
-      'SELECT name_version FROM rooms LIMIT 0; SELECT pinned_at,alerts,hidden_seq FROM room_members LIMIT 0; SELECT kind FROM messages LIMIT 0',
+      `SELECT name_version FROM rooms LIMIT 0; SELECT pinned_at,alerts,hidden_seq FROM room_members LIMIT 0;
+       SELECT kind,mention_all FROM messages LIMIT 0; SELECT member_id FROM message_mentions LIMIT 0;
+       SELECT mention FROM notices LIMIT 0`,
     )
-    console.log('PASS · 026 room preferences, leaving and renaming')
+    console.log('PASS · 026 room preferences, leaving, renaming and mentions')
   } finally {
     await client.end()
   }

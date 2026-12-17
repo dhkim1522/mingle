@@ -100,6 +100,82 @@ export async function roomMenu(origin, keys) {
   const loud = await send(min, group.id, '다시 알림')
   assert.equal(await notices(solId, loud.id), 1)
 
+  // Mentions are resolved on the server from the participants who can read the
+  // message, and each person's room alert setting decides who is told.
+  const calls = (memberId, messageId) =>
+    fixture(origin, async (db) => {
+      const { rows } = await db.query(
+        "SELECT count(*)::int AS n FROM notices WHERE member_id=$1 AND kind='message' AND target_id=$2 AND mention",
+        [memberId, messageId],
+      )
+      return rows[0].n
+    })
+  const mentioned = async (client) => (await room(client, group.id)).mentioned
+  const readAll = async (client) =>
+    client.request('PUT', path + '/read', { seq: (await room(client, group.id)).lastSeq }, 200)
+  for (const client of [min, yun, sol]) await readAll(client)
+  assert.equal(await mentioned(yun), false)
+  const stranger = people.find((m) => ![minId, yunId, solId].includes(m.id))
+  const foreign = (await jin.get('/members')).items.find((m) => m.displayName !== '박솔')
+  const named = await send(
+    min,
+    group.id,
+    `@이윤서 시안 봐 주세요 @${stranger.displayName} @${foreign.displayName}`,
+  )
+  assert.deepEqual(named.mentionIds, [yunId])
+  assert.equal(named.mentionAll, undefined)
+  // 이윤서 hears only mentions and is called; 박솔 hears everything as a plain message.
+  assert.equal(await calls(yunId, named.id), 1)
+  assert.equal(await notices(solId, named.id), 1)
+  assert.equal(await calls(solId, named.id), 0)
+  assert.equal(await notices(stranger.id, named.id), 0)
+  assert.equal(await mentioned(yun), true)
+  assert.equal(await mentioned(sol), false)
+  assert.equal(await mentioned(min), false)
+  const listed = (await yun.get(path + '/messages')).items.find((m) => m.id === named.id)
+  assert.deepEqual(listed.mentionIds, [yunId])
+  const inbox = (await yun.get('/notifications')).items.find((n) => n.targetId === named.id)
+  assert.equal(inbox.mention, true)
+  await readAll(yun)
+  assert.equal(await mentioned(yun), false)
+
+  // @모두 calls every participant, also those who chose mentions only.
+  const everyone = await send(sol, group.id, '@모두 회의 시작해요')
+  assert.equal(everyone.mentionAll, true)
+  assert.equal(await calls(yunId, everyone.id), 1)
+  assert.equal(await calls(minId, everyone.id), 1)
+  assert.equal(await mentioned(min), true)
+  // Turning alerts off stops the notice but keeps the @ marker.
+  await prefs(yun, { pinned: false, alerts: 'off' })
+  const muted = await send(min, group.id, '@이윤서 알림은 꺼져 있어요')
+  assert.equal(await notices(yunId, muted.id), 0)
+  assert.equal(await mentioned(yun), true)
+  await readAll(yun)
+  await prefs(yun, { pinned: false, alerts: 'mentions' })
+
+  // Editing tells only people newly called by name, once. @모두 never notifies again.
+  const draft = await send(min, group.id, '확인 부탁해요')
+  assert.equal(await notices(yunId, draft.id), 0)
+  const edit = (body) => min.request('PATCH', path + '/messages/' + draft.id, { body }, 200)
+  assert.deepEqual((await edit('@이윤서 확인 부탁해요')).mentionIds, [yunId])
+  assert.equal(await calls(yunId, draft.id), 1)
+  await edit('@이윤서 확인 부탁해요!')
+  assert.equal(await calls(yunId, draft.id), 1)
+  assert.equal((await edit('@모두 @이윤서 확인 부탁해요!')).mentionAll, true)
+  assert.equal(await notices(solId, draft.id), 1)
+  assert.equal(await calls(solId, draft.id), 0)
+  // Removing a name removes the call.
+  assert.equal((await edit('확인 부탁해요')).mentionIds, undefined)
+  // Deleting the message removes the @ marker.
+  await readAll(yun)
+  const gone = await send(min, group.id, '@이윤서 지울 메시지')
+  assert.equal(await mentioned(yun), true)
+  await min.request('DELETE', path + '/messages/' + gone.id, undefined, 204)
+  assert.equal(await mentioned(yun), false)
+  // Direct rooms have no mentions.
+  const plainDirect = await send(min, outsider.id, '@이윤서 1:1에서는 그냥 글자예요')
+  assert.equal(plainDirect.mentionIds, undefined)
+
   // Unnamed names follow membership: four or more others are summarized.
   const manyId = randomUUID()
   const others = await fixture(origin, async (db) => {

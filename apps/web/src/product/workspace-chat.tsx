@@ -57,6 +57,7 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
+import { MentionPicker, MentionText, mentionsMe } from './workspace-mention'
 import { RoomMenu } from './workspace-room-menu'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
@@ -238,6 +239,11 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
             <time dateTime={preview?.at}>
               {local.slice(0, 10) === today ? local.slice(11) : local.slice(5, 10).replace('-', '.')}
             </time>
+          )}
+          {room.mentioned && (
+            <span className="msw-room-at" role="img" aria-label="나를 멘션한 메시지">
+              @
+            </span>
           )}
         </span>
       </span>
@@ -682,11 +688,15 @@ function SendFailure({
 type EditSession = { id: string; seq: number; original: string; key: string }
 
 function MessageEditor({
+  directory,
+  room,
   original,
   requireModifier,
   cancel,
   save,
 }: {
+  directory: Directory
+  room: Room
   original: string
   requireModifier: boolean
   cancel: () => void
@@ -719,48 +729,50 @@ function MessageEditor({
   return (
     <>
       {alertFor(action.error)}
-      <Composer
-        quote={
-          <div className="msw-answer">
-            <div role="status">
-              <b className="msw-row">
-                <Pencil size={15} aria-hidden />
-                메시지 수정
-              </b>
-              <span>{original}</span>
+      <MentionPicker directory={directory} room={room} text={text} setText={setText}>
+        <Composer
+          quote={
+            <div className="msw-answer">
+              <div role="status">
+                <b className="msw-row">
+                  <Pencil size={15} aria-hidden />
+                  메시지 수정
+                </b>
+                <span>{original}</span>
+              </div>
+              <IconButton label="수정 취소" onClick={close}>
+                <X size={18} />
+              </IconButton>
             </div>
-            <IconButton label="수정 취소" onClick={close}>
-              <X size={18} />
-            </IconButton>
-          </div>
-        }
-        placeholder="수정할 내용"
-        requireModifier={requireModifier}
-        submitLabel="저장"
-        onCancel={close}
-        tools={
-          <>
-            <IconButton
-              label="파일 첨부"
-              aria-description="메시지 수정 중에는 첨부를 바꿀 수 없어요."
-              disabled
-            >
-              <Paperclip size={20} />
-            </IconButton>
-            {text.trim() || action.busy ? (
-              <small className="msw-edit-hint">Esc 키로 취소</small>
-            ) : (
-              <small className="msw-edit-hint" data-error="true" role="status">
-                내용을 입력해 주세요. 지우려면 메시지 삭제를 이용해요.
-              </small>
-            )}
-          </>
-        }
-        disabled={action.busy}
-        draftText={text}
-        onDraftChange={setText}
-        onSend={submit}
-      />
+          }
+          placeholder="수정할 내용"
+          requireModifier={requireModifier}
+          submitLabel="저장"
+          onCancel={close}
+          tools={
+            <>
+              <IconButton
+                label="파일 첨부"
+                aria-description="메시지 수정 중에는 첨부를 바꿀 수 없어요."
+                disabled
+              >
+                <Paperclip size={20} />
+              </IconButton>
+              {text.trim() || action.busy ? (
+                <small className="msw-edit-hint">Esc 키로 취소</small>
+              ) : (
+                <small className="msw-edit-hint" data-error="true" role="status">
+                  내용을 입력해 주세요. 지우려면 메시지 삭제를 이용해요.
+                </small>
+              )}
+            </>
+          }
+          disabled={action.busy}
+          draftText={text}
+          onDraftChange={setText}
+          onSend={submit}
+        />
+      </MentionPicker>
     </>
   )
 }
@@ -1168,6 +1180,7 @@ function Conversation({
                   data-source={target === m.seq}
                   data-editing={editing?.id === m.id || undefined}
                   data-mine={mine}
+                  data-mentioned={mentionsMe(shown, me) || undefined}
                 >
                   {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
                     <div className="msw-day">
@@ -1282,7 +1295,12 @@ function Conversation({
                     ) : m.replyTo === null ? (
                       <span className="msw-quote">원문을 볼 수 없습니다.</span>
                     ) : null}
-                    {shown.body}
+                    <MentionText
+                      directory={directory}
+                      body={shown.body}
+                      ids={shown.mentionIds}
+                      all={shown.mentionAll}
+                    />
                   </MessageBubble>
                   {m.attachmentIds?.length ? <Files client={directory.client} ids={m.attachmentIds} /> : null}
                 </div>
@@ -1416,6 +1434,8 @@ function Conversation({
         )}
         {editing ? (
           <MessageEditor
+            directory={directory}
+            room={room}
             key={editing.key}
             original={editing.original}
             requireModifier={options.modifier}
@@ -1423,83 +1443,90 @@ function Conversation({
             save={(body, key) => saveEdit(editing, body, key)}
           />
         ) : (
-          <Composer
-            quote={
-              replyToSeq && (
-                <div className="msw-answer">
-                  <div role="status">
-                    {source && !source.deleted ? (
-                      <>
-                        <b>{memberLabel(directory, source.senderId)}님에게 답장</b>
-                        <span>{source.body}</span>
-                      </>
-                    ) : external?.error ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOutside(undefined)
-                          retrySource((n) => n + 1)
-                        }}
-                      >
-                        원문 다시 확인
-                      </button>
-                    ) : source || external ? (
-                      '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
-                    ) : (
-                      '원문 확인 중…'
-                    )}
-                  </div>
-                  <IconButton label="답장 취소" onClick={() => reply()}>
-                    <X size={18} />
-                  </IconButton>
-                </div>
-              )
-            }
-            requireModifier={options.modifier}
-            tools={
-              <>
-                <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
-                  {!canAttach && (
-                    <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
-                      <Paperclip size={20} />
+          <MentionPicker
+            directory={directory}
+            room={room}
+            text={draft.body}
+            setText={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
+          >
+            <Composer
+              quote={
+                replyToSeq && (
+                  <div className="msw-answer">
+                    <div role="status">
+                      {source && !source.deleted ? (
+                        <>
+                          <b>{memberLabel(directory, source.senderId)}님에게 답장</b>
+                          <span>{source.body}</span>
+                        </>
+                      ) : external?.error ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOutside(undefined)
+                            retrySource((n) => n + 1)
+                          }}
+                        >
+                          원문 다시 확인
+                        </button>
+                      ) : source || external ? (
+                        '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
+                      ) : (
+                        '원문 확인 중…'
+                      )}
+                    </div>
+                    <IconButton label="답장 취소" onClick={() => reply()}>
+                      <X size={18} />
                     </IconButton>
-                  )}
-                  <Files
-                    client={client}
-                    ids={[]}
-                    compact
-                    onBusy={(active) =>
-                      outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))
-                    }
-                    upload={
-                      canAttach
-                        ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
-                        : undefined
-                    }
-                    onUploaded={(file) => setFiles((old) => [...old, file.id])}
-                  />
-                </div>
-                {scanning ? <small role="status">파일 확인 중…</small> : null}
-              </>
-            }
-            canSendEmpty={!!fileIds.length}
-            disabled={!messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))}
-            draftText={draft.body}
-            onDraftChange={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
-            onSend={(body) => {
-              latest()
-              outbox.send({
-                onSaved: (message) => setReceipts((items) => [...items, message]),
-                body: body || `첨부파일 ${fileIds.length}개`,
-                roomId: room.id,
-                clientMessageId: draftId,
-                attachmentIds: fileIds,
-                replyToSeq,
-              })
-              const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
-              outbox.save(room.id, draft, () => fresh)
-            }}
-          />
+                  </div>
+                )
+              }
+              requireModifier={options.modifier}
+              tools={
+                <>
+                  <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
+                    {!canAttach && (
+                      <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
+                        <Paperclip size={20} />
+                      </IconButton>
+                    )}
+                    <Files
+                      client={client}
+                      ids={[]}
+                      compact
+                      onBusy={(active) =>
+                        outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))
+                      }
+                      upload={
+                        canAttach
+                          ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
+                          : undefined
+                      }
+                      onUploaded={(file) => setFiles((old) => [...old, file.id])}
+                    />
+                  </div>
+                  {scanning ? <small role="status">파일 확인 중…</small> : null}
+                </>
+              }
+              canSendEmpty={!!fileIds.length}
+              disabled={!messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))}
+              draftText={draft.body}
+              onDraftChange={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
+              onSend={(body) => {
+                latest()
+                outbox.send({
+                  onSaved: (message) => setReceipts((items) => [...items, message]),
+                  body: body || `첨부파일 ${fileIds.length}개`,
+                  roomId: room.id,
+                  clientMessageId: draftId,
+                  attachmentIds: fileIds,
+                  replyToSeq,
+                })
+                const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
+                outbox.save(room.id, draft, () => fresh)
+              }}
+            />
+          </MentionPicker>
         )}
       </footer>
       {participants && (

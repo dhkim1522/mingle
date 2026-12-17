@@ -2532,6 +2532,11 @@ export interface components {
             teamId?: components["schemas"]["Id"];
             subject?: string;
             project?: boolean;
+            /**
+             * @description 대화 알림이 나를 부른(@이름·@모두) 메시지에서 왔으면 true. 메시지가 삭제되면 생략한다.
+             * @constant
+             */
+            mention?: true;
             id: components["schemas"]["Id"];
             /** @enum {string} */
             kind: "message" | "task" | "approval" | "calendar" | "policy" | "correction";
@@ -2607,6 +2612,8 @@ export interface components {
             /** @description 나에게만 적용하는 상단 고정 */
             pinned: boolean;
             alerts: components["schemas"]["RoomAlerts"];
+            /** @description 나를 부른(@모두 포함) 안 읽은 메시지가 있으면 true. 읽거나 그 메시지가 삭제되면 false가 된다. 알림을 꺼도 유지한다. */
+            mentioned?: boolean;
         };
         MessageSearch: {
             keyword: string;
@@ -2656,6 +2663,13 @@ export interface components {
             } | null;
             body: string;
             attachmentIds?: components["schemas"]["Id"][];
+            /** @description 본문의 @이름으로 부른 참여자. 서버가 보낸 시점(수정 시 수정 시점)의 대화방 참여자 중 이 메시지를 볼 수 있는 사람만 남긴다. 그룹 대화에서만 쓰며 없으면 생략한다. */
+            mentionIds?: components["schemas"]["Id"][];
+            /**
+             * @description 그룹 대화에서 @모두로 참여자 전원을 불렀으면 true. 아니면 생략한다.
+             * @constant
+             */
+            mentionAll?: true;
             /** @description 나가기·이름 변경처럼 서버가 남긴 안내. 본문은 표시용 문장이다. 답장·수정·삭제·업무 만들기·검색 대상이 아니다. */
             system?: {
                 /** @enum {string} */

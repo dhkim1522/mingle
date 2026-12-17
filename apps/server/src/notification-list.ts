@@ -16,6 +16,7 @@ export async function list(ctx: Access, owner = false, id?: string) {
         n.id,n.kind,n.target_id AS "targetId",n.created_at AS "createdAt",n.read_at IS NOT NULL AS read,
         jsonb_strip_nulls(jsonb_build_object(
           'roomId',m.room_id,'seq',m.seq,'teamId',tm.team_id,
+          'mention',CASE WHEN n.mention AND m.id IS NOT NULL THEN true END,
           'project',CASE WHEN p.id IS NOT NULL AND t.id IS NULL THEN true END,
           'subject',coalesce(t.title,p.name,CASE WHEN cancelled.id IS NOT NULL THEN '취소됨 · ' || e.title ELSE e.title END,team.name,a.title,
              CASE WHEN m.id IS NOT NULL THEN concat_ws(' · ',r.name,person.display_name) END)

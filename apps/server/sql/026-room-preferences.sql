@@ -33,3 +33,22 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'text';
 ALTER TABLE messages DROP CONSTRAINT IF EXISTS messages_kind_check;
 ALTER TABLE messages ADD CONSTRAINT messages_kind_check
   CHECK (kind IN ('text', 'invite', 'notice', 'leave', 'rename'));
+
+-- Mentions are resolved on the server against the room's participants at the
+-- time of sending or editing. A row names one person; mention_all calls every
+-- participant of a group room. Deleting the message removes the @ marker
+-- because the unread query skips deleted messages.
+ALTER TABLE messages ADD COLUMN mention_all boolean NOT NULL DEFAULT false;
+CREATE TABLE message_mentions (
+  tenant_id text NOT NULL,
+  message_id text NOT NULL,
+  room_id text NOT NULL,
+  member_id text NOT NULL,
+  PRIMARY KEY (tenant_id, message_id, member_id),
+  FOREIGN KEY (tenant_id, message_id) REFERENCES messages(tenant_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (tenant_id, member_id) REFERENCES members(tenant_id, id)
+);
+CREATE INDEX message_mentions_member ON message_mentions(tenant_id, member_id, room_id);
+SELECT secure_table('message_mentions');
+-- A mention notice reads "○○님이 회원님을 멘션했어요" instead of a new message.
+ALTER TABLE notices ADD COLUMN mention boolean NOT NULL DEFAULT false;

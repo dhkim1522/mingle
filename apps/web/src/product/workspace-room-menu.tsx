@@ -52,6 +52,7 @@ export function RoomMenu({ client, room, me, myName, changed, left, report, chil
   const timer = useRef<number>(undefined)
   const start = useRef<{ x: number; y: number }>(undefined)
   const pressed = useRef(false)
+  const keyed = useRef(false)
   const busy = useRef(false)
   const group = room.kind === 'group'
 
@@ -80,8 +81,31 @@ export function RoomMenu({ client, room, me, myName, changed, left, report, chil
     <ContextMenu.Trigger
       asChild
       disabled={narrow}
+      onKeyDown={(e) => {
+        // Browsers place and repeat the keyboard context menu differently. Open
+        // it once under the room instead, and ignore the browser's own event.
+        if (narrow || !(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return
+        e.preventDefault()
+        // The browser's own event follows on key down or key up depending on the system.
+        keyed.current = true
+        window.setTimeout(() => {
+          keyed.current = false
+        }, 500)
+        const box = e.currentTarget.getBoundingClientRect()
+        e.currentTarget.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: box.left + 24,
+            clientY: box.bottom - 8,
+          }),
+        )
+      }}
       onContextMenu={(e) => {
-        if (!narrow) return
+        if (!narrow) {
+          if (e.nativeEvent.isTrusted && keyed.current) e.preventDefault()
+          return
+        }
         e.preventDefault()
         show('sheet')
       }}

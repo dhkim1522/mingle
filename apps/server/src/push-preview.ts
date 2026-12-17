@@ -87,18 +87,27 @@ export async function getPushPreview(ctx: Access) {
   }
   let title = '밍글'
   let body = labels[note.kind]
+  if (note.kind === 'message' && note.mention && preview === 'hidden')
+    body = '회원님을 멘션한 메시지가 도착했어요.'
   if (note.kind === 'message' && preview !== 'hidden') {
     const {
       rows: [row],
-    } = await ctx.db.query<{ sender: string; excerpt: string | null }>(
-      `SELECT m.display_name AS sender,CASE WHEN $3 THEN left(msg.body,80) END AS excerpt
+    } = await ctx.db.query<{ sender: string; room: string; excerpt: string | null }>(
+      `SELECT m.display_name AS sender,coalesce(r.name,'그룹 대화') AS room,
+              CASE WHEN $3 THEN left(msg.body,80) END AS excerpt
         FROM messages msg JOIN members m ON m.tenant_id=msg.tenant_id AND m.id=msg.sender_id
+        JOIN rooms r ON r.tenant_id=msg.tenant_id AND r.id=msg.room_id
         WHERE msg.tenant_id=$1 AND msg.id=$2 AND msg.deleted_at IS NULL`,
       [ctx.tenant, note.targetId, preview === 'full'],
     )
     if (!row) fail(404, 'NOT_FOUND')
     title = row.sender
     if (row.excerpt) body = row.excerpt
+    // A call by name says who called, then the room and the start of the message.
+    if (note.mention) {
+      title = `${row.sender}님이 회원님을 멘션했어요`
+      body = row.excerpt ? `${row.room}\n${row.excerpt}` : row.room
+    }
   }
   return ok({ notificationId: note.id, title, body, sound } satisfies Schema['PushPreview'])
 }
