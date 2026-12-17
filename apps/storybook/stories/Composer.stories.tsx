@@ -51,3 +51,15 @@ export const Keyboard: Story = {
     await expect(input).toHaveValue('')
   },
 }
+export const Edit: Story = {
+  name: '보낸 메시지 수정',
+  args: { placeholder: '수정할 내용', submitLabel: '저장', onCancel: fn() },
+  play: async ({ canvas, userEvent, args }) => {
+    const input = canvas.getByRole('textbox')
+    await userEvent.type(input, '오후에 공유할게요')
+    await userEvent.keyboard('{Escape}')
+    await expect(args.onCancel).toHaveBeenCalled()
+    await userEvent.click(canvas.getByRole('button', { name: '저장' }))
+    await expect(args.onSend).toHaveBeenCalledWith('오후에 공유할게요')
+  },
+}

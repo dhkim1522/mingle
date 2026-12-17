@@ -2,11 +2,15 @@ import { passwordLinksEnabled } from './config'
 import type { Schema } from '@mingle/contracts'
 import { Resolver } from 'node:dns/promises'
 import { domainToASCII } from 'node:url'
-import { type Access, audit, change, check, clean, emit, empty, fail, ok, one, tenant } from './core'
 import { mailReceipt } from './password-links'
 import { verify } from './auth'
-import { secret, hashPassword } from './password'
 import { validateMembership } from './business'
+import { CompanyCatalog } from './company-catalog'
+import { type Access, audit, change, check, clean, emit, empty, fail, ok, one, tenant } from './core'
+import { primaryFirst } from './directory'
+import { groupsChanged } from './groups'
+import { hashPassword, secret } from './password'
+import { openRecord } from './staff-records'
 
 type Member = Schema['AdminMember']
 type Roles = Schema['Roles']
@@ -29,16 +33,30 @@ export async function isOwner(ctx: Access) {
 export async function requireOwner(ctx: Access) {
   if (!(await isOwner(ctx))) fail(403, 'OWNER_REQUIRED')
 }
-export async function validateTeams(ctx: Access, teamIds: string[], roles: Roles) {
-  const valid = new Set(
-    (await ctx.db.query('SELECT id FROM teams WHERE tenant_id=$1', [ctx.tenant])).rows.map((t) => t.id),
-  )
-  if (
-    [...teamIds, ...roles.hrTeamIds].some((id) => !valid.has(id)) ||
-    roles.leadTeamIds.some((id) => !teamIds.includes(id))
-  )
-    fail(422, 'INVALID_TEAM')
-  if ((roles.hrAll || roles.hrTeamIds.length) && roles.hrPermissions?.length === 0) fail(422, 'INVALID_INPUT')
+export class AccountTeams {
+  private constructor(private readonly names: Map<string, string>) {}
+
+  static async load(ctx: Access) {
+    const { rows } = await ctx.db.query<{ id: string; name: string }>(
+      'SELECT id,name FROM teams WHERE tenant_id=$1',
+      [ctx.tenant],
+    )
+    return new AccountTeams(new Map(rows.map(({ id, name }) => [id, name])))
+  }
+
+  name(id: string) {
+    return this.names.get(id) ?? fail(422, 'INVALID_TEAM')
+  }
+
+  validate(teamIds: string[], roles: Roles) {
+    if (
+      [...teamIds, ...roles.hrTeamIds].some((id) => !this.names.has(id)) ||
+      roles.leadTeamIds.some((id) => !teamIds.includes(id))
+    )
+      fail(422, 'INVALID_TEAM')
+    if ((roles.hrAll || roles.hrTeamIds.length) && roles.hrPermissions?.length === 0)
+      fail(422, 'INVALID_INPUT')
+  }
 }
 
 export async function domainInfo(ctx: Access): Promise<Domain> {
@@ -99,7 +117,10 @@ export async function issueAccounts(
     fail(422, 'INVALID_INPUT')
   const mail = passwordLinksEnabled && !bootstrap
   const batch: Batch = { accounts: [] }
+  const teams = await AccountTeams.load(ctx)
+  const catalog = new CompanyCatalog(ctx)
   const seen = new Set<string>()
+  const employeeNumbers = new Set<string>()
   for (const input of inputs) {
     const { username, roles, teamIds } = input
     if (username.endsWith('.') || username.includes('..')) fail(422, 'INVALID_INPUT')
@@ -112,7 +133,21 @@ export async function issueAccounts(
     )
       fail(422, 'INVALID_INPUT')
     if (!bootstrap && privileged(roles)) await requireOwner(ctx)
-    await validateTeams(ctx, teamIds, roles)
+    teams.validate(teamIds, roles)
+    await catalog.requireChoice('titles', input.contact?.title)
+    await catalog.requireChoice('userTypes', input.userType)
+    if (input.record) {
+      if (!teamIds.length) fail(422, 'INVALID_INPUT')
+      if (
+        (!ctx.roles.hrAll && !ctx.roles.hrTeamIds.includes(teamIds[0])) ||
+        (ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes('records'))
+      )
+        fail(403, 'FORBIDDEN')
+      await catalog.requireChoice('ranks', input.record.position)
+      const number = clean(input.record.employeeNumber)
+      if (employeeNumbers.has(number)) fail(409, 'EMPLOYEE_NUMBER_TAKEN')
+      employeeNumbers.add(number)
+    }
   }
   if (
     (await ctx.db.query('SELECT 1 FROM accounts WHERE NOT archived AND email=ANY($1::text[])', [[...seen]]))
@@ -149,12 +184,15 @@ export async function issueAccounts(
     if (!row) fail(409, 'ACCOUNT_EXISTS')
     const { id } = await one<{ id: string }>(
       ctx.db,
-      `INSERT INTO members(tenant_id,account_id,display_name,roles,status,is_owner,contact)
- VALUES($1,$2,$3,$4,'active',$5,$6) RETURNING id`,
-      [ctx.tenant, row.id, display, roles, bootstrap, input.contact ?? {}],
+      `INSERT INTO members(tenant_id,account_id,display_name,roles,status,is_owner,contact,user_type)
+ VALUES($1,$2,$3,$4,'active',$5,$6,$7) RETURNING id`,
+      [ctx.tenant, row.id, display, roles, bootstrap, input.contact ?? {}, input.userType?.trim() ?? ''],
     )
-    await ctx.db.query('INSERT INTO team_members SELECT $1,unnest($2::text[]),$3', [ctx.tenant, teamIds, id])
+    await ctx.db.query(primaryFirst, [ctx.tenant, teamIds, id])
     await validateMembership(ctx, id)
+    if (input.record) {
+      await openRecord(ctx, id, input.record, teams.name(teamIds[0]), catalog)
+    }
     await change(ctx, 'membership', 'created', 1, id)
     if (mail) {
       batch.accounts.push(await mailReceipt(ctx, row.id, id, email, display, roles))
@@ -198,6 +236,7 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
     member.id,
   ])
   await change(ctx, 'membership', 'updated', member.version + 1, member.id)
+  if (!member.firstLogin) await groupsChanged(ctx)
   if (mail)
     return {
       accounts: [await mailReceipt(ctx, row.id, member.id, member.email, member.displayName, member.roles)],

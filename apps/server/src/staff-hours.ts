@@ -14,6 +14,7 @@ import {
   tenant,
   type Reply,
 } from './core'
+import { presenceChanged } from './presence'
 import { hasHr } from './scope'
 import { requireHr, visibleIds } from './staff-scope'
 
@@ -144,6 +145,7 @@ async function clockIn(ctx: Access) {
     [ctx.tenant, ctx.member, mode, location, policy.version, policy, timeZone, date, now],
   )
   await audit(ctx, ctx.op, 'shifts', id)
+  await presenceChanged(ctx, ctx.member)
   return ok(await byId(ctx, id), 201)
 }
 
@@ -159,6 +161,7 @@ async function clockOut(ctx: Access) {
     [ctx.tenant, row.id, now],
   )
   await audit(ctx, ctx.op, 'shifts', row.id)
+  await presenceChanged(ctx, ctx.member)
   return ok(await byId(ctx, row.id))
 }
 

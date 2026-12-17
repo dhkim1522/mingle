@@ -1,0 +1,349 @@
+import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
+import { api } from './access.mjs'
+import { loginPage } from './managed-login.mjs'
+
+function organizationFixture(name, organizationType, parentId = null) {
+  return { id: `preview-${randomUUID()}`, version: 1, name, organizationType, parentId }
+}
+
+async function expectSummary(scope, names) {
+  const heading = scope.locator('strong')
+  const show = scope.getByRole('button', { name: '전체 보기', exact: true })
+  if (names.length < 3) {
+    await expect(heading).toHaveText(names.join(' · '))
+    await expect(show).toHaveCount(0)
+    return
+  }
+  const brief = `${names[0]} 외 ${names.length - 1}개`
+  await expect(heading).toHaveText(brief)
+  await expect(show).toHaveAttribute('aria-expanded', 'false')
+  await show.press('Enter')
+  const hide = scope.getByRole('button', { name: '접기', exact: true })
+  const list = scope.getByRole('region', { name: '선택한 조직', exact: true })
+  await expect(hide).toHaveAttribute('aria-expanded', 'true')
+  await expect(heading).toHaveText(`선택한 조직 ${names.length}개`)
+  await expect(list).toBeVisible()
+  await expect(list).toHaveText(names.join(' · '))
+  if (names.length === 500) {
+    expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await list.press('End')
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  }
+  await hide.press('Space')
+  await expect(list).toBeHidden()
+  await expect(heading).toHaveText(brief)
+}
+
+export async function scheduleUI(browser, origin, keys) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+  const check = (name, root = page) => root.getByRole('checkbox', { name, exact: true })
+  const dialog = page.getByRole('dialog')
+  const title = `공유 일정 ${randomUUID().slice(0, 8)}`
+  const event = page.locator('.msw-grid .mg-schedule-item').filter({ hasText: title }).first()
+  // Only the directory response changes. Saved commands must use the original team IDs.
+  const teamsRoute = '**/v1/teams'
+  const parent = organizationFixture('공용본부', 'division')
+  // These types deliberately contradict the name suffix and the presence of children.
+  const division = organizationFixture('연구소', 'division')
+  const team = organizationFixture('운영본부', 'team')
+  let children = [organizationFixture('운영지원팀', 'team', team.id)]
+  const addParent = async (route) => {
+    const response = await route.fetch()
+    const data = await response.json()
+    data.items = [
+      parent,
+      division,
+      team,
+      ...children,
+      // Other tests can add descendants to the two real teams. Keep the
+      // preview tree deterministic and the actual memberships intact.
+      ...data.items
+        .filter(({ id }) => id === 'design' || id === 'product')
+        .map((item) => ({ ...item, parentId: parent.id })),
+    ]
+    await route.fulfill({ response, json: data })
+  }
+  const queries = []
+  const recordTeams = (request) => {
+    const url = new URL(request.url())
+    if (url.pathname !== '/v1/company/calendar' || request.method() !== 'GET') return
+    const ids = url.searchParams.getAll('teamIds').flatMap((ids) => ids.split(','))
+    queries.push(ids.sort())
+  }
+  const expectTeams = async (...ids) => {
+    await expect.poll(() => queries.at(-1)).toEqual(ids.sort())
+    await expect(page.locator('.msw-grid')).toBeVisible()
+  }
+  const organization = (scope) => {
+    const group = scope.getByRole('group', { name: '조직 캘린더', exact: true })
+    return {
+      group,
+      parent: check('공용본부', group),
+      expand: button('공용본부 하위 조직', group),
+      product: check('제품팀', group),
+      design: check('디자인팀', group),
+    }
+  }
+  page.on('request', recordTeams)
+  await page.route(teamsRoute, addParent)
+  try {
+    await loginPage(page, origin, keys, 'min')
+    await button('일정').click()
+    // The parent groups two authorized calendars. It is not itself a membership.
+    const desktop = organization(page)
+    await expectTeams('product', 'design')
+    await expect(desktop.parent).toBeChecked()
+    await expect(desktop.parent).toHaveAccessibleDescription('본부')
+    await expect(desktop.product).toHaveAccessibleDescription('팀')
+    await expect(desktop.expand).toHaveAttribute('aria-expanded', 'true')
+    await desktop.group.getByText('디자인팀', { exact: true }).click()
+    await expectTeams('product')
+    await expect(desktop.parent).toHaveJSProperty('indeterminate', true)
+    await desktop.expand.press('Enter')
+    await expect(desktop.expand).toHaveAttribute('aria-expanded', 'false')
+    await expect(desktop.product).toBeHidden()
+    await expect(desktop.parent).toHaveJSProperty('indeterminate', true)
+    await desktop.expand.press('Space')
+    await expect(desktop.product).toBeChecked()
+    await expect(desktop.design).not.toBeChecked()
+    await desktop.expand.click()
+    await desktop.parent.press('Space')
+    await expectTeams('product', 'design')
+    await expect(desktop.parent).toBeChecked()
+    await expect(desktop.product).toBeHidden()
+    await desktop.group.getByText('공용본부', { exact: true }).click()
+    await expectTeams()
+    await expect(desktop.parent).not.toBeChecked()
+    await expect(desktop.parent).toHaveJSProperty('indeterminate', false)
+    await expect(desktop.expand).toHaveAttribute('aria-expanded', 'false')
+    await desktop.expand.click()
+    await expect(desktop.product).not.toBeChecked()
+    await expect(desktop.design).not.toBeChecked()
+    await desktop.parent.check()
+    await expectTeams('product', 'design')
+    await expect(desktop.product).toBeChecked()
+    await expect(desktop.design).toBeChecked()
+
+    await button('일정 등록').click()
+    await expect(button('등록', dialog)).toBeDisabled()
+    const root = check('공용본부', dialog)
+    await root.check()
+    await expect(check('제품팀', dialog)).toBeChecked()
+    await expect(check('디자인팀', dialog)).toBeChecked()
+    const note = dialog.locator('.msw-audience-note')
+    const summary = dialog.locator('.msw-public-summary')
+    const bothSummaries = async (...names) => {
+      await expectSummary(note, names)
+      await expectSummary(summary, names)
+    }
+    await expect(note).toContainText('상위 조직을 고르면 하위 조직도 포함돼요.')
+    await bothSummaries('공용본부 전체')
+    const research = check(division.name, dialog)
+    const operations = check(team.name, dialog)
+    await expect(research).toHaveAccessibleDescription('본부')
+    await expect(operations).toHaveAccessibleDescription('팀')
+    const row = (name) => dialog.locator('label').filter({ has: check(name) })
+    await expect(row(division.name).locator('svg.lucide-building-2')).toBeVisible()
+    await expect(row(team.name).locator('svg.lucide-users-round')).toBeVisible()
+    await expect(button(`${division.name} 하위 조직`, dialog)).toHaveCount(0)
+    await expect(button(`${team.name} 하위 조직`, dialog)).toHaveAttribute('aria-expanded', 'true')
+    // The summary follows the tree, even when branches are selected out of order.
+    await operations.check()
+    await bothSummaries('공용본부 전체', '운영본부 전체')
+    await research.check()
+    await bothSummaries('공용본부 전체', '연구소', '운영본부 전체')
+    await expect(check('운영지원팀', dialog)).toBeChecked()
+    await operations.uncheck()
+    await bothSummaries('공용본부 전체', '연구소')
+    await research.uncheck()
+    await check('디자인팀', dialog).uncheck()
+    await expect(root).toHaveJSProperty('indeterminate', true)
+    const expand = button('공용본부 하위 조직', dialog)
+    await expand.click()
+    await expect(check('제품팀', dialog)).toBeHidden()
+    await expect(root).toHaveJSProperty('indeterminate', true)
+    await expand.press('Enter')
+    await expect(check('제품팀', dialog)).toBeChecked()
+    await expect(check('디자인팀', dialog)).not.toBeChecked()
+    await bothSummaries('제품팀')
+    await check('디자인팀', dialog).check()
+    // Checking the two children separately must not grant the parent.
+    await bothSummaries('디자인팀', '제품팀')
+    await check('디자인팀', dialog).uncheck()
+    await dialog.locator('[name=title]').fill(title)
+    const creating = page.waitForRequest(
+      (req) => req.method() === 'POST' && req.url() === `${origin}/v1/company/events`,
+    )
+    await button('등록', dialog).click()
+    expect((await creating).postDataJSON().audienceTeamIds).toEqual(['product'])
+    await expect(event).toBeVisible()
+    await check('내 일정만').check()
+    await expect(event).toBeVisible()
+    await check('외근·미팅').uncheck()
+    await expect(event).toBeHidden()
+    await check('외근·미팅').check()
+    await event.click()
+    await expect(check('제품팀', dialog)).toBeChecked()
+    await check('디자인팀', dialog).check()
+    await check('제품팀', dialog).uncheck()
+    const updating = page.waitForRequest(
+      (req) => req.method() === 'PATCH' && req.url().startsWith(`${origin}/v1/company/events/`),
+    )
+    await button('변경 저장', dialog).click()
+    expect((await updating).postDataJSON().audienceTeamIds).toEqual(['design'])
+    await expect(dialog).toHaveCount(0)
+    await event.click()
+    await expect(check('디자인팀', dialog)).toBeChecked()
+    await expect(check('제품팀', dialog)).not.toBeChecked()
+    await button('일정 취소', dialog).click()
+    await button('취소 확정').click()
+    await expect(event).toBeHidden()
+    await expect(dialog).toHaveCount(0)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await button('일정 등록').click()
+    const chooser = page.getByRole('dialog', { name: '일정 공개 대상' })
+    await expect(button('선택 적용', chooser)).toBeDisabled()
+    await check('제품팀', chooser).check()
+    await button('선택 적용', chooser).click()
+    await expect(dialog.locator('.msw-public-summary')).toContainText('제품팀')
+    await button('변경', dialog).click()
+    await button('초기화', chooser).click()
+    await expect(button('선택 적용', chooser)).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(dialog.locator('.msw-public-summary')).toContainText('제품팀')
+    await button('취소', dialog).click()
+    await button('변경 사항 버리기').click()
+    await expect(dialog).toHaveCount(0)
+    // Mobile stages the overlay separately. Closing the sheet discards edits,
+    // and applying while collapsed keeps the selected child rather than its parent.
+    const pick = page.getByRole('button', { name: /^캘린더 선택/ })
+    const mobile = organization(dialog)
+    await pick.click()
+    await expect(mobile.parent).toBeChecked()
+    await mobile.design.press('Space')
+    await expect(mobile.parent).toHaveJSProperty('indeterminate', true)
+    await mobile.expand.click()
+    await expect(mobile.product).toBeHidden()
+    await expect(mobile.parent).toHaveJSProperty('indeterminate', true)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expectTeams('product', 'design')
+    await pick.click()
+    await expect(mobile.design).toBeChecked()
+    await expect(mobile.product).toBeChecked()
+    await mobile.group.getByText('제품팀', { exact: true }).click()
+    await mobile.expand.press('Enter')
+    await expect(mobile.expand).toHaveAttribute('aria-expanded', 'false')
+    await button('적용', dialog).click()
+    await expectTeams('design')
+    await pick.click()
+    await expect(mobile.parent).toHaveJSProperty('indeterminate', true)
+    await expect(mobile.design).toBeChecked()
+    await expect(mobile.product).not.toBeChecked()
+    await mobile.parent.press('Space')
+    await expect(mobile.design).toBeChecked()
+    await expect(mobile.product).toBeChecked()
+    await button('적용', dialog).click()
+    await expectTeams('product', 'design')
+    await pick.click()
+    await button('모두 해제', dialog).click()
+    await button('적용', dialog).click()
+    await expect(button('캘린더 선택 · 0')).toBeVisible()
+    await expectTeams()
+    // A single parent can cover 502 children. Excluding one then two children
+    // changes the explicit selection to 501 then 500 without hundreds of clicks.
+    children = Array.from({ length: 502 }, (_, i) =>
+      organizationFixture(`운영${String(i + 1).padStart(3, '0')}팀`, 'team', team.id),
+    )
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
+    await button('일정').click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await button('일정 등록').click()
+    const apply = button('선택 적용', chooser)
+    const warning = chooser.getByText('조직은 500개까지 선택할 수 있어요.', { exact: true })
+    const pending = chooser.locator('.msw-audience-note')
+    await check(team.name, chooser).check()
+    await expectSummary(pending, ['운영본부 전체'])
+    await expect(apply).toBeEnabled()
+    await check(children[0].name, chooser).uncheck()
+    await expect(pending.locator('strong')).toHaveText('운영002팀 외 500개')
+    await expect(warning).toBeVisible()
+    await expect(apply).toBeDisabled()
+    await check(children[1].name, chooser).uncheck()
+    await expect(warning).toBeHidden()
+    const selected = children.slice(2).map((child) => child.name)
+    await expectSummary(pending, selected)
+    await expect(apply).toBeEnabled()
+    await apply.click()
+    await expectSummary(summary, selected)
+    await button('변경', dialog).click()
+    await expect(check(children[0].name, chooser)).not.toBeChecked()
+    await expect(check(children[1].name, chooser)).not.toBeChecked()
+    await expect(check(children.at(-1).name, chooser)).toBeChecked()
+    await page.keyboard.press('Escape')
+    await button('취소', dialog).click()
+    await button('변경 사항 버리기').click()
+    await expect(dialog).toHaveCount(0)
+    // Catch even an aborted intermediate request with the synthetic parent ID.
+    expect(queries.flat()).not.toContain(parent.id)
+  } finally {
+    page.off('request', recordTeams)
+    await page.unroute(teamsRoute, addParent)
+    await context.close()
+  }
+  await liveOrganization(browser, origin, keys)
+}
+
+// A separate member session must lose an open detail when its team leaves the audience.
+async function liveOrganization(browser, origin, keys) {
+  const admin = api(origin)
+  await admin.login('min', keys.min, 'sand')
+  const tag = randomUUID().slice(0, 8)
+  const product = (await admin.get('/admin/teams?limit=100')).items.find((t) => t.id === 'product')
+  const parent = await admin.post('/admin/teams', { name: '운영실 ' + tag, organizationType: 'team' })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(10_000)
+  const restore = (team) => admin.patch('/admin/teams/product', { parentId: product.parentId }, team.etag)
+  let moved, meeting
+  try {
+    moved = await admin.patch('/admin/teams/product', { parentId: parent.id }, product.etag)
+    const now = Date.now()
+    meeting = await admin.post('/company/events', {
+      kind: 'meeting',
+      title: '조직 이동 ' + tag,
+      startsAt: new Date(now).toISOString(),
+      endsAt: new Date(now + 30 * 60_000).toISOString(),
+      timeZone: 'Asia/Seoul',
+      audienceTeamIds: [parent.id],
+    })
+    await loginPage(page, origin, keys, 'yun')
+    await page.getByRole('button', { name: '일정', exact: true }).click()
+    const group = page.getByRole('group', { name: '조직 캘린더', exact: true })
+    const box = group.getByRole('checkbox', { name: parent.name, exact: true })
+    await expect(box).toHaveAccessibleDescription('팀')
+    await admin.patch('/admin/teams/' + parent.id, { organizationType: 'division' }, parent.etag)
+    await expect(box).toHaveAccessibleDescription('본부')
+    const event = page.locator('.msw-grid .mg-schedule-item').filter({ hasText: meeting.title }).first()
+    await event.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await restore(moved)
+    moved = undefined
+    await expect(dialog).toHaveCount(0)
+    await expect(event).toHaveCount(0)
+    await expect(box).toHaveCount(0)
+  } finally {
+    await page.close()
+    if (moved) await restore(moved)
+    if (meeting)
+      await admin.post('/company/events/' + meeting.id + '/cancel', undefined, 200, {
+        'If-Match': meeting.etag,
+      })
+  }
+}

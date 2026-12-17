@@ -1,0 +1,114 @@
+.schedule-list {
+  gap: 12px;
+}
+.schedule-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+}
+.schedule-row > svg {
+  width: 18px;
+  color: var(--muted);
+}
+.schedule-dot {
+  display: grid;
+  width: 18px;
+  place-items: center;
+}
+.schedule-dot::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--spot);
+}
+.schedule-row .checked {
+  color: white;
+  background: var(--violet);
+  border-color: var(--violet);
+}
+.schedule-row .mixed::after {
+  content: '';
+  width: 10px;
+  height: 2px;
+  background: white;
+}
+.schedule-row .org-label {
+  flex: 1;
+}
+.schedule-row.branch {
+  font-weight: 650;
+}
+.schedule-row .iconbtn {
+  margin: 0 -10px 0 -8px;
+  width: 36px;
+  min-height: 42px;
+}
+.schedule-row.leaf {
+  padding-left: 28px;
+}
+.schedule-row.child {
+  padding-left: 50px;
+}
+.schedule-note {
+  border-top: 1px solid var(--stroke);
+  padding-top: 14px;
+}
+.schedule-summary {
+  color: var(--deep);
+  font-weight: 600;
+  line-height: 1.7;
+}
+.schedule-editor {
+  grid-template-columns: 302px minmax(0, 1fr);
+}
+.schedule-form {
+  max-width: 720px;
+}
+@media (max-width: 700px) {
+  .schedule-list {
+    gap: 10px;
+  }
+  .schedule-row {
+    min-height: 46px;
+  }
+}
+.schedule-many {
+  max-height: 440px;
+  overflow-y: auto;
+}
+.schedule-many.expanded {
+  max-height: 352px;
+}
+.schedule-show {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.schedule-names {
+  max-height: 120px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.8;
+}
+.schedule-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 700px) {
+  .schedule-many {
+    max-height: 414px;
+  }
+  .schedule-many.expanded {
+    max-height: 322px;
+  }
+}

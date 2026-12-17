@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
 import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
+import { RoomInvitation } from './groups'
 
 type RoomRow = Schema['Room'] & { version: number }
 type Quote = NonNullable<Extract<Schema['Message'], { deleted: false }>['replyTo']>
@@ -15,7 +16,11 @@ type MessageRow = {
   body: string | null
   file_ids?: string[]
   created_at: Date
+  edited_at?: Date | null
 }
+
+// Senders may correct their own text for a day after sending, even after it was read.
+export const EDIT_WINDOW_HOURS = 24
 
 export function messageValue(row: MessageRow): Schema['Message'] {
   if (row.body === null) return { deleted: true, seq: row.seq }
@@ -28,6 +33,7 @@ export function messageValue(row: MessageRow): Schema['Message'] {
     ...(row.reply_seq != null ? { replyTo: row.quote ?? null } : {}),
     ...(row.file_ids?.length ? { attachmentIds: row.file_ids } : {}),
     createdAt: row.created_at.toISOString(),
+    ...(row.edited_at ? { editedAt: row.edited_at.toISOString() } : {}),
     deleted: false,
   }
 }
@@ -93,17 +99,11 @@ export async function rooms(ctx: Context, id?: string) {
 }
 
 export async function openRoom(ctx: Context) {
-  const { db, tenant, member } = ctx
+  const { db, tenant } = ctx
   const input = ctx.body as Schema['RoomInput']
-  const ids = [member, ...input.otherMemberIds].sort()
   const name = input.kind === 'group' ? input.name.trim() : null
-  if (name === '' || new Set(ids).size !== ids.length) fail(422, 'INVALID_INPUT')
-  const participants = await db.query(
-    `SELECT id FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'
-      ORDER BY id FOR SHARE`,
-    [tenant, ids],
-  )
-  if (participants.rowCount !== ids.length) fail(404, 'NOT_FOUND')
+  if (name === '') fail(422, 'INVALID_INPUT')
+  const ids = await new RoomInvitation(ctx, input).participants()
 
   const direct = input.kind === 'direct'
   const inserted = await db.query<{ id: string }>(
@@ -196,7 +196,7 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
 
 // Only project one level. No quoted text or attachments are copied to the reply.
 // The source's visibility is checked even on replay and after a member rejoins.
-const visibleMessages = `SELECT m.client_message_id,m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.file_ids,m.reply_seq,
+const visibleMessages = `SELECT m.client_message_id,m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.edited_at,m.file_ids,m.reply_seq,
   CASE WHEN src.id IS NOT NULL THEN json_build_object(
     'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120)) END AS quote
   FROM messages m LEFT JOIN messages src
@@ -350,6 +350,45 @@ export async function removeMessage(ctx: Context) {
   return { status: 204 }
 }
 
+// Only the latest text is kept. The room's message version changes through the
+// edited_at trigger, so open rooms in every session reconcile the row.
+export async function editMessage(ctx: Context) {
+  const {
+    db,
+    tenant,
+    member,
+    params: { id: roomId, messageId },
+  } = ctx
+  const { body } = ctx.body as Schema['MessageEdit']
+  if (!body.trim()) fail(422, 'INVALID_INPUT')
+  const access = await roomAccess(ctx, true)
+  const { rows } = await db.query<MessageRow & { expired: boolean }>(
+    `SELECT sender_id,body,created_at < clock_timestamp() - make_interval(hours => $5) AS expired
+       FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 FOR UPDATE`,
+    [tenant, roomId, messageId, access.first_seq, EDIT_WINDOW_HOURS],
+  )
+  const message = rows[0] ?? fail(404, 'NOT_FOUND')
+  if (message.sender_id !== member) fail(403, 'FORBIDDEN')
+  if (message.body === null) fail(404, 'NOT_FOUND')
+  if (message.body !== body) {
+    if (message.expired) fail(409, 'EDIT_EXPIRED')
+    await db.query('UPDATE messages SET body=$3,edited_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2', [
+      tenant,
+      messageId,
+      body,
+    ])
+    await db.query('UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2', [tenant, roomId])
+    await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
+  }
+  const updated = await db.query<MessageRow>(`${visibleMessages} AND m.id=$4`, [
+    tenant,
+    roomId,
+    access.first_seq,
+    messageId,
+  ])
+  return messageValue(updated.rows[0] ?? fail(404, 'NOT_FOUND'))
+}
+
 export async function ownerChatRows(ctx: Context, collection: string, id?: string) {
   if (collection === 'rooms') {
     const result = await roomRows(ctx, id, true)
@@ -357,7 +396,7 @@ export async function ownerChatRows(ctx: Context, collection: string, id?: strin
   }
   if (collection !== 'messages') fail(404, 'NOT_FOUND')
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at,file_ids FROM messages
+    `SELECT id,room_id,seq,sender_id,body,created_at,edited_at,file_ids FROM messages
       WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) AND ($3::text IS NULL OR room_id=$3)
         AND ($4::text IS NULL OR sender_id=$4) ORDER BY created_at DESC, id`,
     [ctx.tenant, id, ctx.query.roomId, ctx.query.memberId],

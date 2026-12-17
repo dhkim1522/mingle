@@ -140,6 +140,15 @@
   width: 46px;
   height: 41px;
 }
+.mg-composer-send[data-label] {
+  display: flex;
+  gap: 6px;
+  width: auto;
+  padding-inline: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .mg-composer-send:disabled {
   opacity: 0.85;
   cursor: default;
@@ -151,6 +160,9 @@
   .mg-composer-send {
     width: 41px;
     height: 43px;
+  }
+  .mg-composer-send[data-label] {
+    width: auto;
   }
 }
 .mg-task-card {
@@ -209,12 +221,12 @@
   color: var(--peach);
 }
 .mg-task-project[data-tone="blue"],
-.mg-schedule-item[data-kind="event"] {
+.mg-schedule-item:is([data-kind="event"], [data-kind="meeting"]) {
   background: var(--blue-bg);
   color: var(--blue);
 }
 .mg-task-project[data-tone="mint"],
-.mg-schedule-item[data-kind="done"] {
+.mg-schedule-item:is([data-kind="done"], [data-kind="company"]) {
   background: var(--mint-bg);
   color: var(--mint);
 }
@@ -283,4 +295,8 @@ button.mg-task-title::after {
 }
 button.mg-schedule-item:hover {
   text-decoration: underline;
+}
+.mg-schedule-item[data-kind="team"] {
+  background: var(--lilac-bg);
+  color: var(--lilac);
 }

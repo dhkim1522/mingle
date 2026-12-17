@@ -1,7 +1,8 @@
-import { loginPage } from './managed-login.mjs'
-import { adminUpdates } from './admin-updates.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
+import { adminUpdates } from './admin-updates.mjs'
+import { catalogChecks } from './catalog.mjs'
+import { loginPage } from './managed-login.mjs'
 
 export async function account(browser, origin, keys) {
   const context = await browser.newContext({ viewport: { width: 1260, height: 860 } })
@@ -66,17 +67,54 @@ export async function account(browser, origin, keys) {
     await expect(page.getByRole('heading', { name: '관리 홈' })).toBeVisible()
 
     await button('조직·계정').click()
-    await button('팀 만들기').click()
-    const name = '검증팀 ' + randomUUID().slice(0, 8)
-    await dialog.getByLabel('팀 이름').fill(name)
+    await button('조직 만들기').click()
+    const name = '연구소 ' + randomUUID().slice(0, 8)
+    const type = dialog.getByRole('combobox', { name: '조직 유형' })
+    await expect(type).toHaveValue('team')
+    await dialog.getByLabel('조직 이름').fill(name)
     await page.keyboard.press('Escape')
     await button('계속 작성').click()
-    await expect(dialog.getByLabel('팀 이름')).toHaveValue(name)
-    await button('팀 만들기', dialog).click()
-    await expect(page.getByText(name, { exact: true })).toBeVisible()
+    await expect(dialog.getByLabel('조직 이름')).toHaveValue(name)
+    const retrySave = async (method, label) => {
+      const path = /\/v1\/admin\/teams(?:\/[^/?]+)?$/
+      const keys = []
+      const loseFirstResponse = async (route) => {
+        if (route.request().method() !== method) return route.continue()
+        keys.push(route.request().headers()['idempotency-key'])
+        const response = await route.fetch()
+        expect(response.ok()).toBe(true)
+        if (keys.length === 1) return route.abort('failed')
+        await route.fulfill({ response })
+      }
+      await page.route(path, loseFirstResponse)
+      try {
+        await button(label, dialog).click()
+        await expect(button('닫고 최신 정보 확인', dialog)).toBeVisible()
+        await button(label, dialog).click()
+        await expect(dialog).toHaveCount(0)
+        expect(keys.length === 2 && !!keys[0] && keys[0] === keys[1]).toBe(true)
+      } finally {
+        await page.unroute(path, loseFirstResponse)
+      }
+    }
+    await retrySave('POST', '조직 만들기')
+    const node = page.getByRole('list', { name: '조직도' }).getByRole('button', { name: new RegExp(name) })
+    await expect(node).toHaveAccessibleDescription('팀')
+    await node.click()
+    await button('조직 편집').click()
+    await expect(type).toHaveValue('team')
+    await type.selectOption('division')
+    await retrySave('PATCH', '변경 저장')
+    await expect(node).toHaveAccessibleDescription('본부')
     await page.reload()
     await button('조직·계정').click()
-    await expect(page.getByText(name, { exact: true })).toBeVisible()
+    await expect(node).toHaveAccessibleDescription('본부')
+    await node.click()
+    await button('조직 편집').click()
+    await expect(dialog.getByLabel('조직 이름')).toHaveValue(name)
+    await expect(type).toHaveValue('division')
+    await expect(dialog.getByRole('combobox', { name: '상위 조직' })).toHaveValue('')
+    await button('취소', dialog).click()
     await button('변경 이력').click()
     await expect(page.getByText('조직 등록', { exact: true }).first()).toBeVisible()
 
@@ -190,4 +228,5 @@ export async function account(browser, origin, keys) {
     await context.close()
   }
   await adminUpdates(browser, origin, keys)
+  await catalogChecks(browser, origin, keys)
 }

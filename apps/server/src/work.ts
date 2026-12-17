@@ -1,7 +1,9 @@
-import { type Context, fail, page } from './core'
+import { companyCalendar, createCompanyEvent, getCompanyEvent, updateCompanyEvent } from './company-calendar'
+import { type Context, empty, fail, page } from './core'
 import { calendar, createEvent, getEvent, ownerEvents, updateEvent } from './work-calendar'
 import {
   advanceRead,
+  editMessage,
   listMessages,
   openRoom,
   ownerChatRows,
@@ -42,6 +44,8 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return { status: 200, body: await advanceRead(ctx) }
     case 'removeMessage':
       return removeMessage(ctx)
+    case 'editMessage':
+      return { status: 200, body: await editMessage(ctx) }
     case 'listProjects':
       return { status: 200, body: page(ctx, await listProjects(ctx)) }
     case 'updateProject':
@@ -67,6 +71,17 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
     case 'cancelEvent':
     case 'updateEvent':
       return { status: 200, body: await updateEvent(ctx) }
+    case 'getCompanyCalendar':
+      return { status: 200, body: await companyCalendar(ctx) }
+    case 'createCompanyEvent':
+      return { status: 201, body: await createCompanyEvent(ctx) }
+    case 'getCompanyEvent':
+      return { status: 200, body: await getCompanyEvent(ctx) }
+    case 'cancelCompanyEvent':
+    case 'updateCompanyEvent': {
+      const event = await updateCompanyEvent(ctx)
+      return event ? { status: 200, body: event } : empty
+    }
     default:
       return fail(404, 'NOT_FOUND')
   }
@@ -76,6 +91,7 @@ export async function replayWork(ctx: Context, id: string): Promise<unknown> {
   switch (ctx.op) {
     case 'openRoom':
     case 'sendMessage':
+    case 'editMessage':
     case 'advanceRead':
       return replayChat(ctx, id)
     case 'updateProject':
@@ -89,6 +105,10 @@ export async function replayWork(ctx: Context, id: string): Promise<unknown> {
     case 'cancelEvent':
     case 'updateEvent':
       return getEvent(ctx, id)
+    case 'createCompanyEvent':
+    case 'cancelCompanyEvent':
+    case 'updateCompanyEvent':
+      return getCompanyEvent(ctx, id)
     default:
       return fail(404, 'NOT_FOUND')
   }

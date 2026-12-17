@@ -1,13 +1,25 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { checkDatabaseReceipt } from '../../scripts/db-release.mjs'
+import { digest, migrate } from '../../scripts/staging-db/plan.mjs'
 import { fixture } from './managed-login.mjs'
 
 // Recreate the old two-company pilot in a transactional schema. The fixture
 // connection can only point at the disposable PostgreSQL instance.
 export async function migrateLegacy(origin) {
   await fixture(origin, async (db) => {
+    // Use the existing disposable DB to check the operator query against real file hashes.
+    const query = readFileSync('scripts/db-receipt.sql', 'utf8').replace(
+      'mingle_release.migrations',
+      'public.migrations',
+    )
+    const {
+      rows: [ledger],
+    } = await db.query(query)
+    checkDatabaseReceipt(ledger.receipt)
     await db.query('BEGIN')
     try {
+      await rehearseStaging(db)
       await db.query('CREATE SCHEMA rehearsal; SET LOCAL search_path = rehearsal, pg_temp')
       const folder = 'apps/server/sql/'
       for (const file of readdirSync(folder)
@@ -71,6 +83,11 @@ export async function migrateLegacy(origin) {
           for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
           await db.query('SET CONSTRAINTS ALL IMMEDIATE')
         }
+        if (version === '023') {
+          // A same-id parent in another company must not reclassify the original team.
+          await db.query(`INSERT INTO teams(tenant_id,id,name,parent_id) VALUES
+            ('sand','app','연구소',NULL),('sand','lab','연구팀','app'),('moon','hq','영업본부',NULL)`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -82,6 +99,25 @@ export async function migrateLegacy(origin) {
         if (before) assert.ok((await snapshot()) === before)
         await apply()
         await db.query('RELEASE SAVEPOINT batch')
+        if (version === '023') {
+          const rows = await db.query(
+            'SELECT tenant_id,id,organization_type FROM teams ORDER BY tenant_id,id',
+          )
+          assert.deepEqual(rows.rows, [
+            { tenant_id: 'moon', id: 'app', organization_type: 'team' },
+            { tenant_id: 'moon', id: 'hq', organization_type: 'division' },
+            { tenant_id: 'sand', id: 'app', organization_type: 'division' },
+            { tenant_id: 'sand', id: 'lab', organization_type: 'team' },
+          ])
+          for (const [value, code] of [
+            ['other', '23514'],
+            [null, '23502'],
+          ]) {
+            await db.query('SAVEPOINT invalid_type')
+            await assert.rejects(db.query('UPDATE teams SET organization_type=$1', [value]), { code })
+            await db.query('ROLLBACK TO SAVEPOINT invalid_type')
+          }
+        }
         if (before) {
           // Compare the full original rows without exposing credentials on failure.
           const {
@@ -124,6 +160,26 @@ export async function migrateLegacy(origin) {
             UPDATE messages SET body=NULL,deleted_at=now() WHERE tenant_id='sand' AND room_id='shared'`)
           assert.deepEqual(await histories(), [initial[0], { ...initial[1], body: null, message_edits: 1 }])
         }
+        if (version === '024') {
+          // Existing messages stay unedited. An edit bumps only its own company's room history.
+          const edits = async () =>
+            (
+              await db.query(`SELECT r.tenant_id, body, edited_at IS NOT NULL AS edited, message_edits
+            FROM rooms r JOIN messages m ON (m.tenant_id,m.room_id)=(r.tenant_id,r.id)
+            WHERE r.id='shared' ORDER BY r.tenant_id`)
+            ).rows
+          assert.deepEqual(await edits(), [
+            { tenant_id: 'moon', body: '기존 글', edited: false, message_edits: 0 },
+            { tenant_id: 'sand', body: null, edited: false, message_edits: 1 },
+          ])
+          await db.query(
+            `UPDATE messages SET body='고친 글',edited_at=now() WHERE tenant_id='moon' AND room_id='shared'`,
+          )
+          assert.deepEqual(await edits(), [
+            { tenant_id: 'moon', body: '고친 글', edited: true, message_edits: 1 },
+            { tenant_id: 'sand', body: null, edited: false, message_edits: 1 },
+          ])
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )
@@ -133,4 +189,37 @@ export async function migrateLegacy(origin) {
       await db.query('ROLLBACK')
     }
   })
+}
+
+// Reuse the same disposable DB. Never point this rehearsal at a remote database.
+async function rehearseStaging(db) {
+  const query = async (text, params) => (await db.query(text, params)).rows
+  await db.query('SAVEPOINT staging')
+  await db.query(
+    'CREATE SCHEMA mingle_release; CREATE TABLE mingle_release.migrations AS TABLE public.migrations',
+  )
+  const files = await query('SELECT name,checksum FROM mingle_release.migrations ORDER BY name')
+  const next = async (offset, source) => ({
+    name: String(files.length + offset).padStart(3, '0') + '-test.sql',
+    source,
+    checksum: await digest(source),
+  })
+  const add = await next(1, 'CREATE TABLE probe(i int); INSERT INTO probe VALUES (42);')
+  const remove = await next(2, 'UPDATE probe SET i=7; DELETE FROM probe; DROP TABLE probe;')
+  const broken = await next(2, 'SELECT 1/0;')
+  assert.equal((await migrate(query, files)).applied, 0)
+  await assert.rejects(migrate(query, [...files, { ...add, source: 'SELECT 1;' }]), /invalid_source/)
+  await assert.rejects(
+    migrate(query, [{ ...files[0], checksum: '0'.repeat(64) }, ...files.slice(1)]),
+    /ledger_mismatch/,
+  )
+  await db.query('SAVEPOINT pending')
+  await assert.rejects(migrate(query, [...files, add, broken]), (e) => e.code === '22012')
+  await db.query('ROLLBACK TO SAVEPOINT pending')
+  assert.equal((await query("SELECT to_regclass('mingle_release.probe') AS t"))[0].t, null)
+  assert.equal((await migrate(query, [...files, add, remove])).applied, 2)
+  assert.equal((await migrate(query, [...files, add, remove])).applied, 0)
+  await assert.rejects(migrate(query, files), /ledger_mismatch/)
+  await db.query('ROLLBACK TO SAVEPOINT staging')
+  await db.query('RELEASE SAVEPOINT staging')
 }

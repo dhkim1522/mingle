@@ -141,6 +141,7 @@ const adNav = [
 const workNav = [
   ['start', '대화', 'messages-square'],
   ['board', '업무', 'columns-3'],
+  ['company-calendar', '일정', 'calendar-days'],
   ['inbox', '알림', 'bell'],
   ['contacts', '주소록', 'contact-round'],
   ['approvals', '결재', 'clipboard-check'],
@@ -161,7 +162,7 @@ function shell(active, content, type = 'work', extra = '') {
     go(
       id,
       i(key, desk ? 22 : 20) + text + (id === 'inbox' ? badge : ''),
-      'navitem ' + ((accessing ? current === id : hasFeed ? id === 'inbox' : active === id) ? 'active' : ''),
+      'navitem ' + ((accessing ? current === id : hasFeed ? id === 'inbox' : (active === id || (active === 'company-calendar' && id === 'workmenu'))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
@@ -203,7 +204,7 @@ function shell(active, content, type = 'work', extra = '') {
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.filter(([id]) => id !== 'inbox').slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? [...nav.filter(([id]) => id !== 'inbox' && id !== 'company-calendar').slice(0, 4), ['workmenu', '더보기', 'menu']]
       : ops
         ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
         : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]

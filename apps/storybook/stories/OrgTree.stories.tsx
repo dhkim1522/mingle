@@ -43,4 +43,23 @@ export const Teams: Story = {
     await expect(team).toHaveAttribute('aria-pressed', 'true')
   },
 }
+export const OrganizationTypes: Story = {
+  name: '유형과 하위 조직',
+  args: {
+    nodes: [
+      { id: 'lab', name: '연구소', organizationType: 'division' },
+      {
+        id: 'service',
+        name: '서비스팀',
+        organizationType: 'team',
+        children: [{ id: 'support', name: '지원팀', organizationType: 'team' }],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: '연구소' })).toHaveAccessibleDescription('본부')
+    await expect(canvas.getByRole('button', { name: '서비스팀' })).toHaveAccessibleDescription('팀')
+    await expect(canvas.getByRole('button', { name: '서비스팀 접기' })).toBeVisible()
+  },
+}
 export const Empty: Story = { name: '등록된 조직 없음', args: { nodes: [] } }

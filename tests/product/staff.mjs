@@ -69,28 +69,35 @@ async function checkStaffForms(page, employeeNumber, title) {
   await expect(page.getByText('현재 적용', { exact: true }).first()).toBeVisible()
   await button('인사 정보').click()
   await button('발령·재직 정보 변경').click()
-  await panel.getByLabel('직책').fill('신규 담당자')
+  await panel.getByRole('combobox', { name: '직급' }).selectOption('신규 담당자')
   await panel.getByLabel('발령 적용일').fill('2000-01-01')
   await panel.getByLabel('변경 사유').fill('발령일 검증')
   await button('변경 저장').click()
   await expect(panel.getByLabel('발령 적용일')).toBeFocused()
-  await expect(panel.getByLabel('직책')).toHaveValue('신규 담당자')
+  await expect(panel.getByLabel('직급')).toHaveValue('신규 담당자')
   await page.keyboard.press('Escape')
   await button('변경 사항 버리기').click()
   await page.getByRole('button').filter({ hasText: '박솔' }).click()
+  await page.route('**/v1/catalog', (route) => route.abort(), { times: 1 })
   await button('인사 기록 등록').click()
+  await expect(panel.getByText('직급 목록을 불러오지 못했어요.')).toBeVisible()
+  await expect(panel.getByRole('combobox', { name: '직급' })).toBeDisabled()
+  await expect(panel.getByRole('button', { name: '기록 등록' })).toBeDisabled()
   await panel.getByLabel('사번').fill(employeeNumber)
+  await panel.getByRole('button', { name: '다시 시도' }).click()
+  await expect(panel.getByRole('combobox', { name: '직급' })).toBeEnabled()
+  await expect(panel.getByLabel('사번')).toHaveValue(employeeNumber)
   await panel.getByLabel('부서').fill('디자인')
-  await panel.getByLabel('직책').fill('디자이너')
+  await panel.getByRole('combobox', { name: '직급' }).selectOption('디자이너')
   await panel.getByLabel('입사일').fill('2025-05-08')
   await panel.getByLabel('등록 사유').fill('신규 입사')
-  await panel.getByRole('button', { name: '인사 기록 등록' }).click()
+  await panel.getByRole('button', { name: '기록 등록' }).click()
   await expect(panel.getByLabel('사번')).toBeFocused()
   await expect(panel.getByText(/이미 사용 중인 사번/)).toBeVisible()
   await expect(button('닫고 최신 기록 확인')).toHaveCount(0)
   await panel.getByLabel('사번').fill('N-' + employeeNumber)
   await expect(panel.getByLabel('등록 사유')).toHaveValue('신규 입사')
-  await expect(panel.getByLabel('직책')).toHaveValue('디자이너')
+  await expect(panel.getByLabel('직급')).toHaveValue('디자이너')
 }
 
 export async function staffTest(origin, keys, browser) {
@@ -249,6 +256,12 @@ export async function staffTest(origin, keys, browser) {
 
     const records = '/hr/records'
     const suffix = randomUUID().slice(0, 8)
+    const choices = await hr.get('/catalog')
+    await hr.patch(
+      '/admin/catalog',
+      { ranks: ['담당', '검토 ' + suffix, '신규 담당자', '디자이너'] },
+      choices.etag,
+    )
     const member = records + '/' + yun.id
     const body = {
       memberId: yun.id,
@@ -260,6 +273,7 @@ export async function staffTest(origin, keys, browser) {
       reason: '신규 인사 등록',
     }
     await employee.get(records, 403)
+    assert.equal(await hr.post(records, { ...body, position: '미등록 직급' }, 422), 'INVALID_RANK')
     const created =
       (await hr.get(records)).items.find((item) => item.memberId === yun.id) ?? (await hr.post(records, body))
     await hr.post(records, body, 409)

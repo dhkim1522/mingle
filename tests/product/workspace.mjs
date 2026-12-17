@@ -59,6 +59,7 @@ export async function workspace(browser, origin, keys) {
     const position = await bubble.boundingBox()
     await messageMenu.click()
     await expect(member.getByRole('menuitem', { name: '메시지 삭제' })).toHaveCount(0)
+    await expect(member.getByRole('menuitem', { name: '메시지 수정' })).toHaveCount(0)
     expect(await bubble.boundingBox()).toEqual(position)
     await member.getByRole('menuitem', { name: '업무 만들기' }).click()
     await expect(dialog.getByLabel('업무 제목')).toHaveValue('')
@@ -188,6 +189,107 @@ export async function workspace(browser, origin, keys) {
     // Deleting the chat message must revoke search hits, previews and task links.
     await button(lead, '대화').click()
     const original = lead.getByRole('article', { name: '내 메시지' }).filter({ hasText: message })
+    // Edit: cancel keeps the text, empty text cannot be saved, a save reaches the other member.
+    const editCompose = lead.getByLabel('메시지 보내기')
+    const secondMessage = `검토 시간 ${suffix}`
+    await editCompose.fill(secondMessage)
+    await button(lead, '메시지 전송').click()
+    const secondBubble = lead.getByRole('article', { name: '내 메시지' }).filter({ hasText: secondMessage })
+    await expect(secondBubble).toBeVisible()
+    const unsentDraft = '보내지 않은 초안 ' + suffix
+    await editCompose.fill(unsentDraft)
+    const beginEdit = async () => {
+      await button(original, '메시지 메뉴').click()
+      await lead.getByRole('menuitem', { name: '메시지 수정' }).click()
+      await expect(lead.getByLabel('수정할 내용')).toBeFocused()
+      await expect(lead.getByLabel('수정할 내용')).toHaveValue(message)
+      await expect(lead.locator('[data-editing=true]')).toContainText(message)
+    }
+    await beginEdit()
+    await lead.keyboard.press('Escape')
+    await expect(editCompose).toHaveValue(unsentDraft)
+    await expect(original).not.toContainText('수정됨')
+    await beginEdit()
+    await lead.getByLabel('수정할 내용').fill('')
+    await expect(button(lead, '저장')).toBeDisabled()
+    const revised = message + ' 수정본'
+    const editField = lead.getByLabel('수정할 내용')
+    const edits = (url) => /\/v1\/rooms\/[^/]+\/messages\/[^/]+$/.test(url.pathname)
+    const savedBeforeDisconnect = Promise.withResolvers()
+    await lead.route(
+      edits,
+      async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        const stored = await route.fetch()
+        savedBeforeDisconnect.resolve({
+          status: stored.status(),
+          key: route.request().headers()['idempotency-key'],
+        })
+        await route.abort('connectionreset')
+      },
+      { times: 1 },
+    )
+    await editField.fill(revised)
+    await button(lead, '저장').click()
+    const savedEdit = await savedBeforeDisconnect.promise
+    expect(savedEdit.status).toBe(200)
+    expect(savedEdit.key).toBeTruthy()
+    await expect(lead.getByRole('alert').filter({ hasText: '요청을 완료하지 못했어요.' })).toBeVisible()
+    await expect(editField).toHaveValue(revised)
+    const retry = lead.waitForRequest(
+      (request) => request.method() === 'PATCH' && edits(new URL(request.url())),
+    )
+    await button(lead, '저장').click()
+    expect((await retry).headers()['idempotency-key']).toBe(savedEdit.key)
+    await expect(original).toContainText(revised)
+    await expect(original).toContainText('수정됨')
+    await expect(editCompose).toHaveValue(unsentDraft)
+    // The member's reply quotes the same text, so pick the original bubble only.
+    const receivedOriginal = received.filter({ hasNot: member.locator('.msw-quote') })
+    await expect(receivedOriginal).toContainText(revised, { timeout: 10000 })
+    await expect(receivedOriginal).toContainText('수정됨')
+
+    // Keep the second editor usable while the previous save response is held.
+    await button(original, '메시지 메뉴').click()
+    await lead.getByRole('menuitem', { name: '메시지 수정' }).click()
+    const nextRevision = `${revised} 다시 수정`
+    await editField.fill(nextRevision)
+    const pendingResponse = Promise.withResolvers()
+    const releaseResponse = Promise.withResolvers()
+    await lead.route(
+      edits,
+      async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        const response = await route.fetch()
+        pendingResponse.resolve(response.status())
+        await releaseResponse.promise
+        await route.fulfill({ response })
+      },
+      { times: 1 },
+    )
+    try {
+      await button(lead, '저장').click()
+      expect(await pendingResponse.promise).toBe(200)
+      await button(secondBubble, '메시지 메뉴').click()
+      await lead.getByRole('menuitem', { name: '메시지 수정' }).click()
+      const secondRevision = `${secondMessage} 오후 3시`
+      await editField.fill(secondRevision)
+      const previousSave = lead.waitForResponse(
+        (response) => response.request().method() === 'PATCH' && edits(new URL(response.url())),
+      )
+      releaseResponse.resolve()
+      await (await previousSave).finished()
+      await expect(original).toContainText(nextRevision)
+      await expect(editField).toHaveValue(secondRevision)
+      await expect(editField).toBeFocused()
+      await button(lead, '저장').click()
+      await expect(secondBubble).toContainText(secondRevision)
+      await expect(editCompose).toHaveValue(unsentDraft)
+    } finally {
+      releaseResponse.resolve()
+    }
+
+    await editCompose.fill('')
     await button(original, '메시지 메뉴').click()
     await lead.getByRole('menuitem', { name: '메시지 삭제' }).click()
     await expect(button(lead.getByRole('dialog'), '삭제하기')).toBeVisible()

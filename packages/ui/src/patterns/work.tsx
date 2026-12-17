@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, CircleCheck, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, CircleCheck, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
 import { type DragEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { Avatar, IconButton } from '../primitives'
 import './work.css'
@@ -52,6 +52,10 @@ export interface ComposerProps {
   disabled?: boolean
   canSendEmpty?: boolean
   requireModifier?: boolean
+  /** Shows a labelled confirm button instead of the send icon, e.g. while editing. */
+  submitLabel?: string
+  /** Called on Esc when the emoji picker is closed, e.g. to cancel editing. */
+  onCancel?: () => void
 }
 
 export function Composer({
@@ -65,6 +69,8 @@ export function Composer({
   quote,
   canSendEmpty = false,
   requireModifier = false,
+  submitLabel,
+  onCancel,
 }: ComposerProps) {
   const [local, setLocal] = useState('')
   const text = draftText ?? local
@@ -110,6 +116,9 @@ export function Composer({
           e.stopPropagation()
           setEmojis(false)
           field.current?.focus()
+        } else if (e.key === 'Escape' && onCancel && !e.nativeEvent.isComposing) {
+          e.stopPropagation()
+          onCancel()
         }
       }}
       onBlur={(e) => {
@@ -165,15 +174,22 @@ export function Composer({
           </fieldset>
         )}
         {trailingTools}
-        <button
-          type="button"
-          className="mg-composer-send"
-          aria-label="메시지 전송"
-          disabled={!ready}
-          onClick={send}
-        >
-          <SendHorizontal size={18} />
-        </button>
+        {submitLabel ? (
+          <button type="button" className="mg-composer-send" data-label="" disabled={!ready} onClick={send}>
+            <Check size={18} aria-hidden />
+            {submitLabel}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="mg-composer-send"
+            aria-label="메시지 전송"
+            disabled={!ready}
+            onClick={send}
+          >
+            <SendHorizontal size={18} />
+          </button>
+        )}
       </div>
     </div>
   )
@@ -281,13 +297,20 @@ export function TaskCard({
 
 export interface ScheduleItemProps {
   title: string
-  kind: 'task' | 'event' | 'absence'
+  kind: 'task' | 'event' | 'absence' | 'meeting' | 'company' | 'team'
   done?: boolean
   onClick?: () => void
 }
 
 export function ScheduleItem({ title, kind, done, onClick }: ScheduleItemProps) {
-  const label = { task: done ? '완료한 업무' : '업무', event: '일정', absence: '부재' }[kind]
+  const label = {
+    task: done ? '완료한 업무' : '업무',
+    event: '일정',
+    absence: '부재',
+    meeting: '외근·미팅',
+    company: '회사 행사',
+    team: '팀 일정',
+  }[kind]
   const props = {
     className: 'mg-schedule-item',
     'data-kind': done && kind === 'task' ? 'done' : kind,

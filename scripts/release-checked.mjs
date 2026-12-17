@@ -1,3 +1,4 @@
+import { deployStagingDatabase } from './db-release.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -51,6 +52,7 @@ if (import.meta.main) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const number = release(event, api)
+      await deployStagingDatabase(event.after)
       console.log('PASS PR #' + number, event.after, 'Render 배포 조건 충족')
       break
     } catch (error) {

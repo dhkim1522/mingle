@@ -24,6 +24,10 @@ BEGIN
     ('sand','subject','product','web',lead_id,lead_id,'확인 메일 제목 수정',daily+1,'doing',1),
     ('sand','notes','product','web',product_id,product_id,'체험 고객 의견 정리',daily,'done',1);
   INSERT INTO task_sources VALUES ('sand','subject','m4');
+  INSERT INTO member_groups(tenant_id,id,name,description,leader_id) VALUES
+    ('sand','launch-tf','신제품 TF','신제품 출시 준비 · 2027년 3월까지',lead_id),('sand','club','사내 동호회',NULL,NULL);
+  INSERT INTO group_members VALUES ('sand','launch-tf',lead_id),('sand','launch-tf',product_id),('sand','launch-tf',designer_id),
+    ('sand','club',product_id),('sand','club',designer_id);
   INSERT INTO events(tenant_id,team_id,created_by,title,starts_at,ends_at,time_zone)
     VALUES ('sand','product',lead_id,'출시 전 최종 검토',
       (daily+3+time '14:00') AT TIME ZONE 'Asia/Seoul',(daily+3+time '14:30') AT TIME ZONE 'Asia/Seoul','Asia/Seoul');

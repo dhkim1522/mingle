@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
+import { fixture } from './managed-login.mjs'
 export function draft(roomId, clientMessageId, body, name = '점검.txt') {
   const form = new FormData()
   form.append('parentType', 'messageDraft')
@@ -17,7 +18,7 @@ export async function boundaries(origin, keys) {
     owner = api(origin, 'platform')
   const id = (await admin.login('min', keys.min, 'sand')).find((m) => m.tenantId === 'sand').membershipId
   const yun = (await admin.get('/admin/members')).items.find((m) => m.email === 'yun@sand.mingle.test')
-  const contact = { title: '기획', workEmail: 'public@sand.test', workPhone: '내선 10' }
+  const contact = { title: yun.contact.title, workEmail: 'public@sand.test', workPhone: '내선 10' }
   await admin.patch('/admin/members/' + yun.id, { contact }, yun.etag)
   await sender.login('yun', keys.yun, 'sand')
   await other.login('sol', keys.sol, 'sand')
@@ -101,7 +102,59 @@ export async function boundaries(origin, keys) {
   const updated = await owner.patch(path, edit, task.etag, 200, h)
   assert.equal(updated.value.title, edit.changes.title)
   await owner.patch(path, edit, task.etag, 412, h)
+  // Only the sender edits text. Other members, other tenants and empty text are refused.
+  const editPath = messages + '/' + saved.id
+  const beforeEdit = await listRoom()
+  const fixed = { body: '첨부와 함께 확인해 주세요. 오늘 오후까지 부탁드려요.' }
+  await admin.request('PATCH', editPath, fixed, 403)
+  await other.request('PATCH', editPath, fixed, 404)
+  await moon.request('PATCH', editPath, fixed, 404)
+  await sender.request('PATCH', editPath, { body: '   ' }, 422)
+  await sender.request('PATCH', messages + '/' + randomUUID(), fixed, 404)
+  // A later upload attached one more file to this message, so compare with its current list.
+  const unedited = (await sender.get(tail)).items[0]
+  assert.equal(unedited.body, payload.body)
+  const secondTab = api(origin)
+  await secondTab.login('yun', keys.yun, 'sand')
+  assert.equal((await secondTab.get(tail)).items[0].body, unedited.body)
+  const editKey = { 'Idempotency-Key': randomUUID() }
+  const edited = await sender.request('PATCH', editPath, fixed, 200, editKey)
+  assert.equal(edited.body, fixed.body)
+  assert.ok(edited.editedAt)
+  assert.deepEqual(edited.attachmentIds, unedited.attachmentIds)
+  assert.equal(edited.seq, saved.seq)
+  assert.deepEqual(await sender.request('PATCH', editPath, fixed, 200, editKey), edited)
+  const seen = (await admin.get(tail)).items[0]
+  assert.equal(seen.body, fixed.body)
+  assert.equal(seen.editedAt, edited.editedAt)
+  const afterEdit = await listRoom()
+  assert.equal(afterEdit.lastSeq, beforeEdit.lastSeq)
+  assert.equal(afterEdit.messageVersion, beforeEdit.messageVersion + 1)
+  // Saving the same text again changes nothing.
+  assert.equal((await sender.request('PATCH', editPath, fixed)).editedAt, edited.editedAt)
+  assert.equal((await listRoom()).messageVersion, afterEdit.messageVersion)
+  // Both sessions saw the original text. The later save wins, and replaying the first save cannot undo it.
+  const latest = { body: '다른 탭에서 저장한 최신 본문' }
+  assert.equal((await secondTab.request('PATCH', editPath, latest)).body, latest.body)
+  assert.equal((await sender.request('PATCH', editPath, fixed, 200, editKey)).body, latest.body)
+  assert.equal((await admin.get(tail)).items[0].body, latest.body)
+  assert.equal((await listRoom()).messageVersion, afterEdit.messageVersion + 1)
+  const moveSentTime = (age) =>
+    fixture(origin, (db) =>
+      db.query(
+        "UPDATE messages SET created_at=clock_timestamp()-$1::interval WHERE tenant_id='sand' AND room_id=$2 AND id=$3",
+        [age, direct.id, saved.id],
+      ),
+    )
+  await moveSentTime('23 hours 59 minutes')
+  const nearDeadline = { body: '마감 전 메시지 수정' }
+  assert.equal((await sender.request('PATCH', editPath, nearDeadline)).body, nearDeadline.body)
+  await moveSentTime('24 hours 1 second')
+  const expired = await sender.request('PATCH', editPath, { body: '마감 후 메시지 수정' }, 409)
+  assert.equal(expired, 'EDIT_EXPIRED')
+  assert.equal((await sender.get(tail)).items[0].body, nearDeadline.body)
   await sender.request('DELETE', messages + '/' + saved.id, undefined, 204)
+  await sender.request('PATCH', editPath, fixed, 404)
   const removed = (await sender.get(ownIds)).items[0]
   assert.equal(removed.deleted, true)
   assert.equal(removed.clientMessageId, undefined)
