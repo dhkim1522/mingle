@@ -125,6 +125,24 @@ export async function messageNotices(origin, keys) {
   const note = (await yun.get('/notifications')).items.find((n) => n.targetId === copy[0].id)
   assert.ok(note)
 
+  // Forwards in opposite directions at once both finish: rooms are locked in one order.
+  const back = await min.post(`/rooms/${target.id}/messages`, {
+    clientMessageId: randomUUID(),
+    body: '반대 방향',
+  })
+  const crossed = await Promise.all(
+    Array.from({ length: 4 }, (_, n) =>
+      n % 2
+        ? min.post(
+            `/rooms/${target.id}/messages/${back.id}/forwards`,
+            { roomIds: [room.id], memberIds: [] },
+            201,
+          )
+        : min.post(forwardPath, { roomIds: [target.id], memberIds: [] }, 201),
+    ),
+  )
+  assert.equal(new Set(crossed.map((r) => r.id)).size, 4)
+
   // Other companies, rooms the forwarder is not in and attachments are refused; nothing is sent.
   const afterSeq = (await min.get('/rooms')).items.find((r) => r.id === target.id).lastSeq
   const moonRoom = (await jin.get('/rooms')).items[0]

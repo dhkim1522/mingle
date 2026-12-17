@@ -195,7 +195,9 @@ export function ForwardDialog({
   const keyword = query.trim().toLowerCase()
   const groups = rooms.filter(
     (item) =>
-      item.kind === 'group' && (item.name.toLowerCase().includes(keyword) || roomIds.includes(item.id)),
+      item.kind === 'group' &&
+      item.id !== room.id &&
+      (item.name.toLowerCase().includes(keyword) || roomIds.includes(item.id)),
   )
   const people = directory.members.filter(
     (member) =>

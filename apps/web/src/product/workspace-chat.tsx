@@ -60,6 +60,14 @@ import { ForwardDialog, RoomNoticeBar } from './workspace-notice'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
+// Each system kind has its own sentence; a new kind fails the type check until it is added here.
+const systemLine: Record<
+  NonNullable<Extract<Message, { deleted: false }>['system']>['kind'],
+  (actor: string) => string
+> = {
+  notice: (actor) => `${actor}님이 공지를 등록했어요`,
+}
+
 type Draft = { id: string; body: string; ids: string[]; scanning?: boolean; replyToSeq?: number }
 type Pending = {
   roomId: string
@@ -1143,7 +1151,7 @@ function Conversation({
                     {dayLine}
                     {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                     <p className="msw-system">
-                      {memberLabel(directory, m.system.actorId)}님이 공지를 등록했어요
+                      {systemLine[m.system.kind](memberLabel(directory, m.system.actorId))}
                     </p>
                   </div>
                 )

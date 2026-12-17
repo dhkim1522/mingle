@@ -494,14 +494,7 @@ export async function forwardMessage(ctx: Context) {
   const { db, tenant, member } = ctx
   const { roomIds, memberIds } = ctx.body as Schema['ForwardInput']
   if (!roomIds.length && !memberIds.length) fail(422, 'INVALID_INPUT')
-  const access = await roomAccess(ctx, false)
-  const { rows } = await db.query<MessageRow>(
-    `SELECT body,kind,file_ids FROM messages
-      WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND deleted_at IS NULL`,
-    [tenant, ctx.params.id, ctx.params.messageId, access.first_seq],
-  )
-  const source = rows[0] ?? fail(404, 'NOT_FOUND')
-  if (source.kind !== 'text' || source.file_ids?.length || source.body === null) fail(422, 'INVALID_INPUT')
+  const sourceRoom = ctx.params.id
   const targets = new Set(roomIds)
   for (const other of memberIds) {
     if (other === member) fail(422, 'INVALID_INPUT')
@@ -527,32 +520,49 @@ export async function forwardMessage(ctx: Context) {
     }
   }
   const forwardId = randomUUID()
-  // Lock rooms in a stable order so concurrent forwards cannot deadlock.
   const destinations = [...targets].sort()
+  // The source and every destination are locked by one statement in id order,
+  // so two forwards in opposite directions wait instead of deadlocking.
+  const locked = await db.query<{ id: string; first_seq: number; last_seq: number; version: number }>(
+    `SELECT r.id, rm.first_seq, r.last_seq, r.version
+       FROM rooms r JOIN room_members rm ON rm.tenant_id=r.tenant_id AND rm.room_id=r.id
+      WHERE r.tenant_id=$1 AND r.id=ANY($2::text[]) AND rm.member_id=$3
+      ORDER BY r.id FOR NO KEY UPDATE OF r FOR UPDATE OF rm`,
+    [tenant, [...new Set([...destinations, sourceRoom])], member],
+  )
+  const byId = new Map(locked.rows.map((row) => [row.id, row]))
+  const access = byId.get(sourceRoom) ?? fail(404, 'NOT_FOUND')
+  const { rows } = await db.query<MessageRow>(
+    `SELECT body,kind,file_ids FROM messages
+      WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND deleted_at IS NULL`,
+    [tenant, sourceRoom, ctx.params.messageId, access.first_seq],
+  )
+  const source = rows[0] ?? fail(404, 'NOT_FOUND')
+  if (source.kind !== 'text' || source.file_ids?.length || source.body === null) fail(422, 'INVALID_INPUT')
+  const seqs = destinations.map((id) => (byId.get(id) ?? fail(404, 'NOT_FOUND')).last_seq + 1)
+  await db.query(
+    `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,forwarded)
+     SELECT $1,t.id,t.seq,$4,$5,$6,true FROM unnest($2::text[],$3::int[]) AS t(id,seq)`,
+    [tenant, destinations, seqs, member, forwardId, source.body],
+  )
+  await db.query(
+    `UPDATE rooms SET last_seq=last_seq+1,version=version+1,updated_at=clock_timestamp()
+      WHERE tenant_id=$1 AND id=ANY($2::text[])`,
+    [tenant, destinations],
+  )
+  // Same rows notify() writes for a sent message, for every destination at once.
+  await db.query(
+    `INSERT INTO notices(tenant_id,member_id,kind,target_id,category)
+     SELECT m.tenant_id,rm.member_id,'message',m.id,r.kind
+       FROM messages m
+       JOIN rooms r ON r.tenant_id=m.tenant_id AND r.id=m.room_id
+       JOIN room_members rm ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id AND rm.member_id<>$3
+       JOIN members p ON p.tenant_id=rm.tenant_id AND p.id=rm.member_id AND p.status='active'
+      WHERE m.tenant_id=$1 AND m.sender_id=$3 AND m.client_message_id=$2 AND m.forwarded`,
+    [tenant, forwardId, member],
+  )
   for (const roomId of destinations) {
-    const target = await roomAccess({ ...ctx, params: { ...ctx.params, id: roomId } }, true)
-    const next = target.last_seq + 1
-    const created = await db.query<{ id: string }>(
-      `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,forwarded)
-       VALUES ($1,$2,$3,$4,$5,$6,true) RETURNING id`,
-      [tenant, roomId, next, member, forwardId, source.body],
-    )
-    await db.query(
-      'UPDATE rooms SET last_seq=$3,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
-      [tenant, roomId, next],
-    )
-    const others = await db.query<{ member_id: string }>(
-      'SELECT member_id FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id<>$3',
-      [tenant, roomId, member],
-    )
-    await notify(
-      ctx as Access,
-      'message',
-      created.rows[0].id,
-      others.rows.map((r) => r.member_id),
-      target.kind,
-    )
-    await emit(ctx, 'room.changed', roomId, target.version + 1, { roomId })
+    await emit(ctx, 'room.changed', roomId, (byId.get(roomId)?.version ?? 0) + 1, { roomId })
   }
   return { id: forwardId, roomIds: destinations }
 }

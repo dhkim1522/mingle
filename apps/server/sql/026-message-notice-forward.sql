@@ -13,11 +13,12 @@ ALTER TABLE rooms
   );
 
 -- System lines share the room sequence. They are not searchable, quotable,
--- forwardable, editable, deletable or convertible to tasks. 'invite' is kept
--- so this composes with the participant invitation change.
+-- forwardable, editable, deletable or convertible to tasks. The kinds of the
+-- participant invitation and room menu changes are listed so the constraint
+-- composes with them in either merge order.
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'text';
 ALTER TABLE messages DROP CONSTRAINT IF EXISTS messages_kind_check;
-ALTER TABLE messages ADD CONSTRAINT messages_kind_check CHECK (kind IN ('text', 'invite', 'notice'));
+ALTER TABLE messages ADD CONSTRAINT messages_kind_check CHECK (kind IN ('text', 'invite', 'notice', 'leave', 'rename'));
 
 -- A forwarded copy records only that it was forwarded, never where it came
 -- from: the source room may be invisible to the recipients.
