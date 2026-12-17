@@ -252,7 +252,7 @@ export async function approvalFormsTest(origin, keys) {
 }
 
 // Run after other layout captures because this fixture publishes an amount-based policy.
-export async function approvalFormLayout(page, origin, keys, inspect) {
+export async function approvalFormLayout(page, origin, keys, inspect, large = false) {
   const admin = api(origin)
   const reviewer = api(origin)
   const [member] = await admin.login('min', keys.min, 'sand')
@@ -289,6 +289,14 @@ export async function approvalFormLayout(page, origin, keys, inspect) {
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
   const draft = page.getByRole('dialog', { name: '새 기안', exact: true })
   await button('그룹웨어로 돌아가기').click()
+  if (large) {
+    await button('개인 설정').click()
+    const settings = page.getByRole('dialog')
+    await button('다크', settings).click()
+    await settings.getByRole('switch', { name: '본문 글자 크게' }).click()
+    await button('저장', settings).click()
+    await expect(settings).toHaveCount(0)
+  }
   await button('결재').click()
   await button('새 기안').click()
   await draft.getByText(input.name, { exact: true }).click()

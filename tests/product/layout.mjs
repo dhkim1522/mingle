@@ -936,7 +936,7 @@ async function review(owner, large) {
       await btn('그룹웨어로 돌아가기').waitFor()
       await inspect('no-access')
       if (large && instance === 'test')
-        await approvalFormLayout(page, origin, keys, (id) => inspect(id, false))
+        await approvalFormLayout(page, origin, keys, (id) => inspect(id, false), large)
     }
   } finally {
     await context.close()

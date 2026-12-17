@@ -413,6 +413,7 @@ export const coverage: Screen[] = [
     '고객사 관리',
     'mapped',
     'ManagementLayout',
+    'FilePicker',
     'DataTable',
     'Badge',
     'Notice',
