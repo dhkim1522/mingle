@@ -201,7 +201,7 @@ export async function migrateLegacy(origin) {
           // Existing rows stay plain text without a notice. A notice points only at its own room's row.
           const notices = async () =>
             (
-              await db.query(`SELECT r.tenant_id, notice_seq, kind, forwarded
+              await db.query(`SELECT r.tenant_id, r.notice_seq, m.kind, m.forwarded
             FROM rooms r JOIN messages m ON (m.tenant_id,m.room_id)=(r.tenant_id,r.id)
             WHERE r.id='shared' ORDER BY r.tenant_id`)
             ).rows
