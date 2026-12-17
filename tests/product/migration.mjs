@@ -160,6 +160,26 @@ export async function migrateLegacy(origin) {
             UPDATE messages SET body=NULL,deleted_at=now() WHERE tenant_id='sand' AND room_id='shared'`)
           assert.deepEqual(await histories(), [initial[0], { ...initial[1], body: null, message_edits: 1 }])
         }
+        if (version === '024') {
+          // Existing messages stay unedited. An edit bumps only its own company's room history.
+          const edits = async () =>
+            (
+              await db.query(`SELECT r.tenant_id, body, edited_at IS NOT NULL AS edited, message_edits
+            FROM rooms r JOIN messages m ON (m.tenant_id,m.room_id)=(r.tenant_id,r.id)
+            WHERE r.id='shared' ORDER BY r.tenant_id`)
+            ).rows
+          assert.deepEqual(await edits(), [
+            { tenant_id: 'moon', body: '기존 글', edited: false, message_edits: 0 },
+            { tenant_id: 'sand', body: null, edited: false, message_edits: 1 },
+          ])
+          await db.query(
+            `UPDATE messages SET body='고친 글',edited_at=now() WHERE tenant_id='moon' AND room_id='shared'`,
+          )
+          assert.deepEqual(await edits(), [
+            { tenant_id: 'moon', body: '고친 글', edited: true, message_edits: 1 },
+            { tenant_id: 'sand', body: null, edited: false, message_edits: 1 },
+          ])
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

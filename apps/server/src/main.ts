@@ -207,7 +207,7 @@ async function start() {
     try {
       await pool.query(`${passwordLinksEnabled ? 'SELECT link_nonce,personal_email,link_requested,link_expires,mail_due FROM accounts LIMIT 0;' : ''} SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
-        SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
+        SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq, edited_at FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
         SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0;
     SELECT until FROM member_presence LIMIT 0; SELECT team_id FROM company_event_audiences LIMIT 0;
         SELECT organization_type FROM teams LIMIT 0`)

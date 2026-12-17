@@ -161,6 +161,8 @@ async function review(owner, large) {
         }
       }
       if (id === 'attendance') await expect(btn('출근 기록하기')).toBeInViewport({ ratio: 0.99 })
+      if (id === 'message-edit')
+        await expect(page.locator('[data-editing=true] .mg-bubble-body')).toBeInViewport({ ratio: 0.99 })
       if (id === 'chat' || id === 'message-reply') {
         const attachment = page.locator('.msw-attach input[type="file"]')
         await expect(attachment).toHaveAccessibleName('파일 첨부')
@@ -434,6 +436,48 @@ async function review(owner, large) {
       await expect(btn('답장 취소')).toBeHidden()
       // Let the composer reclaim focus before clearing the search field.
       await expect(page.getByLabel('메시지 보내기')).toBeFocused()
+      // Editing reuses the composer: the original text, a labelled save button and Esc to cancel.
+      const own = page.getByRole('article', { name: '내 메시지' }).filter({ hasText: '메일 제목도' })
+      const toolPositions = new Map()
+      for (const w of [1440, 390]) {
+        await width(w)
+        const attach = await page.locator('.msw-attach .mf-pick').boundingBox()
+        const emoji = await btn('이모지').boundingBox()
+        assert.ok(attach && emoji, '첨부와 이모지 버튼이 보여야 합니다')
+        toolPositions.set(w, { attach: attach.x, emoji: emoji.x })
+      }
+      await width(1440)
+      await click('메시지 메뉴', own)
+      await page.getByRole('menuitem', { name: '메시지 수정' }).click()
+      const editField = page.getByLabel('수정할 내용')
+      await expect(editField).toBeFocused()
+      await expect(editField).toHaveValue(/메일 제목도/)
+      await inspect('message-edit')
+      for (const w of [1440, 390]) {
+        await width(w)
+        const attachment = btn('파일 첨부')
+        await expect(attachment).toBeDisabled()
+        await expect(attachment).toBeInViewport()
+        const attach = await attachment.boundingBox()
+        const emoji = await btn('이모지').boundingBox()
+        const before = toolPositions.get(w)
+        assert.ok(attach && emoji && before)
+        assert.ok(
+          Math.abs(attach.x - before.attach) <= 1 && Math.abs(emoji.x - before.emoji) <= 1,
+          '편집하면서 첨부와 이모지 버튼의 가로 위치가 바뀌면 안 됩니다',
+        )
+        await expect(page.locator('.msw-answer span')).toHaveCSS('white-space', 'nowrap')
+        await editField.fill('')
+        await expect(btn('저장')).toBeDisabled()
+        await expect(page.getByText(/지우려면 메시지 삭제를 이용해요/)).toBeInViewport()
+        await editField.fill('메일 제목은 서비스 이름으로 시작하게 바꾸고 오늘 오후에 공유할게요.')
+        await expect(btn('저장')).toBeInViewport()
+        await expect(btn('수정 취소')).toBeInViewport()
+      }
+      await width(1440)
+      await editField.press('Escape')
+      await expect(chatDraft).toBeFocused()
+      await expect(own).toContainText('제가 메일 제목도')
       await keyword.clear()
       await expect(keyword).toHaveValue('')
       await expect(page.getByRole('group', { name: '대화 읽음 상태' })).toBeVisible()

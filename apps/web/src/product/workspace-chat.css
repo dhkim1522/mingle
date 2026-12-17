@@ -218,6 +218,25 @@
   background: var(--line);
   flex: 1;
 }
+.msw-history [data-editing="true"] .mg-bubble-body {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+.msw-edit-hint {
+  color: var(--muted);
+  font-size: var(--font-caption);
+  min-width: 0;
+  order: 1;
+}
+.msw-edit-hint[data-error="true"] {
+  color: var(--rose);
+}
+@media (max-width: 700px) {
+  .msw-edit-hint:not([data-error="true"]) {
+    display: none;
+  }
+}
 .msw-history [data-source="true"] .mg-bubble-body {
   background: var(--peach-bg);
   color: var(--ink);

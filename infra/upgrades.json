@@ -14,5 +14,6 @@
     "021-primary-team.sql",
     "022-event-audience.sql"
   ],
-  "023": ["023-organization-type.sql"]
+  "023": ["023-organization-type.sql"],
+  "024": ["024-message-edit.sql"]
 }

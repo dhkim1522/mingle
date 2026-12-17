@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, CircleCheck, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, CircleCheck, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
 import { type DragEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { Avatar, IconButton } from '../primitives'
 import './work.css'
@@ -50,6 +50,10 @@ export interface ComposerProps {
   disabled?: boolean
   canSendEmpty?: boolean
   requireModifier?: boolean
+  /** Shows a labelled confirm button instead of the send icon, e.g. while editing. */
+  submitLabel?: string
+  /** Called on Esc when the emoji picker is closed, e.g. to cancel editing. */
+  onCancel?: () => void
 }
 
 export function Composer({
@@ -62,6 +66,8 @@ export function Composer({
   quote,
   canSendEmpty = false,
   requireModifier = false,
+  submitLabel,
+  onCancel,
 }: ComposerProps) {
   const [local, setLocal] = useState('')
   const text = draftText ?? local
@@ -107,6 +113,9 @@ export function Composer({
           e.stopPropagation()
           setEmojis(false)
           field.current?.focus()
+        } else if (e.key === 'Escape' && onCancel && !e.nativeEvent.isComposing) {
+          e.stopPropagation()
+          onCancel()
         }
       }}
       onBlur={(e) => {
@@ -161,15 +170,22 @@ export function Composer({
             ))}
           </fieldset>
         )}
-        <button
-          type="button"
-          className="mg-composer-send"
-          aria-label="메시지 전송"
-          disabled={!ready}
-          onClick={send}
-        >
-          <SendHorizontal size={18} />
-        </button>
+        {submitLabel ? (
+          <button type="button" className="mg-composer-send" data-label="" disabled={!ready} onClick={send}>
+            <Check size={18} aria-hidden />
+            {submitLabel}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="mg-composer-send"
+            aria-label="메시지 전송"
+            disabled={!ready}
+            onClick={send}
+          >
+            <SendHorizontal size={18} />
+          </button>
+        )}
       </div>
     </div>
   )

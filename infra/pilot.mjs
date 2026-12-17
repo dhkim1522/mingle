@@ -207,6 +207,13 @@ async function inspect() {
      WHERE tgrelid='messages'::regclass AND tgname='room_message_edits' AND tgenabled IN ('O','A')`)
     if (!trigger.rowCount) throw Error('Missing message version trigger')
     console.log('PASS · 015 room message versions')
+    if (['015', '022', '023'].includes(process.argv[3])) return
+    await client.query('SELECT edited_at FROM messages LIMIT 0')
+    const edits = await client.query(`SELECT 1 FROM pg_trigger
+      WHERE tgrelid='messages'::regclass AND tgname='room_message_edits' AND tgenabled IN ('O','A')
+        AND pg_get_triggerdef(oid) LIKE '%edited_at%'`)
+    if (!edits.rowCount) throw Error('Missing message edit trigger')
+    console.log('PASS · 024 message edits')
   } finally {
     await client.end()
   }

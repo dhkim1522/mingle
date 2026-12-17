@@ -643,7 +643,11 @@ export interface paths {
         delete: operations["removeMessage"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * 보낸 지 24시간 이내의 본인 메시지 본문 수정
+         * @description 참여 중인 방에서 발신자 본인의 삭제되지 않은 메시지만 고친다. 다른 구성원의 메시지는 403, 열람할 수 없거나 삭제된 메시지는 404, 보낸 지 24시간이 지나면 409 EDIT_EXPIRED를 반환한다. 이전 본문은 보관하지 않고 editedAt을 기록하며 첨부와 답장 대상은 그대로 둔다. 같은 본문이면 변경 없이 현재 메시지를 반환한다. 서로 다른 저장 요청은 마지막으로 저장된 본문을 반영한다. 같은 Idempotency-Key와 본문을 재전송하면 새로 저장하지 않고 현재 메시지를 반환한다.
+         */
+        patch: operations["editMessage"];
         trace?: never;
     };
     "/teams/{id}/projects": {
@@ -2458,6 +2462,9 @@ export interface components {
             body: string;
             attachmentIds?: components["schemas"]["Id"][];
         };
+        MessageEdit: {
+            body: string;
+        };
         /** @description 삭제된 메시지는 순번과 삭제 표시만 반환한다. 내용·첨부·발신자 정보는 제외한다. */
         Message: {
             clientMessageId?: components["schemas"]["Id"];
@@ -2467,6 +2474,11 @@ export interface components {
             senderId: components["schemas"]["Id"];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description 발신자가 본문을 고친 마지막 시각. 고친 적이 없으면 생략한다.
+             */
+            editedAt?: string;
             /** @constant */
             deleted: false;
             /** @description 답장인 경우에만 포함하며 원문을 더 이상 읽을 수 없으면 null을 반환한다. */
@@ -6627,6 +6639,41 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    editMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+                /** @description 선택한 범위의 messageId */
+                messageId: components["parameters"]["pathmessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageEdit"];
+            };
+        };
+        responses: {
+            200: components["responses"]["MessageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
