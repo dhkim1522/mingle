@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { check } from '../../scripts/merge-checked.mjs'
-import { checkDatabaseReceipt } from '../../scripts/db-release.mjs'
+import { authorized, digest, endpoint } from '../../scripts/staging-db/plan.mjs'
+import { checkDatabaseReceipt, deployStagingDatabase } from '../../scripts/db-release.mjs'
 import { release } from '../../scripts/release-checked.mjs'
 
 const installer = fileURLToPath(new URL('../../scripts/push-guard.mjs', import.meta.url))
@@ -452,4 +453,43 @@ test('release rejects absent, old, advanced or altered database records', () => 
   for (const version of [count - 1, count, count + 1]) {
     assert.throws(() => checkDatabaseReceipt(version + ':' + invalid), /SQL 이력 불일치/)
   }
+})
+
+test('only an owner push to the staging release workflow can migrate the exact revision', () => {
+  const sha = 'a'.repeat(40)
+  const claims = {
+    sha,
+    workflow_sha: sha,
+    repository_id: '1494723389',
+    repository_owner_id: '93244264',
+    repository: 'dhkim1522/mingle',
+    event_name: 'push',
+    ref: 'refs/heads/main',
+    actor_id: '93244264',
+    workflow_ref: 'dhkim1522/mingle/.github/workflows/release.yml@refs/heads/main',
+  }
+  assert.ok(authorized(claims, sha))
+  for (const field of [...Object.keys(claims), 'job_workflow_ref'])
+    assert.equal(authorized({ ...claims, [field]: 'other' }, sha), false, field)
+})
+
+test('the release identity binds the whole payload and a DB rejection stops deployment', async () => {
+  let audience
+  const env = {
+    ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.invalid/token?api-version=2',
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request',
+  }
+  await assert.rejects(
+    deployStagingDatabase('a'.repeat(40), env, async (url, opts) => {
+      if (url instanceof URL) {
+        audience = url.searchParams.get('audience')
+        return Response.json({ value: 'short-lived' })
+      }
+      assert.equal(url, endpoint)
+      assert.equal(opts.headers.authorization, 'Bearer short-lived')
+      assert.equal(audience, endpoint + ':' + (await digest(opts.body)))
+      return Response.json({ error: 'ledger_mismatch' }, { status: 409 })
+    }),
+    /ledger_mismatch/,
+  )
 })
