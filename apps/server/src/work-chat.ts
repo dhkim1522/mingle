@@ -384,11 +384,15 @@ export async function inviteMembers(ctx: Context) {
       [tenant, ctx.params.id],
     )
   ).rows.map((r) => r.member_id)
-  // Lock invitees as openRoom does. Another company's IDs are invisible under
-  // the tenant policy, so they fail the same way as unknown or inactive people.
+  // Lock invitees as openRoom does, with the same eligibility as the
+  // directory and RoomInvitation: active, signed in at least once, not
+  // archived. Another company's IDs are invisible under the tenant policy, so
+  // they fail the same way as unknown or ineligible people.
   const found = await db.query<{ id: string; display_name: string }>(
-    `SELECT id,display_name FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'
-      ORDER BY id FOR SHARE`,
+    `SELECT m.id,m.display_name FROM members m JOIN accounts a ON a.id=m.account_id
+      WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
+        AND a.temporary_until IS NULL AND NOT a.archived
+      ORDER BY m.id FOR SHARE OF m`,
     [tenant, memberIds],
   )
   if (found.rowCount !== memberIds.length) fail(404, 'NOT_FOUND')
@@ -412,7 +416,15 @@ export async function inviteMembers(ctx: Context) {
 
   if (access.kind === 'direct') {
     if (!added.length) fail(422, 'INVALID_INPUT')
-    const everyone = [...current, ...added].sort()
+    // A departed or archived partner stays in the old direct room but does not
+    // join the new group.
+    const staying = await db.query<{ id: string }>(
+      `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
+          AND a.temporary_until IS NULL AND NOT a.archived`,
+      [tenant, current],
+    )
+    const everyone = [...staying.rows.map((r) => r.id), ...added].sort()
     const people = await db.query<{ display_name: string }>(
       'SELECT display_name FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) ORDER BY display_name,id',
       [tenant, everyone],

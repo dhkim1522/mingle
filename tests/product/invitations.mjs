@@ -137,4 +137,44 @@ export async function invitations(origin, keys) {
     start.map((m) => m.body),
     ['김하늘님이 박솔님을 초대했어요'],
   )
+
+  // Invitees follow the directory: no account before its first sign-in and no
+  // departed member. A departed partner stays in the old direct room only.
+  const tag = `inv-${randomUUID().slice(0, 8)}`
+  const ids = await fixture(origin, async (db) => {
+    // Accounts and members reference each other with deferred keys.
+    await db.query('BEGIN')
+    await db.query(
+      `INSERT INTO accounts(id,email,display_name,password_hash,surface,company_id,temporary_until)
+       SELECT $1||'-'||k,$1||'-'||k||'@sand.mingle.test','초대 '||k,password_hash,'app','sand',
+              CASE k WHEN 'temp' THEN now()+interval '24 hours' END
+       FROM accounts,unnest(ARRAY['temp','left']) k WHERE id='yun'`,
+      [tag],
+    )
+    const made = await db.query(
+      `INSERT INTO members(tenant_id,account_id,display_name,status,roles)
+       SELECT 'sand',id,display_name,CASE WHEN id LIKE '%-left' THEN 'departed' ELSE 'active' END,
+              '{"admin":false,"hrAll":false,"hrTeamIds":[],"leadTeamIds":[]}'::jsonb
+       FROM accounts WHERE starts_with(id,$1||'-') RETURNING account_id,id`,
+      [tag],
+    )
+    const by = Object.fromEntries(made.rows.map((r) => [r.account_id.slice(tag.length + 1), r.id]))
+    const [low, high] = [minId, by.left].sort()
+    const room = await db.query(
+      `INSERT INTO rooms (tenant_id,kind,low_id,high_id) VALUES ('sand','direct',$1,$2) RETURNING id`,
+      [low, high],
+    )
+    await db.query(
+      `INSERT INTO room_members (tenant_id,room_id,member_id) VALUES ('sand',$1,$2),('sand',$1,$3)`,
+      [room.rows[0].id, minId, by.left],
+    )
+    await db.query('COMMIT')
+    return { ...by, room: room.rows[0].id }
+  })
+  const count = (await room(min)).memberIds.length
+  await min.post(members, { memberIds: [ids.temp] }, 404)
+  await min.post(members, { memberIds: [ids.left] }, 404)
+  assert.equal((await room(min)).memberIds.length, count)
+  const fresh = await min.post(`/rooms/${ids.room}/members`, { memberIds: [solId] }, 201)
+  assert.deepEqual(fresh.memberIds, [minId, solId].sort())
 }
