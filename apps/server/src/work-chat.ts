@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
 import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
-import { RoomInvitation } from './groups'
+import { RoomInvitation, roomParticipant } from './groups'
 
 type RoomRow = Omit<Schema['Room'], 'joinedAt' | 'newMemberIds'> & {
   version: number
@@ -384,14 +384,12 @@ export async function inviteMembers(ctx: Context) {
       [tenant, ctx.params.id],
     )
   ).rows.map((r) => r.member_id)
-  // Lock invitees as openRoom does, with the same eligibility as the
-  // directory and RoomInvitation: active, signed in at least once, not
-  // archived. Another company's IDs are invisible under the tenant policy, so
-  // they fail the same way as unknown or ineligible people.
+  // Lock invitees as openRoom does, with the same eligibility as
+  // RoomInvitation. Another company's IDs are invisible under the tenant
+  // policy, so they fail the same way as unknown or ineligible people.
   const found = await db.query<{ id: string; display_name: string }>(
     `SELECT m.id,m.display_name FROM members m JOIN accounts a ON a.id=m.account_id
-      WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
-        AND a.temporary_until IS NULL AND NOT a.archived
+      WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${roomParticipant}
       ORDER BY m.id FOR SHARE OF m`,
     [tenant, memberIds],
   )
@@ -416,12 +414,12 @@ export async function inviteMembers(ctx: Context) {
 
   if (access.kind === 'direct') {
     if (!added.length) fail(422, 'INVALID_INPUT')
-    // A departed or archived partner stays in the old direct room but does not
-    // join the new group.
+    // An ineligible partner stays in the old direct room but does not join the
+    // new group. Lock the rest so a concurrent departure waits for this room.
     const staying = await db.query<{ id: string }>(
       `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
-        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
-          AND a.temporary_until IS NULL AND NOT a.archived`,
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${roomParticipant}
+        ORDER BY m.id FOR SHARE OF m`,
       [tenant, current],
     )
     const everyone = [...staying.rows.map((r) => r.id), ...added].sort()
