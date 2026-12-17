@@ -1,14 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { devNull } from 'node:os'
 import { resolve } from 'node:path'
 import { Client } from 'pg'
@@ -95,6 +87,7 @@ async function migrate(admin: string) {
   const db = new Client({ ...pgConfig, user: 'postgres', password: admin })
   await db.connect()
   try {
+    if (!docker) await assertLocalCluster(db, data)
     await db.query('BEGIN')
     await db.query('SELECT pg_advisory_xact_lock(92171)')
     await db.query('CREATE TABLE IF NOT EXISTS migrations (name text PRIMARY KEY, checksum text NOT NULL)')
@@ -189,12 +182,26 @@ function nativeDatabase(action: 'up' | 'down', admin = '') {
   }
 }
 
+// PostgreSQL on Windows can return a non-UTF-8 data_directory. Exchange only ASCII
+// and require a fresh marker so a copied or stale data directory cannot pass.
+export async function assertLocalCluster(db: Client, directory: string) {
+  const name = `mingle-check-${secret(12)}`
+  const file = resolve(directory, name)
+  const value = secret()
+  writeFileSync(file, value, { mode: 0o600, flag: 'wx' })
+  try {
+    const { rows } = await db.query('SELECT pg_catalog.pg_read_file($1, 0, 64, true) AS marker', [name])
+    if (rows[0]?.marker !== value) throw Error('Unexpected PostgreSQL cluster')
+  } finally {
+    rmSync(file, { force: true })
+  }
+}
+
 async function ensureDatabase(admin: string) {
   const db = new Client({ ...pgConfig, database: 'postgres', user: 'postgres', password: admin })
   await db.connect()
   try {
-    const directory = (await db.query('SHOW data_directory')).rows[0].data_directory
-    if (realpathSync(directory) !== realpathSync(data)) throw Error('Unexpected PostgreSQL cluster')
+    await assertLocalCluster(db, data)
     if (!(await db.query("SELECT 1 FROM pg_database WHERE datname='mingle'")).rowCount) {
       await db.query('CREATE DATABASE mingle')
     }
@@ -219,10 +226,13 @@ async function main() {
   }
   if (action === 'up') await migrate(admin)
 }
-main().catch((err) => {
-  console.error('Local setup failed', err.code ?? err.name, err.position ?? '')
-  if (!docker && !pilot) {
-    console.error('프로젝트 의존성 설치, 일반 사용자 실행 여부와 DB 포트 ' + pgConfig.port + '를 확인하세요.')
-  }
-  process.exitCode = 1
-})
+if (require.main === module)
+  main().catch((err) => {
+    console.error('Local setup failed', err.code ?? err.name, err.position ?? '')
+    if (!docker && !pilot) {
+      console.error(
+        '프로젝트 의존성 설치, 일반 사용자 실행 여부와 DB 포트 ' + pgConfig.port + '를 확인하세요.',
+      )
+    }
+    process.exitCode = 1
+  })
