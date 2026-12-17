@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { check } from '../../scripts/merge-checked.mjs'
+import { checkDatabaseReceipt } from '../../scripts/db-release.mjs'
 import { release } from '../../scripts/release-checked.mjs'
 
 const installer = fileURLToPath(new URL('../../scripts/push-guard.mjs', import.meta.url))
@@ -439,5 +440,16 @@ test('병합과 배포는 PR의 최신 본문을 실제 설계 변경과 대조�
     pr.body = body(id)
     if (ok) assert.equal(release(event, data.api), 16)
     else assert.throws(() => release(event, data.api), /설계 화면과 PR의 화면 ID/)
+  }
+})
+
+test('release rejects absent, old, advanced or altered database records', () => {
+  const invalid = '0'.repeat(64)
+  for (const value of [undefined, '', '23', 'abc:' + invalid]) {
+    assert.throws(() => checkDatabaseReceipt(value), /DB 적용 기록/)
+  }
+  const count = readdirSync('apps/server/sql').filter((file) => file.endsWith('.sql')).length
+  for (const version of [count - 1, count, count + 1]) {
+    assert.throws(() => checkDatabaseReceipt(version + ':' + invalid), /SQL 이력 불일치/)
   }
 })
