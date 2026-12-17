@@ -141,6 +141,10 @@ test('PR 공유 명령 전에만 독립 리뷰를 요구하고 초안과 다른 
     'gh pr create --title x --body y',
     'git push -u origin feat/x && gh pr create --fill',
     'gh pr ready 60',
+    'gh -R dhkim1522/mingle pr create --fill',
+    'GH_PROMPT_DISABLED=1 gh pr new --fill',
+    '(gh pr create --fill)',
+    'gh pr create --title x --body "use -d flag"',
   ])
     assert.ok(needsReview(command), command)
   for (const command of [
@@ -150,6 +154,7 @@ test('PR 공유 명령 전에만 독립 리뷰를 요구하고 초안과 다른 
     'gh pr view 60',
     'git push -u origin feat/x',
     'echo gh pr create',
+    'git commit -m "a\ngh pr create later"',
   ])
     assert.ok(!needsReview(command), command)
 })

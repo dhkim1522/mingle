@@ -10,13 +10,19 @@ const fields = ['검토자', '판정', '검사', '발견']
 const sql = /^apps\/server\/sql\/(\d{3})-[a-z0-9-]+\.sql$/
 
 export function needsReview(command) {
+  // Quoted text such as a PR body or commit message is not a command.
   return String(command)
-    .split(/&&|\|\||[;|\n]/)
+    .replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, 'x')
+    .split(/&&|\|\||[;|\n()]/)
     .some((part) => {
       const words = part.trim().split(/\s+/)
-      if (words[0] !== 'gh' || words[1] !== 'pr') return false
-      if (words[2] === 'ready') return !words.includes('--undo')
-      return words[2] === 'create' && !words.some((w) => w === '--draft' || w === '-d')
+      while (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0] ?? '')) words.shift()
+      if (words.shift() !== 'gh') return false
+      while (/^(-R|--repo)$/.test(words[0] ?? '')) words.splice(0, 2)
+      if (words[0]?.startsWith('--repo=')) words.shift()
+      if (words[0] !== 'pr') return false
+      if (words[1] === 'ready') return !words.includes('--undo')
+      return ['create', 'new'].includes(words[1]) && !words.some((w) => w === '--draft' || w === '-d')
     })
 }
 
