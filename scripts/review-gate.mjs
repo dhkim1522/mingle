@@ -7,23 +7,34 @@ import { fileURLToPath } from 'node:url'
 // A review is valid only for the exact commit it read. Records stay in the
 // local Git directory, so they are never committed or shared by accident.
 const fields = ['검토자', '판정', '검사', '발견']
-const sql = /^apps\/server\/sql\/(\d{3})-[a-z0-9-]+\.sql$/
+const sql = /^apps\/server\/sql\/\d{3}-[^/]+\.sql$/
 
-export function needsReview(command) {
-  // Quoted text such as a PR body or commit message is not a command.
-  return String(command)
+// 'share' when a command opens a PR for review, 'push' when it pushes commits
+// that may update one. Quoted text such as a PR body or commit message is not a command.
+export function reviewTrigger(command) {
+  let found = null
+  for (const part of String(command)
     .replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, 'x')
-    .split(/&&|\|\||[;|\n()]/)
-    .some((part) => {
-      const words = part.trim().split(/\s+/)
-      while (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0] ?? '')) words.shift()
-      if (words.shift() !== 'gh') return false
-      while (/^(-R|--repo)$/.test(words[0] ?? '')) words.splice(0, 2)
-      if (words[0]?.startsWith('--repo=')) words.shift()
-      if (words[0] !== 'pr') return false
-      if (words[1] === 'ready') return !words.includes('--undo')
-      return ['create', 'new'].includes(words[1]) && !words.some((w) => w === '--draft' || w === '-d')
-    })
+    .split(/&&|\|\||[;|\n()]/)) {
+    const words = part.trim().split(/\s+/)
+    while (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0] ?? '')) words.shift()
+    const tool = words.shift()
+    if (tool === 'git') {
+      while (/^(-C|-c)$/.test(words[0] ?? '')) words.splice(0, 2)
+      while (words[0]?.startsWith('-')) words.shift()
+      if (words[0] === 'push' && !words.some((w) => ['--dry-run', '-n', '--delete', '-d'].includes(w)))
+        found ??= 'push'
+      continue
+    }
+    if (tool !== 'gh') continue
+    while (/^(-R|--repo)$/.test(words[0] ?? '')) words.splice(0, 2)
+    if (words[0]?.startsWith('--repo=')) words.shift()
+    if (words[0] !== 'pr') continue
+    if (words[1] === 'ready' && !words.includes('--undo')) return 'share'
+    if (['create', 'new'].includes(words[1]) && !words.some((w) => w === '--draft' || w === '-d'))
+      return 'share'
+  }
+  return found
 }
 
 export function checkReview(text, head) {
@@ -37,44 +48,39 @@ export function checkReview(text, head) {
   assert.ok(lines.includes('판정: 통과'), '독립 리뷰가 통과하지 않았습니다. 보완 후 다시 검토하세요.')
 }
 
-// Numbers that open PRs also add. Whichever merges later must renumber.
-export function sqlConflicts(mine, others) {
-  const numbers = new Set(mine.map((p) => sql.exec(p)?.[1]).filter(Boolean))
-  return others.flatMap(({ number, files }) =>
-    files
-      .map((p) => sql.exec(p)?.[1])
-      .filter((n) => n && numbers.has(n))
-      .map((n) => ({ sql: n, pr: number })),
-  )
-}
-
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd()
+const quality = (name) =>
+  execFileSync(process.execPath, [fileURLToPath(new URL('./quality.mjs', import.meta.url)), name], {
+    stdio: 'inherit',
+  })
 
-export function openSqlConflicts(paths) {
-  const added = paths.filter((p) => sql.test(p))
-  if (!added.length) return []
-  let prs
+// A push needs a review only when it updates a PR that is already open for review.
+function openForReview() {
   try {
-    const branch = git('branch', '--show-current')
-    prs = JSON.parse(
+    const pr = JSON.parse(
       execFileSync(
         'gh',
-        ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,headRefName,files'],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+        [
+          'pr',
+          'view',
+          git('branch', '--show-current'),
+          '--repo',
+          'dhkim1522/mingle',
+          '--json',
+          'state,isDraft',
+        ],
+        {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+          timeout: 20000,
+          shell: process.platform === 'win32',
+        },
       ),
     )
-      .filter((pr) => pr.headRefName !== branch)
-      .map((pr) => ({ number: pr.number, files: pr.files.map((f) => f.path) }))
+    return pr.state === 'OPEN' && !pr.isDraft
   } catch {
-    console.warn('다른 PR의 SQL 번호 미확인 · GitHub 연결을 확인하세요.')
-    return []
+    return false
   }
-  const conflicts = sqlConflicts(added, prs)
-  for (const { sql: n, pr } of conflicts)
-    console.warn(
-      'SQL 번호 ' + n + '을 열린 PR #' + pr + '도 사용합니다. 병합 순서를 정하고 나중 PR의 번호를 바꾸세요.',
-    )
-  return conflicts
 }
 
 function record(head) {
@@ -102,11 +108,9 @@ function check() {
   const base = git('merge-base', 'origin/main', 'HEAD')
   execFileSync('git', ['diff', '--check', base, 'HEAD'], { stdio: 'inherit' })
   const paths = git('diff', '--name-only', '--no-renames', base, 'HEAD').split('\n').filter(Boolean)
-  openSqlConflicts(paths)
-  if (paths.some((p) => sql.test(p) || p === 'infra/upgrades.json'))
-    execFileSync(process.execPath, [fileURLToPath(new URL('./quality.mjs', import.meta.url)), 'db'], {
-      stdio: 'inherit',
-    })
+  // scope also warns about SQL numbers and files that open PRs share (see integration:check).
+  quality('scope')
+  if (paths.some((p) => sql.test(p) || p === 'infra/upgrades.json')) quality('db')
   console.log('독립 리뷰 확인 · ' + head.slice(0, 10))
 }
 
@@ -131,11 +135,12 @@ function hook() {
   } catch {
     return
   }
-  if (!command || !needsReview(command)) return
+  const trigger = command && reviewTrigger(command)
+  if (!trigger || (trigger === 'push' && !openForReview())) return
   try {
     check()
   } catch (e) {
-    console.error('PR 공유 전 독립 리뷰가 필요합니다 · ' + (e.message || e))
+    console.error('PR 공유·갱신 전 독립 리뷰가 필요합니다 · ' + (e.message || e))
     process.exitCode = 2
   }
 }

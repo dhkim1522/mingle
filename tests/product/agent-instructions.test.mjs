@@ -126,6 +126,14 @@ test('첫 실행과 제품 검사 안내는 Docker 없는 기본 경로와 기�
   }
 })
 
+test('병렬 PR은 SQL 번호와 설계서 버전을 예약하지 않고 열린 PR 겹침을 확인한다', () => {
+  assert.match(read('AGENTS.md'), /SQL 번호와 설계서 확정 버전은 미리 예약하지 않는다/)
+  assert.match(read('AGENTS.md'), /병렬 PR로 나누지 않고 한 PR이나 앞 PR 위에 쌓은 PR/)
+  assert.match(read('.agents/skills/mingle-db/SKILL.md'), /번호를 건너뛰어 예약하지 않는다/)
+  assert.match(read('.agents/skills/mingle-integration/SKILL.md'), /열린 PR과의 겹침 경고/)
+  assert.match(read('docs/quality.md'), /열린 PR을 조회해 같은 SQL 번호, 설계서 확정 이력, 같은 파일을 경고/)
+})
+
 test('기능·디자인·PR 작업은 통합 설계서의 같은 원본을 참조한다', () => {
   const rules = resolve(root, 'docs/working-agreements.md')
   const viewer = resolve(root, 'docs/design/mingle-v1/index.html')
