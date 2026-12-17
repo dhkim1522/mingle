@@ -142,43 +142,43 @@ export function RoomMenu({ room, narrow, save, open, children }: RoomMenuProps) 
 
   return (
     <ContextMenu.Root modal={false}>
-        {trigger}
-        <ContextMenu.Portal>
-          <ContextMenu.Content className="msw-message-menu msw-room-menu" collisionPadding={8}>
-            <ContextMenu.Item onSelect={() => save(room, !room.pinned, room.alerts)}>
-              {room.pinned ? <PinOff size={17} /> : <Pin size={17} />}
-              {room.pinned ? '고정 해제' : '상단 고정'}
+      {trigger}
+      <ContextMenu.Portal>
+        <ContextMenu.Content className="msw-message-menu msw-room-menu" collisionPadding={8}>
+          <ContextMenu.Item onSelect={() => save(room, !room.pinned, room.alerts)}>
+            {room.pinned ? <PinOff size={17} /> : <Pin size={17} />}
+            {room.pinned ? '고정 해제' : '상단 고정'}
+          </ContextMenu.Item>
+          {group && (
+            <ContextMenu.Item onSelect={later('rename')}>
+              <Pencil size={17} />
+              대화방 이름 변경
             </ContextMenu.Item>
-            {group && (
-              <ContextMenu.Item onSelect={later('rename')}>
-                <Pencil size={17} />
-                대화방 이름 변경
-              </ContextMenu.Item>
-            )}
-            <ContextMenu.Separator className="msw-room-menu-line" />
-            <ContextMenu.Label className="msw-room-menu-label">이 대화방 알림</ContextMenu.Label>
-            <ContextMenu.RadioGroup
-              value={room.alerts}
-              onValueChange={(value) => save(room, room.pinned, value as Alerts)}
-            >
-              {alertChoices.map(([value, label, Icon]) => (
-                <ContextMenu.RadioItem key={value} value={value}>
-                  <Icon size={17} />
-                  <span>{label}</span>
-                  <ContextMenu.ItemIndicator className="msw-room-menu-check">
-                    <Check size={16} />
-                  </ContextMenu.ItemIndicator>
-                </ContextMenu.RadioItem>
-              ))}
-            </ContextMenu.RadioGroup>
-            <ContextMenu.Separator className="msw-room-menu-line" />
-            <ContextMenu.Item className="msw-room-menu-leave" onSelect={later('leave')}>
-              <LogOut size={17} />
-              대화방 나가기
-            </ContextMenu.Item>
-          </ContextMenu.Content>
-        </ContextMenu.Portal>
-      </ContextMenu.Root>
+          )}
+          <ContextMenu.Separator className="msw-room-menu-line" />
+          <ContextMenu.Label className="msw-room-menu-label">이 대화방 알림</ContextMenu.Label>
+          <ContextMenu.RadioGroup
+            value={room.alerts}
+            onValueChange={(value) => save(room, room.pinned, value as Alerts)}
+          >
+            {alertChoices.map(([value, label, Icon]) => (
+              <ContextMenu.RadioItem key={value} value={value}>
+                <Icon size={17} />
+                <span>{label}</span>
+                <ContextMenu.ItemIndicator className="msw-room-menu-check">
+                  <Check size={16} />
+                </ContextMenu.ItemIndicator>
+              </ContextMenu.RadioItem>
+            ))}
+          </ContextMenu.RadioGroup>
+          <ContextMenu.Separator className="msw-room-menu-line" />
+          <ContextMenu.Item className="msw-room-menu-leave" onSelect={later('leave')}>
+            <LogOut size={17} />
+            대화방 나가기
+          </ContextMenu.Item>
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
   )
 }
 
