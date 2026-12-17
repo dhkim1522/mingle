@@ -19,8 +19,10 @@ import {
   ChevronUp,
   Clock3,
   Ellipsis,
+  Forward,
   Hash,
   ListPlus,
+  Megaphone,
   MessagesSquare,
   Paperclip,
   Pencil,
@@ -28,7 +30,6 @@ import {
   RefreshCw,
   Reply,
   Search,
-  SquareCheck,
   SquarePen,
   Trash2,
   TriangleAlert,
@@ -55,6 +56,7 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
+import { ForwardDialog, RoomNoticeBar } from './workspace-notice'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -800,6 +802,7 @@ function Conversation({
   const [below, setBelow] = useState(false)
   const [participants, showPeople] = useState(false)
   const [removing, remove] = useState<string>()
+  const [forwarding, forward] = useState<Extract<Message, { deleted: false }>>()
   const deletion = useAction()
   const afterMenu = useRef<(() => void) | undefined>(undefined)
   // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
@@ -895,6 +898,17 @@ function Conversation({
       closeEdit(target, e.message)
       refresh('room.changed')
     }
+  }
+  function pin(message: Extract<Message, { deleted: false }>) {
+    setEditError('')
+    client
+      .request(`/rooms/${room.id}/notice`, {
+        method: 'PUT',
+        body: { messageId: message.id },
+        key: crypto.randomUUID(),
+      })
+      .then(() => refresh('room.changed'))
+      .catch((e) => setEditError(errorMessage(e)))
   }
   function setFiles(update: (ids: string[]) => string[]) {
     outbox.save(room.id, draft, (current) => ({ ...current, ids: update(current.ids) }))
@@ -997,7 +1011,7 @@ function Conversation({
   useEffect(() => {
     if (last <= announcedThrough.current || !messages.rows) return
     const incoming = messages.rows.filter(
-      (m) => m.seq > announcedThrough.current && !m.deleted && m.senderId !== me,
+      (m) => m.seq > announcedThrough.current && !m.deleted && !m.system && m.senderId !== me,
     )
     announcedThrough.current = last
     if (document.hidden || incoming.length === 0) return
@@ -1071,6 +1085,16 @@ function Conversation({
         {announcement && <span key={announcement.seq}>{announcement.text}</span>}
       </div>
       <div className="msw-thread">
+        {room.notice && (
+          <RoomNoticeBar
+            key={`${room.notice.seq}:${room.notice.setAt}`}
+            directory={directory}
+            room={room}
+            notice={room.notice}
+            jump={(seq) => jump(room.id, seq)}
+            refresh={() => refresh('room.changed')}
+          />
+        )}
         <div className="msw-scroll msw-history" data-pinned={!below} ref={scroll} onScroll={() => position()}>
           {dated && messages.older && (
             <div className="msw-history-control">
@@ -1105,6 +1129,24 @@ function Conversation({
                     삭제된 메시지입니다.
                   </p>
                 )
+              const newDay = local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10)
+              const dayLine = newDay && (
+                <div className="msw-day">
+                  <time dateTime={local.slice(0, 10)}>
+                    {calendarDay.format(new Date(local.slice(0, 10)))}
+                  </time>
+                </div>
+              )
+              if (m.system)
+                return (
+                  <div key={m.seq} tabIndex={-1} data-seq={m.seq}>
+                    {dayLine}
+                    {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
+                    <p className="msw-system">
+                      {memberLabel(directory, m.system.actorId)}님이 공지를 등록했어요
+                    </p>
+                  </div>
+                )
               const mine = m.senderId === me
               const pendingEdit = edited.get(m.id)
               const shown =
@@ -1119,13 +1161,7 @@ function Conversation({
                   data-editing={editing?.id === m.id || undefined}
                   data-mine={mine}
                 >
-                  {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
-                    <div className="msw-day">
-                      <time dateTime={local.slice(0, 10)}>
-                        {calendarDay.format(new Date(local.slice(0, 10)))}
-                      </time>
-                    </div>
-                  )}
+                  {dayLine}
                   {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                   <MessageBubble
                     author={memberLabel(directory, m.senderId)}
@@ -1134,18 +1170,6 @@ function Conversation({
                     time={shown.editedAt ? `${timeLabel(local)} · 수정됨` : timeLabel(local)}
                     actions={
                       <div className="msw-message-actions">
-                        {!mine && (
-                          <>
-                            <IconButton label="답장" onClick={() => reply(m.seq)}>
-                              <Reply size={19} />
-                            </IconButton>
-                            {canCreate && (
-                              <IconButton label="업무 만들기" onClick={() => convert(m.id)}>
-                                <SquareCheck size={19} />
-                              </IconButton>
-                            )}
-                          </>
-                        )}
                         <DropdownMenu.Root modal={false}>
                           <DropdownMenu.Trigger
                             type="button"
@@ -1175,6 +1199,16 @@ function Conversation({
                                 <Reply size={18} />
                                 답장
                               </DropdownMenu.Item>
+                              {!m.attachmentIds?.length && (
+                                <DropdownMenu.Item
+                                  onSelect={() => {
+                                    afterMenu.current = () => forward(shown)
+                                  }}
+                                >
+                                  <Forward size={18} />
+                                  전달
+                                </DropdownMenu.Item>
+                              )}
                               {canCreate && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
@@ -1185,6 +1219,10 @@ function Conversation({
                                   업무 만들기
                                 </DropdownMenu.Item>
                               )}
+                              <DropdownMenu.Item onSelect={() => pin(m)}>
+                                <Megaphone size={18} />
+                                공지로 설정
+                              </DropdownMenu.Item>
                               {editable && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
@@ -1214,6 +1252,12 @@ function Conversation({
                       </div>
                     }
                   >
+                    {m.forwarded && (
+                      <span className="msw-forwarded">
+                        <Forward size={14} aria-hidden />
+                        전달된 메시지
+                      </span>
+                    )}
                     {m.replyTo ? (
                       <button
                         type="button"
@@ -1464,6 +1508,20 @@ function Conversation({
             ))}
           </div>
         </Modal>
+      )}
+      {forwarding && rooms.rows && (
+        <ForwardDialog
+          directory={directory}
+          rooms={rooms.rows}
+          room={room}
+          message={forwarding}
+          close={() => forward(undefined)}
+          done={(count) => {
+            forward(undefined)
+            announce({ seq: Date.now(), text: `${count}곳에 전달했어요.` })
+            refresh('room.changed')
+          }}
+        />
       )}
       {removing && (
         <Modal

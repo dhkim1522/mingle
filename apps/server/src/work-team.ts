@@ -214,7 +214,7 @@ async function verifySource(ctx: Context, teamId: string, input: Schema['TaskCre
     `SELECT 1 FROM messages m
        JOIN room_members rm ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id
       WHERE m.tenant_id=$1 AND m.id=$2 AND rm.member_id=$3 AND rm.first_seq<=m.seq
-        AND m.deleted_at IS NULL FOR SHARE OF rm,m`,
+        AND m.deleted_at IS NULL AND m.kind='text' FOR SHARE OF rm,m`,
     [ctx.tenant, input.sourceMessageId, ctx.member],
   )
   if (!result.rowCount) fail(404, 'NOT_FOUND')

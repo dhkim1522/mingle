@@ -3,7 +3,9 @@ import { type Context, empty, fail, page } from './core'
 import { calendar, createEvent, getEvent, ownerEvents, updateEvent } from './work-calendar'
 import {
   advanceRead,
+  clearNotice,
   editMessage,
+  forwardMessage,
   listMessages,
   openRoom,
   ownerChatRows,
@@ -12,6 +14,7 @@ import {
   rooms,
   searchMessages,
   sendMessage,
+  setNotice,
 } from './work-chat'
 import {
   createProject,
@@ -46,6 +49,12 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return removeMessage(ctx)
     case 'editMessage':
       return { status: 200, body: await editMessage(ctx) }
+    case 'setRoomNotice':
+      return { status: 200, body: await setNotice(ctx) }
+    case 'clearRoomNotice':
+      return { status: 200, body: await clearNotice(ctx) }
+    case 'forwardMessage':
+      return { status: 201, body: await forwardMessage(ctx) }
     case 'listProjects':
       return { status: 200, body: page(ctx, await listProjects(ctx)) }
     case 'updateProject':
@@ -93,6 +102,9 @@ export async function replayWork(ctx: Context, id: string): Promise<unknown> {
     case 'sendMessage':
     case 'editMessage':
     case 'advanceRead':
+    case 'setRoomNotice':
+    case 'clearRoomNotice':
+    case 'forwardMessage':
       return replayChat(ctx, id)
     case 'updateProject':
       return getProject(ctx, id)

@@ -197,6 +197,37 @@ export async function migrateLegacy(origin) {
             { tenant_id: 'sand', body: '모래상자', form_id: null, form: null, form_values: null },
           ])
         }
+        if (version === '026') {
+          // Existing rows stay plain text without a notice. A notice points only at its own room's row.
+          const notices = async () =>
+            (
+              await db.query(`SELECT r.tenant_id, notice_seq, kind, forwarded
+            FROM rooms r JOIN messages m ON (m.tenant_id,m.room_id)=(r.tenant_id,r.id)
+            WHERE r.id='shared' ORDER BY r.tenant_id`)
+            ).rows
+          assert.deepEqual(await notices(), [
+            { tenant_id: 'moon', notice_seq: null, kind: 'text', forwarded: false },
+            { tenant_id: 'sand', notice_seq: null, kind: 'text', forwarded: false },
+          ])
+          await db.query(`UPDATE rooms SET notice_seq=1,notice_by='staff3',notice_at=now()
+            WHERE tenant_id='moon' AND id='shared'`)
+          assert.deepEqual(
+            (await notices()).map((r) => r.notice_seq),
+            [1, null],
+          )
+          for (const [sql, code] of [
+            [
+              `UPDATE rooms SET notice_seq=2,notice_by='staff1',notice_at=now() WHERE tenant_id='sand' AND id='shared'`,
+              '23503',
+            ],
+            [`UPDATE rooms SET notice_seq=1 WHERE tenant_id='sand' AND id='shared'`, '23514'],
+            [`UPDATE messages SET kind='other' WHERE tenant_id='sand' AND room_id='shared'`, '23514'],
+          ]) {
+            await db.query('SAVEPOINT invalid_notice')
+            await assert.rejects(db.query(sql), { code })
+            await db.query('ROLLBACK TO SAVEPOINT invalid_notice')
+          }
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )
