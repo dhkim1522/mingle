@@ -103,7 +103,15 @@ try {
   const previous = rebuild ? {} : JSON.parse(readFileSync(file('screen-pairs.json'), 'utf8'))
   const pairs = {}
   const styles = createHash('sha256')
-  for (const path of ['design.css', 'layouts.css', 'people.css', 'assets/font.css']) {
+  for (const path of [
+    'design.css',
+    'layouts.css',
+    'people.css',
+    'schedule.css',
+    'admin-flows.css',
+    'member-flows.css',
+    'assets/font.css',
+  ]) {
     styles.update(readFileSync(file(path), 'utf8').replaceAll('\r\n', '\n'))
   }
   pairs.styles = styles.digest('hex')

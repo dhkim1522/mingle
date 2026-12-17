@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
 import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
+import { RoomInvitation } from './groups'
 
 type RoomRow = Schema['Room'] & { version: number }
 type Quote = NonNullable<Extract<Schema['Message'], { deleted: false }>['replyTo']>
@@ -93,17 +94,11 @@ export async function rooms(ctx: Context, id?: string) {
 }
 
 export async function openRoom(ctx: Context) {
-  const { db, tenant, member } = ctx
+  const { db, tenant } = ctx
   const input = ctx.body as Schema['RoomInput']
-  const ids = [member, ...input.otherMemberIds].sort()
   const name = input.kind === 'group' ? input.name.trim() : null
-  if (name === '' || new Set(ids).size !== ids.length) fail(422, 'INVALID_INPUT')
-  const participants = await db.query(
-    `SELECT id FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'
-      ORDER BY id FOR SHARE`,
-    [tenant, ids],
-  )
-  if (participants.rowCount !== ids.length) fail(404, 'NOT_FOUND')
+  if (name === '') fail(422, 'INVALID_INPUT')
+  const ids = await new RoomInvitation(ctx, input).participants()
 
   const direct = input.kind === 'direct'
   const inserted = await db.query<{ id: string }>(

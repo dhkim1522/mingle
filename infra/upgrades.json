@@ -4,5 +4,15 @@
   "012": ["010-chat.sql", "011-leave.sql", "012-draft.sql"],
   "013": ["013-password-links.sql"],
   "014": ["014-notifications.sql"],
-  "015": ["015-chat-message-version.sql"]
+  "015": ["015-chat-message-version.sql"],
+  "022": [
+    "016-titles.sql",
+    "017-company-logo.sql",
+    "018-member-groups.sql",
+    "019-company-calendar.sql",
+    "020-presence.sql",
+    "021-primary-team.sql",
+    "022-event-audience.sql"
+  ],
+  "023": ["023-organization-type.sql"]
 }

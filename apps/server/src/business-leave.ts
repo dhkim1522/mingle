@@ -3,6 +3,7 @@ import type { Schema } from '@mingle/contracts'
 import { addDays, debit, debitCalculation, ledger, type Portion, periodFor } from './business-ledger'
 import { scheduleMinutes, workRules } from './business-policy'
 import { type Access, audit, emit, fail, ok, one, tag } from './core'
+import { presenceChanged } from './presence'
 
 type Period = Schema['LeavePeriod']
 type Leave = Schema['Leave']
@@ -264,6 +265,9 @@ export async function refreshAbsences(ctx: Access, member: string) {
   )
   for (const row of rows)
     await emit(ctx, 'calendar.changed', row.team_id, Date.now(), { teamId: row.team_id })
+  // Colleagues in other teams see the absence, but no leave or approval identifier.
+  await emit(ctx, 'calendar.changed', 'schedule', Date.now(), { company: true })
+  await presenceChanged(ctx, member)
 }
 
 export async function absences(

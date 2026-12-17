@@ -1,0 +1,356 @@
+.admin-flow .categories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.admin-flow .categories .tabs {
+  flex-wrap: nowrap;
+}
+.admin-flow .categories .tabs > div {
+  white-space: nowrap;
+}
+.admin-flow .categories .btn {
+  margin-left: auto;
+}
+.admin-flow .listrow .copy b,
+.admin-flow .memberrow .copy b {
+  line-height: 1.5;
+}
+.admin-flow .listrow .flex:first-child .ico,
+.admin-flow .listrow .flex:first-child .avatar {
+  flex-shrink: 0;
+}
+.admin-flow .statuscount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.admin-flow .statuscount b {
+  font-size: 15px;
+  color: var(--ink);
+}
+.admin-flow .slim .listrow {
+  padding: 10px 0;
+  min-height: 58px;
+}
+.admin-flow .inset {
+  border-radius: 14px;
+  padding: 14px 17px;
+  background: var(--surface);
+}
+.admin-flow .addrow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+.admin-flow .addrow > .btn {
+  height: 45px;
+}
+.admin-flow .teamsel {
+  display: grid;
+  grid-template-columns: 1fr 1fr 36px;
+  gap: 10px;
+  align-items: end;
+}
+.admin-flow .teamsel .iconbtn {
+  min-height: 45px;
+}
+.admin-flow .teamsel .iconbtn.off {
+  visibility: hidden;
+}
+.admin-flow .teamsel .input {
+  padding-inline: 11px;
+}
+.admin-flow .teamsel .fieldval {
+  white-space: normal;
+}
+.admin-flow .fieldval {
+  overflow-wrap: anywhere;
+}
+.admin-flow .fold {
+  color: var(--deep);
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.admin-flow .weak {
+  color: #717a95;
+}
+.admin-flow .member-tag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.admin-flow .modal .listrow > .flex:last-child {
+  gap: 6px;
+}
+.admin-flow .split.group-layout {
+  grid-template-columns: 345px 1fr;
+}
+.admin-flow .group-layout .selected {
+  padding-inline: 10px;
+  border-radius: 12px;
+}
+.admin-flow .group-layout .listrow {
+  gap: 8px;
+}
+.admin-flow .split.group-layout .card:first-child .listrow {
+  padding: 12px 8px;
+}
+.admin-flow .group-layout .listrow > .flex:last-child {
+  gap: 4px;
+}
+.admin-flow .danger-text {
+  color: var(--red);
+}
+.admin-flow .listrow .tick {
+  margin-inline: 4px;
+}
+.admin-flow .tabs > .selected {
+  color: var(--deep);
+}
+.admin-flow .teamsel + .btn {
+  justify-self: start;
+}
+.admin-flow .stats .listrow {
+  padding: 12px 2px;
+}
+.admin-flow .stats .copy b {
+  white-space: nowrap;
+}
+.admin-flow .group-layout .row .btn {
+  padding-inline: 10px;
+}
+.admin-flow .logo-sample {
+  background: var(--wash);
+  color: var(--deep);
+  font-size: 26px;
+  font-weight: 700;
+  width: 60px;
+  height: 60px;
+  border-radius: 17px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.admin-flow .brand .logo-sample {
+  width: 38px;
+  height: 38px;
+  font-size: 18px;
+  border-radius: 12px;
+}
+.admin-flow .orglabel .logo-sample {
+  width: 39px;
+  height: 39px;
+  font-size: 18px;
+  border-radius: 12px;
+}
+.admin-flow .mobiletop .logo-sample {
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.admin-flow .group-dialog .listrow {
+  min-height: 55px;
+  padding: 8px 0;
+}
+.admin-flow .shell .body .listrow .flex:last-child .btn.link {
+  padding: 0 3px;
+}
+.admin-flow .facts > .between > b {
+  max-width: 72%;
+}
+.admin-flow .logo-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.admin-flow .orgtree .treerow {
+  min-height: 41px;
+}
+.admin-flow .slim .iconbtn {
+  width: 36px;
+}
+@media (max-width: 700px) {
+  .admin-flow .categories {
+    gap: 12px;
+    width: 100%;
+  }
+  .admin-flow .categories .tabs {
+    display: grid;
+    grid-template-columns: 1.15fr repeat(4, 1fr);
+    width: 100%;
+    gap: 2px;
+  }
+  .admin-flow .categories .tabs > div {
+    padding: 5px 2px;
+    min-height: 38px;
+  }
+  .admin-flow .categories .tabs > div.selected {
+    font-weight: 700;
+  }
+  .admin-flow .split.group-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-flow .memberrow {
+    gap: 12px;
+  }
+  .admin-flow .teamsel {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .admin-flow .teamsel > .field:first-child {
+    grid-column: 1 / -1;
+  }
+  .admin-flow .teamsel > .field:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .admin-flow .teamsel:has(.remove) {
+    grid-template-columns: 1fr 36px;
+    align-items: end;
+  }
+  .admin-flow .teamsel:has(.remove) > .field:first-child {
+    grid-column: 1;
+  }
+  .admin-flow .teamsel .iconbtn.off {
+    display: none;
+  }
+  .admin-flow .teamsel .remove {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .admin-flow .stats .listrow {
+    gap: 6px;
+  }
+  .admin-flow .group-layout .card .row > .flex {
+    gap: 6px;
+  }
+  .admin-flow .group-layout .card .row {
+    gap: 10px;
+  }
+  .admin-flow .slim .listrow {
+    gap: 6px;
+  }
+  .admin-flow .listrow > .flex:first-child {
+    flex-wrap: nowrap;
+  }
+  .admin-flow .pagehead > .flex {
+    gap: 8px;
+  }
+  .admin-flow .addrow > .btn {
+    height: 46px;
+  }
+  .admin-flow .note,
+  .admin-flow .note > div {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .admin-flow .listrow > .flex:last-child .tag {
+    flex: none;
+  }
+  .admin-flow .member-team {
+    white-space: normal;
+  }
+  .admin-flow .slim .listrow > .flex:last-child {
+    gap: 2px;
+  }
+  .admin-flow .split .listrow > .flex:last-child {
+    gap: 5px;
+  }
+}
+@media (max-width: 365px) {
+  .admin-flow .pagehead:has(.flex) > .flex {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .admin-flow .group-layout .card {
+    padding: 14px;
+  }
+  .admin-flow .modal .listrow > .flex:last-child {
+    gap: 2px;
+  }
+  .admin-flow .modal .listrow {
+    gap: 6px;
+  }
+  .admin-flow .modal .slim .listrow .iconbtn {
+    width: 34px;
+  }
+  .admin-flow .modal .listrow .avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .admin-flow .stats .ico {
+    width: 31px;
+    height: 31px;
+  }
+  .admin-flow .stats .listrow > .flex {
+    gap: 6px;
+  }
+}
+.admin-flow .listrow .tick.on svg {
+  color: #fff;
+}
+.admin-flow .listrow .copy small {
+  word-break: keep-all;
+}
+.admin-flow .mini-link {
+  color: var(--deep);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-flow .listrow > .flex:last-child .mini-link svg {
+  color: var(--deep);
+}
+.admin-flow .listrow > .flex:last-child .mini-link .tag {
+  background: var(--wash);
+  color: var(--deep);
+}
+@media (max-width: 700px) {
+  .admin-flow .hero .kit {
+    top: 50%;
+    width: 26%;
+    right: 3%;
+  }
+  .admin-flow .herotext {
+    width: 72%;
+  }
+  .admin-flow .herotext h2 {
+    width: auto;
+  }
+  .admin-flow .herotext small {
+    display: block;
+  }
+  .admin-flow .herotext .muted {
+    width: 100%;
+  }
+  .admin-flow .hero {
+    padding: 18px 16px;
+  }
+}
+@media (max-width: 365px) {
+  .admin-flow .hero .kit {
+    width: 21%;
+  }
+  .admin-flow .herotext {
+    width: 80%;
+  }
+  .admin-flow .herotext > small {
+    font-size: 12px;
+  }
+  .admin-flow .group-layout .card:first-child .listrow .copy small {
+    font-size: 13px;
+  }
+  .admin-flow .pagehead > .flex .btn {
+    padding-inline: 10px;
+  }
+}

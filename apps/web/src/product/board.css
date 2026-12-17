@@ -623,14 +623,17 @@
     border-radius: 50%;
     background: var(--accent);
   }
-  .msw-event-dots [data-kind="done"] {
+  .msw-event-dots :is([data-kind="done"], [data-kind="company"]) {
     background: var(--mint);
   }
-  .msw-event-dots [data-kind="event"] {
+  .msw-event-dots :is([data-kind="event"], [data-kind="meeting"]) {
     background: var(--blue);
   }
   .msw-event-dots [data-kind="absence"] {
     background: var(--peach);
+  }
+  .msw-event-dots [data-kind="team"] {
+    background: var(--lilac);
   }
   .msw-pick-day:focus-visible {
     outline-offset: -3px;
