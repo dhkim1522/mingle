@@ -197,7 +197,7 @@ export async function migrateLegacy(origin) {
             { tenant_id: 'sand', body: '모래상자', form_id: null, form: null, form_values: null },
           ])
         }
-        if (version === '026') {
+        if (version === '027') {
           // Existing rows stay plain text without a notice. A notice points only at its own room's row.
           const notices = async () =>
             (
