@@ -7065,7 +7065,7 @@ components:
       - pinned
       - alerts
     RoomAlerts:
-      description: 이 대화방 알림. all은 모든 메시지, mentions는 멘션된 메시지만, off는 알림 끄기다.
+      description: 이 대화방 알림. all은 모든 메시지, mentions는 멘션된 메시지만(그룹 대화만, 1:1 대화에 보내면 422), off는 알림 끄기다. 알림을 허용한 방에서 나를 부른 메시지는 설정의 그룹 대화 알림을 꺼도 알린다.
       type: string
       enum:
       - all
@@ -7124,6 +7124,7 @@ components:
           type: integer
           minimum: 0
         unreadCount:
+          description: 다른 사람이 보낸 안 읽은 메시지 수. 초대·이름 변경·나가기 같은 안내 줄은 세지 않는다.
           type: integer
           minimum: 0
         named:

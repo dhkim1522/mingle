@@ -2580,7 +2580,7 @@ export interface components {
             alerts: components["schemas"]["RoomAlerts"];
         };
         /**
-         * @description 이 대화방 알림. all은 모든 메시지, mentions는 멘션된 메시지만, off는 알림 끄기다.
+         * @description 이 대화방 알림. all은 모든 메시지, mentions는 멘션된 메시지만(그룹 대화만, 1:1 대화에 보내면 422), off는 알림 끄기다. 알림을 허용한 방에서 나를 부른 메시지는 설정의 그룹 대화 알림을 꺼도 알린다.
          * @enum {string}
          */
         RoomAlerts: "all" | "mentions" | "off";
@@ -2604,6 +2604,7 @@ export interface components {
             memberIds: components["schemas"]["Id"][];
             readSeq: number;
             lastSeq: number;
+            /** @description 다른 사람이 보낸 안 읽은 메시지 수. 초대·이름 변경·나가기 같은 안내 줄은 세지 않는다. */
             unreadCount: number;
             /** @description 참여자가 직접 정한 이름이면 true. false이면 name은 나를 뺀 참여자 이름(네 명 이상이면 ‘외 N명’)이며 참여자가 바뀌면 함께 바뀐다. */
             named: boolean;

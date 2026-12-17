@@ -52,6 +52,16 @@ export async function roomMenu(origin, keys) {
   )
   await sol.request('PUT', '/rooms/' + outsider.id + '/preferences', { pinned: true, alerts: 'off' }, 404)
   await sol.request('DELETE', '/rooms/' + outsider.id + '/membership', undefined, 404)
+  // A direct room has no mentions, so it cannot be set to mentions only.
+  assert.equal(
+    await min.request(
+      'PUT',
+      '/rooms/' + outsider.id + '/preferences',
+      { pinned: false, alerts: 'mentions' },
+      422,
+    ),
+    'INVALID_INPUT',
+  )
   assert.equal(
     await min.request('PATCH', '/rooms/' + outsider.id, { name: '1:1', nameVersion: 0 }, 422),
     'INVALID_INPUT',
@@ -62,6 +72,8 @@ export async function roomMenu(origin, keys) {
   assert.equal(renamed.named, true)
   assert.equal(renamed.nameVersion, 1)
   assert.equal((await room(min, group.id)).name, long)
+  // Notice lines are not counted as unread messages.
+  assert.equal((await room(min, group.id)).unreadCount, 0)
   // A rename made from an older version is refused and leaves the newer name.
   assert.equal(await rename(sol, { name: '늦은 이름', nameVersion: 0 }, 409), 'NAME_CHANGED')
   assert.equal((await room(sol, group.id)).name, long)
@@ -167,10 +179,16 @@ export async function roomMenu(origin, keys) {
   assert.equal((await edit('@모두 @이윤서 확인 부탁해요!')).mentionAll, true)
   assert.equal(await notices(solId, draft.id), 1)
   assert.equal(await calls(solId, draft.id), 0)
-  // Removing a name removes the call, and adding it back does not call again.
+  // Removing a name removes the call and the inbox shows a plain message; adding
+  // it back shows the call again without calling twice.
+  const called = async () =>
+    (await yun.get('/notifications')).items.find((n) => n.targetId === draft.id).mention
+  assert.equal(await called(), true)
   assert.equal((await edit('확인 부탁해요')).mentionIds, undefined)
+  assert.equal(await called(), undefined)
   assert.deepEqual((await edit('@이윤서 다시 확인 부탁해요')).mentionIds, [yunId])
   assert.equal(await calls(yunId, draft.id), 1)
+  assert.equal(await called(), true)
   // Someone already called by @모두 is not called again when named in an edit.
   const together = await send(min, group.id, '@모두 내일 회의')
   assert.equal(await calls(solId, together.id), 1)

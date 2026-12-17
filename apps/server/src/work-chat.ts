@@ -57,6 +57,13 @@ export async function canReceive(db: PoolClient, tenant: string, member: string,
 }
 
 // Owner views have no personal read position and display both sides of a direct room.
+// The name everyone sees for a room: its chosen name, else up to three other
+// participants by name and '외 N명', else '참여자 없음'. Lists and push share it.
+export const roomName = (names: string) =>
+  `COALESCE(r.name, NULLIF(CASE WHEN cardinality(${names}) > 3
+     THEN array_to_string(${names}[1:3], ', ') || ' 외 ' || (cardinality(${names}) - 3) || '명'
+     ELSE array_to_string(${names}, ', ') END, ''), '참여자 없음')`
+
 async function roomRows(ctx: Context, id?: string, owner = false) {
   // Project only the last visible row. Do not expand operator views, room
   // creation replies, attachments, or text from before this membership began.
@@ -72,16 +79,15 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
     ctx.op === 'listRooms' ? '(r.last_seq::float8+r.message_edits) AS "messageVersion",' : ''
   const { rows } = await ctx.db.query<RoomRow>(
     `SELECT r.id, r.kind, r.version, ${messageVersion}
-            COALESCE(r.name, NULLIF(CASE WHEN cardinality(participants.names) > 3
-              THEN array_to_string(participants.names[1:3], ', ') || ' 외 ' || (cardinality(participants.names) - 3) || '명'
-              ELSE array_to_string(participants.names, ', ') END, ''), '참여자 없음') AS name,
+            ${roomName('participants.names')} AS name,
             r.name IS NOT NULL AS named, r.name_version AS "nameVersion",
             me.pinned_at IS NOT NULL AS pinned, COALESCE(me.alerts, 'all') AS alerts,
             ${preview} participants.ids AS "memberIds", r.last_seq AS "lastSeq",
             COALESCE(me.read_seq,0) AS "readSeq",
             (SELECT count(*)::int FROM messages m
               WHERE m.tenant_id=r.tenant_id AND m.room_id=r.id AND m.seq>me.read_seq
-                AND m.seq>=me.first_seq AND m.sender_id<>me.member_id AND m.deleted_at IS NULL) AS "unreadCount",
+                AND m.seq>=me.first_seq AND m.sender_id<>me.member_id AND m.deleted_at IS NULL
+                AND m.kind='text') AS "unreadCount",
             (EXISTS (SELECT 1 FROM message_mentions mm
               JOIN messages m ON m.tenant_id=mm.tenant_id AND m.id=mm.message_id
               WHERE mm.tenant_id=r.tenant_id AND mm.member_id=me.member_id AND mm.room_id=r.id
@@ -497,6 +503,8 @@ export async function renameRoom(ctx: Context) {
 export async function setRoomPreferences(ctx: Context) {
   const { pinned, alerts } = ctx.body as Schema['RoomPreferences']
   const access = await roomAccess(ctx, true)
+  // A direct room has no mentions, so 'mentions' would silence it unnoticed.
+  if (access.kind === 'direct' && alerts === 'mentions') fail(422, 'INVALID_INPUT')
   await ctx.db.query(
     `UPDATE room_members SET alerts=$5,
        pinned_at=CASE WHEN $4::boolean THEN COALESCE(pinned_at,clock_timestamp()) END

@@ -92,6 +92,9 @@ export function MentionPicker({
   if (found.length) shown.current = found
   const open = !!typed && typed.at !== closedAt && options.length > 0
   const current = Math.min(active, options.length - 1)
+  // The server calls everyone who has the picked name, so say so when two show.
+  const named = options.filter((option) => option.id).map((option) => option.name)
+  const twins = new Set(named).size < named.length
   // The footer scrolls, so the list floats above the composer instead of inside it.
   const [place, setPlace] = useState<CSSProperties>()
   useLayoutEffect(() => {
@@ -229,6 +232,7 @@ export function MentionPicker({
               </div>
             ))}
           </div>
+          {twins && <p className="msw-mention-note">이름이 같은 참여자는 함께 불려요.</p>}
         </div>
       )}
       {children}

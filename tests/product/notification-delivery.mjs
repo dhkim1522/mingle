@@ -159,6 +159,29 @@ async function exercise() {
     await assertListedOnly()
     await client.request('PUT', device, { options, subscription: null })
 
+    // A call by name in a room that allows alerts arrives even with the group
+    // type off; a plain group message does not. An unnamed group reads as listed.
+    await client.request('PUT', device, {
+      options: { ...silent, preview: 'full' },
+      subscription: registration(),
+    })
+    const people = (await sender.get('/members')).items
+    const solId = people.find((m) => m.displayName === '박솔').id
+    const group = await sender.post('/rooms', { kind: 'group', otherMemberIds: [membershipId, solId] })
+    const talk = (body) =>
+      sender.post('/rooms/' + group.id + '/messages', { clientMessageId: randomUUID(), body })
+    const pushed = []
+    await talk('그룹 소식이에요')
+    await run(async (_target, payload) => pushed.push('/notifications/push/' + JSON.parse(payload).id))
+    assert.equal(pushed.length, 0)
+    await talk('@김하늘 확인 부탁해요')
+    await run(async (_target, payload) => pushed.push('/notifications/push/' + JSON.parse(payload).id))
+    assert.equal(pushed.length, 1)
+    const call = await client.get(pushed[0])
+    assert.equal(call.title, '이윤서님이 회원님을 멘션했어요')
+    assert.equal(call.body, '박솔, 이윤서\n@김하늘 확인 부탁해요')
+    await client.request('PUT', device, { options, subscription: null })
+
     // Exercise the minute job with a fixed company-local calendar and no external delivery.
     const task = await sender.post('/teams/product/tasks', {
       title: '날짜 확인',

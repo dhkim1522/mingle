@@ -18,6 +18,9 @@ const alertChoices: [Alerts, string, typeof Bell][] = [
   ['mentions', '멘션된 메시지만', AtSign],
   ['off', '알림 끄기', BellOff],
 ]
+// A direct room has no mentions, so it offers only all messages or none.
+const choicesFor = (room: Room) =>
+  alertChoices.filter(([value]) => room.kind === 'group' || value !== 'mentions')
 
 // The chat list asks once for every row whether phones' long press applies.
 export function useNarrow() {
@@ -161,7 +164,7 @@ export function RoomMenu({ room, narrow, save, open, children }: RoomMenuProps) 
             value={room.alerts}
             onValueChange={(value) => save(room, room.pinned, value as Alerts)}
           >
-            {alertChoices.map(([value, label, Icon]) => (
+            {choicesFor(room).map(([value, label, Icon]) => (
               <ContextMenu.RadioItem key={value} value={value}>
                 <Icon size={17} />
                 <span>{label}</span>
@@ -278,7 +281,7 @@ function RoomSheet({
           <hr />
           <fieldset className="msw-room-sheet-alerts">
             <legend>이 대화방 알림</legend>
-            {alertChoices.map(([value, label, Icon]) => (
+            {choicesFor(room).map(([value, label, Icon]) => (
               <button
                 key={value}
                 type="button"
