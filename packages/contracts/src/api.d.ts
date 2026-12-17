@@ -1110,6 +1110,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/approval-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 회사의 결재 양식 전체 조회
+         * @description 사용 중지한 양식을 포함해 현재 회사의 양식만 반환한다.
+         */
+        get: operations["listManagedApprovalForms"];
+        put?: never;
+        /**
+         * 결재 양식 만들기
+         * @description 같은 회사 안에서 양식 이름은 고유하다. 기본 결재자와 참조자는 같은 회사의 활성 구성원이어야 한다.
+         */
+        post: operations["createApprovalForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/approval-forms/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 기본 양식 불러오기
+         * @description 양식이 하나도 없는 회사에만 품의서·지출결의서·출장 신청서를 추가한다. 이미 양식이 있으면 409를 반환한다.
+         */
+        post: operations["addDefaultApprovalForms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/approval-forms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 결재 양식 수정 또는 사용 여부 변경
+         * @description 수정할 때마다 양식 버전을 올린다. 이미 상신한 문서는 작성 당시의 양식을 유지한다.
+         */
+        put: operations["replaceApprovalForm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 기안에 사용할 수 있는 양식 조회
+         * @description 현재 회사에서 사용 중인 양식만 반환한다.
+         */
+        get: operations["listApprovalForms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/policies": {
         parameters: {
             query?: never;
@@ -3138,6 +3222,9 @@ export interface components {
             body: string;
             amount: string;
             baseEtag?: components["schemas"]["ETag"];
+            formId?: components["schemas"]["Id"];
+            form?: components["schemas"]["FormSnapshot"];
+            values?: components["schemas"]["FormValues"];
         };
         /** @description 본인 소속과 문서별로 분리한다. 복구본이 없거나 만료되면 "empty" 검증자만 반환한다. */
         DraftRecovery: {
@@ -3146,11 +3233,76 @@ export interface components {
             updatedAt?: string;
             draft?: components["schemas"]["DraftRecoveryInput"];
         };
+        /**
+         * @description 짧은 글, 긴 글, 숫자, 금액(원), 날짜, 선택 목록, 첨부 파일, 표
+         * @enum {string}
+         */
+        FormFieldKind: "text" | "longText" | "number" | "amount" | "date" | "choice" | "file" | "table";
+        FormColumn: {
+            id: components["schemas"]["FormKey"];
+            label: string;
+            /** @enum {string} */
+            kind: "text" | "number" | "amount";
+        };
+        FormKey: string;
+        FormField: {
+            id: components["schemas"]["FormKey"];
+            label: string;
+            kind: components["schemas"]["FormFieldKind"];
+            required: boolean;
+            /** @description 선택 목록에만 사용한다. */
+            options?: string[];
+            /** @description 표에만 사용한다. */
+            columns?: components["schemas"]["FormColumn"][];
+        };
+        ApprovalFormInput: {
+            name: string;
+            description?: string;
+            fields: components["schemas"]["FormField"][];
+            /** @description 순서대로 한 명씩 결재하는 기본 결재선이다. 비어 있으면 기안자가 직접 지정한다. */
+            approverIds: components["schemas"]["Id"][];
+            referenceIds: components["schemas"]["Id"][];
+            active: boolean;
+        };
+        ApprovalForm: {
+            id: components["schemas"]["Id"];
+            version: number;
+            etag: components["schemas"]["ETag"];
+            name: string;
+            description?: string;
+            fields: components["schemas"]["FormField"][];
+            approverIds: components["schemas"]["Id"][];
+            referenceIds: components["schemas"]["Id"][];
+            active: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ApprovalFormList: {
+            items: components["schemas"]["ApprovalForm"][];
+        };
+        /** @description 문서를 마지막으로 저장할 때의 양식이다. 상신 후에는 바뀌지 않는다. */
+        FormSnapshot: {
+            id: components["schemas"]["Id"];
+            version: number;
+            name: string;
+            fields: components["schemas"]["FormField"][];
+        };
+        /** @description 항목 ID별 입력값이다. 표는 행 배열이고 첨부 파일은 문서의 첨부파일로 확인한다. */
+        FormValues: {
+            [key: string]: string | number | {
+                [key: string]: string | number;
+            }[];
+        };
+        /** @description 양식 기안은 formId와 formVersion을 보낸다. 버전이 달라졌으면 409를 반환한다. 금액은 양식의 첫 금액 항목에서 서버가 정한다. */
         Draft: {
             recoveryEtag?: components["schemas"]["ETag"];
             title: string;
             body: string;
             amountKrw?: number;
+            formId?: components["schemas"]["Id"];
+            /** @description 작성자가 화면에서 확인하고 입력에 사용한 양식 버전이다. */
+            formVersion?: number;
+            values?: components["schemas"]["FormValues"];
         };
         /**
          * @example {
@@ -3213,6 +3365,8 @@ export interface components {
             attachmentIds: components["schemas"]["Id"][];
             /** @enum {string} */
             closedReason?: "approverSuspended";
+            form?: components["schemas"]["FormSnapshot"];
+            values?: components["schemas"]["FormValues"];
         } & (unknown & unknown);
         /**
          * @example {
@@ -4952,6 +5106,46 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Leave"];
+            };
+        };
+        /** @description 조회 결과 */
+        ApprovalFormListResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApprovalFormList"];
+            };
+        };
+        /** @description 생성 완료 */
+        ApprovalFormListCreated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApprovalFormList"];
+            };
+        };
+        /** @description 생성 완료 */
+        ApprovalFormWithTagCreated: {
+            headers: {
+                /** @description 단건의 강한 검증자 */
+                ETag: components["schemas"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApprovalForm"];
+            };
+        };
+        /** @description 처리 결과 */
+        ApprovalFormWithTagResult: {
+            headers: {
+                /** @description 단건의 강한 검증자 */
+                ETag: components["schemas"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApprovalForm"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -7920,6 +8114,145 @@ export interface operations {
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listManagedApprovalForms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ApprovalFormListResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createApprovalForm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalFormInput"];
+            };
+        };
+        responses: {
+            201: components["responses"]["ApprovalFormWithTagCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    addDefaultApprovalForms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: components["responses"]["ApprovalFormListCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    replaceApprovalForm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalFormInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ApprovalFormWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listApprovalForms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ApprovalFormListResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

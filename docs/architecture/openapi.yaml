@@ -3057,6 +3057,190 @@ paths:
               $ref: '#/components/schemas/ApprovalPublish'
       description: 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 같은 날짜와 적용 대상이 중첩되는 예약 발행을 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를
         사용한다.
+  /admin/approval-forms:
+    get:
+      tags:
+      - 전자결재
+      operationId: listManagedApprovalForms
+      summary: 회사의 결재 양식 전체 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApprovalFormListResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      description: 사용 중지한 양식을 포함해 현재 회사의 양식만 반환한다.
+    post:
+      tags:
+      - 전자결재
+      operationId: createApprovalForm
+      summary: 결재 양식 만들기
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/ApprovalFormWithTagCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalFormInput'
+      description: 같은 회사 안에서 양식 이름은 고유하다. 기본 결재자와 참조자는 같은 회사의 활성 구성원이어야 한다.
+  /admin/approval-forms/defaults:
+    post:
+      tags:
+      - 전자결재
+      operationId: addDefaultApprovalForms
+      summary: 기본 양식 불러오기
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/ApprovalFormListCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      description: 양식이 하나도 없는 회사에만 품의서·지출결의서·출장 신청서를 추가한다. 이미 양식이 있으면 409를 반환한다.
+  /admin/approval-forms/{id}:
+    put:
+      tags:
+      - 전자결재
+      operationId: replaceApprovalForm
+      summary: 결재 양식 수정 또는 사용 여부 변경
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApprovalFormWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalFormInput'
+      description: 수정할 때마다 양식 버전을 올린다. 이미 상신한 문서는 작성 당시의 양식을 유지한다.
+  /approval-forms:
+    get:
+      tags:
+      - 전자결재
+      operationId: listApprovalForms
+      summary: 기안에 사용할 수 있는 양식 조회
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApprovalFormListResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      description: 현재 회사에서 사용 중인 양식만 반환한다.
   /me/policies:
     get:
       tags:
@@ -8840,6 +9024,12 @@ components:
           maxLength: 64
         baseEtag:
           $ref: '#/components/schemas/ETag'
+        formId:
+          $ref: '#/components/schemas/Id'
+        form:
+          $ref: '#/components/schemas/FormSnapshot'
+        values:
+          $ref: '#/components/schemas/FormValues'
       required:
       - title
       - body
@@ -8859,6 +9049,211 @@ components:
       required:
       - etag
       description: 본인 소속과 문서별로 분리한다. 복구본이 없거나 만료되면 "empty" 검증자만 반환한다.
+    FormFieldKind:
+      type: string
+      enum:
+      - text
+      - longText
+      - number
+      - amount
+      - date
+      - choice
+      - file
+      - table
+      description: 짧은 글, 긴 글, 숫자, 금액(원), 날짜, 선택 목록, 첨부 파일, 표
+    FormColumn:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/FormKey'
+        label:
+          type: string
+          minLength: 1
+          maxLength: 40
+        kind:
+          type: string
+          enum:
+          - text
+          - number
+          - amount
+      required:
+      - id
+      - label
+      - kind
+    FormKey:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{1,40}$
+    FormField:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/FormKey'
+        label:
+          type: string
+          minLength: 1
+          maxLength: 40
+        kind:
+          $ref: '#/components/schemas/FormFieldKind'
+        required:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          description: 선택 목록에만 사용한다.
+        columns:
+          type: array
+          items:
+            $ref: '#/components/schemas/FormColumn'
+          minItems: 1
+          maxItems: 6
+          description: 표에만 사용한다.
+      required:
+      - id
+      - label
+      - kind
+      - required
+    ApprovalFormInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        description:
+          type: string
+          maxLength: 200
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FormField'
+          minItems: 1
+          maxItems: 30
+        approverIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 5
+          uniqueItems: true
+          description: 순서대로 한 명씩 결재하는 기본 결재선이다. 비어 있으면 기안자가 직접 지정한다.
+        referenceIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 10
+          uniqueItems: true
+        active:
+          type: boolean
+      required:
+      - name
+      - fields
+      - approverIds
+      - referenceIds
+      - active
+    ApprovalForm:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+        etag:
+          $ref: '#/components/schemas/ETag'
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FormField'
+        approverIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+        referenceIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+        active:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - version
+      - etag
+      - name
+      - fields
+      - approverIds
+      - referenceIds
+      - active
+      - updatedAt
+    ApprovalFormList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovalForm'
+      required:
+      - items
+    FormSnapshot:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FormField'
+      required:
+      - id
+      - version
+      - name
+      - fields
+      description: 문서를 마지막으로 저장할 때의 양식이다. 상신 후에는 바뀌지 않는다.
+    FormValues:
+      type: object
+      propertyNames:
+        $ref: '#/components/schemas/FormKey'
+      additionalProperties:
+        anyOf:
+        - type: string
+          maxLength: 5000
+        - type: number
+        - type: array
+          maxItems: 50
+          items:
+            type: object
+            propertyNames:
+              $ref: '#/components/schemas/FormKey'
+            additionalProperties:
+              anyOf:
+              - type: string
+                maxLength: 500
+              - type: number
+      description: 항목 ID별 입력값이다. 표는 행 배열이고 첨부 파일은 문서의 첨부파일로 확인한다.
     Draft:
       type: object
       additionalProperties: false
@@ -8873,9 +9268,22 @@ components:
         amountKrw:
           type: integer
           minimum: 0
+        formId:
+          $ref: '#/components/schemas/Id'
+        formVersion:
+          type: integer
+          minimum: 1
+          description: 작성자가 화면에서 확인하고 입력에 사용한 양식 버전이다.
+        values:
+          $ref: '#/components/schemas/FormValues'
+      dependentRequired:
+        formId: [formVersion]
+        formVersion: [formId]
+        values: [formId]
       required:
       - title
       - body
+      description: 양식 기안은 formId와 formVersion을 보낸다. 버전이 달라졌으면 409를 반환한다. 금액은 양식의 첫 금액 항목에서 서버가 정한다.
     Submit:
       type: object
       additionalProperties: false
@@ -8999,6 +9407,10 @@ components:
           type: string
           enum:
           - approverSuspended
+        form:
+          $ref: '#/components/schemas/FormSnapshot'
+        values:
+          $ref: '#/components/schemas/FormValues'
       required:
       - id
       - version
@@ -12259,6 +12671,42 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Leave'
+    ApprovalFormListResult:
+      description: 조회 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApprovalFormList'
+    ApprovalFormListCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApprovalFormList'
+    ApprovalFormWithTagCreated:
+      description: 생성 완료
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApprovalForm'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
+    ApprovalFormWithTagResult:
+      description: 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApprovalForm'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
     ApprovalPageResult:
       description: 조회 또는 처리 결과
       content:

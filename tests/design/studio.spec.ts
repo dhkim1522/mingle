@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test'
-import { AxeBuilder } from '@axe-core/playwright'
-import { coverage } from '../../packages/ui/src/coverage'
 import { readFile } from 'node:fs/promises'
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, type Page, test } from '@playwright/test'
+import { coverage } from '../../packages/ui/src/coverage'
 
 const ids = coverage.filter((s) => s.status === 'preview').map((s) => s.id)
 const routes = [
@@ -41,9 +41,9 @@ test('themes remain consistent across the kit and the preview', async ({ page })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'ocean')
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark')
 })
-test('all 31 examples render, and dialog focus is restored', async ({ page }) => {
+test('all mapped examples render, and dialog focus is restored', async ({ page }) => {
   await visit(page, 'components')
-  await expect(page.locator('.g-layout aside a')).toHaveCount(31)
+  await expect(page.locator('.g-layout aside a')).toHaveCount(names.length)
   for (const name of names) {
     await page.locator('aside a[href="#components/' + name + '"]').click()
     await expect(page.locator('.g-top h2 span')).toHaveText(name)

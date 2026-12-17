@@ -91,6 +91,32 @@ const steps = (a = '정보 입력', z = '등록 확인', next = false) =>
     'steps',
     `<em>${next ? i('check', 14) : '1'}</em>${a}<hr><em class="${next ? '' : 'wait'}">2</em><span class="${next ? '' : 'dim'}">${z}</span>`,
   )
+// Steps with more than two stages. Earlier stages show a check, later ones stay dim.
+const flow = (names, at) =>
+  div(
+    'steps',
+    names
+      .map((name, j) => {
+        const mark = `<em class="${j > at ? 'wait' : ''}">${j < at ? i('check', 14) : j + 1}</em>`
+        return mark + (j > at ? `<span class="dim">${name}</span>` : name)
+      })
+      .join('<hr>'),
+  )
+// File-upload fields reuse this block in the screen specifications.
+function fileAttachment(name) {
+  const picker = div(
+    'file-attachment-block',
+    i('paperclip', 17) + div('file-attachment-copy', b('파일 첨부') +
+      '<small class="file-attachment-pc">파일을 끌어 놓거나 눌러서 선택하세요.</small>' +
+      '<small class="file-attachment-mobile">눌러서 파일을 선택하세요.</small>'),
+  )
+  const row = name
+    ? div('file-attachment-row', i('file-text', 16) + b(name) + small('1 KB') + i('x', 16))
+    : ''
+  return div('file-attachment', picker + small('PDF · JPG · PNG · TXT · 파일당 최대 5MB') + row)
+}
+
+const draftSteps = ['양식 선택', '문서 작성', '결재선 확인']
 const footer = (to, label = '저장', target, back = '취소', danger = false) =>
   div(
     'actions',

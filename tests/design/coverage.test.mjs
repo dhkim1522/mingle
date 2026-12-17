@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { typeScale, modes, layout } from '../../packages/design-tokens/src/index.ts'
+import { layout, modes, typeScale } from '../../packages/design-tokens/src/index.ts'
 import { themes } from '../../packages/themes/src/index.ts'
 import { coverage } from '../../packages/ui/src/coverage.ts'
 
@@ -13,6 +13,7 @@ const componentNames = new Set([
   'Avatar',
   'Badge',
   'Input',
+  'FilePicker',
   'Textarea',
   'Select',
   'Checkbox',
