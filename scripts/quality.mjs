@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, relative } from 'node:path'
-import { checkApi, checkHistory, checkMigrations, checkQA, scope } from './quality-rules.mjs'
+import { checkApi, checkHistory, checkMigrations, checkQA, openOverlaps, scope } from './quality-rules.mjs'
 
 const read = (p) => readFileSync(p, 'utf8').replaceAll('\r\n', '\n')
 const git = (...args) =>
@@ -132,8 +132,68 @@ function plan() {
   console.log('절차', skills.join(' · '))
   console.log('검사', 'integration:check', ...tasks)
 }
+function pulls() {
+  if (ciBase || !paths.length) return
+  let list
+  try {
+    list = JSON.parse(
+      execFileSync(
+        'gh',
+        [
+          'pr',
+          'list',
+          '--repo',
+          'dhkim1522/mingle',
+          '--state',
+          'open',
+          '--limit',
+          '100',
+          '--json',
+          'number,title,headRefName,headRefOid,files',
+        ],
+        {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+          timeout: 20000,
+          shell: process.platform === 'win32',
+        },
+      ),
+    )
+  } catch {
+    console.warn('열린 PR 겹침 미확인 · GitHub CLI 로그인 후 다시 실행하세요.')
+    return
+  }
+  const others = list
+    .filter((pr) => pr.headRefName !== branch && pr.headRefOid !== head)
+    .map((pr) => ({ ...pr, files: pr.files.map((f) => f.path) }))
+  for (const pr of others)
+    if (pr.files.length >= 100) console.warn('#' + pr.number + ' 변경 파일 100개 이상 · 일부만 비교했습니다.')
+  const found = openOverlaps(paths, others)
+  if (!found.length) return console.log('열린 PR', others.length, '개와 겹침 없음')
+  console.warn('열린 PR과 겹침 · 담당자와 병합 순서를 정하고 PR 본문에 선행 PR을 적으세요.')
+  for (const pr of found) {
+    console.warn('  #' + pr.number + ' ' + pr.title)
+    if (pr.sql.length)
+      console.warn(
+        '    SQL ' +
+          pr.sql.join(', ') +
+          (pr.same.length ? ' · 같은 번호 ' + pr.same.join(', ') : '') +
+          ' · 늦게 병합되는 쪽이 번호를 옮기고 마지막 SQL이 앞선 변경을 모두 포함하는지 확인',
+      )
+    if (pr.history) console.warn('    설계서 확정 이력 · 버전 번호가 겹칠 수 있음')
+    if (pr.shared.length)
+      console.warn(
+        '    같은 파일 ' +
+          pr.shared.length +
+          '개 · ' +
+          pr.shared.slice(0, 8).join(', ') +
+          (pr.shared.length > 8 ? ' 외 ' + (pr.shared.length - 8) + '개' : ''),
+      )
+  }
+}
 function integration() {
   plan()
+  pulls()
   agent()
   const overlap = upstream.filter(
     (p) =>
