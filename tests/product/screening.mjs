@@ -28,7 +28,8 @@ export async function screening() {
     }),
   )
   const dir = await mkdtemp(join(tmpdir(), 'mx-'))
-  const path = join(dir, 'scan.sock')
+  const path =
+    process.platform === 'win32' ? String.raw`\\.\pipe\mingle-scan-${randomUUID()}` : join(dir, 'scan.sock')
   const data = Buffer.alloc(76000, 0x41)
   const replies = ['stream: OK\0', 'stream: rejected FOUND\0', 'stream: ERROR\0']
   const server = createServer((socket) => {

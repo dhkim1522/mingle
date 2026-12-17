@@ -432,7 +432,7 @@
 .msw-attach .mf-files {
   display: contents;
 }
-.msw-attach .mf-pick {
+.msw-attach .mg-file-picker {
   flex: none;
   justify-content: center;
   color: var(--muted);
@@ -440,13 +440,9 @@
   min-height: 41px;
   gap: 0;
 }
-.msw-attach .mf-pick > svg {
+.msw-attach .mg-file-picker > svg {
   width: var(--icon-action);
   height: var(--icon-action);
-}
-.msw-attach .mf-pick > span,
-.msw-attach .mf-pick > small {
-  display: none;
 }
 .msw-attach [role="alert"] {
   order: 2;

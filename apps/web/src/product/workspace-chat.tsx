@@ -18,7 +18,6 @@ import {
   ChevronDown,
   ChevronUp,
   Clock3,
-  TriangleAlert,
   Ellipsis,
   Hash,
   ListPlus,
@@ -33,6 +32,7 @@ import {
   SquareCheck,
   SquarePen,
   Trash2,
+  TriangleAlert,
   UsersRound,
   X,
 } from 'lucide-react'
@@ -1478,6 +1478,7 @@ function Conversation({
                   <Files
                     client={client}
                     ids={[]}
+                    compact
                     onBusy={(active) =>
                       outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))
                     }

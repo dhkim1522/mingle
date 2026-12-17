@@ -1,22 +1,35 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import { type Approval, authorizeStep, editable, getApproval, notifyApproval } from './business-documents'
+import { cleanValues, formAmount, requireComplete, type Snapshot, snapshotFor } from './business-forms'
 import { finalizeLeave, reviewLeave } from './business-leave'
 import { activeMembers, approvalRules } from './business-policy'
 import { clearRecovery, requireNoRecovery } from './business-recovery'
 import { type Access, audit, check, clean, fail, ok, one } from './core'
 
 export async function draft(ctx: Access) {
-  const { title, body, amountKrw, recoveryEtag } = ctx.body as Schema['Draft']
+  const { title, body, recoveryEtag, formId, formVersion, values } = ctx.body as Schema['Draft']
+  let { amountKrw } = ctx.body as Schema['Draft']
   const heading = clean(title, 500)
   if (amountKrw !== undefined && !Number.isSafeInteger(amountKrw)) fail(422, 'INVALID_INPUT')
+  if (formId ? formVersion === undefined : formVersion !== undefined || values) fail(422, 'INVALID_INPUT')
+  // The snapshot must be the same active version the author used to enter the values.
+  let form: Snapshot | undefined
+  let entered: Schema['FormValues'] | undefined
+  if (formId && formVersion !== undefined) {
+    form = await snapshotFor(ctx, formId, formVersion)
+    entered = cleanValues(form.fields, values ?? {})
+    amountKrw = formAmount(form.fields, entered)
+  }
+  const snapshot = form ? JSON.stringify(form) : null
+  const filled = entered ? JSON.stringify(entered) : null
   if (ctx.op === 'createDraft') {
     if (recoveryEtag) await clearRecovery(ctx, 'new', recoveryEtag)
     const { id } = await one<{ id: string }>(
       ctx.db,
-      `INSERT INTO approvals(tenant_id,author_id,kind,title,body,amount_krw)
-       VALUES ($1,$2,'general',$3,$4,$5) RETURNING id`,
-      [ctx.tenant, ctx.member, heading, body, amountKrw],
+      `INSERT INTO approvals(tenant_id,author_id,kind,title,body,amount_krw,form_id,form,form_values)
+       VALUES ($1,$2,'general',$3,$4,$5,$6,$7,$8) RETURNING id`,
+      [ctx.tenant, ctx.member, heading, body, amountKrw, formId ?? null, snapshot, filled],
     )
     return ok(await getApproval(ctx, id), 201)
   }
@@ -27,9 +40,9 @@ export async function draft(ctx: Access) {
   if (recoveryEtag) await clearRecovery(ctx, current.id, recoveryEtag)
   else await requireNoRecovery(ctx, current.id)
   await ctx.db.query(
-    `UPDATE approvals SET title=$3,body=$4,amount_krw=$5,version=version+1,updated_at=clock_timestamp()
-      WHERE tenant_id=$1 AND id=$2`,
-    [ctx.tenant, current.id, heading, body, amountKrw],
+    `UPDATE approvals SET title=$3,body=$4,amount_krw=$5,form_id=$6,form=$7,form_values=$8,version=version+1,
+       updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,
+    [ctx.tenant, current.id, heading, body, amountKrw, formId ?? null, snapshot, filled],
   )
   return ok(await getApproval(ctx))
 }
@@ -65,6 +78,7 @@ async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']
     fail(422, 'INVALID_ROUTE')
   if (!(await activeMembers(ctx, [...approvers, ...referenceIds]))) fail(409, 'APPROVER_UNAVAILABLE')
   if (doc.leave) await reviewLeave(ctx, doc.leave)
+  await requireComplete(ctx, doc)
   return { stages, referenceIds, policyVersion: policy.version, source: automatic ? 'policy' : 'author' }
 }
 

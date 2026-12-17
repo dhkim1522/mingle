@@ -1,11 +1,42 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import config from '../../apps/server/dist/config.js'
-import { assertLocalCluster } from '../../apps/server/dist/local.js'
+import { assertLocalCluster, initializePostgres } from '../../apps/server/dist/local.js'
+
+test('Windows 초기화는 한글 share 경로를 영문 임시 경로로 넘기고 실패해도 정리한다', {
+  skip: process.platform !== 'win32',
+}, (t) => {
+  const fixture = mkdtempSync(resolve(tmpdir(), 'mingle-init-test-'))
+  t.after(() => rmSync(fixture, { recursive: true, force: true }))
+  const share = resolve(fixture, '처음 실행 (검사)', 'share')
+  const receipt = resolve(fixture, 'staging.txt')
+  mkdirSync(share, { recursive: true })
+  writeFileSync(resolve(share, 'sql_features.txt'), 'feature fixture')
+  const checkStaging = `
+    const [receipt, exit, option, staging] = process.argv.slice(1)
+    const fs = require('node:fs')
+    const assert = require('node:assert/strict')
+    assert.equal(option, '-L')
+    assert.equal(Buffer.byteLength(staging), staging.length)
+    assert.equal(fs.readFileSync(require('node:path').join(staging, 'sql_features.txt'), 'utf8'), 'feature fixture')
+    fs.writeFileSync(receipt, staging)
+    process.exit(Number(exit))
+  `
+  for (const exit of ['0', '1']) {
+    const initialize = () =>
+      initializePostgres(process.execPath, share, ['-e', checkStaging, '--', receipt, exit], process.env)
+    if (exit === '0') initialize()
+    else assert.throws(initialize, { status: 1 })
+
+    const staging = readFileSync(receipt, 'utf8')
+    assert.ok(!existsSync(staging))
+    rmSync(receipt)
+  }
+})
 
 test('한글 경로에서 DB 연결마다 새 표식을 확인하고 실패해도 정리한다', async (t) => {
   const data = mkdtempSync(resolve(tmpdir(), '밍글 개발(테스트)-'))

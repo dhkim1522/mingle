@@ -1,5 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { Download, Paperclip, X } from 'lucide-react'
+import { AttachmentRow, FilePicker } from '@mingle/ui'
+import { Download, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Client } from './api'
 import { errorMessage } from './controls'
@@ -8,6 +9,8 @@ import './file.css'
 export type Parent =
   | { parentType: 'approval' | 'contractVersion' | 'message'; parentId: string }
   | { parentType: 'messageDraft'; roomId: string; clientMessageId: string }
+export const documentAttachmentAccept = '.pdf,.jpg,.jpeg,.png,.txt'
+export const documentAttachmentHint = 'PDF · JPG · PNG · TXT · 파일당 최대 5MB'
 type FileItem = Schema['Attachment']
 type Props = {
   client: Client
@@ -16,6 +19,8 @@ type Props = {
   onUploaded?: (file: FileItem) => void
   onRemove?: (id: string) => void
   onBusy?: (active: boolean) => void
+  compact?: boolean
+  block?: boolean
 }
 export async function downloadFile(client: Client, file: FileItem, scope?: string) {
   const bytes = await client.request<Blob>(
@@ -66,11 +71,13 @@ function Attachment({
   id,
   index,
   onRemove,
+  block,
 }: {
   client: Client
   id: string
   index: number
   onRemove?: Props['onRemove']
+  block: boolean
 }) {
   const [row, setRow] = useState<FileItem>()
   const [error, report] = useState('')
@@ -95,18 +102,28 @@ function Attachment({
     window.addEventListener('online', reload)
     return () => window.removeEventListener('online', reload)
   }, [error])
+  const download = () => {
+    if (!row) return
+    report('')
+    void downloadFile(client, row).catch((e) => report(errorMessage(e)))
+  }
+  if (block && row)
+    return (
+      <div className="mg-attachment-list">
+        <AttachmentRow
+          name={row.name}
+          sizeBytes={row.sizeBytes}
+          disabled={row.state !== 'clean'}
+          onDownload={download}
+          onRemove={onRemove ? () => onRemove(id) : undefined}
+        />
+        {error && <small role="alert">{error}</small>}
+      </div>
+    )
   return (
     <span>
       {row && (
-        <button
-          type="button"
-          title={row.name}
-          disabled={row.state !== 'clean'}
-          onClick={() => {
-            report('')
-            void downloadFile(client, row).catch((e) => report(errorMessage(e)))
-          }}
-        >
+        <button type="button" title={row.name} disabled={row.state !== 'clean'} onClick={download}>
           <Download size={16} />
           <b>{row.name}</b>
           <small>{fileSize(row.sizeBytes)}</small>
@@ -130,7 +147,16 @@ function Attachment({
     </span>
   )
 }
-export function Files({ client, ids, upload, onUploaded, onRemove, onBusy }: Props) {
+export function Files({
+  client,
+  ids,
+  upload,
+  onUploaded,
+  onRemove,
+  onBusy,
+  compact,
+  block = !!upload && !compact,
+}: Props) {
   const [active, setActive] = useState(false)
   const [error, report] = useState('')
   async function send(file: File) {
@@ -153,28 +179,21 @@ export function Files({ client, ids, upload, onUploaded, onRemove, onBusy }: Pro
   }
   if (!upload && !ids.length) return null
   return (
-    <div className="mf-files">
-      {ids.map((id, index) => (
-        <Attachment key={id} id={id} index={index} client={client} onRemove={onRemove} />
-      ))}
+    <div className={block ? 'mg-attachment-list' : 'mf-files'}>
       {upload && (
-        <label className="mf-pick">
-          <Paperclip size={16} />
-          <span>{active ? '파일 확인 중…' : '파일 첨부'}</span>
-          <small>PDF · JPG · PNG · TXT · 최대 5MB</small>
-          <input
-            type="file"
-            aria-label="파일 첨부"
-            disabled={active}
-            accept=".pdf,.jpg,.jpeg,.png,.txt"
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0]
-              e.currentTarget.value = ''
-              if (file) void send(file)
-            }}
-          />
-        </label>
+        <FilePicker
+          accept={documentAttachmentAccept}
+          hint={documentAttachmentHint}
+          busy={active}
+          compact={compact}
+          onFiles={([file]) => {
+            if (file) void send(file)
+          }}
+        />
       )}
+      {ids.map((id, index) => (
+        <Attachment key={id} id={id} index={index} client={client} onRemove={onRemove} block={block} />
+      ))}
       {error && <small role="alert">{error}</small>}
     </div>
   )
