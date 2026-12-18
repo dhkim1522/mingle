@@ -25,6 +25,34 @@ function pendingMessage(expanded) {
   </div>`
 }
 
+icons['forward'] = '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'
+icons['list-plus'] =
+  '<path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>'
+// Message menu and forwarding. Inline styles keep the shared sheets unchanged.
+const forwardText = '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?'
+const menuItem = (to, icon, label) =>
+  `<div ${to ? `data-to="${to}"` : ''} style="display:flex;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:550;white-space:nowrap">${i(icon, 18)}${label}</div>`
+const messageMenu = `<div class="msgacts" style="position:relative"><div class="iconbtn" style="background:#ece9ff;color:#5742bd">${i('ellipsis', 19)}</div><div style="position:absolute;top:calc(100% + 4px);right:0;z-index:3;min-width:158px;padding:5px;background:#fff;border:1px solid var(--stroke);border-radius:12px;box-shadow:0 12px 30px rgba(39,45,80,.14);color:var(--ink)">${menuItem('message-reply', 'reply', '답장')}${menuItem('message-forward', 'forward', '전달')}${menuItem('from-chat', 'list-plus', '업무 만들기')}</div></div>`
+const forwardedLabel = `<span style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;opacity:.85;margin-bottom:4px">${i('forward', 14)}전달된 메시지</span>`
+function forwardTargets() {
+  const on = div('tick on', i('check', 13)),
+    off = div('tick', '')
+  const head = (t) => `<small style="display:block;font-size:12px;font-weight:650;color:var(--muted);margin:6px 0 2px">${t}</small>`
+  return stack(
+    `<div style="display:grid;gap:3px;padding:12px 14px;border-radius:14px;background:#f7f8fc;font-size:14px"><small style="font-size:12px;font-weight:650;color:var(--muted)">이윤서의 메시지</small><span>${forwardText}</span></div>`,
+    search('대화방 또는 이름 검색'),
+    div(
+      '',
+      head('대화방') +
+        line(flex(box('hash'), copy('디자인 리뷰', '그룹 대화 · 4명')), on) +
+        line(flex(box('hash'), copy('제품팀 주간 회의', '그룹 대화 · 6명')), off) +
+        head('동료') +
+        line(person('박솔', '디자인팀 · 디자이너', 'pink'), on) +
+        line(person('이윤서', '제품팀', 'blue'), off),
+    ),
+  )
+}
+
 function chats(id) {
   const first = id === 'start',
     searchMode = id === 'message-search',
@@ -37,6 +65,8 @@ function chats(id) {
     edit = id === 'message-edit',
     edited = id === 'message-edited',
     refreshError = id === 'room-refresh-error',
+    menuOpen = id === 'message-menu',
+    forwarded = id === 'message-forwarded',
     joined = id === 'chat-joined',
     // The inviter lands in the new group made from the direct room with 이윤서.
     fromDirect = id === 'direct-invited'
@@ -120,7 +150,7 @@ function chats(id) {
   }
   const originalText = '좋아요. 제가 메일 제목도 서비스 이름으로 시작하게 바꿀게요.'
   const editedText = '좋아요. 메일 제목은 서비스 이름으로 시작하게 바꾸고 오늘 오후에 공유할게요.'
-  const action = div('msgacts', ic('reply', 'message-reply') + ic('square-check', 'from-chat'))
+  const action = div('msgacts', ic('ellipsis', 'message-menu'))
   const talk = div(
     'talk',
     div(
@@ -188,12 +218,8 @@ function chats(id) {
                 edit && 'editing',
               ) +
               div('dateline fresh', '여기부터 새 메시지') +
-              bubble(
-                '이윤서',
-                '오전 11:57',
-                '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?',
-                action,
-              )) +
+              bubble('이윤서', '오전 11:57', forwardText, menuOpen ? messageMenu : action) +
+              (forwarded ? bubble('', '오후 12:30', forwardedLabel + forwardText) : '')) +
           (sending
             ? bubble('', `<span class="flex" style="gap:5px;color:#5742bd">${i('clock-3', 16)}전송 중…</span>`, '네, 검토한 뒤 오후에 공유드릴게요.')
             : ''),
@@ -641,7 +667,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
@@ -728,6 +754,8 @@ function work(id) {
         go(direct ? 'direct-people' : 'chat-people', i('arrow-left', 19), 'iconbtn modalback'),
       )
     }
+    case 'message-forward':
+      return modal(chats('chat'), 'chat', '메시지 전달', forwardTargets(), footer('chat', '2곳에 전달', 'message-forwarded'))
     case 'new-room':
       return modal(
         chats('start'),

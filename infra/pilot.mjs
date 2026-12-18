@@ -217,6 +217,9 @@ async function inspect() {
     if (['024', '025'].includes(process.argv[3])) return
     await client.query('SELECT joined_at,invited_by FROM room_members LIMIT 0; SELECT kind,invited_ids FROM messages LIMIT 0')
     console.log('PASS · 026 chat invitations')
+    if (process.argv[3] === '026') return
+    await client.query('SELECT forwarded FROM messages LIMIT 0')
+    console.log('PASS · 027 message forwarding')
   } finally {
     await client.end()
   }

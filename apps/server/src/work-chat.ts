@@ -1,4 +1,5 @@
 import type { Schema } from '@mingle/contracts'
+import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
 import { RoomInvitation, roomParticipant } from './groups'
@@ -20,6 +21,7 @@ type MessageRow = {
   body: string | null
   file_ids?: string[]
   kind?: 'text' | 'invite'
+  forwarded?: boolean
   invited_ids?: string[] | null
   reply_before_join?: boolean | null
   created_at: Date
@@ -43,6 +45,7 @@ export function messageValue(row: MessageRow): Schema['Message'] {
     body: row.body,
     ...(row.reply_seq != null ? { replyTo: row.quote ? quoteValue(row.quote) : null } : {}),
     ...(row.reply_seq != null && row.reply_before_join ? { replyBeforeJoin: true as const } : {}),
+    ...(row.forwarded ? { forwarded: true as const } : {}),
     ...(row.kind === 'invite' && row.invited_ids?.length
       ? { system: { kind: 'invite' as const, actorId: row.sender_id, memberIds: row.invited_ids } }
       : {}),
@@ -226,7 +229,7 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
 // sender, the opening text and an attachment count. The source itself, its
 // neighbours, search hits and files stay behind first_seq on every other path.
 const visibleMessages = `SELECT m.client_message_id,m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.edited_at,m.file_ids,m.reply_seq,
-  m.kind,m.invited_ids,m.reply_seq<$3 AS reply_before_join,
+  m.kind,m.invited_ids,m.forwarded,m.reply_seq<$3 AS reply_before_join,
   CASE WHEN src.id IS NOT NULL THEN json_build_object(
     'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120),
     'attachmentCount',CASE WHEN src.seq<$3 THEN NULLIF(cardinality(src.file_ids),0) END) END AS quote
@@ -513,6 +516,124 @@ export async function editMessage(ctx: Context) {
   return messageValue(updated.rows[0] ?? fail(404, 'NOT_FOUND'))
 }
 
+// Copies only the text, as a new message from the forwarder, to rooms the
+// forwarder belongs to and to colleagues' direct rooms. All or nothing.
+export async function forwardMessage(ctx: Context) {
+  const { db, tenant, member } = ctx
+  const { roomIds, memberIds } = ctx.body as Schema['ForwardInput']
+  if (!roomIds.length && !memberIds.length) fail(422, 'INVALID_INPUT')
+  const sourceRoom = ctx.params.id
+  // Outsiders learn nothing about the targets. No lock yet: locks are taken below in one order.
+  const joined = await db.query(
+    'SELECT 1 FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3',
+    [tenant, sourceRoom, member],
+  )
+  if (!joined.rowCount) fail(404, 'NOT_FOUND')
+  const targets = new Set(roomIds)
+  const others = [...new Set(memberIds)].sort()
+  if (others.length !== memberIds.length || others.includes(member)) fail(422, 'INVALID_INPUT')
+  if (others.length) {
+    // Same rule as starting a direct conversation (the forwarder included), for everyone at once in id order.
+    const valid = await db.query(
+      `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
+          AND a.temporary_until IS NULL AND NOT a.archived
+        ORDER BY m.id FOR SHARE OF m`,
+      [tenant, [member, ...others].sort()],
+    )
+    if (valid.rowCount !== others.length + 1) fail(404, 'NOT_FOUND')
+    const pairs = others.map((other) => [member, other].sort())
+    const lows = pairs.map((pair) => pair[0])
+    const highs = pairs.map((pair) => pair[1])
+    const created = await db.query<{ id: string; low_id: string; high_id: string }>(
+      `INSERT INTO rooms (tenant_id,kind,low_id,high_id)
+       SELECT $1,'direct',p.low,p.high FROM unnest($2::text[],$3::text[]) AS p(low,high) ORDER BY p.low,p.high
+       ON CONFLICT (tenant_id,low_id,high_id) DO NOTHING RETURNING id,low_id,high_id`,
+      [tenant, lows, highs],
+    )
+    if (created.rowCount) {
+      await db.query(
+        `INSERT INTO room_members (tenant_id,room_id,member_id)
+         SELECT $1,c.id,unnest(ARRAY[c.low,c.high]) FROM unnest($2::text[],$3::text[],$4::text[]) AS c(id,low,high)`,
+        [
+          tenant,
+          created.rows.map((row) => row.id),
+          created.rows.map((row) => row.low_id),
+          created.rows.map((row) => row.high_id),
+        ],
+      )
+      for (const row of created.rows) await emit(ctx, 'room.changed', row.id, 1, { roomId: row.id })
+    }
+    const direct = await db.query<{ id: string }>(
+      `SELECT r.id FROM rooms r JOIN unnest($2::text[],$3::text[]) AS p(low,high)
+          ON r.low_id=p.low AND r.high_id=p.high WHERE r.tenant_id=$1`,
+      [tenant, lows, highs],
+    )
+    if (direct.rowCount !== others.length) fail(404, 'NOT_FOUND')
+    for (const row of direct.rows) targets.add(row.id)
+  }
+  const forwardId = randomUUID()
+  const destinations = [...targets].sort()
+  // The source and every destination are locked by one statement in id order,
+  // so two forwards in opposite directions wait instead of deadlocking.
+  const locked = await db.query<{ id: string; first_seq: number; last_seq: number; version: number }>(
+    `SELECT r.id, rm.first_seq, r.last_seq, r.version
+       FROM rooms r JOIN room_members rm ON rm.tenant_id=r.tenant_id AND rm.room_id=r.id
+      WHERE r.tenant_id=$1 AND r.id=ANY($2::text[]) AND rm.member_id=$3
+      ORDER BY r.id FOR NO KEY UPDATE OF r FOR UPDATE OF rm`,
+    [tenant, [...new Set([...destinations, sourceRoom])], member],
+  )
+  const byId = new Map(locked.rows.map((row) => [row.id, row]))
+  const access = byId.get(sourceRoom) ?? fail(404, 'NOT_FOUND')
+  const { rows } = await db.query<MessageRow>(
+    `SELECT body,kind,file_ids FROM messages
+      WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND deleted_at IS NULL`,
+    [tenant, sourceRoom, ctx.params.messageId, access.first_seq],
+  )
+  const source = rows[0] ?? fail(404, 'NOT_FOUND')
+  if (source.kind !== 'text' || source.file_ids?.length || source.body === null) fail(422, 'INVALID_INPUT')
+  const seqs = destinations.map((id) => (byId.get(id) ?? fail(404, 'NOT_FOUND')).last_seq + 1)
+  await db.query(
+    `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,forwarded)
+     SELECT $1,t.id,t.seq,$4,$5,$6,true FROM unnest($2::text[],$3::int[]) AS t(id,seq)`,
+    [tenant, destinations, seqs, member, forwardId, source.body],
+  )
+  await db.query(
+    `UPDATE rooms SET last_seq=last_seq+1,version=version+1,updated_at=clock_timestamp()
+      WHERE tenant_id=$1 AND id=ANY($2::text[])`,
+    [tenant, destinations],
+  )
+  // Same rows notify() writes for a sent message, for every destination at once.
+  // Per-room alert settings (#59) are not on main yet: whoever merges them must
+  // apply the same room setting here as in sendMessage.
+  await db.query(
+    `INSERT INTO notices(tenant_id,member_id,kind,target_id,category)
+     SELECT m.tenant_id,rm.member_id,'message',m.id,r.kind
+       FROM messages m
+       JOIN rooms r ON r.tenant_id=m.tenant_id AND r.id=m.room_id
+       JOIN room_members rm ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id AND rm.member_id<>$3
+       JOIN members p ON p.tenant_id=rm.tenant_id AND p.id=rm.member_id AND p.status='active'
+      WHERE m.tenant_id=$1 AND m.sender_id=$3 AND m.client_message_id=$2 AND m.forwarded`,
+    [tenant, forwardId, member],
+  )
+  for (const roomId of destinations) {
+    await emit(ctx, 'room.changed', roomId, (byId.get(roomId)?.version ?? 0) + 1, { roomId })
+  }
+  return { id: forwardId, roomIds: destinations }
+}
+
+async function forwarded(ctx: Context, id: string): Promise<Schema['ForwardResult']> {
+  const { rows } = await ctx.db.query<{ room_id: string }>(
+    `SELECT m.room_id FROM messages m JOIN room_members rm
+        ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id AND rm.member_id=m.sender_id
+      WHERE m.tenant_id=$1 AND m.sender_id=$2 AND m.client_message_id=$3 AND m.forwarded
+      ORDER BY m.room_id`,
+    [ctx.tenant, ctx.member, id],
+  )
+  if (!rows.length) fail(404, 'NOT_FOUND')
+  return { id, roomIds: rows.map((r) => r.room_id) }
+}
+
 export async function ownerChatRows(ctx: Context, collection: string, id?: string) {
   if (collection === 'rooms') {
     const result = await roomRows(ctx, id, true)
@@ -520,7 +641,7 @@ export async function ownerChatRows(ctx: Context, collection: string, id?: strin
   }
   if (collection !== 'messages') fail(404, 'NOT_FOUND')
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at,edited_at,file_ids,kind,invited_ids FROM messages
+    `SELECT id,room_id,seq,sender_id,body,created_at,edited_at,file_ids,kind,invited_ids,forwarded FROM messages
       WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) AND ($3::text IS NULL OR room_id=$3)
         AND ($4::text IS NULL OR sender_id=$4) ORDER BY created_at DESC, id`,
     [ctx.tenant, id, ctx.query.roomId, ctx.query.memberId],
@@ -532,6 +653,7 @@ export async function ownerChatRows(ctx: Context, collection: string, id?: strin
 export async function replayChat(ctx: Context, id: string) {
   if (ctx.op === 'openRoom' || ctx.op === 'inviteMembers')
     return (await rooms(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
+  if (ctx.op === 'forwardMessage') return forwarded(ctx, id)
   const access = await roomAccess(ctx, false)
   if (ctx.op === 'advanceRead') return { seq: access.read_seq }
   const { rows } = await ctx.db.query<MessageRow>(

@@ -217,6 +217,22 @@ export async function migrateLegacy(origin) {
             })),
           )
         }
+        if (version === '027') {
+          // Existing rows are not forwarded copies, and only text can be forwarded.
+          const { rows } = await db.query(`SELECT tenant_id,forwarded FROM messages
+            WHERE room_id='shared' ORDER BY tenant_id`)
+          assert.deepEqual(rows, [
+            { tenant_id: 'moon', forwarded: false },
+            { tenant_id: 'sand', forwarded: false },
+          ])
+          await db.query('SAVEPOINT invalid_forward')
+          await assert.rejects(
+            db.query(`UPDATE messages SET forwarded=true,kind='invite',invited_ids=ARRAY['staff1']
+              WHERE tenant_id='sand' AND room_id='shared'`),
+            { code: '23514' },
+          )
+          await db.query('ROLLBACK TO SAVEPOINT invalid_forward')
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

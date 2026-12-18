@@ -546,6 +546,84 @@ async function review(owner, large) {
       }
       await click('전송 대기에서 제거')
       await expect(preview).toHaveCount(0)
+      // One ⋯ per message. The confirmed order, with edit and delete only on my own message.
+      const thread = page.locator('.msw-thread')
+      for (const name of ['답장', '업무 만들기'])
+        await expect(thread.getByRole('button', { name, exact: true })).toHaveCount(0)
+      const menuItems = page.getByRole('menuitem')
+      await click('메시지 메뉴', source)
+      await expect(menuItems).toHaveText(['답장', '전달', '업무 만들기'])
+      await page.keyboard.press('Escape')
+      await click('메시지 메뉴', own)
+      await expect(menuItems).toHaveText(['답장', '전달', '업무 만들기', '메시지 수정', '메시지 삭제'])
+      for (const w of [1440, 390]) {
+        await width(w)
+        await expect(page.getByRole('menuitem', { name: '메시지 삭제' })).toBeInViewport()
+      }
+      await page.keyboard.press('Escape')
+      await width(1440)
+      // Forwarding: empty search, multi-select count and a failed send that keeps the choice.
+      await click('메시지 메뉴', source)
+      await page.getByRole('menuitem', { name: '전달' }).click()
+      await dialog.waitFor()
+      await expect(dialog.getByText(/의 메시지$/)).toBeVisible()
+      await expect(btn('전달', dialog)).toBeDisabled()
+      const forwardSearch = dialog.getByLabel('대화방 또는 이름 검색')
+      await forwardSearch.fill('찾을 수 없는 이름')
+      await expect(dialog.getByText('일치하는 대화방이나 동료가 없어요.')).toBeVisible()
+      await forwardSearch.clear()
+      const picks = dialog.getByRole('checkbox')
+      await picks.nth(0).check()
+      await picks.nth(1).check()
+      await expect(btn('2곳에 전달', dialog)).toBeEnabled()
+      await inspect('message-forward')
+      await page.route(
+        origin + '/v1/rooms/*/messages/*/forwards',
+        (route) => route.abort('internetdisconnected'),
+        {
+          times: 1,
+        },
+      )
+      await click('2곳에 전달', dialog)
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(picks.nth(0)).toBeChecked()
+      await expect(btn('2곳에 전달', dialog)).toBeEnabled()
+      await click('취소', dialog)
+      await expect(dialog).toHaveCount(0)
+      // Up to 20 rooms: the rest are dimmed and one line says so. Extra rooms come from a stubbed list.
+      const manyRooms = async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const response = await route.fetch()
+        const json = await response.json()
+        const list = Array.isArray(json) ? json : json.items
+        const base = list.find((item) => item.kind === 'group')
+        for (let n = 1; n <= 21; n++)
+          list.push({ ...base, id: `forward-limit-${n}`, name: `전달 한도 ${n}`, unreadCount: 0 })
+        await route.fulfill({ response, json })
+      }
+      const roomList = (url) => url.pathname === '/v1/rooms'
+      await page.route(roomList, manyRooms)
+      await page.reload()
+      await click(/신규 서비스 출시 준비/)
+      await click('메시지 메뉴', own)
+      await page.getByRole('menuitem', { name: '전달' }).click()
+      await dialog.waitFor()
+      const roomPicks = dialog.getByRole('checkbox', { name: /· 그룹 대화$/ })
+      const roomLimit = dialog.getByText('대화방은 20곳까지 고를 수 있어요.')
+      await expect(roomLimit).toHaveCount(0)
+      for (let n = 0; n < 20; n++) await roomPicks.nth(n).check()
+      await expect(roomLimit).toBeVisible()
+      await expect(roomPicks.nth(20)).toBeDisabled()
+      await expect(btn('20곳에 전달', dialog)).toBeEnabled()
+      await roomPicks.nth(0).uncheck()
+      await expect(roomLimit).toHaveCount(0)
+      await expect(roomPicks.nth(20)).toBeEnabled()
+      await click('취소', dialog)
+      await page.unroute(roomList, manyRooms)
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      await expect(chatDraft).toBeVisible()
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')

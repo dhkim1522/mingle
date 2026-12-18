@@ -20,6 +20,7 @@ import {
   ChevronUp,
   Clock3,
   Ellipsis,
+  Forward,
   Hash,
   ListPlus,
   LockKeyhole,
@@ -30,7 +31,6 @@ import {
   RefreshCw,
   Reply,
   Search,
-  SquareCheck,
   SquarePen,
   Trash2,
   TriangleAlert,
@@ -58,6 +58,7 @@ import {
   wallClock,
 } from './workspace-data'
 import { People } from './workspace-invite'
+import { ForwardDialog } from './workspace-forward'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -809,6 +810,7 @@ function Conversation({
   const [below, setBelow] = useState(false)
   const [participants, showPeople] = useState(false)
   const [removing, remove] = useState<string>()
+  const [forwarding, forward] = useState<Extract<Message, { deleted: false }>>()
   const deletion = useAction()
   const afterMenu = useRef<(() => void) | undefined>(undefined)
   // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
@@ -1152,18 +1154,6 @@ function Conversation({
                     time={shown.editedAt ? `${timeLabel(local)} · 수정됨` : timeLabel(local)}
                     actions={
                       <div className="msw-message-actions">
-                        {!mine && (
-                          <>
-                            <IconButton label="답장" onClick={() => reply(m.seq)}>
-                              <Reply size={19} />
-                            </IconButton>
-                            {canCreate && (
-                              <IconButton label="업무 만들기" onClick={() => convert(m.id)}>
-                                <SquareCheck size={19} />
-                              </IconButton>
-                            )}
-                          </>
-                        )}
                         <DropdownMenu.Root modal={false}>
                           <DropdownMenu.Trigger
                             type="button"
@@ -1193,6 +1183,16 @@ function Conversation({
                                 <Reply size={18} />
                                 답장
                               </DropdownMenu.Item>
+                              {!m.attachmentIds?.length && (
+                                <DropdownMenu.Item
+                                  onSelect={() => {
+                                    afterMenu.current = () => forward(shown)
+                                  }}
+                                >
+                                  <Forward size={18} />
+                                  전달
+                                </DropdownMenu.Item>
+                              )}
                               {canCreate && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
@@ -1232,6 +1232,12 @@ function Conversation({
                       </div>
                     }
                   >
+                    {m.forwarded && (
+                      <span className="msw-forwarded">
+                        <Forward size={14} aria-hidden />
+                        전달된 메시지
+                      </span>
+                    )}
                     {m.replyTo ? (
                       // A quote of a message from before I joined shows its
                       // preview, but the source itself stays closed.
@@ -1491,6 +1497,20 @@ function Conversation({
           close={() => showPeople(false)}
           enter={enter}
           refresh={() => refresh('room.changed')}
+        />
+      )}
+      {forwarding && rooms.rows && (
+        <ForwardDialog
+          directory={directory}
+          rooms={rooms.rows}
+          room={room}
+          message={forwarding}
+          close={() => forward(undefined)}
+          done={(count) => {
+            forward(undefined)
+            announce({ seq: Date.now(), text: `${count}곳에 전달했어요.` })
+            refresh('room.changed')
+          }}
         />
       )}
       {removing && (

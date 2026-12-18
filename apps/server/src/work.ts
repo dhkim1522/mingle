@@ -4,6 +4,7 @@ import { calendar, createEvent, getEvent, ownerEvents, updateEvent } from './wor
 import {
   advanceRead,
   editMessage,
+  forwardMessage,
   inviteMembers,
   listMessages,
   openRoom,
@@ -49,6 +50,8 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return removeMessage(ctx)
     case 'editMessage':
       return { status: 200, body: await editMessage(ctx) }
+    case 'forwardMessage':
+      return { status: 201, body: await forwardMessage(ctx) }
     case 'listProjects':
       return { status: 200, body: page(ctx, await listProjects(ctx)) }
     case 'updateProject':
@@ -97,6 +100,7 @@ export async function replayWork(ctx: Context, id: string): Promise<unknown> {
     case 'sendMessage':
     case 'editMessage':
     case 'advanceRead':
+    case 'forwardMessage':
       return replayChat(ctx, id)
     case 'updateProject':
       return getProject(ctx, id)
