@@ -33,6 +33,13 @@ assert.ok(
   write || mode === '--check' || mode === '--pixels',
   'design-screens.mjs --write [id ...] | --check | --pixels',
 )
+// CI renders on Linux. Elsewhere fonts wrap differently, so a full rebuild would
+// also change screens the work never touched.
+assert.ok(
+  !write || selected.length || process.platform === 'linux' || process.env.MINGLE_DESIGN_ALL === '1',
+  'Linux 밖에서는 바꾼 화면 ID만 다시 만드세요. 예: pnpm run screens:write task detail\n' +
+    '스타일시트를 바꿔 전체가 필요하면 MINGLE_DESIGN_ALL=1로 실행하고 CI design 결과로 확인하세요.',
+)
 execFileSync(process.execPath, [fileURLToPath(file('export-guide.mjs')), write ? '--write' : '--check'], {
   stdio: 'inherit',
 })
@@ -116,7 +123,11 @@ try {
   }
   pairs.styles = styles.digest('hex')
   if (!rebuild)
-    assert.equal(pairs.styles, previous.styles, '스타일 변경 후 pnpm run screens:write로 전체를 갱신하세요.')
+    assert.equal(
+      pairs.styles,
+      previous.styles,
+      '스타일 변경 후 전체를 갱신하세요. Linux 밖에서는 MINGLE_DESIGN_ALL=1 pnpm run screens:write 후 CI design 결과로 확인하세요.',
+    )
   let count = 0
   for (const { id, group, no, name, why } of screens) {
     assert.match(id, /^[a-z][a-z0-9-]*$/)

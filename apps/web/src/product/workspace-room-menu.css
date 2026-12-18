@@ -1,0 +1,162 @@
+/* Room list menu: a context menu on PC and a bottom sheet on phones. */
+.msw-room-marks {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--button-ink);
+}
+.msw-room-marks svg {
+  flex: none;
+}
+.msw-room-menu {
+  min-width: 206px;
+}
+.msw-room-menu [role="menuitem"] {
+  white-space: nowrap;
+}
+.msw-room-menu [role="menuitemradio"] {
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+/* The chosen alert is purple text and a check; the pointed item is a gray row
+   with a purple ring, so both stay apparent on the same row. */
+.msw-room-menu.msw-message-menu [data-highlighted] {
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.msw-room-menu.msw-message-menu [role="menuitemradio"][data-state="checked"] {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.msw-room-menu [role="menuitemradio"] > span {
+  flex: 1;
+  white-space: nowrap;
+}
+.msw-room-menu-check {
+  display: inline-flex;
+}
+.msw-room-menu-line {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--line);
+}
+.msw-room-sheet-alerts {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.msw-room-menu-label,
+.msw-room-sheet legend {
+  display: block;
+  padding: 6px 12px 2px;
+  font-size: var(--font-caption);
+  color: var(--muted);
+}
+.msw-room-menu.msw-message-menu .msw-room-menu-leave,
+.msw-room-sheet .msw-room-menu-leave {
+  color: var(--danger);
+}
+.msw-room-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1400;
+  display: grid;
+  gap: 2px;
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 8px 14px max(18px, env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.msw-room-sheet-grab {
+  justify-self: center;
+  width: 36px;
+  height: 4px;
+  margin: 2px 0 8px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.msw-room-sheet-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 6px 10px;
+  font-size: var(--font-2);
+}
+.msw-room-sheet-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msw-room-sheet button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 550;
+  text-align: left;
+}
+.msw-room-sheet button > span {
+  flex: 1;
+}
+.msw-room-sheet button:focus-visible {
+  outline: none;
+  background: var(--soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.msw-room-sheet [aria-pressed="true"] {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.msw-room-sheet hr {
+  width: 100%;
+  margin: 5px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.msw-room-leave-copy {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+/* Server notices such as leaving or renaming sit centered in the history. */
+.msw-system {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto var(--message-gap);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: var(--font-caption);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  /* A long press opens the room menu instead of the system text callout. */
+  .msw-room-list section > button {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}

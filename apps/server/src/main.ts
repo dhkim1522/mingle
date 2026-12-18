@@ -211,7 +211,9 @@ async function start() {
         SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0;
         SELECT until FROM member_presence LIMIT 0; SELECT team_id FROM company_event_audiences LIMIT 0;
         SELECT organization_type FROM teams LIMIT 0;
-        SELECT form_values FROM approvals LIMIT 0; SELECT active FROM approval_forms LIMIT 0`)
+        SELECT form_values FROM approvals LIMIT 0; SELECT active FROM approval_forms LIMIT 0;
+        SELECT name_version FROM rooms LIMIT 0; SELECT pinned_at,alerts,hidden_seq FROM room_members LIMIT 0; SELECT kind,mention_all,forwarded FROM messages LIMIT 0;
+        SELECT member_id FROM message_mentions LIMIT 0; SELECT mention FROM notices LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })

@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg'
 import { type Access, fail, type Login, ok } from './core'
 import { list } from './notification-list'
 import { quietAt } from './notification-options'
+import { roomName } from './work-chat'
 
 type Delivery = {
   member: string
@@ -38,7 +39,18 @@ export async function delivery(db: PoolClient, tenant: string, id: string, viewe
       JOIN notices n ON n.tenant_id=q.tenant_id AND n.id=q.notice_id AND n.member_id=q.member_id
       WHERE q.tenant_id=$1 AND q.id=$2 AND q.expires_at>clock_timestamp() AND q.attempts>0
         AND ($3::text IS NULL OR (s.session_digest=$3 AND q.member_id=$4))
-        AND n.read_at IS NULL AND n.category=ANY(d.enabled_types) AND NOT n.category=ANY(p.muted)
+        AND n.read_at IS NULL AND (n.category=ANY(d.enabled_types) AND NOT n.category=ANY(p.muted)
+          OR n.mention AND EXISTS(SELECT 1 FROM messages msg WHERE msg.tenant_id=n.tenant_id AND msg.id=n.target_id
+            AND (msg.mention_all OR EXISTS(SELECT 1 FROM message_mentions mm WHERE mm.tenant_id=msg.tenant_id
+              AND mm.message_id=msg.id AND mm.member_id=n.member_id))))
+        -- The room's own setting is read again at sending time: a plain message needs 'all',
+        -- and a call by name stays silent once the room is off or the mention was edited away.
+        AND (n.kind<>'message' OR EXISTS(SELECT 1 FROM messages msg JOIN room_members rm
+          ON rm.tenant_id=msg.tenant_id AND rm.room_id=msg.room_id AND rm.member_id=n.member_id
+          WHERE msg.tenant_id=n.tenant_id AND msg.id=n.target_id
+            AND (rm.alerts='all' OR rm.alerts='mentions' AND n.mention AND (msg.mention_all OR EXISTS(
+              SELECT 1 FROM message_mentions mm WHERE mm.tenant_id=msg.tenant_id AND mm.message_id=msg.id
+                AND mm.member_id=n.member_id)))))
         AND t.state='active' AND m.status='active'
         AND l.permission_version=m.version AND l.managed AND l.surface='app' AND l.expires_at>clock_timestamp()
         AND l.idle_until>clock_timestamp() AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL
@@ -87,18 +99,34 @@ export async function getPushPreview(ctx: Access) {
   }
   let title = '밍글'
   let body = labels[note.kind]
+  if (note.kind === 'message' && note.mention && preview === 'hidden')
+    body = '회원님을 멘션한 메시지가 도착했어요.'
   if (note.kind === 'message' && preview !== 'hidden') {
     const {
       rows: [row],
-    } = await ctx.db.query<{ sender: string; excerpt: string | null }>(
-      `SELECT m.display_name AS sender,CASE WHEN $3 THEN left(msg.body,80) END AS excerpt
+    } = await ctx.db.query<{ sender: string; room: string; excerpt: string | null }>(
+      // An unnamed group reads as it does in the list: the other participants.
+      `SELECT m.display_name AS sender,${roomName('others.names')} AS room,
+              CASE WHEN $3 THEN left(msg.body,80) END AS excerpt
         FROM messages msg JOIN members m ON m.tenant_id=msg.tenant_id AND m.id=msg.sender_id
+        JOIN rooms r ON r.tenant_id=msg.tenant_id AND r.id=msg.room_id
+        JOIN LATERAL (
+          SELECT array_agg(pm.display_name ORDER BY pm.display_name, p.member_id)
+                   FILTER (WHERE p.member_id IS DISTINCT FROM $4) AS names
+            FROM room_members p JOIN members pm ON pm.tenant_id=p.tenant_id AND pm.id=p.member_id
+           WHERE p.tenant_id=r.tenant_id AND p.room_id=r.id
+        ) others ON true
         WHERE msg.tenant_id=$1 AND msg.id=$2 AND msg.deleted_at IS NULL`,
-      [ctx.tenant, note.targetId, preview === 'full'],
+      [ctx.tenant, note.targetId, preview === 'full', item.member],
     )
     if (!row) fail(404, 'NOT_FOUND')
     title = row.sender
     if (row.excerpt) body = row.excerpt
+    // A call by name says who called, then the room and the start of the message.
+    if (note.mention) {
+      title = `${row.sender}님이 회원님을 멘션했어요`
+      body = row.excerpt ? `${row.room}\n${row.excerpt}` : row.room
+    }
   }
   return ok({ notificationId: note.id, title, body, sound } satisfies Schema['PushPreview'])
 }

@@ -10,26 +10,30 @@ import {
   Notice,
   SearchField,
   Tabs,
+  Toast,
 } from '@mingle/ui'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
   ArrowDown,
   ArrowLeft,
+  BellOff,
   ChevronDown,
   ChevronUp,
   Clock3,
   Ellipsis,
+  Forward,
   Hash,
   ListPlus,
+  LockKeyhole,
   MessagesSquare,
   Paperclip,
   Pencil,
+  Pin,
   Plus,
   RefreshCw,
   Reply,
   Scan,
   Search,
-  SquareCheck,
   SquarePen,
   Trash2,
   TriangleAlert,
@@ -45,6 +49,7 @@ import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
 import { PresenceText } from './presence'
 import {
+  autoRoomName,
   avatarTone,
   type Directory,
   groupsOf,
@@ -57,6 +62,10 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
+import { People } from './workspace-invite'
+import { ForwardDialog } from './workspace-forward'
+import { MentionPicker, MentionText, mentionsMe } from './workspace-mention'
+import { type RoomDialog, RoomDialogs, RoomMenu, useNarrow, useRoomPreferences } from './workspace-room-menu'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -232,11 +241,20 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
     <span className="msw-room-copy">
       <span>
         <b>{room.name}</b>
-        {local && (
-          <time dateTime={preview?.at}>
-            {local.slice(0, 10) === today ? local.slice(11) : local.slice(5, 10).replace('-', '.')}
-          </time>
-        )}
+        <span className="msw-room-marks">
+          {room.alerts === 'off' && <BellOff size={14} role="img" aria-label="알림 꺼짐" />}
+          {room.pinned && <Pin size={14} role="img" aria-label="고정됨" />}
+          {local && (
+            <time dateTime={preview?.at}>
+              {local.slice(0, 10) === today ? local.slice(11) : local.slice(5, 10).replace('-', '.')}
+            </time>
+          )}
+          {room.mentioned && (
+            <span className="msw-room-at" role="img" aria-label="나를 멘션한 메시지">
+              @
+            </span>
+          )}
+        </span>
       </span>
       <span>
         <small>{preview?.excerpt}</small>
@@ -252,6 +270,11 @@ export function Chat(props: ChatProps) {
   const [filter, choose] = useState('전체')
   const [scope, select] = useState('전체')
   const [visit, revisit] = useState(0)
+  const [menuError, setMenuError] = useState('')
+  const narrow = useNarrow()
+  const savePreferences = useRoomPreferences(directory.client, rooms.reload, setMenuError)
+  const [roomDialog, setRoomDialog] = useState<{ room: Room; dialog: RoomDialog }>()
+  const openRoomDialog = (room: Room, dialog: RoomDialog) => setRoomDialog({ room, dialog })
   const keyword = query.trim()
   function jump(id: string, seq: number) {
     // Re-open the same match even after scrolling away to the latest message.
@@ -322,12 +345,23 @@ export function Chat(props: ChatProps) {
           ) : (
             <>
               {rooms.error && !room && <RoomRefreshNotice rooms={rooms} />}
-              {(['group', 'direct'] as const).map((kind) => {
-                const group = filtered.filter((item) => item.kind === kind)
+              {menuError && (
+                <Notice tone="danger">
+                  <span>{menuError}</span>
+                  <IconButton label="안내 닫기" onClick={() => setMenuError('')}>
+                    <X size={16} />
+                  </IconButton>
+                </Notice>
+              )}
+              {(['pinned', 'group', 'direct'] as const).map((section) => {
+                // Pinned rooms move to their own section above both kinds.
+                const group = filtered.filter((item) =>
+                  section === 'pinned' ? item.pinned : !item.pinned && item.kind === section,
+                )
                 if (!group.length) return null
                 return (
-                  <section key={kind}>
-                    <h3>{kind === 'group' ? '그룹 대화' : '1:1 대화'}</h3>
+                  <section key={section}>
+                    <h3>{section === 'pinned' ? '고정' : section === 'group' ? '그룹 대화' : '1:1 대화'}</h3>
                     {group.map((item) => {
                       const draft = outbox.drafts.get(item.id)
                       const writing =
@@ -335,32 +369,41 @@ export function Chat(props: ChatProps) {
                         draft &&
                         (draft.body.trim() || draft.replyToSeq || draft.ids.length > 0)
                       const failed = outbox.pending.some((m) => m.roomId === item.id && m.error)
+                      const kind = item.kind
                       return (
-                        <button
-                          type="button"
+                        <RoomMenu
                           key={item.id}
-                          aria-pressed={item.id === roomId}
-                          title={item.name}
-                          aria-description={
-                            item.unreadCount > 0 ? `안 읽음 ${item.unreadCount}건` : undefined
-                          }
-                          onClick={() => enter(item.id)}
+                          room={item}
+                          narrow={narrow}
+                          save={savePreferences}
+                          open={openRoomDialog}
                         >
-                          {kind === 'group' ? (
-                            <IconTile icon={Hash} />
-                          ) : (
-                            <span aria-hidden>
-                              <Avatar name={item.name} tone={avatarTone(partner(item, directory.me))} />
-                            </span>
-                          )}
-                          <RoomSummary
-                            key={`${item.id}:${item.version}:${item.lastSeq}`}
-                            directory={directory}
-                            room={item}
-                          />
-                          {writing && <Badge tone="neutral">작성 중</Badge>}
-                          {failed && <Badge tone="danger">전송 대기</Badge>}
-                        </button>
+                          <button
+                            type="button"
+                            aria-keyshortcuts={narrow ? undefined : 'Shift+F10'}
+                            aria-pressed={item.id === roomId}
+                            title={item.name}
+                            aria-description={
+                              item.unreadCount > 0 ? `안 읽음 ${item.unreadCount}건` : undefined
+                            }
+                            onClick={() => enter(item.id)}
+                          >
+                            {kind === 'group' ? (
+                              <IconTile icon={Hash} />
+                            ) : (
+                              <span aria-hidden>
+                                <Avatar name={item.name} tone={avatarTone(partner(item, directory.me))} />
+                              </span>
+                            )}
+                            <RoomSummary
+                              key={`${item.id}:${item.version}:${item.lastSeq}`}
+                              directory={directory}
+                              room={item}
+                            />
+                            {writing && <Badge tone="neutral">작성 중</Badge>}
+                            {failed && <Badge tone="danger">전송 대기</Badge>}
+                          </button>
+                        </RoomMenu>
                       )
                     })}
                   </section>
@@ -397,6 +440,28 @@ export function Chat(props: ChatProps) {
         <Button className="msw-new-room" onClick={() => newRoom()}>
           <Plus size={16} aria-hidden />새 대화
         </Button>
+        {roomDialog && (
+          <RoomDialogs
+            client={directory.client}
+            room={rooms.rows?.find((item) => item.id === roomDialog.room.id) ?? roomDialog.room}
+            dialog={roomDialog.dialog}
+            me={directory.me}
+            autoName={autoRoomName(
+              (rooms.rows?.find((item) => item.id === roomDialog.room.id) ?? roomDialog.room).memberIds
+                .filter((id) => id !== directory.me)
+                .map((id) => memberLabel(directory, id))
+                .sort(),
+            )}
+            save={savePreferences}
+            open={openRoomDialog}
+            close={() => setRoomDialog(undefined)}
+            changed={rooms.reload}
+            left={(id) => {
+              if (id === roomId) enter('')
+              rooms.reload()
+            }}
+          />
+        )}
       </aside>
       {room ? (
         <Conversation
@@ -651,11 +716,15 @@ function SendFailure({
 type EditSession = { id: string; seq: number; original: string; key: string }
 
 function MessageEditor({
+  directory,
+  room,
   original,
   requireModifier,
   cancel,
   save,
 }: {
+  directory: Directory
+  room: Room
   original: string
   requireModifier: boolean
   cancel: () => void
@@ -688,48 +757,50 @@ function MessageEditor({
   return (
     <>
       {alertFor(action.error)}
-      <Composer
-        quote={
-          <div className="msw-answer">
-            <div role="status">
-              <b className="msw-row">
-                <Pencil size={15} aria-hidden />
-                메시지 수정
-              </b>
-              <span>{original}</span>
+      <MentionPicker directory={directory} room={room} text={text} setText={setText}>
+        <Composer
+          quote={
+            <div className="msw-answer">
+              <div role="status">
+                <b className="msw-row">
+                  <Pencil size={15} aria-hidden />
+                  메시지 수정
+                </b>
+                <span>{original}</span>
+              </div>
+              <IconButton label="수정 취소" onClick={close}>
+                <X size={18} />
+              </IconButton>
             </div>
-            <IconButton label="수정 취소" onClick={close}>
-              <X size={18} />
-            </IconButton>
-          </div>
-        }
-        placeholder="수정할 내용"
-        requireModifier={requireModifier}
-        submitLabel="저장"
-        onCancel={close}
-        tools={
-          <>
-            <IconButton
-              label="파일 첨부"
-              aria-description="메시지 수정 중에는 첨부를 바꿀 수 없어요."
-              disabled
-            >
-              <Paperclip size={20} />
-            </IconButton>
-            {text.trim() || action.busy ? (
-              <small className="msw-edit-hint">Esc 키로 취소</small>
-            ) : (
-              <small className="msw-edit-hint" data-error="true" role="status">
-                내용을 입력해 주세요. 지우려면 메시지 삭제를 이용해요.
-              </small>
-            )}
-          </>
-        }
-        disabled={action.busy}
-        draftText={text}
-        onDraftChange={setText}
-        onSend={submit}
-      />
+          }
+          placeholder="수정할 내용"
+          requireModifier={requireModifier}
+          submitLabel="저장"
+          onCancel={close}
+          tools={
+            <>
+              <IconButton
+                label="파일 첨부"
+                aria-description="메시지 수정 중에는 첨부를 바꿀 수 없어요."
+                disabled
+              >
+                <Paperclip size={20} />
+              </IconButton>
+              {text.trim() || action.busy ? (
+                <small className="msw-edit-hint">Esc 키로 취소</small>
+              ) : (
+                <small className="msw-edit-hint" data-error="true" role="status">
+                  내용을 입력해 주세요. 지우려면 메시지 삭제를 이용해요.
+                </small>
+              )}
+            </>
+          }
+          disabled={action.busy}
+          draftText={text}
+          onDraftChange={setText}
+          onSend={submit}
+        />
+      </MentionPicker>
     </>
   )
 }
@@ -757,6 +828,12 @@ function Conversation({
   const { options } = usePreferences()
   const messages = useMessages(client, room, connection, target)
   const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
+  const [toast, notify] = useState('')
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => notify(''), 3000)
+    return () => clearTimeout(timer)
+  }, [toast])
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -804,6 +881,7 @@ function Conversation({
   const [below, setBelow] = useState(false)
   const [participants, showPeople] = useState(false)
   const [removing, remove] = useState<string>()
+  const [forwarding, forward] = useState<Extract<Message, { deleted: false }>>()
   const deletion = useAction()
   const afterMenu = useRef<(() => void) | undefined>(undefined)
   // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
@@ -1150,6 +1228,21 @@ function Conversation({
                     삭제된 메시지입니다.
                   </p>
                 )
+              const day = local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
+                <div className="msw-day">
+                  <time dateTime={local.slice(0, 10)}>
+                    {calendarDay.format(new Date(local.slice(0, 10)))}
+                  </time>
+                </div>
+              )
+              if (m.system)
+                return (
+                  <div key={m.seq} tabIndex={-1} data-seq={m.seq} data-source={target === m.seq}>
+                    {day}
+                    {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
+                    <p className="msw-system">{m.body}</p>
+                  </div>
+                )
               const mine = m.senderId === me
               const pendingEdit = edited.get(m.id)
               const shown =
@@ -1163,14 +1256,9 @@ function Conversation({
                   data-source={target === m.seq}
                   data-editing={editing?.id === m.id || undefined}
                   data-mine={mine}
+                  data-mentioned={mentionsMe(shown, me) || undefined}
                 >
-                  {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
-                    <div className="msw-day">
-                      <time dateTime={local.slice(0, 10)}>
-                        {calendarDay.format(new Date(local.slice(0, 10)))}
-                      </time>
-                    </div>
-                  )}
+                  {day}
                   {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                   <MessageBubble
                     author={memberLabel(directory, m.senderId)}
@@ -1179,18 +1267,6 @@ function Conversation({
                     time={shown.editedAt ? `${timeLabel(local)} · 수정됨` : timeLabel(local)}
                     actions={
                       <div className="msw-message-actions">
-                        {!mine && (
-                          <>
-                            <IconButton label="답장" onClick={() => reply(m.seq)}>
-                              <Reply size={19} />
-                            </IconButton>
-                            {canCreate && (
-                              <IconButton label="업무 만들기" onClick={() => convert(m.id)}>
-                                <SquareCheck size={19} />
-                              </IconButton>
-                            )}
-                          </>
-                        )}
                         <DropdownMenu.Root modal={false}>
                           <DropdownMenu.Trigger
                             type="button"
@@ -1220,6 +1296,16 @@ function Conversation({
                                 <Reply size={18} />
                                 답장
                               </DropdownMenu.Item>
+                              {!m.attachmentIds?.length && (
+                                <DropdownMenu.Item
+                                  onSelect={() => {
+                                    afterMenu.current = () => forward(shown)
+                                  }}
+                                >
+                                  <Forward size={18} />
+                                  전달
+                                </DropdownMenu.Item>
+                              )}
                               {canCreate && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
@@ -1259,25 +1345,45 @@ function Conversation({
                       </div>
                     }
                   >
+                    {m.forwarded && (
+                      <span className="msw-forwarded">
+                        <Forward size={14} aria-hidden />
+                        전달된 메시지
+                      </span>
+                    )}
                     {m.replyTo ? (
+                      // A quote of a message from before I joined shows its
+                      // preview, but the source itself stays closed.
                       <button
                         type="button"
                         className="msw-quote"
                         onClick={() => {
-                          if (m.replyTo) jump(room.id, m.replyTo.seq)
+                          if (m.replyBeforeJoin) notify('참여 이전 메시지라 이동할 수 없어요')
+                          else if (m.replyTo) jump(room.id, m.replyTo.seq)
                         }}
                       >
                         <b>
                           <Reply size={14} aria-hidden />
                           {memberLabel(directory, m.replyTo.senderId)}
-                          <span className="msw-sr"> 원문으로 이동</span>
+                          {!m.replyBeforeJoin && <span className="msw-sr"> 원문으로 이동</span>}
                         </b>
                         <span>{m.replyTo.excerpt}</span>
+                        {m.replyTo.attachmentCount && <small>첨부 {m.replyTo.attachmentCount}개</small>}
                       </button>
+                    ) : m.replyTo === null && m.replyBeforeJoin ? (
+                      <span className="msw-quote msw-quote-locked">
+                        <LockKeyhole size={14} aria-hidden />
+                        참여 이전 메시지라 볼 수 없어요
+                      </span>
                     ) : m.replyTo === null ? (
                       <span className="msw-quote">원문을 볼 수 없습니다.</span>
                     ) : null}
-                    {shown.body}
+                    <MentionText
+                      directory={directory}
+                      body={shown.body}
+                      ids={shown.mentionIds}
+                      all={shown.mentionAll}
+                    />
                   </MessageBubble>
                   {m.attachmentIds?.length ? <Files client={directory.client} ids={m.attachmentIds} /> : null}
                 </div>
@@ -1332,6 +1438,11 @@ function Conversation({
             <ArrowDown size={16} />
             최신 메시지
           </Button>
+        )}
+        {toast && (
+          <div className="msw-toast">
+            <Toast onClose={() => notify('')}>{toast}</Toast>
+          </div>
         )}
       </div>
       <footer ref={footer}>
@@ -1403,7 +1514,7 @@ function Conversation({
           </Notice>
         )}
         {!editing && !!fileIds.length && (
-          <div className="msw-chips">
+          <div className="msw-attach-chips">
             {fileIds
               .filter((id) => captureThumbs.has(id))
               .map((id) => (
@@ -1427,6 +1538,8 @@ function Conversation({
         )}
         {editing ? (
           <MessageEditor
+            directory={directory}
+            room={room}
             key={editing.key}
             original={editing.original}
             requireModifier={options.modifier}
@@ -1434,99 +1547,106 @@ function Conversation({
             save={(body, key) => saveEdit(editing, body, key)}
           />
         ) : (
-          <Composer
-            quote={
-              replyToSeq && (
-                <div className="msw-answer">
-                  <div role="status">
-                    {source && !source.deleted ? (
-                      <>
-                        <b>{memberLabel(directory, source.senderId)}님에게 답장</b>
-                        <span>{source.body}</span>
-                      </>
-                    ) : external?.error ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOutside(undefined)
-                          retrySource((n) => n + 1)
-                        }}
-                      >
-                        원문 다시 확인
-                      </button>
-                    ) : source || external ? (
-                      '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
-                    ) : (
-                      '원문 확인 중…'
-                    )}
-                  </div>
-                  <IconButton label="답장 취소" onClick={() => reply()}>
-                    <X size={18} />
-                  </IconButton>
-                </div>
-              )
-            }
-            requireModifier={options.modifier}
-            tools={
-              <>
-                <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
-                  {!canAttach && (
-                    <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
-                      <Paperclip size={20} />
+          <MentionPicker
+            directory={directory}
+            room={room}
+            text={draft.body}
+            setText={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
+          >
+            <Composer
+              quote={
+                replyToSeq && (
+                  <div className="msw-answer">
+                    <div role="status">
+                      {source && !source.deleted ? (
+                        <>
+                          <b>{memberLabel(directory, source.senderId)}님에게 답장</b>
+                          <span>{source.body}</span>
+                        </>
+                      ) : external?.error ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOutside(undefined)
+                            retrySource((n) => n + 1)
+                          }}
+                        >
+                          원문 다시 확인
+                        </button>
+                      ) : source || external ? (
+                        '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
+                      ) : (
+                        '원문 확인 중…'
+                      )}
+                    </div>
+                    <IconButton label="답장 취소" onClick={() => reply()}>
+                      <X size={18} />
                     </IconButton>
-                  )}
-                  <Files
-                    client={client}
-                    ids={[]}
-                    compact
-                    onBusy={(active) =>
-                      outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))
-                    }
-                    upload={
-                      canAttach
-                        ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
-                        : undefined
-                    }
-                    onUploaded={(file) => setFiles((old) => [...old, file.id])}
-                  />
-                </div>
-                {scanning ? <small role="status">파일 확인 중…</small> : null}
-                {captureError ? (
-                  <small role="alert" className="msw-capture-error">
-                    {captureError}
-                  </small>
-                ) : null}
-              </>
-            }
-            trailingTools={
-              <IconButton
-                ref={captureButton}
-                label={preparing ? '화면 준비 중' : '영역 캡처'}
-                aria-busy={preparing || undefined}
-                disabled={!canAttach || preparing || !messages.rows}
-                onClick={() => void startCapture()}
-              >
-                <Scan size={20} />
-              </IconButton>
-            }
-            canSendEmpty={!!fileIds.length}
-            disabled={!messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))}
-            draftText={draft.body}
-            onDraftChange={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
-            onSend={(body) => {
-              latest()
-              outbox.send({
-                onSaved: (message) => setReceipts((items) => [...items, message]),
-                body: body || `첨부파일 ${fileIds.length}개`,
-                roomId: room.id,
-                clientMessageId: draftId,
-                attachmentIds: fileIds,
-                replyToSeq,
-              })
-              const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
-              outbox.save(room.id, draft, () => fresh)
-            }}
-          />
+                  </div>
+                )
+              }
+              requireModifier={options.modifier}
+              tools={
+                <>
+                  <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
+                    {!canAttach && (
+                      <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
+                        <Paperclip size={20} />
+                      </IconButton>
+                    )}
+                    <Files
+                      client={client}
+                      ids={[]}
+                      compact
+                      onBusy={(active) =>
+                        outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))
+                      }
+                      upload={
+                        canAttach
+                          ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
+                          : undefined
+                      }
+                      onUploaded={(file) => setFiles((old) => [...old, file.id])}
+                    />
+                  </div>
+                  {scanning ? <small role="status">파일 확인 중…</small> : null}
+                  {captureError ? (
+                    <small role="alert" className="msw-capture-error">
+                      {captureError}
+                    </small>
+                  ) : null}
+                </>
+              }
+              trailingTools={
+                <IconButton
+                  ref={captureButton}
+                  label={preparing ? '화면 준비 중' : '영역 캡처'}
+                  aria-busy={preparing || undefined}
+                  disabled={!canAttach || preparing || !messages.rows}
+                  onClick={() => void startCapture()}
+                >
+                  <Scan size={20} />
+                </IconButton>
+              }
+              canSendEmpty={!!fileIds.length}
+              disabled={!messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))}
+              draftText={draft.body}
+              onDraftChange={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
+              onSend={(body) => {
+                latest()
+                outbox.send({
+                  onSaved: (message) => setReceipts((items) => [...items, message]),
+                  body: body || `첨부파일 ${fileIds.length}개`,
+                  roomId: room.id,
+                  clientMessageId: draftId,
+                  attachmentIds: fileIds,
+                  replyToSeq,
+                })
+                const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
+                outbox.save(room.id, draft, () => fresh)
+              }}
+            />
+          </MentionPicker>
         )}
       </footer>
       {capture && (
@@ -1541,17 +1661,27 @@ function Conversation({
         />
       )}
       {participants && (
-        <Modal open title="대화 참여자" onOpenChange={() => showPeople(false)}>
-          <div className="msw-form">
-            {room.memberIds.map((id) => (
-              <div key={id} className="msw-row">
-                <Avatar name={memberLabel(directory, id)} tone={avatarTone(id)} />
-                {memberLabel(directory, id)}
-                {id === me && <Badge>나</Badge>}
-              </div>
-            ))}
-          </div>
-        </Modal>
+        <People
+          directory={directory}
+          room={room}
+          close={() => showPeople(false)}
+          enter={enter}
+          refresh={() => refresh('room.changed')}
+        />
+      )}
+      {forwarding && rooms.rows && (
+        <ForwardDialog
+          directory={directory}
+          rooms={rooms.rows}
+          room={room}
+          message={forwarding}
+          close={() => forward(undefined)}
+          done={(count) => {
+            forward(undefined)
+            announce({ seq: Date.now(), text: `${count}곳에 전달했어요.` })
+            refresh('room.changed')
+          }}
+        />
       )}
       {removing && (
         <Modal

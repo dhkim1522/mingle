@@ -8,6 +8,8 @@ type Row = Alert & { detail: Partial<Alert> }
 
 // Resolve destinations from the live records. A notice never stores a copy of
 // a private message, and its id alone is not a capability to open that item.
+// A mention removed by an edit reads as a plain new message; the stored flag
+// only keeps that person from being called twice by the same message.
 export async function list(ctx: Access, owner = false, id?: string) {
   const { rows } = await ctx.db.query<Row & { category: Schema['NotificationCategory'] }>(
     `SELECT coalesce(n.category, CASE n.kind
@@ -16,6 +18,8 @@ export async function list(ctx: Access, owner = false, id?: string) {
         n.id,n.kind,n.target_id AS "targetId",n.created_at AS "createdAt",n.read_at IS NOT NULL AS read,
         jsonb_strip_nulls(jsonb_build_object(
           'roomId',m.room_id,'seq',m.seq,'teamId',tm.team_id,
+          'mention',CASE WHEN n.mention AND m.id IS NOT NULL AND (m.mention_all OR EXISTS(SELECT 1 FROM message_mentions mm
+              WHERE mm.tenant_id=m.tenant_id AND mm.message_id=m.id AND mm.member_id=n.member_id)) THEN true END,
           'project',CASE WHEN p.id IS NOT NULL AND t.id IS NULL THEN true END,
           'subject',coalesce(t.title,p.name,CASE WHEN cancelled.id IS NOT NULL THEN '취소됨 · ' || e.title ELSE e.title END,team.name,a.title,
              CASE WHEN m.id IS NOT NULL THEN concat_ws(' · ',r.name,person.display_name) END)

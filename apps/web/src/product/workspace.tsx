@@ -11,7 +11,6 @@ import {
   Modal,
   Notice,
   SearchField,
-  Tabs,
 } from '@mingle/ui'
 import { CompanyLogo, type OrgNode, OrgTree } from '@mingle/ui/patterns/people'
 import {
@@ -56,6 +55,7 @@ import { MyStatus, PresenceText } from './presence'
 import { Attendance, HR } from './staff'
 import { Chat, useOutbox } from './workspace-chat'
 import {
+  autoRoomName,
   avatarTone,
   type Directory,
   groupsOf,
@@ -1058,7 +1058,6 @@ function NewRoom({
   close: () => void
   enter: (id: string) => void
 }) {
-  const [tab, setTab] = useState(preset ? '그룹 대화' : '1:1 대화')
   const [selection, setSelection] = useState<string[]>(preset?.memberIds ?? (initial ? [initial.id] : []))
   const [query, search] = useState('')
   const action = useAction()
@@ -1070,7 +1069,6 @@ function NewRoom({
   const [editedName, setEditedName] = useState(false)
   const eligible = new Set(source?.memberIds)
   const members = directory.members.filter((m) => m.id !== directory.me && (!preset || eligible.has(m.id)))
-  const group = tab === '그룹 대화' && (!preset || members.length > 1)
   const changed =
     preset &&
     source &&
@@ -1086,22 +1084,22 @@ function NewRoom({
   const title = editedName ? groupName : (source?.name ?? groupName)
   // Store explicit exclusions separately from a server snapshot. A membership
   // refresh must never silently restore a person the caller unchecked.
-  const usePreset = !!preset && (group || members.length === 1)
-  const selectedIds = new Set(usePreset ? excluded : selection)
-  const selected = members.filter((m) => usePreset !== selectedIds.has(m.id))
+  const selectedIds = new Set(preset ? excluded : selection)
+  const selected = members.filter((m) => !!preset !== selectedIds.has(m.id))
+  // The number of people decides the kind: one is a direct room, more a group.
+  const group = selected.length > 1
   function pick(id: string, checked: boolean) {
-    if (usePreset) {
-      setExcluded(checked ? excluded.filter((value) => value !== id) : [...excluded, id])
-    } else if (group) {
-      setSelection(checked ? [...selection, id] : selection.filter((value) => value !== id))
-    } else setSelection([id])
+    if (preset) setExcluded(checked ? excluded.filter((value) => value !== id) : [...excluded, id])
+    else setSelection(checked ? [...selection, id] : selection.filter((value) => value !== id))
   }
   const picked = new Set(selected.map((m) => m.id))
   const unsaved = preset
     ? (editedName && title !== source?.name) || excluded.length > 0
-    : group && (!!title.trim() || selection.length > 0)
+    : !!title.trim() || selection.length > (initial ? 1 : 0)
   const results = members.filter((m) => matches(directory, m, query) || (!preset && picked.has(m.id)))
-  const blocked = waiting || selected.length < (group ? 2 : 1) || (!group && selected.length !== 1)
+  const blocked = waiting || !selected.length
+  // An unnamed group shows the other participants, as the room list will.
+  const autoName = autoRoomName(selected.map((m) => m.displayName))
   return (
     <Modal
       title="새 대화"
@@ -1117,8 +1115,9 @@ function NewRoom({
           action.run(async () => {
             if (blocked) return
             const otherMemberIds = selected.map((m) => m.id)
+            const name = read(values, 'name')
             const body: Schema['RoomInput'] = group
-              ? { kind: 'group', name: read(values, 'name'), otherMemberIds }
+              ? { kind: 'group', otherMemberIds, ...(name ? { name } : {}) }
               : { kind: 'direct', otherMemberIds }
             if (source) body.sourceGroup = { id: source.id, version: source.version }
             try {
@@ -1137,36 +1136,20 @@ function NewRoom({
           }),
         )}
       >
-        <Tabs
-          label="대화 종류"
-          items={['1:1 대화', '그룹 대화']}
-          active={group ? '그룹 대화' : '1:1 대화'}
-          onChange={(value) => {
-            if (value !== tab) {
-              guard.request(() => {
-                setTab(value)
-                setGroupName(preset?.name ?? '')
-                setEditedName(false)
-                setSelection([])
-                search('')
-                action.setError('')
-              }, unsaved)
-            }
-          }}
-        />
         {group && (
           <label htmlFor="msw-room-name">
-            대화방 이름
+            대화방 이름 (선택)
             <Input
               value={title}
               onChange={(e) => {
                 setEditedName(true)
                 setGroupName(e.target.value)
               }}
-              required
               name="name"
               id="msw-room-name"
-              pattern=".*\S.*"
+              maxLength={100}
+              autoComplete="off"
+              placeholder={autoName}
             />
           </label>
         )}
@@ -1197,7 +1180,7 @@ function NewRoom({
         <fieldset
           disabled={action.busy}
           className="msw-fields msw-pick"
-          aria-label={group ? '초대할 구성원' : '대화 상대'}
+          aria-label={preset ? '초대할 구성원' : '대화 상대'}
         >
           {results.map((member) => {
             const details = [groupsOf(directory, member), member.title].filter(Boolean).join(' · ')
@@ -1209,7 +1192,7 @@ function NewRoom({
                   {details && <small>{details}</small>}
                 </span>
                 <input
-                  type={group ? 'checkbox' : 'radio'}
+                  type="checkbox"
                   name="recipient"
                   value={member.id}
                   aria-label={[member.displayName, details].filter(Boolean).join(' · ')}
@@ -1226,9 +1209,10 @@ function NewRoom({
         {preset && group && (
           <small>새 대화방을 만들어요. 이후 그룹을 변경해도 대화방 참여자는 유지돼요.</small>
         )}
-        {group && (!preset || selected.length < 2) && (
-          <small role="status">
-            {selected.length}명 선택{selected.length < 2 && ' · 최소 2명'}
+        {(!preset || !group) && (
+          <small role="status" className="msw-room-count">
+            {!!selected.length &&
+              `${selected.length}명 선택 · ${group ? '그룹 대화' : '1:1 대화'}로 시작해요`}
           </small>
         )}
         {alertFor(action.error)}
@@ -1237,7 +1221,13 @@ function NewRoom({
             취소
           </Button>
           <Button type="submit" loading={action.busy} disabled={blocked}>
-            {changed ? '확인 후 대화 시작' : '대화 시작'}
+            {changed
+              ? '확인 후 대화 시작'
+              : !selected.length
+                ? '대화 시작'
+                : group
+                  ? '그룹 대화 시작'
+                  : '1:1 대화 시작'}
           </Button>
         </div>
       </form>

@@ -46,14 +46,7 @@ function memberFlow(key) {
       'contacts-group',
       '새 대화',
       stack(
-        tabs(
-          [
-            ['new-room', '1:1 대화'],
-            ['group-room', '그룹 대화'],
-          ],
-          'group-room',
-        ),
-        inp('대화방 이름', '신제품 TF'),
+        inp('대화방 이름 (선택)', '신제품 TF'),
         changed
           ? note(
               '그룹 구성원이 바뀌었어요. 박솔 님이 빠지고 정다은 님이 추가됐어요. 초대할 사람을 다시 확인해 주세요.',
@@ -72,7 +65,7 @@ function memberFlow(key) {
       ),
       footer(
         'contacts-group',
-        changed ? '확인 후 대화 시작' : '대화 시작',
+        changed ? '확인 후 대화 시작' : '그룹 대화 시작',
         changed ? 'confirmed-room' : 'group-changed',
       ),
     )

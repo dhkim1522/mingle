@@ -1,0 +1,40 @@
+/* Forwarded copies and the forward dialog. */
+.msw-forwarded {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+  font-size: var(--font-caption);
+  font-weight: 600;
+  opacity: 0.85;
+}
+.msw-forward-source {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--canvas);
+  font-size: var(--font-body);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.msw-forward-source span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.msw-forward-source small,
+.msw-pick-head,
+.msw-pick-limit {
+  font-size: var(--font-caption);
+  font-weight: 650;
+  color: var(--muted);
+}
+.msw-pick-head,
+.msw-pick-limit {
+  display: block;
+  flex: none;
+  margin: 6px 0 2px;
+}

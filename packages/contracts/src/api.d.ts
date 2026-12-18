@@ -568,6 +568,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rooms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 그룹 대화방 이름 변경
+         * @description 그룹 대화의 참여자 누구나 이름을 바꾼다. 1:1 대화는 422, 참여하지 않은 방과 다른 회사의 방은 404로 거부한다. nameVersion이 현재 값과 다르면 다른 사람이 먼저 바꾼 것이므로 409 NAME_CHANGED를 반환하고 아무것도 바꾸지 않는다. name을 null로 보내면 직접 정한 이름을 지우고 나를 뺀 참여자 이름으로 표시한다. 이름이 실제로 바뀌면 “○○님이 대화방 이름을 ‘…’(으)로 변경했어요” 시스템 메시지를 남기고 모든 참여자에게 알린다. 같은 이름이면 변경 없이 현재 방을 반환한다. 주소록 그룹 이름은 바꾸지 않는다.
+         */
+        patch: operations["renameRoom"];
+        trace?: never;
+    };
+    "/rooms/{id}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 나에게만 적용하는 대화방 고정과 알림
+         * @description 참여 중인 방의 상단 고정과 이 대화방 알림을 저장한다. 다른 참여자에게 보이거나 알리지 않는다. 알림은 설정 화면의 종류별 알림보다 우선한다. off이면 이 방의 메시지 알림을 만들지 않고, mentions는 멘션된 메시지만 알린다. 안 읽은 개수는 계속 센다.
+         */
+        put: operations["setRoomPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rooms/{id}/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 대화방 나가기
+         * @description 그룹 대화에서 나가면 참여 기록을 지우고 남은 참여자에게 “○○님이 나갔어요” 시스템 메시지를 남긴다. 이전 메시지와 첨부는 더 이상 열람할 수 없고 다시 초대되면 참여 이후의 대화만 본다. 마지막 참여자가 나간 방은 누구의 목록에도 나타나지 않는다. 1:1 대화는 내 목록에서만 숨기고 상대에게 알리지 않는다. 숨긴 뒤 새 메시지가 오거나 같은 상대와 대화를 다시 열면 목록에 나타나며 나가기 전 메시지는 보이지 않는다. 같은 요청 키의 재시도는 204를 반환한다.
+         */
+        delete: operations["leaveRoom"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/search": {
         parameters: {
             query?: never;
@@ -612,6 +672,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rooms/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 대화 참여자 초대
+         * @description 참여자 누구나 같은 회사의 동료를 초대한다. 대상은 새 대화 만들기와 같이 재직 중이고 첫 로그인을 마친 보관되지 않은 계정이다. 다른 회사·퇴사·비활성·첫 로그인 전·보관 계정이거나 존재하지 않는 소속이 하나라도 있으면 404로 거부하고 아무것도 바꾸지 않는다. 그룹 대화는 초대 안내를 남기고 새 참여자의 열람 시작 순번을 그 안내로 정한다. 이전 메시지와 첨부는 목록·검색·인용·다운로드·미리보기에서 제외한다. 1:1 대화에서 초대하면 기존 방은 그대로 두고 초대할 수 있는 상태의 기존 참여자와 초대한 동료로 이름 없는 새 그룹 대화를 만들어 201로 반환한다(나를 뺀 참여자 이름으로 표시). 상대가 퇴사해 남는 동료가 한 명이면 초대 안내 없이 그 동료와의 1:1 대화를 열어 기존 방이면 200, 새로 만들면 201로 반환한다. 이미 참여 중인 사람은 건너뛰며 모두 참여 중이면 그룹 대화는 변경 없이 200을 반환한다. 같은 요청 키의 재시도는 처음 결과를 다시 반환한다.
+         */
+        post: operations["inviteMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rooms/{id}/read": {
         parameters: {
             query?: never;
@@ -648,6 +728,26 @@ export interface paths {
          * @description 참여 중인 방에서 발신자 본인의 삭제되지 않은 메시지만 고친다. 다른 구성원의 메시지는 403, 열람할 수 없거나 삭제된 메시지는 404, 보낸 지 24시간이 지나면 409 EDIT_EXPIRED를 반환한다. 이전 본문은 보관하지 않고 editedAt을 기록하며 첨부와 답장 대상은 그대로 둔다. 같은 본문이면 변경 없이 현재 메시지를 반환한다. 서로 다른 저장 요청은 마지막으로 저장된 본문을 반영한다. 같은 Idempotency-Key와 본문을 재전송하면 새로 저장하지 않고 현재 메시지를 반환한다.
          */
         patch: operations["editMessage"];
+        trace?: never;
+    };
+    "/rooms/{id}/messages/{messageId}/forwards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 메시지 본문을 같은 회사의 다른 대화방이나 동료에게 전달
+         * @description 보내는 사람이 현재 열람할 수 있는 첨부 없는 일반 글만 전달한다. 본문만 복사해 받는 방마다 보내는 사람의 새 메시지로 저장하고 forwarded를 표시한다. 출처 방과 원래 작성자, 답장 원문은 복사하지 않는다. roomIds는 본인이 참여한 같은 회사의 방, memberIds는 같은 회사의 활성 동료이며 동료와의 1:1 방이 없으면 기존 규칙으로 만든다. 같은 방은 한 번만 보낸다. 대상 중 하나라도 허용되지 않으면 아무 곳에도 보내지 않는다. 첨부가 있는 메시지와 시스템 안내는 422, 열람할 수 없거나 다른 회사의 방·동료는 404다. 같은 Idempotency-Key 재전송은 처음 전달한 결과를 반환한다.
+         */
+        post: operations["forwardMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/teams/{id}/projects": {
@@ -2472,6 +2572,11 @@ export interface components {
             teamId?: components["schemas"]["Id"];
             subject?: string;
             project?: boolean;
+            /**
+             * @description 대화 알림이 나를 부른(@이름·@모두) 메시지에서 왔으면 true. 메시지가 삭제되면 생략한다.
+             * @constant
+             */
+            mention?: true;
             id: components["schemas"]["Id"];
             /** @enum {string} */
             kind: "message" | "task" | "approval" | "calendar" | "policy" | "correction";
@@ -2490,7 +2595,7 @@ export interface components {
             id: components["schemas"]["Id"];
             version: number;
         };
-        /** @description 그룹 방에는 비어 있지 않은 이름과 본인 외 두 명 이상의 서로 다른 활성 소속이 필요하다. */
+        /** @description 그룹 방에는 본인 외 두 명 이상의 서로 다른 활성 소속이 필요하다. 이름은 선택이다. */
         RoomInput: {
             /** @enum {string} */
             kind: "direct";
@@ -2501,9 +2606,36 @@ export interface components {
             kind: "group";
             sourceGroup?: components["schemas"]["SourceGroup"];
             otherMemberIds: components["schemas"]["Id"][];
-            name: string;
+            /** @description 선택. 생략하거나 공백뿐이면 이름 없이 만들고 나를 뺀 참여자 이름으로 표시한다. */
+            name?: string;
+        };
+        RoomRename: {
+            /** @description 새 이름. null이거나 공백뿐이면 직접 정한 이름을 지운다. */
+            name: string | null;
+            /** @description 창을 열 때 본 이름 버전 */
+            nameVersion: number;
+        };
+        RoomPreferences: {
+            pinned: boolean;
+            alerts: components["schemas"]["RoomAlerts"];
+        };
+        /**
+         * @description 이 대화방 알림. all은 모든 메시지, mentions는 멘션된 메시지만(그룹 대화만, 1:1 대화에 보내면 422), off는 알림 끄기다. 알림을 허용한 방에서 나를 부른 메시지는 설정의 그룹 대화 알림을 꺼도 알린다.
+         * @enum {string}
+         */
+        RoomAlerts: "all" | "mentions" | "off";
+        RoomInvite: {
+            /** @description 초대할 같은 회사 동료. 이미 참여 중인 사람은 건너뛴다. */
+            memberIds: components["schemas"]["Id"][];
         };
         Room: {
+            /**
+             * Format: date-time
+             * @description 내가 초대로 참여한 시각. 처음부터 참여했다면 생략한다. 이 시각 이전의 메시지와 첨부는 볼 수 없다.
+             */
+            joinedAt?: string;
+            /** @description 대화 도중 초대로 참여한 사람 */
+            newMemberIds?: components["schemas"]["Id"][];
             /** @description 참여한 방 목록의 마지막 메시지. 참여 전이거나 메시지가 없으면 null, 삭제된 경우 삭제 여부만 반환한다. */
             preview?: null | {
                 /** @constant */
@@ -2523,7 +2655,28 @@ export interface components {
             memberIds: components["schemas"]["Id"][];
             readSeq: number;
             lastSeq: number;
+            /** @description 다른 사람이 보낸 안 읽은 메시지 수. 초대·이름 변경·나가기 같은 안내 줄은 세지 않는다. */
             unreadCount: number;
+            /** @description 참여자가 직접 정한 이름이면 true. false이면 name은 나를 뺀 참여자 이름(네 명 이상이면 ‘외 N명’)이며 참여자가 바뀌면 함께 바뀐다. */
+            named: boolean;
+            /** @description 이름 변경 버전. 이름을 바꿀 때 함께 보내 동시 변경을 막는다. */
+            nameVersion: number;
+            /** @description 나에게만 적용하는 상단 고정 */
+            pinned: boolean;
+            alerts: components["schemas"]["RoomAlerts"];
+            /** @description 나를 부른(@모두 포함) 안 읽은 메시지가 있으면 true. 읽거나 그 메시지가 삭제되면 false가 된다. 알림을 꺼도 유지한다. */
+            mentioned?: boolean;
+        };
+        /** @description 대화방과 동료를 합해 한 곳 이상 고른다. */
+        ForwardInput: {
+            roomIds: components["schemas"]["Id"][];
+            memberIds: components["schemas"]["Id"][];
+        };
+        ForwardResult: {
+            /** @description 이번 전달 요청의 식별자 */
+            id: components["schemas"]["Id"];
+            /** @description 메시지를 받은 방 */
+            roomIds: components["schemas"]["Id"][];
         };
         MessageSearch: {
             keyword: string;
@@ -2565,14 +2718,44 @@ export interface components {
             editedAt?: string;
             /** @constant */
             deleted: false;
+            /** @description 초대·나가기·이름 변경처럼 서버가 남긴 안내. 본문은 표시용 문장이다. 답장·전달·수정·삭제·업무 만들기·검색 대상이 아니다. */
+            system?: {
+                /** @enum {string} */
+                kind: "invite";
+                actorId: components["schemas"]["Id"];
+                memberIds: components["schemas"]["Id"][];
+            } | {
+                /** @enum {string} */
+                kind: "leave" | "rename";
+                actorId: components["schemas"]["Id"];
+            };
+            /**
+             * @description 원문이 내가 참여하기 전의 메시지다. 참여 이후에 올라온 답장이라 replyTo로 인용 미리보기(보낸 사람, 원문 앞부분, 첨부 개수)만 받는다. 원문 조회·앞뒤 대화·검색·첨부 열기와 원문으로 이동은 허용하지 않는다. 원문이 삭제되면 replyTo는 null이다.
+             * @constant
+             */
+            replyBeforeJoin?: true;
             /** @description 답장인 경우에만 포함하며 원문을 더 이상 읽을 수 없으면 null을 반환한다. */
             replyTo?: {
                 seq: number;
                 senderId: components["schemas"]["Id"];
                 excerpt: string;
+                /** @description replyBeforeJoin인 인용에서 원문에 첨부가 있을 때만 개수를 준다. 첨부 ID는 주지 않는다. */
+                attachmentCount?: number;
             } | null;
             body: string;
             attachmentIds?: components["schemas"]["Id"][];
+            /** @description 본문의 @이름으로 부른 참여자. 서버가 보낸 시점(수정 시 수정 시점)의 대화방 참여자 중 이 메시지를 볼 수 있는 사람만 남긴다. 그룹 대화에서만 쓰며 없으면 생략한다. */
+            mentionIds?: components["schemas"]["Id"][];
+            /**
+             * @description 그룹 대화에서 @모두로 참여자 전원을 불렀으면 true. 아니면 생략한다.
+             * @constant
+             */
+            mentionAll?: true;
+            /**
+             * @description 다른 메시지에서 전달한 사본이면 true. 출처는 공개하지 않는다.
+             * @constant
+             */
+            forwarded?: true;
         } | {
             seq: number;
             /** @constant */
@@ -5352,6 +5535,15 @@ export interface components {
                 "application/json": components["schemas"]["PublishedBatch"];
             };
         };
+        /** @description 전달 완료 */
+        ForwardCreated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ForwardResult"];
+            };
+        };
         /** @description 조회 또는 처리 결과 */
         MessageResult: {
             headers: {
@@ -6664,6 +6856,117 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    renameRoom: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomRename"];
+            };
+        };
+        responses: {
+            /** @description 변경이 반영된 대화방 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    setRoomPreferences: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomPreferences"];
+            };
+        };
+        responses: {
+            /** @description 변경이 반영된 대화방 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    leaveRoom: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     searchMessages: {
         parameters: {
             query?: {
@@ -6775,6 +7078,48 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    inviteMembers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomInvite"];
+            };
+        };
+        responses: {
+            /** @description 초대 결과 또는 변경 없는 그룹 대화 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            201: components["responses"]["RoomCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     advanceRead: {
         parameters: {
             query?: never;
@@ -6862,6 +7207,41 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["MessageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    forwardMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+                /** @description 선택한 범위의 messageId */
+                messageId: components["parameters"]["pathmessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForwardInput"];
+            };
+        };
+        responses: {
+            201: components["responses"]["ForwardCreated"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

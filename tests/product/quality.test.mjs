@@ -11,6 +11,7 @@ import {
 } from '../../scripts/quality-rules.mjs'
 import { changedScreens, checkUIEvidence } from '../../scripts/ui-evidence.mjs'
 import { developmentPort, acquireTestLock } from '../../scripts/local-runtime.mjs'
+import { lastReview, marker, reviewed, reviewNote, reviewTrigger } from '../../scripts/review-hook.mjs'
 
 test('SQL 중복·누락·기존 변경·시범판 이전 누락을 차단한다', () => {
   const files = Array.from({ length: 9 }, (_, i) => '00' + (i + 1) + '-schema.sql')
@@ -180,4 +181,75 @@ test('공통 절차에서 안내한 검사 명령을 실제로 실행할 수 있
     const source = readFileSync('.agents/skills/mingle-' + name + '/SKILL.md', 'utf8')
     for (const [, command] of source.matchAll(/pnpm run ([a-z:-]+)/g)) assert.ok(scripts[command], command)
   }
+})
+
+test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별한다', () => {
+  for (const command of [
+    'gh pr create --title x --body y',
+    'git push -u origin feat/x && gh pr create --fill',
+    'gh pr ready 60',
+    'gh -R dhkim1522/mingle pr create --fill',
+    'GH_PROMPT_DISABLED=1 gh pr new --fill',
+    '(gh pr create --fill)',
+    'sh -lc "gh pr create --fill"',
+    'gh pr create --title x --body "use -d flag"',
+  ])
+    assert.equal(reviewTrigger(command), 'share', command)
+  for (const command of [
+    'git push',
+    'git push -u origin feat/x',
+    'git -C ../mingle push origin HEAD',
+    '& git.exe push',
+    'env GH_TOKEN=x /usr/bin/git push',
+    "cat > note.md <<'EOF'\nok\nEOF\ngit push",
+    'pnpm run test:guards && git push',
+    'git push -u origin feat/x && gh pr create --draft --fill',
+    "bash -c 'git push'",
+    'cd x && /bin/zsh -c "pnpm run lint && git push"',
+    "sudo bash -c 'git push'",
+    "env A=1 bash --login -c 'git push'",
+  ])
+    assert.equal(reviewTrigger(command), 'push', command)
+  for (const command of [
+    'gh pr create --draft --fill',
+    'gh pr create -d',
+    'gh pr ready 60 --undo',
+    'gh pr view 60',
+    'git push --dry-run',
+    'git push origin --delete feat/x',
+    'git pull',
+    'echo gh pr create',
+    'echo git push',
+    'git commit -m "a\ngh pr create later\ngit push"',
+    "cat > review.md <<'EOF'\n발견: (gh pr create 차단; git push\nEOF",
+    'git commit -F - <<EOF\r\n제목\r\ngit push 전 확인\r\nEOF',
+    'cat <<<"gh pr create"',
+    "bash -c 'git push --dry-run'",
+    'git commit -m "fix: bash -c \'git push\' 처리"',
+    "echo 'bash -c git push'",
+  ])
+    assert.equal(reviewTrigger(command), null, command)
+})
+
+test('저장소 접근 권한이 있는 사람의 같은 커밋 리뷰가 있으면 다시 안내하지 않는다', () => {
+  const sha = 'abc1234' + 'f'.repeat(33)
+  const review = (commit, authorAssociation = 'OWNER') => ({
+    authorAssociation,
+    body: marker + '\n독립 리뷰 · 커밋 ' + commit + ' · 판정: 통과',
+  })
+  assert.ok(reviewed([review('abc1234')], sha))
+  assert.ok(reviewed([review('abc1234', 'COLLABORATOR')], sha))
+  assert.ok(!reviewed([review('abc1234', 'NONE')], sha), '권한 없는 사람의 코멘트')
+  assert.ok(
+    !reviewed([{ authorAssociation: 'OWNER', body: '독립 리뷰 · 커밋 abc1234' }], sha),
+    '표시 없는 일반 코멘트',
+  )
+  assert.ok(!reviewed([review('0000000')], sha), '이전 커밋 리뷰')
+  assert.equal(lastReview([review('0000000'), review('1111111', 'NONE'), review('2222222')]), '2222222')
+  assert.equal(lastReview([]), null)
+  const first = reviewNote({ number: 64, headRefOid: sha })
+  for (const part of ['PR #64', 'abc1234', 'mingle-review/SKILL.md', 'mingle-reviewer', 'PR 전체'])
+    assert.ok(first.includes(part), part)
+  const again = reviewNote({ number: 64, headRefOid: sha }, '2222222')
+  for (const part of ['2222222 이후 바뀐 부분', '두 번']) assert.ok(again.includes(part), part)
 })

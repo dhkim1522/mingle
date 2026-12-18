@@ -105,7 +105,11 @@ async function review(owner, large) {
       await expect(page.getByText('고객사 선택', { exact: true })).toHaveCount(0)
       await expect(page.getByText(/접근 사유와 조회·변경 내역/)).toBeVisible()
     }
-    if (id === 'new-room') await expect(dialog.getByRole('radio').first()).toBeVisible()
+    if (id === 'new-room') {
+      await expect(dialog.getByRole('radio')).toHaveCount(0)
+      await expect(btn('대화 시작', dialog)).toBeDisabled()
+    }
+    if (id === 'new-room-group') await expect(dialog.getByLabel('대화방 이름')).toBeVisible()
     if (id === 'task') {
       await expect(dialog.getByText(/공개 대상.*구성원 \d+명/)).toBeVisible()
       await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
@@ -474,8 +478,86 @@ async function review(owner, large) {
     } else {
       await item('start')
       await item('new-room', '새 대화', true)
+      // One checklist decides the kind; a second person opens the optional room name.
+      await click('새 대화')
+      await dialog.first().waitFor()
+      const people = dialog.getByRole('checkbox')
+      await people.nth(0).check()
+      await expect(btn('1:1 대화 시작', dialog)).toBeEnabled()
+      await expect(dialog.getByLabel('대화방 이름')).toHaveCount(0)
+      await people.nth(1).check()
+      await expect(btn('그룹 대화 시작', dialog)).toBeEnabled()
+      await inspect('new-room-group')
+      await page.keyboard.press('Escape')
+      await click('변경 사항 버리기')
+      await expect(dialog).toHaveCount(0)
+      // Room menu: right click or Shift+F10 on PC, a bottom sheet on phones.
+      const roomRow = btn(/신규 서비스 출시 준비/)
+      const roomMenu = page.getByRole('menu')
+      await roomRow.click({ button: 'right' })
+      await expect(roomMenu.getByRole('menuitem', { name: '상단 고정' })).toBeInViewport()
+      await expect(roomMenu.getByRole('menuitemradio', { name: '모든 메시지' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      )
+      await expect(roomMenu.getByRole('menuitem', { name: '대화방 나가기' })).toBeInViewport()
+      await page.keyboard.press('Escape')
+      await expect(roomMenu).toHaveCount(0)
+      // The closed menu hands focus back on a timer; a menu opened before that loses it.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)))
+      await roomRow.focus()
+      await page.keyboard.press('Shift+F10')
+      // Keyboard users move with the arrows; the menu first focuses its first item.
+      const renameItem = roomMenu.getByRole('menuitem', { name: '대화방 이름 변경' })
+      await expect(roomMenu.getByRole('menuitem', { name: '상단 고정' })).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(renameItem).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(dialog).toHaveAccessibleName('대화방 이름 변경')
+      await expect(dialog.getByLabel('대화방 이름')).toHaveValue('신규 서비스 출시 준비')
+      await inspect('room-rename')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await roomRow.click({ button: 'right' })
+      const leaveItem = roomMenu.getByRole('menuitem', { name: '대화방 나가기' })
+      await expect(leaveItem).toBeInViewport()
+      await leaveItem.click()
+      await expect(dialog).toHaveAccessibleName('대화방을 나갈까요?')
+      await expect(btn('나가기', dialog)).toBeVisible()
+      await inspect('room-leave')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await width(390)
+      await roomRow.click({ button: 'right' })
+      const sheet = page.locator('.msw-room-sheet')
+      await expect(sheet.getByRole('heading', { name: '신규 서비스 출시 준비' })).toBeVisible()
+      for (const name of ['상단 고정', '대화방 이름 변경', '알림 끄기', '대화방 나가기'])
+        await expect(btn(name, sheet)).toBeInViewport()
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        '대화방 시트가 가로로 넘치면 안 됩니다',
+      )
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+      await width(1440)
       await item('chat', /신규 서비스 출시 준비/)
       await checkCapture()
+      // Participants and invitation share one dialog, without a notice box.
+      // Focus follows each step because the button just pressed disappears.
+      await click(/^참여자 \d+명$/)
+      await expect(dialog).toHaveAccessibleName('대화 참여자')
+      await inspect('chat-people')
+      await click('참여자 초대', dialog)
+      await expect(dialog).toHaveAccessibleName('참여자 초대')
+      await expect(dialog.getByRole('searchbox', { name: '동료 검색' })).toBeFocused()
+      await expect(dialog.locator('.mg-notice')).toHaveCount(0)
+      await expect(btn('초대', dialog)).toBeDisabled()
+      await inspect('chat-invite')
+      await click('뒤로', dialog)
+      await expect(dialog).toHaveAccessibleName('대화 참여자')
+      await expect(btn('참여자 초대', dialog)).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
       const history = page.locator('.msw-history')
       const latest = page.locator('.msw-latest')
       const distance = () => history.evaluate((box) => box.scrollHeight - box.clientHeight - box.scrollTop)
@@ -538,6 +620,19 @@ async function review(owner, large) {
       await expect(btn('답장 취소')).toBeHidden()
       // Let the composer reclaim focus before clearing the search field.
       await expect(page.getByLabel('메시지 보내기')).toBeFocused()
+      // Typing @ in a group lists this room's participants, @모두 first, above the composer.
+      const composer = page.getByLabel('메시지 보내기')
+      await composer.pressSequentially('확인 부탁해요 @')
+      const mentionList = page.getByRole('listbox', { name: '멘션할 참여자' })
+      await expect(mentionList.getByRole('option').first()).toContainText('모두')
+      await expect(mentionList.getByRole('option').first()).toContainText(/이 대화방 참여자 \d+명에게 알려요/)
+      await inspect('mention-pick', false)
+      await composer.focus()
+      await composer.press('ArrowDown')
+      await composer.press('Enter')
+      await expect(mentionList).toHaveCount(0)
+      await expect(composer).toHaveValue(/^확인 부탁해요 @\S+ $/)
+      await composer.fill('')
       // Editing reuses the composer: the original text, a labelled save button and Esc to cancel.
       const own = page.getByRole('article', { name: '내 메시지' }).filter({ hasText: '메일 제목도' })
       const toolPositions = new Map()
@@ -623,6 +718,131 @@ async function review(owner, large) {
       }
       await click('전송 대기에서 제거')
       await expect(preview).toHaveCount(0)
+      // One ⋯ per message. The confirmed order, with edit and delete only on my own message.
+      const thread = page.locator('.msw-thread')
+      for (const name of ['답장', '업무 만들기'])
+        await expect(thread.getByRole('button', { name, exact: true })).toHaveCount(0)
+      const menuItems = page.getByRole('menuitem')
+      await click('메시지 메뉴', source)
+      await expect(menuItems).toHaveText(['답장', '전달', '업무 만들기'])
+      await page.keyboard.press('Escape')
+      await click('메시지 메뉴', own)
+      await expect(menuItems).toHaveText(['답장', '전달', '업무 만들기', '메시지 수정', '메시지 삭제'])
+      for (const w of [1440, 390]) {
+        await width(w)
+        await expect(page.getByRole('menuitem', { name: '메시지 삭제' })).toBeInViewport()
+      }
+      await page.keyboard.press('Escape')
+      await width(1440)
+      // Forwarding: empty search, multi-select count and a failed send that keeps the choice.
+      await click('메시지 메뉴', source)
+      await page.getByRole('menuitem', { name: '전달' }).click()
+      await dialog.waitFor()
+      await expect(dialog.getByText(/의 메시지$/)).toBeVisible()
+      await expect(btn('전달', dialog)).toBeDisabled()
+      const forwardSearch = dialog.getByLabel('대화방 또는 이름 검색')
+      await forwardSearch.fill('찾을 수 없는 이름')
+      await expect(dialog.getByText('일치하는 대화방이나 동료가 없어요.')).toBeVisible()
+      await forwardSearch.clear()
+      const picks = dialog.getByRole('checkbox')
+      await picks.nth(0).check()
+      await picks.nth(1).check()
+      await expect(btn('2곳에 전달', dialog)).toBeEnabled()
+      await inspect('message-forward')
+      await page.route(
+        origin + '/v1/rooms/*/messages/*/forwards',
+        (route) => route.abort('internetdisconnected'),
+        {
+          times: 1,
+        },
+      )
+      await click('2곳에 전달', dialog)
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(picks.nth(0)).toBeChecked()
+      await expect(btn('2곳에 전달', dialog)).toBeEnabled()
+      await click('취소', dialog)
+      await expect(dialog).toHaveCount(0)
+      // Up to 20 rooms: the rest are dimmed and one line says so. Extra rooms come from a stubbed list.
+      const manyRooms = async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const response = await route.fetch()
+        const json = await response.json()
+        const list = Array.isArray(json) ? json : json.items
+        const base = list.find((item) => item.kind === 'group')
+        for (let n = 1; n <= 21; n++)
+          list.push({ ...base, id: `forward-limit-${n}`, name: `전달 한도 ${n}`, unreadCount: 0 })
+        await route.fulfill({ response, json })
+      }
+      const roomList = (url) => url.pathname === '/v1/rooms'
+      await page.route(roomList, manyRooms)
+      await page.reload()
+      await click(/신규 서비스 출시 준비/)
+      await click('메시지 메뉴', own)
+      await page.getByRole('menuitem', { name: '전달' }).click()
+      await dialog.waitFor()
+      const roomPicks = dialog.getByRole('checkbox', { name: /· 그룹 대화$/ })
+      const roomLimit = dialog.getByText('대화방은 20곳까지 고를 수 있어요.')
+      await expect(roomLimit).toHaveCount(0)
+      for (let n = 0; n < 20; n++) await roomPicks.nth(n).check()
+      await expect(roomLimit).toBeVisible()
+      await expect(roomPicks.nth(20)).toBeDisabled()
+      await expect(btn('20곳에 전달', dialog)).toBeEnabled()
+      await roomPicks.nth(0).uncheck()
+      await expect(roomLimit).toHaveCount(0)
+      await expect(roomPicks.nth(20)).toBeEnabled()
+      await click('취소', dialog)
+      await page.unroute(roomList, manyRooms)
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      await expect(chatDraft).toBeVisible()
+      // A colleague calls everyone with @모두: the line is tinted, the room shows @ and the
+      // bell says so. Stubbed responses keep the sample data and later screens unchanged.
+      const callAll = async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const path = new URL(route.request().url()).pathname
+        if (path === '/v1/notifications') {
+          const item = {
+            id: 'mention-sample',
+            kind: 'message',
+            targetId: 'm5',
+            createdAt: visual ? visualInstant : new Date().toISOString(),
+            read: false,
+            category: 'group',
+            roomId: 'launch',
+            seq: 5,
+            subject: '신규 서비스 출시 준비 · 이윤서',
+            mention: true,
+          }
+          return route.fulfill({ json: { items: [item], nextCursor: null } })
+        }
+        const response = await route.fetch()
+        const json = await response.json()
+        for (const row of Array.isArray(json) ? json : json.items) {
+          if (path === '/v1/rooms' && row.name === '신규 서비스 출시 준비') row.mentioned = true
+          if (row.body?.startsWith('모바일에서 체험 신청부터'))
+            Object.assign(row, { body: '@모두 ' + row.body, mentionAll: true })
+        }
+        await route.fulfill({ response, json })
+      }
+      const mentionRoutes = (url) =>
+        ['/v1/rooms', '/v1/notifications'].includes(url.pathname) ||
+        /^\/v1\/rooms\/[^/]+\/messages$/.test(url.pathname)
+      await page.route(mentionRoutes, callAll)
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      await expect(page.locator('[data-mentioned]')).toContainText('@모두 모바일에서 체험 신청부터')
+      await expect(page.getByRole('img', { name: '나를 멘션한 메시지' }).first()).toBeVisible()
+      await inspect('mention-shown')
+      await btn('알림').click()
+      await expect(panel.getByText('회원님을 멘션했어요')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await page.unroute(mentionRoutes, callAll)
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      await expect(chatDraft).toBeVisible()
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')
@@ -976,6 +1196,86 @@ async function review(owner, large) {
       await page.keyboard.press('Escape')
       await click('변경 사항 버리기')
       await page.unroute(directory)
+      // Candidates, chips, a long name and a refused invitation. Two fictional
+      // colleagues exist only in the directory response, so the server rejects
+      // them and nothing is stored. Last in the run, so other screens keep their data.
+      const reopen = async () => {
+        await width(1440)
+        await page.goto(origin + '/app')
+        await click(/신규 서비스 출시 준비/)
+        await expect(page.locator('.msw-top h1')).toHaveText('신규 서비스 출시 준비')
+      }
+      const directoryList = origin + '/v1/members?limit=100'
+      await page.route(directoryList, async (route) => {
+        const response = await route.fetch()
+        const body = await response.json()
+        const [sample] = body.items
+        body.items.push(
+          {
+            ...sample,
+            id: 'visual-invitee-long',
+            displayName: '남궁하늘빛나래솔다온누리',
+            title: '사용자경험연구팀 수석 디자이너',
+          },
+          { ...sample, id: 'visual-invitee', displayName: '정다은', title: '디자이너' },
+        )
+        await route.fulfill({ response, json: body })
+      })
+      await reopen()
+      await click(/^참여자 \d+명$/)
+      await click('참여자 초대', dialog)
+      await dialog.locator('label.mg-check', { hasText: '남궁하늘빛나래솔다온누리' }).click()
+      await expect(dialog.getByRole('list', { name: '선택한 동료' })).toContainText(
+        '남궁하늘빛나래솔다온누리',
+      )
+      await click('1명 초대', dialog)
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(dialog).toHaveAccessibleName('참여자 초대')
+      await inspect('chat-invite-error')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await page.unroute(directoryList)
+      // A newcomer sees the invitation notice first, with no separate join line.
+      // A later reply quoting an earlier message shows its preview and a toast
+      // instead of jumping; a deleted source keeps the lock. Shape only the response.
+      const thread = /\/v1\/rooms\/[^/]+\/messages\?afterSeq=/
+      const earlier = '체험 신청 안내 문구 초안 올려요. 첫 문단만 봐 주세요.'
+      await page.route(thread, async (route) => {
+        const response = await route.fetch()
+        const body = await response.json()
+        const [head] = body.items
+        if (head && !head.deleted) {
+          body.items[0] = {
+            id: head.id,
+            seq: head.seq,
+            senderId: head.senderId,
+            createdAt: head.createdAt,
+            deleted: false,
+            body: '이윤서님이 김하늘님을 초대했어요',
+            system: { kind: 'invite', actorId: head.senderId, memberIds: [head.senderId] },
+          }
+          const others = body.items.filter((m) => !m.deleted && !m.system && m.senderId !== head.senderId)
+          const quote = { seq: 1, senderId: head.senderId, excerpt: earlier, attachmentCount: 1 }
+          if (others.length) Object.assign(others.at(-1), { replyTo: quote, replyBeforeJoin: true })
+          if (others.length > 1) Object.assign(others[0], { replyTo: null, replyBeforeJoin: true })
+        }
+        await route.fulfill({ response, json: body })
+      })
+      await reopen()
+      await expect(page.locator('.msw-system').first()).toHaveText('이윤서님이 김하늘님을 초대했어요')
+      const preview = page.locator('button.msw-quote', { hasText: earlier })
+      await expect(preview).toContainText('첨부 1개')
+      await inspect('chat-joined')
+      await preview.click()
+      const notice = page.locator('.msw-toast')
+      await expect(notice).toHaveText('참여 이전 메시지라 이동할 수 없어요')
+      const [toastBox, composerBox] = await Promise.all([
+        notice.boundingBox(),
+        page.locator('.msw-conversation footer').boundingBox(),
+      ])
+      assert.ok(toastBox.y + toastBox.height <= composerBox.y, '토스트가 작성창을 가립니다')
+      await expect(preview).toBeVisible()
+      await page.unroute(thread)
       await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()
     }

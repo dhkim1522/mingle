@@ -4,14 +4,19 @@ import { calendar, createEvent, getEvent, ownerEvents, updateEvent } from './wor
 import {
   advanceRead,
   editMessage,
+  forwardMessage,
+  inviteMembers,
+  leaveRoom,
   listMessages,
   openRoom,
   ownerChatRows,
   removeMessage,
+  renameRoom,
   replayChat,
   rooms,
   searchMessages,
   sendMessage,
+  setRoomPreferences,
 } from './work-chat'
 import {
   createProject,
@@ -34,6 +39,14 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return { status: 200, body: page(ctx, await rooms(ctx)) }
     case 'openRoom':
       return openRoom(ctx)
+    case 'inviteMembers':
+      return inviteMembers(ctx)
+    case 'renameRoom':
+      return { status: 200, body: await renameRoom(ctx) }
+    case 'setRoomPreferences':
+      return { status: 200, body: await setRoomPreferences(ctx) }
+    case 'leaveRoom':
+      return leaveRoom(ctx)
     case 'searchMessages':
       return { status: 200, body: await searchMessages(ctx) }
     case 'listMessages':
@@ -46,6 +59,8 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return removeMessage(ctx)
     case 'editMessage':
       return { status: 200, body: await editMessage(ctx) }
+    case 'forwardMessage':
+      return { status: 201, body: await forwardMessage(ctx) }
     case 'listProjects':
       return { status: 200, body: page(ctx, await listProjects(ctx)) }
     case 'updateProject':
@@ -90,9 +105,13 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
 export async function replayWork(ctx: Context, id: string): Promise<unknown> {
   switch (ctx.op) {
     case 'openRoom':
+    case 'inviteMembers':
+    case 'renameRoom':
+    case 'setRoomPreferences':
     case 'sendMessage':
     case 'editMessage':
     case 'advanceRead':
+    case 'forwardMessage':
       return replayChat(ctx, id)
     case 'updateProject':
       return getProject(ctx, id)

@@ -25,6 +25,38 @@ function pendingMessage(expanded) {
   </div>`
 }
 
+const ROOM_MENU_CSS = `.shell.messenger{ position: relative;} .roommenu{ position: absolute; top: 262px; left: 232px; z-index: 3; width: 206px; padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .roommenu hr, .roomsheet hr{ border: 0; border-top: 1px solid var(--stroke); margin: 5px 4px;} .roommenu > small, .roomsheet > small{ display: block; padding: 6px 10px 2px; font-size: 12px; color: var(--muted);} .roommenu-item{ padding: 9px 10px; border-radius: 9px; font-size: 14px; color: var(--ink);} .roommenu-item .flex{ gap: 10px;} .roommenu-item.checked{ color: #5742bd; font-weight: 700;} .roommenu-item.leave{ color: var(--red);} .roomsheet-shade{ position: absolute; inset: 0; z-index: 3; background: #292c5038;} .roomsheet{ position: absolute; inset: auto 0 0; padding: 8px 14px 22px; border-radius: 22px 22px 0 0; background: #fff;} .roomsheet > .flex{ gap: 10px; padding: 8px 6px 10px; font-size: 16px;} .roomsheet .roommenu-item{ padding: 13px 10px; font-size: 15px;} .roomsheet .grab{ width: 36px; height: 4px; margin: 2px auto 8px; border-radius: 2px; background: #d6dbee;} .sysline{ justify-self: center; padding: 5px 12px; border-radius: 999px; background: #f1f2f8; color: #5b6283; font-size: 12px;}`
+
+// 멘션 목록·강조·알림도 대화 화면 몇 곳에서만 쓰므로 여기서 정의한다.
+const MENTION_CSS = `.shell.messenger{ position: relative;} .composer{ position: relative;} .mentionlist{ position: absolute; left: 8px; bottom: calc(100% + 8px); z-index: 3; width: min(320px, calc(100% - 16px)); padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .mentionlist > small{ display: block; padding: 6px 10px 4px; font-size: 12px; font-weight: 650; color: var(--muted);} .mentionlist .opt{ gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 9px;} .mentionlist .opt.sel{ background: #ece9ff;} .mentionlist .opt b{ display: block; font-size: 14px;} .mentionlist .opt small{ display: block; font-size: 12px; color: var(--muted);} .mentionall{ display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--violet); color: #fff; font-weight: 700;} .mention{ padding: 0 3px; border-radius: 5px; background: #ece9ff; color: #4736a1;} .bubble.own .mention{ background: #ffffff33; color: inherit;} .bubble.mentioned{ margin: -6px -8px; padding: 6px 8px; border-radius: 12px; background: #f2f0ff; box-shadow: inset 3px 0 0 var(--violet);} .bubble.mentioned .mention{ background: #fff;} .roomat{ display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%; background: var(--violet); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle;} .mentionalert{ position: absolute; top: 20px; right: 24px; z-index: 3; width: 360px; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px #292c5030; align-items: flex-start;} .mentionalert .copy{ display: grid; gap: 3px; min-width: 0;} .mentionalert .copy span{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px;} @media (max-width: 700px){ .mentionalert{ left: 10px; right: 10px; top: 10px; width: auto;}}`
+icons['forward'] = '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'
+icons['list-plus'] =
+  '<path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>'
+// Message menu and forwarding. Inline styles keep the shared sheets unchanged.
+const forwardText = '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?'
+const menuItem = (to, icon, label) =>
+  `<div ${to ? `data-to="${to}"` : ''} style="display:flex;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:550;white-space:nowrap">${i(icon, 18)}${label}</div>`
+const messageMenu = `<div class="msgacts" style="position:relative"><div class="iconbtn" style="background:#ece9ff;color:#5742bd">${i('ellipsis', 19)}</div><div style="position:absolute;top:calc(100% + 4px);right:0;z-index:3;min-width:158px;padding:5px;background:#fff;border:1px solid var(--stroke);border-radius:12px;box-shadow:0 12px 30px rgba(39,45,80,.14);color:var(--ink)">${menuItem('message-reply', 'reply', '답장')}${menuItem('message-forward', 'forward', '전달')}${menuItem('from-chat', 'list-plus', '업무 만들기')}</div></div>`
+const forwardedLabel = `<span style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;opacity:.85;margin-bottom:4px">${i('forward', 14)}전달된 메시지</span>`
+function forwardTargets() {
+  const on = div('tick on', i('check', 13)),
+    off = div('tick', '')
+  const head = (t) => `<small style="display:block;font-size:12px;font-weight:650;color:var(--muted);margin:6px 0 2px">${t}</small>`
+  return stack(
+    `<div style="display:grid;gap:3px;padding:12px 14px;border-radius:14px;background:#f7f8fc;font-size:14px"><small style="font-size:12px;font-weight:650;color:var(--muted)">이윤서의 메시지</small><span>${forwardText}</span></div>`,
+    search('대화방 또는 이름 검색'),
+    div(
+      '',
+      head('대화방') +
+        line(flex(box('hash'), copy('디자인 리뷰', '그룹 대화 · 4명')), on) +
+        line(flex(box('hash'), copy('제품팀 주간 회의', '그룹 대화 · 6명')), off) +
+        head('동료') +
+        line(person('박솔', '디자인팀 · 디자이너', 'pink'), on) +
+        line(person('이윤서', '제품팀', 'blue'), off),
+    ),
+  )
+}
+
 function chats(id) {
   const first = id === 'start',
     searchMode = id === 'message-search',
@@ -38,16 +70,79 @@ function chats(id) {
     edited = id === 'message-edited',
     refreshError = id === 'room-refresh-error',
     capturing = id === 'capture',
-    captured = id === 'capture-attached'
-  const room = (personName, info, time, key, badge, c) =>
+    captured = id === 'capture-attached',
+    menu = id === 'room-menu',
+    pinned = id === 'room-pinned',
+    renamed = id === 'room-renamed',
+    picking = id === 'mention-pick',
+    called = id === 'mention-shown',
+    menuOpen = id === 'message-menu',
+    forwarded = id === 'message-forwarded',
+    joined = id === 'chat-joined',
+    // The inviter lands in the new group made from the direct room with 이윤서.
+    fromDirect = id === 'direct-invited'
+  // A group made from a direct room has no name, so each person sees the others.
+  const newGroup = '이윤서, 정다은'
+  const mention = (name) => `<strong class="mention">@${name}</strong>`
+  const groupName = renamed ? '출시 TF' : '신규 서비스 출시 준비'
+  // 고정 핀과 알림 끔 표시는 시각 자리 앞에 작은 아이콘으로 둔다.
+  const mark = (icon, label) =>
+    `<span role="img" aria-label="${label}" style="display:inline-flex;color:#8a90ad;margin-right:3px;vertical-align:-2px">${i(icon, 14)}</span>`
+  const room = (personName, info, time, key, badge, c, extra = '', after = '') =>
     go(
       key,
       flex(
-        personName === '신규 서비스 출시 준비' ? box('hash') : av(personName, c),
-        div('copy', between(b(personName), small(time)) + between(small(info), badge ? tag(badge) : '')),
+        personName === groupName ? box('hash') : av(personName, c),
+        div('copy', between(b(personName), small(extra + time + after)) + between(small(info), badge ? tag(badge) : '')),
       ),
-      'room ' + (key && dm === (key === 'direct') && !first && !unread ? 'picked' : ''),
+      'room ' + (key && dm === (key === 'direct') && !first && !unread && !menu && !pinned && !fromDirect ? 'picked' : ''),
     )
+  const roomItem = (icon, text, to, extra = '') =>
+    go(
+      to,
+      flex(i(icon, 17), `<span style="flex:1">${text}</span>`, extra),
+      'roommenu-item' + (icon === 'log-out' ? ' leave' : '') + (extra ? ' checked' : ''),
+    )
+  const menuBody =
+    roomItem('pin', '상단 고정', 'room-pinned') +
+    roomItem('pencil', '대화방 이름 변경', 'room-rename') +
+    '<hr>' +
+    small('이 대화방 알림') +
+    roomItem('bell', '모든 메시지', null, i('check', 16)) +
+    roomItem('at-sign', '멘션된 메시지만', null) +
+    roomItem('bell-off', '알림 끄기', null) +
+    '<hr>' +
+    roomItem('log-out', '대화방 나가기', 'room-leave')
+  // 대화방 메뉴와 시스템 안내는 이 화면들에서만 쓰므로 공통 스타일시트 대신 여기서 정의한다.
+  const roomStyle = `<style>${ROOM_MENU_CSS}</style>`
+  // @모두는 나를 뺀 참여자 수를 알려 준다. 1:1 대화에서는 목록을 띄우지 않는다.
+  const option = (face, name, detail, on = false) =>
+    div('opt flex' + (on ? ' sel' : ''), face + div('', b(name) + small(detail)))
+  const mentionList = picking
+    ? div(
+        'mentionlist',
+        small('이 대화방 참여자') +
+          option('<span class="mentionall">@</span>', '모두', '이 대화방 참여자 2명에게 알려요', true) +
+          option(av('박솔', 'pink'), '박솔', '디자인팀 · 디자이너') +
+          option(av('이윤서', 'blue'), '이윤서', '제품팀 · 기획자'),
+      )
+    : ''
+  const mentionAlert = called
+    ? div(
+        'mentionalert flex',
+        av('이윤서', 'blue') +
+          div(
+            'copy',
+            b('이윤서님이 회원님을 멘션했어요') +
+              small(groupName) +
+              '<span>@김하늘 모바일에서 체험 신청부터 메일 확인까지…</span>',
+          ),
+      )
+    : ''
+  const roomMenu = (picking || called ? `<style>${MENTION_CSS}</style>` : '') + mentionAlert + (menu || pinned || renamed ? roomStyle : '') + (menu
+    ? div('pc roommenu', menuBody) +
+      div('phone roomsheet-shade', div('roomsheet', div('grab', '') + flex(box('hash'), b(groupName)) + menuBody))
+    : '')
   const list = div(
     'rooms',
     between(`<h2>대화</h2>`, ic('square-pen', 'new-room')) +
@@ -70,18 +165,34 @@ function chats(id) {
               ],
               unread ? 'unread' : 'start',
             ),
-            small('그룹 대화'),
+            small(pinned ? '고정' : '그룹 대화'),
+            (fromDirect
+              ? go(
+                  'direct-invited',
+                  flex(
+                    box('hash'),
+                    div(
+                      'copy',
+                      between(b(newGroup), small('방금')) + small('김하늘님이 정다은님을 초대했어요'),
+                    ),
+                  ),
+                  'room picked',
+                )
+              : '') +
             room(
-              '신규 서비스 출시 준비',
-              '모바일에서 체험 신청부터…',
-              '11:57',
+              groupName,
+              renamed ? '하늘님이 대화방 이름을 변경했어요' : '모바일에서 체험 신청부터…',
+              renamed ? '12:03' : '11:57',
               'chat',
-              first || unread ? '3' : '',
+              first || unread || menu || pinned ? '3' : '',
+              undefined,
+              pinned ? mark('pin', '고정됨') : '',
+              called ? '<span class="roomat" role="img" aria-label="나를 멘션한 메시지">@</span>' : '',
             ),
             !unread
               ? small('1:1 대화') +
                   room('이윤서', '확인 메일 문구 정리했어요.', '11:06', 'direct', '', 'blue') +
-                  room('박솔', '시안 한번 확인 부탁드려요.', '어제', null, '', 'pink')
+                  room('박솔', '시안 한번 확인 부탁드려요.', '어제', null, '', 'pink', pinned ? mark('bell-off', '알림 꺼짐') : '')
               : '',
           )) +
       main('새 대화', 'new-room', 'plus'),
@@ -89,7 +200,7 @@ function chats(id) {
   const bubble = (n, time, text, extra = '', highlight = false) => {
     const me = !n
     return div(
-      'bubble ' + (me ? 'own' : '') + (highlight === true ? ' hit' : ''),
+      'bubble ' + (me ? 'own' : '') + (highlight === true ? ' hit' : '') + (highlight === 'mention' ? ' mentioned' : ''),
       (me ? '' : av(n, n === '이윤서' ? 'blue' : 'pink')) +
         div(
           'msg',
@@ -104,7 +215,7 @@ function chats(id) {
   }
   const originalText = '좋아요. 제가 메일 제목도 서비스 이름으로 시작하게 바꿀게요.'
   const editedText = '좋아요. 메일 제목은 서비스 이름으로 시작하게 바꾸고 오늘 오후에 공유할게요.'
-  const action = div('msgacts', ic('reply', 'message-reply') + ic('square-check', 'from-chat'))
+  const action = div('msgacts', ic('ellipsis', 'message-menu'))
   const talk = div(
     'talk',
     div(
@@ -112,12 +223,12 @@ function chats(id) {
       flex(
         div('phone', ic('arrow-left', 'start')),
         dm ? av('이윤서', 'blue') : box('hash'),
-        dm ? copy('이윤서', status('leave')) : '<h3>신규 서비스 출시 준비</h3>',
+        dm ? copy('이윤서', status('leave')) : `<h3>${fromDirect ? newGroup : groupName}</h3>`,
       ) +
         flex(
-          div('pc', dm ? '제품팀' : '참여자 3명'),
+          div('pc', dm ? '제품팀' : joined ? '참여자 4명' : '참여자 3명'),
           ic('search', 'message-search'),
-          ic('users-round', 'contacts'),
+          ic('users-round', dm ? 'direct-people' : 'chat-people'),
           div('phone', ic('ellipsis', 'workmenu')),
         ),
     ) +
@@ -127,7 +238,20 @@ function chats(id) {
       div(
         'messages',
         div('dateline', '2026년 12월 14일 월요일') +
-          (dm
+          (joined
+            ? div('syspill', '이윤서님이 김하늘님을 초대했어요') +
+              bubble(
+                '이윤서',
+                '오전 11:57',
+                // A quote of a message from before joining: preview only, no jump.
+                `<div class="lockedquote" style="cursor:pointer;display:block;width:0;min-width:100%;overflow:hidden"><span style="display:block;min-width:0"><b style="display:block;font-size:13px">박솔</b><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">체험 신청 안내 문구 초안 올려요. 첫 문단만 봐 주세요.</span></span></div>` +
+                  '이 문구로 정리하면 될 것 같아요. 김하늘님도 확인 부탁드려요.',
+                action,
+              ) +
+              bubble('', '오후 12:03', '네, 지금부터 함께 볼게요.')
+            : fromDirect
+            ? div('syspill', '김하늘님이 정다은님을 초대했어요')
+            : dm
             ? bubble(
                 '이윤서',
                 '오전 11:06',
@@ -154,7 +278,7 @@ function chats(id) {
               bubble(
                 '',
                 edited ? '오전 11:49 · 수정됨' : '오전 11:49',
-                edited ? editedText : originalText,
+                edited ? editedText : called ? mention('박솔') + ' ' + originalText : originalText,
                 '',
                 edit && 'editing',
               ) +
@@ -162,18 +286,22 @@ function chats(id) {
               bubble(
                 '이윤서',
                 '오전 11:57',
-                '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?',
-                action,
-              )) +
+                (called ? mention('김하늘') + ' ' : '') + forwardText,
+                menuOpen ? messageMenu : action,
+                called && 'mention',
+              ) +
+              (forwarded ? bubble('', '오후 12:30', forwardedLabel + forwardText) : '')) +
           (sending
             ? bubble('', `<span class="flex" style="gap:5px;color:#5742bd">${i('clock-3', 16)}전송 중…</span>`, '네, 검토한 뒤 오후에 공유드릴게요.')
-            : ''),
+            : '') +
+          (renamed ? div('sysline', '하늘님이 대화방 이름을 ‘출시 TF’(으)로 변경했어요') : ''),
       ) +
       (error ? pendingMessage(expanded) : '') +
       (reply ? go(null, i('arrow-down', 16) + '최신 메시지', 'btn latest') : '') +
       (captured ? captureChip() : '') +
       div(
         'composer',
+        mentionList +
         (reply
           ? div(
               'quoted',
@@ -197,7 +325,9 @@ function chats(id) {
               )
             : refreshError
               ? div('', '화면 흐름은 제가 확인할게요.')
-              : muted('메시지 보내기')) +
+              : picking
+                ? div('', '내일 시안 확인 부탁해요 @')
+                : muted('메시지 보내기')) +
           between(
             flex(
               edit
@@ -227,8 +357,8 @@ function chats(id) {
   )
   return desk(
     'start',
-    list + (first || unread ? welcome : talk) + (capturing ? captureLayer() : ''),
-    'messenger ' + (first || unread || searchMode ? 'showlist' : 'showroom'),
+    list + (first || unread ? welcome : talk) + roomMenu + (capturing ? captureLayer() : ''),
+    'messenger ' + (first || unread || searchMode || menu || pinned ? 'showlist' : 'showroom'),
   )
 }
 const tasks = [
@@ -680,7 +810,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'capture', 'capture-attached'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
@@ -726,29 +856,98 @@ function work(id) {
         ),
     )
   switch (id) {
+    case 'chat-people':
+    case 'direct-people': {
+      const direct = id === 'direct-people'
+      return modal(
+        chats(direct ? 'direct' : 'chat'),
+        direct ? 'direct' : 'chat',
+        '대화 참여자',
+        div(
+          '',
+          go(direct ? 'direct-invite' : 'chat-invite', flex(box('user-round-plus'), b('참여자 초대')), 'listrow invite-open') +
+            userRows
+              .slice(0, direct ? 2 : 3)
+              .map(([n, , c]) =>
+                div('listrow', flex(av(n, c), n, n === '김하늘' ? tag('나') : '')),
+              )
+              .join(''),
+        ),
+      )
+    }
+    case 'chat-invite':
+    case 'direct-invite': {
+      const direct = id === 'direct-invite'
+      return modal(
+        chats(direct ? 'direct' : 'chat'),
+        direct ? 'direct' : 'chat',
+        '참여자 초대',
+        stack(
+          search('이름이나 팀으로 검색'),
+          div('chips', go(null, '정다은' + i('x', 14), 'tag lilac pickchip')),
+          div(
+            '',
+            userRows
+              .slice(3)
+              .map(([n, t, c], j) => line(person(n, t, c), i(j ? 'circle' : 'circle-check', 20)))
+              .join(''),
+          ),
+        ),
+        direct ? footer('direct', '1명 초대', 'direct-invited') : footer('chat', '1명 초대', 'chat-people'),
+        go(direct ? 'direct-people' : 'chat-people', i('arrow-left', 19), 'iconbtn modalback'),
+      )
+    }
+    case 'message-forward':
+      return modal(chats('chat'), 'chat', '메시지 전달', forwardTargets(), footer('chat', '2곳에 전달', 'message-forwarded'))
     case 'new-room':
+    case 'new-room-group': {
+      // 탭 없이 고른 사람 수로 1:1 대화와 그룹 대화를 구분한다.
+      const many = id === 'new-room-group'
       return modal(
         chats('start'),
         'start',
         '새 대화',
         stack(
-          tabs(
-            [
-              ['new-room', '1:1 대화'],
-              [null, '그룹 대화'],
-            ],
-            'new-room',
-          ),
+          many
+            ? inp('대화방 이름 (선택)', '<span style="color:#8a90ad">박솔, 이윤서</span>')
+            : '',
           search('이름 또는 팀 검색'),
           div(
             '',
             userRows
               .slice(1, 3)
-              .map(([n, t, c], j) => line(person(n, t, c), i(j ? 'circle' : 'circle-check', 20)))
+              .map(([n, t, c], j) =>
+                go(many || !j ? null : 'new-room-group', person(n, t, c) + flex(div('tick ' + (many || !j ? 'on' : ''), many || !j ? i('check', 13) : '')), 'listrow'),
+              )
               .join(''),
           ),
+          muted(many ? '2명 선택 · 그룹 대화로 시작해요' : '1명 선택 · 1:1 대화로 시작해요'),
         ),
-        footer('start', '대화 시작', 'direct'),
+        footer('start', many ? '그룹 대화 시작' : '1:1 대화 시작', many ? 'chat' : 'direct'),
+      )
+    }
+    case 'room-leave':
+      return modal(
+        chats('room-menu'),
+        'room-menu',
+        '대화방을 나갈까요?',
+        muted('나가면 이 대화를 다시 볼 수 없고, 참여자에게 나갔다고 표시돼요.'),
+        footer('room-menu', '나가기', 'start', '취소', true),
+        '',
+        false,
+        'narrow',
+      )
+    case 'room-rename':
+      return modal(
+        chats('chat'),
+        'room-menu',
+        '대화방 이름 변경',
+        // 비운 칸에는 참여자 이름으로 된 자동 이름을 흐리게 보여 준다.
+        inp('대화방 이름', '<span style="color:#8a90ad">박솔, 이윤서</span>', '', '모든 참여자에게 보여요.'),
+        footer('room-menu', '저장', 'room-renamed'),
+        '',
+        false,
+        'narrow',
       )
     case 'contacts':
       return contacts()
