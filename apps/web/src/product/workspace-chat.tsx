@@ -32,6 +32,7 @@ import {
   Plus,
   RefreshCw,
   Reply,
+  Scan,
   Search,
   SquarePen,
   Trash2,
@@ -43,7 +44,8 @@ import { DropdownMenu } from 'radix-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
-import { Files } from './files'
+import { CaptureEditor, captureName, captureThumb, snapshotScreen } from './capture'
+import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
 import { PresenceText } from './presence'
 import {
@@ -68,6 +70,8 @@ import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
 type Draft = { id: string; body: string; ids: string[]; scanning?: boolean; replyToSeq?: number }
+// 캡처 첨부의 축소 이미지. 서버 파일은 다른 첨부와 같고, 미리보기만 이 탭에 둔다.
+const captureThumbs = new Map<string, string>()
 type Pending = {
   roomId: string
   attachmentIds?: string[]
@@ -979,6 +983,67 @@ function Conversation({
   }
   const scanning = draft.scanning ?? false
   const canAttach = fileIds.length < 5 && !scanning
+  const [capture, setCapture] = useState<{
+    canvas: HTMLCanvasElement
+    scale: number
+    initial?: { x: number; y: number; w: number; h: number }
+  }>()
+  const [preparing, setPreparing] = useState(false)
+  const [captureError, setCaptureError] = useState('')
+  const captureButton = useRef<HTMLButtonElement>(null)
+  async function startCapture(keyboard: boolean) {
+    if (preparing || !canAttach) return
+    setCaptureError('')
+    setPreparing(true)
+    try {
+      const shot = await snapshotScreen()
+      // 키보드로 열면 메시지 목록을 미리 골라 두고, 화살표로 옮기거나 크기를 바꾼다.
+      const box = keyboard ? scroll.current?.getBoundingClientRect() : undefined
+      const inset = 4
+      const initial = box && {
+        x: Math.max(inset, box.left),
+        y: Math.max(inset, box.top),
+        w: Math.min(window.innerWidth - inset, box.right) - Math.max(inset, box.left),
+        h: Math.min(window.innerHeight - inset, box.bottom) - Math.max(inset, box.top),
+      }
+      setCapture({
+        canvas: shot.canvas,
+        scale: shot.scale,
+        initial: initial && initial.w >= 16 && initial.h >= 16 ? initial : undefined,
+      })
+    } catch {
+      setCaptureError('화면을 준비하지 못했어요. 다시 시도해 주세요.')
+    } finally {
+      setPreparing(false)
+    }
+  }
+  // 올리기에 성공해야 편집 창을 닫는다. 실패하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
+  async function attachCapture(blob: Blob, cancelled: () => boolean) {
+    const roomId = room.id
+    const parent = { parentType: 'messageDraft' as const, roomId, clientMessageId: draftId }
+    outbox.save(roomId, draft, (current) => ({ ...current, scanning: true }))
+    try {
+      const result = await uploadAttachment(
+        client,
+        parent,
+        new File([blob], captureName(), { type: 'image/png' }),
+      )
+      if (cancelled() || result.error !== undefined) return false
+      const thumb = await captureThumb(blob)
+      // 축소 이미지를 만드는 사이에 취소했어도 첨부하지 않는다.
+      if (cancelled()) return false
+      captureThumbs.set(result.item.id, thumb)
+      outbox.save(roomId, draft, (current) => ({ ...current, ids: [...current.ids, result.item.id] }))
+      setCapture(undefined)
+      return true
+    } finally {
+      outbox.save(roomId, draft, (current) => ({ ...current, scanning: false }))
+      // 검사 중에는 버튼이 잠겨 초점을 잃는다. 다른 곳으로 옮기지 않았다면 캡처 버튼으로 돌려준다.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) captureButton.current?.focus({ preventScroll: true })
+      })
+    }
+  }
   // The POST and the socket-driven history may finish in either order.
   // Keep acknowledgements only in this mounted conversation until history catches up.
   const last = messages.rows?.at(-1)?.seq ?? 0
@@ -1469,11 +1534,30 @@ function Conversation({
           </Notice>
         )}
         {!editing && !!fileIds.length && (
-          <Files
-            client={client}
-            ids={fileIds}
-            onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
-          />
+          <div className="msw-attach-chips">
+            {fileIds
+              .filter((id) => captureThumbs.has(id))
+              .map((id) => (
+                <span key={id} className="msw-capture-chip">
+                  {captureThumbs.get(id) ? <img src={captureThumbs.get(id)} alt="" /> : null}
+                  <b>캡처 이미지</b>
+                  <IconButton
+                    label="캡처 이미지 첨부 빼기"
+                    onClick={() => {
+                      captureThumbs.delete(id)
+                      setFiles((old) => old.filter((f) => f !== id))
+                    }}
+                  >
+                    <X size={16} />
+                  </IconButton>
+                </span>
+              ))}
+            <Files
+              client={client}
+              ids={fileIds.filter((id) => !captureThumbs.has(id))}
+              onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
+            />
+          </div>
         )}
         {editing ? (
           <MessageEditor
@@ -1549,7 +1633,23 @@ function Conversation({
                     />
                   </div>
                   {scanning ? <small role="status">파일 확인 중…</small> : null}
+                  {captureError ? (
+                    <small role="alert" className="msw-capture-error">
+                      {captureError}
+                    </small>
+                  ) : null}
                 </>
+              }
+              trailingTools={
+                <IconButton
+                  ref={captureButton}
+                  label={preparing ? '화면 준비 중' : '영역 캡처'}
+                  aria-busy={preparing || undefined}
+                  disabled={!canAttach || preparing || !messages.rows}
+                  onClick={(e) => void startCapture(e.detail === 0)}
+                >
+                  <Scan size={20} />
+                </IconButton>
               }
               canSendEmpty={!!fileIds.length}
               disabled={!messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))}
@@ -1565,6 +1665,7 @@ function Conversation({
                   attachmentIds: fileIds,
                   replyToSeq,
                 })
+                for (const id of fileIds) captureThumbs.delete(id)
                 const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
                 outbox.save(room.id, draft, () => fresh)
               }}
@@ -1572,6 +1673,18 @@ function Conversation({
           </MentionPicker>
         )}
       </footer>
+      {capture && (
+        <CaptureEditor
+          base={capture.canvas}
+          scale={capture.scale}
+          onCancel={() => {
+            setCapture(undefined)
+          }}
+          returnFocus={() => captureButton.current}
+          initial={capture.initial}
+          onConfirm={attachCapture}
+        />
+      )}
       {participants && (
         <People
           directory={directory}

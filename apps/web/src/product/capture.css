@@ -1,0 +1,271 @@
+/* 영역 캡처와 편집 · 화면설계서 capture */
+.mc-capture {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  font-family: inherit;
+}
+.mc-capture > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.mc-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(20 22 40 / 42%);
+}
+.mc-hint {
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #292c50;
+  color: #fff;
+  font-size: var(--font-body);
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
+}
+.mc-capture.narrow .mc-hint {
+  font-size: var(--font-caption);
+}
+.mc-hint.err {
+  background: #9b2c44;
+}
+.mc-sel {
+  position: absolute;
+  border: 2px solid var(--lilac);
+  box-shadow: 0 0 0 9999px rgb(20 22 40 / 42%);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.mc-sel:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -6px;
+}
+.mc-size {
+  position: absolute;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #292c50;
+  color: #fff;
+  font-size: var(--font-caption);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.mc-move,
+.mc-edge {
+  position: absolute;
+  cursor: move;
+}
+.mc-edge {
+  z-index: 1;
+}
+.mc-handle {
+  position: absolute;
+  z-index: 2;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border: 2px solid var(--lilac);
+  border-radius: 3px;
+  background: #fff;
+  box-sizing: border-box;
+}
+.mc-handle::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.mc-capture.narrow .mc-handle {
+  width: 15px;
+  height: 15px;
+  margin: -7.5px 0 0 -7.5px;
+}
+.mc-bar,
+.mc-sub {
+  position: absolute;
+  z-index: 3;
+  cursor: default;
+}
+.mc-bar {
+  display: flex;
+  gap: 8px;
+}
+.mc-bar > div,
+.mc-sub {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--button-line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(20 22 40 / 22%);
+}
+.mc-bar > div {
+  padding: 3px;
+}
+.mc-sub {
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 6px;
+}
+.mc-bar button,
+.mc-sub button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  cursor: pointer;
+}
+.mc-bar svg {
+  width: 20px;
+  height: 20px;
+}
+.mc-bar button:hover,
+.mc-sub button:hover {
+  background: var(--soft);
+}
+.mc-bar button:focus-visible,
+.mc-sub button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mc-bar button.on,
+.mc-sub button.on {
+  background: var(--lilac-bg);
+  color: var(--lilac);
+}
+.mc-bar button:disabled {
+  color: var(--placeholder);
+  opacity: 0.55;
+  background: none;
+  cursor: default;
+}
+.mc-bar button.ok {
+  color: var(--accent);
+}
+.mc-capture.narrow .mc-bar {
+  gap: 6px;
+}
+.mc-capture.narrow .mc-bar button,
+.mc-capture.narrow .mc-sub button {
+  width: 32px;
+  height: 32px;
+}
+.mc-capture.narrow .mc-bar svg {
+  width: 18px;
+  height: 18px;
+}
+/* 380px보다 좁으면 색과 굵기를 두 줄로, 340px보다 좁으면 도구 묶음 사이만 좁힌다. */
+.mc-capture.tight .mc-sub {
+  flex-wrap: wrap;
+  width: 252px;
+  row-gap: 2px;
+}
+.mc-capture.tight .mc-sub .mc-sep {
+  display: none;
+}
+.mc-capture.tiny .mc-bar {
+  gap: 2px;
+}
+.mc-capture.tiny .mc-bar > div {
+  padding: 2px;
+}
+/* 이미지를 올리는 동안 확인 버튼에 진행 표시를 둔다. */
+.mc-bar button.busy {
+  position: relative;
+}
+.mc-bar button.busy svg {
+  opacity: 0.35;
+}
+.mc-bar button.busy::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: mc-spin 0.8s linear infinite;
+}
+@keyframes mc-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.mc-sub .mc-word {
+  width: auto;
+  padding: 0 14px;
+  font-size: var(--font-body);
+}
+.mc-sub .mc-word.on {
+  font-weight: 700;
+}
+.mc-dot i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgb(34 37 64 / 20%);
+}
+.mc-sub .mc-dot.on {
+  background: none;
+}
+.mc-dot.on i {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--lilac);
+}
+.mc-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.mc-level i {
+  width: 18px;
+  border-radius: 4px;
+  background: currentColor;
+}
+.mc-level b {
+  line-height: 1;
+  color: inherit;
+}
+.mc-text {
+  position: absolute;
+  z-index: 4;
+  padding: 0 2px;
+  border: 1px dashed var(--lilac);
+  border-radius: 4px;
+  background: transparent;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.mc-text::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}
+.mc-capture[data-tool="text"] {
+  cursor: text;
+}

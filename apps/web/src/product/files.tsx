@@ -6,7 +6,7 @@ import type { Client } from './api'
 import { errorMessage } from './controls'
 import './file.css'
 
-type Parent =
+export type Parent =
   | { parentType: 'approval' | 'contractVersion' | 'message'; parentId: string }
   | { parentType: 'messageDraft'; roomId: string; clientMessageId: string }
 export const documentAttachmentAccept = '.pdf,.jpg,.jpeg,.png,.txt'
@@ -34,7 +34,32 @@ export async function downloadFile(client: Client, file: FileItem, scope?: strin
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
-function fileSize(bytes: number) {
+/** 내 PC 첨부와 같은 크기 제한·서버 검사를 거쳐 올린다. 실패하면 안내 문구를 돌려준다. */
+export async function uploadAttachment(
+  client: Client,
+  parent: Parent,
+  file: File,
+): Promise<{ item: FileItem; error?: undefined } | { item?: undefined; error: string }> {
+  if (file.size > 5242880 || file.size === 0)
+    return { error: file.size === 0 ? '빈 파일은 첨부할 수 없습니다.' : '파일은 5MB까지 첨부할 수 있습니다.' }
+  const data = new FormData()
+  for (const [k, v] of Object.entries(parent)) data.append(k, v)
+  data.append('file', file)
+  try {
+    const item = await client.request<FileItem>('/attachments', { method: 'POST', body: data })
+    if (item.state !== 'clean')
+      return {
+        error:
+          item.rejectionCode === 'format'
+            ? '파일 형식과 내용을 확인해 주세요.'
+            : '안전 여부를 확인하지 못했어요. 다른 파일을 선택해 주세요.',
+      }
+    return { item }
+  } catch (e) {
+    return { error: errorMessage(e) }
+  }
+}
+export function fileSize(bytes: number) {
   return bytes < 1024
     ? bytes + ' B'
     : bytes < 1048576
@@ -140,23 +165,13 @@ export function Files({
       report(file.size === 0 ? '빈 파일은 첨부할 수 없습니다.' : '파일은 5MB까지 첨부할 수 있습니다.')
       return
     }
-    const data = new FormData()
-    for (const [k, v] of Object.entries(upload)) data.append(k, v)
-    data.append('file', file)
     setActive(true)
     onBusy?.(true)
     report('')
     try {
-      const item = await client.request<FileItem>('/attachments', { method: 'POST', body: data })
-      if (item.state !== 'clean')
-        report(
-          item.rejectionCode === 'format'
-            ? '파일 형식과 내용을 확인해 주세요.'
-            : '안전 여부를 확인하지 못했어요. 다른 파일을 선택해 주세요.',
-        )
-      else onUploaded?.(item)
-    } catch (e) {
-      report(errorMessage(e))
+      const result = await uploadAttachment(client, upload, file)
+      if (result.error !== undefined) report(result.error)
+      else onUploaded?.(result.item)
     } finally {
       setActive(false)
       onBusy?.(false)

@@ -69,6 +69,8 @@ function chats(id) {
     edit = id === 'message-edit',
     edited = id === 'message-edited',
     refreshError = id === 'room-refresh-error',
+    capturing = id === 'capture',
+    captured = id === 'capture-attached',
     menu = id === 'room-menu',
     pinned = id === 'room-pinned',
     renamed = id === 'room-renamed',
@@ -296,6 +298,7 @@ function chats(id) {
       ) +
       (error ? pendingMessage(expanded) : '') +
       (reply ? go(null, i('arrow-down', 16) + '최신 메시지', 'btn latest') : '') +
+      (captured ? captureChip() : '') +
       div(
         'composer',
         mentionList +
@@ -332,6 +335,7 @@ function chats(id) {
                 : ic('paperclip'),
               ic('smile'),
               edit && !scheduleMobile() ? small('Esc 키로 취소') : '',
+              edit ? '' : ic('scan', 'capture'),
             ),
             edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal'),
           ),
@@ -353,7 +357,7 @@ function chats(id) {
   )
   return desk(
     'start',
-    list + (first || unread ? welcome : talk) + roomMenu,
+    list + (first || unread ? welcome : talk) + roomMenu + (capturing ? captureLayer() : ''),
     'messenger ' + (first || unread || searchMode || menu || pinned ? 'showlist' : 'showroom'),
   )
 }
@@ -488,6 +492,71 @@ function calendar() {
         ),
       ),
   )
+}
+// 영역 캡처 · 편집 화면은 실제 제품처럼 화면 전체를 덮는다. 사각형 도구와 색·굵기 줄을 펼친 상태다.
+function captureLayer() {
+  const tool = (key, label, on) =>
+    `<div class="captool${on ? ' capon' : ''}" title="${label}">${i(key, 20)}</div>`
+  const dot = (c, on) => `<div class="capdot${on ? ' capon' : ''}"><i style="background:${c}"></i></div>`
+  const handle = (x, y) => `<i class="caphandle" style="left:${x}%;top:${y}%"></i>`
+  return `<style>
+.caplayer{position:fixed;inset:0;z-index:1000;cursor:crosshair}
+.capsel{position:absolute;left:47%;top:30%;width:40%;height:31%;border:2px solid #5742bd;box-shadow:0 0 0 9999px rgb(20 22 40/42%)}
+.capsize{position:absolute;left:-2px;top:-30px;padding:3px 8px;border-radius:6px;background:#292c50;color:#fff;font-size:12px;white-space:nowrap}
+.capsize b{font-weight:400}
+.capphone{display:none}
+.caphandle{position:absolute;width:11px;height:11px;margin:-6.5px 0 0 -6.5px;border:2px solid #5742bd;border-radius:3px;background:#fff}
+.capblur{position:absolute;left:4%;top:12%;width:30%;height:22%;border-radius:2px;background:linear-gradient(90deg,#d9dbe8,#eceef6 40%,#d3d6e6);filter:blur(1px)}
+.caprect{position:absolute;left:3%;top:44%;width:80%;height:38%;border:4px solid #d94763;border-radius:2px}
+.captext{position:absolute;left:58%;top:16%;color:#d94763;font-size:20px;font-weight:700}
+.capbar{position:absolute;right:13%;top:calc(61% + 10px);display:flex;gap:8px}
+.capbar>div,.capsub{display:flex;align-items:center;background:#fff;border:1px solid #dfe2ee;border-radius:12px;padding:3px;box-shadow:0 8px 24px rgb(20 22 40/22%)}
+.captool,.capdot,.capwidth{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:#484f70}
+.captool.capon,.capwidth.capon{background:#efedff;color:#5742bd}
+.captool.off{color:#c3c8d8}
+.captool.ok{color:#6451ce}
+.capsub{position:absolute;right:13%;top:calc(61% + 62px);gap:2px;padding:3px 6px}
+.capdot i{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(34 37 64/20%)}
+.capdot.capon i{box-shadow:0 0 0 2px #fff,0 0 0 4px #6451ce}
+.capwidth i{width:18px;border-radius:4px;background:currentColor}
+.capsep{width:1px;height:22px;margin:0 4px;background:#e3e6f1}
+@media (max-width:600px){
+.cappc{display:none}
+.capphone{display:inline}
+.capsel{left:4%;top:24%;width:92%;height:26%}
+.capbar{right:4%;top:calc(50% + 10px);gap:6px}
+.capsub{right:4%;top:calc(50% + 58px)}
+.captool,.capdot,.capwidth{width:32px;height:32px}
+.caphandle{width:15px;height:15px;margin:-8.5px 0 0 -8.5px}
+.captext{font-size:15px;left:52%}
+}
+</style><div class="caplayer">
+  <div class="capsel">
+    <div class="capblur"></div><div class="caprect"></div><div class="captext">이 문구 확인</div>
+    <div class="capsize"><b class="cappc">576 × 279</b><b class="capphone">358 × 220</b></div>
+    ${handle(0, 0)}${handle(50, 0)}${handle(100, 0)}${handle(100, 50)}${handle(100, 100)}${handle(50, 100)}${handle(0, 100)}${handle(0, 50)}
+  </div>
+  <div class="capbar">
+    <div>${tool('undo-2', '실행 취소 (Ctrl+Z)')}<div class="captool off" title="다시 실행 (Ctrl+Shift+Z)">${i('redo-2', 20)}</div></div>
+    <div>${tool('mosaic', '모자이크')}${tool('square', '사각형', true)}${tool('type', '텍스트')}${tool('pencil', '펜')}</div>
+    <div>${go('chat', i('x', 20), 'captool')}${tool('download', '저장')}${go('capture-attached', i('check', 20), 'captool ok')}</div>
+  </div>
+  <div class="capsub">
+    ${['#D94763', '#F08A24', '#F5C400', '#1E9E6A', '#2F6FEB', '#222540', '#FFFFFF'].map((c, n) => dot(c, !n)).join('')}
+    <span class="capsep"></span>
+    ${[2, 4, 7].map((h, n) => `<div class="capwidth${n === 1 ? ' capon' : ''}"><i style="height:${h}px"></i></div>`).join('')}
+  </div>
+</div>`
+}
+// 작성창 첨부 칩 · 캡처는 축소 이미지와 ‘캡처 이미지’로 표시하고 X로 뺀다.
+function captureChip() {
+  return `<div class="flex" style="gap:8px;align-self:start;width:max-content;margin:0 clamp(12px, 2vw, 28px) 10px;padding:4px;border:1px solid #e3e6f1;border-radius:12px;background:#fafbfd">
+    <div style="position:relative;width:96px;height:46px;border:1px solid #e3e6f1;border-radius:8px;background:#fff;overflow:hidden">
+      <i style="position:absolute;left:8px;top:9px;width:34px;height:8px;border-radius:4px;background:#d3d6e6"></i>
+      <i style="position:absolute;left:8px;top:24px;width:70px;height:13px;border:2px solid #d94763;border-radius:2px"></i>
+    </div>
+    <b style="font-size:13px;font-weight:600">캡처 이미지</b>${ic('x', 'chat')}
+  </div>`
 }
 const scheduleMobile = () => window.matchMedia('(max-width: 700px)').matches
 
@@ -740,7 +809,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>

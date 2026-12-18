@@ -307,6 +307,174 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
     }
   }
+  // 영역 캡처: 화면 덮기 → 영역 고르기 → 도구 막대·세부 줄이 화면 안 → 키보드 → 작성창 칩
+  async function checkCapture() {
+    const editor = page.getByRole('dialog', { name: '영역 캡처' })
+    const inside = async (locator, label) => {
+      const box = await locator.boundingBox()
+      const view = page.viewportSize()
+      assert.ok(
+        box &&
+          box.x >= 0 &&
+          box.y >= 0 &&
+          box.x + box.width <= view.width &&
+          box.y + box.height <= view.height,
+        `${label} · ${view.width}px 화면 밖으로 나갑니다`,
+      )
+    }
+    // 그린 표시를 포함한 편집 화면 일부의 화소. 영역을 옮겨도 표시가 제자리에 있는지 비교한다.
+    const pixels = (r) =>
+      editor.locator('canvas').evaluate((canvas, r) => {
+        const k = canvas.width / canvas.getBoundingClientRect().width
+        const data = canvas.getContext('2d').getImageData(r.x * k, r.y * k, r.w * k, r.h * k).data
+        let sum = 0
+        for (let n = 0; n < data.length; n += 4)
+          sum = (sum * 31 + data[n] + data[n + 1] * 7 + data[n + 2] * 13) % 1e9
+        return sum
+      }, r)
+    const drag = async (from, to) => {
+      await page.mouse.move(...from)
+      await page.mouse.down()
+      await page.mouse.move(...to, { steps: 4 })
+      await page.mouse.up()
+    }
+    // 좁은 휴대폰에서도 도구 막대와 색·굵기 줄이 화면 안에 들어온다.
+    for (const w of [360, 320]) {
+      await width(w)
+      const view = page.viewportSize()
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      await drag([12, Math.round(view.height * 0.15)], [view.width - 12, Math.round(view.height * 0.45)])
+      const bar = editor.getByRole('toolbar', { name: '캡처 편집' })
+      await inside(bar, '캡처 도구 막대')
+      await click('사각형', bar)
+      await inside(editor.getByRole('group', { name: '도구 설정' }), '색·굵기 줄')
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
+    for (const w of [1440, 390]) {
+      await width(w)
+      const view = page.viewportSize()
+      // 키보드로 열면 메시지 목록을 골라 둔 채 영역에 초점을 두고, 화살표로 옮기고 Shift+화살표로 크기를 바꾼다.
+      await btn('영역 캡처').focus()
+      await page.keyboard.press('Enter')
+      await expect(editor).toBeVisible()
+      const area = editor.getByRole('application', { name: /^\d+ × \d+$/ })
+      await expect(area).toBeFocused()
+      await expect(editor.locator('.mc-hint')).toHaveCount(0)
+      const first = await area.boundingBox()
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('Shift+ArrowLeft')
+      const moved = await area.boundingBox()
+      assert.equal(Math.round(first.y - moved.y), 10)
+      assert.equal(Math.round(first.width - moved.width), 10)
+      await page.keyboard.press('Tab')
+      await expect(btn('실행 취소 (Ctrl+Z)', editor)).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+      await expect(btn('영역 캡처')).toBeFocused()
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      await expect(editor).toBeFocused()
+      // 조작 안내는 화면에 띄우지 않는다.
+      await expect(editor.locator('.mc-hint')).toHaveCount(0)
+      // 위쪽에서 시작해 화면 너비 거의 전체를 고른다. 도구 막대는 영역 아래에 붙는다.
+      const from = [12, Math.round(view.height * 0.15)]
+      const to = [view.width - 12, Math.round(view.height * 0.45)]
+      await page.mouse.move(...from)
+      await page.mouse.down()
+      await page.mouse.move(...to, { steps: 4 })
+      await page.mouse.up()
+      await expect(editor.locator('.mc-size')).toHaveText(/^\d+ × \d+$/)
+      assert.equal(
+        await editor.locator('.mc-size').evaluate((node) => getComputedStyle(node).fontSize),
+        large ? '13px' : '12px',
+      )
+      const bar = editor.getByRole('toolbar', { name: '캡처 편집' })
+      await inside(bar, '캡처 도구 막대')
+      assert.deepEqual(
+        await bar
+          .getByRole('button')
+          .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))),
+        [
+          '실행 취소 (Ctrl+Z)',
+          '다시 실행 (Ctrl+Shift+Z)',
+          '모자이크',
+          '사각형',
+          '텍스트',
+          '펜',
+          '취소 (Esc)',
+          '저장',
+          '확인 (Enter)',
+        ],
+      )
+      await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeEnabled()
+      await click('사각형', bar)
+      await expect(btn('사각형', bar)).toHaveAttribute('aria-pressed', 'true')
+      const row = editor.getByRole('group', { name: '도구 설정' })
+      await inside(row, '색·굵기 줄')
+      await expect(row.getByRole('button')).toHaveCount(10)
+      await click('텍스트', bar)
+      await expect(row.getByRole('button', { name: /^글씨/ })).toHaveCount(3)
+      await click('모자이크', bar)
+      await expect(btn('흐림', row)).toHaveAttribute('aria-pressed', 'true')
+      await click('모자이크', bar)
+      await expect(btn('모자이크', bar)).toHaveAttribute('aria-pressed', 'false')
+      await expect(row).toHaveCount(0)
+      const before = await editor.locator('.mc-sel').boundingBox()
+      // 모자이크한 뒤 영역을 옮겨도 모자이크는 화면 위 제자리에 남아 가린 내용이 드러나지 않는다.
+      const spot = {
+        x: Math.round(before.x + before.width / 2 - 80),
+        y: Math.round(before.y + before.height / 2),
+        w: 160,
+        h: 40,
+      }
+      const plain = await pixels(spot)
+      await click('모자이크', bar)
+      await drag([spot.x - 10, spot.y - 10], [spot.x + spot.w + 10, spot.y + spot.h + 10])
+      const covered = await pixels(spot)
+      assert.notEqual(covered, plain, '모자이크가 그려지지 않았습니다')
+      await click('모자이크', bar)
+      // 테두리를 끌면 영역만 이동하고, 실행 취소로 되돌린다.
+      // 가운데 손잡이를 피해 위 테두리의 왼쪽 4분의 1 지점을 끈다.
+      await page.mouse.move(before.x + before.width / 4, before.y + 1)
+      await page.mouse.down()
+      await page.mouse.move(before.x + before.width / 4, before.y + 41, { steps: 3 })
+      await page.mouse.up()
+      assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
+      assert.equal(await pixels(spot), covered, '영역을 옮기면 모자이크가 따라 움직여 가린 내용이 드러납니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y), Math.round(before.y))
+      await page.keyboard.press('Control+y')
+      assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
+      if (w === 1440) {
+        // 올리지 못하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
+        const fail = (route) =>
+          route.request().method() === 'POST' ? route.fulfill({ status: 503, body: '{}' }) : route.fallback()
+        await page.route('**/v1/attachments', fail)
+        await page.keyboard.press('Enter')
+        await expect(editor.getByRole('alert')).toHaveText('올리지 못했어요. ✓를 눌러 다시 시도해 주세요.')
+        await expect(editor).toBeVisible()
+        assert.equal(await pixels(spot), covered, '올리지 못했을 때 그린 표시가 사라졌습니다')
+        await page.unroute('**/v1/attachments', fail)
+        await page.keyboard.press('Enter')
+        await expect(editor).toHaveCount(0)
+        const chip = page.locator('.msw-capture-chip')
+        await expect(chip).toContainText('캡처 이미지')
+        // 서버 보안 정책(img-src)에 막히지 않고 축소 이미지가 실제로 그려져야 한다.
+        await expect
+          .poll(() => chip.locator('img').evaluate((img) => img.complete && img.naturalWidth))
+          .toBeGreaterThan(0)
+        await expect(btn('영역 캡처')).toBeFocused()
+        await click('캡처 이미지 첨부 빼기', chip)
+        await expect(chip).toHaveCount(0)
+      } else {
+        await page.keyboard.press('Escape')
+        await expect(editor).toHaveCount(0)
+        await expect(btn('영역 캡처')).toBeFocused()
+      }
+    }
+  }
   try {
     if (sampleNotifications) await simulatePush(page)
     if (visual) await fixDisplayTime(page, origin)
@@ -449,6 +617,7 @@ async function review(owner, large) {
       await expect(sheet).toHaveCount(0)
       await width(1440)
       await item('chat', /신규 서비스 출시 준비/)
+      await checkCapture()
       // Participants and invitation share one dialog, without a notice box.
       // Focus follows each step because the button just pressed disappears.
       await click(/^참여자 \d+명$/)
