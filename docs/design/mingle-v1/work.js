@@ -148,7 +148,8 @@ function chats(id) {
               bubble(
                 '이윤서',
                 '오전 11:57',
-                div('lockedquote', i('lock-keyhole', 14) + '참여 이전 메시지라 볼 수 없어요') +
+                // A quote of a message from before joining: preview only, no jump.
+                `<div class="lockedquote" style="cursor:pointer;display:block;width:0;min-width:100%;overflow:hidden"><span style="display:block;min-width:0"><b style="display:block;font-size:13px">박솔</b><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">체험 신청 안내 문구 초안 올려요. 첫 문단만 봐 주세요.</span></span></div>` +
                   '이 문구로 정리하면 될 것 같아요. 김하늘님도 확인 부탁드려요.',
                 action,
               ) +

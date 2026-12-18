@@ -2604,7 +2604,7 @@ export interface components {
                 memberIds: components["schemas"]["Id"][];
             };
             /**
-             * @description 원문이 내가 참여하기 전의 메시지라 replyTo를 null로 숨겼다.
+             * @description 원문이 내가 참여하기 전의 메시지다. 참여 이후에 올라온 답장이라 replyTo로 인용 미리보기(보낸 사람, 원문 앞부분, 첨부 개수)만 받는다. 원문 조회·앞뒤 대화·검색·첨부 열기와 원문으로 이동은 허용하지 않는다. 원문이 삭제되면 replyTo는 null이다.
              * @constant
              */
             replyBeforeJoin?: true;
@@ -2613,6 +2613,8 @@ export interface components {
                 seq: number;
                 senderId: components["schemas"]["Id"];
                 excerpt: string;
+                /** @description replyBeforeJoin인 인용에서 원문에 첨부가 있을 때만 개수를 준다. 첨부 ID는 주지 않는다. */
+                attachmentCount?: number;
             } | null;
             body: string;
             attachmentIds?: components["schemas"]["Id"][];

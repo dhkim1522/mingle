@@ -10,6 +10,7 @@ import {
   Notice,
   SearchField,
   Tabs,
+  Toast,
 } from '@mingle/ui'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
@@ -755,6 +756,12 @@ function Conversation({
   const { options } = usePreferences()
   const messages = useMessages(client, room, connection, target)
   const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
+  const [toast, notify] = useState('')
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => notify(''), 3000)
+    return () => clearTimeout(timer)
+  }, [toast])
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -1226,19 +1233,23 @@ function Conversation({
                     }
                   >
                     {m.replyTo ? (
+                      // A quote of a message from before I joined shows its
+                      // preview, but the source itself stays closed.
                       <button
                         type="button"
                         className="msw-quote"
                         onClick={() => {
-                          if (m.replyTo) jump(room.id, m.replyTo.seq)
+                          if (m.replyBeforeJoin) notify('참여 이전 메시지라 이동할 수 없어요')
+                          else if (m.replyTo) jump(room.id, m.replyTo.seq)
                         }}
                       >
                         <b>
                           <Reply size={14} aria-hidden />
                           {memberLabel(directory, m.replyTo.senderId)}
-                          <span className="msw-sr"> 원문으로 이동</span>
+                          {!m.replyBeforeJoin && <span className="msw-sr"> 원문으로 이동</span>}
                         </b>
                         <span>{m.replyTo.excerpt}</span>
+                        {m.replyTo.attachmentCount && <small>첨부 {m.replyTo.attachmentCount}개</small>}
                       </button>
                     ) : m.replyTo === null && m.replyBeforeJoin ? (
                       <span className="msw-quote msw-quote-locked">
@@ -1303,6 +1314,11 @@ function Conversation({
             <ArrowDown size={16} />
             최신 메시지
           </Button>
+        )}
+        {toast && (
+          <div className="msw-toast">
+            <Toast onClose={() => notify('')}>{toast}</Toast>
+          </div>
         )}
       </div>
       <footer ref={footer}>

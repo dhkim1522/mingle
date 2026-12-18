@@ -938,9 +938,11 @@ async function review(owner, large) {
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       await page.unroute(directoryList)
-      // A newcomer sees the invitation notice first and a locked quote for an
-      // earlier message, with no separate join line. Shape only the response.
+      // A newcomer sees the invitation notice first, with no separate join line.
+      // A later reply quoting an earlier message shows its preview and a toast
+      // instead of jumping; a deleted source keeps the lock. Shape only the response.
       const thread = /\/v1\/rooms\/[^/]+\/messages\?afterSeq=/
+      const earlier = '체험 신청 안내 문구 초안 올려요. 첫 문단만 봐 주세요.'
       await page.route(thread, async (route) => {
         const response = await route.fetch()
         const body = await response.json()
@@ -955,15 +957,27 @@ async function review(owner, large) {
             body: '이윤서님이 김하늘님을 초대했어요',
             system: { kind: 'invite', actorId: head.senderId, memberIds: [head.senderId] },
           }
-          const other = body.items.findLast((m) => !m.deleted && !m.system && m.senderId !== head.senderId)
-          if (other) Object.assign(other, { replyTo: null, replyBeforeJoin: true })
+          const others = body.items.filter((m) => !m.deleted && !m.system && m.senderId !== head.senderId)
+          const quote = { seq: 1, senderId: head.senderId, excerpt: earlier, attachmentCount: 1 }
+          if (others.length) Object.assign(others.at(-1), { replyTo: quote, replyBeforeJoin: true })
+          if (others.length > 1) Object.assign(others[0], { replyTo: null, replyBeforeJoin: true })
         }
         await route.fulfill({ response, json: body })
       })
       await reopen()
       await expect(page.locator('.msw-system').first()).toHaveText('이윤서님이 김하늘님을 초대했어요')
-      await expect(page.locator('.msw-quote-locked')).toHaveText('참여 이전 메시지라 볼 수 없어요')
+      const preview = page.locator('button.msw-quote', { hasText: earlier })
+      await expect(preview).toContainText('첨부 1개')
       await inspect('chat-joined')
+      await preview.click()
+      const notice = page.locator('.msw-toast')
+      await expect(notice).toHaveText('참여 이전 메시지라 이동할 수 없어요')
+      const [toastBox, composerBox] = await Promise.all([
+        notice.boundingBox(),
+        page.locator('.msw-conversation footer').boundingBox(),
+      ])
+      assert.ok(toastBox.y + toastBox.height <= composerBox.y, '토스트가 작성창을 가립니다')
+      await expect(preview).toBeVisible()
       await page.unroute(thread)
       await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()

@@ -29,6 +29,10 @@ type MessageRow = {
 // Senders may correct their own text for a day after sending, even after it was read.
 export const EDIT_WINDOW_HOURS = 24
 
+function quoteValue({ attachmentCount, ...quote }: Quote & { attachmentCount?: number | null }): Quote {
+  return attachmentCount ? { ...quote, attachmentCount } : quote
+}
+
 export function messageValue(row: MessageRow): Schema['Message'] {
   if (row.body === null) return { deleted: true, seq: row.seq }
   return {
@@ -37,10 +41,8 @@ export function messageValue(row: MessageRow): Schema['Message'] {
     seq: row.seq,
     senderId: row.sender_id,
     body: row.body,
-    ...(row.reply_seq != null ? { replyTo: row.quote ?? null } : {}),
-    ...(row.reply_seq != null && !row.quote && row.reply_before_join
-      ? { replyBeforeJoin: true as const }
-      : {}),
+    ...(row.reply_seq != null ? { replyTo: row.quote ? quoteValue(row.quote) : null } : {}),
+    ...(row.reply_seq != null && row.reply_before_join ? { replyBeforeJoin: true as const } : {}),
     ...(row.kind === 'invite' && row.invited_ids?.length
       ? { system: { kind: 'invite' as const, actorId: row.sender_id, memberIds: row.invited_ids } }
       : {}),
@@ -219,14 +221,18 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
 }
 
 // Only project one level. No quoted text or attachments are copied to the reply.
-// The source's visibility is checked even on replay and after a member rejoins.
+// The source is read live, so edits and deletions follow. A reply posted after
+// the reader joined may quote an earlier message: that quote carries only the
+// sender, the opening text and an attachment count. The source itself, its
+// neighbours, search hits and files stay behind first_seq on every other path.
 const visibleMessages = `SELECT m.client_message_id,m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.edited_at,m.file_ids,m.reply_seq,
   m.kind,m.invited_ids,m.reply_seq<$3 AS reply_before_join,
   CASE WHEN src.id IS NOT NULL THEN json_build_object(
-    'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120)) END AS quote
+    'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120),
+    'attachmentCount',CASE WHEN src.seq<$3 THEN NULLIF(cardinality(src.file_ids),0) END) END AS quote
   FROM messages m LEFT JOIN messages src
     ON src.tenant_id=m.tenant_id AND src.room_id=m.room_id AND src.seq=m.reply_seq
-   AND src.seq>=$3 AND src.deleted_at IS NULL
+   AND src.deleted_at IS NULL AND src.kind='text'
   WHERE m.tenant_id=$1 AND m.room_id=$2 AND m.seq>=$3`
 
 export async function listMessages(ctx: Context) {

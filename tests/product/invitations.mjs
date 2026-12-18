@@ -41,6 +41,12 @@ export async function invitations(origin, keys) {
     body: token + ' 이전',
     attachmentIds: [file.id],
   })
+  // A reply posted before the invitation stays hidden along with its quote.
+  const earlyReply = await yun.post(path, {
+    clientMessageId: randomUUID(),
+    body: token + ' 이전 답장',
+    replyToSeq: before.seq,
+  })
 
   // Another company's person, an unknown ID and a non-participant are refused without changes.
   const members = '/rooms/' + roomId + '/members'
@@ -51,7 +57,7 @@ export async function invitations(origin, keys) {
   await yun.post(members, { memberIds: [] }, 422)
   const room = async (client) => (await client.get('/rooms')).items.find((r) => r.id === roomId)
   assert.deepEqual((await room(min)).memberIds, [minId, yunId].sort())
-  assert.equal((await room(min)).lastSeq, before.seq)
+  assert.equal((await room(min)).lastSeq, earlyReply.seq)
 
   // Any participant may invite. The same request key returns the first result.
   const key = { 'Idempotency-Key': randomUUID() }
@@ -59,7 +65,7 @@ export async function invitations(origin, keys) {
   assert.deepEqual(await yun.post(members, { memberIds: [solId] }, 200, key), invited)
   assert.deepEqual(invited.memberIds, [minId, yunId, solId].sort())
   assert.deepEqual(invited.newMemberIds, [solId])
-  assert.equal(invited.lastSeq, before.seq + 1)
+  assert.equal(invited.lastSeq, earlyReply.seq + 1)
   assert.equal(invited.joinedAt, undefined)
   // A second invitation of the same colleague adds nothing.
   assert.equal((await min.post(members, { memberIds: [solId] }, 200)).lastSeq, invited.lastSeq)
@@ -70,6 +76,7 @@ export async function invitations(origin, keys) {
   assert.equal(mine.unreadCount, 1)
   const history = (await sol.get(path + '?afterSeq=0')).items
   assert.equal(history.length, 1)
+  assert.ok(!history.some((m) => m.id === earlyReply.id))
   const [notice] = history
   assert.deepEqual(notice.system, { kind: 'invite', actorId: yunId, memberIds: [solId] })
   assert.equal(notice.body, '이윤서님이 박솔님을 초대했어요')
@@ -80,7 +87,7 @@ export async function invitations(origin, keys) {
     items: [],
     nextCursor: null,
   })
-  assert.equal((await min.post('/messages/search', { keyword: token }, 200)).items.length, 1)
+  assert.equal((await min.post('/messages/search', { keyword: token }, 200)).items.length, 2)
   await sol.post(path, { clientMessageId: randomUUID(), body: '인용', replyToSeq: before.seq }, 404)
   await sol.post(
     '/teams/design/tasks',
@@ -93,13 +100,32 @@ export async function invitations(origin, keys) {
     replyToSeq: before.seq,
   })
   assert.equal(quoted.replyTo.seq, before.seq)
-  const seen = (await sol.get(path + '?afterSeq=0')).items.find((m) => m.seq === quoted.seq)
-  assert.equal(seen.replyTo, null)
+  // A reply posted after joining shows its quote preview: sender, opening text
+  // and an attachment count. The source, its files and search stay closed.
+  const newcomer = async () => (await sol.get(path + '?afterSeq=0')).items.find((m) => m.seq === quoted.seq)
+  const seen = await newcomer()
+  assert.deepEqual(seen.replyTo, {
+    seq: before.seq,
+    senderId: minId,
+    excerpt: token + ' 이전',
+    attachmentCount: 1,
+  })
   assert.equal(seen.replyBeforeJoin, true)
-  assert.equal(
-    (await min.get(path + '?afterSeq=0')).items.find((m) => m.seq === quoted.seq).replyBeforeJoin,
-    undefined,
-  )
+  assert.ok(!(await sol.get(path + '?afterSeq=' + (before.seq - 1))).items.some((m) => m.seq === before.seq))
+  await sol.get('/attachments/' + file.id + '/content', 404)
+  assert.deepEqual((await sol.post('/messages/search', { keyword: token }, 200)).items, [])
+  await sol.post(path, { clientMessageId: randomUUID(), body: '없는 원문', replyToSeq: 9999 }, 404)
+  const regular = (await min.get(path + '?afterSeq=0')).items.find((m) => m.seq === quoted.seq)
+  assert.equal(regular.replyBeforeJoin, undefined)
+  assert.equal(regular.replyTo.attachmentCount, undefined)
+  // The preview follows the source's edits and disappears with it.
+  const source = path + '/' + before.id
+  await min.request('PATCH', source, { body: token + ' 고친 이전' }, 200)
+  assert.equal((await newcomer()).replyTo.excerpt, token + ' 고친 이전')
+  await min.request('DELETE', source, undefined, 204)
+  const gone = await newcomer()
+  assert.equal(gone.replyTo, null)
+  assert.equal(gone.replyBeforeJoin, true)
 
   // Notices are not searchable, quotable, deletable or task sources.
   assert.deepEqual((await min.post('/messages/search', { keyword: '박솔님을 초대' }, 200)).items, [])

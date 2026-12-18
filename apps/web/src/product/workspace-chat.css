@@ -559,13 +559,18 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
+.msw-quote > small {
+  display: block;
+  font-size: inherit;
+  opacity: 0.8;
+}
 button.msw-quote:hover b {
   text-decoration: underline;
 }
 button.msw-quote:focus-visible {
   outline: 2px solid currentColor;
 }
-/* Invitations: a pill notice in the history, the join point for newcomers and locked quotes. */
+/* Invitations: a pill notice in the history and quotes whose source is gone. */
 .msw-system {
   width: fit-content;
   max-width: 100%;
@@ -573,7 +578,7 @@ button.msw-quote:focus-visible {
   padding: 6px 14px;
   border-radius: 999px;
   background: var(--soft);
-  color: var(--muted);
+  color: var(--label);
   font-size: var(--font-caption);
   text-align: center;
   overflow-wrap: anywhere;
@@ -635,7 +640,9 @@ button.msw-quote:focus-visible {
 }
 .msw-chips .mg-icon {
   min-width: 36px;
-  min-height: 36px;
+  min-height: 41px;
+  /* Full touch target without making the chip itself taller. */
+  margin-block: -8px;
 }
 .msw-invite .msw-pick {
   max-height: 30dvh;
