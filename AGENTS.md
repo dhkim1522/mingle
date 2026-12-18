@@ -31,6 +31,7 @@ Codex와 Claude Code를 포함한 모든 에이전트의 공통 정책은 이 �
 | PR 생성·푸시 직후 자동 리뷰와 지적 처리 | [mingle-review](.agents/skills/mingle-review/SKILL.md) |
 | 작업 재개, 인수인계, 병렬 작업과 통합 | [mingle-integration](.agents/skills/mingle-integration/SKILL.md) |
 | 인프라, 성능, 배포 준비와 장애 복구 | [mingle-infra](.agents/skills/mingle-infra/SKILL.md) |
+| 경쟁사·비교 제품 조사 | [mingle-research](.agents/skills/mingle-research/SKILL.md) |
 
 요청의 의미로 먼저 선택하고 수정 중에는 `pnpm run scope:check`가 제시하는 절차를 함께 확인한다. 파일 분류가 놓친 사용자 동작과 권한 변화도 포함한다. [검수 기준과 인수인계](docs/quality.md)를 따른다.
 
