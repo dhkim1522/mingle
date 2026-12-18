@@ -3,7 +3,7 @@ import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 // Documentation and agent guidance: neither is part of the product build or runtime.
-const markdown = new RegExp(
+const guidance = new RegExp(
   '^(?:' +
     [
       String.raw`(?:README|AGENTS|CLAUDE)\.md`,
@@ -20,7 +20,7 @@ export function isDocumentationOnly(diff) {
   if (records.pop() !== '' || records.length === 0 || records.length % 2 !== 0) return false
   for (let i = 0; i < records.length; i += 2) {
     const [modeBefore, modeAfter, , , status] = records[i].split(' ')
-    if (!markdown.test(records[i + 1]) || modeAfter !== '100644') return false
+    if (!guidance.test(records[i + 1]) || modeAfter !== '100644') return false
     if (!((status === 'A' && modeBefore === ':000000') || (status === 'M' && modeBefore === ':100644')))
       return false
   }

@@ -5,7 +5,7 @@ import { isDocumentationOnly } from '../../scripts/ci-scope.mjs'
 const diff = (path, status = 'M', before = '100644', after = '100644') =>
   `:${before} ${after} 9876543 abcdef0 ${status}\0${path}\0`
 
-test('only regular Markdown additions and edits in documentation paths qualify', () => {
+test('only regular additions and edits to documentation and agent guidance qualify', () => {
   assert.equal(isDocumentationOnly(diff('README.md') + diff('docs/team/guide.md', 'A', '000000')), true)
   for (const path of [
     'AGENTS.md',

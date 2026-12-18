@@ -25,10 +25,17 @@ function dropHeredocs(text) {
 // 'share' when a command opens a PR for review, 'push' when it pushes commits
 // that may update one. Quoted text such as a PR body or commit message is not a command.
 export function reviewTrigger(command) {
+  const text = dropHeredocs(String(command).replaceAll('\r\n', '\n'))
   let found = null
-  for (const part of dropHeredocs(String(command).replaceAll('\r\n', '\n'))
-    .replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, 'x')
-    .split(/&&|\|\||[;|\n()]/)) {
+  // A shell started with -c (bash -c 'git push') runs its quoted argument as commands.
+  for (const [, quoted] of text.matchAll(
+    /(?:^|[;&|(\n])\s*(?:(?:sudo|env|command|time|[A-Za-z_]\w*=\S*)\s+)*(?:\S*[\\/])?(?:ba|z)?sh(?:\.exe)?(?:\s+--?[A-Za-z][\w-]*)*?\s+-[A-Za-z]*c[A-Za-z]*\s+("(?:\\.|[^"\\])*"|'[^']*')/g,
+  )) {
+    const inner = reviewTrigger(quoted.slice(1, -1))
+    if (inner === 'share') return 'share'
+    found ??= inner
+  }
+  for (const part of text.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, 'x').split(/&&|\|\||[;|\n()]/)) {
     const words = part.trim().split(/\s+/)
     while (/^([A-Za-z_][A-Za-z0-9_]*=|&$|env$|command$|time$|sudo$)/.test(words[0] ?? '')) words.shift()
     const tool = words
