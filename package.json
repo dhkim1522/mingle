@@ -52,8 +52,6 @@
     "qa:check": "node scripts/quality.mjs qa",
     "integration:check": "node scripts/quality.mjs integration",
     "verify": "node scripts/quality.mjs verify",
-    "review:record": "node scripts/review-gate.mjs record",
-    "review:check": "node scripts/review-gate.mjs check",
     "handoff:init": "node scripts/quality.mjs handoff",
     "test:infra": "node --test \"infra/*.test.mjs\""
   },

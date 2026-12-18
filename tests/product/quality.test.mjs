@@ -11,7 +11,7 @@ import {
 } from '../../scripts/quality-rules.mjs'
 import { changedScreens, checkUIEvidence } from '../../scripts/ui-evidence.mjs'
 import { developmentPort, acquireTestLock } from '../../scripts/local-runtime.mjs'
-import { checkReview, reviewTrigger } from '../../scripts/review-gate.mjs'
+import { marker, reviewed, reviewNote, reviewTrigger } from '../../scripts/review-hook.mjs'
 
 test('SQL 중복·누락·기존 변경·시범판 이전 누락을 차단한다', () => {
   const files = Array.from({ length: 9 }, (_, i) => '00' + (i + 1) + '-schema.sql')
@@ -223,22 +223,14 @@ test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별�
     assert.equal(reviewTrigger(command), null, command)
 })
 
-test('독립 리뷰 기록은 최신 커밋의 통과 판정과 모든 항목이 있어야 유효하다', () => {
-  const head = 'a'.repeat(40)
-  const record = [
-    '커밋 ' + head,
-    '검토자: mingle-reviewer',
-    '판정: 통과',
-    '검사: db:check 성공',
-    '발견: 없음',
-  ].join('\n')
-  checkReview(record, head)
-  checkReview(record.replaceAll('\n', '\r\n'), head)
-  for (const invalid of [
-    record.replace(head, 'b'.repeat(40)),
-    record.replace('판정: 통과', '판정: 보완 필요'),
-    record.replace('검사: db:check 성공', '검사: '),
-    record.replace('발견: 없음\n', '').replace('발견: 없음', ''),
-  ])
-    assert.throws(() => checkReview(invalid, head))
+test('같은 커밋의 리뷰 코멘트가 있으면 다시 리뷰를 안내하지 않는다', () => {
+  const sha = 'abc1234' + 'f'.repeat(33)
+  const review = { body: marker + '\n독립 리뷰 · 커밋 abc1234 · 판정: 통과' }
+  assert.ok(reviewed([review], sha))
+  assert.ok(!reviewed([{ body: '독립 리뷰 · 커밋 abc1234' }], sha), '표시 없는 일반 코멘트')
+  assert.ok(!reviewed([{ body: marker + '\n독립 리뷰 · 커밋 0000000' }], sha), '이전 커밋 리뷰')
+  assert.ok(!reviewed([], sha))
+  const note = reviewNote({ number: 64, headRefOid: sha })
+  for (const part of ['PR #64', 'abc1234', 'mingle-review/SKILL.md', 'mingle-reviewer'])
+    assert.ok(note.includes(part), part)
 })

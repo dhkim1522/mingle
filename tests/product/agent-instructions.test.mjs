@@ -150,17 +150,21 @@ test('기능·디자인·PR 작업은 통합 설계서의 같은 원본을 참�
   assert.match(read('.github/pull_request_template.md'), /docs\/working-agreements\.md/)
 })
 
-test('PR 공유 전 독립 리뷰를 두 도구의 공통 절차와 Claude Code 훅에서 함께 확인한다', () => {
-  const qa = resolve(root, '.agents/skills/mingle-qa/SKILL.md')
+test('PR 생성·푸시 직후 자동 리뷰를 두 도구의 공통 절차와 Claude Code 훅에서 함께 안내한다', () => {
+  const review = resolve(root, '.agents/skills/mingle-review/SKILL.md')
   for (const file of ['AGENTS.md', '.agents/skills/mingle-pr/SKILL.md', '.claude/agents/mingle-reviewer.md'])
-    assert.ok(localLinks(file).includes(qa), file)
-  assert.match(read('.agents/skills/mingle-qa/SKILL.md'), /^## PR 전 독립 리뷰$/m)
-  const hooks = JSON.parse(read('.claude/settings.json')).hooks.PreToolUse
+    assert.ok(localLinks(file).includes(review), file)
+  const source = read('.agents/skills/mingle-review/SKILL.md')
+  for (const section of ['## 작업 에이전트', '## 리뷰어'])
+    assert.ok(source.includes('\n' + section + '\n'), section)
+  assert.match(source, /<!-- mingle-review -->/)
+  const settings = JSON.parse(read('.claude/settings.json')).hooks
+  assert.equal(settings.PreToolUse, undefined, '리뷰 훅은 명령을 막지 않는다')
   assert.ok(
-    hooks.some((h) =>
-      h.hooks.some((x) => x.command.includes('scripts/review-gate.mjs') && x.command.endsWith(' hook')),
+    settings.PostToolUse.some((h) =>
+      h.hooks.some((x) => x.command.includes('scripts/review-hook.mjs') && x.command.endsWith(' hook')),
     ),
   )
-  const scripts = JSON.parse(read('package.json')).scripts
-  assert.equal(scripts['review:check'], 'node scripts/review-gate.mjs check')
+  assert.doesNotMatch(read('.claude/agents/mingle-reviewer.md'), /^tools:.*\b(Edit|Write|NotebookEdit)\b/m)
+  assert.match(read('.github/CODEOWNERS'), /^\* @dhkim1522$/m)
 })
