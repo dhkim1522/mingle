@@ -28,9 +28,9 @@ description: 밍글 변경을 검토하거나 커밋·푸시·PR 작성, CI 실�
 
 ## 승인과 병합
 
-1. 승인은 소유자 `@dhkim1522`가 GitHub에서 직접 한다. [승인 규칙](../../../.github/main-approval.json)과 [코드 소유자](../../../.github/CODEOWNERS) 설정이 최신 커밋에 대한 소유자 승인 없이는 병합을 막고, [main 보호 규칙](../../../.github/main-checks.json)이 필수 검사 4종과 최신 main 반영을 요구한다. 관리자는 승인 규칙만 우회할 수 있다. 새 커밋이 올라오면 이전 승인은 무효가 된다. 에이전트는 소유자 계정으로 승인을 대신 등록하지 않는다.
-2. 소유자 세션의 에이전트는 `gh api user --jq .login`이 `dhkim1522`인지 확인하고, 소유자가 정한 범위 안에서 병합한다. 소유자 본인 PR은 스스로 승인할 수 없어 승인 규칙만 관리자 권한으로 우회해 병합하며, 병합 조건을 충족하면 별도 확인 없이 진행한다. 소유자가 로컬이나 PR까지만 요청했다면 그 범위를 지킨다.
-3. `pnpm run pr:check <PR 번호>`로 최신 main 포함 여부, CI와 협업자 PR의 소유자 승인을 확인하고 `pnpm run pr:merge <PR 번호>`로 병합한다. 실패하면 우회하지 않는다. 병합 명령이 로컬에서 실제 배포까지 확인한다. 중단됐거나 GitHub에서 직접 병합했을 때만 `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <병합된 전체 SHA>`로 실제 시범판의 버전과 로그인을 확인한다. [배포 검사](../../../.github/workflows/release.yml) 성공과 배포가 확인되기 전에는 완료로 알리지 않는다.
+1. 승인과 필수 검사는 GitHub 저장소 규칙이 모든 PR에 강제한다. 승인은 소유자가 GitHub에서 직접 하며, 에이전트가 소유자 계정으로 대신 등록하지 않는다. 소유자 본인 PR은 스스로 승인할 수 없어 관리자 권한으로 승인 규칙만 우회한다.
+2. 병합은 소유자 계정(`gh api user --jq .login`이 `dhkim1522`)으로 `pnpm run pr:check <PR 번호>` 후 `pnpm run pr:merge <PR 번호>`를 실행한다. 소유자가 로컬이나 PR까지만 요청했다면 그 범위를 지킨다. 실패하면 우회하지 않는다.
+3. 병합 명령이 시범판 배포까지 확인한다. 중단됐거나 GitHub에서 직접 병합했을 때만 `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <병합된 전체 SHA>`로 확인한다. 배포가 확인되기 전에는 완료로 알리지 않는다.
 
 제출 전에 [인수인계와 검수 기준](../../../docs/quality.md)에 따라 `pnpm run verify` 결과와 미실행 항목을 기록한다. 통합 후 커밋이 바뀌면 이전 검증을 구분한다. 초안은 검토 준비 전 상태다. 검토 가능한 상태로 전환한 뒤 리뷰 요청과 최신 검사를 확인한다.
 

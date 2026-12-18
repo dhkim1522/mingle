@@ -11,7 +11,7 @@ import {
 } from '../../scripts/quality-rules.mjs'
 import { changedScreens, checkUIEvidence } from '../../scripts/ui-evidence.mjs'
 import { developmentPort, acquireTestLock } from '../../scripts/local-runtime.mjs'
-import { marker, reviewed, reviewNote, reviewTrigger } from '../../scripts/review-hook.mjs'
+import { lastReview, marker, reviewed, reviewNote, reviewTrigger } from '../../scripts/review-hook.mjs'
 
 test('SQL 중복·누락·기존 변경·시범판 이전 누락을 차단한다', () => {
   const files = Array.from({ length: 9 }, (_, i) => '00' + (i + 1) + '-schema.sql')
@@ -223,14 +223,25 @@ test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별�
     assert.equal(reviewTrigger(command), null, command)
 })
 
-test('같은 커밋의 리뷰 코멘트가 있으면 다시 리뷰를 안내하지 않는다', () => {
+test('저장소 접근 권한이 있는 사람의 같은 커밋 리뷰가 있으면 다시 안내하지 않는다', () => {
   const sha = 'abc1234' + 'f'.repeat(33)
-  const review = { body: marker + '\n독립 리뷰 · 커밋 abc1234 · 판정: 통과' }
-  assert.ok(reviewed([review], sha))
-  assert.ok(!reviewed([{ body: '독립 리뷰 · 커밋 abc1234' }], sha), '표시 없는 일반 코멘트')
-  assert.ok(!reviewed([{ body: marker + '\n독립 리뷰 · 커밋 0000000' }], sha), '이전 커밋 리뷰')
-  assert.ok(!reviewed([], sha))
-  const note = reviewNote({ number: 64, headRefOid: sha })
-  for (const part of ['PR #64', 'abc1234', 'mingle-review/SKILL.md', 'mingle-reviewer'])
-    assert.ok(note.includes(part), part)
+  const review = (commit, authorAssociation = 'OWNER') => ({
+    authorAssociation,
+    body: marker + '\n독립 리뷰 · 커밋 ' + commit + ' · 판정: 통과',
+  })
+  assert.ok(reviewed([review('abc1234')], sha))
+  assert.ok(reviewed([review('abc1234', 'COLLABORATOR')], sha))
+  assert.ok(!reviewed([review('abc1234', 'NONE')], sha), '권한 없는 사람의 코멘트')
+  assert.ok(
+    !reviewed([{ authorAssociation: 'OWNER', body: '독립 리뷰 · 커밋 abc1234' }], sha),
+    '표시 없는 일반 코멘트',
+  )
+  assert.ok(!reviewed([review('0000000')], sha), '이전 커밋 리뷰')
+  assert.equal(lastReview([review('0000000'), review('1111111', 'NONE'), review('2222222')]), '2222222')
+  assert.equal(lastReview([]), null)
+  const first = reviewNote({ number: 64, headRefOid: sha })
+  for (const part of ['PR #64', 'abc1234', 'mingle-review/SKILL.md', 'mingle-reviewer', 'PR 전체'])
+    assert.ok(first.includes(part), part)
+  const again = reviewNote({ number: 64, headRefOid: sha }, '2222222')
+  for (const part of ['2222222 이후 바뀐 부분', '두 번']) assert.ok(again.includes(part), part)
 })

@@ -55,36 +55,76 @@ export function reviewTrigger(command) {
 }
 
 export const marker = '<!-- mingle-review -->'
+// A public repository lets anyone comment: count only reviews from people with repository access.
+const trusted = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+
+function reviewOf(comment) {
+  const body = String(comment.body ?? '')
+  if (!body.startsWith(marker) || !trusted.has(comment.authorAssociation)) return null
+  return /커밋 ([0-9a-f]{7,40})/.exec(body)?.[1] ?? null
+}
+
+// Short SHA of the most recent review, or null when the PR has not been reviewed.
+export function lastReview(comments) {
+  return comments.map(reviewOf).filter(Boolean).at(-1) ?? null
+}
 
 // True when a review comment already covers this exact commit.
 export function reviewed(comments, sha) {
   return comments.some((c) => {
-    const body = String(c.body ?? '')
-    return body.startsWith(marker) && new RegExp('커밋 ' + sha.slice(0, 7)).test(body)
+    const reviewedSha = reviewOf(c)
+    return reviewedSha && sha.startsWith(reviewedSha)
   })
 }
 
-export function reviewNote(pr) {
+export function reviewNote(pr, last) {
+  const head = pr.headRefOid.slice(0, 7)
+  const scope = last
+    ? '마지막으로 리뷰한 커밋 ' +
+      last +
+      ' 이후 바뀐 부분과 이전 지적의 반영 여부만 재리뷰하세요. 재리뷰를 두 번 했는데도 보완 필요면 멈추고 작업자에게 알리세요.'
+    : '첫 리뷰이므로 PR 전체 변경을 리뷰하세요.'
   return (
     'PR #' +
     pr.number +
     '의 최신 커밋 ' +
-    pr.headRefOid.slice(0, 7) +
+    head +
     '이 아직 리뷰되지 않았습니다. 작업자가 요청하지 않아도 .agents/skills/mingle-review/SKILL.md 절차대로 ' +
-    'mingle-reviewer 서브에이전트(다른 도구는 새 세션)에 브랜치·PR 번호·확정 범위만 전달해 리뷰를 실행하고, ' +
-    '돌아온 지적을 번호마다 반영·반영 안 함·작업자에게 질문으로 처리한 뒤 리뷰 코멘트에 답글을 다세요.'
+    'mingle-reviewer 서브에이전트(다른 도구는 새 세션)에 브랜치·PR 번호·확정 범위만 전달해 리뷰를 실행하세요. ' +
+    scope +
+    ' 돌아온 지적은 번호마다 반영·반영 안 함·작업자에게 질문으로 처리한 뒤 리뷰 코멘트에 답글을 다세요.'
   )
 }
 
-function openPull(cwd) {
-  const run = (cmd, args) =>
+function runner(cwd) {
+  return (cmd, args, input) =>
     execFileSync(cmd, args, {
       cwd,
+      input,
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'],
       timeout: 20000,
+      maxBuffer: 64 * 1024 * 1024,
       shell: process.platform === 'win32',
     }).trim()
+}
+
+// Same PR changes (for example only main was merged in): the review still holds.
+function samePatch(run, before, after) {
+  const id = (sha) =>
+    run(
+      'git',
+      ['patch-id', '--stable'],
+      run('git', ['diff', run('git', ['merge-base', 'origin/main', sha]), sha]),
+    )
+  try {
+    return id(before) === id(after)
+  } catch {
+    return false
+  }
+}
+
+function openPull(run) {
   const branch = run('git', ['branch', '--show-current'])
   const pr = JSON.parse(
     run('gh', [
@@ -110,16 +150,20 @@ function hook() {
     return
   }
   if (!reviewTrigger(input.tool_input?.command ?? '')) return
+  const run = runner(input.cwd || process.cwd())
   let pr
   try {
-    pr = openPull(input.cwd || process.cwd())
+    pr = openPull(run)
   } catch {
     return // No PR for this branch or GitHub is unreachable: nothing to review.
   }
-  if (!pr || reviewed(pr.comments ?? [], pr.headRefOid)) return
+  const comments = pr?.comments ?? []
+  if (!pr || reviewed(comments, pr.headRefOid)) return
+  const last = lastReview(comments)
+  if (last && samePatch(run, last, pr.headRefOid)) return
   console.log(
     JSON.stringify({
-      hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: reviewNote(pr) },
+      hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: reviewNote(pr, last) },
     }),
   )
 }
