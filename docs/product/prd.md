@@ -70,13 +70,7 @@
 
 ## 비교 제품에서 배운 점
 
-| 공식 자료에서 확인한 동작 | 밍글에 적용할 결정 |
-| --- | --- |
-| 네이버웍스에서는 [메시지를 프로젝트 업무에 담고 원래 대화로 돌아갈 수 있다](https://help.worksmobile.com/ko/use-guides/message/check-message/send-message-to-project/). [프로젝트 보드와 타임라인](https://help.worksmobile.com/ko/use-guides/project/project/view/types/)도 제공한다. | 대화에 없던 팀원도 업무를 볼 수 있다. 새 업무에는 작성자가 입력한 내용만 넣고, 저장 전 어느 팀에 무엇이 공개되는지 보여준다. 원문 접근은 대화방 권한을 따른다. |
-| 네이버웍스의 [근태 도입 사례](https://naver.worksmobile.com/products/works-support/attendance/)에서는 휴가 승인 후 부재 일정이 캘린더에 반영된다. | 승인 결과를 재입력할 필요가 없도록 한다. 팀에는 이름·기간·‘부재’만 표시한다. |
-| [Slack 리스트](https://slack.com/intl/ko-kr/help/articles/27452748828179-Slack%EC%97%90%EC%84%9C-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%82%AC%EC%9A%A9)는 메시지를 항목으로 추가하고 표와 보드 간에 전환할 수 있다. | 팀을 만들면 바로 업무 보드와 캘린더를 쓸 수 있게 한다. 두 보기에서 같은 업무를 열고 프로젝트 없이도 첫 카드를 만든다. |
-
-[개인화, 메뉴 배치와 근태 화면의 추가 비교](../design/web/README.md)에 공식 가이드와 적용 근거를 남겼다.
+비교 제품에서 확인한 사실과 밍글에 적용한 결정은 [비교 제품 조사](../research/README.md)에 서비스별·주제별로 모았다.
 
 ## 확정한 범위와 도입 전 설정
 
