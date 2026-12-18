@@ -215,9 +215,11 @@ async function inspect() {
     if (!edits.rowCount) throw Error('Missing message edit trigger')
     console.log('PASS · 024 message edits')
     if (['024', '025'].includes(process.argv[3])) return
-    await client.query('SELECT notice_seq,notice_by,notice_at FROM rooms LIMIT 0')
-    await client.query('SELECT kind,forwarded FROM messages LIMIT 0')
-    console.log('PASS · 026 message notices and forwarding')
+    await client.query('SELECT joined_at,invited_by FROM room_members LIMIT 0; SELECT kind,invited_ids FROM messages LIMIT 0')
+    console.log('PASS · 026 chat invitations')
+    if (process.argv[3] === '026') return
+    await client.query('SELECT forwarded FROM messages LIMIT 0')
+    console.log('PASS · 027 message forwarding')
   } finally {
     await client.end()
   }

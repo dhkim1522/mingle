@@ -3,9 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
 import { fixture } from './managed-login.mjs'
 
-// Room notices and forwarding: any member pins, only the setter takes it down,
-// later members read the notice text only, and forwarding stays in one company.
-export async function messageNotices(origin, keys) {
+// Forwarding copies only visible text, as the forwarder's own message, and stays in one company.
+export async function messageForwards(origin, keys) {
   const min = api(origin),
     yun = api(origin),
     sol = api(origin),
@@ -20,79 +19,19 @@ export async function messageNotices(origin, keys) {
   const jinId = (await jin.get('/members')).items.find((m) => m.displayName !== '김하늘')?.id ?? randomUUID()
   const room = await min.post('/rooms', {
     kind: 'group',
-    name: '공지 확인 ' + randomUUID().slice(0, 6),
-    otherMemberIds: [yunId, solId],
+    name: '전달 확인 ' + randomUUID().slice(0, 6),
+    otherMemberIds: [yunId],
   })
   const messages = `/rooms/${room.id}/messages`
   const send = (who, body) => who.post(messages, { clientMessageId: randomUUID(), body })
-  const listRoom = async (who = min) => (await who.get('/rooms')).items.find((r) => r.id === room.id)
-  const notice = `/rooms/${room.id}/notice`
   const first = await send(yun, '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?')
   const second = await send(min, '좋아요. 제가 메일 제목도 서비스 이름으로 시작하게 바꿀게요.')
-  assert.equal((await listRoom()).notice, null)
 
-  // Anyone in the room pins a message. A system line follows in the same sequence.
-  const pinned = await min.request('PUT', notice, { messageId: first.id })
-  assert.equal(pinned.notice.seq, first.seq)
-  assert.equal(pinned.notice.setBy, minId)
-  assert.equal(pinned.notice.senderId, yunId)
-  assert.equal(pinned.notice.body, first.body)
-  assert.equal(pinned.notice.reachable, true)
-  assert.equal(pinned.lastSeq, second.seq + 1)
+  // System lines are not forwarded. A member invited later cannot forward earlier messages.
+  await min.post(`/rooms/${room.id}/members`, { memberIds: [solId] }, 200)
   const line = (await min.get(`${messages}?afterSeq=${second.seq}`)).items[0]
-  assert.deepEqual(line.system, { kind: 'notice', actorId: minId })
-  assert.equal((await min.request('PUT', notice, { messageId: first.id })).lastSeq, pinned.lastSeq)
-  // System lines cannot be pinned, edited, deleted, replied to, forwarded or searched.
-  await min.request('PUT', notice, { messageId: line.id }, 422)
-  await min.request('PATCH', `${messages}/${line.id}`, { body: '바꾼 안내' }, 404)
-  await min.request('DELETE', `${messages}/${line.id}`, undefined, 403)
-  await min.post(messages, { clientMessageId: randomUUID(), body: '답장', replyToSeq: line.seq }, 404)
+  assert.equal(line.system?.kind, 'invite')
   await min.post(`${messages}/${line.id}/forwards`, { roomIds: [room.id], memberIds: [] }, 422)
-  assert.equal((await min.post('/messages/search', { keyword: '공지를 등록' }, 200)).items.length, 0)
-  // Another company cannot see or change it.
-  await jin.request('PUT', notice, { messageId: first.id }, 404)
-  await jin.request('DELETE', `${notice}?seq=${first.seq}`, undefined, 404)
-  assert.equal(
-    (await jin.get('/rooms')).items.some((r) => r.id === room.id),
-    false,
-  )
-
-  // A new notice replaces the old one. Only its setter can take it down.
-  const replaced = await yun.request('PUT', notice, { messageId: second.id })
-  assert.equal(replaced.notice.seq, second.seq)
-  assert.equal(replaced.notice.setBy, yunId)
-  assert.equal(await min.request('DELETE', `${notice}?seq=${second.seq}`, undefined, 403), 'FORBIDDEN')
-  assert.equal((await yun.request('DELETE', `${notice}?seq=${first.seq}`)).notice.seq, second.seq)
-  const key = { 'Idempotency-Key': randomUUID() }
-  assert.equal((await yun.request('DELETE', `${notice}?seq=${second.seq}`, undefined, 200, key)).notice, null)
-  assert.equal((await yun.request('DELETE', `${notice}?seq=${second.seq}`, undefined, 200, key)).notice, null)
-  assert.equal((await listRoom()).notice, null)
-  assert.equal(
-    (await min.get(`${messages}?afterSeq=${second.seq}`)).items.filter((m) => m.seq > second.seq && !m.system)
-      .length,
-    0,
-  )
-
-  // Edits show in the notice. A member who joined later reads only the notice text.
-  await min.request('PUT', notice, { messageId: first.id })
-  const fixed = await yun.request('PATCH', `${messages}/${first.id}`, {
-    body: '체험 신청부터 메일 확인까지 다시 테스트해요.',
-  })
-  const edited = (await listRoom()).notice
-  assert.equal(edited.body, fixed.body)
-  assert.equal(edited.editedAt, fixed.editedAt)
-  const last = (await listRoom()).lastSeq
-  await fixture(origin, (db) =>
-    db.query(
-      "UPDATE room_members SET first_seq=$3,read_seq=$3-1 WHERE tenant_id='sand' AND room_id=$1 AND member_id=$2",
-      [room.id, solId, last + 1],
-    ),
-  )
-  const late = (await listRoom(sol)).notice
-  assert.equal(late.body, fixed.body)
-  assert.equal(late.reachable, false)
-  assert.equal((await sol.get(messages)).items.length, 0)
-  await sol.request('PUT', notice, { messageId: first.id }, 404)
   await sol.post(`${messages}/${first.id}/forwards`, { roomIds: [], memberIds: [minId] }, 404)
 
   // Forwarding copies the text only, as the forwarder's own message.
@@ -182,9 +121,4 @@ export async function messageNotices(origin, keys) {
   )
   await yun.post(`${messages}/${attached.id}/forwards`, { roomIds: [target.id], memberIds: [] }, 422)
   assert.equal((await min.get('/rooms')).items.find((r) => r.id === target.id).lastSeq, afterSeq)
-
-  // Deleting the original clears the notice.
-  await yun.request('DELETE', `${messages}/${first.id}`, undefined, 204)
-  assert.equal((await listRoom()).notice, null)
-  assert.equal((await listRoom(sol)).notice, null)
 }

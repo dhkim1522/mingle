@@ -25,45 +25,25 @@ function pendingMessage(expanded) {
   </div>`
 }
 
-icons['megaphone'] =
-  '<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>'
 icons['forward'] = '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'
 icons['list-plus'] =
   '<path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>'
-// Room notice, message menu and forwarding. Inline styles keep the shared sheets unchanged.
-const noticeText = '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?'
-const noticeTile = `<span style="flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#ece9ff;color:#5742bd">${i('megaphone', 18)}</span>`
-const noticeCard =
-  'margin:clamp(8px, .84vw, 12px) clamp(12px, 2vw, 28px) 0;border:1px solid var(--stroke);border-radius:14px;background:#fff;color:var(--ink);font-size:14px'
-function roomNotice(mode) {
-  if (mode === 'folded')
-    return `<div style="position:relative;height:0;z-index:2"><div class="iconbtn" data-to="notice-open" aria-label="공지 다시 보기" style="position:absolute;top:12px;right:clamp(14px, 2vw, 30px);width:41px;height:41px;border-radius:50%;border:1px solid var(--stroke);background:#fff;box-shadow:0 6px 18px rgba(39,45,80,.08);color:#5742bd">${i('megaphone', 19)}</div></div>`
-  if (mode === 'open')
-    return `<div style="${noticeCard};display:grid;gap:12px;padding:14px 8px 16px 14px;box-shadow:0 12px 30px rgba(39,45,80,.12)">
-      <div class="flex" style="gap:10px">${noticeTile}<b style="flex:1;font-size:15px">공지</b>${ic('chevron-up', 'room-notice')}</div>
-      <div style="padding-right:8px;font-size:clamp(15px, 1.12vw, 16px);line-height:1.65">${noticeText}</div>
-      <small style="font-size:12px;color:var(--muted)">이윤서의 메시지 · 12월 14일 오전 11:57<br>김하늘님이 12월 14일 오후 1:30에 공지로 등록</small>
-      <div class="flex" style="gap:8px;flex-wrap:wrap;padding-right:8px">${btn('메시지로 이동', 'chat')}${btn('접어두기', 'notice-folded')}${btn('공지 내리기', 'chat')}</div>
-    </div>`
-  return `<div class="flex" style="${noticeCard};gap:10px;padding:10px 8px 10px 14px;box-shadow:0 6px 18px rgba(39,45,80,.06)">
-    ${go('chat', `${noticeTile}<span style="min-width:0;flex:1;display:grid;gap:1px"><b style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600">${noticeText}</b><small style="font-size:12px;color:var(--muted)">공지 · 이윤서 · 12월 14일</small></span>`, 'flex')}
-    ${ic('chevron-down', 'notice-open')}
-  </div>`
-}
+// Message menu and forwarding. Inline styles keep the shared sheets unchanged.
+const forwardText = '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?'
 const menuItem = (to, icon, label) =>
   `<div ${to ? `data-to="${to}"` : ''} style="display:flex;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:550;white-space:nowrap">${i(icon, 18)}${label}</div>`
-const messageMenu = `<div class="msgacts" style="position:relative"><div class="iconbtn" style="background:#ece9ff;color:#5742bd">${i('ellipsis', 19)}</div><div style="position:absolute;top:calc(100% + 4px);right:0;z-index:3;min-width:158px;padding:5px;background:#fff;border:1px solid var(--stroke);border-radius:12px;box-shadow:0 12px 30px rgba(39,45,80,.14);color:var(--ink)">${menuItem('message-reply', 'reply', '답장')}${menuItem('message-forward', 'forward', '전달')}${menuItem('from-chat', 'list-plus', '업무 만들기')}${menuItem('room-notice', 'megaphone', '공지로 설정')}</div></div>`
+const messageMenu = `<div class="msgacts" style="position:relative"><div class="iconbtn" style="background:#ece9ff;color:#5742bd">${i('ellipsis', 19)}</div><div style="position:absolute;top:calc(100% + 4px);right:0;z-index:3;min-width:158px;padding:5px;background:#fff;border:1px solid var(--stroke);border-radius:12px;box-shadow:0 12px 30px rgba(39,45,80,.14);color:var(--ink)">${menuItem('message-reply', 'reply', '답장')}${menuItem('message-forward', 'forward', '전달')}${menuItem('from-chat', 'list-plus', '업무 만들기')}</div></div>`
 const forwardedLabel = `<span style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;opacity:.85;margin-bottom:4px">${i('forward', 14)}전달된 메시지</span>`
 function forwardTargets() {
   const on = div('tick on', i('check', 13)),
     off = div('tick', '')
   const head = (t) => `<small style="display:block;font-size:12px;font-weight:650;color:var(--muted);margin:6px 0 2px">${t}</small>`
   return stack(
-    `<div style="display:grid;gap:3px;padding:12px 14px;border-radius:14px;background:#f7f8fc;font-size:14px"><small style="font-size:12px;font-weight:650;color:var(--muted)">이윤서의 메시지</small><span>${noticeText}</span></div>`,
+    `<div style="display:grid;gap:3px;padding:12px 14px;border-radius:14px;background:#f7f8fc;font-size:14px"><small style="font-size:12px;font-weight:650;color:var(--muted)">이윤서의 메시지</small><span>${forwardText}</span></div>`,
     search('대화방 또는 이름 검색'),
     div(
       '',
-      head('최근 대화') +
+      head('대화방') +
         line(flex(box('hash'), copy('디자인 리뷰', '그룹 대화 · 4명')), on) +
         line(flex(box('hash'), copy('제품팀 주간 회의', '그룹 대화 · 6명')), off) +
         head('동료') +
@@ -86,8 +66,12 @@ function chats(id) {
     edited = id === 'message-edited',
     refreshError = id === 'room-refresh-error',
     menuOpen = id === 'message-menu',
-    notice = { 'room-notice': 'bar', 'notice-open': 'open', 'notice-folded': 'folded' }[id],
-    forwarded = id === 'message-forwarded'
+    forwarded = id === 'message-forwarded',
+    joined = id === 'chat-joined',
+    // The inviter lands in the new group made from the direct room with 이윤서.
+    fromDirect = id === 'direct-invited'
+  // A group made from a direct room is named after everyone at creation.
+  const newGroup = '김하늘, 이윤서, 정다은'
   const room = (personName, info, time, key, badge, c) =>
     go(
       key,
@@ -95,7 +79,7 @@ function chats(id) {
         personName === '신규 서비스 출시 준비' ? box('hash') : av(personName, c),
         div('copy', between(b(personName), small(time)) + between(small(info), badge ? tag(badge) : '')),
       ),
-      'room ' + (key && dm === (key === 'direct') && !first && !unread ? 'picked' : ''),
+      'room ' + (key && dm === (key === 'direct') && !first && !unread && !fromDirect ? 'picked' : ''),
     )
   const list = div(
     'rooms',
@@ -120,6 +104,19 @@ function chats(id) {
               unread ? 'unread' : 'start',
             ),
             small('그룹 대화'),
+            (fromDirect
+              ? go(
+                  'direct-invited',
+                  flex(
+                    box('hash'),
+                    div(
+                      'copy',
+                      between(b(newGroup), small('방금')) + small('김하늘님이 정다은님을 초대했어요'),
+                    ),
+                  ),
+                  'room picked',
+                )
+              : '') +
             room(
               '신규 서비스 출시 준비',
               '모바일에서 체험 신청부터…',
@@ -161,23 +158,35 @@ function chats(id) {
       flex(
         div('phone', ic('arrow-left', 'start')),
         dm ? av('이윤서', 'blue') : box('hash'),
-        dm ? copy('이윤서', status('leave')) : '<h3>신규 서비스 출시 준비</h3>',
+        dm ? copy('이윤서', status('leave')) : `<h3>${fromDirect ? newGroup : '신규 서비스 출시 준비'}</h3>`,
       ) +
         flex(
-          div('pc', dm ? '제품팀' : '참여자 3명'),
+          div('pc', dm ? '제품팀' : joined ? '참여자 4명' : '참여자 3명'),
           ic('search', 'message-search'),
-          ic('users-round', 'contacts'),
+          ic('users-round', dm ? 'direct-people' : 'chat-people'),
           div('phone', ic('ellipsis', 'workmenu')),
         ),
     ) +
       (refreshError
         ? `<div class="note peach between" style="margin: 8px 12px 0; padding-block: 8px">${flex(i('triangle-alert', 17), '대화 목록을 갱신하지 못했어요.')}${btn('다시 시도', 'chat')}</div>`
         : '') +
-      (notice ? roomNotice(notice) : '') +
       div(
         'messages',
         div('dateline', '2026년 12월 14일 월요일') +
-          (dm
+          (joined
+            ? div('syspill', '이윤서님이 김하늘님을 초대했어요') +
+              bubble(
+                '이윤서',
+                '오전 11:57',
+                // A quote of a message from before joining: preview only, no jump.
+                `<div class="lockedquote" style="cursor:pointer;display:block;width:0;min-width:100%;overflow:hidden"><span style="display:block;min-width:0"><b style="display:block;font-size:13px">박솔</b><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">체험 신청 안내 문구 초안 올려요. 첫 문단만 봐 주세요.</span></span></div>` +
+                  '이 문구로 정리하면 될 것 같아요. 김하늘님도 확인 부탁드려요.',
+                action,
+              ) +
+              bubble('', '오후 12:03', '네, 지금부터 함께 볼게요.')
+            : fromDirect
+            ? div('syspill', '김하늘님이 정다은님을 초대했어요')
+            : dm
             ? bubble(
                 '이윤서',
                 '오전 11:06',
@@ -209,16 +218,8 @@ function chats(id) {
                 edit && 'editing',
               ) +
               div('dateline fresh', '여기부터 새 메시지') +
-              bubble(
-                '이윤서',
-                '오전 11:57',
-                noticeText,
-                menuOpen ? messageMenu : action,
-              ) +
-              (notice
-                ? `<div style="text-align:center;color:var(--muted);font-size:12px">김하늘님이 공지를 등록했어요</div>`
-                : '') +
-              (forwarded ? bubble('', '오후 12:30', forwardedLabel + noticeText) : '')) +
+              bubble('이윤서', '오전 11:57', forwardText, menuOpen ? messageMenu : action) +
+              (forwarded ? bubble('', '오후 12:30', forwardedLabel + forwardText) : '')) +
           (sending
             ? bubble('', `<span class="flex" style="gap:5px;color:#5742bd">${i('clock-3', 16)}전송 중…</span>`, '네, 검토한 뒤 오후에 공유드릴게요.')
             : ''),
@@ -666,7 +667,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'message-menu', 'room-notice', 'notice-open', 'notice-folded', 'message-forwarded'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
@@ -712,6 +713,47 @@ function work(id) {
         ),
     )
   switch (id) {
+    case 'chat-people':
+    case 'direct-people': {
+      const direct = id === 'direct-people'
+      return modal(
+        chats(direct ? 'direct' : 'chat'),
+        direct ? 'direct' : 'chat',
+        '대화 참여자',
+        div(
+          '',
+          go(direct ? 'direct-invite' : 'chat-invite', flex(box('user-round-plus'), b('참여자 초대')), 'listrow invite-open') +
+            userRows
+              .slice(0, direct ? 2 : 3)
+              .map(([n, , c]) =>
+                div('listrow', flex(av(n, c), n, n === '김하늘' ? tag('나') : '')),
+              )
+              .join(''),
+        ),
+      )
+    }
+    case 'chat-invite':
+    case 'direct-invite': {
+      const direct = id === 'direct-invite'
+      return modal(
+        chats(direct ? 'direct' : 'chat'),
+        direct ? 'direct' : 'chat',
+        '참여자 초대',
+        stack(
+          search('이름이나 팀으로 검색'),
+          div('chips', go(null, '정다은' + i('x', 14), 'tag lilac pickchip')),
+          div(
+            '',
+            userRows
+              .slice(3)
+              .map(([n, t, c], j) => line(person(n, t, c), i(j ? 'circle' : 'circle-check', 20)))
+              .join(''),
+          ),
+        ),
+        direct ? footer('direct', '1명 초대', 'direct-invited') : footer('chat', '1명 초대', 'chat-people'),
+        go(direct ? 'direct-people' : 'chat-people', i('arrow-left', 19), 'iconbtn modalback'),
+      )
+    }
     case 'message-forward':
       return modal(chats('chat'), 'chat', '메시지 전달', forwardTargets(), footer('chat', '2곳에 전달', 'message-forwarded'))
     case 'new-room':

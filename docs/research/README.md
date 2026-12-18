@@ -1,0 +1,23 @@
+# 비교 제품 조사
+
+다른 서비스의 기능과 사용자 경험을 공식 자료로 확인한 기록이다. 서비스별 파일에는 확인한 사실과 출처를, 주제별 파일에는 비교와 밍글에 적용할 판단을 둔다.
+
+## 서비스
+
+- [Slack](products/slack.md)
+- [카카오톡](products/kakaotalk.md)
+- [카카오워크](products/kakaowork.md)
+- [네이버웍스](products/naverworks.md)
+- [flex](products/flex.md)
+- [토스](products/toss.md)
+- [카카오뱅크](products/kakaobank.md)
+- [LINE](products/line.md)
+- [해외 디자인 기준](products/design-guides.md)
+
+## 주제
+
+- [메신저](topics/messenger.md)
+- [대화에서 업무 만들기와 업무 보드](topics/work-board.md)
+- [근태와 휴가](topics/attendance.md)
+- [개인화와 메뉴 배치](topics/personalization.md)
+- [설명 문구 최소화](topics/ux-explanation.md)

@@ -212,7 +212,7 @@ async function start() {
         SELECT until FROM member_presence LIMIT 0; SELECT team_id FROM company_event_audiences LIMIT 0;
         SELECT organization_type FROM teams LIMIT 0;
         SELECT form_values FROM approvals LIMIT 0; SELECT active FROM approval_forms LIMIT 0;
-        SELECT notice_seq FROM rooms LIMIT 0; SELECT kind, forwarded FROM messages LIMIT 0`)
+        SELECT forwarded FROM messages LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })

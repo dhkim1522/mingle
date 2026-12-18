@@ -14,10 +14,11 @@ import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { companyCalendar } from './company-calendar.mjs'
+import { invitations } from './invitations.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
 import { memberGroups } from './member-groups.mjs'
-import { messageNotices } from './message-notice.mjs'
+import { messageForwards } from './message-forward.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
@@ -166,10 +167,12 @@ async function product() {
   console.log('PASS · approval forms by company, required items and pinned versions')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
-  await messageNotices(origin, keys)
-  console.log('PASS · room notices, late member notice, setter-only removal and same-company forwarding')
+  await messageForwards(origin, keys)
+  console.log('PASS · same-company forwarding, system lines and pre-join messages refused')
   await presence(origin, keys)
   console.log('PASS · member status, automatic attendance and leave, expiry and company isolation')
+  await invitations(origin, keys)
+  console.log('PASS · invitations across companies, join point, quotes, search, files and direct rooms')
   await notifications(origin, keys)
   await notificationPreferences(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')

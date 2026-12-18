@@ -10,6 +10,7 @@ import {
   Notice,
   SearchField,
   Tabs,
+  Toast,
 } from '@mingle/ui'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
@@ -22,7 +23,7 @@ import {
   Forward,
   Hash,
   ListPlus,
-  Megaphone,
+  LockKeyhole,
   MessagesSquare,
   Paperclip,
   Pencil,
@@ -56,21 +57,10 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
-import { ForwardDialog, RoomNoticeBar } from './workspace-notice'
+import { People } from './workspace-invite'
+import { ForwardDialog } from './workspace-forward'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
-
-// Each system kind has its own sentence; a new kind fails the type check until it is added here.
-// Lines get the whole system value, so kinds that name other people (an invitation) fit too.
-type SystemValue = NonNullable<Extract<Message, { deleted: false }>['system']>
-const systemLine: {
-  [K in SystemValue['kind']]: (
-    system: Extract<SystemValue, { kind: K }>,
-    name: (id: string) => string,
-  ) => string
-} = {
-  notice: (system, name) => `${name(system.actorId)}님이 공지를 등록했어요`,
-}
 
 type Draft = { id: string; body: string; ids: string[]; scanning?: boolean; replyToSeq?: number }
 type Pending = {
@@ -767,6 +757,12 @@ function Conversation({
   const { options } = usePreferences()
   const messages = useMessages(client, room, connection, target)
   const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
+  const [toast, notify] = useState('')
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => notify(''), 3000)
+    return () => clearTimeout(timer)
+  }, [toast])
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -911,17 +907,6 @@ function Conversation({
       refresh('room.changed')
     }
   }
-  function pin(message: Extract<Message, { deleted: false }>) {
-    setEditError('')
-    client
-      .request(`/rooms/${room.id}/notice`, {
-        method: 'PUT',
-        body: { messageId: message.id },
-        key: crypto.randomUUID(),
-      })
-      .then(() => refresh('room.changed'))
-      .catch((e) => setEditError(errorMessage(e)))
-  }
   function setFiles(update: (ids: string[]) => string[]) {
     outbox.save(room.id, draft, (current) => ({ ...current, ids: update(current.ids) }))
   }
@@ -1023,7 +1008,7 @@ function Conversation({
   useEffect(() => {
     if (last <= announcedThrough.current || !messages.rows) return
     const incoming = messages.rows.filter(
-      (m) => m.seq > announcedThrough.current && !m.deleted && !m.system && m.senderId !== me,
+      (m) => m.seq > announcedThrough.current && !m.deleted && m.senderId !== me,
     )
     announcedThrough.current = last
     if (document.hidden || incoming.length === 0) return
@@ -1097,16 +1082,6 @@ function Conversation({
         {announcement && <span key={announcement.seq}>{announcement.text}</span>}
       </div>
       <div className="msw-thread">
-        {room.notice && (
-          <RoomNoticeBar
-            key={`${room.notice.seq}:${room.notice.setAt}`}
-            directory={directory}
-            room={room}
-            notice={room.notice}
-            jump={(seq) => jump(room.id, seq)}
-            refresh={() => refresh('room.changed')}
-          />
-        )}
         <div className="msw-scroll msw-history" data-pinned={!below} ref={scroll} onScroll={() => position()}>
           {dated && messages.older && (
             <div className="msw-history-control">
@@ -1141,8 +1116,7 @@ function Conversation({
                     삭제된 메시지입니다.
                   </p>
                 )
-              const newDay = local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10)
-              const dayLine = newDay && (
+              const day = local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
                 <div className="msw-day">
                   <time dateTime={local.slice(0, 10)}>
                     {calendarDay.format(new Date(local.slice(0, 10)))}
@@ -1151,12 +1125,10 @@ function Conversation({
               )
               if (m.system)
                 return (
-                  <div key={m.seq} tabIndex={-1} data-seq={m.seq}>
-                    {dayLine}
+                  <div key={m.seq} tabIndex={-1} data-seq={m.seq} data-source={target === m.seq}>
+                    {day}
                     {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
-                    <p className="msw-system">
-                      {systemLine[m.system.kind](m.system, (id) => memberLabel(directory, id))}
-                    </p>
+                    <p className="msw-system">{m.body}</p>
                   </div>
                 )
               const mine = m.senderId === me
@@ -1173,7 +1145,7 @@ function Conversation({
                   data-editing={editing?.id === m.id || undefined}
                   data-mine={mine}
                 >
-                  {dayLine}
+                  {day}
                   {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                   <MessageBubble
                     author={memberLabel(directory, m.senderId)}
@@ -1231,10 +1203,6 @@ function Conversation({
                                   업무 만들기
                                 </DropdownMenu.Item>
                               )}
-                              <DropdownMenu.Item onSelect={() => pin(m)}>
-                                <Megaphone size={18} />
-                                공지로 설정
-                              </DropdownMenu.Item>
                               {editable && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
@@ -1271,20 +1239,29 @@ function Conversation({
                       </span>
                     )}
                     {m.replyTo ? (
+                      // A quote of a message from before I joined shows its
+                      // preview, but the source itself stays closed.
                       <button
                         type="button"
                         className="msw-quote"
                         onClick={() => {
-                          if (m.replyTo) jump(room.id, m.replyTo.seq)
+                          if (m.replyBeforeJoin) notify('참여 이전 메시지라 이동할 수 없어요')
+                          else if (m.replyTo) jump(room.id, m.replyTo.seq)
                         }}
                       >
                         <b>
                           <Reply size={14} aria-hidden />
                           {memberLabel(directory, m.replyTo.senderId)}
-                          <span className="msw-sr"> 원문으로 이동</span>
+                          {!m.replyBeforeJoin && <span className="msw-sr"> 원문으로 이동</span>}
                         </b>
                         <span>{m.replyTo.excerpt}</span>
+                        {m.replyTo.attachmentCount && <small>첨부 {m.replyTo.attachmentCount}개</small>}
                       </button>
+                    ) : m.replyTo === null && m.replyBeforeJoin ? (
+                      <span className="msw-quote msw-quote-locked">
+                        <LockKeyhole size={14} aria-hidden />
+                        참여 이전 메시지라 볼 수 없어요
+                      </span>
                     ) : m.replyTo === null ? (
                       <span className="msw-quote">원문을 볼 수 없습니다.</span>
                     ) : null}
@@ -1343,6 +1320,11 @@ function Conversation({
             <ArrowDown size={16} />
             최신 메시지
           </Button>
+        )}
+        {toast && (
+          <div className="msw-toast">
+            <Toast onClose={() => notify('')}>{toast}</Toast>
+          </div>
         )}
       </div>
       <footer ref={footer}>
@@ -1509,17 +1491,13 @@ function Conversation({
         )}
       </footer>
       {participants && (
-        <Modal open title="대화 참여자" onOpenChange={() => showPeople(false)}>
-          <div className="msw-form">
-            {room.memberIds.map((id) => (
-              <div key={id} className="msw-row">
-                <Avatar name={memberLabel(directory, id)} tone={avatarTone(id)} />
-                {memberLabel(directory, id)}
-                {id === me && <Badge>나</Badge>}
-              </div>
-            ))}
-          </div>
-        </Modal>
+        <People
+          directory={directory}
+          room={room}
+          close={() => showPeople(false)}
+          enter={enter}
+          refresh={() => refresh('room.changed')}
+        />
       )}
       {forwarding && rooms.rows && (
         <ForwardDialog

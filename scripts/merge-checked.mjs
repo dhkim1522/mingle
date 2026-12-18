@@ -8,6 +8,9 @@ export const repo = 'dhkim1522/mingle'
 const policy = JSON.parse(readFileSync(new URL('../.github/main-checks.json', import.meta.url)))
 const required = policy.rules.find((rule) => rule.type === 'required_status_checks').parameters
   .required_status_checks
+const rulesetFiles = ['main-checks.json', 'main-approval.json'].map((name) =>
+  JSON.parse(readFileSync(new URL('../.github/' + name, import.meta.url))),
+)
 const workflows = { design: 'design-system', product: 'product', visual: 'product', rendering: 'product' }
 export function api(path, ...args) {
   return JSON.parse(
@@ -16,6 +19,39 @@ export function api(path, ...args) {
       maxBuffer: 16 * 1024 * 1024,
     }),
   )
+}
+
+// Paths where the live ruleset differs from its file. Fields GitHub adds on its own are ignored.
+export function rulesetDrift(want, have, at = '') {
+  if (Array.isArray(want)) {
+    if (!Array.isArray(have) || have.length !== want.length) return [at]
+    return want.flatMap((item, i) =>
+      rulesetDrift(
+        item,
+        item?.type ? have.find((other) => other?.type === item.type) : have[i],
+        at + '[' + (item?.type ?? i) + ']',
+      ),
+    )
+  }
+  if (want && typeof want === 'object') {
+    if (!have || typeof have !== 'object') return [at]
+    return Object.keys(want).flatMap((key) => rulesetDrift(want[key], have[key], at ? at + '.' + key : key))
+  }
+  return want === have ? [] : [at]
+}
+
+// The files under .github are the source of the main branch rules. Warn only: the rules stay enforced either way.
+export function rulesetWarnings(api) {
+  const list = api('rulesets?per_page=100')
+  return rulesetFiles.flatMap((file) => {
+    const found = list.find((ruleset) => ruleset.name === file.name)
+    if (!found) return [file.name + ' 규칙이 GitHub에 없습니다.']
+    const live = api('rulesets/' + found.id)
+    // GitHub omits bypass_actors for accounts that cannot edit rules, such as collaborators.
+    const { bypass_actors, ...visible } = file
+    const drift = rulesetDrift(Object.hasOwn(live, 'bypass_actors') ? file : visible, live)
+    return drift.length ? [file.name + ' 규칙이 파일과 다릅니다 · ' + drift.join(', ')] : []
+  })
 }
 
 export function checkApproval(pr, request, merged = false) {
@@ -162,7 +198,9 @@ export function check(args, api) {
       latest.state === 'open' &&
       !latest.draft &&
       latest.mergeable &&
-      latest.mergeable_state === 'clean',
+      // The owner cannot approve their own PR; GitHub reports it as blocked and the admin bypasses.
+      (latest.mergeable_state === 'clean' ||
+        (latest.user?.login === owner && latest.mergeable_state === 'blocked')),
     'PR 변경 또는 병합 제한이 있습니다.',
   )
   checkPullRequestEvidence(latest, api)
@@ -176,6 +214,11 @@ export function check(args, api) {
 }
 
 if (import.meta.main) {
+  try {
+    for (const warning of rulesetWarnings(api)) console.warn('확인 필요 ·', warning)
+  } catch {
+    console.warn('확인 필요 · GitHub 규칙을 조회하지 못했습니다.')
+  }
   try {
     const merged = check(process.argv.slice(2), api)
     if (merged) {

@@ -93,6 +93,10 @@ export async function migrateLegacy(origin) {
             ('moon','existing','staff3','general','기존 결재','달빛정원'),
             ('sand','existing','staff1','general','기존 결재','모래상자')`)
         }
+        if (version === '026') {
+          await db.query(`INSERT INTO room_members(tenant_id,room_id,member_id) VALUES
+            ('moon','shared','staff3'),('sand','shared','staff1')`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -198,35 +202,36 @@ export async function migrateLegacy(origin) {
           ])
         }
         if (version === '026') {
-          // Existing rows stay plain text without a notice. A notice points only at its own room's row.
-          const notices = async () =>
-            (
-              await db.query(`SELECT r.tenant_id, r.notice_seq, m.kind, m.forwarded
-            FROM rooms r JOIN messages m ON (m.tenant_id,m.room_id)=(r.tenant_id,r.id)
-            WHERE r.id='shared' ORDER BY r.tenant_id`)
-            ).rows
-          assert.deepEqual(await notices(), [
-            { tenant_id: 'moon', notice_seq: null, kind: 'text', forwarded: false },
-            { tenant_id: 'sand', notice_seq: null, kind: 'text', forwarded: false },
-          ])
-          await db.query(`UPDATE rooms SET notice_seq=1,notice_by='staff3',notice_at=now()
-            WHERE tenant_id='moon' AND id='shared'`)
+          // Existing participants keep the whole history and existing messages stay ordinary.
+          const { rows } = await db.query(`SELECT m.tenant_id,kind,invited_ids,joined_at,invited_by
+            FROM messages m JOIN room_members r ON (r.tenant_id,r.room_id)=(m.tenant_id,m.room_id)
+            WHERE m.room_id='shared' ORDER BY m.tenant_id`)
           assert.deepEqual(
-            (await notices()).map((r) => r.notice_seq),
-            [1, null],
+            rows,
+            ['moon', 'sand'].map((tenant_id) => ({
+              tenant_id,
+              kind: 'text',
+              invited_ids: null,
+              joined_at: null,
+              invited_by: null,
+            })),
           )
-          for (const [sql, code] of [
-            [
-              `UPDATE rooms SET notice_seq=2,notice_by='staff1',notice_at=now() WHERE tenant_id='sand' AND id='shared'`,
-              '23503',
-            ],
-            [`UPDATE rooms SET notice_seq=1 WHERE tenant_id='sand' AND id='shared'`, '23514'],
-            [`UPDATE messages SET kind='other' WHERE tenant_id='sand' AND room_id='shared'`, '23514'],
-          ]) {
-            await db.query('SAVEPOINT invalid_notice')
-            await assert.rejects(db.query(sql), { code })
-            await db.query('ROLLBACK TO SAVEPOINT invalid_notice')
-          }
+        }
+        if (version === '027') {
+          // Existing rows are not forwarded copies, and only text can be forwarded.
+          const { rows } = await db.query(`SELECT tenant_id,forwarded FROM messages
+            WHERE room_id='shared' ORDER BY tenant_id`)
+          assert.deepEqual(rows, [
+            { tenant_id: 'moon', forwarded: false },
+            { tenant_id: 'sand', forwarded: false },
+          ])
+          await db.query('SAVEPOINT invalid_forward')
+          await assert.rejects(
+            db.query(`UPDATE messages SET forwarded=true,kind='invite',invited_ids=ARRAY['staff1']
+              WHERE tenant_id='sand' AND room_id='shared'`),
+            { code: '23514' },
+          )
+          await db.query('ROLLBACK TO SAVEPOINT invalid_forward')
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',

@@ -1,12 +1,12 @@
 {
   "hooks": {
-    "PreToolUse": [
+    "PostToolUse": [
       {
         "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/review-gate.mjs\" hook"
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/review-hook.mjs\" hook"
           }
         ]
       }

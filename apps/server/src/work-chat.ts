@@ -2,13 +2,12 @@ import type { Schema } from '@mingle/contracts'
 import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
-import { RoomInvitation } from './groups'
+import { RoomInvitation, roomParticipant } from './groups'
 
-type RoomRow = Omit<Schema['Room'], 'notice'> & { version: number; notice?: NoticeRow | null }
-type NoticeRow = Omit<Schema['RoomNotice'], 'sentAt' | 'setAt' | 'editedAt'> & {
-  sentAt: string | Date
-  setAt: string | Date
-  editedAt?: string | Date | null
+type RoomRow = Omit<Schema['Room'], 'joinedAt' | 'newMemberIds'> & {
+  version: number
+  joinedAt?: string | Date | null
+  newMemberIds?: string[] | null
 }
 type Quote = NonNullable<Extract<Schema['Message'], { deleted: false }>['replyTo']>
 type MessageRow = {
@@ -21,14 +20,20 @@ type MessageRow = {
   sender_id: string
   body: string | null
   file_ids?: string[]
-  kind?: 'text' | 'invite' | 'notice'
+  kind?: 'text' | 'invite'
   forwarded?: boolean
+  invited_ids?: string[] | null
+  reply_before_join?: boolean | null
   created_at: Date
   edited_at?: Date | null
 }
 
 // Senders may correct their own text for a day after sending, even after it was read.
 export const EDIT_WINDOW_HOURS = 24
+
+function quoteValue({ attachmentCount, ...quote }: Quote & { attachmentCount?: number | null }): Quote {
+  return attachmentCount ? { ...quote, attachmentCount } : quote
+}
 
 export function messageValue(row: MessageRow): Schema['Message'] {
   if (row.body === null) return { deleted: true, seq: row.seq }
@@ -38,10 +43,13 @@ export function messageValue(row: MessageRow): Schema['Message'] {
     seq: row.seq,
     senderId: row.sender_id,
     body: row.body,
-    ...(row.reply_seq != null ? { replyTo: row.quote ?? null } : {}),
-    ...(row.file_ids?.length ? { attachmentIds: row.file_ids } : {}),
+    ...(row.reply_seq != null ? { replyTo: row.quote ? quoteValue(row.quote) : null } : {}),
+    ...(row.reply_seq != null && row.reply_before_join ? { replyBeforeJoin: true as const } : {}),
     ...(row.forwarded ? { forwarded: true as const } : {}),
-    ...(row.kind === 'notice' ? { system: { kind: 'notice' as const, actorId: row.sender_id } } : {}),
+    ...(row.kind === 'invite' && row.invited_ids?.length
+      ? { system: { kind: 'invite' as const, actorId: row.sender_id, memberIds: row.invited_ids } }
+      : {}),
+    ...(row.file_ids?.length ? { attachmentIds: row.file_ids } : {}),
     createdAt: row.created_at.toISOString(),
     ...(row.edited_at ? { editedAt: row.edited_at.toISOString() } : {}),
     deleted: false,
@@ -72,18 +80,11 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
       : ''
   const messageVersion =
     ctx.op === 'listRooms' ? '(r.last_seq::float8+r.message_edits) AS "messageVersion",' : ''
-  // The notice is the one exception to join-time history protection: members
-  // who joined later read its text, but not the surrounding conversation.
-  const notice = owner
-    ? ''
-    : `(SELECT json_build_object('seq',n.seq,'senderId',n.sender_id,'body',n.body,'sentAt',n.created_at,
-          'editedAt',n.edited_at,'setBy',r.notice_by,'setAt',r.notice_at,'reachable',n.seq>=me.first_seq)
-        FROM messages n WHERE n.tenant_id=r.tenant_id AND n.room_id=r.id AND n.seq=r.notice_seq
-          AND n.deleted_at IS NULL) AS notice,`
   const { rows } = await ctx.db.query<RoomRow>(
     `SELECT r.id, r.kind, r.version, ${messageVersion} COALESCE(r.name, participants.names) AS name,
-            ${preview} ${notice} participants.ids AS "memberIds", r.last_seq AS "lastSeq",
-            COALESCE(me.read_seq,0) AS "readSeq",
+            ${preview} participants.ids AS "memberIds", r.last_seq AS "lastSeq",
+            COALESCE(me.read_seq,0) AS "readSeq", me.joined_at AS "joinedAt",
+            participants.new_ids AS "newMemberIds",
             (SELECT count(*)::int FROM messages m
               WHERE m.tenant_id=r.tenant_id AND m.room_id=r.id AND m.seq>me.read_seq
                 AND m.seq>=me.first_seq AND m.sender_id<>me.member_id AND m.deleted_at IS NULL) AS "unreadCount"
@@ -91,6 +92,7 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
        LEFT JOIN room_members me ON me.tenant_id=r.tenant_id AND me.room_id=r.id AND me.member_id=$2
        JOIN LATERAL (
          SELECT array_agg(p.member_id ORDER BY p.member_id) AS ids,
+                array_agg(p.member_id ORDER BY p.member_id) FILTER (WHERE p.joined_at IS NOT NULL) AS new_ids,
                 string_agg(m.display_name, ', ' ORDER BY p.member_id)
                   FILTER (WHERE p.member_id IS DISTINCT FROM $2) AS names
            FROM room_members p JOIN members m ON m.tenant_id=p.tenant_id AND m.id=p.member_id
@@ -109,19 +111,12 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
       owner ? ctx.query.roomId : null,
     ],
   )
-  return rows.map(({ notice, ...row }) => ({
+  // Original members have no join time; omit the optional fields entirely.
+  return rows.map(({ joinedAt, newMemberIds, ...row }) => ({
     ...row,
-    ...(owner ? {} : { notice: notice ? noticeValue(notice) : null }),
+    ...(joinedAt ? { joinedAt: new Date(joinedAt).toISOString() } : {}),
+    ...(newMemberIds?.length ? { newMemberIds } : {}),
   }))
-}
-
-function noticeValue({ sentAt, setAt, editedAt, ...notice }: NoticeRow): Schema['RoomNotice'] {
-  return {
-    ...notice,
-    sentAt: new Date(sentAt).toISOString(),
-    setAt: new Date(setAt).toISOString(),
-    ...(editedAt ? { editedAt: new Date(editedAt).toISOString() } : {}),
-  }
 }
 
 export async function rooms(ctx: Context, id?: string) {
@@ -129,37 +124,41 @@ export async function rooms(ctx: Context, id?: string) {
 }
 
 export async function openRoom(ctx: Context) {
-  const { db, tenant } = ctx
   const input = ctx.body as Schema['RoomInput']
   const name = input.kind === 'group' ? input.name.trim() : null
   if (name === '') fail(422, 'INVALID_INPUT')
   const ids = await new RoomInvitation(ctx, input).participants()
+  const { roomId, created } = await createRoom(ctx, input.kind, name, ids)
+  const body = (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND')
+  return { status: created ? 201 : 200, body }
+}
 
-  const direct = input.kind === 'direct'
+// A direct room is unique per pair, so an existing one is reused. Callers have
+// already checked and locked the participants (sorted IDs).
+async function createRoom(ctx: Context, kind: 'direct' | 'group', name: string | null, ids: string[]) {
+  const { db, tenant } = ctx
+  const direct = kind === 'direct'
   const inserted = await db.query<{ id: string }>(
     `INSERT INTO rooms (tenant_id, kind, name, low_id, high_id) VALUES ($1,$2,$3,$4,$5)
        ON CONFLICT (tenant_id,low_id,high_id) DO NOTHING RETURNING id`,
-    [tenant, input.kind, name, direct ? ids[0] : null, direct ? ids[1] : null],
+    [tenant, kind, name, direct ? ids[0] : null, direct ? ids[1] : null],
   )
-  let roomId: string
   if (inserted.rowCount) {
-    roomId = inserted.rows[0].id
+    const roomId = inserted.rows[0].id
     await db.query(
       `INSERT INTO room_members (tenant_id,room_id,member_id)
        SELECT $1,$2,unnest($3::text[])`,
       [tenant, roomId, ids],
     )
     await emit(ctx, 'room.changed', roomId, 1, { roomId })
-  } else {
-    // A concurrent creator committed both participants before our insert returned.
-    const existing = await db.query<{ id: string }>(
-      'SELECT id FROM rooms WHERE tenant_id=$1 AND low_id=$2 AND high_id=$3',
-      [tenant, ...ids],
-    )
-    roomId = existing.rows[0]?.id ?? fail(404, 'NOT_FOUND')
+    return { roomId, created: true }
   }
-  const body = (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND')
-  return { status: inserted.rowCount ? 201 : 200, body }
+  // An earlier or concurrent creator committed both participants.
+  const existing = await db.query<{ id: string }>(
+    'SELECT id FROM rooms WHERE tenant_id=$1 AND low_id=$2 AND high_id=$3',
+    [tenant, ...ids],
+  )
+  return { roomId: existing.rows[0]?.id ?? fail(404, 'NOT_FOUND'), created: false }
 }
 
 async function roomAccess(ctx: Context, write: boolean) {
@@ -225,14 +224,18 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
 }
 
 // Only project one level. No quoted text or attachments are copied to the reply.
-// The source's visibility is checked even on replay and after a member rejoins.
+// The source is read live, so edits and deletions follow. A reply posted after
+// the reader joined may quote an earlier message: that quote carries only the
+// sender, the opening text and an attachment count. The source itself, its
+// neighbours, search hits and files stay behind first_seq on every other path.
 const visibleMessages = `SELECT m.client_message_id,m.id,m.room_id,m.seq,m.sender_id,m.body,m.created_at,m.edited_at,m.file_ids,m.reply_seq,
-  m.kind,m.forwarded,
+  m.kind,m.invited_ids,m.forwarded,m.reply_seq<$3 AS reply_before_join,
   CASE WHEN src.id IS NOT NULL THEN json_build_object(
-    'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120)) END AS quote
+    'seq',src.seq,'senderId',src.sender_id,'excerpt',left(src.body,120),
+    'attachmentCount',CASE WHEN src.seq<$3 THEN NULLIF(cardinality(src.file_ids),0) END) END AS quote
   FROM messages m LEFT JOIN messages src
     ON src.tenant_id=m.tenant_id AND src.room_id=m.room_id AND src.seq=m.reply_seq
-   AND src.seq>=$3 AND src.deleted_at IS NULL AND src.kind='text'
+   AND src.deleted_at IS NULL AND src.kind='text'
   WHERE m.tenant_id=$1 AND m.room_id=$2 AND m.seq>=$3`
 
 export async function listMessages(ctx: Context) {
@@ -365,7 +368,7 @@ export async function removeMessage(ctx: Context) {
   } = ctx
   const access = await roomAccess(ctx, true)
   const { rows } = await db.query<MessageRow>(
-    `SELECT sender_id,body,kind,seq FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4`,
+    `SELECT sender_id,body,kind FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4`,
     [tenant, roomId, messageId, access.first_seq],
   )
   const message = rows[0] ?? fail(404, 'NOT_FOUND')
@@ -375,15 +378,103 @@ export async function removeMessage(ctx: Context) {
       'UPDATE messages SET body=NULL,deleted_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
       [tenant, messageId],
     )
-    // A deleted message can no longer be the room's notice.
-    await db.query(
-      'UPDATE rooms SET notice_seq=NULL,notice_by=NULL,notice_at=NULL WHERE tenant_id=$1 AND id=$2 AND notice_seq=$3',
-      [tenant, roomId, message.seq],
-    )
     await db.query('UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2', [tenant, roomId])
     await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
   }
   return { status: 204 }
+}
+
+// Any participant may invite active colleagues of the same company. A direct
+// room keeps its two-person history and spawns a new group instead.
+export async function inviteMembers(ctx: Context) {
+  const { db, tenant, member } = ctx
+  const { memberIds } = ctx.body as Schema['RoomInvite']
+  if (new Set(memberIds).size !== memberIds.length) fail(422, 'INVALID_INPUT')
+  const access = await roomAccess(ctx, true)
+  const current = (
+    await db.query<{ member_id: string }>(
+      'SELECT member_id FROM room_members WHERE tenant_id=$1 AND room_id=$2 ORDER BY member_id',
+      [tenant, ctx.params.id],
+    )
+  ).rows.map((r) => r.member_id)
+  // Lock invitees as openRoom does, with the same eligibility as
+  // RoomInvitation. Another company's IDs are invisible under the tenant
+  // policy, so they fail the same way as unknown or ineligible people. In a
+  // direct room the current pair is checked in the same ID-ordered lock: an
+  // ineligible partner stays in the old room but does not join the new one.
+  const direct = access.kind === 'direct'
+  const eligible = await db.query<{ id: string; display_name: string }>(
+    `SELECT m.id,m.display_name FROM members m JOIN accounts a ON a.id=m.account_id
+      WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${roomParticipant}
+      ORDER BY m.id FOR SHARE OF m`,
+    [tenant, direct ? [...new Set([...memberIds, ...current])] : memberIds],
+  )
+  const found = eligible.rows.filter((r) => memberIds.includes(r.id))
+  if (found.length !== memberIds.length) fail(404, 'NOT_FOUND')
+  const added = memberIds.filter((id) => !current.includes(id))
+  const names = new Map(found.map((r) => [r.id, r.display_name]))
+  const self = await db.query<{ display_name: string }>(
+    'SELECT display_name FROM members WHERE tenant_id=$1 AND id=$2',
+    [tenant, member],
+  )
+  const actor = self.rows[0]?.display_name ?? fail(404, 'NOT_FOUND')
+  const notice = (ids: string[]) =>
+    `${actor}님이 ${ids.map((id) => `${names.get(id)}님`).join(', ')}을 초대했어요`
+  const record = async (roomId: string, seq: number, ids: string[]) =>
+    (
+      await db.query<{ id: string }>(
+        `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,kind,invited_ids)
+         VALUES ($1,$2,$3,$4,gen_random_uuid()::text,$5,'invite',$6) RETURNING id`,
+        [tenant, roomId, seq, member, notice(ids), ids],
+      )
+    ).rows[0].id
+
+  if (direct) {
+    if (!added.length) fail(422, 'INVALID_INPUT')
+    const everyone = eligible.rows.map((r) => r.id).sort()
+    // Only one other person is left (the partner has gone): open the direct
+    // room with them, as a new conversation would, without a notice.
+    if (everyone.length === 2) {
+      const { roomId, created } = await createRoom(ctx, 'direct', null, everyone)
+      return { status: created ? 201 : 200, body: (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND') }
+    }
+    const people = await db.query<{ display_name: string }>(
+      'SELECT display_name FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) ORDER BY display_name,id',
+      [tenant, everyone],
+    )
+    const created = await db.query<{ id: string }>(
+      `INSERT INTO rooms (tenant_id,kind,name,last_seq) VALUES ($1,'group',$2,1) RETURNING id`,
+      [tenant, people.rows.map((r) => r.display_name).join(', ')],
+    )
+    const roomId = created.rows[0].id
+    await db.query('INSERT INTO room_members (tenant_id,room_id,member_id) SELECT $1,$2,unnest($3::text[])', [
+      tenant,
+      roomId,
+      everyone,
+    ])
+    await notify(ctx as Access, 'message', await record(roomId, 1, added), added, 'group')
+    await emit(ctx, 'room.changed', roomId, 1, { roomId })
+    return { status: 201, body: (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND') }
+  }
+
+  if (added.length) {
+    const next = access.last_seq + 1
+    const messageId = await record(ctx.params.id, next, added)
+    // Newcomers start at the notice: earlier messages, attachments, quotes,
+    // search hits and previews stay behind first_seq on every read path.
+    await db.query(
+      `INSERT INTO room_members (tenant_id,room_id,member_id,first_seq,read_seq,joined_at,invited_by)
+       SELECT $1,$2,unnest($3::text[]),$4,$4-1,clock_timestamp(),$5`,
+      [tenant, ctx.params.id, added, next, member],
+    )
+    await db.query(
+      'UPDATE rooms SET last_seq=$3,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
+      [tenant, ctx.params.id, next],
+    )
+    await notify(ctx as Access, 'message', messageId, added, 'group')
+    await emit(ctx, 'room.changed', ctx.params.id, access.version + 1, { roomId: ctx.params.id })
+  }
+  return { status: 200, body: (await rooms(ctx, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND') }
 }
 
 // Only the latest text is kept. The room's message version changes through the
@@ -423,69 +514,6 @@ export async function editMessage(ctx: Context) {
     messageId,
   ])
   return messageValue(updated.rows[0] ?? fail(404, 'NOT_FOUND'))
-}
-
-// Any participant may pin a visible text message. One notice per room: a new
-// one replaces the previous and leaves a system line in the conversation.
-export async function setNotice(ctx: Context) {
-  const { db, tenant, member } = ctx
-  const roomId = ctx.params.id
-  const { messageId } = ctx.body as Schema['RoomNoticeInput']
-  const access = await roomAccess(ctx, true)
-  const { rows } = await db.query<{ seq: number; kind: string; body: string | null }>(
-    'SELECT seq,kind,body FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4',
-    [tenant, roomId, messageId, access.first_seq],
-  )
-  const source = rows[0] ?? fail(404, 'NOT_FOUND')
-  if (source.body === null) fail(404, 'NOT_FOUND')
-  if (source.kind !== 'text') fail(422, 'INVALID_INPUT')
-  const current = await db.query<{ notice_seq: number | null }>(
-    'SELECT notice_seq FROM rooms WHERE tenant_id=$1 AND id=$2',
-    [tenant, roomId],
-  )
-  if (current.rows[0]?.notice_seq !== source.seq) {
-    const self = await db.query<{ display_name: string }>(
-      'SELECT display_name FROM members WHERE tenant_id=$1 AND id=$2',
-      [tenant, member],
-    )
-    const next = access.last_seq + 1
-    await db.query(
-      `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,kind)
-       VALUES ($1,$2,$3,$4,gen_random_uuid()::text,$5,'notice')`,
-      [tenant, roomId, next, member, `${self.rows[0]?.display_name ?? ''}님이 공지를 등록했어요`],
-    )
-    await db.query(
-      `UPDATE rooms SET notice_seq=$3,notice_by=$4,notice_at=clock_timestamp(),last_seq=$5,
-         version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,
-      [tenant, roomId, source.seq, member, next],
-    )
-    await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
-  }
-  return (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND')
-}
-
-// Only the person who set the notice may take it down. The message stays.
-export async function clearNotice(ctx: Context) {
-  const { db, tenant, member } = ctx
-  const roomId = ctx.params.id
-  const seq = Number(ctx.query.seq)
-  if (!Number.isSafeInteger(seq) || seq < 1) fail(422, 'INVALID_INPUT')
-  const access = await roomAccess(ctx, true)
-  const { rows } = await db.query<{ notice_seq: number | null; notice_by: string | null }>(
-    'SELECT notice_seq,notice_by FROM rooms WHERE tenant_id=$1 AND id=$2',
-    [tenant, roomId],
-  )
-  const room = rows[0] ?? fail(404, 'NOT_FOUND')
-  if (room.notice_seq === seq) {
-    if (room.notice_by !== member) fail(403, 'FORBIDDEN')
-    await db.query(
-      `UPDATE rooms SET notice_seq=NULL,notice_by=NULL,notice_at=NULL,version=version+1
-        WHERE tenant_id=$1 AND id=$2`,
-      [tenant, roomId],
-    )
-    await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
-  }
-  return (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND')
 }
 
 // Copies only the text, as a new message from the forwarder, to rooms the
@@ -613,7 +641,7 @@ export async function ownerChatRows(ctx: Context, collection: string, id?: strin
   }
   if (collection !== 'messages') fail(404, 'NOT_FOUND')
   const { rows } = await ctx.db.query<MessageRow>(
-    `SELECT id,room_id,seq,sender_id,body,created_at,edited_at,file_ids,kind,forwarded FROM messages
+    `SELECT id,room_id,seq,sender_id,body,created_at,edited_at,file_ids,kind,invited_ids,forwarded FROM messages
       WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) AND ($3::text IS NULL OR room_id=$3)
         AND ($4::text IS NULL OR sender_id=$4) ORDER BY created_at DESC, id`,
     [ctx.tenant, id, ctx.query.roomId, ctx.query.memberId],
@@ -623,9 +651,8 @@ export async function ownerChatRows(ctx: Context, collection: string, id?: strin
 
 // Replays dereference the current row, never a cached message body.
 export async function replayChat(ctx: Context, id: string) {
-  if (ctx.op === 'openRoom') return (await rooms(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
-  if (ctx.op === 'setRoomNotice' || ctx.op === 'clearRoomNotice')
-    return (await rooms(ctx, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND')
+  if (ctx.op === 'openRoom' || ctx.op === 'inviteMembers')
+    return (await rooms(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
   if (ctx.op === 'forwardMessage') return forwarded(ctx, id)
   const access = await roomAccess(ctx, false)
   if (ctx.op === 'advanceRead') return { seq: access.read_seq }

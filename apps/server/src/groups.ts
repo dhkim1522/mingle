@@ -27,6 +27,10 @@ export async function groups(ctx: Access, visible = false, id?: string): Promise
   }))
 }
 
+// Who may join a room, as the directory shows people: active, signed in at
+// least once and not archived. Use with members m JOIN accounts a.
+export const roomParticipant = "m.status='active' AND a.temporary_until IS NULL AND NOT a.archived"
+
 // A saved group is a suggestion, never an instruction to add everyone.
 // Check the user's exact selection while the room transaction holds the tenant lock.
 export class RoomInvitation {
@@ -53,8 +57,7 @@ export class RoomInvitation {
     // caller to belong to the group. Every other participant must still belong.
     const result = await db.query(
       `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
-        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
-          AND a.temporary_until IS NULL AND NOT a.archived
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${roomParticipant}
           AND ($3::text IS NULL OR m.id=$4 OR EXISTS (
             SELECT 1 FROM group_members gm
              WHERE gm.tenant_id=m.tenant_id AND gm.group_id=$3 AND gm.member_id=m.id))
