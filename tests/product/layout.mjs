@@ -105,7 +105,11 @@ async function review(owner, large) {
       await expect(page.getByText('고객사 선택', { exact: true })).toHaveCount(0)
       await expect(page.getByText(/접근 사유와 조회·변경 내역/)).toBeVisible()
     }
-    if (id === 'new-room') await expect(dialog.getByRole('radio').first()).toBeVisible()
+    if (id === 'new-room') {
+      await expect(dialog.getByRole('radio')).toHaveCount(0)
+      await expect(btn('대화 시작', dialog)).toBeDisabled()
+    }
+    if (id === 'new-room-group') await expect(dialog.getByLabel('대화방 이름')).toBeVisible()
     if (id === 'task') {
       await expect(dialog.getByText(/공개 대상.*구성원 \d+명/)).toBeVisible()
       await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
@@ -382,6 +386,68 @@ async function review(owner, large) {
     } else {
       await item('start')
       await item('new-room', '새 대화', true)
+      // One checklist decides the kind; a second person opens the optional room name.
+      await click('새 대화')
+      await dialog.first().waitFor()
+      const people = dialog.getByRole('checkbox')
+      await people.nth(0).check()
+      await expect(btn('1:1 대화 시작', dialog)).toBeEnabled()
+      await expect(dialog.getByLabel('대화방 이름')).toHaveCount(0)
+      await people.nth(1).check()
+      await expect(btn('그룹 대화 시작', dialog)).toBeEnabled()
+      await inspect('new-room-group')
+      await page.keyboard.press('Escape')
+      await click('변경 사항 버리기')
+      await expect(dialog).toHaveCount(0)
+      // Room menu: right click or Shift+F10 on PC, a bottom sheet on phones.
+      const roomRow = btn(/신규 서비스 출시 준비/)
+      const roomMenu = page.getByRole('menu')
+      await roomRow.click({ button: 'right' })
+      await expect(roomMenu.getByRole('menuitem', { name: '상단 고정' })).toBeInViewport()
+      await expect(roomMenu.getByRole('menuitemradio', { name: '모든 메시지' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      )
+      await expect(roomMenu.getByRole('menuitem', { name: '대화방 나가기' })).toBeInViewport()
+      await page.keyboard.press('Escape')
+      await expect(roomMenu).toHaveCount(0)
+      // The closed menu hands focus back on a timer; a menu opened before that loses it.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)))
+      await roomRow.focus()
+      await page.keyboard.press('Shift+F10')
+      // Keyboard users move with the arrows; the menu first focuses its first item.
+      const renameItem = roomMenu.getByRole('menuitem', { name: '대화방 이름 변경' })
+      await expect(roomMenu.getByRole('menuitem', { name: '상단 고정' })).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(renameItem).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(dialog).toHaveAccessibleName('대화방 이름 변경')
+      await expect(dialog.getByLabel('대화방 이름')).toHaveValue('신규 서비스 출시 준비')
+      await inspect('room-rename')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await roomRow.click({ button: 'right' })
+      const leaveItem = roomMenu.getByRole('menuitem', { name: '대화방 나가기' })
+      await expect(leaveItem).toBeInViewport()
+      await leaveItem.click()
+      await expect(dialog).toHaveAccessibleName('대화방을 나갈까요?')
+      await expect(btn('나가기', dialog)).toBeVisible()
+      await inspect('room-leave')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await width(390)
+      await roomRow.click({ button: 'right' })
+      const sheet = page.locator('.msw-room-sheet')
+      await expect(sheet.getByRole('heading', { name: '신규 서비스 출시 준비' })).toBeVisible()
+      for (const name of ['상단 고정', '대화방 이름 변경', '알림 끄기', '대화방 나가기'])
+        await expect(btn(name, sheet)).toBeInViewport()
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        '대화방 시트가 가로로 넘치면 안 됩니다',
+      )
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+      await width(1440)
       await item('chat', /신규 서비스 출시 준비/)
       // Participants and invitation share one dialog, without a notice box.
       // Focus follows each step because the button just pressed disappears.
@@ -461,6 +527,19 @@ async function review(owner, large) {
       await expect(btn('답장 취소')).toBeHidden()
       // Let the composer reclaim focus before clearing the search field.
       await expect(page.getByLabel('메시지 보내기')).toBeFocused()
+      // Typing @ in a group lists this room's participants, @모두 first, above the composer.
+      const composer = page.getByLabel('메시지 보내기')
+      await composer.pressSequentially('확인 부탁해요 @')
+      const mentionList = page.getByRole('listbox', { name: '멘션할 참여자' })
+      await expect(mentionList.getByRole('option').first()).toContainText('모두')
+      await expect(mentionList.getByRole('option').first()).toContainText(/이 대화방 참여자 \d+명에게 알려요/)
+      await inspect('mention-pick', false)
+      await composer.focus()
+      await composer.press('ArrowDown')
+      await composer.press('Enter')
+      await expect(mentionList).toHaveCount(0)
+      await expect(composer).toHaveValue(/^확인 부탁해요 @\S+ $/)
+      await composer.fill('')
       // Editing reuses the composer: the original text, a labelled save button and Esc to cancel.
       const own = page.getByRole('article', { name: '내 메시지' }).filter({ hasText: '메일 제목도' })
       const toolPositions = new Map()
@@ -620,6 +699,53 @@ async function review(owner, large) {
       await expect(roomPicks.nth(20)).toBeEnabled()
       await click('취소', dialog)
       await page.unroute(roomList, manyRooms)
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      await expect(chatDraft).toBeVisible()
+      // A colleague calls everyone with @모두: the line is tinted, the room shows @ and the
+      // bell says so. Stubbed responses keep the sample data and later screens unchanged.
+      const callAll = async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const path = new URL(route.request().url()).pathname
+        if (path === '/v1/notifications') {
+          const item = {
+            id: 'mention-sample',
+            kind: 'message',
+            targetId: 'm5',
+            createdAt: visual ? visualInstant : new Date().toISOString(),
+            read: false,
+            category: 'group',
+            roomId: 'launch',
+            seq: 5,
+            subject: '신규 서비스 출시 준비 · 이윤서',
+            mention: true,
+          }
+          return route.fulfill({ json: { items: [item], nextCursor: null } })
+        }
+        const response = await route.fetch()
+        const json = await response.json()
+        for (const row of Array.isArray(json) ? json : json.items) {
+          if (path === '/v1/rooms' && row.name === '신규 서비스 출시 준비') row.mentioned = true
+          if (row.body?.startsWith('모바일에서 체험 신청부터'))
+            Object.assign(row, { body: '@모두 ' + row.body, mentionAll: true })
+        }
+        await route.fulfill({ response, json })
+      }
+      const mentionRoutes = (url) =>
+        ['/v1/rooms', '/v1/notifications'].includes(url.pathname) ||
+        /^\/v1\/rooms\/[^/]+\/messages$/.test(url.pathname)
+      await page.route(mentionRoutes, callAll)
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      await expect(page.locator('[data-mentioned]')).toContainText('@모두 모바일에서 체험 신청부터')
+      await expect(page.getByRole('img', { name: '나를 멘션한 메시지' }).first()).toBeVisible()
+      await inspect('mention-shown')
+      await btn('알림').click()
+      await expect(panel.getByText('회원님을 멘션했어요')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await page.unroute(mentionRoutes, callAll)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
       await click(/신규 서비스 출시 준비/)

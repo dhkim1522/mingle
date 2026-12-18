@@ -220,6 +220,17 @@ async function inspect() {
     if (process.argv[3] === '026') return
     await client.query('SELECT forwarded FROM messages LIMIT 0')
     console.log('PASS · 027 message forwarding')
+    if (process.argv[3] === '027') return
+    await client.query(
+      `SELECT name_version FROM rooms LIMIT 0; SELECT pinned_at,alerts,hidden_seq FROM room_members LIMIT 0;
+       SELECT kind,mention_all FROM messages LIMIT 0; SELECT member_id FROM message_mentions LIMIT 0;
+       SELECT mention FROM notices LIMIT 0`,
+    )
+    const queue = await client.query(
+      "SELECT 1 FROM pg_proc WHERE proname='queue_notification' AND prosrc LIKE '%NEW.mention%'",
+    )
+    if (!queue.rowCount) throw Error('Missing mention-aware notification queue')
+    console.log('PASS · 028 room preferences, leaving, renaming and mentions')
   } finally {
     await client.end()
   }

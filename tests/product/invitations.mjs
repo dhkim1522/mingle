@@ -73,7 +73,8 @@ export async function invitations(origin, keys) {
   const mine = await room(sol)
   assert.ok(Date.parse(mine.joinedAt) <= Date.now())
   assert.equal(mine.preview.excerpt, '이윤서님이 박솔님을 초대했어요')
-  assert.equal(mine.unreadCount, 1)
+  // Notice lines, the invitation included, are not counted as unread messages.
+  assert.equal(mine.unreadCount, 0)
   const history = (await sol.get(path + '?afterSeq=0')).items
   assert.equal(history.length, 1)
   assert.ok(!history.some((m) => m.id === earlyReply.id))
@@ -151,6 +152,10 @@ export async function invitations(origin, keys) {
   assert.notEqual(group.id, direct.id)
   assert.equal(group.kind, 'group')
   assert.deepEqual(group.memberIds, [minId, yunId, solId].sort())
+  // The new group has no name: each person sees the others, as an unnamed new group does.
+  assert.equal(group.named, false)
+  assert.equal(group.name, '박솔, 이윤서')
+  assert.equal((await sol.get('/rooms')).items.find((r) => r.id === group.id).name, '김하늘, 이윤서')
   assert.equal(group.lastSeq, 1)
   assert.equal(group.newMemberIds, undefined)
   assert.deepEqual(

@@ -47,6 +47,8 @@ export async function messageForwards(origin, keys) {
     otherMemberIds: [yunId, solId],
   })
   const targetBefore = (await min.get('/rooms')).items.find((r) => r.id === target.id).lastSeq
+  // A forward calls nobody by name, so it follows the room's own alert setting.
+  await sol.request('PUT', `/rooms/${target.id}/preferences`, { pinned: false, alerts: 'mentions' })
   const forwardPath = `${messages}/${second.id}/forwards`
   const same = { 'Idempotency-Key': randomUUID() }
   const result = await min.post(forwardPath, { roomIds: [target.id], memberIds: [yunId] }, 201, same)
@@ -69,6 +71,7 @@ export async function messageForwards(origin, keys) {
   assert.deepEqual([...direct.memberIds].sort(), [minId, yunId].sort())
   const note = (await yun.get('/notifications')).items.find((n) => n.targetId === copy[0].id)
   assert.ok(note)
+  assert.ok(!(await sol.get('/notifications')).items.some((n) => n.targetId === copy[0].id))
 
   // Forwards in opposite directions at once both finish: rooms are locked in one order.
   const back = await min.post(`/rooms/${target.id}/messages`, {

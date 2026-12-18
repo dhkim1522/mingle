@@ -136,6 +136,10 @@ export function useRows<T>(
   }
 }
 
+// An unnamed group shows up to three others by name, as the server lists it.
+export function autoRoomName(names: string[]) {
+  return names.length > 3 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}명` : names.join(', ')
+}
 export function memberLabel(directory: Directory, id: string) {
   return directory.members.find((member) => member.id === id)?.displayName ?? '이전 구성원'
 }

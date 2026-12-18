@@ -1,0 +1,95 @@
+.msw-mention-list {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  gap: 2px;
+  max-height: min(300px, 45vh);
+  overflow: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+}
+.msw-mention-list > b {
+  padding: 6px 10px 4px;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-weight: 650;
+}
+.msw-mention-list [role="option"] {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-radius: calc(var(--radius) - 4px);
+  cursor: pointer;
+}
+.msw-mention-list [role="option"][aria-selected="true"] {
+  background: var(--accent-soft);
+}
+.msw-mention-list [role="option"] > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.msw-mention-list [role="option"] small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msw-mention-list [role="option"][aria-selected="true"] small {
+  color: var(--accent-ink);
+}
+.msw-mention-list mark {
+  background: none;
+  color: var(--accent-ink);
+}
+.msw-mention-all {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  font-weight: 700;
+}
+/* A message that calls me, by name or @모두, stands out across its whole row. */
+.msw-history [data-mentioned="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+  border-radius: calc(var(--radius) - 4px);
+}
+.msw-history [data-mentioned="true"] .mg-mention {
+  background: var(--surface);
+}
+/* The tinted line lowers the contrast of the muted time, so it leans toward the text color. */
+.msw-history [data-mentioned="true"] .mg-bubble-line time {
+  color: color-mix(in srgb, var(--muted) 60%, var(--ink));
+}
+.mg-bubble[data-mine] .mg-mention {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  color: inherit;
+}
+.msw-room-at {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+.msw-mention-list .msw-mention-note {
+  margin: 2px 10px 4px;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  line-height: 1.5;
+}
