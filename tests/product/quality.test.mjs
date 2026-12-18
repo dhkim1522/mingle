@@ -191,6 +191,7 @@ test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별�
     'gh -R dhkim1522/mingle pr create --fill',
     'GH_PROMPT_DISABLED=1 gh pr new --fill',
     '(gh pr create --fill)',
+    'sh -lc "gh pr create --fill"',
     'gh pr create --title x --body "use -d flag"',
   ])
     assert.equal(reviewTrigger(command), 'share', command)
@@ -203,6 +204,8 @@ test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별�
     "cat > note.md <<'EOF'\nok\nEOF\ngit push",
     'pnpm run test:guards && git push',
     'git push -u origin feat/x && gh pr create --draft --fill',
+    "bash -c 'git push'",
+    'cd x && /bin/zsh -c "pnpm run lint && git push"',
   ])
     assert.equal(reviewTrigger(command), 'push', command)
   for (const command of [
@@ -219,6 +222,9 @@ test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별�
     "cat > review.md <<'EOF'\n발견: (gh pr create 차단; git push\nEOF",
     'git commit -F - <<EOF\r\n제목\r\ngit push 전 확인\r\nEOF',
     'cat <<<"gh pr create"',
+    "bash -c 'git push --dry-run'",
+    'git commit -m "fix: bash -c \'git push\' 처리"',
+    "echo 'bash -c git push'",
   ])
     assert.equal(reviewTrigger(command), null, command)
 })

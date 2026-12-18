@@ -123,7 +123,11 @@ try {
   }
   pairs.styles = styles.digest('hex')
   if (!rebuild)
-    assert.equal(pairs.styles, previous.styles, '스타일 변경 후 pnpm run screens:write로 전체를 갱신하세요.')
+    assert.equal(
+      pairs.styles,
+      previous.styles,
+      '스타일 변경 후 전체를 갱신하세요. Linux 밖에서는 MINGLE_DESIGN_ALL=1 pnpm run screens:write 후 CI design 결과로 확인하세요.',
+    )
   let count = 0
   for (const { id, group, no, name, why } of screens) {
     assert.match(id, /^[a-z][a-z0-9-]*$/)

@@ -29,7 +29,7 @@ description: 밍글 변경을 검토하거나 커밋·푸시·PR 작성, CI 실�
 ## 승인과 병합
 
 1. 승인과 필수 검사는 GitHub 저장소 규칙이 모든 PR에 강제한다. 승인은 소유자가 GitHub에서 직접 하며, 에이전트가 소유자 계정으로 대신 등록하지 않는다. 소유자 본인 PR은 스스로 승인할 수 없어 관리자 권한으로 승인 규칙만 우회한다.
-2. 병합은 소유자 계정(`gh api user --jq .login`이 `dhkim1522`)으로 `pnpm run pr:check <PR 번호>` 후 `pnpm run pr:merge <PR 번호>`를 실행한다. 소유자가 로컬이나 PR까지만 요청했다면 그 범위를 지킨다. 실패하면 우회하지 않는다.
+2. 병합은 소유자 계정(`gh api user --jq .login`이 `dhkim1522`)으로 `pnpm run pr:check <PR 번호>` 후 `pnpm run pr:merge <PR 번호>`를 실행한다. 작업 세션이 소유자 계정이면 [자동 리뷰](../mingle-review/SKILL.md) 판정이 통과이고 필수 검사가 성공한 뒤 묻지 않고 병합한다. 다른 계정은 병합하지 않는다. 소유자가 로컬이나 PR까지만 요청했다면 그 범위를 지킨다. 실패하면 우회하지 않는다.
 3. 병합 명령이 시범판 배포까지 확인한다. 중단됐거나 GitHub에서 직접 병합했을 때만 `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <병합된 전체 SHA>`로 확인한다. 배포가 확인되기 전에는 완료로 알리지 않는다.
 
 제출 전에 [인수인계와 검수 기준](../../../docs/quality.md)에 따라 `pnpm run verify` 결과와 미실행 항목을 기록한다. 통합 후 커밋이 바뀌면 이전 검증을 구분한다. 초안은 검토 준비 전 상태다. 검토 가능한 상태로 전환한 뒤 리뷰 요청과 최신 검사를 확인한다.

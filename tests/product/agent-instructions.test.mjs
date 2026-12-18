@@ -158,6 +158,13 @@ test('PR 생성·푸시 직후 자동 리뷰를 두 도구의 공통 절차와 C
   for (const section of ['## 작업 에이전트', '## 리뷰어'])
     assert.ok(source.includes('\n' + section + '\n'), section)
   assert.match(source, /<!-- mingle-review -->/)
+  // Owner sessions merge without asking once the review passes; other accounts wait for approval.
+  for (const file of [
+    'AGENTS.md',
+    '.agents/skills/mingle-pr/SKILL.md',
+    '.agents/skills/mingle-review/SKILL.md',
+  ])
+    assert.match(read(file), /소유자[^\n]*묻지 않고[^\n]*병합/, file)
   const settings = JSON.parse(read('.claude/settings.json')).hooks
   assert.equal(settings.PreToolUse, undefined, '리뷰 훅은 명령을 막지 않는다')
   assert.ok(
@@ -170,7 +177,7 @@ test('PR 생성·푸시 직후 자동 리뷰를 두 도구의 공통 절차와 C
   // Admins may skip only the owner-approval ruleset; required checks stay enforced for everyone.
   const checks = JSON.parse(read('.github/main-checks.json'))
   const approval = JSON.parse(read('.github/main-approval.json'))
-  assert.deepEqual(checks.bypass_actors ?? [], [])
+  assert.deepEqual(checks.bypass_actors, [])
   assert.deepEqual(approval.bypass_actors, [
     { actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'pull_request' },
   ])
