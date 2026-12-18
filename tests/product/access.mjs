@@ -270,7 +270,8 @@ export async function access(origin, keys) {
   await admin.post(next, { keyword: token + '!' }, 400)
   assert.equal((await admin.post(next, term, 200)).items[0].seq, parent.seq)
   const history = async () => (await admin.get(roomPath)).items.find((item) => item.seq === sent.seq)
-  // Simulate a later membership start. Neither an old position nor a reply can reveal the original.
+  // Simulate a later membership start. An old position stays closed. A reply
+  // posted after the start keeps its quote preview, never the original itself.
   const visibleFrom = (seq) =>
     fixture(origin, (db) =>
       db.query(
@@ -282,9 +283,11 @@ export async function access(origin, keys) {
   try {
     assert.equal((await summary(admin)).preview, null)
     await visibleFrom(sent.seq)
-    assert.equal((await history()).replyTo, null)
+    assert.deepEqual((await history()).replyTo, sent.replyTo)
+    assert.equal((await history()).replyBeforeJoin, true)
+    assert.ok(!(await admin.get(roomPath)).items.some((item) => item.seq === parent.seq))
     assert.equal((await admin.post(search, term, 200)).nextCursor, null)
-    assert.equal((await admin.post(roomPath, reply, 201, replyKey)).replyTo, null)
+    assert.deepEqual((await admin.post(roomPath, reply, 201, replyKey)).replyTo, sent.replyTo)
     await admin.post(roomPath, { ...reply, clientMessageId: randomUUID() }, 404)
   } finally {
     await visibleFrom(1)

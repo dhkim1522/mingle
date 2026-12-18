@@ -383,6 +383,22 @@ async function review(owner, large) {
       await item('start')
       await item('new-room', '새 대화', true)
       await item('chat', /신규 서비스 출시 준비/)
+      // Participants and invitation share one dialog, without a notice box.
+      // Focus follows each step because the button just pressed disappears.
+      await click(/^참여자 \d+명$/)
+      await expect(dialog).toHaveAccessibleName('대화 참여자')
+      await inspect('chat-people')
+      await click('참여자 초대', dialog)
+      await expect(dialog).toHaveAccessibleName('참여자 초대')
+      await expect(dialog.getByRole('searchbox', { name: '동료 검색' })).toBeFocused()
+      await expect(dialog.locator('.mg-notice')).toHaveCount(0)
+      await expect(btn('초대', dialog)).toBeDisabled()
+      await inspect('chat-invite')
+      await click('뒤로', dialog)
+      await expect(dialog).toHaveAccessibleName('대화 참여자')
+      await expect(btn('참여자 초대', dialog)).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
       const history = page.locator('.msw-history')
       const latest = page.locator('.msw-latest')
       const distance = () => history.evaluate((box) => box.scrollHeight - box.clientHeight - box.scrollTop)
@@ -883,6 +899,86 @@ async function review(owner, large) {
       await page.keyboard.press('Escape')
       await click('변경 사항 버리기')
       await page.unroute(directory)
+      // Candidates, chips, a long name and a refused invitation. Two fictional
+      // colleagues exist only in the directory response, so the server rejects
+      // them and nothing is stored. Last in the run, so other screens keep their data.
+      const reopen = async () => {
+        await width(1440)
+        await page.goto(origin + '/app')
+        await click(/신규 서비스 출시 준비/)
+        await expect(page.locator('.msw-top h1')).toHaveText('신규 서비스 출시 준비')
+      }
+      const directoryList = origin + '/v1/members?limit=100'
+      await page.route(directoryList, async (route) => {
+        const response = await route.fetch()
+        const body = await response.json()
+        const [sample] = body.items
+        body.items.push(
+          {
+            ...sample,
+            id: 'visual-invitee-long',
+            displayName: '남궁하늘빛나래솔다온누리',
+            title: '사용자경험연구팀 수석 디자이너',
+          },
+          { ...sample, id: 'visual-invitee', displayName: '정다은', title: '디자이너' },
+        )
+        await route.fulfill({ response, json: body })
+      })
+      await reopen()
+      await click(/^참여자 \d+명$/)
+      await click('참여자 초대', dialog)
+      await dialog.locator('label.mg-check', { hasText: '남궁하늘빛나래솔다온누리' }).click()
+      await expect(dialog.getByRole('list', { name: '선택한 동료' })).toContainText(
+        '남궁하늘빛나래솔다온누리',
+      )
+      await click('1명 초대', dialog)
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(dialog).toHaveAccessibleName('참여자 초대')
+      await inspect('chat-invite-error')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await page.unroute(directoryList)
+      // A newcomer sees the invitation notice first, with no separate join line.
+      // A later reply quoting an earlier message shows its preview and a toast
+      // instead of jumping; a deleted source keeps the lock. Shape only the response.
+      const thread = /\/v1\/rooms\/[^/]+\/messages\?afterSeq=/
+      const earlier = '체험 신청 안내 문구 초안 올려요. 첫 문단만 봐 주세요.'
+      await page.route(thread, async (route) => {
+        const response = await route.fetch()
+        const body = await response.json()
+        const [head] = body.items
+        if (head && !head.deleted) {
+          body.items[0] = {
+            id: head.id,
+            seq: head.seq,
+            senderId: head.senderId,
+            createdAt: head.createdAt,
+            deleted: false,
+            body: '이윤서님이 김하늘님을 초대했어요',
+            system: { kind: 'invite', actorId: head.senderId, memberIds: [head.senderId] },
+          }
+          const others = body.items.filter((m) => !m.deleted && !m.system && m.senderId !== head.senderId)
+          const quote = { seq: 1, senderId: head.senderId, excerpt: earlier, attachmentCount: 1 }
+          if (others.length) Object.assign(others.at(-1), { replyTo: quote, replyBeforeJoin: true })
+          if (others.length > 1) Object.assign(others[0], { replyTo: null, replyBeforeJoin: true })
+        }
+        await route.fulfill({ response, json: body })
+      })
+      await reopen()
+      await expect(page.locator('.msw-system').first()).toHaveText('이윤서님이 김하늘님을 초대했어요')
+      const preview = page.locator('button.msw-quote', { hasText: earlier })
+      await expect(preview).toContainText('첨부 1개')
+      await inspect('chat-joined')
+      await preview.click()
+      const notice = page.locator('.msw-toast')
+      await expect(notice).toHaveText('참여 이전 메시지라 이동할 수 없어요')
+      const [toastBox, composerBox] = await Promise.all([
+        notice.boundingBox(),
+        page.locator('.msw-conversation footer').boundingBox(),
+      ])
+      assert.ok(toastBox.y + toastBox.height <= composerBox.y, '토스트가 작성창을 가립니다')
+      await expect(preview).toBeVisible()
+      await page.unroute(thread)
       await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()
     }

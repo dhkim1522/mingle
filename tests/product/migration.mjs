@@ -93,6 +93,10 @@ export async function migrateLegacy(origin) {
             ('moon','existing','staff3','general','기존 결재','달빛정원'),
             ('sand','existing','staff1','general','기존 결재','모래상자')`)
         }
+        if (version === '026') {
+          await db.query(`INSERT INTO room_members(tenant_id,room_id,member_id) VALUES
+            ('moon','shared','staff3'),('sand','shared','staff1')`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -196,6 +200,22 @@ export async function migrateLegacy(origin) {
             { tenant_id: 'moon', body: '달빛정원', form_id: null, form: null, form_values: null },
             { tenant_id: 'sand', body: '모래상자', form_id: null, form: null, form_values: null },
           ])
+        }
+        if (version === '026') {
+          // Existing participants keep the whole history and existing messages stay ordinary.
+          const { rows } = await db.query(`SELECT m.tenant_id,kind,invited_ids,joined_at,invited_by
+            FROM messages m JOIN room_members r ON (r.tenant_id,r.room_id)=(m.tenant_id,m.room_id)
+            WHERE m.room_id='shared' ORDER BY m.tenant_id`)
+          assert.deepEqual(
+            rows,
+            ['moon', 'sand'].map((tenant_id) => ({
+              tenant_id,
+              kind: 'text',
+              invited_ids: null,
+              joined_at: null,
+              invited_by: null,
+            })),
+          )
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',

@@ -10,6 +10,7 @@ import {
   Notice,
   SearchField,
   Tabs,
+  Toast,
 } from '@mingle/ui'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
@@ -21,6 +22,7 @@ import {
   Ellipsis,
   Hash,
   ListPlus,
+  LockKeyhole,
   MessagesSquare,
   Paperclip,
   Pencil,
@@ -55,6 +57,7 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
+import { People } from './workspace-invite'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -753,6 +756,12 @@ function Conversation({
   const { options } = usePreferences()
   const messages = useMessages(client, room, connection, target)
   const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
+  const [toast, notify] = useState('')
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => notify(''), 3000)
+    return () => clearTimeout(timer)
+  }, [toast])
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -1105,6 +1114,21 @@ function Conversation({
                     삭제된 메시지입니다.
                   </p>
                 )
+              const day = local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
+                <div className="msw-day">
+                  <time dateTime={local.slice(0, 10)}>
+                    {calendarDay.format(new Date(local.slice(0, 10)))}
+                  </time>
+                </div>
+              )
+              if (m.system)
+                return (
+                  <div key={m.seq} tabIndex={-1} data-seq={m.seq} data-source={target === m.seq}>
+                    {day}
+                    {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
+                    <p className="msw-system">{m.body}</p>
+                  </div>
+                )
               const mine = m.senderId === me
               const pendingEdit = edited.get(m.id)
               const shown =
@@ -1119,13 +1143,7 @@ function Conversation({
                   data-editing={editing?.id === m.id || undefined}
                   data-mine={mine}
                 >
-                  {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
-                    <div className="msw-day">
-                      <time dateTime={local.slice(0, 10)}>
-                        {calendarDay.format(new Date(local.slice(0, 10)))}
-                      </time>
-                    </div>
-                  )}
+                  {day}
                   {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                   <MessageBubble
                     author={memberLabel(directory, m.senderId)}
@@ -1215,20 +1233,29 @@ function Conversation({
                     }
                   >
                     {m.replyTo ? (
+                      // A quote of a message from before I joined shows its
+                      // preview, but the source itself stays closed.
                       <button
                         type="button"
                         className="msw-quote"
                         onClick={() => {
-                          if (m.replyTo) jump(room.id, m.replyTo.seq)
+                          if (m.replyBeforeJoin) notify('참여 이전 메시지라 이동할 수 없어요')
+                          else if (m.replyTo) jump(room.id, m.replyTo.seq)
                         }}
                       >
                         <b>
                           <Reply size={14} aria-hidden />
                           {memberLabel(directory, m.replyTo.senderId)}
-                          <span className="msw-sr"> 원문으로 이동</span>
+                          {!m.replyBeforeJoin && <span className="msw-sr"> 원문으로 이동</span>}
                         </b>
                         <span>{m.replyTo.excerpt}</span>
+                        {m.replyTo.attachmentCount && <small>첨부 {m.replyTo.attachmentCount}개</small>}
                       </button>
+                    ) : m.replyTo === null && m.replyBeforeJoin ? (
+                      <span className="msw-quote msw-quote-locked">
+                        <LockKeyhole size={14} aria-hidden />
+                        참여 이전 메시지라 볼 수 없어요
+                      </span>
                     ) : m.replyTo === null ? (
                       <span className="msw-quote">원문을 볼 수 없습니다.</span>
                     ) : null}
@@ -1287,6 +1314,11 @@ function Conversation({
             <ArrowDown size={16} />
             최신 메시지
           </Button>
+        )}
+        {toast && (
+          <div className="msw-toast">
+            <Toast onClose={() => notify('')}>{toast}</Toast>
+          </div>
         )}
       </div>
       <footer ref={footer}>
@@ -1453,17 +1485,13 @@ function Conversation({
         )}
       </footer>
       {participants && (
-        <Modal open title="대화 참여자" onOpenChange={() => showPeople(false)}>
-          <div className="msw-form">
-            {room.memberIds.map((id) => (
-              <div key={id} className="msw-row">
-                <Avatar name={memberLabel(directory, id)} tone={avatarTone(id)} />
-                {memberLabel(directory, id)}
-                {id === me && <Badge>나</Badge>}
-              </div>
-            ))}
-          </div>
-        </Modal>
+        <People
+          directory={directory}
+          room={room}
+          close={() => showPeople(false)}
+          enter={enter}
+          refresh={() => refresh('room.changed')}
+        />
       )}
       {removing && (
         <Modal

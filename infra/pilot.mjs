@@ -214,6 +214,9 @@ async function inspect() {
         AND pg_get_triggerdef(oid) LIKE '%edited_at%'`)
     if (!edits.rowCount) throw Error('Missing message edit trigger')
     console.log('PASS · 024 message edits')
+    if (['024', '025'].includes(process.argv[3])) return
+    await client.query('SELECT joined_at,invited_by FROM room_members LIMIT 0; SELECT kind,invited_ids FROM messages LIMIT 0')
+    console.log('PASS · 026 chat invitations')
   } finally {
     await client.end()
   }
