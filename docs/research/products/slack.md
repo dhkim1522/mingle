@@ -30,7 +30,7 @@
 
 - 공지 기능은 없고 고정(Pins 탭)·캔버스·topic으로 나눈다. 고정·해제 권한 제한은 문서에 없다. — [고정](https://slack.com/help/articles/205239997), [topic](https://slack.com/help/articles/201654083-Set-a-conversation-topic-or-channel-description)
 - 탭 편집은 기본 모든 멤버, Channel Manager가 좁힐 수 있다(2024-09 탭 도입). — [고정](https://slack.com/help/articles/205239997)
-- 목록 위 공지 배너나 접기 상태는 없다.
+- 목록 위 공지 배너나 접기 상태는 도움말에서 확인 못 함. — [고정](https://slack.com/help/articles/205239997)
 
 ## 메시지 전달
 
