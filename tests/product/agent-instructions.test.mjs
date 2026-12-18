@@ -167,4 +167,17 @@ test('PR 생성·푸시 직후 자동 리뷰를 두 도구의 공통 절차와 C
   )
   assert.doesNotMatch(read('.claude/agents/mingle-reviewer.md'), /^tools:.*\b(Edit|Write|NotebookEdit)\b/m)
   assert.match(read('.github/CODEOWNERS'), /^\* @dhkim1522$/m)
+  // Admins may skip only the owner-approval ruleset; required checks stay enforced for everyone.
+  const checks = JSON.parse(read('.github/main-checks.json'))
+  const approval = JSON.parse(read('.github/main-approval.json'))
+  assert.deepEqual(checks.bypass_actors ?? [], [])
+  assert.deepEqual(approval.bypass_actors, [
+    { actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'pull_request' },
+  ])
+  assert.deepEqual(
+    approval.rules.map((r) => r.type),
+    ['pull_request'],
+  )
+  assert.equal(approval.rules[0].parameters.required_approving_review_count, 1)
+  assert.equal(approval.rules[0].parameters.require_code_owner_review, true)
 })

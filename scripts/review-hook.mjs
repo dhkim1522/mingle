@@ -97,7 +97,9 @@ function openPull(cwd) {
       'number,state,isDraft,headRefOid,comments',
     ]),
   )
-  return pr.state === 'OPEN' && !pr.isDraft ? pr : null
+  if (pr.state !== 'OPEN' || pr.isDraft) return null
+  // GitHub may still report the previous head right after a push: judge the local commit.
+  return { ...pr, headRefOid: run('git', ['rev-parse', 'HEAD']) }
 }
 
 function hook() {
