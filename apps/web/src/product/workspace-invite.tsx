@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, IconButton, Modal, Notice, SearchField } from '@mingle/ui'
+import { Avatar, Badge, Button, IconButton, Modal, SearchField } from '@mingle/ui'
 import { UserRoundPlus, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { alertFor, useAction, useCommand } from './controls'
 import { avatarTone, type Directory, groupsOf, matches, memberLabel, type Room } from './workspace-data'
 
@@ -27,11 +27,21 @@ export function People({
   const action = useAction()
   const command = useCommand()
   const fresh = new Set(room.newMemberIds ?? [])
+  // The step's own button disappears on each switch, so move focus with it:
+  // into the search field, and back to '참여자 초대' on return.
+  const opener = useRef<HTMLButtonElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const shown = useRef(step)
+  useEffect(() => {
+    if (shown.current === step) return
+    shown.current = step
+    ;(step === 'invite' ? field : opener).current?.focus()
+  }, [step])
   if (step === 'list')
     return (
       <Modal open title="대화 참여자" onOpenChange={close}>
         <div className="msw-form msw-people">
-          <button type="button" className="msw-invite-open" onClick={() => setStep('invite')}>
+          <button type="button" ref={opener} className="msw-invite-open" onClick={() => setStep('invite')}>
             <span aria-hidden>
               <UserRoundPlus size={19} />
             </span>
@@ -87,6 +97,7 @@ export function People({
         }}
       >
         <SearchField
+          ref={field}
           label="동료 검색"
           placeholder="이름이나 팀으로 검색"
           value={query}
@@ -127,13 +138,6 @@ export function People({
           })}
           {!results.length && <p>{query ? '찾는 동료가 없어요.' : '초대할 수 있는 동료가 없어요.'}</p>}
         </fieldset>
-        <Notice tone="warning">
-          <span>
-            <b>새 참여자는 참여 이후의 대화부터 볼 수 있어요.</b>
-            <br />
-            이전 메시지와 첨부는 검색과 답장 인용에서도 열리지 않아요.
-          </span>
-        </Notice>
         {alertFor(action.error)}
         <div className="mx-actions">
           <Button variant="secondary" disabled={action.busy} onClick={close}>

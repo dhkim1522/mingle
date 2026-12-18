@@ -567,14 +567,6 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
 }
 
 const calendarDay = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' })
-// "오후 8시 20분", with the date when it was not today.
-function joinLabel(local: string, now: string) {
-  const hour = Number(local.slice(11, 13))
-  const time = `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}시 ${Number(local.slice(14, 16))}분`
-  if (local.slice(0, 10) === now.slice(0, 10)) return time
-  return `${Number(local.slice(5, 7))}월 ${Number(local.slice(8, 10))}일 ${time}`
-}
-
 // Mirrors the server's EDIT_WINDOW_HOURS. The server remains the authority.
 const EDIT_WINDOW = 24 * 60 * 60 * 1000
 
@@ -1029,15 +1021,6 @@ function Conversation({
     message,
     local: message.deleted ? '' : wallClock(message.createdAt, session.timeZone),
   }))
-  // An invited participant's history begins at the notice that added them.
-  const head = messages.rows?.[0]
-  const joined =
-    room.joinedAt && head && !head.deleted && head.system?.memberIds.includes(me)
-      ? joinLabel(
-          wallClock(room.joinedAt, session.timeZone),
-          wallClock(new Date().toISOString(), session.timeZone),
-        )
-      : undefined
   return (
     <main className="msw-main msw-conversation">
       <header className="msw-top">
@@ -1091,13 +1074,7 @@ function Conversation({
       </div>
       <div className="msw-thread">
         <div className="msw-scroll msw-history" data-pinned={!below} ref={scroll} onScroll={() => position()}>
-          {joined && (
-            <p className="msw-joined">
-              <LockKeyhole size={16} aria-hidden />
-              {joined}에 참여했어요. 참여 이전의 대화와 첨부는 볼 수 없어요.
-            </p>
-          )}
-          {dated && messages.older && !joined && (
+          {dated && messages.older && (
             <div className="msw-history-control">
               <Button
                 disabled={messages.busy}

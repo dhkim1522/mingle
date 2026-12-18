@@ -175,6 +175,20 @@ export async function invitations(origin, keys) {
   await min.post(members, { memberIds: [ids.temp] }, 404)
   await min.post(members, { memberIds: [ids.left] }, 404)
   assert.equal((await room(min)).memberIds.length, count)
-  const fresh = await min.post(`/rooms/${ids.room}/members`, { memberIds: [solId] }, 201)
-  assert.deepEqual(fresh.memberIds, [minId, solId].sort())
+  // With the partner gone, inviting one colleague opens the direct room with
+  // them, the existing one when there is one, and leaves no notice.
+  const pair = (r) => r.kind === 'direct' && r.memberIds.includes(solId)
+  const known = (await min.get('/rooms')).items.find(pair)
+  const left = `/rooms/${ids.room}/members`
+  const opened = await min.post(left, { memberIds: [solId] }, known ? 200 : 201)
+  assert.equal(opened.kind, 'direct')
+  assert.deepEqual(opened.memberIds, [minId, solId].sort())
+  if (known) assert.equal(opened.id, known.id)
+  const again = await min.post(left, { memberIds: [solId] }, 200)
+  assert.equal(again.id, opened.id)
+  assert.equal(again.lastSeq, opened.lastSeq)
+  assert.equal((await min.post('/rooms', { kind: 'direct', otherMemberIds: [solId] }, 200)).id, opened.id)
+  const said = (await min.get(`/rooms/${opened.id}/messages?afterSeq=0`)).items
+  assert.ok(!said.some((m) => m.system))
+  assert.equal((await min.get('/rooms')).items.filter(pair).length, 1)
 }

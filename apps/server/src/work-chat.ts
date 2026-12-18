@@ -119,37 +119,41 @@ export async function rooms(ctx: Context, id?: string) {
 }
 
 export async function openRoom(ctx: Context) {
-  const { db, tenant } = ctx
   const input = ctx.body as Schema['RoomInput']
   const name = input.kind === 'group' ? input.name.trim() : null
   if (name === '') fail(422, 'INVALID_INPUT')
   const ids = await new RoomInvitation(ctx, input).participants()
+  const { roomId, created } = await createRoom(ctx, input.kind, name, ids)
+  const body = (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND')
+  return { status: created ? 201 : 200, body }
+}
 
-  const direct = input.kind === 'direct'
+// A direct room is unique per pair, so an existing one is reused. Callers have
+// already checked and locked the participants (sorted IDs).
+async function createRoom(ctx: Context, kind: 'direct' | 'group', name: string | null, ids: string[]) {
+  const { db, tenant } = ctx
+  const direct = kind === 'direct'
   const inserted = await db.query<{ id: string }>(
     `INSERT INTO rooms (tenant_id, kind, name, low_id, high_id) VALUES ($1,$2,$3,$4,$5)
        ON CONFLICT (tenant_id,low_id,high_id) DO NOTHING RETURNING id`,
-    [tenant, input.kind, name, direct ? ids[0] : null, direct ? ids[1] : null],
+    [tenant, kind, name, direct ? ids[0] : null, direct ? ids[1] : null],
   )
-  let roomId: string
   if (inserted.rowCount) {
-    roomId = inserted.rows[0].id
+    const roomId = inserted.rows[0].id
     await db.query(
       `INSERT INTO room_members (tenant_id,room_id,member_id)
        SELECT $1,$2,unnest($3::text[])`,
       [tenant, roomId, ids],
     )
     await emit(ctx, 'room.changed', roomId, 1, { roomId })
-  } else {
-    // A concurrent creator committed both participants before our insert returned.
-    const existing = await db.query<{ id: string }>(
-      'SELECT id FROM rooms WHERE tenant_id=$1 AND low_id=$2 AND high_id=$3',
-      [tenant, ...ids],
-    )
-    roomId = existing.rows[0]?.id ?? fail(404, 'NOT_FOUND')
+    return { roomId, created: true }
   }
-  const body = (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND')
-  return { status: inserted.rowCount ? 201 : 200, body }
+  // An earlier or concurrent creator committed both participants.
+  const existing = await db.query<{ id: string }>(
+    'SELECT id FROM rooms WHERE tenant_id=$1 AND low_id=$2 AND high_id=$3',
+    [tenant, ...ids],
+  )
+  return { roomId: existing.rows[0]?.id ?? fail(404, 'NOT_FOUND'), created: false }
 }
 
 async function roomAccess(ctx: Context, write: boolean) {
@@ -386,16 +390,20 @@ export async function inviteMembers(ctx: Context) {
   ).rows.map((r) => r.member_id)
   // Lock invitees as openRoom does, with the same eligibility as
   // RoomInvitation. Another company's IDs are invisible under the tenant
-  // policy, so they fail the same way as unknown or ineligible people.
-  const found = await db.query<{ id: string; display_name: string }>(
+  // policy, so they fail the same way as unknown or ineligible people. In a
+  // direct room the current pair is checked in the same ID-ordered lock: an
+  // ineligible partner stays in the old room but does not join the new one.
+  const direct = access.kind === 'direct'
+  const eligible = await db.query<{ id: string; display_name: string }>(
     `SELECT m.id,m.display_name FROM members m JOIN accounts a ON a.id=m.account_id
       WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${roomParticipant}
       ORDER BY m.id FOR SHARE OF m`,
-    [tenant, memberIds],
+    [tenant, direct ? [...new Set([...memberIds, ...current])] : memberIds],
   )
-  if (found.rowCount !== memberIds.length) fail(404, 'NOT_FOUND')
+  const found = eligible.rows.filter((r) => memberIds.includes(r.id))
+  if (found.length !== memberIds.length) fail(404, 'NOT_FOUND')
   const added = memberIds.filter((id) => !current.includes(id))
-  const names = new Map(found.rows.map((r) => [r.id, r.display_name]))
+  const names = new Map(found.map((r) => [r.id, r.display_name]))
   const self = await db.query<{ display_name: string }>(
     'SELECT display_name FROM members WHERE tenant_id=$1 AND id=$2',
     [tenant, member],
@@ -412,17 +420,15 @@ export async function inviteMembers(ctx: Context) {
       )
     ).rows[0].id
 
-  if (access.kind === 'direct') {
+  if (direct) {
     if (!added.length) fail(422, 'INVALID_INPUT')
-    // An ineligible partner stays in the old direct room but does not join the
-    // new group. Lock the rest so a concurrent departure waits for this room.
-    const staying = await db.query<{ id: string }>(
-      `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
-        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${roomParticipant}
-        ORDER BY m.id FOR SHARE OF m`,
-      [tenant, current],
-    )
-    const everyone = [...staying.rows.map((r) => r.id), ...added].sort()
+    const everyone = eligible.rows.map((r) => r.id).sort()
+    // Only one other person is left (the partner has gone): open the direct
+    // room with them, as a new conversation would, without a notice.
+    if (everyone.length === 2) {
+      const { roomId, created } = await createRoom(ctx, 'direct', null, everyone)
+      return { status: created ? 201 : 200, body: (await rooms(ctx, roomId))[0] ?? fail(404, 'NOT_FOUND') }
+    }
     const people = await db.query<{ display_name: string }>(
       'SELECT display_name FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) ORDER BY display_name,id',
       [tenant, everyone],

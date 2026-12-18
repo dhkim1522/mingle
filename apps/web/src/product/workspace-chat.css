@@ -578,23 +578,6 @@ button.msw-quote:focus-visible {
   text-align: center;
   overflow-wrap: anywhere;
 }
-.msw-joined {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: fit-content;
-  max-width: min(520px, 100%);
-  margin: 0 auto var(--message-gap);
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--soft);
-  color: var(--muted);
-  font-size: var(--font-caption);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-.msw-joined svg,
 .msw-quote-locked svg {
   flex: none;
 }

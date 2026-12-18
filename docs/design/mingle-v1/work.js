@@ -37,7 +37,11 @@ function chats(id) {
     edit = id === 'message-edit',
     edited = id === 'message-edited',
     refreshError = id === 'room-refresh-error',
-    joined = id === 'chat-joined'
+    joined = id === 'chat-joined',
+    // The inviter lands in the new group made from the direct room with 이윤서.
+    fromDirect = id === 'direct-invited'
+  // A group made from a direct room is named after everyone at creation.
+  const newGroup = '김하늘, 이윤서, 정다은'
   const room = (personName, info, time, key, badge, c) =>
     go(
       key,
@@ -45,7 +49,7 @@ function chats(id) {
         personName === '신규 서비스 출시 준비' ? box('hash') : av(personName, c),
         div('copy', between(b(personName), small(time)) + between(small(info), badge ? tag(badge) : '')),
       ),
-      'room ' + (key && dm === (key === 'direct') && !first && !unread ? 'picked' : ''),
+      'room ' + (key && dm === (key === 'direct') && !first && !unread && !fromDirect ? 'picked' : ''),
     )
   const list = div(
     'rooms',
@@ -54,7 +58,6 @@ function chats(id) {
       (searchMode
         ? stack(
             between(b('메시지 2건'), ic('x', 'chat')),
-            div('hitsnote', '참여 이후의 메시지에서만 찾아요'),
             go(
               'chat',
               copy('신규 서비스 출시 준비', '체험 신청하신 분들이 확인 메일을 어디서 찾는지…'),
@@ -71,6 +74,19 @@ function chats(id) {
               unread ? 'unread' : 'start',
             ),
             small('그룹 대화'),
+            (fromDirect
+              ? go(
+                  'direct-invited',
+                  flex(
+                    box('hash'),
+                    div(
+                      'copy',
+                      between(b(newGroup), small('방금')) + small('김하늘님이 정다은님을 초대했어요'),
+                    ),
+                  ),
+                  'room picked',
+                )
+              : '') +
             room(
               '신규 서비스 출시 준비',
               '모바일에서 체험 신청부터…',
@@ -112,12 +128,12 @@ function chats(id) {
       flex(
         div('phone', ic('arrow-left', 'start')),
         dm ? av('이윤서', 'blue') : box('hash'),
-        dm ? copy('이윤서', status('leave')) : '<h3>신규 서비스 출시 준비</h3>',
+        dm ? copy('이윤서', status('leave')) : `<h3>${fromDirect ? newGroup : '신규 서비스 출시 준비'}</h3>`,
       ) +
         flex(
           div('pc', dm ? '제품팀' : joined ? '참여자 4명' : '참여자 3명'),
           ic('search', 'message-search'),
-          ic('users-round', dm ? 'contacts' : 'chat-people'),
+          ic('users-round', dm ? 'direct-people' : 'chat-people'),
           div('phone', ic('ellipsis', 'workmenu')),
         ),
     ) +
@@ -128,8 +144,7 @@ function chats(id) {
         'messages',
         div('dateline', '2026년 12월 14일 월요일') +
           (joined
-            ? div('joinedline', i('lock-keyhole', 16) + '오전 11시 50분에 참여했어요. 참여 이전의 대화와 첨부는 볼 수 없어요.') +
-              div('syspill', '이윤서님이 김하늘님을 초대했어요') +
+            ? div('syspill', '이윤서님이 김하늘님을 초대했어요') +
               bubble(
                 '이윤서',
                 '오전 11:57',
@@ -138,6 +153,8 @@ function chats(id) {
                 action,
               ) +
               bubble('', '오후 12:03', '네, 지금부터 함께 볼게요.')
+            : fromDirect
+            ? div('syspill', '김하늘님이 정다은님을 초대했어요')
             : dm
             ? bubble(
                 '이윤서',
@@ -623,7 +640,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
@@ -670,25 +687,30 @@ function work(id) {
     )
   switch (id) {
     case 'chat-people':
+    case 'direct-people': {
+      const direct = id === 'direct-people'
       return modal(
-        chats('chat'),
-        'chat',
+        chats(direct ? 'direct' : 'chat'),
+        direct ? 'direct' : 'chat',
         '대화 참여자',
         div(
           '',
-          go('chat-invite', flex(box('user-round-plus'), b('참여자 초대')), 'listrow invite-open') +
+          go(direct ? 'direct-invite' : 'chat-invite', flex(box('user-round-plus'), b('참여자 초대')), 'listrow invite-open') +
             userRows
-              .slice(0, 3)
+              .slice(0, direct ? 2 : 3)
               .map(([n, , c]) =>
                 div('listrow', flex(av(n, c), n, n === '김하늘' ? tag('나') : '')),
               )
               .join(''),
         ),
       )
+    }
     case 'chat-invite':
+    case 'direct-invite': {
+      const direct = id === 'direct-invite'
       return modal(
-        chats('chat'),
-        'chat',
+        chats(direct ? 'direct' : 'chat'),
+        direct ? 'direct' : 'chat',
         '참여자 초대',
         stack(
           search('이름이나 팀으로 검색'),
@@ -700,15 +722,11 @@ function work(id) {
               .map(([n, t, c], j) => line(person(n, t, c), i(j ? 'circle' : 'circle-check', 20)))
               .join(''),
           ),
-          note(
-            b('새 참여자는 참여 이후의 대화부터 볼 수 있어요.') +
-              '<br>이전 메시지와 첨부는 검색과 답장 인용에서도 열리지 않아요.',
-            'peach',
-          ),
         ),
-        footer('chat', '1명 초대', 'chat-people'),
-        go('chat-people', i('arrow-left', 19), 'iconbtn modalback'),
+        direct ? footer('direct', '1명 초대', 'direct-invited') : footer('chat', '1명 초대', 'chat-people'),
+        go(direct ? 'direct-people' : 'chat-people', i('arrow-left', 19), 'iconbtn modalback'),
       )
+    }
     case 'new-room':
       return modal(
         chats('start'),
