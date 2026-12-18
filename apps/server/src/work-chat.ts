@@ -72,14 +72,14 @@ export async function canReceive(db: PoolClient, tenant: string, member: string,
   return result.rowCount === 1
 }
 
-// Owner views have no personal read position and display both sides of a direct room.
-// The name everyone sees for a room: its chosen name, else up to three other
+// The name a reader sees for a room: its chosen name, else up to three other
 // participants by name and '외 N명', else '참여자 없음'. Lists and push share it.
 export const roomName = (names: string) =>
   `COALESCE(r.name, NULLIF(CASE WHEN cardinality(${names}) > 3
      THEN array_to_string(${names}[1:3], ', ') || ' 외 ' || (cardinality(${names}) - 3) || '명'
      ELSE array_to_string(${names}, ', ') END, ''), '참여자 없음')`
 
+// Owner views have no personal read position and display both sides of a direct room.
 async function roomRows(ctx: Context, id?: string, owner = false) {
   // Project only the last visible row. Do not expand operator views, room
   // creation replies, attachments, or text from before this membership began.

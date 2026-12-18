@@ -180,6 +180,23 @@ async function exercise() {
     const call = await client.get(pushed[0])
     assert.equal(call.title, '이윤서님이 회원님을 멘션했어요')
     assert.equal(call.body, '박솔, 이윤서\n@김하늘 확인 부탁해요')
+    // With the group type on but the room on mentions only, a mention edited away
+    // before sending no longer reaches the device as a plain message.
+    await client.request('PUT', device, {
+      options: { ...options, preview: 'full', pushTypes: [...options.pushTypes, 'group'] },
+      subscription: registration(),
+    })
+    await client.request('PUT', '/rooms/' + group.id + '/preferences', { pinned: false, alerts: 'mentions' })
+    const edited = await talk('@김하늘 다시 볼게요')
+    await sender.request(
+      'PATCH',
+      '/rooms/' + group.id + '/messages/' + edited.id,
+      { body: '다시 볼게요' },
+      200,
+    )
+    const later = []
+    await run(async (_target, payload) => later.push(JSON.parse(payload).id))
+    assert.equal(later.length, 0)
     await client.request('PUT', device, { options, subscription: null })
 
     // Exercise the minute job with a fixed company-local calendar and no external delivery.

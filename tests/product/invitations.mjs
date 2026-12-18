@@ -73,7 +73,8 @@ export async function invitations(origin, keys) {
   const mine = await room(sol)
   assert.ok(Date.parse(mine.joinedAt) <= Date.now())
   assert.equal(mine.preview.excerpt, '이윤서님이 박솔님을 초대했어요')
-  assert.equal(mine.unreadCount, 1)
+  // Notice lines, the invitation included, are not counted as unread messages.
+  assert.equal(mine.unreadCount, 0)
   const history = (await sol.get(path + '?afterSeq=0')).items
   assert.equal(history.length, 1)
   assert.ok(!history.some((m) => m.id === earlyReply.id))

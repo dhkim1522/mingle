@@ -43,6 +43,14 @@ export async function delivery(db: PoolClient, tenant: string, id: string, viewe
           OR n.mention AND EXISTS(SELECT 1 FROM messages msg WHERE msg.tenant_id=n.tenant_id AND msg.id=n.target_id
             AND (msg.mention_all OR EXISTS(SELECT 1 FROM message_mentions mm WHERE mm.tenant_id=msg.tenant_id
               AND mm.message_id=msg.id AND mm.member_id=n.member_id))))
+        -- The room's own setting is read again at sending time: a plain message needs 'all',
+        -- and a call by name stays silent once the room is off or the mention was edited away.
+        AND (n.kind<>'message' OR EXISTS(SELECT 1 FROM messages msg JOIN room_members rm
+          ON rm.tenant_id=msg.tenant_id AND rm.room_id=msg.room_id AND rm.member_id=n.member_id
+          WHERE msg.tenant_id=n.tenant_id AND msg.id=n.target_id
+            AND (rm.alerts='all' OR rm.alerts='mentions' AND n.mention AND (msg.mention_all OR EXISTS(
+              SELECT 1 FROM message_mentions mm WHERE mm.tenant_id=msg.tenant_id AND mm.message_id=msg.id
+                AND mm.member_id=n.member_id)))))
         AND t.state='active' AND m.status='active'
         AND l.permission_version=m.version AND l.managed AND l.surface='app' AND l.expires_at>clock_timestamp()
         AND l.idle_until>clock_timestamp() AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL

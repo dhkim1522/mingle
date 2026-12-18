@@ -198,7 +198,6 @@ export async function roomMenu(origin, keys) {
   const address = await send(min, group.id, '메일은 team@모두 주소로 보내요')
   assert.equal(address.mentionAll, undefined)
   assert.equal(await calls(yunId, address.id), 0)
-  await readAll(yun)
   // Deleting the message removes the @ marker.
   await readAll(yun)
   const gone = await send(min, group.id, '@이윤서 지울 메시지')

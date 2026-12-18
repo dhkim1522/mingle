@@ -226,6 +226,10 @@ async function inspect() {
        SELECT kind,mention_all FROM messages LIMIT 0; SELECT member_id FROM message_mentions LIMIT 0;
        SELECT mention FROM notices LIMIT 0`,
     )
+    const queue = await client.query(
+      "SELECT 1 FROM pg_proc WHERE proname='queue_notification' AND prosrc LIKE '%NEW.mention%'",
+    )
+    if (!queue.rowCount) throw Error('Missing mention-aware notification queue')
     console.log('PASS · 028 room preferences, leaving, renaming and mentions')
   } finally {
     await client.end()

@@ -68,6 +68,10 @@
 .msw-history [data-mentioned="true"] .mg-mention {
   background: var(--surface);
 }
+/* The tinted line lowers the contrast of the muted time, so it leans toward the text color. */
+.msw-history [data-mentioned="true"] .mg-bubble-line time {
+  color: color-mix(in srgb, var(--muted) 60%, var(--ink));
+}
 .mg-bubble[data-mine] .mg-mention {
   background: color-mix(in srgb, currentColor 20%, transparent);
   color: inherit;
