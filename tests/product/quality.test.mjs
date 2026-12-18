@@ -206,6 +206,8 @@ test('PR 공유와 열린 PR 갱신 명령만 독립 리뷰 대상으로 판별�
     'git push -u origin feat/x && gh pr create --draft --fill',
     "bash -c 'git push'",
     'cd x && /bin/zsh -c "pnpm run lint && git push"',
+    "sudo bash -c 'git push'",
+    "env A=1 bash --login -c 'git push'",
   ])
     assert.equal(reviewTrigger(command), 'push', command)
   for (const command of [

@@ -527,6 +527,13 @@ test('GitHub 규칙이 규칙 파일과 다르면 경고하고 GitHub가 덧붙�
     rulesetWarnings(api).map((w) => w.split(' · ')[1]),
     ['bypass_actors', 'rules[pull_request].parameters.required_approving_review_count'],
   )
+  // Collaborators cannot see bypass_actors; that alone is not drift.
+  delete live[0].bypass_actors
+  delete live[1].bypass_actors
+  assert.deepEqual(
+    rulesetWarnings(api).map((w) => w.split(' · ')[1]),
+    ['rules[pull_request].parameters.required_approving_review_count'],
+  )
   assert.match(rulesetWarnings(() => []).join('\n'), /Mingle owner approval 규칙이 GitHub에 없습니다/)
   assert.deepEqual(rulesetDrift({ a: [1, 2] }, { a: [1, 2], b: 3 }), [])
   assert.deepEqual(rulesetDrift({ a: [1, 2] }, { a: [2, 1] }), ['a[0]', 'a[1]'])

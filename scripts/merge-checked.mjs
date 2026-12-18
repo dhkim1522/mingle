@@ -42,11 +42,14 @@ export function rulesetDrift(want, have, at = '') {
 
 // The files under .github are the source of the main branch rules. Warn only: the rules stay enforced either way.
 export function rulesetWarnings(api) {
-  const live = api('rulesets?per_page=100')
+  const list = api('rulesets?per_page=100')
   return rulesetFiles.flatMap((file) => {
-    const found = live.find((ruleset) => ruleset.name === file.name)
+    const found = list.find((ruleset) => ruleset.name === file.name)
     if (!found) return [file.name + ' 규칙이 GitHub에 없습니다.']
-    const drift = rulesetDrift(file, api('rulesets/' + found.id))
+    const live = api('rulesets/' + found.id)
+    // GitHub omits bypass_actors for accounts that cannot edit rules, such as collaborators.
+    const { bypass_actors, ...visible } = file
+    const drift = rulesetDrift(Object.hasOwn(live, 'bypass_actors') ? file : visible, live)
     return drift.length ? [file.name + ' 규칙이 파일과 다릅니다 · ' + drift.join(', ')] : []
   })
 }

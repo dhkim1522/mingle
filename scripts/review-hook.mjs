@@ -29,7 +29,7 @@ export function reviewTrigger(command) {
   let found = null
   // A shell started with -c (bash -c 'git push') runs its quoted argument as commands.
   for (const [, quoted] of text.matchAll(
-    /(?:^|[;&|(\n])\s*(?:\S*[\\/])?(?:ba|z)?sh(?:\.exe)?\s+-[A-Za-z]*c[A-Za-z]*\s+("(?:\\.|[^"\\])*"|'[^']*')/g,
+    /(?:^|[;&|(\n])\s*(?:(?:sudo|env|command|time|[A-Za-z_]\w*=\S*)\s+)*(?:\S*[\\/])?(?:ba|z)?sh(?:\.exe)?(?:\s+--?[A-Za-z][\w-]*)*?\s+-[A-Za-z]*c[A-Za-z]*\s+("(?:\\.|[^"\\])*"|'[^']*')/g,
   )) {
     const inner = reviewTrigger(quoted.slice(1, -1))
     if (inner === 'share') return 'share'
