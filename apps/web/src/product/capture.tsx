@@ -623,7 +623,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     if (text) commitText()
     setSel(next)
     record({ sel: next, marks })
-    setSpoken(`${Math.round(next.w)} × ${Math.round(next.h)}`)
+    // 같은 크기가 이어져도 다시 읽히도록 끝 공백을 번갈아 붙인다.
+    setSpoken((last) => `${Math.round(next.w)} × ${Math.round(next.h)}${last.endsWith(' ') ? '' : ' '}`)
     return true
   }
 

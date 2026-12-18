@@ -1029,7 +1029,10 @@ function Conversation({
         new File([blob], captureName(), { type: 'image/png' }),
       )
       if (cancelled() || result.error !== undefined) return false
-      captureThumbs.set(result.item.id, await captureThumb(blob))
+      const thumb = await captureThumb(blob)
+      // 축소 이미지를 만드는 사이에 취소했어도 첨부하지 않는다.
+      if (cancelled()) return false
+      captureThumbs.set(result.item.id, thumb)
       outbox.save(roomId, draft, (current) => ({ ...current, ids: [...current.ids, result.item.id] }))
       setCapture(undefined)
       return true
