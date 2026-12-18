@@ -17,10 +17,16 @@ export async function messageForwards(origin, keys) {
   const idOf = (name) => people.find((m) => m.displayName === name).id
   const [minId, yunId, solId] = ['김하늘', '이윤서', '박솔'].map(idOf)
   const jinId = (await jin.get('/members')).items.find((m) => m.displayName !== '김하늘')?.id ?? randomUUID()
-  const room = await min.post('/rooms', {
-    kind: 'group',
-    name: '전달 확인 ' + randomUUID().slice(0, 6),
-    otherMemberIds: [yunId],
+  // A two-person group, built directly so a colleague is left to invite.
+  const room = { id: randomUUID() }
+  await fixture(origin, async (db) => {
+    await db.query("INSERT INTO rooms (tenant_id,id,kind,name) VALUES ('sand',$1,'group','전달 확인')", [
+      room.id,
+    ])
+    await db.query(
+      "INSERT INTO room_members (tenant_id,room_id,member_id) VALUES ('sand',$1,$2),('sand',$1,$3)",
+      [room.id, minId, yunId],
+    )
   })
   const messages = `/rooms/${room.id}/messages`
   const send = (who, body) => who.post(messages, { clientMessageId: randomUUID(), body })

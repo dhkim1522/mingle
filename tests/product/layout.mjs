@@ -597,7 +597,7 @@ async function review(owner, large) {
         const json = await response.json()
         const list = Array.isArray(json) ? json : json.items
         const base = list.find((item) => item.kind === 'group')
-        for (let n = 1; n <= 20; n++)
+        for (let n = 1; n <= 21; n++)
           list.push({ ...base, id: `forward-limit-${n}`, name: `전달 한도 ${n}`, unreadCount: 0 })
         await route.fulfill({ response, json })
       }
