@@ -18,9 +18,7 @@
 
 ## 제품별 참고 기준
 
-- [네이버웍스 화면 모드](https://help.worksmobile.com/ko/use-guides/settings/screen-mode/)의 기기 연동과 직접 선택을 참고했다. 밍글은 첫 화면을 라이트로 정하고 기기 연동은 사용자가 선택할 수 있게 했다.
-- [Slack 사이드바](https://slack.com/intl/ko-kr/help/articles/212596808-사이드바-환경설정-조정)의 탐색 막대와 대화 목록 구분, [메시지 표시 방식](https://slack.com/intl/ko-kr/help/articles/213893898-메시지가-표시되는-방법-변경)의 정보 밀도 선택을 참고했다. 밍글은 업무와 계정 메뉴를 나누고 카드 간격을 선택할 수 있게 했다. [Slack 리스트](https://slack.com/intl/ko-kr/help/articles/27452748828179-Slack에서-리스트-사용)의 필터와 보드 이동은 보드 조작 검토에 활용했다.
-- [flex 휴가 사용 내역](https://guide.flex.team/ko/articles/10289325-휴가-연차-사용-내역)과 [일별 근태 기록](https://guide.flex.team/ko/articles/10284382-지각자를-관리하고-싶어요-pc-모바일-excel)의 기간 및 승인 상태 구분을 참고했다. 밍글에서는 내 휴가 잔액, 신청 기간과 결재 상태를 구분하고 승인 상태별로 걸러 본다.
+비교 제품의 사실과 적용 근거는 [비교 제품 조사](../../research/README.md)로 옮겼다.
 
 ## 검증 범위
 

@@ -28,8 +28,10 @@ Codex와 Claude Code를 포함한 모든 에이전트의 공통 정책은 이 �
 | 스키마, SQL 번호, 데이터 이전·복구 | [mingle-db](.agents/skills/mingle-db/SKILL.md) |
 | 인증, 권한, 개인정보와 고객사 격리 | [mingle-security](.agents/skills/mingle-security/SKILL.md) |
 | 테스트 설계, 회귀 검사와 독립 검토 | [mingle-qa](.agents/skills/mingle-qa/SKILL.md) |
+| PR 생성·푸시 직후 자동 리뷰와 지적 처리 | [mingle-review](.agents/skills/mingle-review/SKILL.md) |
 | 작업 재개, 인수인계, 병렬 작업과 통합 | [mingle-integration](.agents/skills/mingle-integration/SKILL.md) |
 | 인프라, 성능, 배포 준비와 장애 복구 | [mingle-infra](.agents/skills/mingle-infra/SKILL.md) |
+| 경쟁사·비교 제품 조사 | [mingle-research](.agents/skills/mingle-research/SKILL.md) |
 
 요청의 의미로 먼저 선택하고 수정 중에는 `pnpm run scope:check`가 제시하는 절차를 함께 확인한다. 파일 분류가 놓친 사용자 동작과 권한 변화도 포함한다. [검수 기준과 인수인계](docs/quality.md)를 따른다.
 
@@ -39,8 +41,8 @@ Codex와 Claude Code를 포함한 모든 에이전트의 공통 정책은 이 �
 2. **새 복제본** 첫 수정 때 [준비 절차](.agents/skills/mingle-start/SKILL.md)에 따라 로컬 푸시 방지 훅을 설치한다. 기존 훅을 교체하지 않는다. `main`에 직접 커밋·푸시하거나 강제 푸시, 훅 우회, 검사 생략으로 해결하지 않는다.
 3. **범위와 보안** 요청한 변경만 포함한다. 실사용 데이터, 비밀번호, 토큰, `.env`, `.local` 내용을 채팅·로그·캡처·Git에 남기지 않는다. 아래 병합 절차에 포함된 표준 시범판 배포 외에 배포, 운영 DB, 요금제, 공개 범위, 계정·저장소 권한 변경은 별도 요청이 있어야 한다.
 4. **공유** 공유할 변경을 완성하면 현재 작업 브랜치로 `main` 대상 PR을 만들거나 기존 PR을 갱신한다. 로컬 한정 요청은 푸시하지 않는다. 자신의 브랜치에서 확정된 범위 안의 실행·테스트·수정을 계속하는 데 추가 승인은 필요 없다. 협업자는 `@dhkim1522`에게 리뷰를 요청한 뒤 PR 링크와 검사 결과를 알린다. 수정 후에는 같은 PR에 반영하고 다시 검토를 요청한다.
-5. **승인과 병합** 최종 승인자는 저장소 소유자 `@dhkim1522`다. 소유자가 현재 대화에서 특정 PR의 최신 변경을 승인하면, 에이전트는 연결된 소유자 계정으로 필요한 GitHub Approve를 기록하고 병합 조건이 충족되는 즉시 병합과 표준 시범판 검증을 진행한다. 승인 등록과 병합을 다시 각각 확인하지 않는다. 협업자 PR의 기존 GitHub Approve도 최신 커밋에 유효하면 사용한다. 소유자가 직접 진행하는 본인 PR은 연결 계정과 작성자가 모두 소유자이고 병합 조건이 충족되면 별도 확인 없이 진행한다. 소유자가 정한 작업 범위를 우선한다. 협업자와 그 에이전트는 협업자 계정으로 병합하거나 자동 병합을 켜지 않는다. [승인 등록과 병합 절차](.agents/skills/mingle-pr/SKILL.md)를 따른다.
-6. **검사와 보고** PR 생성(초안 제외), 검토 가능 전환, 열린 PR에 커밋을 푸시하기 전에 작성 맥락이 없는 검토자가 최신 커밋을 검토하는 [PR 전 독립 리뷰](.agents/skills/mingle-qa/SKILL.md#pr-전-독립-리뷰)를 거치고 `pnpm run review:check`로 확인한다. 최신 커밋의 `design`, `product`, `visual`, `rendering`이 모두 성공해야 한다. `pnpm run pr:check <PR 번호>`는 CI, 협업자 PR의 소유자 승인, 병합 가능 여부를 확인한다. 병합 후 `release` 검사와 시범판의 버전 일치까지 확인한다. GitHub Free 비공개 저장소에서는 이 규칙을 서버가 강제하지 않는다. 결과를 알릴 때 변경점, 직접 확인할 위치, 통과한 검사와 미확인 항목, 다음 검토자를 구분한다.
+5. **승인과 병합** 승인과 필수 검사는 GitHub 저장소 규칙([검사](.github/main-checks.json), [승인](.github/main-approval.json))이 모든 PR에 강제한다. 승인은 소유자 `@dhkim1522`가 GitHub에서 직접 하고, 에이전트는 소유자 계정으로 승인을 대신 등록하지 않는다. 시범판 배포는 소유자가 병합한 커밋만 반영하므로 병합은 소유자 계정으로 [병합 절차](.agents/skills/mingle-pr/SKILL.md)를 따른다. 작업 세션의 GitHub 계정이 소유자 본인이면 리뷰 판정이 통과이고 필수 검사가 성공한 뒤 묻지 않고 병합한다.
+6. **검사와 보고** PR을 만들거나(초안 제외) 검토 가능으로 바꾸거나 열린 PR에 푸시한 직후, 작업자가 요청하지 않아도 [PR 자동 리뷰](.agents/skills/mingle-review/SKILL.md)를 실행하고 지적을 처리한다. 최신 커밋의 `design`, `product`, `visual`, `rendering`이 모두 성공해야 한다. `pnpm run pr:check <PR 번호>`는 CI, 협업자 PR의 소유자 승인, 병합 가능 여부를 확인한다. 병합 후 `release` 검사와 시범판의 버전 일치까지 확인한다. 결과를 알릴 때 변경점, 직접 확인할 위치, 통과한 검사와 미확인 항목, 리뷰 판정과 다음 검토자를 구분한다.
 
 ## CI 시간과 비용
 
@@ -103,7 +105,9 @@ Codex와 Claude Code를 포함한 모든 에이전트의 공통 정책은 이 �
 
 - [제품 화면 검사 기준](docs/design/web/visual-consistency.md)을 따른다. 공통 기준이 바뀌면 예시와 검사를 함께 갱신한다.
 - 새 화면·탭·대화상자를 만들면 [제품 화면 검사](tests/product/layout.mjs)에 실제 사용 경로를 추가한다. 네트워크 대기, 실패, 빈 목록, 긴 이름처럼 바뀐 기능에서 흔한 상태도 확인한다.
-- 제목·선택 상태·버튼을 반복하는 설명은 덜어내고 공개 범위, 취소 결과, 복구 제한은 남긴다. 아이콘 버튼의 접근 가능한 이름은 유지한다.
+- 설명 문구는 기본적으로 두지 않는다. 구조·이름·기본값·익숙한 동작으로 해결하고, 다음으로 미리보기와 결과를 말하는 버튼, 경고 대신 되돌리기를 쓴다. 그래도 필요하면 필요한 순간에 한 줄만 둔다.
+- 되돌릴 수 없음, 예상보다 넓은 공개, 내 화면에 보이지 않는 결과, 요청 이유, 실패 이유와 해결, 법·보안 의무, 실제로 확인된 오해만 남긴다. 레이블·접근 가능한 이름·오류·짧은 빈 상태·상태 표시는 유지하고, 늘 떠 있는 안내 상자, 튜토리얼·코치마크, 반복 문구, 사용법 설명은 쓰지 않는다.
+- “지우면 사용자가 무엇을 잘못하게 되나?”에 구체적인 답이 없으면 지운다. 기존 화면은 손대는 화면부터 적용한다. [설명 문구 기준](docs/working-agreements.md#설명-문구)
 - 첫 진입과 전환 중의 흔들림은 `pnpm run test:rendering`, 화면 배치는 `pnpm run test:layout`, 이미지 차이는 `pnpm run test:visual`로 확인한다. [비교 절차](docs/design/web/visual-checks.md)에 따라 가상 데이터로 촬영한 변경 전후 이미지를 검토한다. 통과를 위해 기준을 일괄 갱신하지 않는다.
 
 ## 통합 방식

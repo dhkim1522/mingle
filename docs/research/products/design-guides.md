@@ -1,0 +1,46 @@
+# 해외 디자인 기준
+
+조사일 2026-12-18 · 범위: GOV.UK, Apple HIG, Material 3, NN/g, WCAG 2.2, Windows UX 지침이 설명 문구를 다루는 기준.
+
+## GOV.UK
+
+- “Do not use help text to explain the interface. If you have to do that, you've made your service too complicated.” 도움말은 리서치에서 필요가 확인될 때만 둔다. — [Service Manual](https://www.gov.uk/service-manual/design/help-text)
+- 힌트는 대다수에게 필요한 내용만 짧은 한 문장으로, 일부만 필요한 정보는 펼침(details)에 둔다. — [Text input](https://design-system.service.gov.uk/components/text-input/), [Details](https://design-system.service.gov.uk/components/details/)
+- 경고 버튼은 쉽게 되돌릴 수 없는 결과에만 쓰고, 법적 결과 같은 중요 사항은 경고 문구로 알린다. — [Button](https://design-system.service.gov.uk/components/button/), [Warning text](https://design-system.service.gov.uk/components/warning-text/)
+
+## Apple HIG
+
+- “Ideally, people can understand your app or game simply by experiencing it”. 온보딩은 짧고 건너뛸 수 있게, 합리적인 기본값을 둔다. — [Onboarding](https://developer.apple.com/design/human-interface-guidelines/onboarding)
+- 표준 컴포넌트 사용법은 설명하지 않는다. 컨트롤 설명에 긴 글이 필요하면 설계를 단순화한다. — [Offering help](https://developer.apple.com/design/human-interface-guidelines/offering-help)
+- 흔하고 되돌릴 수 있는 작업에는 파괴적이어도 알림을 띄우지 않고, 버튼은 “Delete”처럼 구체적으로 쓴다. — [Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)
+
+## Material 3
+
+- 다이얼로그는 드물게, 제목에 “Are you sure?”를 피하고 확인 버튼은 동작으로 쓴다. — [Dialogs](https://m3.material.io/components/dialogs/guidelines)
+- 선택을 고칠 수 있게 스낵바에 Undo를 둔다. 웹에서는 사라지는 정보를 다른 방법으로도 알린다. — [Snackbar](https://m3.material.io/components/snackbar/guidelines)
+- 중요한 정보를 툴팁에 숨기지 않는다. 행동의 결과와 되돌리는 방법은 알린다. — [Tooltips](https://m3.material.io/components/tooltips/guidelines), [Style guide](https://m3.material.io/foundations/content-design/style-guide)
+
+## NN/g
+
+- “It's best if the system doesn't need any additional explanation.” 필요하면 그 순간 그 자리에서 보여 준다. — [10 Heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)
+- 70명 실험에서 모바일 튜토리얼은 성공률·시간을 개선하지 못했고 체감 난이도는 더 높았다(2020). — [Mobile Tutorials](https://www.nngroup.com/articles/mobile-tutorials/)
+- 아이콘에는 늘 보이는 글자 레이블이 필요하다. 메뉴를 숨기면 발견성이 20% 넘게 떨어졌다. — [Icon Usability](https://www.nngroup.com/articles/icon-usability/), [Hamburger Menus](https://www.nngroup.com/articles/hamburger-menus/)
+
+## WCAG 2.2
+
+- 3.3.2(A): 입력이 필요하면 레이블이나 안내를 둔다. 과한 안내도 부족한 것만큼 해롭다. — [3.3.2](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html)
+- 3.3.5(AAA): 상황별 도움말은 레이블만으로 기능을 설명할 수 없을 때만 필요하다. — [3.3.5](https://www.w3.org/WAI/WCAG22/Understanding/help.html)
+
+## Windows UX 지침
+
+- “text problems often reveal design problems”. 꼭 읽혀야 하는 문구는 조작 요소(버튼)에 둔다(Windows 7 시기 지침). — [UI Text](https://learn.microsoft.com/en-us/windows/win32/uxguide/text-ui)
+- 도움말로 나쁜 UI를 고치지 않는다. 범용 “Learn more” 링크는 사용자가 무시해 쓰지 않는다. — [Help](https://learn.microsoft.com/en-us/windows/win32/uxguide/winenv-help)
+
+## 그 밖의 자료
+
+- “Never use a warning when you mean undo.”(Aza Raskin, 2007). — [A List Apart](https://alistapart.com/article/neveruseawarning/)
+
+## 확인 필요
+
+- Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.
+- Krug *Don't Make Me Think*의 “eliminate instructions entirely”는 2차 출처로만 확인해 쓰지 않는다.
