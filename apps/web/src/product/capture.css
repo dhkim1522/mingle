@@ -40,6 +40,9 @@
 .mc-capture.narrow .mc-hint {
   font-size: var(--font-caption);
 }
+.mc-hint.err {
+  background: #9b2c44;
+}
 .mc-sel {
   position: absolute;
   border: 2px solid var(--lilac);
@@ -47,18 +50,19 @@
   pointer-events: none;
   box-sizing: border-box;
 }
+.mc-sel:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -6px;
+}
 .mc-size {
   position: absolute;
   padding: 3px 8px;
   border-radius: 6px;
   background: #292c50;
   color: #fff;
-  font-size: 12px;
+  font-size: var(--font-caption);
   white-space: nowrap;
   pointer-events: none;
-}
-.mc-size span {
-  opacity: 0.8;
 }
 .mc-move,
 .mc-edge {
@@ -170,6 +174,43 @@
 .mc-capture.narrow .mc-bar svg {
   width: 18px;
   height: 18px;
+}
+/* 380px보다 좁으면 색과 굵기를 두 줄로, 340px보다 좁으면 도구 묶음 사이만 좁힌다. */
+.mc-capture.tight .mc-sub {
+  flex-wrap: wrap;
+  width: 252px;
+  row-gap: 2px;
+}
+.mc-capture.tight .mc-sub .mc-sep {
+  display: none;
+}
+.mc-capture.tiny .mc-bar {
+  gap: 2px;
+}
+.mc-capture.tiny .mc-bar > div {
+  padding: 2px;
+}
+/* 이미지를 올리는 동안 확인 버튼에 진행 표시를 둔다. */
+.mc-bar button.busy {
+  position: relative;
+}
+.mc-bar button.busy svg {
+  opacity: 0.35;
+}
+.mc-bar button.busy::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: mc-spin 0.8s linear infinite;
+}
+@keyframes mc-spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 .mc-sub .mc-word {
   width: auto;

@@ -39,6 +39,9 @@ export async function boundaries(origin, keys) {
     (await sender.post('/rooms', { kind: 'direct', otherMemberIds: [id] }))
   const code = randomUUID(),
     bytes = '첨부 확인 ' + code
+  // 작성창 캡처도 같은 경로로 올린다. 그 대화방 참여자가 아니거나 다른 고객사면 올릴 수 없다.
+  await other.post('/attachments', draft(direct.id, randomUUID(), bytes, '캡처.png'), 404)
+  await moon.post('/attachments', draft(direct.id, randomUUID(), bytes, '캡처.png'), 404)
   const failfile = await sender.post('/attachments', draft(direct.id, randomUUID(), bytes, '금지.png'))
   assert.equal(failfile.state, 'rejected')
   await sender.get('/attachments/' + failfile.id + '/content', 409)

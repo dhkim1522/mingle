@@ -4,6 +4,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -24,7 +25,7 @@ type Mark =
 type Snapshot = { sel: Rect | null; marks: Mark[] }
 type Drag =
   | { kind: 'select'; from: Point; previous: Rect | null }
-  | { kind: 'move'; from: Point; sel: Rect; marks: Mark[] }
+  | { kind: 'move'; from: Point; sel: Rect }
   | { kind: 'resize'; from: Point; sel: Rect; handle: string }
   | { kind: 'draw'; from: Point }
 
@@ -192,11 +193,15 @@ function renderPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mar
   )
 }
 
-/** 선택 영역만 잘라 PNG로 만든다. 첨부할 때 한도를 넘으면 해상도를 낮춰 다시 만든다. */
+/**
+ * 선택 영역만 잘라 PNG로 만든다. 첨부할 때 한도를 넘으면 첫 결과의 크기로 배율을 정해 다시 만든다.
+ * 크기는 화소 수에 거의 비례하므로 대개 한 번에 끝나고, 넘치면 조금 더 줄인다.
+ */
 async function exportPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mark[], fit: boolean) {
   let blob = await renderPng(base, scale, sel, marks, 1)
-  for (const factor of [0.75, 0.5, 0.35, 0.25]) {
-    if (!fit || blob.size <= captureLimit) break
+  let factor = 1
+  for (let tries = 0; fit && blob.size > captureLimit && tries < 3; tries++) {
+    factor *= Math.sqrt(captureLimit / blob.size) * 0.9
     blob = await renderPng(base, scale, sel, marks, factor)
   }
   return blob
@@ -233,25 +238,38 @@ type SavePicker = (options: {
   suggestedName: string
   types: { description: string; accept: Record<string, string[]> }[]
 }) => Promise<{
-  createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }>
+  createWritable: () => Promise<{
+    write: (b: Blob) => Promise<void>
+    close: () => Promise<void>
+    abort: () => Promise<void>
+  }>
 }>
 
 /** 저장 위치를 묻고 PNG로 저장한다. 위치 선택을 지원하지 않는 브라우저는 다운로드 설정을 따른다. */
 async function savePng(blob: Blob, name: string) {
   const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker
   if (picker) {
+    let handle: Awaited<ReturnType<SavePicker>> | undefined
     try {
-      const handle = await picker({
+      handle = await picker({
         suggestedName: name,
         types: [{ description: 'PNG 이미지', accept: { 'image/png': ['.png'] } }],
       })
-      const writable = await handle.createWritable()
-      await writable.write(blob)
-      await writable.close()
-      return true
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return false
-      // 보안 정책 등으로 위치 선택을 쓸 수 없으면 아래 다운로드로 저장한다.
+      // 보안 정책 등으로 위치 선택 창을 쓸 수 없을 때만 아래 다운로드로 저장한다.
+    }
+    if (handle) {
+      // 고른 위치에 쓰지 못하면 빈 파일을 남기지 않고 실패로 알린다.
+      const writable = await handle.createWritable()
+      try {
+        await writable.write(blob)
+        await writable.close()
+      } catch (e) {
+        await writable.abort().catch(() => undefined)
+        throw e
+      }
+      return true
     }
   }
   const url = URL.createObjectURL(blob)
@@ -295,18 +313,29 @@ export async function snapshotScreen() {
 type Props = {
   base: HTMLCanvasElement
   scale: number
+  /** 키보드로 열면 미리 골라 둘 영역(화면 좌표). 초점은 이 영역에 둔다. */
+  initial?: Rect
   onCancel: () => void
-  onConfirm: (blob: Blob) => void
+  /**
+   * 결과 이미지를 첨부한다. 성공하면 호출한 쪽이 편집 창을 닫고, 실패하면 편집 창은 그대로 남는다.
+   * 올리는 중에 취소했으면 cancelled()가 true이고 결과를 첨부하지 않는다.
+   */
+  onConfirm: (blob: Blob, cancelled: () => boolean) => Promise<boolean>
   /** 닫은 뒤 초점을 돌려줄 버튼 */
   returnFocus?: () => HTMLElement | null
 }
 
-export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }: Props) {
+/** 키보드로 영역을 옮기거나 크기를 바꿀 때 한 번에 움직이는 거리(px) */
+const keyStep = 10
+
+export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, returnFocus }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const view = useRef<HTMLCanvasElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const sub = useRef<HTMLFieldSetElement>(null)
   const field = useRef<HTMLInputElement>(null)
+  const area = useRef<HTMLDivElement>(null)
+  const keysId = useId()
   const drag = useRef<Drag | null>(null)
   // 확인 후 이미지를 만드는 사이 취소하면 첨부하지 않는다.
   const closed = useRef(false)
@@ -314,19 +343,21 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
     closed.current = true
     onCancel()
   }
-  const [sel, setSel] = useState<Rect | null>(null)
+  const [sel, setSel] = useState<Rect | null>(initial ?? null)
   const [marks, setMarks] = useState<Mark[]>([])
   const [draft, setDraft] = useState<Mark | null>(null)
   const [tool, setTool] = useState<Tool | null>(null)
   const [style, setStyle] = useState({ ...remembered })
   const [history, setHistory] = useState<{ list: Snapshot[]; at: number }>({
-    list: [{ sel: null, marks: [] }],
+    list: [{ sel: initial ?? null, marks: [] }],
     at: 0,
   })
   const [text, setText] = useState<{ x: number; y: number; value: string } | null>(null)
   const [dragging, setDragging] = useState<Drag['kind'] | null>(null)
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null)
+  // 키보드로 바꾼 영역 크기를 화면 읽기 기능에 알린다.
+  const [spoken, setSpoken] = useState('')
   const width = base.width / scale
   const height = base.height / scale
   const narrow = width < 600
@@ -341,7 +372,7 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
     )
     for (const node of others) node.inert = true
     const previous = document.activeElement
-    root.current?.focus()
+    ;(area.current ?? root.current)?.focus()
     const back = returnFocus
     return () => {
       for (const node of others) node.inert = false
@@ -350,10 +381,11 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
     }
   }, [])
   useEffect(() => {
-    if (!note) return
-    const t = window.setTimeout(() => setNote(''), 2800)
+    // 실패 안내는 다시 시도할 때까지 남긴다.
+    if (!note || note.error || busy) return
+    const t = window.setTimeout(() => setNote(null), 2800)
     return () => window.clearTimeout(t)
-  }, [note])
+  }, [note, busy])
 
   useLayoutEffect(() => {
     const ctx = view.current?.getContext('2d')
@@ -369,7 +401,8 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
     const th = tb.offsetHeight
     const sw = sub.current?.offsetWidth ?? 0
     const sh = sub.current ? sub.current.offsetHeight + 6 : 0
-    const x = clamp(sel.x + sel.w - tw, 8, width - tw - 8)
+    const edge = width < 340 ? 4 : 8
+    const x = clamp(sel.x + sel.w - tw, edge, width - tw - edge)
     let y = sel.y + sel.h + 8
     let below = true
     if (y + th + sh > height - 4) {
@@ -384,7 +417,7 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
     tb.style.left = `${x}px`
     tb.style.top = `${y}px`
     if (sub.current) {
-      sub.current.style.left = `${clamp(x + tw - sw, 8, width - sw - 8)}px`
+      sub.current.style.left = `${clamp(x + tw - sw, edge, width - sw - edge)}px`
       sub.current.style.top = `${below ? y + th + 6 : y - sh}px`
     }
   })
@@ -449,7 +482,7 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
       e.currentTarget.setPointerCapture(e.pointerId)
     }
     if (sel && handle) return start({ kind: 'resize', from: p, sel, handle })
-    if (sel && (edge || (!tool && inside(p, sel)))) return start({ kind: 'move', from: p, sel, marks })
+    if (sel && (edge || (!tool && inside(p, sel)))) return start({ kind: 'move', from: p, sel })
     if (sel && tool) {
       if (!inside(p, sel)) return
       if (tool === 'text') {
@@ -498,14 +531,8 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
       const s = d.sel
       const dx = clamp(p[0] - d.from[0], -s.x, width - s.x - s.w)
       const dy = clamp(p[1] - d.from[1], -s.y, height - s.y - s.h)
+      // 표시는 화면 위 제자리에 두고 영역만 옮긴다. 모자이크가 가린 내용이 드러나지 않는다.
       setSel({ ...s, x: s.x + dx, y: s.y + dy })
-      setMarks(
-        d.marks.map((m) =>
-          m.type === 'pen'
-            ? { ...m, points: m.points.map(([x, y]) => [x + dx, y + dy] as Point) }
-            : { ...m, x: m.x + dx, y: m.y + dy },
-        ),
-      )
     } else if (sel) {
       const q: Point = [clamp(p[0], sel.x, sel.x + sel.w), clamp(p[1], sel.y, sel.y + sel.h)]
       const [ox, oy] = d.from
@@ -555,18 +582,49 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
     const extra = textMark(current)
     const list = extra ? [...marks, extra] : marks
     setBusy(true)
+    setNote(save ? null : { text: '이미지를 올리는 중…' })
     try {
       const blob = await exportPng(base, scale, sel, list, !save)
       if (closed.current) return
-      if (!save) return onConfirm(blob)
-      if (await savePng(blob, captureName())) setNote('PNG로 저장했어요.')
+      if (save) {
+        if (await savePng(blob, captureName())) setNote({ text: 'PNG로 저장했어요.' })
+      } else if (!(await onConfirm(blob, () => closed.current)) && !closed.current) {
+        setNote({ text: '올리지 못했어요. ✓를 눌러 다시 시도해 주세요.', error: true })
+      }
     } catch {
-      setNote(
-        save ? '저장하지 못했어요. 다시 시도해 주세요.' : '이미지를 만들지 못했어요. 다시 시도해 주세요.',
-      )
+      setNote({
+        text: save
+          ? '저장하지 못했어요. 다시 시도해 주세요.'
+          : '이미지를 만들지 못했어요. 다시 시도해 주세요.',
+        error: true,
+      })
     } finally {
-      setBusy(false)
+      if (!closed.current) setBusy(false)
     }
+  }
+
+  // 선택 영역에 초점이 있으면 화살표로 옮기고 Shift+화살표로 오른쪽·아래 끝을 늘이거나 줄인다.
+  function nudge(key: string, resize: boolean) {
+    if (!sel || busy) return false
+    const dx = key === 'ArrowLeft' ? -keyStep : key === 'ArrowRight' ? keyStep : 0
+    const dy = key === 'ArrowUp' ? -keyStep : key === 'ArrowDown' ? keyStep : 0
+    if (!dx && !dy) return false
+    const next = resize
+      ? {
+          ...sel,
+          w: clamp(sel.w + dx, minimum, width - sel.x),
+          h: clamp(sel.h + dy, minimum, height - sel.y),
+        }
+      : {
+          ...sel,
+          x: clamp(sel.x + dx, 0, width - sel.w),
+          y: clamp(sel.y + dy, 0, height - sel.h),
+        }
+    if (text) commitText()
+    setSel(next)
+    record({ sel: next, marks })
+    setSpoken(`${Math.round(next.w)} × ${Math.round(next.h)}`)
+    return true
   }
 
   function keys(e: ReactKeyboardEvent<HTMLDivElement>) {
@@ -574,7 +632,9 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
     e.stopPropagation()
     if (e.target === field.current) return
     const mod = e.ctrlKey || e.metaKey
-    if (e.key === 'Escape') {
+    if (e.target === area.current && !mod && !e.altKey && nudge(e.key, e.shiftKey)) {
+      e.preventDefault()
+    } else if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
       cancel()
@@ -635,7 +695,12 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
   return createPortal(
     <div
       ref={root}
-      className={'mc-capture' + (narrow ? ' narrow' : '')}
+      className={
+        'mc-capture' +
+        (narrow ? ' narrow' : '') +
+        (width < 380 ? ' tight' : '') +
+        (width < 340 ? ' tiny' : '')
+      }
       role="dialog"
       aria-modal="true"
       aria-label="영역 캡처"
@@ -652,16 +717,32 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
       {!sel || (dragging === 'select' && (sel.w < 2 || sel.h < 2)) ? (
         <>
           <div className="mc-dim" />
-          <p className="mc-hint" role="status">
-            드래그해서 캡처할 영역을 고르세요 · Esc 취소
+          {/* 조작 안내는 화면에 띄우지 않고 화면 읽기 기능에만 알린다. */}
+          <p className="msw-sr" role="status">
+            드래그해서 캡처할 영역을 고르세요. Esc 취소
           </p>
         </>
       ) : (
         <>
-          <div className="mc-sel" style={R} />
+          <div
+            ref={area}
+            className="mc-sel"
+            style={R}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: 화살표로 영역을 옮기고 크기를 바꾼다.
+            tabIndex={0}
+            role="application"
+            aria-roledescription="캡처 영역"
+            aria-label={`${Math.round(sel.w)} × ${Math.round(sel.h)}`}
+            aria-describedby={keysId}
+          />
+          <p id={keysId} className="msw-sr">
+            화살표로 옮기고 Shift+화살표로 크기를 바꿔요. Enter 확인, Esc 취소
+          </p>
+          <p className="msw-sr" role="status">
+            {spoken}
+          </p>
           <div className="mc-size" style={{ left: sel.x, top: sel.y > 30 ? sel.y - 28 : sel.y + 6 }}>
             {Math.round(sel.w)} × {Math.round(sel.h)}
-            {!dragging && <span> · 테두리를 끌면 이동</span>}
           </div>
           {dragging !== 'select' && (
             <>
@@ -710,7 +791,8 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
                   {button('save', '저장', <Download />, () => void finish(true), { disabled: busy })}
                   {button('ok', '확인 (Enter)', <Check />, () => void finish(false), {
                     disabled: busy,
-                    className: 'ok',
+                    'aria-busy': busy || undefined,
+                    className: 'ok' + (busy ? ' busy' : ''),
                   })}
                 </div>
               </div>
@@ -818,8 +900,8 @@ export function CaptureEditor({ base, scale, onCancel, onConfirm, returnFocus }:
         </>
       )}
       {note && (
-        <p className="mc-hint" role="status">
-          {note}
+        <p className={'mc-hint' + (note.error ? ' err' : '')} role={note.error ? 'alert' : 'status'}>
+          {note.text}
         </p>
       )}
     </div>,

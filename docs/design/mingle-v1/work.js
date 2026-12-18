@@ -500,10 +500,9 @@ function captureLayer() {
   const dot = (c, on) => `<div class="capdot${on ? ' capon' : ''}"><i style="background:${c}"></i></div>`
   const handle = (x, y) => `<i class="caphandle" style="left:${x}%;top:${y}%"></i>`
   return `<style>
-.caplayer{position:fixed;inset:0;z-index:30;cursor:crosshair}
+.caplayer{position:fixed;inset:0;z-index:1000;cursor:crosshair}
 .capsel{position:absolute;left:47%;top:30%;width:40%;height:31%;border:2px solid #5742bd;box-shadow:0 0 0 9999px rgb(20 22 40/42%)}
 .capsize{position:absolute;left:-2px;top:-30px;padding:3px 8px;border-radius:6px;background:#292c50;color:#fff;font-size:12px;white-space:nowrap}
-.capsize span{opacity:.8}
 .capsize b{font-weight:400}
 .capphone{display:none}
 .caphandle{position:absolute;width:11px;height:11px;margin:-6.5px 0 0 -6.5px;border:2px solid #5742bd;border-radius:3px;background:#fff}
@@ -534,7 +533,7 @@ function captureLayer() {
 </style><div class="caplayer">
   <div class="capsel">
     <div class="capblur"></div><div class="caprect"></div><div class="captext">이 문구 확인</div>
-    <div class="capsize"><b class="cappc">576 × 279</b><b class="capphone">358 × 220</b><span> · 테두리를 끌면 이동</span></div>
+    <div class="capsize"><b class="cappc">576 × 279</b><b class="capphone">358 × 220</b></div>
     ${handle(0, 0)}${handle(50, 0)}${handle(100, 0)}${handle(100, 50)}${handle(100, 100)}${handle(50, 100)}${handle(0, 100)}${handle(0, 50)}
   </div>
   <div class="capbar">

@@ -983,25 +983,42 @@ function Conversation({
   }
   const scanning = draft.scanning ?? false
   const canAttach = fileIds.length < 5 && !scanning
-  const [capture, setCapture] = useState<{ canvas: HTMLCanvasElement; scale: number }>()
+  const [capture, setCapture] = useState<{
+    canvas: HTMLCanvasElement
+    scale: number
+    initial?: { x: number; y: number; w: number; h: number }
+  }>()
   const [preparing, setPreparing] = useState(false)
   const [captureError, setCaptureError] = useState('')
   const captureButton = useRef<HTMLButtonElement>(null)
-  async function startCapture() {
+  async function startCapture(keyboard: boolean) {
     if (preparing || !canAttach) return
     setCaptureError('')
     setPreparing(true)
     try {
       const shot = await snapshotScreen()
-      setCapture({ canvas: shot.canvas, scale: shot.scale })
+      // 키보드로 열면 메시지 목록을 미리 골라 두고, 화살표로 옮기거나 크기를 바꾼다.
+      const box = keyboard ? scroll.current?.getBoundingClientRect() : undefined
+      const inset = 4
+      const initial = box && {
+        x: Math.max(inset, box.left),
+        y: Math.max(inset, box.top),
+        w: Math.min(window.innerWidth - inset, box.right) - Math.max(inset, box.left),
+        h: Math.min(window.innerHeight - inset, box.bottom) - Math.max(inset, box.top),
+      }
+      setCapture({
+        canvas: shot.canvas,
+        scale: shot.scale,
+        initial: initial && initial.w >= 16 && initial.h >= 16 ? initial : undefined,
+      })
     } catch {
       setCaptureError('화면을 준비하지 못했어요. 다시 시도해 주세요.')
     } finally {
       setPreparing(false)
     }
   }
-  async function attachCapture(blob: Blob) {
-    setCapture(undefined)
+  // 올리기에 성공해야 편집 창을 닫는다. 실패하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
+  async function attachCapture(blob: Blob, cancelled: () => boolean) {
     const roomId = room.id
     const parent = { parentType: 'messageDraft' as const, roomId, clientMessageId: draftId }
     outbox.save(roomId, draft, (current) => ({ ...current, scanning: true }))
@@ -1011,11 +1028,11 @@ function Conversation({
         parent,
         new File([blob], captureName(), { type: 'image/png' }),
       )
-      if (result.error !== undefined) setCaptureError(result.error)
-      else {
-        captureThumbs.set(result.item.id, await captureThumb(blob))
-        outbox.save(roomId, draft, (current) => ({ ...current, ids: [...current.ids, result.item.id] }))
-      }
+      if (cancelled() || result.error !== undefined) return false
+      captureThumbs.set(result.item.id, await captureThumb(blob))
+      outbox.save(roomId, draft, (current) => ({ ...current, ids: [...current.ids, result.item.id] }))
+      setCapture(undefined)
+      return true
     } finally {
       outbox.save(roomId, draft, (current) => ({ ...current, scanning: false }))
       // 검사 중에는 버튼이 잠겨 초점을 잃는다. 다른 곳으로 옮기지 않았다면 캡처 버튼으로 돌려준다.
@@ -1523,7 +1540,10 @@ function Conversation({
                   <b>캡처 이미지</b>
                   <IconButton
                     label="캡처 이미지 첨부 빼기"
-                    onClick={() => setFiles((old) => old.filter((f) => f !== id))}
+                    onClick={() => {
+                      captureThumbs.delete(id)
+                      setFiles((old) => old.filter((f) => f !== id))
+                    }}
                   >
                     <X size={16} />
                   </IconButton>
@@ -1623,7 +1643,7 @@ function Conversation({
                   label={preparing ? '화면 준비 중' : '영역 캡처'}
                   aria-busy={preparing || undefined}
                   disabled={!canAttach || preparing || !messages.rows}
-                  onClick={() => void startCapture()}
+                  onClick={(e) => void startCapture(e.detail === 0)}
                 >
                   <Scan size={20} />
                 </IconButton>
@@ -1642,6 +1662,7 @@ function Conversation({
                   attachmentIds: fileIds,
                   replyToSeq,
                 })
+                for (const id of fileIds) captureThumbs.delete(id)
                 const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
                 outbox.save(room.id, draft, () => fresh)
               }}
@@ -1657,7 +1678,8 @@ function Conversation({
             setCapture(undefined)
           }}
           returnFocus={() => captureButton.current}
-          onConfirm={(blob) => void attachCapture(blob)}
+          initial={capture.initial}
+          onConfirm={attachCapture}
         />
       )}
       {participants && (
