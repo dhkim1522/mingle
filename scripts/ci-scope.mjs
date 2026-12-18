@@ -2,7 +2,18 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const markdown = /^(?:README\.md|docs\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.md)$/
+// Documentation and agent guidance: neither is part of the product build or runtime.
+const markdown = new RegExp(
+  '^(?:' +
+    [
+      String.raw`(?:README|AGENTS|CLAUDE)\.md`,
+      String.raw`docs/(?:[a-z0-9-]+/)*[a-z0-9-]+\.md`,
+      String.raw`\.agents/skills/[a-z0-9-]+/SKILL\.md`,
+      String.raw`\.claude/(?:skills/[a-z0-9-]+/SKILL\.md|agents/[a-z0-9-]+\.md|settings\.json)`,
+      String.raw`\.github/(?:CODEOWNERS|pull_request_template\.md)`,
+    ].join('|') +
+    ')$',
+)
 
 export function isDocumentationOnly(diff) {
   const records = diff.split('\0')
@@ -37,7 +48,7 @@ function changedOnlyDocumentation(base) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const docsOnly = changedOnlyDocumentation(process.env.MINGLE_CI_BASE)
-  const message = docsOnly ? '문서 전용 검사 경로를 적용했습니다.' : '전체 검사 경로를 적용했습니다.'
+  const message = docsOnly ? '문서·지침 전용 검사 경로를 적용했습니다.' : '전체 검사 경로를 적용했습니다.'
   console.log(message)
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `docs_only=${docsOnly}\n`)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n')

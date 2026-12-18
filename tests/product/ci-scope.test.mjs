@@ -8,12 +8,28 @@ const diff = (path, status = 'M', before = '100644', after = '100644') =>
 test('only regular Markdown additions and edits in documentation paths qualify', () => {
   assert.equal(isDocumentationOnly(diff('README.md') + diff('docs/team/guide.md', 'A', '000000')), true)
   for (const path of [
+    'AGENTS.md',
+    'CLAUDE.md',
+    '.agents/skills/mingle-review/SKILL.md',
+    '.claude/skills/mingle-review/SKILL.md',
+    '.claude/agents/mingle-reviewer.md',
+    '.claude/settings.json',
+    '.github/CODEOWNERS',
+    '.github/pull_request_template.md',
+  ])
+    assert.equal(isDocumentationOnly(diff(path)), true, path)
+  for (const path of [
     'docs/design/mingle-v1/handbook-data.js',
     'docs/design/mingle-v1/screens/login-390.png',
     'docs/architecture/openapi.yaml',
     'apps/server/README.md',
     'apps/web/src/product.tsx',
     '.github/workflows/product.yml',
+    '.github/main-checks.json',
+    '.agents/skills/mingle-review/notes.mjs',
+    '.claude/hooks/run.sh',
+    'scripts/review-hook.mjs',
+    'apps/AGENTS.md',
     'docs/guide.md\napps/server/src/index.ts',
   ]) {
     assert.equal(isDocumentationOnly(diff('README.md') + diff(path)), false, path)
