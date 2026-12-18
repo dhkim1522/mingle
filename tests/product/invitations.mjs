@@ -206,7 +206,9 @@ export async function invitations(origin, keys) {
   const pair = (r) => r.kind === 'direct' && r.memberIds.includes(solId)
   const known = (await min.get('/rooms')).items.find(pair)
   const left = `/rooms/${ids.room}/members`
-  const opened = await min.post(left, { memberIds: [solId] }, known ? 200 : 201)
+  const retry = { 'Idempotency-Key': randomUUID() }
+  const opened = await min.post(left, { memberIds: [solId] }, known ? 200 : 201, retry)
+  assert.deepEqual(await min.post(left, { memberIds: [solId] }, known ? 200 : 201, retry), opened)
   assert.equal(opened.kind, 'direct')
   assert.deepEqual(opened.memberIds, [minId, solId].sort())
   if (known) assert.equal(opened.id, known.id)
