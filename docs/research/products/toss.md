@@ -40,6 +40,9 @@
 - 메모를 채팅으로 오해하는 사용자(100건 중 5~10건)가 있어 “나만 볼 수 있는 메모” 한 줄을 넣었다(개선 후 수치 없음). — [toss.tech](https://toss.tech/article/thinking-user-perspective)
 - 가입 실험 5종 중 본인인증이 왜 필요한지 맥락을 넣은 안만 이겼다(2023-09, 차이 작음). — [toss.tech](https://toss.tech/article/signup)
 - 로그인·알림 동의는 관련 기능을 고른 뒤 이유가 보이게 요청한다. 빈 화면에는 이유를, 결과에는 의미를 붙인다(2026-10). — [앱인토스 ①](https://toss.im/apps-in-toss/blog/mini-app-login-notification-timing), [앱인토스 ③~⑤](https://toss.im/apps-in-toss/blog/mini-app-ux-screen-design-guide)
+
+## 법정 문구
+
 - 대출 약관은 문구를 줄이지 않고 핵심을 강조해 읽히게 바꿔 전환율이 4.6%p 올랐다. 한 문장씩 나눈 안은 더 낮았다(2026-12). — [toss.tech](https://toss.tech/article/terms)
 
 ## 확인 필요

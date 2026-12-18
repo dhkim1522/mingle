@@ -24,7 +24,6 @@
 
 - “It's best if the system doesn't need any additional explanation.” 필요하면 그 순간 그 자리에서 보여 준다. — [10 Heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)
 - 70명 실험에서 모바일 튜토리얼은 성공률·시간을 개선하지 못했고 체감 난이도는 더 높았다(2020). — [Mobile Tutorials](https://www.nngroup.com/articles/mobile-tutorials/)
-- 확인 창을 남발하면 사용자가 주의를 기울이지 않는다. 되돌리기를 우선한다(2018). — [Confirmation Dialogs](https://www.nngroup.com/articles/confirmation-dialog/)
 - 아이콘에는 늘 보이는 글자 레이블이 필요하다. 메뉴를 숨기면 발견성이 20% 넘게 떨어졌다. — [Icon Usability](https://www.nngroup.com/articles/icon-usability/), [Hamburger Menus](https://www.nngroup.com/articles/hamburger-menus/)
 
 ## WCAG 2.2
