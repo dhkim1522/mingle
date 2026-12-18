@@ -27,12 +27,10 @@ ALTER TABLE room_members
   ADD COLUMN hidden_seq integer CHECK (hidden_seq >= 0);
 
 -- System lines share the room sequence. They are not searchable, quotable,
--- editable, deletable or convertible to tasks. The kinds of the participant
--- invitation and notice changes are listed so the constraint composes with them.
-ALTER TABLE messages ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'text';
+-- editable, deletable or convertible to tasks. The invitation kind from 026 stays.
 ALTER TABLE messages DROP CONSTRAINT IF EXISTS messages_kind_check;
 ALTER TABLE messages ADD CONSTRAINT messages_kind_check
-  CHECK (kind IN ('text', 'invite', 'notice', 'leave', 'rename'));
+  CHECK (kind IN ('text', 'invite', 'leave', 'rename'));
 
 -- Mentions are resolved on the server against the room's participants at the
 -- time of sending or editing. A row names one person; mention_all calls every

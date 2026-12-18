@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Dialog, Switch as RadixSwitch, Tooltip as Tip } from 'radix-ui'
 import {
   X,
+  ArrowLeft,
   Check,
   Search,
   CircleCheck,
@@ -172,6 +173,8 @@ type OverlayProps = Slot & {
   width?: 'default' | 'narrow' | 'account'
   steps?: ReactNode
   illustration?: ReactNode
+  /** Returns to the previous step inside the same dialog. */
+  back?: { label: string; onClick: () => void }
 }
 function Overlay({
   open,
@@ -184,6 +187,7 @@ function Overlay({
   width = 'default',
   steps,
   illustration,
+  back,
 }: OverlayProps & { side: boolean }) {
   const opener = useRef<HTMLElement | null>(null)
   return (
@@ -206,6 +210,16 @@ function Overlay({
           {...(!description ? { 'aria-describedby': undefined } : {})}
         >
           <div className="mg-modal-title">
+            {back && (
+              <button
+                type="button"
+                aria-label={back.label}
+                className="mg-icon mg-modal-back"
+                onClick={back.onClick}
+              >
+                <ArrowLeft size={20} />
+              </button>
+            )}
             <div className="mg-modal-heading">
               <Dialog.Title>{title}</Dialog.Title>
               {steps}

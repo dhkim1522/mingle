@@ -332,7 +332,7 @@ export async function workspace(browser, origin, keys) {
     const count = group.locator('.msw-room-count')
     await expect(group.getByRole('radio')).toHaveCount(0)
     await expect(button(group, '대화 시작')).toBeDisabled()
-    await expect(count).toHaveText('대화할 사람을 골라 주세요. 한 명이면 1:1, 여러 명이면 그룹 대화예요.')
+    await expect(count).toHaveText('')
     await group.getByRole('checkbox', { name: /이윤서/ }).check()
     await expect(count).toHaveText('1명 선택 · 1:1 대화로 시작해요')
     await expect(button(group, '1:1 대화 시작')).toBeEnabled()

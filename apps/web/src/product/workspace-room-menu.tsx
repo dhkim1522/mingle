@@ -191,7 +191,8 @@ export type RoomDialogsProps = {
   room: Room
   dialog: RoomDialog
   me: string
-  myName: string
+  // What an unnamed group would show, for the rename field when it is empty.
+  autoName: string
   save: Save
   open: (room: Room, dialog: RoomDialog) => void
   close: () => void
@@ -205,7 +206,7 @@ export function RoomDialogs({
   room,
   dialog,
   me,
-  myName,
+  autoName,
   save,
   open,
   close,
@@ -228,7 +229,6 @@ export function RoomDialogs({
       <LeaveRoom
         client={client}
         room={room}
-        myName={myName}
         close={close}
         done={() => {
           close()
@@ -236,7 +236,9 @@ export function RoomDialogs({
         }}
       />
     )
-  return <RenameRoom client={client} room={room} me={me} changed={changed} close={close} />
+  return (
+    <RenameRoom client={client} room={room} me={me} autoName={autoName} changed={changed} close={close} />
+  )
 }
 
 function RoomSheet({
@@ -308,13 +310,11 @@ function RoomSheet({
 function LeaveRoom({
   client,
   room,
-  myName,
   close,
   done,
 }: {
   client: Client
   room: Room
-  myName: string
   close: () => void
   done: () => void
 }) {
@@ -325,8 +325,8 @@ function LeaveRoom({
     <Modal title="대화방을 나갈까요?" width="narrow" open onOpenChange={() => !action.busy && close()}>
       <p className="msw-room-leave-copy">
         {room.kind === 'group'
-          ? `${room.name}에서 나가면 이 대화방이 목록에서 사라지고 메시지를 다시 볼 수 없어요. 다른 참여자에게는 “${myName}님이 나갔어요”가 표시돼요.`
-          : `${room.name}님과의 대화가 내 목록에서 사라지고 지금까지의 메시지를 다시 볼 수 없어요. 상대에게는 알리지 않고, 새 메시지가 오면 다시 나타나요.`}
+          ? '나가면 이 대화를 다시 볼 수 없고, 참여자에게 나갔다고 표시돼요.'
+          : '나가면 지금까지의 대화를 다시 볼 수 없어요.'}
       </p>
       {alertFor(action.error)}
       <div className="mx-actions">
@@ -354,12 +354,14 @@ function RenameRoom({
   client,
   room,
   me,
+  autoName,
   changed,
   close,
 }: {
   client: Client
   room: Room
   me: string
+  autoName: string
   changed: () => void
   close: () => void
 }) {
@@ -404,16 +406,14 @@ function RenameRoom({
             value={value}
             maxLength={100}
             autoComplete="off"
-            placeholder={room.named ? undefined : room.name}
+            placeholder={room.named ? autoName : room.name}
             aria-describedby="msw-room-rename-help"
             onChange={(e) => {
               setValue(e.target.value)
               setNotice('')
             }}
           />
-          <small id="msw-room-rename-help">
-            모든 참여자에게 변경된 이름으로 보여요. 비우면 참여자 이름으로 보여요.
-          </small>
+          <small id="msw-room-rename-help">모든 참여자에게 보여요.</small>
         </label>
         {alertFor(notice || action.error)}
         <div className="mx-actions">

@@ -55,6 +55,7 @@ import { MyStatus, PresenceText } from './presence'
 import { Attendance, HR } from './staff'
 import { Chat, useOutbox } from './workspace-chat'
 import {
+  autoRoomName,
   avatarTone,
   type Directory,
   groupsOf,
@@ -1098,9 +1099,7 @@ function NewRoom({
   const results = members.filter((m) => matches(directory, m, query) || (!preset && picked.has(m.id)))
   const blocked = waiting || !selected.length
   // An unnamed group shows the other participants, as the room list will.
-  const names = selected.map((m) => m.displayName)
-  const autoName =
-    names.length > 3 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}명` : names.join(', ')
+  const autoName = autoRoomName(selected.map((m) => m.displayName))
   return (
     <Modal
       title="새 대화"
@@ -1151,11 +1150,7 @@ function NewRoom({
               maxLength={100}
               autoComplete="off"
               placeholder={autoName}
-              aria-describedby="msw-room-name-help"
             />
-            <small id="msw-room-name-help">
-              비워 두면 참여자 이름으로 보여요. 사람이 늘거나 줄면 이름도 자동으로 바뀌어요.
-            </small>
           </label>
         )}
         {preset &&
@@ -1216,9 +1211,8 @@ function NewRoom({
         )}
         {(!preset || !group) && (
           <small role="status" className="msw-room-count">
-            {!selected.length
-              ? '대화할 사람을 골라 주세요. 한 명이면 1:1, 여러 명이면 그룹 대화예요.'
-              : `${selected.length}명 선택 · ${group ? '그룹 대화' : '1:1 대화'}로 시작해요`}
+            {!!selected.length &&
+              `${selected.length}명 선택 · ${group ? '그룹 대화' : '1:1 대화'}로 시작해요`}
           </small>
         )}
         {alertFor(action.error)}

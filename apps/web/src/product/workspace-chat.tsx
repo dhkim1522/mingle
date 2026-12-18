@@ -10,6 +10,7 @@ import {
   Notice,
   SearchField,
   Tabs,
+  Toast,
 } from '@mingle/ui'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
@@ -20,8 +21,10 @@ import {
   ChevronUp,
   Clock3,
   Ellipsis,
+  Forward,
   Hash,
   ListPlus,
+  LockKeyhole,
   MessagesSquare,
   Paperclip,
   Pencil,
@@ -30,7 +33,6 @@ import {
   RefreshCw,
   Reply,
   Search,
-  SquareCheck,
   SquarePen,
   Trash2,
   TriangleAlert,
@@ -45,6 +47,7 @@ import { Files } from './files'
 import { usePreferences } from './preferences'
 import { PresenceText } from './presence'
 import {
+  autoRoomName,
   avatarTone,
   type Directory,
   groupsOf,
@@ -57,6 +60,8 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
+import { People } from './workspace-invite'
+import { ForwardDialog } from './workspace-forward'
 import { MentionPicker, MentionText, mentionsMe } from './workspace-mention'
 import { type RoomDialog, RoomDialogs, RoomMenu, useNarrow, useRoomPreferences } from './workspace-room-menu'
 import { MessageSearch } from './workspace-search'
@@ -266,7 +271,6 @@ export function Chat(props: ChatProps) {
   const savePreferences = useRoomPreferences(directory.client, rooms.reload, setMenuError)
   const [roomDialog, setRoomDialog] = useState<{ room: Room; dialog: RoomDialog }>()
   const openRoomDialog = (room: Room, dialog: RoomDialog) => setRoomDialog({ room, dialog })
-  const myName = directory.members.find((member) => member.id === directory.me)?.displayName ?? ''
   const keyword = query.trim()
   function jump(id: string, seq: number) {
     // Re-open the same match even after scrolling away to the latest message.
@@ -438,7 +442,12 @@ export function Chat(props: ChatProps) {
             room={rooms.rows?.find((item) => item.id === roomDialog.room.id) ?? roomDialog.room}
             dialog={roomDialog.dialog}
             me={directory.me}
-            myName={myName}
+            autoName={autoRoomName(
+              (rooms.rows?.find((item) => item.id === roomDialog.room.id) ?? roomDialog.room).memberIds
+                .filter((id) => id !== directory.me)
+                .map((id) => memberLabel(directory, id))
+                .sort(),
+            )}
             save={savePreferences}
             open={openRoomDialog}
             close={() => setRoomDialog(undefined)}
@@ -815,6 +824,12 @@ function Conversation({
   const { options } = usePreferences()
   const messages = useMessages(client, room, connection, target)
   const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
+  const [toast, notify] = useState('')
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => notify(''), 3000)
+    return () => clearTimeout(timer)
+  }, [toast])
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -862,6 +877,7 @@ function Conversation({
   const [below, setBelow] = useState(false)
   const [participants, showPeople] = useState(false)
   const [removing, remove] = useState<string>()
+  const [forwarding, forward] = useState<Extract<Message, { deleted: false }>>()
   const deletion = useAction()
   const afterMenu = useRef<(() => void) | undefined>(undefined)
   // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
@@ -1167,17 +1183,17 @@ function Conversation({
                     삭제된 메시지입니다.
                   </p>
                 )
-              // Leaving and renaming leave a centered notice without message actions.
+              const day = local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
+                <div className="msw-day">
+                  <time dateTime={local.slice(0, 10)}>
+                    {calendarDay.format(new Date(local.slice(0, 10)))}
+                  </time>
+                </div>
+              )
               if (m.system)
                 return (
                   <div key={m.seq} tabIndex={-1} data-seq={m.seq} data-source={target === m.seq}>
-                    {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
-                      <div className="msw-day">
-                        <time dateTime={local.slice(0, 10)}>
-                          {calendarDay.format(new Date(local.slice(0, 10)))}
-                        </time>
-                      </div>
-                    )}
+                    {day}
                     {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                     <p className="msw-system">{m.body}</p>
                   </div>
@@ -1197,13 +1213,7 @@ function Conversation({
                   data-mine={mine}
                   data-mentioned={mentionsMe(shown, me) || undefined}
                 >
-                  {local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
-                    <div className="msw-day">
-                      <time dateTime={local.slice(0, 10)}>
-                        {calendarDay.format(new Date(local.slice(0, 10)))}
-                      </time>
-                    </div>
-                  )}
+                  {day}
                   {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
                   <MessageBubble
                     author={memberLabel(directory, m.senderId)}
@@ -1212,18 +1222,6 @@ function Conversation({
                     time={shown.editedAt ? `${timeLabel(local)} · 수정됨` : timeLabel(local)}
                     actions={
                       <div className="msw-message-actions">
-                        {!mine && (
-                          <>
-                            <IconButton label="답장" onClick={() => reply(m.seq)}>
-                              <Reply size={19} />
-                            </IconButton>
-                            {canCreate && (
-                              <IconButton label="업무 만들기" onClick={() => convert(m.id)}>
-                                <SquareCheck size={19} />
-                              </IconButton>
-                            )}
-                          </>
-                        )}
                         <DropdownMenu.Root modal={false}>
                           <DropdownMenu.Trigger
                             type="button"
@@ -1253,6 +1251,16 @@ function Conversation({
                                 <Reply size={18} />
                                 답장
                               </DropdownMenu.Item>
+                              {!m.attachmentIds?.length && (
+                                <DropdownMenu.Item
+                                  onSelect={() => {
+                                    afterMenu.current = () => forward(shown)
+                                  }}
+                                >
+                                  <Forward size={18} />
+                                  전달
+                                </DropdownMenu.Item>
+                              )}
                               {canCreate && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
@@ -1292,21 +1300,36 @@ function Conversation({
                       </div>
                     }
                   >
+                    {m.forwarded && (
+                      <span className="msw-forwarded">
+                        <Forward size={14} aria-hidden />
+                        전달된 메시지
+                      </span>
+                    )}
                     {m.replyTo ? (
+                      // A quote of a message from before I joined shows its
+                      // preview, but the source itself stays closed.
                       <button
                         type="button"
                         className="msw-quote"
                         onClick={() => {
-                          if (m.replyTo) jump(room.id, m.replyTo.seq)
+                          if (m.replyBeforeJoin) notify('참여 이전 메시지라 이동할 수 없어요')
+                          else if (m.replyTo) jump(room.id, m.replyTo.seq)
                         }}
                       >
                         <b>
                           <Reply size={14} aria-hidden />
                           {memberLabel(directory, m.replyTo.senderId)}
-                          <span className="msw-sr"> 원문으로 이동</span>
+                          {!m.replyBeforeJoin && <span className="msw-sr"> 원문으로 이동</span>}
                         </b>
                         <span>{m.replyTo.excerpt}</span>
+                        {m.replyTo.attachmentCount && <small>첨부 {m.replyTo.attachmentCount}개</small>}
                       </button>
+                    ) : m.replyTo === null && m.replyBeforeJoin ? (
+                      <span className="msw-quote msw-quote-locked">
+                        <LockKeyhole size={14} aria-hidden />
+                        참여 이전 메시지라 볼 수 없어요
+                      </span>
                     ) : m.replyTo === null ? (
                       <span className="msw-quote">원문을 볼 수 없습니다.</span>
                     ) : null}
@@ -1370,6 +1393,11 @@ function Conversation({
             <ArrowDown size={16} />
             최신 메시지
           </Button>
+        )}
+        {toast && (
+          <div className="msw-toast">
+            <Toast onClose={() => notify('')}>{toast}</Toast>
+          </div>
         )}
       </div>
       <footer ref={footer}>
@@ -1545,17 +1573,27 @@ function Conversation({
         )}
       </footer>
       {participants && (
-        <Modal open title="대화 참여자" onOpenChange={() => showPeople(false)}>
-          <div className="msw-form">
-            {room.memberIds.map((id) => (
-              <div key={id} className="msw-row">
-                <Avatar name={memberLabel(directory, id)} tone={avatarTone(id)} />
-                {memberLabel(directory, id)}
-                {id === me && <Badge>나</Badge>}
-              </div>
-            ))}
-          </div>
-        </Modal>
+        <People
+          directory={directory}
+          room={room}
+          close={() => showPeople(false)}
+          enter={enter}
+          refresh={() => refresh('room.changed')}
+        />
+      )}
+      {forwarding && rooms.rows && (
+        <ForwardDialog
+          directory={directory}
+          rooms={rooms.rows}
+          room={room}
+          message={forwarding}
+          close={() => forward(undefined)}
+          done={(count) => {
+            forward(undefined)
+            announce({ seq: Date.now(), text: `${count}곳에 전달했어요.` })
+            refresh('room.changed')
+          }}
+        />
       )}
       {removing && (
         <Modal

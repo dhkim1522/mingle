@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { check } from '../../scripts/merge-checked.mjs'
+import { check, rulesetDrift, rulesetWarnings } from '../../scripts/merge-checked.mjs'
 import { authorized, digest, endpoint } from '../../scripts/staging-db/plan.mjs'
 import { checkDatabaseReceipt, deployStagingDatabase } from '../../scripts/db-release.mjs'
 import { release } from '../../scripts/release-checked.mjs'
@@ -150,6 +150,17 @@ test('조회는 읽기만 하고 병합 시에는 검증한 커밋을 지정한�
   assert.deepEqual(writes, [])
   check(['--merge', '16'], api)
   assert.deepEqual(writes, [['--method', 'PUT', '-f', 'sha=abc', '-f', 'merge_method=squash']])
+})
+
+test('승인 규칙으로 막힌 상태는 소유자 본인 PR만 관리자 권한으로 병합한다', () => {
+  const own = fixture()
+  own.latest.mergeable_state = 'blocked'
+  check(['--merge', '16'], own.api)
+  assert.equal(own.writes.length, 1)
+  const other = fixture({ login: 'collaborator' }, [approved])
+  other.latest.mergeable_state = 'blocked'
+  assert.throws(() => check(['--merge', '16'], other.api), /병합 제한/)
+  assert.deepEqual(other.writes, [])
 })
 
 test('조회와 병합 옵션이 충돌하거나 중복되면 GitHub를 호출하지 않는다', () => {
@@ -492,4 +503,38 @@ test('the release identity binds the whole payload and a DB rejection stops depl
     }),
     /ledger_mismatch/,
   )
+})
+
+test('GitHub 규칙이 규칙 파일과 다르면 경고하고 GitHub가 덧붙인 값은 무시한다', () => {
+  const files = ['main-checks.json', 'main-approval.json'].map((name) =>
+    JSON.parse(readFileSync(new URL('../../.github/' + name, import.meta.url))),
+  )
+  const live = files.map((file, id) => ({
+    ...structuredClone(file),
+    id,
+    source: 'dhkim1522/mingle',
+    rules: file.rules.map((rule) =>
+      rule.type === 'pull_request'
+        ? { ...rule, parameters: { ...rule.parameters, allowed_merge_methods: ['squash'] } }
+        : rule,
+    ),
+  }))
+  const api = (path) => (path.startsWith('rulesets?') ? live : live[Number(path.split('/')[1])])
+  assert.deepEqual(rulesetWarnings(api), [])
+  live[1].rules[0].parameters.required_approving_review_count = 0
+  live[0].bypass_actors = [{ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }]
+  assert.deepEqual(
+    rulesetWarnings(api).map((w) => w.split(' · ')[1]),
+    ['bypass_actors', 'rules[pull_request].parameters.required_approving_review_count'],
+  )
+  // Collaborators cannot see bypass_actors; that alone is not drift.
+  delete live[0].bypass_actors
+  delete live[1].bypass_actors
+  assert.deepEqual(
+    rulesetWarnings(api).map((w) => w.split(' · ')[1]),
+    ['rules[pull_request].parameters.required_approving_review_count'],
+  )
+  assert.match(rulesetWarnings(() => []).join('\n'), /Mingle owner approval 규칙이 GitHub에 없습니다/)
+  assert.deepEqual(rulesetDrift({ a: [1, 2] }, { a: [1, 2], b: 3 }), [])
+  assert.deepEqual(rulesetDrift({ a: [1, 2] }, { a: [2, 1] }), ['a[0]', 'a[1]'])
 })

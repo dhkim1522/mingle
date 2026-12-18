@@ -76,3 +76,18 @@ export const Registration: Story = {
     </Modal>
   ),
 }
+
+export const Back: Story = {
+  name: '같은 창에서 뒤로',
+  args: { title: '참여자 초대', description: undefined, open: true, back: { label: '뒤로', onClick: fn() } },
+  render: (args) => (
+    <Modal {...args}>
+      <Notice tone="warning">새 참여자는 참여 이후의 대화부터 볼 수 있어요.</Notice>
+    </Modal>
+  ),
+  play: async ({ args, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await page.findByRole('button', { name: '뒤로' }))
+    await expect(args.back?.onClick).toHaveBeenCalled()
+  },
+}
