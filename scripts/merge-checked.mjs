@@ -162,7 +162,9 @@ export function check(args, api) {
       latest.state === 'open' &&
       !latest.draft &&
       latest.mergeable &&
-      latest.mergeable_state === 'clean',
+      // The owner cannot approve their own PR; GitHub reports it as blocked and the admin bypasses.
+      (latest.mergeable_state === 'clean' ||
+        (latest.user?.login === owner && latest.mergeable_state === 'blocked')),
     'PR 변경 또는 병합 제한이 있습니다.',
   )
   checkPullRequestEvidence(latest, api)

@@ -152,6 +152,17 @@ test('조회는 읽기만 하고 병합 시에는 검증한 커밋을 지정한�
   assert.deepEqual(writes, [['--method', 'PUT', '-f', 'sha=abc', '-f', 'merge_method=squash']])
 })
 
+test('승인 규칙으로 막힌 상태는 소유자 본인 PR만 관리자 권한으로 병합한다', () => {
+  const own = fixture()
+  own.latest.mergeable_state = 'blocked'
+  check(['--merge', '16'], own.api)
+  assert.equal(own.writes.length, 1)
+  const other = fixture({ login: 'collaborator' }, [approved])
+  other.latest.mergeable_state = 'blocked'
+  assert.throws(() => check(['--merge', '16'], other.api), /병합 제한/)
+  assert.deepEqual(other.writes, [])
+})
+
 test('조회와 병합 옵션이 충돌하거나 중복되면 GitHub를 호출하지 않는다', () => {
   const api = () => assert.fail('예상하지 않은 호출')
   for (const args of [['--check', '16', '--merge'], ['--merge', '16', '--merge'], ['16', '17'], []]) {
