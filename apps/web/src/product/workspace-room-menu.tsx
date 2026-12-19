@@ -195,17 +195,20 @@ export function RoomMenu({ room, narrow, save, open, hide, children }: RoomMenuP
               </ContextMenu.RadioItem>
             ))}
           </ContextMenu.RadioGroup>
-          <ContextMenu.Separator className="msw-room-menu-line" />
+          {/* A hidden room found by search has nothing to hide again. */}
+          {(group || !room.hidden) && <ContextMenu.Separator className="msw-room-menu-line" />}
           {group ? (
             <ContextMenu.Item className="msw-room-menu-leave" onSelect={later('leave')}>
               <LogOut size={17} />
               대화방 나가기
             </ContextMenu.Item>
           ) : (
-            <ContextMenu.Item onSelect={() => hide(room)}>
-              <EyeOff size={17} />
-              대화 숨기기
-            </ContextMenu.Item>
+            !room.hidden && (
+              <ContextMenu.Item onSelect={() => hide(room)}>
+                <EyeOff size={17} />
+                대화 숨기기
+              </ContextMenu.Item>
+            )
           )}
         </ContextMenu.Content>
       </ContextMenu.Portal>
@@ -326,17 +329,19 @@ function RoomSheet({
               </button>
             ))}
           </fieldset>
-          <hr />
+          {(room.kind === 'group' || !room.hidden) && <hr />}
           {room.kind === 'group' ? (
             <button type="button" className="msw-room-menu-leave" onClick={pick(leave)}>
               <LogOut size={18} />
               대화방 나가기
             </button>
           ) : (
-            <button type="button" onClick={pick(leave)}>
-              <EyeOff size={18} />
-              대화 숨기기
-            </button>
+            !room.hidden && (
+              <button type="button" onClick={pick(leave)}>
+                <EyeOff size={18} />
+                대화 숨기기
+              </button>
+            )
           )}
         </Dialog.Content>
       </Dialog.Portal>
