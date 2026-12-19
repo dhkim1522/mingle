@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, relative } from 'node:path'
@@ -33,7 +33,6 @@ const paths = [
 ]
 const upstream = diff(main)
 const previous = (p) => git('show', base + ':' + p).replaceAll('\r\n', '\n')
-const handoff = git('rev-parse', '--git-path', 'mingle-handoff.md')
 const { skills, tasks } = scope(paths)
 
 function agent() {
@@ -46,12 +45,6 @@ function agent() {
     !guidelines.length,
     'main 지침이 바뀌었습니다. 원본을 대조하고 통합하세요. ' + guidelines.join(', '),
   )
-  if (!ciBase && existsSync(handoff)) {
-    const note = read(handoff).split('\n')
-    for (const line of ['브랜치 ' + branch, '기준 main ' + main, '확인 커밋 ' + head]) {
-      if (!note.includes(line)) console.warn('인수인계 갱신 필요 · ' + line)
-    }
-  }
   for (const name of skills) assert.ok(existsSync('.agents/skills/' + name + '/SKILL.md'), name)
 }
 function db() {
@@ -170,7 +163,7 @@ function pulls() {
     if (pr.files.length >= 100) console.warn('#' + pr.number + ' 변경 파일 100개 이상 · 일부만 비교했습니다.')
   const found = openOverlaps(paths, others)
   if (!found.length) return console.log('열린 PR', others.length, '개와 겹침 없음')
-  console.warn('열린 PR과 겹침 · 담당자와 병합 순서를 정하고 PR 본문에 선행 PR을 적으세요.')
+  console.warn('열린 PR과 겹침 · 병합 순서를 정하고 PR 본문에 선행 PR을 적으세요.')
   for (const pr of found) {
     console.warn('  #' + pr.number + ' ' + pr.title)
     if (pr.sql.length)
@@ -207,23 +200,6 @@ function integration() {
   qa()
   task('test:guards')
 }
-function init() {
-  const lines = [
-    '# 작업 인수인계',
-    '브랜치 ' + branch,
-    '기준 main ' + main,
-    '확인 커밋 ' + head,
-    '',
-    '## 작업과 PR',
-    '## 확정 범위·근거·화면 ID와 미확정 사항',
-    '## 담당 파일·공통 영향·API·SQL·의존 순서',
-    '## 성공·실패·미실행과 이유·재현 경로',
-    '## 잔여 위험과 복구 방법',
-    '## 다음 작업과 검토자',
-  ]
-  if (!existsSync(handoff)) writeFileSync(handoff, lines.join('\n') + '\n', { flag: 'wx', mode: 0o600 })
-  console.log('작업 폴더 전용 인수인계', handoff)
-}
 const commands = {
   agent() {
     agent()
@@ -238,7 +214,6 @@ const commands = {
   policy,
   qa,
   integration,
-  handoff: init,
   verify() {
     integration()
     for (const name of tasks) task(name)

@@ -53,7 +53,6 @@
     "qa:check": "node scripts/quality.mjs qa",
     "integration:check": "node scripts/quality.mjs integration",
     "verify": "node scripts/quality.mjs verify",
-    "handoff:init": "node scripts/quality.mjs handoff",
     "test:infra": "node --test \"infra/*.test.mjs\""
   },
   "devDependencies": {

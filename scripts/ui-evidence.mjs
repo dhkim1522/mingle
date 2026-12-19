@@ -75,7 +75,7 @@ export function checkUIEvidence(paths, body, changed) {
         )
       }
       if (field === '확정 구분')
-        assert.ok(['사전 확정', '사후 재확정'].includes(value), '사용자 확정 구분을 확인하세요.')
+        assert.ok(['사전 확정', '사후 확인', '사후 재확정'].includes(value), '사용자 확정 구분을 확인하세요.')
     }
   }
   assert.ok(recorded.size, 'PR 양식의 화면 변경 기록을 기능별로 작성하세요.')

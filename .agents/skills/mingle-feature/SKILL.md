@@ -7,7 +7,7 @@ description: 밍글 기능 개발과 오류 재현, 사용자 권한, 고객사 
 
 먼저 [제1원칙](../../../docs/working-agreements.md#제1원칙--가볍고-간결한-인터페이스)에 따라 설정을 바꾸지 않고 핵심 업무를 끝내는 경로를 정한다. 사용자에게 새 선택을 요구한다면 기본값으로 해결할 수 없는 상황을 명시한다.
 
-[통합 설계서](../../../docs/design/mingle-v1/index.html#hub)의 [변경 대상별 작업 지침](../../../docs/working-agreements.md)에 따라 관련 정책과 인수 조건을 먼저 찾는다. 화면이 달라지면 [UI 변경 사전 확정](../../../AGENTS.md#ui-변경-사전-확정)을 거친다.
+[통합 설계서](../../../docs/design/mingle-v1/index.html#hub)의 [변경 대상별 작업 지침](../../../docs/working-agreements.md)에 따라 관련 정책과 인수 조건을 먼저 찾는다. 화면이 달라지면 [UI 변경 확정](../../../AGENTS.md#ui-변경-확정)을 거친다.
 
 1. 사용자가 어떤 역할로 어느 화면에서 무엇을 했는지 확인한다. [제품 요구사항](../../../docs/product/prd.md), [정책](../../../docs/product/policies.md)에서 관련 항목만 읽고 기대 결과와 실패 조건을 정한다. 회사 계정 발급과 첫 로그인은 [계정 정책](../../../docs/product/managed-accounts.md)을 따른다.
 2. [웹 요청](../../../apps/web/src/product/api.ts)에서 [서버](../../../apps/server/src)까지 추적한다. 대화·업무는 `work*`, 결재·휴가는 `business*`, 인사는 `staff*`, 고객사 계정은 `managed.ts`, 플랫폼은 `platform.ts`를 먼저 확인한다.
