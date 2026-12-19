@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { fixture, loginPage } from './managed-login.mjs'
 
@@ -474,18 +475,55 @@ export async function workspace(browser, origin, keys) {
       await button(member, '메시지 전송').click()
     }
     const ack = '응답 유실 ' + suffix
+    // CI timed out here twice without a local reproduction. On failure, print
+    // this page's message requests in order with the draft and outbox state.
+    const trail = []
+    const began = performance.now()
+    const note = (event, request, detail = '') => {
+      const url = new URL(request.url())
+      if (!url.pathname.endsWith('/messages')) return
+      const query = [...url.searchParams.keys()].join('&')
+      const at = `${Math.round(performance.now() - began)}ms`
+      trail.push([at, event, request.method(), query && '?' + query, detail].filter(Boolean).join(' '))
+    }
+    const watch = {
+      request: (request) => note('request', request),
+      response: (response) => note('response', response.request(), response.status()),
+      requestfailed: (request) => note('failed', request, request.failure()?.errorText),
+    }
+    for (const [event, listener] of Object.entries(watch)) member.on(event, listener)
     await member.route(
       endpoint,
       async (route) => {
         const result = await route.fetch()
-        expect(result.status()).toBe(201)
+        note('upstream', route.request(), result.status())
+        // Abort first. A failed assertion must not leave the request hanging.
         await route.abort('connectionreset')
+        expect(result.status()).toBe(201)
       },
       { times: 1 },
     )
     const verified = member.waitForResponse((r) => r.url().includes('/messages?clientMessageId=') && r.ok())
-    await send(ack)
-    await verified
+    try {
+      await send(ack)
+      await verified
+    } catch (error) {
+      const draft = await composer.inputValue().catch(() => '?')
+      const outbox = await member
+        .locator('.msw-outgoing')
+        .allInnerTexts()
+        .catch(() => [])
+      console.error(
+        ['응답 유실 단계 진단', ...trail, `작성창: ${JSON.stringify(draft)}`, `전송 대기: ${outbox.length}건`]
+          .concat(outbox.map((text) => text.replace(/\s+/g, ' ').slice(0, 120)))
+          .join('\n'),
+      )
+      mkdirSync('test-results/product', { recursive: true })
+      await member.screenshot({ path: 'test-results/product/ack-loss.png' }).catch(() => {})
+      throw error
+    } finally {
+      for (const [event, listener] of Object.entries(watch)) member.off(event, listener)
+    }
     await expect(lead.getByRole('article').filter({ hasText: ack })).toHaveCount(1)
     await expect(member.getByText('전송 확인 중…')).toHaveCount(0)
     await expect(button(member, '다시 보내기')).toHaveCount(0)
