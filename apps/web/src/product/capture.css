@@ -269,3 +269,16 @@
 .mc-capture[data-tool="text"] {
   cursor: text;
 }
+/* 화면을 준비하는 동안 작성창의 캡처 아이콘 자리에 같은 진행 표시를 둔다. */
+.msw-capture-busy:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+.msw-capture-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: mc-spin 0.8s linear infinite;
+}

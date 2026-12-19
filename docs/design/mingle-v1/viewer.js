@@ -179,7 +179,7 @@ const pathways = {
   'message-menu': ['message-reply', 'message-forward', 'from-chat'],
   'message-forward': ['message-forwarded', 'chat'],
   'message-edit': ['message-edited', 'chat'],
-  'mention-pick': ['mention-shown'],
+  'mention-pick': ['mention-shown', 'mention-all-confirm'],
   'chat-people': ['chat-invite', 'chat'],
   'chat-invite': ['chat-people', 'chat-joined'],
   'chat-joined': ['chat-people', 'message-search', 'message-reply'],
