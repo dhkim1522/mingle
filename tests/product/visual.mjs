@@ -10,7 +10,8 @@ const baseline =
     ? 'tests/visual/linux-x64'
     : `tests/visual/local-${process.platform}-${process.arch}`
 
-// MINGLE_LAYOUT_PROFILE=default|dark-large checks one CI shard. Unset checks both.
+// MINGLE_LAYOUT_PROFILE=default|dark-large checks one CI shard. Unset checks both, each on a
+// fresh database like CI: the baselines depend on it (dark-large differs after a default run).
 const profile = process.env.MINGLE_LAYOUT_PROFILE
 const include =
   {
@@ -21,10 +22,14 @@ const minimum = profile ? 231 : 462
 
 rmSync(root, { recursive: true, force: true })
 mkdirSync(current, { recursive: true })
-const layout = spawnSync(process.execPath, ['tests/product/check.mjs', '--layout'], {
-  stdio: 'inherit',
-  env: { ...process.env, MINGLE_VISUAL: '1', MINGLE_LAYOUT_DIR: current },
-})
+let layout
+for (const each of profile ? [profile] : ['default', 'dark-large']) {
+  layout = spawnSync(process.execPath, ['tests/product/check.mjs', '--layout'], {
+    stdio: 'inherit',
+    env: { ...process.env, MINGLE_VISUAL: '1', MINGLE_LAYOUT_DIR: current, MINGLE_LAYOUT_PROFILE: each },
+  })
+  if (layout.status !== 0) break
+}
 
 const { count, changes } = compareScreens(baseline, current, root, include)
 if (changes.length) writeGallery(root, changes)

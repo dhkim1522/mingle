@@ -166,7 +166,8 @@ jobs:
 
   # The required check. It passes only when every profile above passed.
   visual:
-    # A visual-only capture is not the required check: name it apart so the merge guard ignores it.
+    # A visual-only capture is not the required check. Its name keeps it apart from visual, but the
+    # merge guard still refuses a commit with any failed run: commit the baselines or capture again.
     name: ${{ inputs.only == 'visual' && 'capture-visual' || github.event.pull_request.draft && 'draft-visual' || 'visual' }}
     needs: visual-profile
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)

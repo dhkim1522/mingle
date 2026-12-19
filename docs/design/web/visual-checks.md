@@ -35,13 +35,15 @@
 ```bash
 git push -u origin <브랜치>
 gh workflow run "Mingle application" --ref <브랜치> -f only=visual
-run=$(gh run list -w "Mingle application" -b <브랜치> -e workflow_dispatch -L 1 --json databaseId -q '.[0].databaseId')
+sleep 10   # 새 실행이 등록될 때까지 기다린다
+run=$(gh run list -w "Mingle application" -e workflow_dispatch -c "$(git rev-parse HEAD)" -L 1 --json databaseId -q '.[0].databaseId')
 gh run watch "$run" --exit-status   # Claude Code는 백그라운드로 실행한다
 gh run download "$run" -D <저장소 밖 임시 폴더>
 ```
 
 - 실패하면 프로필별 아티팩트를 아래 절차대로 검토한다. 의도한 이미지만 기준 폴더에 반영하고 커밋한 뒤 PR을 만든다. 성공하면 바뀐 화면이 없다는 뜻이다.
-- 촬영 결과는 필수 검사가 아니다(`capture-visual`). PR의 `visual`은 PR을 만든 뒤 다시 실행된다.
+- 촬영 결과는 필수 검사가 아니다(`capture-visual`). PR의 `visual`은 PR을 만든 뒤 다시 실행된다. 다만 병합 도구는 실패한 실행이 남은 커밋을 받지 않는다. 기준 이미지를 커밋하지 않을 때(흔들림, 배치 실패)는 원인을 고쳐 새 커밋을 올리거나 촬영을 다시 실행해 성공시킨다.
+- 로컬과 CI 모두 프로필마다 새 DB에서 촬영한다. 어두운 큰 글자 화면은 기본 화면을 먼저 찍었는지에 따라 데이터가 달라지기 때문이다. 2026-12-20 이전에 만든 로컬 기준(`tests/visual/local-*/dark-large`)은 이 방식으로 다시 만든다.
 
 ## 차이가 검출되면
 
