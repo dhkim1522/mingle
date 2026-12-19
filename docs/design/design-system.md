@@ -278,6 +278,8 @@ Lucide의 24 × 24 좌표계, 선 1.8, 둥근 끝과 모서리, 채우기 없음
 | reply | 답장 |
 | square-check | 업무 만들기 |
 | refresh-cw | 다시 보내기 |
+| megaphone | 공지 |
+| info | 대화방 정보 |
 
 ### 브랜드 자산과 아이콘 영역
 

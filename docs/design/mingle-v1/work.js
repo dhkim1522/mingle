@@ -32,11 +32,61 @@ const MENTION_CSS = `.shell.messenger{ position: relative;} .composer{ position:
 icons['forward'] = '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'
 icons['list-plus'] =
   '<path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>'
+// 대화방 공지. 공지 줄과 대화방 정보는 이 화면들에서만 쓰므로 여기서 스타일을 정의한다.
+const NOTICE_CSS = `.nbar{ display: flex; align-items: stretch; background: #f5f3ff; border-bottom: 1px solid #e6e2fa; color: var(--ink); font-size: 14px; line-height: 1.5;} .nbar .nline{ display: flex; gap: 10px; flex: 1; min-width: 0; padding: 11px 0 11px 16px; cursor: pointer;} .nbar .nline > svg{ flex: none; color: var(--deep); margin-top: 2px;} .nbar .nt{ flex: 1; min-width: 0;} .nbar b{ color: var(--deep); font-size: 13px; margin-right: 8px;} .nbar .one{ display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;} .nbar .full{ display: block; max-height: 40vh; overflow: auto;} .nbar .nchev{ width: 48px; min-height: 44px; align-self: flex-start; color: var(--muted);} .nlab{ margin: 2px 0 -12px; font-size: 12px; font-weight: 650; color: var(--muted);} .ncard{ padding: 16px; border: 1px solid var(--stroke); border-radius: 16px; background: #fff;} .ncard p{ margin: 0; font-size: 15px; line-height: 1.6;} .ncard p.empty{ color: var(--muted);} .ncard > small, .nrow small{ display: block; margin-top: 8px; color: var(--muted); font-size: 12px;} .ncard .acts{ display: flex; gap: 8px; margin-top: 14px;} .ncard .acts .btn{ min-height: 36px; padding: 0 13px; font-size: 14px;} .ncard .acts .rm{ color: var(--red);} .nlist .listrow{ padding-block: 12px;} .nrow{ padding: 14px 2px; border-bottom: 1px solid var(--stroke);} .nrow:last-child{ border-bottom: 0;} .nrow p{ margin: 0; font-size: 14px; line-height: 1.55;} .nrow small{ margin-top: 6px;} .input.ntext{ min-height: 150px; border-color: var(--violet); box-shadow: 0 0 0 3px #e9e5ff; line-height: 1.6;} .ncount{ margin-top: -12px; text-align: right; color: var(--muted); font-size: 12px;} @media (max-width: 700px){ .shade:has(> .nsheet){ padding: 0; place-items: stretch;} .modal.nsheet{ width: 100%; min-height: 100vh; border-radius: 0; box-shadow: none;} .nsheet .cap{ min-height: 60px; padding: 14px 16px; background: #fff; border-bottom: 1px solid var(--stroke);} .nsheet .cap > .iconbtn{ top: 10px;} .nsheet .inside{ padding: 16px;}}`
+const noticeStyle = `<style>${NOTICE_CSS}</style>`
+const noticeLines = [
+  '[홈페이지 공개 안내]',
+  '12/21(월) 오전 10시 공개 예정이에요.',
+  '신청 완료 문구 최종본은 금요일까지 확정해 주세요.',
+  '확인 메일 제목은 서비스 이름으로 시작해요.',
+]
+// 공지 줄: 본문을 누르면 대화방 정보, 오른쪽 버튼은 그 자리에서 펼치기·접기만 한다.
+function noticeBar(text, open = false) {
+  const lines = Array.isArray(text) ? text : [text]
+  const body = open
+    ? `<b>공지</b><span class="full">${lines.join('<br>')}</span>`
+    : `<span class="one"><b>공지</b>${lines.join(' ')}</span>`
+  return div(
+    'nbar',
+    go('room-info', i('megaphone', 18) + div('nt', body), 'nline') +
+      `<div class="iconbtn nchev" data-to="${open ? 'room-notice' : 'notice-open'}" role="button" aria-label="${open ? '공지 접기' : '공지 펼치기'}">${i(open ? 'chevron-up' : 'chevron-down', 20)}</div>`,
+  )
+}
+function roomInfo(empty) {
+  const current = empty
+    ? div('ncard', '<p class="empty">등록된 공지가 없어요.</p>')
+    : div(
+        'ncard',
+        `<p>${noticeLines.join('<br>')}</p>` +
+          small('김하늘 · 12월 14일 오전 11:50') +
+          div('acts', btn('수정', 'notice-edit', 'pencil') + btn('내리기', 'notice-removed', '', 'rm')),
+      )
+  return (
+    noticeStyle +
+    div('nlab', '현재 공지') +
+    current +
+    div(
+      'nlist',
+      go('notice-write', flex(box('plus'), b('새 공지 작성')), 'listrow invite-open') +
+        go('notice-past', flex(box('history'), b('지난 공지')) + flex(small('3'), i('chevron-right', 18)), 'listrow'),
+    )
+  )
+}
+const pastNotices = [
+  ['12월 10일 오전 9:30', '이윤서', '12/14(월) 오전 10시 새 홈페이지 점검 회의<br>자료는 전날까지 올려 주세요.'],
+  ['12월 3일 오후 2:10', '박솔', '시안 검토는 이 대화방에서 진행해요. 의견은 답장으로 남겨 주세요.'],
+  ['11월 26일 오전 11:00', '김하늘', '출시 TF 주간 회의는 매주 월요일 오전 10시예요.'],
+]
+const noticeText = (value, count) =>
+  noticeStyle +
+  div('field', div('input area ntext' + (value ? '' : ' hint'), div('fieldval', value || '공지 내용'))) +
+  div('ncount', `${count} / 1,000`)
 // Message menu and forwarding. Inline styles keep the shared sheets unchanged.
 const forwardText = '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?'
 const menuItem = (to, icon, label) =>
   `<div ${to ? `data-to="${to}"` : ''} style="display:flex;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:550;white-space:nowrap">${i(icon, 18)}${label}</div>`
-const messageMenu = `<div class="msgacts" style="position:relative"><div class="iconbtn" style="background:#ece9ff;color:#5742bd">${i('ellipsis', 19)}</div><div style="position:absolute;top:calc(100% + 4px);right:0;z-index:3;min-width:158px;padding:5px;background:#fff;border:1px solid var(--stroke);border-radius:12px;box-shadow:0 12px 30px rgba(39,45,80,.14);color:var(--ink)">${menuItem('message-reply', 'reply', '답장')}${menuItem('message-forward', 'forward', '전달')}${menuItem('from-chat', 'list-plus', '업무 만들기')}</div></div>`
+const messageMenu = `<div class="msgacts" style="position:relative"><div class="iconbtn" style="background:#ece9ff;color:#5742bd">${i('ellipsis', 19)}</div><div style="position:absolute;top:calc(100% + 4px);right:0;z-index:3;min-width:158px;padding:5px;background:#fff;border:1px solid var(--stroke);border-radius:12px;box-shadow:0 12px 30px rgba(39,45,80,.14);color:var(--ink)">${menuItem('message-reply', 'reply', '답장')}${menuItem('message-forward', 'forward', '전달')}${menuItem('notice-posted', 'megaphone', '공지로 등록')}${menuItem('from-chat', 'list-plus', '업무 만들기')}</div></div>`
 const forwardedLabel = `<span style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;opacity:.85;margin-bottom:4px">${i('forward', 14)}전달된 메시지</span>`
 function forwardTargets() {
   const on = div('tick on', i('check', 13)),
@@ -79,6 +129,11 @@ function chats(id) {
     menuOpen = id === 'message-menu',
     forwarded = id === 'message-forwarded',
     joined = id === 'chat-joined',
+    // 공지 줄은 공지가 있는 대화방에만 보인다. 등록 직후에는 메시지 본문으로 바뀐다.
+    posted = id === 'notice-posted',
+    noticeOpen = id === 'notice-open',
+    noticed = id === 'room-notice' || noticeOpen || posted,
+    removedNotice = id === 'notice-removed',
     // The inviter lands in the new group made from the direct room with 이윤서.
     fromDirect = id === 'direct-invited'
   // A group made from a direct room has no name, so each person sees the others.
@@ -229,9 +284,11 @@ function chats(id) {
           div('pc', dm ? '제품팀' : joined ? '참여자 4명' : '참여자 3명'),
           ic('search', 'message-search'),
           ic('users-round', dm ? 'direct-people' : 'chat-people'),
+          ic('info', 'room-info'),
           div('phone', ic('ellipsis', 'workmenu')),
         ),
     ) +
+      (noticed ? noticeStyle + noticeBar(posted ? forwardText : noticeLines, noticeOpen) : '') +
       (refreshError
         ? `<div class="note peach between" style="margin: 8px 12px 0; padding-block: 8px">${flex(i('triangle-alert', 17), '대화 목록을 갱신하지 못했어요.')}${btn('다시 시도', 'chat')}</div>`
         : '') +
@@ -294,7 +351,9 @@ function chats(id) {
           (sending
             ? bubble('', `<span class="flex" style="gap:5px;color:#5742bd">${i('clock-3', 16)}전송 중…</span>`, '네, 검토한 뒤 오후에 공유드릴게요.')
             : '') +
-          (renamed ? div('sysline', '하늘님이 대화방 이름을 ‘출시 TF’(으)로 변경했어요') : ''),
+          (renamed ? div('sysline', '하늘님이 대화방 이름을 ‘출시 TF’(으)로 변경했어요') : '') +
+          (posted ? div('syspill', '김하늘님이 공지를 등록했어요') : '') +
+          (removedNotice ? div('syspill', '김하늘님이 공지를 내렸어요') : ''),
       ) +
       (error ? pendingMessage(expanded) : '') +
       (reply ? go(null, i('arrow-down', 16) + '최신 메시지', 'btn latest') : '') +
@@ -809,7 +868,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
@@ -895,6 +954,30 @@ function work(id) {
         direct ? footer('direct', '1명 초대', 'direct-invited') : footer('chat', '1명 초대', 'chat-people'),
         go(direct ? 'direct-people' : 'chat-people', i('arrow-left', 19), 'iconbtn modalback'),
       )
+    }
+    case 'room-info':
+    case 'room-info-empty': {
+      const empty = id === 'room-info-empty'
+      // PC는 대화상자, 휴대폰은 전체 화면 시트로 연다.
+      return modal(chats(empty ? 'chat' : 'room-notice'), empty ? 'chat' : 'room-notice', '대화방 정보', roomInfo(empty), '', '', false, 'nsheet')
+    }
+    case 'notice-past':
+      return modal(
+        chats('room-notice'),
+        'room-notice',
+        '지난 공지',
+        noticeStyle +
+          div('', pastNotices.map(([at, who, text]) => div('nrow', `<p>${text}</p>` + small(`${who} · ${at} 등록`))).join('')),
+        '',
+        go('room-info', i('arrow-left', 19), 'iconbtn modalback'),
+        false,
+        'nsheet',
+      )
+    case 'notice-write':
+      return modal(chats('chat'), 'room-info-empty', '공지 작성', noticeText('', 0), footer('room-info-empty', '등록', 'notice-posted'))
+    case 'notice-edit': {
+      const edited = noticeLines.map((line) => line.replace('금요일까지', '목요일까지'))
+      return modal(chats('room-notice'), 'room-info', '공지 수정', noticeText(edited.join('<br>'), 92), footer('room-info', '저장', 'room-notice'))
     }
     case 'message-forward':
       return modal(chats('chat'), 'chat', '메시지 전달', forwardTargets(), footer('chat', '2곳에 전달', 'message-forwarded'))
