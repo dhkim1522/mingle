@@ -914,6 +914,11 @@ function Conversation({
   const reading = useRef<{ node: HTMLElement; offset: number }>(undefined)
   const viewport = useRef({ width: 0, height: 0 })
   const restored = useRef<number>(undefined)
+  const [below, setBelow] = useState(false)
+  const newer = useRef(false)
+  useLayoutEffect(() => {
+    newer.current = !!messages.newer
+  }, [messages.newer])
   function remember(box: HTMLElement) {
     reading.current = undefined
     // At the beginning, preserve scrollTop zero and let the responsive padding change.
@@ -945,12 +950,14 @@ function Conversation({
       }
       // While editing, keep the highlighted bubble in view when the width or composer changes.
       box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      // position() skips the scroll a resize causes, so recheck 최신 메시지 against the
+      // restored position. Reading stays where it was; only the button follows the 24px rule.
+      if (!pinned.current) setBelow(newer.current || box.scrollHeight - box.clientHeight - box.scrollTop > 24)
     })
     resize.observe(box)
     return () => resize.disconnect()
   }, [])
   const jumped = useRef<number>(undefined)
-  const [below, setBelow] = useState(false)
   const [participants, showPeople] = useState(false)
   const [removing, remove] = useState<string>()
   const [forwarding, forward] = useState<Extract<Message, { deleted: false }>>()

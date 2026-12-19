@@ -192,9 +192,14 @@ async function review(owner, large) {
       }
       if (id === 'message-reply') {
         const latest = page.locator('.msw-latest')
+        // 최신 메시지는 목록 위에 뜨므로 목록 안에 있고 작성창을 가리지 않는다.
         if (await latest.isVisible()) {
           const list = await page.locator('.msw-history').boundingBox()
-          assert.ok(list.y + list.height <= (await latest.boundingBox()).y, '최근 메시지가 본문을 가립니다')
+          const button = await latest.boundingBox()
+          assert.ok(
+            button.y >= list.y && button.y + button.height <= list.y + list.height,
+            '최신 메시지 버튼이 메시지 목록 밖으로 나갑니다',
+          )
         }
       }
       if (id === 'theme-logo') {
@@ -727,6 +732,47 @@ async function review(owner, large) {
       await width(320)
       await expect.poll(distance).toBeLessThanOrEqual(1)
       await expect(latest).toBeHidden()
+      // 최신 메시지는 맨 아래에서 24px 이내면 숨고, 넘으면 보인다. 목록 위에 떠서
+      // 보이고 숨는 동안 목록 높이가 그대로여야 맨 아래 근처에서 버튼이 남지 않는다.
+      const gap = (value) =>
+        history.evaluate((box, value) => {
+          box.scrollTop = box.scrollHeight - box.clientHeight - value
+        }, value)
+      const listHeight = () => history.evaluate((box) => box.clientHeight)
+      for (const w of [1440, 390]) {
+        await width(w)
+        const room = await history.evaluate((box) => box.scrollHeight - box.clientHeight)
+        if (w === 1440 && room < 60) continue
+        assert.ok(room >= 60, `${w}px 대화 목록이 스크롤되지 않아 최신 메시지 판정을 확인할 수 없습니다`)
+        const height = await listHeight()
+        await gap(24)
+        await nextPaint()
+        await page.waitForTimeout(100)
+        assert.equal(await latest.isVisible(), false, `${w}px 맨 아래 24px 이내인데 최신 메시지가 보입니다`)
+        await gap(40)
+        await expect(latest).toBeVisible()
+        assert.equal(await listHeight(), height, `${w}px 최신 메시지가 목록 높이를 바꿉니다`)
+        await gap(10)
+        await expect(latest).toBeHidden()
+        assert.equal(await listHeight(), height, `${w}px 최신 메시지가 목록 높이를 바꿉니다`)
+        await gap(0)
+        await expect.poll(distance).toBeLessThanOrEqual(1)
+      }
+      // 크기가 바뀌면 읽던 위치를 지키고, 그 위치에서 24px 기준으로 버튼을 다시 판정한다.
+      await gap(40)
+      await expect(latest).toBeVisible()
+      await width(1440)
+      await nextPaint()
+      if ((await distance()) > 24) await expect(latest).toBeVisible()
+      else await expect(latest).toBeHidden()
+      await width(390)
+      await history.evaluate((box) => {
+        box.scrollTop = 0
+      })
+      await latest.click()
+      await expect(latest).toBeHidden()
+      await expect.poll(distance).toBeLessThanOrEqual(1)
+      await width(320)
       if (large) {
         await history.evaluate((box) => {
           box.scrollTop = 0
@@ -918,13 +964,16 @@ async function review(owner, large) {
         await expect(page.getByRole('menuitem', { name: '메시지 삭제' })).toBeInViewport()
       }
       await page.keyboard.press('Escape')
-      await width(1440)
-      // The menu clicks above scroll the list, and whether 최신 메시지 stays shown
-      // depends on scroll and resize timing. Return to the latest message so the
-      // conversation behind the forward dialog is the same in every run.
-      await nextPaint()
-      if (await latest.isVisible()) await latest.click()
+      // The menu clicks above leave the list where each menu opened, and a wider
+      // window keeps that reading position. Return with 최신 메시지 from the top so
+      // the conversation behind the forward dialog is the latest message in every run.
+      await history.evaluate((box) => {
+        box.scrollTop = 0
+      })
+      await latest.click()
       await expect(latest).toBeHidden()
+      await expect.poll(distance).toBeLessThanOrEqual(1)
+      await width(1440)
       // Forwarding: empty search, multi-select count and a failed send that keeps the choice.
       await click('메시지 메뉴', source)
       await page.getByRole('menuitem', { name: '전달' }).click()
