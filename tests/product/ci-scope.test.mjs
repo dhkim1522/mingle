@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isDocumentationOnly } from '../../scripts/ci-scope.mjs'
+import { isDocumentationOnly, scope } from '../../scripts/ci-scope.mjs'
 
 const diff = (path, status = 'M', before = '100644', after = '100644') =>
   `:${before} ${after} 9876543 abcdef0 ${status}\0${path}\0`
@@ -47,4 +47,24 @@ test('an empty diff, deletion, rename, mode change or incomplete record requires
   ]) {
     assert.equal(isDocumentationOnly(record), false, record)
   }
+})
+
+test('latency budgets and the pilot image run only for changes that can affect them', () => {
+  assert.deepEqual(scope(undefined), { docsOnly: false, performance: true, image: true })
+  assert.deepEqual(scope(diff('README.md')), { docsOnly: true, performance: false, image: false })
+  assert.deepEqual(
+    scope(diff('tests/product/layout.mjs') + diff('docs/design/mingle-v1/screens/a-390.png')),
+    {
+      docsOnly: false,
+      performance: false,
+      image: false,
+    },
+  )
+  assert.deepEqual(scope(diff('apps/web/src/product/main.tsx')), {
+    docsOnly: false,
+    performance: true,
+    image: false,
+  })
+  for (const path of ['Dockerfile', 'pnpm-lock.yaml', 'apps/server/package.json', 'sites/landing/index.html'])
+    assert.equal(scope(diff(path)).image, true, path)
 })

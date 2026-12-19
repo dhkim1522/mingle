@@ -2,14 +2,14 @@ name: Mingle PR preflight
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, converted_to_draft, ready_for_review, edited]
+    types: [opened, synchronize, reopened, converted_to_draft]
 
 permissions:
   contents: read
 
 jobs:
   draft-preflight:
-    if: github.event.pull_request.draft && github.event.action != 'edited'
+    if: github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -17,14 +17,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - name: Install locked dependencies
-        run: |
-          npm install --global --ignore-scripts --no-audit pnpm@12.29.0
-          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/prepare
       - name: Verify integration, types and lint
         env:
           MINGLE_QUALITY_BASE: ${{ github.event.pull_request.base.sha }}
@@ -33,24 +26,3 @@ jobs:
           pnpm run typecheck
           pnpm run lint
 
-  pr-evidence:
-    if: '!github.event.pull_request.draft'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      # The PR body is mutable. The merge and release guards validate its current contents.
-      - id: evidence
-        name: Check the screen evidence in the PR body
-        continue-on-error: true
-        run: node scripts/pr-evidence.mjs
-      - name: Point reviewers to invalid screen evidence
-        if: steps.evidence.outcome == 'failure'
-        run: echo "::warning::Review the screen evidence in this PR. The merge and release guards require valid evidence."

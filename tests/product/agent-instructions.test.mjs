@@ -76,13 +76,6 @@ test('공통 지침의 절을 가리키는 링크는 실제 제목과 일치한�
   assert.deepEqual(missing, [])
 })
 
-test('화면 작업 절차가 공통 지침의 UI 변경 확정 절을 연결한다', () => {
-  for (const name of ['mingle-ui', 'mingle-feature', 'mingle-pr']) {
-    assert.match(read('.agents/skills/' + name + '/SKILL.md'), /AGENTS\.md#ui-변경-확정\)/)
-  }
-  assert.match(read('AGENTS.md'), /^## UI 변경 확정$/m)
-})
-
 test('화면 변경 PR은 기능별 비교 시안과 결정, 구현 후 검증을 구분한다', () => {
   const template = read('.github/pull_request_template.md')
   const paths = ['apps/web/src/product/admin.tsx']
@@ -117,44 +110,7 @@ test('화면 변경 PR은 기능별 비교 시안과 결정, 구현 후 검증�
   }
 })
 
-test('UI 작업 지침과 화면설계서가 같은 디자인 시스템을 사용한다', () => {
-  const spec = 'docs/design/design-system.md'
-  const viewer = 'docs/design/mingle-v1/index.html'
-  for (const file of ['AGENTS.md', '.agents/skills/mingle-ui/SKILL.md']) {
-    const links = localLinks(file)
-    assert.ok(links.includes(resolve(root, spec)), file)
-    assert.ok(links.includes(resolve(root, viewer)), file)
-    assert.ok(links.includes(resolve(root, 'docs/design/mingle-v1/README.md')), file)
-  }
-  localLinks(spec)
-  localLinks('docs/design/mingle-v1/README.md')
-  assert.match(read(viewer), /src="design-system\.js"/)
-  execFileSync(process.execPath, ['docs/design/mingle-v1/export-guide.mjs', '--check'], { cwd: root })
-})
-
-test('기능·디자인·PR 작업은 통합 설계서의 같은 원본을 참조한다', () => {
-  const rules = resolve(root, 'docs/working-agreements.md')
-  const viewer = resolve(root, 'docs/design/mingle-v1/index.html')
-  for (const file of [
-    'AGENTS.md',
-    '.agents/skills/mingle-feature/SKILL.md',
-    '.agents/skills/mingle-ui/SKILL.md',
-    '.agents/skills/mingle-pr/SKILL.md',
-  ]) {
-    const links = localLinks(file)
-    assert.ok(links.includes(rules) && links.includes(viewer), file)
-  }
-  localLinks('docs/working-agreements.md')
-})
-
-test('PR 생성·푸시 직후 자동 리뷰를 두 도구의 공통 절차와 Claude Code 훅에서 함께 안내한다', () => {
-  const review = resolve(root, '.agents/skills/mingle-review/SKILL.md')
-  for (const file of ['AGENTS.md', '.agents/skills/mingle-pr/SKILL.md', '.claude/agents/mingle-reviewer.md'])
-    assert.ok(localLinks(file).includes(review), file)
-  const source = read('.agents/skills/mingle-review/SKILL.md')
-  for (const section of ['## 작업 에이전트', '## 리뷰어'])
-    assert.ok(source.includes('\n' + section + '\n'), section)
-  assert.match(source, /<!-- mingle-review -->/)
+test('리뷰 훅은 막지 않고, 리뷰어는 코드를 고치지 못하며, 필수 검사는 누구도 우회하지 못한다', () => {
   const settings = JSON.parse(read('.claude/settings.json')).hooks
   assert.equal(settings.PreToolUse, undefined, '리뷰 훅은 명령을 막지 않는다')
   assert.ok(

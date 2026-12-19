@@ -25,26 +25,21 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
       - id: scope
         name: Check whether the PR only changes documentation
         env:
           MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
         run: node scripts/ci-scope.mjs
-      - name: Install the locked UI workspace
-        if: steps.scope.outputs.docs_only != 'true'
-        run: |
-          npm install --global --ignore-scripts --no-audit pnpm@12.29.0
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps --only-shell chromium
+      - uses: ./.github/actions/prepare
+        with:
+          install: ${{ steps.scope.outputs.docs_only != 'true' }}
+          browsers: ${{ steps.scope.outputs.docs_only != 'true' && 'chromium' || '' }}
+      # Lint and types run in the product check, so this job skips them.
       - name: Verify components, mock screens, accessibility and Storybook
         if: steps.scope.outputs.docs_only != 'true'
         env:
           MINGLE_SCREEN_BASE: ${{ github.event.pull_request.base.sha }}
-        run: pnpm run check
+        run: pnpm run check:design
       - name: Check the design guide and design coverage
         if: steps.scope.outputs.docs_only == 'true'
         run: |

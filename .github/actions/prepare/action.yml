@@ -1,0 +1,48 @@
+name: Prepare the Mingle workspace
+description: Node, the locked dependencies and Playwright browsers, cached by lockfile.
+inputs:
+  install:
+    description: Install the locked dependencies.
+    default: 'true'
+  browsers:
+    description: Playwright browsers to install, e.g. "chromium webkit". Empty installs none.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+    - if: inputs.install == 'true'
+      id: pnpm
+      shell: bash
+      run: |
+        npm install --global --ignore-scripts --no-audit pnpm@12.29.0
+        echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    # PR caches are reused by later pushes to the same PR.
+    - if: inputs.install == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm.outputs.store }}
+        key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - if: inputs.install == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - if: inputs.browsers != ''
+      id: browsers
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ inputs.browsers }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - if: inputs.browsers != ''
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+        CACHED: ${{ steps.browsers.outputs.cache-hit }}
+      run: |
+        if [ "$CACHED" = true ]; then
+          pnpm exec playwright install-deps $BROWSERS
+        else
+          pnpm exec playwright install --with-deps --only-shell $BROWSERS
+        fi

@@ -300,7 +300,7 @@ async function review(owner, large) {
       if (result.over || result.clipped.length || result.escaped.length || result.tiny.length)
         problems.push([profile, id, w, result])
       const duplicate = visual && large && ['login', 'login-return', 'landing', 'no-access'].includes(id)
-      if (directory && capture && [1440, 390, 320].includes(w) && !duplicate) {
+      if (directory && capture && [1440, 390].includes(w) && !duplicate) {
         await page.screenshot({ path: `${directory}/${id}-${w}.png`, animations: 'disabled', caret: 'hide' })
       }
     }

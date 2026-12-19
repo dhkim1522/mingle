@@ -1,7 +1,7 @@
 name: Mingle infrastructure
 on:
   push:
-    branches: [main, 'infra/**']
+    branches: [main]
     paths: ['infra/**', 'render.yaml', '.github/workflows/infra.yml', 'docs/architecture/openapi.yaml']
   pull_request:
     branches: [main]
@@ -40,7 +40,8 @@ jobs:
           git checkout --detach "$REVISION"
           echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
       # The drill doesn't use the API description. When it is the only infra trigger that
-      # changed, validate the description and skip the drill. Anything unclear runs it.
+      # changed, validate the description and skip the drill. A push to main already passed
+      # the drill in its PR. Anything unclear runs it.
       - id: drill
         name: Decide whether the infrastructure drill is needed
         env:
@@ -49,7 +50,10 @@ jobs:
         run: |
           set -euo pipefail
           drill=true
-          if [[ "$EVENT" != workflow_dispatch && "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" =~ [1-9a-f] ]] &&
+          if [[ "$EVENT" == push ]]; then
+            drill=false
+            echo "PR에서 훈련을 통과한 변경이라 main 반영 후에는 명세만 검증합니다." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$EVENT" != workflow_dispatch && "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" =~ [1-9a-f] ]] &&
             changed=$(git diff --name-only "$BASE" HEAD -- infra render.yaml .github/workflows/infra.yml docs/architecture/openapi.yaml) &&
             [[ "$changed" == docs/architecture/openapi.yaml ]]; then
             drill=false
