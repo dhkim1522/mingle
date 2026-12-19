@@ -156,7 +156,20 @@ export async function boundaries(origin, keys) {
   const expired = await sender.request('PATCH', editPath, { body: '마감 후 메시지 수정' }, 409)
   assert.equal(expired, 'EDIT_EXPIRED')
   assert.equal((await sender.get(tail)).items[0].body, nearDeadline.body)
-  await sender.request('DELETE', messages + '/' + saved.id, undefined, 204)
+  // Delete shares the window, judged on the server clock. Others are refused as before,
+  // so they learn nothing about the window, and nobody (an admin included) gets an exception.
+  assert.equal(await sender.request('DELETE', editPath, undefined, 409), 'DELETE_EXPIRED')
+  await admin.request('DELETE', editPath, undefined, 403)
+  await other.request('DELETE', editPath, undefined, 404)
+  await moon.request('DELETE', editPath, undefined, 404)
+  assert.equal((await admin.get(tail)).items[0].body, nearDeadline.body)
+  await moveSentTime('23 hours 59 minutes')
+  await moon.request('DELETE', editPath, undefined, 404)
+  await admin.request('DELETE', editPath, undefined, 403)
+  await sender.request('DELETE', editPath, undefined, 204)
+  // Retrying a delete that already succeeded still answers 204 after the window.
+  await moveSentTime('24 hours 1 second')
+  await sender.request('DELETE', editPath, undefined, 204)
   await sender.request('PATCH', editPath, fixed, 404)
   const removed = (await sender.get(ownIds)).items[0]
   assert.equal(removed.deleted, true)

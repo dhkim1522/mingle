@@ -1699,7 +1699,7 @@ paths:
       tags:
       - 대화
       operationId: removeMessage
-      summary: 본인 메시지 삭제 후 순번만 유지
+      summary: 보낸 지 24시간 이내의 본인 메시지 삭제 후 순번만 유지
       security:
       - Session: []
         Csrf: []
@@ -1728,6 +1728,7 @@ paths:
       - $ref: '#/components/parameters/pathmessageId'
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
+      description: 참여 중인 방에서 발신자 본인의 글 메시지만 지운다. 다른 구성원의 메시지와 안내 줄은 403, 열람할 수 없는 메시지는 404, 보낸 지 24시간이 지나면 수정과 같은 서버 시각 기준으로 409 DELETE_EXPIRED를 반환하고 메시지를 그대로 둔다. 관리자 예외는 없다. 이미 삭제된 메시지를 다시 요청하면 변경 없이 204를 반환한다.
     patch:
       tags:
       - 대화

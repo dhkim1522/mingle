@@ -32,8 +32,11 @@ type MessageRow = {
   edited_at?: Date | null
 }
 
-// Senders may correct their own text for a day after sending, even after it was read.
+// Senders may correct or delete their own text for a day after sending, even
+// after it was read. The server clock decides, in the statement that reads the row.
 export const EDIT_WINDOW_HOURS = 24
+const expiredColumn = (hours: string) =>
+  `created_at < clock_timestamp() - make_interval(hours => ${hours}) AS expired`
 
 function quoteValue({ attachmentCount, ...quote }: Quote & { attachmentCount?: number | null }): Quote {
   return attachmentCount ? { ...quote, attachmentCount } : quote
@@ -417,13 +420,16 @@ export async function removeMessage(ctx: Context) {
     params: { id: roomId, messageId },
   } = ctx
   const access = await roomAccess(ctx, true)
-  const { rows } = await db.query<MessageRow>(
-    `SELECT sender_id,body,kind FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4`,
-    [tenant, roomId, messageId, access.first_seq],
+  const { rows } = await db.query<MessageRow & { expired: boolean }>(
+    `SELECT sender_id,body,kind,${expiredColumn('$5')} FROM messages
+      WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4`,
+    [tenant, roomId, messageId, access.first_seq, EDIT_WINDOW_HOURS],
   )
   const message = rows[0] ?? fail(404, 'NOT_FOUND')
   if (message.sender_id !== member || message.kind !== 'text') fail(403, 'FORBIDDEN')
+  // A retry of a delete that already succeeded still answers 204, even after the window.
   if (message.body !== null) {
+    if (message.expired) fail(409, 'DELETE_EXPIRED')
     await db.query(
       'UPDATE messages SET body=NULL,deleted_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
       [tenant, messageId],
@@ -686,7 +692,7 @@ export async function editMessage(ctx: Context) {
   if (!body.trim()) fail(422, 'INVALID_INPUT')
   const access = await roomAccess(ctx, true)
   const { rows } = await db.query<MessageRow & { expired: boolean }>(
-    `SELECT sender_id,body,seq,created_at < clock_timestamp() - make_interval(hours => $5) AS expired,
+    `SELECT sender_id,body,seq,${expiredColumn('$5')},
             mention_all,(SELECT array_agg(member_id) FROM message_mentions mm WHERE mm.tenant_id=messages.tenant_id
               AND mm.message_id=messages.id) AS mention_ids
        FROM messages WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND kind='text' FOR UPDATE`,
