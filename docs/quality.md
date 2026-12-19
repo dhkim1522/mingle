@@ -55,6 +55,7 @@
 
 - 푸시한 뒤에는 CI를 명령 한 번으로 끝까지 기다린다. 검사가 등록되도록 20초쯤 지나서 `gh pr checks <PR 번호> --watch --fail-fast`를 실행한다. Claude Code에서는 이 명령을 백그라운드로 실행하고 끝났다는 알림을 받는다. `sleep` 뒤 다시 조회하는 반복은 쓰지 않는다.
 - 기다리는 동안 [PR 자동 리뷰](../.agents/skills/mingle-review/SKILL.md)를 함께 진행한다. 리뷰 반영과 기준 이미지 갱신은 한 번에 푸시한다.
+- 화면이 바뀌는 작업은 PR을 만들기 전에 [Linux 촬영](design/web/visual-checks.md#pr-전에-linux-촬영-받기)만 먼저 받아 기준 이미지를 반영한다. 첫 PR 검사가 기준 이미지 차이로 실패하고 다시 도는 일을 막는다.
 - 실패 로그는 `gh run view <실행 번호> --log-failed | tail -n 80`처럼 실패한 부분만 읽는다.
 
 ### 작업 나누기

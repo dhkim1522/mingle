@@ -56,6 +56,10 @@ const stableTabs = new Map([
   ],
   ['근태·휴가 메뉴', { attendance: '내 근태', leave: '내 휴가' }],
 ])
+// CI runs each profile on its own runner and database. Unset runs both in order.
+const only = process.env.MINGLE_LAYOUT_PROFILE
+assert.ok(!only || ['default', 'dark-large'].includes(only), 'MINGLE_LAYOUT_PROFILE: default | dark-large')
+const profiles = ['default', 'dark-large'].filter((profile) => !only || profile === only)
 const browser = await chromium.launch()
 async function review(owner, large) {
   const tabPositions = new Map()
@@ -1886,10 +1890,11 @@ async function review(owner, large) {
   }
 }
 try {
-  for (const large of [false, true]) {
+  for (const profile of profiles) {
+    const large = profile === 'dark-large'
     await Promise.all([review(true, large), review(false, large)])
   }
-  for (const profile of ['default', 'dark-large']) {
+  for (const profile of profiles) {
     const screens = new Set(data.filter((entry) => entry.profile === profile).map((entry) => entry.id))
     assert.ok(
       screens.size >= (instance === 'test' ? 70 : 64),

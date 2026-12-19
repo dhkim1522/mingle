@@ -39,6 +39,13 @@ test('visual check detects changed, added, removed and resized screenshots witho
   assert.ok(existsSync(join(root, 'expected/dark-large/home.png')))
   assert.ok(!existsSync(join(a, 'added.png')))
   assert.ok(existsSync(join(root, 'expected/removed.png')))
+  // A shard compares only its own profile: the other profile's files are neither added nor missing.
+  const dark = compareScreens(a, b, root, (name) => name.startsWith('dark-large'))
+  assert.deepEqual(
+    dark.changes.map(([name]) => name),
+    ['dark-large/home.png'],
+  )
+  assert.equal(dark.count, 1)
   writeGallery(root, changes)
   assert.ok(existsSync(join(root, 'index.html')))
 })

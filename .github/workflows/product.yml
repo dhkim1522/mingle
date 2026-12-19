@@ -4,6 +4,12 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      only:
+        description: visual captures Linux screenshots on a branch before its PR, without the other jobs.
+        type: choice
+        options: [all, visual]
+        default: all
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -15,7 +21,7 @@ permissions:
 jobs:
   product:
     name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }}
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -83,7 +89,7 @@ jobs:
 
   rendering:
     name: ${{ github.event.pull_request.draft && 'draft-rendering' || 'rendering' }}
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -113,13 +119,19 @@ jobs:
         if: steps.scope.outputs.docs_only != 'true'
         run: node tests/product/check.mjs --performance
 
-  visual:
-    name: ${{ github.event.pull_request.draft && 'draft-visual' || 'visual' }}
+  # Each profile runs on its own runner and fresh database, about half the time of one job.
+  visual-profile:
+    name: ${{ inputs.only == 'visual' && 'capture-visual' || github.event.pull_request.draft && 'draft-visual' || 'visual' }} (${{ matrix.profile }})
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [default, dark-large]
     env:
       STORYBOOK_DISABLE_TELEMETRY: '1'
+      MINGLE_LAYOUT_PROFILE: ${{ matrix.profile }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -147,7 +159,25 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mingle-visual-${{ github.run_id }}-${{ github.run_attempt }}
+          name: mingle-visual-${{ matrix.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: test-results/visual/
           retention-days: 7
           if-no-files-found: ignore
+
+  # The required check. It passes only when every profile above passed.
+  visual:
+    # A visual-only capture is not the required check: name it apart so the merge guard ignores it.
+    name: ${{ inputs.only == 'visual' && 'capture-visual' || github.event.pull_request.draft && 'draft-visual' || 'visual' }}
+    needs: visual-profile
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both visual profiles
+        env:
+          RESULT: ${{ needs.visual-profile.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::Visual profiles finished as $RESULT"
+            exit 1
+          fi
