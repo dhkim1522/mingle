@@ -169,10 +169,14 @@
   display: flex;
   flex-direction: column;
 }
+/* Floats over the list so showing it never resizes the list and feeds back into
+   the bottom check in position(). */
 .msw-thread .msw-latest {
-  flex: none;
-  align-self: center;
-  margin: 4px auto 10px;
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
   width: max-content;
   border-radius: 20px;
   box-shadow: var(--shadow);

@@ -385,7 +385,10 @@ function chats(id) {
           (removedNotice ? div('syspill', '김하늘님이 공지를 내렸어요') : ''),
       ) +
       (error ? pendingMessage(expanded) : '') +
-      (reply ? go(null, i('arrow-down', 16) + '최신 메시지', 'btn latest') : '') +
+      // 최신 메시지 floats over the bottom of the list, so showing it never resizes the list.
+      (reply
+        ? `<div style="position:relative;height:0"><div class="btn latest" style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:1;margin:0;box-shadow:0 24px 75px #22214724">${i('arrow-down', 16)}최신 메시지</div></div>`
+        : '') +
       (captured ? captureChip() : '') +
       div(
         'composer',
