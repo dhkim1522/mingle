@@ -177,6 +177,8 @@ export function sessionCookie(req: Request) {
     .find((c) => c.startsWith(prefix))
     ?.slice(prefix.length)
 }
+// Writes that never change the caller's own session row.
+const sessionReaders = ['clockIn', 'clockOut', 'issueSocketTicket', 'searchMessages']
 export async function authenticate(ctx: Access, req: Request, access: string) {
   const raw = sessionCookie(req)
   if (raw) {
@@ -186,9 +188,7 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
     if (access === 'member' || access === 'admin' || access === 'hr' || ctx.op === 'selectMembership') {
       // Attendance writers share the company policy snapshot. current() locks
       // just their own membership, so colleagues can clock in concurrently.
-      const exclusive =
-        req.method !== 'GET' &&
-        !['clockIn', 'clockOut', 'issueSocketTicket', 'selectMembership', 'searchMessages'].includes(ctx.op)
+      const exclusive = req.method !== 'GET' && ![...sessionReaders, 'selectMembership'].includes(ctx.op)
       const locked = await ctx.db.query<{ tenant: string }>(
         `SELECT set_config('mingle.tenant',id,true) AS tenant FROM (
            SELECT id FROM tenants WHERE id=(SELECT tenant_id FROM sessions WHERE digest=$1 AND surface='app')
@@ -198,8 +198,8 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
       )
       ctx.tenant = locked.rows[0]?.tenant ?? ''
     }
-    // Renewal and locking share a round trip. Any subsequent denial rolls back
-    // the renewal. Probes, automatic directory refreshes and socket traffic must never extend an idle session.
+    // Any subsequent denial rolls back the renewal. Probes, automatic directory
+    // refreshes and socket traffic must never extend an idle session.
     const crossRealm = [
       'getCsrf',
       'getIdentity',
@@ -223,15 +223,27 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
       ].includes(ctx.op)
     const valid = `digest=$1 AND (surface=$2 OR $3::boolean) AND managed
       AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()`
-    ctx.auth = (
+    const idle = `CASE WHEN surface='platform' THEN interval '10 minutes' ELSE interval '30 minutes' END`
+    // Only state transitions (rotation, logout, password, scope and membership
+    // changes) lock the session exclusively, and every one is a write request.
+    // Other requests take FOR KEY SHARE: they still wait for a transition in
+    // progress and delay it until they commit, but never wait for each other.
+    const transition = req.method !== 'GET' && !sessionReaders.includes(ctx.op)
+    const { rows } = await ctx.db.query<Login & { stale: boolean }>(
+      `SELECT *,idle_until<now()+${idle}-interval '1 minute' AS stale FROM sessions WHERE ${valid}
+       FOR ${transition ? 'UPDATE' : 'KEY SHARE'}`,
+      [ctx.sid, ctx.surface, crossRealm],
+    )
+    const { stale, ...auth } = rows[0] ?? {}
+    ctx.auth = (rows.length ? auth : undefined) as Login
+    // Record use at most once a minute, and skip it while another request holds
+    // the renewal. Only a row that is still valid is extended.
+    if (renew && stale)
       await ctx.db.query(
-        renew
-          ? `UPDATE sessions SET idle_until=greatest(idle_until,now()+CASE WHEN surface='platform'
-                THEN interval '10 minutes' ELSE interval '30 minutes' END) WHERE ${valid} RETURNING *`
-          : `SELECT * FROM sessions WHERE ${valid} FOR UPDATE`,
+        `UPDATE sessions SET idle_until=greatest(idle_until,now()+${idle}) WHERE digest=(
+           SELECT digest FROM sessions WHERE ${valid} FOR NO KEY UPDATE SKIP LOCKED)`,
         [ctx.sid, ctx.surface, crossRealm],
       )
-    ).rows[0]
   }
   if (ctx.op === 'getCsrf') {
     if (!ctx.auth) {
