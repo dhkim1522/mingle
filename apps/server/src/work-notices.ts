@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { type Context, emit, fail, page } from './core'
+import { type Access, type Context, emit, fail, same, seal } from './core'
 import { actorName, roomAccess, systemLine } from './work-chat'
 
 // A room notice is a copy of the text. It never points at the source message,
@@ -49,17 +49,44 @@ async function noticeRow(ctx: Context, id: string, lock: boolean) {
   return rows[0] ?? fail(404, 'NOT_FOUND')
 }
 
+export const NOTICE_PAGE = 20
+
 // Every participant sees the current and past notices, whenever they joined.
+// Past notices come newest first in pages. The cursor names the last notice
+// read, signed for this session, room and page size, so a notice ending while
+// someone scrolls adds to the top and never shifts or repeats a later page.
 export async function listNotices(ctx: Context): Promise<Schema['RoomNoticeList']> {
   await roomAccess(ctx, false)
-  const { rows } = await ctx.db.query<NoticeRow>(
-    `SELECT ${columns} FROM room_notices WHERE tenant_id=$1 AND room_id=$2
-      ORDER BY posted_at DESC, id DESC`,
+  const limit = Number(ctx.query.limit ?? NOTICE_PAGE)
+  const { sid, auth } = ctx as Access
+  const cursorFor = (id: string) =>
+    `${id}.${seal('room-notices', sid, ctx.tenant, ctx.member, auth.permission_version, ctx.params.id, limit, id)}`
+  const cursor = ctx.query.cursor
+  const after = cursor?.slice(0, Math.max(0, cursor.lastIndexOf('.')))
+  if (cursor && (!after || !same(cursor, cursorFor(after)))) fail(400, 'INVALID_CURSOR')
+  const { rows: head } = await ctx.db.query<NoticeRow & { past_count: number }>(
+    `SELECT n.*,c.past_count FROM
+       (SELECT count(*)::int AS past_count FROM room_notices
+         WHERE tenant_id=$1 AND room_id=$2 AND ended_at IS NOT NULL) c
+       LEFT JOIN LATERAL (SELECT ${columns} FROM room_notices
+         WHERE tenant_id=$1 AND room_id=$2 AND ended_at IS NULL) n ON true`,
     [ctx.tenant, ctx.params.id],
   )
-  const current = rows.find((row) => !row.ended_at)
-  const past = rows.filter((row) => row.ended_at).map(noticeValue)
-  return { current: current ? noticeValue(current) : null, pastCount: past.length, ...page(ctx, past) }
+  const { rows } = await ctx.db.query<NoticeRow>(
+    `SELECT ${columns} FROM room_notices
+      WHERE tenant_id=$1 AND room_id=$2 AND ended_at IS NOT NULL
+        AND ($3::text IS NULL OR (posted_at,id) <
+          (SELECT posted_at,id FROM room_notices WHERE tenant_id=$1 AND room_id=$2 AND id=$3))
+      ORDER BY posted_at DESC, id DESC LIMIT $4`,
+    [ctx.tenant, ctx.params.id, after ?? null, limit + 1],
+  )
+  const current = head[0]?.id ? head[0] : null
+  return {
+    current: current ? noticeValue(current) : null,
+    pastCount: head[0]?.past_count ?? 0,
+    items: rows.slice(0, limit).map(noticeValue),
+    nextCursor: rows.length > limit ? cursorFor(rows[limit - 1].id) : null,
+  }
 }
 
 // The room lock taken by roomAccess orders concurrent posts, so the previous

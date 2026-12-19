@@ -910,25 +910,41 @@ async function review(owner, large) {
         await route.fulfill({ response, json })
       }
       const noticeList = (url) => /^\/v1\/rooms\/[^/]+\/notices$/.test(url.pathname)
-      const listNotices = (route) =>
-        route.request().method() === 'GET'
-          ? route.fulfill({
-              json: {
-                current: {
-                  id: 'layout-notice',
-                  roomId: noticeRoom,
-                  body: noticeBody,
-                  authorId: 'x',
-                  postedAt: '2026-12-14T02:50:00.000Z',
-                  version: 1,
-                  current: true,
-                },
-                pastCount: 0,
-                items: [],
-                nextCursor: null,
-              },
-            })
-          : route.abort('internetdisconnected')
+      // Past notices: none at first, then 21 where the second page fails once.
+      let pastNotices = 0
+      let pageFailures = 0
+      const pastNotice = (n) => ({
+        id: `layout-past-${n}`,
+        roomId: noticeRoom,
+        body: `${n + 1}번째 지난 공지예요. 확인 메일 제목과 본문을 한 번 더 점검해 주세요.`,
+        authorId: 'x',
+        postedAt: new Date(Date.parse('2026-12-01T01:00:00.000Z') - n * 3600000).toISOString(),
+        endedAt: '2026-12-14T02:00:00.000Z',
+        version: 1,
+        current: false,
+      })
+      const listNotices = (route) => {
+        if (route.request().method() !== 'GET') return route.abort('internetdisconnected')
+        const later = new URL(route.request().url()).searchParams.has('cursor')
+        if (later && pageFailures-- > 0) return route.abort('internetdisconnected')
+        const items = Array.from({ length: pastNotices }, (_, n) => pastNotice(n))
+        return route.fulfill({
+          json: {
+            current: {
+              id: 'layout-notice',
+              roomId: noticeRoom,
+              body: noticeBody,
+              authorId: 'x',
+              postedAt: '2026-12-14T02:50:00.000Z',
+              version: 1,
+              current: true,
+            },
+            pastCount: pastNotices,
+            items: later ? items.slice(20) : items.slice(0, 20),
+            nextCursor: !later && pastNotices > 20 ? 'layout-next' : null,
+          },
+        })
+      }
       await page.route(roomList, withNotice)
       await page.route(noticeList, listNotices)
       await page.reload()
@@ -962,6 +978,25 @@ async function review(owner, large) {
       await click(/^지난 공지/, dialog)
       await expect(dialog).toHaveAccessibleName('지난 공지')
       await expect(dialog.getByText('지난 공지가 없어요.')).toBeVisible()
+      // Reaching the end loads the next page by itself. A failure keeps the list and
+      // waits for 다시 시도, which then brings the last notice.
+      pastNotices = 21
+      pageFailures = 1
+      await page.keyboard.press('Escape')
+      await noticeLine.click()
+      await click(/^지난 공지/, dialog)
+      const pastItems = dialog.locator('.msw-room-notice-past li')
+      await expect(pastItems).toHaveCount(20)
+      await dialog.locator('.msw-room-notice-more').scrollIntoViewIfNeeded()
+      await expect(dialog.getByRole('alert')).toHaveText('불러오지 못했어요.')
+      await expect(pastItems).toHaveCount(20)
+      await expect(btn('더 보기', dialog)).toHaveCount(0)
+      await inspect('notice-past-error', false)
+      await width(1440)
+      await click('다시 시도', dialog)
+      await expect(pastItems).toHaveCount(21)
+      await expect(dialog.locator('.msw-room-notice-more')).toHaveCount(0)
+      await expect(dialog.getByText('지난 공지 1개를 더 불러왔어요.')).toBeAttached()
       await click('대화방 정보', dialog)
       await click('새 공지 작성', dialog)
       await expect(dialog).toHaveAccessibleName('공지 작성')
