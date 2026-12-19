@@ -41,6 +41,7 @@ import { scheduleUI } from './schedule-ui.mjs'
 import { schedulePerformance } from './schedule-performance.mjs'
 import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
+import { sessionLocks } from './session-locks.mjs'
 import { staffTest } from './staff.mjs'
 import { visualInstant } from './visual-fixture.mjs'
 import { workspace } from './workspace.mjs'
@@ -187,6 +188,10 @@ async function product() {
   notificationDelivery(origin)
   await securityTest(browser, origin, keys)
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
+  await sessionLocks(origin, keys)
+  console.log(
+    'PASS · same-session requests in parallel, renewal without waiting, expiry, logout, rotation, password and membership races',
+  )
   await managedAccounts(origin, keys)
   console.log(
     'PASS · closed signup, batch rollback, functional role scoping, departure and ownership transfer',
