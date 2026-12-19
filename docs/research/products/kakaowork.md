@@ -26,6 +26,8 @@
 ## 공지와 고정
 
 - 상단에 최신 공지 1건, 등록하면 안내 메시지 자동 발송, 자신이 등록한 공지만 삭제. — [기본 기능](https://kakaowork.gitbook.io/kakao-work/basic/user/chat/basic)
+- 메시지 우클릭(PC)·길게 눌러(모바일) ‘공지로 등록’. 직접 작성은 확인 못 함. 공지에서 원본 메시지로 이동(Free 플랜 90일 제한). — [기본 기능](https://kakaowork.gitbook.io/kakao-work/basic/user/chat/basic)
+- 2.0 고정은 원본을 삭제하면 자동 해제. — [메시지 고정](https://kakaowork.gitbook.io/kakao-work/2.0-beta/2.0/undefined-2/undefined-3)
 - 2.0 고정: 누구나 고정·해제(남의 것 포함), 개수 제한 없음. — [메시지 고정](https://kakaowork.gitbook.io/kakao-work/2.0-beta/2.0/undefined-2/undefined-3)
 
 ## 메시지 전달

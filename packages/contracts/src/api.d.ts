@@ -750,6 +750,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rooms/{id}/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 대화방의 현재 공지와 지난 공지
+         * @description 참여 중인 방의 현재 공지와 지난 공지를 최근 등록순으로 반환한다. 참여 시점과 관계없이 현재 참여자 모두가 본다. 지난 공지는 보관 기한이 없고 커서로 나눠 받는다. 참여하지 않은 방과 다른 회사의 방은 404다.
+         */
+        get: operations["listRoomNotices"];
+        put?: never;
+        /**
+         * 직접 쓰거나 메시지 본문을 복사해 공지 등록
+         * @description 참여자 누구나 공지를 올린다. body를 보내면 그 글을, messageId를 보내면 내가 지금 볼 수 있는 이 방의 첨부 없는 일반 메시지 본문을 복사한다. 원문 메시지를 가리키지 않으므로 원문을 고치거나 지워도 공지는 그대로다. 현재 공지가 있으면 지난 공지로 옮기고 새 공지를 현재 공지로 둔다. “○○님이 공지를 등록했어요” 안내 줄을 남기고 안 읽은 개수에는 세지 않는다. 1,000자를 넘으면 422 NOTICE_TOO_LONG, 첨부가 있거나 시스템 안내인 메시지는 422, 볼 수 없거나 삭제된 메시지·참여하지 않은 방·다른 회사의 방은 404다. 같은 Idempotency-Key의 재시도는 처음 올린 공지를 반환한다.
+         */
+        post: operations["postRoomNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rooms/{id}/notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 현재 공지 수정
+         * @description 참여자 누구나 현재 공지의 본문을 고친다. version이 현재 값과 다르면 다른 사람이 먼저 고친 것이므로 409 NOTICE_CHANGED, 이미 내렸거나 새 공지로 바뀐 공지는 409 NOTICE_ENDED를 반환하고 아무것도 바꾸지 않는다. 같은 본문이면 변경 없이 현재 공지를 반환한다. 바뀌면 “○○님이 공지를 수정했어요” 안내 줄을 남긴다.
+         */
+        patch: operations["editRoomNotice"];
+        trace?: never;
+    };
+    "/rooms/{id}/notices/{noticeId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 현재 공지 내리기
+         * @description 참여자 누구나 확인 없이 현재 공지를 내린다. 내린 공지는 지난 공지로 남는다. “○○님이 공지를 내렸어요” 안내 줄을 남긴다. 이미 내렸거나 새 공지로 바뀐 공지는 바꾸지 않고 그 상태를 반환한다.
+         */
+        post: operations["endRoomNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/teams/{id}/projects": {
         parameters: {
             query?: never;
@@ -2655,7 +2719,7 @@ export interface components {
             memberIds: components["schemas"]["Id"][];
             readSeq: number;
             lastSeq: number;
-            /** @description 다른 사람이 보낸 안 읽은 메시지 수. 초대·이름 변경·나가기 같은 안내 줄은 세지 않는다. */
+            /** @description 다른 사람이 보낸 안 읽은 메시지 수. 초대·이름 변경·나가기·공지 같은 안내 줄은 세지 않는다. */
             unreadCount: number;
             /** @description 참여자가 직접 정한 이름이면 true. false이면 name은 나를 뺀 참여자 이름(네 명 이상이면 ‘외 N명’)이며 참여자가 바뀌면 함께 바뀐다. */
             named: boolean;
@@ -2666,6 +2730,50 @@ export interface components {
             alerts: components["schemas"]["RoomAlerts"];
             /** @description 나를 부른(@모두 포함) 안 읽은 메시지가 있으면 true. 읽거나 그 메시지가 삭제되면 false가 된다. 알림을 꺼도 유지한다. */
             mentioned?: boolean;
+            /** @description 이 방의 현재 공지. 공지가 없으면 생략한다. */
+            notice?: components["schemas"]["RoomNotice"];
+        };
+        /** @description 등록할 때 복사한 대화방 공지. 원문 메시지를 가리키지 않는다. */
+        RoomNotice: {
+            id: components["schemas"]["Id"];
+            roomId: components["schemas"]["Id"];
+            body: string;
+            /** @description 공지를 올린 사람 */
+            authorId: components["schemas"]["Id"];
+            /** Format: date-time */
+            postedAt: string;
+            /** @description 마지막으로 고친 사람. 고친 적이 없으면 생략한다. */
+            editorId?: components["schemas"]["Id"];
+            /** Format: date-time */
+            editedAt?: string;
+            /**
+             * Format: date-time
+             * @description 내렸거나 새 공지로 바뀐 시각. 현재 공지에는 없다.
+             */
+            endedAt?: string;
+            /** @description 수정 버전. 고칠 때 함께 보내 동시 수정을 막는다. */
+            version: number;
+            /** @description 이 방의 현재 공지이면 true */
+            current: boolean;
+        };
+        RoomNoticeList: {
+            current: components["schemas"]["RoomNotice"] | null;
+            /** @description 지난 공지 전체 개수 */
+            pastCount: number;
+            /** @description 지난 공지. 최근 등록순이다. */
+            items: components["schemas"]["RoomNotice"][];
+            nextCursor: string | null;
+        };
+        /** @description 직접 쓴 본문(body) 또는 이 방에서 볼 수 있는 메시지(messageId) 중 하나를 보낸다. */
+        RoomNoticeInput: {
+            body: string;
+        } | {
+            messageId: components["schemas"]["Id"];
+        };
+        RoomNoticeEdit: {
+            body: string;
+            /** @description 창을 열 때 본 공지 버전 */
+            version: number;
         };
         /** @description 대화방과 동료를 합해 한 곳 이상 고른다. */
         ForwardInput: {
@@ -2718,7 +2826,7 @@ export interface components {
             editedAt?: string;
             /** @constant */
             deleted: false;
-            /** @description 초대·나가기·이름 변경처럼 서버가 남긴 안내. 본문은 표시용 문장이다. 답장·전달·수정·삭제·업무 만들기·검색 대상이 아니다. */
+            /** @description 초대·나가기·이름 변경·공지 등록/수정/내리기처럼 서버가 남긴 안내. 본문은 표시용 문장이다. 답장·전달·수정·삭제·업무 만들기·검색 대상이 아니다. */
             system?: {
                 /** @enum {string} */
                 kind: "invite";
@@ -2726,7 +2834,7 @@ export interface components {
                 memberIds: components["schemas"]["Id"][];
             } | {
                 /** @enum {string} */
-                kind: "leave" | "rename";
+                kind: "leave" | "rename" | "notice";
                 actorId: components["schemas"]["Id"];
             };
             /**
@@ -5707,6 +5815,8 @@ export interface components {
         pathid: components["schemas"]["Id"];
         /** @description 선택한 범위의 messageId */
         pathmessageId: components["schemas"]["Id"];
+        /** @description 선택한 대화방의 공지 */
+        pathnoticeId: components["schemas"]["Id"];
         /** @description 선택한 범위의 memberId */
         pathmemberId: components["schemas"]["Id"];
         /** @description 선택한 범위의 collection */
@@ -7248,6 +7358,167 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listRoomNotices: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 공지와 지난 공지 한 페이지 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomNoticeList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    postRoomNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomNoticeInput"];
+            };
+        };
+        responses: {
+            /** @description 등록한 공지 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomNotice"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    editRoomNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+                /** @description 선택한 대화방의 공지 */
+                noticeId: components["parameters"]["pathnoticeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomNoticeEdit"];
+            };
+        };
+        responses: {
+            /** @description 수정한 공지 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomNotice"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    endRoomNotice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+                /** @description 선택한 대화방의 공지 */
+                noticeId: components["parameters"]["pathnoticeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 내린 공지 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomNotice"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

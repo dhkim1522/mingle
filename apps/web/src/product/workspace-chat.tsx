@@ -23,8 +23,10 @@ import {
   Ellipsis,
   Forward,
   Hash,
+  Info,
   ListPlus,
   LockKeyhole,
+  Megaphone,
   MessagesSquare,
   Paperclip,
   Pencil,
@@ -66,6 +68,7 @@ import { People } from './workspace-invite'
 import { ForwardDialog } from './workspace-forward'
 import { MentionPicker, MentionText, mentionsMe } from './workspace-mention'
 import { type RoomDialog, RoomDialogs, RoomMenu, useNarrow, useRoomPreferences } from './workspace-room-menu'
+import { NoticeBar, type NoticePanel, RoomNotices } from './workspace-notice'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -882,6 +885,8 @@ function Conversation({
   const [participants, showPeople] = useState(false)
   const [removing, remove] = useState<string>()
   const [forwarding, forward] = useState<Extract<Message, { deleted: false }>>()
+  const [noticePanel, showNotice] = useState<NoticePanel>()
+  const narrow = useNarrow()
   const deletion = useAction()
   const afterMenu = useRef<(() => void) | undefined>(undefined)
   // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
@@ -920,6 +925,16 @@ function Conversation({
   }, [replyToSeq, original, client, room.id, room.version, connection, attempt])
   const external = outside?.seq === replyToSeq ? outside : undefined
   const source = original ?? external?.message
+  // Posting from a message copies its text right away; the notice line shows the result.
+  async function postNotice(messageId: string) {
+    try {
+      await client.request(`/rooms/${room.id}/notices`, { method: 'POST', body: { messageId } })
+      notify('공지로 등록했어요.')
+      refresh('room.changed')
+    } catch (error) {
+      notify(errorMessage(error))
+    }
+  }
   function reply(seq?: number) {
     setOutside(undefined)
     outbox.save(room.id, draft, (current) => ({ ...current, replyToSeq: seq }))
@@ -1204,11 +1219,15 @@ function Conversation({
           <IconButton label={`참여자 ${room.memberIds.length}명`} onClick={() => showPeople(true)}>
             <UsersRound size={19} />
           </IconButton>
+          <IconButton label="대화방 정보" aria-haspopup="dialog" onClick={() => showNotice({ kind: 'info' })}>
+            <Info size={19} />
+          </IconButton>
           <IconButton className="msw-back" label="더보기" aria-haspopup="dialog" onClick={more}>
             <Ellipsis size={19} />
           </IconButton>
         </div>
       </header>
+      {room.notice && <NoticeBar notice={room.notice} open={() => showNotice({ kind: 'info' })} />}
       {rooms.error && <RoomRefreshNotice rooms={rooms} />}
       <div className="msw-sr" role="status" aria-atomic="true">
         {announcement && <span key={announcement.seq}>{announcement.text}</span>}
@@ -1324,6 +1343,12 @@ function Conversation({
                                 >
                                   <Forward size={18} />
                                   전달
+                                </DropdownMenu.Item>
+                              )}
+                              {!m.attachmentIds?.length && (
+                                <DropdownMenu.Item onSelect={() => void postNotice(m.id)}>
+                                  <Megaphone size={18} />
+                                  공지로 등록
                                 </DropdownMenu.Item>
                               )}
                               {canCreate && (
@@ -1692,6 +1717,20 @@ function Conversation({
           close={() => showPeople(false)}
           enter={enter}
           refresh={() => refresh('room.changed')}
+        />
+      )}
+      {noticePanel && (
+        <RoomNotices
+          directory={directory}
+          room={room}
+          panel={noticePanel}
+          narrow={narrow}
+          show={showNotice}
+          done={(text) => {
+            showNotice(undefined)
+            notify(text)
+            refresh('room.changed')
+          }}
         />
       )}
       {forwarding && rooms.rows && (

@@ -1,0 +1,271 @@
+import type { Schema } from '@mingle/contracts'
+import { Button, Drawer, IconButton, IconTile, Modal, Textarea } from '@mingle/ui'
+import { ChevronDown, ChevronRight, ChevronUp, History, Megaphone, Pencil, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
+import { type Directory, memberLabel, type Room, wallClock } from './workspace-data'
+import './workspace-notice.css'
+
+export type RoomNotice = Schema['RoomNotice']
+type NoticeList = Schema['RoomNoticeList']
+export const NOTICE_LIMIT = 1000
+
+function timeLabel(local: string) {
+  const hour = Number(local.slice(11, 13))
+  return `${Number(local.slice(5, 7))}월 ${Number(local.slice(8, 10))}일 ${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}${local.slice(13)}`
+}
+
+// One line under the room header. The text opens the room information; the
+// chevron only unfolds the text in place.
+export function NoticeBar({ notice, open }: { notice: RoomNotice; open: () => void }) {
+  const [expanded, expand] = useState(false)
+  const toggle = (
+    <IconButton
+      className="msw-notice-toggle"
+      label={expanded ? '공지 접기' : '공지 펼치기'}
+      aria-expanded={expanded}
+      onClick={() => expand(!expanded)}
+    >
+      {expanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+    </IconButton>
+  )
+  return (
+    <section className="msw-notice" aria-label="공지" data-expanded={expanded}>
+      <button type="button" className="msw-notice-line" aria-haspopup="dialog" onClick={open}>
+        <Megaphone size={18} aria-hidden />
+        <span>
+          <b>공지</b>
+          {notice.body}
+        </span>
+      </button>
+      {toggle}
+    </section>
+  )
+}
+
+export type NoticePanel = { kind: 'info' } | { kind: 'past' } | { kind: 'write'; notice?: RoomNotice }
+
+// The room information holds only notices: the current one with edit and take
+// down, a new notice, and the read-only past notices.
+export function RoomNotices({
+  directory,
+  room,
+  panel,
+  narrow,
+  show,
+  done,
+}: {
+  directory: Directory
+  room: Room
+  panel: NoticePanel
+  narrow: boolean
+  show: (panel?: NoticePanel) => void
+  done: (message: string) => void
+}) {
+  const { client } = directory
+  const [list, setList] = useState<NoticeList>()
+  const [error, setError] = useState('')
+  const [retry, again] = useState(0)
+  const [more, setMore] = useState<{ cursor: string; busy?: boolean; error?: string }>()
+  const ending = useAction()
+  const command = useCommand()
+  const path = `/rooms/${room.id}/notices`
+  // Any notice change leaves a line in the room, so the last sequence moves.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: lastSeq and retry trigger a reload.
+  useEffect(() => {
+    const controller = new AbortController()
+    setError('')
+    client
+      .request<NoticeList>(path, { signal: controller.signal })
+      .then((result) => {
+        setList(result)
+        setMore(result.nextCursor ? { cursor: result.nextCursor } : undefined)
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(errorMessage(e))
+      })
+    return () => controller.abort()
+  }, [client, path, room.lastSeq, retry])
+  const close = () => show(undefined)
+  if (panel.kind === 'write')
+    return (
+      <NoticeEditor
+        directory={directory}
+        room={room}
+        notice={panel.notice}
+        close={() => show({ kind: 'info' })}
+        done={done}
+      />
+    )
+  const meta = (notice: RoomNotice, suffix = '') =>
+    `${memberLabel(directory, notice.authorId)} · ${timeLabel(wallClock(notice.postedAt, directory.session.timeZone))}${suffix}`
+  async function loadMore() {
+    if (!more || more.busy || !list) return
+    setMore({ ...more, busy: true, error: undefined })
+    try {
+      const page = await client.request<NoticeList>(`${path}?cursor=${encodeURIComponent(more.cursor)}`)
+      setList({ ...list, items: [...list.items, ...page.items] })
+      setMore(page.nextCursor ? { cursor: page.nextCursor } : undefined)
+    } catch (e) {
+      setMore({ ...more, busy: false, error: errorMessage(e) })
+    }
+  }
+  const Overlay = narrow ? Drawer : Modal
+  const current = list?.current
+  const body = !list ? (
+    <Loading error={error} reload={() => again((n) => n + 1)} />
+  ) : panel.kind === 'past' ? (
+    <div className="msw-notice-past">
+      {list.items.length ? (
+        <ul>
+          {list.items.map((notice) => (
+            <li key={notice.id}>
+              <p>{notice.body}</p>
+              <small>{meta(notice, ' 등록')}</small>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="msw-notice-empty">지난 공지가 없어요.</p>
+      )}
+      {more && (
+        <>
+          {alertFor(more.error ?? '')}
+          <Button variant="secondary" loading={more.busy} onClick={() => void loadMore()}>
+            이전 공지 더 보기
+          </Button>
+        </>
+      )}
+    </div>
+  ) : (
+    <div className="msw-notice-info">
+      {alertFor(error)}
+      <h3>현재 공지</h3>
+      <div className="msw-notice-card">
+        {current ? (
+          <>
+            <p>{current.body}</p>
+            <small>{meta(current, current.editedAt ? ' · 수정됨' : '')}</small>
+            {alertFor(ending.error)}
+            <div className="msw-row">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={ending.busy}
+                onClick={() => show({ kind: 'write', notice: current })}
+              >
+                <Pencil size={16} aria-hidden />
+                수정
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="msw-notice-end"
+                loading={ending.busy}
+                onClick={() =>
+                  ending.run(async () => {
+                    const target = `${path}/${current.id}/end`
+                    await client.request<RoomNotice>(target, { method: 'POST', key: command(target, null) })
+                    done('공지를 내렸어요.')
+                  })
+                }
+              >
+                내리기
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p className="msw-notice-empty">등록된 공지가 없어요.</p>
+        )}
+      </div>
+      <button type="button" className="msw-notice-row msw-notice-new" onClick={() => show({ kind: 'write' })}>
+        <IconTile icon={Plus} />
+        <b>새 공지 작성</b>
+      </button>
+      <button type="button" className="msw-notice-row" onClick={() => show({ kind: 'past' })}>
+        <IconTile icon={History} />
+        <b>지난 공지</b>
+        <small>{list.pastCount}</small>
+        <ChevronRight size={18} aria-hidden />
+      </button>
+    </div>
+  )
+  return (
+    <Overlay
+      open
+      title={panel.kind === 'past' ? '지난 공지' : '대화방 정보'}
+      onOpenChange={() => !ending.busy && close()}
+      back={
+        panel.kind === 'past' ? { label: '대화방 정보', onClick: () => show({ kind: 'info' }) } : undefined
+      }
+    >
+      {body}
+    </Overlay>
+  )
+}
+
+function NoticeEditor({
+  directory,
+  room,
+  notice,
+  close,
+  done,
+}: {
+  directory: Directory
+  room: Room
+  notice?: RoomNotice
+  close: () => void
+  done: (message: string) => void
+}) {
+  const { client } = directory
+  const action = useAction()
+  const command = useCommand()
+  const [text, setText] = useState(notice?.body ?? '')
+  const count = [...text].length
+  const path = notice ? `/rooms/${room.id}/notices/${notice.id}` : `/rooms/${room.id}/notices`
+  return (
+    <Modal title={notice ? '공지 수정' : '공지 작성'} open onOpenChange={() => !action.busy && close()}>
+      <form
+        className="msw-form msw-notice-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const value = text.trim()
+          if (!value) return
+          action.run(async () => {
+            const body = notice ? { body: value, version: notice.version } : { body: value }
+            // When someone else changed or took it down first, the text stays for the writer to keep.
+            await client.request<RoomNotice>(path, {
+              method: notice ? 'PATCH' : 'POST',
+              body,
+              key: command(path, body),
+            })
+            done(notice ? '공지를 수정했어요.' : '공지를 등록했어요.')
+          })
+        }}
+      >
+        <Textarea
+          aria-label="공지 내용"
+          placeholder="공지 내용"
+          value={text}
+          maxLength={NOTICE_LIMIT}
+          rows={6}
+          autoFocus
+          aria-describedby="msw-notice-count"
+          onChange={(e) => setText(e.target.value)}
+        />
+        <small id="msw-notice-count" className="msw-notice-count">
+          {count.toLocaleString('ko-KR')} / {NOTICE_LIMIT.toLocaleString('ko-KR')}
+        </small>
+        {alertFor(action.error)}
+        <div className="mx-actions">
+          <Button variant="secondary" disabled={action.busy} onClick={close}>
+            취소
+          </Button>
+          <Button type="submit" loading={action.busy} disabled={!text.trim()}>
+            {notice ? '저장' : '등록'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

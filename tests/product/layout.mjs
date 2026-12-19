@@ -800,10 +800,17 @@ async function review(owner, large) {
         await expect(thread.getByRole('button', { name, exact: true })).toHaveCount(0)
       const menuItems = page.getByRole('menuitem')
       await click('메시지 메뉴', source)
-      await expect(menuItems).toHaveText(['답장', '전달', '업무 만들기'])
+      await expect(menuItems).toHaveText(['답장', '전달', '공지로 등록', '업무 만들기'])
       await page.keyboard.press('Escape')
       await click('메시지 메뉴', own)
-      await expect(menuItems).toHaveText(['답장', '전달', '업무 만들기', '메시지 수정', '메시지 삭제'])
+      await expect(menuItems).toHaveText([
+        '답장',
+        '전달',
+        '공지로 등록',
+        '업무 만들기',
+        '메시지 수정',
+        '메시지 삭제',
+      ])
       for (const w of [1440, 390]) {
         await width(w)
         await expect(page.getByRole('menuitem', { name: '메시지 삭제' })).toBeInViewport()
@@ -872,6 +879,119 @@ async function review(owner, large) {
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
+      // Room notice: one line under the header, unfolded in place, and the room information
+      // with an empty past list and failures that keep the dialog. Stubs keep the sample data.
+      const noticeBody = [
+        '[홈페이지 공개 안내]',
+        '12/21(월) 오전 10시 공개 예정이에요. 신청 완료 문구 최종본은 금요일까지 확정해 주세요.',
+        ...Array.from(
+          { length: 24 },
+          (_, n) => `${n + 1}. 확인 메일 제목과 본문, 안내 문구를 한 번 더 점검해 주세요.`,
+        ),
+      ].join('\n')
+      let noticeRoom
+      const withNotice = async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const response = await route.fetch()
+        const json = await response.json()
+        const room = (Array.isArray(json) ? json : json.items).find(
+          (item) => item.name === '신규 서비스 출시 준비',
+        )
+        noticeRoom = room.id
+        room.notice = {
+          id: 'layout-notice',
+          roomId: room.id,
+          body: noticeBody,
+          authorId: room.memberIds[0],
+          postedAt: '2026-12-14T02:50:00.000Z',
+          version: 1,
+          current: true,
+        }
+        await route.fulfill({ response, json })
+      }
+      const noticeList = (url) => /^\/v1\/rooms\/[^/]+\/notices$/.test(url.pathname)
+      const listNotices = (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              json: {
+                current: {
+                  id: 'layout-notice',
+                  roomId: noticeRoom,
+                  body: noticeBody,
+                  authorId: 'x',
+                  postedAt: '2026-12-14T02:50:00.000Z',
+                  version: 1,
+                  current: true,
+                },
+                pastCount: 0,
+                items: [],
+                nextCursor: null,
+              },
+            })
+          : route.abort('internetdisconnected')
+      await page.route(roomList, withNotice)
+      await page.route(noticeList, listNotices)
+      await page.reload()
+      await click(/신규 서비스 출시 준비/)
+      const noticeBar = page.getByRole('region', { name: '공지' })
+      const noticeLine = noticeBar.locator('.msw-notice-line')
+      for (const w of [1440, 390]) {
+        await width(w)
+        await expect(noticeBar).toBeVisible()
+        const folded = await noticeLine.evaluate((el) => el.getBoundingClientRect().height)
+        expect(folded).toBeLessThan(60)
+        await click('공지 펼치기', noticeBar)
+        await expect(btn('공지 접기', noticeBar)).toHaveAttribute('aria-expanded', 'true')
+        const unfolded = await noticeBar.evaluate((el) => el.getBoundingClientRect().height)
+        expect(unfolded).toBeGreaterThan(folded)
+        expect(unfolded).toBeLessThanOrEqual(page.viewportSize().height * 0.4 + 30)
+        await expect(chatDraft).toBeInViewport()
+        await click('공지 접기', noticeBar)
+        await expect(btn('공지 펼치기', noticeBar)).toBeVisible()
+      }
+      await width(1440)
+      await noticeLine.click()
+      await expect(dialog).toHaveAccessibleName('대화방 정보')
+      await expect(dialog.getByText('현재 공지')).toBeVisible()
+      await inspect('room-info')
+      // Taking it down fails: the dialog and the notice stay with a message.
+      await click('내리기', dialog)
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      // The dialog hides the rest of the page from assistive technology; the line is still there.
+      await expect(page.locator('.msw-notice')).toHaveCount(1)
+      await click('지난 공지', dialog)
+      await expect(dialog).toHaveAccessibleName('지난 공지')
+      await expect(dialog.getByText('지난 공지가 없어요.')).toBeVisible()
+      await click('대화방 정보', dialog)
+      await click('새 공지 작성', dialog)
+      await expect(dialog).toHaveAccessibleName('공지 작성')
+      await expect(btn('등록', dialog)).toBeDisabled()
+      await dialog.getByLabel('공지 내용').fill('긴 공지 '.repeat(200).slice(0, 1000))
+      await expect(dialog.getByText('1,000 / 1,000')).toBeVisible()
+      await inspect('notice-write', false)
+      // A failed post keeps the text for another try.
+      await click('등록', dialog)
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(dialog.getByLabel('공지 내용')).not.toHaveValue('')
+      await click('취소', dialog)
+      await expect(dialog).toHaveAccessibleName('대화방 정보')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      // The header button opens the same room information; on a phone it fills the screen.
+      await width(390)
+      await click('대화방 정보')
+      await expect(dialog).toHaveAccessibleName('대화방 정보')
+      const sheetWidth = await dialog.evaluate((el) => el.getBoundingClientRect().width)
+      expect(sheetWidth).toBeGreaterThanOrEqual(389)
+      await page.keyboard.press('Escape')
+      await width(1440)
+      await page.unroute(roomList, withNotice)
+      await page.unroute(noticeList, listNotices)
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      await expect(chatDraft).toBeVisible()
+      await expect(page.getByRole('region', { name: '공지' })).toHaveCount(0)
       // A colleague calls everyone with @모두: the line is tinted, the room shows @ and the
       // bell says so. Stubbed responses keep the sample data and later screens unchanged.
       const callAll = async (route) => {
