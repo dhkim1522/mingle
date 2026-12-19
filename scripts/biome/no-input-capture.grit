@@ -1,0 +1,8 @@
+language js
+
+// React dispatches onInputCapture apart from onChange and renders in between.
+// A controlled field then gets its old value back and the typed text is lost.
+JsxAttribute(name=$name) where {
+  $name <: `onInputCapture`,
+  register_diagnostic(span=$name, message="onInputCapture에서 상태를 바꾸면 onChange 전에 화면이 다시 그려져 입력이 사라질 수 있어요. onInput을 쓰세요.", severity="error")
+}

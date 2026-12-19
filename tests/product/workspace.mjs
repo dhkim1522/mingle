@@ -437,6 +437,9 @@ export async function workspace(browser, origin, keys) {
     const composer = member.getByLabel('메시지 보내기')
     const send = async (text) => {
       await composer.fill(text)
+      // Typing right after a send must reach the draft. A render during the
+      // input event used to restore the old empty value before onChange.
+      await expect(composer).toHaveValue(text)
       await button(member, '메시지 전송').click()
     }
     const ack = '응답 유실 ' + suffix
