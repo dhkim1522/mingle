@@ -959,7 +959,7 @@ async function review(owner, large) {
       await expect(dialog.getByRole('alert')).toBeVisible()
       // The dialog hides the rest of the page from assistive technology; the line is still there.
       await expect(page.locator('.msw-notice')).toHaveCount(1)
-      await click('지난 공지', dialog)
+      await click(/^지난 공지/, dialog)
       await expect(dialog).toHaveAccessibleName('지난 공지')
       await expect(dialog.getByText('지난 공지가 없어요.')).toBeVisible()
       await click('대화방 정보', dialog)
