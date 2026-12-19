@@ -195,6 +195,7 @@
   "screens/notice-write-1440.png": "22d738d9db73ff1365c50475b208c703494e74e863954aaa87c8e41de79823be",
   "screens/notice-edit-1440.png": "be481e41d8255ff227bc98d73f46b4dd5b6db33a8b7277eadb5b0aa4a7e33b8d",
   "screens/notice-past-1440.png": "1fcc80ee5116ba914c365180e6085b2e138b78c91758d4286c40cff92a79ed04",
+  "screens/notice-past-error-1440.png": "0c424de12d76f637207c4827bc79923d0b194e4024ac111d664f7a600e236026",
   "screens/notice-posted-1440.png": "d7b1e3041cd4cae3c6adaabfa1c7fc3611e3a84f0ab7f2790377607625367ecc",
   "screens/notice-removed-1440.png": "d32cf6dbb52df5f1508ef58bbb048099f0c75fb24ba38a5ff94b1ebea7066918",
   "screens/landing-1440.png": "13ca094f3f3cd81c4c6a3279f94555de3d07d50d434af42d4f51f4fcccacf047",
@@ -393,6 +394,7 @@
   "screens/notice-write-390.png": "74978cdfd0808090105b24d571f4f0e36f21de0820e7fac044d8bd7434f6a30b",
   "screens/notice-edit-390.png": "c591380602cbaaf4545f6ff6e2c298b1ddea3139a844efaa458155e647bb22c0",
   "screens/notice-past-390.png": "c183f021a8548416e374bfe7ac73e3972ad3f1319914498395c5cc724c1426ef",
+  "screens/notice-past-error-390.png": "bd58f5114261301b4b27ccb5018030dc6762c32202fe07740928852c83d0226b",
   "screens/notice-posted-390.png": "663acc49f47d279324d646b179d4204e7f00453760d29c2dd7102d9b98b2a678",
   "screens/notice-removed-390.png": "d86b541d1bac9d83ddc9ecd5f83dee0b8af63b84ae9462810939e08fa8b78d12",
   "screens/landing-390.png": "0bfc223662f302b6a6ffbbd90c94e9ac6577ffb3144961e18ff00280a5a73ec2"

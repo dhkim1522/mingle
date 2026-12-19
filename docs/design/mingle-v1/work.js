@@ -35,6 +35,8 @@ icons['list-plus'] =
 // 대화방 공지. 공지 줄과 대화방 정보는 이 화면들에서만 쓰므로 여기서 스타일을 정의한다.
 const NOTICE_CSS = `.nbar{ display: flex; align-items: stretch; background: #f5f3ff; border-bottom: 1px solid #e6e2fa; color: var(--ink); font-size: 14px; line-height: 1.5;} .nbar .nline{ display: flex; gap: 10px; flex: 1; min-width: 0; padding: 11px 0 11px 16px; cursor: pointer;} .nbar .nline > svg{ flex: none; color: var(--deep); margin-top: 2px;} .nbar .nt{ flex: 1; min-width: 0;} .nbar b{ color: var(--deep); font-size: 13px; margin-right: 8px;} .nbar .one{ display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;} .nbar .full{ display: block; max-height: 40vh; overflow: auto;} .nbar .nchev{ width: 48px; min-height: 44px; align-self: flex-start; color: var(--muted);} .nlab{ margin: 2px 0 -12px; font-size: 12px; font-weight: 650; color: var(--muted);} .ncard{ padding: 16px; border: 1px solid var(--stroke); border-radius: 16px; background: #fff;} .ncard p{ margin: 0; font-size: 15px; line-height: 1.6;} .ncard p.empty{ color: var(--muted);} .ncard > small, .nrow small{ display: block; margin-top: 8px; color: var(--muted); font-size: 12px;} .ncard .acts{ display: flex; gap: 8px; margin-top: 14px;} .ncard .acts .btn{ min-height: 36px; padding: 0 13px; font-size: 14px;} .ncard .acts .rm{ color: var(--red);} .nlist .listrow{ padding-block: 12px;} .nrow{ padding: 14px 2px; border-bottom: 1px solid var(--stroke);} .nrow:last-child{ border-bottom: 0;} .nrow p{ margin: 0; font-size: 14px; line-height: 1.55;} .nrow small{ margin-top: 6px;} .input.ntext{ min-height: 150px; border-color: var(--violet); box-shadow: 0 0 0 3px #e9e5ff; line-height: 1.6;} .ncount{ margin-top: -12px; text-align: right; color: var(--muted); font-size: 12px;} @media (max-width: 700px){ .shade:has(> .nsheet){ padding: 0; place-items: stretch;} .modal.nsheet{ width: 100%; min-height: 100vh; border-radius: 0; box-shadow: none;} .nsheet .cap{ min-height: 60px; padding: 14px 16px; background: #fff; border-bottom: 1px solid var(--stroke);} .nsheet .cap > .iconbtn{ top: 10px;} .nsheet .inside{ padding: 16px;}}`
 const noticeStyle = `<style>${NOTICE_CSS}</style>`
+// 지난 공지 끝의 이어 받기 실패 줄. 이 화면에서만 쓴다.
+const NOTICE_MORE_CSS = `.nmore{ display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; min-height: 40px; margin-top: 6px; color: var(--muted); font-size: 12px;} .nmore .err{ color: var(--red);} .nmore .btn.sm{ min-height: 32px; padding: 0 12px; font-size: 13px;}`
 const noticeLines = [
   '[홈페이지 공개 안내]',
   '12/21(월) 오전 10시 공개 예정이에요.',
@@ -77,6 +79,10 @@ const pastNotices = [
   ['12월 10일 오전 9:30', '이윤서', '12/14(월) 오전 10시 새 홈페이지 점검 회의<br>자료는 전날까지 올려 주세요.'],
   ['12월 3일 오후 2:10', '박솔', '시안 검토는 이 대화방에서 진행해요. 의견은 답장으로 남겨 주세요.'],
   ['11월 26일 오전 11:00', '김하늘', '출시 TF 주간 회의는 매주 월요일 오전 10시예요.'],
+]
+const morePastNotices = [
+  ['11월 19일 오후 4:20', '이윤서', '배포 일정이 바뀌면 이 대화방에서 먼저 알릴게요.'],
+  ['11월 12일 오전 9:05', '박솔', '테스트 계정은 개발팀에 요청해 주세요.'],
 ]
 const noticeText = (value, count) =>
   noticeStyle +
@@ -962,17 +968,26 @@ function work(id) {
       return modal(chats(empty ? 'chat' : 'room-notice'), empty ? 'chat' : 'room-notice', '대화방 정보', roomInfo(empty), '', '', false, 'nsheet')
     }
     case 'notice-past':
+    case 'notice-past-error': {
+      // 20개씩 받고 목록 끝에 닿으면 다음 20개를 이어 받는다. 실패했을 때만 끝에 다시 시도를 둔다.
+      const failed = id === 'notice-past-error'
+      const rows = failed ? [...pastNotices, ...morePastNotices] : pastNotices
       return modal(
         chats('room-notice'),
         'room-notice',
         '지난 공지',
         noticeStyle +
-          div('', pastNotices.map(([at, who, text]) => div('nrow', `<p>${text}</p>` + small(`${who} · ${at} 등록`))).join('')),
+          div('', rows.map(([at, who, text]) => div('nrow', `<p>${text}</p>` + small(`${who} · ${at} 등록`))).join('')) +
+          (failed
+            ? `<style>${NOTICE_MORE_CSS}</style>` +
+              div('nmore', `<span class="err">불러오지 못했어요.</span>` + go('notice-past', '다시 시도', 'btn sm'))
+            : ''),
         '',
         go('room-info', i('arrow-left', 19), 'iconbtn modalback'),
         false,
         'nsheet',
       )
+    }
     case 'notice-write':
       return modal(chats('chat'), 'room-info-empty', '공지 작성', noticeText('', 0), footer('room-info-empty', '등록', 'notice-posted'))
     case 'notice-edit': {

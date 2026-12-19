@@ -141,6 +141,45 @@
 .msw-room-notice-past li:last-child {
   border-bottom: 0;
 }
+/* The end of the past notices: loading while scrolling, and a retry only after a failure. */
+.msw-room-notice-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  min-height: 40px;
+  margin-top: -8px;
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.msw-room-notice-more [role="alert"] {
+  color: var(--danger);
+}
+.msw-room-notice-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.msw-room-notice-loading::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: msw-room-notice-spin 0.8s linear infinite;
+}
+@keyframes msw-room-notice-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msw-room-notice-loading::before {
+    animation: none;
+  }
+}
 .msw-room-notice-form textarea {
   min-height: 150px;
 }
