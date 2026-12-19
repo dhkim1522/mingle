@@ -178,7 +178,11 @@ export function RoomNotices({
           <p className="msw-room-notice-empty">등록된 공지가 없어요.</p>
         )}
       </div>
-      <button type="button" className="msw-room-notice-row msw-room-notice-new" onClick={() => show({ kind: 'write' })}>
+      <button
+        type="button"
+        className="msw-room-notice-row msw-room-notice-new"
+        onClick={() => show({ kind: 'write' })}
+      >
         <IconTile icon={Plus} />
         <b>새 공지 작성</b>
       </button>
