@@ -475,8 +475,46 @@ async function review(owner, large) {
       }
     }
   }
-  // 화면 준비 중에는 캡처 아이콘 자리에 진행 표시, 준비 실패 문구는 다시 시도·입력·대화방 이동 때 지운다.
-  // 작성창을 쓸 수 없을 때(메시지를 불러오기 전)는 캡처 버튼도 잠근다.
+  // 한 번만 실패시킨다.
+  const breakCapture = () =>
+    page.evaluate(() => {
+      const serialize = XMLSerializer.prototype.serializeToString
+      XMLSerializer.prototype.serializeToString = function () {
+        XMLSerializer.prototype.serializeToString = serialize
+        throw new Error('capture test')
+      }
+    })
+  // 대화방을 다시 열면 준비 실패 문구가 사라지고, 메시지를 불러오기 전에는 작성창과 함께 캡처도 잠긴다.
+  // 다시 열면 읽음 위치가 바뀌므로 대화방을 이미 다시 연 뒤의 순서에서 확인한다.
+  async function checkCaptureReentry() {
+    await width(1440)
+    const draft = page.getByLabel('메시지 보내기')
+    const failure = page.locator('.msw-capture-error')
+    await breakCapture()
+    await click('영역 캡처')
+    await expect(failure).toBeVisible()
+    const opened = Promise.withResolvers()
+    const history = /\/v1\/rooms\/launch\/messages(\?|$)/
+    const hold = async (route) => {
+      if (route.request().method() === 'GET') await opened.promise
+      await route.fallback()
+    }
+    await page.route(history, hold)
+    try {
+      await width(390)
+      await click('대화 목록')
+      await click(/신규 서비스 출시 준비/)
+      await expect(failure).toHaveCount(0)
+      await expect(draft).toBeDisabled()
+      await expect(btn('영역 캡처')).toBeDisabled()
+    } finally {
+      opened.resolve()
+      await page.unroute(history, hold)
+    }
+    await expect(btn('영역 캡처')).toBeEnabled()
+    await width(1440)
+  }
+  // 화면 준비 중에는 캡처 아이콘 자리에 진행 표시, 준비 실패 문구는 다시 시도·입력 때 지운다.
   async function checkCaptureStates() {
     await width(1440)
     const editor = page.getByRole('dialog', { name: '영역 캡처' })
@@ -505,15 +543,6 @@ async function review(owner, large) {
     await expect(editor).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
-    // 한 번만 실패시킨다.
-    const breakCapture = () =>
-      page.evaluate(() => {
-        const serialize = XMLSerializer.prototype.serializeToString
-        XMLSerializer.prototype.serializeToString = function () {
-          XMLSerializer.prototype.serializeToString = serialize
-          throw new Error('capture test')
-        }
-      })
     await breakCapture()
     await click('영역 캡처')
     await expect(failure).toHaveText('화면을 준비하지 못했어요. 다시 시도해 주세요.')
@@ -528,30 +557,6 @@ async function review(owner, large) {
     await expect(failure).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
-    await breakCapture()
-    await click('영역 캡처')
-    await expect(failure).toBeVisible()
-    // 대화방을 다시 열면 문구가 사라지고, 메시지를 불러오기 전에는 작성창과 함께 캡처도 잠긴다.
-    const opened = Promise.withResolvers()
-    const history = /\/v1\/rooms\/launch\/messages(\?|$)/
-    const hold = async (route) => {
-      if (route.request().method() === 'GET') await opened.promise
-      await route.fallback()
-    }
-    await page.route(history, hold)
-    try {
-      await width(390)
-      await click('대화 목록')
-      await click(/신규 서비스 출시 준비/)
-      await expect(failure).toHaveCount(0)
-      await expect(draft).toBeDisabled()
-      await expect(btn('영역 캡처')).toBeDisabled()
-    } finally {
-      opened.resolve()
-      await page.unroute(history, hold)
-    }
-    await expect(btn('영역 캡처')).toBeEnabled()
-    await width(1440)
   }
   try {
     if (sampleNotifications) await simulatePush(page)
@@ -1268,6 +1273,7 @@ async function review(owner, large) {
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
+      await checkCaptureReentry()
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')
