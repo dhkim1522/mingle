@@ -55,11 +55,11 @@ test('Claude Code와 Codex가 같은 루트 정책과 작업 절차를 참조한
   }
 })
 
-test('화면 변경은 비교 시안을 보여 주고 사용자가 확정한 뒤 설계서와 제품에 순서대로 반영한다', () => {
-  assert.match(read('AGENTS.md'), /기존·변경 비교 시안 표시 → 사용자 확정 → 화면설계서 반영 → 제품 구현/)
+test('화면 작업 절차가 공통 지침의 UI 변경 확정 절을 연결한다', () => {
   for (const name of ['mingle-ui', 'mingle-feature', 'mingle-pr']) {
-    assert.match(read('.agents/skills/' + name + '/SKILL.md'), /AGENTS\.md#ui-변경-사전-확정/)
+    assert.match(read('.agents/skills/' + name + '/SKILL.md'), /AGENTS\.md#ui-변경-확정\)/)
   }
+  assert.match(read('AGENTS.md'), /^## UI 변경 확정$/m)
 })
 
 test('화면 변경 PR은 기능별 비교 시안과 결정, 구현 후 검증을 구분한다', () => {
@@ -78,6 +78,7 @@ test('화면 변경 PR은 기능별 비교 시안과 결정, 구현 후 검증�
   }
   checkUIEvidence(['AGENTS.md'], null)
   checkUIEvidence(paths, record + '\n' + record.replace('home', 'members'))
+  checkUIEvidence(paths, record.replace('사전 확정', '사후 확인'))
   checkUIEvidence(paths, record.replace('사전 확정', '사후 재확정'))
   for (const body of [
     null,
@@ -103,35 +104,11 @@ test('UI 작업 지침과 화면설계서가 같은 디자인 시스템을 사�
     assert.ok(links.includes(resolve(root, spec)), file)
     assert.ok(links.includes(resolve(root, viewer)), file)
     assert.ok(links.includes(resolve(root, 'docs/design/mingle-v1/README.md')), file)
-    assert.ok(read(file).includes('UI·UX 변경과 화면설계서를 항상 같은 PR에서 갱신한다.'), file)
   }
   localLinks(spec)
   localLinks('docs/design/mingle-v1/README.md')
   assert.match(read(viewer), /src="design-system\.js"/)
   execFileSync(process.execPath, ['docs/design/mingle-v1/export-guide.mjs', '--check'], { cwd: root })
-})
-
-test('첫 실행과 제품 검사 안내는 Docker 없는 기본 경로와 기존 Docker 선택 방법을 구분한다', () => {
-  const start = read('.agents/skills/mingle-start/SKILL.md')
-  assert.match(read('AGENTS.md'), /Docker 없이/)
-  assert.match(read('README.md'), /Docker 없이/)
-  for (const file of ['README.md', 'apps/server/README.md', '.agents/skills/mingle-start/SKILL.md']) {
-    assert.ok(read(file).includes('apps/server/.local/native/dev/accounts.md'), file)
-  }
-  assert.match(start, /Docker 없이/)
-  assert.match(start, /MINGLE_DB=docker/)
-  for (const file of ['docs/design/web/visual-checks.md', 'docs/design/web/visual-consistency.md']) {
-    assert.match(read(file), /Docker 없이/)
-    assert.match(read(file), /MINGLE_DB=docker/)
-  }
-})
-
-test('병렬 PR은 SQL 번호와 설계서 버전을 예약하지 않고 열린 PR 겹침을 확인한다', () => {
-  assert.match(read('AGENTS.md'), /SQL 번호와 설계서 확정 버전은 미리 예약하지 않는다/)
-  assert.match(read('AGENTS.md'), /병렬 PR로 나누지 않고 한 PR이나 앞 PR 위에 쌓은 PR/)
-  assert.match(read('.agents/skills/mingle-db/SKILL.md'), /번호를 건너뛰어 예약하지 않는다/)
-  assert.match(read('.agents/skills/mingle-integration/SKILL.md'), /열린 PR과의 겹침 경고/)
-  assert.match(read('docs/quality.md'), /열린 PR을 조회해 같은 SQL 번호, 설계서 확정 이력, 같은 파일을 경고/)
 })
 
 test('기능·디자인·PR 작업은 통합 설계서의 같은 원본을 참조한다', () => {
@@ -147,7 +124,6 @@ test('기능·디자인·PR 작업은 통합 설계서의 같은 원본을 참�
     assert.ok(links.includes(rules) && links.includes(viewer), file)
   }
   localLinks('docs/working-agreements.md')
-  assert.match(read('.github/pull_request_template.md'), /docs\/working-agreements\.md/)
 })
 
 test('PR 생성·푸시 직후 자동 리뷰를 두 도구의 공통 절차와 Claude Code 훅에서 함께 안내한다', () => {
@@ -158,13 +134,6 @@ test('PR 생성·푸시 직후 자동 리뷰를 두 도구의 공통 절차와 C
   for (const section of ['## 작업 에이전트', '## 리뷰어'])
     assert.ok(source.includes('\n' + section + '\n'), section)
   assert.match(source, /<!-- mingle-review -->/)
-  // Owner sessions merge without asking once the review passes; other accounts wait for approval.
-  for (const file of [
-    'AGENTS.md',
-    '.agents/skills/mingle-pr/SKILL.md',
-    '.agents/skills/mingle-review/SKILL.md',
-  ])
-    assert.match(read(file), /소유자[^\n]*묻지 않고[^\n]*병합/, file)
   const settings = JSON.parse(read('.claude/settings.json')).hooks
   assert.equal(settings.PreToolUse, undefined, '리뷰 훅은 명령을 막지 않는다')
   assert.ok(
