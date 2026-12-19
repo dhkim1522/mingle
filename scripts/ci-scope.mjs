@@ -29,7 +29,7 @@ export function isDocumentationOnly(diff) {
 
 // Changes that can move the latency budgets: the app, its packages and dependencies, the measurement.
 const performance =
-  /^(?:apps\/|packages\/|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|tests\/product\/(?:performance|db-latency|check|managed-login)\.mjs$|scripts\/(?:ci-scope|local-runtime)\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
+  /^(?:apps\/|packages\/|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|tests\/product\/(?:performance|schedule-performance|db-latency|check|managed-login)\.mjs$|\.node-version$|scripts\/(?:ci-scope|local-runtime)\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
 // Changes that can alter what the pilot image contains. App code is built by build:app in every job.
 const image =
   /^(?:Dockerfile$|\.dockerignore$|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|apps\/(?:server|web)\/(?:package\.json|tsconfig[\w.-]*\.json|vite\.product\.ts|sample\.sql)$|packages\/[^/]+\/package\.json$|sites\/landing\/|infra\/probe\/|scripts\/ci-scope\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/

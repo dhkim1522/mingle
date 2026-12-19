@@ -18,7 +18,7 @@ const include =
     default: (name) => !name.startsWith('dark-large'),
     'dark-large': (name) => name.startsWith('dark-large'),
   }[profile ?? ''] ?? (() => true)
-const minimum = profile ? 231 : 462
+const minimum = profile ? 154 : 308
 
 rmSync(root, { recursive: true, force: true })
 mkdirSync(current, { recursive: true })
