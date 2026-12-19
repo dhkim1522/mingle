@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import { loginPage } from './managed-login.mjs'
+import { fixture, loginPage } from './managed-login.mjs'
 
 function button(parent, name) {
   return parent.getByRole('button', { name, exact: true })
@@ -288,6 +288,37 @@ export async function workspace(browser, origin, keys) {
     } finally {
       releaseResponse.resolve()
     }
+
+    // Delete shares the edit window. When it closes while the dialog is open, the server
+    // refuses, the dialog closes and the reason shows above the composer.
+    await button(secondBubble, '메시지 메뉴').click()
+    await lead.getByRole('menuitem', { name: '메시지 삭제' }).click()
+    await fixture(origin, (db) =>
+      db.query(
+        "UPDATE messages SET created_at=clock_timestamp()-interval '24 hours 1 second' WHERE body LIKE $1",
+        [`${secondMessage}%`],
+      ),
+    )
+    await button(lead.getByRole('dialog'), '삭제하기').click()
+    await expect(lead.getByRole('dialog')).toHaveCount(0)
+    await expect(lead.getByText(/보낸 지 24시간이 지나 삭제할 수 없어요/)).toBeVisible()
+    await expect(secondBubble).toContainText(secondMessage)
+    await button(lead, '안내 닫기').click()
+    // Loaded again, the expired message offers neither edit nor delete.
+    const later = await lead.context().newPage()
+    later.on('pageerror', (error) => errors.push(error.name))
+    await later.goto(origin + '/app')
+    await later
+      .getByRole('complementary')
+      .getByRole('button', { name: /이윤서/ })
+      .first()
+      .click()
+    const expiredBubble = later.getByRole('article', { name: '내 메시지' }).filter({ hasText: secondMessage })
+    await button(expiredBubble, '메시지 메뉴').click()
+    await expect(later.getByRole('menuitem', { name: '답장' })).toBeVisible()
+    await expect(later.getByRole('menuitem', { name: '메시지 수정' })).toHaveCount(0)
+    await expect(later.getByRole('menuitem', { name: '메시지 삭제' })).toHaveCount(0)
+    await later.close()
 
     await editCompose.fill('')
     await button(original, '메시지 메뉴').click()
