@@ -4,18 +4,19 @@ import { PNG } from 'pngjs'
 import pixelmatch from 'pixelmatch'
 
 export const tolerance = 12
-const images = (dir) =>
+const images = (dir, include) =>
   new Set(
     existsSync(dir)
       ? readdirSync(dir, { recursive: true })
-          .filter((name) => name.endsWith('.png'))
+          .filter((name) => name.endsWith('.png') && include(name))
           .sort()
       : [],
   )
 
-export function compareScreens(baseline, current, output) {
-  const expected = images(baseline)
-  const actual = images(current)
+// include limits both sides to one CI shard, e.g. only dark-large/.
+export function compareScreens(baseline, current, output, include = () => true) {
+  const expected = images(baseline, include)
+  const actual = images(current, include)
   const changes = []
   const decode = (file) => PNG.sync.read(readFileSync(file))
   for (const name of actual) {

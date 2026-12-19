@@ -10,16 +10,30 @@ const baseline =
     ? 'tests/visual/linux-x64'
     : `tests/visual/local-${process.platform}-${process.arch}`
 
+// MINGLE_LAYOUT_PROFILE=default|dark-large checks one CI shard. Unset checks both, each on a
+// fresh database like CI: the baselines depend on it (dark-large differs after a default run).
+const profile = process.env.MINGLE_LAYOUT_PROFILE
+const include =
+  {
+    default: (name) => !name.startsWith('dark-large'),
+    'dark-large': (name) => name.startsWith('dark-large'),
+  }[profile ?? ''] ?? (() => true)
+const minimum = profile ? 231 : 462
+
 rmSync(root, { recursive: true, force: true })
 mkdirSync(current, { recursive: true })
-const layout = spawnSync(process.execPath, ['tests/product/check.mjs', '--layout'], {
-  stdio: 'inherit',
-  env: { ...process.env, MINGLE_VISUAL: '1', MINGLE_LAYOUT_DIR: current },
-})
+let layout
+for (const each of profile ? [profile] : ['default', 'dark-large']) {
+  layout = spawnSync(process.execPath, ['tests/product/check.mjs', '--layout'], {
+    stdio: 'inherit',
+    env: { ...process.env, MINGLE_VISUAL: '1', MINGLE_LAYOUT_DIR: current, MINGLE_LAYOUT_PROFILE: each },
+  })
+  if (layout.status !== 0) break
+}
 
-const { count, changes } = compareScreens(baseline, current, root)
+const { count, changes } = compareScreens(baseline, current, root, include)
 if (changes.length) writeGallery(root, changes)
-const header = `## 화면 비교 · 촬영 ${count}장 · 확인 필요 ${changes.length}건`
+const header = `## 화면 비교${profile ? ' · ' + profile : ''} · 촬영 ${count}장 · 확인 필요 ${changes.length}건`
 const report = [
   header,
   '',
@@ -32,7 +46,7 @@ const report = [
 writeFileSync(root + '/comparison.md', report)
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report)
 if (layout.status !== 0) throw layout.error ?? Error('Layout or accessibility checks failed')
-if (changes.length || count < 462) {
+if (changes.length || count < minimum) {
   console.error(report)
   throw Error('Review current, expected and diff images in ' + root + ' before accepting changes')
 }
