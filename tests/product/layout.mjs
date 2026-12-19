@@ -919,6 +919,12 @@ async function review(owner, large) {
       }
       await page.keyboard.press('Escape')
       await width(1440)
+      // The menu clicks above scroll the list, and whether 최신 메시지 stays shown
+      // depends on scroll and resize timing. Return to the latest message so the
+      // conversation behind the forward dialog is the same in every run.
+      await nextPaint()
+      if (await latest.isVisible()) await latest.click()
+      await expect(latest).toBeHidden()
       // Forwarding: empty search, multi-select count and a failed send that keeps the choice.
       await click('메시지 메뉴', source)
       await page.getByRole('menuitem', { name: '전달' }).click()

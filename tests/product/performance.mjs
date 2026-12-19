@@ -102,6 +102,18 @@ async function sample(browser, origin, keys, width, index) {
     values.feedback = await painted(page, 'button[type=submit][aria-busy=true]')
     const rooms = '.msw-room-copy'
     values.signIn = await painted(page, rooms, roomTitle)
+    // Reported only when the budget fails. Same-session API calls can queue on
+    // the server, so the order of these requests explains a slow sample.
+    values.signInRequests = await page.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .filter((entry) => entry.initiatorType === 'fetch' && entry.startTime >= window.clickTime)
+        .map((entry) => {
+          const end = entry.responseEnd ? Math.round(entry.responseEnd - window.clickTime) : '…'
+          return `${Math.round(entry.startTime - window.clickTime)}-${end} ${new URL(entry.name).pathname}`
+        })
+        .join(', '),
+    )
     const login = await loginResponse
     assert.match((await login.headerValue('x-request-id')) ?? '', /^[a-f0-9-]{36}$/)
     assert.equal(await login.headerValue('server-timing'), null)
@@ -147,7 +159,12 @@ export async function measurePerformance(browser, origin, startup, keys) {
       const p75 = results[Math.ceil(runs * 0.75) - 1]
       const line = `${width}px ${name} p75=${Math.ceil(p75)}ms / ${budget}ms · [${results.map(Math.ceil)}]`
       console.log(line)
-      if (p75 > budget || results.at(-1) > 1.5 * budget) failures.push(line)
+      if (p75 > budget || results.at(-1) > 1.5 * budget) {
+        const slowest = samples.reduce((a, b) => (b[name] > a[name] ? b : a))
+        failures.push(
+          name === 'signIn' ? `${line}\n  slowest sample requests: ${slowest.signInRequests}` : line,
+        )
+      }
     }
   }
   assert.equal(
