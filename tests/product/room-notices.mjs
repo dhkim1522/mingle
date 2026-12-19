@@ -96,16 +96,9 @@ export async function roomNotices(origin, keys) {
   // Editing or deleting the source later leaves the notice unchanged.
   await yun.request('DELETE', `/rooms/${group.id}/messages/${source.id}`, undefined, 204)
   assert.equal((await min.get(path)).current.body, '회의는 월요일 오전 10시예요.')
-  // Deleted, system, attached and other rooms' messages are refused.
+  // Deleted, system and other rooms' messages are refused.
   assert.equal(await min.request('POST', path, { messageId: source.id }, 404), 'NOT_FOUND')
   assert.equal(await min.request('POST', path, { messageId: line.id }, 422), 'INVALID_INPUT')
-  const attached = await send(min, group.id, '첨부파일 1개')
-  await fixture(origin, (db) =>
-    db.query("UPDATE messages SET file_ids=ARRAY['notice-check'] WHERE tenant_id='sand' AND id=$1", [
-      attached.id,
-    ]),
-  )
-  assert.equal(await min.request('POST', path, { messageId: attached.id }, 422), 'INVALID_INPUT')
   const other = await min.post('/rooms', { kind: 'direct', otherMemberIds: [solId] }, [200, 201])
   const elsewhere = await send(min, other.id, '다른 방 메시지')
   assert.equal(await min.request('POST', path, { messageId: elsewhere.id }, 404), 'NOT_FOUND')
@@ -194,4 +187,16 @@ export async function roomNotices(origin, keys) {
     [...firstPage.items, ...nextPage.items].map((n) => n.id),
     list.items.map((n) => n.id),
   )
+
+  // A message with attachments posts its text only; the files stay in the conversation.
+  const attached = await send(min, group.id, '첨부와 함께 보낸 안내')
+  await fixture(origin, (db) =>
+    db.query("UPDATE messages SET file_ids=ARRAY['notice-check'] WHERE tenant_id='sand' AND id=$1", [
+      attached.id,
+    ]),
+  )
+  const fromAttached = await min.post(path, { messageId: attached.id })
+  assert.equal(fromAttached.body, '첨부와 함께 보낸 안내')
+  assert.equal((await min.get(path)).current.id, fromAttached.id)
+  assert.ok(!JSON.stringify(fromAttached).includes('notice-check'))
 }

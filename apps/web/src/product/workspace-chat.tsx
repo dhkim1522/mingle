@@ -1345,7 +1345,7 @@ function Conversation({
                                   전달
                                 </DropdownMenu.Item>
                               )}
-                              {!m.attachmentIds?.length && (
+                              {m.body.trim() !== '' && (
                                 <DropdownMenu.Item onSelect={() => void postNotice(m.id)}>
                                   <Megaphone size={18} />
                                   공지로 등록

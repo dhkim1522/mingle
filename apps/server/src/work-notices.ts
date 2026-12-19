@@ -69,13 +69,14 @@ export async function postNotice(ctx: Context) {
   const access = await roomAccess(ctx, true)
   let raw: string
   if ('messageId' in input) {
-    const { rows } = await ctx.db.query<{ body: string | null; kind: string; file_ids: string[] | null }>(
-      `SELECT body,kind,file_ids FROM messages
+    // Only the text is copied; attachments stay in the conversation.
+    const { rows } = await ctx.db.query<{ body: string | null; kind: string }>(
+      `SELECT body,kind FROM messages
         WHERE tenant_id=$1 AND room_id=$2 AND id=$3 AND seq>=$4 AND deleted_at IS NULL`,
       [ctx.tenant, ctx.params.id, input.messageId, access.first_seq],
     )
     const source = rows[0] ?? fail(404, 'NOT_FOUND')
-    if (source.kind !== 'text' || source.file_ids?.length || source.body === null) fail(422, 'INVALID_INPUT')
+    if (source.kind !== 'text' || !source.body?.trim()) fail(422, 'INVALID_INPUT')
     raw = source.body
   } else raw = input.body
   const body = noticeText(raw)
