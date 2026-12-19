@@ -19,31 +19,43 @@ permissions:
   contents: read
 
 jobs:
-  product:
-    name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }}
-    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
+  # Decides once which optional steps the change needs. The jobs below read its outputs.
+  scope:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    env:
-      STORYBOOK_DISABLE_TELEMETRY: '1'
+    timeout-minutes: 3
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+      performance: ${{ steps.scope.outputs.performance }}
+      image: ${{ steps.scope.outputs.image }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
       - id: scope
         name: Check whether the PR only changes documentation
         env:
           MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
         run: node scripts/ci-scope.mjs
-      - name: Install locked dependencies
-        run: |
-          npm install --global --ignore-scripts --no-audit pnpm@12.29.0
-          pnpm install --frozen-lockfile
+
+  product:
+    name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }}
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    needs: scope
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+      DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: ./.github/actions/prepare
+        with:
+          browsers: ${{ env.DOCS_ONLY != 'true' && 'chromium' || '' }}
       - name: Check integration, generated types and policy
         env:
           MINGLE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -51,11 +63,8 @@ jobs:
           pnpm run integration:check
           pnpm run typecheck
           pnpm run lint
-      - name: Install Chromium
-        if: steps.scope.outputs.docs_only != 'true'
-        run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: Run the application against disposable PostgreSQL and Mailpit
-        if: steps.scope.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         run: pnpm run test:functional
       - name: Keep failure screenshots
         if: failure()
@@ -70,37 +79,32 @@ jobs:
     name: ${{ github.event.pull_request.draft && 'draft-rendering' || 'rendering' }}
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
     runs-on: ubuntu-24.04
+    needs: scope
     timeout-minutes: 10
+    env:
+      DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - if: env.DOCS_ONLY == 'true'
+        run: echo "문서·지침 전용 검사 경로를 적용했습니다." >> "$GITHUB_STEP_SUMMARY"
+      - if: env.DOCS_ONLY != 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - if: env.DOCS_ONLY != 'true'
+        uses: ./.github/actions/prepare
         with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - id: scope
-        name: Check whether the PR only changes documentation
-        env:
-          MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/ci-scope.mjs
-      - name: Install locked dependencies and browsers
-        if: steps.scope.outputs.docs_only != 'true'
-        run: |
-          npm install --global --ignore-scripts --no-audit pnpm@12.29.0
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps --only-shell chromium webkit
+          browsers: chromium webkit
       - name: Check first paint, role transitions, fonts and caching
-        if: steps.scope.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         run: pnpm run test:rendering
+      # Only changes to the app, its dependencies or the measurement can move the budgets.
       - name: Enforce page, sign-in and database latency budgets
-        if: steps.scope.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true' && needs.scope.outputs.performance == 'true'
         run: node tests/product/check.mjs --performance
       # Moved off the product job, the longest one. They run after the latency budgets so they
       # can't slow the measurements, and stay in a required check.
       - name: Start a new developer's workspace and check login and WebSocket
-        if: steps.scope.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         run: |
           set -euo pipefail
           node scripts/product-dev.mjs &
@@ -108,7 +112,7 @@ jobs:
           trap 'kill "$dev" 2>/dev/null || true' EXIT
           node tests/product/dev-check.mjs
       - name: Verify pilot image
-        if: steps.scope.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true' && needs.scope.outputs.image == 'true'
         run: |
           docker build -t mingle-web:pilot .
           docker run --rm --network none mingle-web:pilot sh -ec '
@@ -131,31 +135,24 @@ jobs:
       fail-fast: false
       matrix:
         profile: [default, dark-large]
+    needs: scope
     env:
       STORYBOOK_DISABLE_TELEMETRY: '1'
       MINGLE_LAYOUT_PROFILE: ${{ matrix.profile }}
+      DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - if: env.DOCS_ONLY == 'true'
+        run: echo "문서·지침 전용 검사 경로를 적용했습니다." >> "$GITHUB_STEP_SUMMARY"
+      - if: env.DOCS_ONLY != 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - if: env.DOCS_ONLY != 'true'
+        uses: ./.github/actions/prepare
         with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - id: scope
-        name: Check whether the PR only changes documentation
-        env:
-          MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/ci-scope.mjs
-      - name: Install locked dependencies
-        if: steps.scope.outputs.docs_only != 'true'
-        run: |
-          npm install --global --ignore-scripts --no-audit pnpm@12.29.0
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps --only-shell chromium
+          browsers: chromium
       - name: Check layout, accessibility and screenshot changes
-        if: steps.scope.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         run: pnpm run test:visual
       - name: Keep comparison images for review
         if: failure()

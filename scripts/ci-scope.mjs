@@ -27,8 +27,28 @@ export function isDocumentationOnly(diff) {
   return true
 }
 
-function changedOnlyDocumentation(base) {
-  if (!/^[a-f0-9]{40}$/.test(base ?? '')) return false
+// Changes that can move the latency budgets: the app, its packages and dependencies, the measurement.
+const performance =
+  /^(?:apps\/|packages\/|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|tests\/product\/(?:performance|schedule-performance|db-latency|check|managed-login)\.mjs$|\.node-version$|scripts\/(?:ci-scope|local-runtime)\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
+// Changes that can alter what the pilot image contains. App code is built by build:app in every job.
+const image =
+  /^(?:Dockerfile$|\.dockerignore$|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|apps\/(?:server|web)\/(?:package\.json|tsconfig[\w.-]*\.json|vite\.product\.ts|sample\.sql)$|packages\/[^/]+\/package\.json$|sites\/landing\/|infra\/probe\/|scripts\/ci-scope\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
+
+// Which optional checks a list of changed paths needs. An unknown change list needs all of them.
+export function scope(diff) {
+  const docsOnly = diff !== undefined && isDocumentationOnly(diff)
+  if (diff === undefined) return { docsOnly, performance: true, image: true }
+  const records = diff.split('\0')
+  const paths = records.filter((_, i) => i % 2 === 1)
+  return {
+    docsOnly,
+    performance: !docsOnly && paths.some((path) => performance.test(path)),
+    image: !docsOnly && paths.some((path) => image.test(path)),
+  }
+}
+
+function changes(base) {
+  if (!/^[a-f0-9]{40}$/.test(base ?? '')) return undefined
   const git = (...args) =>
     execFileSync('git', args, {
       encoding: 'utf8',
@@ -37,19 +57,25 @@ function changedOnlyDocumentation(base) {
     })
   try {
     // The first parent of GitHub's test merge must be the base from the event.
-    return (
-      git('rev-parse', 'HEAD^1').trim() === base &&
-      isDocumentationOnly(git('diff', '--raw', '--no-renames', '-z', base, 'HEAD', '--'))
-    )
+    if (git('rev-parse', 'HEAD^1').trim() !== base) return undefined
+    return git('diff', '--raw', '--no-renames', '-z', base, 'HEAD', '--')
   } catch {
-    return false
+    return undefined
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const docsOnly = changedOnlyDocumentation(process.env.MINGLE_CI_BASE)
-  const message = docsOnly ? '문서·지침 전용 검사 경로를 적용했습니다.' : '전체 검사 경로를 적용했습니다.'
+  const { docsOnly, performance, image } = scope(changes(process.env.MINGLE_CI_BASE))
+  const message = docsOnly
+    ? '문서·지침 전용 검사 경로를 적용했습니다.'
+    : '전체 검사 경로를 적용했습니다.' +
+      (performance ? '' : ' 응답 시간 측정은 앱 변경이 없어 건너뜁니다.') +
+      (image ? '' : ' 시범판 이미지 확인은 이미지 구성 변경이 없어 건너뜁니다.')
   console.log(message)
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `docs_only=${docsOnly}\n`)
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `docs_only=${docsOnly}\nperformance=${performance}\nimage=${image}\n`,
+    )
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n')
 }
