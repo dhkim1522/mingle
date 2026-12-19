@@ -110,6 +110,7 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
             ${roomName('participants.names')} AS name,
             r.name IS NOT NULL AS named, r.name_version AS "nameVersion",
             me.pinned_at IS NOT NULL AS pinned, COALESCE(me.alerts, 'all') AS alerts,
+            COALESCE(me.hidden_seq >= r.last_seq, false) AS hidden,
             ${preview} ${notice} participants.ids AS "memberIds", r.last_seq AS "lastSeq",
             COALESCE(me.read_seq,0) AS "readSeq", me.joined_at AS "joinedAt",
             participants.new_ids AS "newMemberIds",
@@ -135,8 +136,7 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
            FROM room_members p JOIN members m ON m.tenant_id=p.tenant_id AND m.id=p.member_id
           WHERE p.tenant_id=r.tenant_id AND p.room_id=r.id
        ) participants ON true
-      WHERE r.tenant_id=$1 AND ($3::boolean OR (me.member_id IS NOT NULL
-        AND (me.hidden_seq IS NULL OR r.last_seq > me.hidden_seq)))
+      WHERE r.tenant_id=$1 AND ($3::boolean OR me.member_id IS NOT NULL)
         AND ($4::text IS NULL OR r.id=$4) AND ($5::text IS NULL OR $5=ANY(participants.ids))
         AND ($6::text IS NULL OR r.id=$6)
       ORDER BY r.updated_at DESC, r.id`,
@@ -150,8 +150,10 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
     ],
   )
   // Original members have no join time; omit the optional fields entirely.
-  return rows.map(({ joinedAt, newMemberIds, notice, ...row }) => ({
+  // Only a hidden room carries the flag, so other rooms and owner views keep their shape.
+  return rows.map(({ joinedAt, newMemberIds, notice, hidden, ...row }) => ({
     ...row,
+    ...(hidden ? { hidden: true } : {}),
     ...(joinedAt ? { joinedAt: new Date(joinedAt).toISOString() } : {}),
     ...(newMemberIds?.length ? { newMemberIds } : {}),
     ...(notice ? { notice: noticeValue(notice) } : {}),
@@ -198,7 +200,7 @@ async function createRoom(ctx: Context, kind: 'direct' | 'group', name: string |
     [tenant, ...ids],
   )
   const roomId = existing.rows[0]?.id ?? fail(404, 'NOT_FOUND')
-  // Starting the conversation again brings a direct room the caller left back to the list.
+  // Starting the conversation again brings a direct room the caller hid back to the list.
   await db.query(
     'UPDATE room_members SET hidden_seq=NULL WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3 AND hidden_seq IS NOT NULL',
     [tenant, roomId, ctx.member],
@@ -568,20 +570,29 @@ export async function setRoomPreferences(ctx: Context) {
   return (await rooms(ctx, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND')
 }
 
+// Hiding is personal and only for direct rooms. It keeps the history, read
+// position, pin and alerts; the partner is not told. A message after the
+// hidden sequence, opening the pair again or showing it here brings it back.
+// Only the caller's own sessions hear about it.
+export async function setRoomHidden(ctx: Context) {
+  const { hidden } = ctx.body as Schema['RoomHidden']
+  const access = await roomAccess(ctx, true)
+  if (access.kind !== 'direct') fail(422, 'INVALID_INPUT')
+  const result = await ctx.db.query(
+    `UPDATE room_members SET hidden_seq=$4
+      WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3 AND hidden_seq IS DISTINCT FROM $4`,
+    [ctx.tenant, ctx.params.id, ctx.member, hidden ? access.last_seq : null],
+  )
+  if (result.rowCount)
+    await emit(ctx, 'room.changed', ctx.params.id, access.version, { memberId: ctx.member })
+  return { status: 204 }
+}
+
 // Leaving a group removes the membership and tells the others. A direct room
-// only disappears from the caller's list and the partner is not told; a later
-// message brings it back without the history from before leaving.
+// has no leaving: it is hidden instead (setRoomHidden).
 export async function leaveRoom(ctx: Context) {
   const access = await roomAccess(ctx, true)
-  if (access.kind === 'direct') {
-    await ctx.db.query(
-      `UPDATE room_members SET first_seq=$4+1,read_seq=$4,hidden_seq=$4,pinned_at=NULL
-        WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3`,
-      [ctx.tenant, ctx.params.id, ctx.member, access.last_seq],
-    )
-    await emit(ctx, 'room.changed', ctx.params.id, access.version, { memberId: ctx.member })
-    return { status: 204 }
-  }
+  if (access.kind === 'direct') fail(422, 'INVALID_INPUT')
   const actor = await actorName(ctx)
   await systemLine(ctx, access.last_seq + 1, 'leave', `${actor}님이 나갔어요`)
   await ctx.db.query('DELETE FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id=$3', [

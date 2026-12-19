@@ -265,7 +265,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       }),
     [roomList.rows, readCursors],
   )
-  const rooms = { ...roomList, rows: roomRows }
+  // Hidden direct rooms stay out of the list, unread total and forward targets.
+  // The chat keeps them for search and for a room hidden while it is open.
+  const hiddenRooms = useMemo(() => roomRows?.filter((room) => room.hidden) ?? [], [roomRows])
+  const visibleRooms = useMemo(() => roomRows?.filter((room) => !room.hidden), [roomRows])
+  const rooms = { ...roomList, rows: visibleRooms }
   useEffect(
     () =>
       live(
@@ -297,7 +301,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     more ||
     statusOpen ||
     area === 'directory' ||
-    (area === 'chat' && rooms.rows?.some((room) => room.id === roomId && room.kind === 'direct'))
+    (area === 'chat' && roomRows?.some((room) => room.id === roomId && room.kind === 'direct'))
   useEffect(() => {
     if (!showPresence) return
     let timer: number
@@ -694,6 +698,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 outbox={outbox}
                 directory={directory}
                 rooms={rooms}
+                hiddenRooms={hiddenRooms}
                 acknowledgeRead={acknowledgeRead}
                 roomId={roomId}
                 target={target}
