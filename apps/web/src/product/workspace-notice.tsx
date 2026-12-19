@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, Drawer, IconButton, IconTile, Modal, Textarea } from '@mingle/ui'
 import { ChevronDown, ChevronRight, ChevronUp, History, Megaphone, Pencil, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
 import { type Directory, memberLabel, type Room, wallClock } from './workspace-data'
 import './workspace-notice.css'
@@ -66,7 +66,11 @@ export function RoomNotices({
   const [list, setList] = useState<NoticeList>()
   const [error, setError] = useState('')
   const [retry, again] = useState(0)
-  const [more, setMore] = useState<{ cursor: string; busy?: boolean; error?: string }>()
+  const [more, setMore] = useState<{ cursor: string; busy?: boolean; error?: boolean }>()
+  const [loaded, setLoaded] = useState('')
+  // The end of the list is remounted when the window crosses the phone width.
+  const [end, setEnd] = useState<HTMLDivElement | null>(null)
+  const generation = useRef(0)
   const ending = useAction()
   const command = useCommand()
   const path = `/rooms/${room.id}/notices`
@@ -74,6 +78,7 @@ export function RoomNotices({
   // biome-ignore lint/correctness/useExhaustiveDependencies: lastSeq and retry trigger a reload.
   useEffect(() => {
     const controller = new AbortController()
+    generation.current += 1
     setError('')
     client
       .request<NoticeList>(path, { signal: controller.signal })
@@ -86,6 +91,34 @@ export function RoomNotices({
       })
     return () => controller.abort()
   }, [client, path, room.lastSeq, retry])
+  async function loadMore() {
+    if (!more || more.busy || !list) return
+    const reload = generation.current
+    setMore({ ...more, busy: true, error: false })
+    try {
+      const page = await client.request<NoticeList>(`${path}?cursor=${encodeURIComponent(more.cursor)}`)
+      // A change in the room reloaded the first page meanwhile; this page belongs to the old list.
+      if (reload !== generation.current) return
+      setList({ ...list, items: [...list.items, ...page.items] })
+      setMore(page.nextCursor ? { cursor: page.nextCursor } : undefined)
+      setLoaded(`지난 공지 ${page.items.length}개를 더 불러왔어요.`)
+    } catch {
+      if (reload === generation.current) setMore({ ...more, busy: false, error: true })
+    }
+  }
+  // Reaching the end of the past notices loads the next page. A new observer for
+  // each cursor fires at once while the end is still in view, so a tall window fills up.
+  // After a failure it waits for the retry button.
+  const cursor = panel.kind === 'past' && more && !more.busy && !more.error ? more.cursor : undefined
+  useEffect(() => {
+    const node = end
+    if (!cursor || !node) return
+    const watch = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadMore()
+    })
+    watch.observe(node)
+    return () => watch.disconnect()
+  }, [cursor, end])
   const close = () => show(undefined)
   if (panel.kind === 'write')
     return (
@@ -99,17 +132,6 @@ export function RoomNotices({
     )
   const meta = (notice: RoomNotice, suffix = '') =>
     `${memberLabel(directory, notice.authorId)} · ${timeLabel(wallClock(notice.postedAt, directory.session.timeZone))}${suffix}`
-  async function loadMore() {
-    if (!more || more.busy || !list) return
-    setMore({ ...more, busy: true, error: undefined })
-    try {
-      const page = await client.request<NoticeList>(`${path}?cursor=${encodeURIComponent(more.cursor)}`)
-      setList({ ...list, items: [...list.items, ...page.items] })
-      setMore(page.nextCursor ? { cursor: page.nextCursor } : undefined)
-    } catch (e) {
-      setMore({ ...more, busy: false, error: errorMessage(e) })
-    }
-  }
   const Overlay = narrow ? Drawer : Modal
   const current = list?.current
   const body = !list ? (
@@ -129,13 +151,26 @@ export function RoomNotices({
         <p className="msw-room-notice-empty">지난 공지가 없어요.</p>
       )}
       {more && (
-        <>
-          {alertFor(more.error ?? '')}
-          <Button variant="secondary" loading={more.busy} onClick={() => void loadMore()}>
-            이전 공지 더 보기
-          </Button>
-        </>
+        <div className="msw-room-notice-more" ref={setEnd}>
+          {more.error ? (
+            <>
+              <span role="alert">불러오지 못했어요.</span>
+              <Button variant="secondary" size="sm" onClick={() => void loadMore()}>
+                다시 시도
+              </Button>
+            </>
+          ) : (
+            more.busy && (
+              <span className="msw-room-notice-loading" role="status">
+                불러오는 중…
+              </span>
+            )
+          )}
+        </div>
       )}
+      <span className="msw-sr" role="status">
+        {loaded}
+      </span>
     </div>
   ) : (
     <div className="msw-room-notice-info">
