@@ -55,6 +55,27 @@ test('Claude Code와 Codex가 같은 루트 정책과 작업 절차를 참조한
   }
 })
 
+test('공통 지침의 절을 가리키는 링크는 실제 제목과 일치한다', () => {
+  // GitHub heading anchors: lower case, punctuation removed, each space becomes a hyphen.
+  const slug = (heading) =>
+    heading
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+      .replace(/ /g, '-')
+  const anchors = new Set([...read('AGENTS.md').matchAll(/^#{1,6} (.+)$/gm)].map(([, h]) => slug(h)))
+  const files = execFileSync('git', ['ls-files', '*.md'], { cwd: root, encoding: 'utf8' })
+    .split('\n')
+    .filter(Boolean)
+  const missing = files.flatMap((file) =>
+    [...read(file).matchAll(/AGENTS\.md#([^)\s]+)\)/g)]
+      .map(([, anchor]) => decodeURIComponent(anchor))
+      .filter((anchor) => !anchors.has(anchor))
+      .map((anchor) => file + ' → #' + anchor),
+  )
+  assert.deepEqual(missing, [])
+})
+
 test('화면 작업 절차가 공통 지침의 UI 변경 확정 절을 연결한다', () => {
   for (const name of ['mingle-ui', 'mingle-feature', 'mingle-pr']) {
     assert.match(read('.agents/skills/' + name + '/SKILL.md'), /AGENTS\.md#ui-변경-확정\)/)
