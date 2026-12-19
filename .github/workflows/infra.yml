@@ -39,6 +39,23 @@ jobs:
           git merge-base --is-ancestor "$REVISION" "$GITHUB_SHA"
           git checkout --detach "$REVISION"
           echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
+      # The drill doesn't use the API description. When it is the only infra trigger that
+      # changed, validate the description and skip the drill. Anything unclear runs it.
+      - id: drill
+        name: Decide whether the infrastructure drill is needed
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          drill=true
+          if [[ "$EVENT" != workflow_dispatch && "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" =~ [1-9a-f] ]] &&
+            changed=$(git diff --name-only "$BASE" HEAD -- infra render.yaml .github/workflows/infra.yml docs/architecture/openapi.yaml) &&
+            [[ "$changed" == docs/architecture/openapi.yaml ]]; then
+            drill=false
+            echo "OpenAPI만 바뀌어 인프라 훈련을 건너뛰고 명세만 검증합니다." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "drill=$drill" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24.24.0
@@ -52,8 +69,10 @@ jobs:
           python3 -m pip install --disable-pip-version-check openapi-spec-validator==0.7.2
           python3 -m openapi_spec_validator docs/architecture/openapi.yaml
       - name: Start isolated services and verify TLS, WSS and mail
+        if: steps.drill.outputs.drill == 'true'
         run: infra/local.sh up
       - name: Check staging image contents
+        if: steps.drill.outputs.drill == 'true'
         run: |
           docker build -t mingle-probe:ci-staging infra/probe
           docker run --rm --network none mingle-probe:ci-staging sh -ec '
@@ -64,9 +83,10 @@ jobs:
             test ! -e local-tools.mjs
           '
       - name: Rehearse failure, restore and rollback
+        if: steps.drill.outputs.drill == 'true'
         run: infra/local.sh drill
       - name: Stop test services
-        if: always()
+        if: always() && steps.drill.outputs.drill == 'true'
         run: infra/local.sh down
   staging:
     needs: verify
