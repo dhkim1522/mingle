@@ -297,6 +297,10 @@ async function noticePages(origin, keys, { min, yun, sol, jin, minId, yunId }) {
   const smallNext = await min.get(`${otherPath}?limit=5&cursor=${encodeURIComponent(small.nextCursor)}`)
   assert.deepEqual(ids(smallNext), all.slice(4, 9))
   assert.equal(await next(min, otherPath, small.nextCursor, 400), 'INVALID_CURSOR')
+  // The contract keeps the page size within 1~100 before the handler runs.
+  for (const limit of ['0', '-1', 'abc', '101'])
+    assert.equal(await min.request('GET', `${otherPath}?limit=${limit}`, undefined, 400), 'BAD_REQUEST')
+  assert.equal((await min.get(`${otherPath}?limit=100`)).items.length, 22)
 
   // Forged, borrowed and misplaced cursors are refused.
   const [anchor, signature] = [
