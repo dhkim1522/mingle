@@ -21,7 +21,7 @@ export function NoticeBar({ notice, open }: { notice: RoomNotice; open: () => vo
   const [expanded, expand] = useState(false)
   const toggle = (
     <IconButton
-      className="msw-notice-toggle"
+      className="msw-room-notice-toggle"
       label={expanded ? '공지 접기' : '공지 펼치기'}
       aria-expanded={expanded}
       onClick={() => expand(!expanded)}
@@ -30,8 +30,8 @@ export function NoticeBar({ notice, open }: { notice: RoomNotice; open: () => vo
     </IconButton>
   )
   return (
-    <section className="msw-notice" aria-label="공지" data-expanded={expanded}>
-      <button type="button" className="msw-notice-line" aria-haspopup="dialog" onClick={open}>
+    <section className="msw-room-notice" aria-label="공지" data-expanded={expanded}>
+      <button type="button" className="msw-room-notice-line" aria-haspopup="dialog" onClick={open}>
         <Megaphone size={18} aria-hidden />
         <span>
           <b>공지</b>
@@ -115,7 +115,7 @@ export function RoomNotices({
   const body = !list ? (
     <Loading error={error} reload={() => again((n) => n + 1)} />
   ) : panel.kind === 'past' ? (
-    <div className="msw-notice-past">
+    <div className="msw-room-notice-past">
       {list.items.length ? (
         <ul>
           {list.items.map((notice) => (
@@ -126,7 +126,7 @@ export function RoomNotices({
           ))}
         </ul>
       ) : (
-        <p className="msw-notice-empty">지난 공지가 없어요.</p>
+        <p className="msw-room-notice-empty">지난 공지가 없어요.</p>
       )}
       {more && (
         <>
@@ -138,10 +138,10 @@ export function RoomNotices({
       )}
     </div>
   ) : (
-    <div className="msw-notice-info">
+    <div className="msw-room-notice-info">
       {alertFor(error)}
       <h3>현재 공지</h3>
-      <div className="msw-notice-card">
+      <div className="msw-room-notice-card">
         {current ? (
           <>
             <p>{current.body}</p>
@@ -160,7 +160,7 @@ export function RoomNotices({
               <Button
                 variant="secondary"
                 size="sm"
-                className="msw-notice-end"
+                className="msw-room-notice-end"
                 loading={ending.busy}
                 onClick={() =>
                   ending.run(async () => {
@@ -175,14 +175,14 @@ export function RoomNotices({
             </div>
           </>
         ) : (
-          <p className="msw-notice-empty">등록된 공지가 없어요.</p>
+          <p className="msw-room-notice-empty">등록된 공지가 없어요.</p>
         )}
       </div>
-      <button type="button" className="msw-notice-row msw-notice-new" onClick={() => show({ kind: 'write' })}>
+      <button type="button" className="msw-room-notice-row msw-room-notice-new" onClick={() => show({ kind: 'write' })}>
         <IconTile icon={Plus} />
         <b>새 공지 작성</b>
       </button>
-      <button type="button" className="msw-notice-row" onClick={() => show({ kind: 'past' })}>
+      <button type="button" className="msw-room-notice-row" onClick={() => show({ kind: 'past' })}>
         <IconTile icon={History} />
         <b>지난 공지</b>
         <small>{list.pastCount}</small>
@@ -226,7 +226,7 @@ function NoticeEditor({
   return (
     <Modal title={notice ? '공지 수정' : '공지 작성'} open onOpenChange={() => !action.busy && close()}>
       <form
-        className="msw-form msw-notice-form"
+        className="msw-form msw-room-notice-form"
         onSubmit={(e) => {
           e.preventDefault()
           const value = text.trim()
@@ -250,10 +250,10 @@ function NoticeEditor({
           maxLength={NOTICE_LIMIT}
           rows={6}
           autoFocus
-          aria-describedby="msw-notice-count"
+          aria-describedby="msw-room-notice-count"
           onChange={(e) => setText(e.target.value)}
         />
-        <small id="msw-notice-count" className="msw-notice-count">
+        <small id="msw-room-notice-count" className="msw-room-notice-count">
           {count.toLocaleString('ko-KR')} / {NOTICE_LIMIT.toLocaleString('ko-KR')}
         </small>
         {alertFor(action.error)}

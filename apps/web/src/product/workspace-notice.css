@@ -1,5 +1,5 @@
 /* Room notice line under the conversation header. */
-.msw-notice {
+.msw-room-notice {
   flex: none;
   display: flex;
   align-items: flex-start;
@@ -9,7 +9,7 @@
   font-size: var(--font-body);
   line-height: var(--leading-body);
 }
-.msw-notice-line {
+.msw-room-notice-line {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -19,59 +19,59 @@
   text-align: left;
   color: inherit;
 }
-.msw-notice-line:hover {
+.msw-room-notice-line:hover {
   background: var(--soft);
 }
-.msw-notice-line > svg {
+.msw-room-notice-line > svg {
   flex: none;
   margin-top: 2px;
   color: var(--accent-ink);
 }
-.msw-notice-line > span {
+.msw-room-notice-line > span {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.msw-notice[data-expanded="true"] .msw-notice-line > span {
+.msw-room-notice[data-expanded="true"] .msw-room-notice-line > span {
   max-height: 40vh;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.msw-notice-line b {
+.msw-room-notice-line b {
   margin-right: 8px;
   color: var(--accent-ink);
   font-size: var(--font-helper);
 }
-.msw-notice-toggle.mg-icon {
+.msw-room-notice-toggle.mg-icon {
   width: 48px;
   min-height: 44px;
   margin-right: 13px;
 }
 @media (max-width: 1000px) {
-  .msw-notice-line {
+  .msw-room-notice-line {
     padding-left: 16px;
   }
-  .msw-notice-toggle.mg-icon {
+  .msw-room-notice-toggle.mg-icon {
     margin-right: 0;
   }
 }
 
 /* Room information: notices only. */
-.msw-notice-info,
-.msw-notice-past {
+.msw-room-notice-info,
+.msw-room-notice-past {
   display: grid;
   gap: 14px;
 }
-.msw-notice-info h3 {
+.msw-room-notice-info h3 {
   margin: 2px 0 -4px;
   font-size: var(--font-caption);
   font-weight: 650;
   color: var(--muted);
 }
-.msw-notice-card {
+.msw-room-notice-card {
   display: grid;
   gap: 8px;
   padding: 16px;
@@ -79,33 +79,33 @@
   border-radius: 16px;
   background: var(--surface);
 }
-.msw-notice-card > p,
-.msw-notice-past li > p {
+.msw-room-notice-card > p,
+.msw-room-notice-past li > p {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.msw-notice-card > p {
+.msw-room-notice-card > p {
   font-size: var(--font-name);
   line-height: 1.6;
 }
-.msw-notice-card small,
-.msw-notice-past small {
+.msw-room-notice-card small,
+.msw-room-notice-past small {
   color: var(--muted);
   font-size: var(--font-caption);
 }
-.msw-notice-card .msw-row {
+.msw-room-notice-card .msw-row {
   gap: 8px;
   margin-top: 6px;
 }
-.msw-notice-end.mg-btn {
+.msw-room-notice-end.mg-btn {
   color: var(--danger);
 }
-.msw-notice-empty {
+.msw-room-notice-empty {
   margin: 0;
   color: var(--muted);
 }
-.msw-notice-row {
+.msw-room-notice-row {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -115,36 +115,36 @@
   text-align: left;
   color: var(--ink);
 }
-.msw-notice-row:hover {
+.msw-room-notice-row:hover {
   background: var(--soft);
 }
-.msw-notice-row > b {
+.msw-room-notice-row > b {
   flex: 1;
 }
-.msw-notice-row > small {
+.msw-room-notice-row > small {
   color: var(--muted);
 }
-.msw-notice-row > svg {
+.msw-room-notice-row > svg {
   color: var(--muted);
 }
-.msw-notice-past ul {
+.msw-room-notice-past ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.msw-notice-past li {
+.msw-room-notice-past li {
   display: grid;
   gap: 6px;
   padding: 14px 2px;
   border-bottom: 1px solid var(--line);
 }
-.msw-notice-past li:last-child {
+.msw-room-notice-past li:last-child {
   border-bottom: 0;
 }
-.msw-notice-form textarea {
+.msw-room-notice-form textarea {
   min-height: 150px;
 }
-.msw-notice-count {
+.msw-room-notice-count {
   margin-top: -6px;
   text-align: right;
 }

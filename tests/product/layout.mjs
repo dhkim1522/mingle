@@ -934,7 +934,7 @@ async function review(owner, large) {
       await page.reload()
       await click(/신규 서비스 출시 준비/)
       const noticeBar = page.getByRole('region', { name: '공지' })
-      const noticeLine = noticeBar.locator('.msw-notice-line')
+      const noticeLine = noticeBar.locator('.msw-room-notice-line')
       for (const w of [1440, 390]) {
         await width(w)
         await expect(noticeBar).toBeVisible()
@@ -958,7 +958,7 @@ async function review(owner, large) {
       await click('내리기', dialog)
       await expect(dialog.getByRole('alert')).toBeVisible()
       // The dialog hides the rest of the page from assistive technology; the line is still there.
-      await expect(page.locator('.msw-notice')).toHaveCount(1)
+      await expect(page.locator('.msw-room-notice')).toHaveCount(1)
       await click(/^지난 공지/, dialog)
       await expect(dialog).toHaveAccessibleName('지난 공지')
       await expect(dialog.getByText('지난 공지가 없어요.')).toBeVisible()
