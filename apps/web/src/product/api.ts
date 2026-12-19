@@ -45,6 +45,7 @@ const hints: Record<string, string> = {
   SCOPE_EXPIRED: '열람 시간이 끝났어요. 회사를 다시 선택해 주세요.',
   MEMBERSHIP_CHANGED: '로그인 상태나 권한이 변경됐어요. 다시 로그인해 주세요.',
   EDIT_EXPIRED: '보낸 지 24시간이 지나 수정할 수 없어요. 원래 내용은 그대로 남아 있어요.',
+  DELETE_EXPIRED: '보낸 지 24시간이 지나 삭제할 수 없어요. 메시지는 그대로 남아 있어요.',
   NAME_CHANGED: '다른 사람이 먼저 이름을 변경했어요',
   NOTICE_TOO_LONG: '공지는 1,000자까지 쓸 수 있어요',
   NOTICE_CHANGED: '다른 사람이 먼저 공지를 수정했어요. 닫고 다시 열어 확인해 주세요',
