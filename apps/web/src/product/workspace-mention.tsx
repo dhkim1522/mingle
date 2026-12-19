@@ -182,7 +182,9 @@ export function MentionPicker({
           close(typed?.at)
         }
       }}
-      onInputCapture={() => {
+      // Bubble phase on purpose: React handles the capture phase as a separate
+      // event and renders in between, which resets the field before onChange.
+      onInput={() => {
         setActive(0)
         requestAnimationFrame(track)
       }}

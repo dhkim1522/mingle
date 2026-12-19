@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "plugins": ["./scripts/biome/no-input-capture.grit"],
   "files": {
     "includes": [
       "apps/web/src/**",
