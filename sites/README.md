@@ -22,7 +22,7 @@
 ## 파일 갱신
 
 - `index.html`에 소개 문구와 구조, `style.css`에 반응형 스타일, `view.js`에 화면 목록·설명과 선택 동작을 둔다. 이미지 경로는 문서 기준 상대 경로다.
-- 랜딩의 미리보기 01·03·04·07·06은 v1의 대화·업무 보드·캘린더·결재 대기·근태 예시를 사용한다. 포트폴리오의 `screens/NN.png`는 [전체 검토본](../docs/design/review.html#gallery)의 화면 번호와 같다. 원본은 1440 × 900이다. 포트폴리오의 `relations.svg`, `work.svg`, `leave.svg`는 [관계도](../docs/architecture/domain-model.md)와 [처리 순서](../docs/architecture/sequences.md)에서 공개용으로 고른 그림이다.
+- 랜딩의 미리보기 01·03·04·07·06은 v1의 대화·업무 보드·캘린더·결재 대기·근태 예시를 사용한다. 포트폴리오의 `screens/NN.png`는 [전체 검토본](../docs/design/review.html#gallery)의 화면 번호와 같다. 원본은 1440 × 900이다. 화면을 교체하면 커밋 전에 `pnpm run png:optimize <파일.png ...>`로 무손실 압축한다. 포트폴리오의 `relations.svg`, `work.svg`, `leave.svg`는 [관계도](../docs/architecture/domain-model.md)와 [처리 순서](../docs/architecture/sequences.md)에서 공개용으로 고른 그림이다.
 - 아이콘 라이선스를 함께 배포한다. 새 이미지나 설계도를 추가할 때는 가상 데이터만 포함됐는지 확인하고, 변경한 화면과 숫자를 각 페이지에 반영한다.
 
 저장소 루트에서 아래 명령을 실행하면 현재 폴더에 두 개의 ZIP이 만들어진다. 배포할 파일을 확인한 뒤 실행한다.

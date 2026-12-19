@@ -3,8 +3,10 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { isProductUI } from './ui-evidence.mjs'
 import { chromium } from '@playwright/test'
+import { PNG } from 'pngjs'
+import { optimizePng } from './png-optimize.mjs'
+import { isProductUI } from './ui-evidence.mjs'
 
 // CI checks the PR merge tree against its base. An explanatory catalog change
 // covers interactions which do not alter the screenshot, e.g. browser Back.
@@ -40,6 +42,9 @@ assert.ok(
   'Linux 밖에서는 바꾼 화면 ID만 다시 만드세요. 예: pnpm run screens:write task detail\n' +
     '스타일시트를 바꿔 전체가 필요하면 MINGLE_DESIGN_ALL=1로 실행하고 CI design 결과로 확인하세요.',
 )
+// For the same reason a screen may be a line taller or shorter elsewhere. Off
+// Linux, screens that are not rewritten keep their Linux geometry for CI to verify.
+const reference = process.platform === 'linux' || mode === '--pixels'
 execFileSync(process.execPath, [fileURLToPath(file('export-guide.mjs')), write ? '--write' : '--check'], {
   stdio: 'inherit',
 })
@@ -51,6 +56,12 @@ function sync(name, value) {
       readFileSync(file(name), 'utf8').replaceAll('\r\n', '\n') === value,
       name + ' · 설계 원본과 다릅니다. pnpm run screens:write로 갱신하세요.',
     )
+}
+
+// Stored PNGs may be optimised, so compare decoded pixels rather than bytes.
+function samePixels(a, b) {
+  const [x, y] = [PNG.sync.read(a), PNG.sync.read(b)]
+  return x.width === y.width && x.height === y.height && x.data.equals(y.data)
 }
 
 // The viewer uses the full page height, not the viewport height, to position its links.
@@ -135,6 +146,10 @@ try {
     rows.push([no, group, name, why, `screens/${id}-1440.png`, `screens/${id}-390.png`])
     links[id] = {}
   }
+  // Problems in screens that are not being written are reported together at
+  // the end, so a selective write still updates every file for its own IDs.
+  const problems = []
+  const drift = []
   for (const [width, height] of [
     [1440, 900],
     [390, 844],
@@ -142,49 +157,69 @@ try {
     await page.setViewportSize({ width, height })
     for (const id of order) {
       const name = `screens/${id}-${width}.png`
-      const [fullHeight, targets, fullWidth, markup] = await page.evaluate(measure, { id, placeholder })
-      assert.equal(fullWidth, width, name + ' · 가로 넘침')
       const capture = write && (!selected.length || selected.includes(id))
-      // Keep the browser's paint sequence identical for selective and full
-      // exports. Skipping earlier paints changes antialiasing on later frames.
-      if (write || mode === '--pixels') {
-        const png = await page.screenshot({ fullPage: true, animations: 'disabled' })
-        if (capture) writeFileSync(file(name), png)
-        if (mode === '--pixels')
-          assert.ok(png.equals(readFileSync(file(name))), name + ' · 이미지가 다릅니다')
+      try {
+        const [fullHeight, targets, fullWidth, markup] = await page.evaluate(measure, { id, placeholder })
+        assert.equal(fullWidth, width, name + ' · 가로 넘침')
+        // Keep the browser's paint sequence identical for selective and full
+        // exports. Skipping earlier paints changes antialiasing on later frames.
+        if (write || mode === '--pixels') {
+          const png = await page.screenshot({ fullPage: true, animations: 'disabled' })
+          if (capture) writeFileSync(file(name), await optimizePng(png))
+          if (mode === '--pixels')
+            assert.ok(samePixels(png, readFileSync(file(name))), name + ' · 이미지가 다릅니다')
+        }
+        const stored = readFileSync(file(name))
+        assert.equal(stored.toString('ascii', 1, 4), 'PNG', name)
+        assert.equal(stored.readUInt32BE(16), width, name)
+        const measured = [fullHeight, targets]
+        const coordinates = capture ? measured : saved[id]?.[width]
+        assert.ok(coordinates, name)
+        const [savedHeight, spots] = coordinates
+        assert.equal(stored.readUInt32BE(20), savedHeight, name)
+        const fingerprint = createHash('sha256')
+          .update(stored)
+          .update(markup)
+          .update(JSON.stringify(coordinates))
+          .digest('hex')
+        if (!capture)
+          assert.equal(fingerprint, previous[name], name + ' · 원본·이미지·클릭 위치를 함께 갱신하세요.')
+        pairs[name] = fingerprint
+        links[id][width] = coordinates
+        if (mode === '--pixels') assert.deepEqual(coordinates, measured, name)
+        // The same links in the same order, whatever the font rendering.
+        assert.deepEqual(
+          spots.map(([to]) => to),
+          targets.map(([to]) => to),
+          name,
+        )
+        // Different text shaping can shift the render. Confirm each saved click
+        // would still reach the same visible control.
+        const misses = targets.filter(([, x, y, w, h], index) => {
+          const [, left, top, sw, sh] = spots[index]
+          const cx = left + sw / 2,
+            cy = top + sh / 2
+          return !(cx >= x && cx <= x + w && cy >= y && cy <= y + h)
+        })
+        if (savedHeight !== fullHeight || misses.length) {
+          const detail = `${name} · 높이 ${savedHeight}px, 이 환경 ${fullHeight}px${misses.length ? ' · 클릭 위치 ' + misses.map(([to]) => '→ ' + to).join(', ') : ''}`
+          assert.ok(!reference, detail)
+          drift.push(detail)
+        }
+        count++
+      } catch (error) {
+        if (capture || !(error instanceof assert.AssertionError || /evaluate/.test(error.message)))
+          throw error
+        problems.push(error.message.split('\n')[0])
+        // Keep the last generated record so the screen stays flagged as stale.
+        if (previous[name]) pairs[name] = previous[name]
+        if (saved[id]?.[width]) links[id][width] = saved[id][width]
       }
-      const stored = readFileSync(file(name))
-      assert.equal(stored.toString('ascii', 1, 4), 'PNG', name)
-      assert.equal(stored.readUInt32BE(16), width, name)
-      assert.equal(stored.readUInt32BE(20), fullHeight, name)
-      const measured = [fullHeight, targets]
-      const coordinates = capture ? measured : saved[id]?.[width]
-      assert.ok(coordinates, name)
-      const fingerprint = createHash('sha256')
-        .update(stored)
-        .update(markup)
-        .update(JSON.stringify(coordinates))
-        .digest('hex')
-      if (!capture)
-        assert.equal(fingerprint, previous[name], name + ' · 원본·이미지·클릭 위치를 함께 갱신하세요.')
-      pairs[name] = fingerprint
-      links[id][width] = coordinates
-      if (mode === '--pixels') assert.deepEqual(coordinates, measured, name)
-      // Different text shaping can shift the render. Confirm each saved click
-      // would still reach the same visible control, in the same order.
-      const [savedHeight, spots] = coordinates
-      assert.equal(savedHeight, fullHeight, name)
-      assert.equal(spots.length, targets.length, name)
-      for (const [index, [to, x, y, w, h]] of targets.entries()) {
-        const [dest, left, top, sw, sh] = spots[index]
-        assert.equal(dest, to, name)
-        const cx = left + sw / 2,
-          cy = top + sh / 2
-        assert.ok(cx >= x && cx <= x + w && cy >= y && cy <= y + h, name + ' → ' + to)
-      }
-      count++
     }
   }
+  const report = () =>
+    assert.deepEqual(problems, [], '다시 만들어야 하는 화면이 있습니다.\n' + problems.join('\n'))
+  if (!write) report()
   sync('links.js', 'const links=' + JSON.stringify(links) + '\n')
   sync('screen-pairs.json', JSON.stringify(pairs, null, 2) + '\n')
   sync(
@@ -202,6 +237,12 @@ try {
     }
   }
   assert.deepEqual(errors, [])
+  if (drift.length)
+    console.warn(
+      `Linux 기준 화면과 글꼴 배치가 달라 ${drift.length}개 화면의 높이·클릭 위치 비교를 건너뛰었습니다. CI design이 Linux에서 검사합니다.\n` +
+        drift.join('\n'),
+    )
+  report()
   console.log(`v1 · ${count} PNG · screens.csv · links.js · ${mode}`)
 } finally {
   await browser.close()

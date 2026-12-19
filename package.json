@@ -27,6 +27,7 @@
     "handbook:check": "node scripts/handbook.mjs --check",
     "screens:write": "node scripts/design-screens.mjs --write",
     "screens:check": "node scripts/design-screens.mjs --check && pnpm run handbook:check",
+    "png:optimize": "node scripts/png-optimize.mjs",
     "check": "pnpm run lint && pnpm run screens:check && pnpm run test:coverage && pnpm run build && pnpm run test:ui",
     "assets": "node scripts/tokens.mjs --check && node apps/web/tools/assets.mjs",
     "capture": "node scripts/capture.mjs",
@@ -58,6 +59,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
+    "@jsquash/oxipng": "2.3.0",
     "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",

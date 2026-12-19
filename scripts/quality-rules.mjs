@@ -6,7 +6,7 @@ export function scope(paths) {
   const site = paths.some(isSite)
   const ui = paths.some(isProductUI) || site
   const design = matches(
-    /^(docs\/design\/|packages\/(ui|icons|design-tokens|themes|assets)\/|apps\/(storybook|web\/src\/previews)\/|tests\/design\/|scripts\/(design-screens|tokens|handbook|ui-evidence)\.)/,
+    /^(docs\/design\/|packages\/(ui|icons|design-tokens|themes|assets)\/|apps\/(storybook|web\/src\/previews)\/|tests\/design\/|scripts\/(design-screens|png-optimize|tokens|handbook|ui-evidence)\.)/,
   )
   const db = matches(
     /^(apps\/server\/sql\/|infra\/(pilot\.mjs|upgrades\.json)|docs\/architecture\/(storage|migration)\.md)/,

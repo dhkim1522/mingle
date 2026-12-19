@@ -1,6 +1,7 @@
 import { chromium } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { coverage } from '../packages/ui/src/coverage.ts'
+import { optimizePng } from './png-optimize.mjs'
 
 const folder = 'docs/design/phase-one'
 mkdirSync(folder, { recursive: true })
@@ -12,7 +13,8 @@ try {
     const zona = page.locator('.preview-zone')
     await zona.waitFor()
     await page.evaluate(() => document.fonts.ready)
-    await zona.screenshot({ path: folder + '/' + item.id + '.png', animations: 'disabled' })
+    const png = await zona.screenshot({ animations: 'disabled' })
+    writeFileSync(folder + '/' + item.id + '.png', await optimizePng(png))
   }
 } finally {
   await browser.close()
