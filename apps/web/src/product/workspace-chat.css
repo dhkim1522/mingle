@@ -690,3 +690,20 @@ button.msw-quote:focus-visible {
 .msw-invite .msw-pick {
   max-height: 30dvh;
 }
+/* 대화를 숨겼어요 sits above 새 대화 on phones, across the list's width. */
+@media (max-width: 700px) {
+  .msw-rooms {
+    position: relative;
+  }
+  .msw-rooms > .msw-hid-toast {
+    left: 18px;
+    right: 18px;
+    bottom: calc(23px + var(--control-height) + 17px);
+    transform: none;
+    width: auto;
+    max-width: none;
+  }
+  .msw-rooms > .msw-hid-toast .mg-toast {
+    width: 100%;
+  }
+}

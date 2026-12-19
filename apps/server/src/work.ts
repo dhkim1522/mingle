@@ -16,6 +16,7 @@ import {
   rooms,
   searchMessages,
   sendMessage,
+  setRoomHidden,
   setRoomPreferences,
 } from './work-chat'
 import { editNotice, endNotice, listNotices, postNotice, replayNotice } from './work-notices'
@@ -46,6 +47,8 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return { status: 200, body: await renameRoom(ctx) }
     case 'setRoomPreferences':
       return { status: 200, body: await setRoomPreferences(ctx) }
+    case 'setRoomHidden':
+      return setRoomHidden(ctx)
     case 'leaveRoom':
       return leaveRoom(ctx)
     case 'searchMessages':

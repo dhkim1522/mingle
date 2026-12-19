@@ -554,7 +554,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 참여 중인 대화와 읽지 않은 수 */
+        /**
+         * 참여 중인 대화와 읽지 않은 수
+         * @description 내가 숨긴 1:1 대화도 hidden=true로 함께 반환한다. 목록에는 보이지 않지만 이름 검색과 메시지 검색 결과에서 열 수 있게 하려는 것이다.
+         */
         get: operations["listRooms"];
         put?: never;
         /**
@@ -608,6 +611,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rooms/{id}/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 1:1 대화 숨기기와 되돌리기
+         * @description 1:1 대화를 내 목록에서 숨기거나(hidden=true) 다시 보이게 한다(hidden=false). 이전 메시지·읽은 위치·고정·알림은 그대로 두고 상대에게 알리지 않는다. 숨긴 뒤 상대나 내가 새 메시지를 보내거나 같은 상대와 대화를 다시 열면 목록에 돌아오고 이전 대화도 그대로 보인다. 그룹 대화는 422, 참여하지 않은 방과 다른 회사의 방은 404로 거부한다. 이미 같은 상태면 바꾸지 않고 204를 반환한다. 바뀌면 내 다른 기기에만 알린다. 같은 요청 키의 재시도는 204를 반환한다.
+         */
+        put: operations["setRoomHidden"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rooms/{id}/membership": {
         parameters: {
             query?: never;
@@ -619,8 +642,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * 대화방 나가기
-         * @description 그룹 대화에서 나가면 참여 기록을 지우고 남은 참여자에게 “○○님이 나갔어요” 시스템 메시지를 남긴다. 이전 메시지와 첨부는 더 이상 열람할 수 없고 다시 초대되면 참여 이후의 대화만 본다. 마지막 참여자가 나간 방은 누구의 목록에도 나타나지 않는다. 1:1 대화는 내 목록에서만 숨기고 상대에게 알리지 않는다. 숨긴 뒤 새 메시지가 오거나 같은 상대와 대화를 다시 열면 목록에 나타나며 나가기 전 메시지는 보이지 않는다. 같은 요청 키의 재시도는 204를 반환한다.
+         * 그룹 대화방 나가기
+         * @description 그룹 대화에서 나가면 참여 기록을 지우고 남은 참여자에게 “○○님이 나갔어요” 시스템 메시지를 남긴다. 이전 메시지와 첨부는 더 이상 열람할 수 없고 다시 초대되면 참여 이후의 대화만 본다. 마지막 참여자가 나간 방은 누구의 목록에도 나타나지 않는다. 1:1 대화는 나가기 대신 숨기기(setRoomHidden)를 쓰므로 422로 거부한다. 같은 요청 키의 재시도는 204를 반환한다.
          */
         delete: operations["leaveRoom"];
         options?: never;
@@ -2686,6 +2709,10 @@ export interface components {
             pinned: boolean;
             alerts: components["schemas"]["RoomAlerts"];
         };
+        RoomHidden: {
+            /** @description true면 숨기고 false면 다시 보이게 한다. */
+            hidden: boolean;
+        };
         /**
          * @description 이 대화방 알림. all은 모든 메시지, mentions는 멘션된 메시지만(그룹 대화만, 1:1 대화에 보내면 422), off는 알림 끄기다. 알림을 허용한 방에서 나를 부른 메시지는 설정의 그룹 대화 알림을 꺼도 알린다.
          * @enum {string}
@@ -2730,6 +2757,11 @@ export interface components {
             nameVersion: number;
             /** @description 나에게만 적용하는 상단 고정 */
             pinned: boolean;
+            /**
+             * @description 내가 숨긴 1:1 대화면 true, 아니면 생략한다. 숨긴 뒤 새 메시지가 오면 생략된다. 나에게만 적용한다.
+             * @constant
+             */
+            hidden?: true;
             alerts: components["schemas"]["RoomAlerts"];
             /** @description 나를 부른(@모두 포함) 안 읽은 메시지가 있으면 true. 읽거나 그 메시지가 삭제되면 false가 된다. 알림을 꺼도 유지한다. */
             mentioned?: boolean;
@@ -7042,6 +7074,39 @@ export interface operations {
                     "application/json": components["schemas"]["Room"];
                 };
             };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    setRoomHidden: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomHidden"];
+            };
+        };
+        responses: {
+            204: components["responses"]["NoContent"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

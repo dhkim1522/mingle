@@ -730,6 +730,22 @@ textarea.mg-field {
   width: 24px;
   height: 24px;
 }
+.mg-toast[data-action] {
+  justify-content: space-between;
+  gap: 18px;
+  font-weight: 600;
+}
+.mg-toast .mg-toast-action {
+  width: auto;
+  height: auto;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  font-weight: 750;
+  color: color-mix(in srgb, var(--accent) 35%, var(--surface));
+  background: transparent;
+}
 .mg-themes {
   gap: 5px;
   flex-wrap: wrap;
