@@ -475,6 +475,89 @@ async function review(owner, large) {
       }
     }
   }
+  // 한 번만 실패시킨다.
+  const breakCapture = () =>
+    page.evaluate(() => {
+      const serialize = XMLSerializer.prototype.serializeToString
+      XMLSerializer.prototype.serializeToString = function () {
+        XMLSerializer.prototype.serializeToString = serialize
+        throw new Error('capture test')
+      }
+    })
+  // 대화방을 다시 열면 준비 실패 문구가 사라지고, 메시지를 불러오기 전에는 작성창과 함께 캡처도 잠긴다.
+  // 다시 열면 읽음 위치가 바뀌므로 대화방을 이미 다시 연 뒤의 순서에서 확인한다.
+  async function checkCaptureReentry() {
+    await width(1440)
+    const draft = page.getByLabel('메시지 보내기')
+    const failure = page.locator('.msw-capture-error')
+    await breakCapture()
+    await click('영역 캡처')
+    await expect(failure).toBeVisible()
+    const opened = Promise.withResolvers()
+    const history = /\/v1\/rooms\/launch\/messages(\?|$)/
+    const hold = async (route) => {
+      if (route.request().method() === 'GET') await opened.promise
+      await route.fallback()
+    }
+    await page.route(history, hold)
+    try {
+      await width(390)
+      await click('대화 목록')
+      await click(/신규 서비스 출시 준비/)
+      await expect(failure).toHaveCount(0)
+      await expect(draft).toBeDisabled()
+      await expect(btn('영역 캡처')).toBeDisabled()
+    } finally {
+      opened.resolve()
+      await page.unroute(history, hold)
+    }
+    await expect(btn('영역 캡처')).toBeEnabled()
+    await width(1440)
+  }
+  // 화면 준비 중에는 캡처 아이콘 자리에 진행 표시, 준비 실패 문구는 다시 시도·입력 때 지운다.
+  async function checkCaptureStates() {
+    await width(1440)
+    const editor = page.getByRole('dialog', { name: '영역 캡처' })
+    const draft = page.getByLabel('메시지 보내기')
+    const failure = page.locator('.msw-capture-error')
+    // 화면을 그림으로 옮기는 마지막 단계(이미지 해독)를 붙잡아 준비 중 상태를 본다.
+    await page.evaluate(() => {
+      const decode = HTMLImageElement.prototype.decode
+      const gate = new Promise((resolve) => {
+        window.__openCapture = () => {
+          HTMLImageElement.prototype.decode = decode
+          resolve()
+        }
+      })
+      HTMLImageElement.prototype.decode = function () {
+        return gate.then(() => decode.call(this))
+      }
+    })
+    await click('영역 캡처')
+    const busy = btn('화면 준비 중')
+    await expect(busy).toBeDisabled()
+    await expect(busy).toHaveAttribute('aria-busy', 'true')
+    await expect(busy.locator('.msw-capture-spinner')).toBeVisible()
+    await expect(busy.locator('svg')).toHaveCount(0)
+    await page.evaluate(() => window.__openCapture())
+    await expect(editor).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    await breakCapture()
+    await click('영역 캡처')
+    await expect(failure).toHaveText('화면을 준비하지 못했어요. 다시 시도해 주세요.')
+    await draft.pressSequentially('네')
+    await expect(failure).toHaveCount(0)
+    await draft.fill('')
+    await breakCapture()
+    await click('영역 캡처')
+    await expect(failure).toBeVisible()
+    await click('영역 캡처')
+    await expect(editor).toBeVisible()
+    await expect(failure).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+  }
   try {
     if (sampleNotifications) await simulatePush(page)
     if (visual) await fixDisplayTime(page, origin)
@@ -618,6 +701,7 @@ async function review(owner, large) {
       await width(1440)
       await item('chat', /신규 서비스 출시 준비/)
       await checkCapture()
+      await checkCaptureStates()
       // Participants and invitation share one dialog, without a notice box.
       // Focus follows each step because the button just pressed disappears.
       await click(/^참여자 \d+명$/)
@@ -698,8 +782,16 @@ async function review(owner, large) {
       await expect(page.getByLabel('메시지 보내기')).toBeFocused()
       // Typing @ in a group lists this room's participants, @모두 first, above the composer.
       const composer = page.getByLabel('메시지 보내기')
+      // 그룹 대화 작성창은 목록이 닫혀 있어도 콤보 상자로 읽힌다.
+      await expect(page.getByRole('combobox', { name: '메시지 보내기' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+      await expect(composer).toHaveAttribute('aria-haspopup', 'listbox')
       await composer.pressSequentially('확인 부탁해요 @')
       const mentionList = page.getByRole('listbox', { name: '멘션할 참여자' })
+      await expect(composer).toHaveAttribute('aria-expanded', 'true')
+      await expect(composer).toHaveAttribute('aria-controls', await mentionList.getAttribute('id'))
       await expect(mentionList.getByRole('option').first()).toContainText('모두')
       await expect(mentionList.getByRole('option').first()).toContainText(/이 대화방 참여자 \d+명에게 알려요/)
       await inspect('mention-pick', false)
@@ -708,6 +800,16 @@ async function review(owner, large) {
       await composer.press('Enter')
       await expect(mentionList).toHaveCount(0)
       await expect(composer).toHaveValue(/^확인 부탁해요 @\S+ $/)
+      await expect(composer).toHaveAttribute('aria-expanded', 'false')
+      await expect(composer).not.toHaveAttribute('aria-activedescendant', /./)
+      // 고른 뒤 목록이 닫혀도 넣은 이름은 화면 읽기로만 알린다.
+      const mentionSaid = page.locator('.msw-mention-host > .msw-sr')
+      await expect(mentionSaid).toHaveText(/^@\S+ 넣음/)
+      await composer.pressSequentially('@')
+      await expect(mentionList.getByRole('option').first()).toContainText('모두')
+      await composer.press('Enter')
+      await expect(composer).toHaveValue(/^확인 부탁해요 @\S+ @모두 $/)
+      await expect(mentionSaid).toHaveText(/^@모두 넣음, 참여자 \d+명에게 알려요$/)
       await composer.fill('')
       // Editing reuses the composer: the original text, a labelled save button and Esc to cancel.
       const own = page.getByRole('article', { name: '내 메시지' }).filter({ hasText: '메일 제목도' })
@@ -1074,6 +1176,104 @@ async function review(owner, large) {
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
+      // 참여자 10명 이상인 방에서만 @모두를 보내기 전에 묻는다. 가상 참여자로 인원을 맞추고,
+      // 실제 메시지가 남지 않도록 전송은 가로채 저장된 것처럼 돌려준다.
+      let crowd = 10
+      const sent = []
+      const crowdRoutes = (url) => ['/v1/rooms', '/v1/members'].includes(url.pathname)
+      let crowdError
+      const fillRoom = async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        // 새로 고침으로 취소된 요청은 이미 처리된 것으로 본다.
+        const response = await route.fetch().catch(() => undefined)
+        if (!response) return
+        const json = await response.json()
+        const rows = Array.isArray(json) ? json : json.items
+        if (new URL(route.request().url()).pathname === '/v1/members') {
+          for (let n = 1; n <= 12; n++)
+            rows.push({
+              ...rows[0],
+              id: `crowd-${n}`,
+              displayName: `가상 참여자 ${n}`,
+              workEmail: `crowd${n}@example.test`,
+            })
+        } else {
+          const row = rows.find((room) => room.id === 'launch')
+          const extra = crowd - row.memberIds.length
+          if (extra <= 0) crowdError = '가상 참여자를 더할 자리가 있어야 합니다'
+          row.memberIds = [...row.memberIds, ...Array.from({ length: extra }, (_, n) => `crowd-${n + 1}`)]
+        }
+        await route.fulfill({ response, json }).catch(() => undefined)
+      }
+      const keep = async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        const message = route.request().postDataJSON()
+        sent.push(message.body)
+        await route.fulfill({
+          json: {
+            id: `crowd-message-${sent.length}`,
+            clientMessageId: message.clientMessageId,
+            roomId: 'launch',
+            seq: 900 + sent.length,
+            senderId: 'crowd-1',
+            createdAt: new Date().toISOString(),
+            deleted: false,
+            body: message.body,
+          },
+        })
+      }
+      const outgoing = origin + '/v1/rooms/launch/messages'
+      const enterCrowd = async (total) => {
+        crowd = total
+        await page.reload()
+        if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+        await click(/신규 서비스 출시 준비/)
+        await expect(btn(`참여자 ${total}명`)).toBeVisible()
+        assert.equal(crowdError, undefined)
+      }
+      await page.route(crowdRoutes, fillRoom)
+      await page.route(outgoing, keep)
+      try {
+        await enterCrowd(10)
+        const callAllText = '@모두 내일 10시 전체 회의 있어요'
+        await chatDraft.fill(callAllText)
+        await click('메시지 전송')
+        const askAll = page.getByRole('dialog', { name: /^\d+명 모두에게 알릴까요\?$/ })
+        await expect(askAll).toBeVisible()
+        await expect(askAll).toHaveAccessibleDescription('이 대화방 참여자 전원에게 알림이 가요.')
+        await inspect('mention-all-confirm', false)
+        await click('취소', askAll)
+        await expect(askAll).toHaveCount(0)
+        await expect(chatDraft).toHaveValue(callAllText)
+        await expect(chatDraft).toBeFocused()
+        assert.deepEqual(sent, [])
+        await click('메시지 전송')
+        await click('보내기', askAll)
+        await expect(askAll).toHaveCount(0)
+        await expect(chatDraft).toHaveValue('')
+        await expect.poll(() => sent.length).toBe(1)
+        await expect(page.locator('.msw-sending')).toHaveCount(0)
+        // 단어 중간의 @모두는 부르지 않으므로 묻지 않는다.
+        await chatDraft.fill('메일은 team@모두.test로 보내요')
+        await click('메시지 전송')
+        await expect.poll(() => sent.length).toBe(2)
+        await expect(askAll).toHaveCount(0)
+        await expect(page.locator('.msw-sending')).toHaveCount(0)
+        await enterCrowd(9)
+        await chatDraft.fill('@모두 자료 올렸어요')
+        await click('메시지 전송')
+        await expect.poll(() => sent.length).toBe(3)
+        await expect(askAll).toHaveCount(0)
+        await expect(page.locator('.msw-sending')).toHaveCount(0)
+      } finally {
+        await page.unroute(crowdRoutes, fillRoom)
+        await page.unroute(outgoing, keep)
+      }
+      await page.reload()
+      if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click(/신규 서비스 출시 준비/)
+      await expect(chatDraft).toBeVisible()
+      await checkCaptureReentry()
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')

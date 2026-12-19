@@ -16,6 +16,28 @@ import './workspace-mention.css'
 type Room = Schema['Room']
 type Candidate = { id: string; name: string; detail: string }
 const EVERYONE = '모두'
+// 참여자 수가 이만큼 이상인 방에서는 @모두를 보내기 전에 한 번 묻는다.
+export const EVERYONE_CONFIRM_FROM = 10
+
+// Only people in the directory can be called; the server ignores anyone else,
+// so former members are neither offered nor counted in @모두.
+export function callable(directory: Directory, room: Room) {
+  return room.memberIds.flatMap((id) => {
+    const member = id === directory.me ? undefined : directory.members.find((m) => m.id === id)
+    return member ? [member] : []
+  })
+}
+
+// Same rule as the server: an @ at the start or after a space, and a
+// participant whose name starts with 모두 wins over @모두.
+export function callsEveryone(body: string, names: string[]) {
+  for (let at = body.indexOf('@'); at >= 0; at = body.indexOf('@', at + 1)) {
+    if (at > 0 && !/\s/.test(body[at - 1])) continue
+    const rest = body.slice(at + 1)
+    if (rest.startsWith(EVERYONE) && !names.some((name) => name && rest.startsWith(name))) return true
+  }
+  return false
+}
 
 // The word being typed right after an @ at the caret: "@박" → "박". An @ inside
 // a word (a@b) or a gap after it closes the list.
@@ -60,16 +82,13 @@ export function MentionPicker({
   const [caret, setCaret] = useState<number>()
   const [closedAt, close] = useState<number>()
   const [active, setActive] = useState(0)
+  // 고른 직후 목록이 닫혀도 무엇을 넣었는지 화면 읽기로만 알린다.
+  const [said, say] = useState('')
   const composing = useRef(false)
   const shown = useRef<Candidate[]>([])
   const group = room.kind === 'group'
   const typed = group && caret !== undefined ? typedMention(text, caret) : undefined
-  // Only people in the directory can be called; the server ignores anyone else,
-  // so former members are neither offered nor counted in @모두.
-  const others = room.memberIds.flatMap((id) => {
-    const member = id === directory.me ? undefined : directory.members.find((m) => m.id === id)
-    return member ? [member] : []
-  })
+  const others = callable(directory, room)
   const query = typed?.query.toLowerCase() ?? ''
   const people: Candidate[] = others
     .map((member) => ({
@@ -125,11 +144,20 @@ export function MentionPicker({
   }, [open])
 
   // The shared composer owns the field, so the list attributes are set on it here.
+  // A group field stays a combobox whether or not the list is open, so screen
+  // readers do not re-announce a changed role while typing.
   useEffect(() => {
     const field = host.current?.querySelector('textarea')
     if (!field) return
-    if (group) field.setAttribute('aria-autocomplete', 'list')
-    else field.removeAttribute('aria-autocomplete')
+    if (group) {
+      field.setAttribute('role', 'combobox')
+      field.setAttribute('aria-haspopup', 'listbox')
+      field.setAttribute('aria-autocomplete', 'list')
+      field.setAttribute('aria-expanded', String(open))
+    } else {
+      for (const name of ['role', 'aria-haspopup', 'aria-autocomplete', 'aria-expanded'])
+        field.removeAttribute(name)
+    }
     if (open) {
       field.setAttribute('aria-controls', list)
       field.setAttribute('aria-activedescendant', `${list}-${current}`)
@@ -151,13 +179,29 @@ export function MentionPicker({
     const position = typed.at + inserted.length
     setText(next)
     setActive(0)
-    const field = host.current?.querySelector('textarea')
-    requestAnimationFrame(() => {
-      field?.focus()
-      field?.setSelectionRange(position, position)
-      setCaret(position)
-    })
+    const same = others.filter((member) => memberLabel(directory, member.id) === option.name).length
+    say(
+      !option.id
+        ? `@${EVERYONE} 넣음, 참여자 ${others.length}명에게 알려요`
+        : same > 1
+          ? `@${option.name} 넣음, 같은 이름 ${same}명에게 알려요`
+          : `@${option.name} 넣음`,
+    )
+    placed.current = position
   }
+  // Put the caret after the inserted name as soon as the new text is on screen.
+  // Waiting for the next frame let quick typing land before the name and then
+  // moved the caret back, closing the list under the next Enter.
+  const placed = useRef<number>(undefined)
+  useLayoutEffect(() => {
+    const position = placed.current
+    const field = host.current?.querySelector('textarea')
+    if (position === undefined || !field) return
+    placed.current = undefined
+    field.focus()
+    field.setSelectionRange(position, position)
+    setCaret(position)
+  })
 
   return (
     <div
@@ -186,6 +230,7 @@ export function MentionPicker({
       // event and renders in between, which resets the field before onChange.
       onInput={() => {
         setActive(0)
+        say('')
         requestAnimationFrame(track)
       }}
       onCompositionStartCapture={() => {
@@ -201,7 +246,10 @@ export function MentionPicker({
       onBlurCapture={() => setCaret(undefined)}
     >
       <span className="msw-sr" aria-live="polite">
-        {open ? `멘션할 참여자 ${options.length}명, 위아래 화살표로 고르고 Enter로 넣어요` : ''}
+        {open
+          ? `멘션할 참여자 ${options.length}명, 위아래 화살표로 고르고 Enter로 넣어요` +
+            (twins ? '. 같은 이름이 있어 모두 함께 불려요' : '')
+          : said}
       </span>
       {open && (
         <div className="msw-mention-list" style={place}>

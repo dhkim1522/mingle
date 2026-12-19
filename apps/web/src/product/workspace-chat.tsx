@@ -66,7 +66,14 @@ import {
 } from './workspace-data'
 import { People } from './workspace-invite'
 import { ForwardDialog } from './workspace-forward'
-import { MentionPicker, MentionText, mentionsMe } from './workspace-mention'
+import {
+  callable,
+  callsEveryone,
+  EVERYONE_CONFIRM_FROM,
+  MentionPicker,
+  MentionText,
+  mentionsMe,
+} from './workspace-mention'
 import {
   type RoomDialog,
   RoomDialogs,
@@ -1060,6 +1067,8 @@ function Conversation({
   }
   const scanning = draft.scanning ?? false
   const canAttach = fileIds.length < 5 && !scanning
+  // 작성창을 쓸 수 없으면(불러오기 전, 파일 확인 중, 답장 원문을 볼 수 없음) 캡처도 잠근다.
+  const composerOff = !messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))
   const [capture, setCapture] = useState<{
     canvas: HTMLCanvasElement
     scale: number
@@ -1068,8 +1077,10 @@ function Conversation({
   const [preparing, setPreparing] = useState(false)
   const [captureError, setCaptureError] = useState('')
   const captureButton = useRef<HTMLButtonElement>(null)
+  // 큰 방에서 @모두가 든 메시지를 보내기 전에 묻는 동안 보낼 본문을 둔다.
+  const [asking, ask] = useState<string>()
   async function startCapture(keyboard: boolean) {
-    if (preparing || !canAttach) return
+    if (preparing || !canAttach || composerOff) return
     setCaptureError('')
     setPreparing(true)
     try {
@@ -1120,6 +1131,34 @@ function Conversation({
         if (document.activeElement === document.body) captureButton.current?.focus({ preventScroll: true })
       })
     }
+  }
+  function write(body: string) {
+    // 준비 실패 문구는 입력을 시작하면 지운다. 다시 시도하거나 대화방을 옮겨도 사라진다.
+    setCaptureError('')
+    outbox.save(room.id, draft, (current) => ({ ...current, body }))
+  }
+  const everyone = callable(directory, room)
+  const wouldCallEveryone = (body: string) =>
+    room.kind === 'group' &&
+    // 확인 창의 N과 같은 기준으로 센다(주소록에 있는 참여자와 나).
+    everyone.length + 1 >= EVERYONE_CONFIRM_FROM &&
+    callsEveryone(
+      body,
+      everyone.map((member) => memberLabel(directory, member.id)),
+    )
+  function deliver(body: string) {
+    latest()
+    outbox.send({
+      onSaved: (message) => setReceipts((items) => [...items, message]),
+      body: body || `첨부파일 ${fileIds.length}개`,
+      roomId: room.id,
+      clientMessageId: draftId,
+      attachmentIds: fileIds,
+      replyToSeq,
+    })
+    for (const id of fileIds) captureThumbs.delete(id)
+    const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
+    outbox.save(room.id, draft, () => fresh)
   }
   // The POST and the socket-driven history may finish in either order.
   // Keep acknowledgements only in this mounted conversation until history catches up.
@@ -1658,12 +1697,7 @@ function Conversation({
             save={(body, key) => saveEdit(editing, body, key)}
           />
         ) : (
-          <MentionPicker
-            directory={directory}
-            room={room}
-            text={draft.body}
-            setText={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
-          >
+          <MentionPicker directory={directory} room={room} text={draft.body} setText={write}>
             <Composer
               quote={
                 replyToSeq && (
@@ -1731,36 +1765,54 @@ function Conversation({
               trailingTools={
                 <IconButton
                   ref={captureButton}
+                  className={preparing ? 'msw-capture-busy' : undefined}
                   label={preparing ? '화면 준비 중' : '영역 캡처'}
+                  aria-description={fileIds.length >= 5 ? '첨부는 5개까지 넣을 수 있어요.' : undefined}
                   aria-busy={preparing || undefined}
-                  disabled={!canAttach || preparing || !messages.rows}
+                  disabled={!canAttach || preparing || composerOff}
                   onClick={(e) => void startCapture(e.detail === 0)}
                 >
-                  <Scan size={20} />
+                  {preparing ? <span className="msw-capture-spinner" aria-hidden /> : <Scan size={20} />}
                 </IconButton>
               }
               canSendEmpty={!!fileIds.length}
-              disabled={!messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))}
+              disabled={composerOff}
               draftText={draft.body}
-              onDraftChange={(body) => outbox.save(room.id, draft, (current) => ({ ...current, body }))}
+              onDraftChange={write}
               onSend={(body) => {
-                latest()
-                outbox.send({
-                  onSaved: (message) => setReceipts((items) => [...items, message]),
-                  body: body || `첨부파일 ${fileIds.length}개`,
-                  roomId: room.id,
-                  clientMessageId: draftId,
-                  attachmentIds: fileIds,
-                  replyToSeq,
-                })
-                for (const id of fileIds) captureThumbs.delete(id)
-                const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
-                outbox.save(room.id, draft, () => fresh)
+                if (body && wouldCallEveryone(body)) {
+                  // The composer has emptied the field. Keep the text until the answer.
+                  outbox.save(room.id, draft, (current) => ({ ...current, body }))
+                  ask(body)
+                } else deliver(body)
               }}
             />
           </MentionPicker>
         )}
       </footer>
+      {asking !== undefined && (
+        <Modal
+          title={`${everyone.length}명 모두에게 알릴까요?`}
+          description="이 대화방 참여자 전원에게 알림이 가요."
+          width="narrow"
+          open
+          onOpenChange={() => ask(undefined)}
+        >
+          <div className="mx-actions">
+            <Button variant="secondary" onClick={() => ask(undefined)}>
+              취소
+            </Button>
+            <Button
+              onClick={() => {
+                deliver(asking)
+                ask(undefined)
+              }}
+            >
+              보내기
+            </Button>
+          </div>
+        </Modal>
+      )}
       {capture && (
         <CaptureEditor
           base={capture.canvas}

@@ -132,10 +132,14 @@ function chats(id) {
     refreshError = id === 'room-refresh-error',
     capturing = id === 'capture',
     captured = id === 'capture-attached',
+    // 화면을 준비하는 동안 캡처 아이콘 자리에 진행 표시를 둔다.
+    preparing = id === 'capture-preparing',
     menu = id === 'room-menu',
     pinned = id === 'room-pinned',
     renamed = id === 'room-renamed',
     picking = id === 'mention-pick',
+    // 참여자 10명 이상인 방에서 @모두가 든 메시지를 보내기 직전.
+    callingAll = id === 'mention-all-confirm',
     called = id === 'mention-shown',
     menuOpen = id === 'message-menu',
     forwarded = id === 'message-forwarded',
@@ -306,7 +310,7 @@ function chats(id) {
         dm ? copy('이윤서', status('leave')) : `<h3>${fromDirect ? newGroup : groupName}</h3>`,
       ) +
         flex(
-          div('pc', dm ? '제품팀' : joined ? '참여자 4명' : '참여자 3명'),
+          div('pc', dm ? '제품팀' : joined ? '참여자 4명' : callingAll ? '참여자 48명' : '참여자 3명'),
           ic('search', 'message-search'),
           ic('users-round', dm ? 'direct-people' : 'chat-people'),
           ic('info', 'room-info'),
@@ -411,7 +415,9 @@ function chats(id) {
               ? div('', '화면 흐름은 제가 확인할게요.')
               : picking
                 ? div('', '내일 시안 확인 부탁해요 @')
-                : muted('메시지 보내기')) +
+                : callingAll
+                  ? div('', '@모두 내일 10시 전체 회의 있어요')
+                  : muted('메시지 보내기')) +
           between(
             flex(
               edit
@@ -419,7 +425,11 @@ function chats(id) {
                 : ic('paperclip'),
               ic('smile'),
               edit && !scheduleMobile() ? small('Esc 키로 취소') : '',
-              edit ? '' : ic('scan', 'capture'),
+              edit
+                ? ''
+                : preparing
+                  ? `<div class="iconbtn" role="img" aria-label="화면 준비 중"><span style="display:block;width:16px;height:16px;border:2px solid var(--violet);border-right-color:transparent;border-radius:50%"></span></div>`
+                  : ic('scan', 'capture'),
             ),
             edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal'),
           ),
@@ -893,7 +903,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
@@ -1042,6 +1052,18 @@ function work(id) {
         footer('start', many ? '그룹 대화 시작' : '1:1 대화 시작', many ? 'chat' : 'direct'),
       )
     }
+    case 'mention-all-confirm':
+      // 참여자 10명 이상인 방에서만 묻는다. N은 나를 뺀 인원이다.
+      return modal(
+        chats('mention-all-confirm'),
+        'chat',
+        '47명 모두에게 알릴까요?',
+        muted('이 대화방 참여자 전원에게 알림이 가요.'),
+        footer('chat', '보내기', 'message-sending'),
+        '',
+        false,
+        'narrow',
+      )
     case 'room-leave':
       return modal(
         chats('room-menu'),
