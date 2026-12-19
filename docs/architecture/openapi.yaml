@@ -1699,7 +1699,7 @@ paths:
       tags:
       - 대화
       operationId: removeMessage
-      summary: 본인 메시지 삭제 후 순번만 유지
+      summary: 보낸 지 24시간 이내의 본인 메시지 삭제 후 순번만 유지
       security:
       - Session: []
         Csrf: []
@@ -1728,6 +1728,7 @@ paths:
       - $ref: '#/components/parameters/pathmessageId'
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
+      description: 참여 중인 방에서 발신자 본인의 글 메시지만 지운다. 다른 구성원의 메시지와 안내 줄은 403, 열람할 수 없는 메시지는 404, 보낸 지 24시간이 지나면 수정과 같은 서버 시각 기준으로 409 DELETE_EXPIRED를 반환하고 메시지를 그대로 둔다. 관리자 예외는 없다. 이미 삭제된 메시지를 다시 요청하면 변경 없이 204를 반환한다.
     patch:
       tags:
       - 대화
@@ -1819,7 +1820,7 @@ paths:
       - 대화
       operationId: listRoomNotices
       summary: 대화방의 현재 공지와 지난 공지
-      description: 참여 중인 방의 현재 공지와 지난 공지를 최근 등록순으로 반환한다. 참여 시점과 관계없이 현재 참여자 모두가 본다. 지난 공지는 보관 기한이 없고 커서로 나눠 받는다. 참여하지 않은 방과 다른 회사의 방은 404다.
+      description: 참여 중인 방의 현재 공지와 지난 공지를 최근 등록순으로 반환한다. 참여 시점과 관계없이 현재 참여자 모두가 본다. 지난 공지는 보관 기한이 없고 한 번에 20개(limit)씩 등록 시각과 ID 순으로 나눠 받는다. nextCursor는 마지막으로 받은 공지를 가리키므로 읽는 사이 새로 지난 공지가 되는 공지는 맨 앞에 붙고 다음 페이지가 밀리거나 겹치지 않는다. 커서는 받은 세션·방·limit에서만 쓰고 고치거나 다른 방·다른 사람의 커서를 보내면 400 INVALID_CURSOR다. 참여하지 않은 방과 다른 회사의 방은 404다.
       security:
       - Session: []
       responses:
@@ -1850,7 +1851,7 @@ paths:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Cursor'
-      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/NoticeLimit'
     post:
       tags:
       - 대화
@@ -6187,6 +6188,16 @@ components:
         minimum: 1
         maximum: 100
         default: 30
+      required: false
+    NoticeLimit:
+      name: limit
+      in: query
+      description: 한 번에 반환할 지난 공지 수
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
       required: false
     From:
       name: from

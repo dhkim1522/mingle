@@ -644,7 +644,7 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
 }
 
 const calendarDay = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone: 'UTC' })
-// Mirrors the server's EDIT_WINDOW_HOURS. The server remains the authority.
+// Mirrors the server's EDIT_WINDOW_HOURS for both edit and delete. The server remains the authority.
 const EDIT_WINDOW = 24 * 60 * 60 * 1000
 
 function timeLabel(local: string) {
@@ -899,7 +899,7 @@ function Conversation({
   // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
   const [editing, setEditing] = useState<EditSession>()
   const activeEdit = useRef<EditSession | undefined>(undefined)
-  const [editError, setEditError] = useState('')
+  const [messageError, setMessageError] = useState('')
   const [edited, setEdited] = useState<Map<string, Extract<Message, { deleted: false }>>>(() => new Map())
   const [blank] = useState<Draft>(() => ({ id: crypto.randomUUID(), body: '', ids: [] }))
   const draft = outbox.drafts.get(room.id) ?? blank
@@ -951,7 +951,7 @@ function Conversation({
     requestAnimationFrame(() => footer.current?.querySelector('textarea')?.focus({ preventScroll: true }))
   }
   function startEdit(message: Extract<Message, { deleted: false }>) {
-    setEditError('')
+    setMessageError('')
     const session = { id: message.id, seq: message.seq, original: message.body, key: crypto.randomUUID() }
     activeEdit.current = session
     setEditing(session)
@@ -970,13 +970,13 @@ function Conversation({
     if (!editedRow?.deleted) return
     activeEdit.current = undefined
     setEditing(undefined)
-    setEditError('삭제된 메시지는 수정할 수 없어요.')
+    setMessageError('삭제된 메시지는 수정할 수 없어요.')
   }, [editedRow?.deleted])
   function closeEdit(target: EditSession, error = '') {
     if (activeEdit.current !== target) return
     activeEdit.current = undefined
     setEditing(undefined)
-    setEditError(error)
+    setMessageError(error)
     focusComposer()
   }
   async function saveEdit(target: EditSession, body: string, key: string) {
@@ -1078,7 +1078,8 @@ function Conversation({
   const everyone = callable(directory, room)
   const wouldCallEveryone = (body: string) =>
     room.kind === 'group' &&
-    room.memberIds.length >= EVERYONE_CONFIRM_FROM &&
+    // 확인 창의 N과 같은 기준으로 센다(주소록에 있는 참여자와 나).
+    everyone.length + 1 >= EVERYONE_CONFIRM_FROM &&
     callsEveryone(
       body,
       everyone.map((member) => memberLabel(directory, member.id)),
@@ -1324,7 +1325,7 @@ function Conversation({
               const pendingEdit = edited.get(m.id)
               const shown =
                 pendingEdit?.editedAt && (!m.editedAt || m.editedAt < pendingEdit.editedAt) ? pendingEdit : m
-              const editable = mine && Date.now() - Date.parse(m.createdAt) < EDIT_WINDOW
+              const changeable = mine && Date.now() - Date.parse(m.createdAt) < EDIT_WINDOW
               return (
                 <div
                   key={m.seq}
@@ -1399,7 +1400,7 @@ function Conversation({
                                   업무 만들기
                                 </DropdownMenu.Item>
                               )}
-                              {editable && (
+                              {changeable && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
                                     afterMenu.current = () => startEdit(shown)
@@ -1409,7 +1410,7 @@ function Conversation({
                                   메시지 수정
                                 </DropdownMenu.Item>
                               )}
-                              {mine && (
+                              {changeable && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
                                     afterMenu.current = () => {
@@ -1576,11 +1577,11 @@ function Conversation({
             }
           />
         )}
-        {editError && (
+        {messageError && (
           <Notice tone="danger">
             <span>
-              {editError}{' '}
-              <IconButton label="안내 닫기" onClick={() => setEditError('')}>
+              {messageError}{' '}
+              <IconButton label="안내 닫기" onClick={() => setMessageError('')}>
                 <X size={16} />
               </IconButton>
             </span>
@@ -1814,7 +1815,14 @@ function Conversation({
               variant="danger"
               onClick={() =>
                 deletion.run(async () => {
-                  await client.request(`/rooms/${room.id}/messages/${removing}`, { method: 'DELETE' })
+                  try {
+                    await client.request(`/rooms/${room.id}/messages/${removing}`, { method: 'DELETE' })
+                  } catch (e) {
+                    // The window closed while the dialog was open. Like an expired edit,
+                    // the message stays and the reason shows above the composer.
+                    if (!(e instanceof ApiError) || e.code !== 'DELETE_EXPIRED') throw e
+                    setMessageError(e.message)
+                  }
                   remove(undefined)
                   refresh('room.changed')
                 })
