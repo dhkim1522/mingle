@@ -57,27 +57,6 @@ jobs:
       - name: Run the application against disposable PostgreSQL and Mailpit
         if: steps.scope.outputs.docs_only != 'true'
         run: pnpm run test:functional
-      - name: Start a new developer's workspace and check login and WebSocket
-        if: steps.scope.outputs.docs_only != 'true'
-        run: |
-          set -euo pipefail
-          node scripts/product-dev.mjs &
-          dev=$!
-          trap 'kill "$dev" 2>/dev/null || true' EXIT
-          node tests/product/dev-check.mjs
-      - name: Verify pilot image
-        if: steps.scope.outputs.docs_only != 'true'
-        run: |
-          docker build -t mingle-web:pilot .
-          docker run --rm --network none mingle-web:pilot sh -ec '
-            test "$(id -u)" != 0
-            test -f apps/web/dist-product/product.html
-            test -f apps/server/dist/main.js
-            test -s apps/server/dist/openapi.json
-            test ! -e apps/server/.local
-            test ! -e apps/server/dist/local.js
-            test ! -e apps/server/sample.sql
-          '
       - name: Keep failure screenshots
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -118,6 +97,29 @@ jobs:
       - name: Enforce page, sign-in and database latency budgets
         if: steps.scope.outputs.docs_only != 'true'
         run: node tests/product/check.mjs --performance
+      # Moved off the product job, the longest one. They run after the latency budgets so they
+      # can't slow the measurements, and stay in a required check.
+      - name: Start a new developer's workspace and check login and WebSocket
+        if: steps.scope.outputs.docs_only != 'true'
+        run: |
+          set -euo pipefail
+          node scripts/product-dev.mjs &
+          dev=$!
+          trap 'kill "$dev" 2>/dev/null || true' EXIT
+          node tests/product/dev-check.mjs
+      - name: Verify pilot image
+        if: steps.scope.outputs.docs_only != 'true'
+        run: |
+          docker build -t mingle-web:pilot .
+          docker run --rm --network none mingle-web:pilot sh -ec '
+            test "$(id -u)" != 0
+            test -f apps/web/dist-product/product.html
+            test -f apps/server/dist/main.js
+            test -s apps/server/dist/openapi.json
+            test ! -e apps/server/.local
+            test ! -e apps/server/dist/local.js
+            test ! -e apps/server/sample.sql
+          '
 
   # Each profile runs on its own runner and fresh database, about half the time of one job.
   visual-profile:
