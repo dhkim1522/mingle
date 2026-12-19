@@ -34,6 +34,10 @@
 - 2026-11-19부터 공지 최대 10개(이전 1개), 넘치면 가장 오래된 것부터 해제. — [kakaocorp 12200](https://www.kakaocorp.com/page/detail/12200), [cs 1073213445](https://cs.kakao.com/helps_html/1073213445?locale=ko)
 - 등록은 일반·팀채팅 모든 멤버, 오픈채팅 방장·부방장. 해제 권한 범위는 확인 못 함. — [cs 1073213449](https://cs.kakao.com/helps_html/1073213449?locale=ko), [cs 1073213443](https://cs.kakao.com/helps_html/1073213443?locale=ko)
 - 해제된 공지는 ‘지난 공지’에 365일 보관, 늦게 참여한 사람도 보게 하려는 의도. PC는 펼침·접힘. — [cs 1073213441](https://cs.kakao.com/helps_html/1073213441?locale=ko), [cs 1073213439](https://cs.kakao.com/helps_html/1073213439?locale=ko)
+- 등록은 말풍선 길게 눌러 ‘공지’, 톡보드 글·투표의 ‘공지로 설정’. 메시지 없이 직접 쓰는 공지는 개편(v26.10.0) 후 확인 못 함. — [cs 1073209425](https://cs.kakao.com/helps_html/1073209425?locale=ko), [kakaocorp 12200](https://www.kakaocorp.com/page/detail/12200), [cs 1073213437](https://cs.kakao.com/helps_html/1073213437?locale=ko)
+- 목록은 `≡ > 공지`, 하단 ‘지난 공지 보러가기’. 해제는 확인창 후, 해제하면 지난 공지로 이동. — [cs 1073213439](https://cs.kakao.com/helps_html/1073213439?locale=ko), [cs 1073213443](https://cs.kakao.com/helps_html/1073213443?locale=ko)
+- 말풍선 공지가 원문 복사인지, 원문 수정·삭제 반영과 원문 이동은 확인 못 함. 목록은 원문 일부만 미리 보기. — [cs 1073213442](https://cs.kakao.com/helps_html/1073213442?locale=ko)
+- 등록 안내 줄 “공지가 등록되었습니다”(2차). 푸시·안 읽은 수 반영은 확인 못 함. — [funissu](https://funissu.com/?p=19265)
 
 ## 메시지 전달
 

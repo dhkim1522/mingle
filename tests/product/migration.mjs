@@ -233,6 +233,37 @@ export async function migrateLegacy(origin) {
           )
           await db.query('ROLLBACK TO SAVEPOINT invalid_forward')
         }
+        if (version === '029') {
+          // Existing rooms start without a notice. Each company's room keeps one current notice.
+          assert.equal((await db.query('SELECT count(*)::int AS n FROM room_notices')).rows[0].n, 0)
+          const post = (tenant, body) =>
+            db.query(
+              `INSERT INTO room_notices(tenant_id,room_id,body,posted_by)
+               SELECT tenant_id,room_id,$2,sender_id FROM messages WHERE tenant_id=$1 AND room_id='shared'`,
+              [tenant, body],
+            )
+          await post('moon', '달빛정원 공지')
+          await post('sand', '모래상자 공지')
+          for (const [name, body, code] of [
+            ['second_notice', '두 번째 현재 공지', '23505'],
+            ['long_notice', '가'.repeat(1001), '23514'],
+          ]) {
+            await db.query(`SAVEPOINT ${name}`)
+            await assert.rejects(post('sand', body), { code })
+            await db.query(`ROLLBACK TO SAVEPOINT ${name}`)
+          }
+          await db.query(`UPDATE room_notices SET ended_at=now(),ended_by=posted_by WHERE tenant_id='sand'`)
+          await post('sand', '새 공지')
+          const { rows } = await db.query(`SELECT tenant_id,body,ended_at IS NULL AS current FROM room_notices
+            ORDER BY tenant_id,posted_at`)
+          assert.deepEqual(rows, [
+            { tenant_id: 'moon', body: '달빛정원 공지', current: true },
+            { tenant_id: 'sand', body: '모래상자 공지', current: false },
+            { tenant_id: 'sand', body: '새 공지', current: true },
+          ])
+          // Notice lines join the system kinds from 026 and 028.
+          await db.query(`UPDATE messages SET kind='notice' WHERE tenant_id='moon' AND room_id='shared'`)
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

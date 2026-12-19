@@ -53,6 +53,7 @@ import {
   Menu,
   CircleAlert,
   Info,
+  Megaphone,
   WifiOff,
   RefreshCw,
 } from 'lucide-react'
@@ -111,6 +112,7 @@ export const icons = {
   Menu,
   CircleAlert,
   Info,
+  Megaphone,
   WifiOff,
   RefreshCw,
 }

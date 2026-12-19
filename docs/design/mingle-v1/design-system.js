@@ -450,6 +450,8 @@ globalThis.designSystem = {
       ['reply', '답장'],
       ['square-check', '업무 만들기'],
       ['refresh-cw', '다시 보내기'],
+      ['megaphone', '공지'],
+      ['info', '대화방 정보'],
     ],
     containers: [
       ['기본 아이콘 상자', '39 × 39', '35 × 35', '반경 13. 일반 아바타는 같은 크기의 원으로 표시합니다.'],

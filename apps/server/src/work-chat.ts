@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
 import { RoomInvitation, roomParticipant } from './groups'
+import { type NoticeRow, noticeValue } from './work-notices'
 
-type RoomRow = Omit<Schema['Room'], 'joinedAt' | 'newMemberIds'> & {
+type RoomRow = Omit<Schema['Room'], 'joinedAt' | 'newMemberIds' | 'notice'> & {
   version: number
   joinedAt?: string | Date | null
   newMemberIds?: string[] | null
+  notice?: NoticeRow | null
 }
 type Quote = NonNullable<Extract<Schema['Message'], { deleted: false }>['replyTo']>
 type MessageRow = {
@@ -20,7 +22,7 @@ type MessageRow = {
   sender_id: string
   body: string | null
   file_ids?: string[]
-  kind?: 'text' | 'invite' | 'leave' | 'rename'
+  kind?: 'text' | 'invite' | 'leave' | 'rename' | 'notice'
   mention_ids?: string[] | null
   mention_all?: boolean
   forwarded?: boolean
@@ -50,7 +52,7 @@ export function messageValue(row: MessageRow): Schema['Message'] {
     ...(row.forwarded ? { forwarded: true as const } : {}),
     ...(row.kind === 'invite' && row.invited_ids?.length
       ? { system: { kind: 'invite' as const, actorId: row.sender_id, memberIds: row.invited_ids } }
-      : row.kind === 'leave' || row.kind === 'rename'
+      : row.kind === 'leave' || row.kind === 'rename' || row.kind === 'notice'
         ? { system: { kind: row.kind, actorId: row.sender_id } }
         : {}),
     ...(row.file_ids?.length ? { attachmentIds: row.file_ids } : {}),
@@ -93,12 +95,19 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
       : ''
   const messageVersion =
     ctx.op === 'listRooms' ? '(r.last_seq::float8+r.message_edits) AS "messageVersion",' : ''
+  // The current notice is shown to every participant, whenever they joined.
+  const notice = owner
+    ? ''
+    : `(SELECT json_build_object('id',n.id,'room_id',n.room_id,'body',n.body,'posted_by',n.posted_by,
+          'posted_at',n.posted_at,'edited_by',n.edited_by,'edited_at',n.edited_at,'ended_at',n.ended_at,
+          'version',n.version)
+        FROM room_notices n WHERE n.tenant_id=r.tenant_id AND n.room_id=r.id AND n.ended_at IS NULL) AS notice,`
   const { rows } = await ctx.db.query<RoomRow>(
     `SELECT r.id, r.kind, r.version, ${messageVersion}
             ${roomName('participants.names')} AS name,
             r.name IS NOT NULL AS named, r.name_version AS "nameVersion",
             me.pinned_at IS NOT NULL AS pinned, COALESCE(me.alerts, 'all') AS alerts,
-            ${preview} participants.ids AS "memberIds", r.last_seq AS "lastSeq",
+            ${preview} ${notice} participants.ids AS "memberIds", r.last_seq AS "lastSeq",
             COALESCE(me.read_seq,0) AS "readSeq", me.joined_at AS "joinedAt",
             participants.new_ids AS "newMemberIds",
             (SELECT count(*)::int FROM messages m
@@ -138,10 +147,11 @@ async function roomRows(ctx: Context, id?: string, owner = false) {
     ],
   )
   // Original members have no join time; omit the optional fields entirely.
-  return rows.map(({ joinedAt, newMemberIds, ...row }) => ({
+  return rows.map(({ joinedAt, newMemberIds, notice, ...row }) => ({
     ...row,
     ...(joinedAt ? { joinedAt: new Date(joinedAt).toISOString() } : {}),
     ...(newMemberIds?.length ? { newMemberIds } : {}),
+    ...(notice ? { notice: noticeValue(notice) } : {}),
   }))
 }
 
@@ -193,7 +203,7 @@ async function createRoom(ctx: Context, kind: 'direct' | 'group', name: string |
   return { roomId, created: false }
 }
 
-async function roomAccess(ctx: Context, write: boolean) {
+export async function roomAccess(ctx: Context, write: boolean) {
   const { rows } = await ctx.db.query<{
     first_seq: number
     read_seq: number
@@ -475,7 +485,7 @@ async function saveMentions(ctx: Context, messageId: string, seq: number, body: 
   return called
 }
 
-async function actorName(ctx: Context) {
+export async function actorName(ctx: Context) {
   const { rows } = await ctx.db.query<{ display_name: string }>(
     'SELECT display_name FROM members WHERE tenant_id=$1 AND id=$2',
     [ctx.tenant, ctx.member],
@@ -485,7 +495,12 @@ async function actorName(ctx: Context) {
 
 // A notice line shares the room sequence like any message, so every
 // participant sees it in order and the list preview follows it.
-async function systemLine(ctx: Context, seq: number, kind: 'leave' | 'rename', body: string) {
+export async function systemLine(
+  ctx: Context,
+  seq: number,
+  kind: 'leave' | 'rename' | 'notice',
+  body: string,
+) {
   await ctx.db.query(
     `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,kind)
      VALUES ($1,$2,$3,$4,gen_random_uuid()::text,$5,$6)`,

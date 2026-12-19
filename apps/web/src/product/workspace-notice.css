@@ -1,0 +1,150 @@
+/* Room notice line under the conversation header. */
+.msw-room-notice {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: var(--font-body);
+  line-height: var(--leading-body);
+}
+.msw-room-notice-line {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 0 11px 29px;
+  text-align: left;
+  color: inherit;
+}
+.msw-room-notice-line:hover {
+  background: var(--soft);
+}
+.msw-room-notice-line > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-ink);
+}
+.msw-room-notice-line > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.msw-room-notice[data-expanded="true"] .msw-room-notice-line > span {
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.msw-room-notice-line b {
+  margin-right: 8px;
+  color: var(--accent-ink);
+  font-size: var(--font-helper);
+}
+.msw-room-notice-toggle.mg-icon {
+  width: 48px;
+  min-height: 44px;
+  margin-right: 13px;
+}
+@media (max-width: 1000px) {
+  .msw-room-notice-line {
+    padding-left: 16px;
+  }
+  .msw-room-notice-toggle.mg-icon {
+    margin-right: 0;
+  }
+}
+
+/* Room information: notices only. */
+.msw-room-notice-info,
+.msw-room-notice-past {
+  display: grid;
+  gap: 14px;
+}
+.msw-room-notice-info h3 {
+  margin: 2px 0 -4px;
+  font-size: var(--font-caption);
+  font-weight: 650;
+  color: var(--muted);
+}
+.msw-room-notice-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.msw-room-notice-card > p,
+.msw-room-notice-past li > p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.msw-room-notice-card > p {
+  font-size: var(--font-name);
+  line-height: 1.6;
+}
+.msw-room-notice-card small,
+.msw-room-notice-past small {
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.msw-room-notice-card .msw-row {
+  gap: 8px;
+  margin-top: 6px;
+}
+.msw-room-notice-end.mg-btn {
+  color: var(--danger);
+}
+.msw-room-notice-empty {
+  margin: 0;
+  color: var(--muted);
+}
+.msw-room-notice-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border-radius: var(--radius);
+  text-align: left;
+  color: var(--ink);
+}
+.msw-room-notice-row:hover {
+  background: var(--soft);
+}
+.msw-room-notice-row > b {
+  flex: 1;
+}
+.msw-room-notice-row > small {
+  color: var(--muted);
+}
+.msw-room-notice-row > svg {
+  color: var(--muted);
+}
+.msw-room-notice-past ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.msw-room-notice-past li {
+  display: grid;
+  gap: 6px;
+  padding: 14px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.msw-room-notice-past li:last-child {
+  border-bottom: 0;
+}
+.msw-room-notice-form textarea {
+  min-height: 150px;
+}
+.msw-room-notice-count {
+  margin-top: -6px;
+  text-align: right;
+}

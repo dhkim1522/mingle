@@ -1813,6 +1813,175 @@ paths:
             schema:
               $ref: '#/components/schemas/ForwardInput'
       description: 보내는 사람이 현재 열람할 수 있는 첨부 없는 일반 글만 전달한다. 본문만 복사해 받는 방마다 보내는 사람의 새 메시지로 저장하고 forwarded를 표시한다. 출처 방과 원래 작성자, 답장 원문은 복사하지 않는다. roomIds는 본인이 참여한 같은 회사의 방, memberIds는 같은 회사의 활성 동료이며 동료와의 1:1 방이 없으면 기존 규칙으로 만든다. 같은 방은 한 번만 보낸다. 대상 중 하나라도 허용되지 않으면 아무 곳에도 보내지 않는다. 첨부가 있는 메시지와 시스템 안내는 422, 열람할 수 없거나 다른 회사의 방·동료는 404다. 같은 Idempotency-Key 재전송은 처음 전달한 결과를 반환한다.
+  /rooms/{id}/notices:
+    get:
+      tags:
+      - 대화
+      operationId: listRoomNotices
+      summary: 대화방의 현재 공지와 지난 공지
+      description: 참여 중인 방의 현재 공지와 지난 공지를 최근 등록순으로 반환한다. 참여 시점과 관계없이 현재 참여자 모두가 본다. 지난 공지는 보관 기한이 없고 커서로 나눠 받는다. 참여하지 않은 방과 다른 회사의 방은 404다.
+      security:
+      - Session: []
+      responses:
+        '200':
+          description: 현재 공지와 지난 공지 한 페이지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomNoticeList'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+    post:
+      tags:
+      - 대화
+      operationId: postRoomNotice
+      summary: 직접 쓰거나 메시지 본문을 복사해 공지 등록
+      description: 참여자 누구나 공지를 올린다. body를 보내면 그 글을, messageId를 보내면 내가 지금 볼 수 있는 이 방의 일반 메시지에서 글(본문)만 복사하고 첨부는 넣지 않는다. 원문 메시지를 가리키지 않으므로 원문을 고치거나 지워도 공지는 그대로다. 현재 공지가 있으면 지난 공지로 옮기고 새 공지를 현재 공지로 둔다. “○○님이 공지를 등록했어요” 안내 줄을 남기고 안 읽은 개수에는 세지 않는다. 1,000자를 넘으면 422 NOTICE_TOO_LONG, 본문이 없거나 시스템 안내인 메시지는 422, 볼 수 없거나 삭제된 메시지·참여하지 않은 방·다른 회사의 방은 404다. 같은 Idempotency-Key의 재시도는 처음 올린 공지를 반환한다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          description: 등록한 공지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomNotice'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomNoticeInput'
+  /rooms/{id}/notices/{noticeId}:
+    patch:
+      tags:
+      - 대화
+      operationId: editRoomNotice
+      summary: 현재 공지 수정
+      description: 참여자 누구나 현재 공지의 본문을 고친다. version이 현재 값과 다르면 다른 사람이 먼저 고친 것이므로 409 NOTICE_CHANGED, 이미 내렸거나 새 공지로 바뀐 공지는 409 NOTICE_ENDED를 반환하고 아무것도 바꾸지 않는다. 같은 본문이면 변경 없이 현재 공지를 반환한다. 바뀌면 “○○님이 공지를 수정했어요” 안내 줄을 남긴다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          description: 수정한 공지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomNotice'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/pathnoticeId'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomNoticeEdit'
+  /rooms/{id}/notices/{noticeId}/end:
+    post:
+      tags:
+      - 대화
+      operationId: endRoomNotice
+      summary: 현재 공지 내리기
+      description: 참여자 누구나 확인 없이 현재 공지를 내린다. 내린 공지는 지난 공지로 남는다. “○○님이 공지를 내렸어요” 안내 줄을 남긴다. 이미 내렸거나 새 공지로 바뀐 공지는 바꾸지 않고 그 상태를 반환한다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          description: 내린 공지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomNotice'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/pathnoticeId'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
   /teams/{id}/projects:
     get:
       tags:
@@ -6092,6 +6261,13 @@ components:
       schema:
         $ref: '#/components/schemas/Id'
       required: true
+    pathnoticeId:
+      name: noticeId
+      in: path
+      description: 선택한 대화방의 공지
+      schema:
+        $ref: '#/components/schemas/Id'
+      required: true
     pathmemberId:
       name: memberId
       in: path
@@ -7239,7 +7415,7 @@ components:
           type: integer
           minimum: 0
         unreadCount:
-          description: 다른 사람이 보낸 안 읽은 메시지 수. 초대·이름 변경·나가기 같은 안내 줄은 세지 않는다.
+          description: 다른 사람이 보낸 안 읽은 메시지 수. 초대·이름 변경·나가기·공지 같은 안내 줄은 세지 않는다.
           type: integer
           minimum: 0
         named:
@@ -7257,6 +7433,9 @@ components:
         mentioned:
           description: 나를 부른(@모두 포함) 안 읽은 메시지가 있으면 true. 읽거나 그 메시지가 삭제되면 false가 된다. 알림을 꺼도 유지한다.
           type: boolean
+        notice:
+          description: 이 방의 현재 공지. 공지가 없으면 생략한다.
+          $ref: '#/components/schemas/RoomNotice'
       required:
       - id
       - kind
@@ -7269,6 +7448,111 @@ components:
       - nameVersion
       - pinned
       - alerts
+    RoomNotice:
+      type: object
+      additionalProperties: false
+      description: 등록할 때 복사한 대화방 공지. 원문 메시지를 가리키지 않는다.
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        roomId:
+          $ref: '#/components/schemas/Id'
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        authorId:
+          description: 공지를 올린 사람
+          $ref: '#/components/schemas/Id'
+        postedAt:
+          type: string
+          format: date-time
+        editorId:
+          description: 마지막으로 고친 사람. 고친 적이 없으면 생략한다.
+          $ref: '#/components/schemas/Id'
+        editedAt:
+          type: string
+          format: date-time
+        endedAt:
+          description: 내렸거나 새 공지로 바뀐 시각. 현재 공지에는 없다.
+          type: string
+          format: date-time
+        version:
+          description: 수정 버전. 고칠 때 함께 보내 동시 수정을 막는다.
+          type: integer
+          minimum: 1
+        current:
+          description: 이 방의 현재 공지이면 true
+          type: boolean
+      required:
+      - id
+      - roomId
+      - body
+      - authorId
+      - postedAt
+      - version
+      - current
+    RoomNoticeList:
+      type: object
+      additionalProperties: false
+      properties:
+        current:
+          anyOf:
+          - $ref: '#/components/schemas/RoomNotice'
+          - type: 'null'
+        pastCount:
+          description: 지난 공지 전체 개수
+          type: integer
+          minimum: 0
+        items:
+          description: 지난 공지. 최근 등록순이다.
+          type: array
+          items:
+            $ref: '#/components/schemas/RoomNotice'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - current
+      - pastCount
+      - items
+      - nextCursor
+    RoomNoticeInput:
+      description: 직접 쓴 본문(body) 또는 이 방에서 볼 수 있는 메시지(messageId) 중 하나를 보낸다.
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          body:
+            type: string
+            minLength: 1
+            maxLength: 1000
+        required:
+        - body
+      - type: object
+        additionalProperties: false
+        properties:
+          messageId:
+            $ref: '#/components/schemas/Id'
+        required:
+        - messageId
+    RoomNoticeEdit:
+      type: object
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        version:
+          description: 창을 열 때 본 공지 버전
+          type: integer
+          minimum: 1
+      required:
+      - body
+      - version
     ForwardInput:
       type: object
       additionalProperties: false
@@ -7410,7 +7694,7 @@ components:
             type: boolean
             const: false
           system:
-            description: 초대·나가기·이름 변경처럼 서버가 남긴 안내. 본문은 표시용 문장이다. 답장·전달·수정·삭제·업무 만들기·검색 대상이 아니다.
+            description: 초대·나가기·이름 변경·공지 등록/수정/내리기처럼 서버가 남긴 안내. 본문은 표시용 문장이다. 답장·전달·수정·삭제·업무 만들기·검색 대상이 아니다.
             oneOf:
             - type: object
               additionalProperties: false
@@ -7438,6 +7722,7 @@ components:
                   enum:
                   - leave
                   - rename
+                  - notice
                 actorId:
                   $ref: '#/components/schemas/Id'
               required:

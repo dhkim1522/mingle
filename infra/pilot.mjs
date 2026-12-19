@@ -231,6 +231,13 @@ async function inspect() {
     )
     if (!queue.rowCount) throw Error('Missing mention-aware notification queue')
     console.log('PASS · 028 room preferences, leaving, renaming and mentions')
+    if (process.argv[3] === '028') return
+    await client.query('SELECT body,posted_by,edited_at,ended_at,version FROM room_notices LIMIT 0')
+    const current = await client.query(
+      "SELECT 1 FROM pg_indexes WHERE indexname='room_notices_current' AND indexdef LIKE '%WHERE (ended_at IS NULL)%'",
+    )
+    if (!current.rowCount) throw Error('Missing current room notice index')
+    console.log('PASS · 029 room notices')
   } finally {
     await client.end()
   }

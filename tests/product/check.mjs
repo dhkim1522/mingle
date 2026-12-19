@@ -36,6 +36,7 @@ import { realtime } from './realtime.mjs'
 import { rendering } from './rendering.mjs'
 import { restore } from './restore.mjs'
 import { roomMenu } from './room-menu.mjs'
+import { roomNotices } from './room-notices.mjs'
 import { scheduleUI } from './schedule-ui.mjs'
 import { schedulePerformance } from './schedule-performance.mjs'
 import { screening } from './screening.mjs'
@@ -178,6 +179,8 @@ async function product() {
   console.log(
     'PASS · unnamed groups, rename versions, personal pin and alerts, leaving groups and direct rooms',
   )
+  await roomNotices(origin, keys)
+  console.log('PASS · room notices: one current notice, copies, versions, join point and isolation')
   await notifications(origin, keys)
   await notificationPreferences(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
