@@ -1472,6 +1472,70 @@ async function review(owner, large) {
       assert.ok(toastBox.y + toastBox.height <= composerBox.y, '토스트가 작성창을 가립니다')
       await expect(preview).toBeVisible()
       await page.unroute(thread)
+      // A direct room's menu hides it at once and offers 되돌리기. The room and its
+      // hidden state exist only in these responses, so the stored list stays as is.
+      const roomList = origin + '/v1/rooms'
+      const stubId = 'visual-direct'
+      let stubHidden = false
+      await page.route(roomList, async (route) => {
+        const response = await route.fetch()
+        const body = await response.json()
+        const [{ memberIds }] = body.items
+        const direct = {
+          id: stubId,
+          kind: 'direct',
+          version: 1,
+          messageVersion: 0,
+          name: '박솔',
+          named: false,
+          nameVersion: 0,
+          pinned: false,
+          alerts: 'all',
+          memberIds: memberIds.slice(0, 2),
+          lastSeq: 0,
+          readSeq: 0,
+          unreadCount: 0,
+          mentioned: false,
+          ...(stubHidden ? { hidden: true } : {}),
+        }
+        await route.fulfill({ response, json: { ...body, items: [...body.items, direct] } })
+      })
+      const hiding = origin + `/v1/rooms/${stubId}/hidden`
+      await page.route(hiding, async (route) => {
+        stubHidden = route.request().postDataJSON().hidden
+        await route.fulfill({ status: 204, headers: { 'Cache-Control': 'no-store' } })
+      })
+      await reopen()
+      const directRow = btn(/^박솔/)
+      const hidToast = page.locator('.msw-hid-toast')
+      for (const w of [1440, 390]) {
+        await width(w)
+        if (w === 390) await click('대화 목록')
+        await directRow.click({ button: 'right' })
+        const hideItem =
+          w === 390
+            ? btn('대화 숨기기', page.locator('.msw-room-sheet'))
+            : page.getByRole('menu').getByRole('menuitem', { name: '대화 숨기기' })
+        await expect(hideItem).toBeInViewport()
+        await expect(page.getByRole('menuitem', { name: '대화방 나가기' })).toHaveCount(0)
+        await hideItem.click()
+        await expect(dialog).toHaveCount(0)
+        await expect(hidToast).toHaveText('대화를 숨겼어요되돌리기')
+        await expect(directRow).toHaveCount(0)
+        await expect(hidToast).toBeInViewport()
+        // PC keeps the open room and shows the toast above the composer; phones above 새 대화.
+        const below = w === 390 ? btn('새 대화') : page.locator('.msw-conversation footer')
+        const [toastBox, belowBox] = await Promise.all([hidToast.boundingBox(), below.boundingBox()])
+        assert.ok(toastBox.y + toastBox.height <= belowBox.y, '숨김 토스트가 아래 버튼을 가립니다')
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        if (w === 1440) await expect(page.locator('.msw-top h1')).toHaveText('신규 서비스 출시 준비')
+        await click('되돌리기', hidToast)
+        await expect(hidToast).toHaveCount(0)
+        await expect(directRow).toBeVisible()
+      }
+      await width(1440)
+      await page.unroute(hiding)
+      await page.unroute(roomList)
       await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()
     }

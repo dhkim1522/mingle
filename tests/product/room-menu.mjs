@@ -244,30 +244,60 @@ export async function roomMenu(origin, keys) {
   await leave(min, group.id)
   assert.equal(await room(min, group.id), undefined)
 
-  // Leaving a direct room hides it for me only; a new message brings it back
-  // without the earlier history, and the partner is not told.
+  // A direct room has no leaving: it is hidden for me only, keeping the history.
   const direct = await min.post('/rooms', { kind: 'direct', otherMemberIds: [solId] }, [200, 201])
-  const earlier = await send(sol, direct.id, '나가기 전 메시지')
-  await leave(min, direct.id)
-  assert.equal(await room(min, direct.id), undefined)
+  await leave(min, direct.id, 422)
+  const hide = (client, roomId, hidden, status = 204, headers) =>
+    client.request('PUT', '/rooms/' + roomId + '/hidden', { hidden }, status, headers)
+  // Groups cannot be hidden; outsiders and another company's members find nothing.
+  const kept = await min.post('/rooms', { kind: 'group', otherMemberIds: [yunId, solId] })
+  assert.equal(await hide(min, kept.id, true, 422), 'INVALID_INPUT')
+  assert.equal(await hide(yun, direct.id, true, 404), 'NOT_FOUND')
+  assert.equal(await hide(jin, direct.id, true, 404), 'NOT_FOUND')
+  assert.equal(await hide(min, direct.id, 'yes', 422), 'INVALID_INPUT')
+  const earlier = await send(sol, direct.id, '숨기기 전 메시지')
+  const unreadBefore = (await room(min, direct.id)).unreadCount
+  const hideKey = { 'Idempotency-Key': randomUUID() }
+  await hide(min, direct.id, true, 204, hideKey)
+  await hide(min, direct.id, true, 204, hideKey)
+  // The same key with another body is a different request.
+  assert.equal(await hide(min, direct.id, false, 409, hideKey), 'KEY_CONFLICT')
+  const hiddenRoom = await room(min, direct.id)
+  assert.equal(hiddenRoom.hidden, true)
+  assert.equal(hiddenRoom.unreadCount, unreadBefore)
+  // The partner is not told and sees no hidden flag or system line.
   const partner = await room(sol, direct.id)
-  assert.deepEqual(partner.memberIds, [minId, solId].sort())
+  assert.equal(partner.hidden, undefined)
   assert.ok(!(await sol.get('/rooms/' + direct.id + '/messages')).items.some((m) => m.system))
+  // Nobody else can see or change my hidden state.
+  assert.ok(!(await jin.get('/rooms')).items.some((r) => r.id === direct.id))
+  assert.equal(await hide(sol, direct.id, false), undefined)
+  assert.equal((await room(min, direct.id)).hidden, true)
+  // A hidden room's messages stay readable and searchable, so search can open it.
+  assert.ok((await min.get('/rooms/' + direct.id + '/messages')).items.some((m) => m.id === earlier.id))
+  const found = await min.post('/messages/search', { keyword: '숨기기 전' }, 200)
+  assert.ok(found.items.some((hit) => hit.roomId === direct.id))
+  // 되돌리기, as well as opening it from search, shows it again.
+  await hide(min, direct.id, false)
+  assert.equal((await room(min, direct.id)).hidden, undefined)
+  // A new message brings it back with the earlier history.
+  await hide(min, direct.id, true)
   const back = await send(sol, direct.id, '다시 연락드려요')
   const returned = await room(min, direct.id)
-  assert.equal(returned.unreadCount, 1)
-  const visible = (await min.get('/rooms/' + direct.id + '/messages')).items
-  assert.deepEqual(
-    visible.map((m) => m.id),
-    [back.id],
-  )
-  assert.ok(!visible.some((m) => m.id === earlier.id))
+  assert.equal(returned.hidden, undefined)
+  assert.equal(returned.unreadCount, unreadBefore + 1)
+  const visible = (await min.get('/rooms/' + direct.id + '/messages')).items.map((m) => m.id)
+  assert.ok(visible.includes(earlier.id) && visible.includes(back.id))
+  // My own message from another device brings it back too.
+  await hide(min, direct.id, true)
+  await send(min, direct.id, '제가 먼저 보낼게요')
+  assert.equal((await room(min, direct.id)).hidden, undefined)
   // Opening the same partner again also brings a hidden room back.
-  await leave(min, direct.id)
-  assert.equal(await room(min, direct.id), undefined)
+  await hide(min, direct.id, true)
   const reopened = await min.post('/rooms', { kind: 'direct', otherMemberIds: [solId] }, 200)
   assert.equal(reopened.id, direct.id)
-  assert.ok(await room(min, direct.id))
+  assert.equal(reopened.hidden, undefined)
+  assert.equal((await room(min, direct.id)).hidden, undefined)
 
   // Another company's same-looking request cannot see or change these rooms.
   assert.ok(!(await jin.get('/rooms')).items.some((r) => [group.id, direct.id].includes(r.id)))

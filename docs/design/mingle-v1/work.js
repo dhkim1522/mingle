@@ -26,6 +26,8 @@ function pendingMessage(expanded) {
 }
 
 const ROOM_MENU_CSS = `.shell.messenger{ position: relative;} .roommenu{ position: absolute; top: 262px; left: 232px; z-index: 3; width: 206px; padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .roommenu hr, .roomsheet hr{ border: 0; border-top: 1px solid var(--stroke); margin: 5px 4px;} .roommenu > small, .roomsheet > small{ display: block; padding: 6px 10px 2px; font-size: 12px; color: var(--muted);} .roommenu-item{ padding: 9px 10px; border-radius: 9px; font-size: 14px; color: var(--ink);} .roommenu-item .flex{ gap: 10px;} .roommenu-item.checked{ color: #5742bd; font-weight: 700;} .roommenu-item.leave{ color: var(--red);} .roomsheet-shade{ position: absolute; inset: 0; z-index: 3; background: #292c5038;} .roomsheet{ position: absolute; inset: auto 0 0; padding: 8px 14px 22px; border-radius: 22px 22px 0 0; background: #fff;} .roomsheet > .flex{ gap: 10px; padding: 8px 6px 10px; font-size: 16px;} .roomsheet .roommenu-item{ padding: 13px 10px; font-size: 15px;} .roomsheet .grab{ width: 36px; height: 4px; margin: 2px auto 8px; border-radius: 2px; background: #d6dbee;} .sysline{ justify-self: center; padding: 5px 12px; border-radius: 999px; background: #f1f2f8; color: #5b6283; font-size: 12px;}`
+// 1:1 대화방 메뉴 위치와 숨김 토스트. 이 두 화면에서만 쓴다.
+const DIRECT_HIDE_CSS = `.roommenu.dmmenu{ top: 392px; left: 250px;} .hidtoast{ position: absolute; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 18px; height: 50px; padding: 0 18px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14.5px; font-weight: 600; box-shadow: 0 6px 20px #0000003d;} .hidtoast b{ color: #c9bfff; font-weight: 750;} .hidrow{ display: flex; align-items: center; justify-content: space-between; height: 100%;} .hidtoast.at-pc{ left: 760px; top: 690px;} .hidtoast.at-phone{ left: 20px; right: 20px; top: 630px;}`
 
 // 멘션 목록·강조·알림도 대화 화면 몇 곳에서만 쓰므로 여기서 정의한다.
 const MENTION_CSS = `.shell.messenger{ position: relative;} .composer{ position: relative;} .mentionlist{ position: absolute; left: 8px; bottom: calc(100% + 8px); z-index: 3; width: min(320px, calc(100% - 16px)); padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .mentionlist > small{ display: block; padding: 6px 10px 4px; font-size: 12px; font-weight: 650; color: var(--muted);} .mentionlist .opt{ gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 9px;} .mentionlist .opt.sel{ background: #ece9ff;} .mentionlist .opt b{ display: block; font-size: 14px;} .mentionlist .opt small{ display: block; font-size: 12px; color: var(--muted);} .mentionall{ display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--violet); color: #fff; font-weight: 700;} .mention{ padding: 0 3px; border-radius: 5px; background: #ece9ff; color: #4736a1;} .bubble.own .mention{ background: #ffffff33; color: inherit;} .bubble.mentioned{ margin: -6px -8px; padding: 6px 8px; border-radius: 12px; background: #f2f0ff; box-shadow: inset 3px 0 0 var(--violet);} .bubble.mentioned .mention{ background: #fff;} .roomat{ display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%; background: var(--violet); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle;} .mentionalert{ position: absolute; top: 20px; right: 24px; z-index: 3; width: 360px; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px #292c5030; align-items: flex-start;} .mentionalert .copy{ display: grid; gap: 3px; min-width: 0;} .mentionalert .copy span{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px;} @media (max-width: 700px){ .mentionalert{ left: 10px; right: 10px; top: 10px; width: auto;}}`
@@ -111,7 +113,10 @@ function chats(id) {
   const first = id === 'start',
     searchMode = id === 'message-search',
     unread = id === 'unread',
-    dm = id === 'direct',
+    // 1:1 대화 메뉴는 이름 변경·멘션 없이 맨 아래가 ‘대화 숨기기’다. 숨기면 열린 대화는 그대로 두고 목록에서만 뺀다.
+    directMenu = id === 'direct-menu',
+    hid = id === 'room-hidden',
+    dm = id === 'direct' || directMenu || hid,
     reply = id === 'message-reply',
     expanded = id === 'send-error-full',
     error = id === 'send-error' || expanded,
@@ -158,6 +163,14 @@ function chats(id) {
       flex(i(icon, 17), `<span style="flex:1">${text}</span>`, extra),
       'roommenu-item' + (icon === 'log-out' ? ' leave' : '') + (extra ? ' checked' : ''),
     )
+  const directMenuBody =
+    roomItem('pin', '상단 고정', null) +
+    '<hr>' +
+    small('이 대화방 알림') +
+    roomItem('bell', '모든 메시지', null, i('check', 16)) +
+    roomItem('bell-off', '알림 끄기', null) +
+    '<hr>' +
+    roomItem('eye-off', '대화 숨기기', 'room-hidden')
   const menuBody =
     roomItem('pin', '상단 고정', 'room-pinned') +
     roomItem('pencil', '대화방 이름 변경', 'room-rename') +
@@ -194,9 +207,15 @@ function chats(id) {
           ),
       )
     : ''
-  const roomMenu = (picking || called ? `<style>${MENTION_CSS}</style>` : '') + mentionAlert + (menu || pinned || renamed ? roomStyle : '') + (menu
+  const roomMenu = (picking || called ? `<style>${MENTION_CSS}</style>` : '') + mentionAlert + (menu || pinned || renamed || directMenu || hid ? roomStyle : '') + (directMenu || hid ? `<style>${DIRECT_HIDE_CSS}</style>` : '') + (menu
     ? div('pc roommenu', menuBody) +
       div('phone roomsheet-shade', div('roomsheet', div('grab', '') + flex(box('hash'), b(groupName)) + menuBody))
+    : directMenu
+    ? div('pc roommenu dmmenu', directMenuBody) +
+      div('phone roomsheet-shade', div('roomsheet', div('grab', '') + flex(av('이윤서', 'blue'), b('이윤서')) + directMenuBody))
+    : hid
+    ? div('pc hidtoast at-pc', '대화를 숨겼어요' + go('direct', b('되돌리기'))) +
+      div('phone hidtoast at-phone', div('hidrow', '대화를 숨겼어요' + go('direct', b('되돌리기'))))
     : '')
   const list = div(
     'rooms',
@@ -239,14 +258,14 @@ function chats(id) {
               renamed ? '하늘님이 대화방 이름을 변경했어요' : '모바일에서 체험 신청부터…',
               renamed ? '12:03' : '11:57',
               'chat',
-              first || unread || menu || pinned ? '3' : '',
+              first || unread || menu || pinned || directMenu || hid ? '3' : '',
               undefined,
               pinned ? mark('pin', '고정됨') : '',
               called ? '<span class="roomat" role="img" aria-label="나를 멘션한 메시지">@</span>' : '',
             ),
             !unread
               ? small('1:1 대화') +
-                  room('이윤서', '확인 메일 문구 정리했어요.', '11:06', 'direct', '', 'blue') +
+                  (hid ? '' : room('이윤서', '확인 메일 문구 정리했어요.', '11:06', 'direct', '', 'blue')) +
                   room('박솔', '시안 한번 확인 부탁드려요.', '어제', null, '', 'pink', pinned ? mark('bell-off', '알림 꺼짐') : '')
               : '',
           )) +
@@ -417,7 +436,7 @@ function chats(id) {
   return desk(
     'start',
     list + (first || unread ? welcome : talk) + roomMenu + (capturing ? captureLayer() : ''),
-    'messenger ' + (first || unread || searchMode || menu || pinned ? 'showlist' : 'showroom'),
+    'messenger ' + (first || unread || searchMode || menu || pinned || directMenu || hid ? 'showlist' : 'showroom'),
   )
 }
 const tasks = [
@@ -868,7 +887,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>

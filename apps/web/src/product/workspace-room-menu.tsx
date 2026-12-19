@@ -1,5 +1,5 @@
 import { Button, IconTile, Input, Modal } from '@mingle/ui'
-import { AtSign, Bell, BellOff, Check, Hash, LogOut, Pencil, Pin, PinOff } from 'lucide-react'
+import { AtSign, Bell, BellOff, Check, EyeOff, Hash, LogOut, Pencil, Pin, PinOff } from 'lucide-react'
 import { ContextMenu, Dialog } from 'radix-ui'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
@@ -55,11 +55,32 @@ export function useRoomPreferences(client: Client, changed: () => void, report: 
   }
 }
 
+// Hiding a direct room or bringing it back. Each click is a new request, like
+// the preferences above. Returns whether the server took it.
+export function useRoomHidden(client: Client, changed: () => void, report: (message: string) => void) {
+  return async (room: Room, hidden: boolean) => {
+    try {
+      await client.request(`/rooms/${room.id}/hidden`, {
+        method: 'PUT',
+        body: { hidden },
+        key: crypto.randomUUID(),
+      })
+      changed()
+      return true
+    } catch (error) {
+      report(error instanceof ApiError ? error.message : '대화를 숨기지 못했어요. 다시 시도해 주세요.')
+      return false
+    }
+  }
+}
+
 export type RoomMenuProps = {
   room: Room
   narrow: boolean
   save: Save
   open: (room: Room, dialog: RoomDialog) => void
+  // A direct room is hidden at once, without a dialog; the list offers 되돌리기.
+  hide: (room: Room) => void
   children: ReactElement
 }
 
@@ -67,7 +88,7 @@ export type RoomMenuProps = {
 // same items in a bottom sheet with a long press. Pinning and alerts only
 // affect the caller. The sheet and dialogs belong to the list, so they stay
 // open when the row moves or leaves the filtered list.
-export function RoomMenu({ room, narrow, save, open, children }: RoomMenuProps) {
+export function RoomMenu({ room, narrow, save, open, hide, children }: RoomMenuProps) {
   const timer = useRef<number>(undefined)
   const start = useRef<{ x: number; y: number }>(undefined)
   const pressed = useRef(false)
@@ -175,10 +196,17 @@ export function RoomMenu({ room, narrow, save, open, children }: RoomMenuProps) 
             ))}
           </ContextMenu.RadioGroup>
           <ContextMenu.Separator className="msw-room-menu-line" />
-          <ContextMenu.Item className="msw-room-menu-leave" onSelect={later('leave')}>
-            <LogOut size={17} />
-            대화방 나가기
-          </ContextMenu.Item>
+          {group ? (
+            <ContextMenu.Item className="msw-room-menu-leave" onSelect={later('leave')}>
+              <LogOut size={17} />
+              대화방 나가기
+            </ContextMenu.Item>
+          ) : (
+            <ContextMenu.Item onSelect={() => hide(room)}>
+              <EyeOff size={17} />
+              대화 숨기기
+            </ContextMenu.Item>
+          )}
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>
@@ -195,6 +223,7 @@ export type RoomDialogsProps = {
   autoName: string
   save: Save
   open: (room: Room, dialog: RoomDialog) => void
+  hide: (room: Room) => void
   close: () => void
   // Reload the list after a change and leave the room view when the room is gone.
   changed: () => void
@@ -209,6 +238,7 @@ export function RoomDialogs({
   autoName,
   save,
   open,
+  hide,
   close,
   changed,
   left,
@@ -221,7 +251,7 @@ export function RoomDialogs({
         pin={() => save(room, !room.pinned, room.alerts)}
         alert={(value) => save(room, room.pinned, value)}
         rename={() => open(room, 'rename')}
-        leave={() => open(room, 'leave')}
+        leave={() => (room.kind === 'group' ? open(room, 'leave') : hide(room))}
       />
     )
   if (dialog === 'leave')
@@ -297,10 +327,17 @@ function RoomSheet({
             ))}
           </fieldset>
           <hr />
-          <button type="button" className="msw-room-menu-leave" onClick={pick(leave)}>
-            <LogOut size={18} />
-            대화방 나가기
-          </button>
+          {room.kind === 'group' ? (
+            <button type="button" className="msw-room-menu-leave" onClick={pick(leave)}>
+              <LogOut size={18} />
+              대화방 나가기
+            </button>
+          ) : (
+            <button type="button" onClick={pick(leave)}>
+              <EyeOff size={18} />
+              대화 숨기기
+            </button>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -323,11 +360,7 @@ function LeaveRoom({
   const path = `/rooms/${room.id}/membership`
   return (
     <Modal title="대화방을 나갈까요?" width="narrow" open onOpenChange={() => !action.busy && close()}>
-      <p className="msw-room-leave-copy">
-        {room.kind === 'group'
-          ? '나가면 이 대화를 다시 볼 수 없고, 참여자에게 나갔다고 표시돼요.'
-          : '나가면 지금까지의 대화를 다시 볼 수 없어요.'}
-      </p>
+      <p className="msw-room-leave-copy">나가면 이 대화를 다시 볼 수 없고, 참여자에게 나갔다고 표시돼요.</p>
       {alertFor(action.error)}
       <div className="mx-actions">
         <Button variant="secondary" disabled={action.busy} onClick={close}>
