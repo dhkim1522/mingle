@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { IconTile, Badge, Button, Checkbox, Input, Select } from '@mingle/ui'
 import { CalendarDays, Clock3, ClipboardCheck, MapPin, Plus, type LucideIcon } from 'lucide-react'
+import { Fragment } from 'react'
 import {
   emptyStage,
   type FieldErrors,
@@ -352,6 +353,9 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
         const mark = fields.field(key)
         const windowEmpty = !schedule.window.start || !schedule.window.end
         const breakEmpty = schedule.breaks.some((p) => !p.start || !p.end)
+        // The reason sits under the row it marks: the first empty break when only breaks are empty.
+        const reasonAt =
+          !windowEmpty && breakEmpty ? schedule.breaks.findIndex((p) => !p.start || !p.end) : -1
         const at = (index: number) => {
           if (!fields.has(key)) return undefined
           const item = index < 0 ? schedule.window : schedule.breaks[index]
@@ -376,7 +380,7 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
               change={(window) => update({ window })}
               invalid={at(-1)}
             />
-            {fields.message(key)}
+            {reasonAt < 0 && fields.message(key)}
             {schedule.mode === 'flexible' && (
               <div className="biz-columns">
                 <label>
@@ -402,21 +406,24 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
             {schedule.breaks.map((pause, index) => {
               const title = `휴게 ${index + 1}`
               return (
-                <div className="biz-between" key={title}>
-                  <WindowFields
-                    title={title}
-                    value={pause}
-                    change={(value) => update({ breaks: swap(schedule.breaks, index, value) })}
-                    invalid={at(index)}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => update({ breaks: schedule.breaks.filter((p) => p !== pause) })}
-                  >
-                    {title} 삭제
-                  </Button>
-                </div>
+                <Fragment key={title}>
+                  <div className="biz-between">
+                    <WindowFields
+                      title={title}
+                      value={pause}
+                      change={(value) => update({ breaks: swap(schedule.breaks, index, value) })}
+                      invalid={at(index)}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => update({ breaks: schedule.breaks.filter((p) => p !== pause) })}
+                    >
+                      {title} 삭제
+                    </Button>
+                  </div>
+                  {reasonAt === index && fields.message(key)}
+                </Fragment>
               )
             })}
             <div>
