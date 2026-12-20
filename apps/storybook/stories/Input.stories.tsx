@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Input } from '@mingle/ui'
+import { FieldError, Input } from '@mingle/ui'
 import { useId, type ComponentProps } from 'react'
 import { expect } from 'storybook/test'
 
@@ -11,12 +11,10 @@ function EmailField(props: ComponentProps<typeof Input>) {
       <label className="ms-label">
         업무 이메일
         <Input {...props} aria-describedby={invalid ? errorId : undefined} />
+        <FieldError id={errorId}>
+          {invalid && '이메일 주소 형식으로 입력해 주세요. 예) name@example.com'}
+        </FieldError>
       </label>
-      {invalid && (
-        <p id={errorId} className="ms-error">
-          이메일 주소를 끝까지 입력해 주세요.
-        </p>
-      )}
     </div>
   )
 }

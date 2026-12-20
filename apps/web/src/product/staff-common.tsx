@@ -1,8 +1,8 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, Input, Notice, Textarea } from '@mingle/ui'
+import { Avatar, Badge, Button, Input, Textarea } from '@mingle/ui'
 import type { ReactNode } from 'react'
 import { ApiError, type Client } from './api'
-import { errorMessage, stamp } from './controls'
+import { alertFor, errorMessage, stamp } from './controls'
 import { dayAt, wallClock } from './workspace-data'
 
 export type StaffProps = { client: Client; session: Schema['Session'] }
@@ -20,13 +20,12 @@ const messages: Record<string, string> = {
   SHIFT_CLOSED: '이미 종료된 근무입니다. 현재 근무를 다시 확인하세요.',
   CONTRACT_PENDING: '파일이 빠진 계약이 있습니다. 먼저 해당 계약에 파일을 등록하세요.',
   CONTRACT_CLOSED: '이미 파일을 등록한 버전이에요. 최신 버전을 확인하세요.',
-  INVALID_DATES: '종료일은 시작일과 같거나 이후여야 해요.',
   NO_CHANGES: '변경된 내용이 없어요. 수정할 항목을 확인하세요.',
-  INSUFFICIENT_BALANCE: '남은 휴가가 부족합니다. 사용 기간과 신청 시간을 확인하세요.',
   CARRY_CONFLICT: '이월 기한과 이미 처리한 이월 기록을 확인하세요.',
   INVALID_LEAVE_PERIOD: '대상 기간과 이월 가능 여부를 확인하세요.',
   CONFLICT: '이미 등록된 정보이거나 현재 상태에서 처리할 수 없어요. 최신 내용을 확인하세요.',
 }
+// Rejections that one field causes are shown under that field instead (see each form's codes).
 export function problem(e: unknown) {
   return (e instanceof ApiError && messages[e.code]) || errorMessage(e)
 }
@@ -64,20 +63,25 @@ export function Readout({ items }: { items: [string, ReactNode][] }) {
     </dl>
   )
 }
+/** Props a form passes so a field shows its own error: `fields.field(key)` and `fields.message(key)`. */
+export type FieldProps = { field?: object; error?: ReactNode }
 export function Reason({
   label = '변경 사유',
   optional = false,
   limit = 1000,
+  field,
+  error,
 }: {
   label?: string
   optional?: boolean
   limit?: number
-}) {
+} & FieldProps) {
   return (
     <label htmlFor="staff-reason">
       {label}
       {optional ? ' (선택)' : ''}
-      <Textarea id="staff-reason" name="reason" rows={3} required={!optional} maxLength={limit} />
+      <Textarea id="staff-reason" name="reason" rows={3} maxLength={limit} {...field} />
+      {error}
     </label>
   )
 }
@@ -85,27 +89,18 @@ export function DateField({
   label,
   name,
   value,
-  required = true,
-  invalid,
+  field,
+  error,
 }: {
   label: string
   name: string
   value?: string | null
-  required?: boolean
-  invalid?: string
-}) {
+} & FieldProps) {
   return (
     <label htmlFor={'staff-' + name}>
       {label}
-      <Input
-        id={'staff-' + name}
-        name={name}
-        type="date"
-        required={required}
-        aria-invalid={invalid ? true : undefined}
-        aria-describedby={invalid}
-        defaultValue={value ?? ''}
-      />
+      <Input id={'staff-' + name} name={name} type="date" defaultValue={value ?? ''} {...field} />
+      {error}
     </label>
   )
 }
@@ -128,7 +123,7 @@ export function Submit({
 }) {
   return (
     <>
-      {error && <Notice tone="danger">{error}</Notice>}
+      {alertFor(error)}
       {error && refresh && (
         <Button variant="secondary" onClick={refresh}>
           닫고 최신 기록 확인

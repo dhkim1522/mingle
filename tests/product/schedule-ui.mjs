@@ -129,9 +129,13 @@ export async function scheduleUI(browser, origin, keys) {
     await expect(desktop.design).toBeChecked()
 
     await button('일정 등록').click()
-    await expect(button('등록', dialog)).toBeDisabled()
+    // No audience yet: saving explains the missing choice instead of a disabled button.
+    await button('등록', dialog).click()
+    await expect(dialog.locator('#msw-company-audience-error')).toHaveText('공개 대상을 선택해 주세요.')
+    await expect(dialog.locator('.msw-audience-card input[type=checkbox]').first()).toBeFocused()
     const root = check('공용본부', dialog)
     await root.check()
+    await expect(dialog.locator('#msw-company-audience-error')).toHaveCount(0)
     await expect(check('제품팀', dialog)).toBeChecked()
     await expect(check('디자인팀', dialog)).toBeChecked()
     const note = dialog.locator('.msw-audience-note')

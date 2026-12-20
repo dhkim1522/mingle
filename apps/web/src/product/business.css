@@ -95,9 +95,10 @@
 .biz-search .mg-search {
   width: min(256px, 100%);
 }
+/* 칸 오류 문구(.mg-field-error)는 공통 색을 그대로 쓴다 */
 .biz-body .biz-muted,
-.biz-body small,
-.biz-form small {
+.biz-body small:where(:not(.mg-field-error)),
+.biz-form small:where(:not(.mg-field-error)) {
   font-size: var(--font-helper);
   line-height: var(--leading-helper);
   color: var(--muted);
@@ -423,14 +424,7 @@
   }
 }
 
-/* 결재 양식: 관리자 편집과 기안 작성 */
-.biz-error,
-.biz-body small.biz-error,
-.biz-form small.biz-error {
-  color: var(--danger);
-  font-size: var(--font-helper);
-}
-.biz-invalid :is(input, select, textarea),
+/* 결재 양식: 관리자 편집과 기안 작성. 오류 문구는 공통 .mg-field-error, 표와 항목 묶음만 테두리를 함께 바꾼다 */
 [data-invalid] > .biz-table {
   border-color: var(--error-line);
 }

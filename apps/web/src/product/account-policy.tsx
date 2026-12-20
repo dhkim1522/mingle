@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { alertFor, read, submitted, useAction } from './controls'
 import type { Client } from './api'
+import { useFieldErrors } from './field-errors'
 
 export function activeDomain(overview: Schema['AdminOverview']) {
   return overview.domainVerified && overview.customDomain ? overview.customDomain : overview.domain
@@ -31,12 +32,17 @@ export function CompanyDomain({
 }) {
   const { domain, customDomain, domainVerified, txtValue } = overview
   const { run, busy, error } = useAction()
+  const fields = useFieldErrors<'domain'>('ma-domain')
   const save = (value?: string) =>
     void run(async () => {
-      await client.request(value ? '/admin/domain' : '/admin/domain/verify', {
-        method: 'POST',
-        body: value ? { domain: value } : undefined,
-      })
+      await fields.guard(
+        () =>
+          client.request(value ? '/admin/domain' : '/admin/domain/verify', {
+            method: 'POST',
+            body: value ? { domain: value } : undefined,
+          }),
+        value ? { INVALID_DOMAIN: ['domain', '회사 보유 도메인만 입력해 주세요. 예) example.org'] } : {},
+      )
       reload()
     })
   return (
@@ -104,21 +110,25 @@ export function CompanyDomain({
             {alertFor(error)}
             <form
               className="mx-form mx-stack"
-              onSubmit={submitted((data) => save(read(data, 'domain').toLowerCase()))}
+              noValidate
+              onSubmit={submitted((data) => {
+                const value = read(data, 'domain').toLowerCase()
+                if (fields.check({ domain: !value && '도메인을 입력해 주세요.' })) save(value)
+              })}
             >
               <label htmlFor="mx-domain">
                 {customDomain ? '인증할 도메인 변경' : '회사 보유 도메인'}
                 <Input
                   id="mx-domain"
                   name="domain"
-                  required
-                  pattern=".*\S.*"
                   maxLength={190}
                   autoComplete="off"
                   placeholder="example.org"
                   spellCheck={false}
                   autoCapitalize="none"
+                  {...fields.field('domain')}
                 />
+                {fields.message('domain')}
               </label>
               <p className="mx-muted">
                 인증 전에는 기본 도메인을 사용해요. {customDomain ? '변경하면 이전 인증 값은 만료돼요.' : ''}
@@ -185,6 +195,12 @@ type ChangeProps = {
   onAccessChange: () => void
 }
 type Action = 'reissue' | 'suspend' | 'transfer' | 'depart'
+// Rejections caused by one field. Only the signed-in admin's own password is asked here, so naming it reveals nothing.
+const accessCodes = {
+  INVALID_CREDENTIALS: ['password', '비밀번호가 맞지 않아요. 다시 입력해 주세요.'],
+  HANDOVER_REQUIRED: ['handoverId', '미완료 업무가 있어요. 인계할 구성원을 선택해 주세요.'],
+  INVALID_HANDOVER: ['handoverId', '모든 미완료 업무를 맡을 수 있는 같은 팀 구성원을 선택해 주세요.'],
+} as const
 const labels = {
   reissue: '임시 비밀번호 재발급',
   suspend: '정지',
@@ -203,7 +219,12 @@ export function AccountChange({
   busy,
   onAccessChange,
 }: ChangeProps) {
-  const [action, choose] = useState<Action>()
+  const [action, setAction] = useState<Action>()
+  const fields = useFieldErrors<'password' | 'handoverId'>('ma-access')
+  const choose = (next?: Action) => {
+    fields.clear()
+    setAction(next)
+  }
   const reissue = member.emailDelivery ? '비밀번호 설정 링크 재발송' : labels.reissue
   const active = member.status === 'active'
   const transfer = owner && member.roles.admin && active
@@ -275,34 +296,41 @@ export function AccountChange({
     const path = '/admin/members/' + member.id
     const etag = member.etag
     const password = String(data.get('password') ?? '')
+    const reauth = action === 'transfer' || action === 'reissue'
+    if (!fields.check({ password: reauth && !password && '내 비밀번호를 입력해 주세요.' })) return
+    const guarded = (job: () => Promise<unknown>) => () => fields.guard(job, accessCodes)
     if (action === 'reissue') {
       save(
-        () =>
+        guarded(() =>
           client.request(path + '/temporary-password', {
             method: 'POST',
             etag,
             body: { password },
           }),
+        ),
         member.emailDelivery ? '비밀번호 설정 링크를 다시 보냈어요.' : '임시 비밀번호를 재발급했어요.',
       )
     } else if (action === 'transfer') {
-      save(async () => {
-        await client.request(path + '/transfer', { method: 'POST', etag, body: { password } })
-        onAccessChange()
-      }, '최고관리자 권한을 이관했어요.')
+      save(
+        guarded(async () => {
+          await client.request(path + '/transfer', { method: 'POST', etag, body: { password } })
+          onAccessChange()
+        }),
+        '최고관리자 권한을 이관했어요.',
+      )
     } else {
       const body: Schema['MemberPatch'] =
         action === 'suspend'
           ? { status: 'suspended' }
           : { status: 'departed', handoverId: read(data, 'handoverId') || undefined }
       save(
-        () => client.request(path, { method: 'PATCH', etag, body }),
+        guarded(() => client.request(path, { method: 'PATCH', etag, body })),
         action === 'suspend' ? '계정을 정지했어요.' : '퇴사 처리를 완료했어요.',
       )
     }
   })
   return (
-    <form className="mx-form" onSubmit={submit}>
+    <form className="mx-form" noValidate onSubmit={submit}>
       {desc}
       {action === 'suspend' && (
         <Notice tone="warning">
@@ -317,7 +345,7 @@ export function AccountChange({
           </Notice>
           <label htmlFor="mx-handover">
             미완료 업무 인계 대상
-            <Select id="mx-handover" name="handoverId">
+            <Select id="mx-handover" name="handoverId" {...fields.field('handoverId')}>
               <option value="">인계할 업무 없음</option>
               {handover.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -326,6 +354,7 @@ export function AccountChange({
                 </option>
               ))}
             </Select>
+            {fields.message('handoverId')}
           </label>
           <p className="mx-muted">모든 미완료 업무를 맡을 수 있는 팀원에게만 인계할 수 있어요.</p>
         </>
@@ -343,7 +372,14 @@ export function AccountChange({
       {(action === 'transfer' || action === 'reissue') && (
         <label htmlFor="mx-password">
           내 비밀번호 확인
-          <Input id="mx-password" name="password" type="password" autoComplete="current-password" required />
+          <Input
+            id="mx-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            {...fields.field('password')}
+          />
+          {fields.message('password')}
         </label>
       )}
       {alertFor(error)}

@@ -220,6 +220,7 @@
 }
 .msw-form label:not(.mg-check) {
   display: grid;
+  align-content: start;
   gap: 7px;
   min-width: 0;
   font-size: var(--font-label);
@@ -237,6 +238,16 @@
   font-size: var(--font-helper);
   font-weight: 480;
   line-height: 1.5;
+}
+/* Field errors keep the shared look over the helper style above; inside a label its row gap spaces them. */
+.msw-form .mg-field-error {
+  margin-top: var(--field-gap);
+  color: var(--danger);
+  font-weight: 500;
+  line-height: var(--leading-helper);
+}
+.msw-form label:not(.mg-check) > .mg-field-error {
+  margin-top: 0;
 }
 .msw-pair {
   display: grid;

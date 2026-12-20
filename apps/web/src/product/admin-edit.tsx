@@ -18,7 +18,8 @@ import { GroupDelete, GroupEditor } from './admin-groups'
 import type { Client } from './api'
 import { BulkAccounts } from './bulk-accounts'
 import { alertFor, read, SettingsFields, submitted, useCommand } from './controls'
-import { AccountName } from './issued-accounts'
+import { useFieldErrors } from './field-errors'
+import { AccountName, usernameIssue } from './issued-accounts'
 import './account-forms.css'
 
 type Team = Schema['Team']
@@ -70,22 +71,36 @@ type EditorProps = {
   refresh: () => void
   cancel: () => void
 }
+// Server rejections that blame one field of the account form.
+const accountCodes = {
+  ACCOUNT_EXISTS: ['username', '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.'],
+  EMPLOYEE_NUMBER_TAKEN: ['employeeNumber', '이미 사용 중인 사번이에요. 다른 사번을 입력해 주세요.'],
+  INVALID_TITLE: ['title', '목록에 없는 직책이에요. 다시 선택해 주세요.'],
+  INVALID_USER_TYPE: ['userType', '목록에 없는 사용자 유형이에요. 다시 선택해 주세요.'],
+  INVALID_RANK: ['rank', '목록에 없는 직급이에요. 다시 선택해 주세요.'],
+} as const
+
 export function ChoiceField({
   id,
   list,
   value,
   onChange,
   name,
+  ...field
 }: {
   id: string
   list: string[]
   value: string
   onChange?: (value: string) => void
   name?: string
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
+  onChangeCapture?: () => void
 }) {
   // Always a company list, so the same role is never spelled two ways.
   return (
     <Select
+      {...field}
       id={id}
       disabled={!value && !list.length}
       name={name}
@@ -195,6 +210,7 @@ function TeamPicker({
     </>
   )
 }
+type CatalogFields = ReturnType<typeof useFieldErrors<'draft'>>
 function CatalogList({
   id,
   label,
@@ -203,6 +219,7 @@ function CatalogList({
   setDraft,
   items,
   update,
+  fields,
 }: {
   id: string
   label: string
@@ -211,11 +228,18 @@ function CatalogList({
   setDraft: (text: string) => void
   items: string[]
   update: (items: string[]) => void
+  fields: CatalogFields
 }) {
   const value = draft.trim()
-  const duplicate = items.includes(value)
   const add = () => {
-    if (!value || duplicate || items.length >= 50) return
+    const valid = fields.check({
+      draft: !value
+        ? '추가할 이름을 입력해 주세요.'
+        : items.includes(value)
+          ? '이미 목록에 있어요.'
+          : items.length >= 50 && '최대 50개까지 등록할 수 있어요. 쓰지 않는 항목을 삭제한 뒤 추가해 주세요.',
+    })
+    if (!valid) return
     update([...items, value])
     setDraft('')
   }
@@ -242,13 +266,14 @@ function CatalogList({
               add()
             }
           }}
+          {...fields.field('draft')}
         />
-        <Button variant="secondary" disabled={!value || duplicate || items.length >= 50} onClick={add}>
+        <Button variant="secondary" onClick={add}>
           <Plus size={16} />
           추가
         </Button>
       </div>
-      {duplicate && <small className="mx-error">이미 목록에 있어요.</small>}
+      {fields.message('draft')}
       {items.length ? (
         <ol className="ma-catalog-list">
           {items.map((item, index) => (
@@ -295,19 +320,18 @@ function CatalogEditor({
   const [source] = useState(catalog)
   const [items, setItems] = useState(source[kind])
   const [draft, setDraft] = useState('')
-  const [pending, showPending] = useState(false)
+  const [unchanged, showUnchanged] = useState(false)
+  const fields = useFieldErrors<'draft'>('ma-catalog')
   const changed = items.length !== source[kind].length || items.some((v, i) => source[kind][i] !== v)
-  const blocked = !!draft.trim() || !changed
   return (
     <form
       className="mx-form ma-choice-editor"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault()
-        if (blocked) {
-          showPending(true)
-          document.getElementById('ma-' + kind + '-add')?.focus()
+        if (!fields.check({ draft: !!draft.trim() && '입력한 항목을 추가하거나 지운 뒤 저장해 주세요.' }))
           return
-        }
+        if (!changed) return showUnchanged(true)
         save(
           () =>
             client.request('/admin/catalog', {
@@ -325,27 +349,29 @@ function CatalogEditor({
         example={examples[kind]}
         items={items}
         draft={draft}
+        fields={fields}
         setDraft={(text) => {
           setDraft(text)
-          showPending(false)
+          showUnchanged(false)
           onEdited()
         }}
         update={(next) => {
           setItems(next)
-          showPending(false)
+          fields.clear('draft')
+          showUnchanged(false)
           onEdited()
         }}
       />
-      {pending && (
-        <Notice tone="warning">
-          {draft.trim() ? '입력한 항목을 추가하거나 지운 뒤 저장해 주세요.' : '변경한 항목이 없어요.'}
-        </Notice>
-      )}
+      {unchanged && <Notice tone="warning">변경한 항목이 없어요.</Notice>}
       <Notice>목록에서 삭제해도 기존 구성원의 기록은 유지돼요.</Notice>
       {submit('변경 저장')}
     </form>
   )
 }
+// The chosen parent was removed or would put the team under itself.
+const teamCodes = {
+  INVALID_TEAM: ['parentId', '선택할 수 없는 상위 조직이에요. 다른 조직을 선택해 주세요.'],
+} as const
 const examples: Record<CatalogKind, string> = { titles: '팀장', ranks: '대리', userTypes: '계약직' }
 function toggle<T extends string>(ids: T[], id: T) {
   return ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]
@@ -423,6 +449,41 @@ function MemberEditor({
   const duplicate = !member && members.some((m) => m.email.toLowerCase() === email.toLowerCase())
   const scoped = hrEnabled && (hrAll || hrTeamIds.length > 0)
   const incomplete = hrEnabled && (!scoped || !hrPermissions.length)
+  const fields = useFieldErrors<
+    | 'displayName'
+    | 'username'
+    | 'title'
+    | 'userType'
+    | 'personalEmail'
+    | 'teams'
+    | 'hr'
+    | 'hrRecord'
+    | 'employeeNumber'
+    | 'rank'
+  >('ma-account')
+  const personal = personalEmail.trim()
+  // Only the empty HR boxes are marked when the record is half filled.
+  const recordField = (value: string) => (canRecord && !value.trim() ? fields.field('hrRecord') : {})
+  const verify = () =>
+    fields.check({
+      displayName: !displayName.trim() && '이름을 입력해 주세요.',
+      username:
+        !member &&
+        (usernameIssue(username) ?? (duplicate && '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.')),
+      personalEmail:
+        !member &&
+        (personal
+          ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personal) &&
+            '이메일 주소 형식으로 입력해 주세요. 예) name@example.com'
+          : passwordLinksEnabled && '개인 이메일을 입력해 주세요.'),
+      teams: unassigned && '복직할 팀을 선택하거나 소속 팀 없이 복직을 선택해 주세요.',
+      hr: incomplete && (scoped ? '담당 기능을 한 가지 이상 선택해 주세요.' : '담당 범위를 선택해 주세요.'),
+      hrRecord:
+        partial &&
+        (canRecord
+          ? '사번, 직급, 입사일을 모두 입력하거나 모두 비워 주세요.'
+          : '현재 주 소속에는 입력한 인사 정보를 등록할 수 없어요. 이전 팀을 다시 선택하거나 지워 주세요.'),
+    })
   const names = (ids: string[]) => ids.map((id) => teams.find((t) => t.id === id)?.name).join(' · ') || '없음'
   const body = {
     displayName: displayName.trim(),
@@ -459,7 +520,7 @@ function MemberEditor({
               ...body,
               username,
               ...(record ? { record } : {}),
-              ...(personalEmail.trim() ? { personalEmail: personalEmail.trim() } : {}),
+              ...(personal ? { personalEmail: personal } : {}),
             },
           ],
         },
@@ -557,7 +618,16 @@ function MemberEditor({
         )}
         <form
           className="mx-form"
-          onSubmit={submitted(() => save(apply, member ? '구성원 정보를 저장했어요.' : '계정을 발급했어요.'))}
+          onSubmit={submitted(() =>
+            save(
+              () =>
+                fields.guard(apply, accountCodes, () => {
+                  confirm(false)
+                  onReviewTitle()
+                }),
+              member ? '구성원 정보를 저장했어요.' : '계정을 발급했어요.',
+            ),
+          )}
         >
           {submit(action, () => {
             confirm(false)
@@ -570,8 +640,9 @@ function MemberEditor({
     <form
       className="mx-form ma-account-editor"
       onChangeCapture={onEdited}
+      noValidate
       onSubmit={submitted(() => {
-        if (!duplicate && !incomplete && !unassigned && !partial) {
+        if (verify()) {
           confirm(true)
           onReviewTitle(member ? '변경 내용 확인' : '발급 내용 확인')
         }
@@ -590,16 +661,24 @@ function MemberEditor({
           이름
           <Input
             id="mx-name"
-            required
             name="displayName"
             value={displayName}
             onChange={(e) => setName(e.target.value)}
             maxLength={100}
-            pattern=".*\S.*"
             autoComplete="off"
+            {...fields.field('displayName')}
           />
+          {fields.message('displayName')}
         </label>
-        {!member && <AccountName username={username} update={update} domain={domain} />}
+        {!member && (
+          <AccountName
+            username={username}
+            update={update}
+            domain={domain}
+            field={fields.field('username')}
+            error={fields.message('username')}
+          />
+        )}
       </div>
       <div className="ma-fields">
         <label htmlFor="mx-title">
@@ -609,11 +688,20 @@ function MemberEditor({
             list={catalog.titles}
             value={card.title ?? ''}
             onChange={(title) => editCard({ ...card, title })}
+            {...fields.field('title')}
           />
+          {fields.message('title')}
         </label>
         <label htmlFor="mx-user-type">
           사용자 유형
-          <ChoiceField id="mx-user-type" list={catalog.userTypes} value={userType} onChange={setUserType} />
+          <ChoiceField
+            id="mx-user-type"
+            list={catalog.userTypes}
+            value={userType}
+            onChange={setUserType}
+            {...fields.field('userType')}
+          />
+          {fields.message('userType')}
         </label>
       </div>
       {!member && (
@@ -626,13 +714,12 @@ function MemberEditor({
             name="personalEmail"
             type="email"
             autoComplete="off"
-            required={passwordLinksEnabled}
             maxLength={254}
             value={personalEmail}
             onChange={(e) => setPersonalEmail(e.target.value)}
-            aria-describedby={passwordLinksEnabled ? 'personal-email-hint' : undefined}
-            pattern=".+@.+\..+"
+            {...fields.field('personalEmail', passwordLinksEnabled ? 'personal-email-hint' : undefined)}
           />
+          {fields.message('personalEmail')}
           {passwordLinksEnabled && (
             <small className="mx-muted" id="personal-email-hint">
               최초 비밀번호 설정과 비밀번호 재설정 링크를 이 주소로 보내요.
@@ -640,7 +727,6 @@ function MemberEditor({
           )}
         </div>
       )}
-      {duplicate && <Notice tone="danger">이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.</Notice>}
       {member && (
         <details className="ma-optional">
           <summary>주소록에 공개할 업무 연락처</summary>
@@ -689,6 +775,7 @@ function MemberEditor({
               leadTeamIds={leadTeamIds}
               update={(ids, leads) => {
                 onEdited()
+                fields.clear('teams')
                 confirmNoTeam(false)
                 setTeams(ids)
                 setLeads(leads)
@@ -697,6 +784,7 @@ function MemberEditor({
             {restoring && (
               <Checkbox
                 label="소속 팀 없이 복직"
+                {...fields.field('teams')}
                 checked={noTeam}
                 onChange={() => {
                   confirmNoTeam(!noTeam)
@@ -705,13 +793,14 @@ function MemberEditor({
                 }}
               />
             )}
+            {fields.message('teams')}
           </fieldset>
         </>
       ) : (
         <Notice>등록된 팀이 없어요. 소속 팀은 나중에 지정할 수 있어요.</Notice>
       )}
       {!member && teams.length > 0 && canRecord && (
-        <fieldset className="mx-form ma-hr">
+        <fieldset className="mx-form ma-hr" onChangeCapture={() => fields.clear('hrRecord')}>
           <legend>
             <span className="ma-title">
               <IconTile icon={BriefcaseBusiness} size="section" tone="blue" />
@@ -727,7 +816,11 @@ function MemberEditor({
                   maxLength={100}
                   value={hr.employeeNumber}
                   onChange={(e) => editHr({ ...hr, employeeNumber: e.target.value })}
+                  {...(fields.has('employeeNumber')
+                    ? fields.field('employeeNumber')
+                    : recordField(hr.employeeNumber))}
                 />
+                {fields.message('employeeNumber')}
               </label>
               <label htmlFor="mx-rank">
                 직급
@@ -736,7 +829,9 @@ function MemberEditor({
                   list={catalog.ranks}
                   value={hr.position}
                   onChange={(position) => editHr({ ...hr, position })}
+                  {...(fields.has('rank') ? fields.field('rank') : recordField(hr.position))}
                 />
+                {fields.message('rank')}
               </label>
             </div>
             <div className="ma-fields">
@@ -747,16 +842,14 @@ function MemberEditor({
                   type="date"
                   value={hr.joinedOn}
                   onChange={(e) => editHr({ ...hr, joinedOn: e.target.value })}
+                  {...recordField(hr.joinedOn)}
                 />
               </label>
             </div>
-            {partial ? (
-              <Notice tone="warning">사번, 직급, 입사일을 모두 입력하거나 모두 비워 두세요.</Notice>
-            ) : (
-              <small className="mx-muted">
-                세 항목을 모두 입력하면 {names(teamIds.slice(0, 1))}으로 첫 인사 기록을 만들어요.
-              </small>
-            )}
+            {fields.message('hrRecord')}
+            <small className="mx-muted">
+              세 항목을 모두 입력하면 {names(teamIds.slice(0, 1))}으로 첫 인사 기록을 만들어요.
+            </small>
           </>
         </fieldset>
       )}
@@ -764,18 +857,23 @@ function MemberEditor({
         <Notice>인사 정보 등록은 {names(teamIds.slice(0, 1))} 인사 담당자에게 요청해 주세요.</Notice>
       )}
       {!canRecord && partial && (
-        <>
-          <Notice tone="warning">
-            이전에 입력한 인사 정보는 현재 주 소속에 등록할 수 없어요. 이전 팀을 다시 선택하거나 입력한 인사
-            정보를 지워 주세요.
-          </Notice>
+        <div>
           <Button
             variant="secondary"
-            onClick={() => editHr({ employeeNumber: '', position: '', joinedOn: '' })}
+            {...fields.field('hrRecord')}
+            onClick={() => {
+              fields.clear('hrRecord')
+              editHr({ employeeNumber: '', position: '', joinedOn: '' })
+            }}
           >
             입력한 인사 정보 지우기
           </Button>
-        </>
+          {fields.has('hrRecord') ? (
+            fields.message('hrRecord')
+          ) : (
+            <small className="mx-muted">이전에 입력한 인사 정보는 현재 주 소속에 등록할 수 없어요.</small>
+          )}
+        </div>
       )}
       <fieldset className="mx-options ma-rights">
         <legend>
@@ -803,9 +901,14 @@ function MemberEditor({
         )}
       </fieldset>
       {hrEnabled && (
-        <fieldset className="mx-options" disabled={!owner}>
+        <fieldset className="mx-options" disabled={!owner} onChangeCapture={() => fields.clear('hr')}>
           <legend>인사·근태·휴가 담당 범위</legend>
-          <Checkbox label="회사 전체" checked={hrAll} onChange={() => setAll(!hrAll)} />
+          <Checkbox
+            label="회사 전체"
+            {...(!scoped ? fields.field('hr') : {})}
+            checked={hrAll}
+            onChange={() => setAll(!hrAll)}
+          />
           {!hrAll &&
             teams.map((t) => (
               <Checkbox
@@ -818,11 +921,12 @@ function MemberEditor({
         </fieldset>
       )}
       {scoped && (
-        <fieldset className="mx-options" disabled={!owner}>
+        <fieldset className="mx-options" disabled={!owner} onChangeCapture={() => fields.clear('hr')}>
           <legend>담당 기능</legend>
-          {hrKeys.map((key) => (
+          {hrKeys.map((key, index) => (
             <Checkbox
               key={key}
+              {...(index === 0 ? fields.field('hr') : {})}
               label={permissions[key]}
               checked={hrPermissions.includes(key)}
               onChange={() => setPermissions(toggle(hrPermissions, key))}
@@ -830,18 +934,14 @@ function MemberEditor({
           ))}
         </fieldset>
       )}
-      {incomplete && (
-        <Notice tone="warning">
-          {scoped ? '담당 기능을 한 가지 이상 선택하세요.' : '담당 범위를 선택하세요.'}
-        </Notice>
-      )}
+      {fields.message('hr')}
       {selfRestricted && <p className="mx-muted">본인의 팀과 권한은 직접 변경할 수 없어요.</p>}
       {self && owner && <p className="mx-muted">소속이나 담당 권한을 바꾸면 다시 로그인해야 해요.</p>}
       <div className="mx-actions">
         <Button variant="secondary" onClick={cancel} disabled={busy}>
           취소
         </Button>
-        <Button type="submit" disabled={busy || duplicate || incomplete || unassigned || partial}>
+        <Button type="submit" disabled={busy}>
           {member ? '변경 내용 확인' : '발급 내용 확인'}
         </Button>
       </div>
@@ -853,6 +953,8 @@ export function Editor(props: EditorProps) {
   const { edit, client, teams, members, settings, onSettings, busy, error, save, refresh } = props
   const command = useCommand()
   const [theme, setTheme] = useState(settings.theme)
+  const teamFields = useFieldErrors<'name' | 'parentId'>('ma-team')
+  const settingsFields = useFieldErrors<'timeZone'>('ma-settings')
   const submit = (label: string, back?: () => void) => (
     <>
       {alertFor(error)}
@@ -886,20 +988,26 @@ export function Editor(props: EditorProps) {
     return (
       <form
         className="mx-form"
+        noValidate
         onSubmit={submitted((values) => {
           const name = read(values, 'name')
+          if (!teamFields.check({ name: !name && '조직 이름을 입력해 주세요.' })) return
           const parentId = read(values, 'parentId')
           const organizationType = read(values, 'organizationType')
           const path = team ? '/admin/teams/' + team.id : '/admin/teams'
           const body = { name, organizationType, parentId: parentId || (team ? null : undefined) }
           save(
             () =>
-              client.request(path, {
-                method: team ? 'PATCH' : 'POST',
-                etag: team?.etag,
-                body,
-                key: command(path, body, team?.etag),
-              }),
+              teamFields.guard(
+                () =>
+                  client.request(path, {
+                    method: team ? 'PATCH' : 'POST',
+                    etag: team?.etag,
+                    body,
+                    key: command(path, body, team?.etag),
+                  }),
+                teamCodes,
+              ),
             '조직 정보를 저장했어요.',
           )
         })}
@@ -909,11 +1017,11 @@ export function Editor(props: EditorProps) {
           <Input
             id="mx-team"
             name="name"
-            required
             maxLength={100}
-            pattern=".*\S.*"
             defaultValue={team?.name}
+            {...teamFields.field('name')}
           />
+          {teamFields.message('name')}
         </label>
         <label htmlFor="mx-organization-type">
           조직 유형
@@ -921,7 +1029,6 @@ export function Editor(props: EditorProps) {
             id="mx-organization-type"
             name="organizationType"
             defaultValue={team?.organizationType ?? 'team'}
-            required
           >
             <option value="team">팀</option>
             <option value="division">본부</option>
@@ -933,6 +1040,7 @@ export function Editor(props: EditorProps) {
             id="mx-parent"
             name="parentId"
             defaultValue={edit.kind === 'create-team' ? edit.parentId : (team?.parentId ?? '')}
+            {...teamFields.field('parentId')}
           >
             <option value="">없음 · 회사 직속</option>
             {teams
@@ -943,6 +1051,7 @@ export function Editor(props: EditorProps) {
                 </option>
               ))}
           </Select>
+          {teamFields.message('parentId')}
         </label>
         {team && (
           <p>
@@ -962,19 +1071,35 @@ export function Editor(props: EditorProps) {
     return (
       <form
         className="mx-form"
-        onSubmit={submitted((values) =>
-          save(async () => {
-            const result = await client.request<Schema['Settings']>('/admin/settings', {
-              method: 'PATCH',
-              etag: settings.etag,
-              body: { theme, timeZone: read(values, 'timeZone') },
-            })
-            onSettings(result)
-          }, '회사 설정을 변경했어요.'),
-        )}
+        noValidate
+        onSubmit={submitted((values) => {
+          const timeZone = read(values, 'timeZone')
+          if (!settingsFields.check({ timeZone: !timeZone && '시간대를 입력해 주세요.' })) return
+          save(
+            () =>
+              settingsFields.guard(
+                async () => {
+                  const result = await client.request<Schema['Settings']>('/admin/settings', {
+                    method: 'PATCH',
+                    etag: settings.etag,
+                    body: { theme, timeZone },
+                  })
+                  onSettings(result)
+                },
+                { INVALID_TIME_ZONE: ['timeZone', '시간대 목록에서 선택해 주세요. 예) Asia/Seoul'] },
+              ),
+            '회사 설정을 변경했어요.',
+          )
+        })}
       >
         <div className="ma-fields ma-settings">
-          <SettingsFields theme={theme} onTheme={setTheme} zone={settings.timeZone} />
+          <SettingsFields
+            theme={theme}
+            onTheme={setTheme}
+            zone={settings.timeZone}
+            field={settingsFields.field('timeZone')}
+            error={settingsFields.message('timeZone')}
+          />
         </div>
         <p className="mx-muted">개인이 선택한 강조색이 회사 기본색보다 우선해요.</p>
         {submit('변경 적용')}

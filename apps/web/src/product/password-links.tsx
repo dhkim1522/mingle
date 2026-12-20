@@ -11,10 +11,11 @@ import {
   RefreshCw,
   UserRound,
 } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { Gate, Loading, Starting, alertFor, submitted, useAction, useLoad } from './controls'
-import { checkNewPassword, fieldName, focusField, passwordIssue, type PasswordIssue } from './password-rules'
+import { useFieldErrors } from './field-errors'
+import { checkNewPassword, passwordCodes, type PasswordField } from './password-rules'
 
 function Back({ back, disabled }: { back: () => void; disabled?: boolean }) {
   return (
@@ -33,13 +34,14 @@ export function FindPassword({
 }: {
   client: Client
   back: () => void
-  field: ReactNode
+  // The login ID field, drawn with this form's error state.
+  field: (state: Field, error: ReactNode) => ReactNode
   email: string
 }) {
   const { busy, run, error } = useAction()
   const [result, setResult] = useState<{ address: string; resent: boolean }>()
   const [seconds, setSeconds] = useState(0)
-  const [missing, mark] = useState(false)
+  const fields = useFieldErrors<'email'>('mx-find')
   useEffect(() => {
     if (!result) return
     const until = Date.now() + 60000
@@ -50,14 +52,15 @@ export function FindPassword({
     }, 500)
     return () => clearInterval(interval)
   }, [result])
-  useEffect(() => {
-    mark(false)
-  }, [email])
   function send() {
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      mark(true)
-      return
-    }
+    const ready = fields.check({
+      email:
+        !email || email.startsWith('@')
+          ? '아이디를 입력해 주세요.'
+          : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) &&
+            '회사 도메인까지 입력해 주세요. 예) yun@sand.mingle.test',
+    })
+    if (!ready) return
     void run(async () => {
       const delivery = await client.request<Schema['PasswordDelivery']>('/auth/password-links/request', {
         method: 'POST',
@@ -90,12 +93,9 @@ export function FindPassword({
     )
   return (
     <Gate title="비밀번호 찾기" icon={KeyRound} tone="accent">
-      <form className="mx-form" onSubmit={submitted(send)}>
+      <form className="mx-form" onSubmit={submitted(send)} noValidate>
         <p className="mx-gate-copy mx-link-copy">등록된 개인 이메일로 재설정 링크를 보내드려요.</p>
-        <div className={missing ? 'mx-invalid' : ''}>
-          {field}
-          {missing && <small role="alert">회사 도메인까지 입력해 주세요.</small>}
-        </div>
+        {field(fields.field('email'), fields.message('email'))}
         {alertFor(error)}
         <Button type="submit" size="lg" loading={busy}>
           재설정 링크 보내기
@@ -106,11 +106,22 @@ export function FindPassword({
   )
 }
 
-function NewPassword({ name, label, issue }: { name: string; label: string; issue?: PasswordIssue }) {
+type Field = ReturnType<ReturnType<typeof useFieldErrors>['field']>
+
+function NewPassword({
+  name,
+  label,
+  state,
+  error,
+}: {
+  name: PasswordField
+  label: string
+  state: Field
+  error: ReactNode
+}) {
   const [visible, show] = useState(false)
-  const message = issue?.field === name ? issue.message : undefined
   return (
-    <div className={message ? 'mx-invalid' : undefined}>
+    <div>
       <label htmlFor={name}>{label}</label>
       <span className="mx-password">
         <Input
@@ -120,8 +131,7 @@ function NewPassword({ name, label, issue }: { name: string; label: string; issu
           placeholder={name === 'confirm' ? '새 비밀번호 다시 입력' : '새 비밀번호 입력'}
           maxLength={128}
           autoComplete="new-password"
-          aria-invalid={!!message || undefined}
-          aria-describedby={message ? name + '-error' : undefined}
+          {...state}
         />
         <button
           type="button"
@@ -131,11 +141,7 @@ function NewPassword({ name, label, issue }: { name: string; label: string; issu
           {visible ? <Eye size={18} /> : <EyeOff size={18} />}
         </button>
       </span>
-      {message && (
-        <small id={name + '-error'} role="alert">
-          {message}
-        </small>
-      )}
+      {error}
     </div>
   )
 }
@@ -152,12 +158,7 @@ export function SetPassword({
 }) {
   const [done, complete] = useState(false)
   const [expired, expire] = useState(false)
-  const [issue, setIssue] = useState<PasswordIssue>()
-  const form = useRef<HTMLFormElement>(null)
-  const flag = (problem: PasswordIssue) => {
-    setIssue(problem)
-    focusField(form.current, problem.field)
-  }
+  const fields = useFieldErrors<PasswordField>('mx-link')
   const check = useCallback(
     async (signal: AbortSignal) => {
       try {
@@ -227,8 +228,7 @@ export function SetPassword({
     )
   const submit = submitted((values) => {
     const newPassword = String(values.get('newPassword') ?? '')
-    const problem = checkNewPassword(newPassword, values.get('confirm'))
-    if (problem) return flag(problem)
+    if (!fields.check(checkNewPassword(newPassword, values.get('confirm')))) return
     void run(async () => {
       try {
         await client.request('/auth/password-links/complete', {
@@ -238,30 +238,33 @@ export function SetPassword({
         complete(true)
       } catch (e) {
         if (e instanceof ApiError && e.code === 'LINK_INVALID') return expire(true)
-        const rejected = passwordIssue(e, '지금 쓰는 비밀번호와 다른 비밀번호를 입력해 주세요.')
-        if (rejected) return flag(rejected)
+        if (fields.fromApi(e, passwordCodes('지금 쓰는 비밀번호와 다른 비밀번호를 입력해 주세요.'))) return
         throw e
       }
     })
   })
   return (
     <Gate title={first ? '최초 비밀번호 설정' : '비밀번호 재설정'} icon={KeyRound} tone="mint">
-      <form
-        ref={form}
-        className="mx-form"
-        onSubmit={submit}
-        noValidate
-        onChange={(event) => {
-          if (issue && fieldName(event.target) === issue.field) setIssue(undefined)
-        }}
-      >
+      <form className="mx-form" onSubmit={submit} noValidate>
         <div className="mx-lead">
           <UserRound size={17} aria-hidden />
           <span>{data.email}</span>
         </div>
         <input type="hidden" name="username" autoComplete="username" value={data.email} />
-        <NewPassword name="newPassword" label="새 비밀번호" issue={issue} />
-        <NewPassword name="confirm" label="새 비밀번호 확인" issue={issue} />
+        {(
+          [
+            ['newPassword', '새 비밀번호'],
+            ['confirm', '새 비밀번호 확인'],
+          ] as const
+        ).map(([name, label]) => (
+          <NewPassword
+            key={name}
+            name={name}
+            label={label}
+            state={fields.field(name)}
+            error={fields.message(name)}
+          />
+        ))}
         {!first && (
           <small className="mx-gate-copy mx-link-copy">비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.</small>
         )}

@@ -499,12 +499,6 @@
 .ma-fields > * {
   min-width: 0;
 }
-.ma-invalid {
-  font-size: var(--font-caption);
-  display: block;
-  margin-top: 7px;
-  color: var(--danger);
-}
 .ma-fields [aria-invalid="true"] {
   border-color: var(--error-line);
 }

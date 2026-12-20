@@ -141,6 +141,20 @@ export function Select({
 }: ComponentProps<'select'> & { compact?: boolean }) {
   return <select className={'mg-field ' + className} data-compact={compact || undefined} {...p} />
 }
+// One line under an invalid control. Point the control's aria-describedby at the same id.
+/**
+ * The reason under a field. The field points at it with aria-describedby, so it is read as the
+ * field's description. It is hidden from the tree so that, placed inside a <label>, it does not
+ * also become part of the field's name (and get read twice).
+ */
+export function FieldError({ id, children }: { id: string; children?: ReactNode }) {
+  if (!children) return null
+  return (
+    <small id={id} className="mg-field-error" aria-hidden="true">
+      {children}
+    </small>
+  )
+}
 export function Checkbox({ label, ...p }: Omit<ComponentProps<'input'>, 'type'> & { label: string }) {
   return (
     <label className="mg-check">

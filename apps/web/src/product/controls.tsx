@@ -4,6 +4,7 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
   type FormEvent,
 } from 'react'
@@ -22,8 +23,10 @@ import { wordmark, kit } from '@mingle/assets'
 import { themes, type Theme } from '@mingle/themes'
 import { Button, Input, IconTile, Modal, Notice, ThemePicker } from '@mingle/ui'
 import { ApiError } from './api'
+import { FieldRejected } from './field-errors'
 
 export function errorMessage(error: unknown) {
+  if (error instanceof FieldRejected) return ''
   return error instanceof ApiError
     ? error.message
     : '요청을 완료하지 못했어요. 연결 상태와 처리 결과를 확인해 주세요.'
@@ -247,10 +250,15 @@ export function SettingsFields({
   theme,
   onTheme,
   zone,
+  field,
+  error,
 }: {
   theme: Theme
   onTheme: (theme: Theme) => void
   zone: string
+  /** Error props for the time zone input, from useFieldErrors().field. */
+  field?: ComponentProps<typeof Input>
+  error?: ReactNode
 }) {
   return (
     <>
@@ -263,7 +271,8 @@ export function SettingsFields({
       </fieldset>
       <label htmlFor="mx-zone">
         시간대
-        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" required maxLength={80} />
+        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" maxLength={80} {...field} />
+        {error}
       </label>
       <datalist id="mx-zones">
         {Intl.supportedValuesOf('timeZone').map((value) => (

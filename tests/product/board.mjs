@@ -137,10 +137,16 @@ export async function board(browser, origin, keys) {
         const choice = dialog.locator('select[name=project]')
         await choice.selectOption(second.id)
         await peer.patch('/projects/' + second.id, { archived: true }, second.etag)
-        await expect(dialog.getByText(/선택한 프로젝트가 보관/)).toBeVisible()
+        await expect(choice.locator('option:checked')).toHaveText(/^보관 · /)
         await expect(choice).toHaveValue(second.id)
-        await expect(button(dialog, '업무 만들기')).toBeDisabled()
+        await button(dialog, '업무 만들기').click()
+        await expect(dialog.locator('.mg-field-error')).toHaveText(
+          '선택한 프로젝트가 보관됐어요. 프로젝트를 다시 선택해 주세요.',
+        )
+        await expect(choice).toHaveAttribute('aria-invalid', 'true')
+        await expect(choice).toBeFocused()
         await choice.selectOption({ label: project })
+        await expect(choice).not.toHaveAttribute('aria-invalid')
       }
       await button(dialog, '업무 만들기').click()
       await order(status, [title])

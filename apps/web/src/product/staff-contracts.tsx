@@ -13,6 +13,7 @@ import {
   useLoad,
   useReturnRefresh,
 } from './controls'
+import { useFieldErrors } from './field-errors'
 import { Files } from './files'
 import { DateField, type MemberProps, problem, Reason, Submit } from './staff-common'
 import { wallClock } from './workspace-data'
@@ -32,6 +33,9 @@ const tones = {
   superseded: 'neutral',
   ended: 'neutral',
 } as const
+const endOrder = '종료일은 시작일과 같거나 이후로 선택해 주세요.'
+// Server rejections that blame one field of the contract form.
+const contractCodes = { INVALID_DATES: ['validTo', endOrder] } as const
 
 function Editor({
   client,
@@ -43,6 +47,7 @@ function Editor({
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
+  const fields = useFieldErrors<'title' | 'validFrom' | 'validTo' | 'reason'>('staff-contract')
   const submit = submitted(
     (values) =>
       void action.run(async () => {
@@ -52,14 +57,13 @@ function Editor({
           validTo: read(values, 'validTo') || null,
           reason: read(values, 'reason'),
         }
-        if (body.validTo && body.validFrom > body.validTo) {
-          action.setError('종료일은 시작일과 같거나 이후여야 해요.')
-          return
-        }
-        if (!body.title || !body.reason) {
-          action.setError('계약 제목과 등록 사유를 모두 입력하세요.')
-          return
-        }
+        const valid = fields.check({
+          title: !body.title && '계약 제목을 입력해 주세요.',
+          validFrom: !body.validFrom && '시작일을 선택해 주세요.',
+          validTo: !!body.validFrom && !!body.validTo && body.validFrom > body.validTo && endOrder,
+          reason: !body.reason && '등록 사유를 입력해 주세요.',
+        })
+        if (!valid) return
         try {
           await write<Contract>(
             previous
@@ -70,7 +74,7 @@ function Editor({
           )
           saved()
         } catch (e) {
-          action.setError(problem(e))
+          if (!fields.fromApi(e, contractCodes)) action.setError(problem(e))
         }
       }),
   )
@@ -83,19 +87,38 @@ function Editor({
       }}
     >
       {guard.dialog}
-      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
+      <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
         <p>
           <strong>{person.name}</strong> · {person.record?.employeeNumber}
         </p>
         <label htmlFor="staff-title">
           계약 제목
-          <Input id="staff-title" name="title" maxLength={200} defaultValue={previous?.title} required />
+          <Input
+            id="staff-title"
+            name="title"
+            maxLength={200}
+            defaultValue={previous?.title}
+            {...fields.field('title')}
+          />
+          {fields.message('title')}
         </label>
         <div className="staff-pair">
-          <DateField label="시작일" name="validFrom" value={previous?.validFrom} />
-          <DateField label="종료일 (선택)" name="validTo" value={previous?.validTo} required={false} />
+          <DateField
+            label="시작일"
+            name="validFrom"
+            value={previous?.validFrom}
+            field={fields.field('validFrom')}
+            error={fields.message('validFrom')}
+          />
+          <DateField
+            label="종료일 (선택)"
+            name="validTo"
+            value={previous?.validTo}
+            field={fields.field('validTo')}
+            error={fields.message('validTo')}
+          />
         </div>
-        <Reason label="등록 사유" />
+        <Reason label="등록 사유" field={fields.field('reason')} error={fields.message('reason')} />
         <Notice>등록 후 첨부한 파일이 검사를 통과해야 적용됩니다. 계약 서명은 별도입니다.</Notice>
         <Submit
           label={previous ? '새 버전 등록' : '계약 등록'}

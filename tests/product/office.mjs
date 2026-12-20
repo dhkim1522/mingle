@@ -124,7 +124,9 @@ async function nightShift(page) {
   await schedule.selectOption('fixed')
   await expect(panel.getByLabel('시작 시각')).toHaveValue(date + 'T14:00')
   await expect(panel.getByLabel('종료 시각')).toHaveValue(date + 'T18:00')
-  await expect(button(panel, '예상 시간 확인')).toBeDisabled()
+  // A slot that must be picked again is reported on submit, not by disabling the button.
+  await button(panel, '예상 시간 확인').click()
+  await expect(panel.getByText('휴가 구간을 다시 선택해 주세요.')).toBeVisible()
   const second = panel.getByRole('button', { name: /2구간/ })
   await second.click()
   await panel.getByLabel('근무 시작일').fill(next)
