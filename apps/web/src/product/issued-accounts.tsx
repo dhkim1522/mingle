@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { Button, IconTile, Input, Modal, Notice } from '@mingle/ui'
 import { Copy, Check, Eye, EyeOff, CircleCheck } from 'lucide-react'
@@ -9,12 +9,15 @@ export function AccountName({
   username,
   update,
   domain,
+  field,
   error,
 }: {
-  error?: string
   username: string
   update: (value: string) => void
   domain: string
+  // From useFieldErrors: the error state and the reason rendered between the field and its format hint.
+  field?: { 'aria-invalid'?: boolean; 'aria-describedby'?: string; onChangeCapture?: () => void }
+  error?: ReactNode
 }) {
   return (
     <div className="mx-account-input">
@@ -24,25 +27,31 @@ export function AccountName({
           name="username"
           id="mx-id"
           type="text"
-          pattern={usernamePattern}
           value={username}
           onChange={(e) => update(e.target.value.toLowerCase())}
-          required
           maxLength={48}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="none"
           placeholder="yun"
-          aria-describedby="mx-id-format"
-          aria-invalid={!!error}
+          {...field}
+          aria-describedby={[field?.['aria-describedby'], 'mx-id-format'].filter(Boolean).join(' ')}
         />
         <span>@{domain}</span>
       </div>
-      <small className={error ? 'ma-invalid' : 'mx-muted'} id="mx-id-format">
-        {error || '영문·숫자로 시작하는 1~48자, _ - . 사용 가능'}
+      {error}
+      <small className="mx-muted" id="mx-id-format">
+        영문·숫자로 시작하는 1~48자, _ - . 사용 가능
       </small>
     </div>
   )
+}
+
+/** Why an ID cannot be issued, or undefined. The server repeats the check. */
+export function usernameIssue(username: string) {
+  if (!username) return '아이디를 입력해 주세요.'
+  if (!new RegExp('^(?:' + usernamePattern + ')$').test(username))
+    return '영문·숫자로 시작해 1~48자로 입력해 주세요. 마침표는 연달아 쓰거나 끝에 둘 수 없어요.'
 }
 
 function Issued({ item, close }: { item: Schema['IssuedBatch']['accounts'][number]; close?: () => void }) {

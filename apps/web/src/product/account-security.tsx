@@ -1,11 +1,12 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { Avatar, Button, IconTile, Input, Modal, Notice } from '@mingle/ui'
 import { KeyRound, MonitorSmartphone } from 'lucide-react'
 import { usePreferences } from './preferences'
 import type { Client } from './api'
 import { alertFor, Loading, submitted, useAction, useLoad } from './controls'
-import { checkNewPassword, fieldName, focusField, passwordIssue, type PasswordIssue } from './password-rules'
+import { useFieldErrors } from './field-errors'
+import { checkNewPassword, passwordCodes } from './password-rules'
 
 type Props = {
   client: Client
@@ -27,17 +28,12 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
   const [message, show] = useState('')
   const { run, busy, error, setError } = useAction()
   const password = action === 'password'
-  const [issue, setIssue] = useState<PasswordIssue>()
-  const form = useRef<HTMLFormElement>(null)
-  const flag = (problem: PasswordIssue) => {
-    setIssue(problem)
-    focusField(form.current, problem.field)
-  }
+  const fields = useFieldErrors<'current' | 'newPassword' | 'confirm'>('security')
   const reused = '현재 비밀번호와 다른 비밀번호를 입력해 주세요.'
   function change(next?: Schema['SecurityAction']['action']) {
     choose(next)
     setError('')
-    setIssue(undefined)
+    fields.clear()
     show('')
   }
   const submit = submitted(
@@ -45,22 +41,23 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
       void run(async () => {
         if (!action) return
         const body: Schema['SecurityAction'] = { action, password: String(values.get('current') ?? '') }
-        if (password) {
-          body.newPassword = String(values.get('newPassword') ?? '')
-          const problem =
-            checkNewPassword(body.newPassword, values.get('confirm')) ??
-            (body.newPassword === body.password
-              ? { field: 'newPassword' as const, message: reused }
-              : undefined)
-          if (problem) return flag(problem)
-        }
-        try {
-          await client.request<void>(path, { method: 'POST', body })
-        } catch (e) {
-          const problem = password ? passwordIssue(e, reused) : undefined
-          if (problem) return flag(problem)
-          throw e
-        }
+        if (password) body.newPassword = String(values.get('newPassword') ?? '')
+        const next = body.newPassword ?? ''
+        const ready = fields.check({
+          current: !body.password && '현재 비밀번호를 입력해 주세요.',
+          ...(password
+            ? checkNewPassword(
+                next,
+                values.get('confirm'),
+                !!body.password && next === body.password && reused,
+              )
+            : {}),
+        })
+        if (!ready) return
+        await fields.guard(() => client.request<void>(path, { method: 'POST', body }), {
+          INVALID_CREDENTIALS: ['current', '현재 비밀번호가 맞지 않아요. 다시 입력해 주세요.'],
+          ...(password ? passwordCodes(reused) : {}),
+        })
         if (password) return onChanged()
         change()
         show('다른 기기의 로그인을 모두 종료했어요.')
@@ -78,14 +75,7 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
       {!data ? (
         <Loading error={loadError} reload={reload} />
       ) : action ? (
-        <form
-          ref={form}
-          className="mx-form"
-          onSubmit={submit}
-          onChange={(event) => {
-            if (issue && fieldName(event.target) === issue.field) setIssue(undefined)
-          }}
-        >
+        <form className="mx-form" onSubmit={submit} noValidate>
           <input type="hidden" name="username" autoComplete="username" value={data.email} />
           <Notice tone="warning">
             {password
@@ -94,7 +84,13 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
           </Notice>
           <label>
             현재 비밀번호
-            <Input type="password" name="current" autoComplete="current-password" required />
+            <Input
+              type="password"
+              name="current"
+              autoComplete="current-password"
+              {...fields.field('current')}
+            />
+            {fields.message('current')}
           </label>
           {password && (
             <>
@@ -103,28 +99,20 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
                   ['newPassword', '새 비밀번호'],
                   ['confirm', '새 비밀번호 확인'],
                 ] as const
-              ).map(([field, label]) => {
-                const message = issue?.field === field ? issue.message : undefined
-                return (
-                  <div key={field} className={message ? 'mx-invalid' : undefined}>
-                    <label htmlFor={'security-' + field}>{label}</label>
-                    <Input
-                      id={'security-' + field}
-                      type="password"
-                      name={field}
-                      autoComplete="new-password"
-                      maxLength={128}
-                      aria-invalid={!!message || undefined}
-                      aria-describedby={message ? 'security-' + field + '-error' : undefined}
-                    />
-                    {message && (
-                      <small id={'security-' + field + '-error'} role="alert">
-                        {message}
-                      </small>
-                    )}
-                  </div>
-                )
-              })}
+              ).map(([field, label]) => (
+                <div key={field}>
+                  <label htmlFor={'security-' + field}>{label}</label>
+                  <Input
+                    id={'security-' + field}
+                    type="password"
+                    name={field}
+                    autoComplete="new-password"
+                    maxLength={128}
+                    {...fields.field(field)}
+                  />
+                  {fields.message(field)}
+                </div>
+              ))}
             </>
           )}
           {alertFor(error)}

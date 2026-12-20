@@ -216,7 +216,7 @@ function PreferencesDialog({
   const editor = useNotificationEditor(client, alerts, draft)
   const busy = editor.action.busy
   async function commit() {
-    if (await editor.save()) save(!!editor.value)
+    if (await editor.save(() => setTab('알림'))) save(!!editor.value)
     else setTab('알림')
   }
   function toggle(key: 'larger' | 'reduced' | 'modifier' | 'compact', label: string, help?: string) {

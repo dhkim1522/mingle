@@ -13,8 +13,8 @@ import {
 } from '@mingle/ui'
 import { FileText, Plus, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import type { FieldErrors } from './business-common'
 import { type ApprovalForm, type FormField, formIcon, formTone } from './business-forms'
-
 import { documentAttachmentAccept, documentAttachmentHint } from './files'
 
 export type FormDef = Schema['FormSnapshot']
@@ -86,6 +86,7 @@ export function payload(fields: FormField[], values: Values): Values {
   return out
 }
 
+export const amountIssue = '0 이상의 원 단위 숫자로 입력해 주세요. 예) 150000'
 export function invalidNumbers(fields: FormField[], values: Values) {
   const bad: Record<string, string> = {}
   for (const field of fields) {
@@ -93,17 +94,27 @@ export function invalidNumbers(fields: FormField[], values: Values) {
     if (numeric(field.kind) && typeof value === 'string' && value.trim()) {
       const n = parse(field.kind, value)
       if (typeof n !== 'number' || (field.kind === 'amount' && (!Number.isSafeInteger(n) || n < 0)))
-        bad[field.id] = field.kind === 'amount' ? '0 이상의 원 단위 숫자로 입력하세요.' : '숫자로 입력하세요.'
+        bad[field.id] = field.kind === 'amount' ? amountIssue : '숫자로 입력해 주세요. 예) 3.5'
     }
   }
   return bad
 }
 
+/** 을 after a final consonant, 를 otherwise. Words that do not end in Hangul read as if they had none. */
+export function withObject(word: string) {
+  const code = word.charCodeAt(word.length - 1) - 0xac00
+  return word + (code >= 0 && code < 11172 && code % 28 ? '을' : '를')
+}
+/** The reason for each required item left empty, keyed by item. */
 export function missing(fields: FormField[], values: Values, files: number) {
   const sent = payload(fields, values)
-  return fields
-    .filter((f) => f.required && (f.kind === 'file' ? files === 0 : sent[f.id] === undefined))
-    .map((f) => f.id)
+  const gaps: Record<string, string> = {}
+  for (const f of fields) {
+    if (!f.required || (f.kind === 'file' ? files > 0 : sent[f.id] !== undefined)) continue
+    const verb = f.kind === 'file' ? '첨부해' : f.kind === 'choice' || f.kind === 'date' ? '선택해' : '입력해'
+    gaps[f.id] = `${withObject(f.label)} ${verb} 주세요.`
+  }
+  return gaps
 }
 
 export function FormPicker({
@@ -186,7 +197,7 @@ export function FormInputs({
   form,
   values,
   set,
-  errors,
+  fields,
   files,
   existingFiles,
   disabled,
@@ -196,7 +207,7 @@ export function FormInputs({
   form: FormDef
   values: Values
   set: (id: string, value: Values[string]) => void
-  errors: Record<string, string>
+  fields: FieldErrors
   files: File[]
   existingFiles: ReactNode
   disabled: boolean
@@ -207,33 +218,24 @@ export function FormInputs({
     <>
       {form.fields.map((field) => {
         const id = 'biz-value-' + field.id
-        const error = errors[field.id]
-        const described = error ? id + '-error' : undefined
+        const mark = fields.field(field.id)
         const value = values[field.id]
         const text = typeof value === 'string' || typeof value === 'number' ? String(value) : ''
-        // Required items are checked by the dialog, which lists every gap at once.
-        const common = {
-          id,
-          'aria-required': field.required,
-          'aria-invalid': !!error || undefined,
-          'aria-describedby': described,
-        }
-        const note = error && (
-          <small id={described} className="biz-error">
-            {error}
-          </small>
-        )
+        // Required items are checked on save, which marks every gap at once.
+        const common = { id, 'aria-required': field.required, ...mark }
+        const note = fields.message(field.id)
         if (field.kind === 'table') {
           const rows = (Array.isArray(value) ? value : []) as Row[]
           const columns = field.columns ?? []
           const update = (next: Row[]) => set(field.id, next)
           return (
-            <div key={field.id} className="biz-stack" data-invalid={!!error || undefined}>
+            <div key={field.id} className="biz-stack" data-invalid={mark['aria-invalid']}>
               <div className="biz-between">
                 <strong id={id}>
                   <Label field={field} />
                 </strong>
                 <Button
+                  {...mark}
                   size="sm"
                   variant="ghost"
                   disabled={rows.length >= 50}
@@ -243,7 +245,7 @@ export function FormInputs({
                 </Button>
               </div>
               <div className="biz-table">
-                <table aria-labelledby={id} aria-describedby={described}>
+                <table aria-labelledby={id}>
                   <thead>
                     <tr>
                       {columns.map((c) => (
@@ -301,7 +303,7 @@ export function FormInputs({
         }
         if (field.kind === 'file') {
           return (
-            <div key={field.id} className="biz-stack" data-invalid={!!error || undefined}>
+            <div key={field.id} className="biz-stack">
               <strong>
                 <Label field={field} />
               </strong>
@@ -310,8 +312,8 @@ export function FormInputs({
                 hint={documentAttachmentHint}
                 multiple
                 disabled={disabled}
-                invalid={!!error}
-                describedBy={described}
+                invalid={mark['aria-invalid']}
+                describedBy={mark['aria-describedby']}
                 onFiles={addFiles}
               />
               {existingFiles}
@@ -335,7 +337,6 @@ export function FormInputs({
           <label
             key={field.id}
             htmlFor={id}
-            className={error ? 'biz-invalid' : undefined}
             data-half={['date', 'number', 'amount', 'choice'].includes(field.kind) || undefined}
           >
             <span>

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { alertFor } from './controls'
 import './file.css'
 import type { Client } from './api'
+import { useFieldErrors } from './field-errors'
 import { usernamePattern } from './issued-accounts'
 
 type Props = {
@@ -168,11 +169,11 @@ export function BulkAccounts(props: Props) {
   const [rows, load] = useState<Entry[]>([])
   const [filename, setFilename] = useState('')
   const [reading, wait] = useState(false)
-  const [issue, report] = useState('')
+  const fields = useFieldErrors<'file'>('ma-bulk')
   async function preview(file?: File) {
     props.onReviewTitle()
     setFilename(file?.name ?? '')
-    report('')
+    fields.clear()
     load([])
     if (!file) return
     wait(true)
@@ -181,7 +182,8 @@ export function BulkAccounts(props: Props) {
       load(review(source, props))
       props.onReviewTitle('발급 내용 확인')
     } catch (e) {
-      report(
+      fields.show(
+        'file',
         e instanceof Error && /^(CSV|1MB|첫 행|한 번에)/.test(e.message)
           ? e.message
           : '파일을 읽지 못했어요. UTF-8 CSV 또는 XLSX 형식으로 다시 저장하세요.',
@@ -191,6 +193,12 @@ export function BulkAccounts(props: Props) {
     }
   }
   const errors = rows.filter((r) => r.issue).length
+  const issue = () =>
+    fields.check({
+      file: !rows.length
+        ? '직원 명단 파일을 선택해 주세요.'
+        : errors > 0 && '확인이 필요한 행을 고친 파일을 다시 선택해 주세요.',
+    })
   return (
     <div className="mx-form">
       {!rows.length && (
@@ -234,7 +242,7 @@ export function BulkAccounts(props: Props) {
           {filename ? '파일 다시 선택' : '파일 선택'}
           <input
             aria-label="직원 명단"
-            aria-describedby="mx-file-formats"
+            {...fields.field('file', 'mx-file-formats')}
             type="file"
             disabled={reading || busy}
             accept=".csv,.xlsx"
@@ -250,6 +258,7 @@ export function BulkAccounts(props: Props) {
         </small>
         {filename && <span>{filename}</span>}
       </div>
+      {fields.message('file')}
       {reading && <p role="status">명단 확인 중…</p>}
       {rows.length > 0 && (
         <>
@@ -292,15 +301,16 @@ export function BulkAccounts(props: Props) {
           )}
         </>
       )}
-      {alertFor(issue || error)}
+      {alertFor(error)}
       <div className="mx-actions">
         <Button variant="secondary" onClick={props.cancel} disabled={busy}>
           취소
         </Button>
         <Button
-          disabled={!rows.length || !!errors || reading}
+          disabled={reading}
           loading={busy}
           onClick={() =>
+            issue() &&
             save(
               () =>
                 client.request('/admin/accounts', {

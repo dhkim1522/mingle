@@ -2,11 +2,12 @@ import { passwordLinksEnabled } from './password-link-mode'
 import type { Schema } from '@mingle/contracts'
 import { Button, Checkbox, Input, Notice, Steps } from '@mingle/ui'
 import { ArrowLeft, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { FindPassword } from './password-links'
 import { ApiError, type Client } from './api'
 import { alertFor, Gate, read, submitted, useAction } from './controls'
-import { checkNewPassword, fieldName, focusField, passwordIssue, type PasswordIssue } from './password-rules'
+import { useFieldErrors } from './field-errors'
+import { checkNewPassword, passwordCodes } from './password-rules'
 
 // Only a successful login can supply a new suffix. Never persist the credentials object.
 const loginKey = 'mingle.login'
@@ -46,12 +47,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
   const suffix = id.includes('@') ? '' : saved.suffix
   const [temporary, setTemporary] = useState<Pick<Schema['Credentials'], 'email' | 'password'>>()
   const [visible, show] = useState(false)
-  const [issue, setIssue] = useState<PasswordIssue>()
-  const form = useRef<HTMLFormElement>(null)
-  const flag = (problem: PasswordIssue) => {
-    setIssue(problem)
-    focusField(form.current, problem.field)
-  }
+  const fields = useFieldErrors<'email' | 'password' | 'newPassword' | 'confirm'>('mx-login')
   const { busy, error, setError, run } = useAction()
   const [waiting, setWaiting] = useState(false)
   useEffect(() => {
@@ -64,24 +60,29 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
   }, [busy])
   const change = !!temporary
   const title = change ? '최초 비밀번호 설정' : '로그인'
-  const submit = submitted(
-    (values) =>
+  const reused = '임시 비밀번호와 다른 비밀번호를 입력해 주세요.'
+  const submit = submitted((values) => {
+    const entered = read(values, 'email')
+    const credentials = temporary ?? {
+      email: entered.includes('@') ? entered : entered + saved.suffix,
+      password: String(values.get('password') ?? ''),
+    }
+    const newPassword = change ? String(values.get('newPassword') ?? '') : undefined
+    // Only empty fields are named here; a failed login never says which field was wrong.
+    const ready = fields.check(
+      newPassword === undefined
+        ? {
+            email: !entered && '아이디를 입력해 주세요.',
+            password: !credentials.password && '비밀번호를 입력해 주세요.',
+          }
+        : checkNewPassword(
+            newPassword,
+            values.get('confirm'),
+            newPassword === credentials.password && reused,
+          ),
+    )
+    if (ready)
       void run(async () => {
-        const entered = read(values, 'email')
-        const credentials = temporary ?? {
-          email: entered.includes('@') ? entered : entered + saved.suffix,
-          password: String(values.get('password') ?? ''),
-        }
-        const newPassword = change ? String(values.get('newPassword') ?? '') : undefined
-        const reused = '임시 비밀번호와 다른 비밀번호를 입력해 주세요.'
-        if (newPassword !== undefined) {
-          const problem =
-            checkNewPassword(newPassword, values.get('confirm')) ??
-            (newPassword === credentials.password
-              ? { field: 'newPassword' as const, message: reused }
-              : undefined)
-          if (problem) return flag(problem)
-        }
         try {
           const result = await client.request<
             Schema['Session'] | Schema['OwnerSession'] | Schema['LoginStep']
@@ -101,20 +102,20 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
           if ('ownerId' in result) onSuccess('platform')
           else onSuccess('app', result)
         } catch (e) {
-          const problem = change ? passwordIssue(e, reused) : undefined
-          if (problem) return flag(problem)
+          if (change && fields.fromApi(e, passwordCodes(reused))) return
           if (e instanceof ApiError && ['TEMP_EXPIRED', 'INVALID_CREDENTIALS'].includes(e.code)) {
             setTemporary(undefined)
-            setIssue(undefined)
+            fields.clear()
             show(false)
           }
           if (e instanceof ApiError && e.code === 'UNAUTHENTICATED')
             setError('브라우저의 사이트 쿠키 설정을 확인한 후 다시 로그인해 주세요.')
           else throw e
         }
-      }),
-  )
-  const field = (
+      })
+  })
+  // Shared with password recovery, which checks the same field with its own errors.
+  const idField = (state: ReturnType<typeof fields.field>, error: ReactNode) => (
     <div>
       <label htmlFor="mx-email">아이디</label>
       <div className={suffix ? 'mx-id' : 'mx-login-field'}>
@@ -123,25 +124,28 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
           ref={input}
           value={id}
           onChange={(event) => setId(event.target.value)}
-          aria-describedby={suffix ? 'mx-domain-suffix' : undefined}
           type="text"
           name="email"
           autoComplete="username"
-          required
           maxLength={254}
           placeholder={suffix ? '아이디 입력' : '예) yun@sand.mingle.test'}
           autoCapitalize="none"
           spellCheck={false}
+          {...state}
+          aria-describedby={
+            [state['aria-describedby'], suffix && 'mx-domain-suffix'].filter(Boolean).join(' ') || undefined
+          }
         />
         {suffix && <span id="mx-domain-suffix">{suffix}</span>}
       </div>
+      {error}
     </div>
   )
   if (finding)
     return (
       <FindPassword
         client={client}
-        field={field}
+        field={idField}
         email={id.trim() + suffix}
         back={() => {
           setFinding(false)
@@ -152,16 +156,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
   return (
     <Gate title={title} icon={KeyRound} tone="mint">
       {message && !change && <Notice tone="warning">{message}</Notice>}
-      <form
-        ref={form}
-        className="mx-form"
-        key={change ? 'change' : 'login'}
-        onSubmit={submit}
-        noValidate={change}
-        onChange={(event) => {
-          if (issue && fieldName(event.target) === issue.field) setIssue(undefined)
-        }}
-      >
+      <form className="mx-form" key={change ? 'change' : 'login'} onSubmit={submit} noValidate>
         {change && (
           <>
             <Steps items={['임시 로그인', '새 비밀번호']} current={1} />
@@ -171,20 +166,18 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
             </div>
           </>
         )}
-        {!change && field}
-        <div className={issue?.field === 'newPassword' ? 'mx-invalid' : undefined}>
+        {!change && idField(fields.field('email'), fields.message('email'))}
+        <div>
           <label htmlFor="mx-password">{change ? '새 비밀번호' : '비밀번호'}</label>
           <span className="mx-password">
             <Input
               id="mx-password"
               type={visible ? 'text' : 'password'}
               name={change ? 'newPassword' : 'password'}
-              required
               placeholder={change ? undefined : '비밀번호 입력'}
               maxLength={change ? 128 : undefined}
               autoComplete={change ? 'new-password' : 'current-password'}
-              aria-invalid={issue?.field === 'newPassword' || undefined}
-              aria-describedby={issue?.field === 'newPassword' ? 'mx-password-error' : undefined}
+              {...fields.field(change ? 'newPassword' : 'password')}
             />
             <button
               type="button"
@@ -194,14 +187,10 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
               {visible ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </span>
-          {issue?.field === 'newPassword' && (
-            <small id="mx-password-error" role="alert">
-              {issue.message}
-            </small>
-          )}
+          {fields.message(change ? 'newPassword' : 'password')}
         </div>
         {change && (
-          <div className={issue?.field === 'confirm' ? 'mx-invalid' : undefined}>
+          <div>
             <label htmlFor="mx-confirm">새 비밀번호 확인</label>
             <Input
               id="mx-confirm"
@@ -209,14 +198,9 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
               name="confirm"
               maxLength={128}
               autoComplete="new-password"
-              aria-invalid={issue?.field === 'confirm' || undefined}
-              aria-describedby={issue?.field === 'confirm' ? 'mx-confirm-error' : undefined}
+              {...fields.field('confirm')}
             />
-            {issue?.field === 'confirm' && (
-              <small id="mx-confirm-error" role="alert">
-                {issue.message}
-              </small>
-            )}
+            {fields.message('confirm')}
           </div>
         )}
         {alertFor(error)}
@@ -247,6 +231,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
                   onClick={() => {
                     show(false)
                     setError('')
+                    fields.clear()
                     setFinding(true)
                     requestAnimationFrame(() => input.current?.focus())
                   }}
@@ -268,6 +253,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
             setId('')
             show(false)
             setError('')
+            fields.clear()
             input.current?.form?.reset()
             input.current?.focus()
           }}
@@ -284,7 +270,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
             show(false)
             setError('')
             setTemporary(undefined)
-            setIssue(undefined)
+            fields.clear()
           }}
         >
           <ArrowLeft size={16} />

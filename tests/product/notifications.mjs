@@ -341,8 +341,14 @@ export async function notificationPreferences(browser, origin, keys) {
     const end = dialog.getByLabel('종료 시간')
     await end.fill('22:00')
     await save()
-    await expect(dialog).toContainText(/시간.*다르게/)
+    // The rejected time is marked under its own field, and focus lands there to fix it.
+    await expect(dialog.locator('.mg-field-error')).toHaveText(
+      '종료 시간을 시작 시간과 다르게 선택해 주세요.',
+    )
+    await expect(end).toHaveAttribute('aria-invalid', 'true')
+    await expect(end).toBeFocused()
     await end.fill('07:30')
+    await expect(end).not.toHaveAttribute('aria-invalid')
     await button('토요일', dialog).click()
     await page.route(
       devices,

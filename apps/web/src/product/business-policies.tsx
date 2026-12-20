@@ -12,9 +12,9 @@ import {
   Textarea,
 } from '@mingle/ui'
 import { SlidersHorizontal, Send, Check, ChevronRight, History, UsersRound } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { type BusinessProps, type Person, problem, toggle, useWrite } from './business-common'
+import { type BusinessProps, fieldHint, type Person, problem, toggle, useWrite } from './business-common'
 import { ApprovalForms } from './business-forms'
 import {
   ApprovalFields,
@@ -26,6 +26,7 @@ import {
   WorkFields,
 } from './business-rules'
 import { alertFor, Loading, stamp, useAction, useLoad } from './controls'
+import { useFieldErrors } from './field-errors'
 import { wallClock } from './workspace-data'
 
 type Kind = keyof Rules
@@ -164,6 +165,10 @@ function Editor({
   const [reason, setReason] = useState('')
   const save = useAction()
   const write = useWrite(client)
+  // Keys: 'effective', 'reason', and the policy fields from validation, which start with their kind.
+  const fields = useFieldErrors<string>('biz-policy')
+  // A field the server blamed, shown once the review dialog has closed and returned its focus.
+  const blamed = useRef<[string, string]>(undefined)
   const before = formValues(base, targets)
   const dirty = differs(before, draft)
   const unsaved = !!(dirty.length || date || reason)
@@ -175,15 +180,29 @@ function Editor({
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
   const label = scopeLabel(teams, targets)
   const disabled = mixed(base, kind)
-  const issues = dirty
-    .map((key) => ({
-      kind: key,
-      issue: mixed(base, key)
-        ? '팀마다 정책 버전이 다릅니다. 한 팀씩 선택해 발행하세요.'
-        : validation(draft[key], people),
-    }))
-    .filter((row) => row.issue)
-  const publishable = !!dirty.length && !issues.length && !!date && date >= today && !!reason.trim()
+  const split = dirty.filter((key) => mixed(base, key))
+  const publishable = !!dirty.length && !split.length
+  function openReview() {
+    const found: Record<string, string | undefined> = {
+      effective: !date
+        ? '적용 시작일을 선택해 주세요.'
+        : date < today
+          ? '오늘 또는 이후 날짜를 선택해 주세요.'
+          : undefined,
+      reason: reason.trim() ? undefined : '변경 사유를 입력해 주세요.',
+    }
+    for (const key of dirty) Object.assign(found, validation(draft[key], people))
+    if (!fields.check(found)) {
+      // Problems in another policy show once its tab is open, so focus can reach them.
+      const owners = dirty.filter((key) =>
+        Object.keys(found).some((f) => found[f] && f.startsWith(key + '.')),
+      )
+      if (owners.length && !owners.includes(kind)) setKind(owners[0])
+      return
+    }
+    save.setError('')
+    setReview(true)
+  }
   function publish() {
     if (!publishable) return
     void save.run(async () => {
@@ -217,6 +236,26 @@ function Editor({
             approval: dirty.includes('approval') ? draft.approval : next.approval,
           })
           warn(true)
+        } else if (
+          e instanceof ApiError &&
+          (e.code === 'POLICY_CONFLICT' || e.code === 'INVALID_SCHEDULE' || e.code === 'INVALID_ROUTE')
+        ) {
+          const schedule = draft.work.schedules[0]
+          const key =
+            e.code === 'POLICY_CONFLICT'
+              ? 'effective'
+              : e.code === 'INVALID_SCHEDULE'
+                ? schedule
+                  ? `work.schedule.${schedule.mode}`
+                  : 'work.modes'
+                : draft.approval.leaveDefaultStages
+                  ? 'approval.leaveDefault'
+                  : draft.approval.amountRoutes.length
+                    ? 'approval.route.0.stages'
+                    : 'approval.modes'
+          blamed.current = [key, fieldHint[e.code]]
+          if (e.code !== 'POLICY_CONFLICT') setKind(e.code === 'INVALID_SCHEDULE' ? 'work' : 'approval')
+          setReview(false)
         } else save.setError(problem(e))
       }
     })
@@ -308,13 +347,22 @@ function Editor({
               <>
                 {!current.rules && <Notice tone="warning">정책을 발행해야 구성원이 신청할 수 있어요.</Notice>}
                 {kind === 'work' ? (
-                  <WorkFields rules={draft.work} change={(work) => setDraft({ ...draft, work })} />
+                  <WorkFields
+                    rules={draft.work}
+                    fields={fields}
+                    change={(work) => setDraft({ ...draft, work })}
+                  />
                 ) : kind === 'leave' ? (
-                  <LeaveFields rules={draft.leave} change={(leave) => setDraft({ ...draft, leave })} />
+                  <LeaveFields
+                    rules={draft.leave}
+                    fields={fields}
+                    change={(leave) => setDraft({ ...draft, leave })}
+                  />
                 ) : (
                   <ApprovalFields
                     rules={draft.approval}
                     people={people}
+                    fields={fields}
                     change={(approval) => setDraft({ ...draft, approval })}
                   />
                 )}
@@ -341,7 +389,9 @@ function Editor({
                   value={date}
                   min={today}
                   onChange={(e) => setDate(e.target.value)}
+                  {...fields.field('effective')}
                 />
+                {fields.message('effective')}
               </label>
               <label htmlFor="biz-policy-reason">
                 변경 사유
@@ -351,24 +401,19 @@ function Editor({
                   rows={2}
                   maxLength={500}
                   onChange={(e) => setReason(e.target.value)}
+                  {...fields.field('reason')}
                 />
+                {fields.message('reason')}
               </label>
             </div>
-            {date && date < today && <Notice tone="warning">오늘 또는 이후 날짜를 선택하세요.</Notice>}
-            {issues.map((item) => (
-              <Notice key={item.kind} tone="warning">
-                {labels[item.kind]} · {item.issue}
+            {split.map((key) => (
+              <Notice key={key} tone="warning">
+                {labels[key]} · 팀마다 정책 버전이 다릅니다. 한 팀씩 선택해 발행하세요.
               </Notice>
             ))}
             {dirty.length > 0 && <p>발행 대상 · {dirty.map((key) => labels[key]).join(', ')}</p>}
             <div className="biz-actions">
-              <Button
-                disabled={!publishable}
-                onClick={() => {
-                  save.setError('')
-                  setReview(true)
-                }}
-              >
+              <Button disabled={!publishable} onClick={openReview}>
                 변경 검토
                 <ChevronRight size={16} />
               </Button>
@@ -418,6 +463,11 @@ function Editor({
           title="발행 전 확인"
           onOpenChange={() => {
             if (!save.busy) setReview(false)
+          }}
+          onAfterClose={() => {
+            const field = blamed.current
+            blamed.current = undefined
+            if (field) fields.show(...field)
           }}
         >
           <div className="biz-form">

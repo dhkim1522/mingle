@@ -57,7 +57,11 @@ test('v1 component states work offline at desktop and mobile widths', async ({ p
   const input = guide.locator('[data-kind="input"]')
   await input.locator('.try').click()
   await input.locator('.live input').fill('박')
+  // No error while typing; it appears once the value is committed.
+  await expect(input.locator('.live input')).toHaveAttribute('aria-invalid', 'false')
+  await input.locator('.live input').press('Enter')
   await expect(input.locator('.live input')).toHaveAttribute('aria-invalid', 'true')
+  await expect(input.locator('output')).toHaveText('두 글자 이상 입력해 주세요.')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('/')
   await expect(page).toHaveURL(url)

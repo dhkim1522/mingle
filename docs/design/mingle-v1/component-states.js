@@ -85,7 +85,7 @@ function bindChecklist(section) {
 function controlRow([kind, group, title, states, hint]) {
   if (kind === 'checklist') return checklistSample(title, hint)
   const labels = designSystem.controlStates.labels
-  const message = { input: '두 글자 이상 입력', select: '팀을 선택하세요', checkbox: '한 팀 이상 선택' }
+  const message = { input: '두 글자 이상 입력해 주세요.', select: '팀을 선택해 주세요.', checkbox: '팀을 한 개 이상 선택해 주세요.' }
   const cells = states.map((state) => `<div class="sample" role="img" aria-label="${title} · ${labels[state]}${state === 'error' ? ' · ' + message[kind] : ''}">
     <div class="example" inert>${controlSample(kind, state, title)}</div>
     <span>${labels[state]}</span>${state === 'error' ? `<small>${message[kind]}</small>` : ''}
@@ -182,12 +182,18 @@ function bindDemo(section) {
     })
     return
   }
+  // Like a form: typing clears the error, and the check runs once the value is committed.
   live.addEventListener('input', (e) => {
     const field = e.target
-    const error = kind === 'input' && field.value.trim().length === 1
-    field.setAttribute('aria-invalid', String(error))
-    status(error ? '두 글자 이상 입력하세요.' : field.type === 'checkbox' ? (field.checked ? '선택' : '선택 해제') : field.value)
+    if (kind === 'input') field.setAttribute('aria-invalid', 'false')
+    status(field.type === 'checkbox' ? (field.checked ? '선택' : '선택 해제') : field.value)
   })
+  if (kind === 'input')
+    live.addEventListener('change', (e) => {
+      const error = e.target.value.trim().length === 1
+      e.target.setAttribute('aria-invalid', String(error))
+      if (error) status('두 글자 이상 입력해 주세요.')
+    })
   live.addEventListener('click', (event) => {
     const button = event.target.closest('button')
     if (!button) return
