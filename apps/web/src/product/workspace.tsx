@@ -1226,13 +1226,7 @@ function NewRoom({
             취소
           </Button>
           <Button type="submit" loading={action.busy} disabled={blocked}>
-            {changed
-              ? '확인 후 대화 시작'
-              : !selected.length
-                ? '대화 시작'
-                : group
-                  ? '그룹 대화 시작'
-                  : '1:1 대화 시작'}
+            {changed || !selected.length ? '대화 시작' : group ? '그룹 대화 시작' : '1:1 대화 시작'}
           </Button>
         </div>
       </form>

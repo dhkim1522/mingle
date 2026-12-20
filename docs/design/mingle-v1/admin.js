@@ -623,7 +623,7 @@ function admin(id) {
           ),
           inp('처리 사유', stop ? '이용 중단 요청 확인' : '본인 확인 후 복구 요청', 'area'),
         ),
-        footer('company', stop ? '이용 정지' : '임시 비밀번호 재발급', 'company', '취소', stop),
+        footer('company', stop ? '변경' : '임시 비밀번호 재발급', 'company', '취소', stop),
       )
     }
     case 'home':
@@ -641,7 +641,7 @@ function admin(id) {
           sel('상위 조직', editing ? '없음 · 회사 직속' : '경영지원본부'),
           editing ? '팀장 없음 · 구성원 0명' : '',
         ),
-        footer('org', editing ? '변경 저장' : '조직 만들기'),
+        footer('org', editing ? '저장' : '조직 만들기'),
         '',
         false,
         'narrow',

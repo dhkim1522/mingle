@@ -121,7 +121,7 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
               취소
             </Button>
             <Button type="submit" loading={busy}>
-              {password ? '변경하고 로그아웃' : '다른 기기 로그아웃'}
+              {password ? '변경' : '다른 기기 로그아웃'}
             </Button>
           </div>
         </form>

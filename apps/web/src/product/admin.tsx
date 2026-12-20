@@ -342,9 +342,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                     <strong>아직 등록된 조직이 없습니다</strong>
                     <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어집니다.</p>
                     <div>
-                      <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
-                        첫 조직 만들기
-                      </Button>
+                      <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>조직 만들기</Button>
                     </div>
                   </div>
                 ) : ownProfile && !ownProfile.teamIds.length && session.owner ? (

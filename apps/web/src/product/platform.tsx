@@ -52,9 +52,9 @@ type Dialog = 'new' | 'scope' | 'state' | 'reissue' | 'logout'
 const titles = {
   new: '고객사 등록',
   scope: '회사 자료 접근',
-  state: '이용 상태 변경',
+  state: '운영 상태 변경',
   reissue: '최고관리자 복구',
-  logout: '플랫폼 운영 종료',
+  logout: '로그아웃',
 }
 // Server rejections of a registration that blame a field on its first step.
 const tenantCodes = {
@@ -437,7 +437,7 @@ function Console({
               ? '회사 자료'
               : '고객사 상세'
             : section === 'recent'
-              ? '직전 회사 접근 기록'
+              ? '직전 접근 기록'
               : (nav.find((item) => item.id === section)?.label ?? '플랫폼 운영')
         }
       >
@@ -905,13 +905,13 @@ function Console({
                     </>
                   )
                 ) : panel === 'scope' ? (
-                  '운영 세션 열기'
+                  '접근 시작'
                 ) : panel === 'state' ? (
-                  '운영 상태 변경'
+                  '변경'
                 ) : panel === 'reissue' ? (
                   '최고관리자 복구'
                 ) : (
-                  '운영 종료'
+                  '로그아웃'
                 )}
               </Button>
             </div>

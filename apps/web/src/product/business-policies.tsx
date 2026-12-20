@@ -334,7 +334,7 @@ function Editor({
                     size="sm"
                     onClick={() => setDraft({ ...draft, [kind]: before[kind] })}
                   >
-                    이 정책 변경 취소
+                    변경 취소
                   </Button>
                 )}
               </div>
@@ -452,7 +452,7 @@ function Editor({
               <Button variant="secondary" onClick={() => changeScope(undefined)}>
                 취소
               </Button>
-              <Button onClick={() => select([...scope])}>선택한 기준 불러오기</Button>
+              <Button onClick={() => select([...scope])}>불러오기</Button>
             </div>
           </div>
         </Modal>
@@ -519,7 +519,7 @@ function Editor({
               </Button>
               <Button loading={save.busy} onClick={publish} disabled={!publishable}>
                 <Check size={16} />
-                {conflict ? '재확인 후 발행' : '정책 발행'}
+                {conflict ? '다시 발행' : '정책 발행'}
               </Button>
             </div>
           </div>

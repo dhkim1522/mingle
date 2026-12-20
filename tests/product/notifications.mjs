@@ -223,7 +223,7 @@ export async function notificationPreferences(browser, origin, keys) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const button = (name, root = page) => root.getByRole('button', { name, exact: typeof name === 'string' })
   const dialog = page.getByRole('dialog')
-  const push = dialog.getByRole('switch', { name: '이 기기에서 푸시 받기' })
+  const push = dialog.getByRole('switch', { name: '이 기기 푸시 알림' })
   const types = button(/종류별 푸시 설정/, dialog)
   const category = (name) => dialog.getByRole('switch', { name, exact: true })
   const direct = category('1:1 대화')

@@ -215,7 +215,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
           ) : (
             <div className={passwordLinksEnabled ? 'mx-login-actions' : undefined}>
               <Checkbox
-                label="아이디 기억하기"
+                label="아이디 저장"
                 checked={remember}
                 disabled={busy}
                 onChange={(event) => {

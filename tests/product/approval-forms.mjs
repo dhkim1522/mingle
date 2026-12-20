@@ -288,7 +288,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   const form = await admin.post(url, input, 201)
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
   const draft = page.getByRole('dialog', { name: '새 기안', exact: true })
-  await button('그룹웨어로 돌아가기').click()
+  await button('돌아가기').click()
   if (large) {
     await button('개인 설정').click()
     const settings = page.getByRole('dialog')

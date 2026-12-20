@@ -269,7 +269,7 @@ function Editor({
           <small className="mx-muted">등록 사유와 처리자가 인사 이력에 남아요.</small>
         )}
         <Submit
-          label={record ? '변경 저장' : '기록 등록'}
+          label={record ? '저장' : '기록 등록'}
           disabled={rankBlocked}
           {...action}
           cancel={() => guard.request(close)}

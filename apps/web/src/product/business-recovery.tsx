@@ -529,7 +529,7 @@ function DraftEditor({
                   setConflict(undefined)
                 }}
               >
-                내가 작성한 내용 유지
+                내 내용 유지
               </Button>
             )}
           </div>
@@ -556,7 +556,7 @@ function DraftEditor({
           <Button onClick={(event) => changeForm(event.currentTarget)}>양식 바꾸기</Button>
         ) : (
           <Button type="submit" disabled={!!conflict && status !== 'changed'} loading={action.busy}>
-            {status === 'changed' ? '별도 초안으로 저장' : '결재선 확인'}
+            {status === 'changed' ? '저장' : '결재선 확인'}
           </Button>
         )}
       </div>

@@ -590,7 +590,7 @@ export function LeaveFields({ rules, change, fields }: Props<Leave>) {
         }}
       />
       <Checkbox
-        label="같은 시간에 여러 휴가 신청 허용"
+        label="휴가 중복 신청 허용"
         checked={rules.allowOverlap}
         onChange={() => change({ ...rules, allowOverlap: !rules.allowOverlap })}
       />

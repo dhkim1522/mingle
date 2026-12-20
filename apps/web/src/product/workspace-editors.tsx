@@ -162,7 +162,7 @@ export function TaskEditor({
   }
   return (
     <Modal
-      title={task ? '업무 상세' : sourceId ? '대화에서 업무 만들기' : '새 업무'}
+      title={task ? '업무 상세' : '새 업무'}
       open
       onOpenChange={() => {
         if (!action.busy) guard.request(close)
@@ -331,13 +331,7 @@ export function TaskEditor({
               취소
             </Button>
             <Button type="submit" loading={action.busy} disabled={!projects.rows}>
-              {latest
-                ? '확인 후 다시 저장'
-                : task
-                  ? '변경 저장'
-                  : sourceId
-                    ? '팀에 공유하고 만들기'
-                    : '업무 만들기'}
+              {latest ? '다시 저장' : task ? '저장' : sourceId ? '팀에 공유' : '업무 만들기'}
             </Button>
           </div>
         )}
@@ -585,7 +579,7 @@ export function EventEditor({
                     취소
                   </Button>
                   <Button type="submit" loading={action.busy}>
-                    {latest ? '확인 후 다시 저장' : event ? '변경 저장' : '일정 등록'}
+                    {latest ? '다시 저장' : event ? '저장' : '일정 등록'}
                   </Button>
                 </div>
                 {event && !latest && (

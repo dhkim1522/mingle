@@ -483,7 +483,7 @@ export function LeaveForm({
             </Button>
           )}
           <Button type="submit" loading={action.busy}>
-            {fresh ? '결재 초안 만들기' : '예상 시간 확인'}
+            {fresh ? '초안 만들기' : '예상 시간 확인'}
           </Button>
         </div>
       </form>

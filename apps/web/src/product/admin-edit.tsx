@@ -364,7 +364,7 @@ function CatalogEditor({
       />
       {unchanged && <Notice tone="warning">변경한 항목이 없어요.</Notice>}
       <Notice>목록에서 삭제해도 기존 구성원의 기록은 유지돼요.</Notice>
-      {submit('변경 저장')}
+      {submit('저장')}
     </form>
   )
 }
@@ -534,7 +534,7 @@ function MemberEditor({
     await client.request('/admin/members/' + member.id, { method: 'PATCH', etag: member.etag, body: patch })
     if (reauth) onAccessChange()
   }
-  const action = restoring ? '계정 재활성화' : member ? '변경 저장' : '계정 발급'
+  const action = restoring ? '계정 재활성화' : member ? '저장' : '계정 발급'
   const assignments = (ids: string[]) =>
     ids.map((id) => names([id]) + ' · ' + (leadTeamIds.includes(id) ? '조직장' : '일반 구성원')).join(', ') ||
     '없음'
@@ -866,7 +866,7 @@ function MemberEditor({
               editHr({ employeeNumber: '', position: '', joinedOn: '' })
             }}
           >
-            입력한 인사 정보 지우기
+            모두 지우기
           </Button>
           {fields.has('hrRecord') ? (
             fields.message('hrRecord')
@@ -1063,7 +1063,7 @@ export function Editor(props: EditorProps) {
             · 구성원 {members.filter((m) => m.teamIds.includes(team.id)).length}명
           </p>
         )}
-        {submit(team ? '변경 저장' : '조직 만들기')}
+        {submit(team ? '저장' : '조직 만들기')}
       </form>
     )
   }

@@ -65,7 +65,7 @@ function memberFlow(key) {
       ),
       footer(
         'contacts-group',
-        changed ? '확인 후 대화 시작' : '그룹 대화 시작',
+        changed ? '대화 시작' : '그룹 대화 시작',
         changed ? 'confirmed-room' : 'group-changed',
       ),
     )
@@ -113,7 +113,7 @@ function memberFlow(key) {
           '',
           '주소록과 대화에서 동료에게 보여요.',
         ),
-        busy || away ? sel('유지 시간', '기존 종료 시각 유지 · 오늘 오후 3시') : '',
+        busy || away ? sel('유지 시간', '그대로 · 오늘 오후 3시') : '',
       ),
       footer('contacts', '적용', 'contacts'),
       '',

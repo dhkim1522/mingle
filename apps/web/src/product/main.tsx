@@ -13,7 +13,7 @@ import {
   useMemo,
   useState,
 } from 'react'
-import { ArrowRight, Clock3 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Clock3 } from 'lucide-react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
@@ -258,8 +258,8 @@ function MemberApp({
                 <div className="mx-form">
                   <p className="mx-gate-copy">관리 권한이 있는 구성원만 들어올 수 있어요.</p>
                   <Button size="lg" onClick={backToMingle}>
-                    <ArrowRight size={17} />
-                    그룹웨어로 돌아가기
+                    <ArrowLeft size={17} />
+                    돌아가기
                   </Button>
                 </div>
               </Gate>
