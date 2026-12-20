@@ -50,23 +50,51 @@ test('an empty diff, deletion, rename, mode change or incomplete record requires
 })
 
 test('latency budgets and the pilot image run only for changes that can affect them', () => {
-  assert.deepEqual(scope(undefined), { docsOnly: false, performance: true, image: true })
-  assert.deepEqual(scope(diff('README.md')), { docsOnly: true, performance: false, image: false })
+  assert.deepEqual(scope(undefined), { docsOnly: false, performance: true, image: true, ui: true })
+  assert.deepEqual(scope(diff('README.md')), {
+    docsOnly: true,
+    performance: false,
+    image: false,
+    ui: false,
+  })
   assert.deepEqual(
     scope(diff('tests/product/layout.mjs') + diff('docs/design/mingle-v1/screens/a-390.png')),
     {
       docsOnly: false,
       performance: false,
       image: false,
+      ui: true,
     },
   )
   assert.deepEqual(scope(diff('apps/web/src/product/main.tsx')), {
     docsOnly: false,
     performance: true,
     image: false,
+    ui: true,
   })
   for (const path of ['tests/product/schedule-performance.mjs', '.node-version'])
     assert.equal(scope(diff(path)).performance, true, path)
   for (const path of ['Dockerfile', 'pnpm-lock.yaml', 'apps/server/package.json', 'sites/landing/index.html'])
     assert.equal(scope(diff(path)).image, true, path)
+})
+
+test('the dark mode, large text layout profile runs only for changes that can alter the screens', () => {
+  for (const path of [
+    'apps/web/src/product/workspace.tsx',
+    'packages/ui/src/ui.css',
+    'packages/design-tokens/src/index.ts',
+    'pnpm-lock.yaml',
+    'apps/server/sample.sql',
+    'tests/product/visual-fixture.mjs',
+    '.github/workflows/product.yml',
+  ])
+    assert.equal(scope(diff(path)).ui, true, path)
+  for (const path of [
+    'apps/server/src/main.ts',
+    'apps/server/sql/030_example.sql',
+    'tests/product/workspace.mjs',
+    'infra/probe/index.mjs',
+    'docs/design/mingle-v1/screens/a-390.png',
+  ])
+    assert.equal(scope(diff(path)).ui, false, path)
 })
