@@ -89,6 +89,7 @@ test('the dark mode, large text layout profile runs only for changes that can al
     'apps/server/sample.sql',
     'apps/server/src/main.ts',
     'apps/server/sql/030_example.sql',
+    'apps/server/tsconfig.json',
     'packages/contracts/src/api.d.ts',
     'sites/landing/index.html',
     'tests/product/approval-forms.mjs',
