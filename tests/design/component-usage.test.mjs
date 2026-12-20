@@ -53,14 +53,19 @@ const rules = {
   },
   colour: {
     files: 'apps/web/src/product/*.{css,tsx}',
-    pattern: /#[0-9a-fA-F]{3,8}\b(?![-\w])/g,
+    // Hex, functional (rgb(), hsl(), oklch()) and the named colours white and black.
+    pattern: /#[0-9a-fA-F]{3,8}\b(?![-\w])|\b(?:rgba?|hsla?|oklch)\(|(?<![-\w])(?:white|black)(?![-\w])/g,
     advice: 'packages/design-tokens·themes의 색 토큰(var(--…))을 쓰세요',
     allowed: {
-      'apps/web/src/product/board.css': 2,
-      'apps/web/src/product/capture.css': 6,
-      'apps/web/src/product/capture.tsx': 11,
-      'apps/web/src/product/preferences.css': 11,
+      'apps/web/src/product/board.css': 4,
+      'apps/web/src/product/capture.css': 10,
+      'apps/web/src/product/capture.tsx': 14,
+      'apps/web/src/product/inbox.css': 4,
+      'apps/web/src/product/management.css': 1,
+      'apps/web/src/product/preferences.css': 13,
       'apps/web/src/product/product.css': 5,
+      'apps/web/src/product/workspace-chat.css': 1,
+      'apps/web/src/product/workspace-mention.css': 2,
     },
   },
 }

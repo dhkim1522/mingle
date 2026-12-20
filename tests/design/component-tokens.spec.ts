@@ -2,7 +2,8 @@ import { expect, type Page, test } from '@playwright/test'
 
 // Common controls must take their size, colour and focus ring from design tokens, at desktop and
 // mobile widths (the tokens change below 700px). This guards shared components without screenshots:
-// a component that hardcodes a value or drops a token fails here, whatever the token's value is.
+// a component fails when its value differs from the token's, or the token is missing. A hardcoded
+// value that happens to equal the token passes; the usage test catches hardcoded colours.
 type Check = [property: string, token: string, probe?: string]
 const cases: { title: string; args?: string; selector: string; checks: Check[] }[] = [
   {

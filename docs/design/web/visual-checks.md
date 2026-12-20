@@ -32,10 +32,10 @@
 
 2026-12-20부터 스크린샷 비교는 꺼져 있다. 화면이 자주 바뀌는 1~2인 단계에서 기준 이미지 갱신 부담과 저장소 증가가 회귀 감지 이득보다 컸다. 꺼져 있어도 필수 검사 `visual`은 기본·어두운 큰 글자 두 프로필에서 배치·접근성 검사(`test:layout`)를 그대로 실행한다. 공통 컴포넌트는 [사용 검사](../../../tests/design/component-usage.test.mjs)와 [토큰 검사](../../../tests/design/component-tokens.spec.ts)가 `design`에서 지킨다. 보기에 어색한 변화는 [UI 변경 확정](../../../AGENTS.md#ui-변경-확정)의 전후 비교로 사람이 확인한다.
 
-저장소 변수 `MINGLE_VISUAL`이 스위치다. 촬영·비교 코드와 아래 절차는 그대로 두었다.
+저장소 변수 `MINGLE_SCREENSHOTS`가 스위치다. 제품 검사의 환경 변수 `MINGLE_VISUAL`(촬영 모드)과는 다르다. 촬영·비교 코드와 아래 절차는 그대로 두었다.
 
-- **다시 켤 때** 화면 구조가 안정되거나 작업자가 늘면 켠다. ① 작업 브랜치에서 아래 [Linux 촬영](#pr-전에-linux-촬영-받기)을 실행한다. 기준 이미지가 없어 실패하는 것이 정상이다. ② 아티팩트의 `current/` 이미지를 검토해 `tests/visual/linux-x64`에 넣고 PR로 병합한다. ③ 소유자가 `gh variable set MINGLE_VISUAL --body on`을 실행한다. 지침의 "꺼져 있다" 문구도 함께 고친다.
-- **다시 끌 때** `gh variable delete MINGLE_VISUAL`을 실행하고 기준 이미지를 지운다.
+- **다시 켤 때** 화면 구조가 안정되거나 작업자가 늘면 켠다. ① 작업 브랜치에서 아래 [Linux 촬영](#pr-전에-linux-촬영-받기)을 실행한다. 기준 이미지가 없어 실패하는 것이 정상이다. ② 아티팩트의 `current/` 이미지를 검토해 `tests/visual/linux-x64`에 넣고 PR로 병합한다. ③ 소유자가 `gh variable set MINGLE_SCREENSHOTS --body on`을 실행한다. 지침의 "꺼져 있다" 문구도 함께 고친다.
+- **다시 끌 때** `gh variable delete MINGLE_SCREENSHOTS`을 실행하고 기준 이미지를 지운다.
 
 ## PR 전에 Linux 촬영 받기
 

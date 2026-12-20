@@ -151,18 +151,20 @@ jobs:
         uses: ./.github/actions/prepare
         with:
           browsers: chromium
-      # Screenshot comparison is off unless the repository variable MINGLE_VISUAL is 'on'. Layout and
+      # Screenshot comparison is off unless the repository variable MINGLE_SCREENSHOTS is 'on'. Layout and
       # accessibility always run. A visual-only capture always takes screenshots, to rebuild baselines.
       - name: Check layout and accessibility, and screenshot changes when enabled
         if: env.DOCS_ONLY != 'true'
         env:
-          SCREENSHOTS: ${{ (vars.MINGLE_VISUAL == 'on' || inputs.only == 'visual') && 'on' || 'off' }}
+          SCREENSHOTS: ${{ (vars.MINGLE_SCREENSHOTS == 'on' || inputs.only == 'visual') && 'on' || 'off' }}
         run: |
           if [ "$SCREENSHOTS" = on ]; then
             pnpm run test:visual
           else
-            echo "## 화면 비교 꺼짐 · 배치·접근성만 검사 (저장소 변수 MINGLE_VISUAL)" >> "$GITHUB_STEP_SUMMARY"
+            echo "## 화면 비교 꺼짐 · 배치·접근성만 검사 (저장소 변수 MINGLE_SCREENSHOTS)" >> "$GITHUB_STEP_SUMMARY"
             pnpm run test:layout
+            # Keep the comparison and report code working while it is off.
+            node --test tests/product/visual.test.mjs
           fi
       - name: Keep comparison images for review
         if: failure()
