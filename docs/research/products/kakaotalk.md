@@ -75,9 +75,9 @@
 
 ## 전송 실패 메시지
 
-- 모바일은 실패한 메시지·사진·파일 왼쪽에 아이콘(Android 빨간 아이콘, iOS 흰색 타원)을 띄우고, 누르면 삭제·재전송. 2024년 도움말이며 2026-12-21 현재 내려감. — [cs 839764655 보관본](https://web.archive.org/web/20240618100352/https://cs.kakao.com/helps_html/839764655?without_layout=false), [cs 667521299 보관본](https://web.archive.org/web/20240721062815/https://cs.kakao.com/helps_html/667521299?without_layout=false)
+- 모바일은 실패한 메시지·멀티미디어 왼쪽에 아이콘(Android 빨간 아이콘, iOS 흰색 타원)을 띄우고, 누르면 삭제·재전송. 2024년 도움말이며 2026-12-21 현재 내려감. — [cs 839764655 보관본](https://web.archive.org/web/20240618100352/https://cs.kakao.com/helps_html/839764655?without_layout=false), [cs 667521299 보관본](https://web.archive.org/web/20240721062815/https://cs.kakao.com/helps_html/667521299?without_layout=false)
 - 말풍선 옆 비행기 아이콘은 실패가 아니라 전송 중. 불안정한 네트워크에서도 전달되게 하려는 기능. — [cs 1073209435](https://cs.kakao.com/helps_html/1073209435?locale=ko)
-- 실패한 파일이 대기열에 남아 다음 전송을 막으면 X로 취소하고 다시 첨부(2차). PC 표시, 아이콘을 누른 뒤 메뉴·확인 창, 실패 문구, 앱 재시작 후 유지, 고쳐서 다시 보내기는 확인 못 함. — [itsdwayne](https://itsdwayne.co.kr/kakaotalk-file-transfer-error-fix/)
+- 말풍선 옆 재전송 아이콘 대신 X 버튼으로 전송을 취소할 수 있고, 실패한 파일이 대기열에 남아 다음 전송을 막으면 X로 취소하고 다시 첨부(2차). PC 표시, 아이콘을 누른 뒤 메뉴·확인 창, 실패 문구, 앱 재시작 후 유지, 고쳐서 다시 보내기는 확인 못 함. — [itsdwayne](https://itsdwayne.co.kr/kakaotalk-file-transfer-error-fix/)
 
 ## 확인 필요
 
