@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-18 · 범위: 메시지와 업무 연결, 근태, 화면 모드. 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-21 · 범위: 메시지와 업무 연결, 근태, 화면 모드, 알림 목록. 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -14,3 +14,9 @@
 ## 화면 모드
 
 - 기기 설정과 연동하거나 직접 고른다. — [도움말](https://help.worksmobile.com/ko/use-guides/settings/screen-mode/)
+
+## 알림 목록
+
+- PC 웹·앱 오른쪽 위 종에서 ‘서비스 알림’을 연다. 메일·메시지는 포함하지 않는다. — [도움말](https://help.worksmobile.com/ko/use-guides/settings/notification/service-notification/)
+- PC는 종 바로 아래 좁은 카드형 목록(드롭다운)으로 열린다(스크린샷 판단). 모바일은 홈 오른쪽 위 종에서 전체 화면. — [공지](https://naver.worksmobile.com/whats-new/naver-works-users/design-change/service-notification/)
+- 최근 30일, 서비스별 필터 칩, 종에 빨간 점. 2024-05-28 V4.0 도입, 이전에는 ‘서비스 알림’ 대화방으로 받음. — [도움말](https://help.worksmobile.com/ko/use-guides/settings/notification/service-notification/), [릴리스 노트](https://naver.worksmobile.com/release-notes/core_20240528/)

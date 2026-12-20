@@ -12,6 +12,8 @@
 - [토스](products/toss.md)
 - [카카오뱅크](products/kakaobank.md)
 - [LINE](products/line.md)
+- [Microsoft Teams](products/teams.md)
+- [두레이](products/dooray.md)
 - [해외 디자인 기준](products/design-guides.md)
 
 ## 주제
@@ -21,3 +23,4 @@
 - [근태와 휴가](topics/attendance.md)
 - [개인화와 메뉴 배치](topics/personalization.md)
 - [설명 문구 최소화](topics/ux-explanation.md)
+- [알림 목록 배치](topics/notifications.md)

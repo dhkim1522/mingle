@@ -1,6 +1,6 @@
 # 카카오워크
 
-조사일 2026-12-18 · 범위: 기존 채팅방(1:1·그룹·전체). ‘2.0’은 베타 채널 구조.
+조사일 2026-12-21 · 범위: 기존 채팅방(1:1·그룹·전체), 알림 목록. ‘2.0’은 베타 채널 구조.
 
 ## 사람 추가와 그룹 전환
 
@@ -56,7 +56,14 @@
 
 - 말풍선 범위 캡처만. 관리자가 PC 캡처를 막을 수 있다. — [기본 기능](https://kakaowork.gitbook.io/kakao-work/basic/user/chat/basic), [PC 보안](https://kakaowork.gitbook.io/kakao-work/basic/admin/security/pc)
 
+## 알림 목록
+
+- 메신저 전체를 모은 알림 목록은 가이드에 없다. 시스템 알림은 봇 대화방으로 받는다. — [채팅](https://kakaowork.gitbook.io/kakao-work/basic/user/chat)
+- 워크보드 알림센터: PC 앱은 왼쪽 워크보드 탭의 ‘알림’ 메뉴로 본문에 목록, 웹은 오른쪽 위 종 아래 드롭다운(뒤 화면 안 어둡게). 전체·나를 멘션 탭, 모두 읽음, 누르면 원문 이동과 읽음. — [워크보드](https://kakaowork.gitbook.io/kakao-work/basic/user/workboard/use#alarm-center)
+- 모바일은 워크보드 탭에 5개, ‘알림 더보기’로 전체 화면. 2023-04-13 V.2.9.0에서 추가. — [워크보드](https://kakaowork.gitbook.io/kakao-work/basic/user/workboard/use#alarm-center), [릴리스 노트](https://kakaowork.gitbook.io/kakao-work/basic/user)
+
 ## 확인 필요
 
 - 방 이름은 참여자 누구나 바꿀 수 있다(방장 기능 목록에 없어 추론).
 - 퇴사자를 ‘알 수 없는 사용자’로 표시한다(블로그 표기에서 추론).
+- 2.0 정식판(2026-07)에 멘션·알림만 모은 알림센터가 생겼다는 기사만 있고 형태는 확인 못 함. — [기사](https://www.newsis.com/view/NISX20260714_0003708040) (2차)
