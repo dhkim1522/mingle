@@ -225,18 +225,24 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     restored.current = true
     panel.current.scrollTop = data.scroll.current
   }, [data.rows, data.scroll])
-  // The list overlaps the work area without blocking it, so a press anywhere else closes it.
-  // The bell toggles by itself and dialogs opened from the list keep it.
+  // On PC the list overlaps the work area without blocking it, so a press or keyboard focus
+  // anywhere else closes it. The bell toggles by itself and dialogs opened from the list keep it.
+  // The full-screen mobile list keeps its own closing rules.
   useEffect(() => {
-    const outside = (event: PointerEvent) => {
+    const wide = matchMedia('(min-width: 701px)')
+    const outside = (event: Event) => {
       const target = event.target
-      if (!(target instanceof Element) || panel.current?.contains(target)) return
+      if (!wide.matches || !(target instanceof Element) || panel.current?.contains(target)) return
       if (target.closest('.msw-bell') || document.querySelector('[role="dialog"],[role="alertdialog"]'))
         return
       close()
     }
     document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
   }, [close])
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
