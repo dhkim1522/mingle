@@ -2369,7 +2369,10 @@ export interface components {
         };
         PasswordLinkComplete: {
             token: components["schemas"]["PasswordLinkToken"];
-            /** Format: password */
+            /**
+             * Format: password
+             * @description 8자 미만은 PASSWORD_TOO_SHORT, 흔하거나 유출된 값은 PASSWORD_COMMON, 이전 값과 같으면 PASSWORD_REUSED로 거절한다.
+             */
             newPassword: string;
         };
         PasswordLinkInfo: {
@@ -2380,7 +2383,7 @@ export interface components {
         StaffAccount: {
             /**
              * Format: email
-             * @description 이메일 링크를 켜면 필수이며 끄면 생략한다.
+             * @description 이메일 링크를 켜면 필수이며 끄면 선택이다. 끈 동안에는 저장만 하고 메일을 보내지 않는다.
              */
             personalEmail?: string;
             username: string;
@@ -2449,7 +2452,10 @@ export interface components {
             password: string;
             /** @enum {string} */
             action: "password" | "signOutOthers";
-            /** Format: password */
+            /**
+             * Format: password
+             * @description 8자 미만은 PASSWORD_TOO_SHORT, 흔하거나 유출된 값은 PASSWORD_COMMON, 이전 값과 같으면 PASSWORD_REUSED로 거절한다.
+             */
             newPassword?: string;
         };
         Identity: {
@@ -2467,7 +2473,10 @@ export interface components {
             email: string & (unknown | unknown);
             /** Format: password */
             password: string;
-            /** Format: password */
+            /**
+             * Format: password
+             * @description 8자 미만은 PASSWORD_TOO_SHORT, 흔하거나 유출된 값은 PASSWORD_COMMON, 이전 값과 같으면 PASSWORD_REUSED로 거절한다.
+             */
             newPassword?: string;
         };
         CsrfToken: {

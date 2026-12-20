@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   EmptyState,
-  IconButton,
   IconTile,
   Input,
   Modal,
@@ -13,11 +12,20 @@ import {
   Select,
   Tabs,
 } from '@mingle/ui'
-import { BookUser, ChevronRight, Clock3, PencilLine, Plus, RefreshCw, Search, UsersRound } from 'lucide-react'
+import { BookUser, ChevronRight, Clock3, PencilLine, Plus, Search, UsersRound } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useWrite } from './business-common'
-import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
+import {
+  Loading,
+  read,
+  stamp,
+  submitted,
+  useAction,
+  useDiscardGuard,
+  useLoad,
+  useReturnRefresh,
+} from './controls'
 import {
   type Correction,
   DateField,
@@ -482,10 +490,12 @@ function Reviews(
       (signal: AbortSignal) => client.list<Correction>('/hr/shift-corrections', { signal }),
       [client],
     ),
+    { keepOnReload: true },
   )
   const [filter, select] = useState(props.correctionId ? 'linked' : 'pending')
   const [editor, open] = useState<{ request: Correction; name: string; approve: boolean }>()
   const [feedback, notify] = useState('')
+  useReturnRefresh(reload, !editor)
   function done(message = '') {
     open(undefined)
     notify(message)
@@ -513,9 +523,6 @@ function Reviews(
             <option value="rejected">반려</option>
             <option value="all">전체</option>
           </Select>
-          <IconButton label="정정 요청 새로고침" onClick={() => done()}>
-            <RefreshCw size={18} />
-          </IconButton>
         </div>
       </div>
       {feedback && <Notice tone="success">{feedback}</Notice>}
@@ -612,6 +619,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
       },
       [client, session.hrAll, teamScope, canRead],
     ),
+    { keepOnReload: true },
   )
   const people = data?.rows
   const actorName = (id: string) => {
@@ -631,6 +639,9 @@ export function HR(props: StaffProps & { correctionId?: string }) {
     notify('')
     reload()
   }
+  useReturnRefresh(() => {
+    if (tab === '기록') reload()
+  })
   return (
     <div className="msw-page staff-root">
       <header className="msw-top staff-header">
@@ -649,12 +660,6 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                 {canRead ? '인사 정보' : '휴가 관리'}
               </Button>
             ))}
-          {tab === '기록' && (
-            <Button variant="secondary" aria-label="인사 기록 새로고침" onClick={refresh}>
-              <RefreshCw size={17} />
-              새로고침
-            </Button>
-          )}
         </div>
       </header>
       <div className="staff-content">

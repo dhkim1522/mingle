@@ -1,15 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, IconTile, Input, Modal, Notice, Select } from '@mingle/ui'
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Clock3,
-  LogIn,
-  LogOut,
-  RefreshCw,
-  WifiOff,
-} from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, LogIn, LogOut, WifiOff } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { Leave } from './business'
@@ -395,13 +386,6 @@ function Hours(props: StaffProps & { visible: boolean }) {
                       ? '퇴근 완료'
                       : '출근 전'}
               </Badge>
-              <IconButton
-                label="근태 새로고침"
-                onClick={refresh}
-                disabled={action.busy || reloading || !!uncertain}
-              >
-                <RefreshCw size={18} />
-              </IconButton>
             </div>
           </div>
           <Clock sync={data.sync} zone={zone} since={active ? start(active) : undefined} />

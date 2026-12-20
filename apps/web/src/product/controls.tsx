@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+  type FormEvent,
+} from 'react'
 import type { Schema } from '@mingle/contracts'
 import {
   Clock3,
@@ -133,6 +141,19 @@ export function useLoad<T>(
     reloading: !!current && current.serial !== serial,
     reload,
   }
+}
+
+// Lists refresh when the person comes back to the tab instead of offering a refresh button.
+export function useReturnRefresh(refresh: () => void, enabled = true) {
+  const latest = useEffectEvent(refresh)
+  useEffect(() => {
+    if (!enabled) return
+    const visible = () => {
+      if (!document.hidden) latest()
+    }
+    document.addEventListener('visibilitychange', visible)
+    return () => document.removeEventListener('visibilitychange', visible)
+  }, [enabled])
 }
 
 // The same HTML status stays visible before React, during session checks and lazy imports.

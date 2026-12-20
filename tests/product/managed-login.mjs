@@ -31,6 +31,11 @@ export async function fixture(origin, run) {
   }
 }
 
+// Lists refresh when the person returns to the tab; there is no refresh button.
+export async function returnToTab(page) {
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+}
+
 export async function loginPage(page, origin, keys, alias, path = '/login') {
   assert.equal(origin, testSite)
   const email = address(alias)

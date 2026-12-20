@@ -1,10 +1,19 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, Input, Modal, Notice, Select } from '@mingle/ui'
-import { ArrowRightLeft, CalendarDays, RefreshCw } from 'lucide-react'
+import { Badge, Button, EmptyState, Input, Modal, Notice, Select } from '@mingle/ui'
+import { ArrowRightLeft, CalendarDays } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { LeaveCancellation } from './business-cancel'
 import { leaveDuration, period, useWrite } from './business-common'
-import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
+import {
+  Loading,
+  read,
+  stamp,
+  submitted,
+  useAction,
+  useDiscardGuard,
+  useLoad,
+  useReturnRefresh,
+} from './controls'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
 import { dayAt, wallClock } from './workspace-data'
 
@@ -215,6 +224,7 @@ export function Ledger(props: MemberProps) {
       },
       [client, person.id, own],
     ),
+    { keepOnReload: true },
   )
   const data = loaded?.balances
   const [cancelling, selectCancellation] = useState<Schema['ScheduledLeave']>()
@@ -229,6 +239,7 @@ export function Ledger(props: MemberProps) {
   const source = data?.find(
     (b) => target && b.leaveType === target.leaveType && b.untilDate === target.fromDate,
   )
+  useReturnRefresh(reload, !mode && !cancelling)
   const refresh = () => {
     edit(undefined)
     selectCancellation(undefined)
@@ -239,9 +250,6 @@ export function Ledger(props: MemberProps) {
     <section className="staff-stack">
       <div className="staff-row">
         <h3>휴가 원장</h3>
-        <IconButton label="휴가 원장 새로고침" onClick={refresh}>
-          <RefreshCw size={18} />
-        </IconButton>
       </div>
       {feedback && <Notice tone="success">{feedback}</Notice>}
       {loaded && loaded.scheduled.length > 0 && (

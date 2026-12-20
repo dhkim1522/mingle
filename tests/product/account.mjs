@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { adminUpdates } from './admin-updates.mjs'
 import { catalogChecks } from './catalog.mjs'
-import { loginPage } from './managed-login.mjs'
+import { loginPage, returnToTab } from './managed-login.mjs'
 
 export async function account(browser, origin, keys) {
   const context = await browser.newContext({ viewport: { width: 1260, height: 860 } })
@@ -137,7 +137,7 @@ export async function account(browser, origin, keys) {
         url.searchParams.get('to') === '2000-01-02'
       )
     })
-    await button('새로고침').click()
+    await returnToTab(page)
     expect((await historyReload).ok()).toBe(true)
     await expect(page.getByLabel('변경 분류')).toHaveValue('organization')
     await button('초기화').click()
@@ -207,7 +207,7 @@ export async function account(browser, origin, keys) {
         !url.searchParams.has('cursor')
       )
     })
-    await button('새로고침').click()
+    await returnToTab(page)
     expect((await auditReload).ok()).toBe(true)
     await expect(button('성공')).toHaveAttribute('aria-pressed', 'true')
     await button(/내 프로필/).click()

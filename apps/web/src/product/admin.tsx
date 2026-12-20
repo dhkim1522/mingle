@@ -3,19 +3,7 @@ import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
 import './management.css'
 import { kit } from '@mingle/assets'
-import {
-  Tabs,
-  IconTile,
-  Avatar,
-  Badge,
-  Button,
-  IconButton,
-  Input,
-  Select,
-  Modal,
-  Notice,
-  SearchField,
-} from '@mingle/ui'
+import { Tabs, IconTile, Avatar, Badge, Button, Input, Select, Modal, Notice, SearchField } from '@mingle/ui'
 import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
 import {
   CalendarDays,
@@ -35,7 +23,6 @@ import {
   FileSpreadsheet,
   Palette,
   Plus,
-  RefreshCw,
   Settings,
   TriangleAlert,
   UserRoundCheck,
@@ -45,7 +32,17 @@ import {
 import { live, type Client } from './api'
 import { Editor, editTitles, type AdminEdit } from './admin-edit'
 import { GroupsPanel } from './admin-groups'
-import { Header, Loading, roleLabel, stamp, Starting, useAction, useDiscardGuard, useLoad } from './controls'
+import {
+  Header,
+  Loading,
+  roleLabel,
+  stamp,
+  Starting,
+  useAction,
+  useDiscardGuard,
+  useLoad,
+  useReturnRefresh,
+} from './controls'
 
 import { IssuedAccounts } from './issued-accounts'
 import { activeDomain, CompanyDomain } from './account-policy'
@@ -220,6 +217,10 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       () => revoked(),
     )
   }, [client, reload])
+  useReturnRefresh(() => {
+    if (section === 'changes') refreshHistory((v) => v + 1)
+    else if (section !== 'policies') refreshOverview()
+  })
   const close = () => {
     editorGuard.reset()
     open(undefined)
@@ -312,18 +313,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
             <Pencil size={17} />
             테마·시간대 변경
           </Button>
-        )}
-        {section !== 'policies' && (
-          <IconButton
-            label="새로고침"
-            onClick={() => {
-              notify('')
-              if (section === 'changes') refreshHistory((v) => v + 1)
-              else reload()
-            }}
-          >
-            <RefreshCw size={18} />
-          </IconButton>
         )}
       </Header>
       <div className={section === 'policies' ? 'msw-section' : 'mx-body'} key={section}>

@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, bind, empty, fail, notifyAdmins, ok, one, same, seal } from './core'
-import { hashPassword, matches, weak } from './password'
+import { hashPassword, matches, passwordProblem } from './password'
 import { reserve } from './throttle'
 import { deliverySettings, type LinkRow, signature } from './password-mail'
 
@@ -82,8 +82,9 @@ export async function passwordLink(ctx: Access) {
   if (!row || !same(mac, signature(row))) return unavailable()
   if (!complete) return ok({ email: row.email, first: row.first })
   const { newPassword } = ctx.body as Schema['PasswordLinkComplete']
-  if (weak(newPassword, row.email) || (!row.first && (await matches(newPassword, row.password_hash))))
-    fail(422, 'PASSWORD_REJECTED')
+  const problem = passwordProblem(newPassword, row.email)
+  if (problem) fail(422, problem)
+  if (!row.first && (await matches(newPassword, row.password_hash))) fail(422, 'PASSWORD_REUSED')
   const result = await ctx.db.query(
     `UPDATE accounts SET password_hash=$3,temporary_until=NULL
  WHERE id=$1 AND company_id=$2 AND link_nonce=$4 AND link_expires>clock_timestamp()`,

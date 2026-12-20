@@ -1,19 +1,7 @@
 import { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import './management.css'
 import { kit } from '@mingle/assets'
-import {
-  Steps,
-  Tabs,
-  IconTile,
-  Badge,
-  Button,
-  IconButton,
-  Input,
-  Modal,
-  Notice,
-  SearchField,
-  Select,
-} from '@mingle/ui'
+import { Steps, Tabs, IconTile, Badge, Button, Input, Modal, Notice, SearchField, Select } from '@mingle/ui'
 import { ManagementLayout } from '@mingle/ui/patterns/people'
 import type { Schema } from '@mingle/contracts'
 import { themes, type Theme } from '@mingle/themes'
@@ -30,7 +18,6 @@ import {
   LogOut,
   Logs,
   Plus,
-  RefreshCw,
   Settings,
   ShieldCheck,
 } from 'lucide-react'
@@ -49,6 +36,7 @@ import {
   useAction,
   useDiscardGuard,
   useLoad,
+  useReturnRefresh,
 } from './controls'
 import { AccountName, IssuedAccounts } from './issued-accounts'
 import { AccountSecurity } from './account-security'
@@ -183,6 +171,11 @@ function Console({
     useCallback((signal: AbortSignal) => client.list<Tenant>('/platform/tenants', { signal }), [client]),
     { keepOnReload: true },
   )
+  useReturnRefresh(() => {
+    if (access) return
+    if (section === 'list') reload()
+    else refreshActivity((v) => v + 1)
+  })
   const open = (dialog: Dialog, target?: Tenant) => {
     if (busy) return
     confirm(false)
@@ -408,20 +401,10 @@ function Console({
             고객사 등록
           </Button>
         )}
-        {access ? (
+        {access && (
           <Button variant="secondary" onClick={end} loading={busy}>
             <LogOut size={17} /> 접근 종료
           </Button>
-        ) : (
-          <IconButton
-            label="새로고침"
-            onClick={() => {
-              if (section === 'list') reload()
-              else refreshActivity((v) => v + 1)
-            }}
-          >
-            <RefreshCw size={18} />
-          </IconButton>
         )}
       </Header>
       {security && (
