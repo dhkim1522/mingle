@@ -416,7 +416,7 @@ export async function notificationPreferences(browser, origin, keys) {
     await panel.getByLabel('알림 종류').selectOption('message')
     await expect(panel.locator('.msw-notice-row[data-read="false"]').first()).toBeVisible()
 
-    // On mobile the task replaces the list temporarily. Closing it restores the unread filter.
+    // Opening an item always closes the list. Reopening it keeps the tab and kind.
     await panel.getByLabel('알림 종류').selectOption('task')
     await button(`안 읽음 ${unreadCount}`, panel).click()
     const task = panel.locator('.msw-notification').filter({ hasText: title })
@@ -426,7 +426,8 @@ export async function notificationPreferences(browser, origin, keys) {
     await expect(dialog.getByLabel('업무 제목')).toHaveValue(title)
     await button('닫기', dialog).click()
     await expect(dialog).toHaveCount(0)
-    await expect(panel).toBeVisible()
+    await expect(panel).toHaveCount(0)
+    await button('알림').click()
     await expect(panel.getByLabel('알림 종류')).toHaveValue('task')
     await expect(button(`안 읽음 ${unreadCount - 1}`, panel)).toHaveAttribute('aria-pressed', 'true')
     await expect(button('알림')).toHaveAttribute('aria-description', `안 읽음 ${unreadCount - 1}건`)

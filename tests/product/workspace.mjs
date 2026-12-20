@@ -100,7 +100,7 @@ export async function workspace(browser, origin, keys) {
     await lead.locator('.msw-notification').filter({ hasText: title }).click()
     await expect(lead.getByRole('dialog').getByLabel('업무 제목')).toHaveValue(title)
     await button(lead.getByRole('dialog'), '닫기').click()
-    await button(lead, '알림 닫기').click()
+    await expect(lead.getByRole('region', { name: '알림 목록' })).toHaveCount(0)
     await lead
       .getByRole('complementary')
       .getByRole('button', { name: /제품팀/ })
@@ -136,7 +136,7 @@ export async function workspace(browser, origin, keys) {
     await lead.locator('.msw-notification').filter({ hasText: meeting }).click()
     await expect(lead.getByRole('dialog').getByLabel('일정 제목')).toHaveValue(meeting)
     await button(lead.getByRole('dialog'), '닫기').click()
-    await button(lead, '알림 닫기').click()
+    await expect(lead.getByRole('region', { name: '알림 목록' })).toHaveCount(0)
     await button(member, title).click()
     await expect(dialog.getByLabel('설명')).toHaveValue(`수정본 ${suffix}`)
     await button(dialog, '원문 열기').click()
@@ -649,7 +649,15 @@ export async function workspace(browser, origin, keys) {
     await lead.setViewportSize({ width: 1280, height: 800 })
     const bell = button(lead, '알림')
     const panel = lead.getByRole('region', { name: '알림 목록' })
+    // PC opens the list over the work area without moving or blocking it.
+    const content = lead.locator('.msw-content')
+    const before = await content.boundingBox()
     await bell.click()
+    expect(await content.boundingBox()).toEqual(before)
+    await expect(content).not.toHaveAttribute('inert', /.*/)
+    // Reopening keeps the kind chosen earlier, so return to every kind first.
+    await expect(panel.getByLabel('알림 종류')).toHaveValue('calendar')
+    await panel.getByLabel('알림 종류').selectOption('')
     await button(panel, '모두 읽음').click()
     await expect(button(panel, '모두 읽음')).toBeDisabled()
     await expect(bell).not.toHaveAttribute('aria-description', /.+/)
@@ -657,6 +665,7 @@ export async function workspace(browser, origin, keys) {
       lead.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/' + part) && r.ok()),
     )
     await button(lead, '업무').click()
+    await expect(panel).toHaveCount(0)
     await Promise.all(ready)
     const queries = []
     const track = (request) => {
