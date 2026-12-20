@@ -905,7 +905,7 @@ function CompanyEventEditor({
             </Button>
             {editable && (
               <Button type="submit" loading={action.busy}>
-                {latest ? '확인 후 다시 저장' : event ? '변경 저장' : '등록'}
+                {latest ? '다시 저장' : event ? '저장' : '등록'}
               </Button>
             )}
           </div>

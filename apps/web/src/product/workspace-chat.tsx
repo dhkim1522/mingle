@@ -17,8 +17,7 @@ import {
   ArrowDown,
   ArrowLeft,
   BellOff,
-  ChevronDown,
-  ChevronUp,
+  CircleAlert,
   Clock3,
   Ellipsis,
   Forward,
@@ -38,7 +37,6 @@ import {
   Search,
   SquarePen,
   Trash2,
-  TriangleAlert,
   UsersRound,
   X,
 } from 'lucide-react'
@@ -707,73 +705,96 @@ function timeLabel(local: string) {
   return (hour < 12 ? '오전 ' : '오후 ') + (hour % 12 || 12) + local.slice(13)
 }
 
-function SendFailure({
+// An unsent message stays where it was written. A failed one opens its
+// choices from the icon beside it; later ones wait behind it.
+function PendingMessage({
   entry,
-  waiting,
+  author,
+  status,
   retry,
   discard,
   edit,
+  focusComposer,
 }: {
   entry: Pending
-  waiting: number
+  author: string
+  status: string
   retry: () => void
   discard: () => void
   edit?: () => void
+  focusComposer: () => void
 }) {
-  const [expanded, expand] = useState(false)
-  const [clipped, setClipped] = useState(false)
-  const preview = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const node = preview.current
-    if (!node || expanded) return
-    const measure = () => setClipped(node.scrollHeight > node.clientHeight + 1)
-    const observer = new ResizeObserver(measure)
-    observer.observe(node)
-    measure()
-    return () => observer.disconnect()
-  }, [expanded])
+  const after = useRef<() => void>(undefined)
+  const failed = !!entry.error
   return (
-    <div className="msw-pending">
-      <div className="msw-between">
-        <strong role="alert">
-          <TriangleAlert size={17} aria-hidden />
-          {entry.retryable ? '전송 대기 중' : '전송 실패'}
-        </strong>
-        {(clipped || expanded) && (
-          <Button variant="ghost" aria-expanded={expanded} onClick={() => expand(!expanded)}>
-            {expanded ? (
-              <>
-                접기 <ChevronUp size={16} />
-              </>
-            ) : (
-              <>
-                전체 보기 <ChevronDown size={16} />
-              </>
-            )}
-          </Button>
-        )}
-      </div>
-      <div ref={preview} className="msw-preview" data-expanded={expanded} tabIndex={expanded ? 0 : undefined}>
+    <div className="msw-outgoing" data-state={failed ? 'failed' : 'waiting'}>
+      <MessageBubble
+        mine
+        author={author}
+        time={
+          failed ? (
+            <span className="msw-send-error" role="alert">
+              {entry.error}
+            </span>
+          ) : (
+            <span className="msw-sending" role="status">
+              <Clock3 size={15} aria-hidden />
+              <span className="msw-sr">{status}</span>
+            </span>
+          )
+        }
+        actions={
+          failed && (
+            <div className="msw-message-actions">
+              <DropdownMenu.Root modal={false}>
+                <DropdownMenu.Trigger
+                  type="button"
+                  className="mg-icon msw-send-failed"
+                  aria-label="전송 실패, 메뉴 열기"
+                >
+                  <CircleAlert size={20} />
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content
+                    className="msw-message-menu"
+                    onCloseAutoFocus={(e) => {
+                      // Every choice removes this icon, so focus moves to the composer.
+                      const next = after.current
+                      after.current = undefined
+                      if (!next) return
+                      e.preventDefault()
+                      next()
+                      focusComposer()
+                    }}
+                    sideOffset={4}
+                    collisionPadding={8}
+                    align="start"
+                  >
+                    {entry.retryable && (
+                      <DropdownMenu.Item onSelect={() => (after.current = retry)}>
+                        <RefreshCw size={16} />
+                        다시 보내기
+                      </DropdownMenu.Item>
+                    )}
+                    {edit && (
+                      <DropdownMenu.Item onSelect={() => (after.current = edit)}>
+                        <Pencil size={16} />
+                        수정
+                      </DropdownMenu.Item>
+                    )}
+                    <DropdownMenu.Item className="msw-menu-danger" onSelect={() => (after.current = discard)}>
+                      <Trash2 size={16} />
+                      삭제
+                    </DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            </div>
+          )
+        }
+      >
         {entry.body}
-      </div>
-      <p>{entry.error}</p>
-      {waiting > 0 && <p>다음 메시지 {waiting}건도 기다리고 있어요.</p>}
-      <div className="msw-row">
-        <Button variant="ghost" onClick={discard}>
-          전송 대기에서 제거
-        </Button>
-        {entry.retryable && (
-          <Button variant="secondary" onClick={retry}>
-            <RefreshCw size={16} />
-            다시 보내기
-          </Button>
-        )}
-        {edit && (
-          <Button variant="secondary" onClick={edit}>
-            본문 다시 작성
-          </Button>
-        )}
-      </div>
+      </MessageBubble>
     </div>
   )
 }
@@ -1181,8 +1202,7 @@ function Conversation({
     ),
   )
   const pending = outbox.pending.filter((m) => m.roomId === room.id && !echoed.has(m.clientMessageId))
-  const sending = pending.filter((entry) => !entry.error)
-  const outgoing = saved.length + sending.length
+  const outgoing = saved.length + pending.length
   const read = useRef(room.readSeq)
   const [readError, report] = useState('')
   const mark = useCallback(() => {
@@ -1257,7 +1277,7 @@ function Conversation({
     } else setBelow(true)
     if (pinned.current || prior || !reading.current?.node.isConnected) remember(box)
     mark()
-  }, [messages.rows, target, firstUnread, !!messages.newer, mark, outgoing])
+  }, [messages.rows, target, firstUnread, !!messages.newer, mark, outgoing, !!pending[0]?.error])
   const announcedThrough = useRef(room.lastSeq)
   const [announcement, announce] = useState<{ seq: number; text: string }>()
   useEffect(() => {
@@ -1359,7 +1379,7 @@ function Conversation({
                   messages.older?.()
                 }}
               >
-                이전 메시지 보기
+                이전 메시지
               </Button>
             </div>
           )}
@@ -1561,27 +1581,33 @@ function Conversation({
             )}
           {dated &&
             !messages.newer &&
-            sending.map((entry) => (
-              <div key={entry.clientMessageId} className="msw-outgoing">
-                <MessageBubble
-                  mine
-                  author={memberLabel(directory, me)}
-                  time={
-                    <span className="msw-sending" role="status">
-                      <Clock3 size={15} aria-hidden />
-                      {entry !== pending[0] ? '전송 대기 중' : entry.checking ? '전송 확인 중…' : '전송 중…'}
-                      {entry === pending[0] && pending.length > 1 && ` · 대기 ${pending.length - 1}건`}
-                    </span>
-                  }
-                >
-                  {entry.body}
-                </MessageBubble>
-              </div>
+            pending.map((entry) => (
+              <PendingMessage
+                key={entry.clientMessageId}
+                entry={entry}
+                author={memberLabel(directory, me)}
+                status={entry !== pending[0] ? '전송 대기 중' : entry.checking ? '전송 확인 중' : '전송 중'}
+                retry={() => outbox.retry(entry.clientMessageId)}
+                discard={() => outbox.discard(entry.clientMessageId)}
+                edit={
+                  entry.error && !entry.retryable && !draft.body && !scanning
+                    ? () => {
+                        outbox.save(room.id, draft, (current) => ({ ...current, body: entry.body }))
+                        outbox.discard(entry.clientMessageId)
+                      }
+                    : undefined
+                }
+                focusComposer={() =>
+                  requestAnimationFrame(() =>
+                    footer.current?.querySelector('textarea')?.focus({ preventScroll: true }),
+                  )
+                }
+              />
             ))}
           {dated && messages.newer && (
             <div className="msw-history-control">
               <Button variant="secondary" size="sm" disabled={messages.busy} onClick={messages.newer}>
-                다음 메시지 보기
+                다음 메시지
               </Button>
             </div>
           )}
@@ -1629,23 +1655,6 @@ function Conversation({
               )}
             </span>
           </Notice>
-        )}
-        {pending[0]?.error && (
-          <SendFailure
-            key={pending[0].clientMessageId}
-            entry={pending[0]}
-            waiting={pending.length - 1}
-            retry={() => outbox.retry(pending[0].clientMessageId)}
-            discard={() => outbox.discard(pending[0].clientMessageId)}
-            edit={
-              !pending[0].retryable && !draft.body && !scanning
-                ? () => {
-                    outbox.save(room.id, draft, (current) => ({ ...current, body: pending[0].body }))
-                    outbox.discard(pending[0].clientMessageId)
-                  }
-                : undefined
-            }
-          />
         )}
         {messageError && (
           <Notice tone="danger">
@@ -1723,7 +1732,7 @@ function Conversation({
                             retrySource((n) => n + 1)
                           }}
                         >
-                          원문 다시 확인
+                          다시 시도
                         </button>
                       ) : source || external ? (
                         '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
@@ -1898,7 +1907,7 @@ function Conversation({
                 })
               }
             >
-              삭제하기
+              삭제
             </Button>
           </div>
         </Modal>

@@ -266,11 +266,7 @@ export function DocumentDialog(props: DocumentProps) {
                         onClick={() => copy(true)}
                       >
                         <RotateCcw size={16} />
-                        {item.state === 'draft'
-                          ? '휴가를 다시 계산해 새 초안 작성'
-                          : item.leave
-                            ? '휴가 다시 신청'
-                            : '다시 기안'}
+                        {item.state === 'draft' ? '다시 계산' : item.leave ? '휴가 다시 신청' : '다시 기안'}
                       </Button>
                     )}
                   </>

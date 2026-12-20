@@ -81,7 +81,7 @@ function adminFlow(id) {
         sel('그룹장', '김하늘 · 제품팀'),
         note('모든 직원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.'),
       ),
-      footer('groups', editing ? '변경 저장' : '만들기', 'groups'),
+      footer('groups', editing ? '저장' : '만들기', 'groups'),
     )
   const listPage = (kind = 'catalog') => {
     const ranks = kind === 'ranks'
@@ -177,7 +177,7 @@ function adminFlow(id) {
         ),
         note('목록에서 삭제해도 기존 구성원의 기록은 유지돼요.'),
       ),
-      footer(kind, '변경 저장'),
+      footer(kind, '저장'),
       '',
       false,
       'narrow',
@@ -292,7 +292,7 @@ function adminFlow(id) {
             )
           : note('소속이나 권한이 바뀌면 해당 구성원은 다시 로그인해야 해요.'),
       ),
-      footer(back, issuing ? '계정 발급' : '변경 저장', issuing ? 'issued' : 'members', '이전'),
+      footer(back, issuing ? '계정 발급' : '저장', issuing ? 'issued' : 'members', '이전'),
       '',
       false,
       'narrow',

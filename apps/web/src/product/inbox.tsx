@@ -430,7 +430,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                     onClick={readAll}
                   >
                     <ListChecks size={17} />
-                    {filter ? '선택한 종류 모두 읽음' : '모두 읽음'}
+                    {filter ? '모두 읽음' : '모두 읽음'}
                   </Button>
                 )}
               </div>
@@ -487,7 +487,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       {showDetail && (
         <Modal
           open
-          title={'policy' in detail ? '현재 적용 중인 정책' : '근태 정정 내역'}
+          title={'policy' in detail ? '적용 중인 정책' : '근태 정정 내역'}
           onOpenChange={() => setDetail(undefined)}
         >
           <div className="msw-form">

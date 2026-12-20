@@ -358,7 +358,7 @@ export function Ledger(props: MemberProps) {
                   </Button>
                   {source && source.remainingMinutes > 0 && !target.carriedMinutes && (
                     <Button variant="secondary" onClick={() => edit('carry')}>
-                      이전 기간에서 이월
+                      휴가 이월
                     </Button>
                   )}
                 </div>

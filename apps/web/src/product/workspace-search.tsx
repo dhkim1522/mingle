@@ -142,7 +142,7 @@ export function MessageSearch({
               setPages((n) => n + 1)
             }}
           >
-            메시지 더 보기
+            더 보기
           </Button>
         </div>
       )}

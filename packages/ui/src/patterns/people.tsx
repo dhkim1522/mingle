@@ -6,6 +6,7 @@ import {
   ChevronDown,
   CircleCheck,
   Clock3,
+  LogOut,
   MapPin,
   Menu,
   RefreshCw,
@@ -404,8 +405,8 @@ export function ManagementLayout({
               onExit()
             }}
           >
-            <ArrowLeft size={18} aria-hidden />
-            {owner ? '운영 종료' : '그룹웨어로 돌아가기'}
+            {owner ? <LogOut size={18} aria-hidden /> : <ArrowLeft size={18} aria-hidden />}
+            {owner ? '로그아웃' : '그룹웨어로 돌아가기'}
           </button>
         </div>
       </aside>

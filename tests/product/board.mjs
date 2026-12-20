@@ -189,7 +189,7 @@ export async function board(browser, origin, keys) {
     }
     await expect(dialog.locator('select[name=status]')).toHaveValue('todo')
     await dialog.getByLabel('설명').fill('이동 직후 저장')
-    await button(dialog, '변경 저장').click()
+    await button(dialog, '저장').click()
     await expect(dialog).toHaveCount(0)
     await saved()
     await expect(page.locator('.msw-move-error')).toHaveCount(0)

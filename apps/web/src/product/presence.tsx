@@ -24,10 +24,10 @@ const rows = [
   ['away', '잠시 자리를 비울 때'],
 ] as const
 const keeps: [Keep, string][] = [
-  ['30m', '30분 뒤 자동으로 돌아가기'],
-  ['1h', '1시간 뒤 자동으로 돌아가기'],
-  ['today', '오늘 하루 유지'],
-  ['manual', '직접 해제할 때까지'],
+  ['30m', '30분'],
+  ['1h', '1시간'],
+  ['today', '오늘 하루'],
+  ['manual', '해제할 때까지'],
 ]
 
 // "오후 3시까지", "오늘까지" or "12월 16일 오전 9시까지" in the company time zone.
@@ -257,9 +257,7 @@ export function MyStatus({
                 {...fields.field('keep')}
               >
                 {current.until && (
-                  <option value="unchanged">
-                    기존 종료 시각 유지 · {untilText(current.until, timeZone)}
-                  </option>
+                  <option value="unchanged">그대로 · {untilText(current.until, timeZone)}</option>
                 )}
                 {expired && (
                   <option value="unchanged" disabled>

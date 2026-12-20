@@ -217,7 +217,7 @@ const messages = {
 function Device({ editor }: { editor: Editor }) {
   const { permission, enabled, toggle } = editor
   const [help, show] = useState(false)
-  const label = '이 기기에서 푸시 받기'
+  const label = '이 기기 푸시 알림'
   if (permission === 'granted' || permission === 'default')
     return (
       <div className="mn-device">

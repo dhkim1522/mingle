@@ -81,7 +81,7 @@ function Editor({
   return (
     <Modal
       open
-      title={previous ? '새 계약 버전 등록' : '계약 등록'}
+      title={previous ? '새 버전 등록' : '계약 등록'}
       onOpenChange={(v) => {
         if (!v && !action.busy) guard.request(close)
       }}
@@ -120,12 +120,7 @@ function Editor({
         </div>
         <Reason label="등록 사유" field={fields.field('reason')} error={fields.message('reason')} />
         <Notice>등록 후 첨부한 파일이 검사를 통과해야 적용됩니다. 계약 서명은 별도입니다.</Notice>
-        <Submit
-          label={previous ? '새 버전 등록' : '계약 등록'}
-          cancel={() => guard.request(close)}
-          refresh={close}
-          {...action}
-        />
+        <Submit label="등록" cancel={() => guard.request(close)} refresh={close} {...action} />
       </form>
     </Modal>
   )

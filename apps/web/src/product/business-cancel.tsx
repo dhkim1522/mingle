@@ -81,7 +81,7 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
             돌아가기
           </Button>
           <Button type="submit" variant="danger" loading={action.busy}>
-            {change ? '취소 후 다시 신청' : '휴가 취소 확정'}
+            {change ? '휴가 취소' : '휴가 취소 확정'}
           </Button>
         </div>
       </form>

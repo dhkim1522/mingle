@@ -78,7 +78,7 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
   const dialog = pending && (
     <Modal
       open
-      title={issued ? '발급 창을 닫을까요?' : '변경 사항을 버릴까요?'}
+      title={issued ? '발급 창을 닫을까요?' : '저장하지 않고 나갈까요?'}
       description={
         issued
           ? '창을 닫으면 임시 비밀번호를 다시 볼 수 없습니다.'
@@ -99,7 +99,7 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
             pending()
           }}
         >
-          {issued ? '발급 창 닫기' : '변경 사항 버리기'}
+          {issued ? '닫기' : '나가기'}
         </Button>
       </div>
     </Modal>

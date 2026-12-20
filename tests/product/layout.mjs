@@ -170,7 +170,7 @@ async function review(owner, large) {
         }
       }
       if (id === 'task' || id === 'detail') {
-        await expect(btn(id === 'task' ? '업무 만들기' : '변경 저장', dialog)).toBeInViewport({ ratio: 0.99 })
+        await expect(btn(id === 'task' ? '업무 만들기' : '저장', dialog)).toBeInViewport({ ratio: 0.99 })
         if (w <= 700) {
           const notice = dialog.getByText(/공개 대상.*구성원 \d+명/)
           await expect(notice).toBeInViewport({ ratio: 0.99 })
@@ -635,7 +635,7 @@ async function review(owner, large) {
       await click('이전', dialog)
       await expect(dialog.locator('[name=slug]')).toHaveValue('moa')
       await page.keyboard.press('Escape')
-      await click('변경 사항 버리기')
+      await click('나가기')
       await expect(dialog).toHaveCount(0)
       await item('events', '운영 기록')
       await page.locator('.ma-log-row').first().click()
@@ -657,7 +657,7 @@ async function review(owner, large) {
       await expect(btn('그룹 대화 시작', dialog)).toBeEnabled()
       await inspect('new-room-group')
       await page.keyboard.press('Escape')
-      await click('변경 사항 버리기')
+      await click('나가기')
       await expect(dialog).toHaveCount(0)
       // Room menu: right click or Shift+F10 on PC, a bottom sheet on phones.
       const roomRow = btn(/신규 서비스 출시 준비/)
@@ -925,27 +925,28 @@ async function review(owner, large) {
       } finally {
         pending.resolve()
       }
-      const preview = page.locator('.msw-preview')
+      // The failed message stays where it was written. Its icon menu resends or deletes it.
+      const failed = page.locator('.msw-outgoing[data-state="failed"]')
+      const failMenu = btn('전송 실패, 메뉴 열기')
+      const items = page.getByRole('menuitem')
       for (const w of [1440, 390, 320]) {
         await width(w)
-        await expect(btn('전체 보기')).toBeInViewport({ ratio: 0.99 })
-        for (const toggle of ['전체 보기', '접기']) {
-          const open = toggle === '접기'
-          await expect(preview).toHaveAttribute('data-expanded', String(open))
-          await expect(btn('다시 보내기')).toBeInViewport({ ratio: 0.99 })
-          await expect(btn('전송 대기에서 제거')).toBeInViewport({ ratio: 0.99 })
-          await expect(btn('메시지 전송')).toBeInViewport({ ratio: 0.99 })
-          await expect(chatDraft).toBeInViewport({ ratio: 0.99 })
-          if (open) {
-            await preview.focus()
-            await page.keyboard.press('End')
-            await expect.poll(() => preview.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-          }
-          await btn(toggle).press('Enter')
-        }
+        await expect(failed).toContainText(longText.trim())
+        await expect(failed.getByRole('alert')).toBeVisible()
+        await failMenu.scrollIntoViewIfNeeded()
+        await expect(failMenu).toBeInViewport({ ratio: 0.99 })
+        await expect(btn('메시지 전송')).toBeInViewport({ ratio: 0.99 })
+        await expect(chatDraft).toBeInViewport({ ratio: 0.99 })
+        await failMenu.click()
+        await expect(items).toHaveText(['다시 보내기', '삭제'])
+        for (const item of await items.all()) await expect(item).toBeInViewport({ ratio: 0.99 })
+        await page.keyboard.press('Escape')
+        await expect(failMenu).toBeFocused()
       }
-      await click('전송 대기에서 제거')
-      await expect(preview).toHaveCount(0)
+      await failMenu.click()
+      await page.getByRole('menuitem', { name: '삭제', exact: true }).click()
+      await expect(page.locator('.msw-outgoing')).toHaveCount(0)
+      await expect(chatDraft).toBeFocused()
       // One ⋯ per message. The confirmed order, with edit and delete only on my own message.
       const thread = page.locator('.msw-thread')
       for (const name of ['답장', '업무 만들기'])
@@ -1530,7 +1531,7 @@ async function review(owner, large) {
       await click('대화와 업무', dialog)
       await inspect('settings-work')
       await click('알림', dialog)
-      const push = dialog.getByRole('switch', { name: '이 기기에서 푸시 받기' })
+      const push = dialog.getByRole('switch', { name: '이 기기 푸시 알림' })
       if (sampleNotifications) {
         await expect(push).toHaveAttribute('aria-checked', 'false')
         await expect(dialog.getByRole('switch')).toHaveCount(1)
@@ -1684,7 +1685,7 @@ async function review(owner, large) {
       await click('전체 보기', dialog.locator('.msw-public-summary'))
       await inspect('audience-applied-expanded')
       await page.keyboard.press('Escape')
-      await click('변경 사항 버리기')
+      await click('나가기')
       await page.unroute(directory)
       // Candidates, chips, a long name and a refused invitation. Two fictional
       // colleagues exist only in the directory response, so the server rejects
@@ -1841,10 +1842,9 @@ async function review(owner, large) {
         if (!visited) problems.push([profile, name, 1440, 'Add a screen check for this menu', label])
       }
     }
-    const out = owner ? '운영 종료' : '로그아웃'
     await click(/내 프로필/)
-    await click(out)
-    await click(out, dialog)
+    await click('로그아웃')
+    await click('로그아웃', dialog)
     await btn('로그인').waitFor()
     if (!owner) {
       await page.goto(origin + '/admin')
@@ -1867,9 +1867,9 @@ async function review(owner, large) {
         }
       }
       await checkCard()
-      await click('재설정 링크 보내기')
+      await click('링크 보내기')
       await expect(page.getByText('yu******@example.com')).toBeVisible()
-      await expect(btn(/이메일 다시 보내기/)).toBeDisabled()
+      await expect(btn(/^다시 보내기/)).toBeDisabled()
       await checkCard()
       await page.unroute(delivery)
       await click('로그인으로 돌아가기')
@@ -1880,7 +1880,7 @@ async function review(owner, large) {
       await loginId.fill(address('yun'))
       await page.locator('[name=password]').fill(keys.yun)
       await click('로그인')
-      await btn('그룹웨어로 돌아가기').waitFor()
+      await btn('돌아가기').waitFor()
       await inspect('no-access')
       if (large && instance === 'test')
         await approvalFormLayout(page, origin, keys, (id) => inspect(id, false), large)

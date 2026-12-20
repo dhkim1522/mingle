@@ -1227,7 +1227,7 @@ function NewRoom({
           </Button>
           <Button type="submit" loading={action.busy} disabled={blocked}>
             {changed
-              ? '확인 후 대화 시작'
+              ? '대화 시작'
               : !selected.length
                 ? '대화 시작'
                 : group

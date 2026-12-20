@@ -287,7 +287,7 @@ export function GroupEditor({
           취소
         </Button>
         <Button type="submit" loading={busy}>
-          {group ? '변경 저장' : '만들기'}
+          {group ? '저장' : '만들기'}
         </Button>
       </div>
     </form>

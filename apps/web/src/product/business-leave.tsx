@@ -117,7 +117,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                   variant="secondary"
                   onClick={() => togglePeriods(!includeOtherPeriods)}
                 >
-                  {includeOtherPeriods ? '현재 기간만' : '다른 기간도 보기'}
+                  {includeOtherPeriods ? '현재 기간' : '전체 기간'}
                 </Button>
               )}
             </div>
@@ -203,7 +203,8 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
               >
                 {!status && canApply && (
                   <Button variant="ghost" onClick={openRequest}>
-                    <Plus size={17} />첫 휴가 신청
+                    <Plus size={17} />
+                    휴가 신청
                   </Button>
                 )}
                 {status && (

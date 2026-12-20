@@ -155,7 +155,7 @@ function CorrectionEditor({
         </div>
         <Reason label="정정 사유" field={fields.field('reason')} error={fields.message('reason')} />
         <Notice>인사 담당자가 승인하면 기록이 바뀌어요. 원래 기록도 보관해요.</Notice>
-        <Submit label="정정 요청 보내기" {...action} refresh={close} cancel={() => guard.request(close)} />
+        <Submit label="요청 완료" {...action} refresh={close} cancel={() => guard.request(close)} />
       </form>
     </Modal>
   )
@@ -420,7 +420,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
                 loading={action.busy}
                 onClick={() => void action.run(() => (checked ? send(uncertain) : reconcile(uncertain)))}
               >
-                {checked ? (uncertain.shift ? '퇴근 다시 기록' : '출근 다시 기록') : '저장 여부 확인'}
+                {checked ? '다시 기록' : '다시 확인'}
               </Button>
               {checked && (
                 <Button
@@ -431,7 +431,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
                     refresh()
                   }}
                 >
-                  기록 다시 불러오기
+                  다시 불러오기
                 </Button>
               )}
             </div>

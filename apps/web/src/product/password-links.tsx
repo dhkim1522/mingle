@@ -84,7 +84,7 @@ export function FindPassword({
           </div>
           <Button variant="secondary" disabled={seconds > 0} loading={busy} onClick={send}>
             <RefreshCw size={17} aria-hidden />
-            이메일 다시 보내기{seconds > 0 ? ' (' + seconds + '초)' : ''}
+            다시 보내기{seconds > 0 ? ' (' + seconds + '초)' : ''}
           </Button>
           {alertFor(error)}
         </div>
@@ -98,7 +98,7 @@ export function FindPassword({
         {field(fields.field('email'), fields.message('email'))}
         {alertFor(error)}
         <Button type="submit" size="lg" loading={busy}>
-          재설정 링크 보내기
+          링크 보내기
         </Button>
       </form>
       <Back back={back} disabled={busy} />
@@ -188,7 +188,7 @@ export function SetPassword({
               : '비밀번호 찾기에서 새 링크를 받아 주세요.'}
           </p>
           <Button size="lg" onClick={() => finish(!first)}>
-            {first ? '로그인으로 돌아가기' : '새 링크 요청하기'}
+            {first ? '로그인으로 돌아가기' : '새 링크 요청'}
           </Button>
         </div>
         {!first && <Back back={back} />}
@@ -221,7 +221,7 @@ export function SetPassword({
             )}
           </p>
           <Button size="lg" onClick={back}>
-            로그인하기
+            로그인
           </Button>
         </div>
       </Gate>
@@ -270,7 +270,7 @@ export function SetPassword({
         )}
         {alertFor(error)}
         <Button size="lg" type="submit" loading={busy}>
-          {first ? '비밀번호 설정하기' : '비밀번호 재설정하기'}
+          {first ? '설정 완료' : '재설정 완료'}
         </Button>
       </form>
     </Gate>

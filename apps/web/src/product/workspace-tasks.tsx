@@ -626,7 +626,7 @@ function TeamPanel({
                     disabled={action.busy}
                     onClick={() => viewProject(duplicate.id)}
                   >
-                    기존 프로젝트 열기
+                    열기
                   </Button>
                 </div>
               )}
