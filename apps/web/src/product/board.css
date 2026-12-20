@@ -377,20 +377,9 @@
 .msw-agenda {
   display: none;
 }
-/* The docked inbox takes 360px out of the work area. Reuse the tablet
-   controls at the same available width, including the team/project picker. */
+/* Reuse the tablet controls at the same available width, including the team/project picker. */
 .msw:has(.msw-teams) {
   container: work / inline-size;
-}
-@media (min-width: 1151px) and (max-width: 1480px) {
-  .msw[data-inbox="true"] .msw-content:has(.msw-teams) {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    container: work / inline-size;
-  }
 }
 @media (min-width: 701px) and (max-width: 1120px) {
   .msw:has(.msw-teams) {

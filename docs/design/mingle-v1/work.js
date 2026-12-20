@@ -1277,6 +1277,8 @@ function work(id) {
   }
 }
 
+// PC에서는 알림 목록을 작업 화면 위에 겹쳐 열어 작업 화면의 배치를 바꾸지 않는다(v1.23).
+const FEED_OVERLAY_CSS = `@media (min-width: 701px){ .work:has(> .feed){ position: relative; grid-template-columns: 95px minmax(0, 1fr);} .work > .feed{ position: absolute; z-index: 5; top: 0; bottom: 0; left: 95px; width: 360px; box-sizing: border-box; box-shadow: 6px 0 32px #22254019;}}`
 function notificationPanel(count) {
   const onlyUnread = current.startsWith('inbox-unread')
   const allTab = count === 3 ? 'inbox' : 'inbox-read'
@@ -1288,7 +1290,7 @@ function notificationPanel(count) {
     ['calendar-days','blue','팀 정기 회의','일정 변경 · 09:40','event-detail'],
     ['clock-3','peach','근태 정정 요청','근태 정정 · 이윤서 · 09:06','correction'],
   ]
-  return div('feed',
+  return `<style>${FEED_OVERLAY_CSS}</style>` + div('feed',
     between('<h1>알림</h1>', flex(btn('알림 설정','alerts','settings-2','link'),ic('x','approvals'))),
     between(tabs([[allTab,'전체'],[unreadTab,'안 읽음 '+count]],current),filterSelect('모든 종류')),
     div('feed-day',between(b('오늘'),btn('모두 읽음',null,'list-checks','link'))),
