@@ -168,6 +168,13 @@
 .msw-audience:has(.msw-audience-count [aria-expanded="true"]) .msw-audience-tree {
   max-height: max(92px, 50dvh - 100px);
 }
+/* A rejected audience marks the organization list beside the form, which is the field on wide screens. */
+.msw-schedule-editor:has(#msw-company-audience-error)
+  .msw-audience-card
+  .mg-check
+  input[type="checkbox"]:not(:checked, :indeterminate) {
+  border-color: var(--error-line);
+}
 .msw-public-summary {
   background: var(--canvas);
   padding: 17px;

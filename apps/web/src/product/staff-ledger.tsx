@@ -14,6 +14,7 @@ import {
   useLoad,
   useReturnRefresh,
 } from './controls'
+import { useFieldErrors } from './field-errors'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
 import { dayAt, wallClock } from './workspace-data'
 
@@ -42,18 +43,35 @@ function EditBalance({
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
+  const fields = useFieldErrors<'minutes' | 'reason'>('staff-balance')
   const [input, setInput] = useState('')
   const carrying = kind === 'carry'
   const delta = Number(input)
-  const negative = delta + target.remainingMinutes < 0
+  const amountLabel = kind === 'grant' ? '부여할 시간' : '증감 시간'
+  // Server rejections that blame the minutes field.
+  const balanceCodes = {
+    INSUFFICIENT_BALANCE: ['minutes', '남은 휴가보다 많이 차감할 수 없어요. 최신 잔액을 확인해 주세요.'],
+  } as const
+  function minutesIssue() {
+    if (carrying) return false
+    if (!input) return amountLabel + '을 입력해 주세요.'
+    if (!Number.isSafeInteger(delta) || Math.abs(delta) > 2147483647)
+      return '분 단위 정수로 입력해 주세요. 예) 8시간은 480'
+    if (kind === 'grant' && delta < 1) return '부여할 시간은 1분 이상으로 입력해 주세요.'
+    if (!delta) return '0이 아닌 값으로 입력해 주세요. 차감하려면 음수로 입력해 주세요.'
+    if (delta + target.remainingMinutes < 0)
+      return `남은 휴가 ${duration(target.remainingMinutes)}까지만 차감할 수 있어요.`
+    return false
+  }
   const submit = submitted(
     (values) =>
       void action.run(async () => {
         const reason = read(values, 'reason')
-        if (!reason) {
-          action.setError('처리 사유를 입력하세요.')
-          return
-        }
+        const valid = fields.check({
+          minutes: minutesIssue(),
+          reason: !reason && '처리 사유를 입력해 주세요.',
+        })
+        if (!valid) return
         const { leaveType, fromDate, untilDate, etag } = target
         const base = { leaveType, fromDate, untilDate, reason }
         let body: Schema['PostLeaveEntry']
@@ -70,18 +88,12 @@ function EditBalance({
             sourceUntilDate: source.untilDate,
           }
         } else {
-          if (!Number.isSafeInteger(delta) || !delta || negative || (kind === 'grant' && delta < 0)) {
-            action.setError(
-              '시간은 분 단위로 입력하세요. 0분을 입력하거나 남은 휴가보다 많이 차감할 수 없습니다.',
-            )
-            return
-          }
           body = { ...base, kind, minutes: delta }
         }
         try {
           saved(await write<Schema['LeaveEntry']>('/hr/records/' + person.id + '/leave-entries', body, etag))
         } catch (e) {
-          action.setError(problem(e))
+          if (!fields.fromApi(e, balanceCodes)) action.setError(problem(e))
         }
       }),
   )
@@ -94,7 +106,7 @@ function EditBalance({
       }}
     >
       {guard.dialog}
-      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
+      <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
         <p>
           <strong>{person.name}</strong> · {target.leaveTypeName ?? '이전 정책 휴가'}
         </p>
@@ -118,35 +130,37 @@ function EditBalance({
         ) : (
           <>
             <label htmlFor="staff-minutes">
-              {kind === 'grant' ? '부여할 시간 (분)' : '증감 시간 (분)'}
+              {amountLabel} (분)
               <Input
                 id="staff-minutes"
                 name="minutes"
                 type="number"
                 step={1}
-                min={kind === 'grant' ? 1 : -target.remainingMinutes}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                required
+                {...fields.field('minutes', kind === 'adjustment' ? 'staff-minutes-hint' : undefined)}
               />
+              {fields.message('minutes')}
             </label>
-            {kind === 'adjustment' && <small>차감하려면 음수를 입력하세요. 기존 사용 기록은 유지돼요.</small>}
-            {negative ? (
-              <Notice tone="warning">현재 잔액을 초과할 수 없어요.</Notice>
-            ) : (
-              input && (
-                <p className="staff-note">변경 후 잔액 · {duration(target.remainingMinutes + delta)}</p>
-              )
+            {kind === 'adjustment' && (
+              <small id="staff-minutes-hint">차감하려면 음수를 입력하세요. 기존 사용 기록은 유지돼요.</small>
+            )}
+            {input && Number.isSafeInteger(delta) && (
+              <p className="staff-note">변경 후 잔액 · {duration(target.remainingMinutes + delta)}</p>
             )}
           </>
         )}
-        <Reason label="처리 사유" limit={500} />
+        <Reason
+          label="처리 사유"
+          limit={500}
+          field={fields.field('reason')}
+          error={fields.message('reason')}
+        />
         <Submit
           label={labels[kind] + ' 확정'}
           {...action}
           cancel={() => guard.request(close)}
           refresh={close}
-          disabled={!carrying && (!delta || negative || !Number.isSafeInteger(delta))}
         />
       </form>
     </Modal>

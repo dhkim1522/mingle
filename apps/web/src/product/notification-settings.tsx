@@ -5,6 +5,7 @@ import { Bell, ChevronDown, ChevronUp, LockKeyhole, TriangleAlert } from 'lucide
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Client } from './api'
 import { Loading, useAction, useLoad } from './controls'
+import { useFieldErrors } from './field-errors'
 import {
   clearPushNotifications,
   devicePath,
@@ -62,12 +63,19 @@ function initialOptions(settings: Settings, old: Legacy): Options {
   }
 }
 
-function validate(options: Options) {
-  if (!options.quiet) return ''
-  if (!options.days.length) return '시작 요일을 하나 이상 선택해 주세요.'
-  if (!options.start || !options.end || options.start === options.end)
-    return '시작과 종료 시간을 다르게 입력해 주세요.'
-  return ''
+type QuietField = 'days' | 'start' | 'end'
+function validate(options: Options): Partial<Record<QuietField, string>> | undefined {
+  if (!options.quiet) return
+  const found = {
+    days: !options.days.length ? '시작 요일을 하나 이상 선택해 주세요.' : undefined,
+    start: !options.start ? '시작 시간을 선택해 주세요.' : undefined,
+    end: !options.end
+      ? '종료 시간을 선택해 주세요.'
+      : options.start === options.end
+        ? '종료 시간을 시작 시간과 다르게 선택해 주세요.'
+        : undefined,
+  }
+  return Object.values(found).some(Boolean) ? found : undefined
 }
 
 // Keep the draft alive when another personal settings tab is selected.
@@ -76,6 +84,7 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
   const [permission, setPermission] = useState(pushPermission)
   const [started, start] = useState(active)
   const action = useAction()
+  const fields = useFieldErrors<QuietField>('mn-quiet')
   const retry = useRef<{ input: string; key: string }>(undefined)
   useEffect(() => {
     if (active) start(true)
@@ -108,6 +117,10 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
   function change(next: Partial<Options>) {
     if (!value) return
     action.setError('')
+    if (next.quiet !== undefined) fields.clear()
+    if (next.days) fields.clear('days')
+    // A new start time can settle an end time that matched it.
+    if (next.start !== undefined && value.options.end) fields.clear('end')
     setEdit({ enabled, options: { ...value.options, ...next } })
   }
   function toggle(next: boolean) {
@@ -121,10 +134,12 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
         setPermission(status)
         if (status !== 'granted') return
       }
+      fields.clear()
       setEdit({ enabled: next, options: value.options })
     })
   }
-  async function save() {
+  /** Shows quiet-hour problems under their fields; reveal opens the alerts tab first so focus can land. */
+  async function save(reveal?: () => void) {
     if (!value || !client || !data || (!edit && data.enabled === enabled && data.configured)) return true
     const options = { ...value.options }
     // An incomplete schedule cannot be corrected while its controls are hidden.
@@ -134,7 +149,8 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
     }
     const issue = validate(options)
     if (issue) {
-      action.setError(issue)
+      reveal?.()
+      fields.check(issue)
       return false
     }
     let saved = false
@@ -162,6 +178,7 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
   }
   function reset() {
     action.setError('')
+    fields.clear()
     setEdit({ enabled: false, options: defaults })
   }
   return {
@@ -175,6 +192,7 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
     error,
     reload,
     action,
+    fields,
   }
 }
 type Editor = ReturnType<typeof useNotificationEditor>
@@ -239,10 +257,12 @@ function Device({ editor }: { editor: Editor }) {
 function QuietHours({
   options,
   change,
+  fields,
   timeZone,
 }: {
   options: Options
   change: Editor['change']
+  fields: Editor['fields']
   timeZone: string
 }) {
   const { days, start, end } = options
@@ -259,6 +279,7 @@ function QuietHours({
               type="button"
               aria-label={name + '요일'}
               aria-pressed={on}
+              {...(index === 0 ? fields.field('days') : {})}
               onClick={() => change({ days: on ? days.filter((v) => v !== day) : [...days, day].sort() })}
             >
               {name}
@@ -266,6 +287,7 @@ function QuietHours({
           )
         })}
       </div>
+      {fields.message('days')}
       <div className="mn-times">
         <label>
           시작
@@ -274,7 +296,9 @@ function QuietHours({
             aria-label="시작 시간"
             value={start}
             onChange={(e) => change({ start: e.target.value })}
+            {...fields.field('start')}
           />
+          {fields.message('start')}
         </label>
         <label>
           종료
@@ -283,7 +307,9 @@ function QuietHours({
             aria-label="종료 시간"
             value={end}
             onChange={(e) => change({ end: e.target.value })}
+            {...fields.field('end')}
           />
+          {fields.message('end')}
         </label>
       </div>
       {!validate(options) && (
@@ -300,11 +326,13 @@ function Delivery({
   options,
   change,
   action,
+  fields,
   timeZone,
 }: {
   options: Options
   change: Editor['change']
   action: Editor['action']
+  fields: Editor['fields']
   timeZone: string
 }) {
   const { preview, sound, quiet } = options
@@ -359,7 +387,7 @@ function Delivery({
         </div>
         <Switch label="방해 금지" checked={quiet} onCheckedChange={(quiet) => change({ quiet })} />
       </div>
-      {quiet && <QuietHours options={options} change={change} timeZone={timeZone} />}
+      {quiet && <QuietHours options={options} change={change} fields={fields} timeZone={timeZone} />}
       <PushTypes pushTypes={options.pushTypes} change={change} />
     </>
   )
@@ -414,7 +442,15 @@ export function NotificationSettings({ editor, timeZone }: { editor: Editor; tim
   return (
     <fieldset className="mn-options" aria-label="알림 수신 설정" disabled={action.busy}>
       <Device editor={editor} />
-      {enabled && <Delivery options={value.options} change={change} action={action} timeZone={timeZone} />}
+      {enabled && (
+        <Delivery
+          options={value.options}
+          change={change}
+          action={action}
+          fields={editor.fields}
+          timeZone={timeZone}
+        />
+      )}
     </fieldset>
   )
 }

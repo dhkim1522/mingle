@@ -45,10 +45,6 @@ html[data-theme] body.sb-show-main {
   color: var(--muted);
   font-size: 13px;
 }
-.ms-error {
-  color: var(--danger);
-  font-size: 13px;
-}
 .ms-screen {
   height: 100dvh;
   width: 100%;

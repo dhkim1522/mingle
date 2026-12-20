@@ -57,7 +57,7 @@
 }
 .staff-content small,
 .staff-muted,
-.staff-form small {
+.staff-form small:not(.mg-field-error) {
   color: var(--muted);
   font-size: var(--font-helper);
   line-height: var(--leading-helper);

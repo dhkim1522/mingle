@@ -181,7 +181,8 @@ export async function onboarding(browser, origin, keys) {
     })
     await expect(dialog.getByText('명단에 중복된 아이디')).toBeVisible()
     await expect(dialog.getByText(/4행\s+중복/)).toBeVisible()
-    await expect(button(dialog, '2명 계정 발급')).toBeDisabled()
+    await button(dialog, '2명 계정 발급').click()
+    await expect(dialog.getByText('확인이 필요한 행을 고친 파일을 다시 선택해 주세요.')).toBeVisible()
     await file.setInputFiles({
       name: 'partial.csv',
       mimeType: 'text/csv',
@@ -190,7 +191,8 @@ export async function onboarding(browser, origin, keys) {
       ),
     })
     await expect(dialog.getByText('사번, 직급, 입사일을 모두 입력하거나 모두 비워 두세요.')).toBeVisible()
-    await expect(button(dialog, '1명 계정 발급')).toBeDisabled()
+    await button(dialog, '1명 계정 발급').click()
+    await expect(dialog.getByText('확인이 필요한 행을 고친 파일을 다시 선택해 주세요.')).toBeVisible()
     await file.setInputFiles({
       name: 'invalid-date.csv',
       mimeType: 'text/csv',
@@ -199,7 +201,8 @@ export async function onboarding(browser, origin, keys) {
       ),
     })
     await expect(dialog.getByText(/입사일은 실제 날짜/)).toBeVisible()
-    await expect(button(dialog, '1명 계정 발급')).toBeDisabled()
+    await button(dialog, '1명 계정 발급').click()
+    await expect(dialog.getByText('확인이 필요한 행을 고친 파일을 다시 선택해 주세요.')).toBeVisible()
     const prefix = randomUUID().slice(0, 8)
     await file.setInputFiles({
       name: 'members.csv',

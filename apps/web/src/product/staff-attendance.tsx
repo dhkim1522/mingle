@@ -6,6 +6,7 @@ import { ApiError } from './api'
 import { Leave } from './business'
 import { useWrite } from './business-common'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
+import { useFieldErrors } from './field-errors'
 import {
   duration,
   problem,
@@ -60,6 +61,12 @@ function Clock({ sync, zone, since }: { sync: number; zone: string; since?: stri
   )
 }
 
+// Server rejections that blame one of the correction times.
+const correctionCodes = {
+  INVALID_SHIFT: ['end', '퇴근 시각은 출근 시각보다 늦고 지금보다 이른 시각으로 입력해 주세요.'],
+  SHIFT_OVERLAP: ['start', '다른 근무 기록과 겹쳐요. 겹치지 않는 시각으로 입력해 주세요.'],
+} as const
+
 function CorrectionEditor({
   client,
   session,
@@ -70,6 +77,7 @@ function CorrectionEditor({
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
+  const fields = useFieldErrors<'start' | 'end' | 'reason'>('staff-correction')
   const zone = session.timeZone
   const before = start(shift),
     after = end(shift)
@@ -81,14 +89,18 @@ function CorrectionEditor({
         const requestedStart = original(read(values, 'start'), before)
         const requestedEnd = original(read(values, 'end'), after)
         const reason = read(values, 'reason')
-        if (!requestedStart || !requestedEnd || Date.parse(requestedStart) >= Date.parse(requestedEnd)) {
-          action.setError('퇴근 시각은 출근 시각보다 늦어야 합니다.')
-          return
-        }
-        if (!reason) {
-          action.setError('정정 사유를 입력하세요.')
-          return
-        }
+        const valid = fields.check({
+          start: !requestedStart && '출근 시각을 입력해 주세요.',
+          end: !requestedEnd
+            ? '퇴근 시각을 입력해 주세요.'
+            : !!requestedStart &&
+              (Date.parse(requestedStart) >= Date.parse(requestedEnd)
+                ? '퇴근 시각은 출근 시각보다 늦게 입력해 주세요.'
+                : Date.parse(requestedEnd) > Date.now() &&
+                  '퇴근 시각은 지금보다 이른 시각으로 입력해 주세요.'),
+          reason: !reason && '정정 사유를 입력해 주세요.',
+        })
+        if (!valid || !requestedStart || !requestedEnd) return
         try {
           await write(
             '/me/shifts/' + shift.id + '/correction-requests',
@@ -97,7 +109,7 @@ function CorrectionEditor({
           )
           saved()
         } catch (e) {
-          action.setError(problem(e))
+          if (!fields.fromApi(e, correctionCodes)) action.setError(problem(e))
         }
       }),
   )
@@ -110,7 +122,7 @@ function CorrectionEditor({
       }}
     >
       {guard.dialog}
-      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
+      <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
         <div className="staff-summary">
           <strong>현재 기록 · 근무 정책 {shift.workPolicyVersion}</strong>
           <small>
@@ -125,8 +137,9 @@ function CorrectionEditor({
               id="staff-begin"
               name="start"
               defaultValue={wallClock(before, zone)}
-              required
+              {...fields.field('start')}
             />
+            {fields.message('start')}
           </label>
           <label htmlFor="staff-finish">
             퇴근 시각
@@ -135,11 +148,12 @@ function CorrectionEditor({
               id="staff-finish"
               name="end"
               defaultValue={after ? wallClock(after, zone) : ''}
-              required
+              {...fields.field('end')}
             />
+            {fields.message('end')}
           </label>
         </div>
-        <Reason label="정정 사유" />
+        <Reason label="정정 사유" field={fields.field('reason')} error={fields.message('reason')} />
         <Notice>인사 담당자가 승인하면 기록이 바뀌어요. 원래 기록도 보관해요.</Notice>
         <Submit label="정정 요청 보내기" {...action} refresh={close} cancel={() => guard.request(close)} />
       </form>

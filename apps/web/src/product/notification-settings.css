@@ -216,3 +216,12 @@
     width: 124px;
   }
 }
+.mn-week:has([aria-invalid="true"]) button {
+  border-color: var(--error-line);
+}
+.mn-week:has(+ .mg-field-error) {
+  margin-bottom: 0;
+}
+.mn-week + .mg-field-error {
+  margin-bottom: 16px;
+}

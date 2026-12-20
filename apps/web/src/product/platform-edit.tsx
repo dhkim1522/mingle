@@ -1,9 +1,10 @@
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
 import { Button, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, read, submitted, useAction } from './controls'
+import { FieldRejected, useFieldErrors } from './field-errors'
 
 type Row = Schema['OwnerRecord']
 type Field = {
@@ -109,6 +110,12 @@ function fields(row: Row): Field[] {
       return []
   }
 }
+// 을 after a final consonant, 를 otherwise. A trailing note in brackets is not read aloud.
+function object(label: string) {
+  const word = label.replace(/\s*\(.*\)$/, '')
+  const last = word.charCodeAt(word.length - 1) - 0xac00
+  return word + (last >= 0 && last <= 11171 && last % 28 ? '을' : '를')
+}
 type Props = {
   client: Client
   scope: string
@@ -129,28 +136,27 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
     key: string
   }>()
   const action = useAction()
-  const reasonInput = useRef<HTMLInputElement>(null)
-  function prepare(form: FormData) {
+  const form = useFieldErrors<string>('op')
+  function prepare(values: FormData) {
     const changes: Record<string, unknown> = {}
     const entries: [string, string][] = []
-    const reason = read(form, 'reason')
-    if (!reason) {
-      reasonInput.current?.focus()
-      return
+    const reason = read(values, 'reason')
+    const found: Record<string, string | undefined> = {
+      reason: reason ? undefined : '변경 사유를 입력해 주세요.',
     }
     for (const field of inputs) {
-      const val = read(form, field.key)
+      const val = read(values, field.key)
       if (!val && !field.optional) {
-        action.setError(field.label + ' 항목을 확인해 주세요.')
-        return
+        found[field.key] =
+          object(field.label) + (field.type === 'choice' ? ' 선택해 주세요.' : ' 입력해 주세요.')
+        continue
       }
       entries.push([field.label, field.choices?.[val] ?? (val || '비움')])
       if (field.type === 'json') {
         try {
           changes[field.key] = JSON.parse(val)
         } catch {
-          action.setError('정책 규칙의 JSON 형식을 확인해 주세요.')
-          return
+          found[field.key] = 'JSON 형식으로 입력해 주세요. 예) {"key": "value"}'
         }
       } else if (field.key === 'restoration' && row.collection === 'members') {
         changes.teamIds = val === 'previous' ? row.value.teamIds : []
@@ -159,6 +165,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
         changes.teamIds ??= row.value.status === 'suspended' ? [] : row.value.teamIds
       } else changes[field.key] = field.type === 'date' && !val ? null : val
     }
+    if (!form.check(found)) return
     if (['records', 'contracts'].includes(collection) || collection.endsWith('Policies'))
       changes.reason = reason
     action.setError('')
@@ -177,7 +184,12 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
       saved()
     } catch (e) {
       if (e instanceof ApiError && e.code === 'SCOPE_EXPIRED') expired()
-      else throw e
+      else if (
+        form.fromApi(e, { INVALID_TIME_ZONE: ['timeZone', '시간대 목록에서 선택해 주세요. 예) Asia/Seoul'] })
+      ) {
+        check(undefined)
+        throw new FieldRejected()
+      } else throw e
     }
   }
   return (
@@ -211,12 +223,12 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
           <Notice>새 버전은 회사 시간대 기준 오늘부터 적용할 수 있어요.</Notice>
         )}
         <div hidden={!!review}>
-          <form className="mx-form" onSubmit={submitted(prepare)}>
+          <form className="mx-form" onSubmit={submitted(prepare)} noValidate>
             {inputs.map((f) => (
               <label key={f.key} htmlFor={'op-' + f.key}>
                 {f.label}
                 {f.type === 'choice' ? (
-                  <Select id={'op-' + f.key} name={f.key} defaultValue={f.value ?? ''}>
+                  <Select id={'op-' + f.key} name={f.key} defaultValue={f.value ?? ''} {...form.field(f.key)}>
                     {Object.entries(f.choices ?? {}).map(([key, text]) => (
                       <option key={key} value={key}>
                         {text}
@@ -229,7 +241,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
                     id={'op-' + f.key}
                     name={f.key}
                     defaultValue={f.value ?? ''}
-                    required={!f.optional}
+                    {...form.field(f.key)}
                   />
                 ) : (
                   <Input
@@ -237,21 +249,16 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
                     name={f.key}
                     type={f.type ?? 'text'}
                     defaultValue={f.value ?? ''}
-                    required={!f.optional}
+                    {...form.field(f.key)}
                   />
                 )}
+                {form.message(f.key)}
               </label>
             ))}
             <label htmlFor="op-reason">
               변경 사유
-              <Input
-                id="op-reason"
-                ref={reasonInput}
-                name="reason"
-                maxLength={500}
-                required
-                pattern=".*\S.*"
-              />
+              <Input id="op-reason" name="reason" maxLength={500} {...form.field('reason')} />
+              {form.message('reason')}
             </label>
             <div className="mx-actions">
               <Button variant="secondary" onClick={close}>

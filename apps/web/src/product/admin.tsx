@@ -44,6 +44,7 @@ import {
   useReturnRefresh,
 } from './controls'
 
+import { useFieldErrors } from './field-errors'
 import { IssuedAccounts } from './issued-accounts'
 import { activeDomain, CompanyDomain } from './account-policy'
 import { usePreferences } from './preferences'
@@ -868,12 +869,16 @@ function History({
   )
 }
 
+// Dates the change history can be filtered by; the last day is sent as the next midnight.
+function outside(date: string) {
+  return !!date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '0001-01-01' || date > '9999-12-30')
+}
 function ChangeHistory({ client, zone, revision }: { client: Client; zone: string; revision: number }) {
   const [filters, filter] = useState('')
   const [showDates, toggleDates] = useState(false)
   const [period, setPeriod] = useState('전체 기간')
   const [cursors, move] = useState<string[]>([])
-  const [issue, warn] = useState('')
+  const fields = useFieldErrors<'from' | 'last'>('ma-history')
   const cursor = cursors.at(-1)
   const load = useCallback(
     (signal: AbortSignal) => {
@@ -887,13 +892,14 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
   function apply(settings: string) {
     move([])
     filter(settings)
-    warn('')
+    fields.clear()
     if (filters === settings && !cursor) reload()
   }
   return (
     <div className="ma-card">
       <form
         className="ma-change-filter"
+        noValidate
         onReset={() => {
           apply('')
           setPeriod('전체 기간')
@@ -905,7 +911,14 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           const category = String(values.get('category') || '')
           const from = String(values.get('from') || '')
           const last = String(values.get('last') || '')
-          if (from && last && last < from) return warn('마지막 날은 시작일보다 빠를 수 없어요.')
+          const range = '0001-01-01부터 9999-12-30 사이 날짜로 입력해 주세요.'
+          const valid = fields.check({
+            from: outside(from) && range,
+            last: outside(last)
+              ? range
+              : !!from && last < from && '마지막 날은 시작일과 같거나 이후 날짜로 선택해 주세요.',
+          })
+          if (!valid) return toggleDates(true)
           const next = new URLSearchParams()
           if (category) next.set('category', category)
           if (from) next.set('from', from)
@@ -949,10 +962,13 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           <div className="mx-change-filter">
             <label>
               시작일
-              <Input name="from" type="date" min="0001-01-01" max="9999-12-30" />
+              <Input name="from" type="date" min="0001-01-01" max="9999-12-30" {...fields.field('from')} />
+              {fields.message('from')}
             </label>
             <label>
-              마지막 날<Input name="last" type="date" min="0001-01-01" max="9999-12-30" />
+              마지막 날
+              <Input name="last" type="date" min="0001-01-01" max="9999-12-30" {...fields.field('last')} />
+              {fields.message('last')}
             </label>
             <div className="mx-inline">
               <Button type="submit" disabled={!data && !error}>
@@ -962,7 +978,6 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           </div>
         </div>
       </form>
-      {issue && <Notice tone="danger">{issue}</Notice>}
       {data ? (
         <>
           <History entries={data.items} zone={zone} />

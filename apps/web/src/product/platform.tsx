@@ -38,7 +38,8 @@ import {
   useLoad,
   useReturnRefresh,
 } from './controls'
-import { AccountName, IssuedAccounts } from './issued-accounts'
+import { FieldRejected, useFieldErrors } from './field-errors'
+import { AccountName, IssuedAccounts, usernameIssue } from './issued-accounts'
 import { AccountSecurity } from './account-security'
 import { OwnerEditor } from './platform-edit'
 import { Activity, ScopedData } from './platform-data'
@@ -55,6 +56,17 @@ const titles = {
   reissue: '최고관리자 복구',
   logout: '플랫폼 운영 종료',
 }
+// Server rejections of a registration that blame a field on its first step.
+const tenantCodes = {
+  RESERVED_SLUG: ['slug', '서비스 주소로 쓰는 코드예요. 다른 회사 코드를 입력해 주세요.'],
+  CONFLICT: ['slug', '이미 사용 중인 회사 코드예요. 다른 회사 코드를 입력해 주세요.'],
+  INVALID_TIME_ZONE: ['timeZone', '시간대 목록에서 선택해 주세요. 예) Asia/Seoul'],
+  ACCOUNT_EXISTS: ['username', '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.'],
+} as const
+// The operator's own password, asked again before sensitive actions.
+const ownerCheck = {
+  INVALID_CREDENTIALS: ['password', '운영자 비밀번호가 맞지 않아요. 다시 입력해 주세요.'],
+} as const
 const states = { active: '운영 중', suspended: '정지', provisioning: '개설 중' }
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const accountTab = { id: 'security', utility: true, label: '내 계정', icon: <UserRound size={20} /> }
@@ -148,7 +160,6 @@ function Console({
   const [feedback, notify] = useState('')
   const [issued, share] = useState<Schema['IssuedBatch']>()
   const [review, confirm] = useState(false)
-  const [invalid, report] = useState<Record<string, string>>({})
   const [company, nameCompany] = useState('')
   const [ownerName, nameOwner] = useState('')
   const [reasonDraft, setReasonDraft] = useState('')
@@ -157,6 +168,10 @@ function Console({
   useLayoutEffect(() => {
     if (panel === 'new') focusStep.current?.focus()
   }, [review, panel])
+  // Declared after the step focus so a field with a problem wins focus when a rejection returns to step one.
+  const fields = useFieldErrors<
+    'name' | 'slug' | 'displayName' | 'username' | 'timeZone' | 'reason' | 'password'
+  >('ma-tenant')
   const [slug, setSlug] = useState('')
   const [username, setUsername] = useState('')
   const [theme, pick] = useState<Theme>('lilac')
@@ -179,7 +194,7 @@ function Console({
   const open = (dialog: Dialog, target?: Tenant) => {
     if (busy) return
     confirm(false)
-    report({})
+    fields.clear()
     nameCompany('')
     setReasonDraft('')
     nameOwner('')
@@ -276,11 +291,32 @@ function Console({
       reload()
     })
   }
-  const submit = submitted(
-    (values) =>
+  const asksReason = !!panel && panel !== 'logout' && (panel !== 'new' || review)
+  const asksPassword = (panel === 'new' && review) || panel === 'scope'
+  const submit = submitted((values) => {
+    const reason = read(values, 'reason')
+    const password = String(values.get('password') ?? '')
+    const ready =
+      panel === 'new' && !review
+        ? fields.check({
+            name: !company.trim() && '고객사 이름을 입력해 주세요.',
+            slug: !slug
+              ? '회사 코드를 입력해 주세요.'
+              : !/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(slug) &&
+                '영문 소문자로 시작해 3~32자로 입력해 주세요. 하이픈은 중간에만 쓸 수 있어요.',
+            displayName: !ownerName.trim() && '최고관리자 이름을 입력해 주세요.',
+            username: usernameIssue(username),
+            timeZone: !read(values, 'timeZone') && '시간대를 입력해 주세요.',
+          })
+        : fields.check({
+            reason:
+              asksReason &&
+              !reason &&
+              (panel === 'scope' ? '접근 사유를 입력해 주세요.' : '처리 사유를 입력해 주세요.'),
+            password: asksPassword && !password && '운영자 비밀번호를 입력해 주세요.',
+          })
+    if (ready)
       void run(async () => {
-        const reason = read(values, 'reason')
-        const password = String(values.get('password') ?? '')
         if (panel === 'logout') {
           await client.request('/platform/sessions/current', { method: 'DELETE' })
           onLogout()
@@ -302,17 +338,27 @@ function Console({
             reason,
             password,
           }
-          const registered = await client.request<Tenant>('/platform/tenants', { method: 'POST', body })
+          const registered = await client
+            .request<Tenant>('/platform/tenants', { method: 'POST', body })
+            .catch((e: unknown) => {
+              if (fields.fromApi(e, tenantCodes)) confirm(false)
+              else if (!fields.fromApi(e, ownerCheck)) throw e
+              throw new FieldRejected()
+            })
           share(registered.issued)
           close()
           go('list')
           if (!registered.issued) reload()
           notify('고객사를 등록하고 최고관리자 계정을 발급했어요.')
         } else if (panel === 'scope' && tenant) {
-          const scope = await client.request<Schema['Scope']>('/platform/tenant-sessions', {
-            method: 'POST',
-            body: { tenantId: tenant.id, password, reason },
-          })
+          const scope = await fields.guard(
+            () =>
+              client.request<Schema['Scope']>('/platform/tenant-sessions', {
+                method: 'POST',
+                body: { tenantId: tenant.id, password, reason },
+              }),
+            ownerCheck,
+          )
           if (scope.tenantId !== tenant.id) {
             expired()
             return
@@ -359,8 +405,8 @@ function Console({
           }
           close()
         }
-      }),
-  )
+      })
+  })
   if (!tenants && !problem) return <Starting />
   if (!tenants)
     return (
@@ -630,32 +676,14 @@ function Console({
         {panel && (
           <form
             key={panel}
-            onInvalidCapture={(event) => {
-              const field = event.target
-              if (panel === 'new' && field instanceof HTMLInputElement) {
-                const descriptions: Record<string, string> = {
-                  name: '고객사 이름을 입력해 주세요.',
-                  slug: '영문 소문자로 시작해 3~32자로 입력해 주세요. 하이픈은 중간에만 쓸 수 있어요.',
-                  displayName: '최고관리자 이름을 입력해 주세요.',
-                  username: '영문 또는 숫자로 시작해 주세요. 마침표는 중간에 하나씩만 쓸 수 있어요.',
-                }
-                if (descriptions[field.name]) {
-                  event.preventDefault()
-                  if (field.form?.querySelector(':invalid') === field) field.focus()
-                  report((prev) => ({ ...prev, [field.name]: descriptions[field.name] }))
-                }
-              }
-            }}
             onSubmit={submit}
             className="mx-form"
+            noValidate
             onChangeCapture={
               panel === 'new'
                 ? (event) => {
-                    if (event.target instanceof HTMLInputElement && event.target.type !== 'password') {
+                    if (event.target instanceof HTMLInputElement && event.target.type !== 'password')
                       registrationGuard.markEdited()
-                      const key = event.target.name
-                      if (invalid[key]) report((prev) => ({ ...prev, [key]: '' }))
-                    }
                   }
                 : undefined
             }
@@ -722,19 +750,12 @@ function Console({
                           <Input
                             id="mx-tenant"
                             name="name"
-                            required
-                            pattern=".*\S.*"
                             maxLength={100}
                             value={company}
                             onChange={(e) => nameCompany(e.target.value)}
-                            aria-invalid={!!invalid.name}
-                            aria-describedby={invalid.name ? 'tenant-error' : undefined}
+                            {...fields.field('name')}
                           />
-                          {invalid.name && (
-                            <small className="ma-invalid" id="tenant-error">
-                              {invalid.name}
-                            </small>
-                          )}
+                          {fields.message('name')}
                         </label>
                         <div className="mx-account-input">
                           <label htmlFor="mx-code">회사 코드</label>
@@ -742,21 +763,18 @@ function Console({
                             <Input
                               id="mx-code"
                               name="slug"
-                              required
-                              minLength={3}
                               maxLength={32}
                               value={slug}
                               onChange={(e) => setSlug(e.target.value.toLowerCase())}
-                              pattern={'[a-z][a-z0-9\\-]{1,30}[a-z0-9]'}
                               autoCapitalize="none"
                               placeholder="sand"
-                              aria-invalid={!!invalid.slug}
-                              aria-describedby="mx-code-info"
+                              {...fields.field('slug', 'mx-code-info')}
                             />
                             <span>.mingle.test</span>
                           </div>
-                          <small id="mx-code-info" className={invalid.slug ? 'ma-invalid' : 'mx-muted'}>
-                            {invalid.slug || '영문 소문자로 시작하는 3~32자'}
+                          {fields.message('slug')}
+                          <small id="mx-code-info" className="mx-muted">
+                            영문 소문자로 시작하는 3~32자
                           </small>
                         </div>
                       </div>
@@ -773,25 +791,19 @@ function Console({
                             id="mx-name"
                             name="displayName"
                             aria-label="최고관리자 이름"
-                            required
-                            pattern=".*\S.*"
                             maxLength={100}
                             value={ownerName}
                             onChange={(e) => nameOwner(e.target.value)}
-                            aria-invalid={!!invalid.displayName}
-                            aria-describedby={invalid.displayName ? 'owner-error' : undefined}
+                            {...fields.field('displayName')}
                           />
-                          {invalid.displayName && (
-                            <small id="owner-error" className="ma-invalid">
-                              {invalid.displayName}
-                            </small>
-                          )}
+                          {fields.message('displayName')}
                         </label>
                         <AccountName
                           domain={(slug || '회사코드') + '.mingle.test'}
                           username={username}
                           update={setUsername}
-                          error={invalid.username}
+                          field={fields.field('username')}
+                          error={fields.message('username')}
                         />
                       </div>
                     </section>
@@ -808,6 +820,8 @@ function Console({
                             pick(value)
                           }}
                           zone={zone}
+                          field={fields.field('timeZone')}
+                          error={fields.message('timeZone')}
                         />
                       </div>
                     </section>
@@ -828,30 +842,31 @@ function Console({
                 확인한 뒤 진행하세요.
               </Notice>
             )}
-            {panel !== 'logout' && (panel !== 'new' || review) && (
+            {asksReason && (
               <label htmlFor="mx-reason">
                 {panel === 'scope' ? '접근 사유' : '처리 사유'}
                 <Input
                   id="mx-reason"
                   name="reason"
-                  required
-                  pattern=".*\S.*"
                   maxLength={500}
                   value={reasonDraft}
                   onChange={(e) => setReasonDraft(e.target.value)}
+                  {...fields.field('reason')}
                 />
+                {fields.message('reason')}
               </label>
             )}
-            {((panel === 'new' && review) || panel === 'scope') && (
+            {asksPassword && (
               <label htmlFor="mx-check-password">
                 운영자 비밀번호 재확인
                 <Input
                   type="password"
                   id="mx-check-password"
                   name="password"
-                  required
                   autoComplete="current-password"
+                  {...fields.field('password')}
                 />
+                {fields.message('password')}
               </label>
             )}
             {alertFor(error)}
@@ -862,6 +877,7 @@ function Console({
                 onClick={() => {
                   if (panel === 'new' && review) {
                     confirm(false)
+                    fields.clear()
                     setError('')
                   } else registrationGuard.request(close)
                 }}
