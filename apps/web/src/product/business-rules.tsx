@@ -244,7 +244,7 @@ function WindowFields({
   title: string
   value: Schedule['window']
   change: (item: Schedule['window']) => void
-  invalid?: FieldMark['field']
+  invalid?: { start?: FieldMark['field']; end?: FieldMark['field'] }
 }) {
   return (
     <div className="biz-columns">
@@ -255,7 +255,7 @@ function WindowFields({
           aria-label={`${title} 시작`}
           value={value.start}
           onChange={(e) => change({ ...value, start: e.target.value })}
-          {...invalid}
+          {...invalid?.start}
         />
       </label>
       <label>
@@ -265,6 +265,7 @@ function WindowFields({
           aria-label={`${title} 종료`}
           value={value.end}
           onChange={(e) => change({ ...value, end: e.target.value })}
+          {...invalid?.end}
         />
       </label>
       <Checkbox
@@ -347,6 +348,18 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
           change({ ...rules, schedules: swap(rules.schedules, i, { ...schedule, ...patch }) })
         }
         const amount = duration(schedule)
+        // The schedule is checked as a whole. Mark the empty times the message asks for, otherwise the start.
+        const mark = fields.field(key)
+        const windowEmpty = !schedule.window.start || !schedule.window.end
+        const breakEmpty = schedule.breaks.some((p) => !p.start || !p.end)
+        const at = (index: number) => {
+          if (!fields.has(key)) return undefined
+          const item = index < 0 ? schedule.window : schedule.breaks[index]
+          const blame = index < 0 ? windowEmpty || !breakEmpty : !windowEmpty && breakEmpty
+          if (!blame) return undefined
+          if (index < 0 && !windowEmpty) return { start: mark }
+          return { start: item.start ? undefined : mark, end: item.end ? undefined : mark }
+        }
         return (
           <section className="biz-inset" key={schedule.mode}>
             <div className="biz-between">
@@ -361,7 +374,7 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
               title="근무"
               value={schedule.window}
               change={(window) => update({ window })}
-              invalid={fields.field(key)}
+              invalid={at(-1)}
             />
             {fields.message(key)}
             {schedule.mode === 'flexible' && (
@@ -394,6 +407,7 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
                     title={title}
                     value={pause}
                     change={(value) => update({ breaks: swap(schedule.breaks, index, value) })}
+                    invalid={at(index)}
                   />
                   <Button
                     variant="ghost"
