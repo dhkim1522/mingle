@@ -34,16 +34,23 @@ const performance =
 const image =
   /^(?:Dockerfile$|\.dockerignore$|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|apps\/(?:server|web)\/(?:package\.json|tsconfig[\w.-]*\.json|vite\.product\.ts|sample\.sql)$|packages\/[^/]+\/package\.json$|sites\/landing\/|infra\/probe\/|scripts\/ci-scope\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
 
+// Changes that can alter the screens: the web app and landing page, shared UI packages, the server and
+// its data and contracts (the layout run starts the real app), dependencies, and the layout run with
+// every module it imports. Only these need the second (dark mode, large text) layout profile.
+const ui =
+  /^(?:apps\/web\/|apps\/server\/(?:src\/|sql\/|sample\.sql$|package\.json$|tsconfig[\w.-]*\.json$)|sites\/landing\/|packages\/(?:ui|themes|icons|assets|design-tokens|contracts)\/|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|tests\/product\/(?:layout|visual[\w-]*|check|appearance|approval-forms|access|managed-login|landing|notifications)\.mjs$|scripts\/(?:ci-scope|local-runtime)\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
+
 // Which optional checks a list of changed paths needs. An unknown change list needs all of them.
 export function scope(diff) {
   const docsOnly = diff !== undefined && isDocumentationOnly(diff)
-  if (diff === undefined) return { docsOnly, performance: true, image: true }
+  if (diff === undefined) return { docsOnly, performance: true, image: true, ui: true }
   const records = diff.split('\0')
   const paths = records.filter((_, i) => i % 2 === 1)
   return {
     docsOnly,
     performance: !docsOnly && paths.some((path) => performance.test(path)),
     image: !docsOnly && paths.some((path) => image.test(path)),
+    ui: !docsOnly && paths.some((path) => ui.test(path)),
   }
 }
 
@@ -65,17 +72,18 @@ function changes(base) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { docsOnly, performance, image } = scope(changes(process.env.MINGLE_CI_BASE))
+  const { docsOnly, performance, image, ui } = scope(changes(process.env.MINGLE_CI_BASE))
   const message = docsOnly
     ? '문서·지침 전용 검사 경로를 적용했습니다.'
     : '전체 검사 경로를 적용했습니다.' +
       (performance ? '' : ' 응답 시간 측정은 앱 변경이 없어 건너뜁니다.') +
-      (image ? '' : ' 시범판 이미지 확인은 이미지 구성 변경이 없어 건너뜁니다.')
+      (image ? '' : ' 시범판 이미지 확인은 이미지 구성 변경이 없어 건너뜁니다.') +
+      (ui ? '' : ' 어두운 큰 글자 배치 검사는 화면 변경이 없어 건너뜁니다.')
   console.log(message)
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `docs_only=${docsOnly}\nperformance=${performance}\nimage=${image}\n`,
+      `docs_only=${docsOnly}\nperformance=${performance}\nimage=${image}\nui=${ui}\n`,
     )
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n')
 }

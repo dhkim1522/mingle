@@ -28,6 +28,7 @@ jobs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
       performance: ${{ steps.scope.outputs.performance }}
       image: ${{ steps.scope.outputs.image }}
+      ui: ${{ steps.scope.outputs.ui }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -139,22 +140,23 @@ jobs:
     env:
       STORYBOOK_DISABLE_TELEMETRY: '1'
       MINGLE_LAYOUT_PROFILE: ${{ matrix.profile }}
-      DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
+      # The dark mode, large text profile only runs when the screens can change. A capture always runs it.
+      SKIP: ${{ needs.scope.outputs.docs_only == 'true' || (matrix.profile == 'dark-large' && needs.scope.outputs.ui != 'true' && inputs.only != 'visual') }}
     steps:
-      - if: env.DOCS_ONLY == 'true'
-        run: echo "문서·지침 전용 검사 경로를 적용했습니다." >> "$GITHUB_STEP_SUMMARY"
-      - if: env.DOCS_ONLY != 'true'
+      - if: env.SKIP == 'true'
+        run: echo "${{ needs.scope.outputs.docs_only == 'true' && '문서·지침 전용 검사 경로를 적용했습니다.' || '화면 변경이 없어 어두운 큰 글자 배치 검사를 건너뜁니다.' }}" >> "$GITHUB_STEP_SUMMARY"
+      - if: env.SKIP != 'true'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - if: env.DOCS_ONLY != 'true'
+      - if: env.SKIP != 'true'
         uses: ./.github/actions/prepare
         with:
           browsers: chromium
       # Screenshot comparison is off unless the repository variable MINGLE_SCREENSHOTS is 'on'. Layout and
       # accessibility always run. A visual-only capture always takes screenshots, to rebuild baselines.
       - name: Check layout and accessibility, and screenshot changes when enabled
-        if: env.DOCS_ONLY != 'true'
+        if: env.SKIP != 'true'
         env:
           SCREENSHOTS: ${{ (vars.MINGLE_SCREENSHOTS == 'on' || inputs.only == 'visual') && 'on' || 'off' }}
         run: |
