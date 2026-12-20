@@ -105,6 +105,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
           if (problem) return flag(problem)
           if (e instanceof ApiError && ['TEMP_EXPIRED', 'INVALID_CREDENTIALS'].includes(e.code)) {
             setTemporary(undefined)
+            setIssue(undefined)
             show(false)
           }
           if (e instanceof ApiError && e.code === 'UNAUTHENTICATED')
@@ -283,6 +284,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
             show(false)
             setError('')
             setTemporary(undefined)
+            setIssue(undefined)
           }}
         >
           <ArrowLeft size={16} />

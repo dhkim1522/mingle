@@ -619,7 +619,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
       },
       [client, session.hrAll, teamScope, canRead],
     ),
-    { keepOnReload: true },
+    { keepOnReload: true, keepOnError: true },
   )
   const people = data?.rows
   const actorName = (id: string) => {
