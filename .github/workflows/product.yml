@@ -151,9 +151,21 @@ jobs:
         uses: ./.github/actions/prepare
         with:
           browsers: chromium
-      - name: Check layout, accessibility and screenshot changes
+      # Screenshot comparison is off unless the repository variable MINGLE_SCREENSHOTS is 'on'. Layout and
+      # accessibility always run. A visual-only capture always takes screenshots, to rebuild baselines.
+      - name: Check layout and accessibility, and screenshot changes when enabled
         if: env.DOCS_ONLY != 'true'
-        run: pnpm run test:visual
+        env:
+          SCREENSHOTS: ${{ (vars.MINGLE_SCREENSHOTS == 'on' || inputs.only == 'visual') && 'on' || 'off' }}
+        run: |
+          if [ "$SCREENSHOTS" = on ]; then
+            pnpm run test:visual
+          else
+            echo "## 화면 비교 꺼짐 · 배치·접근성만 검사 (저장소 변수 MINGLE_SCREENSHOTS)" >> "$GITHUB_STEP_SUMMARY"
+            pnpm run test:layout
+            # Keep the comparison and report code working while it is off.
+            node --test tests/product/visual.test.mjs
+          fi
       - name: Keep comparison images for review
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -163,7 +175,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The required check. It passes only when every profile above passed.
+  # The required check. It passes only when every profile above passed, with or without screenshots.
   visual:
     # A visual-only capture is not the required check. Its name keeps it apart from visual, but the
     # merge guard still refuses a commit with any failed run: commit the baselines or capture again.

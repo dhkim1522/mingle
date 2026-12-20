@@ -29,8 +29,8 @@ description: 밍글의 화면·모바일 배치, 문구, 아이콘, 테마, 화�
 
 ## 검사
 
-- 새 화면·탭·대화상자와 대기·실패·빈 목록·긴 이름 상태는 [제품 배치 검사](../../../tests/product/layout.mjs)에 추가한다. 공통 UI는 `pnpm run check`, 실제 제품은 `pnpm run test:layout`, 전환 중 흔들림은 `pnpm run test:rendering`으로 확인한다. 이미지 비교(`test:visual`)와 나머지는 PR의 필수 검사가 맡는다. 기능·배치·이미지 검사는 테스트 DB를 공유하므로 로컬에서는 순서대로 실행한다.
-- 화면이 바뀌면 PR 전에 [Linux 촬영](../../../docs/design/web/visual-checks.md#pr-전에-linux-촬영-받기)을 받아 기준 이미지를 먼저 반영한다. macOS·Windows 결과로 Linux 기준을 덮어쓰지 않는다. 의도한 차이만 [이미지 비교 절차](../../../docs/design/web/visual-checks.md)로 검토하고 [제품 화면 검사 기준](../../../docs/design/web/visual-consistency.md)을 통과를 위해 일괄 갱신하지 않는다.
+- 새 화면·탭·대화상자와 대기·실패·빈 목록·긴 이름 상태는 [제품 배치 검사](../../../tests/product/layout.mjs)에 추가한다. 공통 UI는 `pnpm run check`, 실제 제품은 `pnpm run test:layout`, 전환 중 흔들림은 `pnpm run test:rendering`으로 확인한다. 나머지는 PR의 필수 검사가 맡는다. 공통 컴포넌트 대신 기본 태그나 하드코딩 색을 새로 쓰면 [사용 검사](../../../tests/design/component-usage.test.mjs)가 막는다. 기능·배치·이미지 검사는 테스트 DB를 공유하므로 로컬에서는 순서대로 실행한다.
+- 스크린샷 비교는 [꺼져 있다](../../../docs/design/web/visual-checks.md#스크린샷-비교-켜고-끄기). 켜져 있을 때는 PR 전에 Linux 촬영으로 기준 이미지를 먼저 반영하고 의도한 차이만 검토하며, [제품 화면 검사 기준](../../../docs/design/web/visual-consistency.md)을 통과를 위해 일괄 갱신하지 않는다.
 - 완료 전에 1440px와 390px에서 위계·줄바꿈·클리핑·가로 넘침·동작 위치를 직접 확인한다. 좁은 화면, 긴 한글(마지막 줄 잘림 포함), 빈 값·오류, 키보드 초점, 밝은·어두운 화면을 변경 범위에 맞게 본다. 공통 변경은 Storybook과 영향받은 화면을 함께 확인한다.
 - 설계서만 고쳤으면 로컬 HTML의 화면 이동과 배치를 보고 `node docs/design/mingle-v1/export-guide.mjs --check`를 실행한다.
 

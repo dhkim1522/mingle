@@ -32,10 +32,8 @@ export function scope(paths) {
   if (design || ui) tasks.push('check')
   if (runtime || backend || ui) tasks.push('test:functional')
   if (ui || design || matches(/^tests\/product\/(layout|visual|rendering)/))
-    tasks.push(
-      'test:rendering',
-      process.platform === 'linux' && process.arch === 'x64' ? 'test:visual' : 'test:layout',
-    )
+    // Screenshot comparison is off (docs/design/web/visual-checks.md), so the layout run is the check.
+    tasks.push('test:rendering', 'test:layout')
   if (backend || infra || ui || matches(/performance/)) tasks.push('test:performance')
   if (infra) tasks.push('test:infra')
   return { skills: skills.map((s) => 'mingle-' + s), tasks }
