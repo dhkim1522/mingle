@@ -100,7 +100,7 @@ export async function workspace(browser, origin, keys) {
     await lead.locator('.msw-notification').filter({ hasText: title }).click()
     await expect(lead.getByRole('dialog').getByLabel('업무 제목')).toHaveValue(title)
     await button(lead.getByRole('dialog'), '닫기').click()
-    await button(lead, '알림 닫기').click()
+    await expect(lead.getByRole('region', { name: '알림 목록' })).toHaveCount(0)
     await lead
       .getByRole('complementary')
       .getByRole('button', { name: /제품팀/ })
@@ -136,7 +136,7 @@ export async function workspace(browser, origin, keys) {
     await lead.locator('.msw-notification').filter({ hasText: meeting }).click()
     await expect(lead.getByRole('dialog').getByLabel('일정 제목')).toHaveValue(meeting)
     await button(lead.getByRole('dialog'), '닫기').click()
-    await button(lead, '알림 닫기').click()
+    await expect(lead.getByRole('region', { name: '알림 목록' })).toHaveCount(0)
     await button(member, title).click()
     await expect(dialog.getByLabel('설명')).toHaveValue(`수정본 ${suffix}`)
     await button(dialog, '원문 열기').click()
@@ -649,14 +649,56 @@ export async function workspace(browser, origin, keys) {
     await lead.setViewportSize({ width: 1280, height: 800 })
     const bell = button(lead, '알림')
     const panel = lead.getByRole('region', { name: '알림 목록' })
+    // PC opens the list over the work area without moving or blocking it.
+    const content = lead.locator('.msw-content')
+    const work = lead.locator('.msw-content > *').first()
+    const before = await work.boundingBox()
+    expect(before).not.toBeNull()
     await bell.click()
+    expect(await work.boundingBox()).toEqual(before)
+    await expect(content).not.toHaveAttribute('inert', /.*/)
+    // Reopening keeps the kind chosen earlier, so return to every kind first.
+    await expect(panel.getByLabel('알림 종류')).toHaveValue('calendar')
+    await panel.getByLabel('알림 종류').selectOption('')
     await button(panel, '모두 읽음').click()
     await expect(button(panel, '모두 읽음')).toBeDisabled()
     await expect(bell).not.toHaveAttribute('aria-description', /.+/)
+    // Reopening returns to the same scroll position.
+    await lead.setViewportSize({ width: 1280, height: 420 })
+    const top = await panel.evaluate(
+      (list) =>
+        new Promise((resolve) => {
+          list.addEventListener('scroll', () => resolve(list.scrollTop), { once: true })
+          list.scrollTop = list.scrollHeight
+        }),
+    )
+    expect(top).toBeGreaterThan(0)
+    await lead.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await bell.click()
+    await expect.poll(() => panel.evaluate((list) => list.scrollTop)).toBe(top)
+    await lead.setViewportSize({ width: 1280, height: 800 })
+    // A press on the uncovered work area closes the list.
+    const spot = await lead.evaluate(() => {
+      for (let y = 120; y < innerHeight - 40; y += 20) {
+        const hit = document.elementFromPoint(innerWidth - 120, y)
+        if (hit && !hit.closest('button,a,input,textarea,select,label,[role],[tabindex],[contenteditable]'))
+          return { x: innerWidth - 120, y }
+      }
+    })
+    expect(spot).toBeTruthy()
+    await lead.mouse.click(spot.x, spot.y)
+    await expect(panel).toHaveCount(0)
+    // Keyboard focus leaving the list closes it too, so focus never hides behind it.
+    await bell.click()
+    await panel.locator('button:not([disabled]), select').last().focus()
+    await lead.keyboard.press('Tab')
+    await expect(panel).toHaveCount(0)
     const ready = ['tasks', 'projects'].map((part) =>
       lead.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/' + part) && r.ok()),
     )
     await button(lead, '업무').click()
+    await expect(panel).toHaveCount(0)
     await Promise.all(ready)
     const queries = []
     const track = (request) => {

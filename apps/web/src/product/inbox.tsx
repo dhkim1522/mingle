@@ -102,7 +102,9 @@ export function useInbox(client: Client, revision: number) {
     return id && noticeId.test(id) ? { id } : undefined
   })
   const open = !!panel
-  const [narrow, setNarrow] = useState(() => matchMedia('(max-width:1150px)').matches)
+  // The list unmounts when it closes. Keep the tab, kind and scroll position for the next opening.
+  const [view, setView] = useState({ unread: false, filter: '' })
+  const scroll = useRef(0)
   const [count, setCount] = useState(0)
   const [removed, setRemoved] = useState<string[]>([])
   const [confirmed, setConfirmed] = useState<Set<string>>()
@@ -139,9 +141,6 @@ export function useInbox(client: Client, revision: number) {
     }
   }, [open])
   useEffect(() => {
-    const media = matchMedia('(max-width:1150px)')
-    const resize = () => setNarrow(media.matches)
-    media.addEventListener('change', resize)
     const visible = () => {
       if (!document.hidden) reload()
     }
@@ -165,7 +164,6 @@ export function useInbox(client: Client, revision: number) {
     const timer = window.setInterval(visible, 60000)
     return () => {
       waiting?.disconnect()
-      media.removeEventListener('change', resize)
       navigator.serviceWorker?.removeEventListener('message', receive)
       document.removeEventListener('visibilitychange', visible)
       window.clearInterval(timer)
@@ -176,7 +174,9 @@ export function useInbox(client: Client, revision: number) {
     panel,
     toggle,
     close,
-    covered: open && narrow,
+    view,
+    setView,
+    scroll,
     count: unreadCount ?? count,
     rows,
     hide: (id: string) => setRemoved((previous) => [...previous, id]),
@@ -195,8 +195,10 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     revision,
   )
   useGrantClock(grants.rows ?? [], data.reload)
-  const [unread, setUnread] = useState(false)
-  const [filter, setFilter] = useState('')
+  const { unread, filter } = data.view
+  const { setView } = data
+  const setUnread = (next: boolean) => setView((view) => ({ ...view, unread: next }))
+  const setFilter = (next: string) => setView((view) => ({ ...view, filter: next }))
   const [detail, setDetail] = useState<Info>()
   const [feedback, setFeedback] = useState('')
   const action = useAction()
@@ -213,8 +215,35 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     })
   }, [close])
   useLayoutEffect(() => {
-    panel.current?.querySelector<HTMLButtonElement>('.mg-tabs button')?.focus({ preventScroll: true })
+    panel.current
+      ?.querySelector<HTMLButtonElement>('.mg-tabs [aria-pressed="true"]')
+      ?.focus({ preventScroll: true })
   }, [])
+  const restored = useRef(false)
+  useLayoutEffect(() => {
+    if (restored.current || !data.rows || !panel.current) return
+    restored.current = true
+    panel.current.scrollTop = data.scroll.current
+  }, [data.rows, data.scroll])
+  // On PC the list overlaps the work area without blocking it, so a press or keyboard focus
+  // anywhere else closes it. The bell toggles by itself and dialogs opened from the list keep it.
+  // The full-screen mobile list keeps its own closing rules.
+  useEffect(() => {
+    const wide = matchMedia('(min-width: 701px)')
+    const outside = (event: Event) => {
+      const target = event.target
+      if (!wide.matches || !(target instanceof Element) || panel.current?.contains(target)) return
+      if (target.closest('.msw-bell') || document.querySelector('[role="dialog"],[role="alertdialog"]'))
+        return
+      close()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [close])
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
       if (
@@ -359,7 +388,14 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     byDay.set(day, group)
   }
   return (
-    <section className="msw-inbox" aria-label="알림 목록" ref={panel}>
+    <section
+      className="msw-inbox"
+      aria-label="알림 목록"
+      ref={panel}
+      onScroll={(event) => {
+        data.scroll.current = event.currentTarget.scrollTop
+      }}
+    >
       <header>
         <h1>알림</h1>
         <Button variant="ghost" onClick={() => openPreferences('알림')} aria-haspopup="dialog">
