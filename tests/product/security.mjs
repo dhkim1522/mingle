@@ -91,7 +91,18 @@ export async function securityTest(browser, origin, keys) {
   assert.deepEqual(await client.get(path), { email, otherSessions: 0 })
   await client.post(path, { action: 'password', password }, 422)
   await client.post(path, { action: 'password', password: 'wrong', newPassword: randomUUID() }, 401)
-  await client.post(path, { action: 'password', password, newPassword: password }, 422)
+  assert.equal(
+    await client.post(path, { action: 'password', password, newPassword: password }, 422),
+    'PASSWORD_REUSED',
+  )
+  assert.equal(
+    await client.post(path, { action: 'password', password, newPassword: 'short12' }, 422),
+    'PASSWORD_TOO_SHORT',
+  )
+  assert.equal(
+    await client.post(path, { action: 'password', password, newPassword: 'password2026' }, 422),
+    'PASSWORD_COMMON',
+  )
   await client.get('/platform/security', 401)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   try {

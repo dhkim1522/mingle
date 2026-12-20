@@ -1,9 +1,18 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, IconTile, Input, Modal, Notice } from '@mingle/ui'
-import { FileText, Files as Copies, Plus, RefreshCw } from 'lucide-react'
+import { Badge, Button, EmptyState, IconTile, Input, Modal, Notice } from '@mingle/ui'
+import { FileText, Files as Copies, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useWrite } from './business-common'
-import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
+import {
+  Loading,
+  read,
+  stamp,
+  submitted,
+  useAction,
+  useDiscardGuard,
+  useLoad,
+  useReturnRefresh,
+} from './controls'
 import { Files } from './files'
 import { DateField, type MemberProps, problem, Reason, Submit } from './staff-common'
 import { wallClock } from './workspace-data'
@@ -161,6 +170,7 @@ export function Contracts(props: MemberProps) {
       (signal: AbortSignal) => client.list<Contract>('/hr/records/' + person.id + '/contracts', { signal }),
       [client, person.id],
     ),
+    { keepOnReload: true },
   )
   useEffect(() => {
     const localDay = () => wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
@@ -180,6 +190,7 @@ export function Contracts(props: MemberProps) {
   const [editor, edit] = useState<Contract | 'new'>()
   const [open, show] = useState<Record<string, boolean>>({})
   const [feedback, notify] = useState('')
+  useReturnRefresh(reload, !editor)
   const refresh = () => {
     edit(undefined)
     show({})
@@ -191,9 +202,6 @@ export function Contracts(props: MemberProps) {
       <div className="staff-row">
         <h3>계약 문서</h3>
         <div className="staff-inline">
-          <IconButton label="계약 새로고침" onClick={refresh}>
-            <RefreshCw size={18} />
-          </IconButton>
           <Button variant="secondary" onClick={() => edit('new')}>
             <Plus size={18} />
             계약 등록

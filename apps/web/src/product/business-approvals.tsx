@@ -1,22 +1,10 @@
 import type { Schema } from '@mingle/contracts'
-import {
-  Badge,
-  Button,
-  EmptyState,
-  IconButton,
-  IconTile,
-  Input,
-  Modal,
-  Notice,
-  SearchField,
-  Select,
-} from '@mingle/ui'
+import { Badge, Button, EmptyState, IconTile, Input, Modal, Notice, SearchField, Select } from '@mingle/ui'
 import {
   ChevronRight,
   ClipboardCheck,
   FileText,
   Plus,
-  RefreshCw,
   Search,
   UserRoundCheck,
   UserRoundPlus,
@@ -120,9 +108,6 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
       <header className="msw-top">
         <h1>전자결재</h1>
         <div className="mx-inline">
-          <IconButton label="결재함 새로고침" onClick={update}>
-            <RefreshCw size={18} />
-          </IconButton>
           <Button
             onClick={() => {
               open('new')

@@ -11,9 +11,10 @@ import {
   RefreshCw,
   UserRound,
 } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { Gate, Loading, Starting, alertFor, submitted, useAction, useLoad } from './controls'
+import { checkNewPassword, fieldName, focusField, passwordIssue, type PasswordIssue } from './password-rules'
 
 function Back({ back, disabled }: { back: () => void; disabled?: boolean }) {
   return (
@@ -105,10 +106,11 @@ export function FindPassword({
   )
 }
 
-function NewPassword({ name, label }: { name: string; label: string }) {
+function NewPassword({ name, label, issue }: { name: string; label: string; issue?: PasswordIssue }) {
   const [visible, show] = useState(false)
+  const message = issue?.field === name ? issue.message : undefined
   return (
-    <div>
+    <div className={message ? 'mx-invalid' : undefined}>
       <label htmlFor={name}>{label}</label>
       <span className="mx-password">
         <Input
@@ -116,11 +118,10 @@ function NewPassword({ name, label }: { name: string; label: string }) {
           name={name}
           type={visible ? 'text' : 'password'}
           placeholder={name === 'confirm' ? '새 비밀번호 다시 입력' : '새 비밀번호 입력'}
-          minLength={15}
           maxLength={128}
           autoComplete="new-password"
-          required
-          aria-describedby={name === 'confirm' ? undefined : 'pw-rule'}
+          aria-invalid={!!message || undefined}
+          aria-describedby={message ? name + '-error' : undefined}
         />
         <button
           type="button"
@@ -130,9 +131,9 @@ function NewPassword({ name, label }: { name: string; label: string }) {
           {visible ? <Eye size={18} /> : <EyeOff size={18} />}
         </button>
       </span>
-      {name === 'newPassword' && (
-        <small id="pw-rule" className="mx-muted">
-          15~128자 · 한글과 공백도 사용할 수 있어요.
+      {message && (
+        <small id={name + '-error'} role="alert">
+          {message}
         </small>
       )}
     </div>
@@ -151,7 +152,12 @@ export function SetPassword({
 }) {
   const [done, complete] = useState(false)
   const [expired, expire] = useState(false)
-  const [mismatch, mark] = useState(false)
+  const [issue, setIssue] = useState<PasswordIssue>()
+  const form = useRef<HTMLFormElement>(null)
+  const flag = (problem: PasswordIssue) => {
+    setIssue(problem)
+    focusField(form.current, problem.field)
+  }
   const check = useCallback(
     async (signal: AbortSignal) => {
       try {
@@ -221,7 +227,8 @@ export function SetPassword({
     )
   const submit = submitted((values) => {
     const newPassword = String(values.get('newPassword') ?? '')
-    if (newPassword !== values.get('confirm')) return mark(true)
+    const problem = checkNewPassword(newPassword, values.get('confirm'))
+    if (problem) return flag(problem)
     void run(async () => {
       try {
         await client.request('/auth/password-links/complete', {
@@ -231,23 +238,30 @@ export function SetPassword({
         complete(true)
       } catch (e) {
         if (e instanceof ApiError && e.code === 'LINK_INVALID') return expire(true)
+        const rejected = passwordIssue(e, '지금 쓰는 비밀번호와 다른 비밀번호를 입력해 주세요.')
+        if (rejected) return flag(rejected)
         throw e
       }
     })
   })
   return (
     <Gate title={first ? '최초 비밀번호 설정' : '비밀번호 재설정'} icon={KeyRound} tone="mint">
-      <form className="mx-form" onSubmit={submit} onChange={() => mark(false)}>
+      <form
+        ref={form}
+        className="mx-form"
+        onSubmit={submit}
+        noValidate
+        onChange={(event) => {
+          if (issue && fieldName(event.target) === issue.field) setIssue(undefined)
+        }}
+      >
         <div className="mx-lead">
           <UserRound size={17} aria-hidden />
           <span>{data.email}</span>
         </div>
         <input type="hidden" name="username" autoComplete="username" value={data.email} />
-        <NewPassword name="newPassword" label="새 비밀번호" />
-        <div className={mismatch ? 'mx-invalid' : ''}>
-          <NewPassword name="confirm" label="새 비밀번호 확인" />
-          {mismatch && <small role="alert">두 비밀번호가 일치하지 않아요.</small>}
-        </div>
+        <NewPassword name="newPassword" label="새 비밀번호" issue={issue} />
+        <NewPassword name="confirm" label="새 비밀번호 확인" issue={issue} />
         {!first && (
           <small className="mx-gate-copy mx-link-copy">비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.</small>
         )}

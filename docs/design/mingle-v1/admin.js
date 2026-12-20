@@ -553,7 +553,7 @@ function admin(id) {
       return companies()
     case 'events':
       return opsPage(
-        header('운영 기록', btn('새로고침', 'events', 'refresh-cw'), '김민준 · UTC 기준') +
+        header('운영 기록', '', '김민준 · UTC 기준') +
           card(
             row(
               b('12월 15일 화요일'),
@@ -731,7 +731,7 @@ function admin(id) {
       )
     case 'changes':
       return adm(
-        header('변경 이력', btn('새로고침', 'changes', 'refresh-cw')) +
+        header('변경 이력') +
           card(row(filterSelect('전체'), btn('12월 1일 ~ 12월 15일', null, 'calendar-days')), records()),
         'changes',
       )

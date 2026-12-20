@@ -459,7 +459,7 @@ function MemberEditor({
               ...body,
               username,
               ...(record ? { record } : {}),
-              ...(passwordLinksEnabled ? { personalEmail: personalEmail.trim() } : {}),
+              ...(personalEmail.trim() ? { personalEmail: personalEmail.trim() } : {}),
             },
           ],
         },
@@ -616,53 +616,57 @@ function MemberEditor({
           <ChoiceField id="mx-user-type" list={catalog.userTypes} value={userType} onChange={setUserType} />
         </label>
       </div>
-      {!member && passwordLinksEnabled && (
+      {!member && (
         <div className="mx-account-input">
           <label htmlFor="personal-email">
-            개인 이메일 <span className="ma-required">(필수)</span>
+            개인 이메일 {passwordLinksEnabled ? <span className="ma-required">(필수)</span> : '(선택)'}
           </label>
           <Input
             id="personal-email"
             name="personalEmail"
             type="email"
             autoComplete="off"
-            required
+            required={passwordLinksEnabled}
             maxLength={254}
             value={personalEmail}
             onChange={(e) => setPersonalEmail(e.target.value)}
-            aria-describedby="personal-email-hint"
+            aria-describedby={passwordLinksEnabled ? 'personal-email-hint' : undefined}
             pattern=".+@.+\..+"
           />
-          <small className="mx-muted" id="personal-email-hint">
-            최초 비밀번호 설정과 비밀번호 재설정 링크를 이 주소로 보내요.
-          </small>
+          {passwordLinksEnabled && (
+            <small className="mx-muted" id="personal-email-hint">
+              최초 비밀번호 설정과 비밀번호 재설정 링크를 이 주소로 보내요.
+            </small>
+          )}
         </div>
       )}
       {duplicate && <Notice tone="danger">이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.</Notice>}
-      <details className="ma-optional">
-        <summary>주소록에 공개할 업무 연락처</summary>
-        <fieldset className="mx-form">
-          <legend>선택 정보</legend>
-          <small className="mx-muted">입력한 항목만 모든 구성원에게 공개돼요.</small>
-          {(
-            [
-              ['workEmail', '업무 이메일', 160],
-              ['workPhone', '업무 전화', 40],
-            ] as const
-          ).map(([key, label, max]) => (
-            <label key={key} htmlFor={'mx-' + key}>
-              {label}
-              <Input
-                id={'mx-' + key}
-                maxLength={max}
-                type={key === 'workEmail' ? 'email' : 'text'}
-                value={card[key] ?? ''}
-                onChange={(e) => editCard({ ...card, [key]: e.target.value })}
-              />
-            </label>
-          ))}
-        </fieldset>
-      </details>
+      {member && (
+        <details className="ma-optional">
+          <summary>주소록에 공개할 업무 연락처</summary>
+          <fieldset className="mx-form">
+            <legend>선택 정보</legend>
+            <small className="mx-muted">입력한 항목만 모든 구성원에게 공개돼요.</small>
+            {(
+              [
+                ['workEmail', '업무 이메일', 160],
+                ['workPhone', '업무 전화', 40],
+              ] as const
+            ).map(([key, label, max]) => (
+              <label key={key} htmlFor={'mx-' + key}>
+                {label}
+                <Input
+                  id={'mx-' + key}
+                  maxLength={max}
+                  type={key === 'workEmail' ? 'email' : 'text'}
+                  value={card[key] ?? ''}
+                  onChange={(e) => editCard({ ...card, [key]: e.target.value })}
+                />
+              </label>
+            ))}
+          </fieldset>
+        </details>
+      )}
       {restoring && (
         <Notice>
           이전 소속 · {names(member.teamIds)}

@@ -848,8 +848,7 @@
 .mx-invalid :is(.mg-field, .mx-password, .mx-id) {
   border-color: var(--danger);
 }
-.mx-invalid small,
-.mx-card #pw-rule {
+.mx-invalid small {
   display: block;
   margin-top: var(--field-gap);
   font-size: var(--font-helper);

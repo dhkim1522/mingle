@@ -226,7 +226,9 @@ function adminFlow(id) {
           ? two(inp('이름', '한가람'), inp('아이디', 'garam', '', '', '@sand.mingle.test'))
           : memberProfile() + inp('이름', '박솔')) +
           two(sel('직책', add ? '팀원' : '디자이너'), sel('사용자 유형', '정규직')) +
-          div('fold', i('chevron-right', 16), '주소록에 공개할 업무 연락처'),
+          (add
+            ? inp('개인 이메일 (선택)', 'garam@example.com')
+            : div('fold', i('chevron-right', 16), '주소록에 공개할 업무 연락처')),
       ) +
         block(
           'network',

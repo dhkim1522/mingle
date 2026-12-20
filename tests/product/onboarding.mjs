@@ -76,7 +76,7 @@ export async function onboarding(browser, origin, keys) {
     await field(member, 'newPassword').fill(updated)
     await field(member, 'confirm').fill(randomUUID())
     await button(member, '비밀번호 설정하기').click()
-    await expect(member.getByText(/일치하지 않아요/)).toBeVisible()
+    await expect(member.getByText('새 비밀번호가 서로 달라요.')).toBeVisible()
     assert.ok(requests.every((path) => path.startsWith('/v1/auth/')))
     await field(member, 'confirm').fill(updated)
     await button(member, '비밀번호 설정하기').click()

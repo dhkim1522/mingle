@@ -23,7 +23,22 @@ export async function passwordLinksOff(browser, origin, keys) {
     teamIds: ['product'],
     roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
   }
-  await admin.post('/admin/accounts', { accounts: [{ ...account, personalEmail: 'test@example.com' }] }, 422)
+  await admin.post('/admin/accounts', { accounts: [{ ...account, personalEmail: 'bad' }] }, 422)
+  // Collected while links are off, but never used for delivery until they are enabled.
+  const {
+    accounts: [kept],
+  } = await admin.post('/admin/accounts', {
+    accounts: [{ ...account, username: 'offkept', personalEmail: 'offkept@example.com' }],
+  })
+  assert.ok(kept.temporaryPassword && !kept.maskedEmail)
+  assert.ok(!(await admin.get('/admin/members/' + kept.id)).emailDelivery)
+  await fixture(origin, async (db) => {
+    const { rowCount } = await db.query(
+      'SELECT 1 FROM accounts WHERE email=$1 AND personal_email=$2 AND link_nonce IS NULL AND mail_due IS NULL',
+      ['offkept@sand.mingle.test', 'offkept@example.com'],
+    )
+    assert.equal(rowCount, 1)
+  })
   const {
     accounts: [issued],
   } = await admin.post('/admin/accounts', { accounts: [account] })
@@ -59,7 +74,9 @@ export async function passwordLinksOff(browser, origin, keys) {
       await button('계정 발급').click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.locator('[name=username]')).toBeVisible()
-      await expect(dialog.locator('[name=personalEmail]')).toHaveCount(0)
+      await expect(dialog.locator('[name=personalEmail]')).toBeVisible()
+      await expect(dialog.locator('[name=personalEmail]')).not.toHaveAttribute('required', '')
+      await expect(dialog.getByText('주소록에 공개할 업무 연락처')).toHaveCount(0)
       await dialog.locator('[name=username]').fill('legacy' + width)
       await dialog.locator('[name=displayName]').fill('가상 신입')
       await dialog.getByLabel('주 소속 팀', { exact: true }).selectOption({ label: '제품팀' })

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+  type FormEvent,
+} from 'react'
 import type { Schema } from '@mingle/contracts'
 import {
   Clock3,
@@ -105,7 +113,7 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
 
 export function useLoad<T>(
   load: (signal: AbortSignal) => Promise<T>,
-  { keepOnReload = false, revision = '' } = {},
+  { keepOnReload = false, keepOnError = false, revision = '' } = {},
 ) {
   const [result, setResult] = useState<{ load: typeof load; serial: number; data?: T; error?: string }>()
   const [serial, setSerial] = useState(0)
@@ -121,10 +129,16 @@ export function useLoad<T>(
         if (!signal.aborted) setResult({ load, serial, data })
       })
       .catch((e) => {
-        if (!signal.aborted) setResult({ load, serial, error: errorMessage(e) })
+        if (signal.aborted) return
+        // A failed background refresh keeps the shown list so open editors below it stay mounted.
+        setResult((previous) =>
+          keepOnError && previous?.load === load && previous.data !== undefined
+            ? { ...previous, serial }
+            : { load, serial, error: errorMessage(e) },
+        )
       })
     return () => controller.abort()
-  }, [load, serial, keepOnReload, revision])
+  }, [load, serial, keepOnReload, keepOnError, revision])
   // Never retain the previous view for a new company, permission scope or query.
   const current = result?.load === load ? result : undefined
   return {
@@ -133,6 +147,19 @@ export function useLoad<T>(
     reloading: !!current && current.serial !== serial,
     reload,
   }
+}
+
+// Lists refresh when the person comes back to the tab instead of offering a refresh button.
+export function useReturnRefresh(refresh: () => void, enabled = true) {
+  const latest = useEffectEvent(refresh)
+  useEffect(() => {
+    if (!enabled) return
+    const visible = () => {
+      if (!document.hidden) latest()
+    }
+    document.addEventListener('visibilitychange', visible)
+    return () => document.removeEventListener('visibilitychange', visible)
+  }, [enabled])
 }
 
 // The same HTML status stays visible before React, during session checks and lazy imports.

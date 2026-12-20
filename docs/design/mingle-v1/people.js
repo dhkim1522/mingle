@@ -412,7 +412,7 @@ function hr(id) {
             note('휴가 원장 조정 시 사유와 처리자를 함께 기록해요.'),
           )
   const corrections = card(
-    row(b('정정 요청 1건'), flex(filterSelect('검토 대기'), ic('refresh-cw'))),
+    row(b('정정 요청 1건'), filterSelect('검토 대기')),
     person('이윤서', '제품팀 · 12월 14일 월요일', 'blue'),
     two(
       div('panel', copy('기존 기록', '09:00 ~ 18:00')),
@@ -432,7 +432,6 @@ function hr(id) {
           id === 'correction' ? 'hr' : 'correction',
           'clock-3',
         ),
-        btn('새로고침', id, 'refresh-cw'),
       ),
     ) +
       (id === 'correction'
@@ -546,9 +545,9 @@ function passwordLink(id) {
         info,
         id === 'mismatch'
           ? password('새 비밀번호')
-          : inp('새 비밀번호', '새 비밀번호 입력', 'pass hint', '15~128자 · 한글과 공백도 사용할 수 있어요.'),
+          : inp('새 비밀번호', '새 비밀번호 입력', 'pass hint'),
         id === 'mismatch'
-          ? inp('새 비밀번호 확인', '••••••••••', 'error', '두 비밀번호가 일치하지 않아요.')
+          ? inp('새 비밀번호 확인', '••••••••••', 'error', '새 비밀번호가 서로 달라요.')
           : inp('새 비밀번호 확인', '새 비밀번호 다시 입력', 'pass hint'),
         first ? '' : small('비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.'),
         main(first ? '비밀번호 설정하기' : '비밀번호 재설정하기', first ? 'created-password' : 'done'),

@@ -1,5 +1,5 @@
 import { recoveryTest, defaultRouteTest } from './recovery.mjs'
-import { loginPage } from './managed-login.mjs'
+import { loginPage, returnToTab } from './managed-login.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -116,14 +116,14 @@ async function reviewWithReference(author, lead, reviewer, suffix) {
   await expect(button(doc(reviewer), '승인')).toHaveCount(0)
   await expect(button(doc(reviewer), '회수')).toHaveCount(0)
   await button(doc(reviewer), '닫기').click()
-  await button(lead, '결재함 새로고침').click()
+  await returnToTab(lead)
   await row(lead, title).click()
   await expect(doc(lead).getByText('review.txt', { exact: true })).toBeVisible()
   await expect(doc(lead).getByText('기안자가 검토한 내용')).toBeVisible()
   await button(doc(lead), '승인').click()
   await button(doc(lead), '승인 확정').click()
   await expect(doc(lead)).toHaveCount(0)
-  await button(author, '결재함 새로고침').click()
+  await returnToTab(author)
   await expect(row(author, title)).toContainText('승인 완료')
 }
 
@@ -141,7 +141,7 @@ async function reviewWithDelegate(author, lead, delegate, suffix) {
     const title = `위임 검토 ${suffix}`
     await draft(author, title)
     await button(delegate, '결재 대기').click()
-    await button(delegate, '결재함 새로고침').click()
+    await returnToTab(delegate)
     await row(delegate, title).click()
     const panel = doc(delegate)
     await expect(button(panel, '대결 승인')).toBeVisible()
@@ -149,7 +149,7 @@ async function reviewWithDelegate(author, lead, delegate, suffix) {
     await panel.getByLabel('반려 사유').fill('수정 후 검토')
     await button(panel, '반려 확정').click()
     await expect(panel).toHaveCount(0)
-    await button(author, '결재함 새로고침').click()
+    await returnToTab(author)
     await expect(row(author, title)).toContainText('반려')
     await row(author, title).click()
     await expect(doc(author).getByText('대결자 · 박솔')).toBeVisible()
@@ -201,7 +201,7 @@ async function checkLeave(author, lead, suffix) {
   await button(doc(lead), '승인').click()
   await button(doc(lead), '승인 확정').click()
   await expect(doc(lead)).toHaveCount(0)
-  await button(author, '휴가 새로고침').click()
+  await returnToTab(author)
   await expect(row(author, date).first()).toContainText('승인 완료')
   const filter = author.getByLabel('휴가 신청 상태')
   await filter.selectOption('rejected')
