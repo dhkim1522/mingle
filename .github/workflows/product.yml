@@ -144,7 +144,7 @@ jobs:
       SKIP: ${{ needs.scope.outputs.docs_only == 'true' || (matrix.profile == 'dark-large' && needs.scope.outputs.ui != 'true' && inputs.only != 'visual') }}
     steps:
       - if: env.SKIP == 'true'
-        run: echo "문서만 바뀌었거나, 화면 변경이 없어 어두운 큰 글자 배치 검사를 건너뜁니다." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "${{ needs.scope.outputs.docs_only == 'true' && '문서·지침 전용 검사 경로를 적용했습니다.' || '화면 변경이 없어 어두운 큰 글자 배치 검사를 건너뜁니다.' }}" >> "$GITHUB_STEP_SUMMARY"
       - if: env.SKIP != 'true'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:

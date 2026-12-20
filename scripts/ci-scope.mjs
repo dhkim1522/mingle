@@ -34,10 +34,11 @@ const performance =
 const image =
   /^(?:Dockerfile$|\.dockerignore$|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|apps\/(?:server|web)\/(?:package\.json|tsconfig[\w.-]*\.json|vite\.product\.ts|sample\.sql)$|packages\/[^/]+\/package\.json$|sites\/landing\/|infra\/probe\/|scripts\/ci-scope\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
 
-// Changes that can alter the screens: the web app, shared UI packages, dependencies, the layout run
-// and its fixtures. Only these need the second (dark mode, large text) layout profile.
+// Changes that can alter the screens: the web app and landing page, shared UI packages, the server and
+// its data and contracts (the layout run starts the real app), dependencies, and the layout run with
+// every module it imports. Only these need the second (dark mode, large text) layout profile.
 const ui =
-  /^(?:apps\/web\/|packages\/(?:ui|themes|icons|assets|design-tokens)\/|apps\/server\/sample\.sql$|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tests\/product\/(?:layout|visual[\w-]*|check)\.mjs$|scripts\/ci-scope\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
+  /^(?:apps\/web\/|apps\/server\/(?:src\/|sql\/|sample\.sql$)|sites\/landing\/|packages\/(?:ui|themes|icons|assets|design-tokens|contracts)\/|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|tests\/product\/(?:layout|visual[\w-]*|check|appearance|approval-forms|access|managed-login|landing|notifications)\.mjs$|scripts\/(?:ci-scope|local-runtime)\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
 
 // Which optional checks a list of changed paths needs. An unknown change list needs all of them.
 export function scope(diff) {
