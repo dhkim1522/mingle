@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 // Product screens use the shared controls from @mingle/ui and colours from design tokens. Existing
-// exceptions are counted per file below and may only go down: a new raw control or hex colour fails,
+// exceptions are counted per file below and may only go down: a new raw control or hard-coded colour fails,
 // and removing one asks to lower its count so the allowance never grows back unnoticed.
 const rules = {
   control: {
