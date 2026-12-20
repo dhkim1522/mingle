@@ -21,3 +21,4 @@
 - [근태와 휴가](topics/attendance.md)
 - [개인화와 메뉴 배치](topics/personalization.md)
 - [설명 문구 최소화](topics/ux-explanation.md)
+- [계정 발급과 이메일 항목](topics/accounts.md)
