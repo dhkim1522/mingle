@@ -149,8 +149,8 @@ export async function companyLogo(browser, origin, keys) {
     await expect(dialog).toHaveAccessibleName('회사 로고 확인')
     await expect(dialog.getByRole('img', { name: /미리보기/ })).toBeVisible()
     assert.equal((await admin.get('/admin/settings')).logo.id, saved.logo.id)
-    await dialog.getByRole('button', { name: '로고 등록' }).click()
-    await expect(card).toContainText('회사 로고를 바꿨어요.')
+    await dialog.getByRole('button', { name: '등록', exact: true }).click()
+    await expect(card).toContainText('회사 로고를 변경했어요.')
     await expect(card).toContainText('PNG · 240×120px')
     await card.locator('input[type=file]').setInputFiles({
       name: 'notes.txt',

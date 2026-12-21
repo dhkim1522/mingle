@@ -168,7 +168,7 @@ export function FormEditor({
           return show({ name: '같은 이름의 양식이 있어요. 다른 이름을 입력해 주세요.', items: {} })
         action.setError(
           e instanceof ApiError && e.status === 412
-            ? '다른 곳에서 이 양식을 먼저 바꿨어요. 닫고 다시 열어 주세요.'
+            ? '다른 곳에서 이 양식을 먼저 변경했어요. 닫고 다시 열어 주세요.'
             : problem(e),
         )
       }
@@ -331,7 +331,7 @@ export function FormEditor({
                 <ArrowLeft size={20} />
               </IconButton>
             </Dialog.Close>
-            <Dialog.Title>{form ? '양식 편집' : '양식 만들기'}</Dialog.Title>
+            <Dialog.Title>{form ? '양식 편집' : '새 양식'}</Dialog.Title>
             {!narrow && (
               <>
                 <div className="bfe-name">{nameInput}</div>

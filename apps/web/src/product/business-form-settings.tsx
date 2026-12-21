@@ -111,7 +111,7 @@ function PeopleChain({
               {ordered && <small>{i + 1}</small>}
               {nameOf(people, pid)}
               <IconButton
-                label={`${nameOf(people, pid)} 빼기`}
+                label={`${nameOf(people, pid)} 제거`}
                 onClick={() => change(ids.filter((x) => x !== pid))}
               >
                 <X size={14} />

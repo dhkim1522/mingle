@@ -31,7 +31,7 @@ import {
 import { useFormDirectory } from './business-form-picker'
 import { type FormDef, FormPicker, FormValuesView, formSteps, snapshotOf } from './business-form-fields'
 import type { ApprovalForm } from './business-form-kinds'
-import { type Discard, DraftForm, uploadNotes, useRecovery } from './business-recovery'
+import { type Discard, DraftForm, type FormSwitch, uploadNotes, useRecovery } from './business-recovery'
 import { LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
@@ -53,6 +53,8 @@ export function DocumentDialog(props: DocumentProps) {
   const { client, id, close } = props
   const guard = useDiscardGuard()
   const discard = useRef<Discard | null>(null)
+  const switcher = useRef<FormSwitch | null>(null)
+  const [switching, askSwitch] = useState(false)
   function leaveEditor(done: () => void) {
     guard.request(() => {
       if (discard.current) discard.current(done)
@@ -128,6 +130,18 @@ export function DocumentDialog(props: DocumentProps) {
     setPickValue(currentId)
     setPicking(true)
   }
+  // The next form starts from the saved copy. If the last edit could not be saved,
+  // the current form stays open and shows why.
+  async function switchForm() {
+    askSwitch(false)
+    if (pickValue !== currentId && switcher.current) {
+      setBusy(true)
+      const kept = await switcher.current.settle().finally(() => setBusy(false))
+      if (!kept) return setPicking(false)
+    }
+    choose(pickValue)
+    setPicking(false)
+  }
   const title = copying
     ? '다시 기안'
     : creating
@@ -153,6 +167,22 @@ export function DocumentDialog(props: DocumentProps) {
       }}
     >
       {guard.dialog}
+      {switching && (
+        <Modal
+          open
+          width="narrow"
+          title="양식을 변경할까요?"
+          description="문서 제목과 내용은 그대로 남아요. 지금 양식에 입력한 항목과 고른 파일은 사라져요."
+          onOpenChange={() => askSwitch(false)}
+        >
+          <div className="mx-actions">
+            <Button variant="secondary" onClick={() => askSwitch(false)}>
+              취소
+            </Button>
+            <Button onClick={() => void switchForm()}>변경</Button>
+          </div>
+        </Modal>
+      )}
       {(creating || editing || copying || (item?.state === 'draft' && general)) && (
         <Steps items={formSteps} current={showPicker ? 0 : creating || copying || editing ? 1 : 2} />
       )}
@@ -169,8 +199,10 @@ export function DocumentDialog(props: DocumentProps) {
                 className="biz-stack"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  choose(pickValue)
-                  setPicking(false)
+                  const next = forms.data?.find((f) => f.id === pickValue)
+                  if (pickValue !== currentId && switcher.current?.loses(next && snapshotOf(next)))
+                    askSwitch(true)
+                  else void switchForm()
                 }}
               >
                 <FormPicker forms={forms.data ?? []} chosen={pickValue} choose={setPickValue} />
@@ -183,7 +215,9 @@ export function DocumentDialog(props: DocumentProps) {
                   >
                     취소
                   </Button>
-                  <Button type="submit">다음</Button>
+                  <Button type="submit" loading={busy}>
+                    다음
+                  </Button>
                 </div>
               </form>
             )}
@@ -199,6 +233,7 @@ export function DocumentDialog(props: DocumentProps) {
                     {...props}
                     key={currentId}
                     discard={discard}
+                    switcher={switcher}
                     markEdited={guard.markEdited}
                     lock={setBusy}
                     saved={saved}
@@ -210,12 +245,13 @@ export function DocumentDialog(props: DocumentProps) {
                   <Loading {...doc} />
                 ) : copying && canCopy ? (
                   <>
-                    <Notice>새 기안에는 파일과 결재선을 다시 지정하세요.</Notice>
+                    <Notice>새 기안에는 파일과 결재선을 다시 지정해 주세요.</Notice>
                     <DraftForm
                       {...props}
                       key={currentId}
                       lock={setBusy}
                       discard={discard}
+                      switcher={switcher}
                       markEdited={guard.markEdited}
                       template={item}
                       saved={saved}
@@ -236,6 +272,7 @@ export function DocumentDialog(props: DocumentProps) {
                     key={currentId}
                     lock={setBusy}
                     discard={discard}
+                    switcher={switcher}
                     markEdited={guard.markEdited}
                     item={item}
                     saved={saved}
@@ -337,13 +374,13 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
             {zone} · {leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '잔액 차감 없음'}
           </small>
           {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
-          {leave.cancelledAt && <Notice>취소된 휴가입니다. 부재 일정과 차감 내역을 되돌렸습니다.</Notice>}
+          {leave.cancelledAt && <Notice>취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.</Notice>}
         </div>
       ) : (
         <>
           {draft && formRetired && (
             <Notice tone="warning">
-              이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 고르세요.
+              이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 골라 주세요.
             </Notice>
           )}
           {item.form ? (
@@ -443,7 +480,7 @@ function SubmitRoute({
   const [routeIssue, setRouteIssue] = useState<StageIssue>()
   if (!policy)
     return (
-      <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 고객사 관리자에게 설정을 요청하세요.</Notice>
+      <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 회사 관리자에게 설정을 요청해 주세요.</Notice>
     )
   const candidates = people.filter((p) => p.id !== item.authorId)
   const shownStages = auto ? (policyRoute.data?.stages ?? []) : stages
@@ -611,7 +648,7 @@ function SubmitRoute({
           )}
           {auto ? (
             policyRoute.data ? (
-              <Notice>금액에 따라 결재선이 자동으로 정해집니다.</Notice>
+              <Notice>금액에 따라 결재선이 자동으로 정해져요.</Notice>
             ) : (
               <Loading {...policyRoute} />
             )
@@ -635,11 +672,11 @@ function SubmitRoute({
             <PeoplePicker title="참조자" people={available} ids={references} onChange={setRefs} />
           )}
           {!auto && stages.some((step) => step.mode === 'parallel') && (
-            <small>병렬 합의는 전원이 승인해야 완료됩니다.</small>
+            <small>병렬 합의는 전원이 승인해야 완료돼요.</small>
           )}
-          {references.length > 0 && <small>참조자는 문서만 열람할 수 있습니다.</small>}
+          {references.length > 0 && <small>참조자는 문서만 열람할 수 있어요.</small>}
           {suggestion?.source === 'form' && !manual && (
-            <Notice>양식에 지정된 결재선이에요. 필요하면 바꿀 수 있어요.</Notice>
+            <Notice>양식에 지정된 결재선이에요. 필요하면 변경할 수 있어요.</Notice>
           )}
         </fieldset>
       )}
@@ -791,10 +828,10 @@ function DecisionPanel({
       </div>
       {item.closedReason === 'approverSuspended' && (
         <Notice tone="warning">
-          결재자의 계정이 정지돼 결재가 종료됐습니다.{author && ' 결재자를 바꿔 다시 기안하세요.'}
+          결재자의 계정이 정지돼 결재가 종료됐어요.{author && ' 결재자를 변경해 다시 기안해 주세요.'}
         </Notice>
       )}
-      {reference && <Notice>참조자는 문서만 열람할 수 있습니다.</Notice>}
+      {reference && <Notice>참조자는 문서만 열람할 수 있어요.</Notice>}
       {item.steps.map((step) => {
         const actor = currentActor(step)
         const grant = actor?.grant
@@ -830,8 +867,8 @@ function DecisionPanel({
             {step.reason && <p className="biz-text">반려 사유 · {step.reason}</p>}
             {grant && (
               <Notice>
-                {nameOf(people, grant.grantorId)}님을 대신해 결재합니다.{' '}
-                {stamp(grant.toTime, session.timeZone)}에 끝나요.
+                {nameOf(people, grant.grantorId)}님을 대신해 결재해요. {stamp(grant.toTime, session.timeZone)}
+                에 끝나요.
               </Notice>
             )}
             {actor && !confirmation && (

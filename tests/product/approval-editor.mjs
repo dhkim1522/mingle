@@ -19,7 +19,7 @@ export async function approvalFormEditor({ page, inspect, width, large }) {
     editor
       .locator('.bfe-rows > .biz-form-row')
       .evaluateAll((all) => all.map((row) => row.querySelectorAll('[data-form-item]').length))
-  const newForm = () => button('양식 만들기', page).click()
+  const newForm = () => button('새 양식', page).click()
   const settings = editor.getByRole('complementary', { name: '설정' })
   const palette = editor.getByRole('complementary', { name: '항목 추가' })
   const name = editor.getByLabel('양식 이름')
@@ -161,7 +161,7 @@ export async function approvalFormEditor({ page, inspect, width, large }) {
   await button('휴대폰 폭', dialog).click()
   assert.equal(Math.round((await dialog.boundingBox()).width), 406)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: '양식 만들기', exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '새 양식', exact: true })).toBeVisible()
 
   // Saved forms leave no kept copy behind. This one stays hidden from new documents.
   await editor.locator('.bfe-fixed').click()

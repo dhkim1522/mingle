@@ -12,18 +12,18 @@ export type Correction = Schema['CorrectionRequest']
 export type Shift = Schema['Shift']
 
 const messages: Record<string, string> = {
-  FLEX_WINDOW: '유연근무 출근 가능 시간이 아니에요. 허용된 출근 시간대를 확인하세요.',
-  POLICY_CHANGED: '근무 정책이 바뀌었어요. 최신 근무 형태와 장소를 다시 확인하세요.',
+  FLEX_WINDOW: '유연근무 출근 가능 시간이 아니에요. 허용된 출근 시간대를 확인해 주세요.',
+  POLICY_CHANGED: '근무 정책이 바뀌었어요. 최신 근무 형태와 장소를 다시 확인해 주세요.',
   SHIFT_OVERLAP: '이미 기록된 근무와 겹쳐요. 최근 근무와 입력 시각을 확인해 주세요.',
-  SHIFT_CHANGED: '신청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 새 신청을 요청하세요.',
-  INVALID_SHIFT: '근무 형태와 장소, 시각 순서를 확인하세요. 미래 시각은 기록할 수 없어요.',
-  SHIFT_CLOSED: '이미 종료된 근무입니다. 현재 근무를 다시 확인하세요.',
-  CONTRACT_PENDING: '파일이 빠진 계약이 있습니다. 먼저 해당 계약에 파일을 등록하세요.',
-  CONTRACT_CLOSED: '이미 파일을 등록한 버전이에요. 최신 버전을 확인하세요.',
-  NO_CHANGES: '변경된 내용이 없어요. 수정할 항목을 확인하세요.',
-  CARRY_CONFLICT: '이월 기한과 이미 처리한 이월 기록을 확인하세요.',
-  INVALID_LEAVE_PERIOD: '대상 기간과 이월 가능 여부를 확인하세요.',
-  CONFLICT: '이미 등록된 정보이거나 현재 상태에서 처리할 수 없어요. 최신 내용을 확인하세요.',
+  SHIFT_CHANGED: '요청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 정정 요청을 다시 받아 주세요.',
+  INVALID_SHIFT: '근무 형태와 장소, 시각 순서를 확인해 주세요. 미래 시각은 기록할 수 없어요.',
+  SHIFT_CLOSED: '이미 종료된 근무예요. 현재 근무를 다시 확인해 주세요.',
+  CONTRACT_PENDING: '파일이 빠진 계약이 있어요. 먼저 해당 계약에 파일을 등록해 주세요.',
+  CONTRACT_CLOSED: '이미 파일을 등록한 버전이에요. 최신 버전을 확인해 주세요.',
+  NO_CHANGES: '변경된 내용이 없어요. 수정할 항목을 확인해 주세요.',
+  CARRY_CONFLICT: '이월 기한과 이미 처리한 이월 기록을 확인해 주세요.',
+  INVALID_LEAVE_PERIOD: '대상 기간과 이월 가능 여부를 확인해 주세요.',
+  CONFLICT: '이미 등록된 정보이거나 현재 상태에서 처리할 수 없어요. 최신 내용을 확인해 주세요.',
 }
 // Rejections that one field causes are shown under that field instead (see each form's codes).
 export function problem(e: unknown) {
@@ -176,7 +176,7 @@ export function RequestCard({
         </div>
       </div>
       <div className="staff-stack staff-tight">
-        <b>신청 사유</b>
+        <b>정정 사유</b>
         <p className="staff-reason">{r.reason}</p>
       </div>
       {r.decisionReason && (

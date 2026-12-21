@@ -223,7 +223,7 @@ function Editor({
       try {
         if (dirty.length === 1) await write(endpoint + first, one.policy, one.expectedTag, 'PUT')
         else await write(`${endpoint}publish`, payload)
-        done(`${dirty.map((key) => labels[key]).join(' · ')}을 발행했어요. 적용 시작일은 ${date}입니다.`)
+        done(`${dirty.map((key) => labels[key]).join(' · ')}을 발행했어요. ${date}부터 적용돼요.`)
       } catch (e) {
         if (e instanceof ApiError && e.status === 412) {
           const latest = await fetchLatest(client, targets)
@@ -318,7 +318,7 @@ function Editor({
                 </Button>
               )}
             </div>
-            {kind !== 'approval' && <small>팀별 정책이 회사 기본 정책보다 우선합니다.</small>}
+            {kind !== 'approval' && <small>팀별 정책이 회사 기본 정책보다 우선해요.</small>}
           </section>
           <section className="biz-card ma-policy-editor">
             {!disabled && (current.rules || dirty.includes(kind)) && (
@@ -341,7 +341,7 @@ function Editor({
             )}
             {disabled ? (
               <Notice tone="warning">
-                대상 팀의 기준 버전이 달라요. 같은 버전인 팀만 선택하거나 팀별로 설정하세요.
+                대상 팀의 기준 버전이 달라요. 같은 버전인 팀만 선택하거나 팀별로 설정해 주세요.
               </Notice>
             ) : (
               <>
@@ -377,9 +377,7 @@ function Editor({
               </h2>
               {dirty.length > 0 && <Badge tone="neutral">{dirty.length}개 변경</Badge>}
             </div>
-            <small>
-              {session.timeZone} 기준 · 이미 시작한 근무와 상신한 문서에는 기존 정책이 적용됩니다.
-            </small>
+            <small>{session.timeZone} 기준 · 이미 시작한 근무와 상신한 문서에는 기존 정책이 적용돼요.</small>
             <div className="biz-columns">
               <label htmlFor="biz-effective">
                 적용 시작일
@@ -408,7 +406,7 @@ function Editor({
             </div>
             {split.map((key) => (
               <Notice key={key} tone="warning">
-                {labels[key]} · 팀마다 정책 버전이 다릅니다. 한 팀씩 선택해 발행하세요.
+                {labels[key]} · 팀마다 정책 버전이 달라요. 한 팀씩 선택해 발행해 주세요.
               </Notice>
             ))}
             {dirty.length > 0 && <p>발행 대상 · {dirty.map((key) => labels[key]).join(', ')}</p>}
@@ -438,12 +436,12 @@ function Editor({
                     onChange={() => changeScope(toggle(scope, team.id))}
                   />
                 ))}
-                {!teams.length && <p>등록된 팀이 없습니다.</p>}
+                {!teams.length && <p>등록된 팀이 없어요.</p>}
               </div>
             </fieldset>
             <p>
-              팀을 선택하지 않으면 회사 전체에 적용됩니다. 여러 팀에 속한 구성원에게는 정책별로 한 팀의 예외만
-              적용할 수 있습니다.
+              팀을 선택하지 않으면 회사 전체에 적용돼요. 여러 팀에 속한 구성원에게는 정책별로 한 팀의 예외만
+              적용할 수 있어요.
             </p>
             {unsaved && (
               <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
@@ -476,15 +474,15 @@ function Editor({
             </p>
             <p className="biz-text">변경 사유 · {reason}</p>
             {dirty.length > 1 && (
-              <Notice>한 건이라도 저장에 실패하면 모든 정책을 기존 상태로 유지합니다.</Notice>
+              <Notice>한 건이라도 저장에 실패하면 모든 정책을 기존 상태로 유지해요.</Notice>
             )}
             {conflict && (
               <Notice tone="warning">
-                다른 관리자가 먼저 정책을 변경했습니다. 최신 정책과 비교한 뒤 내 수정안으로 교체할지
-                결정하세요.
+                다른 관리자가 먼저 정책을 변경했어요. 최신 정책과 비교한 뒤 내 수정안으로 교체할지 결정해
+                주세요.
               </Notice>
             )}
-            {!dirty.length && <Notice>현재 정책과 달라진 내용이 없습니다.</Notice>}
+            {!dirty.length && <Notice>현재 정책과 달라진 내용이 없어요.</Notice>}
             {dirty.map((key) => {
               const original = base[key][0]
               return (
@@ -493,7 +491,7 @@ function Editor({
                     {labels[key]} · {key === 'approval' ? '회사 전체' : label}
                   </h3>
                   {mixed(base, key) ? (
-                    <Notice tone="warning">팀별 정책이 변경됐습니다. 적용 대상을 다시 선택하세요.</Notice>
+                    <Notice tone="warning">팀별 정책이 변경됐어요. 적용 대상을 다시 선택해 주세요.</Notice>
                   ) : (
                     <>
                       <div className="biz-inset">
@@ -558,7 +556,7 @@ function HistoryDialog({ client, session, close }: BusinessProps & { close: () =
         {!history.data ? (
           <Loading {...history} />
         ) : !groups.size ? (
-          <EmptyState icon={History} title="발행 이력이 없습니다" />
+          <EmptyState icon={History} title="발행 이력이 없어요" />
         ) : (
           Array.from(groups, ([id, rows]) => (
             <div key={id} className="biz-inset">

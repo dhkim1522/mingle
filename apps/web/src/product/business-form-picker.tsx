@@ -183,7 +183,7 @@ export function ReferencePicker({
               <li key={item} className="biz-chip">
                 {name}
                 <IconButton
-                  label={`${name} 빼기`}
+                  label={`${name} 제거`}
                   onClick={() => change(value.filter((other) => other !== item))}
                 >
                   <X size={14} />

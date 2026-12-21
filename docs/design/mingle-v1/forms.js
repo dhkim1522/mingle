@@ -5,38 +5,22 @@ const formRows = [
   ['briefcase-business', '출장 신청서', '입력 항목 6개 · 기본 결재선 없음', '사용 중', 'mint', 'blue'],
   ['files', '구매 요청서', '입력 항목 3개 · 새 기안에서 숨김', '사용 안 함', 'gray', 'peach'],
 ]
-function formList(empty = false) {
-  const list = empty
-    ? div(
-        'form-empty',
-        box('file-text', 'lilac', 24) +
-          b('아직 만든 양식이 없어요') +
-          muted('양식이 없으면 구성원은 제목과 내용만 쓰는 일반 기안을 사용해요.') +
-          flex(btn('기본 양식 불러오기', 'approval-forms', 'import'), main('양식 만들기', 'approval-form-new', 'plus')),
-      )
-    : div(
-        '',
-        formRows
-          .map(([ic, t, d, s, c, bc]) => shortcut(ic, t, d, 'approval-form-edit', bc, tag(s, c)))
-          .join(''),
-      )
+function formList() {
+  const list = div(
+    '',
+    formRows.map(([ic, t, d, s, c, bc]) => shortcut(ic, t, d, 'approval-form-edit', bc, tag(s, c))).join(''),
+  )
   return adm(
     header('정책 설정', btn('발행 이력', 'versions', 'history')) +
       tabs(policyTabs, 'approval-forms') +
       div(
         'policy',
-        card(
-          row(
-            flex(b('결재 양식'), tag(empty ? '0개' : '4개')),
-            empty ? '' : main('양식 만들기', 'approval-form-new', 'plus'),
-          ),
-          list,
-        ) +
+        card(row(flex(b('결재 양식'), tag('4개')), main('새 양식', 'approval-form-new', 'plus')), list) +
           card(
             title('info', '양식 안내'),
             facts([
-              ['사용 중', empty ? '0개' : '3개'],
-              ['사용 안 함', empty ? '0개' : '1개'],
+              ['사용 중', '3개'],
+              ['사용 안 함', '1개'],
             ]),
             note('양식을 고쳐도 이미 올린 기안은 올릴 때의 양식 그대로 남아요.'),
           ),
@@ -96,8 +80,8 @@ const FORM_EDITOR_CSS = `
 .fe-item.wrong{border-color:#d94763;background:#fff7f9}
 .fe-item.wrong>small{display:block;margin-top:5px;color:var(--red);font-size:12px}
 .fe-item .field>strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fe-acts{position:absolute;top:-15px;right:10px;display:flex;gap:4px}
-.fe-acts>div{width:36px;height:30px;border:1px solid #dfe2ee;border-radius:9px;background:#fff;color:#58617d;display:grid;place-items:center}
+.fe-acts{position:absolute;top:-28px;right:10px;display:flex;gap:4px}
+.fe-acts>div{width:36px;height:41px;border:1px solid #dfe2ee;border-radius:9px;background:#fff;color:#58617d;display:grid;place-items:center}
 .fe-sum{display:flex;justify-content:space-between;padding:10px 12px;border-top:1px solid #eceef5;background:#fafafd;font-weight:700}
 .fe-set{width:332px;flex:none;background:#fff;border-left:1px solid #e3e6f1;padding:22px 20px}
 .fe-cols{display:grid;gap:6px}
@@ -110,7 +94,7 @@ const FORM_EDITOR_CSS = `
 .fe-bar>div:nth-child(2){flex:1}
 .fe-bar.keep{background:var(--wash);color:#5742bd}
 .fe-bar.stop{background:#fff;border:1px solid #d94763;color:var(--red)}
-.fe-bar .btn{min-height:36px}
+.fe-bar .btn{min-height:41px}
 .fe-m{display:none}
 @media(max-width:700px){
 .fe-pc{display:none}
@@ -251,7 +235,7 @@ function formEditor(state = 'edit') {
   const shown = (field) => (field[0] ? field : ['이름 없는 항목', field[1], field[2]])
   const cell = (at) => canvasItem(shown(fields[at]), bad && at === 1 ? 'wrong' : at === chosen ? 'chosen' : '', bad && at === 1 ? wrong : '')
   const nameValue = bad || fresh ? '' : '지출결의서'
-  const heading = fresh ? '양식 만들기' : '양식 편집'
+  const heading = fresh ? '새 양식' : '양식 편집'
   const nameHint = '<span style="color:var(--placeholder,#717a95)">양식 이름 (예: 출장 신청서)</span>'
   const quick = flex(...['date', 'amount', 'file'].map((k) => btn(formKinds[k][0], 'approval-form-item', formKinds[k][1])))
   const bar = bad
@@ -350,7 +334,7 @@ function formPreview() {
     footer('approval-form-edit', '필수 항목 확인', 'approval-form-preview', '닫기'),
   )
 }
-function formPick(only = false) {
+function formPick(only = false, chosen = only ? 0 : 2) {
   const choices = [
     ['file-text', '일반 기안', '제목과 내용을 자유롭게 작성해요.', 'lilac'],
     ...(only
@@ -361,7 +345,6 @@ function formPick(only = false) {
           ['briefcase-business', '출장 신청서', '출장 일정과 경비를 요청해요.', 'blue'],
         ]),
   ]
-  const chosen = only ? 0 : 2
   return modal(
     approvals(),
     'approvals',
@@ -399,9 +382,9 @@ function formCompose(state = '') {
     '새 기안',
     formRowStyle + stack(
       off
-        ? note('이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 고르세요.', 'peach', 'triangle-alert')
+        ? note('이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 골라 주세요.', 'peach', 'triangle-alert')
         : '',
-      between(flex(box('sheet', 'mint', 15), b('지출결의서')), btn('양식 바꾸기', 'compose-pick', 'refresh-cw', 'link')),
+      between(flex(box('sheet', 'mint', 15), b('지출결의서')), btn('양식 변경', 'compose-pick', '', 'link')),
       inp(required('문서 제목'), '연말 워크숍 비용 정산'),
       formRow(
         inp(required('지출 목적'), '워크숍 대관·준비물'),
@@ -418,7 +401,7 @@ function formCompose(state = '') {
       small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
     ),
     off
-      ? footer('draft', '양식 바꾸기', 'compose-pick', '임시 저장')
+      ? footer('draft', '양식 변경', 'compose-pick', '임시 저장')
       : footer('draft', '결재선 확인', miss ? 'compose-form-missing' : 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
@@ -467,6 +450,15 @@ function formRoute() {
     flow(draftSteps, 2),
   )
 }
+function formSwitch() {
+  return modal(
+    formPick(false, 3),
+    'compose-form',
+    '양식을 변경할까요?',
+    small('문서 제목과 내용은 그대로 남아요. 지금 양식에 입력한 항목과 고른 파일은 사라져요.'),
+    footer('compose-pick', '변경', 'compose-form'),
+  )
+}
 function formChanged() {
   return modal(
     formCompose(),
@@ -479,7 +471,6 @@ function formChanged() {
 function forms(id) {
   const screens = {
     'approval-forms': () => formList(),
-    'approval-forms-empty': () => formList(true),
     'approval-form-edit': () => formEditor(),
     'approval-form-new': () => formEditor('new'),
     'approval-form-invalid': () => formEditor('invalid'),
@@ -490,6 +481,7 @@ function forms(id) {
     'approval-form-preview': () => formPreview(),
     'compose-pick': () => formPick(),
     'compose-pick-empty': () => formPick(true),
+    'compose-pick-change': () => formSwitch(),
     'compose-form': () => formCompose(),
     'compose-form-items': () => formComposeItems(),
     'compose-form-missing': () => formCompose('missing'),

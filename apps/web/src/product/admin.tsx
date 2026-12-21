@@ -51,6 +51,7 @@ import { usePreferences } from './preferences'
 import { Policies } from './business'
 import { CatalogView, catalogLabels } from './admin-catalog'
 import { LogoCard, ShellLogo } from './company-logo'
+
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const logoutTab = { id: 'logout', utility: true, label: '로그아웃', icon: <LogOut size={20} /> }
 const catalogTab = '직책·직급·유형'
@@ -333,22 +334,22 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       {name} / {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
                     </button>
                     <h2 aria-label={name + ' 관리'}>우리 회사의 업무 환경</h2>
-                    <p>구성원과 팀, 회사에 적용된 정책을 확인하세요.</p>
+                    <p>구성원과 팀, 회사에 적용된 정책을 확인해 주세요.</p>
                   </div>
                   <img src={kit} alt="" />
                 </div>
                 {teams.length === 0 ? (
                   <div className="mx-idcard">
-                    <strong>아직 등록된 조직이 없습니다</strong>
-                    <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어집니다.</p>
+                    <strong>아직 등록된 조직이 없어요</strong>
+                    <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어져요.</p>
                     <div>
                       <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>조직 만들기</Button>
                     </div>
                   </div>
                 ) : ownProfile && !ownProfile.teamIds.length && session.owner ? (
                   <div className="mx-idcard">
-                    <strong>내 소속 팀을 선택하세요</strong>
-                    <p className="mx-muted">소속을 변경하면 다시 로그인해야 합니다.</p>
+                    <strong>내 소속 팀을 선택해 주세요</strong>
+                    <p className="mx-muted">소속을 변경하면 다시 로그인해야 해요.</p>
                     <div>
                       <Button onClick={() => open({ kind: 'member', member: ownProfile })}>
                         내 소속 설정
@@ -493,8 +494,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           variant="ghost"
                           onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
                         >
-                          <Plus size={16} />
-                          조직 만들기
+                          <Plus size={16} />새 조직
                         </Button>
                       </div>
                       <div className="ma-tree">

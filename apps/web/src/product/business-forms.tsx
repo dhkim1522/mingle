@@ -1,13 +1,13 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconTile, Notice } from '@mingle/ui'
-import { ChevronRight, FileText, Import, Info, Plus } from 'lucide-react'
+import { Badge, Button, IconTile, Notice } from '@mingle/ui'
+import { ChevronRight, Info, Plus } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { ApiError, type Client } from './api'
-import { type Person, problem, useWrite } from './business-common'
+import type { Client } from './api'
+import type { Person } from './business-common'
 import { FormEditor } from './business-form-editor'
 import { type ApprovalForm, formIcon, formTone } from './business-form-kinds'
 import { routeLabel } from './business-form-settings'
-import { alertFor, Loading, useAction, useLoad } from './controls'
+import { Loading, useLoad } from './controls'
 
 function summary(people: Person[], form: ApprovalForm) {
   const route = routeLabel(people, form.approverIds)
@@ -38,22 +38,8 @@ export function ApprovalForms({
   )
   const [editing, edit] = useState<ApprovalForm | 'new'>()
   const [notice, notify] = useState('')
-  const starter = useAction()
-  const write = useWrite(client)
   const items = state.data
   const active = items?.filter((f) => f.active).length ?? 0
-  function addDefaults() {
-    void starter.run(async () => {
-      try {
-        await write('/admin/approval-forms/defaults')
-        notify('기본 양식 3개를 추가했어요.')
-        state.reload()
-      } catch (e) {
-        starter.setError(problem(e))
-        if (e instanceof ApiError && e.status === 409) state.reload()
-      }
-    })
-  }
   return (
     <div className="ma-policy biz-forms">
       <section className="biz-card ma-policy-editor">
@@ -62,39 +48,19 @@ export function ApprovalForms({
             결재 양식
             <Badge>{items?.length ?? 0}개</Badge>
           </h2>
-          {!!items?.length && (
-            <Button
-              onClick={() => {
-                notify('')
-                edit('new')
-              }}
-            >
-              <Plus size={17} />
-              양식 만들기
-            </Button>
-          )}
+          <Button
+            disabled={!items}
+            onClick={() => {
+              notify('')
+              edit('new')
+            }}
+          >
+            <Plus size={17} />새 양식
+          </Button>
         </div>
         {notice && <Notice tone="success">{notice}</Notice>}
-        {alertFor(starter.error)}
         {!items ? (
           <Loading {...state} />
-        ) : !items.length ? (
-          <EmptyState
-            icon={FileText}
-            title="아직 만든 양식이 없어요"
-            description="양식이 없으면 구성원은 제목과 내용만 쓰는 일반 기안을 사용해요."
-          >
-            <div className="mx-inline">
-              <Button variant="secondary" loading={starter.busy} onClick={addDefaults}>
-                <Import size={16} />
-                기본 양식 불러오기
-              </Button>
-              <Button disabled={starter.busy} onClick={() => edit('new')}>
-                <Plus size={16} />
-                양식 만들기
-              </Button>
-            </div>
-          </EmptyState>
         ) : (
           <div className="biz-list">
             {items.map((form, index) => (

@@ -89,8 +89,8 @@ export function TeamWork(props: WorkProps) {
     <main className="msw-main msw-intro">
       <EmptyState
         icon={UsersRound}
-        title="소속 팀이 없습니다"
-        description="회사 관리자에게 팀 배정을 요청하세요."
+        title="소속 팀이 없어요"
+        description="회사 관리자에게 팀 배정을 요청해 주세요."
       />
     </main>
   )
@@ -258,7 +258,7 @@ function TeamPanel({
         !editingProject
           ? '프로젝트를 만들었어요.'
           : 'name' in body
-            ? '프로젝트 이름을 바꿨어요.'
+            ? '프로젝트 이름을 변경했어요.'
             : row.archived
               ? '프로젝트를 보관했어요.'
               : '프로젝트를 복원했어요.',
@@ -460,12 +460,7 @@ function TeamPanel({
                 icon={Columns3}
                 title="아직 등록된 업무가 없어요"
                 description={team.name + '의 첫 업무를 만들어 보세요.'}
-              >
-                <Button onClick={() => add()}>
-                  <Plus size={17} />
-                  업무 만들기
-                </Button>
-              </EmptyState>
+              />
             </div>
           ) : (
             <TaskBoard
@@ -499,7 +494,7 @@ function TeamPanel({
               </div>
               <small>
                 {session.timeZone}
-                {filtered && ' · 필터는 업무에만 적용됩니다.'}
+                {filtered && ' · 필터는 업무에만 적용돼요.'}
               </small>
             </div>
             {items.rows ? (
@@ -636,7 +631,7 @@ function TeamPanel({
                   취소
                 </Button>
                 <Button loading={action.busy} type="submit">
-                  {editingProject ? '이름 변경' : '프로젝트 만들기'}
+                  {editingProject ? '변경' : '만들기'}
                 </Button>
               </div>
               {editingProject && (
@@ -644,7 +639,7 @@ function TeamPanel({
                   <p>
                     {editingProject.archived
                       ? '복원하면 새 업무를 다시 추가할 수 있어요.'
-                      : '보관 후에도 기존 업무는 유지됩니다. 새 업무는 복원 후 추가할 수 있어요.'}
+                      : '보관 후에도 기존 업무는 유지돼요. 새 업무는 복원 후 추가할 수 있어요.'}
                   </p>
                   <Button
                     type="button"
@@ -654,7 +649,7 @@ function TeamPanel({
                       if (editingProject.archived && duplicate)
                         fields.show(
                           'name',
-                          '같은 이름의 프로젝트가 있어 복원할 수 없어요. 이름을 바꾼 뒤 복원해 주세요.',
+                          '같은 이름의 프로젝트가 있어 복원할 수 없어요. 이름을 변경한 뒤 복원해 주세요.',
                         )
                       else saveProject({ archived: !editingProject.archived })
                     }}

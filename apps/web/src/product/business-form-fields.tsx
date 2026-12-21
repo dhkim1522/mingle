@@ -49,6 +49,7 @@ const periodOf = (value: unknown) => {
   const [start = '', end = ''] = typeof value === 'string' ? value.split('/') : []
   return { start, end }
 }
+const joinPeriod = (start: string, end: string) => (start || end ? `${start}/${end}` : '')
 
 export const formSteps = ['양식 선택', '문서 작성', '결재선 확인']
 
@@ -89,6 +90,17 @@ export function carryValues(fields: FormField[], values: Values = {}, previous?:
   return out
 }
 
+const filled = (value: unknown): boolean =>
+  Array.isArray(value)
+    ? value.some((row) => typeof row !== 'object' || Object.values(row).some(filled))
+    : value !== undefined && value !== null && String(value).trim() !== ''
+/** Whether moving to other form items would drop something already entered. */
+export function losesValues(fields: FormField[], values: Values, next: FormField[]) {
+  const kept = carryValues(next, values, fields)
+  return fields.some(
+    ({ id }) => filled(values[id]) && JSON.stringify(kept[id]) !== JSON.stringify(values[id]),
+  )
+}
 function parse(kind: string, value: string | number) {
   if (!numeric(kind) || typeof value === 'number') return value
   const text = value.replaceAll(',', '').trim()
@@ -110,7 +122,7 @@ export function payload(fields: FormField[], values: Values): Values {
     }
     if (field.kind === 'period') {
       const { start, end } = periodOf(value)
-      if (start || end) out[field.id] = `${start}/${end}`
+      if (start || end) out[field.id] = joinPeriod(start, end)
       continue
     }
     if (field.kind === 'table') {
@@ -149,8 +161,8 @@ export function invalidValues(fields: FormField[], values: Values, directory?: F
       if (listOf(value).some((id) => !known.has(id)))
         bad[field.id] =
           field.kind === 'member'
-            ? '회사를 떠난 구성원이 있어요. 빼거나 다시 골라 주세요.'
-            : '없어진 부서가 있어요. 빼거나 다시 골라 주세요.'
+            ? '회사를 떠난 구성원이 있어요. 제거하거나 다시 골라 주세요.'
+            : '없어진 부서가 있어요. 제거하거나 다시 골라 주세요.'
     }
     if (numeric(field.kind) && typeof value === 'string' && value.trim()) {
       const n = parse(field.kind, value)
@@ -350,7 +362,7 @@ export function FormInputs({
               type="date"
               aria-label={`${field.label} 시작일`}
               value={start}
-              onChange={(e) => set(field.id, `${e.target.value}/${end}`)}
+              onChange={(e) => set(field.id, joinPeriod(e.target.value, end))}
             />
             <span aria-hidden>~</span>
             <Input
@@ -360,7 +372,7 @@ export function FormInputs({
               min={start || undefined}
               aria-label={`${field.label} 종료일`}
               value={end}
-              onChange={(e) => set(field.id, `${start}/${e.target.value}`)}
+              onChange={(e) => set(field.id, joinPeriod(start, e.target.value))}
             />
           </div>
           {note}
@@ -450,7 +462,7 @@ export function FormInputs({
                 {!rows.length && (
                   <tr>
                     <td colSpan={columns.length + 1}>
-                      <small className="biz-muted">행 추가를 눌러 내용을 입력하세요.</small>
+                      <small className="biz-muted">행 추가를 눌러 내용을 입력해 주세요.</small>
                     </td>
                   </tr>
                 )}
@@ -503,7 +515,7 @@ export function FormInputs({
           <Textarea {...common} rows={4} value={text} onChange={(e) => set(field.id, e.target.value)} />
         ) : field.kind === 'choice' ? (
           <Select {...common} value={text} onChange={(e) => set(field.id, e.target.value)}>
-            <option value="">선택하세요</option>
+            <option value="">선택해 주세요</option>
             {field.options?.map((o) => (
               <option key={o} value={o}>
                 {o}

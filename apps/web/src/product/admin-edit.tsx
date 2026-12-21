@@ -39,7 +39,7 @@ export type AdminEdit =
   | { kind: 'delete-group'; group: Group }
 
 export const editTitles: Record<AdminEdit['kind'], string> = {
-  'create-team': '조직 만들기',
+  'create-team': '새 조직',
   team: '조직 편집',
   issue: '새 계정 발급',
   bulk: '일괄 발급',
@@ -47,7 +47,7 @@ export const editTitles: Record<AdminEdit['kind'], string> = {
   access: '계정 관리',
   settings: '테마·시간대 변경',
   catalog: '목록 변경',
-  'create-group': '그룹 만들기',
+  'create-group': '새 그룹',
   group: '그룹 편집',
   'delete-group': '그룹 삭제',
 }
@@ -534,7 +534,7 @@ function MemberEditor({
     await client.request('/admin/members/' + member.id, { method: 'PATCH', etag: member.etag, body: patch })
     if (reauth) onAccessChange()
   }
-  const action = restoring ? '계정 재활성화' : member ? '저장' : '계정 발급'
+  const action = restoring ? '계정 재활성화' : member ? '저장' : '발급'
   const assignments = (ids: string[]) =>
     ids.map((id) => names([id]) + ' · ' + (leadTeamIds.includes(id) ? '조직장' : '일반 구성원')).join(', ') ||
     '없음'
@@ -612,7 +612,7 @@ function MemberEditor({
               : '임시 비밀번호는 발급 직후 한 번만 표시돼요. 발급 후 72시간 안에 새 비밀번호를 설정해야 해요.'}
           </Notice>
         )}
-        {reauth && <Notice tone="warning">변경하면 현재 계정의 모든 기기에서 로그아웃됩니다.</Notice>}
+        {reauth && <Notice tone="warning">변경하면 현재 계정의 모든 기기에서 로그아웃돼요.</Notice>}
         {admin && !self && (
           <Notice tone="warning">관리자는 이 회사의 구성원과 역할, 테마를 변경할 수 있어요.</Notice>
         )}
@@ -757,7 +757,7 @@ function MemberEditor({
         <Notice>
           이전 소속 · {names(member.teamIds)}
           <br />
-          복직할 팀과 권한을 다시 선택하세요.
+          복직할 팀과 권한을 다시 선택해 주세요.
         </Notice>
       )}
       {teams.length ? (
@@ -936,7 +936,7 @@ function MemberEditor({
       )}
       {fields.message('hr')}
       {selfRestricted && <p className="mx-muted">본인의 팀과 권한은 직접 변경할 수 없어요.</p>}
-      {self && owner && <p className="mx-muted">소속이나 담당 권한을 바꾸면 다시 로그인해야 해요.</p>}
+      {self && owner && <p className="mx-muted">소속이나 담당 권한을 변경하면 다시 로그인해야 해요.</p>}
       <div className="mx-actions">
         <Button variant="secondary" onClick={cancel} disabled={busy}>
           취소
@@ -1063,7 +1063,7 @@ export function Editor(props: EditorProps) {
             · 구성원 {members.filter((m) => m.teamIds.includes(team.id)).length}명
           </p>
         )}
-        {submit(team ? '저장' : '조직 만들기')}
+        {submit(team ? '저장' : '만들기')}
       </form>
     )
   }
