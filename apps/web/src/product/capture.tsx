@@ -780,6 +780,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       else setDraft({ type: shape, ...line, ...box })
       return start({ kind: 'draw', from: p })
     }
+    // 초점이 있던 영역이 사라져도 단축키가 듣게 한다.
+    root.current?.focus({ preventScroll: true })
     start({ kind: 'select', from: p, previous: sel })
     setSel({ x: p[0], y: p[1], w: 0, h: 0 })
   }

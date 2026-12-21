@@ -418,6 +418,15 @@ async function review(owner, large) {
       assert.equal(Math.round(first.width - moved.width), 10)
       await page.keyboard.press('Tab')
       await expect(btn('실행 취소 (Ctrl+Z)', editor)).toBeFocused()
+      // 키보드로 연 뒤 마우스로 새로 골라도 바로 누른 Ctrl+Z가 듣는다.
+      await area.focus()
+      const prior = await area.boundingBox()
+      const low = Math.round(view.height * 0.7)
+      const spare = prior.y > 60 ? [20, 20] : [20, low]
+      await drag(spare, [spare[0] + 60, spare[1] + 30])
+      await expect(editor).toBeFocused()
+      await page.keyboard.press('Control+z')
+      assert.deepEqual(await area.boundingBox(), prior, '새로 고른 영역이 취소되지 않았습니다')
       await page.keyboard.press('Escape')
       await expect(editor).toHaveCount(0)
       await expect(btn('영역 캡처')).toBeFocused()
