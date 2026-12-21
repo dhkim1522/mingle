@@ -170,7 +170,7 @@ async function review(owner, large) {
         }
       }
       if (id === 'task' || id === 'detail') {
-        await expect(btn(id === 'task' ? '업무 만들기' : '저장', dialog)).toBeInViewport({ ratio: 0.99 })
+        await expect(btn(id === 'task' ? '만들기' : '저장', dialog)).toBeInViewport({ ratio: 0.99 })
         if (w <= 700) {
           const notice = dialog.getByText(/공개 대상.*구성원 \d+명/)
           await expect(notice).toBeInViewport({ ratio: 0.99 })
@@ -475,7 +475,7 @@ async function review(owner, large) {
           .poll(() => chip.locator('img').evaluate((img) => img.complete && img.naturalWidth))
           .toBeGreaterThan(0)
         await expect(btn('영역 캡처')).toBeFocused()
-        await click('캡처 이미지 첨부 빼기', chip)
+        await click('캡처 이미지 첨부 제거', chip)
         await expect(chip).toHaveCount(0)
       } else {
         await page.keyboard.press('Escape')
@@ -947,6 +947,38 @@ async function review(owner, large) {
       await page.getByRole('menuitem', { name: '삭제', exact: true }).click()
       await expect(page.locator('.msw-outgoing')).toHaveCount(0)
       await expect(chatDraft).toBeFocused()
+      // A rejected message can always be edited. Anything already in the composer is kept until confirmed.
+      await page.route(
+        origin + '/v1/rooms/*/messages',
+        (route) =>
+          route.fulfill({
+            status: 422,
+            contentType: 'application/problem+json',
+            json: { status: 422, code: 'VALIDATION_FAILED', title: '보낼 수 없어요.' },
+          }),
+        { times: 1 },
+      )
+      await chatDraft.fill('거절된 메시지')
+      await click('메시지 전송')
+      await expect(failed).toContainText('거절된 메시지')
+      await chatDraft.fill('새로 쓰던 글')
+      const editFailed = async () => {
+        await failMenu.click()
+        await expect(items).toHaveText(['수정', '삭제'])
+        await page.getByRole('menuitem', { name: '수정', exact: true }).click()
+        await expect(dialog).toHaveAccessibleName('쓰던 내용을 변경할까요?')
+      }
+      await editFailed()
+      await click('취소', dialog)
+      await expect(dialog).toHaveCount(0)
+      await expect(failMenu).toBeFocused()
+      await expect(chatDraft).toHaveValue('새로 쓰던 글')
+      await editFailed()
+      await click('변경', dialog)
+      await expect(page.locator('.msw-outgoing')).toHaveCount(0)
+      await expect(chatDraft).toHaveValue('거절된 메시지')
+      await expect(chatDraft).toBeFocused()
+      await chatDraft.fill('')
       // One ⋯ per message. The confirmed order, with edit and delete only on my own message.
       const thread = page.locator('.msw-thread')
       for (const name of ['답장', '업무 만들기'])
@@ -1356,7 +1388,7 @@ async function review(owner, large) {
       await item('event', '새 일정', true)
       await item('company-calendar', '일정')
       await expect(page.getByRole('checkbox', { name: '외근·미팅' })).toBeChecked()
-      await click('일정 등록')
+      await click('새 일정')
       await expect(dialog.getByRole('checkbox', { name: '제품팀' })).toBeVisible()
       // The form card ends where the title row ends, so the close button does not stick out.
       for (const w of [1024, 1440, 1920]) {
@@ -1369,7 +1401,7 @@ async function review(owner, large) {
       await width(1440)
       await item('company-event', null, true)
       await width(390)
-      await click('일정 등록')
+      await click('새 일정')
       await expect(page.getByRole('dialog', { name: '일정 공개 대상' })).toBeVisible()
       await inspect('company-audience')
       await page.keyboard.press('Escape')
@@ -1400,7 +1432,7 @@ async function review(owner, large) {
       await expect(dialog.getByRole('radio')).toHaveCount(3)
       await item('my-status', null, true)
       await click('결재')
-      const emptyQueue = page.getByText('문서가 없습니다', { exact: true })
+      const emptyQueue = page.getByText('문서가 없어요', { exact: true })
       if (sampleNotifications) await expect(emptyQueue).toBeVisible()
       await inspect('approvals')
       // Keep the unread fixture local to the inbox. Other screens also cover the empty badge.
@@ -1582,7 +1614,7 @@ async function review(owner, large) {
       await click('취소', dialog)
       await expect(dialog).toHaveCount(0)
       await item('hr', '인사 관리')
-      await item('register', '인사 기록 등록', true)
+      await item('register', '정보 등록', true)
       await item('contracts', '계약 문서')
       await item('ledger', '휴가 원장')
       await item('correction', '근태 정정')
@@ -1603,13 +1635,13 @@ async function review(owner, large) {
       await item('catalog-edit', '목록 변경', true)
       await item('groups', '그룹')
       await item('group-edit', '구성원 편집', true)
-      await item('group-create', '그룹 만들기', true)
+      await item('group-create', '새 그룹', true)
       await item('group-delete', '삭제', true)
       await click('전체 구성원')
       for (const [key, n] of [
         ['roles', '역할 관리'],
         ['manage', '계정 관리'],
-        ['team', '조직 만들기'],
+        ['team', '새 조직'],
         ['issue', '계정 발급'],
         ['import', '일괄 발급'],
       ])
@@ -1622,8 +1654,7 @@ async function review(owner, large) {
       await item('approval-policy', '결재 정책')
       await item('approval-forms', '결재 양식')
       await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
-      await inspect('approval-forms-list')
-      await item('approval-form-new', '양식 만들기', true)
+      await item('approval-form-new', '새 양식', true)
       await click(/^지출결의서/)
       await dialog.first().waitFor()
       await inspect('approval-form-edit')
@@ -1644,7 +1675,7 @@ async function review(owner, large) {
         })
         await expect(dialog).toHaveAccessibleName('회사 로고 확인')
         await inspect('logo-check')
-        await click('로고 등록', dialog)
+        await click('등록', dialog)
         await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()
         await inspect('theme-logo')
         await click('삭제', card)
@@ -1675,7 +1706,7 @@ async function review(owner, large) {
       await page.goto(origin + '/app')
       await click('일정')
       await width(390)
-      await click('일정 등록')
+      await click('새 일정')
       for (const name of ['경영지원본부', '고객성공팀', '구매팀', '법무팀'])
         await dialog.getByRole('checkbox', { name, exact: true }).check()
       await expect(dialog.locator('.msw-audience-note strong')).toHaveText('경영지원본부 전체 외 3개')
@@ -1684,7 +1715,7 @@ async function review(owner, large) {
       await expect(btn('접기', dialog)).toHaveAttribute('aria-expanded', 'true')
       await inspect('audience-expanded')
       await width(390)
-      await click('선택 적용', dialog)
+      await click('적용', dialog)
       await expect(dialog.locator('.msw-public-summary strong')).toHaveText('경영지원본부 전체 외 3개')
       await inspect('audience-applied')
       // The box under the form is for phones; wide screens summarize beside the form.
@@ -1826,7 +1857,7 @@ async function review(owner, large) {
         await expect(directRow).toHaveCount(0)
         await expect(hidToast).toBeInViewport()
         // PC keeps the open room and shows the toast above the composer; phones above 새 대화.
-        const below = w === 390 ? btn('새 대화') : page.locator('.msw-conversation footer')
+        const below = w === 390 ? page.locator('.msw-new-room') : page.locator('.msw-conversation footer')
         const [toastBox, belowBox] = await Promise.all([hidToast.boundingBox(), below.boundingBox()])
         assert.ok(toastBox.y + toastBox.height <= belowBox.y, '숨김 토스트가 아래 버튼을 가립니다')
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

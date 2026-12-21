@@ -17,7 +17,7 @@ export async function workspace(browser, origin, keys) {
       page.on('pageerror', (error) => errors.push(error.name))
       await loginPage(page, origin, keys, alias)
       await expect(page).toHaveURL(/\/app$/)
-      await expect(button(page, '새 대화')).toBeVisible()
+      await expect(page.locator('.msw-new-room')).toBeVisible()
       return page
     }
     const [lead, member] = await Promise.all([signIn(contexts[0], 'min'), signIn(contexts[1], 'yun')])
@@ -126,7 +126,7 @@ export async function workspace(browser, origin, keys) {
     await expect(button(member, `업무 · ${title}`)).toBeVisible()
     await button(member, '새 일정').click()
     await dialog.getByLabel('일정 제목').fill(meeting)
-    await button(dialog, '일정 등록').click()
+    await button(dialog, '등록').click()
     await expect(member.getByRole('button', { name: new RegExp(`일정 · .*${meeting}`) })).toBeVisible()
     await button(member, '보드').click()
     await expect(button(member, title)).toBeVisible()
@@ -331,7 +331,7 @@ export async function workspace(browser, origin, keys) {
     await lead.getByRole('menuitem', { name: '메시지 삭제' }).click()
     await button(lead.getByRole('dialog'), '삭제').click()
     await expect(received).toHaveCount(0)
-    await expect(answer.getByText('원문을 볼 수 없습니다.')).toBeVisible()
+    await expect(answer.getByText('원문을 볼 수 없어요.')).toBeVisible()
     await expect(quote).toHaveCount(0)
     await expect(hits.getByText('일치하는 메시지가 없어요.')).toBeVisible()
     await search.fill('')
@@ -358,7 +358,7 @@ export async function workspace(browser, origin, keys) {
     await expect(button(lead.getByRole('dialog'), '로그아웃')).toBeVisible()
     await lead.keyboard.press('Escape')
     await button(lead, '대화 목록').click()
-    await button(lead, '새 대화').click()
+    await lead.locator('.msw-new-room').click()
     const group = lead.getByRole('dialog')
     // One checklist decides the kind: nobody, one person (1:1) or several (group).
     const count = group.locator('.msw-room-count')

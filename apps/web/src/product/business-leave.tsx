@@ -95,7 +95,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             {[!policy?.work && '근무', !policy?.leave && '휴가', !policy?.approval && '결재']
               .filter(Boolean)
               .join('·')}{' '}
-            정책이 없어요. 고객사 관리자에게 설정을 요청하세요.
+            정책이 없어요. 회사 관리자에게 설정을 요청해 주세요.
           </Notice>
         )
       )}
@@ -159,7 +159,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                 ))}
               </div>
             ) : (
-              <p>이 기간에 부여된 휴가가 없습니다.</p>
+              <p>이 기간에 부여된 휴가가 없어요.</p>
             )}
             <div className="biz-between">
               {!!visible.length && <small>최종 승인 시 차감돼요.</small>}
@@ -201,12 +201,6 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                 icon={status ? Search : CalendarDays}
                 title={status ? '해당하는 신청이 없어요' : '신청한 휴가가 없어요'}
               >
-                {!status && canApply && (
-                  <Button variant="ghost" onClick={openRequest}>
-                    <Plus size={17} />
-                    휴가 신청
-                  </Button>
-                )}
                 {status && (
                   <Button variant="secondary" onClick={() => filter('')}>
                     전체 내역 보기
@@ -311,7 +305,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
           done={() => {
             const { item, change } = cancellation
             selectCancellation(undefined)
-            notify('승인된 휴가를 취소했습니다.')
+            notify('승인된 휴가를 취소했어요.')
             filter('')
             reload()
             if (change) start(item)
@@ -348,8 +342,8 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             show('')
             notify(
               item.state === 'withdrawn'
-                ? '휴가 신청을 회수했습니다.'
-                : '휴가를 신청했습니다. 최종 승인 후 캘린더에 부재로 표시됩니다.',
+                ? '휴가 신청을 회수했어요.'
+                : '휴가를 신청했어요. 최종 승인 후 캘린더에 부재로 표시돼요.',
             )
             reload()
           }}

@@ -68,10 +68,10 @@ export function useBoardMoves(
           setChanges((list) => list.filter((m) => m.item.id !== item.id || m.saved))
           report(
             e instanceof ApiError && e.status === 412
-              ? '다른 사람이 이 업무를 수정했습니다. 최신 내용을 확인하고 다시 옮겨 주세요.'
+              ? '다른 사람이 이 업무를 수정했어요. 최신 내용을 확인하고 다시 옮겨 주세요.'
               : e instanceof ApiError && e.status === 403
-                ? '업무를 옮길 권한이 없습니다.'
-                : '이동 결과를 확인할 수 없습니다. 새로고침 후 위치를 확인해 주세요.',
+                ? '업무를 옮길 권한이 없어요.'
+                : '이동 결과를 확인할 수 없어요. 새로고침 후 위치를 확인해 주세요.',
           )
         }
       }

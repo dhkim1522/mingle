@@ -8,8 +8,8 @@ function companies() {
       div(
         'metrics',
         metric('운영 중', '2곳', 'building-2', 'lilac', 'ops') +
-          metric('개통 전', '0곳', 'clock-3', 'blue', 'ops') +
-          metric('이용 정지', '0곳', 'circle-pause', 'peach', 'ops'),
+          metric('개설 중', '0곳', 'clock-3', 'blue', 'ops') +
+          metric('정지', '0곳', 'circle-pause', 'peach', 'ops'),
       ) +
       note(
         '자료를 열려면 접근 사유와 본인 확인이 필요해요. 고객사 승인 없이 열람하며 모든 접근과 변경을 기록해요.',
@@ -165,7 +165,7 @@ function issued(ops) {
 function company(id) {
   const data = id === 'data'
   return opsPage(
-    header(data ? '회사 자료' : '고객사 상세', btn('접근 종료', 'events', 'log-out')) +
+    header(data ? '회사 자료' : '고객사 상세', btn('나가기', 'events', 'log-out')) +
       note('플랫폼 운영자 김민준 · 모래상자 열람 중 · 남은 시간 14분 23초', 'peach', 'shield-alert') +
       row(
         flex(div('markbox lilac', '모'), copy('모래상자', 'sand.mingle.test'), tag('운영 중', 'mint')),
@@ -224,11 +224,11 @@ function company(id) {
               ]),
             ),
             card(
-              title('shield-check', '운영 관리', 'peach'),
+              title('shield-check', '운영 관리'),
               div(
                 '',
                 shortcut('key-round', '최고관리자 복구', '로그인 정보 재발급', 'recover', 'peach') +
-                  shortcut('circle-pause', '이용 상태 변경', '접속 정지 또는 재개', 'status', 'pink'),
+                  shortcut('circle-pause', '운영 상태 변경', '접속 정지 또는 재개', 'status', 'pink'),
               ),
             ),
           )),
@@ -304,7 +304,7 @@ function members(id = 'members') {
       div(
         'split',
         card(
-          row(title('network', '조직'), btn('조직 만들기', 'team', 'plus', 'link')),
+          row(title('network', '조직'), btn('새 조직', 'team', 'plus', 'link')),
           organizationTree(org),
           org ? btn('조직 편집', 'team-edit') : '',
         ),
@@ -397,7 +397,7 @@ function adminHome() {
       hero(
         '모래상자  /  sand.mingle.test',
         '우리 회사의 업무 환경',
-        '구성원과 팀, 회사에 적용된 정책을 확인하세요.',
+        '구성원과 팀, 회사에 적용된 정책을 확인해 주세요.',
       ) +
       two(
         memberStatus(),
@@ -634,14 +634,14 @@ function admin(id) {
       return modal(
         members('org'),
         'org',
-        editing ? '조직 편집' : '조직 만들기',
+        editing ? '조직 편집' : '새 조직',
         stack(
           inp('조직 이름', editing ? '연구소' : '서비스기획팀'),
           sel('조직 유형', editing ? '본부' : '팀'),
           sel('상위 조직', editing ? '없음 · 회사 직속' : '경영지원본부'),
           editing ? '팀장 없음 · 구성원 0명' : '',
         ),
-        footer('org', editing ? '저장' : '조직 만들기'),
+        footer('org', editing ? '저장' : '만들기'),
         '',
         false,
         'narrow',

@@ -582,7 +582,7 @@ function PolicySummary({ current }: { current: Schema['Policies'] }) {
         <strong>전자결재</strong>
         <p>{approval ? approval.enabledModes.map((m) => modeLabels[m]).join(' · ') : '미설정'}</p>
       </div>
-      <small>예약한 정책은 시행일부터 표시됩니다.</small>
+      <small>예약한 정책은 시행일부터 표시돼요.</small>
     </>
   )
 }

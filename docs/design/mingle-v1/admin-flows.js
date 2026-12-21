@@ -32,7 +32,7 @@ function adminFlow(id) {
       div(
         'split group-layout',
         card(
-          row(b('그룹 · 3개'), btn('그룹 만들기', 'group-edit', 'plus')),
+          row(b('그룹 · 3개'), btn('새 그룹', 'group-edit', 'plus')),
           search('그룹 검색'),
           div(
             '',
@@ -71,7 +71,7 @@ function adminFlow(id) {
     modal(
       groupPage(),
       'groups',
-      editing ? '그룹 편집' : '그룹 만들기',
+      editing ? '그룹 편집' : '새 그룹',
       stack(
         inp('그룹 이름', '신제품 TF'),
         inp('설명', '신제품 출시 준비 · 2027년 3월까지'),
@@ -79,7 +79,7 @@ function adminFlow(id) {
         search('이름 또는 팀 검색'),
         peopleList(userRows.slice(0, 4), [0, 1, 2]),
         sel('그룹장', '김하늘 · 제품팀'),
-        note('모든 직원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.'),
+        note('모든 구성원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.'),
       ),
       footer('groups', editing ? '저장' : '만들기', 'groups'),
     )
@@ -120,7 +120,7 @@ function adminFlow(id) {
             ? '직급별 인원수만 표시해요. 개인별 직급은 권한이 있는 인사 담당자가 확인해요.'
             : kind === 'types'
               ? '구성원별 유형은 관리자와 인사 담당자만 볼 수 있어요.'
-              : '직책은 주소록과 프로필에서 모든 직원에게 보여요.',
+              : '직책은 주소록과 프로필에서 모든 구성원에게 보여요.',
         ),
         div(
           '',
@@ -348,21 +348,21 @@ function adminFlow(id) {
     )
   const recordForm = (empty) =>
     modal(
-      people('hr'),
-      'hr',
-      '인사 기록 등록',
+      people('hr-empty'),
+      'hr-empty',
+      '인사 정보 등록',
       stack(
         person('한가람', '제품팀 · 팀원', 'blue'),
         two(inp('사번', 'M-2026-041'), inp('부서', '제품팀')),
         two(sel('직급', empty ? hint('등록된 직급 없음') : '대리'), date('입사일', '2026. 12. 21.')),
         empty ? note('회사에 등록된 직급이 없어요. 조직 관리자에게 직급 등록을 요청해 주세요.', 'peach') : '',
         date('적용 시작일', '2026. 12. 21.'),
-        inp('등록 사유', '최초 인사 기록 등록', 'area'),
+        inp('등록 사유', '최초 인사 정보 등록', 'area'),
         small('등록 사유와 처리자가 인사 이력에 남아요.'),
       ),
       empty
-        ? div('actions', btn('취소', 'hr', '', 'soft'), btn('기록 등록', null, '', 'soft weak'))
-        : footer('hr', '기록 등록'),
+        ? div('actions', btn('취소', 'hr-empty', '', 'soft'), btn('등록', null, '', 'soft weak'))
+        : footer('hr-empty', '등록', 'hr'),
     )
 
   const symbol = div('logo-sample', '모')

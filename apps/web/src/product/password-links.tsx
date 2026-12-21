@@ -266,7 +266,7 @@ export function SetPassword({
           />
         ))}
         {!first && (
-          <small className="mx-gate-copy mx-link-copy">비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.</small>
+          <small className="mx-gate-copy mx-link-copy">비밀번호를 변경하면 모든 기기에서 로그아웃돼요.</small>
         )}
         {alertFor(error)}
         <Button size="lg" type="submit" loading={busy}>

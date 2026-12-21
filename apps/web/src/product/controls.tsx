@@ -81,10 +81,10 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
       title={issued ? '발급 창을 닫을까요?' : '저장하지 않고 나갈까요?'}
       description={
         issued
-          ? '창을 닫으면 임시 비밀번호를 다시 볼 수 없습니다.'
+          ? '창을 닫으면 임시 비밀번호를 다시 볼 수 없어요.'
           : kind === 'policy'
-            ? '발행하지 않은 정책 변경 사항이 사라집니다.'
-            : '아직 저장하지 않은 내용이 사라집니다.'
+            ? '발행하지 않은 정책 변경 사항이 사라져요.'
+            : '아직 저장하지 않은 내용이 사라져요.'
       }
       onOpenChange={() => setPending(undefined)}
     >

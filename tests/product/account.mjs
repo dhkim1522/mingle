@@ -67,11 +67,11 @@ export async function account(browser, origin, keys) {
     await expect(page.getByRole('heading', { name: '관리 홈' })).toBeVisible()
 
     await button('조직·계정').click()
-    await button('조직 만들기').click()
+    await button('새 조직').click()
     const name = '연구소 ' + randomUUID().slice(0, 8)
     const type = dialog.getByRole('combobox', { name: '조직 유형' })
     await expect(type).toHaveValue('team')
-    await button('조직 만들기', dialog).click()
+    await button('만들기', dialog).click()
     await expect(dialog.getByText('조직 이름을 입력해 주세요.')).toBeVisible()
     await expect(dialog.getByLabel('조직 이름')).toBeFocused()
     await dialog.getByLabel('조직 이름').fill(name)
@@ -101,7 +101,7 @@ export async function account(browser, origin, keys) {
         await page.unroute(path, loseFirstResponse)
       }
     }
-    await retrySave('POST', '조직 만들기')
+    await retrySave('POST', '만들기')
     const node = page.getByRole('list', { name: '조직도' }).getByRole('button', { name: new RegExp(name) })
     await expect(node).toHaveAccessibleDescription('팀')
     await node.click()
@@ -170,7 +170,7 @@ export async function account(browser, origin, keys) {
     await dialog.locator('input[name=reason]').fill('회사별 팀 등록 결과 확인')
     await dialog.locator('input[name=password]').fill(keys.owner)
     await button('접근 시작', dialog).click()
-    await expect(page.getByRole('timer')).toContainText('접근 종료까지')
+    await expect(page.getByRole('timer')).toContainText('남은 시간')
     const settings = /\/v1\/platform\/data\/settings(?:\?|$)/
     const hold = Promise.withResolvers()
     await page.route(
@@ -184,7 +184,7 @@ export async function account(browser, origin, keys) {
     try {
       await Promise.all([page.waitForRequest(settings), button('수정').click()])
       await expect(button(/최고관리자 복구/)).toBeDisabled()
-      await expect(button(/이용 상태 변경/)).toBeDisabled()
+      await expect(button(/운영 상태 변경/)).toBeDisabled()
       await button('회사 자료').click()
       await expect(page.getByRole('heading', { name: '회사 정보' })).toBeVisible()
     } finally {
@@ -196,7 +196,7 @@ export async function account(browser, origin, keys) {
     await button('회사 자료').click()
     await button('팀').click()
     await expect(page.getByText(name, { exact: true })).toBeVisible()
-    await button('접근 종료').click()
+    await button('나가기').click()
     await expect(page.getByRole('heading', { name: '직전 접근 기록' })).toBeVisible()
     await expect(page.getByText(name, { exact: true })).toHaveCount(0)
     await expect(page.getByText('접근 종료', { exact: true }).first()).toBeVisible()
