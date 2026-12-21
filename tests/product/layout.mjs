@@ -1637,6 +1637,14 @@ async function review(owner, large) {
       await dialog.getByRole('heading', { name: '내 상태' }).waitFor()
       await expect(dialog.getByRole('radio', { name: /바쁨/ })).toBeVisible()
       await expect(dialog.getByRole('radio')).toHaveCount(3)
+      for (const w of [390, 1440]) {
+        await width(w)
+        const starts = await dialog
+          .locator('.msw-status-list b')
+          .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().x))
+        assert.equal(starts.length, 3)
+        assert.ok(Math.max(...starts) - Math.min(...starts) <= 1, 'status names at ' + w)
+      }
       await item('my-status', null, true)
       await click('결재')
       const emptyQueue = page.getByText('문서가 없어요', { exact: true })
@@ -1846,14 +1854,50 @@ async function review(owner, large) {
       await item('catalog-edit', '목록 변경', true)
       await item('groups', '그룹')
       await item('group-edit', '구성원 편집', true)
-      await item('group-create', '새 그룹', true)
+      await click('새 그룹')
+      for (const w of [390, 1440]) {
+        await width(w)
+        const starts = await dialog
+          .locator('.ma-group-candidates input')
+          .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().x))
+        assert.ok(starts.length > 1)
+        assert.ok(Math.max(...starts) - Math.min(...starts) <= 1, 'group members at ' + w)
+      }
+      await item('group-create', null, true)
       await item('group-delete', '삭제', true)
       await click('전체 구성원')
+      await width(1440)
+      await click('계정 발급')
+      const fieldEdges = () =>
+        dialog.locator('.ma-assignment').evaluateAll((rows) =>
+          rows.map((row) => {
+            const role = row.querySelectorAll('select')[1].getBoundingClientRect()
+            return row.parentElement.getBoundingClientRect().right - role.right
+          }),
+        )
+      const nameEdge = await dialog
+        .locator('.ma-membership')
+        .evaluate(
+          (el) =>
+            parseFloat(getComputedStyle(el).paddingRight) + parseFloat(getComputedStyle(el).borderRightWidth),
+        )
+      const [single] = await fieldEdges()
+      assert.ok(Math.abs(single - nameEdge) <= 1, 'single team row fills the form')
+      await item('issue', null, true)
+      await width(1440)
+      await click('계정 발급')
+      await dialog.locator('#mx-primary-team').selectOption({ index: 1 })
+      await click('겸직 팀 추가', dialog)
+      const [first, second] = await fieldEdges()
+      assert.ok(Math.abs(first - second) <= 1, 'team rows share columns')
+      assert.ok(first - nameEdge >= 36, 'secondary team keeps its remove button')
+      await page.keyboard.press('Escape')
+      await click('나가기')
+      await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
         ['roles', '역할 관리'],
         ['manage', '계정 관리'],
         ['team', '새 조직'],
-        ['issue', '계정 발급'],
         ['import', '일괄 발급'],
       ])
         await item(key, n, true)
