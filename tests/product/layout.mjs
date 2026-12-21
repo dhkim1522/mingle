@@ -1771,12 +1771,8 @@ async function review(owner, large) {
       await item('leave-policy', '휴가 정책')
       await item('approval-policy', '결재 정책')
       await item('approval-forms', '결재 양식')
-      const defaults = btn('기본 양식 불러오기')
-      if (await defaults.isVisible()) {
-        await defaults.click()
-        await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
-        await inspect('approval-forms-list')
-      }
+      await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
+      await inspect('approval-forms-list')
       await item('approval-form-new', '양식 만들기', true)
       await click(/^지출결의서/)
       await dialog.first().waitFor()

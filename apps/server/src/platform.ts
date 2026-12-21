@@ -1,5 +1,6 @@
 import { staff, staffRows } from './staff'
 import { business, businessRows } from './business'
+import { addDefaultForms } from './business-forms'
 import { attachmentRows } from './files'
 import { noticeRows } from './notices'
 import { directory } from './directory'
@@ -223,6 +224,7 @@ export async function platform(ctx: Access) {
         ],
         true,
       )
+      await addDefaultForms(ctx, issued.accounts[0].id)
       await db.query(
         "INSERT INTO global_activity(owner_id,action,result,tenant_id) VALUES ($1,'tenantCreated','allowed',$2)",
         [auth.account_id, id],

@@ -20,5 +20,6 @@
   "026": ["026-chat-invite.sql"],
   "027": ["027-message-forward.sql"],
   "028": ["028-room-preferences.sql"],
-  "029": ["029-room-notices.sql"]
+  "029": ["029-room-notices.sql"],
+  "030": ["030-default-forms.sql"]
 }
