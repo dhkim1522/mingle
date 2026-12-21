@@ -644,6 +644,8 @@ async function review(owner, large) {
       await page.mouse.click(blank.x + 30, blank.y + 6)
       await expect(grips).toHaveCount(5)
       assert.equal(await pixels(wide), first1, '누르기만 하면 그림이 그대로여야 합니다')
+      await drag([blank.x + 30, blank.y + 6], [blank.x + 32, blank.y + 6])
+      assert.equal(await pixels(wide), first1, '누르다 조금 떨린 것은 옮기기가 아닙니다')
       await step([blank.x + 30, blank.y + 6], [20, 8], '옮기기')
       const held = editor.locator('.mc-held')
       const start = await held.boundingBox()
@@ -669,6 +671,21 @@ async function review(owner, large) {
       assert.ok(tip[0] >= sel.x && tip[1] >= sel.y, '표시가 캡처 영역을 벗어났습니다')
       for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
       assert.equal(await pixels(wide), clean, '화살표를 고친 뒤 되돌리지 못했습니다')
+      // 손잡이가 안쪽을 다 덮는 작은 표시도 안쪽을 끌면 크기가 아니라 자리가 바뀐다.
+      await click('모자이크', bar)
+      await drag([blank.x + 10, blank.y + 10], [blank.x + 34, blank.y + 30])
+      await page.mouse.click(blank.x + 22, blank.y + 20)
+      const small = await held.boundingBox()
+      await drag([blank.x + 22, blank.y + 20], [blank.x + 42, blank.y + 30])
+      const slid = await held.boundingBox()
+      assert.deepEqual(
+        [slid.x - small.x, slid.y - small.y, slid.width - small.width].map(Math.round),
+        [20, 10, 0],
+        '작은 표시를 옮기지 못했습니다',
+      )
+      await page.keyboard.press('Control+z')
+      await page.keyboard.press('Control+z')
+      await click('도형', bar)
       // 모자이크도 옮길 수 있고, 옮긴 자리를 새로 가린다.
       const middleOf = [spot.x + spot.w / 2, spot.y + spot.h / 2]
       await drag(middleOf, [middleOf[0], middleOf[1] - 24])
@@ -729,6 +746,44 @@ async function review(owner, large) {
         await expect(editor).toHaveCount(0)
         await expect(btn('영역 캡처')).toBeFocused()
       }
+      // 화면 끝에서 돌린 모자이크·흐림에도 원문이 비치지 않는다. 화면 왼쪽 끝에 줄무늬를 두고 확인한다.
+      const mid = Math.round(view.height / 2)
+      await page.evaluate((top) => {
+        const strip = document.createElement('div')
+        strip.id = 'capture-strip'
+        strip.style.cssText = `position:fixed;left:0;top:${top}px;width:30px;height:200px;z-index:50;pointer-events:none;background:repeating-linear-gradient(#000 0 3px,#fff 3px 6px)`
+        document.body.append(strip)
+      }, mid - 100)
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      await drag(
+        [Math.round(view.width * 0.9), Math.round(view.height * 0.8)],
+        [0, Math.round(view.height * 0.2)],
+      )
+      const stripes = () =>
+        editor.locator('canvas').evaluate((canvas, y) => {
+          const k = canvas.width / canvas.getBoundingClientRect().width
+          const { data, width, height } = canvas.getContext('2d').getImageData(0, y * k, 8 * k, 24 * k)
+          let most = 0
+          for (let n = width * 4; n < width * height * 4; n += 4)
+            most = Math.max(most, Math.abs(data[n] - data[n - width * 4]))
+          return most
+        }, mid - 12)
+      assert.ok((await stripes()) > 150, '줄무늬가 캡처되지 않았습니다')
+      await click('모자이크', bar)
+      for (const mode of ['흐림', '모자이크']) {
+        await click(mode, editor.getByRole('group', { name: '도구 설정' }))
+        await drag([90, mid + 50], [0, mid - 50])
+        await page.mouse.click(45, mid)
+        const knob = await middle(grab('turn'))
+        await drag(knob, [knob[0] + 40, knob[1] + 16])
+        assert.ok((await stripes()) < 40, mode + ': 돌린 표시 가장자리로 원문이 비칩니다')
+        await page.keyboard.press('Control+z')
+        await page.keyboard.press('Control+z')
+      }
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+      await page.evaluate(() => document.querySelector('#capture-strip')?.remove())
     }
   }
   // 한 번만 실패시킨다.

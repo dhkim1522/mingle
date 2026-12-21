@@ -177,6 +177,12 @@ function cornersOf(m: Mark): Point[] {
   return m.angle ? corners.map((p) => turn(p, centerOf(f), m.angle ?? 0)) : corners
 }
 
+/** 크기 조절 점과 선 끝점의 자리 */
+function anchorOf(m: Mark, grip: string): Point {
+  if ('to' in m) return grip === 'from' ? m.from : m.to
+  return cornersOf(m)[['nw', 'ne', 'se', 'sw'].indexOf(grip)] ?? centerOf(frameOf(m))
+}
+
 /** 표시가 차지하는 자리(회전과 선 굵기 포함) */
 function boundsOf(m: Mark): Rect {
   const xs = cornersOf(m).map(([x]) => x)
@@ -301,7 +307,10 @@ function paintMosaic(
   mark: Mark & { type: 'mosaic' },
 ) {
   // 돌린 모자이크는 차지하는 자리를 모두 줄여 그린 뒤 돌린 틀로 잘라 낸다.
-  const m = { ...boundsOf(mark), mode: mark.mode }
+  // 이미지 밖까지 줄이면 가장자리 칸이 반투명해져 원문이 비치므로 이미지 안쪽만 쓴다.
+  const bounds = boundsOf(mark)
+  const image = { x: 0, y: 0, w: base.width / scale, h: base.height / scale }
+  const m = { ...(overlap(bounds, image) ?? bounds), mode: mark.mode }
   const cell = m.mode === 'blur' ? 9 : 12
   const tw = Math.max(1, Math.ceil(m.w / cell))
   const th = Math.max(1, Math.ceil(m.h / cell))
@@ -326,9 +335,14 @@ function paintMosaic(
   } else {
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
-    // 가장자리까지 흐리게 보이도록 한 칸 넓혀 그린 뒤 잘라 낸다.
-    if ('filter' in ctx) ctx.filter = 'blur(6px)'
-    ctx.drawImage(small, m.x - cell / 2, m.y - cell / 2, m.w + cell, m.h + cell)
+    // 가장자리까지 흐리게 보이도록 한 칸 넓혀 그린 뒤 잘라 낸다. 흐림 효과는 가장자리가 옅어지므로
+    // 원문이 비치지 않게 효과 없이 먼저 덮는다.
+    const cover = () => ctx.drawImage(small, m.x - cell / 2, m.y - cell / 2, m.w + cell, m.h + cell)
+    cover()
+    if ('filter' in ctx) {
+      ctx.filter = 'blur(6px)'
+      cover()
+    }
   }
   ctx.restore()
 }
@@ -750,8 +764,22 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       setDragging(d.kind)
       e.currentTarget.setPointerCapture(e.pointerId)
     }
-    const grip = target.closest<HTMLElement>('[data-grip]')?.dataset.grip
-    const index = grip ? (held ?? -1) : edge || handle ? -1 : markAt(p, e.pointerType !== 'mouse')
+    let grip = target.closest<HTMLElement>('[data-grip]')?.dataset.grip
+    const chosen = held === null ? undefined : marks[held]
+    if (chosen && grip && grip !== 'turn') {
+      // 작은 표시는 손잡이가 안쪽을 다 덮으므로, 점에서 벗어난 안쪽을 잡으면 옮긴다.
+      const f = frameOf(chosen)
+      const short = 'to' in chosen ? Math.hypot(f.w, f.h) : Math.min(f.w, f.h)
+      const [x, y] = anchorOf(chosen, grip)
+      const far = Math.hypot(p[0] - x, p[1] - y) > Math.min(e.pointerType === 'mouse' ? 6 : 14, short / 4)
+      if (far && touches(chosen, p, 0)) grip = undefined
+    }
+    const index =
+      grip || (chosen && target.closest('[data-grip]'))
+        ? (held ?? -1)
+        : edge || handle
+          ? -1
+          : markAt(p, e.pointerType !== 'mouse')
     const mark = marks[index]
     // 어떤 도구를 쓰고 있든 그린 표시를 누르면 고르고, 끌면 옮긴다.
     if (mark) {
@@ -801,12 +829,19 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   function adjust(d: Drag & { kind: 'mark' }, p: Point, step: boolean, area: Rect): Mark {
     const { mark, grip } = d
     if (grip === 'turn') return rotated(mark, d.from, p, step)
-    if (grip)
-      return resized(mark, grip, [clamp(p[0], area.x, area.x + area.w), clamp(p[1], area.y, area.y + area.h)])
+    if (grip) {
+      // 점의 가운데에서 벗어난 곳을 잡아도 크기가 튀지 않게 그 차이를 유지한다.
+      const [ax, ay] = anchorOf(mark, grip)
+      return resized(mark, grip, [
+        clamp(p[0] + ax - d.from[0], area.x, area.x + area.w),
+        clamp(p[1] + ay - d.from[1], area.y, area.y + area.h),
+      ])
+    }
     const all = boundsOf(mark)
     const box = (mark.clip && overlap(all, mark.clip)) ?? all
+    // 돌려서 이미 영역 밖으로 나간 부분은 그대로 두고 더 나가지만 않게 한다.
     const within = (by: number, at: number, size: number, start: number, room: number) =>
-      size > room ? 0 : clamp(by, start - at, start + room - size - at)
+      clamp(by, Math.min(0, start - at), Math.max(0, start + room - size - at))
     return shifted(
       mark,
       within(p[0] - d.from[0], box.x, box.w, area.x, area.w),
@@ -827,7 +862,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       return
     }
     if (d.kind === 'mark') {
-      if (!sel || (!d.next && p[0] === d.from[0] && p[1] === d.from[1])) return
+      // 누르다 조금 떨린 것은 옮기기로 보지 않는다.
+      if (!sel || (!d.next && Math.hypot(p[0] - d.from[0], p[1] - d.from[1]) < 3)) return
       const changed = adjust(d, p, e.shiftKey, sel)
       d.next = marks.map((m, n) => (n === d.index ? changed : m))
       setMarks(d.next)
@@ -882,7 +918,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     drag.current = null
     setDragging(null)
     if (d.kind === 'mark') {
-      if (d.next && sel) record({ sel, marks: d.next })
+      const moved = d.next && JSON.stringify(d.next[d.index]) !== JSON.stringify(d.mark)
+      if (d.next && moved && sel) record({ sel, marks: d.next })
     } else if (d.kind === 'select') {
       if (!sel || sel.w < minimum || sel.h < minimum) setSel(d.previous)
       else {
@@ -1116,15 +1153,22 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     if ('to' in m)
       return [knob('from', m.from[0], m.from[1], '끝점 옮기기'), knob('to', m.to[0], m.to[1], '끝점 옮기기')]
     const f = frameOf(m)
-    // 위에 자리가 없으면 회전 손잡이를 아래에 둔다.
-    const above = f.y >= 44
+    // 회전 손잡이는 위, 아래, 안쪽 순서로 화면 안에 들어오는 자리에 둔다. 돌리는 동안에는 바꾸지 않는다.
+    const still = drag.current?.kind === 'mark' ? drag.current.mark : m
+    const g = frameOf(still)
+    const spots = [-26, g.h + 26, Math.min(26, g.h / 2)]
+    const spot = spots.findIndex((y) => {
+      const at = turn([g.x + g.w / 2, g.y + y], centerOf(g), still.angle ?? 0)
+      return inside(at, { x: 18, y: 18, w: width - 36, h: height - 36 })
+    })
+    const top = [-26, 'calc(100% + 26px)', Math.min(26, f.h / 2)][spot < 0 ? 2 : spot] ?? -26
     return (
       <div className="mc-held" style={{ ...place(f), transform: `rotate(${m.angle ?? 0}rad)` }}>
         {knob('nw', 0, 0, '크기 조절')}
         {knob('ne', '100%', 0, '크기 조절')}
         {knob('se', '100%', '100%', '크기 조절')}
         {knob('sw', 0, '100%', '크기 조절')}
-        {knob('turn', '50%', above ? -26 : 'calc(100% + 26px)', '회전', <RotateCw />)}
+        {knob('turn', '50%', top, '회전', <RotateCw />)}
       </div>
     )
   }
