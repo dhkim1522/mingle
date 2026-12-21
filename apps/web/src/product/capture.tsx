@@ -558,6 +558,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     setText(null)
     clearCutNote()
     setHistory((h) => ({ ...h, at }))
+    // 끝에 닿아 누른 버튼이 비활성이 되면 초점을 잃어 Esc와 단축키가 듣지 않는다.
+    const end = at === (history.list[0]?.sel ? 0 : 1) || at === history.list.length - 1
+    if (end && document.activeElement instanceof HTMLButtonElement) root.current?.focus()
   }
   // 처음 고른 영역까지 취소하면 도구 막대도 사라지므로 그 앞에서 멈춘다.
   const canUndo = history.at > (history.list[0]?.sel ? 0 : 1)
