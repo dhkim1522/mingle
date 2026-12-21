@@ -64,9 +64,6 @@
 .schedule-editor {
   grid-template-columns: 302px minmax(0, 1fr);
 }
-.schedule-form {
-  max-width: 720px;
-}
 @media (max-width: 700px) {
   .schedule-list {
     gap: 10px;
