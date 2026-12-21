@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, Input, Modal, Notice, Select } from '@mingle/ui'
+import { Badge, Button, EmptyState, Input, Modal, Notice, Select, toast } from '@mingle/ui'
 import { ArrowRightLeft, CalendarDays } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { LeaveCancellation } from './business-cancel'
@@ -244,7 +244,6 @@ export function Ledger(props: MemberProps) {
   const [cancelling, selectCancellation] = useState<Schema['ScheduledLeave']>()
   const [selection, choose] = useState('')
   const [mode, edit] = useState<Mode>()
-  const [feedback, notify] = useState('')
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
   const target =
     data?.find((b) => key(b) === selection) ??
@@ -257,7 +256,6 @@ export function Ledger(props: MemberProps) {
   const refresh = () => {
     edit(undefined)
     selectCancellation(undefined)
-    notify('')
     reload()
   }
   return (
@@ -265,7 +263,6 @@ export function Ledger(props: MemberProps) {
       <div className="staff-row">
         <h3>휴가 원장</h3>
       </div>
-      {feedback && <Notice tone="success">{feedback}</Notice>}
       {loaded && loaded.scheduled.length > 0 && (
         <div className="staff-list">
           <h3>승인된 휴가 일정</h3>
@@ -293,7 +290,7 @@ export function Ledger(props: MemberProps) {
           close={refresh}
           done={() => {
             refresh()
-            notify(person.name + '님의 휴가를 취소했습니다.')
+            toast.success(person.name + '님의 휴가를 취소했어요.')
           }}
         />
       )}
@@ -314,7 +311,6 @@ export function Ledger(props: MemberProps) {
               value={key(target)}
               onChange={(e) => {
                 choose(e.target.value)
-                notify('')
               }}
             >
               {data.map((row) => (
@@ -376,7 +372,9 @@ export function Ledger(props: MemberProps) {
               close={refresh}
               saved={(entry) => {
                 refresh()
-                notify(labels[entry.kind] + ' 내역을 기록했어요. ' + duration(entry.minutes))
+                toast.success(labels[entry.kind] + ' 내역을 기록했어요.', {
+                  description: duration(entry.minutes),
+                })
               }}
             />
           )}

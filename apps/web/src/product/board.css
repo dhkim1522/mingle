@@ -290,15 +290,6 @@
   color: var(--muted);
   flex: none;
 }
-.msw-toast {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
-  width: max-content;
-  max-width: 95%;
-}
 .msw-calendar {
   margin-inline: var(--edge);
   border: 1px solid var(--line);

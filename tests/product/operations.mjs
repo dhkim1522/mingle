@@ -27,7 +27,7 @@ async function checkPolicyReview(page) {
   page.on('request', observe)
   try {
     await page.goto(new URL('/admin', page.url()).href)
-    await button(page, '정책 설정').click()
+    await button(page, '정책 설정').first().click()
     await expect(button(page, '변경 검토')).toBeDisabled()
     const policyTabs = page.getByRole('group', { name: '정책 종류' })
     await page.evaluate(() => document.fonts.ready)

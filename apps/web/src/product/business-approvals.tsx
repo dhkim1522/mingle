@@ -1,5 +1,16 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconTile, Input, Modal, Notice, SearchField, Select } from '@mingle/ui'
+import {
+  Badge,
+  Button,
+  EmptyState,
+  IconTile,
+  Input,
+  Modal,
+  Notice,
+  SearchField,
+  Select,
+  toast,
+} from '@mingle/ui'
 import {
   ChevronRight,
   ClipboardCheck,
@@ -75,7 +86,6 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   const [box, switchBox] = useState<Box>('inbox')
   const [query, search] = useState('')
   const [id, open] = useState(props.initialApprovalId ?? '')
-  const [notice, notify] = useState('')
   const newCopy = useRecovery(client, !id ? 'new' : undefined)
   const documents = useBusinessData(
     useCallback(
@@ -94,7 +104,6 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   const select = (next: Box) => {
     switchBox(next)
     search('')
-    notify('')
   }
   const list = readers.data
     ? documents.data?.filter((row) =>
@@ -112,7 +121,6 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           <Button
             onClick={() => {
               open('new')
-              notify('')
             }}
             disabled={!readers.data}
           >
@@ -134,7 +142,6 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           </button>
         ))}
       </fieldset>
-      {notice && <Notice tone="success">{notice}</Notice>}
       {newCopy.data?.draft && (
         <Notice>
           <div className="biz-between">
@@ -145,7 +152,6 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
               disabled={!readers.data}
               onClick={() => {
                 open('new')
-                notify('')
               }}
             >
               이어 쓰기
@@ -193,7 +199,6 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                   key={item.id}
                   onClick={() => {
                     open(item.id)
-                    notify('')
                   }}
                 >
                   <IconTile icon={FileText} tone={documentTone(box, item)} />
@@ -231,15 +236,15 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
             if (own) select(item.state === 'draft' ? 'drafts' : 'sent')
             if (item.state === 'draft') {
               open(closeAfterSave ? '' : item.id)
-              if (closeAfterSave) notify('기안을 임시 저장했어요.')
+              if (closeAfterSave) toast.success('기안을 임시 저장했어요.')
             } else {
               open('')
-              notify(
+              toast.success(
                 own
                   ? item.state === 'withdrawn'
-                    ? '문서를 회수했습니다.'
-                    : '문서를 상신했습니다.'
-                  : '결재를 처리했습니다.',
+                    ? '문서를 회수했어요.'
+                    : '문서를 상신했어요.'
+                  : '결재를 처리했어요.',
               )
             }
             update()
@@ -264,7 +269,6 @@ function Delegations({
   const me = session.membership.membershipId
   const allowed = policies.approval?.enabledModes.includes('delegation')
   const [current, show] = useState<Delegation | 'new'>()
-  const [notice, notify] = useState('')
   const action = useAction()
   const guard = useDiscardGuard()
   const now = useGrantClock(delegations, reload)
@@ -274,7 +278,6 @@ function Delegations({
     guard.reset()
     action.setError('')
     fields.clear()
-    notify('')
     show(value)
   }
   function save(values: FormData) {
@@ -305,10 +308,10 @@ function Delegations({
             toTime: toTime ?? '',
           }
           await send('/me/delegations', body)
-          notify('결재를 위임했습니다.')
+          toast.success('결재를 위임했어요.')
         } else {
           await send(`/me/delegations/${current.id}/revoke`, undefined, current.etag)
-          notify('위임을 철회했습니다.')
+          toast.success('위임을 철회했어요.')
         }
         show(undefined)
         reload()
@@ -331,7 +334,6 @@ function Delegations({
         )}
       </div>
       {!allowed && <Notice tone="warning">회사 정책에 따라 결재를 위임할 수 없습니다.</Notice>}
-      {notice && <Notice tone="success">{notice}</Notice>}
       {!delegations.length ? (
         <EmptyState icon={UserRoundPlus} title="위임 내역이 없습니다" />
       ) : (

@@ -1464,7 +1464,7 @@ async function review(owner, large) {
         }
         await expect(emptyQueue).toBeVisible()
         await expect(dialog).toHaveCount(0)
-        await expect(panel.getByRole('status')).toHaveCount(0, { timeout: 7000 })
+        await expect(page.locator('.mg-toast')).toHaveCount(0, { timeout: 7000 })
         await inspect('inbox-unread-read')
         await click('전체', panel)
         await expect(rows).toHaveCount(3)
@@ -1760,7 +1760,7 @@ async function review(owner, large) {
       await expect(preview).toContainText('첨부 1개')
       await inspect('chat-joined')
       await preview.click()
-      const notice = page.locator('.msw-toast')
+      const notice = page.locator('.mg-toast')
       await expect(notice).toHaveText('참여 이전 메시지라 이동할 수 없어요')
       const [toastBox, composerBox] = await Promise.all([
         notice.boundingBox(),
@@ -1804,7 +1804,7 @@ async function review(owner, large) {
       })
       await reopen()
       const directRow = btn(/^박솔/)
-      const hidToast = page.locator('.msw-hid-toast')
+      const hidToast = page.locator('.mg-toast')
       for (const w of [1440, 390]) {
         await width(w)
         if (w === 390) await click('대화 목록')

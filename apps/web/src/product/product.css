@@ -211,6 +211,17 @@
   scrollbar-width: thin;
   min-height: 0;
 }
+/* While a toast is up, the last line can still be scrolled out from under it. */
+:is(
+  .mg-management-body > :is(.mx-body, .msw-section, .staff-root),
+  .msw-content > .msw-section,
+  .msw-scroll
+)::after {
+  content: "";
+  display: block;
+  flex: none;
+  height: var(--toast-space, 0);
+}
 .mg-management-body :is(.mx-body, .biz-body, .staff-content) {
   width: 100%;
   max-width: none;
@@ -280,6 +291,11 @@
   font-size: var(--font-label);
   color: var(--button-ink);
   font-weight: 600;
+}
+.mx-metrics small {
+  font-size: var(--font-helper);
+  font-weight: 600;
+  color: var(--rose);
 }
 .mx-metrics strong {
   font-size: var(--font-metric);

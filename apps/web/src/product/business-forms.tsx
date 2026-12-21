@@ -12,6 +12,7 @@ import {
   Select,
   Switch,
   Textarea,
+  toast,
 } from '@mingle/ui'
 import {
   ArrowDown,
@@ -101,7 +102,6 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
     { keepOnReload: true },
   )
   const [editing, edit] = useState<ApprovalForm | 'new'>()
-  const [notice, notify] = useState('')
   const starter = useAction()
   const write = useWrite(client)
   const items = state.data
@@ -110,7 +110,7 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
     void starter.run(async () => {
       try {
         await write('/admin/approval-forms/defaults')
-        notify('기본 양식 3개를 추가했어요.')
+        toast.success('기본 양식 3개를 추가했어요.')
         state.reload()
       } catch (e) {
         starter.setError(problem(e))
@@ -129,7 +129,6 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
           {!!items?.length && (
             <Button
               onClick={() => {
-                notify('')
                 edit('new')
               }}
             >
@@ -138,7 +137,6 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
             </Button>
           )}
         </div>
-        {notice && <Notice tone="success">{notice}</Notice>}
         {alertFor(starter.error)}
         {!items ? (
           <Loading {...state} />
@@ -166,7 +164,6 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
                 type="button"
                 key={form.id}
                 onClick={() => {
-                  notify('')
                   edit(form)
                 }}
               >
@@ -209,7 +206,7 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
           close={() => edit(undefined)}
           saved={(message) => {
             edit(undefined)
-            notify(message)
+            toast.success(message)
             state.reload()
           }}
         />

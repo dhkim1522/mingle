@@ -151,21 +151,6 @@
 .msw-inbox [aria-busy="true"] button {
   cursor: progress;
 }
-.msw-notice-feedback {
-  position: fixed;
-  bottom: 38px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-  width: max-content;
-  max-width: calc(100% - 32px);
-  padding: 13px 18px;
-  border-radius: 13px;
-  background: var(--ink);
-  color: var(--surface);
-  box-shadow: 0 8px 42px rgb(34 37 64 / 15%);
-  pointer-events: none;
-}
 /* PC opens the list over the work area next to the rail, never resizing it. */
 @media (min-width: 701px) {
   .msw-inbox {
@@ -195,10 +180,6 @@
     gap: 8px;
     padding-block: 14px;
     min-height: 74px;
-  }
-  .msw-notice-feedback {
-    bottom: 94px;
-    font-size: 13px;
   }
 }
 @media (max-width: 365px) {

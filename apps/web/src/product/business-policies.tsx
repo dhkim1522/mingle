@@ -10,6 +10,7 @@ import {
   Notice,
   Select,
   Textarea,
+  toast,
 } from '@mingle/ui'
 import { SlidersHorizontal, Send, Check, ChevronRight, History, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -82,7 +83,6 @@ export function Policies({
 }: BusinessProps & { initialKind?: Kind; onDirtyChange: (dirty: boolean) => void }) {
   const [kind, setKind] = useState<Kind>(initialKind)
   const [targets, select] = useState<string[]>([])
-  const [notice, notify] = useState('')
   const [history, showHistory] = useState(false)
   const state = useLoad(
     useCallback(
@@ -100,7 +100,6 @@ export function Policies({
   return (
     <div className="biz-root">
       <div className="biz-body">
-        {notice && <Notice tone="success">{notice}</Notice>}
         {state.data?.targets === targets ? (
           <Editor
             {...state.data}
@@ -112,12 +111,8 @@ export function Policies({
             session={session}
             select={(ids) => {
               select(ids)
-              notify('')
             }}
-            done={(message) => {
-              notify(message)
-              state.reload()
-            }}
+            done={state.reload}
           />
         ) : (
           <Loading {...state} />
@@ -138,7 +133,7 @@ type EditorProps = BusinessProps & {
   targets: string[]
   history: () => void
   select: (targets: string[]) => void
-  done: (message: string) => void
+  done: () => void
 }
 function Editor({
   client,
@@ -223,7 +218,10 @@ function Editor({
       try {
         if (dirty.length === 1) await write(endpoint + first, one.policy, one.expectedTag, 'PUT')
         else await write(`${endpoint}publish`, payload)
-        done(`${dirty.map((key) => labels[key]).join(' · ')}을 발행했어요. 적용 시작일은 ${date}입니다.`)
+        toast.success(`${dirty.map((key) => labels[key]).join(' · ')}을 발행했어요.`, {
+          description: `적용 시작일은 ${date}이에요.`,
+        })
+        done()
       } catch (e) {
         if (e instanceof ApiError && e.status === 412) {
           const latest = await fetchLatest(client, targets)

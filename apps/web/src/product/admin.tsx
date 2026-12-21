@@ -3,14 +3,28 @@ import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
 import './management.css'
 import { kit } from '@mingle/assets'
-import { Tabs, IconTile, Avatar, Badge, Button, Input, Select, Modal, Notice, SearchField } from '@mingle/ui'
+import {
+  Tabs,
+  IconTile,
+  Avatar,
+  Badge,
+  Button,
+  Input,
+  Select,
+  Modal,
+  Notice,
+  SearchField,
+  toast,
+} from '@mingle/ui'
 import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
 import {
+  ArrowRight,
   CalendarDays,
+  FileText,
+  KeyRound,
   LockKeyhole,
   Network,
   Pencil,
-  Settings2,
   ChevronRight,
   Clock3,
   Files,
@@ -35,6 +49,7 @@ import { GroupsPanel } from './admin-groups'
 import {
   Header,
   Loading,
+  Metrics,
   roleLabel,
   stamp,
   Starting,
@@ -115,6 +130,12 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   group: '그룹',
   calendar: '회사 캘린더',
 }
+const changeMark = (category: Schema['ChangeCategory']) =>
+  ['organization', 'group', 'titles'].includes(category)
+    ? ({ icon: UsersRound, tone: 'blue' } as const)
+    : ['membership', 'invitation', 'role'].includes(category)
+      ? ({ icon: KeyRound, tone: 'lilac' } as const)
+      : ({ icon: FileText, tone: 'peach' } as const)
 const actions = {
   created: '등록',
   updated: '변경',
@@ -156,7 +177,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     setEdit(next)
   }
   const [issued, share] = useState<Schema['IssuedBatch']>()
-  const [feedback, notify] = useState('')
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
   const go = (id: string, kind: PolicyKind = 'work') => {
@@ -164,7 +184,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     if (id === preferencesTab.id) return openPreferences()
     if (id === 'home' || id === 'members') reload()
     setPolicy(kind)
-    notify('')
     search('')
     team('')
     selectView('전체 구성원')
@@ -232,12 +251,19 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       const result = await job()
       close()
       if (result && typeof result === 'object' && 'accounts' in result) share(result as Schema['IssuedBatch'])
-      notify(message)
+      toast.success(message)
       reload()
     })
   const name = session.membership.tenantName
   const me = session.membership.membershipId
   const { teams = [], members = [], changes = [], groups = [] } = data ?? {}
+  const counts = {
+    active: data?.overview.activeMembers ?? 0,
+    pending: data?.overview.pendingAccounts ?? 0,
+    expired: data?.overview.expiredAccounts ?? 0,
+    suspended: data?.overview.suspendedMembers ?? 0,
+  }
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
   const current = teams.find((t) => t.id === teamId)
   const filtered = members.filter(
     (m) =>
@@ -284,7 +310,10 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
         <FileSpreadsheet size={16} />
         일괄 발급
       </Button>
-      <Button onClick={() => open({ kind: 'issue', teamId: current?.id ?? '' })}>
+      <Button
+        variant={teams.length ? 'primary' : 'secondary'}
+        onClick={() => open({ kind: 'issue', teamId: current?.id ?? '' })}
+      >
         <UserPlus size={16} />
         계정 발급
       </Button>
@@ -320,30 +349,25 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
         {section === 'policies' && (
           <Policies client={client} session={session} initialKind={policy} onDirtyChange={setUnsaved} />
         )}
-        {feedback && <Notice tone="success">{feedback}</Notice>}
         {!data ? (
           <Loading error={problem} reload={reload} />
         ) : (
           <>
             {section === 'home' && (
               <>
-                <div className="ma-hero">
-                  <div>
-                    <button type="button" className="mx-domain-link" onClick={() => go('domain')}>
-                      {name} / {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
-                    </button>
-                    <h2 aria-label={name + ' 관리'}>우리 회사의 업무 환경</h2>
-                    <p>구성원과 팀, 회사에 적용된 정책을 확인하세요.</p>
-                  </div>
-                  <img src={kit} alt="" />
-                </div>
+                <button type="button" className="mx-domain-link ma-domain" onClick={() => go('domain')}>
+                  {name} · {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
+                </button>
                 {teams.length === 0 ? (
-                  <div className="mx-idcard">
-                    <strong>아직 등록된 조직이 없습니다</strong>
-                    <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어집니다.</p>
+                  <div className="mx-idcard ma-first-team">
                     <div>
-                      <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>조직 만들기</Button>
+                      <strong>아직 등록된 조직이 없습니다</strong>
+                      <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어집니다.</p>
+                      <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
+                        <Plus size={16} />첫 조직 만들기
+                      </Button>
                     </div>
+                    <img src={kit} alt="" />
                   </div>
                 ) : ownProfile && !ownProfile.teamIds.length && session.owner ? (
                   <div className="mx-idcard">
@@ -356,70 +380,51 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                     </div>
                   </div>
                 ) : null}
+                <div className="ma-member-stats">
+                  <div className="mx-row">
+                    <h2>
+                      구성원 {total}명 <small>퇴사 {data.overview.departedMembers}명</small>
+                    </h2>
+                    <Button size="sm" variant="ghost" onClick={() => go('members')}>
+                      조직·계정 보기
+                      <ArrowRight size={16} />
+                    </Button>
+                  </div>
+                  <Metrics
+                    items={memberStates.flatMap(({ id, label, icon, tone }) =>
+                      id === 'departed'
+                        ? []
+                        : {
+                            label,
+                            icon,
+                            tone,
+                            value: counts[id] + '명',
+                            note: id === 'expired' ? '임시 비밀번호 만료' : undefined,
+                            onClick: () => {
+                              go('members')
+                              filterMembers(id)
+                            },
+                          },
+                    )}
+                  />
+                </div>
                 <div className="ma-pair">
-                  <section className="ma-card">
-                    <div className="mx-row">
-                      <h2>구성원 현황</h2>
-                      <Button size="sm" variant="ghost" onClick={() => go('members')}>
-                        전체{' '}
-                        {data.overview.activeMembers +
-                          data.overview.pendingAccounts +
-                          data.overview.expiredAccounts +
-                          data.overview.suspendedMembers +
-                          data.overview.departedMembers}
-                        명
-                      </Button>
-                    </div>
-                    <div className="ma-shortcuts">
-                      {memberStates.map(({ id, label, icon, tone }) => (
-                        <button
-                          type="button"
-                          key={id}
-                          onClick={() => {
-                            go('members')
-                            filterMembers(id)
-                          }}
-                        >
-                          <IconTile icon={icon} size="section" tone={tone} />
-                          <span className="mx-grow">
-                            <strong>{label}</strong>
-                            {id === 'expired' && <small>임시 비밀번호 만료</small>}
-                          </span>
-                          <strong className="ma-count">
-                            {
-                              {
-                                active: data.overview.activeMembers,
-                                pending: data.overview.pendingAccounts,
-                                expired: data.overview.expiredAccounts,
-                                suspended: data.overview.suspendedMembers,
-                                departed: data.overview.departedMembers,
-                              }[id]
-                            }
-                            명
-                          </strong>
-                          <ChevronRight size={18} aria-hidden />
-                        </button>
-                      ))}
-                    </div>
-                  </section>
                   <section className="ma-card">
                     <div className="mx-row">
                       <h2>최근 변경</h2>
                       <Button variant="ghost" size="sm" onClick={() => go('changes')}>
                         전체 보기
-                        <ChevronRight size={16} />
+                        <ArrowRight size={16} />
                       </Button>
                     </div>
                     <History entries={changes.slice(0, 3)} zone={session.timeZone} summary />
                   </section>
-                </div>
-                <div className="ma-pair">
                   <section className="ma-card">
                     <div className="mx-row">
                       <h2>업무 정책</h2>
                       <Button variant="ghost" size="sm" onClick={() => go('policies')}>
-                        <Settings2 size={16} />
-                        설정 보기
+                        정책 설정
+                        <ArrowRight size={16} />
                       </Button>
                     </div>
                     <div className="ma-shortcuts">
@@ -790,7 +795,7 @@ function History({
             <span>버전</span>
           </div>
         )}
-        {entries.map((item, index) => (
+        {entries.map((item) => (
           <button
             type="button"
             className={summary ? undefined : 'ma-log-row'}
@@ -799,11 +804,7 @@ function History({
           >
             {summary ? (
               <>
-                <IconTile
-                  size="section"
-                  icon={ListChecks}
-                  tone={index === 0 ? 'blue' : index === 1 ? 'lilac' : 'peach'}
-                />
+                <IconTile size="section" {...changeMark(item.category)} />
                 <span className="mx-grow">
                   <strong>{label(item)}</strong>
                   <small>

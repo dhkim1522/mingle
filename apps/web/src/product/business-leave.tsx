@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconTile, Notice, Select, Tabs } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconTile, Notice, Select, Tabs, toast } from '@mingle/ui'
 import { CalendarDays, CalendarCheck, Plus, ChevronRight, Search } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useCallback, useState } from 'react'
@@ -52,7 +52,6 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
     const state = item.cancelledAt ? 'cancelled' : item.state
     return detail ? state === detail : !status || groupFor(state) === group
   })
-  const [notice, notify] = useState('')
   const reload = () => {
     readers.reload()
     ledger.reload()
@@ -69,7 +68,6 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
   const canApply = policy?.work && policy.leave && policy.approval
   const openRequest = () => {
     start(true)
-    notify('')
   }
   const label = (code: string) =>
     policy?.leave?.leaveTypes.find((type) => type.code === code)?.name ?? '이전 정책 휴가'
@@ -99,7 +97,6 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
           </Notice>
         )
       )}
-      {notice && <Notice tone="success">{notice}</Notice>}
       {!ledger.data ? (
         <Loading {...ledger} />
       ) : (
@@ -221,7 +218,6 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                       type="button"
                       className="biz-leave-detail"
                       onClick={() => {
-                        notify('')
                         show(item.approvalId)
                       }}
                     >
@@ -259,7 +255,6 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                             size="sm"
                             variant="secondary"
                             onClick={() => {
-                              notify('')
                               start(item)
                             }}
                           >
@@ -311,7 +306,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
           done={() => {
             const { item, change } = cancellation
             selectCancellation(undefined)
-            notify('승인된 휴가를 취소했습니다.')
+            toast.success('승인된 휴가를 취소했어요.')
             filter('')
             reload()
             if (change) start(item)
@@ -328,7 +323,6 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             start(undefined)
             show(id)
             filter('')
-            notify('')
             reload()
           }}
         />
@@ -346,11 +340,11 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
           close={() => show('')}
           saved={(item) => {
             show('')
-            notify(
-              item.state === 'withdrawn'
-                ? '휴가 신청을 회수했습니다.'
-                : '휴가를 신청했습니다. 최종 승인 후 캘린더에 부재로 표시됩니다.',
-            )
+            if (item.state === 'withdrawn') toast.success('휴가 신청을 회수했어요.')
+            else
+              toast.success('휴가를 신청했어요.', {
+                description: '최종 승인 후 캘린더에 부재로 표시돼요.',
+              })
             reload()
           }}
         />

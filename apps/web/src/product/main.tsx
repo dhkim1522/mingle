@@ -20,7 +20,7 @@ import '@mingle/ui/styles.css'
 
 import { AccountSecurity } from './account-security'
 import { ApiError, createClient } from './api'
-import { alertFor, Gate, Starting, useAction } from './controls'
+import { alertFor, Gate, Starting, Toasts, useAction } from './controls'
 import { SetPassword, type Link } from './password-links'
 import { Credentials } from './credentials'
 import { managementFonts, memberFonts, signInFonts } from './font-ranges'
@@ -311,6 +311,7 @@ function MemberApp({
             </div>
           </Modal>
         </Suspense>
+        <Toasts />
       </Preferences>
     )
   }

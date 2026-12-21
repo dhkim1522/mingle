@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Button, IconTile, Input, Modal, Notice } from '@mingle/ui'
+import { Avatar, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import { KeyRound, MonitorSmartphone } from 'lucide-react'
 import { usePreferences } from './preferences'
 import type { Client } from './api'
@@ -25,7 +25,6 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
   )
   const { data, error: loadError, reload } = useLoad(load)
   const [action, choose] = useState<Schema['SecurityAction']['action']>()
-  const [message, show] = useState('')
   const { run, busy, error, setError } = useAction()
   const password = action === 'password'
   const fields = useFieldErrors<'current' | 'newPassword' | 'confirm'>('security')
@@ -34,7 +33,6 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
     choose(next)
     setError('')
     fields.clear()
-    show('')
   }
   const submit = submitted(
     (values) =>
@@ -60,7 +58,7 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
         })
         if (password) return onChanged()
         change()
-        show('다른 기기의 로그인을 모두 종료했어요.')
+        toast.success('다른 기기의 로그인을 모두 종료했어요.')
         reload()
       }),
   )
@@ -146,7 +144,6 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
               <dd>{data.otherSessions}개</dd>
             </div>
           </dl>
-          {message && <Notice tone="success">{message}</Notice>}
           <div className="mx-list">
             <button type="button" onClick={() => change('password')}>
               <IconTile icon={KeyRound} size="section" />

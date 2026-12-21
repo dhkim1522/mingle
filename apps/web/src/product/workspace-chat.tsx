@@ -10,7 +10,8 @@ import {
   Notice,
   SearchField,
   Tabs,
-  Toast,
+  toast,
+  toastSpace,
 } from '@mingle/ui'
 import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
 import {
@@ -41,7 +42,7 @@ import {
   X,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
 import { CaptureEditor, captureName, captureThumb, snapshotScreen } from './capture'
@@ -281,8 +282,8 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
   )
 }
 
-// How long 대화를 숨겼어요 stays up with 되돌리기.
-const HIDDEN_TOAST = 6000
+// Scroll room added under a toast does not count as unread distance.
+const toBottom = (box: HTMLElement) => box.scrollHeight - box.clientHeight - box.scrollTop - toastSpace()
 
 export function Chat(props: ChatProps) {
   const { directory, rooms, hiddenRooms, roomId, enter, newRoom, outbox } = props
@@ -296,35 +297,19 @@ export function Chat(props: ChatProps) {
   const [roomDialog, setRoomDialog] = useState<{ room: Room; dialog: RoomDialog }>()
   const openRoomDialog = (room: Room, dialog: RoomDialog) => setRoomDialog({ room, dialog })
   const setHidden = useRoomHidden(directory.client, rooms.reload, setMenuError)
-  const [hid, setHid] = useState<Room>()
-  useEffect(() => {
-    if (!hid) return
-    const timer = window.setTimeout(() => setHid(undefined), HIDDEN_TOAST)
-    return () => window.clearTimeout(timer)
-  }, [hid])
   // An open room stays open after hiding; only its list entry goes away.
   async function hide(item: Room) {
     setMenuError('')
-    if (await setHidden(item, true)) setHid(item)
-  }
-  function undo() {
-    if (!hid) return
-    setHid(undefined)
-    void setHidden(hid, false)
+    if (await setHidden(item, true))
+      toast.success('대화를 숨겼어요', {
+        action: { label: '되돌리기', onClick: () => void setHidden(item, false) },
+      })
   }
   // Opening a hidden room from search puts it back in the list.
   function reveal(id: string) {
     const hidden = hiddenRooms.find((item) => item.id === id)
     if (hidden) void setHidden(hidden, false)
   }
-  // PC shows it over the conversation like other toasts; phones above 새 대화.
-  const hidToast = hid && (
-    <div className="msw-toast msw-hid-toast">
-      <Toast onClose={() => setHid(undefined)} action={{ label: '되돌리기', onClick: undo }}>
-        대화를 숨겼어요
-      </Toast>
-    </div>
-  )
   const keyword = query.trim()
   function jump(id: string, seq: number) {
     // Re-open the same match even after scrolling away to the latest message.
@@ -499,7 +484,6 @@ export function Chat(props: ChatProps) {
         <Button className="msw-new-room" onClick={() => newRoom()}>
           <Plus size={16} aria-hidden />새 대화
         </Button>
-        {narrow && hidToast}
         {roomDialog && (
           <RoomDialogs
             client={directory.client}
@@ -536,7 +520,6 @@ export function Chat(props: ChatProps) {
           {...props}
           room={room}
           jump={jump}
-          overlay={!narrow && hidToast}
         />
       ) : (
         <main className="msw-main msw-intro">
@@ -585,7 +568,6 @@ export function Chat(props: ChatProps) {
               )}
             </section>
           )}
-          {!narrow && hidToast}
         </main>
       )}
     </>
@@ -909,24 +891,15 @@ function Conversation({
   jump,
   more,
   find,
-  overlay,
 }: ChatProps & {
   find: () => void
   room: Room
   jump: (id: string, seq: number) => void
-  // A toast owned by the list, such as 대화를 숨겼어요, shown where this room's own toasts go.
-  overlay?: ReactNode
 }) {
   const { client, session, me } = directory
   const { options } = usePreferences()
   const messages = useMessages(client, room, connection, target)
   const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
-  const [toast, notify] = useState('')
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => notify(''), 3000)
-    return () => clearTimeout(timer)
-  }, [toast])
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -973,7 +946,7 @@ function Conversation({
       box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       // position() skips the scroll a resize causes, so recheck 최신 메시지 against the
       // restored position. Reading stays where it was; only the button follows the 24px rule.
-      if (!pinned.current) setBelow(newer.current || box.scrollHeight - box.clientHeight - box.scrollTop > 24)
+      if (!pinned.current) setBelow(newer.current || toBottom(box) > 24)
     })
     resize.observe(box)
     return () => resize.disconnect()
@@ -1026,10 +999,12 @@ function Conversation({
   async function postNotice(messageId: string) {
     try {
       await client.request(`/rooms/${room.id}/notices`, { method: 'POST', body: { messageId } })
-      notify('공지로 등록했어요.')
+      toast.success('공지로 등록했어요.')
       refresh('room.changed')
     } catch (error) {
-      notify(errorMessage(error))
+      toast.error(errorMessage(error), {
+        action: { label: '다시 시도', onClick: () => void postNotice(messageId) },
+      })
     }
   }
   function reply(seq?: number) {
@@ -1234,7 +1209,7 @@ function Conversation({
     )
       return
     restored.current = undefined
-    pinned.current = !messages.newer && box.scrollHeight - box.clientHeight - box.scrollTop <= 24
+    pinned.current = !messages.newer && toBottom(box) <= 24
     setBelow(!pinned.current)
     remember(box)
     mark()
@@ -1269,7 +1244,7 @@ function Conversation({
         const offset = target ? Math.max(0, (box.clientHeight - rect.height) / 2) : 0
         box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
       } else box.scrollTop = box.scrollHeight
-      pinned.current = !messages.newer && box.scrollHeight - box.clientHeight - box.scrollTop <= 24
+      pinned.current = !messages.newer && toBottom(box) <= 24
       setBelow(!pinned.current)
     } else if (pinned.current) {
       box.scrollTop = box.scrollHeight
@@ -1531,7 +1506,7 @@ function Conversation({
                         type="button"
                         className="msw-quote"
                         onClick={() => {
-                          if (m.replyBeforeJoin) notify('참여 이전 메시지라 이동할 수 없어요')
+                          if (m.replyBeforeJoin) toast.info('참여 이전 메시지라 이동할 수 없어요')
                           else if (m.replyTo) jump(room.id, m.replyTo.seq)
                         }}
                       >
@@ -1618,12 +1593,6 @@ function Conversation({
             최신 메시지
           </Button>
         )}
-        {toast && (
-          <div className="msw-toast">
-            <Toast onClose={() => notify('')}>{toast}</Toast>
-          </div>
-        )}
-        {!toast && overlay}
       </div>
       <footer ref={footer}>
         {created && (
@@ -1859,7 +1828,7 @@ function Conversation({
           show={showNotice}
           done={(text) => {
             showNotice(undefined)
-            notify(text)
+            toast.success(text)
             refresh('room.changed')
           }}
         />

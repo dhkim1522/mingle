@@ -1,5 +1,16 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, IconTile, Input, Modal, Notice, Select } from '@mingle/ui'
+import {
+  Badge,
+  Button,
+  EmptyState,
+  IconButton,
+  IconTile,
+  Input,
+  Modal,
+  Notice,
+  Select,
+  toast,
+} from '@mingle/ui'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, LogIn, LogOut, WifiOff } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
@@ -271,7 +282,6 @@ function Hours(props: StaffProps & { visible: boolean }) {
   const [location, place] = useState<Schema['Location']>()
   const [uncertain, hold] = useState<Command>()
   const [checked, verify] = useState(false)
-  const [feedback, notify] = useState('')
   const [correction, correct] = useState<Shift>()
   const [another, prepare] = useState(false)
   const errorNote = useRef<HTMLDivElement>(null)
@@ -286,7 +296,6 @@ function Hours(props: StaffProps & { visible: boolean }) {
   useEffect(() => {
     const refreshIfReady = () => {
       if (document.hidden || !props.visible || correction || uncertain || action.busy) return
-      notify('')
       reload()
     }
     if (!previousVisible.current && props.visible) refreshIfReady()
@@ -302,7 +311,6 @@ function Hours(props: StaffProps & { visible: boolean }) {
   }, [reload, correction, uncertain, action.busy, props.visible])
   const refresh = () => {
     action.setError('')
-    notify('')
     reload()
   }
   if (!data)
@@ -325,16 +333,14 @@ function Hours(props: StaffProps & { visible: boolean }) {
     !active || active.workPolicyVersion === work?.version
       ? work?.schedules.find((s) => s.mode === (active?.mode ?? enabledMode))
       : undefined
-  const saved = (message: string) => {
+  const settled = () => {
     hold(undefined)
     prepare(false)
     verify(false)
-    notify(message)
     reload()
   }
   async function send(command: Command) {
     verify(false)
-    notify('')
     const { key, shift, body } = command
     try {
       const result = await client.request<Shift>(shift ? '/me/shifts/' + shift.id + '/end' : '/me/shifts', {
@@ -343,7 +349,8 @@ function Hours(props: StaffProps & { visible: boolean }) {
         body,
         etag: shift?.etag,
       })
-      saved(
+      settled()
+      toast.success(
         (shift ? '퇴근' : '출근') +
           '을 기록했어요. ' +
           stamp(shift ? (end(result) ?? result.startedAt) : result.startedAt, zone),
@@ -363,8 +370,10 @@ function Hours(props: StaffProps & { visible: boolean }) {
     const resolved = command.shift
       ? !!end(await client.request<Shift>('/me/shifts/' + command.shift.id))
       : !!result.active || result.latestCompleted?.id !== command.previous
-    if (resolved) saved('서버에 저장된 근무 기록을 확인했어요.')
-    else verify(true)
+    if (resolved) {
+      settled()
+      toast.info('서버에 저장된 근무 기록을 확인했어요.')
+    } else verify(true)
   }
   function record() {
     const key = crypto.randomUUID()
@@ -380,7 +389,6 @@ function Hours(props: StaffProps & { visible: boolean }) {
   }
   return (
     <div className="staff-content">
-      {feedback && <Notice tone="success">{feedback}</Notice>}
       <div className="staff-attendance">
         <section className="staff-panel staff-clock">
           <div className="staff-row">
@@ -563,7 +571,8 @@ function Hours(props: StaffProps & { visible: boolean }) {
           }}
           saved={() => {
             correct(undefined)
-            saved('인사 담당자에게 근무 시각 정정을 요청했어요.')
+            settled()
+            toast.success('인사 담당자에게 근무 시각 정정을 요청했어요.')
           }}
         />
       )}

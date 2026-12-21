@@ -33,3 +33,23 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Dismissible: Story = { name: '닫고 다시 보기' }
+export const Undo: Story = {
+  name: '되돌리기',
+  args: { children: '대화를 숨겼어요', action: { label: '되돌리기', onClick: fn() } },
+}
+export const Info: Story = {
+  name: '안내',
+  args: { tone: 'info', children: '참여 이전 메시지라 이동할 수 없어요' },
+}
+export const Warning: Story = {
+  name: '경고',
+  args: { tone: 'warning', children: '저장했지만 알림은 보내지 못했어요.' },
+}
+export const Failure: Story = {
+  name: '실패와 다시 시도',
+  args: {
+    tone: 'danger',
+    children: '공지로 등록하지 못했어요.',
+    action: { label: '다시 시도', onClick: fn() },
+  },
+}
