@@ -559,7 +559,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     clearCutNote()
     setHistory((h) => ({ ...h, at }))
   }
-  const undo = () => history.at > 0 && restore(history.at - 1)
+  // 처음 고른 영역까지 취소하면 도구 막대도 사라지므로 그 앞에서 멈춘다.
+  const canUndo = history.at > (history.list[0]?.sel ? 0 : 1)
+  const undo = () => canUndo && restore(history.at - 1)
   const redo = () => history.at < history.list.length - 1 && restore(history.at + 1)
 
   // 입력란의 테두리·여백만큼 옮겨 입력한 자리와 같은 곳에 그린다.
@@ -601,7 +603,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       return
     }
     if (text) {
-      // 초점을 편집 창에 두어 바로 누른 Ctrl+Z가 듣게 한다. 글자는 onBlur가 남긴다.
+      // 초점을 편집 창에 두어 바로 누른 Ctrl+Z가 듣게 한다. 글자는 onBlur가 남기고, 초점이 이미
+      // 옵션 상자로 옮겨 갔으면 여기서 남긴다.
+      if (document.activeElement !== field.current) commitText()
       root.current?.focus()
       return
     }
@@ -989,7 +993,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
               ))}
               <div ref={bar} className="mc-bar" role="toolbar" aria-label="캡처 편집" data-capture-ui="">
                 <div>
-                  {button('undo', '실행 취소 (Ctrl+Z)', <Undo2 />, undo, { disabled: history.at <= 0 })}
+                  {button('undo', '실행 취소 (Ctrl+Z)', <Undo2 />, undo, { disabled: !canUndo })}
                   {button('redo', '다시 실행 (Ctrl+Shift+Z)', <Redo2 />, redo, {
                     disabled: history.at >= history.list.length - 1,
                   })}

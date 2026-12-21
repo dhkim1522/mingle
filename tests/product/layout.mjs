@@ -449,7 +449,11 @@ async function review(owner, large) {
           '확인 (Enter)',
         ],
       )
-      await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeEnabled()
+      // 그린 표시가 없으면 실행 취소는 처음 고른 영역에서 멈춘다.
+      await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeDisabled()
+      await page.keyboard.press('Control+z')
+      await expect(editor.locator('.mc-sel')).toBeVisible()
+      await expect(bar).toBeVisible()
       await click('도형', bar)
       await expect(btn('도형', bar)).toHaveAttribute('aria-pressed', 'true')
       const row = editor.getByRole('group', { name: '도구 설정' })
@@ -513,6 +517,15 @@ async function review(owner, large) {
       assert.notEqual(await pixels(place), empty, '다른 곳을 누르면 글자가 들어가야 합니다')
       await page.keyboard.press('Control+z')
       assert.equal(await pixels(place), empty, '다른 곳을 눌러 끝낸 글자가 Ctrl+Z로 취소되지 않습니다')
+      // 옵션 상자로 초점을 옮긴 뒤 다른 곳을 눌러도 입력이 끝난다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.keyboard.press('Shift+Tab')
+      await expect(words).not.toBeFocused()
+      await page.mouse.click(from[0] + 60, from[1] + 120)
+      await expect(words).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '글자가 한 번만 들어가야 합니다')
       await click('모자이크', bar)
       await expect(btn('흐림', row)).toHaveAttribute('aria-pressed', 'true')
       await roomy(row, '흐림')
