@@ -1376,10 +1376,14 @@ async function review(owner, large) {
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')
-      for (const w of [1440, 390]) {
+      for (const [w, tall] of [
+        [1440, false],
+        [1440, true],
+        [390, true],
+      ]) {
         await width(w)
         // Room under a toast adds scroll distance only; the columns must not shrink and jump.
-        const [plain, raised] = await page.evaluate(() => {
+        const [plain, raised] = await page.evaluate((tall) => {
           const root = document.documentElement
           const board = document.querySelector('.msw-board')
           const measure = () => ({
@@ -1390,14 +1394,16 @@ async function review(owner, large) {
             board: board.clientHeight,
             scroll: board.scrollHeight,
           })
+          if (tall) board.firstElementChild.style.minHeight = board.clientHeight + 300 + 'px'
           const before = measure()
           root.dataset.toast = ''
           root.style.setProperty('--toast-space', '88px')
           const after = measure()
           delete root.dataset.toast
           root.style.removeProperty('--toast-space')
+          board.firstElementChild.style.minHeight = ''
           return [before, after]
-        })
+        }, tall)
         assert.deepEqual(raised.columns, plain.columns, '토스트가 업무 칸의 크기를 바꿉니다')
         assert.equal(raised.board, plain.board)
         assert.ok(raised.scroll >= plain.scroll + 70, '토스트 아래로 가려진 업무를 볼 수 없습니다')

@@ -217,7 +217,7 @@
   :is(
     .mg-management-body > :is(.mx-body, .msw-section, .staff-root),
     .msw-content > .msw-section:not(:has(.msw-scroll)),
-    .msw-scroll
+    .msw-scroll:not(.msw-history)
   )::after {
   content: "";
   display: block;
@@ -229,9 +229,11 @@
 }
 /* A conversation measures its own end, so it needs the exact height in the flow. */
 :root[data-toast] .msw-history::after {
+  content: "";
+  display: block;
+  flex: none;
   height: var(--toast-space);
-  margin-top: 0;
-  transform: none;
+  pointer-events: none;
 }
 .mg-management-body :is(.mx-body, .biz-body, .staff-content) {
   width: 100%;
