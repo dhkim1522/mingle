@@ -187,7 +187,7 @@ export async function companyLogo(browser, origin, keys) {
     await expect(card).toContainText('PNG · 240×120px')
     await card.getByRole('button', { name: '삭제', exact: true }).click()
     await dialog.getByRole('button', { name: '삭제', exact: true }).click()
-    await expect(card).toContainText('회사 로고를 삭제했어요.')
+    await expect(page.locator('.mg-toast', { hasText: '회사 로고를 삭제했어요.' })).toBeVisible()
     await expect(card.getByRole('button', { name: '로고 등록' })).toBeVisible()
     await expect(page.locator('.mg-management-scope .mg-company-logo')).toHaveCount(0)
   } finally {
