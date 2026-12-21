@@ -384,7 +384,10 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
             </Notice>
           )}
           {item.form ? (
-            <FormValuesView form={item.form} values={item.values} directory={directory.data} />
+            <>
+              <FormValuesView form={item.form} values={item.values} directory={directory.data} />
+              {directory.error && <Loading error={directory.error} reload={directory.reload} />}
+            </>
           ) : (
             item.amountKrw !== undefined && <strong>금액 · {item.amountKrw.toLocaleString('ko-KR')}원</strong>
           )}

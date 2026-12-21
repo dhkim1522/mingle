@@ -786,3 +786,7 @@
     flex: none;
   }
 }
+
+.biz-editor:not([hidden]) {
+  display: contents;
+}

@@ -1743,7 +1743,7 @@ async function review(owner, large) {
       await item('approval-forms', '결재 양식')
       await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
       await inspect('approval-forms-list')
-      await approvalFormEditor({ page, inspect, width, large })
+      await approvalFormEditor({ page, inspect, width, large, origin, keys })
       await click('결재 정책')
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')

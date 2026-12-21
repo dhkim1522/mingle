@@ -106,7 +106,11 @@ export function ApprovalForms({
           people={people}
           teams={teams}
           form={editing === 'new' ? undefined : editing}
-          close={() => edit(undefined)}
+          close={() => {
+            edit(undefined)
+            // Someone else may have saved this form meanwhile, so the next edit starts from the latest one.
+            state.reload()
+          }}
           saved={(message) => {
             edit(undefined)
             toast.success(message)

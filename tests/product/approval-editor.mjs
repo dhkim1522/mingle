@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
+import { api } from './access.mjs'
 import { starterForms } from './approval-forms.mjs'
 
 const longName = '해외 전시회 참가와 협력사 방문을 함께 진행하는 부서의 출장비와 준비물 구매 통합 신청서'
@@ -7,14 +8,20 @@ const longLabel = '행사 준비 과정에서 새로 확인된 협력사별 요�
 
 // The full-screen editor: writing a new form, fixing problems, keeping an unsaved edit, the preview
 // and the same work on a phone. Starts from the company's form list and leaves it open.
-export async function approvalFormEditor({ page, inspect, width, large }) {
+export async function approvalFormEditor({ page, inspect, width, large, origin, keys }) {
   const dialog = page.getByRole('dialog')
   const editor = page.locator('.bfe')
   const button = (name, scope = editor) =>
     scope.getByRole('button', { name, exact: typeof name === 'string' })
   const items = editor.locator('[data-form-item]')
+  // Items are labelled buttons on a PC and cards with a title on a phone.
   const names = () =>
-    items.evaluateAll((all) => all.map((x) => x.querySelector('button')?.ariaLabel?.split(' · ')[0]))
+    items.evaluateAll((all) =>
+      all.map((x) => {
+        const main = x.querySelector('button')
+        return main.ariaLabel?.split(' · ')[0] ?? main.querySelector('b').textContent
+      }),
+    )
   const rows = () =>
     editor
       .locator('.bfe-rows > .biz-form-row')
@@ -89,11 +96,11 @@ export async function approvalFormEditor({ page, inspect, width, large }) {
   await button('이어서 하기').click()
   await expect(items).toHaveCount(15)
   await expect(editor.getByText(/이 기기에 임시 보관됨 · /)).toBeVisible()
-  const keys = await page.evaluate(() =>
+  const stored = await page.evaluate(() =>
     Object.keys(localStorage).filter((k) => k.startsWith('mingle.approvalForm.')),
   )
-  assert.equal(keys.length, 1)
-  assert.match(keys[0], /^mingle\.approvalForm\.sand\.[^.]+\.new$/)
+  assert.equal(stored.length, 1)
+  assert.match(stored[0], /^mingle\.approvalForm\.sand\.[^.]+\.new$/)
 
   // Copy, delete and the settings of the chosen item, all with the keyboard.
   await items.nth(0).getByRole('button', { name: /^숫자/ }).focus()
@@ -191,6 +198,39 @@ export async function approvalFormEditor({ page, inspect, width, large }) {
     await expect(editor).toHaveCount(0)
   }
 
+  // Someone else saves the form first. Reopening it starts from their version, which can be saved again.
+  await open('출장 신청서')
+  const description = settings.getByLabel('양식 설명 (선택)')
+  const original = await description.inputValue()
+  const admin = api(origin)
+  await admin.login('min', keys.min, 'sand')
+  const theirs = async (text) => {
+    const {
+      id,
+      etag,
+      version: _,
+      updatedAt: __,
+      ...form
+    } = (await admin.get('/admin/approval-forms')).items.find((f) => f.name === '출장 신청서')
+    const input = { ...form, description: text }
+    await admin.request('PUT', `/admin/approval-forms/${id}`, input, 200, { 'If-Match': etag })
+  }
+  await description.fill('내가 고친 설명')
+  await theirs('먼저 저장한 설명')
+  await button('저장').click()
+  await expect(
+    editor.getByText('다른 곳에서 이 양식을 먼저 변경했어요. 닫고 다시 열어 주세요.'),
+  ).toBeVisible()
+  const reloaded = page.waitForResponse((r) => r.url().endsWith('/admin/approval-forms') && r.ok())
+  await page.keyboard.press('Escape')
+  await reloaded
+  await open('출장 신청서')
+  await button('버리기').click()
+  await expect(description).toHaveValue('먼저 저장한 설명')
+  await description.fill(original)
+  await button('저장').click()
+  await expect(editor).toHaveCount(0)
+
   // On a phone the same work happens in a list with the settings in a dialog.
   await width(390)
   await open('출장 신청서')
@@ -205,6 +245,15 @@ export async function approvalFormEditor({ page, inspect, width, large }) {
   await button('위로', dialog).click()
   await button('완료', dialog).click()
   assert.deepEqual((await names()).slice(0, 2), [before[1], before[0]])
+  // Jumping to a problem opens its settings with the control in focus.
+  await items.nth(0).getByRole('button').first().click()
+  await dialog.getByLabel('항목 이름').fill('')
+  await button('완료', dialog).click()
+  await button('저장').click()
+  await jump.click()
+  await expect(dialog.getByLabel('항목 이름')).toBeFocused()
+  await page.keyboard.type(before[1])
+  await button('완료', dialog).click()
   await button('항목 추가').click()
   await expect(sheet('항목 추가')).toBeVisible()
   await inspect('approval-form-add')

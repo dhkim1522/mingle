@@ -92,8 +92,12 @@ export function FormEditor({
   // Moves focus to the control behind the chosen problem once its settings are on screen.
   useEffect(() => {
     if (!focusIssue) return
-    const scope = document.querySelector<HTMLElement>('.bfe-sheet') ?? settings.current
-    scope?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    // On narrow screens the settings dialog is not in the page yet, and it takes the focus as it opens.
+    const frame = requestAnimationFrame(() => {
+      const scope = document.querySelector<HTMLElement>('.bfe-sheet') ?? settings.current
+      scope?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
   }, [focusIssue])
   useEffect(() => {
     if (selected)

@@ -575,6 +575,8 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
     .click()
   await expect(page.getByText('2026-12-23 ~ 2026-12-24')).toBeVisible()
   await expect(page.getByText('이윤서, 박솔')).toBeVisible()
+  // The wrapper takes no space of its own, so its parts keep the dialog's gaps.
+  await expect(page.locator('.biz-editor').first()).toHaveCSS('display', 'contents')
   await inspect('approval-form-values')
   await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
