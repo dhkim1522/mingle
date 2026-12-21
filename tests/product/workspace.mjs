@@ -691,6 +691,8 @@ export async function workspace(browser, origin, keys) {
     await expect(panel).toHaveCount(0)
     // Keyboard focus leaving the list closes it too, so focus never hides behind it.
     await bell.click()
+    // Rows arriving after the focus would put the next Tab stop inside the list.
+    await expect(panel.locator('.msw-notification').first()).toBeVisible()
     await panel.locator('button:not([disabled]), select').last().focus()
     await lead.keyboard.press('Tab')
     await expect(panel).toHaveCount(0)

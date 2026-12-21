@@ -551,19 +551,25 @@ async function review(owner, large) {
       }
       assert.equal(drawn.size, 5, '모양마다 다른 그림이 그려져야 합니다')
       // 영역 밖으로 나간 표시는 되돌아와도 나타나지 않고, 실행 취소로만 되살아난다.
+      // 표시 가운데까지만 옮겨 나간 위쪽은 지우고 남은 아래쪽은 둔다.
+      const gone = { ...blank, h: 18 }
+      const rest = { ...blank, y: blank.y + 22, h: 18 }
+      const bare = await pixels(gone)
       await click('사각형', row)
       await drag([blank.x + 6, blank.y + 6], [blank.x + 54, blank.y + 34])
       const marked = await pixels(blank)
+      const kept = await pixels(rest)
       await click('도형', bar)
       const notice = editor.getByRole('status').filter({ hasText: '영역 밖으로 나간 표시를 지웠어요.' })
       const grip = [sel.x + sel.width / 4, sel.y + 1]
       await page.mouse.move(...grip)
       await page.mouse.down()
       // 배율이 높은 화면처럼 1px보다 조금씩 움직여도 지워야 한다.
-      await page.mouse.move(grip[0], grip[1] + 70, { steps: 200 })
+      await page.mouse.move(grip[0], grip[1] + 40, { steps: 200 })
       await page.mouse.move(...grip, { steps: 4 })
       await page.mouse.up()
-      assert.equal(await pixels(blank), unmarked, '영역 밖으로 나간 표시가 다시 나타납니다')
+      assert.equal(await pixels(gone), bare, '영역 밖으로 나간 표시가 다시 나타납니다')
+      assert.equal(await pixels(rest), kept, '영역 안에 남은 부분까지 지웠습니다')
       assert.equal(await pixels(spot), covered, '영역 안에 남은 표시까지 지웠습니다')
       await expect(notice).toBeVisible()
       await inside(notice, '지움 안내')
