@@ -722,6 +722,7 @@ function CompanyEventEditor({
             value={targets}
             disabled={!editable || action.busy}
             change={choose}
+            error={{ id: 'msw-company-audience-list-error', message: fields.errors.audience }}
           />
         </aside>
         <div className="msw-form msw-event-card">
@@ -866,7 +867,10 @@ function CompanyEventEditor({
               </div>
             </details>
           </fieldset>
-          <div className="msw-public-summary">
+          <div
+            className="msw-public-summary"
+            data-reason={fields.has('audience') && summary.length === 0 ? 'replaces-prompt' : undefined}
+          >
             <div className="msw-between">
               <b>공개 대상</b>
               {editable && (
@@ -882,10 +886,10 @@ function CompanyEventEditor({
                 </Button>
               )}
             </div>
-            {/* The reason replaces the empty-selection prompt rather than repeating it. */}
-            {!(summary.length === 0 && fields.has('audience')) && (
+            {/* Narrow screens only: the reason replaces the empty-selection prompt rather than repeating it. */}
+            <div className="msw-public-names">
               <AudienceSummary names={summary} editable={editable} />
-            )}
+            </div>
             {fields.message('audience')}
             <small>등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.</small>
           </div>
