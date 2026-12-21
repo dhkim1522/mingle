@@ -119,7 +119,7 @@ function Editor({
           />
         </div>
         <Reason label="등록 사유" field={fields.field('reason')} error={fields.message('reason')} />
-        <Notice>등록 후 첨부한 파일이 검사를 통과해야 적용됩니다. 계약 서명은 별도입니다.</Notice>
+        <Notice>등록 후 첨부한 파일이 검사를 통과해야 적용돼요. 계약 서명은 별도예요.</Notice>
         <Submit label="등록" cancel={() => guard.request(close)} refresh={close} {...action} />
       </form>
     </Modal>
@@ -231,7 +231,7 @@ export function Contracts(props: MemberProps) {
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
-        <EmptyState icon={Copies} title="등록된 계약이 없습니다" />
+        <EmptyState icon={Copies} title="등록된 계약이 없어요" />
       ) : (
         data.map((row) => (
           <article key={row.versionId} className="staff-stack staff-contract">
@@ -240,8 +240,8 @@ export function Contracts(props: MemberProps) {
             {row.status === 'pendingFile' && (
               <p className="staff-note">
                 {row.version > 1
-                  ? '새 파일이 검사를 통과하면 계약 기간에 따라 적용됩니다.'
-                  : '검사를 통과한 파일만 등록됩니다.'}
+                  ? '새 파일이 검사를 통과하면 계약 기간에 따라 적용돼요.'
+                  : '검사를 통과한 파일만 등록돼요.'}
               </p>
             )}
             <Files
@@ -292,7 +292,7 @@ export function Contracts(props: MemberProps) {
           close={refresh}
           saved={() => {
             refresh()
-            notify('계약 정보를 등록했어요. 원본 파일을 첨부하세요.')
+            notify('계약 정보를 등록했어요. 원본 파일을 첨부해 주세요.')
           }}
         />
       )}

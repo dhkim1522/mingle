@@ -173,7 +173,7 @@ export async function adminUpdates(browser, origin, keys) {
     await client.get('/admin/overview', 401)
     await changeState('회사 재개')
     await expect(button(ops, /회사 정지/)).toBeVisible()
-    await button(ops, '접근 종료').click()
+    await button(ops, '나가기').click()
     await expect(ops.getByText('회사 재개', { exact: true })).toBeVisible()
     await expect(ops.getByText('회사 정지', { exact: true })).toBeVisible()
     await expect(ops.getByText('운영 상태 전환 확인')).toHaveCount(0)

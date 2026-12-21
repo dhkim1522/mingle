@@ -41,7 +41,7 @@ export async function uploadAttachment(
   file: File,
 ): Promise<{ item: FileItem; error?: undefined } | { item?: undefined; error: string }> {
   if (file.size > 5242880 || file.size === 0)
-    return { error: file.size === 0 ? '빈 파일은 첨부할 수 없습니다.' : '파일은 5MB까지 첨부할 수 있습니다.' }
+    return { error: file.size === 0 ? '빈 파일은 첨부할 수 없어요.' : '파일은 5MB까지 첨부할 수 있어요.' }
   const data = new FormData()
   for (const [k, v] of Object.entries(parent)) data.append(k, v)
   data.append('file', file)
@@ -162,7 +162,7 @@ export function Files({
   async function send(file: File) {
     if (!upload || active) return
     if (file.size > 5242880 || file.size === 0) {
-      report(file.size === 0 ? '빈 파일은 첨부할 수 없습니다.' : '파일은 5MB까지 첨부할 수 있습니다.')
+      report(file.size === 0 ? '빈 파일은 첨부할 수 없어요.' : '파일은 5MB까지 첨부할 수 있어요.')
       return
     }
     setActive(true)

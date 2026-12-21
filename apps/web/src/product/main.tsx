@@ -145,7 +145,7 @@ function MemberApp({
       const list = await account.list<Member>('/auth/memberships')
       if (list.length !== 1) {
         setPage('problem')
-        setError('사용할 수 있는 소속을 확인하지 못했어요. 회사 관리자에게 문의하세요.')
+        setError('사용할 수 있는 소속을 확인하지 못했어요. 회사 관리자에게 문의해 주세요.')
         return
       }
       const id = list[0].membershipId
@@ -283,7 +283,7 @@ function MemberApp({
               onClose={() => showSecurity(undefined)}
               onChanged={() => {
                 announce()
-                onLeave('비밀번호를 변경했어요. 새 비밀번호로 로그인하세요.')
+                onLeave('비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.')
               }}
             />
           )}
@@ -296,7 +296,7 @@ function MemberApp({
           >
             <div className="mx-form">
               <p>
-                {session.membership.tenantName}에서 작성 중인 내용과 보내지 않은 메시지는 사라집니다.
+                {session.membership.tenantName}에서 작성 중인 내용과 보내지 않은 메시지는 사라져요.
                 계속할까요?
               </p>
               {alertFor(error)}
@@ -317,7 +317,7 @@ function MemberApp({
   }
   if (page === 'loading') return <Starting />
   return (
-    <Gate title="계정 확인이 필요합니다">
+    <Gate title="계정 확인이 필요해요">
       {alertFor(error)}
       <Button loading={busy} onClick={() => void run(openCompany)}>
         다시 확인

@@ -98,7 +98,7 @@ export async function board(browser, origin, keys) {
     await button(page, '보드').click()
     await button(side, '새 프로젝트').click()
     await dialog.getByLabel('프로젝트 이름').fill(project)
-    await button(dialog, '프로젝트 만들기').click()
+    await button(dialog, '만들기').click()
     await expect(button(side, project)).toHaveAttribute('aria-pressed', 'true')
     await button(page, '캘린더').click()
     const term = page.getByLabel('업무 제목 또는 설명 검색')
@@ -139,7 +139,7 @@ export async function board(browser, origin, keys) {
         await peer.patch('/projects/' + second.id, { archived: true }, second.etag)
         await expect(choice.locator('option:checked')).toHaveText(/^보관 · /)
         await expect(choice).toHaveValue(second.id)
-        await button(dialog, '업무 만들기').click()
+        await button(dialog, '만들기').click()
         await expect(dialog.locator('.mg-field-error')).toHaveText(
           '선택한 프로젝트가 보관됐어요. 프로젝트를 다시 선택해 주세요.',
         )
@@ -148,7 +148,7 @@ export async function board(browser, origin, keys) {
         await choice.selectOption({ label: project })
         await expect(choice).not.toHaveAttribute('aria-invalid')
       }
-      await button(dialog, '업무 만들기').click()
+      await button(dialog, '만들기').click()
       await order(status, [title])
     }
     await drag(0.25)

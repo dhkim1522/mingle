@@ -315,8 +315,7 @@ export function CompanyCalendar({
             <h1>회사 캘린더</h1>
           </div>
           <Button onClick={() => edit('new')}>
-            <Plus size={18} />
-            일정 등록
+            <Plus size={18} />새 일정
           </Button>
         </header>
         <div className="msw-schedule-body">
@@ -585,10 +584,10 @@ function CompanyEventEditor({
       end:
         !allDay &&
         (!to
-          ? '끝 시간을 선택해 주세요.'
+          ? '종료 시간을 선택해 주세요.'
           : date && !endsAt
             ? '이 시간대에 없는 시각이에요. 다른 시간을 선택해 주세요.'
-            : reversed && '끝 시간은 시작 시간보다 늦게 선택해 주세요.'),
+            : reversed && '종료 시간은 시작 시간보다 늦게 선택해 주세요.'),
     })
     if (!checked || !startsAt || !endsAt) {
       // On a wide screen the organization list beside the form is the field; the change button is hidden.
@@ -628,7 +627,7 @@ function CompanyEventEditor({
       }
     })
   }
-  const title = event ? (editable ? '일정 수정' : '일정 상세') : admin ? '일정 등록' : '외근·미팅 등록'
+  const title = event ? (editable ? '일정 수정' : '일정 상세') : '새 일정'
   const audiencePicker = pending && draft && (
     <Modal
       title="일정 공개 대상"
@@ -654,7 +653,7 @@ function CompanyEventEditor({
               guard.markEdited()
             }}
           >
-            선택 적용
+            적용
           </Button>
         </div>
       </div>
@@ -809,7 +808,7 @@ function CompanyEventEditor({
                   {fields.message('start')}
                 </label>
                 <label htmlFor="msw-company-end">
-                  끝 시간
+                  종료 시간
                   <Input
                     type="time"
                     id="msw-company-end"

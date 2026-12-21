@@ -126,7 +126,7 @@ function EditBalance({
           잔액 {duration(target.remainingMinutes)}
         </p>
         {carrying ? (
-          <Notice>회사 한도 내에서 이월되며 두 기간의 잔액이 동시에 바뀝니다.</Notice>
+          <Notice>회사 한도 내에서 이월되며 두 기간의 잔액이 동시에 바뀌어요.</Notice>
         ) : (
           <>
             <label htmlFor="staff-minutes">
@@ -143,7 +143,9 @@ function EditBalance({
               {fields.message('minutes')}
             </label>
             {kind === 'adjustment' && (
-              <small id="staff-minutes-hint">차감하려면 음수를 입력하세요. 기존 사용 기록은 유지돼요.</small>
+              <small id="staff-minutes-hint">
+                차감하려면 음수를 입력해 주세요. 기존 사용 기록은 유지돼요.
+              </small>
             )}
             {input && Number.isSafeInteger(delta) && (
               <p className="staff-note">변경 후 잔액 · {duration(target.remainingMinutes + delta)}</p>
@@ -300,7 +302,7 @@ export function Ledger(props: MemberProps) {
         <EmptyState
           icon={CalendarDays}
           title="사용 기간이 없어요"
-          description="적용 중인 휴가 정책과 입사일 등록 여부를 확인하세요."
+          description="적용 중인 휴가 정책과 입사일 등록 여부를 확인해 주세요."
         />
       ) : (
         <>
@@ -343,7 +345,7 @@ export function Ledger(props: MemberProps) {
               </small>
             )}
             {own ? (
-              <Notice>본인의 잔액 변경은 다른 인사 담당자에게 요청하세요.</Notice>
+              <Notice>본인의 잔액 변경은 다른 인사 담당자에게 요청해 주세요.</Notice>
             ) : (
               <>
                 <Notice>휴가 원장을 조정하면 사유와 처리자가 함께 기록돼요.</Notice>

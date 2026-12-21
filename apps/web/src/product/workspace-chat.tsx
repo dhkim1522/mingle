@@ -251,7 +251,7 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
   const { session } = directory
   const preview =
     room.preview && 'deleted' in room.preview
-      ? { excerpt: '삭제된 메시지입니다.', at: undefined }
+      ? { excerpt: '삭제된 메시지예요.', at: undefined }
       : room.preview
   const local = preview?.at && wallClock(preview.at, session.timeZone)
   const today = local && wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
@@ -342,7 +342,7 @@ export function Chat(props: ChatProps) {
       <aside className="msw-side msw-rooms" data-chosen={!!room}>
         <div className="msw-between">
           <h2>대화</h2>
-          <IconButton label="대화 작성" onClick={() => newRoom()}>
+          <IconButton label="새 대화" onClick={() => newRoom()}>
             <SquarePen size={19} />
           </IconButton>
         </div>
@@ -455,7 +455,7 @@ export function Chat(props: ChatProps) {
                   {keyword
                     ? '일치하는 대화방이 없어요.'
                     : filter !== '전체'
-                      ? '읽지 않은 메시지가 없어요.'
+                      ? '안 읽은 메시지가 없어요.'
                       : '참여한 대화방이 없어요.'}
                 </p>
               )}
@@ -528,7 +528,7 @@ export function Chat(props: ChatProps) {
               <img src={kit} alt="" width={245} />
               {filter === '안 읽음' && !keyword ? (
                 <>
-                  <h1>{filtered.length ? '읽지 않은 대화가 있어요' : '모든 대화를 읽었어요'}</h1>
+                  <h1>{filtered.length ? '안 읽은 대화가 있어요' : '모든 대화를 읽었어요'}</h1>
                   {filtered.length > 0 && (
                     <Button onClick={() => enter(filtered[0].id)}>
                       <MessagesSquare size={17} />새 메시지 읽기
@@ -537,7 +537,7 @@ export function Chat(props: ChatProps) {
                 </>
               ) : (
                 <>
-                  <h1>{colleagues.length ? '누구와 대화할까요?' : '아직 등록된 동료가 없습니다'}</h1>
+                  <h1>{colleagues.length ? '누구와 대화할까요?' : '아직 등록된 동료가 없어요'}</h1>
                   <div className="msw-contacts">
                     {colleagues.map((person) => {
                       const direct = rooms.rows?.find(
@@ -703,10 +703,11 @@ function PendingMessage({
   status: string
   retry: () => void
   discard: () => void
-  edit?: () => void
+  /** Returns false when it asked first, so the confirmation keeps the focus. */
+  edit?: () => boolean
   focusComposer: () => void
 }) {
-  const after = useRef<() => void>(undefined)
+  const after = useRef<() => unknown>(undefined)
   const failed = !!entry.error
   return (
     <div className="msw-outgoing" data-state={failed ? 'failed' : 'waiting'}>
@@ -740,12 +741,12 @@ function PendingMessage({
                   <DropdownMenu.Content
                     className="msw-message-menu"
                     onCloseAutoFocus={(e) => {
-                      // Every choice removes this icon, so focus moves to the composer.
+                      // A choice that removes this icon moves focus to the composer.
                       const next = after.current
                       after.current = undefined
                       if (!next) return
+                      if (next() === false) return
                       e.preventDefault()
-                      next()
                       focusComposer()
                     }}
                     sideOffset={4}
@@ -780,6 +781,8 @@ function PendingMessage({
     </div>
   )
 }
+
+const fileBody = (ids: string[] = []) => `첨부파일 ${ids.length}개`
 
 type EditSession = { id: string; seq: number; original: string; key: string }
 
@@ -849,7 +852,7 @@ function MessageEditor({
             <>
               <IconButton
                 label="파일 첨부"
-                aria-description="메시지 수정 중에는 첨부를 바꿀 수 없어요."
+                aria-description="메시지 수정 중에는 첨부를 변경할 수 없어요."
                 disabled
               >
                 <Paperclip size={20} />
@@ -963,6 +966,7 @@ function Conversation({
   const [editing, setEditing] = useState<EditSession>()
   const activeEdit = useRef<EditSession | undefined>(undefined)
   const [messageError, setMessageError] = useState('')
+  const [replacing, setReplacing] = useState<Pending>()
   const [edited, setEdited] = useState<Map<string, Extract<Message, { deleted: false }>>>(() => new Map())
   const [blank] = useState<Draft>(() => ({ id: crypto.randomUUID(), body: '', ids: [] }))
   const draft = outbox.drafts.get(room.id) ?? blank
@@ -1006,6 +1010,18 @@ function Conversation({
         action: { label: '다시 시도', onClick: () => void postNotice(messageId) },
       })
     }
+  }
+  // A rejected message was never stored, so its id is free again. Reusing it keeps the
+  // uploaded files, and an upload still running for the old draft drops its result.
+  function restore(entry: Pending) {
+    setOutside(undefined)
+    outbox.save(room.id, draft, () => ({
+      id: entry.clientMessageId,
+      body: entry.body === fileBody(entry.attachmentIds) ? '' : entry.body,
+      ids: entry.attachmentIds ?? [],
+      replyToSeq: entry.replyToSeq,
+    }))
+    outbox.discard(entry.clientMessageId)
   }
   function reply(seq?: number) {
     setOutside(undefined)
@@ -1153,7 +1169,7 @@ function Conversation({
     latest()
     outbox.send({
       onSaved: (message) => setReceipts((items) => [...items, message]),
-      body: body || `첨부파일 ${fileIds.length}개`,
+      body: body || fileBody(fileIds),
       roomId: room.id,
       clientMessageId: draftId,
       attachmentIds: fileIds,
@@ -1361,13 +1377,13 @@ function Conversation({
           {!dated ? (
             <Loading {...messages} />
           ) : !dated.length && !outgoing ? (
-            <EmptyState icon={MessagesSquare} title="아직 메시지가 없습니다" />
+            <EmptyState icon={MessagesSquare} title="아직 메시지가 없어요" />
           ) : (
             dated.map(({ message: m, local }, i) => {
               if (m.deleted)
                 return (
                   <p key={m.seq} data-seq={m.seq} tabIndex={-1} className="msw-removed">
-                    삭제된 메시지입니다.
+                    삭제된 메시지예요.
                   </p>
                 )
               const day = local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
@@ -1524,7 +1540,7 @@ function Conversation({
                         참여 이전 메시지라 볼 수 없어요
                       </span>
                     ) : m.replyTo === null ? (
-                      <span className="msw-quote">원문을 볼 수 없습니다.</span>
+                      <span className="msw-quote">원문을 볼 수 없어요.</span>
                     ) : null}
                     <MentionText
                       directory={directory}
@@ -1565,10 +1581,14 @@ function Conversation({
                 retry={() => outbox.retry(entry.clientMessageId)}
                 discard={() => outbox.discard(entry.clientMessageId)}
                 edit={
-                  entry.error && !entry.retryable && !draft.body && !scanning
+                  entry.error && !entry.retryable
                     ? () => {
-                        outbox.save(room.id, draft, (current) => ({ ...current, body: entry.body }))
-                        outbox.discard(entry.clientMessageId)
+                        if (draft.body.trim() || fileIds.length || replyToSeq || scanning) {
+                          setReplacing(entry)
+                          return false
+                        }
+                        restore(entry)
+                        return true
                       }
                     : undefined
                 }
@@ -1654,7 +1674,7 @@ function Conversation({
                   {captureThumbs.get(id) ? <img src={captureThumbs.get(id)} alt="" /> : null}
                   <b>캡처 이미지</b>
                   <IconButton
-                    label="캡처 이미지 첨부 빼기"
+                    label="캡처 이미지 첨부 제거"
                     onClick={() => {
                       captureThumbs.delete(id)
                       setFiles((old) => old.filter((f) => f !== id))
@@ -1704,7 +1724,7 @@ function Conversation({
                           다시 시도
                         </button>
                       ) : source || external ? (
-                        '원문을 볼 수 없습니다. 답장을 취소해 주세요.'
+                        '원문을 볼 수 없어요. 답장을 취소해 주세요.'
                       ) : (
                         '원문 확인 중…'
                       )}
@@ -1798,6 +1818,30 @@ function Conversation({
           </div>
         </Modal>
       )}
+      {replacing && (
+        <Modal
+          title="쓰던 내용을 변경할까요?"
+          description="작성창의 글과 첨부를 지우고 보내지 못한 메시지를 불러와요."
+          width="narrow"
+          open
+          onOpenChange={() => setReplacing(undefined)}
+        >
+          <div className="mx-actions">
+            <Button variant="secondary" onClick={() => setReplacing(undefined)}>
+              취소
+            </Button>
+            <Button
+              onClick={() => {
+                restore(replacing)
+                setReplacing(undefined)
+                focusComposer()
+              }}
+            >
+              변경
+            </Button>
+          </div>
+        </Modal>
+      )}
       {capture && (
         <CaptureEditor
           base={capture.canvas}
@@ -1850,7 +1894,7 @@ function Conversation({
       {removing && (
         <Modal
           title="메시지를 삭제할까요?"
-          description="모든 참여자의 대화에서 삭제됩니다. 이 메시지로 만든 업무는 그대로 남습니다."
+          description="모든 참여자의 대화에서 삭제돼요. 이 메시지로 만든 업무는 그대로 남아요."
           open
           onOpenChange={() => {
             if (!deletion.busy) remove(undefined)

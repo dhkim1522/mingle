@@ -77,7 +77,7 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
           <input type="hidden" name="username" autoComplete="username" value={data.email} />
           <Notice tone="warning">
             {password
-              ? '비밀번호를 바꾸면 이 기기를 포함해 모든 기기에서 로그아웃돼요.'
+              ? '비밀번호를 변경하면 이 기기를 포함해 모든 기기에서 로그아웃돼요.'
               : '이 브라우저에만 로그인 상태가 유지돼요. 다른 기기의 미저장 내용은 사라질 수 있어요.'}
           </Notice>
           <label>

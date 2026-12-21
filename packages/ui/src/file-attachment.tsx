@@ -61,11 +61,11 @@ export function FilePicker({
           <span className="mg-file-picker-copy">
             <strong>{label}</strong>
             {dragging && !blocked ? (
-              <small>여기에 파일을 놓으세요.</small>
+              <small>여기에 파일을 놓아 주세요.</small>
             ) : (
               <>
-                <small className="mg-file-picker-pc">파일을 끌어 놓거나 눌러서 선택하세요.</small>
-                <small className="mg-file-picker-mobile">눌러서 파일을 선택하세요.</small>
+                <small className="mg-file-picker-pc">파일을 끌어 놓거나 눌러서 선택해 주세요.</small>
+                <small className="mg-file-picker-mobile">눌러서 파일을 선택해 주세요.</small>
               </>
             )}
           </span>

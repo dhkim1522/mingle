@@ -84,17 +84,17 @@ export const fieldHint = {
   POLICY_CONFLICT: '적용일이나 대상 팀이 다른 정책과 겹쳐요. 겸임 구성원과 예약 발행을 확인해 주세요.',
 }
 const hints: Record<string, string> = {
-  HIRE_DATE_REQUIRED: '입사일을 기준으로 계산하는 휴가예요. 인사 담당자에게 입사일 등록을 요청하세요.',
-  DRAFT_RECOVERY_PENDING: '자동 저장된 수정 내용이 있습니다. 초안 편집에서 확인하고 저장하거나 버리세요.',
-  DELEGATION_OVERLAP: '이미 같은 기간에 적용되는 위임이 있어요. 범위나 날짜를 바꿔 보세요.',
+  HIRE_DATE_REQUIRED: '입사일을 기준으로 계산하는 휴가예요. 인사 담당자에게 입사일 등록을 요청해 주세요.',
+  DRAFT_RECOVERY_PENDING: '자동 저장된 수정 내용이 있어요. 초안 편집에서 확인하고 저장하거나 버려 주세요.',
+  DELEGATION_OVERLAP: '이미 같은 기간에 적용되는 위임이 있어요. 범위나 날짜를 변경해 주세요.',
   NO_CHANGES: '최신 기준과 같아 발행할 내용이 없어요.',
-  FORM_CHANGED: '양식이 변경됐어요. 초안을 열어 최신 양식을 확인하세요.',
-  FORM_INACTIVE: '이 양식은 사용이 중지됐어요. 초안을 편집해 다른 양식을 고르세요.',
-  REQUIRED_MISSING: '초안에서 필수 항목을 입력하세요.',
-  POLICY_REQUIRED: '적용 중인 정책이 없어요. 고객사 관리자에게 설정을 요청하세요.',
-  POLICY_CHANGED: '적용 정책이 바뀌었어요. 입력을 확인하고 다시 검토하세요.',
-  INSUFFICIENT_BALANCE: '해당 기간의 휴가 잔액이 부족해요. 사용 기간과 잔액을 확인하세요.',
-  ALREADY_DECIDED: '이미 처리된 결재예요. 최신 결재선을 확인하세요.',
+  FORM_CHANGED: '양식이 변경됐어요. 초안을 열어 최신 양식을 확인해 주세요.',
+  FORM_INACTIVE: '이 양식은 사용이 중지됐어요. 초안을 편집해 다른 양식을 골라 주세요.',
+  REQUIRED_MISSING: '초안에서 필수 항목을 입력해 주세요.',
+  POLICY_REQUIRED: '적용 중인 정책이 없어요. 회사 관리자에게 설정을 요청해 주세요.',
+  POLICY_CHANGED: '적용 정책이 바뀌었어요. 입력을 확인하고 다시 검토해 주세요.',
+  INSUFFICIENT_BALANCE: '해당 기간의 휴가 잔액이 부족해요. 사용 기간과 잔액을 확인해 주세요.',
+  ALREADY_DECIDED: '이미 처리된 결재예요. 최신 결재선을 확인해 주세요.',
   ...fieldHint,
 }
 export function problem(e: unknown) {
@@ -139,7 +139,7 @@ export function RefreshNotice({ retry }: { retry?: () => void }) {
   return (
     <Notice tone="warning">
       <div className="biz-between">
-        <span>최신 정보를 불러오지 못했어요. 이전 내용을 표시합니다.</span>
+        <span>최신 정보를 불러오지 못했어요. 이전 내용을 표시해요.</span>
         <Button size="sm" variant="secondary" onClick={retry}>
           다시 불러오기
         </Button>
@@ -376,7 +376,7 @@ export function StageBuilder({ people, enabled, stages, onChange, invalid }: Sta
                   )
                 }
               >
-                <option value="">결재자를 선택하세요</option>
+                <option value="">결재자를 선택해 주세요</option>
                 {people.map((person) => (
                   <option key={person.id} value={person.id}>
                     {personLabel(person)}

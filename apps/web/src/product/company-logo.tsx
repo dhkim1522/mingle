@@ -123,7 +123,7 @@ export function LogoCard({
       })
       show(undefined)
       onChange(next)
-      if (kind === 'upload') toast.success('회사 로고를 바꿨어요.')
+      if (kind === 'upload') toast.success('회사 로고를 변경했어요.')
       else toast.success('회사 로고를 삭제했어요.', { description: '기본 표시로 돌아가요.' })
     } catch (e) {
       setError(errorMessage(e))
@@ -251,7 +251,7 @@ export function LogoCard({
                 </Button>
               ) : (
                 <Button loading={!!busy} onClick={() => void send('upload', confirm.file)}>
-                  로고 등록
+                  등록
                 </Button>
               )}
             </div>

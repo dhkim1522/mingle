@@ -104,7 +104,7 @@ export function LeaveForm({
   if (!work || !leave || !unit || !schedule)
     return (
       <Modal title="휴가 신청" open onOpenChange={close}>
-        <Notice tone="warning">현재 근무·휴가 정책을 확인할 수 없어요. 관리자에게 문의하세요.</Notice>
+        <Notice tone="warning">현재 근무·휴가 정책을 확인할 수 없어요. 관리자에게 문의해 주세요.</Notice>
       </Modal>
     )
   const { window: hours, mode } = schedule
@@ -161,19 +161,19 @@ export function LeaveForm({
         unit: split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
         date: noDate && '근무 시작일을 선택해 주세요.',
         slot: confirmSlot && '휴가 구간을 다시 선택해 주세요.',
-        start: !noDate && !firstDay && (full ? '시작일을 선택해 주세요.' : '시작 시각을 입력해 주세요.'),
+        start: !noDate && !firstDay && (full ? '시작일을 선택해 주세요.' : '시작 시간을 입력해 주세요.'),
         end: noDate
           ? undefined
           : !lastDay
             ? full
               ? '마지막 날을 선택해 주세요.'
-              : '종료 시각을 입력해 주세요.'
+              : '종료 시간을 입력해 주세요.'
             : startsAt &&
               endsAt &&
               startsAt >= endsAt &&
               (full
                 ? '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
-                : '종료 시각을 시작 시각보다 늦게 입력해 주세요.'),
+                : '종료 시간을 시작 시간보다 늦게 입력해 주세요.'),
       })
     )
       return
@@ -191,7 +191,7 @@ export function LeaveForm({
             summary.leavePolicyVersion !== preview.input.leavePolicyVersion
           ) {
             setPreview(undefined)
-            action.setError('근무 또는 휴가 정책이 바뀌었어요. 새 기준으로 예상 시간을 다시 확인하세요.')
+            action.setError('근무 또는 휴가 정책이 바뀌었어요. 새 기준으로 예상 시간을 다시 확인해 주세요.')
             window.dispatchEvent(new Event('mingle:business'))
             return
           }
@@ -203,7 +203,7 @@ export function LeaveForm({
             summary.scheduledMinutes !== preview.summary.scheduledMinutes
           ) {
             setPreview({ ...preview, summary })
-            action.setError('휴가 내역이 바뀌었습니다. 신청 시간과 남은 휴가를 다시 확인하세요.')
+            action.setError('휴가 내역이 바뀌었어요. 신청 시간과 남은 휴가를 다시 확인해 주세요.')
             return
           }
           const result = await send<Schema['Leave']>('/me/leaves', preview.input)
@@ -211,7 +211,7 @@ export function LeaveForm({
           return
         }
         if (!unit || !startsAt || !endsAt) {
-          fields.show('start', '근무 시간 안에서 시작 시각과 종료 시각을 순서대로 입력해 주세요.')
+          fields.show('start', '근무 시간 안에서 시작 시간과 종료 시간을 순서대로 입력해 주세요.')
           return
         }
         const period: Schema['LeavePeriod'] = {
@@ -264,8 +264,8 @@ export function LeaveForm({
         {previous && (
           <Notice>
             {previous.cancelledAt
-              ? '기존 휴가는 취소됐습니다. 변경할 날짜와 신청 정보를 확인하고 새 결재를 올리세요.'
-              : '기존 신청은 그대로 두고 현재 정책으로 다시 계산합니다. 파일과 결재선을 다시 확인하세요.'}
+              ? '기존 휴가는 취소됐어요. 변경할 날짜와 신청 정보를 확인하고 새 결재를 올려 주세요.'
+              : '기존 신청은 그대로 두고 현재 정책으로 다시 계산해요. 파일과 결재선을 다시 확인해 주세요.'}
           </Notice>
         )}
         <fieldset disabled={!!fresh || action.busy} className="biz-stack">
@@ -383,7 +383,7 @@ export function LeaveForm({
             ))}
           <div className="biz-pair">
             <label htmlFor="biz-leave-start">
-              {full ? '시작일' : '시작 시각'}
+              {full ? '시작일' : '시작 시간'}
               <Input
                 key={`from${full}`}
                 value={full ? from.slice(0, 10) : from}
@@ -401,7 +401,7 @@ export function LeaveForm({
               {fields.message('start')}
             </label>
             <label htmlFor="biz-leave-end">
-              {full ? '마지막 날' : '종료 시각'}
+              {full ? '마지막 날' : '종료 시간'}
               <Input
                 key={`to${full}`}
                 value={full ? to.slice(0, 10) : to}
@@ -418,8 +418,8 @@ export function LeaveForm({
               {fields.message('end')}
             </label>
           </div>
-          {full && schedule.window.endsNextDay && <small>야간 근무는 출근일을 선택하세요.</small>}
-          {!full && !split && !!schedule.breaks.length && <small>휴게 시간은 제외됩니다.</small>}
+          {full && schedule.window.endsNextDay && <small>야간 근무는 출근일을 선택해 주세요.</small>}
+          {!full && !split && !!schedule.breaks.length && <small>휴게 시간은 제외돼요.</small>}
           <label htmlFor="biz-leave-reason">
             신청 사유 (선택)
             <Textarea id="biz-leave-reason" name="reason" defaultValue={previous?.reason} rows={3} />
@@ -454,15 +454,17 @@ export function LeaveForm({
               <>
                 <b>예정 결재선</b>
                 <Route stages={policies.approval.leaveDefault.stages} people={people} />
-                <p>초안에서 결재자를 변경할 수 있습니다.</p>
+                <p>초안에서 결재자를 변경할 수 있어요.</p>
               </>
             ) : (
-              <p>결재자는 초안에서 선택합니다.</p>
+              <p>결재자는 초안에서 선택해요.</p>
             )}
             <Notice tone="success">최종 승인 후에 차감량과 일정이 반영돼요.</Notice>
           </div>
         )}
-        {preview && !fresh && <Notice tone="warning">기준이 바뀌었어요. 예상 시간을 다시 확인하세요.</Notice>}
+        {preview && !fresh && (
+          <Notice tone="warning">기준이 바뀌었어요. 예상 시간을 다시 확인해 주세요.</Notice>
+        )}
         {alertFor(action.error)}
         <div className="mx-actions">
           {!fresh && (

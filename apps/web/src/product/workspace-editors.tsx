@@ -320,7 +320,7 @@ export function TaskEditor({
               <p>
                 시작일 {latest.startOn || '미정'} · 마감일 {latest.dueOn || '미정'}
               </p>
-              {editable && <p>다시 저장하면 내가 수정한 항목만 바뀝니다.</p>}
+              {editable && <p>다시 저장하면 내가 수정한 항목만 바뀌어요.</p>}
             </div>
           </Notice>
         )}
@@ -331,7 +331,7 @@ export function TaskEditor({
               취소
             </Button>
             <Button type="submit" loading={action.busy} disabled={!projects.rows}>
-              {latest ? '다시 저장' : task ? '저장' : sourceId ? '팀에 공유' : '업무 만들기'}
+              {latest ? '다시 저장' : task ? '저장' : sourceId ? '팀에 공유' : '만들기'}
             </Button>
           </div>
         )}
@@ -395,12 +395,12 @@ export function EventEditor({
     const endsAt = event && read(form, 'end') === end ? event.endsAt : instant(read(form, 'end'), zone)
     const valid = fields.check({
       title: !title && '일정 제목을 입력해 주세요.',
-      start: !startsAt && '시작 시각을 선택해 주세요.',
+      start: !startsAt && '시작 시간을 선택해 주세요.',
       end: !endsAt
-        ? '종료 시각을 선택해 주세요.'
+        ? '종료 시간을 선택해 주세요.'
         : !!startsAt &&
           Date.parse(startsAt) >= Date.parse(endsAt) &&
-          '종료 시각은 시작 시각보다 늦게 선택해 주세요.',
+          '종료 시간은 시작 시간보다 늦게 선택해 주세요.',
     })
     if (!valid || !startsAt || !endsAt) return
     void action.run(async () => {
@@ -441,7 +441,7 @@ export function EventEditor({
         <Modal
           open
           title="일정을 취소할까요?"
-          description="저장하지 않은 수정 내용은 사라지고 팀원에게 취소 알림을 보냅니다. 취소 이력은 캘린더에서 볼 수 있어요."
+          description="저장하지 않은 수정 내용은 사라지고 팀원에게 취소 알림을 보내요. 취소 이력은 캘린더에서 볼 수 있어요."
           onOpenChange={() => {
             if (!action.busy) confirmCancel(false)
           }}
@@ -567,7 +567,7 @@ export function EventEditor({
                   <p>
                     {stamp(latest.startsAt, zone)} ~ {stamp(latest.endsAt, zone)}
                   </p>
-                  {editable && <p>다시 저장하면 내가 수정한 항목만 바뀝니다.</p>}
+                  {editable && <p>다시 저장하면 내가 수정한 항목만 바뀌어요.</p>}
                 </div>
               </Notice>
             )}
@@ -579,7 +579,7 @@ export function EventEditor({
                     취소
                   </Button>
                   <Button type="submit" loading={action.busy}>
-                    {latest ? '다시 저장' : event ? '저장' : '일정 등록'}
+                    {latest ? '다시 저장' : event ? '저장' : '등록'}
                   </Button>
                 </div>
                 {event && !latest && (

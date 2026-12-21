@@ -93,7 +93,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             {[!policy?.work && '근무', !policy?.leave && '휴가', !policy?.approval && '결재']
               .filter(Boolean)
               .join('·')}{' '}
-            정책이 없어요. 고객사 관리자에게 설정을 요청하세요.
+            정책이 없어요. 회사 관리자에게 설정을 요청해 주세요.
           </Notice>
         )
       )}
@@ -156,7 +156,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                 ))}
               </div>
             ) : (
-              <p>이 기간에 부여된 휴가가 없습니다.</p>
+              <p>이 기간에 부여된 휴가가 없어요.</p>
             )}
             <div className="biz-between">
               {!!visible.length && <small>최종 승인 시 차감돼요.</small>}
@@ -198,12 +198,6 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                 icon={status ? Search : CalendarDays}
                 title={status ? '해당하는 신청이 없어요' : '신청한 휴가가 없어요'}
               >
-                {!status && canApply && (
-                  <Button variant="ghost" onClick={openRequest}>
-                    <Plus size={17} />
-                    휴가 신청
-                  </Button>
-                )}
                 {status && (
                   <Button variant="secondary" onClick={() => filter('')}>
                     전체 내역 보기

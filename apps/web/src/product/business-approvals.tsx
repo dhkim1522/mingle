@@ -183,7 +183,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           ) : list.length === 0 ? (
             <EmptyState
               icon={query.trim() ? Search : ClipboardCheck}
-              title={query.trim() ? '검색 결과가 없습니다' : '문서가 없습니다'}
+              title={query.trim() ? '검색 결과가 없어요' : '문서가 없어요'}
             >
               {query.trim() && (
                 <Button size="sm" variant="secondary" onClick={() => search('')}>
@@ -257,7 +257,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
 
 // An overlapping grant is blamed on its period, the part people change most often.
 const delegationCodes = {
-  DELEGATION_OVERLAP: ['from', '이미 같은 기간에 적용되는 위임이 있어요. 범위나 날짜를 바꿔 주세요.'],
+  DELEGATION_OVERLAP: ['from', '이미 같은 기간에 적용되는 위임이 있어요. 범위나 날짜를 변경해 주세요.'],
 } as const
 
 function Delegations({
@@ -289,9 +289,9 @@ function Delegations({
       current === 'new' &&
       !fields.check({
         delegate: !delegateId && '대결자를 선택해 주세요.',
-        from: !fromTime && '위임 시작 시각을 입력해 주세요.',
+        from: !fromTime && '위임 시작 시간을 입력해 주세요.',
         to: !toTime
-          ? '위임 종료 시각을 입력해 주세요.'
+          ? '위임 종료 시간을 입력해 주세요.'
           : fromTime && fromTime >= toTime
             ? '위임 종료를 시작보다 늦은 시각으로 입력해 주세요.'
             : Date.parse(toTime) <= Date.now() && '위임 종료를 현재 시각 이후로 입력해 주세요.',
@@ -333,9 +333,9 @@ function Delegations({
           </Button>
         )}
       </div>
-      {!allowed && <Notice tone="warning">회사 정책에 따라 결재를 위임할 수 없습니다.</Notice>}
+      {!allowed && <Notice tone="warning">회사 정책에 따라 결재를 위임할 수 없어요.</Notice>}
       {!delegations.length ? (
-        <EmptyState icon={UserRoundPlus} title="위임 내역이 없습니다" />
+        <EmptyState icon={UserRoundPlus} title="위임 내역이 없어요" />
       ) : (
         <div className="biz-list">
           {delegations.map((d) => {
@@ -440,7 +440,7 @@ function Delegations({
                 취소
               </Button>
               <Button loading={action.busy} variant={current === 'new' ? 'primary' : 'danger'} type="submit">
-                {current === 'new' ? '위임 저장' : '철회 확정'}
+                {current === 'new' ? '등록' : '철회 확정'}
               </Button>
             </div>
           </form>

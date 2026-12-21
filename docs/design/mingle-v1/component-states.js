@@ -15,8 +15,8 @@ function controlSample(kind, state, title) {
     return `<div class="mg-file-field">
       <label class="mg-file-picker" ${state === 'focus' ? 'style="outline:2px solid var(--accent);outline-offset:2px"' : ''} ${locked ? 'data-disabled="true"' : ''}>
         ${icon('paperclip')}<span class="mg-file-picker-copy"><strong>파일 첨부</strong>
-        <small class="mg-file-picker-pc">파일을 끌어 놓거나 눌러서 선택하세요.</small>
-        <small class="mg-file-picker-mobile">눌러서 파일을 선택하세요.</small></span>
+        <small class="mg-file-picker-pc">파일을 끌어 놓거나 눌러서 선택해 주세요.</small>
+        <small class="mg-file-picker-mobile">눌러서 파일을 선택해 주세요.</small></span>
         <input type="file" multiple aria-label="파일 첨부" ${props}>
       </label>
       ${state === 'filled' ? `<div class="mg-attachment-row"><span class="mg-attachment-file">${icon('file-text')}<b>영수증.txt</b><small>1 KB</small></span></div>` : ''}
@@ -114,7 +114,7 @@ customElements.define('mingle-controls', class extends HTMLElement {
         <div class="modes" role="group" aria-label="예시 색상 모드">${choices({ light: '라이트', dark: '다크' }, 'mode')}</div>
       </div>
       <div class="example-ui" data-mode="light" data-theme="lilac">${rows.map(controlRow).join('')}</div>
-      <p class="foot">직접 사용을 열어 클릭하거나 Tab 키로 이동해 보세요. 예시의 값은 저장되지 않습니다.</p>`
+      <p class="foot">직접 사용을 열어 클릭하거나 Tab 키로 이동해 보세요. 예시의 값은 저장되지 않아요.</p>`
     root.querySelector('[data-pose="mixed"]').indeterminate = true
     const panel = root.querySelector('.example-ui')
     const activate = (button) => {
