@@ -7,14 +7,9 @@ function companies() {
     header('고객사 목록', main('고객사 등록', 'create-company', 'plus'), '플랫폼 운영') +
       div(
         'metrics',
-        metric('운영 중', '2곳', 'building-2', 'lilac', 'ops') +
-          metric('개설 중', '0곳', 'clock-3', 'blue', 'ops') +
-          metric('정지', '0곳', 'circle-pause', 'peach', 'ops'),
-      ) +
-      note(
-        '자료를 열려면 접근 사유와 본인 확인이 필요해요. 고객사 승인 없이 열람하며 모든 접근과 변경을 기록해요.',
-        'peach',
-        'shield-check',
+        metric('운영 중', '2곳', 'building-2', 'mint', 'ops') +
+          metric('개설 중', '0곳', 'clock-3', 'peach', 'ops') +
+          metric('정지', '0곳', 'circle-pause', 'pink', 'ops'),
       ) +
       card(
         row(
@@ -363,25 +358,29 @@ const groupRows = [
   ['사내 동호회', '제품팀 1 · 디자인팀 1', '2명', 'mint'],
   ['보안 점검반', '제품팀', '2명', 'blue'],
 ]
+// 관리 홈의 구성원 지표와 회사 주소 줄. 이 화면에서만 쓴다.
+const HOME_CSS = `.homemetrics{ grid-auto-flow: row; grid-template-columns: repeat(4, 1fr);} .homemetrics em{ display: block; margin-top: 3px; font-style: normal; font-size: 12.5px; font-weight: 600; color: #b02c60;} .homedomain{ display: flex; align-items: center; gap: 4px; margin-top: -12px; color: #626b8b;} @media (max-width: 700px){ .homemetrics{ grid-template-columns: 1fr 1fr;} .homedomain{ margin-top: -8px;}}`
 function memberStatus() {
   const list = [
     ['사용 중', '36명', 'user-round-check', 'mint'],
     ['첫 로그인 대기', '2명', 'clock-3', 'peach'],
     ['재발급 필요', '1명', 'triangle-alert', 'pink'],
     ['이용 정지', '1명', 'lock-keyhole', 'gray'],
-    ['퇴사', '0명', 'user-round-minus', 'gray'],
   ]
-  return card(
-    row(b('구성원 현황'), small('전체 40명')),
+  return div(
+    'stack',
+    `<style>${HOME_CSS}</style>`,
+    row(
+      div('flex', b('구성원 40명'), small('퇴사 0명')),
+      btn('조직·계정 보기', 'members', 'arrow-right', 'link'),
+    ),
     div(
-      'stats',
+      'metrics homemetrics',
       list
         .map(([k, n, icon, c], j) =>
-          go(
-            j === 2 ? 'members-expired' : null,
-            flex(box(icon, c), copy(k, j === 2 ? '임시 비밀번호 만료' : '')) +
-              div('statuscount', b(n), i('chevron-right', 16)),
-            'listrow',
+          metric(k, n, icon, c, j === 2 ? 'members-expired' : 'members').replace(
+            /<\/div>$/,
+            (j === 2 ? '<em>임시 비밀번호 만료</em>' : '') + '</div>',
           ),
         )
         .join(''),
@@ -394,27 +393,22 @@ function adminHome() {
       '관리 홈',
       flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
     ) +
-      hero(
-        '모래상자  /  sand.mingle.test',
-        '우리 회사의 업무 환경',
-        '구성원과 팀, 회사에 적용된 정책을 확인해 주세요.',
-      ) +
+      go('domain', '모래상자 · sand.mingle.test' + i('chevron-right', 14), 'homedomain') +
+      memberStatus() +
       two(
-        memberStatus(),
         card(row(b('최근 변경'), btn('전체 보기', 'changes', 'arrow-right', 'link')), recentChanges()),
-      ) +
-      card(
-        row(b('업무 정책'), btn('발행 이력', 'versions', 'history', 'link')),
+        card(
+        row(b('업무 정책'), btn('정책 설정', 'rules', 'arrow-right', 'link')),
         div(
           '',
-          shortcut('clock-3', '근무 정책', '월~금 · 09:00~18:00', 'rules', 'blue', tag('적용 중', 'mint')) +
+          shortcut('clock-3', '근무 정책', '월~금 · 09:00~18:00', 'rules', 'blue', tag('발행됨', 'mint')) +
             shortcut(
               'calendar-days',
               '휴가 정책',
               '연차 · 반차 · 시간 단위',
               'leave-policy',
               'mint',
-              tag('적용 중', 'mint'),
+              tag('발행됨', 'mint'),
             ) +
             shortcut(
               'files',
@@ -422,8 +416,9 @@ function adminHome() {
               '순차 결재 · 참조',
               'approval-policy',
               'peach',
-              tag('적용 중', 'mint'),
+              tag('발행됨', 'mint'),
             ),
+        ),
         ),
       ),
   )
@@ -436,7 +431,7 @@ function recentChanges() {
       .map(([when, area, text, actor], j) =>
         line(
           flex(
-            box(['users-round', 'key-round', 'files'][j], ['blue', 'lilac', 'peach'][j]),
+            box(['users-round', 'key-round', 'file-text'][j], ['blue', 'lilac', 'peach'][j]),
             copy(text, actor + ' · ' + area),
           ),
           small(when.slice(0, 5)),

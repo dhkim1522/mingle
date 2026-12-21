@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconTile, Input, Modal, Notice } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import { FileText, Files as Copies, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useWrite } from './business-common'
@@ -254,7 +254,7 @@ export function Contracts(props: MemberProps) {
               }
               onUploaded={() => {
                 refresh()
-                notify('파일 검사를 마치고 새 계약서를 등록했어요.')
+                toast.success('파일 검사를 마치고 새 계약서를 등록했어요.')
               }}
             />
             {row.status !== 'pendingFile' && (

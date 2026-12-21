@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, EmptyState, IconButton, IconTile, Modal, Select } from '@mingle/ui'
+import { Button, EmptyState, IconButton, IconTile, Modal, Select, toast } from '@mingle/ui'
 import {
   Bell,
   CalendarDays,
@@ -200,7 +200,6 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
   const setUnread = (next: boolean) => setView((view) => ({ ...view, unread: next }))
   const setFilter = (next: string) => setView((view) => ({ ...view, filter: next }))
   const [detail, setDetail] = useState<Info>()
-  const [feedback, setFeedback] = useState('')
   const action = useAction()
   const opening = useRef<AbortController>(undefined)
   const panel = useRef<HTMLElement>(null)
@@ -226,14 +225,17 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     panel.current.scrollTop = data.scroll.current
   }, [data.rows, data.scroll])
   // On PC the list overlaps the work area without blocking it, so a press or keyboard focus
-  // anywhere else closes it. The bell toggles by itself and dialogs opened from the list keep it.
+  // anywhere else closes it. The bell toggles by itself; toasts and dialogs opened from the list keep it.
   // The full-screen mobile list keeps its own closing rules.
   useEffect(() => {
     const wide = matchMedia('(min-width: 701px)')
     const outside = (event: Event) => {
       const target = event.target
       if (!wide.matches || !(target instanceof Element) || panel.current?.contains(target)) return
-      if (target.closest('.msw-bell') || document.querySelector('[role="dialog"],[role="alertdialog"]'))
+      if (
+        target.closest('.msw-bell, .mg-toaster') ||
+        document.querySelector('[role="dialog"],[role="alertdialog"]')
+      )
         return
       close()
     }
@@ -260,11 +262,6 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       document.removeEventListener('keydown', handleEscape)
     }
   }, [dismiss])
-  useEffect(() => {
-    if (!feedback) return
-    const timer = window.setTimeout(() => setFeedback(''), 3500)
-    return () => window.clearTimeout(timer)
-  }, [feedback])
 
   async function follow(item: Item, signal: AbortSignal) {
     const { targetId, teamId, roomId, seq, id } = item
@@ -313,7 +310,6 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       const controller = new AbortController()
       opening.current = controller
       const { signal } = controller
-      setFeedback('')
       try {
         // Even an already read notification is reauthorized on every open.
         const fresh = await client.request<Item>(`/notifications/${id}/read`, { method: 'PUT', signal })
@@ -328,7 +324,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
         }
         if (open) await follow(fresh, signal)
         else {
-          setFeedback(
+          toast.success(
             fresh.kind === 'message' ? '알림만 읽었어요. 대화방은 그대로예요.' : '알림을 읽음 처리했어요.',
           )
         }
@@ -358,7 +354,6 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       const controller = new AbortController()
       opening.current = controller
       const { signal } = controller
-      setFeedback('')
       await client.request('/notifications/read', {
         method: 'PUT',
         body: filter ? { kind: filter } : {},
@@ -369,7 +364,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       panel.current
         ?.querySelector<HTMLButtonElement>('.mg-tabs [aria-pressed="true"]')
         ?.focus({ preventScroll: true })
-      setFeedback(filter ? '선택한 종류의 알림을 읽음 처리했어요.' : '알림을 모두 읽음 처리했어요.')
+      toast.success(filter ? '선택한 종류의 알림을 읽음 처리했어요.' : '알림을 모두 읽음 처리했어요.')
     })
   }
   const list = data.rows ?? []
@@ -425,11 +420,6 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
         </Select>
       </div>
       {alertFor(action.error)}
-      {feedback && (
-        <div role="status" className="msw-notice-feedback">
-          {feedback}
-        </div>
-      )}
       {!data.rows ? (
         <Loading {...data} />
       ) : !filtered.length ? (

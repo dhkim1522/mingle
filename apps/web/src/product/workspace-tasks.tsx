@@ -10,7 +10,7 @@ import {
   Notice,
   SearchField,
   Select,
-  Toast,
+  toast,
 } from '@mingle/ui'
 import { ScheduleItem, type TaskStatus } from '@mingle/ui/patterns/work'
 import {
@@ -167,12 +167,6 @@ function TeamPanel({
   const editingProject = creatingProject === 'new' ? undefined : creatingProject
   const [projectName, setProjectName] = useState('')
   const projectGuard = useDiscardGuard()
-  const [toast, notify] = useState('')
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => notify(''), 3000)
-    return () => clearTimeout(timer)
-  }, [toast])
   const first = monthAt(selected, 0)
   const { from, to, dates } = monthGrid(first)
   const params = new URLSearchParams()
@@ -254,7 +248,7 @@ function TeamPanel({
       )
       viewProject(row.id)
       refresh('task.changed')
-      notify(
+      toast.success(
         !editingProject
           ? '프로젝트를 만들었어요.'
           : 'name' in body
@@ -538,7 +532,7 @@ function TeamPanel({
               if (!board && !item.dueOn) show('보드')
               edit(undefined)
               refresh('task.changed')
-              notify('업무를 저장했어요.')
+              toast.success('업무를 저장했어요.')
             }}
           />
         )}
@@ -553,7 +547,7 @@ function TeamPanel({
               move(wallClock(item.startsAt, session.timeZone).slice(0, 10))
               schedule(undefined)
               refresh('calendar.changed')
-              notify(item.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
+              toast.success(item.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
             }}
           />
         )}
@@ -660,11 +654,6 @@ function TeamPanel({
               )}
             </form>
           </Modal>
-        )}
-        {toast && (
-          <div className="msw-toast">
-            <Toast onClose={() => notify('')}>{toast}</Toast>
-          </div>
         )}
       </main>
     </>

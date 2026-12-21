@@ -9,19 +9,10 @@ import {
   type FormEvent,
 } from 'react'
 import type { Schema } from '@mingle/contracts'
-import {
-  Clock3,
-  Building2,
-  UsersRound,
-  Palette,
-  Network,
-  CirclePause,
-  ShieldCheck,
-  ChevronRight,
-} from 'lucide-react'
+import { ChevronRight, ShieldCheck } from 'lucide-react'
 import { wordmark, kit } from '@mingle/assets'
 import { themes, type Theme } from '@mingle/themes'
-import { Button, Input, IconTile, Modal, Notice, ThemePicker } from '@mingle/ui'
+import { Button, Input, IconTile, Modal, Notice, ThemePicker, Toaster } from '@mingle/ui'
 import { ApiError } from './api'
 import { FieldRejected } from './field-errors'
 
@@ -292,25 +283,36 @@ export function Header({ title, children }: { title: string; children: ReactNode
   )
 }
 
-const companyStats = [Building2, Clock3, CirclePause]
-const adminStats = [UsersRound, Network, ShieldCheck, Palette]
-const tones = ['lilac', 'blue', 'peach', 'mint'] as const
-export function Metrics({ items }: { items: [string, string, () => void][] }) {
+export type Metric = Pick<ComponentProps<typeof IconTile>, 'icon' | 'tone'> & {
+  label: string
+  value: string
+  note?: string
+  onClick: () => void
+}
+export function Metrics({ items }: { items: Metric[] }) {
   return (
     <div className="mx-metrics">
-      {items.map(([label, value, onClick], index) => (
+      {items.map(({ label, value, note, icon, tone, onClick }) => (
         <button type="button" key={label} onClick={onClick}>
           <span className="mx-metric-icon">
-            <IconTile
-              icon={(items.length === 3 ? companyStats : adminStats)[index] ?? Building2}
-              tone={tones[index]}
-            />
+            <IconTile icon={icon} tone={tone} />
             <ChevronRight size={16} aria-hidden />
           </span>
           <span>{label}</span>
           <strong>{value}</strong>
+          {note && <small>{note}</small>}
         </button>
       ))}
     </div>
   )
 }
+
+// Controls fixed near the bottom edge. A toast always sits above them.
+const fixedControls = [
+  '.mg-management nav',
+  '.msw-rail',
+  '.msw-conversation footer',
+  '.msw-new-room',
+  '.mg-modal :is(.mx-actions, .biz-actions, .mp-actions)',
+].join()
+export const Toasts = () => <Toaster above={fixedControls} />

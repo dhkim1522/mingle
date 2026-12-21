@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, IconTile, Notice } from '@mingle/ui'
+import { Badge, Button, IconTile, Notice, toast } from '@mingle/ui'
 import { ChevronRight, Info, Plus } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import type { Client } from './api'
@@ -37,7 +37,6 @@ export function ApprovalForms({
     { keepOnReload: true },
   )
   const [editing, edit] = useState<ApprovalForm | 'new'>()
-  const [notice, notify] = useState('')
   const items = state.data
   const active = items?.filter((f) => f.active).length ?? 0
   return (
@@ -51,14 +50,12 @@ export function ApprovalForms({
           <Button
             disabled={!items}
             onClick={() => {
-              notify('')
               edit('new')
             }}
           >
             <Plus size={17} />새 양식
           </Button>
         </div>
-        {notice && <Notice tone="success">{notice}</Notice>}
         {!items ? (
           <Loading {...state} />
         ) : (
@@ -68,7 +65,6 @@ export function ApprovalForms({
                 type="button"
                 key={form.id}
                 onClick={() => {
-                  notify('')
                   edit(form)
                 }}
               >
@@ -113,7 +109,7 @@ export function ApprovalForms({
           close={() => edit(undefined)}
           saved={(message) => {
             edit(undefined)
-            notify(message)
+            toast.success(message)
             state.reload()
           }}
         />
