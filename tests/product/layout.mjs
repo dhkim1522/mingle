@@ -771,7 +771,8 @@ async function review(owner, large) {
         }, mid - 12)
       assert.ok((await stripes()) > 150, '줄무늬가 캡처되지 않았습니다')
       await click('모자이크', bar)
-      for (const mode of ['흐림', '모자이크']) {
+      // 마지막에 고른 방식을 기억하므로 기본값인 흐림으로 끝낸다.
+      for (const mode of ['모자이크', '흐림']) {
         await click(mode, editor.getByRole('group', { name: '도구 설정' }))
         await drag([90, mid + 50], [0, mid - 50])
         await page.mouse.click(45, mid)
