@@ -622,7 +622,7 @@ function captureLayer() {
 .caprect{position:absolute;left:3%;top:44%;width:80%;height:38%;border:4px solid #d94763;border-radius:2px}
 .capgrip{position:absolute;width:12px;height:12px;margin:-6px;border:2px solid #5742bd;border-radius:50%;background:#fff}
 .capturn{left:50%;top:-28px;width:24px;height:24px;margin:-12px;border-width:1.5px;display:grid;place-items:center;color:#5742bd}
-.caparrow{position:absolute;left:36%;top:22%;width:20%;height:22%;overflow:visible;fill:none;stroke:#d94763;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.caparrow{position:absolute;left:36%;top:14%;width:20%;height:18%;overflow:visible;fill:none;stroke:#d94763;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .captext{position:absolute;left:58%;top:16%;color:#d94763;font-size:20px;font-weight:700}
 .capbar{position:absolute;right:13%;top:calc(61% + 10px);display:flex;gap:8px}
 .capbar>div,.capsub{display:flex;align-items:center;background:#fff;border:1px solid #dfe2ee;border-radius:12px;padding:3px;box-shadow:0 8px 24px rgb(20 22 40/22%)}

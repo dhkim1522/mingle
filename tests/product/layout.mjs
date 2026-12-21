@@ -421,9 +421,8 @@ async function review(owner, large) {
       // 키보드로 연 뒤 마우스로 새로 골라도 바로 누른 Ctrl+Z가 듣는다.
       await area.focus()
       const prior = await area.boundingBox()
-      const low = Math.round(view.height * 0.7)
-      const spare = prior.y > 60 ? [20, 20] : [20, low]
-      await drag(spare, [spare[0] + 60, spare[1] + 30])
+      assert.ok(prior.y > 45 || prior.x > 90, '영역 밖에 새로 고를 자리가 없습니다')
+      await drag([20, 10], [80, 40])
       await expect(editor).toBeFocused()
       await page.keyboard.press('Control+z')
       assert.deepEqual(await area.boundingBox(), prior, '새로 고른 영역이 취소되지 않았습니다')
