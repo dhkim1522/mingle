@@ -898,7 +898,7 @@ function scheduleRegistration(id) {
       div(
         'split schedule-editor',
         card(title('network', '일정 공개 대상'), audience),
-        div('card schedule-form', form),
+        div('card', form),
       ),
   )
 }
