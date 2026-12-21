@@ -253,12 +253,15 @@ export function BulkAccounts(props: Props) {
             }}
           />
         </label>
+        {/* The reason goes above the format help. Once rows are shown the help is hidden and the
+            picker sits in one row, so the reason moves under that row. */}
+        {!rows.length && fields.message('file')}
         <small id="mx-file-formats" className="mx-muted" hidden={!!rows.length}>
           CSV 또는 XLSX · 1MB 이하 · 최대 40명
         </small>
         {filename && <span>{filename}</span>}
       </div>
-      {fields.message('file')}
+      {rows.length > 0 && fields.message('file')}
       {reading && <p role="status">명단 확인 중…</p>}
       {rows.length > 0 && (
         <>

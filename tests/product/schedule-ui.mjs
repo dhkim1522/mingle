@@ -129,23 +129,27 @@ export async function scheduleUI(browser, origin, keys) {
     await expect(desktop.design).toBeChecked()
 
     await button('일정 등록').click()
+    const shown = (text) => dialog.getByText(text, { exact: true }).filter({ visible: true })
+    await expect(shown('공개할 조직을 선택해 주세요.')).toHaveCount(1)
     // No audience yet: saving explains the missing choice instead of a disabled button.
     await button('등록', dialog).click()
-    await expect(dialog.locator('#msw-company-audience-error')).toHaveText('공개 대상을 선택해 주세요.')
+    await expect(dialog.locator('#msw-company-audience-list-error')).toHaveText('공개 대상을 선택해 주세요.')
+    // The reason is said once, in place of the empty-selection prompt.
+    await expect(shown('공개 대상을 선택해 주세요.')).toHaveCount(1)
+    await expect(shown('공개할 조직을 선택해 주세요.')).toHaveCount(0)
     await expect(dialog.locator('.msw-audience-card input[type=checkbox]').first()).toBeFocused()
     const root = check('공용본부', dialog)
     await root.check()
-    await expect(dialog.locator('#msw-company-audience-error')).toHaveCount(0)
+    await expect(dialog.locator('#msw-company-audience-list-error')).toHaveCount(0)
     await expect(check('제품팀', dialog)).toBeChecked()
     await expect(check('디자인팀', dialog)).toBeChecked()
     const note = dialog.locator('.msw-audience-note')
     const summary = dialog.locator('.msw-public-summary')
-    const bothSummaries = async (...names) => {
-      await expectSummary(note, names)
-      await expectSummary(summary, names)
-    }
+    // On a wide screen the list beside the form is the only summary; the box under the form is for phones.
+    await expect(summary).toBeHidden()
+    const listSummary = (...names) => expectSummary(note, names)
     await expect(note).toContainText('상위 조직을 고르면 하위 조직도 포함돼요.')
-    await bothSummaries('공용본부 전체')
+    await listSummary('공용본부 전체')
     const research = check(division.name, dialog)
     const operations = check(team.name, dialog)
     await expect(research).toHaveAccessibleDescription('본부')
@@ -157,12 +161,12 @@ export async function scheduleUI(browser, origin, keys) {
     await expect(button(`${team.name} 하위 조직`, dialog)).toHaveAttribute('aria-expanded', 'true')
     // The summary follows the tree, even when branches are selected out of order.
     await operations.check()
-    await bothSummaries('공용본부 전체', '운영본부 전체')
+    await listSummary('공용본부 전체', '운영본부 전체')
     await research.check()
-    await bothSummaries('공용본부 전체', '연구소', '운영본부 전체')
+    await listSummary('공용본부 전체', '연구소', '운영본부 전체')
     await expect(check('운영지원팀', dialog)).toBeChecked()
     await operations.uncheck()
-    await bothSummaries('공용본부 전체', '연구소')
+    await listSummary('공용본부 전체', '연구소')
     await research.uncheck()
     await check('디자인팀', dialog).uncheck()
     await expect(root).toHaveJSProperty('indeterminate', true)
@@ -173,10 +177,10 @@ export async function scheduleUI(browser, origin, keys) {
     await expand.press('Enter')
     await expect(check('제품팀', dialog)).toBeChecked()
     await expect(check('디자인팀', dialog)).not.toBeChecked()
-    await bothSummaries('제품팀')
+    await listSummary('제품팀')
     await check('디자인팀', dialog).check()
     // Checking the two children separately must not grant the parent.
-    await bothSummaries('디자인팀', '제품팀')
+    await listSummary('디자인팀', '제품팀')
     await check('디자인팀', dialog).uncheck()
     await dialog.locator('[name=title]').fill(title)
     const creating = page.waitForRequest(

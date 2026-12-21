@@ -1,6 +1,6 @@
-import { Button, CheckList, type CheckListItem, Notice } from '@mingle/ui'
+import { Button, CheckList, type CheckListItem, FieldError, Notice } from '@mingle/ui'
 import { Building2, ChevronDown, ChevronUp, UsersRound } from 'lucide-react'
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import type { Team } from './workspace-data'
 
 class OrganizationTree {
@@ -193,14 +193,18 @@ export function AudienceList({
   value,
   change,
   disabled,
+  error,
 }: {
   tree: AudienceTree
   selection: ReturnType<AudienceTree['describe']>
   value: string[]
   change: (ids: string[]) => void
   disabled?: boolean
+  /** The save check's reason. It takes the place of the prompt and warnings that say the same thing. */
+  error?: { id: string; message?: ReactNode }
 }) {
   const { items, summary, valid } = selection
+  const reason = error?.message
   return (
     <div className="msw-audience">
       <div className="msw-audience-tree">
@@ -211,7 +215,7 @@ export function AudienceList({
         />
       </div>
       {!items.length && <Notice tone="warning">공개할 수 있는 조직이 없어요.</Notice>}
-      {value.length > 0 && !valid && (
+      {!reason && value.length > 0 && !valid && (
         <Notice tone="warning">
           {value.length > 500
             ? '조직은 500개까지 선택할 수 있어요.'
@@ -219,7 +223,8 @@ export function AudienceList({
         </Notice>
       )}
       <div className="msw-audience-note">
-        <AudienceSummary names={summary} editable={!disabled} />
+        {reason && !summary.length ? null : <AudienceSummary names={summary} editable={!disabled} />}
+        {reason && <FieldError id={error.id}>{reason}</FieldError>}
         <small>상위 조직을 고르면 하위 조직도 포함돼요.</small>
       </div>
     </div>

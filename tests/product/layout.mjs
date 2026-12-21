@@ -1682,6 +1682,8 @@ async function review(owner, large) {
       await click('선택 적용', dialog)
       await expect(dialog.locator('.msw-public-summary strong')).toHaveText('경영지원본부 전체 외 3개')
       await inspect('audience-applied')
+      // The box under the form is for phones; wide screens summarize beside the form.
+      await width(390)
       await click('전체 보기', dialog.locator('.msw-public-summary'))
       await inspect('audience-applied-expanded')
       await page.keyboard.press('Escape')
