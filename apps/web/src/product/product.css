@@ -211,16 +211,27 @@
   scrollbar-width: thin;
   min-height: 0;
 }
-/* While a toast is up, the last line can still be scrolled out from under it. */
-:is(
-  .mg-management-body > :is(.mx-body, .msw-section, .staff-root),
-  .msw-content > .msw-section,
-  .msw-scroll
-)::after {
+/* While a toast is up, the last line can still be scrolled out from under it.
+   The shifted pixel only adds scroll room, so cards and columns keep their size. */
+:root[data-toast]
+  :is(
+    .mg-management-body > :is(.mx-body, .msw-section, .staff-root),
+    .msw-content > .msw-section:not(:has(.msw-scroll)),
+    .msw-scroll
+  )::after {
   content: "";
   display: block;
   flex: none;
-  height: var(--toast-space, 0);
+  height: 1px;
+  margin-top: -1px;
+  transform: translateY(var(--toast-space));
+  pointer-events: none;
+}
+/* A conversation measures its own end, so it needs the exact height in the flow. */
+:root[data-toast] .msw-history::after {
+  height: var(--toast-space);
+  margin-top: 0;
+  transform: none;
 }
 .mg-management-body :is(.mx-body, .biz-body, .staff-content) {
   width: 100%;

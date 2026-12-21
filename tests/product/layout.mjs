@@ -1344,6 +1344,32 @@ async function review(owner, large) {
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')
+      for (const w of [1440, 390]) {
+        await width(w)
+        // Room under a toast adds scroll distance only; the columns must not shrink and jump.
+        const [plain, raised] = await page.evaluate(() => {
+          const root = document.documentElement
+          const board = document.querySelector('.msw-board')
+          const measure = () => ({
+            columns: [...board.children].map((el) => {
+              const { top, height } = el.getBoundingClientRect()
+              return [Math.round(top), Math.round(height)]
+            }),
+            board: board.clientHeight,
+            scroll: board.scrollHeight,
+          })
+          const before = measure()
+          root.dataset.toast = ''
+          root.style.setProperty('--toast-space', '88px')
+          const after = measure()
+          delete root.dataset.toast
+          root.style.removeProperty('--toast-space')
+          return [before, after]
+        })
+        assert.deepEqual(raised.columns, plain.columns, '토스트가 업무 칸의 크기를 바꿉니다')
+        assert.equal(raised.board, plain.board)
+        assert.ok(raised.scroll >= plain.scroll + 70, '토스트 아래로 가려진 업무를 볼 수 없습니다')
+      }
       await width(390)
       await click('업무 검색')
       const taskSearch = page.getByLabel('업무 제목 또는 설명 검색')
@@ -1493,6 +1519,10 @@ async function review(owner, large) {
         await click('모두 읽음', panel)
         await expect(btn('모두 읽음', panel)).toBeDisabled()
         await expect(bell).not.toHaveAttribute('aria-description', /.+/)
+        const read = page.locator('.mg-toast', { hasText: '알림을 모두 읽음 처리했어요.' })
+        await btn('알림 닫기', read).click()
+        await expect(read).toHaveCount(0)
+        await expect(panel).toBeVisible()
       }
       await click('알림 닫기', panel)
       await expect(bell).toBeFocused()

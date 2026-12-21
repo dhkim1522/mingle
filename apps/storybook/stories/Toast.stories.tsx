@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Toast } from '@mingle/ui'
+import { Toast, Toaster, toast } from '@mingle/ui'
 import { useState, type ComponentProps } from 'react'
 import { fn } from 'storybook/test'
 import { Button } from '@mingle/ui'
@@ -52,4 +52,18 @@ export const Failure: Story = {
     children: '공지로 등록하지 못했어요.',
     action: { label: '다시 시도', onClick: fn() },
   },
+}
+/** The shared region that every screen uses, with its own timing and limit. */
+export const Region: Story = {
+  name: '화면에 띄우기',
+  render: () => (
+    <>
+      <Button onClick={() => toast.success('저장했어요')}>완료</Button>
+      <Button onClick={() => toast.warning('일부를 저장하지 못했어요')}>경고</Button>
+      <Button onClick={() => toast.error('첫 번째 실패')}>실패 1</Button>
+      <Button onClick={() => toast.error('두 번째 실패')}>실패 2</Button>
+      <Button onClick={() => toast.error('세 번째 실패')}>실패 3</Button>
+      <Toaster />
+    </>
+  ),
 }

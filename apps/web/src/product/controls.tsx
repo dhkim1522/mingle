@@ -313,6 +313,6 @@ const fixedControls = [
   '.msw-rail',
   '.msw-conversation footer',
   '.msw-new-room',
-  '.mg-modal .mx-actions',
+  '.mg-modal :is(.mx-actions, .biz-actions, .mp-actions)',
 ].join()
 export const Toasts = () => <Toaster above={fixedControls} />

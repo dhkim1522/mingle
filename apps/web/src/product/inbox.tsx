@@ -225,14 +225,17 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     panel.current.scrollTop = data.scroll.current
   }, [data.rows, data.scroll])
   // On PC the list overlaps the work area without blocking it, so a press or keyboard focus
-  // anywhere else closes it. The bell toggles by itself and dialogs opened from the list keep it.
+  // anywhere else closes it. The bell toggles by itself; toasts and dialogs opened from the list keep it.
   // The full-screen mobile list keeps its own closing rules.
   useEffect(() => {
     const wide = matchMedia('(min-width: 701px)')
     const outside = (event: Event) => {
       const target = event.target
       if (!wide.matches || !(target instanceof Element) || panel.current?.contains(target)) return
-      if (target.closest('.msw-bell') || document.querySelector('[role="dialog"],[role="alertdialog"]'))
+      if (
+        target.closest('.msw-bell, .mg-toaster') ||
+        document.querySelector('[role="dialog"],[role="alertdialog"]')
+      )
         return
       close()
     }

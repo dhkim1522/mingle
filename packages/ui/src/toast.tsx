@@ -17,7 +17,8 @@ export type ToastOptions = {
   description?: string
   action?: ToastAction
 }
-type Entry = ToastOptions & { id: number; tone: ToastTone; text: string }
+/** `shownAt` changes when the same result comes again; the id, and so the focus, stays. */
+type Entry = ToastOptions & { id: number; shownAt: number; tone: ToastTone; text: string }
 
 const icons = { info: Info, success: CircleCheck, warning: TriangleAlert, danger: CircleX }
 export function Toast({
@@ -51,7 +52,7 @@ export function Toast({
 const limit = 3
 let entries: readonly Entry[] = []
 let hosts = 0
-let lastId = 0
+let count = 0
 const listeners = new Set<() => void>()
 function update(next: readonly Entry[]) {
   entries = next
@@ -61,15 +62,15 @@ const dismiss = (id: number) => update(entries.filter((item) => item.id !== id))
 function show(tone: ToastTone, text: string, options: ToastOptions = {}) {
   // Without a signed-in screen there is nobody this result belongs to.
   if (!hosts || !text) return
-  const entry = { ...options, tone, text, id: ++lastId }
+  const entry = { ...options, tone, text, id: ++count, shownAt: count }
   const same = entries.findIndex(
     (item) => item.tone === tone && item.text === text && item.description === options.description,
   )
-  if (same >= 0) return update(entries.with(same, entry))
+  if (same >= 0) return update(entries.with(same, { ...entry, id: entries[same].id }))
   const next = [...entries, entry]
   if (next.length > limit) {
-    // A failure stays until it is closed, so a finished result gives way first.
-    const oldest = next.findIndex((item) => item.tone !== 'danger')
+    // A finished result gives way before a failure, but the newest one is always shown.
+    const oldest = entries.findIndex((item) => item.tone !== 'danger')
     next.splice(oldest < 0 ? 0 : oldest, 1)
   }
   update(next)
@@ -87,24 +88,26 @@ function duration({ tone, action, description }: Entry) {
 }
 
 function TimedToast({ entry }: { entry: Entry }) {
-  const [held, hold] = useState(false)
+  const [hovered, hover] = useState(false)
+  const [focused, focus] = useState(false)
+  const held = hovered || focused
   const time = duration(entry)
   useEffect(() => {
     if (held || !time) return
     const timer = window.setTimeout(() => dismiss(entry.id), time)
     return () => clearTimeout(timer)
-  }, [held, time, entry.id])
+  }, [held, time, entry.id, entry.shownAt])
   const { action } = entry
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 읽는 동안 시간만 멈추고 조작은 안쪽 버튼이 한다.
     <div
       className="mg-toast-slot"
       onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse') hold(true)
+        if (event.pointerType === 'mouse') hover(true)
       }}
-      onPointerLeave={() => hold(false)}
-      onFocus={() => hold(true)}
-      onBlur={() => hold(false)}
+      onPointerLeave={() => hover(false)}
+      onFocus={() => focus(true)}
+      onBlur={() => focus(false)}
     >
       <Toast
         tone={entry.tone}
@@ -119,8 +122,11 @@ function TimedToast({ entry }: { entry: Entry }) {
           }
         }
       >
-        {entry.text}
-        {entry.description && ' ' + entry.description}
+        {/* A new node is read out again when the same result repeats. */}
+        <span key={entry.shownAt}>
+          {entry.text}
+          {entry.description && ' ' + entry.description}
+        </span>
       </Toast>
     </div>
   )
@@ -196,6 +202,7 @@ export function Toaster({
     set(box, '--toast-center', Math.round((bounds.left + bounds.right) / 2) + 'px')
     set(box, '--toast-width', Math.round(bounds.right - bounds.left - 32) + 'px')
     set(root, '--toast-space', box.offsetHeight + edge + gap + 'px')
+    root.dataset.toast = ''
   })
   const shown = list.length > 0
   useLayoutEffect(() => {
@@ -224,6 +231,7 @@ export function Toaster({
       view?.removeEventListener('resize', schedule)
       view?.removeEventListener('scroll', schedule)
       document.documentElement.style.removeProperty('--toast-space')
+      delete document.documentElement.dataset.toast
     }
   }, [shown])
   // aria-live also keeps the region readable while a dialog hides the rest of the page.
