@@ -654,6 +654,10 @@
   background: var(--canvas);
   border-radius: 14px;
 }
+/* Center the 10px dot in the width of the 32px icon tile above it. */
+.msw-status-list .msw-presence-dot {
+  margin-inline: 11px;
+}
 .msw-status-list .mg-check b {
   font-size: var(--font-body);
 }

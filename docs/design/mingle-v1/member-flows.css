@@ -50,6 +50,12 @@
 .member-flow .compact-choice .listrow {
   padding: 10px 0;
 }
+.member-flow .compact-choice .ico.presence-slot {
+  background: none;
+}
+.member-flow .compact-choice .ico.presence-slot span {
+  margin: 0 !important;
+}
 .member-flow .compact-choice .copy b {
   font-size: 14px;
 }

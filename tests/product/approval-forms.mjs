@@ -312,7 +312,6 @@ async function formItemKinds({ admin, employee, moon, adminId, moonId, token, ro
     { days: '2026-12-23/2026-12-21' },
     { days: '2026-12-21/' },
     { days: '2026-12-21' },
-    { who: [] },
     { who: adminId },
     { who: [adminId, adminId] },
     { lead: [adminId, adminId] },
@@ -331,8 +330,11 @@ async function formItemKinds({ admin, employee, moon, adminId, moonId, token, ro
     await employee.post('/approvals', { ...data, values: { ...values, ...wrong } }, 422)
 
   const { needs: _, ...partial } = values
-  const unfinished = await employee.post('/approvals', { ...data, values: partial }, 201)
-  assert.equal(await act(employee, unfinished, 'route-preview', route, 422), 'REQUIRED_MISSING')
+  // A draft may leave items out or hold an empty selection. Filing it may not.
+  for (const values of [partial, { ...partial, needs: ['명함'], who: [] }]) {
+    const unfinished = await employee.post('/approvals', { ...data, values }, 201)
+    assert.equal(await act(employee, unfinished, 'route-preview', route, 422), 'REQUIRED_MISSING')
+  }
   const written = await employee.post('/approvals', { ...data, values }, 201)
   assert.deepEqual(written.values, values)
   const filed = await act(employee, written, 'submit', route)
