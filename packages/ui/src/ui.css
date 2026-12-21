@@ -408,9 +408,8 @@ button svg {
 /* Prevent focus zoom without disabling user-controlled zoom. */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 700px) {
-    input.mg-field,
-    textarea.mg-field,
-    select.mg-field {
+    /* Repeated class: smaller sizes set by a search box or a table row must not bring the zoom back. */
+    :is(input, textarea, select).mg-field.mg-field {
       font-size: max(16px, var(--font-input));
     }
   }

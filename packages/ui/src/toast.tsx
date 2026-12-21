@@ -180,10 +180,17 @@ export function Toaster({
     const dialog = [...document.querySelectorAll('.mg-modal')].findLast(visible)
     const main = dialog ? undefined : [...document.querySelectorAll(area)].findLast(visible)
     const bounds = main?.getBoundingClientRect() ?? { left: 0, right: root.clientWidth }
+    // With its keyboard open, iOS measures elements from the part still on screen, but keeps
+    // fixed ones on the full page. The region's own place gives the difference between the two.
+    const placed = Number.parseFloat(getComputedStyle(box).bottom) || 0
+    const shift = height - placed - box.getBoundingClientRect().bottom
     const scope = dialog ?? document
     const obstacles = above ? [...scope.querySelectorAll(above)].filter(visible) : []
     const top = obstacles
-      .map((element) => element.getBoundingClientRect())
+      .map((element) => {
+        const { top, bottom, left, right } = element.getBoundingClientRect()
+        return { top: top + shift, bottom: bottom + shift, left, right }
+      })
       .filter(
         (rect) =>
           rect.right > bounds.left &&
