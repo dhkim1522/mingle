@@ -12,7 +12,7 @@ export const catalogLabels: Record<CatalogKind, string> = {
   userTypes: '사용자 유형',
 }
 const hints: Record<CatalogKind, string> = {
-  titles: '직책은 주소록과 프로필에서 모든 직원에게 보여요.',
+  titles: '직책은 주소록과 프로필에서 모든 구성원에게 보여요.',
   ranks: '직급별 인원수만 표시해요. 개인별 직급은 권한이 있는 인사 담당자가 확인해요.',
   userTypes: '구성원별 유형은 관리자와 인사 담당자만 볼 수 있어요.',
 }

@@ -125,7 +125,7 @@ export function LogoCard({
       })
       show(undefined)
       onChange(next)
-      setDone(kind === 'upload' ? '회사 로고를 바꿨어요.' : '회사 로고를 삭제했어요. 기본 표시로 돌아가요.')
+      setDone(kind === 'upload' ? '회사 로고를 변경했어요.' : '회사 로고를 삭제했어요. 기본 표시로 돌아가요.')
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -254,7 +254,7 @@ export function LogoCard({
                 </Button>
               ) : (
                 <Button loading={!!busy} onClick={() => void send('upload', confirm.file)}>
-                  로고 등록
+                  등록
                 </Button>
               )}
             </div>

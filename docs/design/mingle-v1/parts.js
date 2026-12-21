@@ -108,8 +108,8 @@ function fileAttachment(name) {
   const picker = div(
     'file-attachment-block',
     i('paperclip', 17) + div('file-attachment-copy', b('파일 첨부') +
-      '<small class="file-attachment-pc">파일을 끌어 놓거나 눌러서 선택하세요.</small>' +
-      '<small class="file-attachment-mobile">눌러서 파일을 선택하세요.</small>'),
+      '<small class="file-attachment-pc">파일을 끌어 놓거나 눌러서 선택해 주세요.</small>' +
+      '<small class="file-attachment-mobile">눌러서 파일을 선택해 주세요.</small>'),
   )
   const row = name
     ? div('file-attachment-row', i('file-text', 16) + b(name) + small('1 KB') + i('x', 16))

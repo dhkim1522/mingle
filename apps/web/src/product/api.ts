@@ -1,4 +1,5 @@
 import type { Schema } from '@mingle/contracts'
+
 type Options = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
@@ -20,20 +21,20 @@ const hints: Record<string, string> = {
     '아이디를 확인해 주세요. 개인 이메일이 없거나 최초 설정 전이라면 회사 관리자에게 문의해 주세요.',
   LINK_WAIT: '이메일은 60초 후에 다시 보낼 수 있어요.',
   MAIL_UNAVAILABLE: '이메일을 보낼 수 없어요. 회사 관리자에게 문의해 주세요.',
-  TEMP_EXPIRED: '임시 비밀번호가 만료됐어요. 관리자에게 재발급을 요청하세요.',
-  RESERVED_SLUG: '서비스 주소로 사용하는 코드예요. 다른 회사 코드를 입력하세요.',
-  INVALID_DOMAIN: '도메인 이름을 확인하세요. 사이트 주소나 이메일 대신 회사 보유 도메인을 입력하세요.',
-  DOMAIN_UNVERIFIED: 'DNS에서 확인 값을 찾지 못했어요. TXT 레코드를 확인하고 잠시 후 다시 시도하세요.',
+  TEMP_EXPIRED: '임시 비밀번호가 만료됐어요. 관리자에게 재발급을 요청해 주세요.',
+  RESERVED_SLUG: '서비스 주소로 사용하는 코드예요. 다른 회사 코드를 입력해 주세요.',
+  INVALID_DOMAIN: '도메인 이름을 확인해 주세요. 사이트 주소나 이메일 대신 회사 보유 도메인을 입력해 주세요.',
+  DOMAIN_UNVERIFIED: 'DNS에서 확인 값을 찾지 못했어요. TXT 레코드를 확인하고 잠시 후 다시 시도해 주세요.',
   HANDOVER_REQUIRED: '미완료 업무가 있어요. 같은 팀의 인계 대상을 지정해 주세요.',
-  INVALID_HANDOVER: '모든 미완료 업무를 맡을 수 있는 같은 팀의 구성원을 선택하세요.',
+  INVALID_HANDOVER: '모든 미완료 업무를 맡을 수 있는 같은 팀의 구성원을 선택해 주세요.',
   SUCCESSOR_NOT_READY: '첫 로그인을 마친 활성 관리자에게만 이관할 수 있어요.',
   OWNER_REQUIRED: '최고관리자만 처리할 수 있어요.',
-  ALREADY_USED: '이미 처리된 요청이에요. 최신 목록을 확인하세요.',
-  ACCOUNT_EXISTS: '이미 사용 중인 회사 아이디예요. 다른 아이디를 입력하세요.',
+  ALREADY_USED: '이미 처리된 요청이에요. 최신 목록을 확인해 주세요.',
+  ACCOUNT_EXISTS: '이미 사용 중인 회사 아이디예요. 다른 아이디를 입력해 주세요.',
   LAST_ADMIN: '회사를 관리할 다른 관리자를 먼저 지정해 주세요.',
   INVALID_TEAM: '팀 소속과 담당할 팀을 확인해 주세요.',
-  GROUP_EXISTS: '같은 이름의 그룹이 있어요. 다른 이름을 입력하세요.',
-  INVALID_MEMBER: '퇴사했거나 찾을 수 없는 구성원이 있어요. 최신 목록을 확인하세요.',
+  GROUP_EXISTS: '같은 이름의 그룹이 있어요. 다른 이름을 입력해 주세요.',
+  INVALID_MEMBER: '퇴사했거나 찾을 수 없는 구성원이 있어요. 최신 목록을 확인해 주세요.',
   INVALID_TIME_ZONE: '시간대 이름을 확인해 주세요.',
   INVALID_TITLE: '회사가 정한 직책 목록에서 선택해 주세요.',
   INVALID_RANK: '회사가 정한 직급 목록에서 선택해 주세요.',
@@ -63,7 +64,7 @@ const hints: Record<string, string> = {
   409: '이미 처리됐거나 현재 상태에서 진행할 수 없어요.',
   412: '다른 사람이 먼저 수정했어요. 최신 내용을 확인해 주세요.',
   422: '입력한 내용과 형식을 확인해 주세요.',
-  RATE_LIMIT: '로그인 시도 한도를 초과했어요. 15분 후 다시 시도하세요.',
+  RATE_LIMIT: '로그인 시도 한도를 초과했어요. 15분 후 다시 시도해 주세요.',
   LOGIN_BUSY: '로그인 요청이 많아요. 잠시 후 다시 시도해 주세요.',
   429: '요청이 많아요. 잠시 후 다시 시도해 주세요.',
 }

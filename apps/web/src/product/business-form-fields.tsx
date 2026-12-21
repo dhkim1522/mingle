@@ -51,6 +51,18 @@ export function carryValues(fields: FormField[], values: Values = {}, previous?:
   return out
 }
 
+const filled = (value: unknown): boolean =>
+  Array.isArray(value)
+    ? value.some((row) => Object.values(row).some(filled))
+    : value !== undefined && value !== null && String(value).trim() !== ''
+/** Whether moving to other form items would drop something already entered. */
+export function losesValues(fields: FormField[], values: Values, next: FormField[]) {
+  const kept = carryValues(next, values, fields)
+  return fields.some(
+    ({ id }) => filled(values[id]) && JSON.stringify(kept[id]) !== JSON.stringify(values[id]),
+  )
+}
+
 const numeric = (kind: string) => kind === 'number' || kind === 'amount'
 function parse(kind: string, value: string | number) {
   if (!numeric(kind) || typeof value === 'number') return value
@@ -290,7 +302,7 @@ export function FormInputs({
                     {!rows.length && (
                       <tr>
                         <td colSpan={columns.length + 1}>
-                          <small className="biz-muted">행 추가를 눌러 내용을 입력하세요.</small>
+                          <small className="biz-muted">행 추가를 눌러 내용을 입력해 주세요.</small>
                         </td>
                       </tr>
                     )}
@@ -346,7 +358,7 @@ export function FormInputs({
               <Textarea {...common} rows={4} value={text} onChange={(e) => set(field.id, e.target.value)} />
             ) : field.kind === 'choice' ? (
               <Select {...common} value={text} onChange={(e) => set(field.id, e.target.value)}>
-                <option value="">선택하세요</option>
+                <option value="">선택해 주세요</option>
                 {field.options?.map((o) => (
                   <option key={o} value={o}>
                     {o}

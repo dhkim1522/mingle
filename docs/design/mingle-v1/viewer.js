@@ -207,7 +207,7 @@ const pathways = {
   board: ['task', 'detail', 'calendar', 'empty-board'],
   approvals: ['compose', 'document', 'delegation'],
   attendance: ['on-duty', 'correct-request', 'leave'],
-  hr: ['register', 'ledger', 'correction'],
+  hr: ['hr-empty', 'register', 'ledger', 'correction'],
   request: ['draft', 'document', 'calendar'],
   account: ['password', 'settings'],
   inbox: ['inbox-read', 'inbox-unread', 'alerts', 'document'],

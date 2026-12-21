@@ -68,15 +68,15 @@ function parseCsv(source: string) {
         row = []
       }
     } else if (!field && !closed && c === '"') quoted = true
-    else if (c === '"' || closed) throw Error('CSV 형식을 확인하세요.')
+    else if (c === '"' || closed) throw Error('CSV 형식을 확인해 주세요.')
     else field += c
   }
-  if (quoted) throw Error('CSV 형식을 확인하세요.')
+  if (quoted) throw Error('CSV 형식을 확인해 주세요.')
   return rows
 }
 
 async function readFile(file: File) {
-  if (file.size > 1024 * 1024) throw Error('1MB 이하의 파일을 선택하세요.')
+  if (file.size > 1024 * 1024) throw Error('1MB 이하의 파일을 선택해 주세요.')
   if (/\.xlsx$/i.test(file.name)) {
     const { default: readSheet } = await import('read-excel-file/browser')
     const [{ data }] = await readSheet(file, { worker: false })
@@ -87,7 +87,7 @@ async function readFile(file: File) {
     })
     return rows
   }
-  if (!/\.csv$/i.test(file.name)) throw Error('CSV나 XLSX 파일을 선택하세요.')
+  if (!/\.csv$/i.test(file.name)) throw Error('CSV나 XLSX 파일을 선택해 주세요.')
   return parseCsv(await file.text())
 }
 function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Props): Entry[] {
@@ -99,7 +99,7 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
     : matchesHeader(basic)
       ? basic.length
       : 0
-  if (!columns) throw Error('첫 행은 양식의 열 이름과 순서를 그대로 사용하세요.')
+  if (!columns) throw Error('첫 행은 양식의 열 이름과 순서를 그대로 사용해 주세요.')
   if (rows.length < 2 || rows.length > 41) throw Error('한 번에 1~40명까지 발급할 수 있어요.')
   const mine = members.find((m) => m.id === me)?.roles
   const records = !!mine && (!mine.hrPermissions || mine.hrPermissions.includes('records'))
@@ -119,28 +119,28 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
     const record = hr.every(Boolean) ? { employeeNumber, position, joinedOn } : undefined
     const scoped = records && !!mine && (mine.hrAll || matches.some((t) => mine.hrTeamIds.includes(t.id)))
     function validate() {
-      if (values.slice(columns).some(Boolean)) return '열 개수를 확인하세요.'
+      if (values.slice(columns).some(Boolean)) return '열 개수를 확인해 주세요.'
       if (
         passwordLinksEnabled &&
         (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(personalEmail) ||
           personalEmail.length > 254 ||
           personalEmail.toLowerCase() === username + '@' + domain)
       )
-        return '개인 이메일을 확인하세요.'
+        return '개인 이메일을 확인해 주세요.'
       if (!pattern.test(username)) return '아이디 형식 오류'
       if (seen.has(username)) return '명단에 중복된 아이디'
       if (existing.has(username + '@' + domain)) return '이미 사용 중인 아이디'
-      if (!displayName || displayName.length > 100) return '이름을 확인하세요.'
-      if (matches.length > 1) return '같은 이름의 팀은 개별 발급하세요.'
-      if (!matches.length) return '등록된 부서 이름을 입력하세요.'
+      if (!displayName || displayName.length > 100) return '이름을 확인해 주세요.'
+      if (matches.length > 1) return '같은 이름의 팀은 개별 발급해 주세요.'
+      if (!matches.length) return '등록된 부서 이름을 입력해 주세요.'
       if (!listed(catalog.userTypes, userType)) return '사용자 유형 목록에 없는 값'
       if (!listed(catalog.titles, title)) return '직책 목록에 없는 값'
-      if (hr.some(Boolean) && !record) return '사번, 직급, 입사일을 모두 입력하거나 모두 비워 두세요.'
+      if (hr.some(Boolean) && !record) return '사번, 직급, 입사일을 모두 입력하거나 모두 비워 주세요.'
       if (!record) return ''
       if (!scoped) return '인사 정보는 이 부서의 인사 담당자만 입력할 수 있어요.'
-      if (employeeNumber.length > 100) return '사번은 100자 이내로 입력하세요.'
+      if (employeeNumber.length > 100) return '사번은 100자 이내로 입력해 주세요.'
       if (numbers.has(employeeNumber)) return '명단에 중복된 사번'
-      if (!isDate(joinedOn)) return '입사일은 실제 날짜로 입력하세요. 예) 2026-03-02'
+      if (!isDate(joinedOn)) return '입사일은 실제 날짜로 입력해 주세요. 예) 2026-03-02'
       if (!listed(catalog.ranks, position)) return '직급 목록에 없는 값'
       return ''
     }
@@ -186,7 +186,7 @@ export function BulkAccounts(props: Props) {
         'file',
         e instanceof Error && /^(CSV|1MB|첫 행|한 번에)/.test(e.message)
           ? e.message
-          : '파일을 읽지 못했어요. UTF-8 CSV 또는 XLSX 형식으로 다시 저장하세요.',
+          : '파일을 읽지 못했어요. UTF-8 CSV 또는 XLSX 형식으로 다시 저장해 주세요.',
       )
     } finally {
       wait(false)
@@ -196,7 +196,7 @@ export function BulkAccounts(props: Props) {
   const issue = () =>
     fields.check({
       file: !rows.length
-        ? '직원 명단 파일을 선택해 주세요.'
+        ? '구성원 명단 파일을 선택해 주세요.'
         : errors > 0 && '확인이 필요한 행을 고친 파일을 다시 선택해 주세요.',
     })
   return (
@@ -241,7 +241,7 @@ export function BulkAccounts(props: Props) {
           <Upload size={16} aria-hidden />
           {filename ? '파일 다시 선택' : '파일 선택'}
           <input
-            aria-label="직원 명단"
+            aria-label="구성원 명단"
             {...fields.field('file', 'mx-file-formats')}
             type="file"
             disabled={reading || busy}

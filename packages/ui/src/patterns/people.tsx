@@ -93,7 +93,7 @@ export function OrgTree({ nodes, selectedId, onSelect }: OrgTreeProps) {
     setSelected(id)
     onSelect?.(id)
   }
-  if (!nodes.length) return <p className="mg-org-empty">등록된 조직이 없습니다.</p>
+  if (!nodes.length) return <p className="mg-org-empty">등록된 조직이 없어요.</p>
   return (
     <ul className="mg-org-tree" aria-label="조직도">
       {nodes.map((node) => (
@@ -119,7 +119,7 @@ export type ApprovalStep = {
 }
 
 export function ApprovalLine({ steps }: { steps: readonly ApprovalStep[] }) {
-  if (!steps.length) return <p className="mg-org-empty">결재자가 지정되지 않았습니다.</p>
+  if (!steps.length) return <p className="mg-org-empty">결재자가 지정되지 않았어요.</p>
   return (
     <ol className="mg-approval-line" aria-label="결재 순서">
       {steps.map(({ name, role, status, time }, i) => {
@@ -162,7 +162,7 @@ const attendanceStates = {
   done: {
     label: '퇴근 완료',
     tone: 'success',
-    title: '오늘의 기록을 확인하세요',
+    title: '오늘의 기록을 확인해 주세요',
     hint: '출근과 퇴근 시각을 모두 기록했어요.',
     icon: CircleCheck,
     action: '내 기록 확인',
