@@ -286,7 +286,8 @@ const fontFiles = new Map<string, Promise<string>>()
 function fontFile(url: string) {
   let file = fontFiles.get(url)
   if (!file) {
-    file = fetch(url)
+    // 응답이 없으면 기존 방식으로 넘어가 준비 중에 멈추지 않게 한다.
+    file = fetch(url, { signal: AbortSignal.timeout(10000) })
       .then((response) => {
         if (!response.ok) throw Error('글꼴을 받지 못했습니다')
         return response.blob()
