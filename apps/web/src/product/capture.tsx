@@ -599,7 +599,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       return
     }
     if (text) {
-      commitText()
+      // 초점을 편집 창에 두어 바로 누른 Ctrl+Z가 듣게 한다. 글자는 onBlur가 남긴다.
+      root.current?.focus()
       return
     }
     const p = point(e)
