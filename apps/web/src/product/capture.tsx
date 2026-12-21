@@ -558,14 +558,12 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     setText(null)
     clearCutNote()
     setHistory((h) => ({ ...h, at }))
-    // 끝에 닿아 누른 버튼이 비활성이 되면 초점을 잃어 Esc와 단축키가 듣지 않는다.
-    const end = at === (history.list[0]?.sel ? 0 : 1) || at === history.list.length - 1
-    if (end && document.activeElement instanceof HTMLButtonElement) root.current?.focus()
   }
   // 처음 고른 영역까지 취소하면 도구 막대도 사라지므로 그 앞에서 멈춘다.
   const canUndo = history.at > (history.list[0]?.sel ? 0 : 1)
+  const canRedo = history.at < history.list.length - 1
   const undo = () => canUndo && restore(history.at - 1)
-  const redo = () => history.at < history.list.length - 1 && restore(history.at + 1)
+  const redo = () => canRedo && restore(history.at + 1)
 
   // 입력란의 테두리·여백만큼 옮겨 입력한 자리와 같은 곳에 그린다.
   function textMark(current: typeof text): Mark | null {
@@ -996,9 +994,10 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
               ))}
               <div ref={bar} className="mc-bar" role="toolbar" aria-label="캡처 편집" data-capture-ui="">
                 <div>
-                  {button('undo', '실행 취소 (Ctrl+Z)', <Undo2 />, undo, { disabled: !canUndo })}
+                  {/* disabled는 초점을 잃게 해 다음 Enter가 확인으로 이어질 수 있다. 끝에서도 초점은 버튼에 둔다. */}
+                  {button('undo', '실행 취소 (Ctrl+Z)', <Undo2 />, undo, { 'aria-disabled': !canUndo })}
                   {button('redo', '다시 실행 (Ctrl+Shift+Z)', <Redo2 />, redo, {
-                    disabled: history.at >= history.list.length - 1,
+                    'aria-disabled': !canRedo,
                   })}
                 </div>
                 <div ref={tools}>

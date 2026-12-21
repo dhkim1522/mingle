@@ -461,6 +461,17 @@ async function review(owner, large) {
       await page.keyboard.press('Control+z')
       await expect(editor.locator('.mc-sel')).toBeVisible()
       await expect(bar).toBeVisible()
+      // 키보드로 끝까지 눌러도 초점은 그 버튼에 남아, 한 번 더 누른 Enter가 확인으로 이어지지 않는다.
+      await editor.locator('.mc-sel').focus()
+      await page.keyboard.press('Shift+ArrowLeft')
+      for (const name of ['실행 취소 (Ctrl+Z)', '다시 실행 (Ctrl+Shift+Z)']) {
+        await btn(name, bar).focus()
+        for (let n = 0; n < 3; n++) await page.keyboard.press('Enter')
+        await expect(btn(name, bar)).toBeDisabled()
+        await expect(btn(name, bar)).toBeFocused()
+        await expect(btn('확인 (Enter)', bar)).toBeEnabled()
+      }
+      await page.keyboard.press('Control+z')
       // 누른 버튼이 비활성이 되어도 초점은 편집 창에 남아 단축키가 듣는다.
       await editor.locator('.mc-sel').focus()
       await page.keyboard.press('Shift+ArrowLeft')
