@@ -597,6 +597,59 @@ async function review(owner, large) {
         assert.equal(await pixels(blank), unmarked)
       }
       assert.equal(drawn.size, 5, '모양마다 다른 그림이 그려져야 합니다')
+      // 그린 표시는 도구를 끄지 않고 잡아서 옮기고, 손잡이로 크기와 각도를 바꾼다. 한 번에 하나씩 취소된다.
+      const middle = async (node) => {
+        const box = await node.boundingBox()
+        return [box.x + box.width / 2, box.y + box.height / 2]
+      }
+      const grips = editor.locator('[data-grip]')
+      const grab = (name) => editor.locator(`[data-grip="${name}"]`)
+      const step = async (from, by, name) => {
+        const was = await pixels(wide)
+        await drag(from, [from[0] + by[0], from[1] + by[1]])
+        assert.notEqual(await pixels(wide), was, name + ': 그림이 바뀌지 않았습니다')
+      }
+      const wide = { x: blank.x - 4, y: blank.y - 4, w: 130, h: 70 }
+      const clean = await pixels(wide)
+      await click('사각형', row)
+      await drag([blank.x + 6, blank.y + 6], [blank.x + 54, blank.y + 34])
+      const first1 = await pixels(wide)
+      await expect(grips).toHaveCount(0)
+      await page.mouse.click(blank.x + 30, blank.y + 6)
+      await expect(grips).toHaveCount(5)
+      assert.equal(await pixels(wide), first1, '누르기만 하면 그림이 그대로여야 합니다')
+      await step([blank.x + 30, blank.y + 6], [20, 8], '옮기기')
+      const held = editor.locator('.mc-held')
+      const start = await held.boundingBox()
+      await step(await middle(grab('se')), [12, 6], '크기 조절')
+      const grown = await held.boundingBox()
+      assert.deepEqual([grown.x, grown.y].map(Math.round), [start.x, start.y].map(Math.round))
+      assert.equal(Math.round(grown.width - start.width), 12)
+      const pinned = await middle(grab('nw'))
+      await step(await middle(grab('turn')), [30, 12], '회전')
+      assert.notDeepEqual((await middle(grab('nw'))).map(Math.round), pinned.map(Math.round))
+      for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), first1, '옮기기·크기·회전을 하나씩 취소하지 못했습니다')
+      await expect(grips).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      // 화살표는 양 끝의 점만 두고, 영역 밖으로는 옮겨지지 않는다.
+      await click('화살표', row)
+      await drag([blank.x + 6, blank.y + 6], [blank.x + 54, blank.y + 34])
+      await page.mouse.click(blank.x + 30, blank.y + 20)
+      await expect(grips).toHaveCount(2)
+      await step(await middle(grab('to')), [30, 0], '끝점')
+      await drag([blank.x + 30, blank.y + 14], [blank.x - 200, blank.y - 200])
+      const tip = await middle(grab('from'))
+      assert.ok(tip[0] >= sel.x && tip[1] >= sel.y, '표시가 캡처 영역을 벗어났습니다')
+      for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), clean, '화살표를 고친 뒤 되돌리지 못했습니다')
+      // 모자이크도 옮길 수 있고, 옮긴 자리를 새로 가린다.
+      const middleOf = [spot.x + spot.w / 2, spot.y + spot.h / 2]
+      await drag(middleOf, [middleOf[0], middleOf[1] - 24])
+      await expect(grips).toHaveCount(5)
+      assert.notEqual(await pixels(spot), covered, '모자이크가 옮겨지지 않았습니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), covered)
       // 영역 밖으로 나간 표시는 되돌아와도 나타나지 않고, 실행 취소로만 되살아난다.
       // 표시 가운데까지만 옮겨 나간 위쪽은 지우고 남은 아래쪽은 둔다.
       const gone = { ...blank, h: 18 }
