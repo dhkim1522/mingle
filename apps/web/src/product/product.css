@@ -211,6 +211,30 @@
   scrollbar-width: thin;
   min-height: 0;
 }
+/* While a toast is up, the last line can still be scrolled out from under it.
+   The shifted pixel only adds scroll room, so cards and columns keep their size. */
+:root[data-toast]
+  :is(
+    .mg-management-body > :is(.mx-body, .msw-section, .staff-root),
+    .msw-content > .msw-section:not(:has(.msw-scroll)),
+    .msw-scroll:not(.msw-history)
+  )::after {
+  content: "";
+  display: block;
+  flex: none;
+  height: 1px;
+  margin-top: -1px;
+  transform: translateY(var(--toast-space));
+  pointer-events: none;
+}
+/* A conversation measures its own end, so it needs the exact height in the flow. */
+:root[data-toast] .msw-history::after {
+  content: "";
+  display: block;
+  flex: none;
+  height: var(--toast-space);
+  pointer-events: none;
+}
 .mg-management-body :is(.mx-body, .biz-body, .staff-content) {
   width: 100%;
   max-width: none;
@@ -254,6 +278,7 @@
 }
 .mx-metrics button {
   display: grid;
+  align-content: start;
   justify-items: start;
   gap: 6px;
   padding: 18px 21px;
@@ -280,6 +305,11 @@
   font-size: var(--font-label);
   color: var(--button-ink);
   font-weight: 600;
+}
+.mx-metrics small {
+  font-size: var(--font-helper);
+  font-weight: 600;
+  color: var(--rose);
 }
 .mx-metrics strong {
   font-size: var(--font-metric);
