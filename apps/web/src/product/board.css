@@ -112,11 +112,16 @@
   overscroll-behavior: contain;
   overflow-anchor: none;
 }
-/* The scroll room for a toast shares the row of the columns instead of adding one. */
+/* The scroll room for a toast hangs below the row of columns without taking a cell or a gap. */
 @media (min-width: 701px) {
-  .msw-board.msw-scroll::after {
+  :root[data-toast] .msw-board {
+    position: relative;
+  }
+  :root[data-toast] .msw-board.msw-scroll::after {
+    position: absolute;
     grid-area: 1 / 1;
-    align-self: end;
+    bottom: 0;
+    width: 1px;
   }
 }
 .msw-board > section {
