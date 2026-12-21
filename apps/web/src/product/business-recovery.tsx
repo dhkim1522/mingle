@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, IconTile, Input, Modal, Notice, Textarea } from '@mingle/ui'
-import { FileText, RefreshCw } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type Approval, type BusinessProps, problem, useBusinessData, useWrite } from './business-common'
@@ -10,6 +10,7 @@ import {
   type FormDef,
   FormInputs,
   invalidNumbers,
+  losesValues,
   missing,
   payload,
   snapshotOf,
@@ -24,6 +25,12 @@ type Copy = Schema['DraftRecovery']
 type InputValue = Schema['DraftRecoveryInput']
 type Checkpoint = { key: string; etag: string; body: InputValue }
 export type Discard = (finish: () => void) => void
+export type FormSwitch = {
+  /** Whether the next form would drop entered items or files that are not uploaded yet. */
+  loses: (next?: FormDef) => boolean
+  /** Saves the title and body for the next form. False when they could not be kept. */
+  settle: () => Promise<boolean>
+}
 type Props = BusinessProps & {
   item?: Approval
   template?: Approval
@@ -31,6 +38,7 @@ type Props = BusinessProps & {
   cancel?: () => void
   saved: (item: Approval, closeAfterSave?: boolean) => void
   discard: RefObject<Discard | null>
+  switcher: RefObject<FormSwitch | null>
   markEdited: () => void
   /** The latest active version of the chosen form, or the saved one when the form was retired. */
   form?: FormDef
@@ -69,6 +77,7 @@ function DraftEditor({
   cancel,
   markEdited,
   discard,
+  switcher,
   recovery,
   form: latestForm,
   formInactive: inactiveFromList,
@@ -230,7 +239,7 @@ function DraftEditor({
         } catch (e) {
           // A competing edit or a filed document means this copy is already gone.
           if (!(e instanceof ApiError && [404, 412].includes(e.status))) {
-            action.setError('자동 저장한 내용을 지우지 못했어요. 다시 시도하세요.')
+            action.setError('자동 저장한 내용을 지우지 못했어요. 다시 시도해 주세요.')
             return
           }
         }
@@ -241,6 +250,24 @@ function DraftEditor({
       discard.current = null
     }
   }, [action.setError, client, discard, finish, path, acknowledge])
+
+  useEffect(() => {
+    switcher.current = {
+      loses: (next) => {
+        if (files.length) return true
+        if (form) return losesValues(form.fields, valuesRef.current, next?.fields ?? [])
+        return !!formRef.current && !!read(new FormData(formRef.current), 'amount')
+      },
+      settle: async () => {
+        if (!conflict) flush()
+        await running.current
+        return !pending.current
+      },
+    }
+    return () => {
+      switcher.current = null
+    }
+  }, [conflict, files.length, flush, form, switcher])
 
   function setValue(id: string, value: Values[string]) {
     valuesRef.current = { ...valuesRef.current, [id]: value }
@@ -403,22 +430,23 @@ function DraftEditor({
       )}
       <fieldset className="biz-stack" disabled={action.busy}>
         {formInactive && (
-          <Notice tone="warning">이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 고르세요.</Notice>
+          <Notice tone="warning">
+            이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 골라 주세요.
+          </Notice>
         )}
         {changeForm && (
           <div className="biz-form-head">
             <IconTile icon={form ? formIcon(form) : FileText} tone={form ? 'mint' : undefined} />
             <strong>{form?.name ?? '일반 기안'}</strong>
             <Button size="sm" variant="ghost" onClick={(event) => changeForm(event.currentTarget)}>
-              <RefreshCw size={15} />
-              양식 바꾸기
+              양식 변경
             </Button>
           </div>
         )}
         {recovery.draft && (
           <Notice>
-            자동 저장한 내용을 불러왔습니다.{' '}
-            {template && '다시 기안할 문서를 복사하려면 먼저 이 내용을 저장하거나 버리세요.'}
+            자동 저장한 내용을 불러왔어요.{' '}
+            {template && '다시 기안할 문서를 복사하려면 먼저 이 내용을 저장하거나 버려 주세요.'}
           </Notice>
         )}
         <label htmlFor="biz-title">
@@ -457,8 +485,8 @@ function DraftEditor({
                 action.setError(
                   invalid
                     ? invalid.size
-                      ? '파일은 5MB까지 첨부할 수 있습니다.'
-                      : '빈 파일은 첨부할 수 없습니다.'
+                      ? '파일은 5MB까지 첨부할 수 있어요.'
+                      : '빈 파일은 첨부할 수 없어요.'
                     : '',
                 )
                 if (!valid.length) return
@@ -495,7 +523,7 @@ function DraftEditor({
             ? '자동 저장 중…'
             : savedAt
               ? '자동 저장 · ' + stamp(savedAt, session.timeZone) + ' · 24시간 보관'
-              : '입력한 내용은 24시간 동안 자동 저장됩니다.'}
+              : '입력한 내용은 24시간 동안 자동 저장돼요.'}
         </small>
       )}
       {status === 'error' && (
@@ -510,8 +538,8 @@ function DraftEditor({
       )}
       {status === 'changed' && (
         <Notice tone="warning">
-          {filed ? '다른 창에서 이미 상신했습니다.' : '다른 곳에서 내용을 변경했거나 보관 기간이 끝났습니다.'}{' '}
-          지금 작성한 내용은 별도 초안으로 저장할 수 있습니다.
+          {filed ? '다른 창에서 이미 상신했어요.' : '다른 곳에서 내용을 변경했거나 보관 기간이 끝났어요.'}{' '}
+          지금 작성한 내용은 별도 초안으로 저장할 수 있어요.
         </Notice>
       )}
       {conflict && status !== 'changed' && (
@@ -553,7 +581,7 @@ function DraftEditor({
           </Button>
         )}
         {formInactive && changeForm ? (
-          <Button onClick={(event) => changeForm(event.currentTarget)}>양식 바꾸기</Button>
+          <Button onClick={(event) => changeForm(event.currentTarget)}>양식 변경</Button>
         ) : (
           <Button type="submit" disabled={!!conflict && status !== 'changed'} loading={action.busy}>
             {status === 'changed' ? '저장' : '결재선 확인'}

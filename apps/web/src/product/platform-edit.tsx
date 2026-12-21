@@ -34,7 +34,7 @@ function fields(row: Row): Field[] {
                 type: 'choice' as const,
                 value: '',
                 choices: {
-                  '': '소속을 선택하세요',
+                  '': '소속을 선택해 주세요',
                   ...(row.previousTeams ? { previous: '이전 소속 · ' + row.previousTeams } : {}),
                   none: '소속 팀 없이 복직',
                 },
@@ -78,8 +78,8 @@ function fields(row: Row): Field[] {
     case 'events':
       return [
         { key: 'title', label: '일정 제목', value: row.value.title },
-        { key: 'startsAt', label: '시작 시각 (ISO 8601)', value: row.value.startsAt },
-        { key: 'endsAt', label: '종료 시각 (ISO 8601)', value: row.value.endsAt },
+        { key: 'startsAt', label: '시작 시간 (ISO 8601)', value: row.value.startsAt },
+        { key: 'endsAt', label: '종료 시간 (ISO 8601)', value: row.value.endsAt },
       ]
     case 'records':
       return [
@@ -203,7 +203,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
     >
       <div className="mx-form">
         <strong>{target}</strong>
-        <small className="mx-muted">변경 사유와 작업자를 운영 기록에 남깁니다.</small>
+        <small className="mx-muted">변경 사유와 작업자를 운영 기록에 남겨요.</small>
         <details>
           <summary>식별자와 버전</summary>
           <small>

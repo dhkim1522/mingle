@@ -453,7 +453,7 @@ function chats(id) {
   const welcome = div(
     'welcome',
     kit +
-      `<h2>${unread ? '읽지 않은 대화가 있어요' : '누구와 대화할까요?'}</h2>` +
+      `<h2>${unread ? '안 읽은 대화가 있어요' : '누구와 대화할까요?'}</h2>` +
       (unread
         ? main('새 메시지 읽기', 'chat', 'messages-square')
         : stack(
@@ -540,8 +540,7 @@ function boards(id = 'board') {
             'welcome',
             box('columns-3') +
               `<h2>아직 등록된 업무가 없어요</h2>` +
-              muted('디자인팀의 첫 업무를 만들어 보세요.') +
-              main('업무 만들기', 'task', 'plus'),
+              muted('디자인팀의 첫 업무를 만들어 보세요.'),
           )
         : deck)
   return desk(
@@ -775,7 +774,7 @@ function companyCalendar(updated = false, folded = false) {
     'company-calendar',
     header(
       '회사 캘린더',
-      main('일정 등록', updated ? 'audience-summary' : scheduleMobile() ? 'company-audience' : 'company-event', 'plus'),
+      main('새 일정', updated ? 'audience-summary' : scheduleMobile() ? 'company-audience' : 'company-event', 'plus'),
     ) + div('split', div('pc', card(title('list-filter', '캘린더'), calendarFilters(folded))), cal),
   )
 }
@@ -849,7 +848,7 @@ function scheduleRegistration(id) {
       'narrow',
     )
 
-  const heading = member ? '외근·미팅 등록' : '일정 등록'
+  const heading = '새 일정'
   const form = stack(
     member
       ? ''
@@ -863,7 +862,7 @@ function scheduleRegistration(id) {
     inp('제목', many ? '' : company ? '송년회' : '주간 전체 회의'),
     between(tick('하루 종일', company), small('서울 시간')),
     many
-      ? two(date('날짜', '2026. 12. 16.'), div('schedule-times', inp('시작 시간', '09:00'), inp('끝 시간', '10:00')))
+      ? two(date('날짜', '2026. 12. 16.'), div('schedule-times', inp('시작 시간', '09:00'), inp('종료 시간', '10:00')))
       : company
         ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
         : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
@@ -888,7 +887,7 @@ function scheduleRegistration(id) {
       'company-calendar',
       heading,
       form,
-      footer('company-calendar', many ? '등록' : '일정 등록'),
+      footer('company-calendar', '등록'),
       '',
       false,
       'narrow',
@@ -899,7 +898,7 @@ function scheduleRegistration(id) {
       div(
         'split schedule-editor',
         card(title('network', '일정 공개 대상'), audience),
-        div('card schedule-form', form),
+        div('card', form),
       ),
   )
 }
@@ -1228,7 +1227,7 @@ function work(id) {
         ),
         footer(
           back,
-          src ? '팀에 공유' : detail ? '저장' : '업무 만들기',
+          src ? '팀에 공유' : detail ? '저장' : '만들기',
           src ? 'chat' : 'board',
         ),
       )
@@ -1243,7 +1242,7 @@ function work(id) {
           inp('프로젝트 이름', '홈페이지 개편'),
           note('제품팀 구성원에게 공개돼요.'),
         ),
-        footer('board', '프로젝트 만들기'),
+        footer('board', '만들기'),
       )
     case 'event':
     case 'event-detail': {
@@ -1271,7 +1270,7 @@ function work(id) {
         ),
         footer(
           'calendar',
-          read ? '일정 수정' : '일정 등록',
+          read ? '일정 수정' : '등록',
           read ? 'event' : 'calendar',
           read ? '닫기' : '취소',
         ),

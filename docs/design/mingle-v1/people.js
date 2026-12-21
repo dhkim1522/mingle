@@ -334,10 +334,7 @@ function attendance(id = 'attendance') {
           'leave',
         ),
       ),
-      div(
-        'center',
-        box('calendar-days') + b('신청한 휴가가 없어요') + btn('휴가 신청', 'request', 'plus', 'link'),
-      ),
+      div('center', box('calendar-days') + b('신청한 휴가가 없어요')),
     ),
   )
   return desk(
@@ -353,7 +350,8 @@ function attendance(id = 'attendance') {
       (leave ? leavePanel : two(timeBox, records)),
   )
 }
-function hr(id) {
+function hr(id, empty = false) {
+  const who = empty ? person('한가람', '제품팀 · 팀원', 'blue') : person('김하늘', '제품팀 · 대표')
   const list = card(
     title('users-round', '구성원'),
     search('이름 또는 팀 검색'),
@@ -373,10 +371,15 @@ function hr(id) {
     ],
     id,
   )
-  const mainHr =
-    id === 'hr'
+  const missing = (name, text) =>
+    stack(row(b(name), btn('정보 등록', 'register', 'plus')), div('center', box('users-round') + b(text)))
+  const mainHr = empty
+    ? id === 'hr'
+      ? missing('재직 정보', '인사 정보가 없어요')
+      : missing('계약 문서', '계약을 등록하려면 인사 정보가 필요해요')
+    : id === 'hr'
       ? stack(
-          row(b('재직 정보'), btn('인사 기록 등록', 'register', 'plus')),
+          row(b('재직 정보'), btn('정보 변경', null, 'pencil')),
           facts([
             ['입사일', '2025. 03. 04.'],
             ['고용 형태', '정규직'],
@@ -388,7 +391,12 @@ function hr(id) {
         )
       : id === 'contracts'
         ? stack(
-            note('계약 문서를 열람하거나 내려받으면 기록이 남아요.', 'peach', 'shield-check'),
+            // 390px에서 한 줄에 겨우 들어가 운영체제마다 줄 수가 달라지므로 줄바꿈을 고정한다.
+            note(
+              '계약 문서를 열람하거나 내려받으면 기록이' + (innerWidth <= 700 ? '<br>' : ' ') + '남아요.',
+              'peach',
+              'shield-check',
+            ),
             shortcut(
               'file-text',
               '근로계약서',
@@ -398,7 +406,7 @@ function hr(id) {
               tag('파일 대기', 'peach'),
             ),
             fileAttachment(),
-            btn('계약 기록 등록', null, 'plus'),
+            btn('계약 등록', null, 'plus'),
           )
         : stack(
             sel('휴가 종류와 사용 기간', '연차 · 2026-01-01 – 12-31'),
@@ -418,7 +426,7 @@ function hr(id) {
       div('panel', copy('기존 기록', '09:00 ~ 18:00')),
       div('panel mint', copy('정정 요청', '09:00 ~ 18:30')),
     ),
-    inp('신청 사유', '고객사 회의 종료 시간이 연장되었어요.'),
+    inp('정정 사유', '고객사 회의 종료 시간이 연장되었어요.'),
     inp('처리 의견', '처리 사유 입력', 'hint'),
     flex(btn('반려', 'correction'), main('승인', 'hr')),
   )
@@ -436,7 +444,7 @@ function hr(id) {
     ) +
       (id === 'correction'
         ? corrections
-        : div('split hrgrid', list + card(person('김하늘', '제품팀 · 대표'), tabsHr, mainHr))),
+        : div('split hrgrid', list + card(empty ? row(who, tag('인사 정보 미등록', 'peach')) : who, tabsHr, mainHr))),
   )
 }
 icons['mail']='<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>'
@@ -549,7 +557,7 @@ function passwordLink(id) {
         id === 'mismatch'
           ? inp('새 비밀번호 확인', '••••••••••', 'error', '새 비밀번호가 서로 달라요.')
           : inp('새 비밀번호 확인', '새 비밀번호 다시 입력', 'pass hint'),
-        first ? '' : small('비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.'),
+        first ? '' : small('비밀번호를 변경하면 모든 기기에서 로그아웃돼요.'),
         main(first ? '설정 완료' : '재설정 완료', first ? 'created-password' : 'done'),
       ),
       '',
@@ -602,6 +610,8 @@ function people(id) {
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
   if (['attendance', 'on-duty', 'leave'].includes(id)) return attendance(id)
   if (['hr', 'contracts', 'ledger', 'correction'].includes(id)) return hr(id)
+  if (id === 'hr-empty') return hr('hr', true)
+  if (id === 'contracts-empty') return hr('contracts', true)
   switch (id) {
     case 'compose':
       return modal(
@@ -609,7 +619,7 @@ function people(id) {
         'approvals',
         '새 기안',
         stack(
-          between(flex(box('file-text', 'lilac', 15), b('일반 기안')), btn('양식 바꾸기', 'compose-pick', 'refresh-cw', 'link')),
+          between(flex(box('file-text', 'lilac', 15), b('일반 기안')), btn('양식 변경', 'compose-pick', '', 'link')),
           inp('문서 제목', '연말 워크숍 진행 요청'),
           inp('금액 (선택)', '450,000원'),
           inp('내용', '팀 워크숍을 위한 공간 대관비와 준비물 구입비를 요청합니다.', 'area'),
@@ -664,7 +674,7 @@ function people(id) {
           inp('사유', '연차 사용', 'area'),
           note('위임 기간에 대리 결재자가 처리한 기록이 남아요.', 'peach'),
         ),
-        footer('delegation', '위임 등록'),
+        footer('delegation', '등록'),
       )
     case 'request':
       return modal(
@@ -690,17 +700,17 @@ function people(id) {
       )
     case 'register':
       return modal(
-        hr('hr'),
-        'hr',
-        '인사 기록 등록',
+        hr('hr', true),
+        'hr-empty',
+        '인사 정보 등록',
         stack(
           person('김하늘', '제품팀 · 대표'),
           two(date('적용 시작일', '2025. 03. 04.'), sel('고용 형태', '정규직')),
           two(inp('직책', '대표'), inp('근무지', '서울 본사')),
-          inp('등록 사유', '최초 인사 기록 등록', 'area'),
+          inp('등록 사유', '최초 인사 정보 등록', 'area'),
           note('변경 내역에 등록 사유와 처리자가 기록돼요.', 'peach'),
         ),
-        footer('hr', '기록 등록'),
+        footer('hr-empty', '등록', 'hr'),
       )
     case 'correct-request':
       return modal(

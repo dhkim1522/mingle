@@ -3,7 +3,6 @@ import {
   Badge,
   Button,
   Checkbox,
-  EmptyState,
   IconButton,
   IconTile,
   Input,
@@ -24,7 +23,6 @@ import {
   GripVertical,
   Hash,
   Heading,
-  Import,
   Info,
   List,
   type LucideIcon,
@@ -102,22 +100,8 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
   )
   const [editing, edit] = useState<ApprovalForm | 'new'>()
   const [notice, notify] = useState('')
-  const starter = useAction()
-  const write = useWrite(client)
   const items = state.data
   const active = items?.filter((f) => f.active).length ?? 0
-  function addDefaults() {
-    void starter.run(async () => {
-      try {
-        await write('/admin/approval-forms/defaults')
-        notify('기본 양식 3개를 추가했어요.')
-        state.reload()
-      } catch (e) {
-        starter.setError(problem(e))
-        if (e instanceof ApiError && e.status === 409) state.reload()
-      }
-    })
-  }
   return (
     <div className="ma-policy biz-forms">
       <section className="biz-card ma-policy-editor">
@@ -126,39 +110,19 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
             결재 양식
             <Badge>{items?.length ?? 0}개</Badge>
           </h2>
-          {!!items?.length && (
-            <Button
-              onClick={() => {
-                notify('')
-                edit('new')
-              }}
-            >
-              <Plus size={17} />
-              양식 만들기
-            </Button>
-          )}
+          <Button
+            disabled={!items}
+            onClick={() => {
+              notify('')
+              edit('new')
+            }}
+          >
+            <Plus size={17} />새 양식
+          </Button>
         </div>
         {notice && <Notice tone="success">{notice}</Notice>}
-        {alertFor(starter.error)}
         {!items ? (
           <Loading {...state} />
-        ) : !items.length ? (
-          <EmptyState
-            icon={FileText}
-            title="아직 만든 양식이 없어요"
-            description="양식이 없으면 구성원은 제목과 내용만 쓰는 일반 기안을 사용해요."
-          >
-            <div className="mx-inline">
-              <Button variant="secondary" loading={starter.busy} onClick={addDefaults}>
-                <Import size={16} />
-                기본 양식 불러오기
-              </Button>
-              <Button disabled={starter.busy} onClick={() => edit('new')}>
-                <Plus size={16} />
-                양식 만들기
-              </Button>
-            </div>
-          </EmptyState>
         ) : (
           <div className="biz-list">
             {items.map((form, index) => (
@@ -314,7 +278,7 @@ function FormEditor({
         if (fields.fromApi(e, formCodes)) return
         action.setError(
           e instanceof ApiError && e.status === 412
-            ? '다른 곳에서 이 양식을 먼저 바꿨어요. 닫고 다시 열어 주세요.'
+            ? '다른 곳에서 이 양식을 먼저 변경했어요. 닫고 다시 열어 주세요.'
             : problem(e),
         )
       }
@@ -324,7 +288,7 @@ function FormEditor({
     (p) => !draft.approverIds.includes(p.id) && !draft.referenceIds.includes(p.id),
   )
   return (
-    <Modal title={form ? '양식 편집' : '양식 만들기'} open onOpenChange={() => !action.busy && close()}>
+    <Modal title={form ? '양식 편집' : '새 양식'} open onOpenChange={() => !action.busy && close()}>
       <div className="biz-form biz-form-editor">
         <label htmlFor="biz-form-name">
           양식 이름
@@ -501,7 +465,7 @@ function PeopleChain({
               {label.startsWith('결재') && <small>{i + 1}</small>}
               {nameOf(people, pid)}
               <IconButton
-                label={`${nameOf(people, pid)} 빼기`}
+                label={`${nameOf(people, pid)} 제거`}
                 onClick={() => change(ids.filter((x) => x !== pid))}
               >
                 <X size={14} />
@@ -645,10 +609,10 @@ function FieldEditor({
           onChange={(e) => change({ required: e.target.checked })}
         />
         <span className="mx-inline">
-          <IconButton label="위로 옮기기" disabled={!up} onClick={up}>
+          <IconButton label="위로 이동" disabled={!up} onClick={up}>
             <ArrowUp size={16} />
           </IconButton>
-          <IconButton label="아래로 옮기기" disabled={!down} onClick={down}>
+          <IconButton label="아래로 이동" disabled={!down} onClick={down}>
             <ArrowDown size={16} />
           </IconButton>
         </span>

@@ -801,7 +801,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
           <div className="mc-dim" />
           {/* 조작 안내는 화면에 띄우지 않고 화면 읽기 기능에만 알린다. */}
           <p className="msw-sr" role="status">
-            드래그해서 캡처할 영역을 고르세요. Esc 취소
+            드래그해서 캡처할 영역을 골라 주세요. Esc 취소
           </p>
         </>
       ) : (
@@ -818,7 +818,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
             aria-describedby={keysId}
           />
           <p id={keysId} className="msw-sr">
-            화살표로 옮기고 Shift+화살표로 크기를 바꿔요. Enter 확인, Esc 취소
+            화살표로 옮기고 Shift+화살표로 크기를 변경해요. Enter 확인, Esc 취소
           </p>
           <p className="msw-sr" role="status">
             {spoken}

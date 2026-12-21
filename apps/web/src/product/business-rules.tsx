@@ -88,13 +88,13 @@ function duration(schedule: Schedule) {
 const codePattern = /^[A-Za-z0-9_-]{1,128}$/
 function scheduleIssue(schedule: Schedule, allowOvernight: boolean, dailyMinutes: number) {
   const label = workLabels[schedule.mode]
-  if (!schedule.window.start || !schedule.window.end) return `${label} 시작·종료 시각을 입력해 주세요.`
+  if (!schedule.window.start || !schedule.window.end) return `${label} 시작·종료 시간을 입력해 주세요.`
   if (schedule.breaks.some((pause) => !pause.start || !pause.end))
-    return '휴게 시작·종료 시각을 입력해 주세요.'
+    return '휴게 시작·종료 시간을 입력해 주세요.'
   const value = duration(schedule)
   if (!value) return '휴게 시간을 근무 시간 안에서 서로 겹치지 않게 입력해 주세요.'
   if (schedule.window.endsNextDay && !allowOvernight)
-    return '다음 날 퇴근을 허용하거나 근무 종료를 당일로 바꿔 주세요.'
+    return '다음 날 퇴근을 허용하거나 근무 종료를 당일로 변경해 주세요.'
   // An invalid daily length is marked on its own field, so the two are compared only once it is valid.
   if (schedule.mode === 'fixed' && valid(dailyMinutes, 1, 1440) && value !== dailyMinutes)
     return `휴게 제외 ${minutes(value)}을 하루 기준 근무 시간과 같게 맞춰 주세요.`
@@ -568,7 +568,7 @@ function LeaveTypeFields({
               />
             )}
           </div>
-          <small>이월을 허용하지 않으려면 0분을 입력하세요.</small>
+          <small>이월을 허용하지 않으려면 0분을 입력해 주세요.</small>
         </>
       )}
     </>
@@ -595,7 +595,7 @@ export function LeaveFields({ rules, change, fields }: Props<Leave>) {
         onChange={() => change({ ...rules, allowOverlap: !rules.allowOverlap })}
       />
       <p className="biz-muted">
-        휴가 코드를 바꾸면 기존 잔액이 연결되지 않습니다. 사용 중인 코드는 유지하세요.
+        휴가 코드를 변경하면 기존 잔액이 연결되지 않아요. 사용 중인 코드는 유지해 주세요.
       </p>
       {rules.leaveTypes.map((type, i) => {
         const title = `휴가 종류 ${i + 1}`
@@ -706,7 +706,7 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
         choose={choose}
       />
       {enabledModes.includes('parallel') && (
-        <small>병렬 합의는 결재자 2명 이상이 모두 승인해야 합니다. 한 명이라도 반려하면 종료됩니다.</small>
+        <small>병렬 합의는 결재자 2명 이상이 모두 승인해야 해요. 한 명이라도 반려하면 종료돼요.</small>
       )}
       <div className="biz-stack">
         <h3>휴가 기본 결재선</h3>
@@ -723,7 +723,7 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
         />
         {rules.leaveDefaultStages ? (
           <>
-            <small>신청자가 상신 전에 변경할 수 있습니다. 본인이 포함된 경우 직접 선택합니다.</small>
+            <small>신청자가 상신 전에 변경할 수 있어요. 본인이 포함된 경우 직접 선택해요.</small>
             <StageBuilder
               stages={rules.leaveDefaultStages}
               enabled={enabledModes}
@@ -738,16 +738,16 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
         ) : (
           <small>
             {enabledModes.includes('sequential')
-              ? '소속 팀장, 휴가 담당자 순으로 한 명만 추천합니다. 후보가 여러 명이면 신청자가 직접 선택합니다.'
-              : '신청자가 직접 결재자를 선택합니다.'}
+              ? '소속 팀장, 휴가 담당자 순으로 한 명만 추천해요. 후보가 여러 명이면 신청자가 직접 선택해요.'
+              : '신청자가 직접 결재자를 선택해요.'}
           </small>
         )}
       </div>
       {enabledModes.includes('amountRoute') && (
         <>
           <small>
-            0원부터 빈 구간 없이 설정하세요. 상한액은 다음 구간에 포함됩니다. 금액 없는 문서와 휴가는
-            제외됩니다.
+            0원부터 빈 구간 없이 설정해 주세요. 상한액은 다음 구간에 포함돼요. 금액 없는 문서와 휴가는
+            제외돼요.
           </small>
           {amountRoutes.map((route, i) => {
             const label = `금액 구간 ${i + 1}`
@@ -819,18 +819,18 @@ export function Summary({ rules, people }: { rules: Rules[keyof Rules] | null; p
       <>
         <p>
           {rules.workdays.map((d) => days[d - 1]).join('·')} · {rules.dailyMinutes}분 ·{' '}
-          {rules.allowOvernight ? '익일 퇴근 허용' : '당일 퇴근'}
+          {rules.allowOvernight ? '다음 날 퇴근 허용' : '당일 퇴근'}
         </p>
         <p>{rules.enabledLocations.map((mode) => locationLabels[mode]).join(' · ')}</p>
         {rules.schedules.map((s) => (
           <p key={s.mode}>
-            {workLabels[s.mode]} · {s.window.start} – {s.window.endsNextDay ? '익일 ' : ''}
+            {workLabels[s.mode]} · {s.window.start} – {s.window.endsNextDay ? '다음 날 ' : ''}
             {s.window.end}
             {s.mode === 'flexible' && ` · 출근 ${s.flexStartFrom} – ${s.flexStartTo}`}
             {s.breaks.map((b, i) => (
               <span key={b.start + (i + 1)}>
                 {' '}
-                · 휴게 {b.start} – {b.endsNextDay ? '익일 ' : ''}
+                · 휴게 {b.start} – {b.endsNextDay ? '다음 날 ' : ''}
                 {b.end}
               </span>
             ))}

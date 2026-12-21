@@ -31,9 +31,9 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
       } catch (e) {
         action.setError(
           e instanceof ApiError && e.code === 'LEAVE_NOT_CANCELLABLE'
-            ? '이미 시작했거나 취소된 휴가입니다. 신청 내역을 확인하세요.'
+            ? '이미 시작했거나 취소된 휴가예요. 신청 내역을 확인해 주세요.'
             : e instanceof ApiError && e.code === 'LEDGER_CONFLICT'
-              ? '휴가 차감 내역이 일치하지 않아 취소하지 못했어요. 원장 내역을 확인하세요.'
+              ? '휴가 차감 내역이 일치하지 않아 취소하지 못했어요. 원장 내역을 확인해 주세요.'
               : problem(e),
         )
       }
@@ -58,10 +58,10 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
         </div>
         <Notice tone="warning">
           {leave.minutesToDebit
-            ? '부재 일정이 삭제되고 ' + minutes(leave.minutesToDebit) + '을 원래 사용 기간에 돌려줍니다.'
-            : '부재 일정이 삭제됩니다. 잔액은 바뀌지 않습니다.'}
+            ? '부재 일정이 삭제되고 ' + minutes(leave.minutesToDebit) + '을 원래 사용 기간에 돌려줘요.'
+            : '부재 일정이 삭제돼요. 잔액은 바뀌지 않아요.'}
           {change &&
-            ' 새 신청서를 제출하지 않아도 기존 휴가는 취소됩니다. 변경한 일정은 다시 승인을 받아야 합니다.'}
+            ' 새 신청서를 제출하지 않아도 기존 휴가는 취소돼요. 변경한 일정은 다시 승인을 받아야 해요.'}
         </Notice>
         <label htmlFor="biz-cancel-reason">
           취소 사유

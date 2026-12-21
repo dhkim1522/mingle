@@ -89,7 +89,7 @@ export function CompanyDomain({
             {customDomain && txtValue && (
               <div className="mx-form">
                 <h3>소유권 확인</h3>
-                <p>도메인 등록 업체의 DNS 설정에 아래 TXT 레코드를 추가하세요.</p>
+                <p>도메인 등록 업체의 DNS 설정에 아래 TXT 레코드를 추가해 주세요.</p>
                 <dl className="mx-facts">
                   <div>
                     <dt>이름</dt>
@@ -361,12 +361,12 @@ export function AccountChange({
       )}
       {action === 'transfer' && (
         <Notice tone="warning">
-          이 구성원에게 회사 관리의 최종 권한을 넘깁니다. 두 관리자 모두 다시 로그인해야 해요.
+          이 구성원에게 회사 관리의 최종 권한을 넘겨요. 두 관리자 모두 다시 로그인해야 해요.
         </Notice>
       )}
       {action === 'reissue' && (
         <Notice tone="warning">
-          이전 비밀번호가 무효화되고 모든 기기에서 로그아웃돼요. 본인을 확인한 후에만 재발급하세요.
+          이전 비밀번호가 무효화되고 모든 기기에서 로그아웃돼요. 본인을 확인한 후에만 재발급해 주세요.
         </Notice>
       )}
       {(action === 'transfer' || action === 'reissue') && (
