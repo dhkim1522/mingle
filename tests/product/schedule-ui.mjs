@@ -137,10 +137,15 @@ export async function scheduleUI(browser, origin, keys) {
     // The reason is said once, in place of the empty-selection prompt.
     await expect(shown('공개 대상을 선택해 주세요.')).toHaveCount(1)
     await expect(shown('공개할 조직을 선택해 주세요.')).toHaveCount(0)
-    await expect(dialog.locator('.msw-audience-card input[type=checkbox]').first()).toBeFocused()
+    const firstTeam = dialog.locator('.msw-audience-card input[type=checkbox]').first()
+    await expect(firstTeam).toBeFocused()
+    // Focus lands on a box, so a screen reader hears the reason there.
+    await expect(firstTeam).toHaveAccessibleDescription('공개 대상을 선택해 주세요.')
+    await expect(firstTeam).toHaveAttribute('aria-invalid', 'true')
     const root = check('공용본부', dialog)
     await root.check()
     await expect(dialog.locator('#msw-company-audience-list-error')).toHaveCount(0)
+    await expect(dialog.locator('.msw-audience-card [aria-invalid]')).toHaveCount(0)
     await expect(check('제품팀', dialog)).toBeChecked()
     await expect(check('디자인팀', dialog)).toBeChecked()
     const note = dialog.locator('.msw-audience-note')
