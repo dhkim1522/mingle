@@ -330,7 +330,7 @@ function PreferencesDialog({
         {alerts && editor.action.error && <Notice tone="danger">{editor.action.error}</Notice>}
         {failed && (
           <Notice tone="danger">
-            이 브라우저에 설정을 저장하지 못했습니다. 사이트 데이터 저장을 허용해 주세요.
+            이 브라우저에 설정을 저장하지 못했어요. 사이트 데이터 저장을 허용해 주세요.
           </Notice>
         )}
         {alerts ? (
@@ -345,8 +345,8 @@ function PreferencesDialog({
           <>
             <p>
               {companyTheme
-                ? '이 브라우저에서 내 계정에만 적용됩니다.'
-                : '이 브라우저의 플랫폼 운영 화면에만 적용됩니다.'}
+                ? '이 브라우저에서 내 계정에만 적용돼요.'
+                : '이 브라우저의 플랫폼 운영 화면에만 적용돼요.'}
             </p>
             <div className="mp-reset">
               <Button size="sm" variant="ghost" onClick={() => preview({ ...draft, ...displayDefaults })}>

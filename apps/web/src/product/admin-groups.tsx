@@ -67,8 +67,7 @@ export function GroupsPanel({
         <div className="mx-row">
           <h2>그룹 · {groups.length}개</h2>
           <Button size="sm" onClick={onCreate}>
-            <Plus size={16} />
-            그룹 만들기
+            <Plus size={16} />새 그룹
           </Button>
         </div>
         <SearchField
@@ -137,7 +136,7 @@ export function GroupsPanel({
                 ))}
               </div>
             ) : (
-              <p className="mx-empty">아직 구성원이 없어요. 구성원 편집에서 사람을 추가하세요.</p>
+              <p className="mx-empty">아직 구성원이 없어요. 구성원 편집에서 사람을 추가해 주세요.</p>
             )}
           </>
         ) : (
@@ -275,7 +274,7 @@ export function GroupEditor({
           ))}
         </Select>
       </label>
-      <Notice>모든 직원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.</Notice>
+      <Notice>모든 구성원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.</Notice>
       {alertFor(error)}
       {error && (
         <Button variant="secondary" onClick={refresh}>
@@ -336,7 +335,7 @@ export function GroupDelete({
           취소
         </Button>
         <Button type="submit" variant="danger" loading={busy}>
-          그룹 삭제
+          삭제
         </Button>
       </div>
     </form>

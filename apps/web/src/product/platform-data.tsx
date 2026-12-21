@@ -23,7 +23,7 @@ const collections = {
   approvals: '결재 문서',
   delegations: '결재 위임',
   shifts: '근무 기록',
-  correctionRequests: '정정 신청',
+  correctionRequests: '정정 요청',
   corrections: '정정 이력',
   leaves: '휴가 신청',
   leaveEntries: '휴가 원장',
@@ -128,7 +128,7 @@ export function Activity({
         </div>
       ) : (
         <p className="mx-empty">
-          {result !== '전체' ? '해당하는 운영 기록이 없습니다.' : '운영 기록이 없습니다.'}
+          {result !== '전체' ? '해당하는 운영 기록이 없어요.' : '운영 기록이 없어요.'}
         </p>
       )}
       <Modal title="운영 기록 상세" open={!!detail} width="narrow" onOpenChange={() => inspect(undefined)}>
@@ -324,7 +324,7 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
         row.value.reason,
       ]
     default:
-      return ['표시할 수 없는 자료입니다.']
+      return ['표시할 수 없는 자료예요.']
   }
 }
 
@@ -481,7 +481,7 @@ function Records({
           })}
         </div>
       ) : (
-        <p className="mx-empty">표시할 기록이 없습니다.</p>
+        <p className="mx-empty">표시할 기록이 없어요.</p>
       )}
     </>
   )

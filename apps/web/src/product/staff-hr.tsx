@@ -136,7 +136,7 @@ function Editor({
   return (
     <Modal
       open
-      title={record ? '발령·재직 정보 변경' : '인사 기록 등록'}
+      title={record ? '발령·재직 정보 변경' : '인사 정보 등록'}
       onOpenChange={(open) => {
         if (!open && !action.busy) guard.request(close)
       }}
@@ -263,13 +263,13 @@ function Editor({
         <Reason label={reasonLabel} field={fields.field('reason')} error={fields.message('reason')} />
         {record ? (
           <Notice tone="warning">
-            인사 기록은 즉시 반영돼요. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
+            인사 기록은 즉시 반영돼요. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리해요.
           </Notice>
         ) : (
           <small className="mx-muted">등록 사유와 처리자가 인사 이력에 남아요.</small>
         )}
         <Submit
-          label={record ? '저장' : '기록 등록'}
+          label={record ? '저장' : '등록'}
           disabled={rankBlocked}
           {...action}
           cancel={() => guard.request(close)}
@@ -303,7 +303,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
           <h3>재직 정보</h3>
           <Button variant="secondary" size="sm" onClick={edit}>
             <PencilLine size={16} />
-            발령·재직 정보 변경
+            정보 변경
           </Button>
         </div>
         <Readout
@@ -341,7 +341,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
             ))}
           </div>
         ) : (
-          <p className="staff-muted">변경 이력이 없습니다.</p>
+          <p className="staff-muted">변경 이력이 없어요.</p>
         )}
       </section>
     </>
@@ -383,21 +383,25 @@ function Profile(
         <>
           {canRead && !ready && (
             <div>
-              <Badge tone="warning">인사 기록 미등록</Badge>
+              <Badge tone="warning">인사 정보 미등록</Badge>
             </div>
           )}
           <Ledger {...props} />
         </>
       ) : !ready ? (
-        <EmptyState
-          icon={BookUser}
-          title={tab === '계약 문서' ? '계약을 등록하려면 인사 기록이 필요합니다' : '인사 기록이 없습니다'}
-        >
-          <Button variant="secondary" onClick={() => edit(true)}>
-            <Plus size={17} />
-            인사 기록 등록
-          </Button>
-        </EmptyState>
+        <section className="staff-stack">
+          <div className="staff-row">
+            <h3>{tab === '계약 문서' ? '계약 문서' : '재직 정보'}</h3>
+            <Button variant="secondary" size="sm" onClick={() => edit(true)}>
+              <Plus size={16} />
+              정보 등록
+            </Button>
+          </div>
+          <EmptyState
+            icon={BookUser}
+            title={tab === '계약 문서' ? '계약을 등록하려면 인사 정보가 필요해요' : '인사 정보가 없어요'}
+          />
+        </section>
       ) : tab === '계약 문서' ? (
         <Contracts {...props} />
       ) : (
@@ -449,8 +453,8 @@ function Decision({
           await write('/hr/shift-corrections/' + request.id + '/decisions', body, request.etag)
           done(
             approve
-              ? '정정을 승인했습니다. 기존 기록도 함께 보관합니다.'
-              : '정정 요청을 반려했습니다. 기존 근무 시각이 유지됩니다.',
+              ? '정정을 승인했어요. 기존 기록도 함께 보관해요.'
+              : '정정 요청을 반려했어요. 기존 근무 시각이 유지돼요.',
           )
         } catch (e) {
           action.setError(problem(e))
@@ -548,7 +552,7 @@ function Reviews(
               >
                 {request.status === 'pending' &&
                   (session.membership.membershipId === request.memberId ? (
-                    <Notice>본인 요청은 다른 인사 담당자가 처리해야 합니다.</Notice>
+                    <Notice>본인 요청은 다른 인사 담당자가 처리해야 해요.</Notice>
                   ) : (
                     <div className="staff-inline">
                       <Button variant="secondary" onClick={() => open({ request, name, approve: false })}>
@@ -564,7 +568,7 @@ function Reviews(
       ) : (
         <EmptyState
           icon={Clock3}
-          title={filter === 'linked' ? '이 요청을 더 이상 볼 수 없습니다' : '정정 요청이 없습니다'}
+          title={filter === 'linked' ? '이 요청을 더 이상 볼 수 없어요' : '정정 요청이 없어요'}
         />
       )}
       {editor && <Decision {...props} {...editor} done={done} />}
@@ -747,7 +751,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
               ) : (
                 <EmptyState
                   icon={query.trim() ? Search : UsersRound}
-                  title={query.trim() ? '검색 결과가 없습니다' : '담당 구성원이 없습니다'}
+                  title={query.trim() ? '검색 결과가 없어요' : '담당 구성원이 없어요'}
                 />
               )}
             </div>

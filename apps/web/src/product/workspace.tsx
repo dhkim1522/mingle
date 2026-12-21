@@ -961,10 +961,10 @@ function AddressBook({
                   icon={query ? Search : UsersRound}
                   title={
                     query
-                      ? '검색 결과가 없습니다'
+                      ? '검색 결과가 없어요'
                       : group
-                        ? '이 그룹에 표시할 구성원이 없습니다'
-                        : '이 팀에 등록된 구성원이 없습니다'
+                        ? '이 그룹에 표시할 구성원이 없어요'
+                        : '이 팀에 등록된 구성원이 없어요'
                   }
                 />
               )}
@@ -1208,7 +1208,7 @@ function NewRoom({
             )
           })}
           {!waiting && !results.length && (
-            <p>{query ? '검색 결과가 없습니다.' : '대화할 수 있는 구성원이 없어요.'}</p>
+            <p>{query ? '검색 결과가 없어요.' : '대화할 수 있는 구성원이 없어요.'}</p>
           )}
         </fieldset>
         {preset && group && (

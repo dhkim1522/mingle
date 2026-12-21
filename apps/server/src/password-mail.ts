@@ -60,7 +60,7 @@ function message(row: Delivery) {
       ? row.company + '에서 사용할 비밀번호를 설정해 주세요.'
       : '아래 버튼을 눌러 새 비밀번호를 설정해 주세요.')
   const duration = first ? '72시간' : '30분'
-  const button = first ? '비밀번호 설정하기' : '비밀번호 재설정하기'
+  const button = first ? '비밀번호 설정' : '비밀번호 재설정'
   const note = first
     ? '이 메일을 잘못 받으셨다면 링크를 열지 말고 삭제해 주세요.'
     : '직접 요청하지 않았다면 이 메일을 무시해 주세요. 기존 비밀번호는 그대로 유지돼요.'

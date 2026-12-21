@@ -196,7 +196,7 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
-        <EmptyState icon={Clock3} title="선택한 달에 근무 기록이 없습니다" />
+        <EmptyState icon={Clock3} title="선택한 달에 근무 기록이 없어요" />
       ) : (
         <>
           <div className="staff-list">
@@ -513,7 +513,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
                   </div>
                 ) : (
                   <Notice tone="warning">
-                    적용할 근무 정책이 없어요. 회사 관리자에게 설정을 요청하세요.
+                    적용할 근무 정책이 없어요. 회사 관리자에게 설정을 요청해 주세요.
                   </Notice>
                 ))}
               {action.error && (

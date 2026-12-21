@@ -133,7 +133,7 @@ function RemainingTime({ until }: { until: string }) {
   }, [until])
   return (
     <span role="timer" style={{ fontVariantNumeric: 'tabular-nums' }}>
-      접근 종료까지 {Math.floor(seconds / 60)}분 {String(seconds % 60).padStart(2, '0')}초
+      남은 시간 {Math.floor(seconds / 60)}분 {String(seconds % 60).padStart(2, '0')}초
     </span>
   )
 }
@@ -223,7 +223,7 @@ function Console({
     show(undefined)
     choose(undefined)
     navigate('list')
-    setError('열람 시간이 끝났어요. 필요하면 회사를 다시 선택하세요.')
+    setError('열람 시간이 끝났어요. 필요하면 회사를 다시 선택해 주세요.')
     reload()
   }, [reload, setError])
   useEffect(() => {
@@ -449,7 +449,7 @@ function Console({
         )}
         {access && (
           <Button variant="secondary" onClick={end} loading={busy}>
-            <LogOut size={17} /> 접근 종료
+            <LogOut size={17} /> 나가기
           </Button>
         )}
       </Header>
@@ -513,7 +513,7 @@ function Console({
                 </section>
                 <section className="ma-card">
                   <h2>
-                    <IconTile icon={ShieldCheck} size="section" tone="peach" />
+                    <IconTile icon={ShieldCheck} size="section" />
                     운영 관리
                   </h2>
                   <div className="ma-shortcuts">
@@ -531,7 +531,7 @@ function Console({
                       <button type="button" disabled={busy} onClick={() => open('state')}>
                         <IconTile icon={CirclePause} size="section" tone="rose" />
                         <span className="mx-grow">
-                          <strong>이용 상태 변경</strong>
+                          <strong>운영 상태 변경</strong>
                           <small>{nextState === 'active' ? '회사 재개' : '회사 정지'}</small>
                         </span>
                         <ChevronRight size={16} />
@@ -545,7 +545,7 @@ function Console({
               </div>
             ) : access.tenant.state === 'active' ? (
               <section className="ma-card">
-                <Notice>조회와 변경 내역은 운영자 이름으로 기록됩니다.</Notice>
+                <Notice>조회와 변경 내역은 운영자 이름으로 기록돼요.</Notice>
                 <ScopedData
                   client={client}
                   key={access.scope.scopeId}
@@ -584,8 +584,8 @@ function Console({
             <Metrics
               items={[
                 ['운영 중', count('active') + '곳', () => toggleState('active')],
-                ['개통 전', count('provisioning') + '곳', () => toggleState('provisioning')],
-                ['이용 정지', count('suspended') + '곳', () => toggleState('suspended')],
+                ['개설 중', count('provisioning') + '곳', () => toggleState('provisioning')],
+                ['정지', count('suspended') + '곳', () => toggleState('suspended')],
               ]}
             />
             <Notice tone="warning">
@@ -641,7 +641,7 @@ function Console({
                 </div>
               ) : (
                 <p className="mx-empty">
-                  {tenants.length ? '일치하는 고객사가 없어요.' : '등록한 고객사가 없습니다.'}
+                  {tenants.length ? '일치하는 고객사가 없어요.' : '등록한 고객사가 없어요.'}
                 </p>
               )}
             </div>
@@ -688,9 +688,7 @@ function Console({
                 : undefined
             }
           >
-            {panel === 'logout' && (
-              <p>{access ? '고객사 접근을 종료하고 로그아웃할까요?' : '로그아웃할까요?'}</p>
-            )}
+            {panel === 'logout' && <p>{access ? '고객사에서 나가고 로그아웃할까요?' : '로그아웃할까요?'}</p>}
 
             {panel === 'scope' && tenant && (
               <>
@@ -839,7 +837,7 @@ function Console({
             {panel === 'reissue' && access && (
               <Notice tone="warning">
                 {access.tenant.name} 최고관리자의 비밀번호를 초기화하고 모든 기기에서 로그아웃해요. 본인임을
-                확인한 뒤 진행하세요.
+                확인한 뒤 진행해 주세요.
               </Notice>
             )}
             {asksReason && (
@@ -898,7 +896,7 @@ function Console({
               >
                 {panel === 'new' ? (
                   review ? (
-                    '고객사 등록'
+                    '등록'
                   ) : (
                     <>
                       다음 <ArrowRight size={16} />
