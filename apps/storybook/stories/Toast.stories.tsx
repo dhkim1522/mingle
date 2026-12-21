@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Toast, Toaster, toast } from '@mingle/ui'
+import { SearchField, Toast, Toaster, toast } from '@mingle/ui'
+import { Composer } from '@mingle/ui/patterns/work'
 import { useState, type ComponentProps } from 'react'
 import { fn } from 'storybook/test'
 import { Button } from '@mingle/ui'
@@ -65,5 +66,20 @@ export const Region: Story = {
       <Button onClick={() => toast.error('세 번째 실패')}>실패 3</Button>
       <Toaster />
     </>
+  ),
+}
+/** Fixed controls keep their place while a toast sits just above them. */
+export const AboveComposer: Story = {
+  name: '작성창 위에 띄우기',
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    <main style={{ minHeight: '100vh' }}>
+      <SearchField label="대화 검색" />
+      <Button onClick={() => toast.error('저장하지 못했어요')}>실패</Button>
+      <footer style={{ position: 'fixed', insetInline: 0, bottom: 0 }}>
+        <Composer placeholder="메시지 보내기" onSend={() => {}} />
+      </footer>
+      <Toaster above="footer" />
+    </main>
   ),
 }
