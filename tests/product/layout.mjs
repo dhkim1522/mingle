@@ -1391,6 +1391,15 @@ async function review(owner, large) {
       await expect(page.getByRole('checkbox', { name: '외근·미팅' })).toBeChecked()
       await click('일정 등록')
       await expect(dialog.getByRole('checkbox', { name: '제품팀' })).toBeVisible()
+      // The form card ends where the title row ends, so the close button does not stick out.
+      for (const w of [1024, 1440, 1920]) {
+        await width(w)
+        const card = await dialog.locator('.msw-event-card').boundingBox()
+        const close = await dialog.getByRole('button', { name: '닫기', exact: true }).boundingBox()
+        const gap = Math.abs(card.x + card.width - close.x - close.width)
+        assert.ok(gap <= 1, 'schedule form right edge at ' + w)
+      }
+      await width(1440)
       await item('company-event', null, true)
       await width(390)
       await click('일정 등록')

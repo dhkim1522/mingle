@@ -240,7 +240,7 @@
   .msw-form.msw-schedule-editor {
     display: grid;
     align-items: start;
-    grid-template-columns: 302px minmax(0, 720px);
+    grid-template-columns: 302px minmax(0, 1fr);
     gap: 20px;
   }
   .msw-audience-card {
