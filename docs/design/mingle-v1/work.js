@@ -880,15 +880,18 @@ function scheduleRegistration(id) {
         : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
     inp('장소', many ? '' : company ? '본사 라운지' : '3층 회의실'),
     many ? div('input', flex(i('chevron-right', 15), '참석자 · 선택')) : sel('참석자', '김하늘, 이윤서 외 3명'),
-    div(
-      'panel',
-      between(
-        b('공개 대상'),
-        mobile ? btn('변경', many ? 'audience-summary' : member || company ? null : 'company-audience', '', 'soft') : '',
-      ),
-      summary,
-      small('등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.'),
-    ),
+    // PC chooses and summarizes the audience in the left card, so only mobile repeats it here.
+    mobile
+      ? div(
+          'panel',
+          between(
+            b('공개 대상'),
+            btn('변경', many ? 'audience-summary' : member || company ? null : 'company-audience', '', 'soft'),
+          ),
+          summary,
+          small('등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.'),
+        )
+      : '',
   )
   if (mobile)
     return modal(

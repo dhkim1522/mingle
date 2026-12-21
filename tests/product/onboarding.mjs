@@ -169,6 +169,23 @@ export async function onboarding(browser, origin, keys) {
 
     await button(admin, '일괄 발급').click()
     const file = dialog.locator('input[type=file]')
+    // A file that cannot be read keeps the list empty and says why above the format help.
+    await file.setInputFiles({
+      name: 'unknown.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('가,나\r\n1,2'),
+    })
+    const fileError = dialog.locator('#ma-bulk-file-error')
+    await expect(fileError).toBeVisible()
+    expect(
+      await fileError.evaluate(
+        (error) =>
+          !!(
+            error.compareDocumentPosition(document.getElementById('mx-file-formats')) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+      ),
+    ).toBe(true)
     await file.setInputFiles('tests/product/managed-members.xlsx')
     await expect(button(dialog, '1명 계정 발급')).toBeEnabled({ timeout: 10000 })
     await expect(dialog.getByText('sheet1@sand.mingle.test', { exact: true })).toBeVisible()
