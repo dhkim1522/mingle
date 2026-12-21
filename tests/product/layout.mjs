@@ -107,7 +107,7 @@ async function review(owner, large) {
     if (id === 'ops') {
       await expect(page.getByRole('button', { name: /달빛정원/ }).first()).toBeVisible()
       await expect(page.getByText('고객사 선택', { exact: true })).toHaveCount(0)
-      await expect(page.getByText(/접근 사유와 조회·변경 내역/)).toBeVisible()
+      await expect(page.locator('main .mg-notice')).toHaveCount(0)
     }
     if (id === 'new-room') {
       await expect(dialog.getByRole('radio')).toHaveCount(0)
@@ -123,6 +123,13 @@ async function review(owner, large) {
     for (const w of [1440, 1024, 820, 390, 320]) {
       await width(w)
       if (w === 1440) await recordMenuCoverage(page, menuCoverage)
+      if (id === 'home') {
+        // Four equal cards share one row on PC and two rows on narrow screens.
+        const cards = page.locator('.mx-metrics > button')
+        await expect(cards).toHaveCount(4)
+        const rows = await cards.evaluateAll((all) => new Set(all.map((x) => x.offsetTop)).size)
+        assert.equal(rows, w > 1030 ? 1 : 2)
+      }
       if (id === 'start') {
         await expect(page.locator('.msw-brand')).toHaveCount(1)
         await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)
@@ -1537,6 +1544,38 @@ async function review(owner, large) {
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')
+      for (const [w, tall] of [
+        [1440, false],
+        [1440, true],
+        [390, true],
+      ]) {
+        await width(w)
+        // Room under a toast adds scroll distance only; the columns must not shrink and jump.
+        const [plain, raised] = await page.evaluate((tall) => {
+          const root = document.documentElement
+          const board = document.querySelector('.msw-board')
+          const measure = () => ({
+            columns: [...board.children].map((el) => {
+              const { top, height } = el.getBoundingClientRect()
+              return [Math.round(top), Math.round(height)]
+            }),
+            board: board.clientHeight,
+            scroll: board.scrollHeight,
+          })
+          if (tall) board.firstElementChild.style.minHeight = board.clientHeight + 300 + 'px'
+          const before = measure()
+          root.dataset.toast = ''
+          root.style.setProperty('--toast-space', '88px')
+          const after = measure()
+          delete root.dataset.toast
+          root.style.removeProperty('--toast-space')
+          board.firstElementChild.style.minHeight = ''
+          return [before, after]
+        }, tall)
+        assert.deepEqual(raised.columns, plain.columns, '토스트가 업무 칸의 크기를 바꿉니다')
+        assert.equal(raised.board, plain.board)
+        assert.ok(raised.scroll >= plain.scroll + 70, '토스트 아래로 가려진 업무를 볼 수 없습니다')
+      }
       await width(390)
       await click('업무 검색')
       const taskSearch = page.getByLabel('업무 제목 또는 설명 검색')
@@ -1673,7 +1712,7 @@ async function review(owner, large) {
         }
         await expect(emptyQueue).toBeVisible()
         await expect(dialog).toHaveCount(0)
-        await expect(panel.getByRole('status')).toHaveCount(0, { timeout: 7000 })
+        await expect(page.locator('.mg-toast')).toHaveCount(0, { timeout: 7000 })
         await inspect('inbox-unread-read')
         await click('전체', panel)
         await expect(rows).toHaveCount(3)
@@ -1695,6 +1734,10 @@ async function review(owner, large) {
         await click('모두 읽음', panel)
         await expect(btn('모두 읽음', panel)).toBeDisabled()
         await expect(bell).not.toHaveAttribute('aria-description', /.+/)
+        const read = page.locator('.mg-toast', { hasText: '알림을 모두 읽음 처리했어요.' })
+        await btn('알림 닫기', read).click()
+        await expect(read).toHaveCount(0)
+        await expect(panel).toBeVisible()
       }
       await click('알림 닫기', panel)
       await expect(bell).toBeFocused()
@@ -1964,7 +2007,7 @@ async function review(owner, large) {
       await expect(preview).toContainText('첨부 1개')
       await inspect('chat-joined')
       await preview.click()
-      const notice = page.locator('.msw-toast')
+      const notice = page.locator('.mg-toast')
       await expect(notice).toHaveText('참여 이전 메시지라 이동할 수 없어요')
       const [toastBox, composerBox] = await Promise.all([
         notice.boundingBox(),
@@ -2008,7 +2051,7 @@ async function review(owner, large) {
       })
       await reopen()
       const directRow = btn(/^박솔/)
-      const hidToast = page.locator('.msw-hid-toast')
+      const hidToast = page.locator('.mg-toast')
       for (const w of [1440, 390]) {
         await width(w)
         if (w === 390) await click('대화 목록')

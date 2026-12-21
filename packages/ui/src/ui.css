@@ -178,12 +178,10 @@ button svg {
 .mg-pages,
 .mg-check,
 .mg-badge,
-.mg-toast,
 .mg-avatar,
 .mg-tabs,
 .mg-themes,
-.mg-themes button,
-.mg-toast button {
+.mg-themes button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -730,33 +728,140 @@ textarea.mg-field {
     opacity: 0.45;
   }
 }
+.mg-toaster {
+  position: fixed;
+  z-index: 1600;
+  bottom: var(--toast-bottom, 28px);
+  left: var(--toast-center, 50%);
+  width: min(520px, var(--toast-width, 100%));
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.mg-toast-slot {
+  max-width: 100%;
+  pointer-events: auto;
+}
 .mg-toast {
-  color: var(--surface);
-  background: var(--ink);
-  padding: 12px 16px;
+  --tone-ink: var(--surface);
+  --tone-bg: var(--ink);
+  --toast-line: var(--ink);
+  --toast-action: color-mix(in srgb, var(--accent) 35%, var(--surface));
+  --toast-action-bg: color-mix(in srgb, var(--surface) 10%, transparent);
+  display: flex;
+  align-items: center;
   gap: 10px;
+  max-width: 100%;
+  padding: 11px 10px 11px 14px;
+  border: 1px solid var(--toast-line);
   border-radius: 12px;
-  box-shadow: var(--shadow);
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  box-shadow: 0 14px 40px rgb(34 33 71 / 17%);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.45;
+  animation: mg-toast-in var(--duration-base);
+}
+@keyframes mg-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.mg-toast:is([data-tone="success"], [data-tone="warning"], [data-tone="danger"]) {
+  --toast-line: color-mix(in srgb, var(--tone-ink) 26%, var(--tone-bg));
+  --toast-action: var(--tone-ink);
+  --toast-action-bg: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.mg-toast[data-tone="success"] {
+  --tone-ink: var(--mint);
+  --tone-bg: var(--mint-bg);
+}
+.mg-toast[data-tone="warning"] {
+  --tone-ink: var(--peach);
+  --tone-bg: var(--peach-bg);
+}
+.mg-toast[data-tone="danger"] {
+  --tone-ink: var(--rose);
+  --tone-bg: var(--rose-bg);
+}
+[data-mode="dark"] .mg-toast {
+  --tone-ink: #222540;
+  --tone-bg: #eceef7;
+  --toast-line: transparent;
+  --toast-action: #5742bd;
+  --toast-action-bg: #5742bd14;
+}
+[data-mode="dark"] .mg-toast:is([data-tone="success"], [data-tone="warning"], [data-tone="danger"]) {
+  --toast-action: var(--tone-ink);
+  --toast-action-bg: #ffffff12;
+}
+[data-mode="dark"] .mg-toast[data-tone="success"] {
+  --tone-ink: #7fe0bf;
+  --tone-bg: #0f3029;
+  --toast-line: #1e5a4a;
+}
+[data-mode="dark"] .mg-toast[data-tone="warning"] {
+  --tone-ink: #ffc285;
+  --tone-bg: #38240f;
+  --toast-line: #694221;
+}
+[data-mode="dark"] .mg-toast[data-tone="danger"] {
+  --tone-ink: #ff9dc2;
+  --tone-bg: #3a1424;
+  --toast-line: #6c2944;
+}
+.mg-toast > svg {
+  flex: none;
+}
+.mg-toast > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .mg-toast button {
-  width: 24px;
-  height: 24px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  color: inherit;
+  background: transparent;
 }
-.mg-toast[data-action] {
-  justify-content: space-between;
-  gap: 18px;
-  font-weight: 600;
+/* A 44px touch target around the compact controls. */
+.mg-toast button::after {
+  content: "";
+  position: absolute;
+  inset: -9px -4px;
+}
+.mg-toast .mg-toast-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
 }
 .mg-toast .mg-toast-action {
-  width: auto;
-  height: auto;
-  min-height: 32px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 6px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 13.5px;
   font-weight: 750;
-  color: color-mix(in srgb, var(--accent) 35%, var(--surface));
-  background: transparent;
+  white-space: nowrap;
+  color: var(--toast-action);
+  background: var(--toast-action-bg);
+}
+.mg-toast button:hover {
+  background: color-mix(in srgb, currentColor 12%, var(--toast-action-bg));
+}
+@media (max-width: 700px) {
+  .mg-toaster {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    transform: none;
+    justify-items: stretch;
+  }
 }
 .mg-themes {
   gap: 5px;

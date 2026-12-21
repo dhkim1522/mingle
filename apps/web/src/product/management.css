@@ -87,6 +87,52 @@
   padding: 7px 13px;
   font-weight: 650;
 }
+/* The company line belongs to the page title above it. The scroll area itself moves up, so the line is not clipped. */
+.mx-body:has(> .ma-domain) {
+  margin-top: calc(12px - var(--section-gap));
+}
+.ma-domain {
+  justify-self: start;
+}
+.ma-member-stats {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.ma-member-stats h2 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: var(--font-section);
+  line-height: var(--leading-section);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.ma-member-stats h2 small {
+  font-size: var(--font-helper);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.ma-member-stats > .mx-row .mg-btn,
+.ma-card > .mx-row > .mg-btn[data-variant="ghost"] {
+  color: var(--accent-ink);
+  padding-inline: 4px;
+}
+.ma-first-team {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.ma-first-team .mg-btn {
+  margin-top: 12px;
+}
+.ma-first-team img {
+  width: 118px;
+  max-height: 119px;
+  object-fit: contain;
+}
 .ma-pair,
 .ma-fields {
   display: grid;
@@ -570,6 +616,9 @@
   .ma-hero {
     border-radius: 17px;
     gap: 14px;
+  }
+  .ma-first-team img {
+    width: 72px;
   }
   .ma-hero img {
     width: 27%;

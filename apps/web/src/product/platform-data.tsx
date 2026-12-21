@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
 import { ChevronRight, FileText } from 'lucide-react'
-import { Tabs, Badge, Button, IconTile, Modal, SearchField, Select } from '@mingle/ui'
+import { Tabs, Badge, Button, IconTile, Modal, SearchField, Select, toast } from '@mingle/ui'
 import { ApiError, type Client } from './api'
 import { dates, duration } from './staff-common'
 import { downloadFile } from './files'
@@ -366,7 +366,6 @@ function Records({
   const [query, search] = useState('')
   const [edit, selectEdit] = useState<Schema['OwnerRecord']>()
   const [issue, report] = useState('')
-  const [feedback, tell] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const focused = useRef(false)
   useLayoutEffect(() => {
@@ -398,13 +397,12 @@ function Records({
           saved={() => {
             selectEdit(undefined)
             if (edit.collection === 'settings') settingsChanged()
-            tell('변경을 반영하고 운영 기록에 남겼어요.')
+            toast.success('변경을 반영하고 운영 기록에 남겼어요.')
             reload()
           }}
         />
       )}
       {issue && <p role="alert">{issue}</p>}
-      {feedback && <p role="status">{feedback}</p>}
       <div className="mx-row">
         <h3 ref={heading} tabIndex={-1}>
           {roomId ? '선택한 대화방 메시지' : collections[collection]} · {filtered.length}건
@@ -464,7 +462,6 @@ function Records({
                         (item.value.owner || item.value.status === 'departed'))
                     }
                     onClick={() => {
-                      tell('')
                       selectEdit(item)
                     }}
                   >
