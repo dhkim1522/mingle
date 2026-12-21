@@ -258,7 +258,9 @@ export async function approvalFormsTest(origin, keys) {
 // Periods, people, departments, several choices, notices and table totals.
 async function formItemKinds({ admin, employee, moon, adminId, moonId, token, route }) {
   const team = (await employee.get('/teams')).items[0].id
-  const moonTeam = (await moon.get('/teams')).items[0].id
+  // Sample companies share department IDs, so the refused one must exist in the other company only.
+  const moonTeam = (await moon.post('/admin/teams', { name: `새벽팀 ${token}` }, 201)).id
+  assert.ok(!(await employee.get('/teams')).items.some((t) => t.id === moonTeam))
   const fields = [
     { id: 'guide', label: '안내 문구', kind: 'notice', required: false, text: '영수증을 함께 올려 주세요.' },
     { id: 'days', label: '기간', kind: 'period', required: true },
