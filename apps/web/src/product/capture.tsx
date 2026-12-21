@@ -175,7 +175,8 @@ function trim(marks: Mark[], from: Rect, to: Rect) {
     const seen = own && overlap(own, from)
     if (!seen) return [m]
     const rest = overlap(seen, to)
-    if (rest && rest.w > seen.w - 0.5 && rest.h > seen.h - 0.5) return [m]
+    // 배율이 높은 화면은 1px보다 조금씩 움직이므로 계산 오차만 넘긴다.
+    if (rest && rest.w > seen.w - 0.01 && rest.h > seen.h - 0.01) return [m]
     cut = true
     if (!rest) return []
     const next = { ...m, clip: rest }
@@ -427,6 +428,7 @@ const failureText: Record<Exclude<UploadFailure, 'other'>, [string, string]> = {
     '잠시 뒤 다시 시도해 주세요. 계속되면 관리자에게 알려 주세요.',
   ],
   size: ['그림이 5MB를 넘어 첨부하지 못했어요.', '영역을 조금 줄인 뒤 다시 시도해 주세요.'],
+  rejected: ['이미지의 안전 여부를 확인하지 못했어요.', '다시 시도해 주세요.'],
   permission: [
     '이 대화방에 파일을 올릴 권한이 없어요.',
     '대화방 관리자에게 문의해 주세요. 그림은 PNG로 저장해 둘 수 있어요.',
@@ -461,6 +463,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   const opener = useRef<HTMLButtonElement>(null)
   const card = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
+  // 글자 입력을 Esc로 취소하면 초점이 떠날 때 글자를 남기지 않는다.
+  const discard = useRef(false)
   const area = useRef<HTMLDivElement>(null)
   const keysId = useId()
   const drag = useRef<Drag | null>(null)
@@ -841,9 +845,11 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     setOpen(null)
     opener.current?.focus({ preventScroll: true })
   }
-  function pick(next: Partial<typeof style>, detail: number) {
+  function pick(next: Partial<typeof style>, detail: number, target: Element) {
     setStyle((s) => ({ ...s, ...next }))
-    if (open) fold()
+    // 목록에서 골랐을 때만 연 버튼으로 돌아가고, 다른 선택지는 초점을 그대로 둔다.
+    if (list.current?.contains(target)) fold()
+    else setOpen(null)
     // 입력 중인 글자는 확정하지 않고 바로 새 색·크기를 보여 준다.
     if (text) requestAnimationFrame(() => field.current?.focus())
     else refocus(detail)
@@ -901,7 +907,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       aria-label={label}
       aria-pressed={on}
       onPointerDown={(e) => e.preventDefault()}
-      onClick={(e) => pick(next, e.detail)}
+      onClick={(e) => pick(next, e.detail, e.currentTarget)}
     >
       {content}
     </button>
@@ -1126,18 +1132,27 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return
                 if (e.key === 'Enter') {
+                  // 초점을 옮기면 onBlur가 글자를 한 번만 남긴다.
                   e.preventDefault()
-                  commitText()
                   root.current?.focus()
                 } else if (e.key === 'Escape') {
                   e.preventDefault()
                   e.stopPropagation()
-                  setText(null)
+                  // 펼친 목록이 있으면 목록만 닫고 입력을 이어 간다.
+                  if (open) {
+                    setOpen(null)
+                    return
+                  }
+                  discard.current = true
                   root.current?.focus()
                 }
               }}
               onBlur={(e) => {
-                if (!e.relatedTarget || !(e.relatedTarget as HTMLElement).closest('.mc-sub')) commitText()
+                if (discard.current) {
+                  discard.current = false
+                  setText(null)
+                } else if (!e.relatedTarget || !(e.relatedTarget as HTMLElement).closest('.mc-sub'))
+                  commitText()
               }}
             />
           )}

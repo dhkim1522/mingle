@@ -467,6 +467,28 @@ async function review(owner, large) {
       assert.deepEqual(await labels(list), ['작게', '보통', '크게'])
       await inside(list, '글자 크기 목록')
       await click('보통', list)
+      // 입력 중 Esc는 펼친 목록만 닫고 글자를 남긴다.
+      const words = editor.getByLabel('캡처에 넣을 텍스트')
+      const place = { x: from[0] + 40, y: from[1] + 40, w: 80, h: 40 }
+      const empty = await pixels(place)
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await click('글자 크기: 보통', row)
+      await expect(words).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(list).toHaveCount(0)
+      await expect(words).toHaveValue('확인')
+      await page.keyboard.press('Escape')
+      await expect(words).toHaveCount(0)
+      assert.equal(await pixels(place), empty, '취소한 글자가 남았습니다')
+      // Enter로 넣은 글자는 한 번만 남아 실행 취소 한 번으로 사라진다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.keyboard.press('Enter')
+      await expect(words).toHaveCount(0)
+      assert.notEqual(await pixels(place), empty, '글자가 들어가지 않았습니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '글자가 두 번 들어갔습니다')
       await click('모자이크', bar)
       await expect(btn('흐림', row)).toHaveAttribute('aria-pressed', 'true')
       await roomy(row, '흐림')
@@ -537,7 +559,8 @@ async function review(owner, large) {
       const grip = [sel.x + sel.width / 4, sel.y + 1]
       await page.mouse.move(...grip)
       await page.mouse.down()
-      await page.mouse.move(grip[0], grip[1] + 70, { steps: 4 })
+      // 배율이 높은 화면처럼 1px보다 조금씩 움직여도 지워야 한다.
+      await page.mouse.move(grip[0], grip[1] + 70, { steps: 200 })
       await page.mouse.move(...grip, { steps: 4 })
       await page.mouse.up()
       assert.equal(await pixels(blank), unmarked, '영역 밖으로 나간 표시가 다시 나타납니다')

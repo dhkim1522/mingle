@@ -35,12 +35,14 @@ export async function downloadFile(client: Client, file: FileItem, scope?: strin
   window.setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
 /** 올리지 못한 까닭. 까닭마다 다른 안내가 필요한 화면에서 쓴다. */
-export type UploadFailure = 'network' | 'server' | 'size' | 'permission' | 'other'
+export type UploadFailure = 'network' | 'server' | 'size' | 'permission' | 'rejected' | 'other'
 function uploadFailure(e: unknown): UploadFailure {
   // 요청이 서버에 닿지 못하면 fetch가 TypeError를 낸다.
   if (e instanceof TypeError) return 'network'
   if (!(e instanceof ApiError)) return 'other'
   if (e.status === 413) return 'size'
+  // 로그인 확인 값이 맞지 않는 403은 권한 문제가 아니다.
+  if (e.code === 'CSRF') return 'other'
   if (e.status === 403 || e.status === 404) return 'permission'
   return e.status >= 500 ? 'server' : 'other'
 }
@@ -67,7 +69,7 @@ export async function uploadAttachment(
           item.rejectionCode === 'format'
             ? '파일 형식과 내용을 확인해 주세요.'
             : '안전 여부를 확인하지 못했어요. 다른 파일을 선택해 주세요.',
-        failure: 'other',
+        failure: 'rejected',
       }
     return { item }
   } catch (e) {
