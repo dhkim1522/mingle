@@ -416,7 +416,7 @@ function formComposeItems() {
     'approvals',
     '새 기안',
     formRowStyle + stack(
-      between(flex(box('briefcase-business', 'blue', 15), b('외근 신청서')), btn('양식 바꾸기', 'compose-pick', 'refresh-cw', 'link')),
+      between(flex(box('briefcase-business', 'blue', 15), b('외근 신청서')), btn('양식 변경', 'compose-pick', '', 'link')),
       inp(required('문서 제목'), '하반기 고객사 방문'),
       div('fx-notice', i('info', 17) + div('', '방문 3일 전까지 올려 주세요.')),
       formRow(
