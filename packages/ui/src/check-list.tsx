@@ -14,6 +14,8 @@ export type CheckListItem = {
 
 type Selection = {
   disabled?: boolean
+  /** Id of the reason the selection was rejected. Every box announces it and unchecked ones turn invalid. */
+  errorId?: string
   onChange: (id: string, checked: boolean) => void
 }
 
@@ -22,6 +24,7 @@ function CheckRow({
   depth,
   tree,
   disabled,
+  errorId,
   onChange,
 }: Selection & {
   item: CheckListItem
@@ -59,6 +62,8 @@ function CheckRow({
           <input
             type="checkbox"
             aria-description={item.description}
+            aria-describedby={errorId}
+            aria-invalid={(errorId && item.checked === false) || undefined}
             ref={(node) => {
               if (node) node.indeterminate = item.checked === 'mixed'
             }}
@@ -77,6 +82,7 @@ function CheckRow({
               tree
               depth={depth + 1}
               disabled={disabled}
+              errorId={errorId}
               onChange={onChange}
             />
           ))}
@@ -87,12 +93,25 @@ function CheckRow({
 }
 
 // Only disclosure is local. Callers own selection, eligibility and how parent changes propagate.
-export function CheckList({ items, disabled, onChange }: Selection & { items: readonly CheckListItem[] }) {
+export function CheckList({
+  items,
+  disabled,
+  errorId,
+  onChange,
+}: Selection & { items: readonly CheckListItem[] }) {
   const tree = items.some((item) => item.children?.length)
   return (
     <ul className="mg-check-list">
       {items.map((item) => (
-        <CheckRow key={item.id} item={item} tree={tree} depth={0} disabled={disabled} onChange={onChange} />
+        <CheckRow
+          key={item.id}
+          item={item}
+          tree={tree}
+          depth={0}
+          disabled={disabled}
+          errorId={errorId}
+          onChange={onChange}
+        />
       ))}
     </ul>
   )
