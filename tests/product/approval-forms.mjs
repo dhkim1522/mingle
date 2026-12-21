@@ -5,6 +5,7 @@ import { api } from './access.mjs'
 import { fixture } from './managed-login.mjs'
 
 const url = '/admin/approval-forms'
+export const starterForms = ['지출결의서', '출장 신청서', '품의서']
 const match = (item) => ({ 'If-Match': item.etag })
 const seq = (member) => ({ mode: 'sequential', approverIds: [member] })
 const act = (client, doc, action, body, status = 200) =>
@@ -45,12 +46,13 @@ export async function approvalFormsTest(origin, keys) {
     active: true,
   }
 
-  // Defaults are offered once to a company without forms.
+  // Every company starts with its own copy of the default forms, so they cannot be added again.
   await employee.post(`${url}/defaults`, undefined, 403)
-  const starter = await moon.post(`${url}/defaults`, undefined, 201)
-  assert.deepEqual(starter.items.map((f) => f.name).sort(), ['지출결의서', '출장 신청서', '품의서'])
+  const starter = (await moon.get(url)).items.filter((f) => starterForms.includes(f.name))
+  assert.deepEqual(starter.map((f) => f.name).sort(), starterForms)
+  assert.ok(starter.every((f) => f.active))
   await moon.post(`${url}/defaults`, undefined, 409)
-  assert.ok(!(await admin.get(url)).items.some((f) => starter.items.some((s) => s.id === f.id)))
+  assert.ok(!(await admin.get(url)).items.some((f) => starter.some((s) => s.id === f.id)))
 
   // Only administrators manage forms.
   await employee.get(url, 403)
