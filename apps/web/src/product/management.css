@@ -425,6 +425,7 @@
   border-radius: 12px;
 }
 .ma-group-candidates .mg-check {
+  justify-content: flex-start;
   min-height: 40px;
   overflow-wrap: anywhere;
 }
