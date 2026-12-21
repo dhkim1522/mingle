@@ -107,7 +107,7 @@ async function review(owner, large) {
     if (id === 'ops') {
       await expect(page.getByRole('button', { name: /달빛정원/ }).first()).toBeVisible()
       await expect(page.getByText('고객사 선택', { exact: true })).toHaveCount(0)
-      await expect(page.getByText(/접근 사유와 조회·변경 내역/)).toBeVisible()
+      await expect(page.locator('main .mg-notice')).toHaveCount(0)
     }
     if (id === 'new-room') {
       await expect(dialog.getByRole('radio')).toHaveCount(0)
@@ -123,6 +123,13 @@ async function review(owner, large) {
     for (const w of [1440, 1024, 820, 390, 320]) {
       await width(w)
       if (w === 1440) await recordMenuCoverage(page, menuCoverage)
+      if (id === 'home') {
+        // Four equal cards share one row on PC and two rows on narrow screens.
+        const cards = page.locator('.mx-metrics > button')
+        await expect(cards).toHaveCount(4)
+        const rows = await cards.evaluateAll((all) => new Set(all.map((x) => x.offsetTop)).size)
+        assert.equal(rows, w > 1030 ? 1 : 2)
+      }
       if (id === 'start') {
         await expect(page.locator('.msw-brand')).toHaveCount(1)
         await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)

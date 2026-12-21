@@ -87,10 +87,12 @@
   padding: 7px 13px;
   font-weight: 650;
 }
-/* The company line belongs to the page title above it. */
+/* The company line belongs to the page title above it. The scroll area itself moves up, so the line is not clipped. */
+.mx-body:has(> .ma-domain) {
+  margin-top: calc(12px - var(--section-gap));
+}
 .ma-domain {
   justify-self: start;
-  margin-top: calc(12px - var(--section-gap));
 }
 .ma-member-stats {
   display: grid;
@@ -116,6 +118,7 @@
 .ma-member-stats > .mx-row .mg-btn,
 .ma-card > .mx-row > .mg-btn[data-variant="ghost"] {
   color: var(--accent-ink);
+  padding-inline: 4px;
 }
 .ma-first-team {
   grid-template-columns: minmax(0, 1fr) auto;

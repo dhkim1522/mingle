@@ -265,6 +265,7 @@
 }
 .mx-metrics button {
   display: grid;
+  align-content: start;
   justify-items: start;
   gap: 6px;
   padding: 18px 21px;
