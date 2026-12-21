@@ -281,9 +281,89 @@ async function savePng(blob: Blob, name: string) {
   return true
 }
 
+const fontFiles = new Map<string, Promise<string>>()
+
+function fontFile(url: string) {
+  let file = fontFiles.get(url)
+  if (!file) {
+    file = fetch(url)
+      .then((response) => {
+        if (!response.ok) throw Error('글꼴을 받지 못했습니다')
+        return response.blob()
+      })
+      .then(
+        (blob) =>
+          new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(String(reader.result))
+            reader.onerror = () => reject(reader.error)
+            reader.readAsDataURL(blob)
+          }),
+      )
+    // 실패한 파일은 다음 캡처에서 다시 받는다.
+    file.catch(() => fontFiles.delete(url))
+    fontFiles.set(url, file)
+  }
+  return file
+}
+
+function fontRules(rules: CSSRuleList): CSSFontFaceRule[] {
+  return [...rules].flatMap((rule) => {
+    if (rule instanceof CSSFontFaceRule) return [rule]
+    return 'cssRules' in rule ? fontRules(rule.cssRules as CSSRuleList) : []
+  })
+}
+
+const faceKey = (family: string, weight: string, style: string, range: string) =>
+  [family.replace(/["']/g, ''), weight || 'normal', style || 'normal', range || 'U+0-10FFFF']
+    .join('|')
+    .replace(/\s/g, '')
+    .toLowerCase()
+
+/**
+ * 화면이 이미 불러온 글꼴 조각만 모은다. 한글 글꼴 120여 조각을 캡처할 때마다 모두 받지 않게 한다.
+ * 하나라도 찾지 못하면 undefined를 돌려주어 그리기 도구가 전체 글꼴을 직접 모으게 한다.
+ */
+async function screenFonts() {
+  try {
+    const loaded = [...document.fonts].filter((face) => face.status === 'loaded')
+    const rules = new Map(
+      [...document.styleSheets].flatMap((sheet) =>
+        fontRules(sheet.cssRules).map((rule) => {
+          const value = (name: string) => rule.style.getPropertyValue(name)
+          const key = faceKey(
+            value('font-family'),
+            value('font-weight'),
+            value('font-style'),
+            value('unicode-range'),
+          )
+          return [key, { css: rule.cssText, from: sheet.href ?? document.baseURI }] as const
+        }),
+      ),
+    )
+    const faces = await Promise.all(
+      loaded.map(async (face) => {
+        const rule = rules.get(faceKey(face.family, face.weight, face.style, face.unicodeRange))
+        const source = rule?.css.match(/url\("([^"]+)"\)/)
+        if (!rule || !source?.[1]) throw Error('글꼴 규칙을 찾지 못했습니다')
+        return rule.css.replace(source[0], `url("${await fontFile(new URL(source[1], rule.from).href)}")`)
+      }),
+    )
+    return faces.join('\n') || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** 캡처 버튼에 다가가면 그리기 도구와 글꼴을 미리 받는다. 화면은 누른 순간의 모습을 담는다. */
+export function prepareCapture() {
+  void import('modern-screenshot').catch(() => undefined)
+  void screenFonts()
+}
+
 /** 밍글 화면을 그림으로 옮긴다. 화면 공유 권한을 요청하지 않으며 밍글 밖은 담지 않는다. */
 export async function snapshotScreen() {
-  const { domToCanvas } = await import('modern-screenshot')
+  const [{ domToCanvas }, cssText] = await Promise.all([import('modern-screenshot'), screenFonts()])
   const scale = Math.min(2, window.devicePixelRatio || 1)
   const width = window.innerWidth
   const height = window.innerHeight
@@ -299,6 +379,7 @@ export async function snapshotScreen() {
         node instanceof Element &&
         (node.hasAttribute('data-capture-skip') || node.matches('[role="tooltip"], .mg-tip'))
       ),
+    font: { cssText },
     features: {
       copyScrollbar: true,
       removeAbnormalAttributes: true,
