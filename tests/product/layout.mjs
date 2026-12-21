@@ -354,10 +354,20 @@ async function review(owner, large) {
         return (
           node.scrollHeight <= node.clientHeight &&
           node.scrollWidth <= node.clientWidth &&
-          (!swatch || swatch.offsetWidth === 20)
+          (!swatch || swatch.offsetWidth === 18)
         )
       })
       assert.ok(fits, `${name} · ${page.viewportSize().width}px에서 버튼 안에 들어가지 않습니다`)
+    }
+    // 옵션 상자의 양 끝이 [모자이크·도형·텍스트·펜] 묶음과 맞는다.
+    const aligned = async (bar, box) => {
+      const group = await bar.locator('> div').nth(1).boundingBox()
+      const options = await box.boundingBox()
+      const near = (a, b) => Math.abs(a - b) < 1
+      assert.ok(
+        near(group.x, options.x) && near(group.width, options.width),
+        `옵션 상자 양 끝이 도구 묶음과 다릅니다 · ${page.viewportSize().width}px`,
+      )
     }
     // 좁은 휴대폰에서도 도구 막대와 옵션 상자, 펼친 색상이 화면 안에 들어온다.
     for (const w of [360, 320]) {
@@ -371,6 +381,10 @@ async function review(owner, large) {
       await click('도형', bar)
       const box = editor.getByRole('group', { name: '도구 설정' })
       await inside(box, '옵션 상자')
+      for (const name of ['모자이크', '텍스트', '펜', '도형']) {
+        await click(name, bar)
+        await aligned(bar, box)
+      }
       await click('색상: 빨강', box)
       await inside(box.locator('.mc-list'), '색상 목록')
       // Esc는 펼친 목록부터 닫는다.
@@ -443,6 +457,7 @@ async function review(owner, large) {
       const labels = (scope) =>
         scope.getByRole('button').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
       await inside(row, '옵션 상자')
+      await aligned(bar, row)
       assert.deepEqual(await labels(row), [
         '사각형',
         '선',
@@ -463,6 +478,7 @@ async function review(owner, large) {
       await click('텍스트', bar)
       await roomy(row, '글자 크기: 보통')
       await roomy(row, '색상: 빨강')
+      await aligned(bar, row)
       await click('글자 크기: 보통', row)
       assert.deepEqual(await labels(list), ['작게', '보통', '크게'])
       await inside(list, '글자 크기 목록')
@@ -501,6 +517,7 @@ async function review(owner, large) {
       await expect(btn('흐림', row)).toHaveAttribute('aria-pressed', 'true')
       await roomy(row, '흐림')
       await roomy(row, '모자이크')
+      await aligned(bar, row)
       await click('모자이크', bar)
       await expect(btn('모자이크', bar)).toHaveAttribute('aria-pressed', 'false')
       await expect(row).toHaveCount(0)

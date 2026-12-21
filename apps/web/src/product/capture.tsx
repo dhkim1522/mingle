@@ -441,6 +441,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   const root = useRef<HTMLDivElement>(null)
   const view = useRef<HTMLCanvasElement>(null)
   const bar = useRef<HTMLDivElement>(null)
+  const tools = useRef<HTMLDivElement>(null)
   const sub = useRef<HTMLFieldSetElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
@@ -516,7 +517,6 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     if (!tb || !sel) return
     const tw = tb.offsetWidth
     const th = tb.offsetHeight
-    const sw = sub.current?.offsetWidth ?? 0
     const sh = sub.current ? sub.current.offsetHeight + 6 : 0
     const edge = width < 340 ? 4 : 8
     const x = clamp(sel.x + sel.w - tw, edge, width - tw - edge)
@@ -533,8 +533,10 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     y = clamp(y, 4, height - th - 4)
     tb.style.left = `${x}px`
     tb.style.top = `${y}px`
-    if (sub.current) {
-      sub.current.style.left = `${clamp(x + tw - sw, edge, width - sw - edge)}px`
+    if (sub.current && tools.current) {
+      // 옵션 상자의 양 끝을 도구 묶음에 맞춘다.
+      sub.current.style.left = `${x + tools.current.offsetLeft}px`
+      sub.current.style.width = `${tools.current.offsetWidth}px`
       const top = below ? y + th + 6 : y - sh
       sub.current.style.top = `${top}px`
       // 펼친 목록은 아래에 두고, 자리가 없을 때만 위로 연다.
@@ -885,6 +887,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     <button
       ref={open === kind ? opener : undefined}
       type="button"
+      data-kind={kind}
       className={'mc-open' + (open === kind ? ' on' : '')}
       title={label}
       aria-label={label}
@@ -991,7 +994,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
                     disabled: history.at >= history.list.length - 1,
                   })}
                 </div>
-                <div>
+                <div ref={tools}>
                   {toolButton('mosaic', '모자이크', <MosaicIcon />)}
                   {toolButton('shape', '도형', <ShapeIcon />)}
                   {toolButton('text', '텍스트', <Type />)}
@@ -1031,7 +1034,6 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
                               const dot = <i style={{ width: size, height: size }} />
                               return option(label, style.level === level, dot, { level }, 'mc-level')
                             })}
-                        <span className="mc-gap" />
                         {opens(
                           'color',
                           `색상: ${colorName}`,

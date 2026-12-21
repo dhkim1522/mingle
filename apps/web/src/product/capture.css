@@ -132,9 +132,10 @@
 .mc-sub {
   flex-direction: column;
   align-items: stretch;
+  box-sizing: border-box;
   min-width: 0;
   margin: 0;
-  padding: 3px 6px;
+  padding: 3px;
 }
 .mc-bar button,
 .mc-sub button {
@@ -192,7 +193,8 @@
 .mc-capture.tiny .mc-bar {
   gap: 2px;
 }
-.mc-capture.tiny .mc-bar > div {
+.mc-capture.tiny .mc-bar > div,
+.mc-capture.tiny .mc-sub {
   padding: 2px;
 }
 /* 이미지를 올리는 동안 확인 버튼에 진행 표시를 둔다. */
@@ -218,26 +220,22 @@
   }
 }
 .mc-sub .mc-word {
+  grid-column: span 2;
   width: auto;
-  padding: 0 14px;
   font-size: var(--font-body);
 }
 .mc-sub .mc-word.on {
   font-weight: 700;
 }
+/* 옵션을 위 도구 버튼 네 개와 같은 칸에 둔다. */
 .mc-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: repeat(4, var(--mc-button));
 }
 .mc-row + .mc-row {
   margin-top: 3px;
   padding-top: 3px;
   border-top: 1px solid var(--divider);
-}
-.mc-gap {
-  flex: 1;
-  min-width: 14px;
 }
 .mc-sub svg {
   width: 20px;
@@ -248,14 +246,21 @@
   background: currentColor;
 }
 .mc-sub .mc-open {
-  gap: 3px;
-  width: auto;
-  padding: 0 6px;
+  gap: 1px;
+  grid-column: 4;
   font-size: var(--font-body);
 }
 .mc-sub .mc-open svg {
-  width: 14px;
-  height: 14px;
+  flex: none;
+  width: 11px;
+  height: 11px;
+}
+.mc-sub .mc-open[data-kind="size"] {
+  gap: 4px;
+  grid-column: 1 / 4;
+  justify-content: flex-start;
+  width: auto;
+  padding: 0 10px;
 }
 /* 색 견본. 바탕과 같은 색은 선을 둘러 구분한다. */
 .mc-color,
@@ -265,8 +270,9 @@
   background: var(--c);
 }
 .mc-color {
-  width: 20px;
-  height: 20px;
+  flex: none;
+  width: 18px;
+  height: 18px;
   border-radius: 5px;
 }
 .mc-dot i {

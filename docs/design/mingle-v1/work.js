@@ -627,11 +627,12 @@ function captureLayer() {
 .captool.capon,.capwidth.capon{background:#efedff;color:#5742bd}
 .captool.off{color:#c3c8d8}
 .captool.ok{color:#6451ce}
-.capsub{position:absolute;right:13%;top:calc(61% + 62px);flex-direction:column;align-items:stretch;padding:4px 6px}
-.caprow{display:flex;align-items:center;gap:2px}
+.capbar>div{position:relative}
+.capbar .capsub{position:absolute;left:-1px;right:-1px;top:calc(100% + 6px);flex-direction:column;align-items:stretch}
+.caprow{display:grid;grid-template-columns:repeat(4,1fr)}
 .caprow+.caprow{border-top:1px solid #eceef5;margin-top:3px;padding-top:3px}
-.capcolor{display:flex;align-items:center;gap:3px;height:36px;margin-left:auto;padding:0 6px;border-radius:9px;background:#efedff;color:#5742bd}
-.capcolor i{width:20px;height:20px;border-radius:5px;background:#d94763}
+.capcolor{display:flex;align-items:center;justify-content:center;gap:1px;height:100%;border-radius:9px;background:#efedff;color:#5742bd}
+.capcolor i{width:18px;height:18px;border-radius:5px;background:#d94763}
 .cappop{position:absolute;right:-1px;top:calc(100% + 6px);display:flex;gap:2px;padding:3px;border:1px solid #dfe2ee;border-radius:12px;background:#fff;box-shadow:0 8px 24px rgb(20 22 40/22%)}
 .capdot.white i{box-shadow:inset 0 0 0 1.5px #717a95}
 .capdot i{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(34 37 64/20%)}
@@ -642,7 +643,6 @@ function captureLayer() {
 .capphone{display:inline}
 .capsel{left:4%;top:24%;width:92%;height:26%}
 .capbar{right:4%;top:calc(50% + 10px);gap:6px}
-.capsub{right:4%;top:calc(50% + 58px)}
 .captool,.capdot,.capwidth{width:32px;height:32px}
 .caphandle{width:15px;height:15px;margin:-8.5px 0 0 -8.5px}
 .captext{font-size:15px;left:52%}
@@ -655,16 +655,17 @@ function captureLayer() {
   </div>
   <div class="capbar">
     <div>${tool('undo-2', '실행 취소 (Ctrl+Z)')}<div class="captool off" title="다시 실행 (Ctrl+Shift+Z)">${i('redo-2', 20)}</div></div>
-    <div>${tool('mosaic', '모자이크')}${tool('arrow-up-right', '도형', true, true)}${tool('type', '텍스트', false, true)}${tool('pencil', '펜', false, true)}</div>
-    <div>${go('chat', i('x', 20), 'captool')}${tool('download', '저장')}${go('capture-attached', i('check', 20), 'captool ok')}</div>
-  </div>
+    <div>${tool('mosaic', '모자이크')}${tool('arrow-up-right', '도형', true, true)}${tool('type', '텍스트', false, true)}${tool('pencil', '펜', false, true)}
   <div class="capsub">
     <div class="caprow">${tool('square', '사각형')}${tool('slash', '선')}${tool('arrow-up-right', '화살표', true)}${tool('circle', '원')}</div>
     <div class="caprow">
       ${[4, 8, 12].map((s, n) => `<div class="capwidth${n === 1 ? ' capon' : ''}"><i style="width:${s}px;height:${s}px"></i></div>`).join('')}
-      <div class="capcolor"><i></i>${i('chevron-down', 14)}</div>
+      <div class="capcolor"><i></i>${i('chevron-down', 11)}</div>
     </div>
     <div class="cappop">${dot('#D94763', true)}${dot('#222540')}${dot('#FFFFFF').replace('capdot', 'capdot white')}</div>
+  </div>
+    </div>
+    <div>${go('chat', i('x', 20), 'captool')}${tool('download', '저장')}${go('capture-attached', i('check', 20), 'captool ok')}</div>
   </div>
 </div>`
 }
