@@ -120,8 +120,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     },
     [visit],
   )
-  function setArea(next: Area, retainInbox = false) {
-    if (!retainInbox) inbox.close()
+  function setArea(next: Area) {
+    inbox.close()
     if (next !== area) pushStep(next)
     displayArea(next)
   }
@@ -392,11 +392,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     'aria-expanded': inbox.open,
     onClick: inbox.toggle,
   }
-  function showWork(next: WorkDestination, fromInbox = false) {
+  function showWork(next: WorkDestination) {
     visitLink((previous) => previous + 1)
     setTeam(next.teamId)
     setWork(next)
-    setArea('tasks', fromInbox && !!(next.task || next.event))
+    setArea('tasks')
   }
   function enter(id: string, seq?: number) {
     if (area === 'chat' && id === roomId && target === seq) {
@@ -651,16 +651,16 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 visitLink((previous) => previous + 1)
                 enter(id, seq)
               }}
-              showWork={(next) => showWork(next, true)}
+              showWork={showWork}
               onReview={openHR}
               openApproval={(id) => {
                 visitLink((previous) => previous + 1)
                 setApproval(id)
-                setArea('approvals', true)
+                setArea('approvals')
               }}
             />
           )}
-          <div className="msw-content" inert={inbox.covered}>
+          <div className="msw-content">
             {area === 'approvals' && (
               <main className="msw-section">
                 <Approvals key={linkVisit} client={client} session={session} initialApprovalId={approval} />
@@ -1226,13 +1226,7 @@ function NewRoom({
             취소
           </Button>
           <Button type="submit" loading={action.busy} disabled={blocked}>
-            {changed
-              ? '확인 후 대화 시작'
-              : !selected.length
-                ? '대화 시작'
-                : group
-                  ? '그룹 대화 시작'
-                  : '1:1 대화 시작'}
+            {changed || !selected.length ? '대화 시작' : group ? '그룹 대화 시작' : '1:1 대화 시작'}
           </Button>
         </div>
       </form>

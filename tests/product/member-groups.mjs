@@ -254,7 +254,7 @@ export async function memberGroups(browser, origin, keys) {
     const created = viewer.waitForResponse(
       (r) => r.url().endsWith('/v1/rooms') && r.request().method() === 'POST',
     )
-    await button(dialog, '확인 후 대화 시작').click()
+    await button(dialog, '대화 시작').click()
     const response = await created
     assert.equal(response.status(), 201)
     assert.deepEqual(response.request().postDataJSON().sourceGroup, { id: trio.id, version: updated.version })

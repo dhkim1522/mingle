@@ -8,6 +8,7 @@ import {
   type BusinessProps,
   type Delegation,
   emptyStage,
+  fieldHint,
   kindLabels,
   leaveDuration,
   minutes,
@@ -20,6 +21,7 @@ import {
   Route,
   type Stage,
   StageBuilder,
+  type StageIssue,
   State,
   stageProblem,
   useBusinessData,
@@ -31,6 +33,7 @@ import type { ApprovalForm } from './business-forms'
 import { type Discard, DraftForm, uploadNotes, useRecovery } from './business-recovery'
 import { LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { useFieldErrors } from './field-errors'
 import { Files } from './files'
 
 type DocumentProps = BusinessProps & {
@@ -263,11 +266,7 @@ export function DocumentDialog(props: DocumentProps) {
                         onClick={() => copy(true)}
                       >
                         <RotateCcw size={16} />
-                        {item.state === 'draft'
-                          ? '휴가를 다시 계산해 새 초안 작성'
-                          : item.leave
-                            ? '휴가 다시 신청'
-                            : '다시 기안'}
+                        {item.state === 'draft' ? '다시 계산' : item.leave ? '휴가 다시 신청' : '다시 기안'}
                       </Button>
                     )}
                   </>
@@ -438,6 +437,8 @@ function SubmitRoute({
   const [review, setPreview] = useState<{ signature: string; response: Schema['RoutePreview'] }>()
   const flow = useAction()
   const send = useWrite(client)
+  const fields = useFieldErrors<'route'>('biz-route')
+  const [routeIssue, setRouteIssue] = useState<StageIssue>()
   if (!policy)
     return (
       <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 고객사 관리자에게 설정을 요청하세요.</Notice>
@@ -463,16 +464,18 @@ function SubmitRoute({
       <ChevronRight size={16} />
     </Button>
   )
+  function blame(issue: StageIssue) {
+    setRouteIssue(issue)
+    fields.show('route', issue.message)
+    if (previous) setEditingRoute(true)
+  }
   function act() {
+    const invalid = auto ? undefined : stageProblem(stages, modes, candidates)
+    if (invalid) {
+      flow.setError('')
+      return blame(invalid)
+    }
     void flow.run(async () => {
-      if (!auto) {
-        const invalid = stageProblem(stages, modes, candidates)
-        if (invalid) {
-          flow.setError(invalid)
-          if (previous) setEditingRoute(true)
-          return
-        }
-      }
       lock(true)
       try {
         if (preview) saved(await send<Approval>(`${path}/submit`, body, item.etag))
@@ -482,7 +485,11 @@ function SubmitRoute({
             response: await send<Schema['RoutePreview']>(`${path}/route-preview`, body, item.etag),
           })
       } catch (e) {
-        flow.setError(problem(e))
+        const code = e instanceof ApiError ? e.code : ''
+        if (!auto && (code === 'INVALID_ROUTE' || code === 'APPROVER_UNAVAILABLE')) {
+          setPreview(undefined)
+          blame({ message: fieldHint[code] })
+        } else flow.setError(problem(e))
         if (e instanceof ApiError && [409, 412].includes(e.status)) {
           setPreview(undefined)
           reload()
@@ -607,7 +614,20 @@ function SubmitRoute({
               <Loading {...policyRoute} />
             )
           ) : (
-            <StageBuilder enabled={modes} people={candidates} stages={stages} onChange={update} />
+            <StageBuilder
+              enabled={modes}
+              people={candidates}
+              stages={stages}
+              onChange={(next) => {
+                fields.clear('route')
+                update(next)
+              }}
+              invalid={
+                fields.has('route')
+                  ? { field: fields.field('route'), message: fields.message('route'), issue: routeIssue }
+                  : undefined
+              }
+            />
           )}
           {modes.includes('reference') && (!auto || policyRoute.data) && (
             <PeoplePicker title="참조자" people={available} ids={references} onChange={setRefs} />
@@ -701,9 +721,14 @@ function DecisionPanel({
   const reference = item.referenceIds.includes(me)
   const canWithdraw = author && pending && !item.steps.some((s) => ['approved', 'rejected'].includes(s.state))
   const now = useGrantClock(delegations, reload)
-  const [choice, choose] = useState<ActionChoice>()
+  const [choice, pick] = useState<ActionChoice>()
   const action = useAction()
   const send = useWrite(client)
+  const fields = useFieldErrors<'reason'>('biz-decision')
+  function choose(next?: ActionChoice) {
+    fields.clear()
+    pick(next)
+  }
   function currentActor(step: Schema['Step']) {
     if (!pending || author || reference || step.state !== 'active') return
     if (item.steps.some((s) => s.order === step.order && s.actualActorId === me)) return
@@ -728,12 +753,9 @@ function DecisionPanel({
         ))
   function decide(form: FormData) {
     if (!choice || !confirmation) return
+    const reason = read(form, 'reason')
+    if (!fields.check({ reason: choice.type === 'reject' && !reason && '반려 사유를 입력해 주세요.' })) return
     void action.run(async () => {
-      const reason = read(form, 'reason')
-      if (choice.type === 'reject' && !reason) {
-        action.setError('반려 사유를 입력하세요.')
-        return
-      }
       const path = `/approvals/${item.id}`
       lock(true)
       try {
@@ -841,7 +863,7 @@ function DecisionPanel({
       )}
       {alertFor(action.error)}
       {confirmation && choice && (
-        <form className="biz-stack biz-separator" onSubmit={submitted(decide)}>
+        <form className="biz-stack biz-separator" onSubmit={submitted(decide)} noValidate>
           <b>
             {choice.type === 'withdraw'
               ? '상신한 문서를 회수할까요?'
@@ -857,7 +879,8 @@ function DecisionPanel({
           {choice.type === 'reject' && (
             <label htmlFor="biz-reason">
               반려 사유
-              <Textarea id="biz-reason" name="reason" required maxLength={2000} rows={3} />
+              <Textarea id="biz-reason" name="reason" maxLength={2000} rows={3} {...fields.field('reason')} />
+              {fields.message('reason')}
             </label>
           )}
           <div className="mx-actions">

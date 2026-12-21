@@ -5,6 +5,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type Approval, type BusinessProps, problem, useBusinessData, useWrite } from './business-common'
 import {
+  amountIssue,
   carryValues,
   type FormDef,
   FormInputs,
@@ -16,6 +17,7 @@ import {
 } from './business-form-fields'
 import { formIcon } from './business-forms'
 import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
+import { useFieldErrors } from './field-errors'
 import { Files } from './files'
 
 type Copy = Schema['DraftRecovery']
@@ -104,8 +106,8 @@ function DraftEditor({
   )
   const valuesRef = useRef(values)
   const [files, setFiles] = useState<File[]>([])
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [gaps, setGaps] = useState(0)
+  // Keys are 'title', 'amount' and the ids of the form's own items.
+  const fields = useFieldErrors<string>('biz-draft')
   const existingFiles = base?.attachmentIds.length ?? 0
 
   const uncertain = useRef<Checkpoint | undefined>(undefined)
@@ -243,7 +245,7 @@ function DraftEditor({
   function setValue(id: string, value: Values[string]) {
     valuesRef.current = { ...valuesRef.current, [id]: value }
     setValues(valuesRef.current)
-    if (errors[id]) setErrors(Object.fromEntries(Object.entries(errors).filter(([k]) => k !== id)))
+    fields.clear(id)
     markEdited()
     if (formRef.current) queue(formRef.current)
   }
@@ -261,8 +263,7 @@ function DraftEditor({
       valuesRef.current = carryValues(snapshot.fields, valuesRef.current, form.fields)
       setForm(snapshot)
       setValues(valuesRef.current)
-      setErrors({})
-      setGaps(0)
+      fields.clear()
       action.setError('')
       setShowUpdate(false)
       if (formRef.current) queue(formRef.current, snapshot)
@@ -276,23 +277,24 @@ function DraftEditor({
     const body: Schema['Draft'] = { title: read(data, 'title'), body: read(data, 'body') }
     const amount = read(data, 'amount')
     if (amount && !form) body.amountKrw = Number(amount)
-    if (!body.title) {
-      action.setError('문서 제목을 입력하세요.')
+    // A draft saved for later may leave required items empty. Its title and number formats still matter.
+    const found: Record<string, string | undefined> = {
+      title: body.title ? undefined : '문서 제목을 입력해 주세요.',
+      amount:
+        body.amountKrw !== undefined && (!Number.isSafeInteger(body.amountKrw) || body.amountKrw < 0)
+          ? amountIssue
+          : undefined,
+    }
+    if (form) {
+      if (!closeAfterSave)
+        Object.assign(found, missing(form.fields, valuesRef.current, files.length + existingFiles))
+      Object.assign(found, invalidNumbers(form.fields, valuesRef.current))
+    }
+    if (!fields.check(found)) {
+      action.setError('')
       return
     }
     if (form) {
-      const bad = invalidNumbers(form.fields, valuesRef.current)
-      const empty = closeAfterSave
-        ? []
-        : missing(form.fields, valuesRef.current, files.length + existingFiles)
-      setGaps(empty.length)
-      const next = { ...bad, ...Object.fromEntries(empty.map((id) => [id, '필수 항목이에요.'])) }
-      setErrors(next)
-      if (Object.keys(next).length) {
-        action.setError('')
-        document.getElementById('biz-value-' + Object.keys(next)[0])?.focus()
-        return
-      }
       body.formId = form.id
       body.formVersion = form.version
       body.values = payload(form.fields, valuesRef.current)
@@ -376,6 +378,7 @@ function DraftEditor({
         )
       }}
       onChange={(event) => queue(event.currentTarget)}
+      noValidate
     >
       {showUpdate && (
         <Modal
@@ -399,10 +402,8 @@ function DraftEditor({
         </Modal>
       )}
       <fieldset className="biz-stack" disabled={action.busy}>
-        {formInactive ? (
+        {formInactive && (
           <Notice tone="warning">이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 고르세요.</Notice>
-        ) : (
-          gaps > 0 && <Notice tone="danger">필수 항목 {gaps}개를 입력하세요.</Notice>
         )}
         {changeForm && (
           <div className="biz-form-head">
@@ -432,10 +433,11 @@ function DraftEditor({
           <Input
             id="biz-title"
             name="title"
-            required
             maxLength={500}
             defaultValue={recovery.draft?.title ?? initial?.title}
+            {...fields.field('title')}
           />
+          {fields.message('title')}
         </label>
         {form ? (
           <div className="biz-form-grid">
@@ -443,7 +445,7 @@ function DraftEditor({
               form={form}
               values={values}
               set={setValue}
-              errors={errors}
+              fields={fields}
               files={files}
               existingFiles={
                 base?.attachmentIds.length ? <Files client={client} ids={base.attachmentIds} block /> : null
@@ -461,13 +463,7 @@ function DraftEditor({
                 )
                 if (!valid.length) return
                 setFiles((previous) => [...previous, ...valid])
-                setErrors(
-                  Object.fromEntries(
-                    Object.entries(errors).filter(
-                      ([k]) => !form.fields.some((f) => f.id === k && f.kind === 'file'),
-                    ),
-                  ),
-                )
+                for (const f of form.fields) if (f.kind === 'file') fields.clear(f.id)
                 markEdited()
               }}
               removeFile={(index) => setFiles(files.filter((_, i) => i !== index))}
@@ -480,10 +476,11 @@ function DraftEditor({
               id="biz-amount"
               name="amount"
               type="number"
-              min={0}
-              max={Number.MAX_SAFE_INTEGER}
+              inputMode="numeric"
               defaultValue={recovery.draft?.amount ?? initial?.amountKrw}
+              {...fields.field('amount')}
             />
+            {fields.message('amount')}
           </label>
         )}
         <label htmlFor="biz-body">
@@ -532,7 +529,7 @@ function DraftEditor({
                   setConflict(undefined)
                 }}
               >
-                내가 작성한 내용 유지
+                내 내용 유지
               </Button>
             )}
           </div>
@@ -559,7 +556,7 @@ function DraftEditor({
           <Button onClick={(event) => changeForm(event.currentTarget)}>양식 바꾸기</Button>
         ) : (
           <Button type="submit" disabled={!!conflict && status !== 'changed'} loading={action.busy}>
-            {status === 'changed' ? '별도 초안으로 저장' : '결재선 확인'}
+            {status === 'changed' ? '저장' : '결재선 확인'}
           </Button>
         )}
       </div>

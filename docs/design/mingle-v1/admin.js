@@ -54,7 +54,9 @@ function registration(id) {
         '회사 코드',
         invalid ? 'Mo_a' : 'moa',
         invalid ? 'error' : '',
-        invalid ? '영문 소문자, 숫자, 하이픈만 사용해 주세요.' : '영문 소문자로 시작하는 3~32자',
+        invalid
+          ? ['영문 소문자, 숫자, 하이픈만 사용해 주세요.', '영문 소문자로 시작하는 3~32자']
+          : '영문 소문자로 시작하는 3~32자',
         '.mingle.test',
       ),
     ),
@@ -68,7 +70,7 @@ function registration(id) {
         '아이디',
         invalid ? 'jiwoo..' : 'jiwoo',
         invalid ? 'error' : '',
-        invalid ? '마침표는 연속해서 사용할 수 없어요.' : '',
+        invalid ? '영문·숫자로 시작해 1~48자로 입력해 주세요. 마침표는 연달아 쓰거나 끝에 둘 수 없어요.' : '',
         invalid ? '@회사코드.mingle.test' : '@moa.mingle.test',
       ),
     ),
@@ -553,7 +555,7 @@ function admin(id) {
       return companies()
     case 'events':
       return opsPage(
-        header('운영 기록', btn('새로고침', 'events', 'refresh-cw'), '김민준 · UTC 기준') +
+        header('운영 기록', '', '김민준 · UTC 기준') +
           card(
             row(
               b('12월 15일 화요일'),
@@ -621,7 +623,7 @@ function admin(id) {
           ),
           inp('처리 사유', stop ? '이용 중단 요청 확인' : '본인 확인 후 복구 요청', 'area'),
         ),
-        footer('company', stop ? '이용 정지' : '임시 비밀번호 재발급', 'company', '취소', stop),
+        footer('company', stop ? '변경' : '임시 비밀번호 재발급', 'company', '취소', stop),
       )
     }
     case 'home':
@@ -639,7 +641,7 @@ function admin(id) {
           sel('상위 조직', editing ? '없음 · 회사 직속' : '경영지원본부'),
           editing ? '팀장 없음 · 구성원 0명' : '',
         ),
-        footer('org', editing ? '변경 저장' : '조직 만들기'),
+        footer('org', editing ? '저장' : '조직 만들기'),
         '',
         false,
         'narrow',
@@ -731,7 +733,7 @@ function admin(id) {
       )
     case 'changes':
       return adm(
-        header('변경 이력', btn('새로고침', 'changes', 'refresh-cw')) +
+        header('변경 이력') +
           card(row(filterSelect('전체'), btn('12월 1일 ~ 12월 15일', null, 'calendar-days')), records()),
         'changes',
       )

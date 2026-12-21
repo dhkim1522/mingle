@@ -223,7 +223,7 @@ export async function notificationPreferences(browser, origin, keys) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const button = (name, root = page) => root.getByRole('button', { name, exact: typeof name === 'string' })
   const dialog = page.getByRole('dialog')
-  const push = dialog.getByRole('switch', { name: '이 기기에서 푸시 받기' })
+  const push = dialog.getByRole('switch', { name: '이 기기 푸시 알림' })
   const types = button(/종류별 푸시 설정/, dialog)
   const category = (name) => dialog.getByRole('switch', { name, exact: true })
   const direct = category('1:1 대화')
@@ -341,8 +341,14 @@ export async function notificationPreferences(browser, origin, keys) {
     const end = dialog.getByLabel('종료 시간')
     await end.fill('22:00')
     await save()
-    await expect(dialog).toContainText(/시간.*다르게/)
+    // The rejected time is marked under its own field, and focus lands there to fix it.
+    await expect(dialog.locator('.mg-field-error')).toHaveText(
+      '종료 시간을 시작 시간과 다르게 선택해 주세요.',
+    )
+    await expect(end).toHaveAttribute('aria-invalid', 'true')
+    await expect(end).toBeFocused()
     await end.fill('07:30')
+    await expect(end).not.toHaveAttribute('aria-invalid')
     await button('토요일', dialog).click()
     await page.route(
       devices,
@@ -416,7 +422,7 @@ export async function notificationPreferences(browser, origin, keys) {
     await panel.getByLabel('알림 종류').selectOption('message')
     await expect(panel.locator('.msw-notice-row[data-read="false"]').first()).toBeVisible()
 
-    // On mobile the task replaces the list temporarily. Closing it restores the unread filter.
+    // Opening an item always closes the list. Reopening it keeps the tab and kind.
     await panel.getByLabel('알림 종류').selectOption('task')
     await button(`안 읽음 ${unreadCount}`, panel).click()
     const task = panel.locator('.msw-notification').filter({ hasText: title })
@@ -426,7 +432,8 @@ export async function notificationPreferences(browser, origin, keys) {
     await expect(dialog.getByLabel('업무 제목')).toHaveValue(title)
     await button('닫기', dialog).click()
     await expect(dialog).toHaveCount(0)
-    await expect(panel).toBeVisible()
+    await expect(panel).toHaveCount(0)
+    await button('알림').click()
     await expect(panel.getByLabel('알림 종류')).toHaveValue('task')
     await expect(button(`안 읽음 ${unreadCount - 1}`, panel)).toHaveAttribute('aria-pressed', 'true')
     await expect(button('알림')).toHaveAttribute('aria-description', `안 읽음 ${unreadCount - 1}건`)

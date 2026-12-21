@@ -91,7 +91,18 @@ export async function securityTest(browser, origin, keys) {
   assert.deepEqual(await client.get(path), { email, otherSessions: 0 })
   await client.post(path, { action: 'password', password }, 422)
   await client.post(path, { action: 'password', password: 'wrong', newPassword: randomUUID() }, 401)
-  await client.post(path, { action: 'password', password, newPassword: password }, 422)
+  assert.equal(
+    await client.post(path, { action: 'password', password, newPassword: password }, 422),
+    'PASSWORD_REUSED',
+  )
+  assert.equal(
+    await client.post(path, { action: 'password', password, newPassword: 'short12' }, 422),
+    'PASSWORD_TOO_SHORT',
+  )
+  assert.equal(
+    await client.post(path, { action: 'password', password, newPassword: 'password2026' }, 422),
+    'PASSWORD_COMMON',
+  )
   await client.get('/platform/security', 401)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   try {
@@ -109,11 +120,17 @@ export async function securityTest(browser, origin, keys) {
     await expect(dialog.locator('dd').last()).toHaveText('0개')
     await client.get('/me', 401)
     await dialog.getByRole('button', { name: /^비밀번호 변경/ }).click()
+    // Empty fields are named under each field on submit instead of a browser bubble.
+    await button('변경').click()
+    await expect(dialog.getByText('현재 비밀번호를 입력해 주세요.')).toBeVisible()
+    await expect(dialog.getByLabel('현재 비밀번호')).toBeFocused()
+    await expect(dialog.locator('[name="confirm"]')).toHaveAttribute('aria-invalid', 'true')
     await dialog.getByLabel('현재 비밀번호').fill(password)
+    await expect(dialog.getByText('현재 비밀번호를 입력해 주세요.')).toHaveCount(0)
     const next = randomUUID()
     await dialog.locator('[name="newPassword"]').fill(next)
     await dialog.locator('[name="confirm"]').fill(next)
-    await button('변경하고 로그아웃').click()
+    await button('변경').click()
     await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible()
     const fresh = api(origin)
     await fresh.post('/auth/login', { email, password }, 401)

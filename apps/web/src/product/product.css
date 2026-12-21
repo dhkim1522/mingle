@@ -742,14 +742,26 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
   gap: 12px;
-  align-items: end;
+  align-items: start;
 }
 .mx-change-filter label {
   display: grid;
   gap: 6px;
   min-width: 0;
   font-size: var(--font-helper);
+  line-height: var(--leading-helper);
   color: var(--muted);
+}
+/* An error line under a date must not lift the other fields, so the button lines up with the inputs. */
+.mx-change-filter > .mx-inline {
+  min-height: var(--field-height);
+  align-items: center;
+  margin-top: calc(var(--font-helper) * var(--leading-helper) + 6px);
+}
+@media (max-width: 520px) {
+  .mx-change-filter > .mx-inline {
+    margin-top: 0;
+  }
 }
 .mx-change-filter .mg-field {
   min-width: 0;
@@ -844,18 +856,6 @@
 .mx-delivery strong {
   font-size: var(--font-section);
   color: var(--accent-ink);
-}
-.mx-invalid :is(.mg-field, .mx-password, .mx-id) {
-  border-color: var(--danger);
-}
-.mx-invalid small,
-.mx-card #pw-rule {
-  display: block;
-  margin-top: var(--field-gap);
-  font-size: var(--font-helper);
-}
-.mx-invalid small {
-  color: var(--danger);
 }
 .mx-link-copy {
   text-wrap: balance;

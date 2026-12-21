@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type FormEvent,
+} from 'react'
 import type { Schema } from '@mingle/contracts'
 import {
   Clock3,
@@ -14,8 +23,10 @@ import { wordmark, kit } from '@mingle/assets'
 import { themes, type Theme } from '@mingle/themes'
 import { Button, Input, IconTile, Modal, Notice, ThemePicker } from '@mingle/ui'
 import { ApiError } from './api'
+import { FieldRejected } from './field-errors'
 
 export function errorMessage(error: unknown) {
+  if (error instanceof FieldRejected) return ''
   return error instanceof ApiError
     ? error.message
     : '요청을 완료하지 못했어요. 연결 상태와 처리 결과를 확인해 주세요.'
@@ -67,7 +78,7 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
   const dialog = pending && (
     <Modal
       open
-      title={issued ? '발급 창을 닫을까요?' : '변경 사항을 버릴까요?'}
+      title={issued ? '발급 창을 닫을까요?' : '저장하지 않고 나갈까요?'}
       description={
         issued
           ? '창을 닫으면 임시 비밀번호를 다시 볼 수 없습니다.'
@@ -88,7 +99,7 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
             pending()
           }}
         >
-          {issued ? '발급 창 닫기' : '변경 사항 버리기'}
+          {issued ? '닫기' : '나가기'}
         </Button>
       </div>
     </Modal>
@@ -105,7 +116,7 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
 
 export function useLoad<T>(
   load: (signal: AbortSignal) => Promise<T>,
-  { keepOnReload = false, revision = '' } = {},
+  { keepOnReload = false, keepOnError = false, revision = '' } = {},
 ) {
   const [result, setResult] = useState<{ load: typeof load; serial: number; data?: T; error?: string }>()
   const [serial, setSerial] = useState(0)
@@ -121,10 +132,16 @@ export function useLoad<T>(
         if (!signal.aborted) setResult({ load, serial, data })
       })
       .catch((e) => {
-        if (!signal.aborted) setResult({ load, serial, error: errorMessage(e) })
+        if (signal.aborted) return
+        // A failed background refresh keeps the shown list so open editors below it stay mounted.
+        setResult((previous) =>
+          keepOnError && previous?.load === load && previous.data !== undefined
+            ? { ...previous, serial }
+            : { load, serial, error: errorMessage(e) },
+        )
       })
     return () => controller.abort()
-  }, [load, serial, keepOnReload, revision])
+  }, [load, serial, keepOnReload, keepOnError, revision])
   // Never retain the previous view for a new company, permission scope or query.
   const current = result?.load === load ? result : undefined
   return {
@@ -133,6 +150,19 @@ export function useLoad<T>(
     reloading: !!current && current.serial !== serial,
     reload,
   }
+}
+
+// Lists refresh when the person comes back to the tab instead of offering a refresh button.
+export function useReturnRefresh(refresh: () => void, enabled = true) {
+  const latest = useEffectEvent(refresh)
+  useEffect(() => {
+    if (!enabled) return
+    const visible = () => {
+      if (!document.hidden) latest()
+    }
+    document.addEventListener('visibilitychange', visible)
+    return () => document.removeEventListener('visibilitychange', visible)
+  }, [enabled])
 }
 
 // The same HTML status stays visible before React, during session checks and lazy imports.
@@ -220,10 +250,15 @@ export function SettingsFields({
   theme,
   onTheme,
   zone,
+  field,
+  error,
 }: {
   theme: Theme
   onTheme: (theme: Theme) => void
   zone: string
+  /** Error props for the time zone input, from useFieldErrors().field. */
+  field?: ComponentProps<typeof Input>
+  error?: ReactNode
 }) {
   return (
     <>
@@ -236,7 +271,8 @@ export function SettingsFields({
       </fieldset>
       <label htmlFor="mx-zone">
         시간대
-        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" required maxLength={80} />
+        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" maxLength={80} {...field} />
+        {error}
       </label>
       <datalist id="mx-zones">
         {Intl.supportedValuesOf('timeZone').map((value) => (

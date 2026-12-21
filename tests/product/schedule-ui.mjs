@@ -129,9 +129,13 @@ export async function scheduleUI(browser, origin, keys) {
     await expect(desktop.design).toBeChecked()
 
     await button('일정 등록').click()
-    await expect(button('등록', dialog)).toBeDisabled()
+    // No audience yet: saving explains the missing choice instead of a disabled button.
+    await button('등록', dialog).click()
+    await expect(dialog.locator('#msw-company-audience-error')).toHaveText('공개 대상을 선택해 주세요.')
+    await expect(dialog.locator('.msw-audience-card input[type=checkbox]').first()).toBeFocused()
     const root = check('공용본부', dialog)
     await root.check()
+    await expect(dialog.locator('#msw-company-audience-error')).toHaveCount(0)
     await expect(check('제품팀', dialog)).toBeChecked()
     await expect(check('디자인팀', dialog)).toBeChecked()
     const note = dialog.locator('.msw-audience-note')
@@ -193,7 +197,7 @@ export async function scheduleUI(browser, origin, keys) {
     const updating = page.waitForRequest(
       (req) => req.method() === 'PATCH' && req.url().startsWith(`${origin}/v1/company/events/`),
     )
-    await button('변경 저장', dialog).click()
+    await button('저장', dialog).click()
     expect((await updating).postDataJSON().audienceTeamIds).toEqual(['design'])
     await expect(dialog).toHaveCount(0)
     await event.click()
@@ -217,7 +221,7 @@ export async function scheduleUI(browser, origin, keys) {
     await page.keyboard.press('Escape')
     await expect(dialog.locator('.msw-public-summary')).toContainText('제품팀')
     await button('취소', dialog).click()
-    await button('변경 사항 버리기').click()
+    await button('나가기').click()
     await expect(dialog).toHaveCount(0)
     // Mobile stages the overlay separately. Closing the sheet discards edits,
     // and applying while collapsed keeps the selected child rather than its parent.
@@ -288,7 +292,7 @@ export async function scheduleUI(browser, origin, keys) {
     await expect(check(children.at(-1).name, chooser)).toBeChecked()
     await page.keyboard.press('Escape')
     await button('취소', dialog).click()
-    await button('변경 사항 버리기').click()
+    await button('나가기').click()
     await expect(dialog).toHaveCount(0)
     // Catch even an aborted intermediate request with the synthetic parent ID.
     expect(queries.flat()).not.toContain(parent.id)

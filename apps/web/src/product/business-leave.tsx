@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, IconTile, Notice, Select, Tabs } from '@mingle/ui'
-import { CalendarDays, CalendarCheck, Plus, ChevronRight, RefreshCw, Search } from 'lucide-react'
+import { Badge, Button, EmptyState, IconTile, Notice, Select, Tabs } from '@mingle/ui'
+import { CalendarDays, CalendarCheck, Plus, ChevronRight, Search } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useCallback, useState } from 'react'
 import { LeaveCancellation } from './business-cancel'
@@ -78,9 +78,6 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
       {props.toolbar &&
         createPortal(
           <>
-            <IconButton label="휴가 새로고침" onClick={reload}>
-              <RefreshCw size={18} />
-            </IconButton>
             <Button disabled={!canApply} onClick={openRequest}>
               <Plus size={17} />
               휴가 신청
@@ -120,7 +117,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                   variant="secondary"
                   onClick={() => togglePeriods(!includeOtherPeriods)}
                 >
-                  {includeOtherPeriods ? '현재 기간만' : '다른 기간도 보기'}
+                  {includeOtherPeriods ? '현재 기간' : '전체 기간'}
                 </Button>
               )}
             </div>
@@ -206,7 +203,8 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
               >
                 {!status && canApply && (
                   <Button variant="ghost" onClick={openRequest}>
-                    <Plus size={17} />첫 휴가 신청
+                    <Plus size={17} />
+                    휴가 신청
                   </Button>
                 )}
                 {status && (

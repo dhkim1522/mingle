@@ -1,6 +1,6 @@
 # Slack
 
-조사일 2026-12-18 · 범위: 메신저(1:1·그룹 DM·채널). [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-21 · 범위: 메신저(1:1·그룹 DM·채널), 알림 목록. [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 사람 추가와 그룹 전환
 
@@ -66,6 +66,12 @@
 - 사이드바에서 탐색 막대와 대화 목록을 구분한다. — [사이드바](https://slack.com/intl/ko-kr/help/articles/212596808-사이드바-환경설정-조정)
 - 메시지 표시 방식에서 정보 밀도를 고른다. — [표시 방식](https://slack.com/intl/ko-kr/help/articles/213893898-메시지가-표시되는-방법-변경)
 - 리스트: 메시지를 항목으로 추가, 표↔보드 전환, 필터와 보드 이동. — [리스트](https://slack.com/intl/ko-kr/help/articles/27452748828179-Slack%EC%97%90%EC%84%9C-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%82%AC%EC%9A%A9)
+
+## 알림 목록
+
+- PC는 탐색 막대의 Activity를 누르면 대화 목록 자리에 알림 목록이 나오고, 항목을 열면 목록은 그대로 두고 오른쪽에 원문이 열린다. — [화면 읽기 프로그램](https://slack.com/help/articles/360000411963-Use-Slack-with-a-screen-reader)
+- 개별 읽음(R)·지우기(C), 여러 개 선택해 모두 읽음, Unreads·Mentions 등 필터. 모바일은 하단 Activity 탭. — [Activity](https://slack.com/help/articles/19693583638803-Get-your-work-done-from-the-Activity-view)
+- 2023-08 재설계로 Activity 탭 신설, 2026-05 ‘피드가 아니라 인박스’로 개편. — [재설계](https://slack.com/blog/productivity/a-redesigned-slack-built-for-focus), [인박스 개편](https://slack.com/blog/news/slack-activity-triage-for-notifications)
 
 ## 확인 필요
 

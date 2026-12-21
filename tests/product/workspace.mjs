@@ -73,7 +73,7 @@ export async function workspace(browser, origin, keys) {
     await dialog.getByLabel('업무 제목').fill(title)
     await dialog.getByLabel('담당자').selectOption({ label: '김하늘' })
     await dialog.getByLabel('마감일').fill(today)
-    await button(dialog, '팀에 공유하고 만들기').click()
+    await button(dialog, '팀에 공유').click()
     await button(member, '업무 보기').click()
     await expect(button(dialog, '원문 열기')).toBeVisible()
     await button(dialog, '닫기').click()
@@ -100,7 +100,7 @@ export async function workspace(browser, origin, keys) {
     await lead.locator('.msw-notification').filter({ hasText: title }).click()
     await expect(lead.getByRole('dialog').getByLabel('업무 제목')).toHaveValue(title)
     await button(lead.getByRole('dialog'), '닫기').click()
-    await button(lead, '알림 닫기').click()
+    await expect(lead.getByRole('region', { name: '알림 목록' })).toHaveCount(0)
     await lead
       .getByRole('complementary')
       .getByRole('button', { name: /제품팀/ })
@@ -112,14 +112,14 @@ export async function workspace(browser, origin, keys) {
     await button(lead, '계속 작성').click()
     await expect(project).toHaveValue(title)
     await button(lead.getByRole('dialog'), '닫기').click()
-    await button(lead, '변경 사항 버리기').click()
+    await button(lead, '나가기').click()
     await expect(lead.getByRole('dialog')).toHaveCount(0)
     await lead.getByLabel(`${title} 상태 변경`).selectOption('doing')
     await expect(button(lead.getByRole('region', { name: '진행 중' }), title)).toBeVisible()
     // A second editor with a stale ETag must not revert a concurrent status change.
-    await button(dialog, '변경 저장').click()
+    await button(dialog, '저장').click()
     await expect(dialog.getByText('다른 사람이 먼저 수정했어요')).toBeVisible()
-    await button(dialog, '확인 후 다시 저장').click()
+    await button(dialog, '다시 저장').click()
     await expect(dialog).toHaveCount(0)
     await expect(member.getByLabel(`${title} 상태 변경`)).toHaveValue('doing')
     await button(member, '캘린더').click()
@@ -136,7 +136,7 @@ export async function workspace(browser, origin, keys) {
     await lead.locator('.msw-notification').filter({ hasText: meeting }).click()
     await expect(lead.getByRole('dialog').getByLabel('일정 제목')).toHaveValue(meeting)
     await button(lead.getByRole('dialog'), '닫기').click()
-    await button(lead, '알림 닫기').click()
+    await expect(lead.getByRole('region', { name: '알림 목록' })).toHaveCount(0)
     await button(member, title).click()
     await expect(dialog.getByLabel('설명')).toHaveValue(`수정본 ${suffix}`)
     await button(dialog, '원문 열기').click()
@@ -300,7 +300,7 @@ export async function workspace(browser, origin, keys) {
         [`${secondMessage}%`],
       ),
     )
-    await button(lead.getByRole('dialog'), '삭제하기').click()
+    await button(lead.getByRole('dialog'), '삭제').click()
     await expect(lead.getByRole('dialog')).toHaveCount(0)
     await expect(lead.getByText(/보낸 지 24시간이 지나 삭제할 수 없어요/)).toBeVisible()
     await expect(secondBubble).toContainText(secondMessage)
@@ -324,12 +324,12 @@ export async function workspace(browser, origin, keys) {
     await editCompose.fill('')
     await button(original, '메시지 메뉴').click()
     await lead.getByRole('menuitem', { name: '메시지 삭제' }).click()
-    await expect(button(lead.getByRole('dialog'), '삭제하기')).toBeVisible()
+    await expect(button(lead.getByRole('dialog'), '삭제')).toBeVisible()
     await lead.keyboard.press('Escape')
     await expect(button(original, '메시지 메뉴')).toBeFocused()
     await button(original, '메시지 메뉴').click()
     await lead.getByRole('menuitem', { name: '메시지 삭제' }).click()
-    await button(lead.getByRole('dialog'), '삭제하기').click()
+    await button(lead.getByRole('dialog'), '삭제').click()
     await expect(received).toHaveCount(0)
     await expect(answer.getByText('원문을 볼 수 없습니다.')).toBeVisible()
     await expect(quote).toHaveCount(0)
@@ -525,8 +525,8 @@ export async function workspace(browser, origin, keys) {
       for (const [event, listener] of Object.entries(watch)) member.off(event, listener)
     }
     await expect(lead.getByRole('article').filter({ hasText: ack })).toHaveCount(1)
-    await expect(member.getByText('전송 확인 중…')).toHaveCount(0)
-    await expect(button(member, '다시 보내기')).toHaveCount(0)
+    await expect(member.locator('.msw-outgoing').filter({ hasText: ack })).toHaveCount(0)
+    await expect(button(member, '전송 실패, 메뉴 열기')).toHaveCount(0)
     // A slow send must hold the next request in this room.
     const gate = Promise.withResolvers()
     const started = Promise.withResolvers()
@@ -545,7 +545,7 @@ export async function workspace(browser, origin, keys) {
       await send(first)
       await started.promise
       await send(second)
-      await expect(member.getByText(/전송 중… · 대기 1건/)).toBeVisible()
+      await expect(member.locator('.msw-outgoing').filter({ hasText: first })).toContainText('전송 중')
       await expect(member.locator('.msw-outgoing').filter({ hasText: first })).toBeVisible()
       await expect(member.locator('.msw-outgoing').filter({ hasText: second })).toContainText('전송 대기 중')
       await expect(lead.getByRole('article').filter({ hasText: second })).toHaveCount(0)
@@ -583,10 +583,10 @@ export async function workspace(browser, origin, keys) {
     // recovery must also work with no socket reconnect.
     await member.route(endpoint, (route) => route.abort('internetdisconnected'), { times: 1 })
     await send(offline)
-    await expect(button(member, '전송 대기에서 제거')).toBeVisible()
+    await expect(button(member, '전송 실패, 메뉴 열기')).toBeVisible()
     await member.evaluate(() => window.dispatchEvent(new Event('online')))
     await expect(lead.getByRole('article').filter({ hasText: offline })).toHaveCount(1, { timeout: 10000 })
-    await expect(button(member, '다시 보내기')).toHaveCount(0)
+    await expect(button(member, '전송 실패, 메뉴 열기')).toHaveCount(0)
     // Hold the receiver's list read while the sender gets multiple socket echoes.
     const blocked = Promise.withResolvers()
     const release = Promise.withResolvers()
@@ -649,14 +649,56 @@ export async function workspace(browser, origin, keys) {
     await lead.setViewportSize({ width: 1280, height: 800 })
     const bell = button(lead, '알림')
     const panel = lead.getByRole('region', { name: '알림 목록' })
+    // PC opens the list over the work area without moving or blocking it.
+    const content = lead.locator('.msw-content')
+    const work = lead.locator('.msw-content > *').first()
+    const before = await work.boundingBox()
+    expect(before).not.toBeNull()
     await bell.click()
+    expect(await work.boundingBox()).toEqual(before)
+    await expect(content).not.toHaveAttribute('inert', /.*/)
+    // Reopening keeps the kind chosen earlier, so return to every kind first.
+    await expect(panel.getByLabel('알림 종류')).toHaveValue('calendar')
+    await panel.getByLabel('알림 종류').selectOption('')
     await button(panel, '모두 읽음').click()
     await expect(button(panel, '모두 읽음')).toBeDisabled()
     await expect(bell).not.toHaveAttribute('aria-description', /.+/)
+    // Reopening returns to the same scroll position.
+    await lead.setViewportSize({ width: 1280, height: 420 })
+    const top = await panel.evaluate(
+      (list) =>
+        new Promise((resolve) => {
+          list.addEventListener('scroll', () => resolve(list.scrollTop), { once: true })
+          list.scrollTop = list.scrollHeight
+        }),
+    )
+    expect(top).toBeGreaterThan(0)
+    await lead.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await bell.click()
+    await expect.poll(() => panel.evaluate((list) => list.scrollTop)).toBe(top)
+    await lead.setViewportSize({ width: 1280, height: 800 })
+    // A press on the uncovered work area closes the list.
+    const spot = await lead.evaluate(() => {
+      for (let y = 120; y < innerHeight - 40; y += 20) {
+        const hit = document.elementFromPoint(innerWidth - 120, y)
+        if (hit && !hit.closest('button,a,input,textarea,select,label,[role],[tabindex],[contenteditable]'))
+          return { x: innerWidth - 120, y }
+      }
+    })
+    expect(spot).toBeTruthy()
+    await lead.mouse.click(spot.x, spot.y)
+    await expect(panel).toHaveCount(0)
+    // Keyboard focus leaving the list closes it too, so focus never hides behind it.
+    await bell.click()
+    await panel.locator('button:not([disabled]), select').last().focus()
+    await lead.keyboard.press('Tab')
+    await expect(panel).toHaveCount(0)
     const ready = ['tasks', 'projects'].map((part) =>
       lead.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/' + part) && r.ok()),
     )
     await button(lead, '업무').click()
+    await expect(panel).toHaveCount(0)
     await Promise.all(ready)
     const queries = []
     const track = (request) => {
@@ -690,7 +732,7 @@ export async function workspace(browser, origin, keys) {
     await expect(notices).toHaveCount(2)
     await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
     await expect(button(panel, '안 읽음 2')).toBeFocused()
-    await button(panel, '선택한 종류 모두 읽음').click()
+    await button(panel, '모두 읽음').click()
     await expect(panel).toContainText('안 읽은 알림이 없어요')
     await expect(bell).not.toHaveAttribute('aria-description', /.+/)
     await button(panel, '전체 알림 보기').click()

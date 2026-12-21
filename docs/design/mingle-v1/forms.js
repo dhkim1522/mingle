@@ -70,10 +70,10 @@ function formEdit(bad = false) {
     'approval-forms',
     bad ? '양식 만들기' : '양식 편집',
     stack(
-      bad ? inp('양식 이름', '', 'error', '양식 이름을 입력하세요.') : inp('양식 이름', '지출결의서'),
+      bad ? inp('양식 이름', '', 'error', '양식 이름을 입력해 주세요.') : inp('양식 이름', '지출결의서'),
       inp('설명 (선택)', bad ? '' : '업무에 쓴 비용을 정산해요.'),
       between(b('입력 항목'), btn('항목 추가', 'approval-form-edit', 'plus', 'soft')),
-      bad ? small('입력 항목을 하나 이상 추가하세요.') : div('form-fields', rows),
+      bad ? small('입력 항목을 하나 이상 추가해 주세요.') : div('form-fields', rows),
       small('문서 제목과 내용은 모든 양식에 기본으로 들어가요.'),
       b('기본 결재선'),
       two(sel('결재자', bad ? '선택 안 함' : '정다은 → 김하늘'), sel('참조자 (선택)', bad ? '선택 안 함' : '이윤서')),
@@ -133,18 +133,16 @@ function formCompose(state = '') {
     stack(
       off
         ? note('이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 고르세요.', 'peach', 'triangle-alert')
-        : miss
-          ? note('필수 항목 2개를 입력하세요.', 'pink', 'triangle-alert')
-          : '',
+        : '',
       between(flex(box('sheet', 'mint', 15), b('지출결의서')), btn('양식 바꾸기', 'compose-pick', 'refresh-cw', 'link')),
       inp(required('문서 제목'), '연말 워크숍 비용 정산'),
       inp(required('지출 목적'), '팀 워크숍 공간 대관과 준비물 구입'),
       two(
         miss
-          ? inp(required('지출 일자'), '날짜 선택', 'error', '필수 항목이에요.')
+          ? inp(required('지출 일자'), '날짜 선택', 'error', '지출 일자를 선택해 주세요.')
           : date(required('지출 일자'), '2026. 12. 12.'),
         miss
-          ? inp(required('합계 금액'), '', 'error', '필수 항목이에요.', '원')
+          ? inp(required('합계 금액'), '', 'error', '합계 금액을 입력해 주세요.', '원')
           : inp(required('합계 금액'), '450,000', '', '', '원'),
       ),
       stack(between(b('지출 내역 (선택)'), btn('행 추가', 'compose-form', 'plus', 'link')), table),

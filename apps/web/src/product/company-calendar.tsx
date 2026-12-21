@@ -25,11 +25,12 @@ import {
   UserRound,
   UsersRound,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { AudienceList, AudienceSummary, AudienceTree, CalendarTree } from './schedule-audience'
 import './company-calendar.css'
 import { useCommand, alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { useFieldErrors } from './field-errors'
 import {
   type Directory,
   dayAt,
@@ -520,6 +521,12 @@ function CompanyEventEditor({
   const command = useCommand()
   const guard = useDiscardGuard()
   const action = useAction()
+  const fields = useFieldErrors<'audience' | 'title' | 'date' | 'last' | 'start' | 'end'>('msw-company')
+  const audienceCard = useRef<HTMLElement>(null)
+  function choose(ids: string[]) {
+    setTargets(ids)
+    fields.clear('audience')
+  }
   const start = event ? wallClock(event.startsAt, zone) : `${day}T09:00`
   const end = event ? wallClock(event.endsAt, zone) : `${day}T10:00`
   const lastDay = event?.allDay
@@ -549,19 +556,60 @@ function CompanyEventEditor({
     }
   }
   function submit(form: FormData) {
-    void action.run(async () => {
-      if (!editable || !valid) return
-      const title = read(form, 'title')
-      const date = read(form, 'date')
-      if (!title) return action.setError('일정 제목을 입력해 주세요.')
-      const startsAt = allDay
+    if (!editable) return
+    const title = read(form, 'title')
+    const date = read(form, 'date')
+    const from = read(form, 'start')
+    const to = read(form, 'end')
+    const startsAt = !date
+      ? undefined
+      : allDay
         ? instant(`${date}T00:00`, zone)
-        : instant(`${date}T${read(form, 'start')}`, zone)
-      const endsAt = allDay
+        : from
+          ? instant(`${date}T${from}`, zone)
+          : undefined
+    const endsAt = !date
+      ? undefined
+      : allDay
         ? instant(`${dayAt(read(form, 'last') || date, 1)}T00:00`, zone)
-        : instant(`${date}T${read(form, 'end')}`, zone)
-      if (!startsAt || !endsAt || Date.parse(startsAt) >= Date.parse(endsAt))
-        return action.setError('끝나는 시각은 시작 시각보다 늦어야 해요.')
+        : to
+          ? instant(`${date}T${to}`, zone)
+          : undefined
+    const reversed = !!startsAt && !!endsAt && Date.parse(startsAt) >= Date.parse(endsAt)
+    const audience =
+      !valid &&
+      (!targets.length
+        ? '공개 대상을 선택해 주세요.'
+        : targets.length > 500
+          ? '조직은 500개까지 선택할 수 있어요. 공개 대상을 줄여 주세요.'
+          : '조직이 변경됐어요. 공개 대상을 다시 선택해 주세요.')
+    const checked = fields.check({
+      audience,
+      title: !title && '제목을 입력해 주세요.',
+      date: !date && (allDay ? '시작 날짜를 선택해 주세요.' : '날짜를 선택해 주세요.'),
+      last: allDay && reversed && '끝 날짜는 시작 날짜와 같거나 늦은 날짜로 선택해 주세요.',
+      start:
+        !allDay &&
+        (!from
+          ? '시작 시간을 선택해 주세요.'
+          : !!date && !startsAt && '이 시간대에 없는 시각이에요. 다른 시간을 선택해 주세요.'),
+      end:
+        !allDay &&
+        (!to
+          ? '끝 시간을 선택해 주세요.'
+          : date && !endsAt
+            ? '이 시간대에 없는 시각이에요. 다른 시간을 선택해 주세요.'
+            : reversed && '끝 시간은 시작 시간보다 늦게 선택해 주세요.'),
+    })
+    if (!checked || !startsAt || !endsAt) {
+      // On a wide screen the organization list beside the form is the field; the change button is hidden.
+      if (audience)
+        requestAnimationFrame(() =>
+          audienceCard.current?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus(),
+        )
+      return
+    }
+    void action.run(async () => {
       const attributes = {
         title,
         startsAt,
@@ -611,7 +659,7 @@ function CompanyEventEditor({
           <Button
             disabled={!draft.valid}
             onClick={() => {
-              setTargets(pending)
+              choose(pending)
               setPending(undefined)
               setInitial(false)
               guard.markEdited()
@@ -660,9 +708,10 @@ function CompanyEventEditor({
       <form
         className="msw-form msw-schedule-editor"
         onChangeCapture={guard.markEdited}
+        noValidate
         onSubmit={submitted((values) => submit(values))}
       >
-        <aside className="msw-audience-card">
+        <aside className="msw-audience-card" ref={audienceCard}>
           <h3>
             <IconTile icon={Network} tone="lilac" size="section" />
             일정 공개 대상
@@ -672,7 +721,7 @@ function CompanyEventEditor({
             selection={selection}
             value={targets}
             disabled={!editable || action.busy}
-            change={setTargets}
+            change={choose}
           />
         </aside>
         <div className="msw-form msw-event-card">
@@ -706,13 +755,23 @@ function CompanyEventEditor({
               <Input
                 id="msw-company-title"
                 name="title"
-                required
                 maxLength={100}
                 defaultValue={event?.title}
+                {...fields.field('title')}
               />
+              {fields.message('title')}
             </label>
             <div className="msw-between">
-              <Checkbox label="하루 종일" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+              <Checkbox
+                label="하루 종일"
+                checked={allDay}
+                onChange={(e) => {
+                  setAllDay(e.target.checked)
+                  fields.clear('last')
+                  fields.clear('start')
+                  fields.clear('end')
+                }}
+              />
               <small>{zone === 'Asia/Seoul' ? '서울 시간' : zone}</small>
             </div>
             <div className="msw-two">
@@ -722,14 +781,23 @@ function CompanyEventEditor({
                   type="date"
                   id="msw-company-date"
                   name="date"
-                  required
                   defaultValue={start.slice(0, 10)}
+                  onChange={() => fields.clear('last')}
+                  {...fields.field('date')}
                 />
+                {fields.message('date')}
               </label>
               {allDay && (
                 <label htmlFor="msw-company-last">
                   끝 날짜
-                  <Input type="date" id="msw-company-last" name="last" defaultValue={lastDay} />
+                  <Input
+                    type="date"
+                    id="msw-company-last"
+                    name="last"
+                    defaultValue={lastDay}
+                    {...fields.field('last')}
+                  />
+                  {fields.message('last')}
                 </label>
               )}
             </div>
@@ -741,13 +809,25 @@ function CompanyEventEditor({
                     type="time"
                     id="msw-company-start"
                     name="start"
-                    required
                     defaultValue={start.slice(11)}
+                    onChange={(e) => {
+                      if (e.currentTarget.form && read(new FormData(e.currentTarget.form), 'end'))
+                        fields.clear('end')
+                    }}
+                    {...fields.field('start')}
                   />
+                  {fields.message('start')}
                 </label>
                 <label htmlFor="msw-company-end">
                   끝 시간
-                  <Input type="time" id="msw-company-end" name="end" required defaultValue={end.slice(11)} />
+                  <Input
+                    type="time"
+                    id="msw-company-end"
+                    name="end"
+                    defaultValue={end.slice(11)}
+                    {...fields.field('end')}
+                  />
+                  {fields.message('end')}
                 </label>
               </div>
             )}
@@ -796,12 +876,17 @@ function CompanyEventEditor({
                   size="sm"
                   disabled={action.busy}
                   onClick={() => setPending(targets)}
+                  {...fields.field('audience')}
                 >
                   변경
                 </Button>
               )}
             </div>
-            <AudienceSummary names={summary} editable={editable} />
+            {/* The reason replaces the empty-selection prompt rather than repeating it. */}
+            {!(summary.length === 0 && fields.has('audience')) && (
+              <AudienceSummary names={summary} editable={editable} />
+            )}
+            {fields.message('audience')}
             <small>등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.</small>
           </div>
           {latest && (
@@ -819,8 +904,8 @@ function CompanyEventEditor({
               {editable ? '취소' : '닫기'}
             </Button>
             {editable && (
-              <Button type="submit" disabled={!valid} loading={action.busy}>
-                {latest ? '확인 후 다시 저장' : event ? '변경 저장' : '등록'}
+              <Button type="submit" loading={action.busy}>
+                {latest ? '다시 저장' : event ? '저장' : '등록'}
               </Button>
             )}
           </div>

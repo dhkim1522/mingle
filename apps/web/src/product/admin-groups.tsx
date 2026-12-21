@@ -4,6 +4,7 @@ import { ChevronRight, Pencil, Plus, UsersRound } from 'lucide-react'
 import { Avatar, Badge, Button, Checkbox, IconTile, Input, Notice, SearchField, Select } from '@mingle/ui'
 import type { Client } from './api'
 import { alertFor, read, submitted } from './controls'
+import { useFieldErrors } from './field-errors'
 
 type Group = Schema['MemberGroup']
 type Member = Schema['AdminMember']
@@ -183,21 +184,29 @@ export function GroupEditor({
   )
   const chosen = members.filter((m) => picked.includes(m.id))
   const leader = picked.includes(leaderId) ? leaderId : ''
+  const fields = useFieldErrors<'name'>('ma-group')
   return (
     <form
       className="mx-form ma-group-form"
+      noValidate
       onSubmit={submitted((values) => {
+        const name = read(values, 'name')
+        if (!fields.check({ name: !name && '그룹 이름을 입력해 주세요.' })) return
         const body = {
-          name: read(values, 'name'),
+          name,
           description: read(values, 'description') || (group ? null : undefined),
           memberIds: picked,
           leaderId: leader || (group ? null : undefined),
         }
         save(
           () =>
-            group
-              ? client.request('/admin/groups/' + group.id, { method: 'PATCH', etag: group.etag, body })
-              : client.request('/admin/groups', { method: 'POST', body }),
+            fields.guard(
+              () =>
+                group
+                  ? client.request('/admin/groups/' + group.id, { method: 'PATCH', etag: group.etag, body })
+                  : client.request('/admin/groups', { method: 'POST', body }),
+              { GROUP_EXISTS: ['name', '같은 이름의 그룹이 있어요. 다른 이름을 입력해 주세요.'] },
+            ),
           group ? '그룹을 저장했어요.' : '그룹을 만들었어요.',
         )
       })}
@@ -207,12 +216,12 @@ export function GroupEditor({
         <Input
           id="mx-group-name"
           name="name"
-          required
           maxLength={100}
-          pattern=".*\S.*"
           defaultValue={group?.name}
           placeholder="예: 신제품 TF"
+          {...fields.field('name')}
         />
+        {fields.message('name')}
       </label>
       <label htmlFor="mx-group-description">
         설명
@@ -278,7 +287,7 @@ export function GroupEditor({
           취소
         </Button>
         <Button type="submit" loading={busy}>
-          {group ? '변경 저장' : '만들기'}
+          {group ? '저장' : '만들기'}
         </Button>
       </div>
     </form>

@@ -4,6 +4,7 @@ import { Clock3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { useCommand, alertFor, errorMessage, Loading, useAction } from './controls'
+import { useFieldErrors } from './field-errors'
 
 type State = Schema['PresenceState']
 type Choice = 'busy' | 'away'
@@ -23,10 +24,10 @@ const rows = [
   ['away', '잠시 자리를 비울 때'],
 ] as const
 const keeps: [Keep, string][] = [
-  ['30m', '30분 뒤 자동으로 돌아가기'],
-  ['1h', '1시간 뒤 자동으로 돌아가기'],
-  ['today', '오늘 하루 유지'],
-  ['manual', '직접 해제할 때까지'],
+  ['30m', '30분'],
+  ['1h', '1시간'],
+  ['today', '오늘 하루'],
+  ['manual', '해제할 때까지'],
 ]
 
 // "오후 3시까지", "오늘까지" or "12월 16일 오전 9시까지" in the company time zone.
@@ -123,6 +124,7 @@ export function MyStatus({
   const edited = useRef(false)
   const action = useAction()
   const command = useCommand()
+  const fields = useFieldErrors<'keep'>('msw-status')
   useEffect(() => {
     const controller = new AbortController()
     setFailure('')
@@ -163,8 +165,9 @@ export function MyStatus({
           }}
           onSubmit={(event) => {
             event.preventDefault()
+            if (!fields.check({ keep: expired && '기존 상태가 만료됐어요. 유지 시간을 선택해 주세요.' }))
+              return
             void action.run(async () => {
-              if (expired) return
               const body: Schema['PresenceInput'] = { choice, message: message.trim() || null, keep }
               try {
                 const result = await client.request<Schema['MyPresence']>('/me/presence', {
@@ -251,11 +254,10 @@ export function MyStatus({
                 name="keep"
                 value={keep}
                 onChange={(e) => setKeep(e.target.value as Keep)}
+                {...fields.field('keep')}
               >
                 {current.until && (
-                  <option value="unchanged">
-                    기존 종료 시각 유지 · {untilText(current.until, timeZone)}
-                  </option>
+                  <option value="unchanged">그대로 · {untilText(current.until, timeZone)}</option>
                 )}
                 {expired && (
                   <option value="unchanged" disabled>
@@ -268,16 +270,16 @@ export function MyStatus({
                   </option>
                 ))}
               </Select>
+              {fields.message('keep')}
             </label>
           )}
-          {expired && <Notice tone="warning">기존 상태가 만료됐어요. 유지 시간을 선택해 주세요.</Notice>}
           {failure && <Loading error={failure} reload={() => setRetry((n) => n + 1)} />}
           {alertFor(action.error)}
           <div className="mx-actions">
             <Button variant="secondary" disabled={action.busy} onClick={close}>
               취소
             </Button>
-            <Button type="submit" loading={action.busy} disabled={expired}>
+            <Button type="submit" loading={action.busy}>
               적용
             </Button>
           </div>

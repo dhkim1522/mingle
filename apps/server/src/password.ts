@@ -49,6 +49,13 @@ export async function matches(value: string, hash?: string) {
   const actual = await derive(value, salt ?? secret(16))
   return !!digest && timingSafeEqual(Buffer.from(digest, 'base64url'), actual)
 }
+// Length first so the user sees the one reason that applies; the API never echoes the value.
+export function passwordProblem(pw: string, email: string) {
+  const length = [...pw].length
+  if (length < 8) return 'PASSWORD_TOO_SHORT'
+  if (length > 128) return 'PASSWORD_REJECTED'
+  if (weak(pw, email)) return 'PASSWORD_COMMON'
+}
 export function weak(pw: string, email: string) {
   const normalized = pw.normalize('NFKC').trim().toLowerCase()
   const [name] = email.split('@')

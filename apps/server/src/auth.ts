@@ -18,7 +18,7 @@ import {
 } from './core'
 import { groupsChanged } from './groups'
 import { currentLogo } from './logo'
-import { hashPassword, matches, secret, weak } from './password'
+import { hashPassword, matches, passwordProblem, secret } from './password'
 import { reserve } from './throttle'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
@@ -105,13 +105,9 @@ async function login(ctx: Access, input: Schema['Credentials']) {
       if (ctx.auth.account_id) await rotate(ctx)
       return ok({ step: 'change' } satisfies Schema['LoginStep'], 202)
     }
-    if (
-      [...newPassword].length < 15 ||
-      [...newPassword].length > 128 ||
-      newPassword === input.password ||
-      weak(newPassword, email)
-    )
-      fail(422, 'PASSWORD_REJECTED')
+    const problem = passwordProblem(newPassword, email)
+    if (problem) fail(422, problem)
+    if (newPassword === input.password) fail(422, 'PASSWORD_REUSED')
   } else if (newPassword !== undefined) fail(422, 'PASSWORD_REJECTED')
 
   // A temporary password cannot grant a session until it has been replaced.
@@ -358,8 +354,10 @@ export async function security(ctx: Access) {
   await verify(ctx, input.password)
   const changing = input.action === 'password'
   if (changing) {
-    if (!input.newPassword || input.newPassword === input.password || weak(input.newPassword, info.email))
-      fail(422, 'PASSWORD_REJECTED')
+    if (!input.newPassword) fail(422, 'PASSWORD_REJECTED')
+    const problem = passwordProblem(input.newPassword, info.email)
+    if (problem) fail(422, problem)
+    if (input.newPassword === input.password) fail(422, 'PASSWORD_REUSED')
     await db.query('UPDATE accounts SET password_hash=$2 WHERE id=$1', [
       auth.account_id,
       await hashPassword(input.newPassword),

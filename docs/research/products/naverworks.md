@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-20 · 범위: 메시지와 업무 연결, 근태, 화면 모드, 구성원 추가와 이메일 항목. 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-21 · 범위: 메시지와 업무 연결, 근태, 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록. 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -29,6 +29,12 @@
 - 휴대폰은 ID·비밀번호 분실 시 본인 확인에 쓴다. 휴대폰·회사 전화·개인 이메일은 Admin에서 편집. — [도움말][add], [인사 카드][hr]
 - 비밀번호: 자동 생성(임시)·관리자 등록·구성원 등록(초대 메일) 중 선택. 앞의 두 방식은 첫 로그인 시 변경 요구 가능. 일괄 가이드의 비밀번호는 8~20자. — [시작 가이드][start], [일괄 가이드][bulk]
 - 일괄 추가는 Excel·CSV. — [일괄 가이드][bulk]
+
+## 알림 목록
+
+- PC 웹·앱 오른쪽 위 종에서 ‘서비스 알림’을 연다. 메일·메시지는 포함하지 않는다. — [도움말](https://help.worksmobile.com/ko/use-guides/settings/notification/service-notification/)
+- PC는 종 바로 아래 좁은 카드형 목록(드롭다운)으로 열린다(스크린샷 판단). 모바일은 홈 오른쪽 위 종에서 전체 화면. — [공지](https://naver.worksmobile.com/whats-new/naver-works-users/design-change/service-notification/)
+- 최근 30일, 서비스별 필터 칩, 종에 빨간 점. 2024-05-28 V4.0 도입, 이전에는 ‘서비스 알림’ 대화방으로 받음. — [도움말](https://help.worksmobile.com/ko/use-guides/settings/notification/service-notification/), [릴리스 노트](https://naver.worksmobile.com/release-notes/core_20240528/)
 
 ## 확인 필요
 

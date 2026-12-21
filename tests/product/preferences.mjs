@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
-import { loginPage } from './managed-login.mjs'
+import { loginPage, returnToTab } from './managed-login.mjs'
 
 export async function preferences(browser, origin, keys) {
   const context = await browser.newContext({ colorScheme: 'dark', viewport: { width: 1440, height: 800 } })
@@ -55,7 +55,7 @@ export async function preferences(browser, origin, keys) {
     )
     try {
       const request = page.waitForRequest(origin + '/v1/admin/overview')
-      await button('새로고침').click()
+      await returnToTab(page)
       await request
       assert.deepEqual(await heading.boundingBox(), start)
     } finally {
@@ -125,14 +125,12 @@ export async function preferences(browser, origin, keys) {
     )
     try {
       const request = page.waitForRequest(target)
-      await button('근태 새로고침').click()
+      await returnToTab(page)
       await request
-      await expect(button('근태 새로고침')).toBeDisabled()
       assert.deepEqual(await clock.boundingBox(), oldPosition)
     } finally {
       gate.resolve()
     }
-    await expect(button('근태 새로고침')).toBeEnabled()
     await expect(month).toHaveText(selected)
     await button('업무').click()
     await expect(button('캘린더')).toHaveAttribute('aria-pressed', 'true')

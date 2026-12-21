@@ -91,7 +91,7 @@ function entry(id) {
         accountField(returning),
         inp('비밀번호', '비밀번호 입력', 'pass hint'),
         main('로그인', 'start'),
-        between(tick('아이디 기억하기', false), btn('비밀번호 찾기', returning ? 'remembered' : 'ask', '', 'link')),
+        between(tick('아이디 저장', false), btn('비밀번호 찾기', returning ? 'remembered' : 'ask', '', 'link')),
       )
     : first
       ? stack(
@@ -104,7 +104,7 @@ function entry(id) {
       : stack(
           muted(expired ? '계속하려면 다시 로그인해 주세요.' : '관리 권한이 있는 구성원만 들어올 수 있어요.'),
           main(
-            i('arrow-right', 17) + (expired ? '다시 로그인' : '그룹웨어로 돌아가기'),
+            expired ? i('arrow-right', 17) + '다시 로그인' : i('arrow-left', 17) + '돌아가기',
             expired ? 'login-return' : 'start',
           ),
         )
@@ -412,7 +412,7 @@ function hr(id) {
             note('휴가 원장 조정 시 사유와 처리자를 함께 기록해요.'),
           )
   const corrections = card(
-    row(b('정정 요청 1건'), flex(filterSelect('검토 대기'), ic('refresh-cw'))),
+    row(b('정정 요청 1건'), filterSelect('검토 대기')),
     person('이윤서', '제품팀 · 12월 14일 월요일', 'blue'),
     two(
       div('panel', copy('기존 기록', '09:00 ~ 18:00')),
@@ -432,7 +432,6 @@ function hr(id) {
           id === 'correction' ? 'hr' : 'correction',
           'clock-3',
         ),
-        btn('새로고침', id, 'refresh-cw'),
       ),
     ) +
       (id === 'correction'
@@ -484,7 +483,7 @@ function passwordLink(id) {
           id === 'bad' ? 'garam' : '',
           id === 'bad' ? '회사 도메인까지 입력해 주세요.' : '',
         ),
-        main('재설정 링크 보내기', 'reset-sent'),
+        main('링크 보내기', 'reset-sent'),
       ),
       btn('로그인으로 돌아가기', id === 'remembered' ? 'login-return' : 'login', 'arrow-left', 'link'),
     )
@@ -495,9 +494,9 @@ function passwordLink(id) {
       stack(
         div('delivery', b(masked) + muted('메일을 열어 30분 안에 비밀번호를 재설정해 주세요.')),
         id === 'ready'
-          ? btn('이메일 다시 보내기', 'resent', 'refresh-cw')
+          ? btn('다시 보내기', 'resent', 'refresh-cw')
           : btn(
-              '이메일 다시 보내기 (' + (id === 'resent' ? '60' : '59') + '초)',
+              '다시 보내기 (' + (id === 'resent' ? '60' : '59') + '초)',
               null,
               'refresh-cw',
               'soft pending',
@@ -525,7 +524,7 @@ function passwordLink(id) {
                 ['유효 기간', first ? '발송 후 72시간' : '발송 후 30분'],
               ]),
             ),
-            main(first ? '비밀번호 설정하기' : '비밀번호 재설정하기', first ? 'first' : 'reset'),
+            main(first ? '설정 완료' : '재설정 완료', first ? 'first' : 'reset'),
           ) +
           div(
             'mailfoot',
@@ -546,12 +545,12 @@ function passwordLink(id) {
         info,
         id === 'mismatch'
           ? password('새 비밀번호')
-          : inp('새 비밀번호', '새 비밀번호 입력', 'pass hint', '15~128자 · 한글과 공백도 사용할 수 있어요.'),
+          : inp('새 비밀번호', '새 비밀번호 입력', 'pass hint'),
         id === 'mismatch'
-          ? inp('새 비밀번호 확인', '••••••••••', 'error', '두 비밀번호가 일치하지 않아요.')
+          ? inp('새 비밀번호 확인', '••••••••••', 'error', '새 비밀번호가 서로 달라요.')
           : inp('새 비밀번호 확인', '새 비밀번호 다시 입력', 'pass hint'),
         first ? '' : small('비밀번호를 바꾸면 모든 기기에서 로그아웃돼요.'),
-        main(first ? '비밀번호 설정하기' : '비밀번호 재설정하기', first ? 'created-password' : 'done'),
+        main(first ? '설정 완료' : '재설정 완료', first ? 'created-password' : 'done'),
       ),
       '',
       'mint',
@@ -567,7 +566,7 @@ function passwordLink(id) {
             ? '회사 관리자에게 비밀번호 설정 메일을 다시 요청해 주세요.'
             : '비밀번호 찾기에서 새 링크를 받아 주세요.',
         ),
-        first ? main('로그인으로 돌아가기', 'login', 'arrow-left') : main('새 링크 요청하기', 'ask'),
+        first ? main('로그인으로 돌아가기', 'login', 'arrow-left') : main('새 링크 요청', 'ask'),
       ),
       first ? '' : back,
       'peach',
@@ -583,7 +582,7 @@ function passwordLink(id) {
             ? '아이디와 새 비밀번호로 로그인해 주세요.'
             : '모든 기기에서 로그아웃됐어요.<br>새 비밀번호로 다시 로그인해 주세요.',
         ),
-        main('로그인하기', 'login'),
+        main('로그인', 'login'),
       ),
       '',
       'mint',
@@ -687,7 +686,7 @@ function people(id) {
           ),
           note('최종 승인 후에 잔여량이 변경돼요.', 'mint'),
         ),
-        footer('leave', '결재 초안 만들기', 'draft'),
+        footer('leave', '초안 만들기', 'draft'),
       )
     case 'register':
       return modal(
@@ -727,7 +726,7 @@ function notificationSettings(id) {
   const toggle = (enabled) => div('switch'+(enabled?' on':''),'')
   const categories = ['1:1 대화','그룹 대화','내 업무 배정','팀 업무 변경','결재 요청','결재 결과','근태·휴가','일정 변경','업무 마감 전날']
   const pushes = [true,false,true,false,true,false,true,false,false]
-  const summary = go(on?'alerts':'alerts-on', i('bell',20)+copy('이 기기에서 푸시 받기',on?'':'켜면 알림 권한을 요청해요.')+toggle(on),'alert-push lilac')
+  const summary = go(on?'alerts':'alerts-on', i('bell',20)+copy('이 기기 푸시 알림',on?'':'켜면 알림 권한을 요청해요.')+toggle(on),'alert-push lilac')
   const details = on ? div('alert-options',
     line('메시지 미리보기',filterSelect('모두 숨김')),
     div('alert-sample',mark,copy('밍글','새 메시지가 도착했어요.'),small('지금')),

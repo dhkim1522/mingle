@@ -3,6 +3,7 @@ import { Button, Modal, Notice, Textarea } from '@mingle/ui'
 import { ApiError } from './api'
 import { type BusinessProps, leaveDuration, minutes, period, problem, useWrite } from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
+import { useFieldErrors } from './field-errors'
 
 type Props = BusinessProps & {
   leave: Schema['ScheduledLeave']
@@ -15,32 +16,29 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
   const guard = useDiscardGuard()
   const action = useAction()
   const send = useWrite(client)
+  const fields = useFieldErrors<'reason'>('biz-cancel')
   const back = () => {
     if (!action.busy) guard.request(close)
   }
-  const submit = submitted(
-    (fields) =>
-      void action.run(async () => {
-        const reason = read(fields, 'reason')
-        if (!reason) {
-          action.setError('취소 사유를 입력하세요.')
-          return
-        }
-        const prefix = managed ? '/hr/records/' + managed.id + '/leave-requests' : '/me/leaves'
-        try {
-          await send<void>(prefix + '/' + leave.id + '/cancel', { reason }, leave.etag)
-          done()
-        } catch (e) {
-          action.setError(
-            e instanceof ApiError && e.code === 'LEAVE_NOT_CANCELLABLE'
-              ? '이미 시작했거나 취소된 휴가입니다. 신청 내역을 확인하세요.'
-              : e instanceof ApiError && e.code === 'LEDGER_CONFLICT'
-                ? '휴가 차감 내역이 일치하지 않아 취소하지 못했어요. 원장 내역을 확인하세요.'
-                : problem(e),
-          )
-        }
-      }),
-  )
+  const submit = submitted((values) => {
+    const reason = read(values, 'reason')
+    if (!fields.check({ reason: !reason && '취소 사유를 입력해 주세요.' })) return
+    void action.run(async () => {
+      const prefix = managed ? '/hr/records/' + managed.id + '/leave-requests' : '/me/leaves'
+      try {
+        await send<void>(prefix + '/' + leave.id + '/cancel', { reason }, leave.etag)
+        done()
+      } catch (e) {
+        action.setError(
+          e instanceof ApiError && e.code === 'LEAVE_NOT_CANCELLABLE'
+            ? '이미 시작했거나 취소된 휴가입니다. 신청 내역을 확인하세요.'
+            : e instanceof ApiError && e.code === 'LEDGER_CONFLICT'
+              ? '휴가 차감 내역이 일치하지 않아 취소하지 못했어요. 원장 내역을 확인하세요.'
+              : problem(e),
+        )
+      }
+    })
+  })
   return (
     <Modal
       open
@@ -50,7 +48,7 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
       }}
     >
       {guard.dialog}
-      <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
+      <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submit} noValidate>
         <div className="biz-grow">
           <b>
             {managed && managed.name + ' · '}
@@ -72,9 +70,10 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
             name="reason"
             maxLength={500}
             rows={3}
-            required
             disabled={action.busy}
+            {...fields.field('reason')}
           />
+          {fields.message('reason')}
         </label>
         {alertFor(action.error)}
         <div className="biz-actions">
@@ -82,7 +81,7 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
             돌아가기
           </Button>
           <Button type="submit" variant="danger" loading={action.busy}>
-            {change ? '취소 후 다시 신청' : '휴가 취소 확정'}
+            {change ? '휴가 취소' : '휴가 취소 확정'}
           </Button>
         </div>
       </form>

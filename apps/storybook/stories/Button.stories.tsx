@@ -7,7 +7,7 @@ const meta = {
   component: Button,
   tags: ['autodocs'],
   args: {
-    children: '팀에 공유하고 만들기',
+    children: '팀에 공유',
     variant: 'primary',
     size: 'md',
     disabled: false,

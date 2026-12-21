@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   EmptyState,
-  IconButton,
   IconTile,
   Input,
   Modal,
@@ -13,11 +12,21 @@ import {
   Select,
   Tabs,
 } from '@mingle/ui'
-import { BookUser, ChevronRight, Clock3, PencilLine, Plus, RefreshCw, Search, UsersRound } from 'lucide-react'
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { BookUser, ChevronRight, Clock3, PencilLine, Plus, Search, UsersRound } from 'lucide-react'
+import { type RefObject, useCallback, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useWrite } from './business-common'
-import { Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
+import {
+  Loading,
+  read,
+  stamp,
+  submitted,
+  useAction,
+  useDiscardGuard,
+  useLoad,
+  useReturnRefresh,
+} from './controls'
+import { useFieldErrors } from './field-errors'
 import {
   type Correction,
   DateField,
@@ -41,6 +50,17 @@ const labels: Record<string, string> = {
   joinedOn: '입사일',
   endedOn: '퇴사일',
 }
+type RecordField =
+  'employeeNumber' | 'department' | 'position' | 'joinedOn' | 'effectiveFrom' | 'endedOn' | 'reason'
+const effectiveRange = '발령 적용일은 입사일부터 퇴사일 사이로 선택해 주세요.'
+const endOrder = '퇴사일은 입사일과 같거나 이후로 선택해 주세요.'
+// Server rejections that blame one field of the record form.
+const recordCodes = {
+  EMPLOYEE_NUMBER_TAKEN: ['employeeNumber', '이미 사용 중인 사번이에요. 다른 사번을 입력해 주세요.'],
+  INVALID_RANK: ['position', '목록에 없는 직급이에요. 다시 선택해 주세요.'],
+  INVALID_DATES: ['endedOn', endOrder],
+  INVALID_EFFECTIVE_DATE: ['effectiveFrom', effectiveRange],
+} as const
 function Editor({
   person,
   client,
@@ -50,8 +70,8 @@ function Editor({
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
+  const fields = useFieldErrors<RecordField>('staff-record')
   const record = person.record
-  const [issue, setIssue] = useState<{ field: 'number' | 'effectiveFrom'; message: string }>()
   const [conflict, setConflict] = useState(false)
   const {
     data: ranks,
@@ -65,14 +85,11 @@ function Editor({
   )
   const rankBlocked = !ranks || (!ranks.length && !record)
   const [joined, setJoined] = useState('')
-  useEffect(() => {
-    if (issue) document.getElementById('staff-' + issue.field)?.focus()
-  }, [issue])
+  const reasonLabel = record ? '변경 사유' : '등록 사유'
   const submit = submitted(
     (values) =>
       void action.run(async () => {
         if (rankBlocked) return
-        setIssue(undefined)
         setConflict(false)
         const params = {
           employeeNumber: read(values, 'employeeNumber'),
@@ -82,22 +99,24 @@ function Editor({
           endedOn: read(values, 'endedOn') || null,
           reason: read(values, 'reason'),
         }
-        if (!params.employeeNumber || !params.position || !params.department || !params.reason) {
-          action.setError('사번, 직급, 부서와 변경 사유를 모두 확인하세요.')
-          return
-        }
-        if (params.endedOn && params.endedOn < params.joinedOn) {
-          action.setError('퇴사일은 입사일보다 빠를 수 없어요.')
-          return
-        }
         const effectiveFrom = read(values, 'effectiveFrom')
-        if (
-          record &&
-          (effectiveFrom < params.joinedOn || (params.endedOn && effectiveFrom > params.endedOn))
-        ) {
-          setIssue({ field: 'effectiveFrom', message: '발령 적용일은 입사일부터 퇴사일 사이로 선택하세요.' })
-          return
-        }
+        const { joinedOn, endedOn } = params
+        const valid = fields.check({
+          employeeNumber: !params.employeeNumber && '사번을 입력해 주세요.',
+          department: !params.department && '부서를 입력해 주세요.',
+          position: !params.position && '직급을 선택해 주세요.',
+          joinedOn: !joinedOn && '입사일을 선택해 주세요.',
+          effectiveFrom:
+            !!record &&
+            (!effectiveFrom
+              ? '발령 적용일을 선택해 주세요.'
+              : !!joinedOn &&
+                (effectiveFrom < joinedOn || (!!endedOn && effectiveFrom > endedOn)) &&
+                effectiveRange),
+          endedOn: !!joinedOn && !!endedOn && endedOn < joinedOn && endOrder,
+          reason: !params.reason && reasonLabel + '를 입력해 주세요.',
+        })
+        if (!valid) return
         try {
           if (record) {
             const body: Schema['HRPatch'] = { ...params, effectiveFrom }
@@ -108,14 +127,7 @@ function Editor({
           }
           saved()
         } catch (e) {
-          if (e instanceof ApiError && e.code === 'EMPLOYEE_NUMBER_TAKEN') {
-            setIssue({ field: 'number', message: '이미 사용 중인 사번입니다. 다른 사번을 입력하세요.' })
-            return
-          }
-          if (e instanceof ApiError && e.code === 'INVALID_EFFECTIVE_DATE') {
-            setIssue({ field: 'effectiveFrom', message: '발령 적용일은 재직 기간 안에서 선택하세요.' })
-            return
-          }
+          if (fields.fromApi(e, recordCodes)) return
           if (e instanceof ApiError && (e.status === 412 || e.code === 'CONFLICT')) setConflict(true)
           action.setError(problem(e))
         }
@@ -132,17 +144,11 @@ function Editor({
       {guard.dialog}
       <form
         className="staff-form ma-staff-editor"
+        noValidate
         onChangeCapture={(event) => {
           guard.markEdited()
           if (event.target instanceof HTMLInputElement && event.target.name === 'joinedOn')
             setJoined(event.target.value)
-          if (
-            issue &&
-            event.target instanceof HTMLInputElement &&
-            (event.target.id === 'staff-' + issue.field ||
-              (issue.field === 'effectiveFrom' && event.target.type === 'date'))
-          )
-            setIssue(undefined)
         }}
         onSubmit={submit}
       >
@@ -159,12 +165,11 @@ function Editor({
             <Input
               id="staff-number"
               name="employeeNumber"
-              aria-invalid={issue?.field === 'number' || undefined}
-              aria-describedby={issue?.field === 'number' ? 'staff-number-error' : undefined}
               defaultValue={record?.employeeNumber}
               maxLength={100}
-              required
+              {...fields.field('employeeNumber')}
             />
+            {fields.message('employeeNumber')}
           </label>
           <label htmlFor="staff-dept">
             부서
@@ -173,15 +178,11 @@ function Editor({
               name="department"
               defaultValue={record?.department ?? person.primaryTeam}
               maxLength={100}
-              required
+              {...fields.field('department')}
             />
+            {fields.message('department')}
           </label>
         </div>
-        {issue?.field === 'number' && (
-          <div id="staff-number-error">
-            <Notice tone="danger">{issue.message}</Notice>
-          </div>
-        )}
 
         <div className="staff-pair">
           <label htmlFor="staff-position">
@@ -190,8 +191,8 @@ function Editor({
               id="staff-position"
               name="position"
               defaultValue={record?.position ?? ''}
-              required
               disabled={rankBlocked}
+              {...fields.field('position')}
             >
               <option value="" disabled>
                 {rankError
@@ -214,8 +215,15 @@ function Editor({
                 </option>
               ))}
             </Select>
+            {fields.message('position')}
           </label>
-          <DateField name="joinedOn" label="입사일" value={record?.joinedOn} />
+          <DateField
+            name="joinedOn"
+            label="입사일"
+            value={record?.joinedOn}
+            field={fields.field('joinedOn')}
+            error={fields.message('joinedOn')}
+          />
         </div>
         {rankError && (
           <>
@@ -235,9 +243,16 @@ function Editor({
             <DateField
               name="effectiveFrom"
               label="발령 적용일"
-              invalid={issue?.field === 'effectiveFrom' ? 'staff-date-error' : undefined}
+              field={fields.field('effectiveFrom')}
+              error={fields.message('effectiveFrom')}
             />
-            <DateField name="endedOn" label="퇴사일 (선택)" value={record.endedOn} required={false} />
+            <DateField
+              name="endedOn"
+              label="퇴사일 (선택)"
+              value={record.endedOn}
+              field={fields.field('endedOn')}
+              error={fields.message('endedOn')}
+            />
           </div>
         ) : (
           <label htmlFor="staff-first-effective">
@@ -245,12 +260,7 @@ function Editor({
             <Input type="date" id="staff-first-effective" value={joined} readOnly />
           </label>
         )}
-        {issue?.field === 'effectiveFrom' && (
-          <div id="staff-date-error">
-            <Notice tone="danger">{issue.message}</Notice>
-          </div>
-        )}
-        <Reason label={record ? '변경 사유' : '등록 사유'} />
+        <Reason label={reasonLabel} field={fields.field('reason')} error={fields.message('reason')} />
         {record ? (
           <Notice tone="warning">
             인사 기록은 즉시 반영돼요. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리합니다.
@@ -259,7 +269,7 @@ function Editor({
           <small className="mx-muted">등록 사유와 처리자가 인사 이력에 남아요.</small>
         )}
         <Submit
-          label={record ? '변경 저장' : '기록 등록'}
+          label={record ? '저장' : '기록 등록'}
           disabled={rankBlocked}
           {...action}
           cancel={() => guard.request(close)}
@@ -426,14 +436,12 @@ function Decision({
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
+  const fields = useFieldErrors<'reason'>('staff-decision')
   const submit = submitted(
     (values) =>
       void action.run(async () => {
         const reason = read(values, 'reason')
-        if (!approve && !reason) {
-          action.setError('반려 사유를 입력하세요.')
-          return
-        }
+        if (!fields.check({ reason: !approve && !reason && '반려 사유를 입력해 주세요.' })) return
         const body: Schema['ReviewCorrection'] = approve
           ? { decision: 'approve', reason: reason || undefined }
           : { decision: 'reject', reason }
@@ -458,9 +466,14 @@ function Decision({
       }}
     >
       {guard.dialog}
-      <form className="staff-form" onChangeCapture={guard.markEdited} onSubmit={submit}>
+      <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
         <RequestCard request={request} zone={session.timeZone} person={name} />
-        <Reason label={approve ? '처리 의견' : '반려 사유'} optional={approve} />
+        <Reason
+          label={approve ? '처리 의견' : '반려 사유'}
+          optional={approve}
+          field={fields.field('reason')}
+          error={fields.message('reason')}
+        />
         <Submit
           label={approve ? '승인 확정' : '반려 확정'}
           {...action}
@@ -482,10 +495,12 @@ function Reviews(
       (signal: AbortSignal) => client.list<Correction>('/hr/shift-corrections', { signal }),
       [client],
     ),
+    { keepOnReload: true },
   )
   const [filter, select] = useState(props.correctionId ? 'linked' : 'pending')
   const [editor, open] = useState<{ request: Correction; name: string; approve: boolean }>()
   const [feedback, notify] = useState('')
+  useReturnRefresh(reload, !editor)
   function done(message = '') {
     open(undefined)
     notify(message)
@@ -513,9 +528,6 @@ function Reviews(
             <option value="rejected">반려</option>
             <option value="all">전체</option>
           </Select>
-          <IconButton label="정정 요청 새로고침" onClick={() => done()}>
-            <RefreshCw size={18} />
-          </IconButton>
         </div>
       </div>
       {feedback && <Notice tone="success">{feedback}</Notice>}
@@ -612,6 +624,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
       },
       [client, session.hrAll, teamScope, canRead],
     ),
+    { keepOnReload: true, keepOnError: true },
   )
   const people = data?.rows
   const actorName = (id: string) => {
@@ -631,6 +644,9 @@ export function HR(props: StaffProps & { correctionId?: string }) {
     notify('')
     reload()
   }
+  useReturnRefresh(() => {
+    if (tab === '기록') reload()
+  })
   return (
     <div className="msw-page staff-root">
       <header className="msw-top staff-header">
@@ -649,12 +665,6 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                 {canRead ? '인사 정보' : '휴가 관리'}
               </Button>
             ))}
-          {tab === '기록' && (
-            <Button variant="secondary" aria-label="인사 기록 새로고침" onClick={refresh}>
-              <RefreshCw size={17} />
-              새로고침
-            </Button>
-          )}
         </div>
       </header>
       <div className="staff-content">

@@ -288,7 +288,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   const form = await admin.post(url, input, 201)
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
   const draft = page.getByRole('dialog', { name: '새 기안', exact: true })
-  await button('그룹웨어로 돌아가기').click()
+  await button('돌아가기').click()
   if (large) {
     await button('개인 설정').click()
     const settings = page.getByRole('dialog')
@@ -305,7 +305,8 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await draft.getByLabel('문서 제목').fill(title)
   await inspect('compose-form')
   await button('결재선 확인', draft).click()
-  await expect(draft.getByText('필수 항목이에요.', { exact: true })).toBeVisible()
+  await expect(draft.getByText('검증 목적을 입력해 주세요.', { exact: true })).toBeVisible()
+  await expect(draft.getByLabel('검증 목적')).toBeFocused()
   await inspect('compose-form-missing')
   await draft.getByLabel('검증 목적').fill('기존 입력')
   await draft.getByLabel('검증 금액').fill('450000')

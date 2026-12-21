@@ -39,6 +39,7 @@ import { useCallback, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { nameOf, type Person, problem, useWrite } from './business-common'
 import { alertFor, Loading, useAction, useLoad } from './controls'
+import { useFieldErrors } from './field-errors'
 
 export type ApprovalForm = Schema['ApprovalForm']
 export type FormField = Schema['FormField']
@@ -217,24 +218,28 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
   )
 }
 
-type Issues = { name?: string; fields?: string; items: Record<string, string> }
-function check(draft: Draft): Issues {
-  const items: Record<string, string> = {}
+// Keys are the form name, the item list as a whole, and one entry per item.
+type IssueKey = 'name' | 'fields' | `item.${string}`
+function check(draft: Draft) {
+  const found: Partial<Record<IssueKey, string>> = {
+    name: draft.name.trim() ? undefined : '양식 이름을 입력해 주세요.',
+    fields: draft.fields.length ? undefined : '입력 항목을 하나 이상 추가해 주세요.',
+  }
   for (const field of draft.fields) {
-    if (!field.label.trim()) items[field.id] = '항목 이름을 입력하세요.'
+    const key = `item.${field.id}` as const
+    if (!field.label.trim()) found[key] = '항목 이름을 입력해 주세요.'
     else if (field.kind === 'choice' && !field.options?.length)
-      items[field.id] = '선택지를 하나 이상 입력하세요.'
+      found[key] = '선택지를 하나 이상 입력해 주세요.'
     else if (field.kind === 'choice' && new Set(field.options).size !== field.options?.length)
-      items[field.id] = '같은 선택지가 있어요.'
+      found[key] = '같은 선택지를 하나만 남겨 주세요.'
     else if (field.kind === 'table' && (!field.columns?.length || field.columns.some((c) => !c.label.trim())))
-      items[field.id] = '표의 열 이름을 입력하세요.'
+      found[key] = '표의 열 이름을 입력해 주세요.'
   }
-  return {
-    name: draft.name.trim() ? undefined : '양식 이름을 입력하세요.',
-    fields: draft.fields.length ? undefined : '입력 항목을 하나 이상 추가하세요.',
-    items,
-  }
+  return found
 }
+const formCodes = {
+  DUPLICATE_ENTRY: ['name', '같은 이름의 양식이 있어요. 다른 이름을 입력해 주세요.'],
+} as const
 function normalize(draft: Draft): Draft {
   return {
     name: draft.name.trim(),
@@ -277,14 +282,14 @@ function FormEditor({
       : { name: '', description: '', fields: [], approverIds: [], referenceIds: [], active: true },
   )
   const [open, setOpen] = useState<string>()
-  const [shown, show] = useState(false)
   const action = useAction()
   const write = useWrite(client)
-  const issues = check(draft)
-  const invalid = !!issues.name || !!issues.fields || Object.keys(issues.items).length > 0
+  const fields = useFieldErrors<IssueKey>('biz-form')
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch })
-  const setField = (id: string, patch: Partial<FormField>) =>
+  const setField = (id: string, patch: Partial<FormField>) => {
+    fields.clear(`item.${id}`)
     set({ fields: draft.fields.map((f) => (f.id === id ? { ...f, ...patch } : f)) })
+  }
   const files = draft.fields.filter((f) => f.kind === 'file').length
   function move(index: number, step: number) {
     const next = [...draft.fields]
@@ -293,10 +298,10 @@ function FormEditor({
     set({ fields: next })
   }
   function save() {
-    show(true)
-    if (invalid) {
-      const first = Object.keys(issues.items)[0]
-      if (first) setOpen(first)
+    const found = check(draft)
+    if (!fields.check(found)) {
+      const first = draft.fields.find((f) => found[`item.${f.id}`])
+      if (first) setOpen(first.id)
       return
     }
     void action.run(async () => {
@@ -306,12 +311,11 @@ function FormEditor({
         else await write('/admin/approval-forms', body)
         saved(form ? `${body.name} 양식을 저장했어요.` : `${body.name} 양식을 만들었어요.`)
       } catch (e) {
+        if (fields.fromApi(e, formCodes)) return
         action.setError(
-          e instanceof ApiError && e.code === 'DUPLICATE_ENTRY'
-            ? '같은 이름의 양식이 있어요. 다른 이름을 입력하세요.'
-            : e instanceof ApiError && e.status === 412
-              ? '다른 곳에서 이 양식을 먼저 바꿨어요. 닫고 다시 열어 주세요.'
-              : problem(e),
+          e instanceof ApiError && e.status === 412
+            ? '다른 곳에서 이 양식을 먼저 바꿨어요. 닫고 다시 열어 주세요.'
+            : problem(e),
         )
       }
     })
@@ -322,21 +326,16 @@ function FormEditor({
   return (
     <Modal title={form ? '양식 편집' : '양식 만들기'} open onOpenChange={() => !action.busy && close()}>
       <div className="biz-form biz-form-editor">
-        <label htmlFor="biz-form-name" className={shown && issues.name ? 'biz-invalid' : undefined}>
+        <label htmlFor="biz-form-name">
           양식 이름
           <Input
             id="biz-form-name"
             value={draft.name}
             maxLength={60}
-            aria-invalid={shown && !!issues.name}
-            aria-describedby={shown && issues.name ? 'biz-form-name-error' : undefined}
             onChange={(e) => set({ name: e.target.value })}
+            {...fields.field('name')}
           />
-          {shown && issues.name && (
-            <small id="biz-form-name-error" className="biz-error">
-              {issues.name}
-            </small>
-          )}
+          {fields.message('name')}
         </label>
         <label htmlFor="biz-form-description">
           설명 (선택)
@@ -353,8 +352,10 @@ function FormEditor({
             size="sm"
             variant="secondary"
             disabled={draft.fields.length >= 30}
+            {...fields.field('fields')}
             onClick={() => {
               const id = key()
+              fields.clear('fields')
               set({ fields: [...draft.fields, { id, label: '', kind: 'text', required: false }] })
               setOpen(id)
             }}
@@ -363,13 +364,13 @@ function FormEditor({
             항목 추가
           </Button>
         </div>
-        {shown && issues.fields && <small className="biz-error">{issues.fields}</small>}
+        {fields.message('fields')}
         <ol className="biz-field-list">
           {draft.fields.map((field, index) => {
             const Icon = kindIcons[field.kind]
-            const problemText = shown ? issues.items[field.id] : undefined
+            const mark = fields.field(`item.${field.id}`)
             return (
-              <li key={field.id} data-invalid={!!problemText || undefined}>
+              <li key={field.id} data-invalid={mark['aria-invalid']}>
                 <div className="biz-field-row">
                   <GripVertical size={16} aria-hidden className="biz-grip" />
                   <span className="biz-grow">
@@ -381,6 +382,7 @@ function FormEditor({
                     {kindLabels[field.kind]}
                   </small>
                   <IconButton
+                    {...mark}
                     label={`${field.label || '항목'} 편집`}
                     aria-expanded={open === field.id}
                     onClick={() => setOpen(open === field.id ? undefined : field.id)}
@@ -389,12 +391,15 @@ function FormEditor({
                   </IconButton>
                   <IconButton
                     label={`${field.label || '항목'} 삭제`}
-                    onClick={() => set({ fields: draft.fields.filter((f) => f.id !== field.id) })}
+                    onClick={() => {
+                      fields.clear(`item.${field.id}`)
+                      set({ fields: draft.fields.filter((f) => f.id !== field.id) })
+                    }}
                   >
                     <X size={16} />
                   </IconButton>
                 </div>
-                {problemText && <small className="biz-error">{problemText}</small>}
+                {fields.message(`item.${field.id}`)}
                 {open === field.id && (
                   <FieldEditor
                     field={field}

@@ -159,26 +159,26 @@ export async function issueAccounts(
     const email = input.username.toLowerCase() + '@' + suffix
     const display = clean(input.displayName)
     const { personalEmail } = input
-    if (!mail && personalEmail !== undefined) fail(422, 'INVALID_INPUT')
+    // Optional while links are off: kept only for when delivery is enabled later.
+    if (mail && !personalEmail) fail(422, 'INVALID_INPUT')
+    if (bootstrap && personalEmail !== undefined) fail(422, 'INVALID_INPUT')
     if (
-      mail &&
-      (!personalEmail ||
-        personalEmail.toLowerCase() === email ||
-        !/^([^@\s]+)@([^@\s]+)\.([^@\s]+)$/.test(personalEmail))
+      personalEmail &&
+      (personalEmail.toLowerCase() === email || !/^([^@\s]+)@([^@\s]+)\.([^@\s]+)$/.test(personalEmail))
     )
       fail(422, 'INVALID_INPUT')
     const password = mail ? undefined : secret(18)
     const {
       rows: [row],
     } = await ctx.db.query(
-      `INSERT INTO accounts(company_id,email,display_name,password_hash,surface,temporary_until${mail ? ',personal_email' : ''})
- VALUES($1,$2,$3,$4,'app',clock_timestamp()+interval '72 hours'${mail ? ',$5' : ''}) ON CONFLICT (surface,email) WHERE NOT archived DO NOTHING RETURNING id,temporary_until`,
+      `INSERT INTO accounts(company_id,email,display_name,password_hash,surface,temporary_until${personalEmail ? ',personal_email' : ''})
+ VALUES($1,$2,$3,$4,'app',clock_timestamp()+interval '72 hours'${personalEmail ? ',$5' : ''}) ON CONFLICT (surface,email) WHERE NOT archived DO NOTHING RETURNING id,temporary_until`,
       [
         ctx.tenant,
         email,
         display,
         password ? await hashPassword(password) : '!pending',
-        ...(mail ? [personalEmail] : []),
+        ...(personalEmail ? [personalEmail] : []),
       ],
     )
     if (!row) fail(409, 'ACCOUNT_EXISTS')

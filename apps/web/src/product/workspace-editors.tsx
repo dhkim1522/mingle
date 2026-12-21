@@ -5,6 +5,7 @@ import { CalendarDays, MessageSquareText } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ApiError } from './api'
 import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDiscardGuard } from './controls'
+import { useFieldErrors } from './field-errors'
 import {
   canEdit,
   type Directory,
@@ -76,6 +77,7 @@ export function TaskEditor({
   const action = useAction()
   const [start, setStart] = useState(task?.startOn ?? '')
   const [hidden, hide] = useState(false)
+  const fields = useFieldErrors<'title' | 'project' | 'due'>('msw-task')
   // A message may disappear while its task is being edited. Keep the
   // user's draft but remove the link immediately when access is revoked.
   useEffect(() => {
@@ -93,19 +95,26 @@ export function TaskEditor({
     return () => controller.abort()
   }, [client, task?.sourceMessageId, task?.id, session.menus, revision, sourceRevision])
   function submit(form: FormData) {
+    if (!editable || !projects.rows) return
+    const due = read(form, 'due')
+    const valid = fields.check({
+      title: !read(form, 'title') && '업무 제목을 입력해 주세요.',
+      project: reassignmentBlocked && '선택한 프로젝트가 보관됐어요. 프로젝트를 다시 선택해 주세요.',
+      due:
+        !!start &&
+        (!due
+          ? '시작일을 정했다면 마감일도 선택해 주세요.'
+          : due < start && '마감일은 시작일과 같거나 늦은 날짜로 선택해 주세요.'),
+    })
+    if (!valid) return
     void action.run(async () => {
-      if (!editable || !projects.rows || reassignmentBlocked) return
       const attributes: Schema['TaskCreate'] = {
         title: read(form, 'title'),
         description: read(form, 'description'),
         projectId: project || null,
         assigneeId: read(form, 'assignee') || null,
         startOn: start || null,
-        dueOn: read(form, 'due') || null,
-      }
-      if (!attributes.title) {
-        action.setError('업무 제목을 입력해 주세요.')
-        return
+        dueOn: due || null,
       }
       const path = task ? `/tasks/${task.id}` : `/teams/${teamId}/tasks`
       const body = task
@@ -153,7 +162,7 @@ export function TaskEditor({
   }
   return (
     <Modal
-      title={task ? '업무 상세' : sourceId ? '대화에서 업무 만들기' : '새 업무'}
+      title={task ? '업무 상세' : '새 업무'}
       open
       onOpenChange={() => {
         if (!action.busy) guard.request(close)
@@ -163,6 +172,7 @@ export function TaskEditor({
       <form
         className="msw-form msw-task-form"
         onChangeCapture={guard.markEdited}
+        noValidate
         onSubmit={submitted(submit)}
       >
         {task && (
@@ -190,10 +200,10 @@ export function TaskEditor({
               공개할 팀
               <Select
                 id="msw-target"
-                required
                 value={teamId}
                 onChange={(e) => {
                   selectProject('')
+                  fields.clear('project')
                   setTeamId(e.target.value)
                 }}
               >
@@ -213,7 +223,8 @@ export function TaskEditor({
           )}
           <label htmlFor="msw-title">
             업무 제목
-            <Input id="msw-title" required name="title" defaultValue={task?.title} />
+            <Input id="msw-title" name="title" defaultValue={task?.title} {...fields.field('title')} />
+            {fields.message('title')}
           </label>
           <label htmlFor="msw-description">
             설명 (선택)
@@ -255,7 +266,7 @@ export function TaskEditor({
                 name="project"
                 value={project}
                 onChange={(e) => selectProject(e.target.value)}
-                aria-invalid={reassignmentBlocked || undefined}
+                {...fields.field('project')}
               >
                 <option value="">미지정</option>
                 {projects.rows
@@ -266,15 +277,21 @@ export function TaskEditor({
                     </option>
                   ))}
               </Select>
+              {fields.message('project')}
             </label>
-          )}
-          {reassignmentBlocked && (
-            <Notice tone="warning">선택한 프로젝트가 보관됐어요. 프로젝트를 다시 선택해 주세요.</Notice>
           )}
           <div className="msw-pair">
             <label htmlFor="msw-start">
               시작일
-              <Input type="date" id="msw-start" value={start} onChange={(e) => setStart(e.target.value)} />
+              <Input
+                type="date"
+                id="msw-start"
+                value={start}
+                onChange={(e) => {
+                  setStart(e.target.value)
+                  fields.clear('due')
+                }}
+              />
             </label>
             <label htmlFor="msw-due">
               마감일
@@ -282,10 +299,10 @@ export function TaskEditor({
                 type="date"
                 id="msw-due"
                 name="due"
-                required={!!start}
-                min={start}
                 defaultValue={task?.dueOn ?? dueOn ?? ''}
+                {...fields.field('due')}
               />
+              {fields.message('due')}
             </label>
           </div>
         </fieldset>
@@ -313,14 +330,8 @@ export function TaskEditor({
             <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
               취소
             </Button>
-            <Button type="submit" loading={action.busy} disabled={!projects.rows || reassignmentBlocked}>
-              {latest
-                ? '확인 후 다시 저장'
-                : task
-                  ? '변경 저장'
-                  : sourceId
-                    ? '팀에 공유하고 만들기'
-                    : '업무 만들기'}
+            <Button type="submit" loading={action.busy} disabled={!projects.rows}>
+              {latest ? '다시 저장' : task ? '저장' : sourceId ? '팀에 공유' : '업무 만들기'}
             </Button>
           </div>
         )}
@@ -352,6 +363,7 @@ export function EventEditor({
   const command = useCommand()
   const guard = useDiscardGuard()
   const action = useAction()
+  const fields = useFieldErrors<'title' | 'start' | 'end'>('msw-event')
   function cancel() {
     if (!event || !editable) return
     void action.run(async () => {
@@ -376,20 +388,22 @@ export function EventEditor({
   const start = event ? wallClock(event.startsAt, zone) : `${day}T09:00`
   const end = event ? wallClock(event.endsAt, zone) : `${day}T10:00`
   function submit(form: FormData) {
+    if (!editable) return
+    const title = read(form, 'title')
+    const startsAt =
+      event && read(form, 'start') === start ? event.startsAt : instant(read(form, 'start'), zone)
+    const endsAt = event && read(form, 'end') === end ? event.endsAt : instant(read(form, 'end'), zone)
+    const valid = fields.check({
+      title: !title && '일정 제목을 입력해 주세요.',
+      start: !startsAt && '시작 시각을 선택해 주세요.',
+      end: !endsAt
+        ? '종료 시각을 선택해 주세요.'
+        : !!startsAt &&
+          Date.parse(startsAt) >= Date.parse(endsAt) &&
+          '종료 시각은 시작 시각보다 늦게 선택해 주세요.',
+    })
+    if (!valid || !startsAt || !endsAt) return
     void action.run(async () => {
-      if (!editable) return
-      const title = read(form, 'title')
-      const startsAt =
-        event && read(form, 'start') === start ? event.startsAt : instant(read(form, 'start'), zone)
-      const endsAt = event && read(form, 'end') === end ? event.endsAt : instant(read(form, 'end'), zone)
-      if (!title) {
-        action.setError('일정 제목을 입력해 주세요.')
-        return
-      }
-      if (!startsAt || !endsAt || Date.parse(startsAt) >= Date.parse(endsAt)) {
-        action.setError('종료 시각은 시작 시각보다 늦어야 합니다.')
-        return
-      }
       const path = event ? `/events/${event.id}` : `/teams/${teamId}/events`
       const attributes: Schema['EventInput'] = { title, startsAt, endsAt, timeZone: zone }
       const body = event ? changed(attributes, event) : attributes
@@ -451,6 +465,7 @@ export function EventEditor({
       <form
         className="msw-form"
         onChangeCapture={guard.markEdited}
+        noValidate
         onSubmit={submitted((values) => {
           if (editing) submit(values)
         })}
@@ -512,21 +527,36 @@ export function EventEditor({
             <fieldset className="msw-fields" disabled={!editable || action.busy}>
               <label htmlFor="msw-event-title">
                 일정 제목
-                <Input id="msw-event-title" required name="title" defaultValue={event?.title} />
+                <Input
+                  id="msw-event-title"
+                  name="title"
+                  defaultValue={event?.title}
+                  {...fields.field('title')}
+                />
+                {fields.message('title')}
               </label>
               <label htmlFor="msw-event-start">
                 시작
                 <Input
                   type="datetime-local"
                   id="msw-event-start"
-                  required
                   name="start"
                   defaultValue={start}
+                  onChange={() => fields.clear('end')}
+                  {...fields.field('start')}
                 />
+                {fields.message('start')}
               </label>
               <label htmlFor="msw-event-end">
                 종료
-                <Input type="datetime-local" id="msw-event-end" required name="end" defaultValue={end} />
+                <Input
+                  type="datetime-local"
+                  id="msw-event-end"
+                  name="end"
+                  defaultValue={end}
+                  {...fields.field('end')}
+                />
+                {fields.message('end')}
               </label>
             </fieldset>
             {latest && (
@@ -549,7 +579,7 @@ export function EventEditor({
                     취소
                   </Button>
                   <Button type="submit" loading={action.busy}>
-                    {latest ? '확인 후 다시 저장' : event ? '변경 저장' : '일정 등록'}
+                    {latest ? '다시 저장' : event ? '저장' : '일정 등록'}
                   </Button>
                 </div>
                 {event && !latest && (

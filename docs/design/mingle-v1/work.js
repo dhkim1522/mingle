@@ -10,19 +10,31 @@ const sdot = (key) =>
   `<span style="display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px;background:${presence[key][1]}"></span>`
 const status = (key, extra = '') => `<span style="white-space:nowrap">${sdot(key)}${presence[key][0]}${extra}</span>`
 const contactStatus = { 김하늘: 'meeting', 이윤서: 'leave', 박솔: 'working' }
-function pendingMessage(expanded) {
-  const text = '신청 완료 화면에서 확인 메일을 보낸 주소를 보여주면 좋겠어요. 메일이 오지 않았을 때 다시 받을 수 있는 방법도 함께 안내해 주세요. 모바일에서는 안내 문구가 길어져도 신청 내역을 확인하는 버튼이 바로 보여야 해요. 확인 메일 제목에는 서비스 이름을 먼저 적고 신청 날짜도 넣어 주세요.'
-  const toggle = go(expanded ? 'send-error' : 'send-error-full',
-    (expanded ? '접기' : '전체 보기') + i(expanded ? 'chevron-up' : 'chevron-down', 16), 'btn ghost')
-  const style = expanded
-    ? 'max-height:7.75em;overflow:auto;border-left:2px solid #d6dbee;padding-left:10px'
-    : 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'
-  return `<div class="card" style="display:grid;gap:7px;margin:0 clamp(12px, 2vw, 28px) 10px;padding:10px 12px">
-    ${between(`<strong class="flex" style="color:#b7304c">${i('triangle-alert',17)}전송 대기 중</strong>`, toggle)}
-    <div style="color:#484f70;line-height:1.55;${style}">${text}</div>
-    <small>연결되면 전송 여부를 확인하고 다시 시도해요.</small>
-    <div class="flex" style="justify-content:flex-end;gap:8px">${btn('전송 대기에서 제거','chat','','ghost')}${btn('다시 보내기','message-sending','refresh-cw','pink')}</div>
-  </div>`
+// 보내지 못한 메시지는 쓴 자리의 내 말풍선에 남긴다. 실패한 말풍선 옆 아이콘이 메뉴를 열고,
+// 뒤에 쓴 메시지는 흐린 말풍선과 시계 아이콘으로 차례를 기다린다.
+function pendingBubbles(menu) {
+  const own = (text, style, foot, extra = '') =>
+    `<div class="bubble own"><div class="msg"><div class="msgbody" style="${style}">${text}</div>${foot}</div>${extra}</div>`
+  const options = menu
+    ? `<div style="position:absolute;top:calc(100% + 4px);left:0;z-index:3;min-width:158px;padding:5px;background:#fff;border:1px solid var(--stroke);border-radius:12px;box-shadow:0 12px 30px rgba(39,45,80,.14);color:var(--ink)">${menuItem('message-sending', 'refresh-cw', '다시 보내기')}<div style="color:var(--red)">${menuItem('chat', 'trash-2', '삭제')}</div></div>`
+    : ''
+  const trigger = `<div class="msgacts" style="position:relative">${go(menu ? 'send-error' : 'send-error-menu', i('circle-alert', 20), 'iconbtn')}${options}</div>`.replace(
+    'class="iconbtn"',
+    `class="iconbtn" aria-label="전송 실패, 메뉴 열기" style="color:var(--red);border-radius:50%${menu ? ';background:#ffebf3' : ''}"`,
+  )
+  return (
+    own(
+      '네, 검토한 뒤 오후에 공유드릴게요.',
+      'background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #b02c60',
+      '<small style="color:#b02c60">연결되면 전송 여부를 확인하고 다시 시도해요.</small>',
+      trigger,
+    ) +
+    own(
+      '수정본은 오후에 올릴게요.',
+      'background:#efedff;color:#5742bd',
+      `<small role="img" aria-label="전송 대기 중" style="display:flex;color:var(--muted)">${i('clock-3', 15)}</small>`,
+    )
+  )
 }
 
 const ROOM_MENU_CSS = `.shell.messenger{ position: relative;} .roommenu{ position: absolute; top: 262px; left: 232px; z-index: 3; width: 206px; padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .roommenu hr, .roomsheet hr{ border: 0; border-top: 1px solid var(--stroke); margin: 5px 4px;} .roommenu > small, .roomsheet > small{ display: block; padding: 6px 10px 2px; font-size: 12px; color: var(--muted);} .roommenu-item{ padding: 9px 10px; border-radius: 9px; font-size: 14px; color: var(--ink);} .roommenu-item .flex{ gap: 10px;} .roommenu-item.checked{ color: #5742bd; font-weight: 700;} .roommenu-item.leave{ color: var(--red);} .roomsheet-shade{ position: absolute; inset: 0; z-index: 3; background: #292c5038;} .roomsheet{ position: absolute; inset: auto 0 0; padding: 8px 14px 22px; border-radius: 22px 22px 0 0; background: #fff;} .roomsheet > .flex{ gap: 10px; padding: 8px 6px 10px; font-size: 16px;} .roomsheet .roommenu-item{ padding: 13px 10px; font-size: 15px;} .roomsheet .grab{ width: 36px; height: 4px; margin: 2px auto 8px; border-radius: 2px; background: #d6dbee;} .sysline{ justify-self: center; padding: 5px 12px; border-radius: 999px; background: #f1f2f8; color: #5b6283; font-size: 12px;}`
@@ -124,8 +136,8 @@ function chats(id) {
     hid = id === 'room-hidden',
     dm = id === 'direct' || directMenu || hid,
     reply = id === 'message-reply',
-    expanded = id === 'send-error-full',
-    error = id === 'send-error' || expanded,
+    failMenu = id === 'send-error-menu',
+    error = id === 'send-error' || failMenu,
     sending = id === 'message-sending',
     edit = id === 'message-edit',
     edited = id === 'message-edited',
@@ -378,13 +390,13 @@ function chats(id) {
               ) +
               (forwarded ? bubble('', '오후 12:30', forwardedLabel + forwardText) : '')) +
           (sending
-            ? bubble('', `<span class="flex" style="gap:5px;color:#5742bd">${i('clock-3', 16)}전송 중…</span>`, '네, 검토한 뒤 오후에 공유드릴게요.')
+            ? `<div class="bubble own"><div class="msg"><div class="msgbody" style="background:#efedff;color:#5742bd">네, 검토한 뒤 오후에 공유드릴게요.</div><small role="img" aria-label="전송 중" style="display:flex;color:var(--muted)">${i('clock-3', 15)}</small></div></div>`
             : '') +
+          (error ? pendingBubbles(failMenu) : '') +
           (renamed ? div('sysline', '하늘님이 대화방 이름을 ‘출시 TF’(으)로 변경했어요') : '') +
           (posted ? div('syspill', '김하늘님이 공지를 등록했어요') : '') +
           (removedNotice ? div('syspill', '김하늘님이 공지를 내렸어요') : ''),
       ) +
-      (error ? pendingMessage(expanded) : '') +
       // 최신 메시지 floats over the bottom of the list, so showing it never resizes the list.
       (reply
         ? `<div style="position:relative;height:0"><div class="btn latest" style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:1;margin:0;box-shadow:0 24px 75px #22214724">${i('arrow-down', 16)}최신 메시지</div></div>`
@@ -906,7 +918,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-full', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
@@ -1144,7 +1156,7 @@ function work(id) {
               .join(''),
           ),
           inp('상태 메시지', '오후 3시까지 외근', '', '선택 · 동료가 주소록과 대화에서 봐요'),
-          sel('직접 고른 상태 유지', '1시간 뒤 자동으로 돌아가기'),
+          sel('직접 고른 상태 유지', '1시간'),
         ),
         footer('contacts', '적용', 'contacts'),
         '',
@@ -1186,7 +1198,7 @@ function work(id) {
       return modal(
         src ? chats('chat') : boards(),
         back,
-        pages[id].name,
+        src ? '새 업무' : pages[id].name,
         div(
           'stack task-fields',
           src
@@ -1213,7 +1225,7 @@ function work(id) {
         ),
         footer(
           back,
-          src ? '팀에 공유하고 만들기' : detail ? '변경 저장' : '업무 만들기',
+          src ? '팀에 공유' : detail ? '저장' : '업무 만들기',
           src ? 'chat' : 'board',
         ),
       )
@@ -1265,6 +1277,8 @@ function work(id) {
   }
 }
 
+// PC에서는 알림 목록을 작업 화면 위에 겹쳐 열어 작업 화면의 배치를 바꾸지 않는다(v1.23).
+const FEED_OVERLAY_CSS = `@media (min-width: 701px){ .work:has(> .feed){ position: relative; grid-template-columns: 95px minmax(0, 1fr);} .work > .feed{ position: absolute; z-index: 5; top: 0; bottom: 0; left: 95px; width: 360px; box-sizing: border-box; box-shadow: 6px 0 32px #22254019;}}`
 function notificationPanel(count) {
   const onlyUnread = current.startsWith('inbox-unread')
   const allTab = count === 3 ? 'inbox' : 'inbox-read'
@@ -1276,7 +1290,7 @@ function notificationPanel(count) {
     ['calendar-days','blue','팀 정기 회의','일정 변경 · 09:40','event-detail'],
     ['clock-3','peach','근태 정정 요청','근태 정정 · 이윤서 · 09:06','correction'],
   ]
-  return div('feed',
+  return `<style>${FEED_OVERLAY_CSS}</style>` + div('feed',
     between('<h1>알림</h1>', flex(btn('알림 설정','alerts','settings-2','link'),ic('x','approvals'))),
     between(tabs([[allTab,'전체'],[unreadTab,'안 읽음 '+count]],current),filterSelect('모든 종류')),
     div('feed-day',between(b('오늘'),btn('모두 읽음',null,'list-checks','link'))),

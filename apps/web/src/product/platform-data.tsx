@@ -7,7 +7,7 @@ import { ApiError, type Client } from './api'
 import { dates, duration } from './staff-common'
 import { downloadFile } from './files'
 import { OwnerEditor } from './platform-edit'
-import { Loading, roleLabel, stamp, useLoad } from './controls'
+import { Loading, roleLabel, stamp, useLoad, useReturnRefresh } from './controls'
 
 const collections = {
   members: '구성원',
@@ -361,6 +361,7 @@ function Records({
       },
       [client, collection, scope, roomId, expired],
     ),
+    { keepOnReload: true },
   )
   const [query, search] = useState('')
   const [edit, selectEdit] = useState<Schema['OwnerRecord']>()
@@ -374,6 +375,7 @@ function Records({
     heading.current.focus({ preventScroll: true })
     heading.current.scrollIntoView({ block: 'center' })
   }, [data])
+  useReturnRefresh(reload, !edit)
   if (!data) return <Loading error={error} reload={reload} />
   const filtered = query.trim()
     ? data.filter((item) => project(item, zone).join(' ').toLowerCase().includes(query.trim().toLowerCase()))
@@ -408,9 +410,6 @@ function Records({
           {roomId ? '선택한 대화방 메시지' : collections[collection]} · {filtered.length}건
         </h3>
         <SearchField label="회사 자료 검색" value={query} onChange={(e) => search(e.target.value)} />
-        <Button size="sm" variant="secondary" onClick={reload}>
-          새로고침
-        </Button>
       </div>
       {filtered.length ? (
         <div className="mx-list">

@@ -28,9 +28,9 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { ApiError } from './api'
 import { useBoardMoves } from './board-moves'
 import { useCommand, alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { useFieldErrors } from './field-errors'
 import { usePreferences } from './preferences'
 import { TaskBoard } from './workspace-board'
 import {
@@ -47,6 +47,8 @@ import {
   wallClock,
 } from './workspace-data'
 import { EventEditor, TaskEditor } from './workspace-editors'
+
+const taken = '이미 사용 중인 프로젝트 이름이에요. 다른 이름을 입력해 주세요.'
 
 export type WorkDestination = {
   teamId: string
@@ -193,6 +195,7 @@ function TeamPanel({
     (p) => !p.archived && p.id !== editingProject?.id && nameKey(p.name) === nameKey(projectName),
   )
   const action = useAction()
+  const fields = useFieldErrors<'name'>('msw-project')
   const command = useCommand()
   const term = query.trim().toLocaleLowerCase()
   const match = (task: Task) => [task.title, task.description].join(' ').toLocaleLowerCase().includes(term)
@@ -213,6 +216,7 @@ function TeamPanel({
   function newProject() {
     setProjectName('')
     action.setError('')
+    fields.clear()
     create('new')
   }
   function viewProject(id: string) {
@@ -220,6 +224,7 @@ function TeamPanel({
     filterProject(id)
     filterAssignee('')
     action.setError('')
+    fields.clear()
     create(undefined)
   }
   function closeProject() {
@@ -228,6 +233,7 @@ function TeamPanel({
         () => {
           create(undefined)
           action.setError('')
+          fields.clear()
         },
         projectName.trim() !== (editingProject?.name ?? ''),
       )
@@ -235,32 +241,28 @@ function TeamPanel({
   function saveProject(body: { name: string } | { archived: boolean }) {
     void action.run(async () => {
       const path = editingProject ? `/projects/${editingProject.id}` : `${base}/projects`
-      try {
-        const row = await client.request<Project>(path, {
-          method: editingProject ? 'PATCH' : 'POST',
-          body,
-          etag: editingProject?.etag,
-          key: command(path, body, editingProject?.etag),
-        })
-        viewProject(row.id)
-        refresh('task.changed')
-        notify(
-          !editingProject
-            ? '프로젝트를 만들었어요.'
-            : 'name' in body
-              ? '프로젝트 이름을 바꿨어요.'
-              : row.archived
-                ? '프로젝트를 보관했어요.'
-                : '프로젝트를 복원했어요.',
-        )
-      } catch (error) {
-        if (error instanceof ApiError && error.code === 'DUPLICATE_PROJECT') {
-          projects.reload()
-          action.setError('같은 이름의 프로젝트가 있어요.')
-          return
-        }
-        throw error
-      }
+      const row = await fields.guard(
+        () =>
+          client.request<Project>(path, {
+            method: editingProject ? 'PATCH' : 'POST',
+            body,
+            etag: editingProject?.etag,
+            key: command(path, body, editingProject?.etag),
+          }),
+        { DUPLICATE_PROJECT: ['name', taken] },
+        projects.reload,
+      )
+      viewProject(row.id)
+      refresh('task.changed')
+      notify(
+        !editingProject
+          ? '프로젝트를 만들었어요.'
+          : 'name' in body
+            ? '프로젝트 이름을 바꿨어요.'
+            : row.archived
+              ? '프로젝트를 보관했어요.'
+              : '프로젝트를 복원했어요.',
+      )
     })
   }
   return (
@@ -583,8 +585,17 @@ function TeamPanel({
             {projectGuard.dialog}
             <form
               className="msw-form"
+              noValidate
               onSubmit={submitted((values) => {
-                if (!duplicate) saveProject({ name: read(values, 'name') })
+                const name = read(values, 'name')
+                const valid = fields.check({
+                  name: !name
+                    ? '프로젝트 이름을 입력해 주세요.'
+                    : duplicate
+                      ? taken
+                      : name === editingProject?.name && '지금과 다른 이름을 입력해 주세요.',
+                })
+                if (valid) saveProject({ name })
               })}
             >
               <div className="msw-row">
@@ -598,16 +609,16 @@ function TeamPanel({
                 프로젝트 이름
                 <Input
                   id="msw-project-name"
-                  required
                   name="name"
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
+                  {...fields.field('name')}
                 />
+                {fields.message('name')}
               </label>
               {alertFor(action.error)}
-              {duplicate && (
-                <div className="mx-row" role="status">
-                  <span>이미 사용 중인 프로젝트 이름입니다.</span>
+              {duplicate && fields.has('name') && (
+                <div className="mx-row">
                   <Button
                     type="button"
                     variant="secondary"
@@ -615,7 +626,7 @@ function TeamPanel({
                     disabled={action.busy}
                     onClick={() => viewProject(duplicate.id)}
                   >
-                    기존 프로젝트 열기
+                    열기
                   </Button>
                 </div>
               )}
@@ -624,11 +635,7 @@ function TeamPanel({
                 <Button variant="secondary" onClick={closeProject} disabled={action.busy}>
                   취소
                 </Button>
-                <Button
-                  loading={action.busy}
-                  type="submit"
-                  disabled={!!duplicate || !projectName.trim() || projectName.trim() === editingProject?.name}
-                >
+                <Button loading={action.busy} type="submit">
                   {editingProject ? '이름 변경' : '프로젝트 만들기'}
                 </Button>
               </div>
@@ -642,12 +649,15 @@ function TeamPanel({
                   <Button
                     type="button"
                     variant="secondary"
-                    disabled={
-                      action.busy ||
-                      projectName.trim() !== editingProject.name ||
-                      (editingProject.archived && !!duplicate)
-                    }
-                    onClick={() => saveProject({ archived: !editingProject.archived })}
+                    disabled={action.busy || projectName.trim() !== editingProject.name}
+                    onClick={() => {
+                      if (editingProject.archived && duplicate)
+                        fields.show(
+                          'name',
+                          '같은 이름의 프로젝트가 있어 복원할 수 없어요. 이름을 바꾼 뒤 복원해 주세요.',
+                        )
+                      else saveProject({ archived: !editingProject.archived })
+                    }}
                   >
                     {editingProject.archived ? '프로젝트 복원' : '프로젝트 보관'}
                   </Button>

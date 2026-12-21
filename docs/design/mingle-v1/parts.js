@@ -55,7 +55,8 @@ const inp = (label, v = '', kind = '', hint = '', suffix = '') =>
                 ? i('eye-off', 17)
                 : ''),
       ) +
-      (hint ? small(hint) : ''),
+      // An error sits right under the field and above its help line: pass [error, help].
+      (Array.isArray(hint) ? small(hint[0] + `<span style="display:block;margin-top:2px;color:var(--muted)">${hint[1]}</span>`) : hint ? small(hint) : ''),
   )
 const sel = (label, v) => inp(label, v, 'select')
 const filterSelect = (value) => div('input select filter-select', div('fieldval', value) + i('chevron-down', 16))

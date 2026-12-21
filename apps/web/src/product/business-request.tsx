@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import {
   type BusinessProps,
+  fieldHint,
   minutes,
   period,
   problem,
@@ -15,6 +16,7 @@ import {
   workLabels,
 } from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
+import { useFieldErrors } from './field-errors'
 import { dayAt, instant, wallClock } from './workspace-data'
 
 type DetailProps = BusinessProps & {
@@ -34,6 +36,11 @@ function clock(offset: number) {
 function localTime(date: string, offset: number) {
   return dayAt(date, Math.floor(offset / 1440)) + 'T' + clock(offset)
 }
+// Rejections that blame the requested period. The start field is where people change it.
+const leaveCodes = {
+  INVALID_LEAVE_PERIOD: ['start', fieldHint.INVALID_LEAVE_PERIOD],
+  LEAVE_OVERLAP: ['start', fieldHint.LEAVE_OVERLAP],
+} as const
 function partsFor(unit: Schema['LeaveUnit']) {
   return unit === 'halfDay' ? 2 : unit === 'quarterDay' ? 4 : 0
 }
@@ -93,6 +100,7 @@ export function LeaveForm({
   const send = useWrite(client)
   const guard = useDiscardGuard()
   const action = useAction()
+  const fields = useFieldErrors<'unit' | 'date' | 'slot' | 'start' | 'end'>('biz-leave')
   if (!work || !leave || !unit || !schedule)
     return (
       <Modal title="휴가 신청" open onOpenChange={close}>
@@ -140,7 +148,35 @@ export function LeaveForm({
     preview.summary.leavePolicyVersion === leave.version &&
     preview.summary.workPolicyVersion === work.version
   function submit(values: FormData) {
-    if (confirmSlot) return
+    const firstDay = read(values, 'start')
+    const lastDay = read(values, 'end')
+    const startsAt = firstDay && instant(full ? `${firstDay}T${hours.start}` : firstDay, zone)
+    const endsAt =
+      lastDay && instant(full ? `${dayAt(lastDay, hours.endsNextDay ? 1 : 0)}T${hours.end}` : lastDay, zone)
+    // Split units take the date and slot above, which fill the start and end below.
+    const noDate = split > 0 && choices.length > 0 && !presetDate
+    if (
+      !fresh &&
+      !fields.check({
+        unit: split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
+        date: noDate && '근무 시작일을 선택해 주세요.',
+        slot: confirmSlot && '휴가 구간을 다시 선택해 주세요.',
+        start: !noDate && !firstDay && (full ? '시작일을 선택해 주세요.' : '시작 시각을 입력해 주세요.'),
+        end: noDate
+          ? undefined
+          : !lastDay
+            ? full
+              ? '마지막 날을 선택해 주세요.'
+              : '종료 시각을 입력해 주세요.'
+            : startsAt &&
+              endsAt &&
+              startsAt >= endsAt &&
+              (full
+                ? '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
+                : '종료 시각을 시작 시각보다 늦게 입력해 주세요.'),
+      })
+    )
+      return
     void action.run(async () => {
       try {
         if (fresh && preview) {
@@ -174,15 +210,8 @@ export function LeaveForm({
           created(result.approvalId)
           return
         }
-        const firstDay = read(values, 'start')
-        const lastDay = read(values, 'end')
-        const startsAt = instant(full ? `${firstDay}T${hours.start}` : firstDay, zone)
-        const endsAt = instant(
-          full ? `${dayAt(lastDay, hours.endsNextDay ? 1 : 0)}T${hours.end}` : lastDay,
-          zone,
-        )
-        if (!unit || !startsAt || !endsAt || startsAt >= endsAt) {
-          action.setError('근무 시간 안에서 시작 시각과 종료 시각을 순서대로 입력하세요.')
+        if (!unit || !startsAt || !endsAt) {
+          fields.show('start', '근무 시간 안에서 시작 시각과 종료 시각을 순서대로 입력해 주세요.')
           return
         }
         const period: Schema['LeavePeriod'] = {
@@ -209,6 +238,10 @@ export function LeaveForm({
           },
         })
       } catch (e) {
+        if (fields.fromApi(e, leaveCodes)) {
+          setPreview(undefined)
+          return
+        }
         action.setError(problem(e))
         if (e instanceof ApiError && [409, 412].includes(e.status)) {
           setPreview(undefined)
@@ -227,7 +260,7 @@ export function LeaveForm({
     >
       {guard.dialog}
       <RefreshNotice retry={retryRefresh} />
-      <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)}>
+      <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)} noValidate>
         {previous && (
           <Notice>
             {previous.cancelledAt
@@ -239,7 +272,7 @@ export function LeaveForm({
           <div className="biz-pair">
             <label htmlFor="biz-leave-type">
               휴가 종류
-              <Select id="biz-leave-type" name="type" defaultValue={old?.leaveType} required>
+              <Select id="biz-leave-type" name="type" defaultValue={old?.leaveType}>
                 {leave.leaveTypes.map((type) => (
                   <option key={type.code} value={type.code}>
                     {type.name}
@@ -255,6 +288,7 @@ export function LeaveForm({
                 id="biz-leave-unit"
                 value={unit}
                 onChange={(e) => changePeriod(e.target.value as Schema['LeaveUnit'], schedule)}
+                {...fields.field('unit')}
               >
                 {leave.enabledUnits.map((key) => (
                   <option key={key} value={key}>
@@ -262,6 +296,7 @@ export function LeaveForm({
                   </option>
                 ))}
               </Select>
+              {fields.message('unit')}
             </label>
           </div>
           <label htmlFor="biz-leave-shift">
@@ -271,6 +306,7 @@ export function LeaveForm({
               value={mode}
               onChange={(e) => {
                 const next = work.schedules.find((s) => s.mode === e.target.value)
+                fields.clear('unit')
                 if (next) changePeriod(unit, next)
               }}
             >
@@ -299,6 +335,7 @@ export function LeaveForm({
                     id="biz-leave-date"
                     type="date"
                     value={presetDate}
+                    {...fields.field('date')}
                     onChange={(e) => {
                       const date = e.target.value
                       if (!date && selectedSlot >= 0) clearedSlot.current = selectedSlot
@@ -311,20 +348,20 @@ export function LeaveForm({
                       setTo(date ? localTime(date, slot.end) : '')
                     }}
                   />
+                  {fields.message('date')}
                 </label>
-                {confirmSlot && (
-                  <Notice tone="warning">변경된 근무표에서 휴가 구간을 다시 선택하세요.</Notice>
-                )}
                 <div className="biz-slots">
                   {choices.map((slot, i) => (
                     <Button
+                      {...(i === 0 ? fields.field('slot') : undefined)}
                       key={slot.start}
                       aria-pressed={!confirmSlot && selectedSlot === i}
                       variant="secondary"
                       size="sm"
-                      disabled={!presetDate}
                       onClick={() => {
                         const date = presetDate
+                        if (!date) return fields.show('date', '근무 시작일을 먼저 선택해 주세요.')
+                        fields.clear('slot')
                         requireSlot(false)
                         setFrom(localTime(date, slot.start))
                         setTo(localTime(date, slot.end))
@@ -339,11 +376,10 @@ export function LeaveForm({
                     </Button>
                   ))}
                 </div>
+                {fields.message('slot')}
               </div>
             ) : (
-              <Notice tone="warning">
-                이 근무표에서는 사용할 수 없는 단위예요. 다른 신청 단위를 선택하세요.
-              </Notice>
+              <small>이 근무표에서는 쓸 수 없는 단위예요. 다른 신청 단위를 선택해 주세요.</small>
             ))}
           <div className="biz-pair">
             <label htmlFor="biz-leave-start">
@@ -360,8 +396,9 @@ export function LeaveForm({
                 type={full ? 'date' : 'datetime-local'}
                 id="biz-leave-start"
                 name="start"
-                required
+                {...fields.field('start')}
               />
+              {fields.message('start')}
             </label>
             <label htmlFor="biz-leave-end">
               {full ? '마지막 날' : '종료 시각'}
@@ -376,8 +413,9 @@ export function LeaveForm({
                 type={full ? 'date' : 'datetime-local'}
                 id="biz-leave-end"
                 name="end"
-                required
+                {...fields.field('end')}
               />
+              {fields.message('end')}
             </label>
           </div>
           {full && schedule.window.endsNextDay && <small>야간 근무는 출근일을 선택하세요.</small>}
@@ -444,12 +482,8 @@ export function LeaveForm({
               입력 수정
             </Button>
           )}
-          <Button
-            type="submit"
-            loading={action.busy}
-            disabled={confirmSlot || (split > 0 && !choices.length)}
-          >
-            {fresh ? '결재 초안 만들기' : '예상 시간 확인'}
+          <Button type="submit" loading={action.busy}>
+            {fresh ? '초안 만들기' : '예상 시간 확인'}
           </Button>
         </div>
       </form>
