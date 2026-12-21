@@ -1672,14 +1672,17 @@ async function review(owner, large) {
         )
       const [single] = await fieldEdges()
       assert.ok(Math.abs(single - nameEdge) <= 1, 'single team row fills the form')
+      await item('issue', null, true)
+      await width(1440)
+      await click('계정 발급')
       await dialog.locator('#mx-primary-team').selectOption({ index: 1 })
       await click('겸직 팀 추가', dialog)
       const [first, second] = await fieldEdges()
       assert.ok(Math.abs(first - second) <= 1, 'team rows share columns')
       assert.ok(first - nameEdge >= 36, 'secondary team keeps its remove button')
-      await dialog.getByRole('button', { name: /겸직 해제$/ }).click()
-      await dialog.locator('#mx-primary-team').selectOption({ index: 0 })
-      await item('issue', null, true)
+      await page.keyboard.press('Escape')
+      await click('나가기')
+      await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
         ['roles', '역할 관리'],
         ['manage', '계정 관리'],
