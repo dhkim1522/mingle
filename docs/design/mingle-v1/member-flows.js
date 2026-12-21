@@ -94,8 +94,8 @@ function memberFlow(key) {
         '근태, 회의, 승인된 휴가에 따라 표시돼요.',
         !busy && !away,
       ),
-      choice('status-busy', div('ico dot', sdot('busy')), '바쁨', '집중이 필요할 때', busy),
-      choice('status-away', div('ico dot', sdot('away')), '자리 비움', '잠시 자리를 비울 때', away),
+      choice('status-busy', div('ico presence-slot', sdot('busy')), '바쁨', '집중이 필요할 때', busy),
+      choice('status-away', div('ico presence-slot', sdot('away')), '자리 비움', '잠시 자리를 비울 때', away),
     )
     return modal(
       contacts(),
