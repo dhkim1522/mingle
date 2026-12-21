@@ -126,18 +126,21 @@ export async function adminUpdates(browser, origin, keys) {
       ['사용 중', 'active', account, 2],
       ['재발급 필요', 'expired', stale, 1],
       ['이용 정지', 'suspended', held, 1],
-      ['퇴사', 'departed', gone, 1],
+      // 퇴사 has no card. Its people are reached through the filter.
+      [undefined, 'departed', gone, 1],
     ]) {
-      await button(admin, '관리 홈').click()
-      const state = button(admin, new RegExp('^' + label))
-      await expect(state).toContainText(count + '명')
-      await state.click()
+      if (label) {
+        await button(admin, '관리 홈').click()
+        const state = button(admin, new RegExp('^' + label))
+        await expect(state).toContainText(count + '명')
+        await state.click()
+      } else await filter.selectOption(value)
       await expect(filter).toHaveValue(value)
       await expect(admin.getByText(who.email, { exact: true })).toBeVisible()
       await expect(admin.locator('.ma-members > div')).toHaveCount(count)
     }
     await button(admin, '관리 홈').click()
-    await expect(admin.getByText('전체 5명')).toBeVisible()
+    await expect(admin.getByRole('heading', { name: '구성원 4명 퇴사 1명' })).toBeVisible()
     await button(admin, '조직·계정').click()
 
     await loginPage(ops, origin, keys, 'owner', '/admin')

@@ -101,6 +101,14 @@
   max-height: min(calc(4lh + 4px), 22dvh);
   margin-bottom: 4px;
 }
+/* Prevent focus zoom, as text fields do. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 700px) {
+    .mg-composer textarea {
+      font-size: max(16px, var(--font-message));
+    }
+  }
+}
 .mg-composer textarea::placeholder {
   color: var(--muted);
 }

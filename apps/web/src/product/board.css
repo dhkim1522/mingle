@@ -112,6 +112,18 @@
   overscroll-behavior: contain;
   overflow-anchor: none;
 }
+/* The scroll room for a toast hangs below the row of columns without taking a cell or a gap. */
+@media (min-width: 701px) {
+  :root[data-toast] .msw-board {
+    position: relative;
+  }
+  :root[data-toast] .msw-board.msw-scroll::after {
+    position: absolute;
+    grid-area: 1 / 1 / 2 / 2;
+    bottom: 0;
+    width: 1px;
+  }
+}
 .msw-board > section {
   min-width: 0;
   background: color-mix(in srgb, var(--gray-bg) 65%, var(--surface));
@@ -289,15 +301,6 @@
 .msw-event-info span {
   color: var(--muted);
   flex: none;
-}
-.msw-toast {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
-  width: max-content;
-  max-width: 95%;
 }
 .msw-calendar {
   margin-inline: var(--edge);

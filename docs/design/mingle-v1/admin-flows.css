@@ -57,6 +57,10 @@
   gap: 10px;
   align-items: end;
 }
+.admin-flow .teamsel.alone {
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
 .admin-flow .teamsel .iconbtn {
   min-height: 45px;
 }
@@ -204,7 +208,8 @@
   .admin-flow .memberrow {
     gap: 12px;
   }
-  .admin-flow .teamsel {
+  .admin-flow .teamsel,
+  .admin-flow .teamsel.alone {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
