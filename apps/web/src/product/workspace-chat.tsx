@@ -1144,15 +1144,14 @@ function Conversation({
         parent,
         new File([blob], captureName(), { type: 'image/png' }),
       )
-      if (cancelled()) return undefined
-      if (result.error !== undefined) return result
+      if (cancelled() || result.error !== undefined) return false
       const thumb = await captureThumb(blob)
       // 축소 이미지를 만드는 사이에 취소했어도 첨부하지 않는다.
-      if (cancelled()) return undefined
+      if (cancelled()) return false
       captureThumbs.set(result.item.id, thumb)
       outbox.save(roomId, draft, (current) => ({ ...current, ids: [...current.ids, result.item.id] }))
       setCapture(undefined)
-      return undefined
+      return true
     } finally {
       outbox.save(roomId, draft, (current) => ({ ...current, scanning: false }))
       // 검사 중에는 버튼이 잠겨 초점을 잃는다. 다른 곳으로 옮기지 않았다면 캡처 버튼으로 돌려준다.

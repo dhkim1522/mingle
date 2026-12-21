@@ -579,39 +579,15 @@ async function review(owner, large) {
       await page.keyboard.press('Control+z')
       if (w === 1440) {
         // 올리지 못하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
-        let answer
-        const fail = (route) => (route.request().method() === 'POST' ? answer(route) : route.fallback())
+        const fail = (route) =>
+          route.request().method() === 'POST' ? route.fulfill({ status: 503, body: '{}' }) : route.fallback()
         await page.route('**/v1/attachments', fail)
-        const card = editor.getByRole('alert')
-        // 첫 실패부터 까닭과 할 일을 알린다.
-        for (const [respond, text, action] of [
-          [(route) => route.abort(), '인터넷 연결이 끊겨 첨부하지 못했어요.', '다시 시도'],
-          [
-            (route) => route.fulfill({ status: 413, body: '{}' }),
-            '그림이 5MB를 넘어 첨부하지 못했어요.',
-            '다시 시도',
-          ],
-          [
-            (route) => route.fulfill({ status: 403, body: '{}' }),
-            '이 대화방에 파일을 올릴 권한이 없어요.',
-            'PNG로 저장',
-          ],
-          [
-            (route) => route.fulfill({ status: 503, body: '{}' }),
-            '밍글 서버 문제로 첨부하지 못했어요.',
-            '다시 시도',
-          ],
-        ]) {
-          answer = respond
-          await page.keyboard.press('Enter')
-          await expect(card).toContainText(text)
-          await expect(btn(action, card)).toBeVisible()
-          await inside(card, '실패 안내')
-        }
+        await page.keyboard.press('Enter')
+        await expect(editor.getByRole('alert')).toHaveText('올리지 못했어요. ✓를 눌러 다시 시도해 주세요.')
         await expect(editor).toBeVisible()
         assert.equal(await pixels(spot), covered, '올리지 못했을 때 그린 표시가 사라졌습니다')
         await page.unroute('**/v1/attachments', fail)
-        await click('다시 시도', card)
+        await page.keyboard.press('Enter')
         await expect(editor).toHaveCount(0)
         const chip = page.locator('.msw-capture-chip')
         await expect(chip).toContainText('캡처 이미지')

@@ -333,44 +333,6 @@
   box-shadow: inset 0 0 0 1px var(--mc-white);
   pointer-events: none;
 }
-.mc-fail {
-  position: absolute;
-  z-index: 3;
-  display: grid;
-  gap: 4px;
-  box-sizing: border-box;
-  width: min(380px, calc(100% - 16px));
-  padding: 12px 14px;
-  border: 1px solid var(--error-line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 8px 24px var(--mc-shadow);
-  font-size: var(--font-body);
-  line-height: 1.5;
-  cursor: default;
-}
-.mc-fail b {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--danger);
-}
-.mc-fail b svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-.mc-fail p {
-  margin: 0;
-}
-.mc-fail .mg-btn {
-  justify-self: end;
-}
-.mc-fail .mg-btn svg {
-  width: 16px;
-  height: 16px;
-}
 .mc-text {
   position: absolute;
   z-index: 4;

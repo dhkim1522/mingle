@@ -7,10 +7,8 @@ import {
   Download,
   Pencil,
   Redo2,
-  RotateCw,
   Slash,
   Square,
-  TriangleAlert,
   Type,
   Undo2,
   X,
@@ -26,7 +24,6 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import type { UploadFailure } from './files'
 import './capture.css'
 
 /** 화면 좌표(CSS px) 기준 사각형 */
@@ -420,20 +417,6 @@ export async function snapshotScreen() {
   return { canvas, scale }
 }
 
-type Failure = { failure: UploadFailure; error: string }
-const failureText: Record<Exclude<UploadFailure, 'other'>, [string, string]> = {
-  network: ['인터넷 연결이 끊겨 첨부하지 못했어요.', '연결을 확인한 뒤 다시 시도해 주세요.'],
-  server: [
-    '밍글 서버 문제로 첨부하지 못했어요.',
-    '잠시 뒤 다시 시도해 주세요. 계속되면 관리자에게 알려 주세요.',
-  ],
-  size: ['그림이 5MB를 넘어 첨부하지 못했어요.', '영역을 조금 줄인 뒤 다시 시도해 주세요.'],
-  rejected: ['이미지의 안전 여부를 확인하지 못했어요.', '다시 시도해 주세요.'],
-  permission: [
-    '이 대화방에 파일을 올릴 권한이 없어요.',
-    '대화방 관리자에게 문의해 주세요. 그림은 PNG로 저장해 둘 수 있어요.',
-  ],
-}
 const cutNote = { text: '영역 밖으로 나간 표시를 지웠어요.', undo: true }
 
 type Props = {
@@ -443,10 +426,10 @@ type Props = {
   initial?: Rect
   onCancel: () => void
   /**
-   * 결과 이미지를 첨부한다. 성공하면 호출한 쪽이 편집 창을 닫고, 실패하면 까닭을 돌려주고 편집 창은 그대로 남는다.
+   * 결과 이미지를 첨부한다. 성공하면 호출한 쪽이 편집 창을 닫고, 실패하면 편집 창은 그대로 남는다.
    * 올리는 중에 취소했으면 cancelled()가 true이고 결과를 첨부하지 않는다.
    */
-  onConfirm: (blob: Blob, cancelled: () => boolean) => Promise<Failure | undefined>
+  onConfirm: (blob: Blob, cancelled: () => boolean) => Promise<boolean>
   /** 닫은 뒤 초점을 돌려줄 버튼 */
   returnFocus?: () => HTMLElement | null
 }
@@ -461,7 +444,6 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   const sub = useRef<HTMLFieldSetElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const card = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   // 글자 입력을 Esc로 취소하면 초점이 떠날 때 글자를 남기지 않는다.
   const discard = useRef(false)
@@ -487,7 +469,6 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   const [dragging, setDragging] = useState<Drag['kind'] | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null)
-  const [failure, setFailure] = useState<Failure | null>(null)
   // 옵션 상자에서 펼친 목록
   const [open, setOpen] = useState<'color' | 'size' | null>(null)
   // 키보드로 바꾼 영역 크기를 화면 읽기 기능에 알린다.
@@ -560,13 +541,6 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       const drop = (list.current?.offsetHeight ?? 0) + 6
       const up = top + sub.current.offsetHeight + drop > height - 4 && top - drop >= 4
       sub.current.classList.toggle('up', up)
-    }
-    if (card.current) {
-      const cw = card.current.offsetWidth
-      const ch = card.current.offsetHeight
-      const top = below ? y + th + 6 + sh : y - sh - ch - 6
-      card.current.style.left = `${clamp(x + tw - cw, edge, width - cw - edge)}px`
-      card.current.style.top = `${clamp(top, 4, height - ch - 4)}px`
     }
   })
 
@@ -756,20 +730,14 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     const all = extra ? [...marks, extra] : marks
     setBusy(true)
     setOpen(null)
-    setFailure(null)
     setNote(save ? null : { text: '이미지를 올리는 중…' })
     try {
       const blob = await exportPng(base, scale, sel, all, !save)
       if (closed.current) return
       if (save) {
         if (await savePng(blob, captureName())) setNote({ text: 'PNG로 저장했어요.' })
-      } else {
-        const failed = await onConfirm(blob, () => closed.current)
-        if (!failed || closed.current) return
-        setNote(null)
-        setFailure(failed)
-        // 잠긴 확인 버튼에서 잃은 초점을 돌려 Enter로 다시 시도할 수 있게 한다.
-        if (document.activeElement === document.body) root.current?.focus({ preventScroll: true })
+      } else if (!(await onConfirm(blob, () => closed.current)) && !closed.current) {
+        setNote({ text: '올리지 못했어요. ✓를 눌러 다시 시도해 주세요.', error: true })
       }
     } catch {
       setNote({
@@ -1084,28 +1052,6 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
                     </>
                   )}
                 </fieldset>
-              )}
-              {failure && (
-                <div ref={card} className="mc-fail" role="alert" data-capture-ui="">
-                  <b>
-                    <TriangleAlert />
-                    {failure.failure === 'other'
-                      ? '이미지를 첨부하지 못했어요.'
-                      : failureText[failure.failure][0]}
-                  </b>
-                  <p>{failure.failure === 'other' ? failure.error : failureText[failure.failure][1]}</p>
-                  {failure.failure === 'permission' ? (
-                    <Button variant="secondary" size="sm" onClick={() => void finish(true)}>
-                      <Download />
-                      PNG로 저장
-                    </Button>
-                  ) : (
-                    <Button variant="secondary" size="sm" onClick={() => void finish(false)}>
-                      <RotateCw />
-                      다시 시도
-                    </Button>
-                  )}
-                </div>
               )}
             </>
           )}
