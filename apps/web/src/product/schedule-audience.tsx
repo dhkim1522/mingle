@@ -211,6 +211,7 @@ export function AudienceList({
         <CheckList
           items={items}
           disabled={disabled}
+          errorId={reason ? error?.id : undefined}
           onChange={(id, checked) => change(tree.toggle(value, id, checked))}
         />
       </div>
