@@ -1,5 +1,8 @@
 /* 영역 캡처와 편집 · 화면설계서 capture */
 .mc-capture {
+  --mc-white: #fff;
+  --mc-button: 36px;
+  --mc-shadow: rgb(20 22 40 / 22%);
   position: fixed;
   inset: 0;
   z-index: 1500;
@@ -26,16 +29,27 @@
   left: 50%;
   top: 24px;
   transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
   max-width: calc(100% - 24px);
   margin: 0;
   padding: 10px 16px;
   border-radius: 12px;
   background: #292c50;
-  color: #fff;
+  color: var(--mc-white);
   font-size: var(--font-body);
   line-height: 1.5;
   text-align: center;
   pointer-events: none;
+}
+/* 실행 취소가 있는 안내만 누를 수 있다. */
+.mc-hint[data-capture-ui] {
+  z-index: 4;
+  cursor: default;
+  pointer-events: auto;
+}
+.mc-hint .mg-btn {
+  margin-left: 10px;
 }
 .mc-capture.narrow .mc-hint {
   font-size: var(--font-caption);
@@ -59,7 +73,7 @@
   padding: 3px 8px;
   border-radius: 6px;
   background: #292c50;
-  color: #fff;
+  color: var(--mc-white);
   font-size: var(--font-caption);
   white-space: nowrap;
   pointer-events: none;
@@ -80,7 +94,7 @@
   margin: -5.5px 0 0 -5.5px;
   border: 2px solid var(--lilac);
   border-radius: 3px;
-  background: #fff;
+  background: var(--mc-white);
   box-sizing: border-box;
 }
 .mc-handle::after {
@@ -110,13 +124,14 @@
   border: 1px solid var(--button-line);
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(20 22 40 / 22%);
+  box-shadow: 0 8px 24px var(--mc-shadow);
 }
 .mc-bar > div {
   padding: 3px;
 }
 .mc-sub {
-  gap: 2px;
+  flex-direction: column;
+  align-items: stretch;
   min-width: 0;
   margin: 0;
   padding: 3px 6px;
@@ -126,8 +141,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: var(--mc-button);
+  height: var(--mc-button);
   padding: 0;
   border: 0;
   border-radius: 9px;
@@ -166,24 +181,14 @@
 .mc-capture.narrow .mc-bar {
   gap: 6px;
 }
-.mc-capture.narrow .mc-bar button,
-.mc-capture.narrow .mc-sub button {
-  width: 32px;
-  height: 32px;
+.mc-capture.narrow {
+  --mc-button: 32px;
 }
 .mc-capture.narrow .mc-bar svg {
   width: 18px;
   height: 18px;
 }
-/* 380px보다 좁으면 색과 굵기를 두 줄로, 340px보다 좁으면 도구 묶음 사이만 좁힌다. */
-.mc-capture.tight .mc-sub {
-  flex-wrap: wrap;
-  width: 252px;
-  row-gap: 2px;
-}
-.mc-capture.tight .mc-sub .mc-sep {
-  display: none;
-}
+/* 340px보다 좁으면 도구 묶음 사이만 좁힌다. */
 .mc-capture.tiny .mc-bar {
   gap: 2px;
 }
@@ -220,35 +225,151 @@
 .mc-sub .mc-word.on {
   font-weight: 700;
 }
+.mc-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.mc-row + .mc-row {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid var(--divider);
+}
+.mc-gap {
+  flex: 1;
+  min-width: 14px;
+}
+.mc-sub svg {
+  width: 20px;
+  height: 20px;
+}
+.mc-level i {
+  border-radius: 50%;
+  background: currentColor;
+}
+.mc-sub .mc-open {
+  gap: 3px;
+  width: auto;
+  padding: 0 6px;
+  font-size: var(--font-body);
+}
+.mc-sub .mc-open svg {
+  width: 14px;
+  height: 14px;
+}
+/* 색 견본. 바탕과 같은 색은 선을 둘러 구분한다. */
+.mc-color,
+.mc-dot i,
+.mc-tint {
+  border-radius: 50%;
+  background: var(--c);
+}
+.mc-color {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
 .mc-dot i {
   width: 18px;
   height: 18px;
-  border-radius: 50%;
-  background: var(--c);
-  box-shadow: inset 0 0 0 1px rgb(34 37 64 / 20%);
+}
+.mc-bar button {
+  position: relative;
+}
+.mc-tint {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  outline: 1.5px solid var(--surface);
+}
+.mc-capture [data-color="흰색"],
+[data-mode="dark"] .mc-capture [data-color="검정"] {
+  box-shadow: inset 0 0 0 1px var(--placeholder);
 }
 .mc-sub .mc-dot.on {
   background: none;
 }
-.mc-dot.on i {
+.mc-capture .mc-dot.on i {
   box-shadow:
     0 0 0 2px var(--surface),
     0 0 0 4px var(--lilac);
 }
-.mc-sep {
-  width: 1px;
-  height: 22px;
-  margin: 0 4px;
-  background: var(--line);
+.mc-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--button-line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--mc-shadow);
 }
-.mc-level i {
+.mc-sub.up .mc-list {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.mc-list[data-kind="color"] {
+  right: 0;
+}
+.mc-list[data-kind="size"] {
+  left: 0;
+  flex-direction: column;
+}
+.mc-list[data-kind="size"] button {
+  justify-content: flex-start;
+  width: 88px;
+  padding: 0 12px;
+  font-size: var(--font-body);
+}
+/* 모자이크로 가릴 영역. 어떤 화면 위에서도 보이도록 회색 선 안팎에 흰 선을 둔다. */
+.mc-guide {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #8a8fa3;
+  outline: 1px solid var(--mc-white);
+  box-shadow: inset 0 0 0 1px var(--mc-white);
+  pointer-events: none;
+}
+.mc-fail {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 4px;
+  box-sizing: border-box;
+  width: min(380px, calc(100% - 16px));
+  padding: 12px 14px;
+  border: 1px solid var(--error-line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 8px 24px var(--mc-shadow);
+  font-size: var(--font-body);
+  line-height: 1.5;
+  cursor: default;
+}
+.mc-fail b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+}
+.mc-fail b svg {
+  flex: none;
   width: 18px;
-  border-radius: 4px;
-  background: currentColor;
+  height: 18px;
 }
-.mc-level b {
-  line-height: 1;
-  color: inherit;
+.mc-fail p {
+  margin: 0;
+}
+.mc-fail .mg-btn {
+  justify-self: end;
+}
+.mc-fail .mg-btn svg {
+  width: 16px;
+  height: 16px;
 }
 .mc-text {
   position: absolute;

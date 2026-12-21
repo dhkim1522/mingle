@@ -1,4 +1,20 @@
-import { Check, Download, Pencil, Redo2, Square, Type, Undo2, X } from 'lucide-react'
+import { Button } from '@mingle/ui'
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Circle,
+  Download,
+  Pencil,
+  Redo2,
+  RotateCw,
+  Slash,
+  Square,
+  TriangleAlert,
+  Type,
+  Undo2,
+  X,
+} from 'lucide-react'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -10,40 +26,56 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import type { UploadFailure } from './files'
 import './capture.css'
 
 /** 화면 좌표(CSS px) 기준 사각형 */
 type Rect = { x: number; y: number; w: number; h: number }
 type Point = [number, number]
-type Tool = 'mosaic' | 'rect' | 'text' | 'pen'
+type Tool = 'mosaic' | 'shape' | 'text' | 'pen'
+type Shape = 'rect' | 'line' | 'arrow' | 'ellipse'
 type Mode = 'blur' | 'pixel'
-type Mark =
+/** clip은 영역 밖으로 나가 지워진 뒤 남은 부분이다. */
+type Mark = { clip?: Rect } & (
   | ({ type: 'mosaic'; mode: Mode } & Rect)
-  | ({ type: 'rect'; color: string; width: number } & Rect)
+  | ({ type: 'rect' | 'ellipse'; color: string; width: number } & Rect)
+  | { type: 'line' | 'arrow'; color: string; width: number; from: Point; to: Point }
   | { type: 'pen'; color: string; width: number; points: Point[] }
   | { type: 'text'; color: string; size: number; x: number; y: number; text: string }
+)
 type Snapshot = { sel: Rect | null; marks: Mark[] }
+/** 영역을 끄는 동안의 마지막 영역과 남은 표시 */
+type Trim = { last: Rect; marks: Mark[]; cut: boolean }
 type Drag =
   | { kind: 'select'; from: Point; previous: Rect | null }
-  | { kind: 'move'; from: Point; sel: Rect }
-  | { kind: 'resize'; from: Point; sel: Rect; handle: string }
+  | ({ kind: 'move'; from: Point; sel: Rect } & Trim)
+  | ({ kind: 'resize'; from: Point; sel: Rect; handle: string } & Trim)
   | { kind: 'draw'; from: Point }
 
 export const captureColors = [
   ['#D94763', '빨강'],
-  ['#F08A24', '주황'],
-  ['#F5C400', '노랑'],
-  ['#1E9E6A', '초록'],
-  ['#2F6FEB', '파랑'],
   ['#222540', '검정'],
   ['#FFFFFF', '흰색'],
 ] as const
 const strokes = [2, 4, 7]
+const strokeNames = ['가늘게', '보통', '굵게']
 const fontSizes = [15, 20, 28]
+const fontNames = ['작게', '보통', '크게']
+const shapes = [
+  ['rect', '사각형', Square],
+  ['line', '선', Slash],
+  ['arrow', '화살표', ArrowUpRight],
+  ['ellipse', '원', Circle],
+] as const
 const minimum = 16
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
-// 같은 탭에서 다시 캡처하면 직전에 고른 색·굵기·가리기 방식을 이어서 쓴다.
-const remembered = { color: captureColors[0][0] as string, level: 1, mode: 'blur' as Mode }
+// 같은 탭에서 다시 캡처하면 직전에 고른 색·굵기·모양·가리기 방식을 이어서 쓴다.
+const remembered = {
+  color: captureColors[0][0] as string,
+  level: 1,
+  mode: 'blur' as Mode,
+  shape: 'rect' as Shape,
+}
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
 const inside = ([x, y]: Point, r: Rect) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
@@ -92,6 +124,68 @@ function shrink(
 
 // 표시는 바뀔 때마다 새 객체가 되므로, 같은 모자이크는 한 번만 줄여 그린다.
 const shrunk = new WeakMap<object, { scale: number; small: HTMLCanvasElement | null }>()
+
+/** 화살촉 한쪽 길이 */
+const headOf = (width: number) => 9 + width * 2.4
+
+function overlap(a: Rect, b: Rect): Rect | null {
+  const x = Math.max(a.x, b.x)
+  const y = Math.max(a.y, b.y)
+  const w = Math.min(a.x + a.w, b.x + b.w) - x
+  const h = Math.min(a.y + a.h, b.y + b.h) - y
+  return w > 0 && h > 0 ? { x, y, w, h } : null
+}
+
+/** 표시가 차지하는 자리(선 굵기 포함) */
+function boundsOf(m: Mark): Rect {
+  if (m.type === 'mosaic') return m
+  if (m.type === 'text') {
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (ctx) ctx.font = fontOf(m.size)
+    const w = ctx?.measureText(m.text).width ?? m.size * m.text.length
+    return { x: m.x, y: m.y, w, h: m.size * 1.25 }
+  }
+  const points: Point[] =
+    m.type === 'pen'
+      ? m.points
+      : 'to' in m
+        ? [m.from, m.to]
+        : [
+            [m.x, m.y],
+            [m.x + m.w, m.y + m.h],
+          ]
+  const pad = m.width / 2 + (m.type === 'arrow' ? headOf(m.width) / 2 : 0)
+  let [l, t, r, b] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const [x, y] of points) {
+    l = Math.min(l, x)
+    t = Math.min(t, y)
+    r = Math.max(r, x)
+    b = Math.max(b, y)
+  }
+  return { x: l - pad, y: t - pad, w: r - l + pad * 2, h: b - t + pad * 2 }
+}
+
+/** 영역을 from에서 to로 바꿀 때 밖으로 나간 표시 부분을 지운다. */
+function trim(marks: Mark[], from: Rect, to: Rect) {
+  let cut = false
+  const kept = marks.flatMap((m) => {
+    // 원래 보이던 부분만 비교한다. 선 굵기처럼 처음부터 영역 밖이던 부분은 나간 것으로 보지 않는다.
+    const bounds = boundsOf(m)
+    const own = m.clip ? overlap(bounds, m.clip) : bounds
+    const seen = own && overlap(own, from)
+    if (!seen) return [m]
+    const rest = overlap(seen, to)
+    if (rest && rest.w > seen.w - 0.5 && rest.h > seen.h - 0.5) return [m]
+    cut = true
+    if (!rest) return []
+    const next = { ...m, clip: rest }
+    // 가린 내용은 그대로이므로 줄인 그림을 다시 만들지 않는다.
+    const small = shrunk.get(m)
+    if (small) shrunk.set(next, small)
+    return [next]
+  })
+  return { marks: kept, cut }
+}
 
 function paintMosaic(
   ctx: CanvasRenderingContext2D,
@@ -146,22 +240,37 @@ function paint(
     ctx.clip()
   }
   for (const m of marks) {
+    ctx.save()
+    if (m.clip) {
+      ctx.beginPath()
+      ctx.rect(m.clip.x, m.clip.y, m.clip.w, m.clip.h)
+      ctx.clip()
+    }
     if (m.type === 'mosaic') paintMosaic(ctx, base, scale, m)
-    else if (m.type === 'rect') {
-      ctx.strokeStyle = m.color
-      ctx.lineWidth = m.width
-      ctx.lineJoin = 'round'
-      ctx.strokeRect(m.x, m.y, m.w, m.h)
-    } else if (m.type === 'pen') {
+    else if (m.type !== 'text') {
       ctx.strokeStyle = m.color
       ctx.lineWidth = m.width
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
       ctx.beginPath()
-      for (const [n, [x, y]] of m.points.entries()) n ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+      if (m.type === 'pen')
+        for (const [n, [x, y]] of m.points.entries()) n ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+      else if ('to' in m) {
+        const [x, y] = m.to
+        ctx.moveTo(...m.from)
+        ctx.lineTo(x, y)
+        if (m.type === 'arrow') {
+          const angle = Math.atan2(y - m.from[1], x - m.from[0])
+          const head = headOf(m.width)
+          ctx.moveTo(x - head * Math.cos(angle - 0.5), y - head * Math.sin(angle - 0.5))
+          ctx.lineTo(x, y)
+          ctx.lineTo(x - head * Math.cos(angle + 0.5), y - head * Math.sin(angle + 0.5))
+        }
+      } else if (m.type === 'ellipse')
+        ctx.ellipse(m.x + m.w / 2, m.y + m.h / 2, m.w / 2, m.h / 2, 0, 0, Math.PI * 2)
+      else ctx.rect(m.x, m.y, m.w, m.h)
       ctx.stroke()
     } else {
-      ctx.save()
       ctx.font = fontOf(m.size)
       ctx.textBaseline = 'top'
       ctx.fillStyle = m.color
@@ -170,8 +279,8 @@ function paint(
         ctx.shadowBlur = 3
       }
       ctx.fillText(m.text, m.x, m.y)
-      ctx.restore()
     }
+    ctx.restore()
   }
   ctx.restore()
 }
@@ -310,6 +419,21 @@ export async function snapshotScreen() {
   return { canvas, scale }
 }
 
+type Failure = { failure: UploadFailure; error: string }
+const failureText: Record<Exclude<UploadFailure, 'other'>, [string, string]> = {
+  network: ['인터넷 연결이 끊겨 첨부하지 못했어요.', '연결을 확인한 뒤 다시 시도해 주세요.'],
+  server: [
+    '밍글 서버 문제로 첨부하지 못했어요.',
+    '잠시 뒤 다시 시도해 주세요. 계속되면 관리자에게 알려 주세요.',
+  ],
+  size: ['그림이 5MB를 넘어 첨부하지 못했어요.', '영역을 조금 줄인 뒤 다시 시도해 주세요.'],
+  permission: [
+    '이 대화방에 파일을 올릴 권한이 없어요.',
+    '대화방 관리자에게 문의해 주세요. 그림은 PNG로 저장해 둘 수 있어요.',
+  ],
+}
+const cutNote = { text: '영역 밖으로 나간 표시를 지웠어요.', undo: true }
+
 type Props = {
   base: HTMLCanvasElement
   scale: number
@@ -317,10 +441,10 @@ type Props = {
   initial?: Rect
   onCancel: () => void
   /**
-   * 결과 이미지를 첨부한다. 성공하면 호출한 쪽이 편집 창을 닫고, 실패하면 편집 창은 그대로 남는다.
+   * 결과 이미지를 첨부한다. 성공하면 호출한 쪽이 편집 창을 닫고, 실패하면 까닭을 돌려주고 편집 창은 그대로 남는다.
    * 올리는 중에 취소했으면 cancelled()가 true이고 결과를 첨부하지 않는다.
    */
-  onConfirm: (blob: Blob, cancelled: () => boolean) => Promise<boolean>
+  onConfirm: (blob: Blob, cancelled: () => boolean) => Promise<Failure | undefined>
   /** 닫은 뒤 초점을 돌려줄 버튼 */
   returnFocus?: () => HTMLElement | null
 }
@@ -333,6 +457,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   const view = useRef<HTMLCanvasElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const sub = useRef<HTMLFieldSetElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const card = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const area = useRef<HTMLDivElement>(null)
   const keysId = useId()
@@ -355,7 +482,10 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   const [text, setText] = useState<{ x: number; y: number; value: string } | null>(null)
   const [dragging, setDragging] = useState<Drag['kind'] | null>(null)
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null)
+  const [note, setNote] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  // 옵션 상자에서 펼친 목록
+  const [open, setOpen] = useState<'color' | 'size' | null>(null)
   // 키보드로 바꾼 영역 크기를 화면 읽기 기능에 알린다.
   const [spoken, setSpoken] = useState('')
   const width = base.width / scale
@@ -382,7 +512,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   }, [])
   useEffect(() => {
     // 실패 안내는 다시 시도할 때까지 남긴다.
-    if (!note || note.error || busy) return
+    if (!note || note.error || note.undo || busy) return
     const t = window.setTimeout(() => setNote(null), 2800)
     return () => window.clearTimeout(t)
   }, [note, busy])
@@ -390,7 +520,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   useLayoutEffect(() => {
     const ctx = view.current?.getContext('2d')
     if (!ctx) return
-    paint(ctx, base, scale, draft ? [...marks, draft] : marks, sel ?? undefined)
+    // 모자이크는 끄는 동안 테두리로만 보여 주고 손을 뗀 뒤 그린다.
+    const shown = draft && draft.type !== 'mosaic' ? [...marks, draft] : marks
+    paint(ctx, base, scale, shown, sel ?? undefined)
   }, [base, scale, marks, draft, sel])
 
   // 도구 막대: 영역 아래 오른쪽 → 공간이 없으면 위 → 그래도 없으면 안쪽
@@ -418,10 +550,23 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     tb.style.top = `${y}px`
     if (sub.current) {
       sub.current.style.left = `${clamp(x + tw - sw, edge, width - sw - edge)}px`
-      sub.current.style.top = `${below ? y + th + 6 : y - sh}px`
+      const top = below ? y + th + 6 : y - sh
+      sub.current.style.top = `${top}px`
+      // 펼친 목록은 아래에 두고, 자리가 없을 때만 위로 연다.
+      const drop = (list.current?.offsetHeight ?? 0) + 6
+      const up = top + sub.current.offsetHeight + drop > height - 4 && top - drop >= 4
+      sub.current.classList.toggle('up', up)
+    }
+    if (card.current) {
+      const cw = card.current.offsetWidth
+      const ch = card.current.offsetHeight
+      const top = below ? y + th + 6 + sh : y - sh - ch - 6
+      card.current.style.left = `${clamp(x + tw - cw, edge, width - cw - edge)}px`
+      card.current.style.top = `${clamp(top, 4, height - ch - 4)}px`
     }
   })
 
+  const clearCutNote = () => setNote((n) => (n?.undo ? null : n))
   function record(next: Snapshot) {
     setHistory((h) => ({ list: [...h.list.slice(0, h.at + 1), next], at: h.at + 1 }))
   }
@@ -431,6 +576,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     setSel(s.sel)
     setMarks(s.marks)
     setText(null)
+    clearCutNote()
     setHistory((h) => ({ ...h, at }))
   }
   const undo = () => history.at > 0 && restore(history.at - 1)
@@ -469,6 +615,11 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     const target = e.target as HTMLElement
     if (target.closest('[data-capture-ui]')) return
     e.preventDefault()
+    clearCutNote()
+    if (open) {
+      setOpen(null)
+      return
+    }
     if (text) {
       commitText()
       return
@@ -481,8 +632,10 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       setDragging(d.kind)
       e.currentTarget.setPointerCapture(e.pointerId)
     }
-    if (sel && handle) return start({ kind: 'resize', from: p, sel, handle })
-    if (sel && (edge || (!tool && inside(p, sel)))) return start({ kind: 'move', from: p, sel })
+    const kept = { marks, cut: false }
+    if (sel && handle) return start({ kind: 'resize', from: p, sel, handle, last: sel, ...kept })
+    if (sel && (edge || (!tool && inside(p, sel))))
+      return start({ kind: 'move', from: p, sel, last: sel, ...kept })
     if (sel && tool) {
       if (!inside(p, sel)) return
       if (tool === 'text') {
@@ -490,17 +643,28 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
         setText({ x: p[0], y: clamp(p[1] - size / 2, sel.y, sel.y + sel.h - size), value: '' })
         return
       }
-      setDraft(
-        tool === 'pen'
-          ? { type: 'pen', color: style.color, width: strokes[style.level], points: [p] }
-          : tool === 'rect'
-            ? { type: 'rect', color: style.color, width: strokes[style.level], x: p[0], y: p[1], w: 0, h: 0 }
-            : { type: 'mosaic', mode: style.mode, x: p[0], y: p[1], w: 0, h: 0 },
-      )
+      const { shape } = style
+      const line = { color: style.color, width: strokes[style.level] }
+      const box = { x: p[0], y: p[1], w: 0, h: 0 }
+      if (tool === 'mosaic') setDraft({ type: 'mosaic', mode: style.mode, ...box })
+      else if (tool === 'pen') setDraft({ type: 'pen', ...line, points: [p] })
+      else if (shape === 'line' || shape === 'arrow') setDraft({ type: shape, ...line, from: p, to: p })
+      else setDraft({ type: shape, ...line, ...box })
       return start({ kind: 'draw', from: p })
     }
     start({ kind: 'select', from: p, previous: sel })
     setSel({ x: p[0], y: p[1], w: 0, h: 0 })
+  }
+
+  // 표시는 화면 위 제자리에 두고 영역만 바꾼다. 영역 밖으로 나간 표시는 바로 지운다.
+  function reshape(d: Trim, next: Rect) {
+    const kept = trim(d.marks, d.last, next)
+    d.last = next
+    setSel(next)
+    if (!kept.cut) return
+    d.marks = kept.marks
+    d.cut = true
+    setMarks(kept.marks)
   }
 
   function move(e: ReactPointerEvent<HTMLDivElement>) {
@@ -526,19 +690,19 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       if (d.handle.includes('e')) r = clamp(r + dx, l + minimum, width)
       if (d.handle.includes('n')) t = clamp(t + dy, 0, b - minimum)
       if (d.handle.includes('s')) b = clamp(b + dy, t + minimum, height)
-      setSel({ x: l, y: t, w: r - l, h: b - t })
+      reshape(d, { x: l, y: t, w: r - l, h: b - t })
     } else if (d.kind === 'move') {
       const s = d.sel
       const dx = clamp(p[0] - d.from[0], -s.x, width - s.x - s.w)
       const dy = clamp(p[1] - d.from[1], -s.y, height - s.y - s.h)
-      // 표시는 화면 위 제자리에 두고 영역만 옮긴다. 모자이크가 가린 내용이 드러나지 않는다.
-      setSel({ ...s, x: s.x + dx, y: s.y + dy })
+      reshape(d, { ...s, x: s.x + dx, y: s.y + dy })
     } else if (sel) {
       const q: Point = [clamp(p[0], sel.x, sel.x + sel.w), clamp(p[1], sel.y, sel.y + sel.h)]
       const [ox, oy] = d.from
       setDraft((m) => {
         if (!m || m.type === 'text') return m
         if (m.type === 'pen') return { ...m, points: [...m.points, q] }
+        if ('to' in m) return { ...m, to: q }
         return {
           ...m,
           x: Math.min(ox, q[0]),
@@ -562,12 +726,17 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
         record({ sel, marks: [] })
       }
     } else if (d.kind === 'move' || d.kind === 'resize') {
-      if (sel && JSON.stringify(sel) !== JSON.stringify(d.sel)) record({ sel, marks })
+      if (d.cut || JSON.stringify(d.last) !== JSON.stringify(d.sel)) record({ sel: d.last, marks: d.marks })
+      if (d.cut) setNote(cutNote)
     } else if (draft && sel) {
       setDraft(null)
       const mark = draft
       const tiny =
-        mark.type === 'pen' ? mark.points.length < 2 : mark.type !== 'text' && (mark.w < 4 || mark.h < 4)
+        mark.type === 'pen'
+          ? mark.points.length < 2
+          : 'to' in mark
+            ? Math.hypot(mark.to[0] - mark.from[0], mark.to[1] - mark.from[1]) < 6
+            : mark.type !== 'text' && (mark.w < 4 || mark.h < 4)
       if (tiny) return
       const next = [...marks, mark]
       setMarks(next)
@@ -580,16 +749,23 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     const current = text
     if (current) commitText(current)
     const extra = textMark(current)
-    const list = extra ? [...marks, extra] : marks
+    const all = extra ? [...marks, extra] : marks
     setBusy(true)
+    setOpen(null)
+    setFailure(null)
     setNote(save ? null : { text: '이미지를 올리는 중…' })
     try {
-      const blob = await exportPng(base, scale, sel, list, !save)
+      const blob = await exportPng(base, scale, sel, all, !save)
       if (closed.current) return
       if (save) {
         if (await savePng(blob, captureName())) setNote({ text: 'PNG로 저장했어요.' })
-      } else if (!(await onConfirm(blob, () => closed.current)) && !closed.current) {
-        setNote({ text: '올리지 못했어요. ✓를 눌러 다시 시도해 주세요.', error: true })
+      } else {
+        const failed = await onConfirm(blob, () => closed.current)
+        if (!failed || closed.current) return
+        setNote(null)
+        setFailure(failed)
+        // 잠긴 확인 버튼에서 잃은 초점을 돌려 Enter로 다시 시도할 수 있게 한다.
+        if (document.activeElement === document.body) root.current?.focus({ preventScroll: true })
       }
     } catch {
       setNote({
@@ -620,9 +796,12 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
           x: clamp(sel.x + dx, 0, width - sel.w),
           y: clamp(sel.y + dy, 0, height - sel.h),
         }
-    if (text) commitText()
+    const kept = trim(marks, sel, next)
     setSel(next)
-    record({ sel: next, marks })
+    setMarks(kept.marks)
+    record({ sel: next, marks: kept.marks })
+    if (kept.cut) setNote(cutNote)
+    else clearCutNote()
     // 같은 크기가 이어져도 다시 읽히도록 끝 공백을 번갈아 붙인다.
     setSpoken((last) => `${Math.round(next.w)} × ${Math.round(next.h)}${last.endsWith(' ') ? '' : ' '}`)
     return true
@@ -638,7 +817,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     } else if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
-      cancel()
+      if (open) fold()
+      else cancel()
     } else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('button')) {
       e.preventDefault()
       void finish(false)
@@ -656,13 +836,23 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   function refocus(detail: number) {
     if (detail) root.current?.focus({ preventScroll: true })
   }
+  /** 펼친 목록을 닫고 연 버튼으로 초점을 돌린다. */
+  function fold() {
+    setOpen(null)
+    opener.current?.focus({ preventScroll: true })
+  }
   function pick(next: Partial<typeof style>, detail: number) {
     setStyle((s) => ({ ...s, ...next }))
+    if (open) fold()
     // 입력 중인 글자는 확정하지 않고 바로 새 색·크기를 보여 준다.
     if (text) requestAnimationFrame(() => field.current?.focus())
     else refocus(detail)
   }
 
+  const ShapeIcon = shapes.find(([shape]) => shape === style.shape)?.[2] ?? Square
+  const colorName = captureColors.find(([color]) => color === style.color)?.[1]
+  const swatch = (color: string) => ({ ['--c' as string]: color })
+  const guide = draft?.type === 'mosaic' ? draft : null
   const R = sel ? { left: sel.x, top: sel.y, width: sel.w, height: sel.h } : undefined
   const grip = narrow ? 12 : 8
   const button = (key: string, label: string, icon: ReactNode, onClick: () => void, extra?: object) => (
@@ -684,24 +874,63 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     button(
       key,
       label,
-      icon,
+      <>
+        {icon}
+        {key !== 'mosaic' && <i className="mc-tint" data-color={colorName} style={swatch(style.color)} />}
+      </>,
       () => {
         if (text) commitText()
+        setOpen(null)
         setTool(tool === key ? null : key)
       },
       { 'aria-pressed': tool === key, className: tool === key ? 'on' : undefined },
     )
+  // 옵션 상자의 선택지. 누를 때 글자 입력란의 초점을 빼앗지 않는다.
+  const option = (
+    label: string,
+    on: boolean,
+    content: ReactNode,
+    next: Partial<typeof style>,
+    className = '',
+  ) => (
+    <button
+      key={label}
+      type="button"
+      className={className + (on ? ' on' : '')}
+      title={content === label ? undefined : label}
+      aria-label={label}
+      aria-pressed={on}
+      onPointerDown={(e) => e.preventDefault()}
+      onClick={(e) => pick(next, e.detail)}
+    >
+      {content}
+    </button>
+  )
+  const opens = (kind: 'color' | 'size', label: string, content: ReactNode) => (
+    <button
+      ref={open === kind ? opener : undefined}
+      type="button"
+      className={'mc-open' + (open === kind ? ' on' : '')}
+      title={label}
+      aria-label={label}
+      aria-expanded={open === kind}
+      onPointerDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        setOpen(open === kind ? null : kind)
+        if (text) requestAnimationFrame(() => field.current?.focus())
+        else refocus(e.detail)
+      }}
+    >
+      {content}
+      <ChevronDown />
+    </button>
+  )
   const fs = fontSizes[style.level]
 
   return createPortal(
     <div
       ref={root}
-      className={
-        'mc-capture' +
-        (narrow ? ' narrow' : '') +
-        (width < 380 ? ' tight' : '') +
-        (width < 340 ? ' tiny' : '')
-      }
+      className={'mc-capture' + (narrow ? ' narrow' : '') + (width < 340 ? ' tiny' : '')}
       role="dialog"
       aria-modal="true"
       aria-label="영역 캡처"
@@ -745,6 +974,12 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
           <div className="mc-size" style={{ left: sel.x, top: sel.y > 30 ? sel.y - 28 : sel.y + 6 }}>
             {Math.round(sel.w)} × {Math.round(sel.h)}
           </div>
+          {guide && (
+            <div
+              className="mc-guide"
+              style={{ left: guide.x, top: guide.y, width: guide.w, height: guide.h }}
+            />
+          )}
           {dragging !== 'select' && (
             <>
               {!tool && <div className="mc-move" style={R} />}
@@ -783,7 +1018,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
                 </div>
                 <div>
                   {toolButton('mosaic', '모자이크', <MosaicIcon />)}
-                  {toolButton('rect', '사각형', <Square />)}
+                  {toolButton('shape', '도형', <ShapeIcon />)}
                   {toolButton('text', '텍스트', <Type />)}
                   {toolButton('pen', '펜', <Pencil />)}
                 </div>
@@ -800,63 +1035,71 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
               {tool && (
                 <fieldset ref={sub} className="mc-sub" aria-label="도구 설정" data-capture-ui="">
                   {tool === 'mosaic' ? (
-                    (
-                      [
-                        ['blur', '흐림'],
-                        ['pixel', '모자이크'],
-                      ] as const
-                    ).map(([mode, label]) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        className={'mc-word' + (style.mode === mode ? ' on' : '')}
-                        aria-pressed={style.mode === mode}
-                        onClick={(e) => pick({ mode }, e.detail)}
-                      >
-                        {label}
-                      </button>
-                    ))
+                    <div className="mc-row">
+                      {option('흐림', style.mode === 'blur', '흐림', { mode: 'blur' }, 'mc-word')}
+                      {option('모자이크', style.mode === 'pixel', '모자이크', { mode: 'pixel' }, 'mc-word')}
+                    </div>
                   ) : (
                     <>
-                      {captureColors.map(([color, label]) => (
-                        <button
-                          key={color}
-                          type="button"
-                          className={'mc-dot' + (style.color === color ? ' on' : '')}
-                          title={label}
-                          aria-label={label}
-                          aria-pressed={style.color === color}
-                          style={{ ['--c' as string]: color }}
-                          onPointerDown={(e) => e.preventDefault()}
-                          onClick={(e) => pick({ color }, e.detail)}
-                        >
-                          <i />
-                        </button>
-                      ))}
-                      <span className="mc-sep" />
-                      {(tool === 'text' ? ['작게', '보통', '크게'] : ['가늘게', '보통', '굵게']).map(
-                        (label, level) => (
-                          <button
-                            key={label}
-                            type="button"
-                            className={'mc-level' + (style.level === level ? ' on' : '')}
-                            title={tool === 'text' ? `글씨 ${label}` : label}
-                            aria-label={tool === 'text' ? `글씨 ${label}` : label}
-                            aria-pressed={style.level === level}
-                            onPointerDown={(e) => e.preventDefault()}
-                            onClick={(e) => pick({ level }, e.detail)}
-                          >
-                            {tool === 'text' ? (
-                              <b style={{ fontSize: [12, 16, 21][level] }}>가</b>
-                            ) : (
-                              <i style={{ height: strokes[level] }} />
-                            )}
-                          </button>
-                        ),
+                      {tool === 'shape' && (
+                        <div className="mc-row">
+                          {shapes.map(([shape, label, Icon]) =>
+                            option(label, style.shape === shape, <Icon />, { shape }),
+                          )}
+                        </div>
+                      )}
+                      <div className="mc-row">
+                        {tool === 'text'
+                          ? opens('size', `글자 크기: ${fontNames[style.level]}`, fontNames[style.level])
+                          : strokeNames.map((label, level) => {
+                              const size = 4 + level * 4
+                              const dot = <i style={{ width: size, height: size }} />
+                              return option(label, style.level === level, dot, { level }, 'mc-level')
+                            })}
+                        <span className="mc-gap" />
+                        {opens(
+                          'color',
+                          `색상: ${colorName}`,
+                          <i className="mc-color" data-color={colorName} style={swatch(style.color)} />,
+                        )}
+                      </div>
+                      {open && (
+                        <div ref={list} className="mc-list" data-kind={open}>
+                          {open === 'color'
+                            ? captureColors.map(([color, label]) => {
+                                const dot = <i data-color={label} style={swatch(color)} />
+                                return option(label, style.color === color, dot, { color }, 'mc-dot')
+                              })
+                            : fontNames.map((label, level) =>
+                                option(label, style.level === level, label, { level }),
+                              )}
+                        </div>
                       )}
                     </>
                   )}
                 </fieldset>
+              )}
+              {failure && (
+                <div ref={card} className="mc-fail" role="alert" data-capture-ui="">
+                  <b>
+                    <TriangleAlert />
+                    {failure.failure === 'other'
+                      ? '이미지를 첨부하지 못했어요.'
+                      : failureText[failure.failure][0]}
+                  </b>
+                  <p>{failure.failure === 'other' ? failure.error : failureText[failure.failure][1]}</p>
+                  {failure.failure === 'permission' ? (
+                    <Button variant="secondary" size="sm" onClick={() => void finish(true)}>
+                      <Download />
+                      PNG로 저장
+                    </Button>
+                  ) : (
+                    <Button variant="secondary" size="sm" onClick={() => void finish(false)}>
+                      <RotateCw />
+                      다시 시도
+                    </Button>
+                  )}
+                </div>
               )}
             </>
           )}
@@ -901,9 +1144,25 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
         </>
       )}
       {note && (
-        <p className={'mc-hint' + (note.error ? ' err' : '')} role={note.error ? 'alert' : 'status'}>
+        <div
+          className={'mc-hint' + (note.error ? ' err' : '')}
+          role={note.error ? 'alert' : 'status'}
+          data-capture-ui={note.undo ? '' : undefined}
+        >
           {note.text}
-        </p>
+          {note.undo && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                undo()
+                root.current?.focus({ preventScroll: true })
+              }}
+            >
+              실행 취소
+            </Button>
+          )}
+        </div>
       )}
     </div>,
     document.body,

@@ -2,7 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { AttachmentRow, FilePicker } from '@mingle/ui'
 import { Download, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { Client } from './api'
+import { ApiError, type Client } from './api'
 import { errorMessage } from './controls'
 import './file.css'
 
@@ -34,14 +34,28 @@ export async function downloadFile(client: Client, file: FileItem, scope?: strin
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
+/** 올리지 못한 까닭. 까닭마다 다른 안내가 필요한 화면에서 쓴다. */
+export type UploadFailure = 'network' | 'server' | 'size' | 'permission' | 'other'
+function uploadFailure(e: unknown): UploadFailure {
+  // 요청이 서버에 닿지 못하면 fetch가 TypeError를 낸다.
+  if (e instanceof TypeError) return 'network'
+  if (!(e instanceof ApiError)) return 'other'
+  if (e.status === 413) return 'size'
+  if (e.status === 403 || e.status === 404) return 'permission'
+  return e.status >= 500 ? 'server' : 'other'
+}
 /** 내 PC 첨부와 같은 크기 제한·서버 검사를 거쳐 올린다. 실패하면 안내 문구를 돌려준다. */
 export async function uploadAttachment(
   client: Client,
   parent: Parent,
   file: File,
-): Promise<{ item: FileItem; error?: undefined } | { item?: undefined; error: string }> {
+): Promise<
+  { item: FileItem; error?: undefined } | { item?: undefined; error: string; failure: UploadFailure }
+> {
   if (file.size > 5242880 || file.size === 0)
-    return { error: file.size === 0 ? '빈 파일은 첨부할 수 없습니다.' : '파일은 5MB까지 첨부할 수 있습니다.' }
+    return file.size === 0
+      ? { error: '빈 파일은 첨부할 수 없습니다.', failure: 'other' }
+      : { error: '파일은 5MB까지 첨부할 수 있습니다.', failure: 'size' }
   const data = new FormData()
   for (const [k, v] of Object.entries(parent)) data.append(k, v)
   data.append('file', file)
@@ -53,10 +67,11 @@ export async function uploadAttachment(
           item.rejectionCode === 'format'
             ? '파일 형식과 내용을 확인해 주세요.'
             : '안전 여부를 확인하지 못했어요. 다른 파일을 선택해 주세요.',
+        failure: 'other',
       }
     return { item }
   } catch (e) {
-    return { error: errorMessage(e) }
+    return { error: errorMessage(e), failure: uploadFailure(e) }
   }
 }
 export function fileSize(bytes: number) {
