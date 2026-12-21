@@ -559,6 +559,16 @@ async function review(owner, large) {
     await expect(editor).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
+    // 캡처할 때마다 한글 글꼴 120여 조각을 모두 받으면 느려진다. 화면에 쓰인 조각만 받고 다시 쓴다.
+    const fonts = []
+    const onFont = (request) => request.url().includes('.woff2') && fonts.push(request.url())
+    page.on('request', onFont)
+    await click('영역 캡처')
+    await expect(editor).toBeVisible()
+    page.off('request', onFont)
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    assert.deepEqual(fonts, [], '이미 받은 글꼴을 캡처할 때 다시 받았습니다')
     await breakCapture()
     await click('영역 캡처')
     await expect(failure).toHaveText('화면을 준비하지 못했어요. 다시 시도해 주세요.')
