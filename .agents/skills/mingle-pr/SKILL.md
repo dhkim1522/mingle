@@ -29,4 +29,4 @@ description: 밍글 변경을 검토하거나 커밋·푸시·PR 작성, CI 실�
 1. 승인은 소유자가 GitHub에서 직접 한다. 에이전트는 대신 등록하지 않는다. 소유자 본인 PR은 관리자 권한으로 승인 규칙만 우회한다.
 2. 병합은 소유자 계정(`gh api user --jq .login`이 `dhkim1522`)으로 `pnpm run pr:check <PR 번호>` 후 `pnpm run pr:merge <PR 번호>`를 실행한다. 자동 리뷰가 통과이고 필수 검사가 성공하면 묻지 않고 병합한다. 다른 계정은 병합하지 않는다. 실패하면 우회하지 않고 원인을 고치거나 실패한 실행만 다시 돌린다.
 3. 병합 명령이 시범판 배포까지 확인한다. 중단됐거나 GitHub에서 직접 병합했을 때만 `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <병합된 전체 SHA>`로 확인한다. 배포를 확인하기 전에는 완료로 알리지 않는다.
-4. 배포까지 확인하면 병합한 PR의 원격 브랜치를 묻지 않고 `git push origin --delete <브랜치>`로 지운다. 병합 뒤 새 커밋이 올라왔으면 지우지 않고 알린다. 이 브랜치를 기준으로 연 PR이 있으면 그 PR의 기준을 `main`으로 바꾼 뒤 지운다. 병합하지 않고 닫은 PR의 브랜치는 남긴다.
+4. 배포까지 확인하면 병합한 PR의 원격 브랜치를 묻지 않고 `git push origin --delete <브랜치>`로 지운다. 지우기 전에 `git ls-remote origin refs/heads/<브랜치>`의 SHA가 `gh pr view <PR 번호> --json headRefOid`와 같은지 확인하고, 다르면 지우지 않고 알린다. 이 브랜치를 기준으로 연 PR이 있으면 그 PR의 기준을 `main`으로 바꾼 뒤 지운다. 병합하지 않고 닫은 PR의 브랜치는 남긴다.
