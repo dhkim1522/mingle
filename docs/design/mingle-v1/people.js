@@ -391,7 +391,12 @@ function hr(id, empty = false) {
         )
       : id === 'contracts'
         ? stack(
-            note('계약 문서를 열람하거나 내려받으면 기록이 남아요.', 'peach', 'shield-check'),
+            // 390px에서 한 줄에 겨우 들어가 운영체제마다 줄 수가 달라지므로 줄바꿈을 고정한다.
+            note(
+              '계약 문서를 열람하거나 내려받으면 기록이' + (innerWidth <= 700 ? '<br>' : ' ') + '남아요.',
+              'peach',
+              'shield-check',
+            ),
             shortcut(
               'file-text',
               '근로계약서',

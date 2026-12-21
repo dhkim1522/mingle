@@ -649,7 +649,7 @@ function TeamPanel({
                       if (editingProject.archived && duplicate)
                         fields.show(
                           'name',
-                          '같은 이름의 프로젝트가 있어 복원할 수 없어요. 이름을 바꾼 뒤 복원해 주세요.',
+                          '같은 이름의 프로젝트가 있어 복원할 수 없어요. 이름을 변경한 뒤 복원해 주세요.',
                         )
                       else saveProject({ archived: !editingProject.archived })
                     }}
