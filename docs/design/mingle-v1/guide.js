@@ -105,6 +105,7 @@ function guide() {
       crop('roles', 390, 26, 118, 338, 105, '구성원 프로필과 상태'),
       crop('issued', 390, 26, 478, 338, 75, '비밀번호 전달 안내'),
     ],
+    toasts: [crop('room-hidden', 390, 8, 616, 374, 138, '새 대화 버튼 위에 뜬 완료 토스트와 되돌리기')],
     dialogs: [
       crop('create-company', 390, 10, 20, 370, 98, '단계형 등록 헤더'),
       crop('create-company', 390, 26, 863, 338, 52, '하단 버튼 비율'),

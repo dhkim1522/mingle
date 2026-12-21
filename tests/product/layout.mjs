@@ -107,7 +107,7 @@ async function review(owner, large) {
     if (id === 'ops') {
       await expect(page.getByRole('button', { name: /달빛정원/ }).first()).toBeVisible()
       await expect(page.getByText('고객사 선택', { exact: true })).toHaveCount(0)
-      await expect(page.getByText(/접근 사유와 조회·변경 내역/)).toBeVisible()
+      await expect(page.locator('main .mg-notice')).toHaveCount(0)
     }
     if (id === 'new-room') {
       await expect(dialog.getByRole('radio')).toHaveCount(0)
@@ -123,6 +123,13 @@ async function review(owner, large) {
     for (const w of [1440, 1024, 820, 390, 320]) {
       await width(w)
       if (w === 1440) await recordMenuCoverage(page, menuCoverage)
+      if (id === 'home') {
+        // Four equal cards share one row on PC and two rows on narrow screens.
+        const cards = page.locator('.mx-metrics > button')
+        await expect(cards).toHaveCount(4)
+        const rows = await cards.evaluateAll((all) => new Set(all.map((x) => x.offsetTop)).size)
+        assert.equal(rows, w > 1030 ? 1 : 2)
+      }
       if (id === 'start') {
         await expect(page.locator('.msw-brand')).toHaveCount(1)
         await expect(page.locator('.msw-mobile-bar [aria-label="메뉴 열기"]')).toHaveCount(0)
@@ -454,6 +461,17 @@ async function review(owner, large) {
       await page.keyboard.press('Control+z')
       await expect(editor.locator('.mc-sel')).toBeVisible()
       await expect(bar).toBeVisible()
+      // 키보드로 끝까지 눌러도 초점은 그 버튼에 남아, 한 번 더 누른 Enter가 확인으로 이어지지 않는다.
+      await editor.locator('.mc-sel').focus()
+      await page.keyboard.press('Shift+ArrowLeft')
+      for (const name of ['실행 취소 (Ctrl+Z)', '다시 실행 (Ctrl+Shift+Z)']) {
+        await btn(name, bar).focus()
+        for (let n = 0; n < 3; n++) await page.keyboard.press('Enter')
+        await expect(btn(name, bar)).toBeDisabled()
+        await expect(btn(name, bar)).toBeFocused()
+        await expect(btn('확인 (Enter)', bar)).toBeEnabled()
+      }
+      await page.keyboard.press('Control+z')
       // 누른 버튼이 비활성이 되어도 초점은 편집 창에 남아 단축키가 듣는다.
       await editor.locator('.mc-sel').focus()
       await page.keyboard.press('Shift+ArrowLeft')
@@ -1590,6 +1608,38 @@ async function review(owner, large) {
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')
+      for (const [w, tall] of [
+        [1440, false],
+        [1440, true],
+        [390, true],
+      ]) {
+        await width(w)
+        // Room under a toast adds scroll distance only; the columns must not shrink and jump.
+        const [plain, raised] = await page.evaluate((tall) => {
+          const root = document.documentElement
+          const board = document.querySelector('.msw-board')
+          const measure = () => ({
+            columns: [...board.children].map((el) => {
+              const { top, height } = el.getBoundingClientRect()
+              return [Math.round(top), Math.round(height)]
+            }),
+            board: board.clientHeight,
+            scroll: board.scrollHeight,
+          })
+          if (tall) board.firstElementChild.style.minHeight = board.clientHeight + 300 + 'px'
+          const before = measure()
+          root.dataset.toast = ''
+          root.style.setProperty('--toast-space', '88px')
+          const after = measure()
+          delete root.dataset.toast
+          root.style.removeProperty('--toast-space')
+          board.firstElementChild.style.minHeight = ''
+          return [before, after]
+        }, tall)
+        assert.deepEqual(raised.columns, plain.columns, '토스트가 업무 칸의 크기를 바꿉니다')
+        assert.equal(raised.board, plain.board)
+        assert.ok(raised.scroll >= plain.scroll + 70, '토스트 아래로 가려진 업무를 볼 수 없습니다')
+      }
       await width(390)
       await click('업무 검색')
       const taskSearch = page.getByLabel('업무 제목 또는 설명 검색')
@@ -1651,6 +1701,14 @@ async function review(owner, large) {
       await dialog.getByRole('heading', { name: '내 상태' }).waitFor()
       await expect(dialog.getByRole('radio', { name: /바쁨/ })).toBeVisible()
       await expect(dialog.getByRole('radio')).toHaveCount(3)
+      for (const w of [390, 1440]) {
+        await width(w)
+        const starts = await dialog
+          .locator('.msw-status-list b')
+          .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().x))
+        assert.equal(starts.length, 3)
+        assert.ok(Math.max(...starts) - Math.min(...starts) <= 1, 'status names at ' + w)
+      }
       await item('my-status', null, true)
       await click('결재')
       const emptyQueue = page.getByText('문서가 없어요', { exact: true })
@@ -1726,7 +1784,7 @@ async function review(owner, large) {
         }
         await expect(emptyQueue).toBeVisible()
         await expect(dialog).toHaveCount(0)
-        await expect(panel.getByRole('status')).toHaveCount(0, { timeout: 7000 })
+        await expect(page.locator('.mg-toast')).toHaveCount(0, { timeout: 7000 })
         await inspect('inbox-unread-read')
         await click('전체', panel)
         await expect(rows).toHaveCount(3)
@@ -1748,6 +1806,10 @@ async function review(owner, large) {
         await click('모두 읽음', panel)
         await expect(btn('모두 읽음', panel)).toBeDisabled()
         await expect(bell).not.toHaveAttribute('aria-description', /.+/)
+        const read = page.locator('.mg-toast', { hasText: '알림을 모두 읽음 처리했어요.' })
+        await btn('알림 닫기', read).click()
+        await expect(read).toHaveCount(0)
+        await expect(panel).toBeVisible()
       }
       await click('알림 닫기', panel)
       await expect(bell).toBeFocused()
@@ -1856,14 +1918,50 @@ async function review(owner, large) {
       await item('catalog-edit', '목록 변경', true)
       await item('groups', '그룹')
       await item('group-edit', '구성원 편집', true)
-      await item('group-create', '새 그룹', true)
+      await click('새 그룹')
+      for (const w of [390, 1440]) {
+        await width(w)
+        const starts = await dialog
+          .locator('.ma-group-candidates input')
+          .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().x))
+        assert.ok(starts.length > 1)
+        assert.ok(Math.max(...starts) - Math.min(...starts) <= 1, 'group members at ' + w)
+      }
+      await item('group-create', null, true)
       await item('group-delete', '삭제', true)
       await click('전체 구성원')
+      await width(1440)
+      await click('계정 발급')
+      const fieldEdges = () =>
+        dialog.locator('.ma-assignment').evaluateAll((rows) =>
+          rows.map((row) => {
+            const role = row.querySelectorAll('select')[1].getBoundingClientRect()
+            return row.parentElement.getBoundingClientRect().right - role.right
+          }),
+        )
+      const nameEdge = await dialog
+        .locator('.ma-membership')
+        .evaluate(
+          (el) =>
+            parseFloat(getComputedStyle(el).paddingRight) + parseFloat(getComputedStyle(el).borderRightWidth),
+        )
+      const [single] = await fieldEdges()
+      assert.ok(Math.abs(single - nameEdge) <= 1, 'single team row fills the form')
+      await item('issue', null, true)
+      await width(1440)
+      await click('계정 발급')
+      await dialog.locator('#mx-primary-team').selectOption({ index: 1 })
+      await click('겸직 팀 추가', dialog)
+      const [first, second] = await fieldEdges()
+      assert.ok(Math.abs(first - second) <= 1, 'team rows share columns')
+      assert.ok(first - nameEdge >= 36, 'secondary team keeps its remove button')
+      await page.keyboard.press('Escape')
+      await click('나가기')
+      await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
         ['roles', '역할 관리'],
         ['manage', '계정 관리'],
         ['team', '새 조직'],
-        ['issue', '계정 발급'],
         ['import', '일괄 발급'],
       ])
         await item(key, n, true)
@@ -2017,7 +2115,7 @@ async function review(owner, large) {
       await expect(preview).toContainText('첨부 1개')
       await inspect('chat-joined')
       await preview.click()
-      const notice = page.locator('.msw-toast')
+      const notice = page.locator('.mg-toast')
       await expect(notice).toHaveText('참여 이전 메시지라 이동할 수 없어요')
       const [toastBox, composerBox] = await Promise.all([
         notice.boundingBox(),
@@ -2061,7 +2159,7 @@ async function review(owner, large) {
       })
       await reopen()
       const directRow = btn(/^박솔/)
-      const hidToast = page.locator('.msw-hid-toast')
+      const hidToast = page.locator('.mg-toast')
       for (const w of [1440, 390]) {
         await width(w)
         if (w === 390) await click('대화 목록')

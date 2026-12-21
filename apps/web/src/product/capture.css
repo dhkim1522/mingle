@@ -170,7 +170,8 @@
   background: var(--lilac-bg);
   color: var(--lilac);
 }
-.mc-bar button:disabled {
+.mc-bar button:disabled,
+.mc-bar button[aria-disabled="true"] {
   color: var(--placeholder);
   opacity: 0.55;
   background: none;

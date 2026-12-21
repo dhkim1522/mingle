@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, IconTile, Modal, Notice } from '@mingle/ui'
+import { Button, IconTile, Modal, Notice, toast } from '@mingle/ui'
 import { CompanyLogo } from '@mingle/ui/patterns/people'
 import { Building2, ImageIcon, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -103,7 +103,6 @@ export function LogoCard({
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<'upload' | 'remove'>()
   const [error, setError] = useState('')
-  const [done, setDone] = useState('')
   const [confirm, show] = useState<Preview | 'remove'>()
   const [checking, check] = useState(false)
   const { logo } = settings
@@ -111,7 +110,6 @@ export function LogoCard({
   const send = async (kind: 'upload' | 'remove', file?: File) => {
     setBusy(kind)
     setError('')
-    setDone('')
     try {
       let body: FormData | undefined
       if (file) {
@@ -125,7 +123,8 @@ export function LogoCard({
       })
       show(undefined)
       onChange(next)
-      setDone(kind === 'upload' ? '회사 로고를 변경했어요.' : '회사 로고를 삭제했어요. 기본 표시로 돌아가요.')
+      if (kind === 'upload') toast.success('회사 로고를 변경했어요.')
+      else toast.success('회사 로고를 삭제했어요.', { description: '기본 표시로 돌아가요.' })
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -133,7 +132,6 @@ export function LogoCard({
     }
   }
   const pick = async (file?: File) => {
-    setDone('')
     setError('')
     if (!file) return
     if (!logoTypes.includes(file.type)) return setError('PNG·JPG·WEBP 이미지만 올릴 수 있어요.')
@@ -192,7 +190,6 @@ export function LogoCard({
             disabled={!!busy || checking}
             onClick={() => {
               setError('')
-              setDone('')
               show('remove')
             }}
           >
@@ -261,7 +258,6 @@ export function LogoCard({
           </div>
         )}
       </Modal>
-      {done && <Notice tone="success">{done}</Notice>}
     </section>
   )
 }

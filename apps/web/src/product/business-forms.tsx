@@ -11,6 +11,7 @@ import {
   Select,
   Switch,
   Textarea,
+  toast,
 } from '@mingle/ui'
 import {
   ArrowDown,
@@ -99,7 +100,6 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
     { keepOnReload: true },
   )
   const [editing, edit] = useState<ApprovalForm | 'new'>()
-  const [notice, notify] = useState('')
   const items = state.data
   const active = items?.filter((f) => f.active).length ?? 0
   return (
@@ -113,14 +113,12 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
           <Button
             disabled={!items}
             onClick={() => {
-              notify('')
               edit('new')
             }}
           >
             <Plus size={17} />새 양식
           </Button>
         </div>
-        {notice && <Notice tone="success">{notice}</Notice>}
         {!items ? (
           <Loading {...state} />
         ) : (
@@ -130,7 +128,6 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
                 type="button"
                 key={form.id}
                 onClick={() => {
-                  notify('')
                   edit(form)
                 }}
               >
@@ -173,7 +170,7 @@ export function ApprovalForms({ client, people }: { client: Client; people: Pers
           close={() => edit(undefined)}
           saved={(message) => {
             edit(undefined)
-            notify(message)
+            toast.success(message)
             state.reload()
           }}
         />
