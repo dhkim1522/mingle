@@ -6,6 +6,7 @@ import { chromium, expect } from '@playwright/test'
 import { PNG } from 'pngjs'
 import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
+import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
@@ -1614,12 +1615,7 @@ async function review(owner, large) {
       await item('approval-forms', '결재 양식')
       await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
       await inspect('approval-forms-list')
-      await item('approval-form-new', '양식 만들기', true)
-      await click(/^지출결의서/)
-      await dialog.first().waitFor()
-      await inspect('approval-form-edit')
-      await page.keyboard.press('Escape')
-      await expect(dialog).toHaveCount(0)
+      await approvalFormEditor({ page, inspect, width, large })
       await click('결재 정책')
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')

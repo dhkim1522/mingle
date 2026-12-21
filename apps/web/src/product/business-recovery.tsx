@@ -9,13 +9,14 @@ import {
   carryValues,
   type FormDef,
   FormInputs,
-  invalidNumbers,
+  invalidValues,
   missing,
   payload,
   snapshotOf,
   type Values,
 } from './business-form-fields'
-import { formIcon } from './business-forms'
+import { formIcon } from './business-form-kinds'
+import { useFormDirectory } from './business-form-picker'
 import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
@@ -109,6 +110,7 @@ function DraftEditor({
   // Keys are 'title', 'amount' and the ids of the form's own items.
   const fields = useFieldErrors<string>('biz-draft')
   const existingFiles = base?.attachmentIds.length ?? 0
+  const directory = useFormDirectory(client, form?.fields)
 
   const uncertain = useRef<Checkpoint | undefined>(undefined)
   const filed = !!item && item.state !== 'draft'
@@ -288,7 +290,7 @@ function DraftEditor({
     if (form) {
       if (!closeAfterSave)
         Object.assign(found, missing(form.fields, valuesRef.current, files.length + existingFiles))
-      Object.assign(found, invalidNumbers(form.fields, valuesRef.current))
+      Object.assign(found, invalidValues(form.fields, valuesRef.current, directory.data))
     }
     if (!fields.check(found)) {
       action.setError('')
@@ -451,6 +453,7 @@ function DraftEditor({
                 base?.attachmentIds.length ? <Files client={client} ids={base.attachmentIds} block /> : null
               }
               disabled={action.busy}
+              directory={directory}
               addFiles={(picked) => {
                 const valid = picked.filter((file) => file.size > 0 && file.size <= 5242880)
                 const invalid = picked.find((file) => !valid.includes(file))

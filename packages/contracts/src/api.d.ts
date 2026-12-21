@@ -3526,15 +3526,17 @@ export interface components {
             draft?: components["schemas"]["DraftRecoveryInput"];
         };
         /**
-         * @description 짧은 글, 긴 글, 숫자, 금액(원), 날짜, 선택 목록, 첨부 파일, 표
+         * @description 짧은 글, 긴 글, 숫자, 금액(원), 날짜, 선택 목록, 첨부 파일, 표, 기간, 구성원, 부서, 여러 개 선택, 안내 문구, 구분선
          * @enum {string}
          */
-        FormFieldKind: "text" | "longText" | "number" | "amount" | "date" | "choice" | "file" | "table";
+        FormFieldKind: "text" | "longText" | "number" | "amount" | "date" | "choice" | "file" | "table" | "period" | "member" | "department" | "multiChoice" | "notice" | "divider";
         FormColumn: {
             id: components["schemas"]["FormKey"];
             label: string;
             /** @enum {string} */
-            kind: "text" | "number" | "amount";
+            kind: "text" | "number" | "amount" | "choice";
+            /** @description 선택 목록 열에만 사용한다. */
+            options?: string[];
         };
         FormKey: string;
         FormField: {
@@ -3542,10 +3544,16 @@ export interface components {
             label: string;
             kind: components["schemas"]["FormFieldKind"];
             required: boolean;
-            /** @description 선택 목록에만 사용한다. */
+            /** @description 선택 목록과 여러 개 선택에만 사용한다. */
             options?: string[];
             /** @description 표에만 사용한다. */
             columns?: components["schemas"]["FormColumn"][];
+            /** @description 표에만 사용한다. 금액 열의 합계를 맨 아래에 보여준다. */
+            sum?: boolean;
+            /** @description 구성원과 부서에만 사용한다. 켜면 여러 명이나 여러 부서를 고를 수 있다. */
+            multiple?: boolean;
+            /** @description 안내 문구에만 사용하며 이때 반드시 보낸다. */
+            text?: string;
         };
         ApprovalFormInput: {
             name: string;
@@ -3579,11 +3587,11 @@ export interface components {
             name: string;
             fields: components["schemas"]["FormField"][];
         };
-        /** @description 항목 ID별 입력값이다. 표는 행 배열이고 첨부 파일은 문서의 첨부파일로 확인한다. */
+        /** @description 항목 ID별 입력값이다. 표는 행 배열이고 첨부 파일은 문서의 첨부파일로 확인한다. 기간은 시작일/종료일(YYYY-MM-DD/YYYY-MM-DD), 여러 개 선택은 고른 선택지 배열, 구성원과 부서는 같은 회사의 ID 배열이다. 안내 문구와 구분선은 값을 받지 않는다. */
         FormValues: {
             [key: string]: string | number | {
                 [key: string]: string | number;
-            }[];
+            }[] | string[];
         };
         /** @description 양식 기안은 formId와 formVersion을 보낸다. 버전이 달라졌으면 409를 반환한다. 금액은 양식의 첫 금액 항목에서 서버가 정한다. */
         Draft: {

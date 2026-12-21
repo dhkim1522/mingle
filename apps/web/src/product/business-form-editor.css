@@ -1,0 +1,521 @@
+/* 결재 양식 편집기: 공통 팝업 대신 화면 전체를 쓰는 유일한 업무 화면. PC는 항목·양식·설정 3단, 1120px 이하는 목록 */
+.bfe {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  color: var(--ink);
+  outline: none;
+}
+.bfe-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.bfe-top h2 {
+  font-size: var(--font-modal);
+  line-height: var(--leading-modal);
+  white-space: nowrap;
+}
+.bfe-name {
+  position: relative;
+  flex: 0 1 320px;
+  min-width: 160px;
+}
+.bfe-name > .mg-field-error {
+  position: absolute;
+  top: 100%;
+  left: 2px;
+  margin-top: 0;
+  white-space: nowrap;
+}
+.bfe-status {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+.bfe-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.bfe-palette,
+.bfe-settings {
+  flex: none;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--surface);
+}
+.bfe-palette {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  width: 256px;
+  padding: 22px 16px;
+  border-right: 1px solid var(--line);
+}
+.bfe-settings {
+  width: 332px;
+  padding: 22px 20px;
+  border-left: 1px solid var(--line);
+}
+.bfe-settings > h2 {
+  font-size: var(--font-section);
+  line-height: var(--leading-section);
+  overflow-wrap: anywhere;
+}
+.bfe-settings > small,
+.bfe-sheet > small {
+  color: var(--muted);
+}
+.bfe-settings > .biz-form {
+  margin-top: 16px;
+}
+.bfe-kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bfe-kinds > legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-weight: 700;
+}
+.bfe-kinds > .mg-btn {
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: var(--font-helper);
+}
+.bfe-kinds > .mg-btn > svg,
+.bfe-form-row > svg:first-child {
+  color: var(--accent-ink);
+}
+.bfe-kinds > .mg-btn > span {
+  line-height: 1.25;
+  text-align: left;
+}
+.bfe-kinds small {
+  display: block;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.bfe-canvas {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px 30px 40px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.bfe-canvas > * {
+  flex: none;
+  width: 100%;
+  max-width: 604px;
+}
+.bfe-doc {
+  display: grid;
+  gap: 14px;
+  padding: 24px 30px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+}
+.bfe-fixed {
+  padding: 11px 15px;
+  background: var(--canvas);
+  color: var(--muted);
+  border-radius: 13px;
+  font-size: var(--font-label);
+}
+.bfe-rows {
+  display: grid;
+  gap: 6px;
+  /* Grips sit in the padding, so the pictures line up with the box above. */
+  margin-inline: -8px;
+}
+.bfe-rows > .biz-form-row {
+  gap: 4px;
+}
+.bfe-item {
+  position: relative;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 8px 10px 22px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+}
+.bfe-item:hover {
+  border-color: var(--line);
+}
+.bfe-item[data-chosen] {
+  border-color: var(--accent-ink);
+}
+.bfe-item[data-invalid],
+.bfe-list > li[data-invalid],
+.bfe-empty[data-invalid] {
+  border-color: var(--error-line);
+}
+.bfe-item[data-invalid] {
+  background: color-mix(in srgb, var(--rose-bg) 40%, var(--surface));
+}
+.bfe-item[data-moving],
+.bfe-list > li[data-moving] {
+  opacity: 0.45;
+}
+/* The drop line: beside an item in a shared row, above it otherwise. */
+.bfe-item[data-before]::before,
+.bfe-list > li[data-before]::before,
+.bfe-rows[data-end]::after,
+.bfe-list[data-end]::after {
+  content: "";
+  display: block;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.bfe-item[data-before]::before,
+.bfe-list > li[data-before]::before {
+  position: absolute;
+  inset: -6px 0 auto;
+}
+.bfe-item[data-beside][data-before]::before {
+  inset: 0 auto 0 -5px;
+  width: 3px;
+  height: auto;
+}
+.bfe-select.mg-btn {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  min-height: 0;
+  cursor: grab;
+}
+.bfe-select.mg-btn:is(:hover, :active):enabled {
+  background: none;
+  box-shadow: none;
+}
+.bfe-grip {
+  color: var(--muted);
+}
+.bfe-item > .bfe-grip {
+  position: absolute;
+  top: 9px;
+  left: 2px;
+  opacity: 0.7;
+}
+.bfe-picture > .biz-form-label {
+  display: flex;
+  margin-bottom: var(--field-gap);
+}
+.bfe-picture > .biz-form-label > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bfe-sketch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--placeholder);
+}
+.bfe-sketch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bfe-sketch > small {
+  color: var(--muted);
+}
+.bfe-checks {
+  display: grid;
+  gap: 8px;
+}
+.bfe-checks > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.bfe-checks i {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 1px solid var(--muted);
+  border-radius: 5px;
+}
+.bfe-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border: 1px dashed var(--field-line);
+  border-radius: 12px;
+  color: var(--muted);
+}
+.bfe-picture .biz-table td {
+  padding: 8px 10px;
+  color: var(--placeholder);
+}
+.bfe-picture .biz-table :is(td, th) {
+  width: auto;
+}
+.bfe-actions {
+  position: absolute;
+  top: -28px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+.bfe-actions > .mg-icon {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.bfe-ghost {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1500;
+  max-width: 240px;
+  padding: 9px 13px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--accent-ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bfe-empty {
+  display: grid;
+  gap: 12px;
+  padding: 26px 18px;
+  border: 1.5px dashed var(--field-line);
+  border-radius: 16px;
+  color: var(--muted);
+  font-size: var(--font-helper);
+  text-align: center;
+}
+.bfe-empty > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.bfe-empty > .mg-field-error {
+  margin: 0;
+  text-align: center;
+}
+.bfe-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid transparent;
+  border-radius: 13px;
+  font-size: var(--font-label);
+}
+.bfe-bar[data-tone="danger"] {
+  background: var(--surface);
+  color: var(--danger);
+  border-color: var(--error-line);
+}
+.bfe-bar > p {
+  flex: 1;
+  min-width: 150px;
+}
+.bfe-bar > p > :is(b, span) {
+  display: block;
+}
+.bfe-lines {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.bfe-lines > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.bfe-lines > [data-column] {
+  grid-template-columns: minmax(0, 1fr) 104px 36px;
+}
+.bfe-lines > [data-column] > .bfe-lines {
+  grid-column: 1 / -1;
+  padding-left: 12px;
+  border-left: 2px solid var(--divider);
+}
+.bfe-moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bfe-remove.mg-btn {
+  color: var(--danger);
+}
+.bfe-settings .mg-check,
+.bfe-sheet .mg-check {
+  justify-self: start;
+}
+.bfe-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.mg-modal:has(.bfe-preview[data-phone]) {
+  --modal-width: 406px;
+}
+.bfe-preview > .mg-tabs {
+  justify-self: start;
+}
+
+/* 1120px 이하: 양식 그림 대신 항목 목록 */
+.bfe-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  align-content: start;
+  gap: 14px;
+  min-height: 0;
+  padding: 16px max(16px, calc(50% - 302px));
+  overflow: auto;
+}
+.bfe-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.bfe-form-row.mg-btn {
+  justify-content: flex-start;
+  min-height: 56px;
+  padding: 0 14px;
+  border-color: var(--line);
+  border-radius: 14px;
+}
+.bfe-form-row > small {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--muted);
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.bfe-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bfe-list > li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 6px 0 2px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.bfe-list .bfe-grip {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 44px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.bfe-list .mg-btn {
+  flex: 1;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 4px;
+  color: var(--ink);
+}
+.bfe-list .mg-btn > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bfe-list b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bfe-list .mg-btn > small {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.bfe-list > li > .mg-field-error {
+  width: 100%;
+  margin: 0;
+  padding: 0 10px 10px 32px;
+}
+.bfe-foot {
+  flex: none;
+  padding: 10px max(16px, calc(50% - 302px)) calc(16px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.bfe-foot > .mg-btn {
+  width: 100%;
+  min-height: 46px;
+}
+.bfe[data-narrow] .bfe-top {
+  gap: 6px;
+  min-height: 60px;
+  padding: 0 10px;
+}
+.bfe[data-narrow] .bfe-top h2 {
+  flex: 1;
+  font-size: var(--font-room);
+}
+@media (max-width: 540px) {
+  .bfe-bar {
+    flex-wrap: wrap;
+  }
+  .bfe-bar > p {
+    flex-basis: calc(100% - 40px);
+  }
+  .bfe-bar > .mg-btn {
+    flex: 1;
+  }
+}

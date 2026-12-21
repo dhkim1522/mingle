@@ -299,7 +299,7 @@ function Editor({
         </Button>
       </div>
       {forms ? (
-        <ApprovalForms client={client} people={people} />
+        <ApprovalForms client={client} session={session} people={people} teams={teams} />
       ) : (
         <div className="ma-policy">
           <section className="biz-card ma-scope">

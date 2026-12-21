@@ -28,8 +28,9 @@ import {
   useWrite,
   workLabels,
 } from './business-common'
+import { useFormDirectory } from './business-form-picker'
 import { type FormDef, FormPicker, FormValuesView, formSteps, snapshotOf } from './business-form-fields'
-import type { ApprovalForm } from './business-forms'
+import type { ApprovalForm } from './business-form-kinds'
 import { type Discard, DraftForm, uploadNotes, useRecovery } from './business-recovery'
 import { LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
@@ -298,6 +299,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const recovery = useRecovery(client, draft && !leave ? item.id : undefined)
   const formRetired =
     !!item.form && !!props.activeForms && !props.activeForms.some((f) => f.id === item.form?.id)
+  const directory = useFormDirectory(client, item.form?.fields)
   const [uploadNote] = useState(() => {
     const note = uploadNotes.get(item.id)
     uploadNotes.delete(item.id)
@@ -345,7 +347,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
             </Notice>
           )}
           {item.form ? (
-            <FormValuesView form={item.form} values={item.values} />
+            <FormValuesView form={item.form} values={item.values} directory={directory.data} />
           ) : (
             item.amountKrw !== undefined && <strong>금액 · {item.amountKrw.toLocaleString('ko-KR')}원</strong>
           )}

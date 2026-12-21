@@ -9712,7 +9712,13 @@ components:
       - choice
       - file
       - table
-      description: 짧은 글, 긴 글, 숫자, 금액(원), 날짜, 선택 목록, 첨부 파일, 표
+      - period
+      - member
+      - department
+      - multiChoice
+      - notice
+      - divider
+      description: 짧은 글, 긴 글, 숫자, 금액(원), 날짜, 선택 목록, 첨부 파일, 표, 기간, 구성원, 부서, 여러 개 선택, 안내 문구, 구분선
     FormColumn:
       type: object
       additionalProperties: false
@@ -9729,6 +9735,17 @@ components:
           - text
           - number
           - amount
+          - choice
+        options:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          description: 선택 목록 열에만 사용한다.
       required:
       - id
       - label
@@ -9759,7 +9776,7 @@ components:
           minItems: 1
           maxItems: 20
           uniqueItems: true
-          description: 선택 목록에만 사용한다.
+          description: 선택 목록과 여러 개 선택에만 사용한다.
         columns:
           type: array
           items:
@@ -9767,6 +9784,17 @@ components:
           minItems: 1
           maxItems: 6
           description: 표에만 사용한다.
+        sum:
+          type: boolean
+          description: 표에만 사용한다. 금액 열의 합계를 맨 아래에 보여준다.
+        multiple:
+          type: boolean
+          description: 구성원과 부서에만 사용한다. 켜면 여러 명이나 여러 부서를 고를 수 있다.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 안내 문구에만 사용하며 이때 반드시 보낸다.
       required:
       - id
       - label
@@ -9905,7 +9933,15 @@ components:
               - type: string
                 maxLength: 500
               - type: number
-      description: 항목 ID별 입력값이다. 표는 행 배열이고 첨부 파일은 문서의 첨부파일로 확인한다.
+        - type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+          uniqueItems: true
+      description: 항목 ID별 입력값이다. 표는 행 배열이고 첨부 파일은 문서의 첨부파일로 확인한다. 기간은 시작일/종료일(YYYY-MM-DD/YYYY-MM-DD), 여러 개 선택은 고른 선택지 배열, 구성원과 부서는 같은 회사의 ID 배열이다. 안내 문구와 구분선은 값을 받지 않는다.
     Draft:
       type: object
       additionalProperties: false

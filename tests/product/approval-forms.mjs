@@ -224,6 +224,8 @@ export async function approvalFormsTest(origin, keys) {
   assert.equal(plain.form, undefined)
   assert.equal(plain.values, undefined)
 
+  await formItemKinds({ admin, employee, moon, adminId, moonId, token, route })
+
   // A retired approver must not prevent deactivating an unchanged form.
   const colleague = api(origin)
   const colleagueId = memberId(await colleague.login('sol', keys.sol, 'sand'), 'sand')
@@ -251,6 +253,93 @@ export async function approvalFormsTest(origin, keys) {
   } finally {
     await setAvailable('active')
   }
+}
+
+// Periods, people, departments, several choices, notices and table totals.
+async function formItemKinds({ admin, employee, moon, adminId, moonId, token, route }) {
+  const team = (await employee.get('/teams')).items[0].id
+  const moonTeam = (await moon.get('/teams')).items[0].id
+  const fields = [
+    { id: 'guide', label: '안내 문구', kind: 'notice', required: false, text: '영수증을 함께 올려 주세요.' },
+    { id: 'days', label: '기간', kind: 'period', required: true },
+    { id: 'who', label: '함께 가는 사람', kind: 'member', required: true, multiple: true },
+    { id: 'lead', label: '담당자', kind: 'member', required: false },
+    { id: 'team', label: '부서', kind: 'department', required: false },
+    { id: 'line', label: '비용', kind: 'divider', required: false },
+    { id: 'needs', label: '준비물', kind: 'multiChoice', required: true, options: ['노트북', '명함'] },
+    {
+      id: 'costs',
+      label: '비용 내역',
+      kind: 'table',
+      required: false,
+      sum: true,
+      columns: [
+        { id: 'type', label: '구분', kind: 'choice', options: ['교통', '숙박'] },
+        { id: 'cost', label: '금액', kind: 'amount' },
+      ],
+    },
+  ]
+  const input = { name: `새 항목 ${token}`, fields, approverIds: [], referenceIds: [], active: true }
+  const form = await admin.post(url, input, 201)
+  assert.deepEqual(form.fields, fields)
+
+  // Settings that do not belong to a kind are refused.
+  const field = (id) => fields.find((f) => f.id === id)
+  for (const wrong of [
+    { ...field('guide'), required: true },
+    { ...field('guide'), text: '  ' },
+    { ...field('line'), required: true },
+    { ...field('line'), text: '설명' },
+    { ...field('days'), multiple: true },
+    { ...field('needs'), options: [] },
+    { ...field('needs'), options: ['같음', '같음'] },
+    { ...field('needs'), sum: true },
+    { ...field('costs'), columns: [{ id: 'type', label: '구분', kind: 'choice' }] },
+    { ...field('costs'), columns: [{ id: 'cost', label: '금액', kind: 'amount', options: ['교통'] }] },
+  ])
+    await admin.post(url, { ...input, name: `잘못된 항목 ${token}`, fields: [field('lead'), wrong] }, 422)
+  await admin.post(url, { ...input, name: `안내만 ${token}`, fields: [field('guide'), field('line')] }, 422)
+
+  const data = { title: `새 항목 ${token}`, body: '', formId: form.id, formVersion: form.version }
+  const values = {
+    days: '2026-12-21/2026-12-23',
+    who: [adminId],
+    team: [team],
+    needs: ['명함'],
+    costs: [{ type: '교통', cost: 30000 }],
+  }
+  for (const wrong of [
+    { days: '2026-12-23/2026-12-21' },
+    { days: '2026-12-21/' },
+    { days: '2026-12-21' },
+    { who: [] },
+    { who: adminId },
+    { who: [adminId, adminId] },
+    { lead: [adminId, adminId] },
+    // People and departments of another company look the same as ones that do not exist.
+    { who: [moonId] },
+    { who: [adminId, moonId] },
+    { who: ['nobody'] },
+    { team: [moonTeam] },
+    { team: ['nowhere'] },
+    { needs: ['없는 선택지'] },
+    { needs: '명함' },
+    { costs: [{ type: '식비', cost: 1 }] },
+    { guide: '값' },
+    { line: '값' },
+  ])
+    await employee.post('/approvals', { ...data, values: { ...values, ...wrong } }, 422)
+
+  const { needs: _, ...partial } = values
+  const unfinished = await employee.post('/approvals', { ...data, values: partial }, 201)
+  assert.equal(await act(employee, unfinished, 'route-preview', route, 422), 'REQUIRED_MISSING')
+  const written = await employee.post('/approvals', { ...data, values }, 201)
+  assert.deepEqual(written.values, values)
+  const filed = await act(employee, written, 'submit', route)
+  assert.equal(filed.state, 'pending')
+  assert.deepEqual((await admin.get(`/approvals/${filed.id}`)).values, values)
+  await moon.get(`/approvals/${filed.id}`, 404)
+  await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
 
 // Run after other layout captures because this fixture publishes an amount-based policy.
@@ -376,4 +465,76 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   const references = route.getByText('참조자', { exact: true }).locator('..')
   await expect(references.getByText('김하늘', { exact: true })).toBeVisible()
   await page.unroute(formList)
+  await page.keyboard.press('Escape')
+  await newKindsLayout({ page, admin, button, draft, route, inspect, person: member, large })
+}
+
+// Writes and files a document that uses every newer kind of item.
+async function newKindsLayout({ page, admin, button, draft, route, inspect, large }) {
+  const long = '전시회 준비를 위해 함께 이동하는 협력 부서'
+  const input = {
+    name: `새 항목 화면 검증${large ? ' 큰 글자' : ''}`,
+    fields: [
+      { id: 'guide', label: '안내', kind: 'notice', required: false, text: '출발 3일 전까지 올려 주세요.' },
+      { id: 'days', label: '출장 기간', kind: 'period', required: true },
+      { id: 'who', label: '동행자', kind: 'member', required: true, multiple: true },
+      { id: 'team', label: long, kind: 'department', required: false },
+      { id: 'line', label: '준비와 비용', kind: 'divider', required: false },
+      { id: 'needs', label: '준비물', kind: 'multiChoice', required: true, options: ['노트북', '명함'] },
+      {
+        id: 'costs',
+        label: '비용 내역',
+        kind: 'table',
+        required: false,
+        sum: true,
+        columns: [
+          { id: 'type', label: '구분', kind: 'choice', options: ['교통', '숙박'] },
+          { id: 'cost', label: '금액', kind: 'amount' },
+        ],
+      },
+    ],
+    active: true,
+    approverIds: [],
+    referenceIds: [],
+  }
+  const form = await admin.post(url, input, 201)
+  await page.goto(page.url())
+  await button('결재').click()
+  await button('새 기안').click()
+  await draft.getByText(input.name, { exact: true }).click()
+  await button('다음', draft).click()
+  await draft.getByLabel('문서 제목').fill(input.name)
+  await draft.getByLabel('출장 기간 시작일').fill('2026-12-23')
+  await draft.getByLabel('출장 기간 종료일').fill('2026-12-21')
+  await button('결재선 확인', draft).click()
+  await expect(draft.getByText('종료일을 시작일과 같거나 늦게 선택해 주세요.')).toBeVisible()
+  await expect(draft.getByLabel('출장 기간 시작일')).toBeFocused()
+  await draft.getByLabel('출장 기간 종료일').fill('2026-12-24')
+  const people = draft.getByRole('combobox', { name: '동행자' })
+  for (const name of ['이윤서', '박솔']) {
+    await people.fill(name)
+    await expect(draft.getByRole('listbox').getByRole('option')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+  }
+  await expect(draft.getByRole('list', { name: '고른 동행자' }).getByRole('listitem')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await draft.getByLabel('명함').check()
+  await button('행 추가', draft).click()
+  await draft.getByLabel('1행 구분').selectOption('교통')
+  await draft.getByLabel('1행 금액').fill('30000')
+  await expect(draft.locator('tfoot')).toHaveText(/합계.*30,000원/)
+  await inspect('compose-form-items')
+  await button('결재선 확인', draft).click()
+  await button('결재선 검토', route).click()
+  await button('상신하기', route).click()
+  await expect(route).toHaveCount(0)
+  await button('내 기안').click()
+  await page
+    .getByRole('button', { name: new RegExp(input.name) })
+    .first()
+    .click()
+  await expect(page.getByText('2026-12-23 ~ 2026-12-24')).toBeVisible()
+  await expect(page.getByText('이윤서, 박솔')).toBeVisible()
+  await inspect('approval-form-values')
+  await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
