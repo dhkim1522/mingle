@@ -94,7 +94,7 @@ async function unique(ctx: Access, name: string, id?: string) {
   if (rowCount) fail(409, 'DUPLICATE_ENTRY')
 }
 
-async function insert(ctx: Access, input: Awaited<ReturnType<typeof validInput>>) {
+async function insert(ctx: Access, input: Awaited<ReturnType<typeof validInput>>, author = ctx.member) {
   const { rows } = await ctx.db.query<{ id: string }>(
     `INSERT INTO approval_forms(tenant_id,name,description,fields,approver_ids,reference_ids,active,created_by)
      VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
@@ -106,7 +106,7 @@ async function insert(ctx: Access, input: Awaited<ReturnType<typeof validInput>>
       input.approverIds,
       input.referenceIds,
       input.active,
-      ctx.member,
+      author,
     ],
   )
   await audit(ctx, 'created', 'approvalForms', rows[0].id)
@@ -126,7 +126,8 @@ async function lock(ctx: Access) {
   await ctx.db.query("SELECT pg_advisory_xact_lock(hashtextextended('approval_forms:'||$1,0))", [ctx.tenant])
 }
 
-export const defaults: Schema['ApprovalFormInput'][] = [
+// 030-default-forms.sql adds the same forms once to companies that had none.
+const defaults: Schema['ApprovalFormInput'][] = [
   {
     name: '품의서',
     description: '안건과 기대 효과를 정리해 승인받아요.',
@@ -186,6 +187,11 @@ export const defaults: Schema['ApprovalFormInput'][] = [
   },
 ]
 
+// A new company starts with usable forms. Its first administrator is the author.
+export async function addDefaultForms(ctx: Access, author?: string) {
+  for (const item of defaults) await insert(ctx, item as Awaited<ReturnType<typeof validInput>>, author)
+}
+
 export async function approvalForms(ctx: Access) {
   switch (ctx.op) {
     case 'listApprovalForms':
@@ -202,7 +208,7 @@ export async function approvalForms(ctx: Access) {
     case 'addDefaultApprovalForms': {
       await lock(ctx)
       if (await count(ctx)) fail(409, 'CONFLICT')
-      for (const item of defaults) await insert(ctx, item as Awaited<ReturnType<typeof validInput>>)
+      await addDefaultForms(ctx)
       return ok({ items: await forms(ctx) }, 201)
     }
     case 'replaceApprovalForm': {

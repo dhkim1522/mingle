@@ -97,6 +97,11 @@ export async function migrateLegacy(origin) {
           await db.query(`INSERT INTO room_members(tenant_id,room_id,member_id) VALUES
             ('moon','shared','staff3'),('sand','shared','staff1')`)
         }
+        if (version === '030') {
+          // A company that already manages its forms, even a retired one, is left alone.
+          await db.query(`INSERT INTO approval_forms(tenant_id,id,name,fields,active,created_by)
+            VALUES ('moon','own','우리 양식','[{"id":"a","label":"내용","kind":"text","required":true}]',false,'staff2')`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -263,6 +268,26 @@ export async function migrateLegacy(origin) {
           ])
           // Notice lines join the system kinds from 026 and 028.
           await db.query(`UPDATE messages SET kind='notice' WHERE tenant_id='moon' AND room_id='shared'`)
+        }
+        if (version === '030') {
+          const forms = async () =>
+            (
+              await db.query(`SELECT tenant_id,name,active,version,created_by FROM approval_forms
+                ORDER BY tenant_id,name COLLATE "C"`)
+            ).rows
+          const expected = [
+            { tenant_id: 'moon', name: '우리 양식', active: false, version: 1, created_by: 'staff2' },
+            ...['지출결의서', '출장 신청서', '품의서'].map((name) => ({
+              tenant_id: 'sand',
+              name,
+              active: true,
+              version: 1,
+              created_by: 'staff1',
+            })),
+          ]
+          assert.deepEqual(await forms(), expected)
+          await apply()
+          assert.deepEqual(await forms(), expected)
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
