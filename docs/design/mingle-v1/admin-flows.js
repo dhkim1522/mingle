@@ -207,12 +207,12 @@ function adminFlow(id) {
       ),
       div('actions single-action', main('닫기', 'catalog')),
     )
-  const teamRow = (extra, add = false) =>
+  const teamRow = (extra, add = false, alone = add) =>
     div(
-      'teamsel',
+      'teamsel' + (alone ? ' alone' : ''),
       sel(extra ? '겸직 팀' : '주 소속 팀', extra || add ? '제품팀' : '디자인팀'),
       sel('팀 내 역할', extra || add ? '일반 구성원' : '조직장'),
-      extra ? go('roles-single', i('x', 18), 'iconbtn remove') : div('iconbtn off', ''),
+      extra ? go('roles-single', i('x', 18), 'iconbtn remove') : alone ? '' : div('iconbtn off', ''),
     )
   const rolesForm = (add = false, single = false, scope = true) =>
     modal(
@@ -233,7 +233,7 @@ function adminFlow(id) {
         block(
           'network',
           '팀과 소속',
-          teamRow(false, add) +
+          teamRow(false, add, add || single) +
             (!add && !single ? teamRow(true) : '') +
             btn('겸직 팀 추가', single ? 'roles' : null, 'plus', 'link'),
           'mint',
