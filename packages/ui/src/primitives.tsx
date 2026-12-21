@@ -219,6 +219,10 @@ function Overlay({
             }
             onAfterClose?.()
           }}
+          onInteractOutside={(e) => {
+            // Reading or closing a toast must not close the dialog below it.
+            if (e.target instanceof Element && e.target.closest('.mg-toaster')) e.preventDefault()
+          }}
           data-width={width}
           className={side ? 'mg-modal mg-drawer' : 'mg-modal'}
           {...(!description ? { 'aria-describedby': undefined } : {})}
@@ -296,32 +300,6 @@ export function EmptyState({
 }
 export function Skeleton({ width = '100%', height = 18 }: { width?: string | number; height?: number }) {
   return <div className="mg-skeleton" role="status" aria-label="불러오는 중" style={{ width, height }} />
-}
-// With an action (such as 되돌리기) the toast shows the text and that one
-// button only; the caller closes it after a while or when the action runs.
-export function Toast({
-  children,
-  onClose,
-  action,
-}: Slot & { onClose: () => void; action?: { label: string; onClick: () => void } }) {
-  if (action)
-    return (
-      <div role="status" className="mg-toast" data-action="">
-        <span>{children}</span>
-        <button type="button" className="mg-toast-action" onClick={action.onClick}>
-          {action.label}
-        </button>
-      </div>
-    )
-  return (
-    <div role="status" className="mg-toast">
-      <CircleCheck size={17} aria-hidden />
-      {children}
-      <button type="button" aria-label="알림 닫기" onClick={onClose}>
-        <X size={16} />
-      </button>
-    </div>
-  )
 }
 export function ThemePicker({ value, onChange }: { value: Theme; onChange: (key: Theme) => void }) {
   return (

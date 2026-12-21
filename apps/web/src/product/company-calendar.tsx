@@ -10,7 +10,7 @@ import {
   Modal,
   Notice,
   Tabs,
-  Toast,
+  toast,
 } from '@mingle/ui'
 import { ScheduleItem } from '@mingle/ui/patterns/work'
 import {
@@ -157,12 +157,6 @@ export function CompanyCalendar({
   const [selected, select] = useState(today)
   const [editing, edit] = useState<CompanyEvent | 'new'>()
   const [teamEvent, openTeamEvent] = useState<Schedule>()
-  const [toast, notify] = useState('')
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => notify(''), 3000)
-    return () => clearTimeout(timer)
-  }, [toast])
   const first = monthAt(selected, 0)
   const { from, to, dates } = monthGrid(first)
   const params = new URLSearchParams({ from, to })
@@ -208,7 +202,7 @@ export function CompanyCalendar({
   useEffect(() => {
     if (lostAccess) {
       edit(undefined)
-      notify('일정이 변경되었거나 더 이상 볼 수 없어요.')
+      toast.info('일정이 변경되었거나 더 이상 볼 수 없어요.')
     }
   }, [lostAccess])
   const mine = (item: CompanyItem) =>
@@ -414,7 +408,7 @@ export function CompanyCalendar({
             expired={() => {
               edit(undefined)
               refresh('calendar.changed')
-              notify('일정을 더 이상 볼 수 없어요.')
+              toast.info('일정을 더 이상 볼 수 없어요.')
             }}
             close={() => edit(undefined)}
             saved={(event) => {
@@ -443,7 +437,7 @@ export function CompanyCalendar({
               if (event) select(wallClock(event.startsAt, zone).slice(0, 10))
               edit(undefined)
               refresh('calendar.changed')
-              notify(event?.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
+              toast.success(event?.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
             }}
           />
         )}
@@ -457,14 +451,9 @@ export function CompanyCalendar({
             saved={(event) => {
               openTeamEvent(undefined)
               refresh('calendar.changed')
-              notify(event?.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
+              toast.success(event?.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
             }}
           />
-        )}
-        {toast && (
-          <div className="msw-toast">
-            <Toast onClose={() => notify('')}>{toast}</Toast>
-          </div>
         )}
       </main>
     </>

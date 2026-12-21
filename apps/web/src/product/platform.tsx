@@ -1,13 +1,26 @@
 import { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import './management.css'
 import { kit } from '@mingle/assets'
-import { Steps, Tabs, IconTile, Badge, Button, Input, Modal, Notice, SearchField, Select } from '@mingle/ui'
+import {
+  Steps,
+  Tabs,
+  IconTile,
+  Badge,
+  Button,
+  Input,
+  Modal,
+  Notice,
+  SearchField,
+  Select,
+  toast,
+} from '@mingle/ui'
 import { ManagementLayout } from '@mingle/ui/patterns/people'
 import type { Schema } from '@mingle/contracts'
 import { themes, type Theme } from '@mingle/themes'
 import {
   Building2,
   ChevronRight,
+  Clock3,
   UserRound,
   CirclePause,
   KeyRound,
@@ -33,6 +46,7 @@ import {
   SettingsFields,
   stamp,
   submitted,
+  Toasts,
   useAction,
   useDiscardGuard,
   useLoad,
@@ -106,6 +120,7 @@ export function Platform({ onLeave, announce }: Props) {
           onLeave()
         }}
       />
+      <Toasts />
     </Preferences>
   )
 }
@@ -157,7 +172,6 @@ function Console({
   const [editing, setEditing] = useState<Schema['OwnerRecord']>()
   const [access, activate] = useState<Access>()
   const [previous, remember] = useState<string>()
-  const [feedback, notify] = useState('')
   const [issued, share] = useState<Schema['IssuedBatch']>()
   const [review, confirm] = useState(false)
   const [company, nameCompany] = useState('')
@@ -205,7 +219,6 @@ function Console({
     show(dialog)
     setError('')
     pick('lilac')
-    notify('')
   }
   const close = () => {
     registrationGuard.reset()
@@ -248,7 +261,6 @@ function Console({
     navigate(id)
     filter(undefined)
     search('')
-    notify('')
     setError('')
   }
   async function within<T>(job: () => Promise<T>) {
@@ -349,7 +361,7 @@ function Console({
           close()
           go('list')
           if (!registered.issued) reload()
-          notify('고객사를 등록하고 최고관리자 계정을 발급했어요.')
+          toast.success('고객사를 등록하고 계정을 발급했어요.')
         } else if (panel === 'scope' && tenant) {
           const scope = await fields.guard(
             () =>
@@ -387,7 +399,7 @@ function Console({
             activate((current) =>
               current?.scope.scopeId === scope ? { ...current, tenant: updated } : current,
             )
-            notify('회사 운영 상태를 변경했어요.')
+            toast.success('회사 운영 상태를 변경했어요.')
           } else if (panel === 'reissue') {
             const result = await within(() =>
               client.request<Schema['IssuedBatch']>(path + '/recover', {
@@ -400,7 +412,7 @@ function Console({
             if (Date.parse(access.scope.expiresAt) <= Date.now()) return expired()
             share(result)
             close()
-            notify('최고관리자 계정의 임시 비밀번호를 발급했어요.')
+            toast.success('최고관리자 계정의 임시 비밀번호를 발급했어요.')
             await refreshTenant(access)
           }
           close()
@@ -461,7 +473,6 @@ function Console({
         key={section}
         aria-label={access ? '고객사 자료' : section === 'list' ? '고객사 목록' : '운영 기록'}
       >
-        {feedback && <Notice tone="success">{feedback}</Notice>}
         {!panel && alertFor(error)}
         {access ? (
           <>
@@ -573,7 +584,7 @@ function Console({
                 close={() => setEditing(undefined)}
                 saved={() => {
                   setEditing(undefined)
-                  notify('회사 설정을 변경했어요.')
+                  toast.success('회사 설정을 변경했어요.')
                   void run(() => refreshTenant(access))
                 }}
               />
@@ -583,14 +594,29 @@ function Console({
           <>
             <Metrics
               items={[
-                ['운영 중', count('active') + '곳', () => toggleState('active')],
-                ['개설 중', count('provisioning') + '곳', () => toggleState('provisioning')],
-                ['정지', count('suspended') + '곳', () => toggleState('suspended')],
+                {
+                  label: '운영 중',
+                  icon: Building2,
+                  tone: 'mint',
+                  value: count('active') + '곳',
+                  onClick: () => toggleState('active'),
+                },
+                {
+                  label: '개설 중',
+                  icon: Clock3,
+                  tone: 'peach',
+                  value: count('provisioning') + '곳',
+                  onClick: () => toggleState('provisioning'),
+                },
+                {
+                  label: '정지',
+                  icon: CirclePause,
+                  tone: 'rose',
+                  value: count('suspended') + '곳',
+                  onClick: () => toggleState('suspended'),
+                },
               ]}
             />
-            <Notice tone="warning">
-              고객사 승인 없이 자료를 열람할 수 있어요. 접근 사유와 조회·변경 내역을 운영 기록에 남겨요.
-            </Notice>
             <div className="ma-card">
               <div className="ma-filters">
                 <h2>

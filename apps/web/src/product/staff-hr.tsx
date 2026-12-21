@@ -11,6 +11,7 @@ import {
   SearchField,
   Select,
   Tabs,
+  toast,
 } from '@mingle/ui'
 import { BookUser, ChevronRight, Clock3, PencilLine, Plus, Search, UsersRound } from 'lucide-react'
 import { type RefObject, useCallback, useRef, useState } from 'react'
@@ -435,7 +436,7 @@ function Decision({
   request: Correction
   name: string
   approve: boolean
-  done: (message?: string) => void
+  done: () => void
 }) {
   const guard = useDiscardGuard()
   const action = useAction()
@@ -451,11 +452,9 @@ function Decision({
           : { decision: 'reject', reason }
         try {
           await write('/hr/shift-corrections/' + request.id + '/decisions', body, request.etag)
-          done(
-            approve
-              ? '정정을 승인했어요. 기존 기록도 함께 보관해요.'
-              : '정정 요청을 반려했어요. 기존 근무 시각이 유지돼요.',
-          )
+          if (approve) toast.success('정정을 승인했어요.', { description: '기존 기록도 함께 보관해요.' })
+          else toast.success('정정 요청을 반려했어요.', { description: '기존 근무 시각이 유지돼요.' })
+          done()
         } catch (e) {
           action.setError(problem(e))
         }
@@ -466,7 +465,7 @@ function Decision({
       open
       title={approve ? '근태 정정 승인' : '근태 정정 반려'}
       onOpenChange={(v) => {
-        if (!v && !action.busy) guard.request(() => done())
+        if (!v && !action.busy) guard.request(done)
       }}
     >
       {guard.dialog}
@@ -482,8 +481,8 @@ function Decision({
           label={approve ? '승인 확정' : '반려 확정'}
           {...action}
           danger={!approve}
-          cancel={() => guard.request(() => done())}
-          refresh={() => done()}
+          cancel={() => guard.request(done)}
+          refresh={done}
         />
       </form>
     </Modal>
@@ -503,11 +502,9 @@ function Reviews(
   )
   const [filter, select] = useState(props.correctionId ? 'linked' : 'pending')
   const [editor, open] = useState<{ request: Correction; name: string; approve: boolean }>()
-  const [feedback, notify] = useState('')
   useReturnRefresh(reload, !editor)
-  function done(message = '') {
+  function done() {
     open(undefined)
-    notify(message)
     reload()
   }
   const list =
@@ -534,7 +531,6 @@ function Reviews(
           </Select>
         </div>
       </div>
-      {feedback && <Notice tone="success">{feedback}</Notice>}
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : list.length ? (
@@ -586,7 +582,6 @@ export function HR(props: StaffProps & { correctionId?: string }) {
   const [profileTab, setProfileTab] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const [query, search] = useState('')
-  const [message, notify] = useState('')
   const teamScope = session.hrTeamIds.join('|')
   const { data, error, reload } = useLoad(
     useCallback(
@@ -645,7 +640,6 @@ export function HR(props: StaffProps & { correctionId?: string }) {
     ) ?? []
   const person = list.find((p) => p.id === selection) ?? list[0]
   const refresh = () => {
-    notify('')
     reload()
   }
   useReturnRefresh(() => {
@@ -679,7 +673,6 @@ export function HR(props: StaffProps & { correctionId?: string }) {
           <Reviews {...props} people={people} actorName={actorName} />
         ) : (
           <>
-            {message && <Notice tone="success">{message}</Notice>}
             <div className="staff-people">
               <section className="staff-directory">
                 <div className="staff-row">
@@ -694,7 +687,6 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                   value={query}
                   onChange={(e) => {
                     search(e.target.value)
-                    notify('')
                   }}
                 />
                 {!!list.length && (
@@ -706,7 +698,6 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                         aria-pressed={person?.id === p.id}
                         onClick={() => {
                           select(p.id)
-                          notify('')
                           if (window.matchMedia('(max-width: 870px)').matches) {
                             requestAnimationFrame(() => {
                               heading.current?.focus({ preventScroll: true })
@@ -744,7 +735,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                   saved={() => {
                     select(person.id)
                     search('')
-                    notify('인사 기록과 변경 이력을 저장했어요.')
+                    toast.success('인사 기록과 변경 이력을 저장했어요.')
                     reload()
                   }}
                 />
