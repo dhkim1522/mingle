@@ -715,7 +715,7 @@
   align-items: center;
   gap: 6px;
   min-height: var(--field-height);
-  padding: 6px 8px;
+  padding: 4px 8px;
   background: var(--surface);
   border: 1px solid var(--field-line);
   border-radius: var(--radius);
@@ -734,8 +734,10 @@
   flex: 1 1 96px;
   width: auto;
   min-width: 0;
-  min-height: 34px;
-  padding: 0 6px;
+  /* One line is as tall as the fields beside it: with the box's 4px padding and 1px border, the input
+     keeps the 9px top and bottom space of a field. */
+  min-height: calc(var(--field-height) - 10px);
+  padding: 5px 6px;
   border: 0;
   outline: 0;
   background: none;

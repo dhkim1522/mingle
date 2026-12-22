@@ -52,6 +52,8 @@ type Props = BusinessProps & {
 const pathFor = (slot: string) => '/approvals/recovery/' + slot
 /** Upload problems after the first save, keyed by document. Read once by the next step. */
 export const uploadNotes = new Map<string, string>()
+/** Items to fix after filing a saved draft was refused, keyed by document. The editor shows them once. */
+export const staleNotes = new Map<string, Record<string, string>>()
 
 // The editor and the list never persist document fields in browser storage.
 export function useRecovery(client: Client, slot?: string) {
@@ -126,6 +128,14 @@ function DraftEditor({
   const fields = useFieldErrors<string>('biz-draft')
   const existingFiles = base?.attachmentIds.length ?? 0
   const directory = useFormDirectory(client, form?.fields)
+  // Opened because filing was refused: point at what to fix once the items can be drawn.
+  useEffect(() => {
+    const stale = item && directory.data && staleNotes.get(item.id)
+    if (!item || !stale) return
+    staleNotes.delete(item.id)
+    fields.check(stale)
+    // biome-ignore lint/correctness/useExhaustiveDependencies: shown once, when the directory arrives
+  }, [item, directory.data])
 
   const uncertain = useRef<Checkpoint | undefined>(undefined)
   const filed = !!item && item.state !== 'draft'

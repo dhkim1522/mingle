@@ -3,6 +3,7 @@ import {
   AttachmentRow,
   Button,
   Checkbox,
+  FieldError,
   FilePicker,
   IconButton,
   IconTile,
@@ -171,6 +172,14 @@ export function payload(fields: FormField[], values: Values): Values {
 }
 
 export const amountIssue = '0 이상의 원 단위 숫자로 입력해 주세요. 예) 150000'
+/** Said under each wrong amount cell of a table. The table itself shows no other message. */
+const cellAmountIssue = '0 이상의 원 단위 숫자로 입력해 주세요.'
+/** An amount cell holding something other than whole won of 0 or more. Empty cells are fine. */
+function badAmount(value: unknown) {
+  if (typeof value !== 'string' && typeof value !== 'number') return false
+  const n = parse('amount', value)
+  return n !== '' && (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0)
+}
 /** Values the server would refuse, with the way to fix each. */
 export function invalidValues(fields: FormField[], values: Values, directory?: FormDirectory) {
   const bad: Record<string, string> = {}
@@ -189,6 +198,11 @@ export function invalidValues(fields: FormField[], values: Values, directory?: F
             ? '회사를 떠난 구성원이 있어요. 제거하거나 다시 골라 주세요.'
             : '없어진 부서가 있어요. 제거하거나 다시 골라 주세요.'
     }
+    if (
+      field.kind === 'table' &&
+      rowsOf(value).some((row) => field.columns?.some((c) => c.kind === 'amount' && badAmount(row[c.id])))
+    )
+      bad[field.id] = cellAmountIssue
     if (numeric(field.kind) && typeof value === 'string' && value.trim()) {
       const n = parse(field.kind, value)
       if (typeof n !== 'number' || (field.kind === 'amount' && (!Number.isSafeInteger(n) || n < 0)))
@@ -202,6 +216,31 @@ export function invalidValues(fields: FormField[], values: Values, directory?: F
 export function withObject(word: string) {
   const code = word.charCodeAt(word.length - 1) - 0xac00
   return word + (code >= 0 && code < 11172 && code % 28 ? '을' : '를')
+}
+/** 이 after a final consonant, 가 otherwise. */
+function withSubject(word: string) {
+  const code = word.charCodeAt(word.length - 1) - 0xac00
+  return word + (code >= 0 && code < 11172 && code % 28 ? '이' : '가')
+}
+
+/**
+ * Why a saved draft is refused when filed: someone chosen has left or been suspended, or the chosen
+ * person no longer belongs to the department picked for them. Keyed by item, like the save checks.
+ */
+export function staleValues(fields: FormField[], values: Values, directory: FormDirectory) {
+  const bad = invalidValues(fields, values, directory)
+  const leader = leaderOf(fields)
+  const person = leader && listOf(values[leader.id])[0]
+  if (!leader || !person || bad[leader.id]) return bad
+  const own = departmentsOf(person, directory) ?? []
+  const name = directory.people.find((p) => p.id === person)?.displayName ?? ''
+  for (const field of fields) {
+    const team = listOf(values[field.id])[0]
+    if (!follows(field, fields) || !team || own.includes(team) || bad[field.id]) continue
+    const old = referenceName('department', team, directory)
+    bad[field.id] = `${name}님은 이제 ${withSubject(old)} 아니에요. 부서를 다시 골라 주세요.`
+  }
+  return bad
 }
 const chosenKinds = ['choice', 'date', 'period', ...listKinds]
 /** The reason for each required item left empty, keyed by item. */
@@ -332,6 +371,14 @@ export function FormInputs({
   function draw(field: FormField) {
     const id = 'biz-value-' + field.id
     const mark = fields.field(field.id)
+    // A wrong cell also points at the item's error, so a refused save moves the focus to it.
+    const cellMark = (wrong: boolean, cell: string) =>
+      wrong
+        ? {
+            'aria-invalid': true,
+            'aria-describedby': [`${cell}-error`, mark['aria-describedby']].filter(Boolean).join(' '),
+          }
+        : {}
     const value = values[field.id]
     const text = typeof value === 'string' || typeof value === 'number' ? String(value) : ''
     // Required items are checked on save, which marks every gap at once.
@@ -474,14 +521,17 @@ export function FormInputs({
       const rows = rowsOf(value)
       const columns = field.columns ?? []
       const update = (next: Row[]) => set(field.id, next)
+      // Wrong amounts are marked in their own cells, which take the focus when saving is refused.
+      const cells = fields.errors[field.id] === cellAmountIssue
+      const table: Partial<typeof mark> = cells ? {} : mark
       return (
-        <div key={field.id} className="biz-stack" data-invalid={mark['aria-invalid']}>
+        <div key={field.id} className="biz-stack" data-invalid={table['aria-invalid']}>
           <div className="biz-between">
             <strong id={id}>
               <Label field={field} />
             </strong>
             <Button
-              {...mark}
+              {...table}
               size="sm"
               variant="ghost"
               disabled={rows.length >= 50}
@@ -527,16 +577,22 @@ export function FormInputs({
                             ))}
                           </Select>
                         ) : (
-                          <Input
-                            aria-label={`${r + 1}행 ${c.label}`}
-                            className={numeric(c.kind) ? 'biz-number' : undefined}
-                            inputMode={numeric(c.kind) ? 'numeric' : undefined}
-                            maxLength={500}
-                            value={row[c.id] === undefined ? '' : String(row[c.id])}
-                            onChange={(e) =>
-                              update(rows.map((x, i) => (i === r ? { ...x, [c.id]: e.target.value } : x)))
-                            }
-                          />
+                          <>
+                            <Input
+                              aria-label={`${r + 1}행 ${c.label}`}
+                              className={numeric(c.kind) ? 'biz-number' : undefined}
+                              inputMode={numeric(c.kind) ? 'numeric' : undefined}
+                              maxLength={500}
+                              value={row[c.id] === undefined ? '' : String(row[c.id])}
+                              {...cellMark(c.kind === 'amount' && badAmount(row[c.id]), `${id}-${r}-${c.id}`)}
+                              onChange={(e) =>
+                                update(rows.map((x, i) => (i === r ? { ...x, [c.id]: e.target.value } : x)))
+                              }
+                            />
+                            {c.kind === 'amount' && badAmount(row[c.id]) && (
+                              <FieldError id={`${id}-${r}-${c.id}-error`}>{cellAmountIssue}</FieldError>
+                            )}
+                          </>
                         )}
                       </td>
                     ))}
@@ -561,7 +617,7 @@ export function FormInputs({
               <TableSum field={field} rows={rows} trailing />
             </table>
           </div>
-          {note}
+          {!cells && note}
         </div>
       )
     }
@@ -661,7 +717,8 @@ export function TableSum({ field, rows, trailing }: { field: FormField; rows: Ro
         {columns.map((c, i) => (
           <td key={c.id} className={numeric(c.kind) ? 'biz-number' : undefined}>
             {c.kind === 'amount'
-              ? (title < 0 && !i ? '합계 ' : '') + won(total(c.id))
+              ? (title < 0 && !i ? '합계 ' : '') +
+                (rows.some((row) => badAmount(row[c.id])) ? '금액을 확인해 주세요' : won(total(c.id)))
               : i === title && '합계'}
           </td>
         ))}
@@ -671,8 +728,8 @@ export function TableSum({ field, rows, trailing }: { field: FormField; rows: Ro
   )
 }
 
-function show(field: FormField, value: unknown, directory?: FormDirectory) {
-  if (field.kind === 'department' && !listOf(value).length) return '소속 부서 없음'
+function show(field: FormField, value: unknown, directory?: FormDirectory, empty = '') {
+  if (field.kind === 'department' && !listOf(value).length) return <span className="mx-muted">{empty}</span>
   if (field.kind === 'member' || field.kind === 'department')
     return listOf(value)
       .map((id) => referenceName(field.kind, id, directory))
@@ -696,6 +753,9 @@ export function FormValuesView({
 }) {
   const leader = leaderOf(form.fields)
   const chosen = !!leader && listOf(values?.[leader.id]).length > 0
+  // An empty department is either not chosen yet, or the person has none.
+  const own = departmentsOf(leader && listOf(values?.[leader.id])[0], directory)
+  const empty = !own ? '' : own.length ? '선택하지 않음' : '소속 부서 없음'
   // A department that follows someone without one still says so.
   const rows = form.fields.filter(
     (f) => f.kind !== 'file' && (values?.[f.id] !== undefined || (chosen && follows(f, form.fields))),
@@ -741,7 +801,7 @@ export function FormValuesView({
                   </table>
                 </div>
               ) : (
-                show(field, value, directory)
+                show(field, value, directory, empty)
               )}
             </dd>
           </div>
