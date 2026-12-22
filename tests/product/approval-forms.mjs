@@ -590,6 +590,89 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
     approver: second.membershipId,
     boss: member.membershipId,
   })
+  await staleLayout({ page, origin, keys, admin, button, route, boss: member.membershipId })
+}
+
+// A saved draft whose department no longer fits the writer goes back to the item to fix. A draft
+// left without a department for someone in several says it was not chosen.
+async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
+  const writer = api(origin)
+  const yunId = (await writer.login('yun', keys.yun, 'sand')).find((m) => m.tenantId === 'sand').membershipId
+  const input = {
+    name: '부서 다시 고르기 검증',
+    fields: [
+      { id: 'lead', label: '작성자', kind: 'member', required: true },
+      { id: 'team', label: '부서', kind: 'department', required: true },
+    ],
+    active: true,
+    approverIds: [boss],
+    referenceIds: [],
+  }
+  const form = await admin.post(url, input, 201)
+  const data = { body: '', formId: form.id, formVersion: form.version }
+  const join = (team) =>
+    fixture(origin, (db) =>
+      db.query('INSERT INTO team_members(tenant_id,team_id,member_id,is_primary) VALUES ($1,$2,$3,false)', [
+        'sand',
+        team,
+        yunId,
+      ]),
+    )
+  const leave = (team) =>
+    fixture(origin, (db) =>
+      db.query('DELETE FROM team_members WHERE tenant_id=$1 AND team_id=$2 AND member_id=$3', [
+        'sand',
+        team,
+        yunId,
+      ]),
+    )
+  await join('design')
+  try {
+    const moved = '부서가 바뀐 기안'
+    await writer.post(
+      '/approvals',
+      { ...data, title: moved, values: { lead: [yunId], team: ['design'] } },
+      201,
+    )
+    await writer.post(
+      '/approvals',
+      { ...data, title: '부서를 고르지 않은 기안', values: { lead: [boss] } },
+      201,
+    )
+    await leave('design')
+    await fixture(origin, async (db) => {
+      await db.query(`INSERT INTO teams(tenant_id,id,name) VALUES ('sand','stale-lab','연구소')`)
+    })
+    await join('stale-lab')
+    await page.goto(page.url())
+    await button('결재').click()
+    await button('임시 저장').click()
+    await page.getByRole('button', { name: new RegExp(moved) }).click()
+    await button('결재선 검토', route).click()
+    const editor = page.getByRole('dialog', { name: '초안 편집', exact: true })
+    const team = editor.getByRole('combobox', { name: '부서' })
+    await expect(team).toBeFocused()
+    await expect(team).toHaveValue('')
+    await expect(
+      editor.getByText('이윤서님은 이제 디자인팀이 아니에요. 부서를 다시 골라 주세요.'),
+    ).toBeVisible()
+    await team.selectOption({ label: '제품팀' })
+    await expect(editor.getByText(/부서를 다시 골라 주세요/)).toHaveCount(0)
+    await button('결재선 확인', editor).click()
+    await button('결재선 검토', route).click()
+    await button('상신하기', route).click()
+    await expect(route).toHaveCount(0)
+    // Once the form is retired the draft shows its values; the missing choice is not a lack of one.
+    await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
+    await button('임시 저장').click()
+    await page.getByRole('button', { name: /부서를 고르지 않은 기안/ }).click()
+    await expect(page.getByText('선택하지 않음', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+  } finally {
+    await leave('design')
+    await leave('stale-lab')
+    await fixture(origin, (db) => db.query(`DELETE FROM teams WHERE tenant_id='sand' AND id='stale-lab'`))
+  }
 }
 
 // Writes and files a document that uses every newer kind of item.
@@ -653,6 +736,9 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(draft.getByText(`${long}를 선택해 주세요.`)).toBeVisible()
   await team.selectOption({ label: '디자인팀' })
   const people = draft.getByRole('combobox', { name: '동행자' })
+  // Several people sit in a box as tall as the fields beside it while it holds one line.
+  const box = await draft.locator('.biz-reference-box[data-many]').boundingBox()
+  assert.equal(Math.round(box.height), Math.round((await lead.boundingBox()).height))
   // People are found by name only.
   await people.fill('제품팀')
   await expect(draft.getByRole('listbox').getByText('찾는 결과가 없어요.')).toBeVisible()
@@ -670,7 +756,19 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await draft.getByLabel('명함').check()
   await button('행 추가', draft).click()
   await draft.getByLabel('1행 구분').selectOption('교통')
-  await draft.getByLabel('1행 금액').fill('30000')
+  // A wrong amount is marked in its cell, the total waits, and nothing is saved until it is fixed.
+  const cost = draft.getByLabel('1행 금액')
+  await cost.fill('1.5')
+  await expect(cost).toHaveAttribute('aria-invalid', 'true')
+  await expect(draft.getByText('0 이상의 원 단위 숫자로 입력해 주세요.', { exact: true })).toBeVisible()
+  await expect(draft.locator('tfoot')).toHaveText(/합계.*금액을 확인해 주세요/)
+  await cost.fill('-500')
+  await draft.getByLabel('명함').focus()
+  await button('결재선 확인', draft).click()
+  await expect(cost).toBeFocused()
+  await expect(draft).toBeVisible()
+  await cost.fill('30000')
+  await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
   await expect(draft.locator('tfoot')).toHaveText(/합계.*30,000원/)
   await inspect('compose-form-items')
   await button('결재선 확인', draft).click()

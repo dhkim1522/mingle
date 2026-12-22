@@ -240,6 +240,20 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
     }
     expect(now).toBe('먼저 저장한 설명')
   }).toPass()
+  // A form too large for the server says so, not the attachment limit.
+  const forms = '**/v1/admin/approval-forms/**'
+  const tooLarge = (request) =>
+    request.request().method() === 'PUT'
+      ? request.fulfill({ status: 413, contentType: 'application/json', body: '{"code":"BAD_REQUEST"}' })
+      : request.fallback()
+  await page.route(forms, tooLarge)
+  await description.fill('큰 양식')
+  await button('저장').click()
+  await expect(
+    editor.getByText('양식이 너무 커서 저장하지 못했어요. 입력 항목이나 선택지를 줄여 주세요.'),
+  ).toBeVisible()
+  await expect(editor.getByText('5MB 이하의 파일을 선택해 주세요.')).toHaveCount(0)
+  await page.unroute(forms, tooLarge)
   await description.fill(original)
   await button('저장').click()
   await expect(editor).toHaveCount(0)
