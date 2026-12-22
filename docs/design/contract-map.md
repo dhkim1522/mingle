@@ -1,6 +1,6 @@
 # 화면과 API 대조표
 
-[작업 번호](../backlog.md)를 기준으로 주된 담당 업무에 매핑한 [계약 원본](../architecture/openapi.yaml)이다. 웹 API의 공통 접두어는 `/v1`이다. 같은 요청을 여러 화면에서 다시 사용할 수 있다. 동작별 실제 검증 범위는 [서버 문서](../../apps/server/README.md)에서 확인한다.
+[계약 원본](../architecture/openapi.yaml)을 초기 설계 때 나눈 작업별로 정리했다. 작업 번호는 이 문서에서만 쓰며 GitHub 이슈 번호와 다르다. 웹 API의 공통 접두어는 `/v1`이다. 같은 요청을 여러 화면에서 다시 사용할 수 있다. 동작별 실제 검증 범위는 [서버 문서](../../apps/server/README.md)에서 확인한다.
 
 총 84개 경로, 110개 동작이다. [회사 계정 정책](../product/managed-accounts.md)과 [계정 화면 9종](managed-accounts.html)이 과거 시안에 우선한다. 이관 화면 60은 후속 검토용이다.
 
