@@ -550,8 +550,8 @@ function SubmitRoute({
         // A value saved earlier may no longer hold: open the draft at the item to fix.
         if (code === 'INVALID_INPUT' && item.form && fix) {
           const directory = await loadDirectory(client).catch(() => undefined)
-          const stale = directory ? staleValues(item.form.fields, item.values ?? {}, directory) : {}
-          if (Object.keys(stale).length) {
+          const stale = directory && staleValues(item.form.fields, item.values ?? {}, directory)
+          if (stale && Object.keys({ ...stale.errors, ...stale.notes }).length) {
             staleNotes.set(item.id, stale)
             setPreview(undefined)
             return fix()

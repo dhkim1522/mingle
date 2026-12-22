@@ -223,24 +223,37 @@ function withSubject(word: string) {
   return word + (code >= 0 && code < 11172 && code % 28 ? '이' : '가')
 }
 
+/** 으로 after a final consonant other than ㄹ, 로 otherwise. */
+function withDirection(word: string) {
+  const code = word.charCodeAt(word.length - 1) - 0xac00
+  const last = code >= 0 && code < 11172 ? code % 28 : 0
+  return word + (last && last !== 8 ? '으로' : '로')
+}
+
 /**
- * Why a saved draft is refused when filed: someone chosen has left or been suspended, or the chosen
- * person no longer belongs to the department picked for them. Keyed by item, like the save checks.
+ * Why a saved draft is refused when filed, keyed by item like the save checks. Errors are to fix:
+ * someone chosen has left or been suspended, or the person now has several departments to choose
+ * from. Notes say what the editor already set right: their only department, or none.
  */
 export function staleValues(fields: FormField[], values: Values, directory: FormDirectory) {
-  const bad = invalidValues(fields, values, directory)
+  const errors = invalidValues(fields, values, directory)
+  const notes: Record<string, string> = {}
   const leader = leaderOf(fields)
   const person = leader && listOf(values[leader.id])[0]
-  if (!leader || !person || bad[leader.id]) return bad
+  if (!leader || !person || errors[leader.id]) return { errors, notes }
   const own = departmentsOf(person, directory) ?? []
   const name = directory.people.find((p) => p.id === person)?.displayName ?? ''
   for (const field of fields) {
     const team = listOf(values[field.id])[0]
-    if (!follows(field, fields) || !team || own.includes(team) || bad[field.id]) continue
-    const old = referenceName('department', team, directory)
-    bad[field.id] = `${name}님은 이제 ${withSubject(old)} 아니에요. 부서를 다시 골라 주세요.`
+    if (!follows(field, fields) || !team || own.includes(team) || errors[field.id]) continue
+    const why = `${name}님은 이제 ${withSubject(referenceName('department', team, directory))} 아니에요.`
+    if (own.length > 1) errors[field.id] = `${why} 부서를 다시 골라 주세요.`
+    else if (own.length)
+      notes[field.id] =
+        `${why} 부서를 ${withDirection(referenceName('department', own[0], directory))} 바꿨어요.`
+    else notes[field.id] = `${why} 부서를 비웠어요.`
   }
-  return bad
+  return { errors, notes }
 }
 const chosenKinds = ['choice', 'date', 'period', ...listKinds]
 /** The reason for each required item left empty, keyed by item. */
@@ -344,8 +357,11 @@ export function FormInputs({
   addFiles,
   removeFile,
   follow,
+  notes,
 }: {
   form: FormDef
+  /** What was set right on the user's behalf, shown under the item as plain help, not an error. */
+  notes?: Record<string, string>
   values: Values
   set: (id: string, value: Values[string]) => void
   /** Fills the departments that follow the chosen person. Defaults to set. */
@@ -359,6 +375,21 @@ export function FormInputs({
   removeFile: (index: number) => void
 }) {
   const columns = useFormColumns()
+  // Cells marked when saving was refused stay marked until each one is fixed, even after editing
+  // another cell clears the item's error.
+  const [flagged, setFlagged] = useState<Record<string, true>>({})
+  const refused = form.fields.filter((f) => f.kind === 'table' && fields.errors[f.id] === cellAmountIssue)
+  useEffect(() => {
+    if (!refused.length) return
+    const next: Record<string, true> = {}
+    for (const field of refused)
+      rowsOf(values[field.id]).forEach((row, r) => {
+        for (const c of field.columns ?? [])
+          if (c.kind === 'amount' && badAmount(row[c.id])) next[`${field.id}:${r}:${c.id}`] = true
+      })
+    setFlagged((current) => ({ ...current, ...next }))
+    // biome-ignore lint/correctness/useExhaustiveDependencies: recorded when saving is refused
+  }, [refused.length])
   const followed = JSON.stringify(followedValues(form.fields, values, directory.data))
   useEffect(() => {
     const changes = JSON.parse(followed) as Values
@@ -458,10 +489,19 @@ export function FormInputs({
                         ? nameOf(own[0])
                         : '소속 부서 없음'
                 }
+                aria-describedby={
+                  [common['aria-describedby'], notes?.[field.id] && `${id}-note`].filter(Boolean).join(' ') ||
+                  undefined
+                }
               />
             )}
           </div>
           {note}
+          {notes?.[field.id] && (
+            <small id={`${id}-note`} className="biz-field-note">
+              {notes[field.id]}
+            </small>
+          )}
         </div>
       )
     }
@@ -521,9 +561,12 @@ export function FormInputs({
       const rows = rowsOf(value)
       const columns = field.columns ?? []
       const update = (next: Row[]) => set(field.id, next)
-      // Wrong amounts are marked in their own cells, which take the focus when saving is refused.
+      // Once saving is refused, wrong amounts are marked in their own cells and the first takes the focus.
+      // Editing the table clears them, like any other item; the total says at once that it cannot add up.
       const cells = fields.errors[field.id] === cellAmountIssue
       const table: Partial<typeof mark> = cells ? {} : mark
+      const wrong = (r: number, c: { id: string; kind: string }) =>
+        c.kind === 'amount' && (cells || !!flagged[`${field.id}:${r}:${c.id}`]) && badAmount(rows[r]?.[c.id])
       return (
         <div key={field.id} className="biz-stack" data-invalid={table['aria-invalid']}>
           <div className="biz-between">
@@ -584,12 +627,12 @@ export function FormInputs({
                               inputMode={numeric(c.kind) ? 'numeric' : undefined}
                               maxLength={500}
                               value={row[c.id] === undefined ? '' : String(row[c.id])}
-                              {...cellMark(c.kind === 'amount' && badAmount(row[c.id]), `${id}-${r}-${c.id}`)}
+                              {...cellMark(wrong(r, c), `${id}-${r}-${c.id}`)}
                               onChange={(e) =>
                                 update(rows.map((x, i) => (i === r ? { ...x, [c.id]: e.target.value } : x)))
                               }
                             />
-                            {c.kind === 'amount' && badAmount(row[c.id]) && (
+                            {wrong(r, c) && (
                               <FieldError id={`${id}-${r}-${c.id}-error`}>{cellAmountIssue}</FieldError>
                             )}
                           </>
@@ -753,9 +796,12 @@ export function FormValuesView({
 }) {
   const leader = leaderOf(form.fields)
   const chosen = !!leader && listOf(values?.[leader.id]).length > 0
-  // An empty department is either not chosen yet, or the person has none.
-  const own = departmentsOf(leader && listOf(values?.[leader.id])[0], directory)
-  const empty = !own ? '' : own.length ? '선택하지 않음' : '소속 부서 없음'
+  // An empty department is either not chosen yet, or the person has none. Someone no longer listed
+  // cannot be looked up, so their empty department reads as not chosen.
+  const person = leader && listOf(values?.[leader.id])[0]
+  const own = departmentsOf(person, directory)
+  const listed = !!directory?.people.some((p) => p.id === person)
+  const empty = !own ? '' : own.length || !listed ? '선택하지 않음' : '소속 부서 없음'
   // A department that follows someone without one still says so.
   const rows = form.fields.filter(
     (f) => f.kind !== 'file' && (values?.[f.id] !== undefined || (chosen && follows(f, form.fields))),

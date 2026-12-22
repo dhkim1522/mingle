@@ -610,23 +610,26 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
   }
   const form = await admin.post(url, input, 201)
   const data = { body: '', formId: form.id, formVersion: form.version }
-  const join = (team) =>
+  const solId = (await admin.get('/members')).items.find((p) => p.displayName === '박솔').id
+  const join = (team, member = yunId) =>
     fixture(origin, (db) =>
       db.query('INSERT INTO team_members(tenant_id,team_id,member_id,is_primary) VALUES ($1,$2,$3,false)', [
         'sand',
         team,
-        yunId,
+        member,
       ]),
     )
-  const leave = (team) =>
+  const leave = (team, member = yunId) =>
     fixture(origin, (db) =>
       db.query('DELETE FROM team_members WHERE tenant_id=$1 AND team_id=$2 AND member_id=$3', [
         'sand',
         team,
-        yunId,
+        member,
       ]),
     )
   await join('design')
+  await join('product', solId)
+  const settled = '부서가 하나로 바뀐 기안'
   try {
     const moved = '부서가 바뀐 기안'
     await writer.post(
@@ -639,7 +642,13 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
       { ...data, title: '부서를 고르지 않은 기안', values: { lead: [boss] } },
       201,
     )
+    await writer.post(
+      '/approvals',
+      { ...data, title: settled, values: { lead: [solId], team: ['product'] } },
+      201,
+    )
     await leave('design')
+    await leave('product', solId)
     await fixture(origin, async (db) => {
       await db.query(`INSERT INTO teams(tenant_id,id,name) VALUES ('sand','stale-lab','연구소')`)
     })
@@ -662,6 +671,21 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await button('결재선 검토', route).click()
     await button('상신하기', route).click()
     await expect(route).toHaveCount(0)
+    // With one department left there is nothing to choose: it is set right and said plainly.
+    await button('임시 저장').click()
+    await page.getByRole('button', { name: new RegExp(settled) }).click()
+    await button('결재선 검토', route).click()
+    const fixed = editor.getByRole('textbox', { name: '부서' })
+    await expect(fixed).toHaveValue('디자인팀')
+    await expect(fixed).toBeFocused()
+    const told = editor.getByText('박솔님은 이제 제품팀이 아니에요. 부서를 디자인팀으로 바꿨어요.')
+    await expect(told).toBeVisible()
+    await expect(told).not.toHaveClass(/mg-field-error/)
+    await expect(fixed).not.toHaveAttribute('aria-invalid', 'true')
+    await button('결재선 확인', editor).click()
+    await button('결재선 검토', route).click()
+    await button('상신하기', route).click()
+    await expect(route).toHaveCount(0)
     // Once the form is retired the draft shows its values; the missing choice is not a lack of one.
     await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
     await button('임시 저장').click()
@@ -671,6 +695,7 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
   } finally {
     await leave('design')
     await leave('stale-lab')
+    await leave('product', solId)
     await fixture(origin, (db) => db.query(`DELETE FROM teams WHERE tenant_id='sand' AND id='stale-lab'`))
   }
 }
@@ -756,18 +781,25 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await draft.getByLabel('명함').check()
   await button('행 추가', draft).click()
   await draft.getByLabel('1행 구분').selectOption('교통')
-  // A wrong amount is marked in its cell, the total waits, and nothing is saved until it is fixed.
+  // The total says at once that a wrong amount cannot add up. Saving marks the cell and stops there.
   const cost = draft.getByLabel('1행 금액')
+  const issue = draft.getByText('0 이상의 원 단위 숫자로 입력해 주세요.', { exact: true })
   await cost.fill('1.5')
-  await expect(cost).toHaveAttribute('aria-invalid', 'true')
-  await expect(draft.getByText('0 이상의 원 단위 숫자로 입력해 주세요.', { exact: true })).toBeVisible()
   await expect(draft.locator('tfoot')).toHaveText(/합계.*금액을 확인해 주세요/)
+  await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(issue).toHaveCount(0)
   await cost.fill('-500')
   await draft.getByLabel('명함').focus()
   await button('결재선 확인', draft).click()
   await expect(cost).toBeFocused()
+  await expect(cost).toHaveAttribute('aria-invalid', 'true')
+  await expect(issue).toBeVisible()
   await expect(draft).toBeVisible()
+  // Editing clears the item's error, but the cell stays marked until its amount is right.
+  await cost.fill('-5')
+  await expect(cost).toHaveAttribute('aria-invalid', 'true')
   await cost.fill('30000')
+  await expect(issue).toHaveCount(0)
   await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
   await expect(draft.locator('tfoot')).toHaveText(/합계.*30,000원/)
   await inspect('compose-form-items')
