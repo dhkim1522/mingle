@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
-      docs_only: ${{ steps.scope.outputs.docs_only }}
+      product: ${{ steps.scope.outputs.product }}
       performance: ${{ steps.scope.outputs.performance }}
       image: ${{ steps.scope.outputs.image }}
       ui: ${{ steps.scope.outputs.ui }}
@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - id: scope
-        name: Check whether the PR only changes documentation
+        name: Check whether the PR can affect the product
         env:
           MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
         run: node scripts/ci-scope.mjs
@@ -48,7 +48,7 @@ jobs:
     needs: scope
     env:
       STORYBOOK_DISABLE_TELEMETRY: '1'
-      DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
+      PRODUCT: ${{ needs.scope.outputs.product }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -56,7 +56,7 @@ jobs:
           fetch-depth: 2
       - uses: ./.github/actions/prepare
         with:
-          browsers: ${{ env.DOCS_ONLY != 'true' && 'chromium' || '' }}
+          browsers: ${{ env.PRODUCT != 'false' && 'chromium' || '' }}
       - name: Check integration, generated types and policy
         env:
           MINGLE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -65,7 +65,7 @@ jobs:
           pnpm run typecheck
           pnpm run lint
       - name: Run the application against disposable PostgreSQL and Mailpit
-        if: env.DOCS_ONLY != 'true'
+        if: env.PRODUCT != 'false'
         run: pnpm run test:functional
       - name: Keep failure screenshots
         if: failure()
@@ -83,29 +83,29 @@ jobs:
     needs: scope
     timeout-minutes: 10
     env:
-      DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
+      PRODUCT: ${{ needs.scope.outputs.product }}
     steps:
-      - if: env.DOCS_ONLY == 'true'
-        run: echo "문서·지침 전용 검사 경로를 적용했습니다." >> "$GITHUB_STEP_SUMMARY"
-      - if: env.DOCS_ONLY != 'true'
+      - if: env.PRODUCT == 'false'
+        run: echo "제품 변경이 없어 제품 검사를 건너뜁니다." >> "$GITHUB_STEP_SUMMARY"
+      - if: env.PRODUCT != 'false'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - if: env.DOCS_ONLY != 'true'
+      - if: env.PRODUCT != 'false'
         uses: ./.github/actions/prepare
         with:
           browsers: chromium webkit
       - name: Check first paint, role transitions, fonts and caching
-        if: env.DOCS_ONLY != 'true'
+        if: env.PRODUCT != 'false'
         run: pnpm run test:rendering
       # Only changes to the app, its dependencies or the measurement can move the budgets.
       - name: Enforce page, sign-in and database latency budgets
-        if: env.DOCS_ONLY != 'true' && needs.scope.outputs.performance == 'true'
+        if: env.PRODUCT != 'false' && needs.scope.outputs.performance == 'true'
         run: node tests/product/check.mjs --performance
       # Moved off the product job, the longest one. They run after the latency budgets so they
       # can't slow the measurements, and stay in a required check.
       - name: Start a new developer's workspace and check login and WebSocket
-        if: env.DOCS_ONLY != 'true'
+        if: env.PRODUCT != 'false'
         run: |
           set -euo pipefail
           node scripts/product-dev.mjs &
@@ -113,7 +113,7 @@ jobs:
           trap 'kill "$dev" 2>/dev/null || true' EXIT
           node tests/product/dev-check.mjs
       - name: Verify pilot image
-        if: env.DOCS_ONLY != 'true' && needs.scope.outputs.image == 'true'
+        if: env.PRODUCT != 'false' && needs.scope.outputs.image == 'true'
         run: |
           docker build -t mingle-web:pilot .
           docker run --rm --network none mingle-web:pilot sh -ec '
@@ -141,10 +141,10 @@ jobs:
       STORYBOOK_DISABLE_TELEMETRY: '1'
       MINGLE_LAYOUT_PROFILE: ${{ matrix.profile }}
       # The dark mode, large text profile only runs when the screens can change. A capture always runs it.
-      SKIP: ${{ needs.scope.outputs.docs_only == 'true' || (matrix.profile == 'dark-large' && needs.scope.outputs.ui != 'true' && inputs.only != 'visual') }}
+      SKIP: ${{ needs.scope.outputs.product == 'false' || (matrix.profile == 'dark-large' && needs.scope.outputs.ui != 'true' && inputs.only != 'visual') }}
     steps:
       - if: env.SKIP == 'true'
-        run: echo "${{ needs.scope.outputs.docs_only == 'true' && '문서·지침 전용 검사 경로를 적용했습니다.' || '화면 변경이 없어 어두운 큰 글자 배치 검사를 건너뜁니다.' }}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "${{ needs.scope.outputs.product == 'false' && '제품 변경이 없어 제품 검사를 건너뜁니다.' || '화면 변경이 없어 어두운 큰 글자 배치 검사를 건너뜁니다.' }}" >> "$GITHUB_STEP_SUMMARY"
       - if: env.SKIP != 'true'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:

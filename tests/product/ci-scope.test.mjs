@@ -7,7 +7,7 @@ import { isDocumentationOnly, scope } from '../../scripts/ci-scope.mjs'
 const diff = (path, status = 'M', before = '100644', after = '100644') =>
   `:${before} ${after} 9876543 abcdef0 ${status}\0${path}\0`
 
-test('only regular additions and edits to documentation and agent guidance qualify', () => {
+test('only regular changes to documentation, agent guidance and its tools qualify', () => {
   assert.equal(isDocumentationOnly(diff('README.md') + diff('docs/team/guide.md', 'A', '000000')), true)
   for (const path of [
     'AGENTS.md',
@@ -18,43 +18,100 @@ test('only regular additions and edits to documentation and agent guidance quali
     '.claude/settings.json',
     '.github/CODEOWNERS',
     '.github/pull_request_template.md',
+    'apps/server/README.md',
+    'apps/AGENTS.md',
+    'scripts/review-hook.mjs',
+    'tests/product/guards.test.mjs',
   ])
     assert.equal(isDocumentationOnly(diff(path)), true, path)
   for (const path of [
     'docs/design/mingle-v1/handbook-data.js',
     'docs/design/mingle-v1/screens/login-390.png',
     'docs/architecture/openapi.yaml',
-    'apps/server/README.md',
+    'apps/web/src/notes.md',
+    'apps/web/product-public/notes.md',
+    'sites/landing/notes.md',
     'apps/web/src/product.tsx',
     '.github/workflows/product.yml',
     '.github/main-checks.json',
     '.agents/skills/mingle-review/notes.mjs',
     '.claude/hooks/run.sh',
-    'scripts/review-hook.mjs',
-    'apps/AGENTS.md',
+    'scripts/ci-scope.mjs',
+    'scripts/merge-checked.mjs',
+    'scripts/db-release.mjs',
     'docs/guide.md\napps/server/src/index.ts',
   ]) {
     assert.equal(isDocumentationOnly(diff('README.md') + diff(path)), false, path)
   }
 })
 
-test('an empty diff, deletion, rename, mode change or incomplete record requires full checks', () => {
+test('an empty diff, rename, mode change or incomplete record requires full checks', () => {
   for (const record of [
     '',
-    diff('docs/guide.md', 'D', '100644', '000000'),
+    diff('docs/guide.md', 'D', '120000', '000000'),
     diff('docs/guide.md', 'M', '100644', '100755'),
     diff('docs/guide.md', 'A', '000000', '120000'),
     diff('docs/guide.md', 'R100') + 'docs/new.md\0',
     diff('docs/guide.md').slice(0, -1),
   ]) {
     assert.equal(isDocumentationOnly(record), false, record)
+    assert.equal(scope(record).product, true, record)
   }
 })
 
+test('changes that cannot affect the product skip its checks, and the design guide keeps its own', () => {
+  const removed = (path) => diff(path, 'D', '100644', '000000')
+  // Pull requests #171 and #172.
+  const handbook =
+    [
+      'AGENTS.md',
+      'apps/desktop/README.md',
+      'docs/architecture/delivery.md',
+      'docs/design/contract-map.md',
+      'docs/design/coverage.md',
+      'docs/design/mingle-v1/handbook-data.js',
+      'docs/design/mingle-v1/handbook.js',
+      'docs/design/screen-spec.md',
+      'docs/product/pilot.md',
+      'docs/product/policies.md',
+      'docs/product/prd.md',
+      'docs/research/topics/accounts.md',
+      'docs/review.md',
+      'infra/pilot.md',
+      'scripts/handbook.mjs',
+      'sites/README.md',
+    ]
+      .map((path) => diff(path))
+      .join('') +
+    removed('docs/backlog.md') +
+    removed('docs/roadmap.md')
+  const tools =
+    diff('.agents/skills/mingle-todo/SKILL.md') +
+    diff('scripts/todo.mjs', 'A', '000000') +
+    diff('tests/product/agent-instructions.test.mjs')
+  const skipped = { product: false, performance: false, image: false, ui: false }
+  assert.deepEqual(scope(handbook), { docsOnly: false, ...skipped })
+  assert.deepEqual(scope(tools), { docsOnly: true, ...skipped })
+  assert.deepEqual(scope(removed('docs/backlog.md')), { docsOnly: true, ...skipped })
+  for (const path of ['apps/web/src/product.tsx', 'scripts/local-runtime.mjs', 'tests/product/check.mjs'])
+    for (const list of [handbook, tools])
+      for (const extra of [diff(path), removed(path)]) {
+        assert.equal(scope(list + extra).product, true, path)
+        assert.equal(scope(list + extra).docsOnly, false, path)
+      }
+})
+
 test('latency budgets and the pilot image run only for changes that can affect them', () => {
-  assert.deepEqual(scope(undefined), { docsOnly: false, performance: true, image: true, ui: true })
+  assert.deepEqual(scope(undefined), {
+    docsOnly: false,
+    product: true,
+    performance: true,
+    image: true,
+    ui: true,
+  })
   assert.deepEqual(scope(diff('README.md')), {
     docsOnly: true,
+    product: false,
     performance: false,
     image: false,
     ui: false,
@@ -63,6 +120,7 @@ test('latency budgets and the pilot image run only for changes that can affect t
     scope(diff('tests/product/layout.mjs') + diff('docs/design/mingle-v1/screens/a-390.png')),
     {
       docsOnly: false,
+      product: true,
       performance: false,
       image: false,
       ui: true,
@@ -70,6 +128,7 @@ test('latency budgets and the pilot image run only for changes that can affect t
   )
   assert.deepEqual(scope(diff('apps/web/src/product/main.tsx')), {
     docsOnly: false,
+    product: true,
     performance: true,
     image: false,
     ui: true,
@@ -108,7 +167,7 @@ test('the dark mode, large text layout profile runs only for changes that can al
     assert.equal(scope(diff(path)).ui, false, path)
 })
 
-test('every module the layout run imports counts as a screen change', () => {
+function modules(...entries) {
   const seen = new Set()
   const visit = (file) => {
     if (seen.has(file) || !existsSync(file)) return
@@ -118,7 +177,27 @@ test('every module the layout run imports counts as a screen change', () => {
     ))
       visit(relative('.', resolve(dirname(file), child)).replaceAll('\\', '/'))
   }
-  visit('tests/product/layout.mjs')
+  entries.forEach(visit)
   assert.ok(seen.size > 5)
+  return seen
+}
+
+test('every module the layout run imports counts as a screen change', () => {
+  const seen = modules('tests/product/layout.mjs')
   for (const file of seen) assert.equal(scope(diff(file)).ui, true, file)
+})
+
+test('every module the product checks import still requires them', () => {
+  const entries = [
+    'tests/product/check.mjs',
+    'tests/product/dev-check.mjs',
+    'tests/product/visual.mjs',
+    'tests/product/visual.test.mjs',
+    'tests/product/local-database.test.mjs',
+    'tests/product/pilot.test.mjs',
+    'tests/product/password-mail.test.mjs',
+    'scripts/product-dev.mjs',
+    'scripts/release-checked.mjs',
+  ]
+  for (const file of modules(...entries)) assert.equal(scope(diff(file)).product, true, file)
 })

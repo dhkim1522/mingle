@@ -2,30 +2,41 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-// Documentation and agent guidance: neither is part of the product build or runtime.
+// Documentation, agent guidance and the tools behind it: none is part of the product build or runtime.
+// The product job still runs test:guards and handbook:check for them. Markdown that the pilot image could
+// serve needs full checks. List a tool only if no product check, build or deployment uses it.
 const guidance = new RegExp(
   '^(?:' +
     [
-      String.raw`(?:README|AGENTS|CLAUDE)\.md`,
-      String.raw`docs/(?:[a-z0-9-]+/)*[a-z0-9-]+\.md`,
-      String.raw`\.agents/skills/[a-z0-9-]+/SKILL\.md`,
-      String.raw`\.claude/(?:skills/[a-z0-9-]+/SKILL\.md|agents/[a-z0-9-]+\.md|settings\.json)`,
-      String.raw`\.github/(?:CODEOWNERS|pull_request_template\.md)`,
+      String.raw`(?!apps/web/(?:src|product-public)/|sites/landing/)(?:[\w.-]+/)*[\w.-]+\.md`,
+      String.raw`\.claude/settings\.json`,
+      String.raw`\.github/CODEOWNERS`,
+      String.raw`scripts/(?:push-guard|quality|quality-rules|review-hook|todo)\.mjs`,
+      String.raw`tests/product/(?:agent-instructions|guards|quality)\.test\.mjs`,
     ].join('|') +
     ')$',
 )
+// The design guide and the scripts that build or preview it. They need the full design check only.
+const design =
+  /^(?:docs\/design\/mingle-v1\/[\w./-]+|scripts\/(?:capture|design-screens|handbook|png-optimize|preview)\.mjs)$/
 
-export function isDocumentationOnly(diff) {
+function every(diff, allowed) {
   const records = diff.split('\0')
   if (records.pop() !== '' || records.length === 0 || records.length % 2 !== 0) return false
   for (let i = 0; i < records.length; i += 2) {
     const [modeBefore, modeAfter, , , status] = records[i].split(' ')
-    if (!guidance.test(records[i + 1]) || modeAfter !== '100644') return false
-    if (!((status === 'A' && modeBefore === ':000000') || (status === 'M' && modeBefore === ':100644')))
+    if (!allowed(records[i + 1])) return false
+    if (
+      !['A :000000 100644', 'M :100644 100644', 'D :100644 000000'].includes(
+        `${status} ${modeBefore} ${modeAfter}`,
+      )
+    )
       return false
   }
   return true
 }
+
+export const isDocumentationOnly = (diff) => every(diff, (path) => guidance.test(path))
 
 // Changes that can move the latency budgets: the app, its packages and dependencies, the measurement.
 const performance =
@@ -42,15 +53,17 @@ const ui =
 
 // Which optional checks a list of changed paths needs. An unknown change list needs all of them.
 export function scope(diff) {
-  const docsOnly = diff !== undefined && isDocumentationOnly(diff)
-  if (diff === undefined) return { docsOnly, performance: true, image: true, ui: true }
+  if (diff === undefined) return { docsOnly: false, product: true, performance: true, image: true, ui: true }
+  const docsOnly = isDocumentationOnly(diff)
+  const product = !every(diff, (path) => guidance.test(path) || design.test(path))
   const records = diff.split('\0')
   const paths = records.filter((_, i) => i % 2 === 1)
   return {
     docsOnly,
-    performance: !docsOnly && paths.some((path) => performance.test(path)),
-    image: !docsOnly && paths.some((path) => image.test(path)),
-    ui: !docsOnly && paths.some((path) => ui.test(path)),
+    product,
+    performance: product && paths.some((path) => performance.test(path)),
+    image: product && paths.some((path) => image.test(path)),
+    ui: product && paths.some((path) => ui.test(path)),
   }
 }
 
@@ -72,18 +85,20 @@ function changes(base) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { docsOnly, performance, image, ui } = scope(changes(process.env.MINGLE_CI_BASE))
+  const { docsOnly, product, performance, image, ui } = scope(changes(process.env.MINGLE_CI_BASE))
   const message = docsOnly
-    ? '문서·지침 전용 검사 경로를 적용했습니다.'
-    : '전체 검사 경로를 적용했습니다.' +
-      (performance ? '' : ' 응답 시간 측정은 앱 변경이 없어 건너뜁니다.') +
-      (image ? '' : ' 시범판 이미지 확인은 이미지 구성 변경이 없어 건너뜁니다.') +
-      (ui ? '' : ' 어두운 큰 글자 배치 검사는 화면 변경이 없어 건너뜁니다.')
+    ? '문서·지침·도구 전용 검사 경로를 적용했습니다.'
+    : !product
+      ? '통합 설계서 검사 경로를 적용했습니다. 제품 검사는 제품 변경이 없어 건너뜁니다.'
+      : '전체 검사 경로를 적용했습니다.' +
+        (performance ? '' : ' 응답 시간 측정은 앱 변경이 없어 건너뜁니다.') +
+        (image ? '' : ' 시범판 이미지 확인은 이미지 구성 변경이 없어 건너뜁니다.') +
+        (ui ? '' : ' 어두운 큰 글자 배치 검사는 화면 변경이 없어 건너뜁니다.')
   console.log(message)
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `docs_only=${docsOnly}\nperformance=${performance}\nimage=${image}\nui=${ui}\n`,
+      `docs_only=${docsOnly}\nproduct=${product}\nperformance=${performance}\nimage=${image}\nui=${ui}\n`,
     )
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n')
 }
