@@ -215,16 +215,19 @@ export async function teamOrder(browser, origin, keys) {
     // A slow refresh after saving must not flash the previous order.
     let answer
     const slow = new Promise((resolve) => (answer = resolve))
-    await page.route('**/v1/admin/teams?*', async (route) => {
+    let held = 0
+    await page.route(/\/v1\/admin\/teams(\?|$)/, async (route) => {
+      held++
       await slow
       await route.continue()
     })
     await button('완료').click()
     await expect(page.getByText('조직 순서를 저장했어요.')).toBeVisible()
+    await expect.poll(() => held).toBeGreaterThan(0)
     const tree = page.locator('.ma-tree .mg-org-select > span')
     assert.deepEqual((await tree.allTextContents()).slice(1), list)
     answer()
-    await page.unroute('**/v1/admin/teams?*', { behavior: 'wait' })
+    await page.unrouteAll({ behavior: 'wait' })
     await expect(page.locator('.ma-tree .mg-org-select > span')).toHaveText([/^순서 검증/, ...list])
     await button('취소').waitFor({ state: 'detached' })
     assert.deepEqual(await roots(), ['hq', 'art', 'plan', lab])
