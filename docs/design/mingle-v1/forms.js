@@ -8,7 +8,7 @@ const formRows = [
 const formOwner = (name, role, body) =>
   div(
     'fo stack',
-    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f5f6fa}.fo .between{gap:8px}.fo-menu{padding:6px;border:1px solid var(--stroke);border-radius:14px;background:#fff;box-shadow:0 14px 40px #2221472e}.fo-menu>.between{padding:9px 10px;font-size:14px}</style>' +
+    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f7f8fc}.fo .between{gap:8px}.fo-menu{padding:6px;border:1px solid var(--stroke);border-radius:14px;background:#fff;box-shadow:0 14px 40px #2221472e}.fo-menu>.between{padding:9px 10px;font-size:14px}</style>' +
       between(`<span>${b('양식 담당자')} · ${name}${role}</span>`, body) +
       small('담당자만 양식을 만들고 고칠 수 있어요.'),
   )
