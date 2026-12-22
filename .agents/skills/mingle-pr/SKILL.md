@@ -27,10 +27,10 @@ description: 밍글 변경을 검토하거나 커밋·푸시·PR 작성, CI 실�
 
 ## main에 바로 반영
 
-이슈에 없는 작업(지침, 문서, 작은 버그 수정)을 소유자 계정(`gh api user --jq .login`이 `dhkim1522`)으로 할 때만 쓴다. DB·로그인·권한 파일이 섞이면 훅이 막으므로 PR로 올린다.
+이슈에 없는 작업(지침, 문서, 작은 버그 수정)을 소유자 계정(`gh api user --jq .login`이 `dhkim1522`)으로 할 때만 쓴다. DB·로그인·권한 파일이나 배포 검사(`.github`, 푸시·병합 도구)가 섞이면 명령이 막으므로 PR로 올린다.
 
 1. [제출 전 검수](#제출-전-검수)를 마치고 필요한 파일만 커밋한다. 화면이 바뀌면 사용자 확정을 먼저 받고 [화면 기록](../mingle-ui/SKILL.md#pr-기록)을 커밋 본문에 적는다.
-2. `git fetch origin main` 후 최신 main 위로 커밋을 옮기고(`git rebase origin/main`) `git push origin HEAD:main`을 실행한다. [훅](../../../scripts/push-main.mjs)이 바뀐 파일에 맞는 검사를 실행하고 실패하면 푸시를 막는다. 화면이나 서버를 바꾸면 여러 분 걸리므로 백그라운드로 실행한다. 막히면 원인을 고치고 `--no-verify`로 넘기지 않는다.
+2. `git fetch origin main` 후 최신 main 위로 커밋을 옮기고(`git rebase origin/main`) `pnpm run push:main`을 실행한다. [명령](../../../scripts/push-main.mjs)이 훅을 설치하고 바뀐 파일에 맞는 검사를 통과한 커밋만 푸시한다. `git push`로 직접 보내면 훅이 막는다. 화면이나 서버를 바꾸면 여러 분 걸리므로 백그라운드로 실행한다. 막히면 원인을 고치고 `--no-verify`로 넘기지 않는다.
 3. `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <푸시한 전체 SHA>`로 시범판 배포를 확인한 뒤 알린다. 문제가 생기면 `git revert`로 되돌린 커밋을 같은 방법으로 푸시한다.
 
 ## PR 만들기

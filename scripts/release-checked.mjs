@@ -5,14 +5,19 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { api, checkActions, checkApproval, checkPullRequestEvidence, owner, repo } from './merge-checked.mjs'
 import { checkDirectPaths } from './push-main.mjs'
 
-// The owner may push small changes to main without a PR. The local hook has already run the checks.
-function releaseDirect({ before, after }, request) {
+// The owner may push small changes to main without a PR. push-main.mjs has already run the checks.
+function releaseDirect({ after }, request) {
+  // Start from the last released commit, so a push that was refused cannot ride along with the next one.
+  const released = request(
+    'actions/workflows/release.yml/runs?branch=main&event=push&status=success&per_page=5',
+  ).workflow_runs.find((run) => run.head_sha !== after)
+  assert.ok(released, '마지막으로 배포한 main을 확인할 수 없습니다.')
   const { status, files } = request(
-    'compare/' + before + '...' + after,
+    'compare/' + released.head_sha + '...' + after,
     '--jq',
     '{status,files:(.files|map({filename,previous_filename}))}',
   )
-  assert.equal(status, 'ahead', '직접 푸시한 커밋이 이전 main에서 이어지지 않습니다.')
+  assert.equal(status, 'ahead', '직접 푸시한 커밋이 마지막 배포에서 이어지지 않습니다.')
   // GitHub lists at most 300 files.
   assert.ok(files.length < 300, '변경 파일이 너무 많습니다. PR로 올려 주세요.')
   checkDirectPaths(files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)))
