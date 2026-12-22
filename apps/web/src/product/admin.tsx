@@ -171,6 +171,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const [teamId, team] = useState('')
   const [groupId, pickGroup] = useState('')
   const [ordering, setOrdering] = useState(false)
+  // The order just saved stands in for the loaded list until the next load arrives.
+  const [ordered, setOrdered] = useState<{ loaded: Schema['Team'][]; teams: Schema['Team'][] }>()
   const [query, search] = useState('')
   const [memberFilter, filterMembers] = useState<'all' | MemberState>('all')
   const [edit, setEdit] = useState<AdminEdit>()
@@ -260,7 +262,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     })
   const name = session.membership.tenantName
   const me = session.membership.membershipId
-  const { teams = [], members = [], changes = [], groups = [] } = data ?? {}
+  const { members = [], changes = [], groups = [] } = data ?? {}
+  const teams = (ordered && ordered.loaded === data?.teams ? ordered.teams : data?.teams) ?? []
   const counts = {
     active: data?.overview.activeMembers ?? 0,
     pending: data?.overview.pendingAccounts ?? 0,
@@ -501,7 +504,10 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           client={client}
                           teams={teams}
                           onDirtyChange={setUnsaved}
-                          onClose={() => setOrdering(false)}
+                          onClose={(saved) => {
+                            if (saved && data) setOrdered({ loaded: data.teams, teams: saved })
+                            setOrdering(false)
+                          }}
                           reload={reload}
                         />
                       ) : (

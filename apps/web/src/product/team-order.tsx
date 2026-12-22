@@ -52,7 +52,7 @@ export function TeamOrder({
   client: Client
   teams: Team[]
   onDirtyChange: (dirty: boolean) => void
-  onClose: () => void
+  onClose: (saved?: Team[]) => void
   reload: () => void
 }) {
   // Nothing is copied until the first move, so the list keeps following other admins until then.
@@ -193,7 +193,7 @@ export function TeamOrder({
         throw e
       }
       toast.success('조직 순서를 저장했어요.')
-      onClose()
+      onClose(latest.current?.list)
       reload()
     })
   const rows = (parentId: string | null) =>
@@ -242,7 +242,7 @@ export function TeamOrder({
       </span>
       {alertFor(error)}
       <div className="mx-actions">
-        <Button variant="secondary" disabled={busy} onClick={onClose}>
+        <Button variant="secondary" disabled={busy} onClick={() => onClose()}>
           취소
         </Button>
         <Button disabled={busy} onClick={() => void save()}>

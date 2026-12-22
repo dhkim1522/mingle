@@ -212,8 +212,19 @@ export async function teamOrder(browser, origin, keys) {
     await expect(page.getByText('다른 사람이 먼저 수정했어요. 최신 내용을 확인해 주세요.')).toBeVisible()
     await expect(names).toHaveText([...list.slice(0, 5), '가상 연구소', '제품팀'])
     await grip('제품팀').press('ArrowUp')
+    // A slow refresh after saving must not flash the previous order.
+    let answer
+    const slow = new Promise((resolve) => (answer = resolve))
+    await page.route('**/v1/admin/teams?*', async (route) => {
+      await slow
+      await route.continue()
+    })
     await button('완료').click()
     await expect(page.getByText('조직 순서를 저장했어요.')).toBeVisible()
+    const tree = page.locator('.ma-tree .mg-org-select > span')
+    assert.deepEqual((await tree.allTextContents()).slice(1), list)
+    answer()
+    await page.unroute('**/v1/admin/teams?*', { behavior: 'wait' })
     await expect(page.locator('.ma-tree .mg-org-select > span')).toHaveText([/^순서 검증/, ...list])
     await button('취소').waitFor({ state: 'detached' })
     assert.deepEqual(await roots(), ['hq', 'art', 'plan', lab])
@@ -249,12 +260,27 @@ export async function teamOrder(browser, origin, keys) {
     await touch('touchStart', x, from.y + 22)
     for (let i = 1; i <= 8; i++) await touch('touchMove', x, from.y + 22 + ((to.y + 2 - from.y - 22) * i) / 8)
     await touch('touchEnd')
+    const moved = [...list.slice(0, 4), '가상 연구소', '디자인팀', '제품팀']
+    await expect(page.locator('.ma-order-row > span')).toHaveText(moved)
+
+    // Downwards as well: the row under the finger is the one that moves in the page.
+    const last = await at('제품팀')
+    const first = await at('가상 연구소')
+    const y = first.y + 22
+    await touch('touchStart', x, y)
+    for (let i = 1; i <= 8; i++) await touch('touchMove', x, y + ((last.y + 42 - y) * i) / 8)
+    await touch('touchEnd')
     await expect(page.locator('.ma-order-row > span')).toHaveText([
       ...list.slice(0, 4),
-      '가상 연구소',
       '디자인팀',
       '제품팀',
+      '가상 연구소',
     ])
+    await touch('touchStart', x, last.y + 22)
+    for (let i = 1; i <= 8; i++)
+      await touch('touchMove', x, last.y + 22 + ((first.y + 2 - last.y - 22) * i) / 8)
+    await touch('touchEnd')
+    await expect(page.locator('.ma-order-row > span')).toHaveText(moved)
     await tap('완료')
     await expect(page.getByText('조직 순서를 저장했어요.')).toBeVisible()
     assert.deepEqual(await roots(), ['hq', lab, 'art', 'plan'])
