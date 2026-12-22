@@ -13,7 +13,7 @@ description: 해야 할 일, 오늘 할 일, 남은 작업, 다음 작업을 물
 
 - 계정: `gh api user --jq .login`. 이름이나 이메일로 짐작하지 않는다.
 - 마일스톤: `gh api repos/dhkim1522/mingle/milestones --jq '.[] | [.title, .due_on[:10]] | @tsv'`
-- 열린 이슈: `gh issue list --state open --limit 200 --json number,title,milestone,assignees,body,url`. 선행 관계를 확인해야 하므로 담당자로 거르지 않고 전체를 읽는다.
+- 열린 이슈: `gh issue list --state open --limit 200 --json number,title,author,milestone,assignees,body,url`. 선행 관계를 확인해야 하므로 담당자로 거르지 않고 전체를 읽는다.
 - 열린 PR: `gh pr list --state open --limit 50 --json number,title,author,body,isDraft,reviewDecision,mergeStateStatus,statusCheckRollup,url`
 - 최근 병합한 PR: `gh pr list --state merged --limit 30 --json number,title,author,body,mergedAt,url`
 
@@ -24,8 +24,8 @@ description: 해야 할 일, 오늘 할 일, 남은 작업, 다음 작업을 물
 담당 이슈를 아래 순서로 놓는다. 여러 곳에 해당하면 가장 앞에 한 번만 적는다.
 
 1. 마감일이 지난 마일스톤의 이슈
-2. 진행 중인 내 PR과 그 이슈. 검사 실패, 변경 요청, 충돌, 승인 대기 순으로 놓는다.
-3. 다른 열린 이슈가 본문의 `선행`에 적어 둔 이슈
+2. 진행 중인 내 PR과 그 이슈. 검사 실패·변경 요청·충돌, 승인됐지만 병합 전, 초안, 검사 중·승인 대기 순으로 놓는다.
+3. 현재 마일스톤 이슈 중 다른 열린 이슈가 본문의 `선행`에 적어 둔 것
 4. 현재 마일스톤의 나머지 이슈
 5. 다음 마일스톤 이슈 중 본문에 적힌 시작 시기나 기한이 현재 마일스톤 마감일보다 빠른 것
 
