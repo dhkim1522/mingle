@@ -104,7 +104,7 @@
 
 ## 배포와 되돌리기
 
-`main`에 병합하면 파일 종류와 무관하게 [GitHub Actions 배포 검사](../.github/workflows/release.yml)가 실행된다. 소유자 병합, PR 검사 결과와 병합된 파일의 일치, 협업자 PR의 최신 커밋 승인 여부를 다시 확인한다. PR 없이 직접 보낸 변경은 이 검사에서 실패한다. GitHub Free의 비공개 저장소에서는 이 검사 자체가 브랜치 쓰기를 차단할 수 없다.
+`main`에 병합하거나 푸시하면 파일 종류와 무관하게 [GitHub Actions 배포 검사](../.github/workflows/release.yml)가 실행된다. 소유자 병합, PR 검사 결과와 병합된 파일의 일치, 협업자 PR의 최신 커밋 승인 여부를 다시 확인한다. 소유자가 PR 없이 직접 푸시한 변경은 마지막 배포 이후의 변경에 DB·로그인·권한·배포 검사 파일이 없을 때만 배포한다. 바뀐 파일에 맞는 검사는 푸시 전에 [푸시 명령](../scripts/push-main.mjs)이 실행한다. GitHub Free의 비공개 저장소에서는 이 검사 자체가 브랜치 쓰기를 차단할 수 없다.
 
 [Render](../render.yaml)의 `After CI Checks Pass`로 연결해 `main` 검사 성공 후 배포한다. 자동 배포와 배포 훅을 동시에 켜지 않는다. 배포 완료는 `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <병합된 전체 SHA>`로 확인한다. DB 변경은 자동 적용하지 않는다.
 
