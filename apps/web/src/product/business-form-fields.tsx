@@ -13,7 +13,7 @@ import {
   Textarea,
 } from '@mingle/ui'
 import { FileText, Info, Plus, X } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { type FieldErrors, toggle } from './business-common'
 import {
   type ApprovalForm,
@@ -29,10 +29,15 @@ import {
 } from './business-form-kinds'
 import {
   type DirectoryState,
+  departmentsOf,
   type FormDirectory,
+  followedValues,
+  follows,
+  leaderOf,
   ReferencePicker,
   referenceName,
 } from './business-form-picker'
+import { Loading } from './controls'
 import { documentAttachmentAccept, documentAttachmentHint } from './files'
 
 export type FormDef = Schema['FormSnapshot']
@@ -88,6 +93,26 @@ export function carryValues(fields: FormField[], values: Values = {}, previous?:
     else out[field.id] = typeof value === 'number' ? String(value) : value
   }
   return out
+}
+
+/** A new document starts with its writer in the first one-person item. */
+export function withAuthor(fields: FormField[], values: Values, me: string): Values {
+  const leader = leaderOf(fields)
+  return leader && values[leader.id] === undefined ? { ...values, [leader.id]: [me] } : values
+}
+/** Only what the writer entered: the prefilled writer and the departments that follow are left out. */
+export function typedValues(fields: FormField[], values: Values, me: string): Values {
+  const out = { ...values }
+  const leader = leaderOf(fields)
+  if (leader && JSON.stringify(listOf(values[leader.id])) === JSON.stringify([me])) delete out[leader.id]
+  for (const field of fields) if (follows(field, fields)) delete out[field.id]
+  return out
+}
+/** Someone without a department leaves the departments that follow them empty. */
+function departmentless(field: FormField, fields: FormField[], values: Values, directory?: FormDirectory) {
+  const leader = leaderOf(fields)
+  const person = leader && listOf(values[leader.id])[0]
+  return follows(field, fields) && !!person && departmentsOf(person, directory)?.length === 0
 }
 
 const filled = (value: unknown): boolean =>
@@ -180,11 +205,12 @@ export function withObject(word: string) {
 }
 const chosenKinds = ['choice', 'date', 'period', ...listKinds]
 /** The reason for each required item left empty, keyed by item. */
-export function missing(fields: FormField[], values: Values, files: number) {
+export function missing(fields: FormField[], values: Values, files: number, directory?: FormDirectory) {
   const sent = payload(fields, values)
   const gaps: Record<string, string> = {}
   for (const f of fields) {
     if (!f.required || (f.kind === 'file' ? files > 0 : sent[f.id] !== undefined)) continue
+    if (departmentless(f, fields, values, directory)) continue
     const verb = f.kind === 'file' ? '첨부해' : chosenKinds.includes(f.kind) ? '선택해' : '입력해'
     gaps[f.id] = `${withObject(f.label)} ${verb} 주세요.`
   }
@@ -278,10 +304,13 @@ export function FormInputs({
   directory,
   addFiles,
   removeFile,
+  follow,
 }: {
   form: FormDef
   values: Values
   set: (id: string, value: Values[string]) => void
+  /** Fills the departments that follow the chosen person. Defaults to set. */
+  follow?: (changes: Values) => void
   fields: FieldErrors
   files: File[]
   existingFiles: ReactNode
@@ -291,6 +320,15 @@ export function FormInputs({
   removeFile: (index: number) => void
 }) {
   const columns = useFormColumns()
+  const followed = JSON.stringify(followedValues(form.fields, values, directory.data))
+  useEffect(() => {
+    const changes = JSON.parse(followed) as Values
+    if (!Object.keys(changes).length) return
+    if (follow) follow(changes)
+    else for (const [id, value] of Object.entries(changes)) set(id, value)
+    // Only a different result needs filling in again.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the result
+  }, [followed])
   function draw(field: FormField) {
     const id = 'biz-value-' + field.id
     const mark = fields.field(field.id)
@@ -332,6 +370,54 @@ export function FormInputs({
         </fieldset>
       )
     }
+    if (follows(field, form.fields)) {
+      const leader = leaderOf(form.fields) as FormField
+      const person = listOf(values[leader.id])[0]
+      const own = departmentsOf(person, directory.data)
+      const nameOf = (team: string) => referenceName('department', team, directory.data)
+      return (
+        <div key={field.id} className="biz-form-cell">
+          <span className="biz-form-label" aria-hidden>
+            <Label field={field} />
+          </span>
+          <div className="biz-reference">
+            {directory.error ? (
+              <Loading error={directory.error} reload={directory.reload} />
+            ) : own && own.length > 1 ? (
+              <Select
+                {...common}
+                aria-label={field.label}
+                value={listOf(value)[0] ?? ''}
+                onChange={(e) => set(field.id, e.target.value ? [e.target.value] : [])}
+              >
+                <option value="">부서를 골라 주세요</option>
+                {own.map((team) => (
+                  <option key={team} value={team}>
+                    {nameOf(team)}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Input
+                {...common}
+                readOnly
+                aria-label={field.label}
+                value={
+                  !own
+                    ? '불러오는 중…'
+                    : !person
+                      ? `${withObject(leader.label)} 고르면 채워져요`
+                      : own.length
+                        ? nameOf(own[0])
+                        : '소속 부서 없음'
+                }
+              />
+            )}
+          </div>
+          {note}
+        </div>
+      )
+    }
     if (field.kind === 'member' || field.kind === 'department')
       return (
         <div key={field.id} className="biz-form-cell">
@@ -342,7 +428,12 @@ export function FormInputs({
             id={id}
             field={field}
             value={listOf(value)}
-            change={(ids) => set(field.id, ids)}
+            change={(ids) => {
+              set(field.id, ids)
+              // Another person starts their departments over.
+              if (field === leaderOf(form.fields) && ids[0] !== listOf(value)[0])
+                for (const other of form.fields) if (follows(other, form.fields)) set(other.id, [])
+            }}
             directory={directory}
             mark={mark}
           />
@@ -581,6 +672,7 @@ export function TableSum({ field, rows, trailing }: { field: FormField; rows: Ro
 }
 
 function show(field: FormField, value: unknown, directory?: FormDirectory) {
+  if (field.kind === 'department' && !listOf(value).length) return '소속 부서 없음'
   if (field.kind === 'member' || field.kind === 'department')
     return listOf(value)
       .map((id) => referenceName(field.kind, id, directory))
@@ -602,7 +694,12 @@ export function FormValuesView({
   values?: Values
   directory?: FormDirectory
 }) {
-  const rows = form.fields.filter((f) => f.kind !== 'file' && values?.[f.id] !== undefined)
+  const leader = leaderOf(form.fields)
+  const chosen = !!leader && listOf(values?.[leader.id]).length > 0
+  // A department that follows someone without one still says so.
+  const rows = form.fields.filter(
+    (f) => f.kind !== 'file' && (values?.[f.id] !== undefined || (chosen && follows(f, form.fields))),
+  )
   if (!rows.length) return null
   return (
     <dl className="biz-values">

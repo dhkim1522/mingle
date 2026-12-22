@@ -152,6 +152,9 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await expect(dialog.getByLabel('문서 제목')).toBeFocused()
   await expect(dialog.getByText(`${longLabel}`).last()).toBeVisible()
   const person = dialog.getByRole('combobox', { name: '구성원' })
+  // The writer starts in the one-person item. The department follows whoever is chosen there.
+  await expect(person).not.toHaveValue('')
+  await expect(dialog.getByRole('combobox', { name: '부서' })).toHaveValue('')
   await person.fill('없는 사람 이름')
   await expect(dialog.getByText('찾는 결과가 없어요.')).toBeVisible()
   await person.fill('')
@@ -164,7 +167,9 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await expect(person).toBeVisible()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect(dialog.getByRole('list', { name: '고른 구성원' }).getByRole('listitem')).toHaveCount(1)
+  await expect(dialog.getByRole('list', { name: '고른 구성원' })).toHaveCount(0)
+  await expect(person).not.toHaveValue('')
+  await expect(dialog.getByRole('textbox', { name: '부서' })).toHaveValue(/팀$/)
   await button('휴대폰 폭', dialog).click()
   assert.equal(Math.round((await dialog.boundingBox()).width), 406)
   await page.keyboard.press('Escape')
@@ -221,12 +226,20 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await expect(
     editor.getByText('다른 곳에서 이 양식을 먼저 변경했어요. 닫고 다시 열어 주세요.'),
   ).toBeVisible()
-  const reloaded = page.waitForResponse((r) => r.url().endsWith('/admin/approval-forms') && r.ok())
+  // The edit that can no longer be saved is not kept, so reopening goes straight to their version.
   await page.keyboard.press('Escape')
-  await reloaded
-  await open('출장 신청서')
-  await button('버리기').click()
-  await expect(description).toHaveValue('먼저 저장한 설명')
+  await expect(editor).toHaveCount(0)
+  // The list reloads on close. Until it shows their version, the form opens as before and closes again.
+  await expect(async () => {
+    await open('출장 신청서')
+    await expect(button('버리기')).toHaveCount(0)
+    const now = await description.inputValue()
+    if (now !== '먼저 저장한 설명') {
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
+    expect(now).toBe('먼저 저장한 설명')
+  }).toPass()
   await description.fill(original)
   await button('저장').click()
   await expect(editor).toHaveCount(0)

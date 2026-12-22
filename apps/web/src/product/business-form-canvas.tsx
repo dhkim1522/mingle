@@ -95,7 +95,7 @@ function Sketch({ field }: { field: FormField }) {
       case 'choice':
         return box('선택', <ChevronDown size={16} />)
       case 'member':
-        return box('이름이나 팀으로 검색', <Search size={16} />)
+        return box('이름으로 검색', <Search size={16} />)
       case 'department':
         return box('부서 이름으로 검색', <Icon size={16} />)
       case 'multiChoice':

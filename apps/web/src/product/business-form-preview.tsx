@@ -3,7 +3,7 @@ import { Monitor, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { itemName } from './business-form-canvas'
 import { type FormDraft, normalize } from './business-form-draft'
-import { FormInputs, invalidValues, missing, type Values } from './business-form-fields'
+import { FormInputs, invalidValues, missing, type Values, withAuthor } from './business-form-fields'
 import type { FormDirectory } from './business-form-picker'
 import { useFieldErrors } from './field-errors'
 
@@ -14,18 +14,21 @@ const widthIcons = { 'PC 폭': Monitor, '휴대폰 폭': Smartphone }
 export function FormPreview({
   draft,
   directory,
+  me,
   narrow,
   close,
 }: {
   draft: FormDraft
   directory: FormDirectory
+  /** The administrator, who stands in for the writer. */
+  me: string
   narrow: boolean
   close: () => void
 }) {
   const [width, setWidth] = useState<string>(widths[0])
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
-  const [values, setValues] = useState<Values>({})
+  const [values, setValues] = useState<Values>(() => withAuthor(normalize(draft).fields, {}, me))
   const [files, setFiles] = useState<File[]>([])
   const [complete, setComplete] = useState(false)
   const fields = useFieldErrors<string>('biz-preview')
@@ -40,7 +43,7 @@ export function FormPreview({
     setComplete(
       fields.check({
         title: title.trim() ? undefined : '문서 제목을 입력해 주세요.',
-        ...missing(form.fields, values, files.length),
+        ...missing(form.fields, values, files.length, directory),
         ...invalidValues(form.fields, values, directory),
       }),
     )
@@ -73,7 +76,7 @@ export function FormPreview({
             form={form}
             values={values}
             set={(id, value) => {
-              setValues({ ...values, [id]: value })
+              setValues((current) => ({ ...current, [id]: value }))
               fields.clear(id)
               setComplete(false)
             }}

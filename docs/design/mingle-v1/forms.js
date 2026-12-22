@@ -45,6 +45,10 @@ const FORM_ROW_CSS = `
 .fx-chips{display:flex;flex-wrap:wrap;gap:6px}
 .fx-chip{display:inline-flex;align-items:center;gap:4px;background:var(--wash);color:#5742bd;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:600}
 .fx-pick{position:relative}
+.fx-fixed .input{background:#f3f4fa;border-color:#f3f4fa}
+.fx-box .fieldval{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fx-box .fx-chip{white-space:nowrap}
+.fx-box .fx-chip small{font-weight:400;color:#5b4bb8;font-size:13px}
 .fx-list{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #e3e6f1;border-radius:12px;box-shadow:0 10px 30px #1e1a5a1f;padding:4px;min-width:200px}
 .fx-list>.flex{padding:8px 9px;border-radius:9px}
 .fx-list>.flex:first-child{background:#f7f8fc}
@@ -174,7 +178,7 @@ const formControl = ([name, kind, need]) => {
   if (kind === 'file') return stack(b(label), fileAttachment())
   if (kind === 'date') return inp(label, '날짜 선택', 'date hint')
   if (kind === 'amount') return inp(label, '0', 'hint', '', '원')
-  if (kind === 'member') return inp(label, '이름이나 팀으로 검색', 'hint')
+  if (kind === 'member') return inp(label, '이름으로 검색', 'hint')
   return inp(label, '입력해 주세요', 'hint')
 }
 const canvasItem = (field, state = '', error = '') =>
@@ -408,9 +412,8 @@ function formCompose(state = '') {
 }
 // 구성원·부서 검색과 여러 개 선택, 안내 문구, 구분선이 들어간 양식.
 function formComposeItems() {
-  const picker = (label, value, chips = '') =>
-    div('stack', inp(required(label), value, 'hint') + (chips ? div('fx-chips', chips) : ''))
-  const chip = (name) => div('fx-chip', name + i('x', 13))
+  // 한 명 칸은 작성자 본인을 값으로 미리 넣고, 부서 칸은 그 사람의 부서를 따라가요.
+  const chip = (name, team) => div('fx-chip', name + (team ? small(' · ' + team) : '') + i('x', 13))
   return modal(
     approvals(),
     'approvals',
@@ -420,10 +423,10 @@ function formComposeItems() {
       inp(required('문서 제목'), '하반기 고객사 방문'),
       div('fx-notice', i('info', 17) + div('', '방문 3일 전까지 올려 주세요.')),
       formRow(
-        div('fx-pick', picker('외근자', '이름이나 팀으로 검색', chip('김하늘')) +
-          div('fx-list', person('이윤서', '제품팀', 'blue') + person('최은호', '제품팀', 'peach'))),
-        picker('부서', '부서 이름으로 검색', chip('제품팀')),
+        inp(required('외근자'), '김하늘'),
+        div('fx-fixed', inp(required('부서'), '제품팀')),
       ),
+      div('fx-box', inp('함께 가는 사람 (선택)', chip('박솔', '디자인팀') + chip('정다은', '경영지원팀') + '<span class="hint">이름으로 검색</span>')),
       formRow(div('fr-2', inp(required('기간'), '2026. 12. 21. ~ 2026. 12. 23.', 'date')), inp('예상 경비 (선택)', '120,000', '', '', '원')),
       stack(b('준비물 (선택)'), div('fx-checks', tick('노트북') + tick('명함', false) + tick('제품 소개서', false))),
       div('fx-divider', '정산 정보'),

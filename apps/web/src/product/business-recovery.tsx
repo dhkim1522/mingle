@@ -14,7 +14,9 @@ import {
   missing,
   payload,
   snapshotOf,
+  typedValues,
   type Values,
+  withAuthor,
 } from './business-form-fields'
 import { formIcon } from './business-form-kinds'
 import { useFormDirectory } from './business-form-picker'
@@ -111,9 +113,13 @@ function DraftEditor({
   const [savedAt, setSavedAt] = useState(recovery.updatedAt)
   const changed = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
-  const [values, setValues] = useState<Values>(() =>
-    form ? carryValues(form.fields, recovery.draft?.values ?? initial?.values, previousForm?.fields) : {},
-  )
+  const me = session.membership.membershipId
+  const [values, setValues] = useState<Values>(() => {
+    if (!form) return {}
+    const kept = carryValues(form.fields, recovery.draft?.values ?? initial?.values, previousForm?.fields)
+    // Only a document that is not saved yet starts with its writer filled in.
+    return item ? kept : withAuthor(form.fields, kept, me)
+  })
   const valuesRef = useRef(values)
   const [files, setFiles] = useState<File[]>([])
   // Keys are 'title', 'amount' and the ids of the form's own items.
@@ -257,7 +263,8 @@ function DraftEditor({
     switcher.current = {
       loses: (next) => {
         if (files.length) return true
-        if (form) return losesValues(form.fields, valuesRef.current, next?.fields ?? [])
+        if (form)
+          return losesValues(form.fields, typedValues(form.fields, valuesRef.current, me), next?.fields ?? [])
         return !!formRef.current && !!read(new FormData(formRef.current), 'amount')
       },
       settle: async () => {
@@ -316,7 +323,10 @@ function DraftEditor({
     }
     if (form) {
       if (!closeAfterSave)
-        Object.assign(found, missing(form.fields, valuesRef.current, files.length + existingFiles))
+        Object.assign(
+          found,
+          missing(form.fields, valuesRef.current, files.length + existingFiles, directory.data),
+        )
       Object.assign(found, invalidValues(form.fields, valuesRef.current, directory.data))
     }
     if (!fields.check(found)) {
@@ -475,6 +485,11 @@ function DraftEditor({
               form={form}
               values={values}
               set={setValue}
+              follow={(changes) => {
+                // Filling in departments is not an edit of its own; the next save carries them.
+                valuesRef.current = { ...valuesRef.current, ...changes }
+                setValues(valuesRef.current)
+              }}
               fields={fields}
               files={files}
               existingFiles={

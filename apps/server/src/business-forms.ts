@@ -338,6 +338,30 @@ function matches(field: Field, value: unknown): boolean {
   }
 }
 
+// A single department item follows the first single-person item: it may only hold a department of the
+// person chosen there. Someone without a department leaves it empty, even when it is required.
+function follower(fields: Field[]) {
+  const leader = fields.find((f) => f.kind === 'member' && !f.multiple)
+  return leader && { leader, departments: fields.filter((f) => f.kind === 'department' && !f.multiple) }
+}
+async function departmentsOf(ctx: Access, fields: Field[], values: Values) {
+  const follow = follower(fields)
+  if (!follow?.departments.length) return undefined
+  const person = (values[follow.leader.id] as string[] | undefined)?.[0]
+  const { rows } = person
+    ? await ctx.db.query<{ team_id: string }>(
+        'SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=$2',
+        [ctx.tenant, person],
+      )
+    : { rows: [] }
+  const own = rows.map((r) => r.team_id)
+  for (const field of follow.departments) {
+    const chosen = values[field.id] as string[] | undefined
+    if (chosen?.length && !own.includes(chosen[0])) fail(422, 'INVALID_INPUT')
+  }
+  return { person, own, ids: new Set(follow.departments.map((f) => f.id)) }
+}
+
 // Drafts may be incomplete. Each provided value must still match its item, and people and departments
 // must belong to the session's company, whatever IDs the request carries.
 export async function cleanValues(ctx: Access, fields: Field[], values: Values): Promise<Values> {
@@ -362,6 +386,7 @@ export async function cleanValues(ctx: Access, fields: Field[], values: Values):
     ])
     if (rowCount !== teams.size) fail(422, 'INVALID_INPUT')
   }
+  await departmentsOf(ctx, fields, out)
   return out
 }
 
@@ -388,8 +413,11 @@ export async function requireComplete(
   if (!latest?.active) fail(409, 'FORM_INACTIVE')
   if (latest.version !== doc.form.version) fail(409, 'FORM_CHANGED')
   const values = doc.values ?? {}
+  // Departments may have changed since the draft was saved.
+  const follow = await departmentsOf(ctx, doc.form.fields, values)
   for (const field of doc.form.fields) {
     if (!field.required) continue
+    if (follow?.ids.has(field.id) && follow.person && !follow.own.length) continue
     const value = values[field.id]
     const filled =
       field.kind === 'file'

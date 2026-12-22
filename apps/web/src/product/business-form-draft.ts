@@ -170,10 +170,12 @@ export function useFormDraft(session: Schema['Session'], form?: Schema['Approval
     return kept && !same(kept.draft, base) ? kept : undefined
   })
   const [keptAt, setKeptAt] = useState<string>()
+  // Set once a newer save wins. The edit is no longer kept, so reopening starts from the latest form.
+  const [dropped, setDropped] = useState(false)
   const changed = !same(draft, base)
   useEffect(() => {
     // Until the user decides about the earlier edit, nothing may overwrite it.
-    if (found) return
+    if (found || dropped) return
     if (!changed) {
       remove(key)
       setKeptAt(undefined)
@@ -186,7 +188,7 @@ export function useFormDraft(session: Schema['Session'], form?: Schema['Approval
     } catch {
       setKeptAt(undefined)
     }
-  }, [draft, etag, changed, found, key])
+  }, [draft, etag, changed, found, dropped, key])
   return {
     draft,
     setDraft,
@@ -206,5 +208,11 @@ export function useFormDraft(session: Schema['Session'], form?: Schema['Approval
     },
     /** After a save there is nothing left to bring back. */
     forget: () => remove(key),
+    /** Someone saved the form first: this edit can never be saved, so it is not kept either. */
+    drop() {
+      remove(key)
+      setDropped(true)
+      setKeptAt(undefined)
+    },
   }
 }

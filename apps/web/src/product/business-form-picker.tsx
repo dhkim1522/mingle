@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Avatar, IconButton, Input } from '@mingle/ui'
-import { Building2, Search, X } from 'lucide-react'
+import { Building2, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useState } from 'react'
 import type { Client } from './api'
 import type { FieldProps, Person } from './business-common'
@@ -43,12 +43,50 @@ function optionsOf(kind: FormField['kind'], { people, teams }: FormDirectory): O
       .join(' · '),
   }))
 }
+/** The first item that takes one person. Single department items follow whoever is chosen there. */
+export const leaderOf = (fields: FormField[]) => fields.find((f) => f.kind === 'member' && !f.multiple)
+export const follows = (field: FormField, fields: FormField[]) =>
+  field.kind === 'department' && !field.multiple && !!leaderOf(fields)
+/** The departments of a person, main one first. Undefined until the directory is loaded. */
+export function departmentsOf(person: string | undefined, directory?: FormDirectory) {
+  if (!directory) return undefined
+  if (!person) return []
+  const teams = directory.people.find((p) => p.id === person)?.teamIds ?? []
+  return teams.filter((id) => directory.teams.some((team) => team.id === id))
+}
+/**
+ * What the following department items should hold: the person's only department, or the one already
+ * chosen among several. Nothing while the directory is loading.
+ */
+export function followedValues(
+  fields: FormField[],
+  values: Record<string, unknown>,
+  directory?: FormDirectory,
+) {
+  const leader = leaderOf(fields)
+  const out: Record<string, string[]> = {}
+  if (!leader || !directory) return out
+  const person = Array.isArray(values[leader.id]) ? (values[leader.id] as string[])[0] : undefined
+  const own = departmentsOf(person, directory) ?? []
+  for (const field of fields) {
+    if (!follows(field, fields)) continue
+    const now = Array.isArray(values[field.id]) ? (values[field.id] as string[]) : []
+    const next = own.length === 1 ? [own[0]] : now.length === 1 && own.includes(now[0]) ? now : []
+    if (JSON.stringify(next) !== JSON.stringify(now)) out[field.id] = next
+  }
+  return out
+}
+
 export function referenceName(kind: FormField['kind'], id: string, directory?: FormDirectory) {
   const found = directory && optionsOf(kind, directory).find((option) => option.id === id)
   return found?.name ?? (directory ? (kind === 'member' ? '이전 구성원' : '없어진 부서') : '…')
 }
 
-/** Search box with a list of people or departments under it. Chosen ones stay below as removable chips. */
+/**
+ * Search box with a list of people or departments under it. One person shows inside the box and is
+ * replaced by the next choice. Several people sit inside the box as chips with their departments.
+ * Chosen departments stay below as removable chips. People are found by name only.
+ */
 export function ReferencePicker({
   id,
   field,
@@ -65,17 +103,22 @@ export function ReferencePicker({
   mark: FieldProps
 }) {
   const [query, search] = useState('')
+  const [editing, setEditing] = useState(false)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const list = useId()
   const person = field.kind === 'member'
-  const Icon = person ? Search : Building2
+  const one = person && !field.multiple
+  const many = person && !!field.multiple
   const term = query.trim().toLowerCase()
   const found = directory.data
     ? optionsOf(field.kind, directory.data).filter(
-        (o) => !value.includes(o.id) && `${o.name} ${o.detail}`.toLowerCase().includes(term),
+        (o) =>
+          !value.includes(o.id) && (person ? o.name : `${o.name} ${o.detail}`).toLowerCase().includes(term),
       )
     : []
+  const detailOf = (id: string) =>
+    directory.data && optionsOf(field.kind, directory.data).find((o) => o.id === id)?.detail
   const current = Math.min(active, found.length - 1)
   useEffect(() => {
     if (!open) return
@@ -95,14 +138,37 @@ export function ReferencePicker({
   function pick(option: Option) {
     change(field.multiple ? [...value, option.id] : [option.id])
     search('')
+    setEditing(false)
     setActive(0)
     setOpen(!!field.multiple)
   }
   if (directory.error) return <Loading error={directory.error} reload={directory.reload} />
+  const chips = (
+    <ul className="biz-chips" aria-label={`고른 ${field.label}`}>
+      {value.map((item) => {
+        const name = referenceName(field.kind, item, directory.data)
+        const detail = many && detailOf(item)
+        return (
+          <li key={item} className="biz-chip">
+            {name}
+            {detail && <span className="biz-chip-detail"> · {detail}</span>}
+            <IconButton
+              label={`${name} 제거`}
+              onClick={() => change(value.filter((other) => other !== item))}
+            >
+              <X size={14} />
+            </IconButton>
+          </li>
+        )
+      })}
+    </ul>
+  )
+  const shown = one && !editing && value[0] ? referenceName(field.kind, value[0], directory.data) : query
   return (
     <div className="biz-reference">
-      <div className="mg-search">
-        <Icon size={17} aria-hidden />
+      <div className={person ? 'biz-reference-box' : 'mg-search'} data-many={many || undefined}>
+        {!person && <Building2 size={17} aria-hidden />}
+        {many && value.length > 0 && chips}
         <Input
           id={id}
           role="combobox"
@@ -113,18 +179,25 @@ export function ReferencePicker({
           aria-autocomplete="list"
           aria-activedescendant={open && found.length ? `${list}-${current}` : undefined}
           autoComplete="off"
-          placeholder={person ? '이름이나 팀으로 검색' : '부서 이름으로 검색'}
-          value={query}
+          placeholder={person ? (many && value.length ? undefined : '이름으로 검색') : '부서 이름으로 검색'}
+          value={shown}
           {...mark}
           onChange={(e) => {
             search(e.target.value)
+            setEditing(true)
             setActive(0)
             setOpen(true)
           }}
           onClick={() => setOpen(true)}
-          onFocus={() => setOpen(true)}
+          onFocus={(e) => {
+            if (one) e.currentTarget.select()
+            setOpen(true)
+          }}
           onBlur={() => {
+            // Emptying the one-person box and leaving it clears the choice.
+            if (one && editing && !query.trim() && value.length) change([])
             setOpen(false)
+            setEditing(false)
             search('')
           }}
           onKeyDown={(e) => {
@@ -175,24 +248,7 @@ export function ReferencePicker({
           </div>
         )}
       </div>
-      {value.length > 0 && (
-        <ul className="biz-chips" aria-label={`고른 ${field.label}`}>
-          {value.map((item) => {
-            const name = referenceName(field.kind, item, directory.data)
-            return (
-              <li key={item} className="biz-chip">
-                {name}
-                <IconButton
-                  label={`${name} 제거`}
-                  onClick={() => change(value.filter((other) => other !== item))}
-                >
-                  <X size={14} />
-                </IconButton>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {!person && value.length > 0 && chips}
     </div>
   )
 }

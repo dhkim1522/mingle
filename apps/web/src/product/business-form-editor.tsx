@@ -170,11 +170,11 @@ export function FormEditor({
       } catch (e) {
         if (e instanceof ApiError && e.code === 'DUPLICATE_ENTRY')
           return show({ name: '같은 이름의 양식이 있어요. 다른 이름을 입력해 주세요.', items: {} })
-        action.setError(
-          e instanceof ApiError && e.status === 412
-            ? '다른 곳에서 이 양식을 먼저 변경했어요. 닫고 다시 열어 주세요.'
-            : problem(e),
-        )
+        if (e instanceof ApiError && e.status === 412) {
+          kept.drop()
+          return action.setError('다른 곳에서 이 양식을 먼저 변경했어요. 닫고 다시 열어 주세요.')
+        }
+        action.setError(problem(e))
       }
     })
   }
@@ -486,6 +486,7 @@ export function FormEditor({
             <FormPreview
               draft={draft}
               directory={{ people, teams }}
+              me={session.membership.membershipId}
               narrow={narrow}
               close={() => setPreview(false)}
             />

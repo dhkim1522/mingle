@@ -19,7 +19,7 @@ export async function approvalFormsTest(origin, keys) {
     moon = api(origin)
   const memberId = (ids, tenant) => ids.find((m) => m.tenantId === tenant).membershipId
   const adminId = memberId(await admin.login('min', keys.min, 'sand'), 'sand')
-  await employee.login('yun', keys.yun, 'sand')
+  const yunId = memberId(await employee.login('yun', keys.yun, 'sand'), 'sand')
   const moonId = memberId(await moon.login('jin', keys.jin, 'moon'), 'moon')
   const token = randomUUID().slice(0, 8)
   const input = {
@@ -224,7 +224,7 @@ export async function approvalFormsTest(origin, keys) {
   assert.equal(plain.form, undefined)
   assert.equal(plain.values, undefined)
 
-  await formItemKinds({ admin, employee, moon, adminId, moonId, token, route })
+  await formItemKinds({ origin, admin, employee, moon, adminId, moonId, yunId, token, route })
 
   // A retired approver must not prevent deactivating an unchanged form.
   const colleague = api(origin)
@@ -256,8 +256,9 @@ export async function approvalFormsTest(origin, keys) {
 }
 
 // Periods, people, departments, several choices, notices and table totals.
-async function formItemKinds({ admin, employee, moon, adminId, moonId, token, route }) {
-  const team = (await employee.get('/teams')).items[0].id
+async function formItemKinds({ origin, admin, employee, moon, adminId, moonId, yunId, token, route }) {
+  // 민 belongs to 제품팀 and 디자인팀, 윤 only to 제품팀.
+  const team = 'design'
   // Sample companies share department IDs, so the refused one must exist in the other company only.
   const moonTeam = (await moon.post('/admin/teams', { name: `새벽팀 ${token}` }, 201)).id
   assert.ok(!(await employee.get('/teams')).items.some((t) => t.id === moonTeam))
@@ -306,6 +307,7 @@ async function formItemKinds({ admin, employee, moon, adminId, moonId, token, ro
   const values = {
     days: '2026-12-21/2026-12-23',
     who: [adminId],
+    lead: [adminId],
     team: [team],
     needs: ['명함'],
     costs: [{ type: '교통', cost: 30000 }],
@@ -323,6 +325,9 @@ async function formItemKinds({ admin, employee, moon, adminId, moonId, token, ro
     { who: ['nobody'] },
     { team: [moonTeam] },
     { team: ['nowhere'] },
+    // The department follows the person chosen in 담당자 and must be one of theirs.
+    { lead: [yunId] },
+    { lead: [] },
     { needs: ['없는 선택지'] },
     { needs: '명함' },
     { costs: [{ type: '식비', cost: 1 }] },
@@ -343,6 +348,45 @@ async function formItemKinds({ admin, employee, moon, adminId, moonId, token, ro
   assert.equal(filed.state, 'pending')
   assert.deepEqual((await admin.get(`/approvals/${filed.id}`)).values, values)
   await moon.get(`/approvals/${filed.id}`, 404)
+  await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
+  await departmentless({ origin, admin, employee, yunId, adminId, token, route })
+}
+
+// Someone without a department files with the required department left empty. A department that is
+// no longer the person's is refused when filing.
+async function departmentless({ origin, admin, employee, yunId, adminId, token, route }) {
+  const fields = [
+    { id: 'lead', label: '출장자', kind: 'member', required: true },
+    { id: 'team', label: '부서', kind: 'department', required: true },
+  ]
+  const input = { name: `부서 따라가기 ${token}`, fields, approverIds: [], referenceIds: [], active: true }
+  const form = await admin.post(url, input, 201)
+  const data = { title: `부서 따라가기 ${token}`, body: '', formId: form.id, formVersion: form.version }
+  const moved = await employee.post(
+    '/approvals',
+    { ...data, values: { lead: [yunId], team: ['product'] } },
+    201,
+  )
+  const empty = await employee.post('/approvals', { ...data, values: { lead: [adminId] } }, 201)
+  assert.equal(await act(employee, empty, 'route-preview', route, 422), 'REQUIRED_MISSING')
+  const teams = await fixture(origin, (db) =>
+    db.query('DELETE FROM team_members WHERE member_id=$1 RETURNING tenant_id,team_id,member_id,is_primary', [
+      yunId,
+    ]),
+  )
+  try {
+    assert.equal(await act(employee, moved, 'route-preview', route, 422), 'INVALID_INPUT')
+    const none = await employee.post('/approvals', { ...data, values: { lead: [yunId] } }, 201)
+    assert.equal((await act(employee, none, 'submit', route)).state, 'pending')
+  } finally {
+    await fixture(origin, async (db) => {
+      for (const row of teams.rows)
+        await db.query(
+          'INSERT INTO team_members(tenant_id,team_id,member_id,is_primary) VALUES ($1,$2,$3,$4)',
+          [row.tenant_id, row.team_id, row.member_id, row.is_primary],
+        )
+    })
+  }
   await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
 
@@ -506,17 +550,28 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await expect(references.getByText('김하늘', { exact: true })).toBeVisible()
   await page.unroute(formList)
   await page.keyboard.press('Escape')
-  await newKindsLayout({ page, admin, button, draft, route, inspect, large, approver: second.membershipId })
+  await newKindsLayout({
+    page,
+    admin,
+    button,
+    draft,
+    route,
+    inspect,
+    large,
+    approver: second.membershipId,
+    boss: member.membershipId,
+  })
 }
 
 // Writes and files a document that uses every newer kind of item.
-async function newKindsLayout({ page, admin, button, draft, route, inspect, large, approver }) {
+async function newKindsLayout({ page, admin, button, draft, route, inspect, large, approver, boss }) {
   const long = '전시회 준비를 위해 함께 이동하는 협력 부서'
   const input = {
     name: `새 항목 화면 검증${large ? ' 큰 글자' : ''}`,
     fields: [
       { id: 'guide', label: '안내', kind: 'notice', required: false, text: '출발 3일 전까지 올려 주세요.' },
       { id: 'days', label: '출장 기간', kind: 'period', required: true },
+      { id: 'lead', label: '출장자', kind: 'member', required: true },
       { id: 'who', label: '동행자', kind: 'member', required: true, multiple: true },
       { id: 'team', label: long, kind: 'department', required: false },
       { id: 'line', label: '준비와 비용', kind: 'divider', required: false },
@@ -550,13 +605,35 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(draft.getByText('종료일을 시작일과 같거나 늦게 선택해 주세요.')).toBeVisible()
   await expect(draft.getByLabel('출장 기간 시작일')).toBeFocused()
   await draft.getByLabel('출장 기간 종료일').fill('2026-12-24')
+  // The writer starts as 출장자, and the department follows whoever is chosen there.
+  const lead = draft.getByRole('combobox', { name: '출장자' })
+  assert.ok(await lead.inputValue())
+  await expect(draft.getByRole('list', { name: '고른 출장자' })).toHaveCount(0)
+  await expect(draft.getByRole('textbox', { name: long })).toHaveValue('제품팀')
+  // Someone in two departments gets the choice between them.
+  const traveller = (await admin.get('/members')).items.find((p) => p.id === boss).displayName
+  await lead.fill(traveller)
+  await expect(draft.getByRole('listbox').getByRole('option')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(lead).toHaveValue(traveller)
+  const team = draft.getByRole('combobox', { name: long })
+  await expect(team.getByRole('option')).toHaveCount(3)
+  await expect(team).toHaveValue('')
+  await team.selectOption({ label: '디자인팀' })
   const people = draft.getByRole('combobox', { name: '동행자' })
+  // People are found by name only.
+  await people.fill('제품팀')
+  await expect(draft.getByRole('listbox').getByText('찾는 결과가 없어요.')).toBeVisible()
   for (const name of ['이윤서', '박솔']) {
     await people.fill(name)
     await expect(draft.getByRole('listbox').getByRole('option')).toHaveCount(1)
     await page.keyboard.press('Enter')
   }
-  await expect(draft.getByRole('list', { name: '고른 동행자' }).getByRole('listitem')).toHaveCount(2)
+  // Chosen people sit inside the box with their departments.
+  await expect(draft.getByRole('list', { name: '고른 동행자' }).getByRole('listitem')).toHaveText([
+    /이윤서 · 제품팀/,
+    /박솔 · 디자인팀/,
+  ])
   await page.keyboard.press('Escape')
   await draft.getByLabel('명함').check()
   await button('행 추가', draft).click()
@@ -575,6 +652,8 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
     .click()
   await expect(page.getByText('2026-12-23 ~ 2026-12-24')).toBeVisible()
   await expect(page.getByText('이윤서, 박솔')).toBeVisible()
+  await expect(page.getByText(traveller, { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('디자인팀', { exact: true }).first()).toBeVisible()
   // The wrapper takes no space of its own, so its parts keep the dialog's gaps.
   await expect(page.locator('.biz-editor').first()).toHaveCSS('display', 'contents')
   await inspect('approval-form-values')
