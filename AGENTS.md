@@ -47,7 +47,8 @@
 
 ## 작업 재개와 통합
 
-- 수정 시작·재개와 PR·`main` 푸시 직전에 `git fetch origin main` 후 `pnpm run integration:check`를 실행한다. main 지침이 바뀌었으면 해당 원본을 다시 읽는다. 확인이 막히면 최신이라고 보고하지 않는다.
+- **최신 main 받기** 수정 요청을 받을 때마다(같은 세션의 다음 요청도) 파일을 고치기 전에, 그리고 PR·`main` 푸시 직전에 최신 main을 받는다. `git fetch origin main` 후 `main`에서는 `git merge --ff-only origin/main`, 작업 브랜치에서는 `git merge origin/main`을 실행한다. 커밋하지 않은 내 변경은 먼저 커밋하고, 다른 사람의 변경이 있으면 합치지 말고 알린다.
+- 받은 뒤 `pnpm run integration:check`를 실행한다. `AGENTS.md`나 스킬이 바뀌었으면 세션에 이미 읽어 둔 내용 대신 바뀐 원본을 다시 읽고 따른다. 받지 못했으면 최신이라고 보고하지 않는다.
 - 수정을 시작할 때 요청에 맞는 열린 이슈를 [찾아 연결](.agents/skills/mingle-pr/SKILL.md#이슈-연결)한다. 작업자에게 이슈 번호를 요구하지 않는다.
 - 진행 중인 작업은 PR 본문의 확정 범위와 남은 작업을 실제 브랜치와 대조해 이어 간다. 겹친 변경은 [mingle-integration](.agents/skills/mingle-integration/SKILL.md)을 따른다.
 - 같은 테이블·제약·계약 필드를 바꾸는 작업은 한 PR이나 앞 PR 위에 쌓은 PR로 진행한다. SQL 번호와 설계서 확정 버전은 미리 예약하지 않는다.
