@@ -130,12 +130,14 @@ function DraftEditor({
   const directory = useFormDirectory(client, form?.fields)
   // Opened because filing was refused: point at what to fix once the items can be drawn.
   useEffect(() => {
+    // Shown once: a directory that cannot load drops it rather than showing it on a later visit.
+    if (item && directory.error) staleNotes.delete(item.id)
     const stale = item && directory.data && staleNotes.get(item.id)
     if (!item || !stale) return
     staleNotes.delete(item.id)
     fields.check(stale)
     // biome-ignore lint/correctness/useExhaustiveDependencies: shown once, when the directory arrives
-  }, [item, directory.data])
+  }, [item, directory.data, directory.error])
 
   const uncertain = useRef<Checkpoint | undefined>(undefined)
   const filed = !!item && item.state !== 'draft'
