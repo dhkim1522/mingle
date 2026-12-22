@@ -21,7 +21,7 @@
 | 첫 작업, 환경 문제, 로컬에서 보여 줘 | [mingle-start](.agents/skills/mingle-start/SKILL.md) |
 | 화면, 문구, 정렬, 접근성, 동작 중 흔들림 | [mingle-ui](.agents/skills/mingle-ui/SKILL.md) |
 | 기능 오류, 계정·권한, 업무 규칙, API·DB 변경 | [mingle-feature](.agents/skills/mingle-feature/SKILL.md) |
-| 변경 검토, 커밋, PR, 검사 실패, 리뷰 반영, 병합 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
+| 변경 검토, 커밋, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·닫기 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
 | 서버 모듈, API 계약, 동시성, 실시간 처리 | [mingle-backend](.agents/skills/mingle-backend/SKILL.md) |
 | 스키마, SQL 번호, 데이터 이전·복구 | [mingle-db](.agents/skills/mingle-db/SKILL.md) |
 | 인증, 권한, 개인정보와 고객사 격리 | [mingle-security](.agents/skills/mingle-security/SKILL.md) |
@@ -38,13 +38,14 @@
 1. **브랜치** 수정 전 `git status -sb`를 확인한다. 새 작업은 최신 `origin/main`에서 `feat/...`, `fix/...`, `docs/...` 브랜치를 만들고, 같은 작업은 기존 브랜치에서 이어 간다. 다른 사람의 미완성 변경을 지우거나 함께 커밋하지 않는다.
 2. **main 보호** 새 복제본은 첫 수정 때 푸시 방지 훅을 설치한다([mingle-start](.agents/skills/mingle-start/SKILL.md)). `main` 직접 커밋·푸시, 강제 푸시, 훅 우회, 검사 생략으로 해결하지 않는다.
 3. **범위와 보안** 요청한 변경만 넣는다. 실사용 데이터, 비밀번호, 토큰, `.env`, `.local` 내용을 채팅·로그·캡처·Git에 남기지 않는다. 표준 시범판 배포 외의 배포, 운영 DB, 요금제, 공개 범위, 계정·저장소 권한 변경은 별도 요청이 있어야 한다.
-4. **공유** 완성한 변경은 작업 브랜치로 `main` 대상 PR을 만들거나 갱신한다. 로컬 한정 요청은 푸시하지 않는다. PR을 만들거나 열린 PR에 푸시한 직후 [자동 리뷰](.agents/skills/mingle-review/SKILL.md)를 실행한다.
+4. **공유** 완성한 변경은 작업 브랜치로 `main` 대상 PR을 만들거나 갱신한다. PR은 이슈의 할 일 단위로 작게 나누고 본문에 관련 이슈를 적는다. 로컬 한정 요청은 푸시하지 않는다. PR을 만들거나 열린 PR에 푸시한 직후 [자동 리뷰](.agents/skills/mingle-review/SKILL.md)를 실행한다.
 5. **승인과 병합** 승인과 필수 검사(`design`, `product`, `visual`, `rendering`)는 GitHub 저장소 규칙이 강제한다. 승인은 소유자 `@dhkim1522`가 직접 하고 에이전트가 대신 등록하지 않는다. 병합은 [병합 절차](.agents/skills/mingle-pr/SKILL.md#승인과-병합)를 따른다. 작업 계정이 소유자이면 리뷰 통과와 필수 검사 성공 뒤 묻지 않고 병합한다.
 6. **보고** 변경점, 직접 확인할 위치, 통과한 검사와 미확인 항목, 리뷰 판정과 다음 검토자를 구분해 알린다.
 
 ## 작업 재개와 통합
 
 - 수정 시작·재개와 PR 직전에 `git fetch origin main` 후 `pnpm run integration:check`를 실행한다. main 지침이 바뀌었으면 해당 원본을 다시 읽는다. 확인이 막히면 최신이라고 보고하지 않는다.
+- 수정을 시작할 때 요청에 맞는 열린 이슈를 [찾아 연결](.agents/skills/mingle-pr/SKILL.md#이슈-연결)한다. 작업자에게 이슈 번호를 요구하지 않는다.
 - 진행 중인 작업은 PR 본문의 확정 범위와 남은 작업을 실제 브랜치와 대조해 이어 간다. 겹친 변경은 [mingle-integration](.agents/skills/mingle-integration/SKILL.md)을 따른다.
 - 같은 테이블·제약·계약 필드를 바꾸는 작업은 한 PR이나 앞 PR 위에 쌓은 PR로 진행한다. SQL 번호와 설계서 확정 버전은 미리 예약하지 않는다.
 - 실제 고객명·인사 원본·운영 비밀은 테스트와 시안에 넣지 않는다. 고객사와 주체는 서버에서 확인하고 팀 권한과 고객사 권한은 따로 검증한다.
