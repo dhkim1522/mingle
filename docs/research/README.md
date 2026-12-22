@@ -14,6 +14,7 @@
 - [LINE](products/line.md)
 - [Microsoft Teams](products/teams.md)
 - [두레이](products/dooray.md)
+- [화면 캡처 도구](products/capture-tools.md)
 - [해외 디자인 기준](products/design-guides.md)
 
 ## 주제
@@ -25,3 +26,4 @@
 - [설명 문구 최소화](topics/ux-explanation.md)
 - [계정 발급과 이메일 항목](topics/accounts.md)
 - [알림 목록 배치](topics/notifications.md)
+- [캡처 편집](topics/capture-editing.md)
