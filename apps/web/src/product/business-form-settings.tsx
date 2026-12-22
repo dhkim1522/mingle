@@ -229,11 +229,11 @@ export function ItemSettings({
       <div className="biz-chain">
         <strong className="biz-form-label">순서</strong>
         <div className="bfe-moves">
-          <Button variant="secondary" disabled={!up} onClick={up}>
+          <Button variant="secondary" aria-disabled={!up} onClick={up}>
             <ArrowUp size={16} />
             위로
           </Button>
-          <Button variant="secondary" disabled={!down} onClick={down}>
+          <Button variant="secondary" aria-disabled={!down} onClick={down}>
             <ArrowDown size={16} />
             아래로
           </Button>

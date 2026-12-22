@@ -255,7 +255,11 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await width(390)
   await button('완료', sheet('양식 설정')).click()
   await items.nth(1).getByRole('button').first().click()
-  await button('위로', dialog).click()
+  // At the top the button stays focusable, so keyboard focus does not fall out of the sheet.
+  await button('위로', dialog).press('Enter')
+  await expect(button('위로', dialog)).toHaveAttribute('aria-disabled', 'true')
+  await expect(button('위로', dialog)).toBeFocused()
+  await page.keyboard.press('Enter')
   await button('완료', dialog).click()
   assert.deepEqual((await names()).slice(0, 2), [before[1], before[0]])
   // Jumping to a problem opens its settings with the control in focus.

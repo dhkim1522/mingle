@@ -415,7 +415,11 @@ export async function requireComplete(
   if (!latest?.active) fail(409, 'FORM_INACTIVE')
   if (latest.version !== doc.form.version) fail(409, 'FORM_CHANGED')
   const values = doc.values ?? {}
-  // Departments may have changed since the draft was saved.
+  // People may have been suspended or removed, and departments changed, since the draft was saved.
+  const people = doc.form.fields.flatMap((f) =>
+    f.kind === 'member' && Array.isArray(values[f.id]) ? (values[f.id] as string[]) : [],
+  )
+  if (!(await activeMembers(ctx, people))) fail(422, 'INVALID_INPUT')
   const follow = await departmentsOf(ctx, doc.form.fields, values)
   for (const field of doc.form.fields) {
     if (!field.required) continue

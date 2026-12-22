@@ -21,6 +21,7 @@ export async function approvalFormsTest(origin, keys) {
   const adminId = memberId(await admin.login('min', keys.min, 'sand'), 'sand')
   const yunId = memberId(await employee.login('yun', keys.yun, 'sand'), 'sand')
   const moonId = memberId(await moon.login('jin', keys.jin, 'moon'), 'moon')
+  const solId = memberId(await api(origin).login('sol', keys.sol, 'sand'), 'sand')
   const token = randomUUID().slice(0, 8)
   const input = {
     name: `지출결의서 ${token}`,
@@ -224,7 +225,7 @@ export async function approvalFormsTest(origin, keys) {
   assert.equal(plain.form, undefined)
   assert.equal(plain.values, undefined)
 
-  await formItemKinds({ origin, admin, employee, moon, adminId, moonId, yunId, token, route })
+  await formItemKinds({ origin, admin, employee, moon, adminId, moonId, yunId, solId, token, route })
 
   // A retired approver must not prevent deactivating an unchanged form.
   const colleague = api(origin)
@@ -256,7 +257,7 @@ export async function approvalFormsTest(origin, keys) {
 }
 
 // Periods, people, departments, several choices, notices and table totals.
-async function formItemKinds({ origin, admin, employee, moon, adminId, moonId, yunId, token, route }) {
+async function formItemKinds({ origin, admin, employee, moon, adminId, moonId, yunId, solId, token, route }) {
   // 민 belongs to 제품팀 and 디자인팀, 윤 only to 제품팀.
   const team = 'design'
   // Sample companies share department IDs, so the refused one must exist in the other company only.
@@ -352,6 +353,32 @@ async function formItemKinds({ origin, admin, employee, moon, adminId, moonId, y
   await moon.get(`/approvals/${filed.id}`, 404)
   await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
   await departmentless({ origin, admin, employee, yunId, adminId, token, route })
+  await suspendedPeople({ origin, admin, employee, adminId, solId, token, route })
+}
+
+// A saved draft may name someone who was suspended afterwards. Filing must refuse it, for one person
+// and for several, as a new draft with the same values is refused.
+async function suspendedPeople({ origin, admin, employee, adminId, solId, token, route }) {
+  const fields = [
+    { id: 'lead', label: '출장자', kind: 'member', required: true },
+    { id: 'crew', label: '함께 가는 사람', kind: 'member', required: false, multiple: true },
+  ]
+  const input = { name: `정지된 구성원 ${token}`, fields, approverIds: [], referenceIds: [], active: true }
+  const form = await admin.post(url, input, 201)
+  const data = { title: `정지된 구성원 ${token}`, body: '', formId: form.id, formVersion: form.version }
+  const one = await employee.post('/approvals', { ...data, values: { lead: [solId] } }, 201)
+  const many = await employee.post('/approvals', { ...data, values: { lead: [adminId], crew: [solId] } }, 201)
+  await fixture(origin, (db) => db.query(`UPDATE members SET status='suspended' WHERE id=$1`, [solId]))
+  try {
+    for (const doc of [one, many])
+      for (const action of ['route-preview', 'submit'])
+        assert.equal(await act(employee, doc, action, route, 422), 'INVALID_INPUT')
+    await employee.post('/approvals', { ...data, values: { lead: [solId] } }, 422)
+  } finally {
+    await fixture(origin, (db) => db.query(`UPDATE members SET status='active' WHERE id=$1`, [solId]))
+  }
+  await act(employee, many, 'route-preview', route)
+  await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
 
 // Someone without a department files with the required department left empty. A department that is

@@ -378,6 +378,16 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* Kept focusable at the ends of the list, so keyboard focus stays put; looks like a disabled button. */
+.bfe-moves .mg-btn[aria-disabled="true"] {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.bfe-moves .mg-btn[aria-disabled="true"]:is(:hover, :active) {
+  background: var(--surface);
+  color: var(--button-ink);
+  box-shadow: 0 1px 2px #1c174407;
+}
 .bfe-remove.mg-btn {
   color: var(--danger);
 }
