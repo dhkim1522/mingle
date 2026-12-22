@@ -354,12 +354,20 @@ async function review(owner, large) {
       await page.mouse.move(...to, { steps: 4 })
       await page.mouse.up()
     }
+    // 처음 캡처할 때도 화면에 쓰인 조각만 받는다(전체는 120여 조각). 버튼에 다가가며 미리 받는 것까지 센다.
+    const first = []
+    const onFirst = (request) => request.url().includes('.woff2') && first.push(request.url())
+    page.on('request', onFirst)
     // 좁은 휴대폰에서도 도구 막대와 색·굵기 줄이 화면 안에 들어온다.
     for (const w of [360, 320]) {
       await width(w)
       const view = page.viewportSize()
       await click('영역 캡처')
       await expect(editor).toBeVisible()
+      if (w === 360) {
+        page.off('request', onFirst)
+        assert.ok(first.length < 40, `처음 캡처에서 글꼴 ${first.length}조각을 받았습니다`)
+      }
       await drag([12, Math.round(view.height * 0.15)], [view.width - 12, Math.round(view.height * 0.45)])
       const bar = editor.getByRole('toolbar', { name: '캡처 편집' })
       await inside(bar, '캡처 도구 막대')
@@ -549,10 +557,6 @@ async function review(owner, large) {
         return gate.then(() => decode.call(this))
       }
     })
-    // 처음 캡처할 때도 화면에 쓰인 조각만 받는다(전체는 120여 조각).
-    const first = []
-    const onFirst = (request) => request.url().includes('.woff2') && first.push(request.url())
-    page.on('request', onFirst)
     await click('영역 캡처')
     const busy = btn('화면 준비 중')
     await expect(busy).toBeDisabled()
@@ -561,8 +565,6 @@ async function review(owner, large) {
     await expect(busy.locator('svg')).toHaveCount(0)
     await page.evaluate(() => window.__openCapture())
     await expect(editor).toBeVisible()
-    page.off('request', onFirst)
-    assert.ok(first.length < 40, `처음 캡처에서 글꼴 ${first.length}조각을 받았습니다`)
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
     // 캡처할 때마다 한글 글꼴 120여 조각을 모두 받으면 느려진다. 화면에 쓰인 조각만 받고 다시 쓴다.
