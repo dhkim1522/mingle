@@ -22,7 +22,7 @@
 | 해야 할 일, 남은 작업, 다음 작업 | [mingle-todo](.agents/skills/mingle-todo/SKILL.md) |
 | 화면, 문구, 정렬, 접근성, 동작 중 흔들림 | [mingle-ui](.agents/skills/mingle-ui/SKILL.md) |
 | 기능 오류, 계정·권한, 업무 규칙, API·DB 변경 | [mingle-feature](.agents/skills/mingle-feature/SKILL.md) |
-| 변경 검토, 커밋, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·완료 처리 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
+| 변경 검토, 커밋, main에 바로 반영, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·완료 처리 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
 | 서버 모듈, API 계약, 동시성, 실시간 처리 | [mingle-backend](.agents/skills/mingle-backend/SKILL.md) |
 | 스키마, SQL 번호, 데이터 이전·복구 | [mingle-db](.agents/skills/mingle-db/SKILL.md) |
 | 인증, 권한, 개인정보와 고객사 격리 | [mingle-security](.agents/skills/mingle-security/SKILL.md) |
