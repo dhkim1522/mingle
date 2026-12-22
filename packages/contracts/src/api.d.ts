@@ -1082,6 +1082,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/teams/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 같은 상위 조직 안의 순서 저장. 그사이 목록이 바뀌었으면 전체 거부 */
+        put: operations["orderTeams"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/teams/{id}": {
         parameters: {
             query?: never;
@@ -3138,6 +3155,16 @@ export interface components {
             organizationType?: components["schemas"]["OrganizationType"];
             name: string;
             parentId?: components["schemas"]["Id"];
+        };
+        TeamOrder: {
+            /** @description 순서가 바뀐 상위 조직마다 한 건 */
+            groups: {
+                parentId: components["schemas"]["Id"] | null;
+                /** @description 화면에서 보던 순서. 저장된 순서와 다르면 412 */
+                previousTeamIds: components["schemas"]["Id"][];
+                /** @description 새 순서. previousTeamIds와 같은 조직을 빠짐없이 한 번씩 담는다 */
+                teamIds: components["schemas"]["Id"][];
+            }[];
         };
         EditTeam: {
             organizationType?: components["schemas"]["OrganizationType"];
@@ -8239,6 +8266,37 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    orderTeams: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamOrder"];
+            };
+        };
+        responses: {
+            204: components["responses"]["NoContent"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];

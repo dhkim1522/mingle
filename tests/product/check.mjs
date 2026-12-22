@@ -43,6 +43,7 @@ import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
 import { sessionLocks } from './session-locks.mjs'
 import { staffTest } from './staff.mjs'
+import { teamOrder } from './team-order.mjs'
 import { visualInstant } from './visual-fixture.mjs'
 import { workspace } from './workspace.mjs'
 
@@ -200,6 +201,8 @@ async function product() {
   console.log(
     'PASS · member groups, company isolation, departed members and group chat from the address book',
   )
+  await teamOrder(browser, origin, keys)
+  console.log('PASS · organization order: drag, touch, keyboard, stale lists, races and isolation')
   await restore(keys)
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 }

@@ -399,6 +399,73 @@
 .ma-team-list {
   display: none;
 }
+.ma-tree-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ma-tree-actions .mg-btn {
+  flex: 1;
+}
+.ma-order,
+.ma-order ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.ma-order ul {
+  padding-inline-start: 26px;
+}
+.ma-order ul ul ul {
+  padding-inline-start: 8px;
+}
+.ma-order[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+.ma-order li {
+  border-radius: 12px;
+}
+.ma-order li[data-held] {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  outline: 2px solid var(--accent);
+  box-shadow: var(--shadow);
+}
+.ma-order-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-inline-end: 6px;
+  color: var(--label);
+  font-weight: 600;
+}
+.ma-order-row > svg {
+  flex: none;
+}
+.ma-order-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ma-order-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.ma-order-grip:hover {
+  background: var(--soft);
+}
+.ma-order[data-dragging] .ma-order-grip {
+  cursor: inherit;
+}
 .ma-group-list button {
   padding-inline: var(--space-2);
   border-radius: 12px;

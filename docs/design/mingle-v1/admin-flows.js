@@ -440,6 +440,7 @@ function adminFlow(id) {
     home: adminHome,
     members: () => members(),
     org: () => members('org'),
+    'org-order': () => members('org-order'),
     permissions: () => members('permissions'),
     'members-expired': expiredMembers,
     'type-edit': () => listEditor('types'),

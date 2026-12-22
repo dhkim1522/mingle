@@ -262,6 +262,30 @@ const accountHeader = () =>
     '조직·계정',
     flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
   )
+// Kept with these screens so that the shared stylesheet, and every other screen, stays the same.
+const ORG_ORDER_CSS = `
+.orgfoot{display:flex;gap:8px;margin-top:12px}.orgfoot .btn{flex:1;justify-content:center}
+.orgfoot.end{justify-content:flex-end}.orgfoot.end .btn{flex:none}
+.orgsort>div{display:flex;align-items:center;gap:8px;min-height:48px;border-radius:12px;padding-right:10px;font-weight:600}
+.orgsort>.nested{margin-left:26px}
+.orgsort>.held{outline:2px solid var(--violet);background:#fff;box-shadow:0 10px 26px #2a2f5540}
+.orgsort .orggrip{width:44px;height:44px;display:grid;place-items:center;color:var(--muted)}`
+const organizationOrder = () =>
+  div(
+    'orgsort',
+    [
+      ['경영지원본부', true],
+      ['인사팀', false, 'nested'],
+      ['재무팀', false, 'nested'],
+      ['연구소', false, 'held'],
+      ['디자인팀'],
+      ['제품팀'],
+    ]
+      .map(([name, division, state = '']) =>
+        div(state, div('orggrip', i('grip-vertical', 18)) + i(division ? 'building-2' : 'users-round', 17) + name),
+      )
+      .join(''),
+  )
 function organizationTree(active) {
   const mobile = innerWidth <= 700
   const rows = [
@@ -291,17 +315,26 @@ function organizationTree(active) {
   )
 }
 function members(id = 'members') {
-  const org = id === 'org',
+  const sorting = id === 'org-order'
+  const org = id === 'org' || sorting,
     role = id === 'permissions'
   return adm(
-    accountHeader() +
-      accountTabs(id) +
+    (org ? `<style>${ORG_ORDER_CSS}</style>` : '') +
+      accountHeader() +
+      accountTabs(sorting ? 'org' : id) +
       div(
         'split',
         card(
-          row(title('network', '조직'), btn('새 조직', 'team', 'plus', 'link')),
-          organizationTree(org),
-          org ? btn('조직 편집', 'team-edit') : '',
+          row(
+            title('network', '조직'),
+            sorting ? small('같은 단계끼리 옮겨요') : btn('새 조직', 'team', 'plus', 'link'),
+          ),
+          sorting ? organizationOrder() : organizationTree(org),
+          sorting
+            ? div('orgfoot end', btn('취소', 'org', '', 'soft') + main('완료', 'org'))
+            : org
+              ? div('orgfoot', btn('조직 편집', 'team-edit') + btn('순서 바꾸기', 'org-order'))
+              : '',
         ),
         cardList(),
       ),
@@ -543,7 +576,7 @@ function admin(id) {
   if (['create-company', 'invalid', 'custom', 'review'].includes(id)) return registration(id)
   if (['issued', 'created'].includes(id)) return issued(id === 'created')
   if (['rules', 'leave-policy', 'approval-policy'].includes(id)) return policy(id)
-  if (['members', 'org', 'permissions'].includes(id)) return members(id)
+  if (['members', 'org', 'org-order', 'permissions'].includes(id)) return members(id)
   if (['company', 'data'].includes(id)) return company(id)
   switch (id) {
     case 'ops':
