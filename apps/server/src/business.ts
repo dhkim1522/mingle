@@ -69,6 +69,7 @@ export async function business(ctx: Access): Promise<Reply> {
     case 'createApprovalForm':
     case 'addDefaultApprovalForms':
     case 'replaceApprovalForm':
+    case 'changeApprovalFormOwner':
       return approvalForms(ctx)
     case 'listApprovals':
       return listApprovals(ctx)
@@ -117,6 +118,7 @@ export async function replayBusiness(ctx: Access, id: string): Promise<Reply> {
     case 'createApprovalForm':
     case 'replaceApprovalForm':
     case 'addDefaultApprovalForms':
+    case 'changeApprovalFormOwner':
       return replayForms(ctx, id)
     case 'discardDraftRecovery':
       return empty
