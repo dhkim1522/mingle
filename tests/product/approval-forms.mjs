@@ -800,6 +800,10 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(cost).toHaveAttribute('aria-invalid', 'true')
   await cost.fill('30000')
   await expect(issue).toHaveCount(0)
+  // A fixed cell is forgotten: typing a wrong amount again stays quiet until the next save.
+  await cost.fill('1.5')
+  await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
+  await cost.fill('30000')
   await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
   await expect(draft.locator('tfoot')).toHaveText(/합계.*30,000원/)
   await inspect('compose-form-items')

@@ -19,7 +19,7 @@ import {
   withAuthor,
 } from './business-form-fields'
 import { formIcon } from './business-form-kinds'
-import { useFormDirectory } from './business-form-picker'
+import { leaderOf, useFormDirectory } from './business-form-picker'
 import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
@@ -502,7 +502,11 @@ function DraftEditor({
             <FormInputs
               form={form}
               values={values}
-              set={setValue}
+              set={(id, value) => {
+                // Choosing someone else makes a note about the earlier person's department stale.
+                if (notes && id === leaderOf(form.fields)?.id) setNotes(undefined)
+                setValue(id, value)
+              }}
               notes={notes}
               follow={(changes) => {
                 // Filling in departments is not an edit of its own; the next save carries them.

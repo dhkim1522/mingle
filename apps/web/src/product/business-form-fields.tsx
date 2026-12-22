@@ -376,7 +376,8 @@ export function FormInputs({
 }) {
   const columns = useFormColumns()
   // Cells marked when saving was refused stay marked until each one is fixed, even after editing
-  // another cell clears the item's error.
+  // another cell clears the item's error. A fixed cell is forgotten, so typing in it again stays quiet.
+  const cellKey = (field: string, r: number, c: string) => JSON.stringify([field, r, c])
   const [flagged, setFlagged] = useState<Record<string, true>>({})
   const refused = form.fields.filter((f) => f.kind === 'table' && fields.errors[f.id] === cellAmountIssue)
   useEffect(() => {
@@ -385,11 +386,22 @@ export function FormInputs({
     for (const field of refused)
       rowsOf(values[field.id]).forEach((row, r) => {
         for (const c of field.columns ?? [])
-          if (c.kind === 'amount' && badAmount(row[c.id])) next[`${field.id}:${r}:${c.id}`] = true
+          if (c.kind === 'amount' && badAmount(row[c.id])) next[cellKey(field.id, r, c.id)] = true
       })
     setFlagged((current) => ({ ...current, ...next }))
     // biome-ignore lint/correctness/useExhaustiveDependencies: recorded when saving is refused
   }, [refused.length])
+  useEffect(() => {
+    setFlagged((current) => {
+      const keep = Object.keys(current).filter((key) => {
+        const [field, r, c] = JSON.parse(key) as [string, number, string]
+        return badAmount(rowsOf(values[field])[r]?.[c])
+      })
+      return keep.length === Object.keys(current).length
+        ? current
+        : Object.fromEntries(keep.map((key) => [key, true as const]))
+    })
+  }, [values])
   const followed = JSON.stringify(followedValues(form.fields, values, directory.data))
   useEffect(() => {
     const changes = JSON.parse(followed) as Values
@@ -566,7 +578,7 @@ export function FormInputs({
       const cells = fields.errors[field.id] === cellAmountIssue
       const table: Partial<typeof mark> = cells ? {} : mark
       const wrong = (r: number, c: { id: string; kind: string }) =>
-        c.kind === 'amount' && (cells || !!flagged[`${field.id}:${r}:${c.id}`]) && badAmount(rows[r]?.[c.id])
+        c.kind === 'amount' && (cells || !!flagged[cellKey(field.id, r, c.id)]) && badAmount(rows[r]?.[c.id])
       return (
         <div key={field.id} className="biz-stack" data-invalid={table['aria-invalid']}>
           <div className="biz-between">
