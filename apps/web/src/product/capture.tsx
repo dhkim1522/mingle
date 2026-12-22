@@ -343,11 +343,16 @@ async function screenFonts() {
     const all = [...document.fonts]
     const style = (face: FontFace) => faceKey(face.family, face.weight, face.style, '')
     const used = new Set(all.filter((face) => face.status === 'loaded').map(style))
-    // 화면 글자와 입력칸에 쓰는 중인 글자를 함께 본다.
+    // 화면 글자와 입력칸에 쓰는 중인 글자, 안내 문구, 프로필 머리글자(가상 요소)를 함께 본다.
     const typed = [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')]
-      .map((field) => field.value)
+      .map((field) => field.value + field.placeholder)
       .join('')
-    const chars = [...new Set(document.body.innerText + typed)].map((char) => char.codePointAt(0) ?? 0)
+    const initials = [...document.querySelectorAll('[data-initial]')]
+      .map((node) => node.getAttribute('data-initial') ?? '')
+      .join('')
+    const chars = [...new Set(document.body.innerText + typed + initials)].map(
+      (char) => char.codePointAt(0) ?? 0,
+    )
     const loaded = all.filter(
       (face) => face.status === 'loaded' || (used.has(style(face)) && coversAny(face.unicodeRange, chars)),
     )
@@ -387,7 +392,10 @@ export function prepareCapture() {
 
 /** 밍글 화면을 그림으로 옮긴다. 화면 공유 권한을 요청하지 않으며 밍글 밖은 담지 않는다. */
 export async function snapshotScreen() {
-  const [{ domToCanvas }, cssText] = await Promise.all([import('modern-screenshot'), screenFonts()])
+  // 글꼴은 누른 즉시 모으기 시작하되, 화면을 복제한 뒤에 기다려 누른 순간의 모습을 담는다.
+  const fonts = screenFonts()
+  const font: { cssText?: string } = {}
+  const { domToCanvas } = await import('modern-screenshot')
   const scale = Math.min(2, window.devicePixelRatio || 1)
   const width = window.innerWidth
   const height = window.innerHeight
@@ -403,7 +411,10 @@ export async function snapshotScreen() {
         node instanceof Element &&
         (node.hasAttribute('data-capture-skip') || node.matches('[role="tooltip"], .mg-tip'))
       ),
-    font: { cssText },
+    font,
+    onCloneNode: async () => {
+      font.cssText = await fonts
+    },
     features: {
       copyScrollbar: true,
       removeAbnormalAttributes: true,
