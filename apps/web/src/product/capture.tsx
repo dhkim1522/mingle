@@ -321,13 +321,32 @@ const faceKey = (family: string, weight: string, style: string, range: string) =
     .replace(/\s/g, '')
     .toLowerCase()
 
+/** 'U+AC00-AC5F, U+4??' 같은 글자 범위에 주어진 글자가 하나라도 들어 있는지 본다. */
+function coversAny(range: string, chars: number[]) {
+  return range.split(',').some((part) => {
+    const [from, to] = part.trim().replace(/^U\+/i, '').split('-')
+    if (!from) return false
+    const low = parseInt(from.replace(/\?/g, '0'), 16)
+    const high = parseInt((to ?? from).replace(/\?/g, 'F'), 16)
+    return chars.some((char) => char >= low && char <= high)
+  })
+}
+
 /**
  * 화면이 이미 불러온 글꼴 조각만 모은다. 한글 글꼴 120여 조각을 캡처할 때마다 모두 받지 않게 한다.
+ * 화면에 쓰인 글자가 든 조각은 아직 불러오지 않았어도 같은 글꼴·굵기라면 함께 모아
+ * 드문 글자도 다른 글자와 같은 굵기로 담는다.
  * 하나라도 찾지 못하면 undefined를 돌려주어 그리기 도구가 전체 글꼴을 직접 모으게 한다.
  */
 async function screenFonts() {
   try {
-    const loaded = [...document.fonts].filter((face) => face.status === 'loaded')
+    const all = [...document.fonts]
+    const style = (face: FontFace) => faceKey(face.family, face.weight, face.style, '')
+    const used = new Set(all.filter((face) => face.status === 'loaded').map(style))
+    const chars = [...new Set(document.body.innerText)].map((char) => char.codePointAt(0) ?? 0)
+    const loaded = all.filter(
+      (face) => face.status === 'loaded' || (used.has(style(face)) && coversAny(face.unicodeRange, chars)),
+    )
     const rules = new Map(
       [...document.styleSheets].flatMap((sheet) =>
         fontRules(sheet.cssRules).map((rule) => {
