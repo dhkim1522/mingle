@@ -605,19 +605,18 @@ function calendar() {
       ),
   )
 }
-// 영역 캡처 · 편집 화면은 실제 제품처럼 화면 전체를 덮는다. 화살표를 고르고 옵션 상자의 색상을 펼친 상태다.
+// 영역 캡처 · 편집 화면은 실제 제품처럼 화면 전체를 덮는다. 화살표를 고르고 옵션 상자의 색상을 펼친 상태다. 도구를 골라 영역이 고정돼 손잡이가 없다.
 function captureLayer() {
   const tool = (key, label, on, tint) =>
     `<div class="captool${on ? ' capon' : ''}" title="${label}">${i(key, 20)}${tint ? '<i class="captint"></i>' : ''}</div>`
   const dot = (c, on) => `<div class="capdot${on ? ' capon' : ''}"><i style="background:${c}"></i></div>`
-  const handle = (x, y) => `<i class="caphandle" style="left:${x}%;top:${y}%"></i>`
   return `<style>
 .caplayer{position:fixed;inset:0;z-index:1000;cursor:crosshair}
 .capsel{position:absolute;left:47%;top:30%;width:40%;height:31%;border:2px solid #5742bd;box-shadow:0 0 0 9999px rgb(20 22 40/42%)}
 .capsize{position:absolute;left:-2px;top:-30px;padding:3px 8px;border-radius:6px;background:#292c50;color:#fff;font-size:12px;white-space:nowrap}
 .capsize b{font-weight:400}
+.capagain{position:absolute;left:78px;top:-40px;display:flex;align-items:center;height:32px;box-sizing:border-box;padding:0 12px;border:1px solid #dfe2ee;border-radius:8px;background:#fff;color:#484f70;font-size:13px;font-weight:650;white-space:nowrap}
 .capphone{display:none}
-.caphandle{position:absolute;width:11px;height:11px;margin:-6.5px 0 0 -6.5px;border:2px solid #5742bd;border-radius:3px;background:#fff}
 .capblur{position:absolute;left:4%;top:12%;width:30%;height:22%;border-radius:2px;background:linear-gradient(90deg,#d9dbe8,#eceef6 40%,#d3d6e6);filter:blur(1px)}
 .caprect{position:absolute;left:3%;top:44%;width:80%;height:38%;border:4px solid #d94763;border-radius:2px}
 .caparrow{position:absolute;left:36%;top:22%;width:20%;height:22%;overflow:visible;fill:none;stroke:#d94763;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
@@ -647,14 +646,13 @@ function captureLayer() {
 .capsel{left:4%;top:24%;width:92%;height:26%}
 .capbar{right:4%;top:calc(50% + 10px);gap:6px}
 .captool,.capdot,.capwidth{width:32px;height:32px}
-.caphandle{width:15px;height:15px;margin:-8.5px 0 0 -8.5px}
 .captext{font-size:15px;left:52%}
 }
 </style><div class="caplayer">
   <div class="capsel">
     <div class="capblur"></div><div class="caprect"></div><svg class="caparrow" viewBox="0 0 100 60" aria-hidden="true"><path d="M96 4 6 54M23 54H6l9-15"/></svg><div class="captext">이 문구 확인</div>
     <div class="capsize"><b class="cappc">576 × 279</b><b class="capphone">358 × 220</b></div>
-    ${handle(0, 0)}${handle(50, 0)}${handle(100, 0)}${handle(100, 50)}${handle(100, 100)}${handle(50, 100)}${handle(0, 100)}${handle(0, 50)}
+    <div class="capagain">영역 다시 고르기</div>
   </div>
   <div class="capbar">
     <div>${tool('undo-2', '실행 취소 (Ctrl+Z)')}<div class="captool off" title="다시 실행 (Ctrl+Shift+Z)">${i('redo-2', 20)}</div></div>

@@ -458,6 +458,8 @@ async function review(owner, large) {
       )
       // 그린 표시가 없으면 실행 취소는 처음 고른 영역에서 멈춘다.
       await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeDisabled()
+      // 도구를 고르기 전에는 영역을 바꿀 수 있어 '영역 다시 고르기'를 띄우지 않는다.
+      await expect(btn('영역 다시 고르기', editor)).toHaveCount(0)
       await page.keyboard.press('Control+z')
       await expect(editor.locator('.mc-sel')).toBeVisible()
       await expect(bar).toBeVisible()
@@ -483,6 +485,17 @@ async function review(owner, large) {
       await page.keyboard.press('Control+z')
       await click('도형', bar)
       await expect(btn('도형', bar)).toHaveAttribute('aria-pressed', 'true')
+      // 도구를 고르면 영역을 고정한다. 손잡이가 사라지고 화살표로도 움직이지 않는다.
+      await expect(editor.locator('.mc-handle')).toHaveCount(0)
+      await inside(btn('영역 다시 고르기', editor), '영역 다시 고르기')
+      const fixed = await editor.locator('.mc-sel').boundingBox()
+      await editor.locator('.mc-sel').focus()
+      await page.keyboard.press('ArrowUp')
+      assert.deepEqual(
+        await editor.locator('.mc-sel').boundingBox(),
+        fixed,
+        '도구를 고른 뒤 영역이 움직였습니다',
+      )
       const row = editor.getByRole('group', { name: '도구 설정' })
       const list = row.locator('.mc-list')
       const labels = (scope) =>
@@ -561,8 +574,10 @@ async function review(owner, large) {
       await click('모자이크', bar)
       await expect(btn('모자이크', bar)).toHaveAttribute('aria-pressed', 'false')
       await expect(row).toHaveCount(0)
+      // 그린 표시 없이 도구를 끄면 다시 영역을 바꿀 수 있다.
+      await expect(editor.locator('.mc-handle')).toHaveCount(8)
+      await expect(btn('영역 다시 고르기', editor)).toHaveCount(0)
       const before = await editor.locator('.mc-sel').boundingBox()
-      // 모자이크한 뒤 영역을 옮겨도 모자이크는 화면 위 제자리에 남아 가린 내용이 드러나지 않는다.
       const spot = {
         x: Math.round(before.x + before.width / 2 - 80),
         y: Math.round(before.y + before.height / 2),
@@ -584,23 +599,42 @@ async function review(owner, large) {
         spot.h + 20,
       ])
       assert.equal(await pixels(spot), plain, '끄는 동안 테두리만 보여야 합니다')
+      // 끄는 중 누른 Enter는 확인으로 이어지지 않는다. 그리던 모자이크가 빠진 이미지가 올라가면 안 된다.
+      await page.keyboard.press('Enter')
+      await expect(editor.locator('.mc-hint')).toHaveCount(0)
+      await expect(btn('확인 (Enter)', bar)).toBeEnabled()
       await page.mouse.up()
       await expect(guide).toHaveCount(0)
       const covered = await pixels(spot)
       assert.notEqual(covered, plain, '모자이크가 그려지지 않았습니다')
       await click('모자이크', bar)
-      // 테두리를 끌면 영역만 이동하고, 실행 취소로 되돌린다.
-      // 가운데 손잡이를 피해 위 테두리의 왼쪽 4분의 1 지점을 끈다.
+      // 표시가 있으면 도구를 꺼도 영역은 고정된 채다. 테두리를 끌어도 영역이 움직이지 않는다.
+      await expect(editor.locator('.mc-handle')).toHaveCount(0)
+      await page.mouse.move(before.x + before.width / 4, before.y + 1)
+      await page.mouse.down()
+      await page.mouse.move(before.x + before.width / 4, before.y + 41, { steps: 3 })
+      await page.mouse.up()
+      assert.deepEqual(
+        await editor.locator('.mc-sel').boundingBox(),
+        before,
+        '표시를 그린 뒤 영역이 움직였습니다',
+      )
+      assert.equal(await pixels(spot), covered, '영역 밖을 끌었는데 모자이크가 바뀌었습니다')
+      // '영역 다시 고르기'는 표시를 지우고 영역을 풀며, 실행 취소 한 번으로 표시와 고정이 돌아온다.
+      await click('영역 다시 고르기', editor)
+      await expect(editor).toBeFocused()
+      assert.equal(await pixels(spot), plain, '영역 다시 고르기가 표시를 지우지 않았습니다')
+      await expect(editor.locator('.mc-handle')).toHaveCount(8)
       await page.mouse.move(before.x + before.width / 4, before.y + 1)
       await page.mouse.down()
       await page.mouse.move(before.x + before.width / 4, before.y + 41, { steps: 3 })
       await page.mouse.up()
       assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
-      assert.equal(await pixels(spot), covered, '영역을 옮기면 모자이크가 따라 움직여 가린 내용이 드러납니다')
       await page.keyboard.press('Control+z')
       assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y), Math.round(before.y))
-      await page.keyboard.press('Control+y')
-      assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), covered, '실행 취소로 모자이크가 돌아오지 않습니다')
+      await expect(editor.locator('.mc-handle')).toHaveCount(0)
       const sel = await editor.locator('.mc-sel').boundingBox()
       // 선·화살표·원을 그리고 실행 취소하면 원래대로 돌아온다.
       const blank = { x: Math.round(sel.x + 20), y: Math.round(sel.y + 20), w: 60, h: 40 }
@@ -615,33 +649,7 @@ async function review(owner, large) {
         assert.equal(await pixels(blank), unmarked)
       }
       assert.equal(drawn.size, 5, '모양마다 다른 그림이 그려져야 합니다')
-      // 영역 밖으로 나간 표시는 되돌아와도 나타나지 않고, 실행 취소로만 되살아난다.
-      // 표시 가운데까지만 옮겨 나간 위쪽은 지우고 남은 아래쪽은 둔다.
-      const gone = { ...blank, h: 18 }
-      const rest = { ...blank, y: blank.y + 22, h: 18 }
-      const bare = await pixels(gone)
-      await click('사각형', row)
-      await drag([blank.x + 6, blank.y + 6], [blank.x + 54, blank.y + 34])
-      const marked = await pixels(blank)
-      const kept = await pixels(rest)
       await click('도형', bar)
-      const notice = editor.getByRole('status').filter({ hasText: '영역 밖으로 나간 표시를 지웠어요.' })
-      const grip = [sel.x + sel.width / 4, sel.y + 1]
-      await page.mouse.move(...grip)
-      await page.mouse.down()
-      // 배율이 높은 화면처럼 1px보다 조금씩 움직여도 지워야 한다.
-      await page.mouse.move(grip[0], grip[1] + 40, { steps: 200 })
-      await page.mouse.move(...grip, { steps: 4 })
-      await page.mouse.up()
-      assert.equal(await pixels(gone), bare, '영역 밖으로 나간 표시가 다시 나타납니다')
-      assert.equal(await pixels(rest), kept, '영역 안에 남은 부분까지 지웠습니다')
-      assert.equal(await pixels(spot), covered, '영역 안에 남은 표시까지 지웠습니다')
-      await expect(notice).toBeVisible()
-      await inside(notice, '지움 안내')
-      await click('실행 취소', notice)
-      assert.equal(await pixels(blank), marked, '실행 취소로 표시가 되살아나지 않습니다')
-      await expect(notice).toHaveCount(0)
-      await page.keyboard.press('Control+z')
       if (w === 1440) {
         // 올리지 못하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
         const fail = (route) =>
