@@ -51,8 +51,10 @@ export const follows = (field: FormField, fields: FormField[]) =>
 export function departmentsOf(person: string | undefined, directory?: FormDirectory) {
   if (!directory) return undefined
   if (!person) return []
-  const teams = directory.people.find((p) => p.id === person)?.teamIds ?? []
-  return teams.filter((id) => directory.teams.some((team) => team.id === id))
+  const name = (id: string) => directory.teams.find((team) => team.id === id)?.name
+  // The main department comes first; there is no other saved order, so the rest go by name.
+  const [main, ...rest] = (directory.people.find((p) => p.id === person)?.teamIds ?? []).filter(name)
+  return main ? [main, ...rest.sort((a, b) => (name(a) ?? '').localeCompare(name(b) ?? '', 'ko'))] : []
 }
 /**
  * What the following department items should hold: the person's only department, or the one already

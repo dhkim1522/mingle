@@ -84,6 +84,8 @@ function validFields(fields: Field[]) {
     if (field.kind === 'notice') item.text = clean(field.text ?? '', 500)
     else if (field.text !== undefined) fail(422, 'INVALID_INPUT')
     if (isDecoration(field.kind) && field.required) fail(422, 'INVALID_INPUT')
+    // Every document names a department, unless the person has none.
+    if (field.kind === 'department' && !field.required) fail(422, 'INVALID_INPUT')
     return item
   })
   // Files belong to the document, so a form may ask for them once.

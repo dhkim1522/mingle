@@ -267,7 +267,7 @@ async function formItemKinds({ origin, admin, employee, moon, adminId, moonId, y
     { id: 'days', label: '기간', kind: 'period', required: true },
     { id: 'who', label: '함께 가는 사람', kind: 'member', required: true, multiple: true },
     { id: 'lead', label: '담당자', kind: 'member', required: false },
-    { id: 'team', label: '부서', kind: 'department', required: false },
+    { id: 'team', label: '부서', kind: 'department', required: true },
     { id: 'line', label: '비용', kind: 'divider', required: false },
     { id: 'needs', label: '준비물', kind: 'multiChoice', required: true, options: ['노트북', '명함'] },
     {
@@ -294,6 +294,8 @@ async function formItemKinds({ origin, admin, employee, moon, adminId, moonId, y
     { ...field('line'), required: true },
     { ...field('line'), text: '설명' },
     { ...field('days'), multiple: true },
+    // A department is always required.
+    { ...field('team'), required: false },
     { ...field('needs'), options: [] },
     { ...field('needs'), options: ['같음', '같음'] },
     { ...field('needs'), sum: true },
@@ -573,7 +575,7 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
       { id: 'days', label: '출장 기간', kind: 'period', required: true },
       { id: 'lead', label: '출장자', kind: 'member', required: true },
       { id: 'who', label: '동행자', kind: 'member', required: true, multiple: true },
-      { id: 'team', label: long, kind: 'department', required: false },
+      { id: 'team', label: long, kind: 'department', required: true },
       { id: 'line', label: '준비와 비용', kind: 'divider', required: false },
       { id: 'needs', label: '준비물', kind: 'multiChoice', required: true, options: ['노트북', '명함'] },
       {
@@ -619,6 +621,9 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   const team = draft.getByRole('combobox', { name: long })
   await expect(team.getByRole('option')).toHaveCount(3)
   await expect(team).toHaveValue('')
+  // Someone in two departments must choose one before filing.
+  await button('결재선 확인', draft).click()
+  await expect(draft.getByText(`${long}를 선택해 주세요.`)).toBeVisible()
   await team.selectOption({ label: '디자인팀' })
   const people = draft.getByRole('combobox', { name: '동행자' })
   // People are found by name only.

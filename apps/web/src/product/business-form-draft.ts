@@ -20,7 +20,12 @@ export function draftOf(form: Schema['ApprovalForm']): FormDraft {
 }
 export const newOptions = () => ['선택지 1', '선택지 2']
 export function newField(kind: FormKind): FormField {
-  const field: FormField = { id: newKey(), label: formKinds[kind].label, kind, required: false }
+  const field: FormField = {
+    id: newKey(),
+    label: formKinds[kind].label,
+    kind,
+    required: kind === 'department',
+  }
   if (kind === 'choice' || kind === 'multiChoice') field.options = newOptions()
   if (kind === 'notice') field.text = '작성 전에 확인해 주세요.'
   if (kind === 'table') {
@@ -96,7 +101,7 @@ export function normalize(draft: FormDraft): FormDraft {
       id: f.id,
       label: f.label.trim(),
       kind: f.kind,
-      required: f.required && !isDecoration(f.kind),
+      required: f.kind === 'department' || (f.required && !isDecoration(f.kind)),
       ...(f.kind === 'choice' || f.kind === 'multiChoice' ? { options: trimmed(f.options) } : {}),
       ...(f.kind === 'table' ? { columns: f.columns?.map(normalizeColumn) } : {}),
       ...(f.kind === 'table' && f.sum ? { sum: true } : {}),

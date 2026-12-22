@@ -175,7 +175,8 @@ export function ItemSettings({
           {message('label')}
         </label>
       )}
-      {!isDecoration(field.kind) && (
+      {/* A department is always required, so there is nothing to choose. */}
+      {!isDecoration(field.kind) && field.kind !== 'department' && (
         <Checkbox
           label="필수 항목"
           checked={field.required}
