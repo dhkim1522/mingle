@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, IconButton, IconTile, toast } from '@mingle/ui'
+import { Button, IconTile, toast } from '@mingle/ui'
 import { Building2, GripVertical, Network, UsersRound } from 'lucide-react'
 import { type PointerEvent as PointerInput, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -203,9 +203,11 @@ export function TeamOrder({
       return (
         <li key={team.id} data-team={team.id} data-held={held === team.id || undefined}>
           <div className="ma-order-row">
-            <IconButton
+            {/* No tooltip here: it would cover the names the row moves past. */}
+            <Button
+              variant="ghost"
               className="ma-order-grip"
-              label={team.name + ' 끌어서 옮기기'}
+              aria-label={team.name + ' 끌어서 옮기기'}
               aria-keyshortcuts="ArrowUp ArrowDown"
               onPointerDown={(event) => start(event, team.id)}
               onKeyDown={(event) => {
@@ -214,8 +216,8 @@ export function TeamOrder({
                 if (!stop.current) step(team, event.key === 'ArrowUp' ? -1 : 1)
               }}
             >
-              <GripVertical size={18} aria-hidden />
-            </IconButton>
+              <GripVertical size={17} aria-hidden />
+            </Button>
             <Icon size={18} aria-hidden />
             <span>{team.name}</span>
           </div>

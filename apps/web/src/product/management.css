@@ -449,21 +449,20 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.ma-order-grip {
-  display: grid;
+.ma-order .ma-order-row .ma-order-grip {
   flex: none;
-  place-items: center;
   width: 44px;
   height: 44px;
+  padding: 0;
   border-radius: 10px;
   color: var(--muted);
   cursor: grab;
   touch-action: none;
 }
-.ma-order-grip:hover {
+.ma-order .ma-order-row .ma-order-grip:hover {
   background: var(--soft);
 }
-.ma-order[data-dragging] .ma-order-grip {
+.ma-order[data-dragging] .ma-order-row .ma-order-grip {
   cursor: inherit;
 }
 .ma-group-list button {
