@@ -11,6 +11,7 @@
 ## 요청을 받으면
 
 - 한국어로 사용자가 보게 될 변화와 확인 방법을 설명한다. 화면 이름·증상·스크린샷만으로도 관련 경로를 먼저 찾고, 결과를 바꾸는 결정이 필요할 때만 묻는다.
+- 확정된 기준에 답이 없어 결정이 애매하거나 확신이 없으면, 묻거나 추천하기 전에 다른 서비스의 동작을 [조사](.agents/skills/mingle-research/SKILL.md)한다. 조사 근거와 함께 추천안 하나를 제시하고 확인하지 못한 것은 따로 밝힌다. 추천안은 사용자 확정을 대신하지 않는다.
 - 설명·검토 요청은 읽기만 한다. 수정 요청은 준비·구현·검사까지 맡고 "로컬에서만", "PR까지" 같은 범위를 지킨다.
 - 처음 받은 수정·실행 요청은 [mingle-start](.agents/skills/mingle-start/SKILL.md)부터 한다. 로컬 앱과 제품 검사는 Docker 없이 프로젝트 전용 PostgreSQL로 실행한다(`pnpm run app:dev`).
 - 아래 표에서 해당하는 절차를 모두 읽는다. 자동으로 선택되지 않아도 링크를 직접 연다. 스킬명이나 터미널 명령을 사용자에게 요구하지 않는다.
@@ -18,9 +19,10 @@
 | 요청 | 절차 |
 | --- | --- |
 | 첫 작업, 환경 문제, 로컬에서 보여 줘 | [mingle-start](.agents/skills/mingle-start/SKILL.md) |
+| 해야 할 일, 남은 작업, 다음 작업 | [mingle-todo](.agents/skills/mingle-todo/SKILL.md) |
 | 화면, 문구, 정렬, 접근성, 동작 중 흔들림 | [mingle-ui](.agents/skills/mingle-ui/SKILL.md) |
 | 기능 오류, 계정·권한, 업무 규칙, API·DB 변경 | [mingle-feature](.agents/skills/mingle-feature/SKILL.md) |
-| 변경 검토, 커밋, PR, 검사 실패, 리뷰 반영, 병합 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
+| 변경 검토, 커밋, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·완료 처리 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
 | 서버 모듈, API 계약, 동시성, 실시간 처리 | [mingle-backend](.agents/skills/mingle-backend/SKILL.md) |
 | 스키마, SQL 번호, 데이터 이전·복구 | [mingle-db](.agents/skills/mingle-db/SKILL.md) |
 | 인증, 권한, 개인정보와 고객사 격리 | [mingle-security](.agents/skills/mingle-security/SKILL.md) |
@@ -28,7 +30,7 @@
 | PR 생성·푸시 직후 자동 리뷰 | [mingle-review](.agents/skills/mingle-review/SKILL.md) |
 | 작업 재개, main·열린 PR과 겹친 변경 통합 | [mingle-integration](.agents/skills/mingle-integration/SKILL.md) |
 | 인프라, 성능, 배포 준비와 장애 복구 | [mingle-infra](.agents/skills/mingle-infra/SKILL.md) |
-| 경쟁사·비교 제품 조사 | [mingle-research](.agents/skills/mingle-research/SKILL.md) |
+| 경쟁사·비교 제품 조사, 결정이 애매해 추천 근거가 필요할 때 | [mingle-research](.agents/skills/mingle-research/SKILL.md) |
 
 수정 중에는 `pnpm run scope:check`가 제시하는 절차도 확인한다. 검수 기준은 [quality.md](docs/quality.md)를 따른다.
 
@@ -37,20 +39,21 @@
 1. **브랜치** 수정 전 `git status -sb`를 확인한다. 새 작업은 최신 `origin/main`에서 `feat/...`, `fix/...`, `docs/...` 브랜치를 만들고, 같은 작업은 기존 브랜치에서 이어 간다. 다른 사람의 미완성 변경을 지우거나 함께 커밋하지 않는다.
 2. **main 보호** 새 복제본은 첫 수정 때 푸시 방지 훅을 설치한다([mingle-start](.agents/skills/mingle-start/SKILL.md)). `main` 직접 커밋·푸시, 강제 푸시, 훅 우회, 검사 생략으로 해결하지 않는다.
 3. **범위와 보안** 요청한 변경만 넣는다. 실사용 데이터, 비밀번호, 토큰, `.env`, `.local` 내용을 채팅·로그·캡처·Git에 남기지 않는다. 표준 시범판 배포 외의 배포, 운영 DB, 요금제, 공개 범위, 계정·저장소 권한 변경은 별도 요청이 있어야 한다.
-4. **공유** 완성한 변경은 작업 브랜치로 `main` 대상 PR을 만들거나 갱신한다. 로컬 한정 요청은 푸시하지 않는다. PR을 만들거나 열린 PR에 푸시한 직후 [자동 리뷰](.agents/skills/mingle-review/SKILL.md)를 실행한다.
+4. **공유** 완성한 변경은 작업 브랜치로 `main` 대상 PR을 만들거나 갱신한다. PR은 이슈의 할 일 단위로 작게 나누고 본문에 관련 이슈를 적는다. 로컬 한정 요청은 푸시하지 않는다. PR을 만들거나 열린 PR에 푸시한 직후 [자동 리뷰](.agents/skills/mingle-review/SKILL.md)를 실행한다.
 5. **승인과 병합** 승인과 필수 검사(`design`, `product`, `visual`, `rendering`)는 GitHub 저장소 규칙이 강제한다. 승인은 소유자 `@dhkim1522`가 직접 하고 에이전트가 대신 등록하지 않는다. 병합은 [병합 절차](.agents/skills/mingle-pr/SKILL.md#승인과-병합)를 따른다. 작업 계정이 소유자이면 리뷰 통과와 필수 검사 성공 뒤 묻지 않고 병합한다.
 6. **보고** 변경점, 직접 확인할 위치, 통과한 검사와 미확인 항목, 리뷰 판정과 다음 검토자를 구분해 알린다.
 
 ## 작업 재개와 통합
 
 - 수정 시작·재개와 PR 직전에 `git fetch origin main` 후 `pnpm run integration:check`를 실행한다. main 지침이 바뀌었으면 해당 원본을 다시 읽는다. 확인이 막히면 최신이라고 보고하지 않는다.
+- 수정을 시작할 때 요청에 맞는 열린 이슈를 [찾아 연결](.agents/skills/mingle-pr/SKILL.md#이슈-연결)한다. 작업자에게 이슈 번호를 요구하지 않는다.
 - 진행 중인 작업은 PR 본문의 확정 범위와 남은 작업을 실제 브랜치와 대조해 이어 간다. 겹친 변경은 [mingle-integration](.agents/skills/mingle-integration/SKILL.md)을 따른다.
 - 같은 테이블·제약·계약 필드를 바꾸는 작업은 한 PR이나 앞 PR 위에 쌓은 PR로 진행한다. SQL 번호와 설계서 확정 버전은 미리 예약하지 않는다.
 - 실제 고객명·인사 원본·운영 비밀은 테스트와 시안에 넣지 않는다. 고객사와 주체는 서버에서 확인하고 팀 권한과 고객사 권한은 따로 검증한다.
 
 ## 제품 기준
 
-새 기능이나 디자인은 [통합 설계서](docs/design/mingle-v1/index.html#hub)와 [변경 대상별 작업 지침](docs/working-agreements.md)을 따른다. 변경은 해당 원본에 먼저 기록하고 [동기화 절차](docs/design/mingle-v1/README.md#동기화)로 통합본을 재생성한다. 생성된 본문은 직접 고치지 않는다. 기준 문서는 [요구사항](docs/product/prd.md), [시스템 설계](docs/architecture/system-design.md), [화면 명세](docs/design/screen-spec.md), [로드맵](docs/roadmap.md)이다. 공개 [소개 페이지](sites/README.md)에는 내부 검토본과 운영 정보를 넣지 않는다.
+새 기능이나 디자인은 [통합 설계서](docs/design/mingle-v1/index.html#hub)와 [변경 대상별 작업 지침](docs/working-agreements.md)을 따른다. 변경은 해당 원본에 먼저 기록하고 [동기화 절차](docs/design/mingle-v1/README.md#동기화)로 통합본을 재생성한다. 생성된 본문은 직접 고치지 않는다. 기준 문서는 [요구사항](docs/product/prd.md), [시스템 설계](docs/architecture/system-design.md), [화면 명세](docs/design/screen-spec.md)다. 일정과 할 일은 [마일스톤](https://github.com/dhkim1522/mingle/milestones)과 이슈로 관리한다. 공개 [소개 페이지](sites/README.md)에는 내부 검토본과 운영 정보를 넣지 않는다.
 
 ## UI 변경 확정
 
