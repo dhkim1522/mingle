@@ -25,7 +25,6 @@ const sources = {
   pilot: ['시범 운영 기준', 'docs/product/pilot.md'],
   rules: ['새 기능과 디자인 변경', 'docs/working-agreements.md'],
   development: ['개발 표준', 'docs/architecture/engineering.md'],
-  plan: ['로드맵', 'docs/roadmap.md'],
   access: ['권한과 고객사 격리', 'docs/architecture/access.md'],
   storage: ['데이터 저장과 복원', 'docs/architecture/storage.md'],
   interface: ['화면과 API 대조표', 'docs/design/contract-map.md'],
@@ -34,7 +33,6 @@ const sources = {
   provision: ['회사 계정 발급과 복구', 'docs/architecture/provisioning.md'],
   migration: ['네이버웍스 이관 검토안', 'docs/architecture/migration.md'],
   ia: ['정보 구조', 'docs/product/ia.md'],
-  tasks: ['작업 분할표', 'docs/backlog.md'],
   recovery: ['동시 접속과 복구 시험', 'tests/acceptance/recovery.md'],
   review: ['초기 결정과 검토 이력', 'docs/review.md'],
 }
