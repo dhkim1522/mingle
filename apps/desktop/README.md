@@ -6,4 +6,4 @@
 2. 새 버전을 알리고 사용자가 설치 시점을 정한다. 설치가 실패하면 직전 정상 버전으로 돌아간다.
 3. 한글 입력 중 전송, 키보드 이동, 접속 복구, 소속 변경 후 이전 알림 제거를 확인한다.
 
-[마일스톤](https://github.com/dhkim1522/mingle/milestones)에 따라 웹 시범 운영과 설치형 앱 검증을 분리한다. 현재는 설계 문서만 있다.
+일정과 할 일은 [Windows 앱](https://github.com/dhkim1522/mingle/issues/113)과 [macOS 앱](https://github.com/dhkim1522/mingle/issues/166) 이슈에서 관리한다. 현재는 설계 문서만 있다.
