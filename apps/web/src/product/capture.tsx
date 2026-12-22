@@ -343,7 +343,11 @@ async function screenFonts() {
     const all = [...document.fonts]
     const style = (face: FontFace) => faceKey(face.family, face.weight, face.style, '')
     const used = new Set(all.filter((face) => face.status === 'loaded').map(style))
-    const chars = [...new Set(document.body.innerText)].map((char) => char.codePointAt(0) ?? 0)
+    // 화면 글자와 입력칸에 쓰는 중인 글자를 함께 본다.
+    const typed = [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')]
+      .map((field) => field.value)
+      .join('')
+    const chars = [...new Set(document.body.innerText + typed)].map((char) => char.codePointAt(0) ?? 0)
     const loaded = all.filter(
       (face) => face.status === 'loaded' || (used.has(style(face)) && coversAny(face.unicodeRange, chars)),
     )
