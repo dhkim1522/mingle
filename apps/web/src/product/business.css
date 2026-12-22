@@ -898,3 +898,6 @@
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
+.biz-owner-menu [data-highlighted] small {
+  color: inherit;
+}
