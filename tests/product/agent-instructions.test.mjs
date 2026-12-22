@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { todo } from '../../scripts/todo.mjs'
 import { checkUIEvidence, fields } from '../../scripts/ui-evidence.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -133,4 +134,73 @@ test('리뷰 훅은 막지 않고, 리뷰어는 코드를 고치지 못하며, �
   )
   assert.equal(approval.rules[0].parameters.required_approving_review_count, 1)
   assert.equal(approval.rules[0].parameters.require_code_owner_review, true)
+})
+
+test('할 일은 기다리는 이슈가 많은 순서로 짧게 안내한다', () => {
+  const issue = (number, title, milestone, body, login = 'dhkim1522') => ({
+    number,
+    title,
+    body,
+    url: 'https://example.com/' + number,
+    milestone: milestone && { title: milestone },
+    assignees: login ? [{ login }] : [],
+  })
+  const pr = (number, login, body, extra) => ({
+    number,
+    title: 'PR',
+    url: 'https://example.com/' + number,
+    author: { login },
+    body,
+    mergeStateStatus: 'CLEAN',
+    reviewDecision: 'REVIEW_REQUIRED',
+    statusCheckRollup: ['design', 'product', 'visual', 'rendering'].map((name) => ({
+      name,
+      conclusion: 'SUCCESS',
+    })),
+    ...extra,
+  })
+  const data = {
+    login: 'dhkim1522',
+    today: '2026-12-22',
+    milestones: [
+      { title: '베타', due_on: '2027-01-15T08:00:00Z' },
+      { title: 'MVP', due_on: '2026-12-31T08:00:00Z' },
+      { title: '확장', due_on: null },
+    ],
+    issues: [
+      issue(1, '디자인', 'MVP', '- [x] 끝난 일\r\n- [ ] 문구 통일\r\n'),
+      issue(2, '도메인', 'MVP', '- [ ] 이름 결정'),
+      issue(3, '서버', '베타', '- [ ] 구축 (검색은 #6에서)\n\n선행: #2'),
+      issue(4, '메일', '베타', '- [ ] 승인 신청 (12월 안에 시작)\n\n선행: #2, #3'),
+      issue(5, '앱', 'MVP', '- [ ] 설치\n\n선행: #2'),
+      issue(6, '검색', '확장', '- [ ] 검색'),
+      issue(7, '외부 제안', null, '선행: #1', null),
+      issue(8, '담당 없음', 'MVP', '', null),
+    ],
+    prs: [pr(20, 'someone', '', { mergeStateStatus: 'BEHIND' }), pr(21, 'someone', '', { isDraft: true })],
+    merged: [pr(19, 'dhkim1522', '- 관련 이슈: #1 · 이번에 끝낸 할 일: 문구 통일')],
+  }
+  const text = todo(data)
+  assert.match(text, /^\*\*MVP\*\* · 2026-12-31 마감\(9일 남음\) · 내 이슈 3개\n/)
+  const order = [...text.matchAll(/^\d\. \[#(\d+)/gm)].map(([, id]) => Number(id))
+  assert.deepEqual(order, [2, 1, 4, 5])
+  assert.match(text, /#2 도메인\].*이름 결정 \(뒤에 3개 대기\)/)
+  assert.match(text, /#5 앱\].*#2 완료 후 시작/)
+  assert.match(text, /\*\*승인·병합할 PR\*\*\n- \[#20 PR\]\(\S+\): main 반영 필요\n/)
+  assert.doesNotMatch(text, /#21|외부 제안/)
+  assert.match(text, /담당자 없음: \[#8/)
+  assert.match(text, /체크가 빠진 일: #1 ‘문구 통일’\(PR #19\)/)
+
+  const approved = pr(23, 'someone', '', { reviewDecision: 'APPROVED' })
+  assert.match(todo({ ...data, prs: [approved] }), /#23 PR\]\(\S+\): 승인됨/)
+  const past = todo({ ...data, today: '2027-01-20' })
+  assert.match(past, /2027-01-15 마감\(5일 지남\) · 내 이슈 5개/)
+
+  // Work in progress comes first, and a failed check is named.
+  const failed = pr(22, 'dhkim1522', '- 관련 이슈: #1 · 이번에 끝낸 할 일: 없음', {
+    statusCheckRollup: [{ name: 'design', conclusion: 'FAILURE' }],
+  })
+  const busy = todo({ ...data, prs: [failed] })
+  assert.match(busy, /\n1\. \[#1 /)
+  assert.match(busy, /\*\*내 PR\*\*\n- \[#22 PR\]\(\S+\): 검사 실패/)
 })
