@@ -30,7 +30,7 @@
 - [ ] [정책 충돌](review.html#82)에서 묶음 발행의 전체 취소와 [잔액 이월](review.html#83)에서 출발·도착 기록의 일치를 확인한다.
 - [ ] [휴대폰 출근](review.html#91), [응답 유실](review.html#94), [정정 신청](review.html#107)과 [다른 담당자 처리](review.html#108)는 모두 [첫 출시 인수 시험](../review.md)에 포함한다.
 
-[화면과 API 대조표](contract-map.md) · [작업 번호와 인수 기준](../backlog.md) · [정책과 예외](../product/policies.md)
+[화면과 API 대조표](contract-map.md) · [인수 시험](../../tests/acceptance/README.md) · [정책과 예외](../product/policies.md)
 
 ## 도입 판단
 
