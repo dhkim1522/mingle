@@ -111,7 +111,7 @@ test('화면 변경 PR은 기능별 비교 시안과 결정, 구현 후 검증�
   }
 })
 
-test('리뷰 훅은 막지 않고, 리뷰어는 코드를 고치지 못하며, 필수 검사는 누구도 우회하지 못한다', () => {
+test('리뷰 훅은 막지 않고, 리뷰어는 코드를 고치지 못하며, main 규칙은 소유자만 우회한다', () => {
   const settings = JSON.parse(read('.claude/settings.json')).hooks
   assert.equal(settings.PreToolUse, undefined, '리뷰 훅은 명령을 막지 않는다')
   assert.ok(
@@ -121,13 +121,16 @@ test('리뷰 훅은 막지 않고, 리뷰어는 코드를 고치지 못하며, �
   )
   assert.doesNotMatch(read('.claude/agents/mingle-reviewer.md'), /^tools:.*\b(Edit|Write|NotebookEdit)\b/m)
   assert.match(read('.github/CODEOWNERS'), /^\* @dhkim1522$/m)
-  // Admins may skip only the owner-approval ruleset; required checks stay enforced for everyone.
-  const checks = JSON.parse(read('.github/main-checks.json'))
-  const approval = JSON.parse(read('.github/main-approval.json'))
-  assert.deepEqual(checks.bypass_actors, [])
-  assert.deepEqual(approval.bypass_actors, [
-    { actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'pull_request' },
-  ])
+  // The owner is the only admin: they may push to main, but nobody may rewrite or delete it.
+  const rules = (name) => JSON.parse(read('.github/main-' + name + '.json'))
+  const [history, checks, approval] = ['history', 'checks', 'approval'].map(rules)
+  assert.deepEqual(history.bypass_actors, [])
+  assert.deepEqual(
+    history.rules.map((r) => r.type),
+    ['deletion', 'non_fast_forward'],
+  )
+  for (const { bypass_actors } of [checks, approval])
+    assert.deepEqual(bypass_actors, [{ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }])
   assert.deepEqual(
     approval.rules.map((r) => r.type),
     ['pull_request'],
