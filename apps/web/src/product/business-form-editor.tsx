@@ -41,6 +41,7 @@ const watchNarrow = (notify: () => void) => {
   narrowQuery.addEventListener('change', notify)
   return () => narrowQuery.removeEventListener('change', notify)
 }
+export const useNarrow = () => useSyncExternalStore(watchNarrow, () => narrowQuery.matches)
 const noIssues: DraftIssues = { items: {} }
 
 /** Full-screen editor for one approval form. The only work screen that leaves the shared dialog. */
@@ -63,7 +64,7 @@ export function FormEditor({
 }) {
   const kept = useFormDraft(session, form)
   const { draft, setDraft } = kept
-  const narrow = useSyncExternalStore(watchNarrow, () => narrowQuery.matches)
+  const narrow = useNarrow()
   const [selected, select] = useState<string>()
   // Narrow screens open the same settings in a dialog: the form, one item, or the list of kinds.
   const [sheet, openSheet] = useState<'form' | 'add' | 'item'>()
@@ -174,6 +175,9 @@ export function FormEditor({
           kept.drop()
           return action.setError('다른 곳에서 이 양식을 먼저 변경했어요. 닫고 다시 열어 주세요.')
         }
+        // The shared message for 413 is about attachments; a form is only this large with many items.
+        if (e instanceof ApiError && e.status === 413)
+          return action.setError('양식이 너무 커서 저장하지 못했어요. 입력 항목이나 선택지를 줄여 주세요.')
         action.setError(problem(e))
       }
     })

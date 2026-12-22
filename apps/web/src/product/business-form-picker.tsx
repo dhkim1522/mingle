@@ -13,18 +13,18 @@ export type FormDirectory = { people: Person[]; teams: Schema['Team'][] }
 export type DirectoryState = { data?: FormDirectory; error?: string; reload?: () => void }
 
 /** Loads people and departments only for forms that have such an item. */
+export async function loadDirectory(client: Client, signal?: AbortSignal): Promise<FormDirectory> {
+  const [people, teams] = await Promise.all([
+    client.list<Person>('/members', { signal }),
+    client.list<Schema['Team']>('/teams', { signal }),
+  ])
+  return { people, teams }
+}
 export function useFormDirectory(client: Client, fields: FormField[] = []): DirectoryState {
   const needed = fields.some((f) => f.kind === 'member' || f.kind === 'department')
   return useLoad(
     useCallback(
-      async (signal: AbortSignal) => {
-        if (!needed) return undefined
-        const [people, teams] = await Promise.all([
-          client.list<Person>('/members', { signal }),
-          client.list<Schema['Team']>('/teams', { signal }),
-        ])
-        return { people, teams }
-      },
+      async (signal: AbortSignal) => (needed ? loadDirectory(client, signal) : undefined),
       [client, needed],
     ),
     { keepOnReload: true, keepOnError: true },

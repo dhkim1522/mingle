@@ -3513,7 +3513,7 @@ paths:
       x-access: admin
       parameters:
       - $ref: '#/components/parameters/Context'
-      description: 사용 중지한 양식을 포함해 현재 회사의 양식만 반환한다.
+      description: 사용 중지한 양식을 포함해 현재 회사의 양식과 양식 담당자를 반환한다.
     post:
       tags:
       - 전자결재
@@ -3553,7 +3553,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ApprovalFormInput'
-      description: 같은 회사 안에서 양식 이름은 고유하다. 기본 결재자와 참조자는 같은 회사의 활성 구성원이어야 한다.
+      description: 양식 담당자만 호출한다. 같은 회사 안에서 양식 이름은 고유하다. 기본 결재자와 참조자는 같은 회사의 활성 구성원이어야 한다.
   /admin/approval-forms/defaults:
     post:
       tags:
@@ -3636,7 +3636,48 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ApprovalFormInput'
-      description: 수정할 때마다 양식 버전을 올린다. 이미 상신한 문서는 작성 당시의 양식을 유지한다.
+      description: 양식 담당자만 호출한다. 수정할 때마다 양식 버전을 올린다. 이미 상신한 문서는 작성 당시의 양식을 유지한다.
+  /admin/approval-form-owner:
+    put:
+      tags:
+      - 전자결재
+      operationId: changeApprovalFormOwner
+      summary: 결재 양식 담당자 지정
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApprovalFormOwnerResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalFormOwnerInput'
+      description: 최고관리자만 호출한다. 같은 회사에서 첫 로그인을 마친 활성 관리자만 지정할 수 있고, 아니면 409 FORM_OWNER_UNAVAILABLE을 반환한다. 최고관리자 자신을 고르면 지정을 푼다. 담당자가 아닌 관리자의 양식 생성·수정은 403 FORM_OWNER_REQUIRED로 거부한다.
   /approval-forms:
     get:
       tags:
@@ -9963,6 +10004,32 @@ components:
       - referenceIds
       - active
       - updatedAt
+    ApprovalFormOwner:
+      type: object
+      additionalProperties: false
+      properties:
+        membershipId:
+          $ref: '#/components/schemas/Id'
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        owner:
+          type: boolean
+          description: 최고관리자인지 나타낸다.
+      required:
+      - membershipId
+      - displayName
+      - owner
+      description: 결재 양식을 만들고 고칠 수 있는 한 사람이다. 지정한 관리자가 없으면 최고관리자다.
+    ApprovalFormOwnerInput:
+      type: object
+      additionalProperties: false
+      properties:
+        membershipId:
+          $ref: '#/components/schemas/Id'
+      required:
+      - membershipId
     ApprovalFormList:
       type: object
       additionalProperties: false
@@ -9971,8 +10038,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ApprovalForm'
+        owner:
+          $ref: '#/components/schemas/ApprovalFormOwner'
       required:
       - items
+      description: owner는 관리자용 목록 조회에만 담는다.
     FormSnapshot:
       type: object
       additionalProperties: false
@@ -13441,6 +13511,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Leave'
+    ApprovalFormOwnerResult:
+      description: 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApprovalFormOwner'
     ApprovalFormListResult:
       description: 조회 결과
       content:

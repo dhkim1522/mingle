@@ -93,6 +93,8 @@
 | `GET·PUT /admin/policies/work` | 고정 출퇴근, 시차·유연, 교대·야간, 재택·외근을 허용 목록으로 설정한다. 출근 시 근무 시간표와 장소를 조합해 검사한다. |
 | `GET·PUT /admin/policies/leave` | 하루·반차·반반차·시간 단위와 휴가 종류를 정한다. 팀을 선택하거나 회사 전체를 지정한다. 실제 근무 예정 분에서 휴게를 제외해 계산하고 반올림 기준이 없으면 나누어떨어지지 않는 신청은 거부한다. |
 | `GET·PUT /admin/policies/approval` | 순차·병렬·대결 및 위임·참조 및 열람·금액별 결재선의 허용 범위를 정한다. 금액은 원 단위, 구간은 하한 포함·상한 제외다. 빈 구간과 중첩을 막는다. |
+| `GET·POST /admin/approval-forms`, `PUT /admin/approval-forms/{id}` | 목록에 양식 담당자(`owner`)를 함께 담는다. 생성·수정은 담당자만 할 수 있고 다른 관리자는 403 `FORM_OWNER_REQUIRED`다. |
+| `PUT /admin/approval-form-owner` | 최고관리자가 양식 담당자를 바꾼다. 같은 회사의 활성 관리자가 아니면 409 `FORM_OWNER_UNAVAILABLE`이다. |
 
 ### 발행 전 검토와 충돌
 

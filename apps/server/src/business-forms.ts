@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import { activeMembers } from './business-policy'
-import { type Access, audit, check, clean, fail, ok, tag } from './core'
+import { type Access, audit, change, check, clean, fail, ok, tag } from './core'
+import { requireOwner } from './managed'
 
 type Form = Schema['ApprovalForm']
 type Field = Schema['FormField']
@@ -35,6 +36,46 @@ export async function forms(
   )
   return rows.map(shape)
 }
+// The appointed administrator, otherwise the company's top administrator.
+async function formOwner(ctx: Access) {
+  const { rows } = await ctx.db.query<Schema['ApprovalFormOwner'] & { version: number }>(
+    `SELECT m.id AS "membershipId",m.display_name AS "displayName",m.is_owner AS owner,m.version
+      FROM members m LEFT JOIN approval_form_owners f ON f.tenant_id=m.tenant_id AND f.member_id=m.id
+      WHERE m.tenant_id=$1 AND (m.is_owner OR f.member_id IS NOT NULL)
+      ORDER BY f.member_id IS NULL LIMIT 1`,
+    [ctx.tenant],
+  )
+  const { version, ...owner } = rows[0] ?? fail(404, 'NOT_FOUND')
+  return { owner, version }
+}
+async function requireFormOwner(ctx: Access) {
+  const { owner } = await formOwner(ctx)
+  if (owner.membershipId !== ctx.member) fail(403, 'FORM_OWNER_REQUIRED')
+}
+
+// Company writes hold the tenant row, so the chosen person cannot lose the role meanwhile.
+async function changeFormOwner(ctx: Access) {
+  await requireOwner(ctx)
+  const { membershipId } = ctx.body as Schema['ApprovalFormOwnerInput']
+  const before = await formOwner(ctx)
+  if (before.owner.membershipId === membershipId) return before.owner
+  const { rowCount } = await ctx.db.query(
+    `SELECT 1 FROM members WHERE tenant_id=$1 AND id=$2 AND roles->>'admin'='true'`,
+    [ctx.tenant, membershipId],
+  )
+  if (!rowCount || !(await activeMembers(ctx, [membershipId]))) fail(409, 'FORM_OWNER_UNAVAILABLE')
+  await ctx.db.query('DELETE FROM approval_form_owners WHERE tenant_id=$1', [ctx.tenant])
+  // The top administrator owns the forms without a row.
+  if (membershipId !== ctx.member)
+    await ctx.db.query('INSERT INTO approval_form_owners(tenant_id,member_id) VALUES($1,$2)', [
+      ctx.tenant,
+      membershipId,
+    ])
+  const { owner, version } = await formOwner(ctx)
+  await change(ctx, 'role', 'updated', version, membershipId)
+  return owner
+}
+
 async function form(ctx: Access, id: string) {
   return (await forms(ctx, { id }))[0] ?? fail(404, 'NOT_FOUND')
 }
@@ -226,8 +267,11 @@ export async function approvalForms(ctx: Access) {
     case 'listApprovalForms':
       return ok({ items: await forms(ctx, { activeOnly: true }) })
     case 'listManagedApprovalForms':
-      return ok({ items: await forms(ctx) })
+      return ok({ items: await forms(ctx), owner: (await formOwner(ctx)).owner })
+    case 'changeApprovalFormOwner':
+      return ok(await changeFormOwner(ctx))
     case 'createApprovalForm': {
+      await requireFormOwner(ctx)
       await lock(ctx)
       const input = await validInput(ctx)
       await unique(ctx, input.name)
@@ -235,12 +279,14 @@ export async function approvalForms(ctx: Access) {
       return ok(await form(ctx, await insert(ctx, input)), 201)
     }
     case 'addDefaultApprovalForms': {
+      await requireFormOwner(ctx)
       await lock(ctx)
       if (await count(ctx)) fail(409, 'CONFLICT')
       await addDefaultForms(ctx)
       return ok({ items: await forms(ctx) }, 201)
     }
     case 'replaceApprovalForm': {
+      await requireFormOwner(ctx)
       await lock(ctx)
       const current = await form(ctx, ctx.params.id)
       check(ctx, current.version)
@@ -274,6 +320,7 @@ export async function approvalForms(ctx: Access) {
 }
 
 export async function replayForms(ctx: Access, id?: string) {
+  if (ctx.op === 'changeApprovalFormOwner') return ok((await formOwner(ctx)).owner)
   if (ctx.op === 'addDefaultApprovalForms') return ok({ items: await forms(ctx) }, 201)
   return ok(await form(ctx, id ?? ctx.params.id), ctx.op === 'createApprovalForm' ? 201 : 200)
 }

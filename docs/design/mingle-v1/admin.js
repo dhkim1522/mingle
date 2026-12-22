@@ -282,7 +282,7 @@ const organizationOrder = () =>
       ['제품팀'],
     ]
       .map(([name, division, state = '']) =>
-        div(state, div('orggrip', i('grip-vertical', 18)) + i(division ? 'building-2' : 'users-round', 17) + name),
+        div(state, div('orggrip', i('grip-vertical', 17)) + i(division ? 'building-2' : 'users-round', 17) + name),
       )
       .join(''),
   )

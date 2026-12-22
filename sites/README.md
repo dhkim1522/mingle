@@ -7,7 +7,7 @@
 | 서비스 랜딩 | `sites/landing` | [index.html](landing/index.html) | 서비스 미리보기 5종, FAQ, 도입 문의 안내 |
 | 프로젝트 포트폴리오 | `sites/portfolio` | [index.html](portfolio/index.html) | 기획 배경과 범위, 대표 화면 16개, 테마 4종, 구조·관계도·순서도, 평가 계획 |
 
-도입 문의 양식은 입력과 전송을 막아 둔다. [후속 접수 기능](../docs/roadmap.md#도입-문의-접수와-관리)과 약관, 개인정보 안내를 준비한 후 개방한다. 계정 발급 시 서비스 접속 주소를 별도로 안내한다.
+도입 문의 양식은 입력과 전송을 막아 둔다. [후속 접수 기능](https://github.com/dhkim1522/mingle/issues/168)과 약관, 개인정보 안내를 준비한 후 개방한다. 계정 발급 시 서비스 접속 주소를 별도로 안내한다.
 
 ## 배포 절차
 
