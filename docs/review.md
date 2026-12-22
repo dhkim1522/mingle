@@ -21,7 +21,7 @@
 - 한 회사 약 40명에서 시작한다. 회사마다 계정·소속·권한·자료·테마·정책을 분리한다. 같은 사람도 다른 회사에서는 별도 계정을 발급받는다. [발급과 복구](architecture/provisioning.md)
 - 한국어 웹을 먼저 개발한다. 외부 접속과 개인 기기를 허용한다. 이후 Windows와 macOS 순으로 검토한다. [메뉴와 정보 구조](product/ia.md)
 - [8개 기능](product/prd.md)을 정식 첫 출시 범위로 정한다. 한 달 안에 가상 자료로 대표 사용자 9명과 대화·업무 흐름을 확인하는 일정은 제안이다. 40명 도입과 전체 기능 완료 날짜는 별도로 판단한다.
-- 개발자 슈퍼계정은 사전 고객사 승인 없이 모든 회사의 개인 대화·계약 문서까지 접근한다. 대상은 한 번에 한 회사로 제한한다. 비밀번호 재확인, 작업 사유와 실제 주체를 기록한다. 모든 역할이 아이디와 비밀번호만으로 로그인한다. [2단계 인증](roadmap.md#2단계-인증-확장)은 후속 계획이다. 실자료 도입 전 [위험과 대응](architecture/delivery.md)을 다시 확인한다.
+- 개발자 슈퍼계정은 사전 고객사 승인 없이 모든 회사의 개인 대화·계약 문서까지 접근한다. 대상은 한 번에 한 회사로 제한한다. 비밀번호 재확인, 작업 사유와 실제 주체를 기록한다. 모든 역할이 아이디와 비밀번호만으로 로그인한다. 2단계 인증은 [플랫폼 운영자](https://github.com/dhkim1522/mingle/issues/157)부터 도입하고 [구성원](https://github.com/dhkim1522/mingle/issues/167)은 후속 계획이다. 실자료 도입 전 [위험과 대응](architecture/delivery.md)을 다시 확인한다.
 
 **통합 검토에 포함한 기본안**　[병렬 합의](design/review.html#97)는 전원이 동의해야 통과한다. 미처리 결재자의 계정이 정지되면 [해당 문서를 종료](design/review.html#104)하고 새 결재선으로 다시 올린다. 두 규칙과 [개발 표준안](architecture/engineering.md)은 이번 세 가지 선택과 구분해 구현 승인 시 함께 검토한다.
 
@@ -52,6 +52,6 @@
 
 **시범판 인프라 v2 · 검토 중**　[로그인](design/mingle-v1/index.html#login) · [다시 로그인](design/mingle-v1/index.html#login-return) · [웹 응답 시간 기준](product/prd.md#웹-응답-시간) · [시스템 구성도](architecture/system-design.md#시범판-인프라-v2) · [실측과 후보 목표](architecture/infra-review.html#goals) · [전환과 복귀](architecture/delivery.md#전환과-복귀)
 
-[시스템 구성](architecture/system-design.md) · [데이터 관계도](architecture/domain-model.md) · [물리 설계](architecture/storage.md) · [API 계약](architecture/api.md) · [접근 권한](architecture/access.md) · [개발 표준안](architecture/engineering.md) · [작업 분할표](backlog.md)
+[시스템 구성](architecture/system-design.md) · [데이터 관계도](architecture/domain-model.md) · [물리 설계](architecture/storage.md) · [API 계약](architecture/api.md) · [접근 권한](architecture/access.md) · [개발 표준안](architecture/engineering.md)
 
 화면은 고정된 예시를 클릭해 비교하는 검토용 HTML이다. 서버 인증, 인사 원장 계산, 접근 차단과 부하 시험은 제품 구현 이후에 검증한다. 시안에서 다른 인물로 넘어가는 버튼은 검토를 위한 시점 전환이다.
