@@ -53,7 +53,7 @@
 
 ## 제품 기준
 
-새 기능이나 디자인은 [통합 설계서](docs/design/mingle-v1/index.html#hub)와 [변경 대상별 작업 지침](docs/working-agreements.md)을 따른다. 변경은 해당 원본에 먼저 기록하고 [동기화 절차](docs/design/mingle-v1/README.md#동기화)로 통합본을 재생성한다. 생성된 본문은 직접 고치지 않는다. 기준 문서는 [요구사항](docs/product/prd.md), [시스템 설계](docs/architecture/system-design.md), [화면 명세](docs/design/screen-spec.md), [로드맵](docs/roadmap.md)이다. 공개 [소개 페이지](sites/README.md)에는 내부 검토본과 운영 정보를 넣지 않는다.
+새 기능이나 디자인은 [통합 설계서](docs/design/mingle-v1/index.html#hub)와 [변경 대상별 작업 지침](docs/working-agreements.md)을 따른다. 변경은 해당 원본에 먼저 기록하고 [동기화 절차](docs/design/mingle-v1/README.md#동기화)로 통합본을 재생성한다. 생성된 본문은 직접 고치지 않는다. 기준 문서는 [요구사항](docs/product/prd.md), [시스템 설계](docs/architecture/system-design.md), [화면 명세](docs/design/screen-spec.md)다. 일정과 할 일은 [마일스톤](https://github.com/dhkim1522/mingle/milestones)과 이슈로 관리한다. 공개 [소개 페이지](sites/README.md)에는 내부 검토본과 운영 정보를 넣지 않는다.
 
 ## UI 변경 확정
 

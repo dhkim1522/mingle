@@ -24,7 +24,7 @@ const handbookGroups = [
     ['access', 'storage', 'model', 'sequence', 'migration'],
   ],
   ['circle-check', '검증과 배포', ['docs/quality', 'docs/accept', 'docs/pilot'], ['performance', 'recovery']],
-  ['book-open', '작업 지침', ['docs/rules', 'docs/development', 'docs/plan'], ['tasks', 'review']],
+  ['book-open', '작업 지침', ['docs/rules', 'docs/development'], ['review']],
 ]
 const groupFor = new Map()
 const shortcuts = {
@@ -38,7 +38,7 @@ for (const group of handbookGroups) {
   for (const id of [...primary, ...more.map((id) => 'docs/' + id)]) groupFor.set(id, group)
 }
 const relatedDocs = {
-  'docs/prd': ['docs/ia', 'docs/performance', 'docs/tasks'],
+  'docs/prd': ['docs/ia', 'docs/performance'],
   'docs/accounts': ['login', 'login-return', 'docs/provision', 'docs/access'],
   'docs/policies': ['docs/access', 'docs/provision', 'docs/accept'],
   'docs/spec': ['gallery', 'guide', 'docs/interface'],
@@ -53,7 +53,6 @@ const relatedDocs = {
   'docs/api': ['docs/interface', 'docs/access', 'docs/sequence'],
   'docs/infra': ['docs/performance', 'docs/system'],
   'docs/accept': ['docs/recovery', 'docs/performance'],
-  'docs/plan': ['docs/tasks', 'docs/review'],
 }
 const loginReferences = [
   ['docs/accounts', '계정 정책'],
