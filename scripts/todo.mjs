@@ -47,16 +47,22 @@ export function todo({ login, milestones, issues, prs, merged, today }) {
     .filter((m) => m.due_on)
     .map((m) => ({ title: m.title, due: m.due_on.slice(0, 10) }))
   dated.sort((a, b) => a.due.localeCompare(b.due))
-  const current = dated.find((m) => m.due >= today)
-  if (!current) return '마감일이 남은 마일스톤이 없습니다.'
+  const current = dated.find((m) => m.due >= today) ?? dated.at(-1)
+  if (!current) return '마감일이 있는 마일스톤이 없습니다.'
   const due = new Map(dated.map((m) => [m.title, m.due]))
   const open = new Map(issues.map((i) => [i.number, i]))
 
   // Issues without a milestone can come from anyone, so they never change the order.
   const waiters = new Map()
-  for (const issue of issues.filter((i) => i.milestone))
-    for (const id of new Set([...before(issue.body), ...openTasks(issue.body).flatMap(refs)]))
+  const end = (id) => due.get(open.get(id)?.milestone?.title) ?? '9999'
+  for (const issue of issues.filter((i) => i.milestone)) {
+    // A task may also name later follow-up work, which is not a prerequisite.
+    const named = openTasks(issue.body)
+      .flatMap(refs)
+      .filter((id) => end(id) <= end(issue.number) && end(id) < '9999')
+    for (const id of new Set([...before(issue.body), ...named]))
       if (id !== issue.number) waiters.set(id, [...(waiters.get(id) ?? []), issue.number])
+  }
   const blocked = (issue) => before(issue.body).filter((id) => open.has(id))
   // Issues waiting on a waiting issue count too: the domain holds up everything after the server.
   const chain = (id) => {
@@ -100,8 +106,10 @@ export function todo({ login, milestones, issues, prs, merged, today }) {
   )
 
   const left = Math.round((Date.parse(current.due) - Date.parse(today)) / 864e5)
-  const mine = rows.filter((r) => r.end === current.due).length
-  const out = [`**${current.title}** · ${current.due} 마감(${left}일 남음) · 내 이슈 ${mine}개`]
+  const mine = rows.filter((r) => r.end <= current.due).length
+  const out = [
+    `**${current.title}** · ${current.due} 마감(${left < 0 ? `${-left}일 지남` : `${left}일 남음`}) · 내 이슈 ${mine}개`,
+  ]
   if (rows.length) out.push('')
   for (const [i, row] of rows.slice(0, 5).entries()) {
     const notes = [
@@ -125,14 +133,12 @@ export function todo({ login, milestones, issues, prs, merged, today }) {
   const line = (pr) => `- ${link(pr)}: ${prState(pr)[1] || '병합 가능'}`
   const byState = (a, b) => prState(a)[0] - prState(b)[0] || a.number - b.number
   if (own.length) out.push('', '**내 PR**', ...own.sort(byState).map(line))
-  // The repository owner approves collaborators' pull requests.
-  const review = prs.filter(
-    (pr) => pr.author.login !== login && !pr.isDraft && pr.reviewDecision !== 'APPROVED',
-  )
+  // The repository owner approves and merges collaborators' pull requests.
+  const review = prs.filter((pr) => pr.author.login !== login && !pr.isDraft)
   if (login === repo.split('/')[0] && review.length)
     out.push(
       '',
-      '**승인할 PR**',
+      '**승인·병합할 PR**',
       ...review.sort(byState).map((pr) => line(pr).replace(/(, |: )승인 대기$/, '')),
     )
 
@@ -158,7 +164,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     gh(kind, 'list', '--repo', repo, '--state', state, '--limit', String(limit), '--json', fields)
   try {
     const [user, milestones, issues, prs, merged] = await Promise.all([
-      process.argv[2] ? { login: process.argv[2] } : gh('api', 'user'),
+      gh('api', process.argv[2] ? 'users/' + encodeURIComponent(process.argv[2]) : 'user'),
       gh('api', `repos/${repo}/milestones?per_page=100`),
       list('issue', 'open', 200, 'number,title,milestone,assignees,body,url'),
       list(

@@ -65,10 +65,7 @@ test('공통 지침의 절을 가리키는 링크는 실제 제목과 일치한�
       .replace(/[^\p{L}\p{N}\s_-]/gu, '')
       .replace(/ /g, '-')
   const anchors = new Set([...read('AGENTS.md').matchAll(/^#{1,6} (.+)$/gm)].map(([, h]) => slug(h)))
-  const files = execFileSync('git', ['ls-files', '*.md'], {
-    cwd: root,
-    encoding: 'utf8',
-  })
+  const files = execFileSync('git', ['ls-files', '*.md'], { cwd: root, encoding: 'utf8' })
     .split('\n')
     .filter(Boolean)
   const missing = files.flatMap((file) =>
@@ -173,7 +170,7 @@ test('할 일은 기다리는 이슈가 많은 순서로 짧게 안내한다', (
     issues: [
       issue(1, '디자인', 'MVP', '- [x] 끝난 일\r\n- [ ] 문구 통일\r\n'),
       issue(2, '도메인', 'MVP', '- [ ] 이름 결정'),
-      issue(3, '서버', '베타', '- [ ] 구축\n\n선행: #2'),
+      issue(3, '서버', '베타', '- [ ] 구축 (검색은 #6에서)\n\n선행: #2'),
       issue(4, '메일', '베타', '- [ ] 승인 신청 (12월 안에 시작)\n\n선행: #2, #3'),
       issue(5, '앱', 'MVP', '- [ ] 설치\n\n선행: #2'),
       issue(6, '검색', '확장', '- [ ] 검색'),
@@ -189,10 +186,15 @@ test('할 일은 기다리는 이슈가 많은 순서로 짧게 안내한다', (
   assert.deepEqual(order, [2, 1, 4, 5])
   assert.match(text, /#2 도메인\].*이름 결정 \(뒤에 3개 대기\)/)
   assert.match(text, /#5 앱\].*#2 완료 후 시작/)
-  assert.match(text, /\*\*승인할 PR\*\*\n- \[#20 PR\]\(\S+\): main 반영 필요\n/)
+  assert.match(text, /\*\*승인·병합할 PR\*\*\n- \[#20 PR\]\(\S+\): main 반영 필요\n/)
   assert.doesNotMatch(text, /#21|외부 제안/)
   assert.match(text, /담당자 없음: \[#8/)
   assert.match(text, /체크가 빠진 일: #1 ‘문구 통일’\(PR #19\)/)
+
+  const approved = pr(23, 'someone', '', { reviewDecision: 'APPROVED' })
+  assert.match(todo({ ...data, prs: [approved] }), /#23 PR\]\(\S+\): 승인됨/)
+  const past = todo({ ...data, today: '2027-01-20' })
+  assert.match(past, /2027-01-15 마감\(5일 지남\) · 내 이슈 5개/)
 
   // Work in progress comes first, and a failed check is named.
   const failed = pr(22, 'dhkim1522', '- 관련 이슈: #1 · 이번에 끝낸 할 일: 없음', {
