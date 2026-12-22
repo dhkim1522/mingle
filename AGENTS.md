@@ -19,9 +19,10 @@
 | 요청 | 절차 |
 | --- | --- |
 | 첫 작업, 환경 문제, 로컬에서 보여 줘 | [mingle-start](.agents/skills/mingle-start/SKILL.md) |
+| 해야 할 일, 남은 작업, 다음 작업 | [mingle-todo](.agents/skills/mingle-todo/SKILL.md) |
 | 화면, 문구, 정렬, 접근성, 동작 중 흔들림 | [mingle-ui](.agents/skills/mingle-ui/SKILL.md) |
 | 기능 오류, 계정·권한, 업무 규칙, API·DB 변경 | [mingle-feature](.agents/skills/mingle-feature/SKILL.md) |
-| 변경 검토, 커밋, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·닫기 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
+| 변경 검토, 커밋, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·완료 처리 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
 | 서버 모듈, API 계약, 동시성, 실시간 처리 | [mingle-backend](.agents/skills/mingle-backend/SKILL.md) |
 | 스키마, SQL 번호, 데이터 이전·복구 | [mingle-db](.agents/skills/mingle-db/SKILL.md) |
 | 인증, 권한, 개인정보와 고객사 격리 | [mingle-security](.agents/skills/mingle-security/SKILL.md) |
@@ -52,7 +53,7 @@
 
 ## 제품 기준
 
-새 기능이나 디자인은 [통합 설계서](docs/design/mingle-v1/index.html#hub)와 [변경 대상별 작업 지침](docs/working-agreements.md)을 따른다. 변경은 해당 원본에 먼저 기록하고 [동기화 절차](docs/design/mingle-v1/README.md#동기화)로 통합본을 재생성한다. 생성된 본문은 직접 고치지 않는다. 기준 문서는 [요구사항](docs/product/prd.md), [시스템 설계](docs/architecture/system-design.md), [화면 명세](docs/design/screen-spec.md), [로드맵](docs/roadmap.md)이다. 공개 [소개 페이지](sites/README.md)에는 내부 검토본과 운영 정보를 넣지 않는다.
+새 기능이나 디자인은 [통합 설계서](docs/design/mingle-v1/index.html#hub)와 [변경 대상별 작업 지침](docs/working-agreements.md)을 따른다. 변경은 해당 원본에 먼저 기록하고 [동기화 절차](docs/design/mingle-v1/README.md#동기화)로 통합본을 재생성한다. 생성된 본문은 직접 고치지 않는다. 기준 문서는 [요구사항](docs/product/prd.md), [시스템 설계](docs/architecture/system-design.md), [화면 명세](docs/design/screen-spec.md)다. 일정과 할 일은 [마일스톤](https://github.com/dhkim1522/mingle/milestones)과 이슈로 관리한다. 공개 [소개 페이지](sites/README.md)에는 내부 검토본과 운영 정보를 넣지 않는다.
 
 ## UI 변경 확정
 
