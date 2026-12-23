@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-21 · 범위: 메시지와 업무 연결, 근태, 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록. 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-23 · 범위: 메시지와 업무 연결, 근태, 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록(2026-12-21), 지출결의서. 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -35,6 +35,12 @@
 - PC 웹·앱 오른쪽 위 종에서 ‘서비스 알림’을 연다. 메일·메시지는 포함하지 않는다. — [도움말](https://help.worksmobile.com/ko/use-guides/settings/notification/service-notification/)
 - PC는 종 바로 아래 좁은 카드형 목록(드롭다운)으로 열린다(스크린샷 판단). 모바일은 홈 오른쪽 위 종에서 전체 화면. — [공지](https://naver.worksmobile.com/whats-new/naver-works-users/design-change/service-notification/)
 - 최근 30일, 서비스별 필터 칩, 종에 빨간 점. 2024-05-28 V4.0 도입, 이전에는 ‘서비스 알림’ 대화방으로 받음. — [도움말](https://help.worksmobile.com/ko/use-guides/settings/notification/service-notification/), [릴리스 노트](https://naver.worksmobile.com/release-notes/core_20240528/)
+
+## 지출결의서
+
+- 지출 내역마다 증빙 유형(세금계산서·법인 카드·개인 카드 등), 증빙일, 거래처, 계좌 번호, 공급가액과 부가세액, 증빙 자료, 내용을 적는다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
+- 거래처와 계좌는 회계 관리자가 등록한 목록에서 고르고, 등록된 계좌가 없으면 선택할 수 없다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
+- 지출품의서와 지출결의서는 PC에서만 작성한다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
 
 ## 확인 필요
 

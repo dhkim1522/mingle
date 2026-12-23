@@ -334,6 +334,57 @@ export async function migrateLegacy(origin) {
           await assert.rejects(db.query('UPDATE teams SET position=0'), { code: '23514' })
           await db.query('ROLLBACK TO SAVEPOINT invalid_position')
         }
+        if (version === '033') {
+          // The transfer form arrives switched off. Existing forms and a company's own form of that name stay.
+          const forms = async () =>
+            (
+              await db.query(`SELECT tenant_id,name,active,version,created_by FROM approval_forms
+                ORDER BY tenant_id,name COLLATE "C"`)
+            ).rows
+          const added = (tenant_id, created_by) => ({
+            tenant_id,
+            name: '이체(지급) 신청서',
+            active: false,
+            version: 1,
+            created_by,
+          })
+          const before = (await forms()).filter((f) => f.name !== '이체(지급) 신청서')
+          const all = await forms()
+          assert.equal(all.length, before.length + 2)
+          assert.deepEqual(
+            all.filter((f) => f.name === '이체(지급) 신청서'),
+            [added('moon', 'staff3'), added('sand', 'staff1')],
+          )
+          assert.deepEqual(
+            before.map((f) => [f.tenant_id, f.name, f.active]),
+            [
+              ['moon', '우리 양식', false],
+              ['sand', '지출결의서', true],
+              ['sand', '출장 신청서', true],
+              ['sand', '품의서', true],
+            ],
+          )
+          await apply()
+          assert.deepEqual(await forms(), all)
+          await db.query('SAVEPOINT transfer_form')
+          await db.query(
+            `UPDATE approval_forms SET name=' 이체(지급) 신청서 ',active=true WHERE name='이체(지급) 신청서'`,
+          )
+          const renamed = await forms()
+          await apply()
+          assert.deepEqual(await forms(), renamed)
+          await db.query('ROLLBACK TO SAVEPOINT transfer_form')
+          // A company at the 100-form limit keeps exactly what it has.
+          await db.query(`DELETE FROM approval_forms WHERE name='이체(지급) 신청서'`)
+          await db.query(`INSERT INTO approval_forms(tenant_id,name,fields,created_by)
+            SELECT 'sand','양식 '||n,'[{}]','staff1' FROM generate_series(1,97) n`)
+          await apply()
+          assert.deepEqual(
+            (await forms()).filter((f) => f.name === '이체(지급) 신청서'),
+            [added('moon', 'staff3')],
+          )
+          await db.query('ROLLBACK TO SAVEPOINT transfer_form')
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

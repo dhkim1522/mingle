@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarDays,
   CalendarRange,
+  CreditCard,
   Files,
   FileText,
   Hash,
@@ -66,6 +67,7 @@ const weight = (field: FormField) => (field.kind === 'period' ? 2 : 1)
 
 const tones = ['lilac', 'mint', 'blue', 'peach', 'rose'] as const
 export function formIcon(form: { name: string; fields: FormField[] }): LucideIcon {
+  if (/이체/.test(form.name)) return CreditCard
   if (form.fields.some((f) => f.kind === 'table')) return Sheet
   if (/출장/.test(form.name)) return BriefcaseBusiness
   if (form.fields.some((f) => f.kind === 'file')) return Files

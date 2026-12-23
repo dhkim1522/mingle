@@ -5,7 +5,8 @@ import { api } from './access.mjs'
 import { fixture } from './managed-login.mjs'
 
 const url = '/admin/approval-forms'
-export const starterForms = ['지출결의서', '출장 신청서', '품의서']
+export const transferForm = '이체(지급) 신청서'
+export const starterForms = [transferForm, '지출결의서', '출장 신청서', '품의서']
 const match = (item) => ({ 'If-Match': item.etag })
 const seq = (member) => ({ mode: 'sequential', approverIds: [member] })
 const act = (client, doc, action, body, status = 200) =>
@@ -51,7 +52,8 @@ export async function approvalFormsTest(origin, keys) {
   await employee.post(`${url}/defaults`, undefined, 403)
   const starter = (await moon.get(url)).items.filter((f) => starterForms.includes(f.name))
   assert.deepEqual(starter.map((f) => f.name).sort(), starterForms)
-  assert.ok(starter.every((f) => f.active))
+  // 033 adds the transfer form switched off to a company that already had forms.
+  assert.ok(starter.every((f) => f.active === (f.name !== transferForm)))
   await moon.post(`${url}/defaults`, undefined, 409)
   assert.ok(!(await admin.get(url)).items.some((f) => starter.some((s) => s.id === f.id)))
 
@@ -226,6 +228,7 @@ export async function approvalFormsTest(origin, keys) {
   assert.equal(plain.values, undefined)
 
   await formItemKinds({ origin, admin, employee, moon, adminId, moonId, yunId, solId, token, route })
+  await transferRequest({ admin, employee, yunId, token, route })
 
   // A retired approver must not prevent deactivating an unchanged form.
   const colleague = api(origin)
@@ -253,6 +256,47 @@ export async function approvalFormsTest(origin, keys) {
     )
   } finally {
     await setAvailable('active')
+  }
+}
+
+// The transfer form is switched on by its owner. Its one amount becomes the document's amount.
+async function transferRequest({ admin, employee, yunId, token, route }) {
+  const off = (await admin.get(url)).items.find((f) => f.name === transferForm)
+  assert.equal(off.active, false)
+  assert.ok(!(await employee.get('/approval-forms')).items.some((f) => f.id === off.id))
+  const { name, description, fields, approverIds, referenceIds } = off
+  const input = { name, description, fields, approverIds, referenceIds }
+  const form = await admin.request('PUT', `${url}/${off.id}`, { ...input, active: true }, 200, match(off))
+  try {
+    const data = {
+      title: `이체 신청 ${token}`,
+      body: '',
+      formId: form.id,
+      formVersion: form.version,
+    }
+    const values = {
+      requester: [yunId],
+      team: ['product'],
+      payee: '달빛문구',
+      due: '2026-12-28',
+      amount: 330000,
+      bank: '가상은행',
+      account: '000-0000-0000',
+      holder: '달빛문구',
+      proof: '나중에 제출',
+    }
+    for (const id of ['payee', 'due', 'amount', 'bank', 'account', 'holder', 'proof']) {
+      const { [id]: _, ...rest } = values
+      const missing = await employee.post('/approvals', { ...data, values: rest }, 201)
+      assert.equal(await act(employee, missing, 'route-preview', route, 422), 'REQUIRED_MISSING')
+    }
+    await employee.post('/approvals', { ...data, values: { ...values, proof: '영수증' } }, 422)
+    // A file is optional because the proof may follow later.
+    const written = await employee.post('/approvals', { ...data, values }, 201)
+    assert.equal(written.amountKrw, 330000)
+    assert.equal((await act(employee, written, 'submit', route)).state, 'pending')
+  } finally {
+    await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
   }
 }
 
@@ -590,7 +634,42 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
     approver: second.membershipId,
     boss: member.membershipId,
   })
+  await transferLayout({ page, admin, button, draft, route, inspect })
   await staleLayout({ page, origin, keys, admin, button, route, boss: member.membershipId })
+}
+
+// The starter transfer form: the writer and department are filled in, the rest is required but the file.
+async function transferLayout({ page, admin, button, draft, route, inspect }) {
+  const off = (await admin.get(url)).items.find((f) => f.name === transferForm)
+  const { name, description, fields, approverIds, referenceIds } = off
+  const input = { name, description, fields, approverIds, referenceIds }
+  const form = await admin.request('PUT', `${url}/${off.id}`, { ...input, active: true }, 200, match(off))
+  await page.goto(page.url())
+  await button('결재').click()
+  await button('새 기안').click()
+  await draft.getByText(transferForm, { exact: true }).click()
+  await button('다음', draft).click()
+  await draft.getByLabel('문서 제목').fill('12월 사무용품 대금 지급')
+  assert.ok(await draft.getByRole('combobox', { name: '신청자' }).inputValue())
+  await button('결재선 확인', draft).click()
+  await expect(draft.getByText('받는 곳을 입력해 주세요.', { exact: true })).toBeVisible()
+  await expect(draft.getByLabel('받는 곳')).toBeFocused()
+  await draft.getByLabel('받는 곳').fill('달빛문구')
+  await draft.getByLabel('지급 희망일').fill('2026-12-28')
+  await draft.getByLabel('금액(VAT 포함)').fill('330000')
+  await draft.getByLabel('은행').fill('가상은행')
+  await draft.getByLabel('계좌번호').fill('000-0000-0000')
+  await draft.getByLabel('예금주').fill('달빛문구')
+  await draft.getByLabel('증빙 종류').selectOption('나중에 제출')
+  const team = draft.getByRole('combobox', { name: '부서' })
+  if (await team.count()) await team.selectOption({ index: 1 })
+  await inspect('compose-form-transfer')
+  await button('결재선 확인', draft).click()
+  await expect(route.getByText(/330,000원/).first()).toBeVisible()
+  await button('결재선 검토', route).click()
+  await button('상신하기', route).click()
+  await expect(route).toHaveCount(0)
+  await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
 
 // A saved draft whose department no longer fits the writer goes back to the item to fix. A draft
