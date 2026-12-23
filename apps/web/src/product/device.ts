@@ -78,3 +78,16 @@ window.addEventListener('mingle:back', (event) => {
   // A dialog that must stay open still keeps the app here.
   if (dialog || used) event.preventDefault()
 })
+
+type AppCommands = { invoke: (command: 'check_update' | 'install_update') => Promise<unknown> }
+/**
+ * Windows 앱에 새 버전이 있으면 설치 함수를 돌려준다. 웹·모바일 앱이거나 확인하지 못했으면 아무것도 돌려주지 않는다.
+ * 설치가 시작되면 앱이 닫혔다가 다시 열리고, 실패하면 오류를 던지며 지금 앱을 그대로 쓴다.
+ */
+export async function findUpdate(): Promise<(() => Promise<void>) | undefined> {
+  const app = (window as { __TAURI_INTERNALS__?: AppCommands }).__TAURI_INTERNALS__
+  if (!app || !(await app.invoke('check_update').catch(() => false))) return
+  return async () => {
+    await app.invoke('install_update')
+  }
+}

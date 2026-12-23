@@ -64,6 +64,13 @@ export const Region: Story = {
       <Button onClick={() => toast.error('첫 번째 실패')}>실패 1</Button>
       <Button onClick={() => toast.error('두 번째 실패')}>실패 2</Button>
       <Button onClick={() => toast.error('세 번째 실패')}>실패 3</Button>
+      <Button
+        onClick={() =>
+          toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: fn() } })
+        }
+      >
+        새 버전
+      </Button>
       <Toaster />
     </>
   ),

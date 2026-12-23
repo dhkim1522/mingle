@@ -16,6 +16,8 @@ export type ToastOptions = {
   /** A second sentence that needs more reading time. */
   description?: string
   action?: ToastAction
+  /** Stays until its button or close is pressed, like a failure. */
+  keep?: boolean
 }
 /** `shownAt` changes when the same result comes again; the id, and so the focus, stays. */
 type Entry = ToastOptions & { id: number; shownAt: number; tone: ToastTone; text: string }
@@ -70,7 +72,7 @@ function show(tone: ToastTone, text: string, options: ToastOptions = {}) {
   const next = [...entries, entry]
   if (next.length > limit) {
     // A finished result gives way before a failure, but the newest one is always shown.
-    const oldest = entries.findIndex((item) => item.tone !== 'danger')
+    const oldest = entries.findIndex((item) => duration(item))
     next.splice(oldest < 0 ? 0 : oldest, 1)
   }
   update(next)
@@ -82,8 +84,8 @@ export const toast = {
   warning: (text: string, options?: ToastOptions) => show('warning', text, options),
   error: (text: string, options?: ToastOptions) => show('danger', text, options),
 }
-function duration({ tone, action, description }: Entry) {
-  if (tone === 'danger') return
+function duration({ tone, action, description, keep }: Entry) {
+  if (keep || tone === 'danger') return
   return tone === 'warning' || action || description ? 6000 : 3000
 }
 
