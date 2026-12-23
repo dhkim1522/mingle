@@ -333,7 +333,13 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
                 <Readout
                   items={item.changes.map((c) => [
                     labels[c.field] ?? c.field,
-                    (c.before ?? '미등록') + ' → ' + (c.after ?? '미등록'),
+                    [c.before, c.after]
+                      .map((value) =>
+                        value && ['joinedOn', 'endedOn'].includes(c.field)
+                          ? dayLabel(value, true)
+                          : (value ?? '미등록'),
+                      )
+                      .join(' → '),
                   ])}
                 />
               </article>
