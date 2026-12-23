@@ -14,6 +14,7 @@ import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { companyCalendar } from './company-calendar.mjs'
+import { editConflicts } from './edit-conflicts.mjs'
 import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
@@ -204,6 +205,10 @@ async function product() {
   await lastEditor(origin, keys)
   console.log(
     'PASS · last editor of tasks and schedules: operator, departed member, team, audience and company isolation',
+  )
+  await editConflicts(browser, origin, keys)
+  console.log(
+    'PASS · simultaneous edits: merging, overlaps, changed audience, repeated conflicts, lost response and HR',
   )
   await restore(keys)
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)

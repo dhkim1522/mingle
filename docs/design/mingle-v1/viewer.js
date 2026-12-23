@@ -205,6 +205,8 @@ const pathways = {
   theme: ['logo-empty', 'logo-check', 'logo-remove', 'logo-work'],
   register: ['register-empty'],
   board: ['task', 'detail', 'calendar', 'empty-board'],
+  detail: ['task-merged', 'task-conflict', 'task-conflict-many', 'task-conflict-unknown'],
+  'event-detail': ['event-audience-changed'],
   approvals: ['compose', 'document', 'delegation'],
   attendance: ['on-duty', 'correct-request', 'leave'],
   hr: ['hr-empty', 'register', 'ledger', 'correction'],

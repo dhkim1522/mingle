@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
+import { freshCompany } from './fresh-company.mjs'
 import { fixture } from './managed-login.mjs'
-import { activateIssuedAccount } from './password-links.mjs'
 
 const operatorName = { kind: 'owner', displayName: '플랫폼 운영자' }
 const zone = 'Asia/Seoul'
@@ -14,49 +14,15 @@ const range = '?from=2031-07-01&to=2031-08-01'
 export async function lastEditor(origin, keys) {
   const operator = api(origin, 'platform')
   await operator.login('owner', keys.owner)
-  async function company(label) {
-    const { id, issued } = await operator.post('/platform/tenants', {
-      slug: 'qa-' + randomUUID().slice(0, 8),
-      username: 'leader',
-      displayName: label + ' 관리자',
-      name: label + ' ' + randomUUID().slice(0, 8),
-      theme: 'lilac',
-      timeZone: zone,
-      password: keys.owner,
-      reason: '마지막 수정자 확인',
-    })
-    return Object.assign(await activate(issued.accounts[0], label + ' 관리자'), { tenantId: id })
-  }
-  async function activate(account, displayName) {
-    const client = api(origin)
-    await activateIssuedAccount(origin, client, account, randomUUID())
-    await client.post('/auth/sessions', { membershipId: account.id })
-    const actor = { kind: 'member', membershipId: account.id, displayName }
-    return Object.assign(client, { id: account.id, actor })
-  }
-  const admin = await company('수정자')
-  const outsider = await company('다른 회사')
+  const admin = await freshCompany(origin, operator, keys.owner, '수정자')
+  const outsider = await freshCompany(origin, operator, keys.owner, '다른 회사')
   const team = await admin.post('/admin/teams', { name: '제품팀' })
   const otherTeam = await admin.post('/admin/teams', { name: '영업팀' })
-  async function colleague(username, displayName, { id }, roles = {}) {
-    const { accounts } = await admin.post('/admin/accounts', {
-      accounts: [
-        {
-          username,
-          personalEmail: username + '@example.com',
-          displayName,
-          teamIds: [id],
-          roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [], ...roles },
-        },
-      ],
-    })
-    return activate(accounts[0], displayName)
-  }
-  const ga = await colleague('ga', '가람', team)
+  const ga = await admin.colleague('ga', '가람', [team.id])
   // Only the author, a team lead or an admin edits a team event.
-  const na = await colleague('na', '나래', team, { leadTeamIds: [team.id] })
-  const ra = await colleague('ra', '라온', team, { admin: true })
-  const da = await colleague('da', '다온', otherTeam)
+  const na = await admin.colleague('na', '나래', [team.id], { leadTeamIds: [team.id] })
+  const ra = await admin.colleague('ra', '라온', [team.id], { admin: true })
+  const da = await admin.colleague('da', '다온', [otherTeam.id])
   const match = (row) => ({ 'If-Match': row.etag })
 
   // Creating is not editing. The next save names its author together with the version.

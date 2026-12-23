@@ -211,6 +211,11 @@
   "screens/notice-removed-1440.png": "d32cf6dbb52df5f1508ef58bbb048099f0c75fb24ba38a5ff94b1ebea7066918",
   "screens/direct-menu-1440.png": "517c4404176fd391821c426fae7c11085d62efd0a326d51fa92bea75f49c70e9",
   "screens/room-hidden-1440.png": "a9fd5c52ec6b9c8382e7d57cd49ca004398905d68f7c48619d46878552f0084e",
+  "screens/task-merged-1440.png": "e5efc7bd833826e578af89e593969673bbffe8a1286af2d9f7f933b673dd5d9c",
+  "screens/task-conflict-1440.png": "f901a0eba4a697c9008a564c712f7e90a5f8a29cbb0704d7c82d8e8b2319612b",
+  "screens/task-conflict-many-1440.png": "f350f97ad93fcc6943915c2aa7ea5d75ec4261428221743062569b87edc11566",
+  "screens/task-conflict-unknown-1440.png": "d628bcbdef050e95786921f7ccdc2b5223f14ef652402828c0b8806accb40bab",
+  "screens/event-audience-changed-1440.png": "7abf68de846258056b7a908e06f887833c9091d80aa4117fd4630e213ff874e2",
   "screens/landing-1440.png": "13ca094f3f3cd81c4c6a3279f94555de3d07d50d434af42d4f51f4fcccacf047",
   "screens/ops-390.png": "cd720fe408e98daeea00ba34e090d3d38ede5a3efd23477316b71dd6ebc8b0c2",
   "screens/create-company-390.png": "5eb5cf1acc30626a29f35843b59439468201c60c42efef0957e97213062135ac",
@@ -423,5 +428,10 @@
   "screens/notice-removed-390.png": "d86b541d1bac9d83ddc9ecd5f83dee0b8af63b84ae9462810939e08fa8b78d12",
   "screens/direct-menu-390.png": "4885206a56aa1a7cbc5410f64799d5d1a226190c60bf0f5abcda1f4737b63d10",
   "screens/room-hidden-390.png": "02e51dad18b3fc5c4d6192003ddee75912eaa583b90a9cff5f62bf0c9fbba785",
+  "screens/task-merged-390.png": "442d4e89f21c8dec28991203da725153b816c5eb7fe86c93058ae64770c2ae36",
+  "screens/task-conflict-390.png": "280671f2105acffb669d277475ee9e7d03ec509177a31d8f7f1c65bb54d992d0",
+  "screens/task-conflict-many-390.png": "114ee56b2e8be2386caf11ed9cad943a8c58e7f81e36e9e4f3a8977724237786",
+  "screens/task-conflict-unknown-390.png": "a777e3b632abadaaf65220d903b9f264697a6babd8fd2e37b7223e1dee1b8760",
+  "screens/event-audience-changed-390.png": "867f5dfb653f859e733181593c9f837d75b078733844378d20ac08b2195bad20",
   "screens/landing-390.png": "0bfc223662f302b6a6ffbbd90c94e9ac6577ffb3144961e18ff00280a5a73ec2"
 }

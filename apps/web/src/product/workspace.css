@@ -258,11 +258,6 @@
   min-width: 0;
   width: 100%;
 }
-.msw-conflict {
-  white-space: pre-wrap;
-  max-height: 30dvh;
-  overflow: auto;
-}
 .msw-profile {
   display: flex;
   flex-direction: column;

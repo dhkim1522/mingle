@@ -8,6 +8,7 @@ import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
+import { editConflictLayout } from './edit-conflict-layout.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
@@ -1954,6 +1955,8 @@ async function review(owner, large) {
       await item('task', '새 업무', true)
       await item('project', '새 프로젝트', true)
       await item('detail', /자주 묻는 질문/, true)
+      const conflicts = editConflictLayout({ page, origin, dialog, click, width, inspect })
+      await conflicts.tasks()
       await item('calendar', '캘린더')
       await page.setViewportSize({ width: 375, height: 667 })
       await page.locator('.msw-grid [data-faded="false"] .msw-pick-day').nth(3).click()
@@ -1975,6 +1978,7 @@ async function review(owner, large) {
       }
       await width(1440)
       await item('company-event', null, true)
+      await conflicts.audience()
       await width(390)
       await click('새 일정')
       await expect(page.getByRole('dialog', { name: '일정 공개 대상' })).toBeVisible()
