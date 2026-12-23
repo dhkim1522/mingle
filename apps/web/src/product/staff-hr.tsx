@@ -568,7 +568,13 @@ function Reviews(
       ) : (
         <EmptyState
           icon={Clock3}
-          title={filter === 'linked' ? '이 요청을 더 이상 볼 수 없어요' : '정정 요청이 없어요'}
+          title={
+            filter === 'linked'
+              ? '이 요청을 더 이상 볼 수 없어요'
+              : filter === 'approved' || filter === 'rejected'
+                ? '검색 결과가 없어요'
+                : '정정 요청이 없어요'
+          }
         />
       )}
       {editor && <Decision {...props} {...editor} done={done} />}

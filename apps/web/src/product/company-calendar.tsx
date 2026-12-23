@@ -29,7 +29,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { AudienceList, AudienceSummary, AudienceTree, CalendarTree } from './schedule-audience'
 import './company-calendar.css'
-import { useCommand, alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import {
+  useCommand,
+  alertFor,
+  errorMessage,
+  Loading,
+  read,
+  stamp,
+  submitted,
+  useAction,
+  useDiscardGuard,
+} from './controls'
 import { useFieldErrors } from './field-errors'
 import {
   type Directory,
@@ -179,8 +189,7 @@ export function CompanyCalendar({
         if (!controller.signal.aborted) setState({ path, revision, items: result.items })
       })
       .catch((error) => {
-        if (!controller.signal.aborted)
-          setState({ path, revision, error: error instanceof Error ? error.message : '불러오지 못했어요.' })
+        if (!controller.signal.aborted) setState({ path, revision, error: errorMessage(error) })
       })
     return () => controller.abort()
   }, [client, path, revision, retry])

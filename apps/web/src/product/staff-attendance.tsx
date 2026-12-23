@@ -207,7 +207,7 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
-        <EmptyState icon={Clock3} title="선택한 달에 근무 기록이 없어요" />
+        <EmptyState icon={Clock3} title="근무 기록이 없어요" />
       ) : (
         <>
           <div className="staff-list">
@@ -439,7 +439,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
                     refresh()
                   }}
                 >
-                  다시 시도
+                  최신 정보 보기
                 </Button>
               )}
             </div>

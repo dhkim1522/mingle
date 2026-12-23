@@ -208,6 +208,17 @@ export async function staffTest(origin, keys, browser) {
       const warning = phone.getByText(/근무 기록을 저장하지 못했어요.*유연근무/)
       await expect(warning).toBeInViewport({ ratio: 1 })
       await expect(phone.locator(':focus')).toContainText('근무 기록을 저장하지 못했어요.')
+      // After a lost response, dropping the unsaved record is named apart from sending it again.
+      await phone.unroute('**/v1/me/shifts')
+      await phone.route('**/v1/me/shifts', (route) =>
+        route.request().method() === 'POST' ? route.abort('connectionreset') : route.continue(),
+      )
+      await button('출근 기록').click()
+      await button('다시 확인').click()
+      await expect(button('다시 기록')).toBeVisible()
+      await button('최신 정보 보기').click()
+      await expect(button('다시 기록')).toHaveCount(0)
+      await expect(button('출근 기록')).toBeVisible()
     } finally {
       await phone.close()
     }
