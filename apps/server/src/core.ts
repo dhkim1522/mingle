@@ -37,6 +37,8 @@ export interface Access extends Context {
   scope?: string
   events: Notice[]
   cookie?: string
+  cookieUntil?: Date
+  nativeApp?: boolean
   mail?: boolean
   onRollback?: () => Promise<void>
 }

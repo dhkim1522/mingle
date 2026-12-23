@@ -548,6 +548,11 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await page.getByRole('button', { name: new RegExp(title) }).click()
   await expect(page.getByText(/이 양식은 사용이 중지/)).toBeVisible()
   await inspect('compose-form-inactive')
+  const [saved] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /영수증\.txt/ }).click(),
+  ])
+  assert.equal(saved.suggestedFilename(), '영수증.txt')
   await page.keyboard.press('Escape')
 
   const memberForm = await admin.post(url, { ...input, name: '기본 참조자 검증' }, 201)
