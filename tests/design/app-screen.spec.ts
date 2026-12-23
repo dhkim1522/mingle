@@ -32,6 +32,22 @@ function held() {
   })
   return { answer, release }
 }
+/** The installed fonts that drew any letter of these elements. Only the bundled font may draw them. */
+async function strayFonts(page: Page, ...selectors: string[]) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('DOM.enable')
+  await cdp.send('CSS.enable')
+  const { root } = await cdp.send('DOM.getDocument')
+  const stray: string[] = []
+  for (const selector of selectors) {
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector })
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+    if (!fonts.length) stray.push(`${selector}: 글자 없음`)
+    for (const font of fonts) if (!font.isCustomFont) stray.push(`${selector}: ${font.familyName}`)
+  }
+  await cdp.detach()
+  return stray
+}
 const card = (page: Page) => page.locator('main')
 const waiting = (page: Page) => page.getByText('불러오는 중…')
 const failed = (page: Page) => page.getByRole('heading', { name: '인터넷에 연결되지 않았어요' })
@@ -67,7 +83,8 @@ test('앱 첫 화면 · 1초가 지나면 불러오는 중을 알리고 열리�
     await expect(card(page)).toBeInViewport({ ratio: 1 })
   }
   // Every letter must come from the bundled font, and nothing on the card may move.
-  expect(await page.evaluate(() => document.fonts.check('14px "Mingle Sans"', '불러오는 중…'))).toBe(true)
+  await page.evaluate(() => document.fonts.ready)
+  expect(await strayFonts(page, 'main > p')).toEqual([])
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
   expect(outside).toEqual([])
   release(true)
@@ -83,6 +100,8 @@ test('앱 첫 화면 · 늦게 실패하면 안내로 바뀌고 다시 시도하
   first.release(false)
   await expect(failed(page)).toBeVisible()
   await expect(waiting(page)).toBeHidden()
+  await page.evaluate(() => document.fonts.ready)
+  expect(await strayFonts(page, 'h1', 'button')).toEqual([])
 
   // A slow retry keeps the message and only locks the button.
   await retry(page).click()
@@ -105,6 +124,26 @@ test('앱 첫 화면 · 바로 실패하면 안내만 보이고 연결이 돌아
   await expect(failed(page)).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect(page).toHaveURL(`${server}/app`)
+})
+
+test('앱 첫 화면 · 새로 확인하는 동안 먼저 보낸 확인이 실패해도 화면이 그대로임', async ({ page }) => {
+  const first = held()
+  const second = held()
+  const { attempts } = await open(page, (attempt) => (attempt === 1 ? first.answer : second.answer))
+  await page.clock.runFor(1000)
+  await expect(waiting(page)).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(attempts).toBe(2)
+  const lost = page.waitForEvent('requestfailed')
+  first.release(false)
+  await lost
+  // Another round trip lets the page handle that failure first.
+  await page.evaluate(() => fetch('./index.html').then(() => undefined))
+  await expect(waiting(page)).toBeVisible()
+  await expect(failed(page)).toBeHidden()
+  second.release(false)
+  await expect(failed(page)).toBeVisible()
+  await expect(retry(page)).toBeEnabled()
 })
 
 test('앱 첫 화면 · 방금 연 화면이 다시 실패하면 저절로 되풀이하지 않음', async ({ page }) => {

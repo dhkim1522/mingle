@@ -6,6 +6,7 @@ const card = document.querySelector('main')
 const waiting = document.querySelector('p')
 const failed = document.querySelector('section')
 const button = document.querySelector('button')
+let latest = 0
 
 function show(part) {
   waiting.hidden = part !== waiting
@@ -14,6 +15,7 @@ function show(part) {
 }
 
 async function open() {
+  const attempt = ++latest
   button.disabled = true
   // 넘어가면 이 화면과 함께 사라진다. 이미 안내가 떠 있으면 그대로 두고 버튼만 잠근다.
   setTimeout(() => card.hidden && show(waiting), 1000)
@@ -23,6 +25,8 @@ async function open() {
     sessionStorage.setItem('opened', Date.now())
     location.replace(target.origin + path)
   } catch {
+    // 연결이 돌아와 새로 확인하는 동안 먼저 보낸 확인이 늦게 실패해도 화면을 덮지 않는다.
+    if (attempt !== latest) return
     show(failed)
     button.disabled = false
   }
