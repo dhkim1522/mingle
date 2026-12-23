@@ -254,8 +254,10 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
         !event.isComposing &&
         !event.defaultPrevented &&
         !document.querySelector('[role="dialog"],[role="alertdialog"]')
-      )
+      ) {
+        event.preventDefault()
         dismiss()
+      }
     }
     document.addEventListener('keydown', handleEscape)
     return () => {

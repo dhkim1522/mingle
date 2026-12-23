@@ -113,10 +113,12 @@ export function Composer({
       className="mg-composer"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && emojis) {
+          e.preventDefault()
           e.stopPropagation()
           setEmojis(false)
           field.current?.focus()
         } else if (e.key === 'Escape' && onCancel && !e.nativeEvent.isComposing) {
+          e.preventDefault()
           e.stopPropagation()
           onCancel()
         }
