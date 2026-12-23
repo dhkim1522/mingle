@@ -246,8 +246,10 @@ function rotated(m: Mark, from: Point, to: Point, step: boolean): Mark {
     : Math.abs(angle - quarter) < 0.07
       ? quarter
       : angle
-  // 제자리로 돌아오면 각도를 지워, 돌리지 않은 표시와 같게 본다.
-  return { ...m, angle: Math.abs(Math.sin(next / 2)) < 1e-9 ? undefined : next }
+  // 같은 방향은 늘 같은 값으로 저장한다. 제자리로 돌아오면 각도를 지워, 돌리지 않은 표시와 같게 본다.
+  const full = Math.PI * 2
+  const kept = Number((((next % full) + full) % full).toFixed(9))
+  return { ...m, angle: kept && kept < 6.2831853 ? kept : undefined }
 }
 
 /** 모서리 손잡이를 p로 끌었을 때의 표시. 반대쪽 모서리는 제자리에 둔다. */
@@ -786,23 +788,36 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     let grip = target.closest<HTMLElement>('[data-grip]')?.dataset.grip
     const chosen = held === null ? undefined : marks[held]
     if (chosen && grip && grip !== 'turn') {
+      // 낮거나 좁은 표시는 점마다 넓힌 자리가 겹치므로 누른 곳에서 가장 가까운 점을 잡는다.
+      const away = (name: string) => {
+        const [x, y] = anchorOf(chosen, name)
+        return Math.hypot(p[0] - x, p[1] - y)
+      }
+      const near = ('to' in chosen ? ['from', 'to'] : ['nw', 'ne', 'se', 'sw']).reduce((a, b) =>
+        away(b) < away(a) ? b : a,
+      )
+      grip = near
       // 작은 표시는 손잡이가 안쪽을 다 덮으므로, 점에서 벗어난 안쪽을 잡으면 옮긴다.
       const f = frameOf(chosen)
       // 밑줄처럼 얇은 표시는 선으로 보고 길이로 잰다. 두께로 재면 끝의 점을 끌어도 옮겨진다.
       const thin = 'to' in chosen || Math.min(f.w, f.h) < 10
       const short = thin ? Math.hypot(f.w, f.h) : Math.min(f.w, f.h)
-      const [x, y] = anchorOf(chosen, grip)
-      const far = Math.hypot(p[0] - x, p[1] - y) > Math.min(e.pointerType === 'mouse' ? 6 : 14, short / 4)
-      if (far && touches(chosen, p, 0)) grip = undefined
+      const far = away(near) > Math.min(e.pointerType === 'mouse' ? 6 : 14, short / 4)
+      // 틀 바깥은 늘 크기 조절이다. 선으로 된 표시는 틀이 얇아 선 위인지로만 본다.
+      const within =
+        'to' in chosen || chosen.type === 'pen' || inside(turn(p, centerOf(f), -(chosen.angle ?? 0)), f)
+      if (far && within && touches(chosen, p, 0)) grip = undefined
     }
     const index =
       grip || (chosen && target.closest('[data-grip]'))
         ? (held ?? -1)
         : edge || handle
           ? -1
-          : markAt(p, e.pointerType !== 'mouse')
+          : tool === 'pen'
+            ? -1
+            : markAt(p, e.pointerType !== 'mouse')
     const mark = marks[index]
-    // 어떤 도구를 쓰고 있든 그린 표시를 누르면 고르고, 끌면 옮긴다.
+    // 그린 표시를 누르면 고르고, 끌면 옮긴다. 펜은 표시 위에서도 이어 그린다.
     if (mark) {
       setHeld(index)
       setHover(null)
@@ -879,7 +894,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       const busyArea = (e.target as HTMLElement).closest(
         '[data-capture-ui], [data-edge], [data-handle], [data-grip]',
       )
-      const at = busy || text || busyArea ? -1 : markAt(p, false)
+      const at = busy || text || busyArea || tool === 'pen' ? -1 : markAt(p, false)
       setHover(at < 0 ? null : at)
       return
     }
@@ -1177,24 +1192,35 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     if ('to' in m)
       return [knob('from', m.from[0], m.from[1], '끝점 옮기기'), knob('to', m.to[0], m.to[1], '끝점 옮기기')]
     const f = frameOf(m)
-    // 회전 손잡이는 위, 아래, 안쪽 순서로 화면 안에 들어오는 자리에 둔다. 돌리는 동안에는 바꾸지 않는다.
+    // 회전 손잡이는 위, 아래, 왼쪽, 오른쪽 순서로 화면 안에 들어오는 자리에 두고, 없으면 안쪽에 둔다. 돌리는 동안에는 바꾸지 않는다.
     const still = drag.current?.kind === 'mark' ? drag.current.mark : m
     const g = frameOf(still)
-    const spots = [-26, g.h + 26, Math.min(26, g.h / 2)]
-    const spot = spots.findIndex((y) => {
-      const at = turn([g.x + g.w / 2, g.y + y], centerOf(g), still.angle ?? 0)
+    const spots: Point[] = [
+      [g.w / 2, -26],
+      [g.w / 2, g.h + 26],
+      [-26, g.h / 2],
+      [g.w + 26, g.h / 2],
+    ]
+    const spot = spots.findIndex(([x, y]) => {
+      const at = turn([g.x + x, g.y + y], centerOf(g), still.angle ?? 0)
       // 화면 옆 끝의 작은 표시도 위·아래에 두어 안쪽을 덮지 않게 한다.
       const side = Math.min(18, g.w / 2, g.h / 2)
       return inside(at, { x: side, y: 18, w: width - side * 2, h: height - 36 })
     })
-    const top = [-26, 'calc(100% + 26px)', Math.min(26, f.h / 2)][spot < 0 ? 2 : spot] ?? -26
+    const sides = [
+      ['50%', -26],
+      ['50%', 'calc(100% + 26px)'],
+      [-26, '50%'],
+      ['calc(100% + 26px)', '50%'],
+    ] as const
+    const [left, top] = sides[spot] ?? ['50%', Math.min(26, f.h / 2)]
     return (
       <div className="mc-held" style={{ ...place(f), transform: `rotate(${m.angle ?? 0}rad)` }}>
         {knob('nw', 0, 0, '크기 조절')}
         {knob('ne', '100%', 0, '크기 조절')}
         {knob('se', '100%', '100%', '크기 조절')}
         {knob('sw', 0, '100%', '크기 조절')}
-        {knob('turn', '50%', top, '회전', <RotateCw />)}
+        {knob('turn', left, top, '회전', <RotateCw />)}
       </div>
     )
   }

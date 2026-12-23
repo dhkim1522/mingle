@@ -409,7 +409,7 @@
   color: inherit;
   opacity: 0.55;
 }
-.mc-capture[data-tool="text"] {
+.mc-capture[data-tool="text"]:not([data-grab]) {
   cursor: text;
 }
 /* 화면을 준비하는 동안 작성창의 캡처 아이콘 자리에 같은 진행 표시를 둔다. */

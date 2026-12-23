@@ -355,6 +355,18 @@ async function review(owner, large) {
       await page.mouse.move(...to, { steps: 4 })
       await page.mouse.up()
     }
+    // 멈추지 않고 손을 뗀다. 이동과 떼기를 화면이 다시 그려질 틈 없이 보낸다.
+    const flick = async (from, to) => {
+      await page.mouse.move(...from)
+      await page.mouse.down()
+      await editor.evaluate((node, [clientX, clientY]) => {
+        for (const type of ['pointermove', 'pointerup'])
+          node.dispatchEvent(
+            new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, clientY }),
+          )
+      }, to)
+      await page.mouse.up()
+    }
     // 옵션 이름이 버튼 안에서 꺾이거나 색상 칸이 눌리지 않는다.
     const roomy = async (scope, name) => {
       const fits = await btn(name, scope).evaluate((node) => {
@@ -575,6 +587,18 @@ async function review(owner, large) {
       await expect(words).toHaveCount(0)
       await page.keyboard.press('Control+z')
       assert.equal(await pixels(place), empty, '글자가 한 번만 들어가야 합니다')
+      // 옵션 상자로 초점을 옮긴 채 [영역 다시 고르기]를 눌러도 입력하던 글자를 실행 취소로 되살린다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.keyboard.press('Shift+Tab')
+      await expect(words).not.toBeFocused()
+      await click('영역 다시 고르기', editor)
+      await expect(words).toHaveCount(0)
+      assert.equal(await pixels(place), empty)
+      await page.keyboard.press('Control+z')
+      assert.notEqual(await pixels(place), empty, '다시 고르기 전에 입력하던 글자가 돌아오지 않습니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '되살린 글자가 두 번 들어갔습니다')
       await click('모자이크', bar)
       await expect(btn('흐림', row)).toHaveAttribute('aria-pressed', 'true')
       await roomy(row, '흐림')
@@ -616,21 +640,10 @@ async function review(owner, large) {
       await expect(guide).toHaveCount(0)
       const covered = await pixels(spot)
       assert.notEqual(covered, plain, '모자이크가 그려지지 않았습니다')
-      // 멈추지 않고 손을 떼도 마지막 위치까지 가린다. 이동과 떼기를 화면이 다시 그려질 틈 없이 보낸다.
+      // 멈추지 않고 손을 떼도 마지막 위치까지 가린다.
       await page.keyboard.press('Control+z')
       assert.equal(await pixels(spot), plain)
-      await page.mouse.move(spot.x - 10, spot.y - 10)
-      await page.mouse.down()
-      await editor.evaluate(
-        (node, [clientX, clientY]) => {
-          for (const type of ['pointermove', 'pointerup'])
-            node.dispatchEvent(
-              new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, clientY }),
-            )
-        },
-        [spot.x + spot.w + 10, spot.y + spot.h + 10],
-      )
-      await page.mouse.up()
+      await flick([spot.x - 10, spot.y - 10], [spot.x + spot.w + 10, spot.y + spot.h + 10])
       assert.equal(await pixels(spot), covered, '빠르게 떼면 모자이크가 덜 가려집니다')
       await click('모자이크', bar)
       // 표시가 있으면 도구를 꺼도 영역은 고정된 채다. 테두리를 끌어도 영역이 움직이지 않는다.
@@ -714,6 +727,21 @@ async function review(owner, large) {
       await page.keyboard.press('Control+z')
       assert.equal(await pixels(wide), clean, '제자리로 돌린 것이 실행 취소 기록에 남았습니다')
       await page.keyboard.press('Control+Shift+z')
+      // 270도에서 조금 끌었다 제자리로 돌아와도 실행 취소 기록이 늘지 않는다.
+      await page.mouse.click(blank.x + 30, blank.y + 6)
+      const core = [blank.x + 30, blank.y + 20]
+      await drag(await middle(grab('turn')), [core[0] - 40, core[1]])
+      const west = await middle(grab('turn'))
+      assert.ok(west[0] < core[0] - 30 && Math.abs(west[1] - core[1]) <= 1, '270도로 맞춰지지 않았습니다')
+      for (const by of [1, -1]) {
+        await page.mouse.move(west[0], west[1] + by)
+        await page.mouse.down()
+        await page.mouse.move(west[0], west[1] - 12 * by, { steps: 3 })
+        await page.mouse.move(west[0], west[1] - by, { steps: 3 })
+        await page.mouse.up()
+      }
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), first1, '270도에서 제자리로 돌린 것이 실행 취소 기록에 남았습니다')
       await page.mouse.click(blank.x + 30, blank.y + 6)
       await step([blank.x + 30, blank.y + 6], [20, 8], '옮기기')
       const held = editor.locator('.mc-held')
@@ -740,9 +768,25 @@ async function review(owner, large) {
       assert.ok(tip[0] >= sel.x && tip[1] >= sel.y, '표시가 캡처 영역을 벗어났습니다')
       for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
       assert.equal(await pixels(wide), clean, '화살표를 고친 뒤 되돌리지 못했습니다')
-      // 돌린 곧은 펜 선의 한쪽 끝을 끌어도 반대쪽 끝은 제자리에 있다.
+      // 펜은 그린 표시 위에서도 잡지 않고 이어 그린다.
+      const cursor = () => editor.evaluate((node) => getComputedStyle(node).cursor)
       await click('펜', bar)
       await drag([blank.x + 6, blank.y + 20], [blank.x + 54, blank.y + 20])
+      const stroke = await pixels(wide)
+      await page.mouse.move(blank.x + 30, blank.y + 20)
+      await expect(editor).not.toHaveAttribute('data-grab', /.*/)
+      await step([blank.x + 30, blank.y + 20], [0, 20], '펜으로 이어 그리기')
+      await expect(grips).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), stroke, '펜으로 이어 그리다 먼저 그린 선이 바뀌었습니다')
+      // 텍스트 도구에서도 표시 위에서는 잡는 손 모양, 벗어나면 글자 커서를 보여 준다.
+      await click('텍스트', bar)
+      await page.mouse.move(blank.x + 30, blank.y + 20)
+      await expect.poll(cursor).toBe('grab')
+      await page.mouse.move(blank.x + 30, blank.y + 50)
+      await expect.poll(cursor).toBe('text')
+      // 돌린 곧은 펜 선의 한쪽 끝을 끌어도 반대쪽 끝은 제자리에 있다.
+      await click('도형', bar)
       await page.mouse.click(blank.x + 30, blank.y + 20)
       await step(await middle(grab('turn')), [30, 12], '펜 회전')
       const still = await middle(grab('ne'))
@@ -765,6 +809,21 @@ async function review(owner, large) {
       )
       await page.keyboard.press('Control+z')
       await page.keyboard.press('Control+z')
+      await click('도형', bar)
+      // 낮은 표시도 모서리 점과 그 바깥쪽을 끌면 자리가 아니라 크기가 바뀐다.
+      await click('모자이크', bar)
+      for (const out of [0, 3]) {
+        await drag([blank.x + 10, blank.y + 20], [blank.x + 110, blank.y + 30])
+        await page.mouse.click(blank.x + 60, blank.y + 25)
+        const [cx, cy] = await middle(grab('nw'))
+        await drag([cx - out, cy - out], [cx - out - 10, cy - out - 10])
+        assert.deepEqual(
+          await held.evaluate((node) => [node.offsetWidth, node.offsetHeight]),
+          [110, 20],
+          '낮은 표시의 크기를 바꾸지 못했습니다',
+        )
+        for (let n = 0; n < 2; n++) await page.keyboard.press('Control+z')
+      }
       await click('도형', bar)
       // 모자이크도 옮길 수 있고, 옮긴 자리를 새로 가린다.
       const middleOf = [spot.x + spot.w / 2, spot.y + spot.h / 2]
@@ -805,6 +864,7 @@ async function review(owner, large) {
       // 얇은 밑줄은 가로로만 늘어나고, 글자는 영역 끝에서 멈춘다.
       await click('펜', bar)
       await drag([blank.x + 6, blank.y + 20], [blank.x + 50, blank.y + 20])
+      await click('도형', bar)
       await page.mouse.click(blank.x + 28, blank.y + 20)
       const thin = await sized()
       const tail = await middle(grab('se'))
@@ -902,6 +962,28 @@ async function review(owner, large) {
       await page.keyboard.press('Escape')
       await expect(editor).toHaveCount(0)
       await page.evaluate(() => document.querySelector('#capture-strip')?.remove())
+      // 처음 영역을 고르다 바로 손을 떼도 마지막 위치까지 고른다.
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      await flick([1, 1], [view.width - 1, view.height - 1])
+      const full = await editor.locator('.mc-sel').boundingBox()
+      assert.deepEqual(
+        [full.width, full.height].map(Math.round),
+        [view.width - 2, view.height - 2],
+        '빠르게 떼면 영역이 덜 골라집니다',
+      )
+      // 위아래에 자리가 없는 긴 표시는 회전 손잡이를 왼쪽, 왼쪽도 없으면 오른쪽에 둔다.
+      await click('모자이크', bar)
+      for (const left of [250, 4]) {
+        await drag([left, 38], [left + 60, view.height - 10])
+        await page.mouse.click(left + 30, mid)
+        const [kx, ky] = await middle(grab('turn'))
+        assert.equal(Math.round(kx), left === 4 ? 90 : 224, '회전 손잡이가 빈 옆자리에 있지 않습니다')
+        assert.ok(Math.abs(ky - (view.height + 28) / 2) <= 1)
+        await page.keyboard.press('Control+z')
+      }
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
     }
   }
   // 한 번만 실패시킨다.
