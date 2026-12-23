@@ -413,6 +413,10 @@ button svg {
       font-size: max(16px, var(--font-input));
     }
   }
+  /* WebKit on iOS forces content-box on native date and time fields, so padding and border overflow. */
+  input:is([type="date"], [type="time"], [type="datetime-local"]).mg-field {
+    appearance: none;
+  }
 }
 /* Preserve the native picker, list boxes and forced-colors indicator. */
 @media (forced-colors: none) {

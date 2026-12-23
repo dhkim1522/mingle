@@ -80,7 +80,7 @@ test('iPhone · 키보드가 열려도 토스트가 작성창을 가리지 않�
     .toBeLessThanOrEqual(1)
 })
 
-test('iPhone · 입력칸을 눌러도 확대되지 않는 글자 크기', async ({ page, request }) => {
+test('iPhone · 입력칸을 눌러도 확대되지 않는 글자 크기와 날짜 칸 모양', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 714 })
   let opened = 0
   await page.route('**/*.css', async (route) => {
@@ -96,5 +96,13 @@ test('iPhone · 입력칸을 눌러도 확대되지 않는 글자 크기', async
     await expect(field).toBeVisible()
     await expect(field).toHaveCSS('font-size', '16px')
   }
+  // 날짜·시간 칸은 iOS에서만 기본 모양을 빼야 여백과 테두리만큼 넘치지 않는다.
+  const looks = await page.getByRole('searchbox').evaluate((field: HTMLInputElement) =>
+    ['date', 'time', 'datetime-local', 'text'].map((type) => {
+      field.type = type
+      return getComputedStyle(field).appearance
+    }),
+  )
+  expect(looks).toEqual(['none', 'none', 'none', 'auto'])
   expect(opened).toBeGreaterThan(0)
 })
