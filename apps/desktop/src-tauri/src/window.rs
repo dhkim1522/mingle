@@ -76,7 +76,7 @@ fn prepare<'a>(app: &AppHandle, builder: Builder<'a>) -> Builder<'a> {
         })
         .on_page_load(|window, page| {
             if page.event() == PageLoadEvent::Finished {
-                recover(window);
+                recover(window, page.url());
             }
         });
     // Windows는 처리기를 달지 않아야 다운로드 폴더 저장, 겹치지 않는 이름, 내려받기 표시가 모두 기본으로 동작한다.
@@ -85,12 +85,13 @@ fn prepare<'a>(app: &AppHandle, builder: Builder<'a>) -> Builder<'a> {
     builder
 }
 
-/// 쓰는 중에 새로고침이 실패하면 브라우저 오류 화면 대신 연결 화면을 보여 준다.
-fn recover(window: WebviewWindow) {
+/// 쓰는 중에 새로고침이 실패하면 브라우저 오류 화면 대신 연결 화면을 보여 주고, 연결되면 보던 화면으로 돌아간다.
+fn recover(window: WebviewWindow, failed: &Url) {
     let target = window.clone();
+    let connect = return_url(failed);
     let _ = window.eval_with_callback("location.protocol", move |protocol| {
         if protocol.contains("chrome-error:") {
-            let _ = target.navigate(start_url());
+            let _ = target.navigate(connect.clone());
         }
     });
 }
@@ -100,13 +101,26 @@ fn start_url() -> Url {
     Url::parse(&format!("{origin}/index.html#{}", server())).unwrap()
 }
 
+/// 연결 화면에 돌아갈 주소를 넘긴다. 우리 서버의 주소가 아니면 넘기지 않아 첫 화면으로 간다.
+fn return_url(failed: &Url) -> Url {
+    let mut url = start_url();
+    if on_server(failed) {
+        url.set_fragment(Some(failed.as_str()));
+    }
+    url
+}
+
+fn on_server(url: &Url) -> bool {
+    Url::parse(server()).is_ok_and(|server| server.origin() == url.origin())
+}
+
 /// 앱 창 안에서 열 주소: 연결 화면, 서버 화면, 서버 화면이 만든 임시 파일.
 fn inside(url: &Url) -> bool {
     let start = start_url();
     match url.scheme() {
         "about" | "blob" | "data" => true,
         scheme if scheme == start.scheme() && url.host() == start.host() => true,
-        _ => Url::parse(server()).is_ok_and(|server| server.origin() == url.origin()),
+        _ => on_server(url),
     }
 }
 
@@ -150,6 +164,16 @@ mod tests {
             assert!(!inside(&url(outside)), "{outside}");
         }
         assert!(!inside(&url(&format!("{}.example.com/", server()))));
+    }
+
+    #[test]
+    fn reconnecting_returns_only_to_server_pages() {
+        let admin = format!("{}/admin?tab=1#top", server());
+        assert_eq!(return_url(&url(&admin)).fragment(), Some(admin.as_str()));
+        for outside in ["https://example.com/admin", "chrome-error://chromewebdata/", "about:blank"] {
+            assert_eq!(return_url(&url(outside)), start_url(), "{outside}");
+        }
+        assert_eq!(return_url(&url(&format!("{}.example.com/admin", server()))), start_url());
     }
 
     #[test]

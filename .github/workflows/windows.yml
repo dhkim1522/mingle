@@ -7,6 +7,7 @@ on:
       - 'apps/desktop/**'
       - '!apps/desktop/*.md'
       - 'packages/assets/app/**'
+      - 'apps/web/src/product/device.ts'
       - '.github/workflows/windows.yml'
       - '.github/actions/prepare/**'
   # Run on main to publish the installer. Other branches build and check only.
@@ -39,11 +40,15 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+      - name: Check the update signature rules
+        run: node --test apps/desktop/signature.test.mjs
       - name: Run the app against a local test server
         env:
           MINGLE_SERVER: http://127.0.0.1:52210
         run: |
-          pnpm --filter @mingle/desktop tauri build --no-bundle --config smoke.json -- --locked
+          # The app trusts a temporary key here, so the check can sign test updates itself.
+          node apps/desktop/smoke.mjs --prepare
+          pnpm --filter @mingle/desktop tauri build --no-bundle --config smoke.json --config ../../test-results/desktop-key/conf.json -- --locked
           node apps/desktop/smoke.mjs
       - name: Build the installer, install it and remove it
         run: |
@@ -96,7 +101,11 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm --filter @mingle/desktop exec tauri signer sign "$(ls "$PWD"/dist/*-setup.exe)" > /dev/null
+        # The version is signed too, so an older installer cannot be offered as a newer one.
+        run: |
+          file=$(ls "$PWD"/dist/mingle_*_x64-setup.exe)
+          version=${file##*/mingle_}
+          pnpm --filter @mingle/desktop exec tauri signer sign --app-version "${version%_x64-setup.exe}" "$file" > /dev/null
       - name: Verify the signature and publish
         env:
           GH_TOKEN: ${{ github.token }}

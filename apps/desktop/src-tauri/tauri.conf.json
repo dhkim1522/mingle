@@ -23,6 +23,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ0MzY0RDQ2MjBDM0NBMUYKUldRZnlzTWdSazAyUklFNURPbE4zNzlQeWkrNyt6aVU3aTd1Ym91N3V2OG1WL2VTQnFEUUlZRW4K",
+      "requireSignedVersion": true,
       "endpoints": ["https://github.com/dhkim1522/mingle/releases/download/windows/latest.json"],
       "windows": { "installMode": "passive" }
     }

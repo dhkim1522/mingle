@@ -1,18 +1,28 @@
-// 빌드한 앱을 시험용 서버에 붙여 창·파일 저장과 선택·외부 링크·업데이트 거부·로그인 유지를 확인한다.
-// MINGLE_SERVER=http://127.0.0.1:52210 과 smoke.json으로 빌드한 실행 파일에만 쓴다. 실제 서버에는 접속하지 않는다.
+// 빌드한 앱을 시험용 서버에 붙여 창·파일 저장과 선택·외부 링크·다시 연결·업데이트 서명·로그인 유지를 확인한다.
+// MINGLE_SERVER=http://127.0.0.1:52210, smoke.json, --prepare로 만든 임시 공개 키로 빌드한 실행 파일에만 쓴다.
+// 실제 서버에는 접속하지 않고 실제 서명 키도 쓰지 않는다.
 // 앱 창과 기본 브라우저가 여러 번 열리므로 작업 중인 PC가 아니라 GitHub Actions의 Windows 러너에서만 실행한다.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { stripTypeScriptTypes } from 'node:module'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
+import { createKey, sign } from './test-signing.mjs'
 
 assert.ok(process.platform === 'win32' && process.env.CI, 'GitHub Actions의 Windows 러너에서만 실행합니다')
+const keys = resolve(import.meta.dirname, '../../test-results/desktop-key')
+const key = join(keys, 'key')
+if (process.argv.includes('--prepare')) {
+  await mkdir(keys, { recursive: true })
+  const plugins = { updater: { pubkey: createKey(key) } }
+  await writeFile(join(keys, 'conf.json'), JSON.stringify({ plugins }))
+  process.exit()
+}
 const executable = resolve(import.meta.dirname, 'src-tauri/target/release/mingle.exe')
 const downloads = join(homedir(), 'Downloads')
 const evidence = resolve(import.meta.dirname, '../../test-results/desktop')
@@ -21,6 +31,19 @@ const picked = join(homedir(), `${file}-pick.txt`)
 const captured = join(homedir(), `${file}-capture.png`)
 const seen = new Map()
 const visits = []
+// 새 버전의 설치 파일 자리에 바로 끝나는 Windows 기본 프로그램을 둔다.
+const installer = join(keys, 'setup.exe')
+await copyFile(join(process.env.SystemRoot, 'System32', 'whoami.exe'), installer)
+const setup = await readFile(installer)
+const latest = '99.0.0'
+// 앞에서부터 한 번씩 알린다. 앱은 셋 다 거부해야 한다.
+const refusals = [
+  ['bm90LXNpZ25lZA==', /./],
+  [sign(key, installer), /does not specify the version/],
+  [sign(key, installer, '0.0.1'), /was signed for version 0\.0\.1/],
+]
+const matching = sign(key, installer, latest)
+let offers = refusals.map(([signature]) => signature)
 // 웹 화면이 실제로 쓰는 기기 연결 코드를 그대로 시험한다.
 const device = stripTypeScriptTypes(
   await readFile(resolve(import.meta.dirname, '../web/src/product/device.ts'), 'utf8'),
@@ -45,11 +68,14 @@ if (location.pathname === '/admin') {
   call('check_update').then((result) => report('admin-update', result))
 } else {
   await report('window-command', await call('plugin:window|close'))
-  const install = await findUpdate()
-  await report('check', typeof install)
-  await report('install', await install().then(() => '설치됨', (error) => ({ error: String(error) })))
+  const installs = []
+  for (let count = 0; count < ${refusals.length}; count++) {
+    const install = await findUpdate()
+    installs.push(install ? await install().then(() => '설치됨', (error) => ({ error: String(error) })) : '새 버전 없음')
+  }
+  await report('installs', installs)
   document.querySelector('#download').onclick = () => saveFile(new Blob(['mingle']), '${file}.txt')
-  window.open('/admin', '_blank', 'noopener,noreferrer')
+  window.open('/admin?tab=1', '_blank', 'noopener,noreferrer')
   link('http://127.0.0.1:52211/outside', { target: '_blank', rel: 'noopener noreferrer' })
   document.querySelector('input').onchange = async (event) => {
     const [chosen] = event.target.files
@@ -83,9 +109,13 @@ const server = createServer(async (request, response) => {
     return response.end()
   }
   if (pathname === '/latest.json') {
-    const platform = { url: 'http://127.0.0.1:52210/setup.exe', signature: 'bm90LXNpZ25lZA==' }
+    const platform = { url: 'http://127.0.0.1:52210/setup.exe', signature: offers.shift() ?? matching }
     const platforms = { 'windows-x86_64': platform }
-    return response.end(JSON.stringify({ version: '99.0.0', platforms }))
+    return response.end(JSON.stringify({ version: latest, platforms }))
+  }
+  if (pathname === '/setup.exe') {
+    seen.set('setup', true)
+    return response.end(setup)
   }
   if (pathname === '/app' || pathname === '/admin') {
     visits.push({ pathname, agent: request.headers['user-agent'], cookie: request.headers.cookie })
@@ -112,6 +142,12 @@ async function until(name, check, seconds = 60) {
     await wait(250)
   }
   throw new Error(`시간 초과: ${name} (받은 결과 ${JSON.stringify([...seen, ...visits])})`)
+}
+async function stop(running) {
+  const closed = once(running, 'close')
+  running.close()
+  running.closeAllConnections()
+  await closed
 }
 const launch = () => spawn(executable, { stdio: 'inherit' })
 // 관리자 권한인 러너에서는 WebView2가 환경 변수로 준 인자를 쓰지 않아 정책 레지스트리로 디버깅 포트를 연다.
@@ -195,8 +231,8 @@ try {
   // 새 창의 첫 문서 요청에는 WebView2가 앱 표시를 붙이지 않는다. 서버는 로그인 요청에서만 표시를 본다.
   const agents = [visits[0].agent, seen.get('done:agent'), seen.get('admin-update:agent')]
   for (const agent of agents) assert.match(agent, /\bMingleApp\/\d/)
-  assert.equal(seen.get('check'), 'function', '새 버전을 찾는다')
-  assert.ok(seen.get('install').error, '서명이 맞지 않는 설치 파일은 거부한다')
+  for (const [index, [, reason]] of refusals.entries())
+    assert.match(seen.get('installs')[index].error ?? '', reason, '서명이나 버전이 맞지 않으면 거부한다')
   assert.match(seen.get('admin-update').error, /not allowed/, '새 창에는 업데이트 명령을 허용하지 않는다')
   assert.match(seen.get('window-command').error, /not allowed/, '허용하지 않은 앱 명령은 거부한다')
   assert.equal(app.exitCode, null, '업데이트가 실패해도 앱은 계속 실행된다')
@@ -204,6 +240,18 @@ try {
   assert.doesNotMatch(agent, /MingleApp/, '외부 링크는 기본 브라우저에서 연다')
   // 기본 브라우저의 첫 실행 안내가 앱 창을 가리지 않게 닫는다.
   spawnSync('taskkill', ['/f', '/im', 'msedge.exe'])
+
+  // 새 창에서 새로고침이 실패해도 다시 연결되면 업무 화면이 아니라 보던 화면으로 돌아간다.
+  const pages = () => browser.contexts()[0].pages()
+  const admin = await until('관리자 새 창', () => pages().find((one) => one.url().includes('/admin')))
+  const address = admin.url()
+  await stop(server)
+  void admin.reload().catch(() => {})
+  await admin.getByRole('heading', { name: '인터넷에 연결되지 않았어요' }).waitFor()
+  server.listen(52210, '127.0.0.1')
+  await admin.getByRole('button', { name: '다시 시도' }).click()
+  await admin.getByRole('heading', { name: '/admin' }).waitFor()
+  assert.equal(admin.url(), address, '보던 주소로 돌아간다')
 
   await page.bringToFront()
   let saved = []
@@ -234,9 +282,15 @@ try {
   await wait(2000)
   await close(app)
   visits.length = 0
+  seen.delete('setup')
+  offers = []
   app = launch()
   await until('다시 실행', () => visits.length)
   assert.match(visits[0].cookie ?? '', /mingle-smoke=1/, '앱을 다시 열어도 로그인 정보가 남는다')
+  // 버전까지 맞는 서명은 받아들여 설치 파일을 실행하고 앱을 끝낸다.
+  await until('업데이트 설치 시작', () => app.exitCode !== null)
+  assert.equal(app.exitCode, 0, '설치를 시작하면 앱이 정상으로 끝난다')
+  assert.ok(seen.get('setup'), '새 버전을 내려받는다')
   console.log(`앱 동작 확인 통과: ${visits[0].agent}\n내려받은 이름: ${saved.join(', ')}`)
 } catch (error) {
   await explain()
@@ -247,7 +301,7 @@ try {
   outside.closeAllConnections()
   server.close()
   outside.close()
-  for (const path of [picked, captured]) await rm(path, { force: true })
+  for (const path of [picked, captured, keys]) await rm(path, { recursive: true, force: true })
   for (const name of await readdir(downloads).catch(() => []))
     if (name.startsWith(file)) await rm(join(downloads, name), { force: true })
 }
