@@ -171,11 +171,13 @@ export function BulkAccounts(props: Props) {
   const [rows, load] = useState<Entry[]>([])
   const [filename, setFilename] = useState('')
   const [reading, wait] = useState(false)
+  const [templateError, setTemplateError] = useState('')
   const fields = useFieldErrors<'file'>('ma-bulk')
   async function preview(file?: File) {
     props.onReviewTitle()
     setFilename(file?.name ?? '')
     fields.clear()
+    setTemplateError('')
     load([])
     if (!file) return
     wait(true)
@@ -216,7 +218,10 @@ export function BulkAccounts(props: Props) {
               download="밍글-구성원.csv"
               onClick={(event) => {
                 event.preventDefault()
-                void saveFile(new Blob([template], { type: 'text/csv' }), '밍글-구성원.csv')
+                setTemplateError('')
+                saveFile(new Blob([template], { type: 'text/csv' }), '밍글-구성원.csv').catch(() =>
+                  setTemplateError('저장하지 못했어요. 다시 시도해 주세요.'),
+                )
               }}
             >
               <Download size={16} />
@@ -310,7 +315,7 @@ export function BulkAccounts(props: Props) {
           )}
         </>
       )}
-      {alertFor(error)}
+      {alertFor(error || templateError)}
       <div className="mx-actions">
         <Button variant="secondary" onClick={props.cancel} disabled={busy}>
           취소

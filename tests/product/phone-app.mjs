@@ -90,10 +90,42 @@ export async function phoneApp(browser, origin, keys) {
       assert.equal(await back(page), true)
       await expect(capture).toHaveCount(0)
 
-      await button(page, '더보기').click()
-      await button(page.getByRole('dialog'), '관리자 시스템').click()
-      await expect(page).toHaveURL(origin + '/admin')
-      await expect(page.getByRole('heading', { name: '관리 홈' })).toBeVisible()
+      const openAdmin = async () => {
+        await button(page, '더보기').click()
+        await button(page.getByRole('dialog'), '관리자 시스템').click()
+      }
+      const arrived = async () => {
+        await expect(page).toHaveURL(origin + '/admin')
+        await expect(page.getByRole('heading', { name: '관리 홈' })).toBeVisible()
+      }
+      const confirm = page.getByRole('dialog', { name: '저장하지 않고 나갈까요?' })
+      const composer = page.getByLabel('메시지 보내기')
+      let nativePrompts = 0
+      page.on('dialog', (prompt) => {
+        nativePrompts++
+        return prompt.accept()
+      })
+      await composer.fill('아직 보내지 않은 글')
+      await openAdmin()
+      await button(confirm, '계속 작성').click()
+      await expect(confirm).toHaveCount(0)
+      await expect(page).toHaveURL(origin + '/app')
+      await expect(composer).toHaveValue('아직 보내지 않은 글')
+      await openAdmin()
+      assert.equal(await back(page), true)
+      await expect(confirm).toHaveCount(0)
+      await expect(composer).toHaveValue('아직 보내지 않은 글')
+      await openAdmin()
+      await button(confirm, '나가기').click()
+      await arrived()
+      assert.equal(nativePrompts, 0, 'The person must not be asked twice')
+
+      // Nothing is left to lose, so the move does not ask.
+      await page.goBack()
+      await expect(button(page, '더보기')).toBeVisible()
+      await openAdmin()
+      await arrived()
+      assert.equal(nativePrompts, 0)
       await button(page, '메뉴 열기').click()
       assert.equal(await back(page), true)
       await expect(button(page, '메뉴 열기')).toBeVisible()
@@ -102,8 +134,25 @@ export async function phoneApp(browser, origin, keys) {
       let downloads = 0
       page.on('download', () => downloads++)
       await button(page, '일괄 발급').click()
-      await page.getByRole('link', { name: 'CSV 양식 받기' }).click()
-      await expect.poll(() => page.evaluate(() => window.saved.length)).toBe(1)
+      const failed = page.getByText('저장하지 못했어요. 다시 시도해 주세요.', { exact: true })
+      const template = async (count, answer) => {
+        await page.evaluate((kind) => {
+          window.answer = async () => {
+            if (kind === 'fail') throw new Error('disk full')
+            return { saved: kind === 'save' }
+          }
+        }, answer)
+        await page.getByRole('link', { name: 'CSV 양식 받기' }).click()
+        await expect.poll(() => page.evaluate(() => window.saved.length)).toBe(count)
+      }
+      await template(1, 'fail')
+      await expect(failed).toBeVisible()
+      await template(2, 'cancel')
+      await expect(failed).toHaveCount(0)
+      await template(3, 'fail')
+      await expect(failed).toBeVisible()
+      await template(4, 'save')
+      await expect(failed).toHaveCount(0)
       const [plugin, method, file] = await page.evaluate(() => window.saved[0])
       assert.deepEqual([plugin, method], ['SaveFile', 'save'])
       assert.deepEqual([file.name, file.type], ['밍글-구성원.csv', 'text/csv'])

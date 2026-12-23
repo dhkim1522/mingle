@@ -43,12 +43,31 @@ export async function saveFile(bytes: Blob, name: string): Promise<boolean> {
   return true
 }
 
-/** 지금 화면을 남겨 두고 새 창으로 연다. 창이 하나뿐인 휴대폰 앱에서는 같은 화면에서 옮겨 간다. */
-export function openWindow(path: string) {
+/**
+ * 지금 화면을 남겨 두고 새 창으로 연다. 창이 하나뿐인 휴대폰 앱에서는 같은 화면에서 옮겨 가므로,
+ * `ask`에 옮겨 가는 함수와 보내지 않은 내용이 있는지를 넘겨 화면이 먼저 확인하게 한다.
+ */
+export function openWindow(path: string, ask: (leave: () => void, unsaved: boolean) => void) {
   // A new window on a phone is the default browser, which has no login.
-  if (phone()) location.assign(path)
-  else window.open(path, '_blank', 'noopener,noreferrer')
+  if (!phone()) {
+    window.open(path, '_blank', 'noopener,noreferrer')
+    return
+  }
+  // Whatever holds unsent work already stops this event.
+  const unsaved = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  ask(() => {
+    leaving = true
+    location.assign(path)
+  }, unsaved)
 }
+
+// The person has already answered, so Android must not ask again in its own words.
+// Listeners run in the order they were added: this one is added before any screen adds its own.
+let leaving = false
+window.addEventListener('beforeunload', (event) => {
+  if (leaving) event.stopImmediatePropagation()
+  leaving = false
+})
 
 // The Android back button asks here first. Cancelling the event means the screen used it.
 // It acts as Escape, so whatever closes on Escape must cancel that key to keep the app on this screen.

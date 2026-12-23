@@ -225,9 +225,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     setCorrection(id)
     setArea('hr')
   }
+  const adminGuard = useDiscardGuard()
   function openAdmin() {
     // Keep the conversation and any unsent attachments in this tab.
-    openWindow('/admin')
+    openWindow('/admin', adminGuard.request)
   }
   const roomList = useRows<Room>(
     client,
@@ -637,6 +638,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
           }}
         />
       )}
+      {adminGuard.dialog}
       {!directory ? (
         <main className="msw-padded">
           <Loading error={members.error || teams.error} reload={() => refresh('ready')} />
