@@ -115,7 +115,7 @@ export function normalize(draft: FormDraft): FormDraft {
 }
 const same = (a: FormDraft, b: FormDraft) => JSON.stringify(normalize(a)) === JSON.stringify(normalize(b))
 
-type Kept = { draft: FormDraft; etag?: string; savedAt: string }
+type Kept = { draft: FormDraft; etag?: string; version?: number; savedAt: string }
 const strings = (value: unknown) => Array.isArray(value) && value.every((v) => typeof v === 'string')
 // Browser storage can hold anything, so only a complete draft of known kinds is offered back.
 function isDraft(value: unknown): value is FormDraft {
@@ -169,7 +169,7 @@ export function useFormDraft(session: Schema['Session'], form?: Schema['Approval
   const [base] = useState(() => (form ? draftOf(form) : emptyDraft))
   const [draft, setDraft] = useState(base)
   // The version this edit began from. A resumed edit keeps its own, so a newer save is never overwritten.
-  const [etag, setEtag] = useState(form?.etag)
+  const [from, setFrom] = useState({ etag: form?.etag, version: form?.version })
   const [found, setFound] = useState(() => {
     const kept = read(key)
     return kept && !same(kept.draft, base) ? kept : undefined
@@ -188,23 +188,28 @@ export function useFormDraft(session: Schema['Session'], form?: Schema['Approval
     }
     const savedAt = new Date().toISOString()
     try {
-      localStorage.setItem(key, JSON.stringify({ draft, etag, savedAt } satisfies Kept))
+      localStorage.setItem(key, JSON.stringify({ draft, ...from, savedAt } satisfies Kept))
       setKeptAt(savedAt)
     } catch {
       setKeptAt(undefined)
     }
-  }, [draft, etag, changed, found, dropped, key])
+  }, [draft, from, changed, found, dropped, key])
   return {
     draft,
     setDraft,
-    etag,
+    etag: from.etag,
     changed,
     keptAt,
     found,
+    /**
+     * Someone saved the form after this edit was kept, so resuming could never be saved. An edit newer than
+     * the form on screen comes from another tab and can still be saved, so only an older one counts.
+     */
+    stale: (found?.version ?? Infinity) < (from.version ?? 0),
     resume() {
       if (!found) return
       setDraft(found.draft)
-      setEtag(found.etag)
+      setFrom({ etag: found.etag, version: found.version })
       setFound(undefined)
     },
     discard() {
