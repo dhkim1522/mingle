@@ -607,6 +607,22 @@ async function review(owner, large) {
       await expect(guide).toHaveCount(0)
       const covered = await pixels(spot)
       assert.notEqual(covered, plain, '모자이크가 그려지지 않았습니다')
+      // 멈추지 않고 손을 떼도 마지막 위치까지 가린다. 이동과 떼기를 화면이 다시 그려질 틈 없이 보낸다.
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), plain)
+      await page.mouse.move(spot.x - 10, spot.y - 10)
+      await page.mouse.down()
+      await editor.evaluate(
+        (node, [clientX, clientY]) => {
+          for (const type of ['pointermove', 'pointerup'])
+            node.dispatchEvent(
+              new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, clientY }),
+            )
+        },
+        [spot.x + spot.w + 10, spot.y + spot.h + 10],
+      )
+      await page.mouse.up()
+      assert.equal(await pixels(spot), covered, '빠르게 떼면 모자이크가 덜 가려집니다')
       await click('모자이크', bar)
       // 표시가 있으면 도구를 꺼도 영역은 고정된 채다. 테두리를 끌어도 영역이 움직이지 않는다.
       await expect(editor.locator('.mc-handle')).toHaveCount(0)

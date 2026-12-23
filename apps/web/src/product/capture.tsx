@@ -41,10 +41,10 @@ type Mark =
 type Snapshot = { sel: Rect | null; marks: Mark[] }
 /** id는 끌기를 시작한 손가락·마우스다. 다른 손가락의 이동·떼기는 받지 않는다. last는 끄는 동안의 마지막 영역이다. */
 type Drag = { id: number } & (
-  | { kind: 'select'; from: Point; previous: Rect | null }
+  | { kind: 'select'; from: Point; previous: Rect | null; last: Rect }
   | { kind: 'move'; from: Point; sel: Rect; last: Rect }
   | { kind: 'resize'; from: Point; sel: Rect; last: Rect; handle: string }
-  | { kind: 'draw'; from: Point }
+  | { kind: 'draw'; from: Point; last: Mark }
 )
 
 export const captureColors = [
@@ -511,12 +511,15 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   /** 그린 표시를 지우고 영역을 다시 고를 수 있게 한다. 실행 취소로 표시를 되살린다. */
   function reselect(detail: number) {
     if (!sel || busy || drag.current) return
-    setText(null)
+    // 입력하던 글자도 실행 취소로 되살릴 수 있게 먼저 기록한다.
+    const typed = textMark(text)
+    if (typed) commitText()
+    else setText(null)
     setOpen(null)
     setTool(null)
     // 누른 버튼은 사라지므로 초점을 편집 창이나, 키보드로 눌렀으면 영역에 둔다.
     ;(detail ? root.current : area.current)?.focus({ preventScroll: true })
-    if (!marks.length) return
+    if (!marks.length && !typed) return
     setMarks([])
     record({ sel, marks: [] })
   }
@@ -594,14 +597,20 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       const { shape } = style
       const line = { color: style.color, width: strokes[style.level] }
       const box = { x: p[0], y: p[1], w: 0, h: 0 }
-      if (tool === 'mosaic') setDraft({ type: 'mosaic', mode: style.mode, ...box })
-      else if (tool === 'pen') setDraft({ type: 'pen', ...line, points: [p] })
-      else if (shape === 'line' || shape === 'arrow') setDraft({ type: shape, ...line, from: p, to: p })
-      else setDraft({ type: shape, ...line, ...box })
-      return start({ id, kind: 'draw', from: p })
+      const mark: Mark =
+        tool === 'mosaic'
+          ? { type: 'mosaic', mode: style.mode, ...box }
+          : tool === 'pen'
+            ? { type: 'pen', ...line, points: [p] }
+            : shape === 'line' || shape === 'arrow'
+              ? { type: shape, ...line, from: p, to: p }
+              : { type: shape, ...line, ...box }
+      setDraft(mark)
+      return start({ id, kind: 'draw', from: p, last: mark })
     }
-    start({ id, kind: 'select', from: p, previous: sel })
-    setSel({ x: p[0], y: p[1], w: 0, h: 0 })
+    const empty = { x: p[0], y: p[1], w: 0, h: 0 }
+    start({ id, kind: 'select', from: p, previous: sel, last: empty })
+    setSel(empty)
   }
 
   function move(e: ReactPointerEvent<HTMLDivElement>) {
@@ -609,12 +618,13 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     if (!d || e.pointerId !== d.id) return
     const p = point(e)
     if (d.kind === 'select') {
-      setSel({
+      d.last = {
         x: Math.min(d.from[0], p[0]),
         y: Math.min(d.from[1], p[1]),
         w: Math.abs(p[0] - d.from[0]),
         h: Math.abs(p[1] - d.from[1]),
-      })
+      }
+      setSel(d.last)
     } else if (d.kind === 'resize') {
       const s = d.sel
       const dx = p[0] - d.from[0]
@@ -638,34 +648,36 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     } else if (sel) {
       const q: Point = [clamp(p[0], sel.x, sel.x + sel.w), clamp(p[1], sel.y, sel.y + sel.h)]
       const [ox, oy] = d.from
-      setDraft((m) => {
-        if (!m || m.type === 'text') return m
-        if (m.type === 'pen') return { ...m, points: [...m.points, q] }
-        if ('to' in m) return { ...m, to: q }
-        return {
+      const m = d.last
+      if (m.type === 'text') return
+      if (m.type === 'pen') d.last = { ...m, points: [...m.points, q] }
+      else if ('to' in m) d.last = { ...m, to: q }
+      else
+        d.last = {
           ...m,
           x: Math.min(ox, q[0]),
           y: Math.min(oy, q[1]),
           w: Math.abs(q[0] - ox),
           h: Math.abs(q[1] - oy),
         }
-      })
+      setDraft(d.last)
     }
   }
 
   function up(e: ReactPointerEvent<HTMLDivElement>) {
     const d = drag.current
     if (!d || e.pointerId !== d.id) return
+    // 마지막 이동이 화면에 반영되기 전에 손을 뗄 수 있어 화면 상태 대신 끌던 값(d.last)을 쓴다.
     drag.current = null
     setDragging(null)
     if (d.kind === 'select') {
-      if (!sel || sel.w < minimum || sel.h < minimum) setSel(d.previous)
-      else record({ sel, marks: [] })
+      if (d.last.w < minimum || d.last.h < minimum) setSel(d.previous)
+      else record({ sel: d.last, marks: [] })
     } else if (d.kind === 'move' || d.kind === 'resize') {
       if (JSON.stringify(d.last) !== JSON.stringify(d.sel)) record({ sel: d.last, marks })
-    } else if (draft && sel) {
+    } else if (sel) {
       setDraft(null)
-      const mark = draft
+      const mark = d.last
       const tiny =
         mark.type === 'pen'
           ? mark.points.length < 2
