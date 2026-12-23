@@ -337,7 +337,9 @@ export function ManagementLayout({
       <aside
         className="mg-sidebar"
         onKeyDown={(e) => {
-          if (e.key === 'Escape') close()
+          if (e.key !== 'Escape' || !open) return
+          e.preventDefault()
+          close()
         }}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setOpen(undefined)

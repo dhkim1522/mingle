@@ -1,5 +1,13 @@
 @import "@mingle/design-tokens/styles.css";
 @import "@mingle/themes/styles.css";
+/* The iPhone app draws under the status and home bars. These are zero everywhere else. */
+:root {
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+  --view-height: calc(100dvh - var(--inset-top) - var(--inset-bottom));
+}
 :root {
   font-family: "Noto Sans KR Variable", "Malgun Gothic", sans-serif;
   font-weight: var(--weight-body);
@@ -625,11 +633,11 @@ textarea.mg-field {
 }
 .mg-modal {
   position: fixed;
-  inset: 0;
+  inset: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
   margin: auto;
   width: min(var(--modal-width, 604px), calc(100% - 20px));
   height: fit-content;
-  max-height: calc(100dvh - 20px);
+  max-height: calc(var(--view-height) - 20px);
   padding: 26px var(--modal-pad) var(--modal-bottom);
   border-radius: var(--modal-radius);
   overflow: auto;
@@ -753,6 +761,8 @@ textarea.mg-field {
   transform: none;
   height: 100dvh;
   max-height: 100dvh;
+  border: 0 solid var(--surface);
+  border-block-width: var(--inset-top) var(--inset-bottom);
   border-radius: 0;
 }
 .mg-empty {

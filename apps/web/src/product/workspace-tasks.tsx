@@ -370,6 +370,7 @@ function TeamPanel({
             ref={searchBox}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && searchToggle.current?.offsetWidth && !query) {
+                e.preventDefault()
                 setSearchOpen(false)
                 searchToggle.current.focus()
               }
