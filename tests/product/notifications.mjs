@@ -285,7 +285,7 @@ export async function notificationPreferences(browser, origin, keys) {
     } finally {
       wait.resolve()
     }
-    const retry = button('다시 불러오기', dialog)
+    const retry = button('다시 시도', dialog)
     await expect(retry).toBeVisible()
     await page.unroute(devices, unavailable)
     await retry.click()
