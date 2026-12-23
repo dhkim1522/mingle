@@ -24,6 +24,7 @@ import { RequestCard } from './staff-common'
 import {
   type Directory,
   dayAt,
+  dayLabel,
   memberLabel,
   type Schedule,
   type Task,
@@ -425,7 +426,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       ) : !filtered.length ? (
         <EmptyState
           icon={unread ? CircleCheck : Bell}
-          title={unread ? '안 읽은 알림이 없어요' : '표시할 알림이 없어요'}
+          title={unread ? '안 읽은 알림이 없어요' : filter ? '검색 결과가 없어요' : '알림이 없어요'}
         >
           {(filter || unread) && (
             <Button
@@ -445,9 +446,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
           {Array.from(byDay, ([date, items], index) => (
             <div key={date}>
               <div className="msw-notice-day">
-                <strong>
-                  {date === today ? '오늘' : date === yesterday ? '어제' : date.replaceAll('-', '.')}
-                </strong>
+                <strong>{date === today ? '오늘' : date === yesterday ? '어제' : dayLabel(date)}</strong>
                 {index === 0 && (
                   <Button
                     variant="ghost"
@@ -530,7 +529,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                   detail.correction.memberId !== me &&
                   detail.correction.status === 'pending' && (
                     <Button variant="secondary" onClick={() => onReview(detail.correction.id)}>
-                      인사 관리에서 검토하기
+                      인사 관리 보기
                     </Button>
                   )}
               </RequestCard>

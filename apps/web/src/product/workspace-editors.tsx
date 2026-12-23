@@ -9,6 +9,7 @@ import { useFieldErrors } from './field-errors'
 import {
   canEdit,
   type Directory,
+  dayLabel,
   instant,
   type Message,
   memberLabel,
@@ -17,6 +18,7 @@ import {
   type Task,
   useRows,
   wallClock,
+  zoneLabel,
 } from './workspace-data'
 
 type EditorProps = { directory: Directory; close: () => void }
@@ -63,6 +65,7 @@ export function TaskEditor({
   const [teamId, setTeamId] = useState(task?.teamId ?? initialTeam)
   const destination = myTeams.find((team) => team.id === teamId)
   const people = directory.members.filter((person) => person.teamIds.includes(teamId))
+  const audience = destination && `${destination.name} 구성원 ${people.length}명에게 공개`
   const projects = useRows<Project>(client, destination ? `/teams/${teamId}/projects` : '', revision)
   const [project, selectProject] = useState(task?.projectId ?? projectId ?? '')
   const reassignmentBlocked =
@@ -178,7 +181,7 @@ export function TaskEditor({
         {task && (
           <div className="msw-between">
             <span>
-              {destination && destination.name + ' · '}작성자 {memberLabel(directory, task.createdBy)}
+              {destination && `${audience} · `}작성자 {memberLabel(directory, task.createdBy)}
             </span>
             {task.sourceMessageId && session.menus.includes('chat') && !hidden && (
               <Button
@@ -215,11 +218,11 @@ export function TaskEditor({
               </Select>
             </label>
           )}
-          {destination && (
-            <Notice tone="success">
-              공개 대상 · {destination.name} 구성원 {people.length}명
-              {sourceId && '에게 공개해요. 대화 원문과 첨부 파일은 복사하지 않아요.'}
-            </Notice>
+          {destination && !task && (
+            <small>
+              {audience}
+              {sourceId && ' · 대화 원문과 첨부 파일은 복사하지 않아요.'}
+            </small>
           )}
           <label htmlFor="msw-title">
             업무 제목
@@ -472,7 +475,7 @@ export function EventEditor({
       >
         <div className="msw-event-summary">
           <CalendarDays size={17} />
-          {teamName} · {zone}
+          {teamName} · {zoneLabel(zone)}
         </div>
         {current?.cancelledAt && current.cancelledBy ? (
           <Notice tone="warning">
@@ -502,8 +505,8 @@ export function EventEditor({
               <p>
                 <span>시간</span>
                 <b>
-                  {start.slice(11)} ~{' '}
-                  {start.slice(0, 10) === end.slice(0, 10) ? end.slice(11) : end.replace('T', ' ')}
+                  {start.slice(11)} ~ {start.slice(0, 10) !== end.slice(0, 10) && `${dayLabel(end)} `}
+                  {end.slice(11)}
                 </b>
               </p>
               <p>

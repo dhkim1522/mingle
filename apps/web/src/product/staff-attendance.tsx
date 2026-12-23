@@ -29,7 +29,7 @@ import {
   Submit,
   shiftTimes,
 } from './staff-common'
-import { instant, monthAt, wallClock } from './workspace-data'
+import { instant, monthAt, wallClock, zoneLabel } from './workspace-data'
 
 const locations = { office: '사무실', remote: '재택', field: '외근' }
 const modes = { fixed: '고정 출퇴근', flexible: '시차·유연근무', shiftNight: '교대·야간' }
@@ -66,7 +66,7 @@ function Clock({ sync, zone, since }: { sync: number; zone: string; since?: stri
       <div>
         {since
           ? `${wallClock(since, zone).slice(11)} 출근 · ${duration(Math.max(0, Math.floor((now.getTime() - Date.parse(since)) / 60000)))} 경과`
-          : '서버 시간 기준 · ' + zone}
+          : zoneLabel(zone)}
       </div>
     </div>
   )
@@ -137,7 +137,7 @@ function CorrectionEditor({
         <div className="staff-summary">
           <strong>현재 기록 · 근무 정책 {shift.workPolicyVersion}</strong>
           <small>
-            {shiftTimes(before, after, zone)} ({zone})
+            {shiftTimes(before, after, zone)} · {zoneLabel(zone)}
           </small>
         </div>
         <div className="staff-pair">
@@ -165,7 +165,7 @@ function CorrectionEditor({
           </label>
         </div>
         <Reason label="정정 사유" field={fields.field('reason')} error={fields.message('reason')} />
-        <Notice>인사 담당자가 승인하면 기록이 바뀌어요. 원래 기록도 보관해요.</Notice>
+        <small className="mx-muted">인사 담당자가 승인하면 바뀌어요.</small>
         <Submit label="요청 완료" {...action} refresh={close} cancel={() => guard.request(close)} />
       </form>
     </Modal>
@@ -207,7 +207,7 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
-        <EmptyState icon={Clock3} title="선택한 달에 근무 기록이 없어요" />
+        <EmptyState icon={Clock3} title="근무 기록이 없어요" />
       ) : (
         <>
           <div className="staff-list">
@@ -234,7 +234,7 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
                   <span className="staff-grow">
                     <strong>{date}</strong>
                     <small>
-                      {shiftTimes(from, until, zone).slice(11)} · {locations[row.location]}
+                      {shiftTimes(from, until, zone, false)} · {locations[row.location]}
                       <span className="msw-sr"> · 근무 정책 {row.workPolicyVersion}</span>
                     </small>
                     {row.correctionId && <small>원본 · {shiftTimes(row.startedAt, row.endedAt, zone)}</small>}
@@ -400,7 +400,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
               <Badge tone={uncertain ? 'warning' : active ? 'success' : 'accent'}>
                 {uncertain
                   ? action.busy
-                    ? '처리 중'
+                    ? '처리 중…'
                     : '확인 필요'
                   : active
                     ? '근무 중'
@@ -439,7 +439,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
                     refresh()
                   }}
                 >
-                  다시 불러오기
+                  최신 정보 보기
                 </Button>
               )}
             </div>
@@ -509,13 +509,13 @@ function Hours(props: StaffProps & { visible: boolean }) {
                     )}
                     {schedule && (
                       <p className="staff-note">
-                        <CalendarDays size={18} /> {schedule.window.start} –{' '}
+                        <CalendarDays size={18} /> {schedule.window.start} ~{' '}
                         {schedule.window.endsNextDay ? '다음 날 ' : ''}
                         {schedule.window.end}
                         {schedule.flexStartFrom &&
-                          ' · 출근 ' + schedule.flexStartFrom + ' – ' + schedule.flexStartTo}
+                          ' · 출근 ' + schedule.flexStartFrom + ' ~ ' + schedule.flexStartTo}
                         {!!schedule.breaks.length &&
-                          ' · 휴게 ' + schedule.breaks.map((b) => b.start + ' – ' + b.end).join(', ')}
+                          ' · 휴게 ' + schedule.breaks.map((b) => b.start + ' ~ ' + b.end).join(', ')}
                       </p>
                     )}
                   </div>
@@ -532,7 +532,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
               {(active || (work && (!finished || another))) && (
                 <Button loading={action.busy} disabled={reloading} onClick={record}>
                   {active ? <LogOut size={17} /> : <LogIn size={17} />}
-                  {active ? '퇴근 기록하기' : '출근 기록하기'}
+                  {active ? '퇴근 기록' : '출근 기록'}
                 </Button>
               )}
               {finished && !active && another && (
@@ -553,7 +553,9 @@ function Hours(props: StaffProps & { visible: boolean }) {
           />
           {!!requests.length && (
             <section className="staff-stack">
-              <h2 className="staff-heading">내 정정 요청 · {requests.length}건</h2>
+              <h2 className="staff-heading">
+                내 정정 요청 <Badge tone="neutral">{requests.length}건</Badge>
+              </h2>
               {requests.map((r) => (
                 <RequestCard key={r.id} request={r} zone={zone} />
               ))}

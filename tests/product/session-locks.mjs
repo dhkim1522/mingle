@@ -14,6 +14,8 @@ function digestOf(client) {
     [
       '-e',
       "console.log(require('./apps/server/dist/core.js').seal('session',process.argv[1]))",
+      // A random token may start with "-", which node would read as its own option.
+      '--',
       cookie.slice(cookie.indexOf('=') + 1),
     ],
     { env: { ...process.env, MINGLE_INSTANCE: 'test' } },
@@ -168,6 +170,7 @@ export async function sessionLocks(origin, keys) {
     assert.deepEqual(await lifetime(owner), { hours: 2, whole: false })
     await phone.request('DELETE', '/auth/sessions/current', undefined, 204)
     await phone.request('GET', '/rooms', undefined, 401)
+    await browser.request('DELETE', '/auth/sessions/current', undefined, 204)
 
     // 3. A request in flight delays logout until it commits.
     const reader = await signIn()
