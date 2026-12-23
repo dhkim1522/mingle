@@ -392,10 +392,12 @@ export function prepareCapture() {
 
 /** 밍글 화면을 그림으로 옮긴다. 화면 공유 권한을 요청하지 않으며 밍글 밖은 담지 않는다. */
 export async function snapshotScreen() {
-  // 글꼴은 누른 즉시 모으기 시작하되, 화면을 복제한 뒤에 기다려 누른 순간의 모습을 담는다.
-  const fonts = screenFonts()
+  // 글꼴은 누른 즉시 받기 시작하되, 화면을 복제한 뒤에 기다려 누른 순간의 모습을 담는다.
+  void screenFonts()
   const font: { cssText?: string } = {}
   const { domToCanvas } = await import('modern-screenshot')
+  // 도구를 불러오는 사이 새로 온 메시지의 글자도 담도록 복제 직전에 다시 모은다. 받은 파일은 다시 쓴다.
+  const fonts = screenFonts()
   const scale = Math.min(2, window.devicePixelRatio || 1)
   const width = window.innerWidth
   const height = window.innerHeight

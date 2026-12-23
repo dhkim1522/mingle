@@ -324,20 +324,27 @@ export function Tabs({
   label,
   items,
   active,
+  icons,
   onChange,
 }: {
   label: string
   items: readonly string[]
   active: string
+  /** Icons by item, for tabs that name a device or a view. */
+  icons?: Record<string, LucideIcon>
   onChange: (item: string) => void
 }) {
   return (
     <fieldset className="mg-tabs" aria-label={label}>
-      {items.map((t) => (
-        <button type="button" key={t} aria-pressed={t === active} onClick={() => onChange(t)}>
-          {t}
-        </button>
-      ))}
+      {items.map((t) => {
+        const Icon = icons?.[t]
+        return (
+          <button type="button" key={t} aria-pressed={t === active} onClick={() => onChange(t)}>
+            {Icon && <Icon aria-hidden />}
+            {t}
+          </button>
+        )
+      })}
     </fieldset>
   )
 }

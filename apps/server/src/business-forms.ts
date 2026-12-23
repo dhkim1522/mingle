@@ -39,6 +39,29 @@ async function form(ctx: Access, id: string) {
   return (await forms(ctx, { id }))[0] ?? fail(404, 'NOT_FOUND')
 }
 
+function validOptions(options: string[] | undefined) {
+  const cleaned = (options ?? []).map((o) => clean(o, 40))
+  if (!cleaned.length || new Set(cleaned).size !== cleaned.length) fail(422, 'INVALID_INPUT')
+  return cleaned
+}
+
+function validColumns(columns: NonNullable<Field['columns']>) {
+  if (!columns.length || new Set(columns.map((c) => c.id)).size !== columns.length) fail(422, 'INVALID_INPUT')
+  return columns.map((c) => {
+    if (c.kind !== 'choice' && c.options) fail(422, 'INVALID_INPUT')
+    return {
+      id: c.id,
+      label: clean(c.label, 40),
+      kind: c.kind,
+      ...(c.kind === 'choice' ? { options: validOptions(c.options) } : {}),
+    }
+  })
+}
+
+// Shown while writing only. They never hold a value.
+const isDecoration = (kind: Field['kind']) => kind === 'notice' || kind === 'divider'
+const isReference = (kind: Field['kind']) => kind === 'member' || kind === 'department'
+
 function validFields(fields: Field[]) {
   const ids = new Set<string>()
   let files = 0
@@ -48,21 +71,27 @@ function validFields(fields: Field[]) {
     const label = clean(field.label, 40)
     if (field.kind === 'file') files++
     const item: Field = { id: field.id, label, kind: field.kind, required: field.required }
-    if (field.kind === 'choice') {
-      const options = (field.options ?? []).map((o) => clean(o, 40))
-      if (!options.length || new Set(options).size !== options.length) fail(422, 'INVALID_INPUT')
-      item.options = options
-    } else if (field.options) fail(422, 'INVALID_INPUT')
+    if (field.kind === 'choice' || field.kind === 'multiChoice') item.options = validOptions(field.options)
+    else if (field.options) fail(422, 'INVALID_INPUT')
     if (field.kind === 'table') {
-      const columns = field.columns ?? []
-      if (!columns.length || new Set(columns.map((c) => c.id)).size !== columns.length)
-        fail(422, 'INVALID_INPUT')
-      item.columns = columns.map((c) => ({ id: c.id, label: clean(c.label, 40), kind: c.kind }))
-    } else if (field.columns) fail(422, 'INVALID_INPUT')
+      item.columns = validColumns(field.columns ?? [])
+      if (field.sum) item.sum = true
+    } else if (field.columns || field.sum) fail(422, 'INVALID_INPUT')
+    if (field.multiple) {
+      if (!isReference(field.kind)) fail(422, 'INVALID_INPUT')
+      item.multiple = true
+    }
+    if (field.kind === 'notice') item.text = clean(field.text ?? '', 500)
+    else if (field.text !== undefined) fail(422, 'INVALID_INPUT')
+    if (isDecoration(field.kind) && field.required) fail(422, 'INVALID_INPUT')
+    // Every document names a department, unless the person has none.
+    if (field.kind === 'department' && !field.required) fail(422, 'INVALID_INPUT')
     return item
   })
   // Files belong to the document, so a form may ask for them once.
   if (files > 1) fail(422, 'INVALID_INPUT')
+  // A form of only notices and dividers would ask for nothing.
+  if (out.every((f) => isDecoration(f.kind))) fail(422, 'INVALID_INPUT')
   return out
 }
 
@@ -257,41 +286,109 @@ function isDate(value: unknown) {
 const isAmount = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 
-function cell(kind: string, v: unknown) {
-  if (kind === 'text') return typeof v === 'string' && [...v].length <= 500
-  return kind === 'amount' ? isAmount(v) : isNumber(v)
+function isPeriod(value: unknown) {
+  if (typeof value !== 'string') return false
+  const [start, end, ...rest] = value.split('/')
+  return !rest.length && isDate(start) && isDate(end) && start <= end
 }
 
-// Drafts may be incomplete. Each provided value must still match its item.
-export function cleanValues(fields: Field[], values: Values): Values {
+function cell(column: NonNullable<Field['columns']>[number], v: unknown) {
+  if (column.kind === 'text') return typeof v === 'string' && [...v].length <= 500
+  if (column.kind === 'choice') return typeof v === 'string' && !!column.options?.includes(v)
+  return column.kind === 'amount' ? isAmount(v) : isNumber(v)
+}
+
+const isList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((v) => typeof v === 'string') && new Set(value).size === value.length
+
+function matches(field: Field, value: unknown): boolean {
+  switch (field.kind) {
+    case 'text':
+      return typeof value === 'string' && [...value].length <= 500
+    case 'longText':
+      return typeof value === 'string'
+    case 'number':
+      return isNumber(value)
+    case 'amount':
+      return isAmount(value)
+    case 'date':
+      return isDate(value)
+    case 'period':
+      return isPeriod(value)
+    case 'choice':
+      return typeof value === 'string' && !!field.options?.includes(value)
+    case 'multiChoice':
+      return isList(value) && value.every((v) => field.options?.includes(v))
+    case 'member':
+    case 'department':
+      // Who the IDs belong to is checked against the company in cleanValues.
+      return isList(value) && (field.multiple || value.length === 1)
+    case 'table':
+      return (
+        Array.isArray(value) &&
+        value.every(
+          (row) =>
+            typeof row === 'object' &&
+            Object.entries(row).every(([id, v]) => {
+              const column = field.columns?.find((c) => c.id === id)
+              return !!column && (v === '' || cell(column, v))
+            }),
+        )
+      )
+    default:
+      return false
+  }
+}
+
+// A single department item follows the first single-person item: it may only hold a department of the
+// person chosen there. Someone without a department leaves it empty, even when it is required.
+function follower(fields: Field[]) {
+  const leader = fields.find((f) => f.kind === 'member' && !f.multiple)
+  return leader && { leader, departments: fields.filter((f) => f.kind === 'department' && !f.multiple) }
+}
+async function departmentsOf(ctx: Access, fields: Field[], values: Values) {
+  const follow = follower(fields)
+  if (!follow?.departments.length) return undefined
+  const person = (values[follow.leader.id] as string[] | undefined)?.[0]
+  const { rows } = person
+    ? await ctx.db.query<{ team_id: string }>(
+        'SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=$2',
+        [ctx.tenant, person],
+      )
+    : { rows: [] }
+  const own = rows.map((r) => r.team_id)
+  for (const field of follow.departments) {
+    const chosen = values[field.id] as string[] | undefined
+    if (chosen?.length && !own.includes(chosen[0])) fail(422, 'INVALID_INPUT')
+  }
+  return { person, own, ids: new Set(follow.departments.map((f) => f.id)) }
+}
+
+// Drafts may be incomplete. Each provided value must still match its item, and people and departments
+// must belong to the session's company, whatever IDs the request carries.
+export async function cleanValues(ctx: Access, fields: Field[], values: Values): Promise<Values> {
   const out: Values = {}
+  const members = new Set<string>()
+  const teams = new Set<string>()
   for (const [key, value] of Object.entries(values)) {
     const field = fields.find((f) => f.id === key)
-    if (!field || field.kind === 'file') fail(422, 'INVALID_INPUT')
+    if (!field || field.kind === 'file' || isDecoration(field.kind)) fail(422, 'INVALID_INPUT')
     if (value === '' || (Array.isArray(value) && !value.length)) continue
-    const valid =
-      field.kind === 'text'
-        ? typeof value === 'string' && [...value].length <= 500
-        : field.kind === 'longText'
-          ? typeof value === 'string'
-          : field.kind === 'number'
-            ? isNumber(value)
-            : field.kind === 'amount'
-              ? isAmount(value)
-              : field.kind === 'date'
-                ? isDate(value)
-                : field.kind === 'choice'
-                  ? typeof value === 'string' && !!field.options?.includes(value)
-                  : Array.isArray(value) &&
-                    value.every((row) =>
-                      Object.entries(row).every(([col, v]) => {
-                        const column = field.columns?.find((c) => c.id === col)
-                        return !!column && (v === '' || cell(column.kind, v))
-                      }),
-                    )
-    if (!valid || (typeof value === 'string' && value.includes('\0'))) fail(422, 'INVALID_INPUT')
+    if (!matches(field, value) || (typeof value === 'string' && value.includes('\0')))
+      fail(422, 'INVALID_INPUT')
+    if (isReference(field.kind))
+      for (const id of value as string[]) (field.kind === 'member' ? members : teams).add(id)
     out[key] = typeof value === 'string' ? value.trim() : value
   }
+  if (!(await activeMembers(ctx, [...members]))) fail(422, 'INVALID_INPUT')
+  if (teams.size) {
+    const { rowCount } = await ctx.db.query('SELECT 1 FROM teams WHERE tenant_id=$1 AND id=ANY($2::text[])', [
+      ctx.tenant,
+      [...teams],
+    ])
+    if (rowCount !== teams.size) fail(422, 'INVALID_INPUT')
+  }
+  await departmentsOf(ctx, fields, out)
   return out
 }
 
@@ -318,15 +415,24 @@ export async function requireComplete(
   if (!latest?.active) fail(409, 'FORM_INACTIVE')
   if (latest.version !== doc.form.version) fail(409, 'FORM_CHANGED')
   const values = doc.values ?? {}
+  // People may have been suspended or removed, and departments changed, since the draft was saved.
+  const people = doc.form.fields.flatMap((f) =>
+    f.kind === 'member' && Array.isArray(values[f.id]) ? (values[f.id] as string[]) : [],
+  )
+  if (!(await activeMembers(ctx, people))) fail(422, 'INVALID_INPUT')
+  const follow = await departmentsOf(ctx, doc.form.fields, values)
   for (const field of doc.form.fields) {
     if (!field.required) continue
+    if (follow?.ids.has(field.id) && follow.person && !follow.own.length) continue
     const value = values[field.id]
     const filled =
       field.kind === 'file'
         ? doc.attachmentIds.length > 0
         : Array.isArray(value)
-          ? value.some((row) =>
-              Object.values(row).some((cell) => typeof cell === 'number' || cell.trim() !== ''),
+          ? value.some(
+              (row) =>
+                typeof row === 'string' ||
+                Object.values(row).some((cell) => typeof cell === 'number' || cell.trim() !== ''),
             )
           : value !== undefined && value !== ''
     if (!filled) fail(422, 'REQUIRED_MISSING')
