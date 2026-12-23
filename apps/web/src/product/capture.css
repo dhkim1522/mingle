@@ -27,7 +27,7 @@
 .mc-hint {
   position: absolute;
   left: 50%;
-  top: 24px;
+  top: calc(24px + var(--inset-top));
   transform: translateX(-50%);
   box-sizing: border-box;
   width: max-content;

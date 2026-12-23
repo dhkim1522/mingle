@@ -23,6 +23,7 @@ import { ApiError, createClient } from './api'
 import { alertFor, Gate, Starting, Toasts, useAction } from './controls'
 import { SetPassword, type Link } from './password-links'
 import { Credentials } from './credentials'
+import './device'
 import { managementFonts, memberFonts, signInFonts } from './font-ranges'
 
 import './product.css'

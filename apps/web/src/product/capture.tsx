@@ -502,8 +502,7 @@ async function savePng(blob: Blob, name: string) {
       return true
     }
   }
-  await saveFile(blob, name)
-  return true
+  return saveFile(blob, name)
 }
 
 const fontFiles = new Map<string, Promise<string>>()
