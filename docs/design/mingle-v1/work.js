@@ -619,7 +619,9 @@ function captureLayer() {
 .capphone{display:none}
 .capblur{position:absolute;left:4%;top:12%;width:30%;height:22%;border-radius:2px;background:linear-gradient(90deg,#d9dbe8,#eceef6 40%,#d3d6e6);filter:blur(1px)}
 .caprect{position:absolute;left:3%;top:44%;width:80%;height:38%;border:4px solid #d94763;border-radius:2px}
-.caparrow{position:absolute;left:36%;top:22%;width:20%;height:22%;overflow:visible;fill:none;stroke:#d94763;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.capgrip{position:absolute;width:12px;height:12px;margin:-6px;border:2px solid #5742bd;border-radius:50%;background:#fff}
+.capturn{left:50%;top:-28px;width:24px;height:24px;margin:-12px;border-width:1.5px;display:grid;place-items:center;color:#5742bd}
+.caparrow{position:absolute;left:36%;top:14%;width:20%;height:18%;overflow:visible;fill:none;stroke:#d94763;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .captext{position:absolute;left:58%;top:16%;color:#d94763;font-size:20px;font-weight:700}
 .capbar{position:absolute;right:13%;top:calc(61% + 10px);display:flex;gap:8px}
 .capbar>div,.capsub{display:flex;align-items:center;background:#fff;border:1px solid #dfe2ee;border-radius:12px;padding:3px;box-shadow:0 8px 24px rgb(20 22 40/22%)}
@@ -650,7 +652,7 @@ function captureLayer() {
 }
 </style><div class="caplayer">
   <div class="capsel">
-    <div class="capblur"></div><div class="caprect"></div><svg class="caparrow" viewBox="0 0 100 60" aria-hidden="true"><path d="M96 4 6 54M23 54H6l9-15"/></svg><div class="captext">이 문구 확인</div>
+    <div class="capblur"></div><div class="caprect">${[[0, 0], [100, 0], [100, 100], [0, 100]].map(([x, y]) => `<i class="capgrip" style="left:${x}%;top:${y}%"></i>`).join('')}<i class="capgrip capturn" title="회전">${i('rotate-cw', 14)}</i></div><svg class="caparrow" viewBox="0 0 100 60" aria-hidden="true"><path d="M96 4 6 54M23 54H6l9-15"/></svg><div class="captext">이 문구 확인</div>
     <div class="capsize"><b class="cappc">576 × 279</b><b class="capphone">358 × 220</b></div>
     <div class="capagain">영역 다시 고르기</div>
   </div>
