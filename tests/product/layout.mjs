@@ -355,7 +355,29 @@ async function review(owner, large) {
       await page.mouse.move(...to, { steps: 4 })
       await page.mouse.up()
     }
-    // 좁은 휴대폰에서도 도구 막대와 색·굵기 줄이 화면 안에 들어온다.
+    // 옵션 이름이 버튼 안에서 꺾이거나 색상 칸이 눌리지 않는다.
+    const roomy = async (scope, name) => {
+      const fits = await btn(name, scope).evaluate((node) => {
+        const swatch = node.querySelector('.mc-color')
+        return (
+          node.scrollHeight <= node.clientHeight &&
+          node.scrollWidth <= node.clientWidth &&
+          (!swatch || swatch.offsetWidth === 18)
+        )
+      })
+      assert.ok(fits, `${name} · ${page.viewportSize().width}px에서 버튼 안에 들어가지 않습니다`)
+    }
+    // 옵션 상자의 양 끝이 [모자이크·도형·텍스트·펜] 묶음과 맞는다.
+    const aligned = async (bar, box) => {
+      const group = await bar.locator('> div').nth(1).boundingBox()
+      const options = await box.boundingBox()
+      const near = (a, b) => Math.abs(a - b) < 1
+      assert.ok(
+        near(group.x, options.x) && near(group.width, options.width),
+        `옵션 상자 양 끝이 도구 묶음과 다릅니다 · ${page.viewportSize().width}px`,
+      )
+    }
+    // 좁은 휴대폰에서도 도구 막대와 옵션 상자, 펼친 색상이 화면 안에 들어온다.
     for (const w of [360, 320]) {
       await width(w)
       const view = page.viewportSize()
@@ -364,8 +386,18 @@ async function review(owner, large) {
       await drag([12, Math.round(view.height * 0.15)], [view.width - 12, Math.round(view.height * 0.45)])
       const bar = editor.getByRole('toolbar', { name: '캡처 편집' })
       await inside(bar, '캡처 도구 막대')
-      await click('사각형', bar)
-      await inside(editor.getByRole('group', { name: '도구 설정' }), '색·굵기 줄')
+      await click('도형', bar)
+      const box = editor.getByRole('group', { name: '도구 설정' })
+      await inside(box, '옵션 상자')
+      for (const name of ['모자이크', '텍스트', '펜', '도형']) {
+        await click(name, bar)
+        await aligned(bar, box)
+      }
+      await click('색상: 빨강', box)
+      await inside(box.locator('.mc-list'), '색상 목록')
+      // Esc는 펼친 목록부터 닫는다.
+      await page.keyboard.press('Escape')
+      await expect(box.locator('.mc-list')).toHaveCount(0)
       await page.keyboard.press('Escape')
       await expect(editor).toHaveCount(0)
     }
@@ -417,7 +449,7 @@ async function review(owner, large) {
           '실행 취소 (Ctrl+Z)',
           '다시 실행 (Ctrl+Shift+Z)',
           '모자이크',
-          '사각형',
+          '도형',
           '텍스트',
           '펜',
           '취소 (Esc)',
@@ -425,21 +457,128 @@ async function review(owner, large) {
           '확인 (Enter)',
         ],
       )
+      // 그린 표시가 없으면 실행 취소는 처음 고른 영역에서 멈춘다.
+      await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeDisabled()
+      // 도구를 고르기 전에는 영역을 바꿀 수 있어 '영역 다시 고르기'를 띄우지 않는다.
+      await expect(btn('영역 다시 고르기', editor)).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      await expect(editor.locator('.mc-sel')).toBeVisible()
+      await expect(bar).toBeVisible()
+      // 키보드로 끝까지 눌러도 초점은 그 버튼에 남아, 한 번 더 누른 Enter가 확인으로 이어지지 않는다.
+      await editor.locator('.mc-sel').focus()
+      await page.keyboard.press('Shift+ArrowLeft')
+      for (const name of ['실행 취소 (Ctrl+Z)', '다시 실행 (Ctrl+Shift+Z)']) {
+        await btn(name, bar).focus()
+        for (let n = 0; n < 3; n++) await page.keyboard.press('Enter')
+        await expect(btn(name, bar)).toBeDisabled()
+        await expect(btn(name, bar)).toBeFocused()
+        await expect(btn('확인 (Enter)', bar)).toBeEnabled()
+      }
+      await page.keyboard.press('Control+z')
+      // 누른 버튼이 비활성이 되어도 초점은 편집 창에 남아 단축키가 듣는다.
+      await editor.locator('.mc-sel').focus()
+      await page.keyboard.press('Shift+ArrowLeft')
+      await click('실행 취소 (Ctrl+Z)', bar)
+      await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeDisabled()
+      await expect(editor).toBeFocused()
+      await page.keyboard.press('Control+Shift+z')
       await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeEnabled()
-      await click('사각형', bar)
-      await expect(btn('사각형', bar)).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.press('Control+z')
+      await click('도형', bar)
+      await expect(btn('도형', bar)).toHaveAttribute('aria-pressed', 'true')
+      // 도구를 고르면 영역을 고정한다. 손잡이가 사라지고 화살표로도 움직이지 않는다.
+      await expect(editor.locator('.mc-handle')).toHaveCount(0)
+      await inside(btn('영역 다시 고르기', editor), '영역 다시 고르기')
+      const fixed = await editor.locator('.mc-sel').boundingBox()
+      await editor.locator('.mc-sel').focus()
+      await page.keyboard.press('ArrowUp')
+      assert.deepEqual(
+        await editor.locator('.mc-sel').boundingBox(),
+        fixed,
+        '도구를 고른 뒤 영역이 움직였습니다',
+      )
       const row = editor.getByRole('group', { name: '도구 설정' })
-      await inside(row, '색·굵기 줄')
-      await expect(row.getByRole('button')).toHaveCount(10)
+      const list = row.locator('.mc-list')
+      const labels = (scope) =>
+        scope.getByRole('button').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
+      await inside(row, '옵션 상자')
+      await aligned(bar, row)
+      assert.deepEqual(await labels(row), [
+        '사각형',
+        '선',
+        '화살표',
+        '원',
+        '가늘게',
+        '보통',
+        '굵게',
+        '색상: 빨강',
+      ])
+      await click('색상: 빨강', row)
+      assert.deepEqual(await labels(list), ['빨강', '검정', '흰색'])
+      await inside(list, '색상 목록')
+      await click('검정', list)
+      await expect(list).toHaveCount(0)
+      await click('색상: 검정', row)
+      await click('빨강', list)
       await click('텍스트', bar)
-      await expect(row.getByRole('button', { name: /^글씨/ })).toHaveCount(3)
+      await roomy(row, '글자 크기: 보통')
+      await roomy(row, '색상: 빨강')
+      await aligned(bar, row)
+      await click('글자 크기: 보통', row)
+      assert.deepEqual(await labels(list), ['작게', '보통', '크게'])
+      await inside(list, '글자 크기 목록')
+      await click('보통', list)
+      // 입력 중 Esc는 펼친 목록만 닫고 글자를 남긴다.
+      const words = editor.getByLabel('캡처에 넣을 텍스트')
+      const place = { x: from[0] + 40, y: from[1] + 40, w: 80, h: 40 }
+      const empty = await pixels(place)
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await click('글자 크기: 보통', row)
+      await expect(words).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(list).toHaveCount(0)
+      await expect(words).toHaveValue('확인')
+      await page.keyboard.press('Escape')
+      await expect(words).toHaveCount(0)
+      assert.equal(await pixels(place), empty, '취소한 글자가 남았습니다')
+      // Enter로 넣은 글자는 한 번만 남아 실행 취소 한 번으로 사라진다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.keyboard.press('Enter')
+      await expect(words).toHaveCount(0)
+      assert.notEqual(await pixels(place), empty, '글자가 들어가지 않았습니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '글자가 두 번 들어갔습니다')
+      // 다른 곳을 눌러 입력을 끝내도 바로 Ctrl+Z로 취소한다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.mouse.click(from[0] + 60, from[1] + 120)
+      await expect(words).toHaveCount(0)
+      assert.notEqual(await pixels(place), empty, '다른 곳을 누르면 글자가 들어가야 합니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '다른 곳을 눌러 끝낸 글자가 Ctrl+Z로 취소되지 않습니다')
+      // 옵션 상자로 초점을 옮긴 뒤 다른 곳을 눌러도 입력이 끝난다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.keyboard.press('Shift+Tab')
+      await expect(words).not.toBeFocused()
+      await page.mouse.click(from[0] + 60, from[1] + 120)
+      await expect(words).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '글자가 한 번만 들어가야 합니다')
       await click('모자이크', bar)
       await expect(btn('흐림', row)).toHaveAttribute('aria-pressed', 'true')
+      await roomy(row, '흐림')
+      await roomy(row, '모자이크')
+      await aligned(bar, row)
       await click('모자이크', bar)
       await expect(btn('모자이크', bar)).toHaveAttribute('aria-pressed', 'false')
       await expect(row).toHaveCount(0)
+      // 그린 표시 없이 도구를 끄면 다시 영역을 바꿀 수 있다.
+      await expect(editor.locator('.mc-handle')).toHaveCount(8)
+      await expect(btn('영역 다시 고르기', editor)).toHaveCount(0)
       const before = await editor.locator('.mc-sel').boundingBox()
-      // 모자이크한 뒤 영역을 옮겨도 모자이크는 화면 위 제자리에 남아 가린 내용이 드러나지 않는다.
       const spot = {
         x: Math.round(before.x + before.width / 2 - 80),
         y: Math.round(before.y + before.height / 2),
@@ -448,22 +587,86 @@ async function review(owner, large) {
       }
       const plain = await pixels(spot)
       await click('모자이크', bar)
-      await drag([spot.x - 10, spot.y - 10], [spot.x + spot.w + 10, spot.y + spot.h + 10])
+      // 끄는 동안에는 가릴 영역의 테두리만 보이고, 손을 떼면 가리며 테두리는 사라진다.
+      const guide = editor.locator('.mc-guide')
+      await page.mouse.move(spot.x - 10, spot.y - 10)
+      await page.mouse.down()
+      await page.mouse.move(spot.x + spot.w + 10, spot.y + spot.h + 10, { steps: 4 })
+      const outline = await guide.boundingBox()
+      assert.deepEqual([outline.x, outline.y, outline.width, outline.height].map(Math.round), [
+        spot.x - 10,
+        spot.y - 10,
+        spot.w + 20,
+        spot.h + 20,
+      ])
+      assert.equal(await pixels(spot), plain, '끄는 동안 테두리만 보여야 합니다')
+      // 끄는 중 누른 Enter는 확인으로 이어지지 않는다. 그리던 모자이크가 빠진 이미지가 올라가면 안 된다.
+      await page.keyboard.press('Enter')
+      await expect(editor.locator('.mc-hint')).toHaveCount(0)
+      await expect(btn('확인 (Enter)', bar)).toBeEnabled()
+      await page.mouse.up()
+      await expect(guide).toHaveCount(0)
       const covered = await pixels(spot)
       assert.notEqual(covered, plain, '모자이크가 그려지지 않았습니다')
+      // 멈추지 않고 손을 떼도 마지막 위치까지 가린다. 이동과 떼기를 화면이 다시 그려질 틈 없이 보낸다.
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), plain)
+      await page.mouse.move(spot.x - 10, spot.y - 10)
+      await page.mouse.down()
+      await editor.evaluate(
+        (node, [clientX, clientY]) => {
+          for (const type of ['pointermove', 'pointerup'])
+            node.dispatchEvent(
+              new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, clientY }),
+            )
+        },
+        [spot.x + spot.w + 10, spot.y + spot.h + 10],
+      )
+      await page.mouse.up()
+      assert.equal(await pixels(spot), covered, '빠르게 떼면 모자이크가 덜 가려집니다')
       await click('모자이크', bar)
-      // 테두리를 끌면 영역만 이동하고, 실행 취소로 되돌린다.
-      // 가운데 손잡이를 피해 위 테두리의 왼쪽 4분의 1 지점을 끈다.
+      // 표시가 있으면 도구를 꺼도 영역은 고정된 채다. 테두리를 끌어도 영역이 움직이지 않는다.
+      await expect(editor.locator('.mc-handle')).toHaveCount(0)
+      await page.mouse.move(before.x + before.width / 4, before.y + 1)
+      await page.mouse.down()
+      await page.mouse.move(before.x + before.width / 4, before.y + 41, { steps: 3 })
+      await page.mouse.up()
+      assert.deepEqual(
+        await editor.locator('.mc-sel').boundingBox(),
+        before,
+        '표시를 그린 뒤 영역이 움직였습니다',
+      )
+      assert.equal(await pixels(spot), covered, '영역 밖을 끌었는데 모자이크가 바뀌었습니다')
+      // '영역 다시 고르기'는 표시를 지우고 영역을 풀며, 실행 취소 한 번으로 표시와 고정이 돌아온다.
+      await click('영역 다시 고르기', editor)
+      await expect(editor).toBeFocused()
+      assert.equal(await pixels(spot), plain, '영역 다시 고르기가 표시를 지우지 않았습니다')
+      await expect(editor.locator('.mc-handle')).toHaveCount(8)
       await page.mouse.move(before.x + before.width / 4, before.y + 1)
       await page.mouse.down()
       await page.mouse.move(before.x + before.width / 4, before.y + 41, { steps: 3 })
       await page.mouse.up()
       assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
-      assert.equal(await pixels(spot), covered, '영역을 옮기면 모자이크가 따라 움직여 가린 내용이 드러납니다')
       await page.keyboard.press('Control+z')
       assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y), Math.round(before.y))
-      await page.keyboard.press('Control+y')
-      assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), covered, '실행 취소로 모자이크가 돌아오지 않습니다')
+      await expect(editor.locator('.mc-handle')).toHaveCount(0)
+      const sel = await editor.locator('.mc-sel').boundingBox()
+      // 선·화살표·원을 그리고 실행 취소하면 원래대로 돌아온다.
+      const blank = { x: Math.round(sel.x + 20), y: Math.round(sel.y + 20), w: 60, h: 40 }
+      const unmarked = await pixels(blank)
+      const drawn = new Set([unmarked])
+      await click('도형', bar)
+      for (const shape of ['사각형', '선', '화살표', '원']) {
+        await click(shape, row)
+        await drag([blank.x + 6, blank.y + 6], [blank.x + 54, blank.y + 34])
+        drawn.add(await pixels(blank))
+        await page.keyboard.press('Control+z')
+        assert.equal(await pixels(blank), unmarked)
+      }
+      assert.equal(drawn.size, 5, '모양마다 다른 그림이 그려져야 합니다')
+      await click('도형', bar)
       if (w === 1440) {
         // 올리지 못하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
         const fail = (route) =>
