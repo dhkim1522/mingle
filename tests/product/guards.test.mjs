@@ -148,8 +148,7 @@ test('DB와 로그인·권한, 배포 검사 파일은 직접 반영하지 않�
 const owner = { login: 'dhkim1522' }
 const repo = { full_name: 'dhkim1522/mingle' }
 const event = { before: 'base', after: 'merged', repository: repo, sender: owner, ref: 'refs/heads/main' }
-const approved = { user: owner, state: 'APPROVED', commit_id: 'abc', submitted_at: '2026-12-14T02:00:00Z' }
-function fixture(author = owner, reviews = []) {
+function fixture(author = owner) {
   const head = { sha: 'abc', ref: 'fix/example', repo }
   const pr = {
     head,
@@ -184,7 +183,6 @@ function fixture(author = owner, reviews = []) {
   const responses = {
     'pulls/16/files?per_page=100&page=1': [{ filename: 'README.md' }],
     user: owner,
-    'pulls/16/reviews?per_page=100&page=1': reviews,
     'commits/abc/check-runs?filter=latest&per_page=100': { total_count: jobs.length, check_runs: jobs },
     'actions/runs/1': { ...run, check_suite_id: 1, path: '.github/workflows/design-system.yml' },
     'actions/runs/2': { ...run, check_suite_id: 2, path: '.github/workflows/product.yml' },
@@ -201,6 +199,7 @@ function fixture(author = owner, reviews = []) {
   }
   const latest = structuredClone(pr)
   const writes = []
+  const comments = []
   let reads = 0
   function api(path, ...args) {
     if (path === 'pulls/16') return reads++ === 0 ? pr : latest
@@ -208,6 +207,7 @@ function fixture(author = owner, reviews = []) {
       writes.push(args)
       return { merged: true, sha: 'merged' }
     }
+    if (path === 'issues/16/comments') return comments.push(args)
     assert.ok(Object.hasOwn(responses, path), path)
     return responses[path]
   }
@@ -228,7 +228,7 @@ function fixture(author = owner, reviews = []) {
     responses['git/commits/abc'] = { tree: { sha: 'tree' } }
     return pr
   }
-  return { api, writes, jobs, responses, latest, merged }
+  return { api, writes, comments, jobs, responses, latest, merged }
 }
 
 test('조회는 읽기만 하고 병합 시에는 검증한 커밋을 지정한다', () => {
@@ -239,20 +239,30 @@ test('조회는 읽기만 하고 병합 시에는 검증한 커밋을 지정한�
   assert.deepEqual(writes, [['--method', 'PUT', '-f', 'sha=abc', '-f', 'merge_method=squash']])
 })
 
-test('승인 규칙으로 막힌 상태는 소유자 본인 PR만 관리자 권한으로 병합한다', () => {
-  const own = fixture()
-  own.latest.mergeable_state = 'blocked'
-  check(['--merge', '16'], own.api)
-  assert.equal(own.writes.length, 1)
-  const other = fixture({ login: 'collaborator' }, [approved])
-  other.latest.mergeable_state = 'blocked'
-  assert.throws(() => check(['--merge', '16'], other.api), /병합 제한/)
-  assert.deepEqual(other.writes, [])
+test('소유자만 main을 바꾸는 규칙으로 막힌 상태는 관리자 권한으로 병합하고 다른 제한은 멈춘다', () => {
+  for (const author of [owner, { login: 'contributor' }]) {
+    const data = fixture(author)
+    data.latest.mergeable_state = 'blocked'
+    check(['--merge', '16', 'abc'], data.api)
+    assert.equal(data.writes.length, 1)
+    for (const state of ['dirty', 'behind', 'unstable', 'unknown']) {
+      const other = fixture(author)
+      other.latest.mergeable_state = state
+      assert.throws(() => check(['--merge', '16', 'abc'], other.api), /병합 제한/)
+      assert.deepEqual([other.writes, other.comments], [[], []])
+    }
+  }
 })
 
 test('조회와 병합 옵션이 충돌하거나 중복되면 GitHub를 호출하지 않는다', () => {
   const api = () => assert.fail('예상하지 않은 호출')
-  for (const args of [['--check', '16', '--merge'], ['--merge', '16', '--merge'], ['16', '17'], []]) {
+  for (const args of [
+    ['--check', '16', '--merge'],
+    ['--merge', '16', '--merge'],
+    ['16', '17'],
+    ['--merge', '16', 'abc', 'abc'],
+    [],
+  ]) {
     assert.throws(() => check(args, api), /merge-checked.mjs/)
   }
 })
@@ -399,41 +409,36 @@ test('PR 재개로 중복된 필수 검사는 병합과 배포 모두 모든 결
   assert.throws(() => release(event, late.api), /design 미통과/)
 })
 
-test('소유자만 병합한다. 협업자 PR에는 최신 변경에 대한 소유자의 유효한 승인이 필요하다', () => {
-  const collaborator = { login: 'contributor' }
-  for (const reviews of [
-    [],
-    [{ ...approved, user: collaborator }],
-    [{ ...approved, commit_id: 'old' }],
-    [approved, { ...approved, state: 'CHANGES_REQUESTED' }],
-    [{ ...approved, state: 'DISMISSED' }],
-  ]) {
-    const data = fixture(collaborator, reviews)
-    assert.throws(() => check(['16', '--merge'], data.api), /승인/)
-    assert.deepEqual(data.writes, [])
+test('소유자만 병합한다. 다른 계정의 PR은 소유자가 승인한 커밋이 최신일 때만 병합하고 기록을 남긴다', () => {
+  const contributor = { login: 'contributor' }
+  for (const confirmed of [[], ['old'], ['ab']]) {
+    const data = fixture(contributor)
+    assert.throws(() => check(['--merge', '16', ...confirmed], data.api), /승인한 최신 커밋/)
+    assert.deepEqual([data.writes, data.comments], [[], []])
   }
-  const valid = fixture(collaborator, [approved, { ...approved, state: 'COMMENTED' }])
-  valid.responses.user = collaborator
-  assert.throws(() => check(['16', '--merge'], valid.api), /소유자/)
-  assert.equal(valid.writes.length, 0)
-  valid.responses.user = owner
-  check(['16', '--merge'], valid.api)
-  assert.equal(valid.writes.length, 1)
+  const other = fixture(contributor)
+  other.responses.user = contributor
+  assert.throws(() => check(['--merge', '16', 'abc'], other.api), /소유자/)
+  assert.deepEqual([other.writes, other.comments], [[], []])
+  const valid = fixture(contributor)
+  check(['--check', '16'], valid.api)
+  assert.deepEqual([valid.writes, valid.comments], [[], []])
+  const agreed = fixture(contributor)
+  check(['--merge', '16', 'abc'], agreed.api)
+  assert.equal(agreed.writes.length, 1)
+  assert.match(agreed.comments[0].at(-1), /커밋 abc의 병합을 승인/)
+  const own = fixture()
+  assert.throws(() => check(['--merge', '16', 'old'], own.api), /승인한 최신 커밋/)
+  assert.deepEqual([own.writes, own.comments], [[], []])
 })
 
-test('병합된 PR의 검사와 파일 내용, 병합자, 승인 시각을 배포 전에 재검증한다', () => {
+test('병합된 PR의 검사와 파일 내용, 병합자를 배포 전에 재검증한다', () => {
   for (const author of [owner, { login: 'contributor' }]) {
-    const data = fixture(author, author === owner ? [] : [approved])
+    const data = fixture(author)
     data.merged()
     assert.equal(release(event, data.api), 16)
     assert.equal(data.writes.length, 0)
   }
-  const missing = fixture({ login: 'contributor' })
-  missing.merged()
-  assert.throws(() => release(event, missing.api), /승인/)
-  const late = fixture({ login: 'contributor' }, [{ ...approved, submitted_at: '2026-12-14T04:00:00Z' }])
-  late.merged()
-  assert.throws(() => release(event, late.api), /승인/)
   for (const [change, reason] of [
     [
       ({ responses }) => {
@@ -623,7 +628,7 @@ test('the release identity binds the whole payload and a DB rejection stops depl
 })
 
 test('GitHub 규칙이 규칙 파일과 다르면 경고하고 GitHub가 덧붙인 값은 무시한다', () => {
-  const files = ['main-checks.json', 'main-approval.json', 'main-history.json'].map((name) =>
+  const files = ['main-checks.json', 'main-owner.json', 'main-history.json'].map((name) =>
     JSON.parse(readFileSync(new URL('../../.github/' + name, import.meta.url))),
   )
   const live = files.map((file, id) => ({
@@ -638,20 +643,20 @@ test('GitHub 규칙이 규칙 파일과 다르면 경고하고 GitHub가 덧붙�
   }))
   const api = (path) => (path.startsWith('rulesets?') ? live : live[Number(path.split('/')[1])])
   assert.deepEqual(rulesetWarnings(api), [])
-  live[1].rules[0].parameters.required_approving_review_count = 0
+  live[1].rules = []
   live[0].bypass_actors = []
   assert.deepEqual(
     rulesetWarnings(api).map((w) => w.split(' · ')[1]),
-    ['bypass_actors', 'rules[pull_request].parameters.required_approving_review_count'],
+    ['bypass_actors', 'rules'],
   )
   // Collaborators cannot see bypass_actors; that alone is not drift.
   delete live[0].bypass_actors
   delete live[1].bypass_actors
   assert.deepEqual(
     rulesetWarnings(api).map((w) => w.split(' · ')[1]),
-    ['rules[pull_request].parameters.required_approving_review_count'],
+    ['rules'],
   )
-  assert.match(rulesetWarnings(() => []).join('\n'), /Mingle owner approval 규칙이 GitHub에 없습니다/)
+  assert.match(rulesetWarnings(() => []).join('\n'), /Mingle owner merge 규칙이 GitHub에 없습니다/)
   assert.deepEqual(rulesetDrift({ a: [1, 2] }, { a: [1, 2], b: 3 }), [])
   assert.deepEqual(rulesetDrift({ a: [1, 2] }, { a: [2, 1] }), ['a[0]', 'a[1]'])
 })
