@@ -591,7 +591,23 @@ function passwordLink(id) {
   }
 }
 
+// 앱 전용 화면: 여는 중·연결 안내 카드와 새 버전 토스트(공통 기본 토스트의 정적 표현).
+icons['wifi-off'] =
+  '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>'
+const APP_UPDATE_CSS = `.shell{ position: relative;} .apptoast{ position: absolute; z-index: 3; height: 50px; padding: 0 10px 0 14px; border-radius: 12px; background: #222540; color: #fff; font-size: 14px; font-weight: 550; box-shadow: 0 14px 40px #2221472b;} .apptoast > .flex{ gap: 10px; height: 100%;} .apptoast span{ flex: 1; white-space: nowrap;} .apptoast b{ display: block; padding: 5px 9px; border-radius: 8px; background: #ffffff1a; color: #c9c2ee; font-size: 13.5px; font-weight: 750;} .apptoast.at-pc{ left: calc(50% + 47px); bottom: 28px; transform: translateX(-50%);} .apptoast.at-phone{ left: 16px; right: 16px; bottom: 100px;}`
+function appScreen(id) {
+  if (id === 'app-loading') return div('entry', div('entrycard', div('center', logo + muted('불러오는 중…')))) + '<style>.entrycard .muted{margin-top:4px;font-size:14px;font-weight:400;color:#5d6485}</style>'
+  if (id === 'app-offline')
+    return div(
+      'entry',
+      div('entrycard', div('center', logo + box('wifi-off', 'peach', 22) + '<h2>인터넷에 연결되지 않았어요</h2>') + main('다시 시도', 'start')),
+    )
+  const toast = flex(i('info', 18), '<span>새 버전이 있어요</span>', go('app-offline', b('업데이트')), i('x', 16))
+  return attendance().replace(/<\/div>$/, div('pc apptoast at-pc', toast) + div('phone apptoast at-phone', toast) + '</div>') + `<style>${APP_UPDATE_CSS}</style>`
+}
+
 function people(id) {
+  if (id.startsWith('app-')) return appScreen(id)
   const link = passwordLink(id)
   if (link) return link + passwordStyles
   if (['login', 'login-return'].includes(id)) return entry(id) +
