@@ -219,6 +219,9 @@ const pathways = {
   settings: ['settings-work', 'alerts', 'account'],
   landing: ['board', 'login', 'chat'],
   loading: ['login'],
+  'app-loading': ['app-offline', 'login', 'start'],
+  'app-offline': ['login', 'start'],
+  'app-update': ['attendance', 'app-offline'],
   review: ['create-company', 'created'],
 }
 function notes(s) {
