@@ -27,3 +27,4 @@
 - [계정 발급과 이메일 항목](topics/accounts.md)
 - [알림 목록 배치](topics/notifications.md)
 - [캡처 편집](topics/capture-editing.md)
+- [앱 제작 방식과 로그인 유지](topics/apps.md)

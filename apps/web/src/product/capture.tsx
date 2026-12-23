@@ -24,6 +24,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { saveFile } from './device'
 import './capture.css'
 
 /** 화면 좌표(CSS px) 기준 사각형 */
@@ -317,12 +318,7 @@ async function savePng(blob: Blob, name: string) {
       return true
     }
   }
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 30000)
+  await saveFile(blob, name)
   return true
 }
 

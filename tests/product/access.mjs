@@ -60,6 +60,7 @@ export function api(origin, surface = 'app') {
   let cookie = ''
   let member
   let csrf
+  let issued = ''
   const request = async (method, path, body, expected = 200, extra = {}) => {
     const headers = {
       Origin: origin,
@@ -96,6 +97,7 @@ export function api(origin, surface = 'app') {
       assert.ok(/; HttpOnly/i.test(next))
       assert.ok(/; SameSite=Lax/i.test(next))
       assert.ok(!/Domain=/i.test(next))
+      issued = next
       cookie = next.split(';')[0]
       csrf = null
     }
@@ -127,7 +129,7 @@ export function api(origin, surface = 'app') {
     }
     return items
   }
-  return { get, post, patch, request, login, sessionCookie: () => cookie }
+  return { get, post, patch, request, login, sessionCookie: () => cookie, issuedCookie: () => issued }
 }
 
 async function sharedLogin(origin, keys) {
