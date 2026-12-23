@@ -666,10 +666,6 @@
     font-size: var(--font-helper);
     color: var(--muted);
   }
-  .msw-agenda p {
-    color: var(--muted);
-    font-size: var(--font-helper);
-  }
 }
 @media (max-width: 380px) {
   .msw-filters .mg-tabs button svg {

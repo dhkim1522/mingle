@@ -128,7 +128,7 @@ function Attachment({
       {error && <small role="alert">{error}</small>}
       {error && !row && (
         <button type="button" onClick={() => retry((n) => n + 1)}>
-          다시 불러오기
+          다시 시도
         </button>
       )}
       {onRemove && (

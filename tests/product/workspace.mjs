@@ -85,7 +85,7 @@ export async function workspace(browser, origin, keys) {
     await keyword.fill('검색 결과 없음 ' + suffix)
     await member.locator('.msw-teams button[aria-pressed=true]').first().click()
     await expect(keyword).toHaveValue('검색 결과 없음 ' + suffix)
-    await expect(member.getByText('조건에 맞는 업무가 없어요')).toBeVisible()
+    await expect(member.getByText('검색 결과가 없어요')).toBeVisible()
     await button(member, '필터 초기화').click()
     await expect(keyword).toHaveValue('')
     await expect(button(member, '새 프로젝트')).toHaveCount(0)
@@ -447,7 +447,7 @@ export async function workspace(browser, origin, keys) {
     await button(member, '메시지 전송').click()
     await expect(leadDraft).toHaveCount(0)
     await expect(lead.getByRole('article').filter({ hasText: incremental })).toHaveCount(0)
-    await button(lead, '다시 불러오기').click()
+    await button(lead, '다시 시도').click()
     await expect(lead.getByRole('heading', { name: groupName })).toBeVisible()
 
     await lead.route(origin + '/v1/attachments/*', (route) => route.abort('connectionreset'), { times: 1 })
@@ -460,7 +460,7 @@ export async function workspace(browser, origin, keys) {
     await expect(button(member, attachment + ' 제거')).toBeVisible()
     await button(member, '메시지 전송').click()
     await expect(lead.getByText('첨부파일 1을 불러오지 못했어요.')).toBeVisible()
-    await button(lead, '다시 불러오기').click()
+    await button(lead, '다시 시도').click()
     await expect(lead.getByText(attachment, { exact: true })).toBeVisible()
     await expect(lead.getByRole('article').filter({ hasText: '첨부파일 1개' })).toHaveCount(1)
     // Lose the acknowledgement after the server has committed. No

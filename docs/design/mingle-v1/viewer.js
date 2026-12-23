@@ -30,7 +30,7 @@ function eventBadge(status) {
 function recordBody({ row, ops }) {
   const [time, scope, action, actor, field, oldValue, newValue] = row
   const data = [
-    ['일시', '2026.' + time + (ops ? ' UTC' : '')],
+    ['일시', time + (ops ? ' UTC' : '')],
     [ops ? '고객사' : '구분', scope],
     ['작업자', actor],
     ...(ops

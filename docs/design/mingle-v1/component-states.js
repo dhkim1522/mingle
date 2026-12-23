@@ -209,7 +209,7 @@ function bindDemo(section) {
     } else if (kind === 'primary' || kind === 'danger') {
       button.disabled = true
       button.setAttribute('aria-busy', 'true')
-      status('처리 중')
+      status('처리 중…')
       timer = setTimeout(() => {
         button.disabled = false
         button.removeAttribute('aria-busy')

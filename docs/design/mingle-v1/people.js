@@ -99,7 +99,7 @@ function entry(id) {
           note('yun@sand.mingle.test', 'lilac', 'user-round'),
           password('새 비밀번호'),
           password('새 비밀번호 확인'),
-          main('설정하고 시작하기', 'start'),
+          main('비밀번호 설정', 'start'),
         )
       : stack(
           muted(expired ? '계속하려면 다시 로그인해 주세요.' : '관리 권한이 있는 구성원만 들어올 수 있어요.'),
@@ -287,11 +287,11 @@ function attendance(id = 'attendance') {
         '<h1>' +
         (on ? '12:00:00' : '08:52:00') +
         '</h1>' +
-        div('', on ? '09:00 출근 · 3시간 경과' : '서울 (UTC+09:00)'),
+        div('', on ? '09:00 출근 · 3시간 경과' : '서울 시간'),
     ),
     two(sel('근무 형태', '고정 출퇴근'), sel('근무 장소', '사무실')),
     note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
-    main(on ? '퇴근 기록하기' : '출근 기록하기', on ? 'attendance' : 'on-duty', on ? 'log-out' : 'log-in'),
+    main(on ? '퇴근 기록' : '출근 기록', on ? 'attendance' : 'on-duty', on ? 'log-out' : 'log-in'),
   )
   const records = card(
     between(b('근무 기록'), flex(ic('chevron-left'), '2026년 12월', ic('chevron-right'))),
@@ -381,26 +381,20 @@ function hr(id, empty = false) {
       ? stack(
           row(b('재직 정보'), btn('정보 변경', null, 'pencil')),
           facts([
-            ['입사일', '2025. 03. 04.'],
+            ['입사일', '2025년 3월 4일'],
             ['고용 형태', '정규직'],
             ['소속 팀', '제품팀'],
             ['직책', '대표'],
             ['근무지', '서울 본사'],
           ]),
-          note('인사 담당자만 열람할 수 있는 정보예요.', 'peach', 'lock-keyhole'),
         )
       : id === 'contracts'
         ? stack(
-            // 390px에서 한 줄에 겨우 들어가 운영체제마다 줄 수가 달라지므로 줄바꿈을 고정한다.
-            note(
-              '계약 문서를 열람하거나 내려받으면 기록이' + (innerWidth <= 700 ? '<br>' : ' ') + '남아요.',
-              'peach',
-              'shield-check',
-            ),
+            small('열람과 내려받기는 기록돼요.'),
             shortcut(
               'file-text',
               '근로계약서',
-              '2025. 03. 04. ~ 기간 제한 없음',
+              '2025년 3월 4일 ~ 기간 제한 없음',
               null,
               'blue',
               tag('파일 대기', 'peach'),
@@ -417,10 +411,9 @@ function hr(id, empty = false) {
               ['조정', '0시간'],
               ['이월', '0시간'],
             ]),
-            note('휴가 원장 조정 시 사유와 처리자를 함께 기록해요.'),
           )
   const corrections = card(
-    row(b('정정 요청 1건'), filterSelect('검토 대기')),
+    row(flex(b('정정 요청'), tag('1건')), filterSelect('검토 대기')),
     person('이윤서', '제품팀 · 12월 14일 월요일', 'blue'),
     two(
       div('panel', copy('기존 기록', '09:00 ~ 18:00')),
@@ -736,7 +729,7 @@ function people(id) {
           div('panel', copy('12월 14일 월요일', '기존 기록 · 09:00 ~ 18:00')),
           two(inp('출근 시각', '09:00'), inp('퇴근 시각', '18:30')),
           inp('정정 사유', '회의 종료 시간 연장', 'area'),
-          note('인사 담당자가 승인한 후 기록이 변경돼요.'),
+          small('인사 담당자가 승인하면 바뀌어요.'),
         ),
         footer('attendance', '정정 요청'),
       )

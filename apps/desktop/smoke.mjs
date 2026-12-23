@@ -48,10 +48,7 @@ if (location.pathname === '/admin') {
   const install = await findUpdate()
   await report('check', typeof install)
   await report('install', await install().then(() => '설치됨', (error) => ({ error: String(error) })))
-  for (let count = 0; count < 2; count++) {
-    await saveFile(new Blob(['mingle']), '${file}.txt')
-    await new Promise((done) => setTimeout(done, 1500))
-  }
+  document.querySelector('#download').onclick = () => saveFile(new Blob(['mingle']), '${file}.txt')
   window.open('/admin', '_blank', 'noopener,noreferrer')
   link('http://127.0.0.1:52211/outside', { target: '_blank', rel: 'noopener noreferrer' })
   document.querySelector('input').onchange = async (event) => {
@@ -59,7 +56,7 @@ if (location.pathname === '/admin') {
     await report('picked', [chosen.name, await chosen.text()])
   }
   // 캡처 화면과 같은 방법으로 저장 위치를 묻는다.
-  document.querySelector('button').onclick = async () => {
+  document.querySelector('#save').onclick = async () => {
     try {
       const handle = await showSaveFilePicker({
         suggestedName: '${file}-capture.png',
@@ -96,7 +93,7 @@ const server = createServer(async (request, response) => {
     response.setHeader('Content-Security-Policy', csp)
     response.setHeader('Content-Type', 'text/html; charset=utf-8')
     return response.end(
-      `<!doctype html><title>확인</title><h1>${pathname}</h1><input type="file"><button>저장</button><script type="module" src="/run.js"></script>`,
+      `<!doctype html><title>확인</title><h1>${pathname}</h1><input type="file"><button id="download">내려받기</button><button id="save">저장</button><script type="module" src="/run.js"></script>`,
     )
   }
   const code = { '/run.js': script, '/device.js': device }[pathname]
@@ -175,9 +172,12 @@ try {
   // 서버를 켜지 않고 앱을 먼저 열어 연결 화면과 다시 시도를 확인한다.
   app = launch()
   const browser = await until('WebView2', () =>
-    chromium.connectOverCDP('http://127.0.0.1:52212', { timeout: 10_000 }).catch((error) => {
-      refused = error.message
-    }),
+    // noDefaults가 없으면 Playwright가 내려받기 위치를 자기 임시 폴더로 바꾼다.
+    chromium
+      .connectOverCDP('http://127.0.0.1:52212', { timeout: 10_000, noDefaults: true })
+      .catch((error) => {
+        refused = error.message
+      }),
   )
   const page = await until('첫 창', () => browser.contexts()[0]?.pages()[0])
   await page.getByRole('heading', { name: '인터넷에 연결되지 않았어요' }).waitFor()
@@ -195,16 +195,25 @@ try {
   assert.match(seen.get('admin-update').error, /not allowed/, '새 창에는 업데이트 명령을 허용하지 않는다')
   assert.match(seen.get('window-command').error, /not allowed/, '허용하지 않은 앱 명령은 거부한다')
   assert.equal(app.exitCode, null, '업데이트가 실패해도 앱은 계속 실행된다')
-  const saved = await until('내려받기 두 개', async () => {
-    const names = (await readdir(downloads)).filter((name) => name.startsWith(file) && name.endsWith('.txt'))
-    return names.length === 2 && names
-  })
-  for (const name of saved) assert.equal(await readFile(join(downloads, name), 'utf8'), 'mingle')
   const agent = await until('기본 브라우저', () => seen.get('outside'))
   assert.doesNotMatch(agent, /MingleApp/, '외부 링크는 기본 브라우저에서 연다')
+  // 기본 브라우저의 첫 실행 안내가 앱 창을 가리지 않게 닫는다.
+  spawnSync('taskkill', ['/f', '/im', 'msedge.exe'])
+
+  await page.bringToFront()
+  let saved = []
+  for (const count of [1, 2]) {
+    await page.getByRole('button', { name: '내려받기' }).click()
+    saved = await until(`내려받기 ${count}번째`, async () => {
+      const names = (await readdir(downloads)).filter(
+        (name) => name.startsWith(file) && name.endsWith('.txt'),
+      )
+      return names.length === count && names
+    })
+  }
+  for (const name of saved) assert.equal(await readFile(join(downloads, name), 'utf8'), 'mingle')
 
   await writeFile(picked, '첨부')
-  await page.bringToFront()
   await page.locator('input').click()
   answer('Open', picked)
   assert.deepEqual(await until('첨부 선택', () => seen.get('picked')), [`${file}-pick.txt`, '첨부'])

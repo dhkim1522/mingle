@@ -128,6 +128,18 @@ export async function scheduleUI(browser, origin, keys) {
     await expect(desktop.product).toBeChecked()
     await expect(desktop.design).toBeChecked()
 
+    // A lost connection explains itself in Korean, in place, with a retry.
+    await page.route('**/v1/company/calendar?*', (route) => route.abort('internetdisconnected'), { times: 1 })
+    await desktop.design.uncheck()
+    const failed = page.getByRole('alert').filter({ hasText: '불러오지 못했어요' })
+    await expect(failed).toContainText('연결 상태')
+    await expect(failed).not.toContainText(/fetch/i)
+    await button('다시 시도', failed).click()
+    await expectTeams('product')
+    await expect(failed).toHaveCount(0)
+    await desktop.design.check()
+    await expectTeams('product', 'design')
+
     await button('새 일정').click()
     const shown = (text) => dialog.getByText(text, { exact: true }).filter({ visible: true })
     await expect(shown('공개할 조직을 선택해 주세요.')).toHaveCount(1)

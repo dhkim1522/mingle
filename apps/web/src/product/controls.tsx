@@ -9,10 +9,10 @@ import {
   type FormEvent,
 } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { ChevronRight, ShieldCheck } from 'lucide-react'
+import { ChevronRight, CircleAlert, ShieldCheck } from 'lucide-react'
 import { wordmark, kit } from '@mingle/assets'
 import { themes, type Theme } from '@mingle/themes'
-import { Button, Input, IconTile, Modal, Notice, ThemePicker, Toaster, toast } from '@mingle/ui'
+import { Button, EmptyState, Input, IconTile, Modal, Notice, ThemePicker, Toaster, toast } from '@mingle/ui'
 import { ApiError } from './api'
 import { findUpdate } from './device'
 import { FieldRejected } from './field-errors'
@@ -164,13 +164,14 @@ export function Starting() {
 
 export function Loading({ error, reload }: { error?: string; reload?: () => void }) {
   return error ? (
-    <div className="mx-form">
-      <Notice tone="danger">{error}</Notice>
-      {reload && (
-        <Button variant="secondary" onClick={reload}>
-          다시 불러오기
-        </Button>
-      )}
+    <div role="alert">
+      <EmptyState icon={CircleAlert} title="불러오지 못했어요" description={error}>
+        {reload && (
+          <Button variant="secondary" onClick={reload}>
+            다시 시도
+          </Button>
+        )}
+      </EmptyState>
     </div>
   ) : (
     <p className="mx-muted" role="status">
@@ -222,8 +223,18 @@ export function submitted(handler: (values: FormData) => void) {
     handler(new FormData(event.currentTarget))
   }
 }
-export function stamp(iso: string, timeZone?: string) {
-  return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone })
+// "12월 14일 오전 3:00". Another year adds the year.
+export function stamp(iso: string, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  const at = new Date(iso)
+  const year = (date: Date) => date.toLocaleDateString('en', { year: 'numeric', timeZone })
+  return at.toLocaleString('ko-KR', {
+    year: year(at) === year(new Date()) ? undefined : 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone,
+  })
 }
 
 export function roleLabel(roles: Schema['Roles']) {
