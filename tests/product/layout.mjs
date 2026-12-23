@@ -115,6 +115,8 @@ async function review(owner, large) {
       await expect(btn('대화 시작', dialog)).toBeDisabled()
     }
     if (id === 'new-room-group') await expect(dialog.getByLabel('대화방 이름')).toBeVisible()
+    // 업무 목록을 받기 전이나 받지 못한 화면을 보드로 잘못 검사하지 않는다.
+    if (id === 'board') await expect(page.locator('.msw-board')).toBeVisible()
     if (id === 'task') {
       await expect(dialog.getByText(/구성원 \d+명에게 공개/)).toBeVisible()
       await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
