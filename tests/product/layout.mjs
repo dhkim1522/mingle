@@ -359,7 +359,6 @@ async function review(owner, large) {
     const first = []
     const onFirst = (request) => request.url().includes('.woff2') && first.push(request.url())
     page.on('request', onFirst)
-    // 좁은 휴대폰에서도 도구 막대와 색·굵기 줄이 화면 안에 들어온다.
     // 옵션 이름이 버튼 안에서 꺾이거나 색상 칸이 눌리지 않는다.
     const roomy = async (scope, name) => {
       const fits = await btn(name, scope).evaluate((node) => {
