@@ -2,7 +2,7 @@
 // MINGLE_SERVER=http://127.0.0.1:52210 과 smoke.json으로 빌드한 실행 파일에만 쓴다. 실제 서버에는 접속하지 않는다.
 // 앱 창과 기본 브라우저가 여러 번 열리므로 작업 중인 PC가 아니라 GitHub Actions의 Windows 러너에서만 실행한다.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -99,16 +99,38 @@ async function close(app) {
   if (app.exitCode === null && !app.signalCode) app.kill('SIGKILL')
 }
 
+// 실패하면 원인을 나눌 수 있게 앱과 WebView2의 상태, 러너 화면을 남긴다.
+async function explain() {
+  const port = await fetch('http://127.0.0.1:52212/json/version').then((response) => response.text(), String)
+  console.error(`앱 종료 코드: ${app?.exitCode}\n접속 오류: ${refused}\n디버깅 포트: ${port}`)
+  const shot = join(evidence, 'failure.png').replaceAll("'", "''")
+  const command = `
+Get-CimInstance Win32_Process -Filter "Name='mingle.exe' or Name='msedgewebview2.exe'" | Select-Object ProcessId, CommandLine | Format-List | Out-String -Width 2000
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+$image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+[System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+$image.Save('${shot}')`
+  const result = spawnSync('powershell', ['-NoProfile', '-Command', command], {
+    encoding: 'utf8',
+    timeout: 60_000,
+  })
+  console.error(result.stdout, result.stderr)
+}
+
 let app
+let refused
 try {
+  await mkdir(evidence, { recursive: true })
   // 서버를 켜지 않고 앱을 먼저 열어 연결 화면과 다시 시도를 확인한다.
   app = launch()
   const browser = await until('WebView2', () =>
-    chromium.connectOverCDP('http://127.0.0.1:52212').catch(() => null),
+    chromium.connectOverCDP('http://127.0.0.1:52212', { timeout: 10_000 }).catch((error) => {
+      refused = error.message
+    }),
   )
   const page = await until('첫 창', () => browser.contexts()[0]?.pages()[0])
   await page.getByRole('heading', { name: '인터넷에 연결되지 않았어요' }).waitFor()
-  await mkdir(evidence, { recursive: true })
   await page.screenshot({ path: join(evidence, 'offline.png') })
   server.listen(52210, '127.0.0.1')
   outside.listen(52211, '127.0.0.1')
@@ -139,6 +161,9 @@ try {
   await until('다시 실행', () => visits.length)
   assert.match(visits[0].cookie ?? '', /mingle-smoke=1/, '앱을 다시 열어도 로그인 정보가 남는다')
   console.log(`앱 동작 확인 통과: ${visits[0].agent}\n내려받은 이름: ${saved.join(', ')}`)
+} catch (error) {
+  await explain()
+  throw error
 } finally {
   if (app) await close(app)
   server.closeAllConnections()
