@@ -119,11 +119,37 @@ export async function editConflicts(browser, origin, keys) {
     row = await me.get(taskPath)
     assert.deepEqual([row.title, row.dueOn], ['견적 정리 2차', `${year}-12-20`])
 
+    // Several saves came first: one name would credit the wrong person. After a stop only newer saves count.
+    await open('견적 정리 2차')
+    await change(taskPath, { dueOn: `${year}-12-22` }, rival)
+    await change(taskPath, { description: '이어서 저장' })
+    await field('마감일').fill(`${year}-12-25`)
+    await button('저장', dialog).click()
+    await stopped('다른 사람이 먼저 수정했어요. 마감일을 확인해 주세요.', '먼저 저장된 값 · 12월 22일')
+    await change(taskPath, { dueOn: `${year}-12-23` }, rival)
+    await button('다시 저장', dialog).click()
+    await stopped('한결님이 먼저 수정했어요. 마감일을 확인해 주세요.', '한결님이 저장한 값 · 12월 23일')
+    await saved('다시 저장')
+    // The second save comes while mine is being merged.
+    await open('견적 정리 2차')
+    await change(taskPath, { status: 'todo' })
+    await field('마감일').fill(`${year}-12-26`)
+    let watch = await intercept(taskPath, 'PATCH', 2, async (route, nth) => {
+      if (nth === 2) await change(taskPath, { description: '합치는 사이 저장' }, rival)
+      await route.continue()
+    })
+    await saved()
+    await watch.stop()
+    assert.equal(watch.sent.length, 3)
+    await toast('다른 사람이 바꾼 내용과 합쳐 저장했어요.')
+    row = await me.get(taskPath)
+    assert.deepEqual([row.status, row.description, row.dueOn], ['todo', '합치는 사이 저장', `${year}-12-26`])
+
     // Two or more fields. A field no one else touched still merges, and leaving asks first.
     await open('견적 정리 2차')
     await change(taskPath, { title: '상대 제목', status: 'done' })
     await field('업무 제목').fill('내 제목')
-    await field('상태').selectOption('todo')
+    await field('상태').selectOption('doing')
     await field('설명 (선택)').fill('내 설명')
     await button('저장', dialog).click()
     await stopped(
@@ -143,7 +169,7 @@ export async function editConflicts(browser, origin, keys) {
     )
     await saved('다시 저장')
     row = await me.get(taskPath)
-    assert.deepEqual([row.title, row.status, row.description], ['내 제목', 'todo', '내 설명'])
+    assert.deepEqual([row.title, row.status, row.description], ['내 제목', 'doing', '내 설명'])
 
     // A server of the previous version leaves no name. Another field alone still merges.
     const unnamed = (title) =>
@@ -167,7 +193,7 @@ export async function editConflicts(browser, origin, keys) {
     // The merged save loses the race as well: it stops after three tries, then the next press works.
     await open('최종 제목')
     await field('설명 (선택)').fill('세 번째 설명')
-    let watch = await intercept(taskPath, 'PATCH', 3, conflict)
+    watch = await intercept(taskPath, 'PATCH', 3, conflict)
     await button('저장', dialog).click()
     await expect(dialog.getByRole('alert')).toContainText('다른 사람이 먼저 수정했어요.')
     assert.equal(watch.sent.length, 3)
@@ -178,7 +204,7 @@ export async function editConflicts(browser, origin, keys) {
 
     // The merged save reaches the server but its answer is lost: pressing again repeats that command.
     await open('최종 제목')
-    await change(taskPath, { status: 'doing' })
+    await change(taskPath, { status: 'done' }, rival)
     await field('설명 (선택)').fill('응답 유실')
     const before = (await me.get(taskPath)).version
     watch = await intercept(taskPath, 'PATCH', 2, async (route, nth) => {
@@ -196,7 +222,8 @@ export async function editConflicts(browser, origin, keys) {
     assert.notEqual(first.key, merged.key)
     assert.deepEqual(repeated, merged)
     row = await me.get(taskPath)
-    assert.deepEqual([row.version, row.status, row.description], [before + 1, 'doing', '응답 유실'])
+    assert.deepEqual([row.version, row.status, row.description], [before + 1, 'done', '응답 유실'])
+    await toast('한결님이 바꾼 내용과 합쳐 저장했어요.')
 
     // Team schedule: start and end move together, and cancelling a changed event asks again.
     const event = await me.post(`/teams/${product.id}/events`, {
@@ -212,7 +239,7 @@ export async function editConflicts(browser, origin, keys) {
     }
     await button('캘린더').click()
     await openEvent('주간 회의')
-    await change(eventPath, { startsAt: at('09:30') })
+    await change(eventPath, { startsAt: at('09:30'), timeZone: 'Asia/Tokyo' })
     await field('종료').fill(`${today}T11:30`)
     await button('저장', dialog).click()
     const short = `${Number(today.slice(5, 7))}월 ${Number(today.slice(8))}일`
@@ -223,7 +250,7 @@ export async function editConflicts(browser, origin, keys) {
     )
     await saved('다시 저장')
     row = await me.get(eventPath)
-    assert.deepEqual([row.startsAt, row.endsAt], [at('10:00'), at('11:30')])
+    assert.deepEqual([row.startsAt, row.endsAt, row.timeZone], [at('10:00'), at('11:30'), 'Asia/Tokyo'])
     await openEvent('주간 회의')
     await change(eventPath, { title: '월간 회의' })
     await button('일정 취소', dialog).click()
@@ -296,6 +323,84 @@ export async function editConflicts(browser, origin, keys) {
     await me.get(meetingPath, 404)
     assert.equal((await other.get(meetingPath)).location, '3층')
 
+    // The company moves to another time zone. A schedule keeps its moment until someone edits the time.
+    const newYork = 'America/New_York'
+    const moveCompany = async (next, label) => {
+      const { etag } = await admin.get('/admin/settings')
+      await admin.patch('/admin/settings', { timeZone: next }, etag)
+      // The open page notices at its next session check, with the editor still open.
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await expect(page.getByText(label).first()).toBeAttached()
+    }
+    const wall = (iso, zone) =>
+      new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(
+        new Date(iso),
+      )
+    const tomorrow = new Date(Date.parse(today) + 864e5).toISOString().slice(0, 10)
+    const plan = (title, times) =>
+      me.post('/company/events', {
+        kind: 'meeting',
+        title,
+        audienceTeamIds: [product.id],
+        attendeeIds: [],
+        timeZone,
+        ...times,
+      })
+    const call = await plan('시차 회의', { startsAt: at('16:00'), endsAt: at('17:00') })
+    const nextDay = new Date(Date.parse(at('00:00')) + 864e5).toISOString()
+    const trip = await plan('출장', { startsAt: at('00:00'), endsAt: nextDay, allDay: true })
+    const [callPath, tripPath] = [call, trip].map(({ id }) => '/company/events/' + id)
+    const times = ({ startsAt, endsAt, timeZone }) => ({ startsAt, endsAt, timeZone })
+    // Untouched times are never sent, even when the zone changes under the open editor.
+    await openMeeting('시차 회의')
+    await moveCompany(newYork, '미 동부 시간')
+    await field('장소').fill('별관')
+    watch = await intercept(callPath, 'PATCH', 0)
+    await saved()
+    await watch.stop()
+    assert.deepEqual(
+      watch.sent.map(({ body }) => body),
+      [{ location: '별관' }],
+    )
+    assert.deepEqual(times(await me.get(callPath)), times(call))
+    await openMeeting('출장')
+    await change(tripPath, { location: '공항' })
+    await field('제목').fill('해외 출장')
+    watch = await intercept(tripPath, 'PATCH', 0)
+    await saved()
+    await watch.stop()
+    assert.deepEqual(
+      watch.sent.map(({ body }) => body),
+      [{ title: '해외 출장' }, { title: '해외 출장' }],
+    )
+    row = await me.get(tripPath)
+    assert.deepEqual([row.title, row.location, times(row)], ['해외 출장', '공항', times(trip)])
+    // Edited times move to the company's zone, and all-day ones to its midnights.
+    await openMeeting('시차 회의')
+    await field('종료 시간').fill('05:00')
+    await saved()
+    row = await me.get(callPath)
+    assert.deepEqual([row.startsAt, row.timeZone], [call.startsAt, newYork])
+    assert.equal(wall(row.endsAt, newYork), `${today} 05:00`)
+    await openMeeting('해외 출장')
+    await field('시작 날짜').fill(today)
+    await field('끝 날짜').fill(today)
+    await saved()
+    row = await me.get(tripPath)
+    assert.equal(row.timeZone, newYork)
+    assert.deepEqual(
+      [row.startsAt, row.endsAt].map((iso) => wall(iso, newYork)),
+      [`${today} 00:00`, `${tomorrow} 00:00`],
+    )
+    // A time typed before the page noticed the change means the zone the editor still shows.
+    await openMeeting('시차 회의')
+    await moveCompany(timeZone, '서울 시간')
+    await field('종료 시간').fill('06:00')
+    await saved()
+    row = await me.get(callPath)
+    assert.deepEqual([row.startsAt, row.timeZone], [call.startsAt, timeZone])
+    assert.equal(wall(row.endsAt, newYork), `${today} 06:00`)
+
     // HR records never merge by themselves: overlaps are marked, anything else asks to reopen.
     const record = await me.post('/hr/records', {
       memberId: other.id,
@@ -307,10 +412,15 @@ export async function editConflicts(browser, origin, keys) {
       reason: '등록',
     })
     const recordPath = '/hr/records/' + other.id
-    const amend = (body) =>
-      change(recordPath, { ...body, effectiveFrom: record.joinedOn, reason: '상대 정정' }, rival)
+    const amend = (body, client = rival) =>
+      change(recordPath, { ...body, effectiveFrom: record.joinedOn, reason: '상대 정정' }, client)
     const openRecord = async () => {
-      await button('정보 변경').click()
+      const { department } = await me.get(recordPath)
+      await expect(async () => {
+        if (await dialog.count()) await button('취소', dialog).click()
+        await button('정보 변경').click()
+        await expect(field('부서')).toHaveValue(department, { timeout: 500 })
+      }).toPass({ timeout: 10_000 })
       await field('발령 적용일').fill(today)
       await field('변경 사유').fill('내 정정')
     }
@@ -329,12 +439,19 @@ export async function editConflicts(browser, origin, keys) {
     row = await me.get(recordPath)
     assert.deepEqual([row.position, row.department], ['과장', '영업'])
     await openRecord()
-    await amend({ department: '운영' })
+    await amend({ position: '사원' })
+    await amend({ department: '기획' }, me)
     await field('직급').selectOption('대리')
+    await button('저장', dialog).click()
+    await stopped('다른 사람이 먼저 수정했어요. 직급을 확인해 주세요.', '먼저 저장된 값 · 사원')
+    await saved('다시 저장')
+    await openRecord()
+    await amend({ department: '운영' })
+    await field('직급').selectOption('과장')
     await button('저장', dialog).click()
     await expect(button('최신 정보 보기', dialog)).toBeVisible()
     await expect(notice).toHaveCount(0)
-    assert.equal((await me.get(recordPath)).position, '과장')
+    assert.equal((await me.get(recordPath)).position, '대리')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

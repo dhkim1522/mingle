@@ -11,10 +11,12 @@ export function editConflictLayout({ page, origin, dialog, click, width, inspect
 
   async function state(id, { path, latest, open, edit, message, notes }) {
     const url = origin + '/v1' + path
-    const answer = async (route) =>
-      route.request().method() === 'PATCH'
-        ? route.fulfill({ status: 412, json: { status: 412, code: 'VERSION_CONFLICT' } })
-        : route.fulfill({ json: { ...(await latest(route)), etag: '"next"' } })
+    const answer = async (route) => {
+      if (route.request().method() === 'PATCH')
+        return route.fulfill({ status: 412, json: { status: 412, code: 'VERSION_CONFLICT' } })
+      const item = await latest(route)
+      return route.fulfill({ json: { ...item, version: item.version + 1, etag: '"next"' } })
+    }
     await open()
     await edit()
     await page.route(url, answer)

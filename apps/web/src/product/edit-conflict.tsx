@@ -4,6 +4,7 @@ import { ApiError } from './api'
 import {
   changes,
   conflictMessage,
+  credited,
   type EditMark,
   type EditPart,
   markText,
@@ -37,19 +38,27 @@ export function useEditConflict<T extends Versioned>(
     adopt?: (values: T) => void
   },
 ) {
-  // `current` can be ahead of `base` when only an action on the whole item noticed a newer version.
-  const [state, setState] = useState<{ base?: T; current?: T; values?: T; marks: EditMark[] }>({
-    base: original,
-    current: original,
-    values: original,
-    marks: [],
-  })
-  const { base, current, values, marks } = state
+  // `current` can be ahead of `base` when only an action on the whole item noticed a newer version, and
+  // `base` ahead of `seen` when a merge has not been saved yet and so was never announced.
+  const [state, setState] = useState<{
+    base?: T
+    current?: T
+    seen?: T
+    values?: T
+    marks: EditMark[]
+  }>({ base: original, current: original, seen: original, values: original, marks: [] })
+  const { base, current, seen, values, marks } = state
   const find = (id: string) => marks.find((mark) => mark.id === id)
   const noteId = (id: string) => `${scope}-${id}-saved`
 
   function settle(latest: T, next: T, found: EditMark[]) {
-    setState({ base: latest, current: latest, values: next, marks: found })
+    setState({
+      base: latest,
+      current: latest,
+      seen: found.length ? latest : seen,
+      values: next,
+      marks: found,
+    })
     adopt?.(next)
   }
 
@@ -61,7 +70,7 @@ export function useEditConflict<T extends Versioned>(
     active: marks.length > 0,
     /** 'stopped' leaves the form open on the newest version; 'unchanged' means there was nothing to save. */
     async save<R>(mine: T, send: (body: Partial<T>, etag: string) => Promise<R>) {
-      if (!base) throw new Error('Nothing to compare with')
+      if (!base || !seen) throw new Error('Nothing to compare with')
       let from = base
       let next = mine
       for (let attempt = 1; ; attempt++) {
@@ -69,14 +78,14 @@ export function useEditConflict<T extends Versioned>(
         if (!Object.keys(body).length) return from === original ? 'unchanged' : { item: from }
         try {
           const item = await send(body, from.etag)
-          return { item, merged: attempt > 1 ? mergedMessage(from) : undefined }
+          return { item, merged: from.version === seen.version ? undefined : mergedMessage(from) }
         } catch (error) {
           if (!stale(error)) {
             // The merged request may have reached the server. Repeat exactly that one on the next try.
             if (from !== base) settle(from, next, [])
             throw error
           }
-          const latest = await reload()
+          const latest = credited(seen, await reload())
           const open = editable(latest)
           const result = merge(parts, { base: from, mine: next, latest, locked: !open })
           from = latest
@@ -106,8 +115,8 @@ export function useEditConflict<T extends Versioned>(
     },
     /** For forms that never merge by themselves. False when no field overlaps, and nothing changes then. */
     async review(mine: T) {
-      if (!base) return false
-      const latest = await reload()
+      if (!base || !seen) return false
+      const latest = credited(seen, await reload())
       const result = merge(parts, { base, mine, latest })
       if (!result.marks.length) return false
       settle(latest, result.values, result.marks)

@@ -486,7 +486,9 @@ function CompanyEventEditor({
   saved: (event: CompanyEvent | undefined, merged?: string) => void
 }) {
   const { client, me } = directory
-  const zone = directory.session.timeZone
+  const companyZone = directory.session.timeZone
+  // The inputs keep the wall clock they were filled with, even when the company moves while this is open.
+  const [zone] = useState(companyZone)
   const tree = useMemo(() => new AudienceTree(directory.teams), [directory.teams])
   const [targets, setTargets] = useState(event?.audienceTeamIds ?? [])
   const [pending, setPending] = useState<string[] | undefined>(() =>
@@ -611,7 +613,8 @@ function CompanyEventEditor({
     const from = read(form, 'start')
     const to = read(form, 'end')
     const last = read(form, 'last')
-    // Keep the saved instants unless a time was edited: the form shows them in my zone, to the minute.
+    // Keep the saved instants unless a time was edited: the form shows them to the minute. Edited ones are
+    // saved in the company's zone, where an all-day event has to start and end at midnight.
     const kept =
       values &&
       allDay === values.allDay &&
@@ -622,14 +625,14 @@ function CompanyEventEditor({
     const pickedStart = !date
       ? undefined
       : allDay
-        ? instant(`${date}T00:00`, zone)
+        ? instant(`${date}T00:00`, companyZone)
         : from
           ? instant(`${date}T${from}`, zone)
           : undefined
     const pickedEnd = !date
       ? undefined
       : allDay
-        ? instant(`${dayAt(last || date, 1)}T00:00`, zone)
+        ? instant(`${dayAt(last || date, 1)}T00:00`, companyZone)
         : to
           ? instant(`${date}T${to}`, zone)
           : undefined
@@ -678,7 +681,7 @@ function CompanyEventEditor({
         location: read(form, 'location'),
         attendeeIds: attendees,
         audienceTeamIds: targets,
-        timeZone: kept?.timeZone ?? zone,
+        timeZone: kept?.timeZone ?? companyZone,
       }
       if (!event) {
         const path = '/company/events'

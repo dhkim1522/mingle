@@ -208,7 +208,7 @@ async function product() {
   )
   await editConflicts(browser, origin, keys)
   console.log(
-    'PASS · simultaneous edits: merging, overlaps, changed audience, repeated conflicts, lost response and HR',
+    'PASS · simultaneous edits: merging, overlaps, changed audience, repeated conflicts, lost response, moved time zone and HR',
   )
   await restore(keys)
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)

@@ -149,21 +149,26 @@ export async function getCompanyEvent(ctx: Context, id = ctx.params.id) {
 }
 
 type Input = Omit<Schema['CompanyEventInput'], 'kind'>
-async function validate(ctx: Context, input: Input) {
+const timeFields = ['startsAt', 'endsAt', 'allDay', 'timeZone'] as const
+
+async function validate(ctx: Context, input: Input, edited: Partial<Input> = input) {
   const startsAt = new Date(input.startsAt)
   const endsAt = new Date(input.endsAt)
   if (!(startsAt < endsAt) || startsAt.getUTCFullYear() < 1 || endsAt.getUTCFullYear() > 9999)
     fail(422, 'INVALID_INPUT')
   if (input.timeZone.includes('\0')) fail(422, 'INVALID_INPUT')
-  // Test both local midnights instead of assuming every day lasts 24 hours.
-  const zone = await ctx.db.query(
-    `SELECT 1 FROM tenants WHERE id=$1 AND time_zone=$2
-       AND (NOT $3::boolean OR (
-         ($4::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'
-         AND ($5::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'))`,
-    [ctx.tenant, input.timeZone, input.allDay ?? false, startsAt, endsAt],
-  )
-  if (!zone.rowCount) fail(422, 'INVALID_INPUT')
+  // Saved times stay valid after the company moves to another zone. Only new ones have to match it.
+  if (timeFields.some((key) => edited[key] !== undefined)) {
+    // Test both local midnights instead of assuming every day lasts 24 hours.
+    const zone = await ctx.db.query(
+      `SELECT 1 FROM tenants WHERE id=$1 AND time_zone=$2
+         AND (NOT $3::boolean OR (
+           ($4::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'
+           AND ($5::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'))`,
+      [ctx.tenant, input.timeZone, input.allDay ?? false, startsAt, endsAt],
+    )
+    if (!zone.rowCount) fail(422, 'INVALID_INPUT')
+  }
   const attendees = [...new Set(input.attendeeIds ?? [])]
   if (attendees.length) {
     const found = await ctx.db.query(
@@ -225,7 +230,7 @@ export async function updateCompanyEvent(ctx: Context) {
     if (current.kind === 'company') await change(ctx as Access, 'calendar', 'revoked', version, id)
   } else {
     const patch = ctx.body as Schema['CompanyEventPatch']
-    const next = await validate(ctx, { ...current, ...patch })
+    const next = await validate(ctx, { ...current, ...patch }, patch)
     if (patch.audienceTeamIds) {
       const audience = await EventAudience.select(ctx, patch.audienceTeamIds)
       await audience.save(ctx, id)

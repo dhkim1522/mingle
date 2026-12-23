@@ -394,7 +394,6 @@ export function EventEditor({
       part<Schedule>('title', '일정 제목', (item) => item.title),
       {
         keys: ['startsAt', 'endsAt'],
-        carries: ['timeZone'],
         fields: [
           { id: 'startsAt', label: '시작 시간', text: (item) => moment(item.startsAt) },
           { id: 'endsAt', label: '종료 시간', text: (item) => moment(item.endsAt) },

@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 
-export type Versioned = { etag: string; updatedBy?: Schema['ChangeActor'] }
+export type Versioned = { version: number; etag: string; updatedBy?: Schema['ChangeActor'] }
 /** One control of a form. Without `differs`, `id` names the value the control shows. */
 export type EditField<T> = {
   id: string
@@ -66,7 +66,15 @@ export function merge<T extends object>(
   return { values: { ...latest, ...changes(parts, base, mine) } as T, marks }
 }
 
-/** "이윤서님이", or "다른 사람이" when the server has no record of who saved this version. */
+/**
+ * The server names only the last save. When more than one happened since the version I last `seen`, that
+ * name could be put on someone else's edit, so drop it here and every message says "다른 사람".
+ */
+export function credited<T extends Versioned>(seen: Versioned, latest: T): T {
+  return latest.version - seen.version === 1 ? latest : { ...latest, updatedBy: undefined }
+}
+
+/** "이윤서님이", or "다른 사람이" when it is not known whose edit this is. */
 export function editorOf({ updatedBy }: Versioned) {
   if (!updatedBy) return '다른 사람이'
   return updatedBy.kind === 'owner' ? `${updatedBy.displayName}가` : `${updatedBy.displayName}님이`

@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   changes,
   conflictMessage,
+  credited,
   editorOf,
   markText,
   merge,
@@ -36,7 +37,11 @@ const parts = [
 const run = (mine, latest, locked) =>
   merge(parts, { base, mine: { ...base, ...mine }, latest: { ...base, ...latest }, locked })
 const marked = (result) => result.marks.map(({ id, text }) => [id, text])
-const member = { etag: '2', updatedBy: { kind: 'member', membershipId: 'm', displayName: '이윤서' } }
+const member = {
+  version: 2,
+  etag: '2',
+  updatedBy: { kind: 'member', membershipId: 'm', displayName: '이윤서' },
+}
 
 test('sends only what changed, and a linked group whole', () => {
   assert.deepEqual(changes(parts, base, { ...base, people: ['b', 'a'], note: undefined }), {})
@@ -95,7 +100,7 @@ test('words name the person only when the server knows', () => {
   const [mark] = run({ due: '9일' }, { due: '8일' }).marks
   const [title] = run({ title: 'ㄱ' }, { title: 'ㄴ' }).marks
   const [open] = run({}, { open: ['t2'] }).marks
-  const owner = { etag: '2', updatedBy: { kind: 'owner', displayName: '플랫폼 운영자' } }
+  const owner = { version: 2, etag: '2', updatedBy: { kind: 'owner', displayName: '플랫폼 운영자' } }
   assert.deepEqual([member, owner, { etag: '2' }].map(editorOf), [
     '이윤서님이',
     '플랫폼 운영자가',
@@ -115,4 +120,19 @@ test('words name the person only when the server knows', () => {
   assert.equal(markText(mark, { etag: '2' }), '먼저 저장된 값 · 8일')
   assert.equal(markText(open, member), '바꾸기 전 값 · t1')
   assert.equal(mergedMessage(member), '이윤서님이 바꾼 내용과 합쳐 저장했어요.')
+})
+
+test('credits a person only for the single save since the version I saw', () => {
+  const [mark] = run({ due: '9일' }, { due: '8일' }).marks
+  const [open] = run({}, { open: ['t2'] }).marks
+  assert.equal(credited({ version: 1, etag: '1' }, member), member)
+  const latest = credited({ version: 1, etag: '1' }, { ...member, version: 3 })
+  assert.equal(latest.version, 3)
+  assert.equal(conflictMessage([mark], latest), '다른 사람이 먼저 수정했어요. 마감일을 확인해 주세요.')
+  assert.equal(
+    conflictMessage([open], latest),
+    '다른 사람이 공개 대상을 수정했어요. 확인한 뒤 다시 저장해 주세요.',
+  )
+  assert.equal(markText(mark, latest), '먼저 저장된 값 · 8일')
+  assert.equal(mergedMessage(latest), '다른 사람이 바꾼 내용과 합쳐 저장했어요.')
 })
