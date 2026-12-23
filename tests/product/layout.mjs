@@ -676,6 +676,11 @@ async function review(owner, large) {
       assert.equal(drawn.size, 5, '모양마다 다른 그림이 그려져야 합니다')
       await click('도형', bar)
       if (w === 1440) {
+        // 저장 위치를 고를 수 없는 환경에서는 PNG를 바로 내려받는다.
+        await page.evaluate(() => Object.assign(window, { showSaveFilePicker: undefined }))
+        const [saved] = await Promise.all([page.waitForEvent('download'), click('저장', editor)])
+        assert.match(saved.suggestedFilename(), /\.png$/)
+        await expect(editor).toContainText('PNG로 저장했어요.')
         // 올리지 못하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
         const fail = (route) =>
           route.request().method() === 'POST' ? route.fulfill({ status: 503, body: '{}' }) : route.fallback()
