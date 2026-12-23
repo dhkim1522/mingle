@@ -1,0 +1,117 @@
+import { expect, type Page, test } from '@playwright/test'
+
+const app = new URL('../../packages/assets/app/', import.meta.url)
+const server = 'http://server.test'
+
+/** Opens the screen the Windows and mobile apps bundle, with `answer` standing in for each server check. */
+async function open(page: Page, answer: (attempt: number) => Promise<boolean> | boolean, path = '') {
+  let attempt = 0
+  const outside: string[] = []
+  // Time stands still from here, so only runFor() reaches the one-second mark.
+  await page.clock.install({ time: '2026-12-23T09:00:00' })
+  await page.clock.pauseAt('2026-12-23T09:01:00')
+  await page.route('**', (route) => {
+    outside.push(route.request().url())
+    return route.abort()
+  })
+  await page.route('http://app.test/**', (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1)
+    return route.fulfill({ path: new URL(name, app).pathname })
+  })
+  await page.route(`${server}/**`, async (route) => {
+    if (new URL(route.request().url()).pathname !== '/login') return route.fulfill({ body: 'opened' })
+    return (await answer(++attempt)) ? route.fulfill({ body: '' }) : route.abort()
+  })
+  await page.goto(`http://app.test/index.html#${server}${path}`)
+  return { attempts: () => attempt, outside }
+}
+function held() {
+  let release = (_ok: boolean) => {}
+  const answer = new Promise<boolean>((resolve) => {
+    release = resolve
+  })
+  return { answer, release }
+}
+const card = (page: Page) => page.locator('main')
+const waiting = (page: Page) => page.getByText('불러오는 중…')
+const failed = (page: Page) => page.getByRole('heading', { name: '인터넷에 연결되지 않았어요' })
+const retry = (page: Page) => page.getByRole('button', { name: '다시 시도' })
+
+test('앱 첫 화면 · 1초 안에 열리면 아무것도 보이지 않음', async ({ page }) => {
+  const { answer, release } = held()
+  await open(page, () => answer)
+  await page.clock.runFor(999)
+  await expect(card(page)).toBeHidden()
+  release(true)
+  await expect(page).toHaveURL(`${server}/app`)
+})
+
+test('앱 첫 화면 · 1초가 지나면 불러오는 중을 알리고 열리면 넘어감', async ({ page }) => {
+  const { answer, release } = held()
+  const { outside } = await open(page, () => answer, '/admin?tab=1')
+  const status = page.getByRole('status')
+  await expect(status).toBeAttached()
+  await expect(status).toHaveText('', { useInnerText: true })
+  await page.clock.runFor(1000)
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(status).toMatchAriaSnapshot(`
+      - status:
+        - main:
+          - img "Mingle"
+          - paragraph: 불러오는 중…
+    `)
+    await expect(card(page)).toBeInViewport({ ratio: 1 })
+  }
+  // Every letter must come from the bundled font, and nothing on the card may move.
+  expect(await page.evaluate(() => document.fonts.check('14px "Mingle Sans"', '불러오는 중…'))).toBe(true)
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+  expect(outside).toEqual([])
+  release(true)
+  await expect(page).toHaveURL(`${server}/admin?tab=1`)
+})
+
+test('앱 첫 화면 · 늦게 실패하면 안내로 바뀌고 다시 시도하면 열림', async ({ page }) => {
+  const first = held()
+  const second = held()
+  const { attempts } = await open(page, (attempt) => (attempt === 1 ? first.answer : second.answer))
+  await page.clock.runFor(1000)
+  await expect(waiting(page)).toBeVisible()
+  first.release(false)
+  await expect(failed(page)).toBeVisible()
+  await expect(waiting(page)).toBeHidden()
+
+  // A slow retry keeps the message and only locks the button.
+  await retry(page).click()
+  await expect(retry(page)).toBeDisabled()
+  await page.clock.runFor(1500)
+  await expect(failed(page)).toBeVisible()
+  await expect(waiting(page)).toBeHidden()
+  expect(attempts()).toBe(2)
+  second.release(true)
+  await expect(page).toHaveURL(`${server}/app`)
+})
+
+test('앱 첫 화면 · 바로 실패하면 안내만 보이고 연결이 돌아오면 저절로 열림', async ({ page }) => {
+  await open(page, (attempt) => attempt > 2)
+  await expect(failed(page)).toBeVisible()
+  await page.clock.runFor(1500)
+  await expect(waiting(page)).toBeHidden()
+  await retry(page).click()
+  await expect(retry(page)).toBeEnabled()
+  await expect(failed(page)).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(page).toHaveURL(`${server}/app`)
+})
+
+test('앱 첫 화면 · 방금 연 화면이 다시 실패하면 저절로 되풀이하지 않음', async ({ page }) => {
+  const { attempts } = await open(page, () => true)
+  await expect(page).toHaveURL(`${server}/app`)
+  await page.goto(`http://app.test/index.html#${server}/app`)
+  await expect(failed(page)).toBeVisible()
+  await expect(retry(page)).toBeEnabled()
+  expect(attempts()).toBe(1)
+})

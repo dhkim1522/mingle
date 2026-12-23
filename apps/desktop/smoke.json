@@ -1,0 +1,8 @@
+{
+  "plugins": {
+    "updater": {
+      "endpoints": ["http://127.0.0.1:52210/latest.json"],
+      "dangerousInsecureTransportProtocol": true
+    }
+  }
+}
