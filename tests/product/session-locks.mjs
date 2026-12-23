@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as pause } from 'node:timers/promises'
 import { api } from './access.mjs'
-import { fixture } from './managed-login.mjs'
+import { address, fixture } from './managed-login.mjs'
 import { activateLink } from './password-links.mjs'
 
 // Server-side key of a session cookie, computed with the test instance's signing key.
@@ -141,6 +141,33 @@ export async function sessionLocks(origin, keys) {
     )
     await first.get('/teams', 401)
     await db.query('DELETE FROM sessions WHERE digest=$1', [digest])
+
+    // An installed app keeps one 30-day session. Browsers and platform owners do not.
+    const app = { 'User-Agent': 'Mozilla/5.0 MingleApp/0.1.0 (android)' }
+    const lifetime = async (client) =>
+      (
+        await db.query(
+          `SELECT round(extract(epoch FROM expires_at-clock_timestamp())/3600)::int AS hours,
+             idle_until=expires_at AS whole FROM sessions WHERE digest=$1`,
+          [digestOf(client)],
+        )
+      ).rows[0]
+    const phone = api(origin)
+    await phone.post('/auth/login', { email: issued.email, password }, 200, app)
+    await phone.post('/auth/sessions', { membershipId: issued.id }, 201, app)
+    assert.deepEqual(await lifetime(phone), { hours: 720, whole: true })
+    await phone.get('/rooms')
+    assert.deepEqual(await lifetime(phone), { hours: 720, whole: true })
+    const browser = await signIn()
+    assert.deepEqual(await lifetime(browser), { hours: 12, whole: false })
+    const kept = Date.parse(phone.issuedCookie().match(/Expires=([^;]+)/)?.[1]) - Date.now()
+    assert.equal(Math.round(kept / 3600_000), 720, 'the app cookie survives a restart')
+    assert.ok(!/Expires|Max-Age/i.test(browser.issuedCookie()), 'browser cookies end with the browser')
+    const owner = api(origin, 'platform')
+    await owner.post('/platform/sessions', { email: address('owner'), password: keys.owner }, 201, app)
+    assert.deepEqual(await lifetime(owner), { hours: 2, whole: false })
+    await phone.request('DELETE', '/auth/sessions/current', undefined, 204)
+    await phone.request('GET', '/rooms', undefined, 401)
 
     // 3. A request in flight delays logout until it commits.
     const reader = await signIn()

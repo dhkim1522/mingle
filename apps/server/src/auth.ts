@@ -142,6 +142,9 @@ async function login(ctx: Access, input: Schema['Credentials']) {
 export const cookieName = '__Host-mingle'
 async function rotate(ctx: Access, account?: string, member?: string, version?: number) {
   const platform = ctx.surface === 'platform'
+  // Installed apps keep one 30-day session with no separate idle limit. The user
+  // agent only selects its length. Suspension, password and role changes still end it.
+  const lasting = Boolean(ctx.nativeApp && account && !platform)
   const raw = secret()
   const previous = ctx.sid
   ctx.sid = seal('session', raw)
@@ -149,7 +152,8 @@ async function rotate(ctx: Access, account?: string, member?: string, version?: 
     ctx.db,
     `WITH expired AS (DELETE FROM sessions WHERE digest=$10)
      INSERT INTO sessions(digest,surface,account_id,tenant_id,member_id,permission_version,expires_at,idle_until,managed)
- VALUES($1,$2,$3,$4,$5,$6,coalesce($7::timestamptz,now()+$8::interval),now()+$9::interval,true) RETURNING *`,
+ VALUES($1,$2,$3,$4,$5,$6,coalesce($7::timestamptz,now()+$8::interval),
+   CASE WHEN $11 THEN coalesce($7::timestamptz,now()+$8::interval) ELSE now()+$9::interval END,true) RETURNING *`,
     [
       ctx.sid,
       ctx.surface,
@@ -158,12 +162,14 @@ async function rotate(ctx: Access, account?: string, member?: string, version?: 
       member,
       version,
       ctx.op === 'selectMembership' ? ctx.auth.expires_at : null,
-      account ? (platform ? '2 hours' : '12 hours') : '30 minutes',
+      account ? (platform ? '2 hours' : lasting ? '30 days' : '12 hours') : '30 minutes',
       platform ? '10 minutes' : '30 minutes',
       previous || null,
+      lasting,
     ],
   )
   ctx.cookie = raw
+  ctx.cookieUntil = lasting ? ctx.auth.expires_at : undefined
 }
 export function sessionCookie(req: Request) {
   const prefix = `${cookieName}=`
