@@ -605,58 +605,68 @@ function calendar() {
       ),
   )
 }
-// 영역 캡처 · 편집 화면은 실제 제품처럼 화면 전체를 덮는다. 사각형 도구와 색·굵기 줄을 펼친 상태다.
+// 영역 캡처 · 편집 화면은 실제 제품처럼 화면 전체를 덮는다. 화살표를 고르고 옵션 상자의 색상을 펼친 상태다. 도구를 골라 영역이 고정돼 손잡이가 없다.
 function captureLayer() {
-  const tool = (key, label, on) =>
-    `<div class="captool${on ? ' capon' : ''}" title="${label}">${i(key, 20)}</div>`
+  const tool = (key, label, on, tint) =>
+    `<div class="captool${on ? ' capon' : ''}" title="${label}">${i(key, 20)}${tint ? '<i class="captint"></i>' : ''}</div>`
   const dot = (c, on) => `<div class="capdot${on ? ' capon' : ''}"><i style="background:${c}"></i></div>`
-  const handle = (x, y) => `<i class="caphandle" style="left:${x}%;top:${y}%"></i>`
   return `<style>
 .caplayer{position:fixed;inset:0;z-index:1000;cursor:crosshair}
 .capsel{position:absolute;left:47%;top:30%;width:40%;height:31%;border:2px solid #5742bd;box-shadow:0 0 0 9999px rgb(20 22 40/42%)}
 .capsize{position:absolute;left:-2px;top:-30px;padding:3px 8px;border-radius:6px;background:#292c50;color:#fff;font-size:12px;white-space:nowrap}
 .capsize b{font-weight:400}
+.capagain{position:absolute;left:78px;top:-40px;display:flex;align-items:center;height:32px;box-sizing:border-box;padding:0 12px;border:1px solid #dfe2ee;border-radius:8px;background:#fff;color:#484f70;font-size:13px;font-weight:650;white-space:nowrap}
 .capphone{display:none}
-.caphandle{position:absolute;width:11px;height:11px;margin:-6.5px 0 0 -6.5px;border:2px solid #5742bd;border-radius:3px;background:#fff}
 .capblur{position:absolute;left:4%;top:12%;width:30%;height:22%;border-radius:2px;background:linear-gradient(90deg,#d9dbe8,#eceef6 40%,#d3d6e6);filter:blur(1px)}
 .caprect{position:absolute;left:3%;top:44%;width:80%;height:38%;border:4px solid #d94763;border-radius:2px}
+.caparrow{position:absolute;left:36%;top:22%;width:20%;height:22%;overflow:visible;fill:none;stroke:#d94763;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .captext{position:absolute;left:58%;top:16%;color:#d94763;font-size:20px;font-weight:700}
 .capbar{position:absolute;right:13%;top:calc(61% + 10px);display:flex;gap:8px}
 .capbar>div,.capsub{display:flex;align-items:center;background:#fff;border:1px solid #dfe2ee;border-radius:12px;padding:3px;box-shadow:0 8px 24px rgb(20 22 40/22%)}
 .captool,.capdot,.capwidth{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:#484f70}
+.captool{position:relative}
+.captint{position:absolute;right:4px;bottom:4px;width:8px;height:8px;border-radius:50%;background:#d94763;box-shadow:0 0 0 1.5px #fff}
 .captool.capon,.capwidth.capon{background:#efedff;color:#5742bd}
 .captool.off{color:#c3c8d8}
 .captool.ok{color:#6451ce}
-.capsub{position:absolute;right:13%;top:calc(61% + 62px);gap:2px;padding:3px 6px}
+.capbar>div{position:relative}
+.capbar .capsub{position:absolute;left:-1px;right:-1px;top:calc(100% + 6px);flex-direction:column;align-items:stretch}
+.caprow{display:grid;grid-template-columns:repeat(4,1fr)}
+.caprow+.caprow{border-top:1px solid #eceef5;margin-top:3px;padding-top:3px}
+.capcolor{display:flex;align-items:center;justify-content:center;gap:1px;height:100%;border-radius:9px;background:#efedff;color:#5742bd}
+.capcolor i{width:18px;height:18px;border-radius:5px;background:#d94763}
+.cappop{position:absolute;right:-1px;top:calc(100% + 6px);display:flex;gap:2px;padding:3px;border:1px solid #dfe2ee;border-radius:12px;background:#fff;box-shadow:0 8px 24px rgb(20 22 40/22%)}
+.capdot.white i{box-shadow:inset 0 0 0 1.5px #717a95}
 .capdot i{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(34 37 64/20%)}
 .capdot.capon i{box-shadow:0 0 0 2px #fff,0 0 0 4px #6451ce}
-.capwidth i{width:18px;border-radius:4px;background:currentColor}
-.capsep{width:1px;height:22px;margin:0 4px;background:#e3e6f1}
+.capwidth i{border-radius:50%;background:currentColor}
 @media (max-width:600px){
 .cappc{display:none}
 .capphone{display:inline}
 .capsel{left:4%;top:24%;width:92%;height:26%}
 .capbar{right:4%;top:calc(50% + 10px);gap:6px}
-.capsub{right:4%;top:calc(50% + 58px)}
 .captool,.capdot,.capwidth{width:32px;height:32px}
-.caphandle{width:15px;height:15px;margin:-8.5px 0 0 -8.5px}
 .captext{font-size:15px;left:52%}
 }
 </style><div class="caplayer">
   <div class="capsel">
-    <div class="capblur"></div><div class="caprect"></div><div class="captext">이 문구 확인</div>
+    <div class="capblur"></div><div class="caprect"></div><svg class="caparrow" viewBox="0 0 100 60" aria-hidden="true"><path d="M96 4 6 54M23 54H6l9-15"/></svg><div class="captext">이 문구 확인</div>
     <div class="capsize"><b class="cappc">576 × 279</b><b class="capphone">358 × 220</b></div>
-    ${handle(0, 0)}${handle(50, 0)}${handle(100, 0)}${handle(100, 50)}${handle(100, 100)}${handle(50, 100)}${handle(0, 100)}${handle(0, 50)}
+    <div class="capagain">영역 다시 고르기</div>
   </div>
   <div class="capbar">
     <div>${tool('undo-2', '실행 취소 (Ctrl+Z)')}<div class="captool off" title="다시 실행 (Ctrl+Shift+Z)">${i('redo-2', 20)}</div></div>
-    <div>${tool('mosaic', '모자이크')}${tool('square', '사각형', true)}${tool('type', '텍스트')}${tool('pencil', '펜')}</div>
-    <div>${go('chat', i('x', 20), 'captool')}${tool('download', '저장')}${go('capture-attached', i('check', 20), 'captool ok')}</div>
-  </div>
+    <div>${tool('mosaic', '모자이크')}${tool('arrow-up-right', '도형', true, true)}${tool('type', '텍스트', false, true)}${tool('pencil', '펜', false, true)}
   <div class="capsub">
-    ${['#D94763', '#F08A24', '#F5C400', '#1E9E6A', '#2F6FEB', '#222540', '#FFFFFF'].map((c, n) => dot(c, !n)).join('')}
-    <span class="capsep"></span>
-    ${[2, 4, 7].map((h, n) => `<div class="capwidth${n === 1 ? ' capon' : ''}"><i style="height:${h}px"></i></div>`).join('')}
+    <div class="caprow">${tool('square', '사각형')}${tool('slash', '선')}${tool('arrow-up-right', '화살표', true)}${tool('circle', '원')}</div>
+    <div class="caprow">
+      ${[4, 8, 12].map((s, n) => `<div class="capwidth${n === 1 ? ' capon' : ''}"><i style="width:${s}px;height:${s}px"></i></div>`).join('')}
+      <div class="capcolor"><i></i>${i('chevron-down', 11)}</div>
+    </div>
+    <div class="cappop">${dot('#D94763', true)}${dot('#222540')}${dot('#FFFFFF').replace('capdot', 'capdot white')}</div>
+  </div>
+    </div>
+    <div>${go('chat', i('x', 20), 'captool')}${tool('download', '저장')}${go('capture-attached', i('check', 20), 'captool ok')}</div>
   </div>
 </div>`
 }
