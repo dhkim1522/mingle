@@ -7,6 +7,7 @@ import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -53,14 +54,14 @@ public class SaveFilePlugin extends Plugin {
         Uri target = result.getData() == null ? null : result.getData().getData();
         // Closing the system screen is a choice, not a failure.
         if (result.getResultCode() != Activity.RESULT_OK || target == null) {
-            call.resolve();
+            call.resolve(new JSObject().put("saved", false));
             return;
         }
         execute(() -> {
             try (OutputStream out = getContext().getContentResolver().openOutputStream(target)) {
                 if (out == null) throw new IOException("No output stream.");
                 out.write(Base64.decode(call.getString("data", ""), Base64.DEFAULT));
-                call.resolve();
+                call.resolve(new JSObject().put("saved", true));
             } catch (IOException | RuntimeException error) {
                 call.reject("The file could not be saved.", error);
             }

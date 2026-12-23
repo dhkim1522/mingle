@@ -50,7 +50,7 @@ public class MainActivity extends BridgeActivity {
         CookieManager.getInstance().flush();
     }
 
-    /** An open dialog closes first, then the previous screen shows, and the first screen leaves the app. */
+    /** An open dialog, list or menu closes first, then the previous screen shows, and the first screen leaves the app. */
     private void goBack(WebView view) {
         view.evaluateJavascript("dispatchEvent(new Event('mingle:back', { cancelable: true }))", (unhandled) -> {
             if ("false".equals(unhandled)) return;

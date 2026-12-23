@@ -16,7 +16,8 @@ if (phone()?.getPlatform() === 'ios')
     .querySelector('meta[name="viewport"]')
     ?.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover')
 
-export async function saveFile(bytes: Blob, name: string) {
+/** 저장했으면 true, 사용자가 저장 화면을 닫았으면 false다. 저장하지 못하면 오류를 던진다. */
+export async function saveFile(bytes: Blob, name: string): Promise<boolean> {
   const app = phone()
   if (app) {
     // A phone's web view ignores download links, so the app opens the system save screen.
@@ -26,12 +27,12 @@ export async function saveFile(bytes: Blob, name: string) {
       reader.onerror = () => reject(reader.error)
       reader.readAsDataURL(bytes)
     })
-    await app.nativePromise('SaveFile', 'save', {
+    const result = await app.nativePromise('SaveFile', 'save', {
       name,
       type: bytes.type.replace(/;.*/, '') || 'application/octet-stream',
       data,
     })
-    return
+    return (result as { saved: boolean }).saved
   }
   const url = URL.createObjectURL(bytes)
   const link = document.createElement('a')
@@ -39,6 +40,7 @@ export async function saveFile(bytes: Blob, name: string) {
   link.download = name
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 30000)
+  return true
 }
 
 /** 지금 화면을 남겨 두고 새 창으로 연다. 창이 하나뿐인 휴대폰 앱에서는 같은 화면에서 옮겨 간다. */
@@ -49,9 +51,11 @@ export function openWindow(path: string) {
 }
 
 // The Android back button asks here first. Cancelling the event means the screen used it.
+// It acts as Escape, so whatever closes on Escape must cancel that key to keep the app on this screen.
 window.addEventListener('mingle:back', (event) => {
   const dialog = Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).at(-1)
-  if (!dialog) return
-  event.preventDefault()
-  dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  const used = !(dialog ?? document.activeElement ?? document.body).dispatchEvent(key)
+  // A dialog that must stay open still keeps the app here.
+  if (dialog || used) event.preventDefault()
 })

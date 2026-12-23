@@ -318,8 +318,7 @@ async function savePng(blob: Blob, name: string) {
       return true
     }
   }
-  await saveFile(blob, name)
-  return true
+  return saveFile(blob, name)
 }
 
 /** 밍글 화면을 그림으로 옮긴다. 화면 공유 권한을 요청하지 않으며 밍글 밖은 담지 않는다. */

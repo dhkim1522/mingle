@@ -25,10 +25,20 @@ class SaveFilePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         DispatchQueue.main.async {
             let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-            sheet.completionWithItemsHandler = { activity, completed, _, error in
-                // Leaving "Save to Files" keeps the sheet open, and it still needs the file.
-                if completed || activity == nil { try? FileManager.default.removeItem(at: folder) }
-                if error != nil { call.reject("파일을 저장하지 못했어요.") } else { call.resolve() }
+            var answered = false
+            func answer(_ saved: Bool?) {
+                if answered { return }
+                answered = true
+                try? FileManager.default.removeItem(at: folder)
+                if let saved { call.resolve(["saved": saved]) } else { call.reject("파일을 저장하지 못했어요.") }
+            }
+            sheet.completionWithItemsHandler = { [weak sheet] activity, completed, _, error in
+                if error != nil { return answer(nil) }
+                if completed || activity == nil { return answer(completed) }
+                // Leaving "Save to Files" keeps the sheet open for another choice, and it still needs the file.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    if sheet?.presentingViewController == nil { answer(false) }
+                }
             }
             self.bridge?.viewController?.present(sheet, animated: true)
         }
