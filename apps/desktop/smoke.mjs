@@ -129,21 +129,26 @@ async function close(app) {
   if (app.exitCode === null && !app.signalCode) app.kill('SIGKILL')
 }
 
-// Windows 파일 창에 경로를 입력하고 Enter를 누른다. 러너의 화면 언어가 영어라 창 이름도 영어다.
+// Windows 파일 창의 이름 칸(Alt+N)에 경로를 넣고 Enter를 누른다. 처음에는 창이 늦게 준비되므로 닫힐 때까지 되풀이한다.
+// 러너의 화면 언어가 영어라 창 이름도 영어다.
 function answer(title, path) {
   const command = `
 $shell = New-Object -ComObject WScript.Shell
-for ($count = 0; $count -lt 60; $count++) {
+$opened = $false
+for ($count = 0; $count -lt 12; $count++) {
+  Start-Sleep -Seconds 2
   if ($shell.AppActivate('${title}')) {
-    Start-Sleep -Milliseconds 1000
-    $shell.SendKeys('^a${path}{ENTER}')
-    exit 0
-  }
-  Start-Sleep -Milliseconds 250
+    $opened = $true
+    Start-Sleep -Milliseconds 500
+    $shell.SendKeys('%n')
+    $shell.SendKeys('^a${path}')
+    Start-Sleep -Milliseconds 500
+    $shell.SendKeys('{ENTER}')
+  } elseif ($opened) { exit 0 }
 }
 exit 1`
   const { status } = spawnSync('powershell', ['-NoProfile', '-Command', command], { timeout: 60_000 })
-  assert.equal(status, 0, `${title} 창이 열린다`)
+  assert.equal(status, 0, `${title} 창이 열리고 닫힌다`)
 }
 // 실패하면 원인을 나눌 수 있게 앱과 WebView2의 상태, 러너 화면을 남긴다.
 async function explain() {
