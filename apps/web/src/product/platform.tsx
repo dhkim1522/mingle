@@ -4,6 +4,7 @@ import { kit } from '@mingle/assets'
 import {
   Steps,
   Tabs,
+  EmptyState,
   IconTile,
   Badge,
   Button,
@@ -31,6 +32,7 @@ import {
   LogOut,
   Logs,
   Plus,
+  Search,
   Settings,
   ShieldCheck,
 } from 'lucide-react'
@@ -58,6 +60,7 @@ import { AccountSecurity } from './account-security'
 import { OwnerEditor } from './platform-edit'
 import { Activity, ScopedData } from './platform-data'
 import { Preferences, usePreferences } from './preferences'
+import { zoneLabel } from './workspace-data'
 
 type Tenant = Schema['Tenant']
 type Access = { tenant: Tenant; scope: Schema['Scope'] }
@@ -480,7 +483,7 @@ function Console({
               <span>
                 플랫폼 운영자 · {access.tenant.name} 열람 중 ·{' '}
                 <RemainingTime until={access.scope.expiresAt} /> ·{' '}
-                {stamp(access.scope.expiresAt, access.tenant.timeZone)} ({access.tenant.timeZone})까지
+                {`${stamp(access.scope.expiresAt, access.tenant.timeZone)} (${zoneLabel(access.tenant.timeZone)})까지`}
               </span>
             </Notice>
             <div className="mx-row">
@@ -514,7 +517,7 @@ function Console({
                     </div>
                     <div>
                       <dt>시간대</dt>
-                      <dd>{access.tenant.timeZone}</dd>
+                      <dd>{zoneLabel(access.tenant.timeZone)}</dd>
                     </div>
                     <div>
                       <dt>회사 테마</dt>
@@ -556,7 +559,7 @@ function Console({
               </div>
             ) : access.tenant.state === 'active' ? (
               <section className="ma-card">
-                <Notice>조회와 변경 내역은 운영자 이름으로 기록돼요.</Notice>
+                <p className="mx-muted">조회와 변경은 운영자 이름으로 기록돼요.</p>
                 <ScopedData
                   client={client}
                   key={access.scope.scopeId}
@@ -654,7 +657,7 @@ function Console({
                         <small>{t.domain}</small>
                       </span>
                       <span className="ma-tenant-meta">
-                        {themes[t.theme].name} · {t.timeZone}
+                        {themes[t.theme].name} · {zoneLabel(t.timeZone)}
                       </span>
                       <Badge
                         tone={t.state === 'active' ? 'success' : t.state === 'suspended' ? 'rose' : 'warning'}
@@ -666,9 +669,10 @@ function Console({
                   ))}
                 </div>
               ) : (
-                <p className="mx-empty">
-                  {tenants.length ? '일치하는 고객사가 없어요.' : '등록한 고객사가 없어요.'}
-                </p>
+                <EmptyState
+                  icon={tenants.length ? Search : Building2}
+                  title={tenants.length ? '검색 결과가 없어요' : '고객사가 없어요'}
+                />
               )}
             </div>
           </>

@@ -56,7 +56,6 @@
   line-height: 1.45;
 }
 .staff-content small,
-.staff-muted,
 .staff-form small:not(.mg-field-error) {
   color: var(--muted);
   font-size: var(--font-helper);
