@@ -212,7 +212,22 @@ export function FormEditor({
     </>
   )
   let banner: ReactNode = alertFor(action.error)
-  if (kept.found)
+  if (kept.found && kept.stale)
+    banner = (
+      <div className="bfe-bar" role="status">
+        <CircleAlert size={18} aria-hidden />
+        <p>
+          <b>보관한 수정을 이어서 할 수 없어요.</b>
+          <span>
+            {stamp(kept.found.savedAt, session.timeZone)}에 보관한 뒤 다른 곳에서 이 양식을 먼저 변경했어요.
+          </span>
+        </p>
+        <Button variant="secondary" onClick={kept.discard}>
+          확인
+        </Button>
+      </div>
+    )
+  else if (kept.found)
     banner = (
       <div className="bfe-bar" role="status">
         <RotateCcw size={18} aria-hidden />

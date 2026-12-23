@@ -240,6 +240,48 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
     }
     expect(now).toBe('먼저 저장한 설명')
   }).toPass()
+
+  // The same happens while an edit is only kept. Resuming could never be saved, so it is not offered.
+  await description.fill('보관한 설명')
+  await expect(editor.getByText(/이 기기에 임시 보관됨 · /)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  // Another tab may keep an edit of a newer version than this list shows. That edit can still be saved.
+  const shift = (by) =>
+    page.evaluate((by) => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('mingle.approvalForm.'))
+      const value = JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({ ...value, version: value.version + by }))
+    }, by)
+  for (const by of [1, -1]) {
+    await shift(by)
+    await open('출장 신청서')
+    await expect(button('이어서 하기')).toBeVisible()
+    if (by > 0) {
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
+  }
+  await theirs('그사이 저장한 설명')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  const stale = editor.getByText('보관한 수정을 이어서 할 수 없어요.')
+  await expect(async () => {
+    await open('출장 신청서')
+    const seen = await stale.isVisible()
+    if (!seen) {
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
+    expect(seen).toBe(true)
+  }).toPass()
+  await expect(editor.getByText(/에 보관한 뒤 다른 곳에서 이 양식을 먼저 변경했어요\.$/)).toBeVisible()
+  await expect(button('이어서 하기')).toHaveCount(0)
+  await expect(button('저장')).toBeDisabled()
+  await button('확인').click()
+  await expect(stale).toHaveCount(0)
+  await expect(description).toHaveValue('그사이 저장한 설명')
+
   // A form too large for the server says so, not the attachment limit.
   const forms = '**/v1/admin/approval-forms/**'
   const tooLarge = (request) =>
