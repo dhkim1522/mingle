@@ -14,6 +14,8 @@ function digestOf(client) {
     [
       '-e',
       "console.log(require('./apps/server/dist/core.js').seal('session',process.argv[1]))",
+      // A random token may start with "-", which node would read as its own option.
+      '--',
       cookie.slice(cookie.indexOf('=') + 1),
     ],
     { env: { ...process.env, MINGLE_INSTANCE: 'test' } },
