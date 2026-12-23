@@ -428,72 +428,6 @@
 [data-invalid] > .biz-table {
   border-color: var(--error-line);
 }
-.biz-field-list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.biz-field-list > li {
-  display: grid;
-  gap: 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 8px 10px 8px 12px;
-  background: var(--surface);
-}
-.biz-field-list > li[data-invalid] {
-  border-color: var(--error-line);
-}
-.biz-field-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-}
-.biz-field-row .biz-grow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.biz-field-row b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.biz-grip {
-  color: var(--muted);
-  flex: none;
-}
-.biz-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.biz-field-editor {
-  display: grid;
-  gap: 12px;
-  border-top: 1px solid var(--divider);
-  padding: 12px 0 4px;
-}
-.biz-columns-editor {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.biz-columns-editor .biz-inline {
-  flex-wrap: nowrap;
-  column-gap: 8px;
-}
-.biz-columns-editor .biz-inline > :first-child {
-  flex: 1;
-}
 .biz-chain {
   display: grid;
   gap: 8px;
@@ -638,9 +572,6 @@
   white-space: pre-wrap;
 }
 @media (max-width: 700px) {
-  .biz-field-row .biz-kind {
-    display: none;
-  }
   .ma-policy-heading .mg-tabs.biz-policy-tabs {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -664,16 +595,227 @@
 }
 .biz-form-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--stack-gap, 16px) 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--stack-gap, 16px);
 }
-.biz-form-grid > * {
-  grid-column: 1 / -1;
+/* 입력 항목 한 줄: 짧은 항목은 최대 3칸, 기간은 2칸, 혼자 남은 짧은 항목은 절반. 휴대폰에서는 한 칸씩 */
+.biz-form-row {
+  display: flex;
+  gap: 18px;
+}
+.biz-form-row > * {
+  flex: 1 1 0;
   min-width: 0;
   align-content: start;
 }
-.biz-form-grid > [data-half] {
-  grid-column: auto;
+.biz-form-row > [data-wide] {
+  flex: 2 1 18px;
+}
+.biz-form-row[data-lone]::after {
+  content: "";
+  flex: 1 1 0;
+}
+.biz-form-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--field-gap);
+}
+.biz-form-row .biz-form-label {
+  font-weight: 700;
+  color: var(--label);
+  font-size: var(--font-label);
+  line-height: var(--leading-label);
+  letter-spacing: -0.035em;
+}
+.biz-form-note {
+  display: flex;
+  gap: 9px;
+  padding: 12px 14px;
+  background: var(--canvas);
+  color: var(--label);
+  border-radius: 12px;
+  font-size: var(--font-helper);
+}
+.biz-form-note > svg {
+  margin-top: 1px;
+  color: var(--accent-ink);
+}
+.biz-form-note > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.biz-form-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-weight: 700;
+}
+.biz-form-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  min-width: 24px;
+  background: var(--divider);
+}
+.biz-form-checks {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.biz-form-checks > legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+.biz-form-checks > .mg-check {
+  justify-content: flex-start;
+  min-height: 36px;
+  overflow-wrap: anywhere;
+}
+/* 기간: 시작일과 종료일을 한 칸처럼 보여 준다 */
+.biz-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-inline: 4px;
+  background: var(--surface);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+}
+.biz-period > .mg-field {
+  flex: 1 1 132px;
+  width: auto;
+  min-height: calc(var(--field-height) - 2px);
+  padding-inline: 9px;
+  border-color: transparent;
+}
+.biz-period:has([aria-invalid="true"]) {
+  border-color: var(--error-line);
+}
+.biz-reference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.biz-reference .mg-field {
+  min-height: var(--field-height);
+}
+.biz-reference-box {
+  position: relative;
+  min-width: 0;
+}
+/* Several people sit inside the search box, the way the field itself looks. */
+.biz-reference-box[data-many] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--field-height);
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+}
+.biz-reference-box[data-many]:focus-within {
+  border-color: var(--accent-ink);
+  outline: 3px solid var(--accent-soft);
+}
+.biz-reference-box[data-many]:has([aria-invalid="true"]) {
+  border-color: var(--error-line);
+}
+.biz-reference-box[data-many] > .biz-chips {
+  display: contents;
+}
+.biz-reference-box[data-many] .mg-field {
+  flex: 1 1 96px;
+  width: auto;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 6px;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+/* A long name or several departments wrap inside the chip instead of widening the box. */
+.biz-reference-box[data-many] .biz-chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.biz-chip-detail {
+  font-weight: 400;
+}
+/* A department that follows the chosen person is shown, not typed. */
+.biz-reference .mg-field[readonly] {
+  background: var(--soft);
+  border-color: transparent;
+}
+.biz-reference > .biz-chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.biz-options {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 4px) 0 auto;
+  display: grid;
+  gap: 2px;
+  min-width: 200px;
+  max-height: 232px;
+  padding: 4px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.biz-options > [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.biz-options > [role="option"][aria-selected="true"] {
+  background: var(--accent-soft);
+}
+.biz-options > [role="option"] > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.biz-options small {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.biz-options > [aria-selected="true"] small {
+  color: var(--accent-ink);
+}
+.biz-options > [aria-disabled] {
+  color: var(--muted);
+  cursor: default;
+}
+.biz-table tfoot td {
+  padding: 8px 10px;
+  background: var(--canvas);
+  font-weight: 700;
+}
+.biz-table tfoot .biz-number {
+  white-space: nowrap;
+}
+[data-phone] .biz-form-row {
+  flex-direction: column;
+  gap: var(--stack-gap, 16px);
+}
+[data-phone] .biz-form-row > * {
+  flex: none;
 }
 .biz-form-head {
   display: flex;
@@ -685,8 +827,13 @@
   min-width: 0;
 }
 @media (max-width: 540px) {
-  .biz-form-grid > [data-half] {
-    grid-column: 1 / -1;
+  .biz-form-row {
+    flex-direction: column;
+    gap: var(--stack-gap, 16px);
+  }
+  .biz-form-row > *,
+  .biz-form-row > [data-wide] {
+    flex: none;
   }
 }
 

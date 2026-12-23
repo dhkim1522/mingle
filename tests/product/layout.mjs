@@ -6,6 +6,7 @@ import { chromium, expect } from '@playwright/test'
 import { PNG } from 'pngjs'
 import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
+import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
@@ -615,6 +616,22 @@ async function review(owner, large) {
       await expect(guide).toHaveCount(0)
       const covered = await pixels(spot)
       assert.notEqual(covered, plain, '모자이크가 그려지지 않았습니다')
+      // 멈추지 않고 손을 떼도 마지막 위치까지 가린다. 이동과 떼기를 화면이 다시 그려질 틈 없이 보낸다.
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), plain)
+      await page.mouse.move(spot.x - 10, spot.y - 10)
+      await page.mouse.down()
+      await editor.evaluate(
+        (node, [clientX, clientY]) => {
+          for (const type of ['pointermove', 'pointerup'])
+            node.dispatchEvent(
+              new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, clientY }),
+            )
+        },
+        [spot.x + spot.w + 10, spot.y + spot.h + 10],
+      )
+      await page.mouse.up()
+      assert.equal(await pixels(spot), covered, '빠르게 떼면 모자이크가 덜 가려집니다')
       await click('모자이크', bar)
       // 표시가 있으면 도구를 꺼도 영역은 고정된 채다. 테두리를 끌어도 영역이 움직이지 않는다.
       await expect(editor.locator('.mc-handle')).toHaveCount(0)
@@ -686,6 +703,18 @@ async function review(owner, large) {
       assert.equal(await pixels(wide), first1, '누르기만 하면 그림이 그대로여야 합니다')
       await drag([blank.x + 30, blank.y + 6], [blank.x + 32, blank.y + 6])
       assert.equal(await pixels(wide), first1, '누르다 조금 떨린 것은 옮기기가 아닙니다')
+      // 돌리다 제자리로 돌아오면 그림도 실행 취소 기록도 그대로다.
+      const knob = await middle(grab('turn'))
+      await page.mouse.move(...knob)
+      await page.mouse.down()
+      await page.mouse.move(knob[0] + 30, knob[1] + 12, { steps: 3 })
+      await page.mouse.move(...knob, { steps: 3 })
+      await page.mouse.up()
+      assert.equal(await pixels(wide), first1)
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), clean, '제자리로 돌린 것이 실행 취소 기록에 남았습니다')
+      await page.keyboard.press('Control+Shift+z')
+      await page.mouse.click(blank.x + 30, blank.y + 6)
       await step([blank.x + 30, blank.y + 6], [20, 8], '옮기기')
       const held = editor.locator('.mc-held')
       const start = await held.boundingBox()
@@ -711,6 +740,17 @@ async function review(owner, large) {
       assert.ok(tip[0] >= sel.x && tip[1] >= sel.y, '표시가 캡처 영역을 벗어났습니다')
       for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
       assert.equal(await pixels(wide), clean, '화살표를 고친 뒤 되돌리지 못했습니다')
+      // 돌린 곧은 펜 선의 한쪽 끝을 끌어도 반대쪽 끝은 제자리에 있다.
+      await click('펜', bar)
+      await drag([blank.x + 6, blank.y + 20], [blank.x + 54, blank.y + 20])
+      await page.mouse.click(blank.x + 30, blank.y + 20)
+      await step(await middle(grab('turn')), [30, 12], '펜 회전')
+      const still = await middle(grab('ne'))
+      await step(await middle(grab('sw')), [-14, 0], '펜 크기 조절')
+      for (const [n, value] of (await middle(grab('ne'))).entries())
+        assert.ok(Math.abs(value - still[n]) <= 1, '펜 선의 반대쪽 끝이 밀렸습니다')
+      for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), clean)
       // 손잡이가 안쪽을 다 덮는 작은 표시도 안쪽을 끌면 크기가 아니라 자리가 바뀐다.
       await click('모자이크', bar)
       await drag([blank.x + 10, blank.y + 10], [blank.x + 34, blank.y + 30])
@@ -2114,12 +2154,8 @@ async function review(owner, large) {
       await item('approval-policy', '결재 정책')
       await item('approval-forms', '결재 양식')
       await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
-      await item('approval-form-new', '새 양식', true)
-      await click(/^지출결의서/)
-      await dialog.first().waitFor()
-      await inspect('approval-form-edit')
-      await page.keyboard.press('Escape')
-      await expect(dialog).toHaveCount(0)
+      await inspect('approval-forms-list')
+      await approvalFormEditor({ page, inspect, width, large, origin, keys })
       await click('결재 정책')
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')

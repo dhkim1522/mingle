@@ -18,7 +18,7 @@ export async function draft(ctx: Access) {
   let entered: Schema['FormValues'] | undefined
   if (formId && formVersion !== undefined) {
     form = await snapshotFor(ctx, formId, formVersion)
-    entered = cleanValues(form.fields, values ?? {})
+    entered = await cleanValues(ctx, form.fields, values ?? {})
     amountKrw = formAmount(form.fields, entered)
   }
   const snapshot = form ? JSON.stringify(form) : null
