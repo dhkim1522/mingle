@@ -367,6 +367,10 @@ async function review(owner, large) {
       }, to)
       await page.mouse.up()
     }
+    // 처음 캡처할 때도 화면에 쓰인 조각만 받는다(전체는 120여 조각). 버튼에 다가가며 미리 받는 것까지 센다.
+    const first = []
+    const onFirst = (request) => request.url().includes('.woff2') && first.push(request.url())
+    page.on('request', onFirst)
     // 옵션 이름이 버튼 안에서 꺾이거나 색상 칸이 눌리지 않는다.
     const roomy = async (scope, name) => {
       const fits = await btn(name, scope).evaluate((node) => {
@@ -395,6 +399,10 @@ async function review(owner, large) {
       const view = page.viewportSize()
       await click('영역 캡처')
       await expect(editor).toBeVisible()
+      if (w === 360) {
+        page.off('request', onFirst)
+        assert.ok(first.length < 40, `처음 캡처에서 글꼴 ${first.length}조각을 받았습니다`)
+      }
       await drag([12, Math.round(view.height * 0.15)], [view.width - 12, Math.round(view.height * 0.45)])
       const bar = editor.getByRole('toolbar', { name: '캡처 편집' })
       await inside(bar, '캡처 도구 막대')
@@ -1077,6 +1085,16 @@ async function review(owner, large) {
     await expect(editor).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
+    // 캡처할 때마다 한글 글꼴 120여 조각을 모두 받으면 느려진다. 화면에 쓰인 조각만 받고 다시 쓴다.
+    const fonts = []
+    const onFont = (request) => request.url().includes('.woff2') && fonts.push(request.url())
+    page.on('request', onFont)
+    await click('영역 캡처')
+    await expect(editor).toBeVisible()
+    page.off('request', onFont)
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    assert.deepEqual(fonts, [], '이미 받은 글꼴을 캡처할 때 다시 받았습니다')
     await breakCapture()
     await click('영역 캡처')
     await expect(failure).toHaveText('화면을 준비하지 못했어요. 다시 시도해 주세요.')

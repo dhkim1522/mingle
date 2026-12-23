@@ -45,7 +45,7 @@ import { DropdownMenu } from 'radix-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
-import { CaptureEditor, captureName, captureThumb, snapshotScreen } from './capture'
+import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
 import { PresenceText } from './presence'
@@ -1775,6 +1775,8 @@ function Conversation({
                   aria-description={fileIds.length >= 5 ? '첨부는 5개까지 넣을 수 있어요.' : undefined}
                   aria-busy={preparing || undefined}
                   disabled={!canAttach || preparing || composerOff}
+                  onPointerEnter={prepareCapture}
+                  onFocus={prepareCapture}
                   onClick={(e) => void startCapture(e.detail === 0)}
                 >
                   {preparing ? <span className="msw-capture-spinner" aria-hidden /> : <Scan size={20} />}
