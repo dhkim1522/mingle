@@ -42,7 +42,7 @@ type Mark = { angle?: number } & (
   | { type: 'text'; color: string; size: number; x: number; y: number; text: string }
 )
 type Snapshot = { sel: Rect | null; marks: Mark[] }
-/** id는 끌기를 시작한 손가락·마우스다. 다른 손가락의 이동·떼기는 받지 않는다. last는 끄는 동안의 마지막 영역이다. */
+/** id는 끌기를 시작한 손가락·마우스다. 다른 손가락의 이동·떼기는 받지 않는다. last는 끄는 동안의 마지막 영역이나 그리던 표시다. */
 type Drag = { id: number } & (
   | { kind: 'select'; from: Point; previous: Rect | null; last: Rect }
   | { kind: 'move'; from: Point; sel: Rect; last: Rect }
@@ -788,7 +788,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     if (chosen && grip && grip !== 'turn') {
       // 작은 표시는 손잡이가 안쪽을 다 덮으므로, 점에서 벗어난 안쪽을 잡으면 옮긴다.
       const f = frameOf(chosen)
-      const short = 'to' in chosen ? Math.hypot(f.w, f.h) : Math.min(f.w, f.h)
+      // 밑줄처럼 얇은 표시는 선으로 보고 길이로 잰다. 두께로 재면 끝의 점을 끌어도 옮겨진다.
+      const thin = 'to' in chosen || Math.min(f.w, f.h) < 10
+      const short = thin ? Math.hypot(f.w, f.h) : Math.min(f.w, f.h)
       const [x, y] = anchorOf(chosen, grip)
       const far = Math.hypot(p[0] - x, p[1] - y) > Math.min(e.pointerType === 'mouse' ? 6 : 14, short / 4)
       if (far && touches(chosen, p, 0)) grip = undefined
