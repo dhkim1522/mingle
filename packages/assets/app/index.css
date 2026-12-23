@@ -21,22 +21,33 @@ body {
   letter-spacing: -0.025em;
   -webkit-font-smoothing: antialiased;
 }
-main {
+.status {
+  width: min(100%, 445px);
+}
+main,
+section {
   display: grid;
   justify-items: center;
-  width: min(100%, 445px);
+}
+main {
   padding: 34px 38px;
   background: #fff;
   border-radius: 26px;
   box-shadow: 0 17px 74px #4e39961a;
   text-align: center;
 }
-main[hidden] {
+[hidden] {
   display: none;
 }
 .wordmark {
   width: 119px;
   height: calc(119px * 54 / 195);
+}
+p {
+  margin: 19px 0 0;
+  color: #5d6485;
+  font-size: 14px;
+  line-height: 1.45;
 }
 .tile {
   display: grid;
@@ -47,6 +58,9 @@ main[hidden] {
   border-radius: 18px;
   color: #a45214;
   background: #fff0dd;
+}
+section {
+  width: 100%;
 }
 h1 {
   margin: 0;

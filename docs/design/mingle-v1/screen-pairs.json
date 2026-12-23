@@ -211,6 +211,7 @@
   "screens/notice-removed-1440.png": "d32cf6dbb52df5f1508ef58bbb048099f0c75fb24ba38a5ff94b1ebea7066918",
   "screens/direct-menu-1440.png": "517c4404176fd391821c426fae7c11085d62efd0a326d51fa92bea75f49c70e9",
   "screens/room-hidden-1440.png": "a9fd5c52ec6b9c8382e7d57cd49ca004398905d68f7c48619d46878552f0084e",
+  "screens/app-loading-1440.png": "e1f1974a0c58a1a5eef21a851e3e7da02abcc5fd769699e30701319eba75a1db",
   "screens/app-offline-1440.png": "26a0d4e195b489a6b6d232dcac164f3989a684960b5622a31d050c537fa6d682",
   "screens/app-update-1440.png": "fa645ae3d8f0bd504446b0c685999962fe81fc86b10a727df9d369a1b157eb80",
   "screens/landing-1440.png": "13ca094f3f3cd81c4c6a3279f94555de3d07d50d434af42d4f51f4fcccacf047",
@@ -425,6 +426,7 @@
   "screens/notice-removed-390.png": "d86b541d1bac9d83ddc9ecd5f83dee0b8af63b84ae9462810939e08fa8b78d12",
   "screens/direct-menu-390.png": "4885206a56aa1a7cbc5410f64799d5d1a226190c60bf0f5abcda1f4737b63d10",
   "screens/room-hidden-390.png": "02e51dad18b3fc5c4d6192003ddee75912eaa583b90a9cff5f62bf0c9fbba785",
+  "screens/app-loading-390.png": "4a94e2dfc4f1d60b7ed98a643d6911d87224553d3e5e92b462481f581a4fe547",
   "screens/app-offline-390.png": "5bc3e586574dad9f7da644576b0585bccd793ace1e3276327d2626bf3cec1a8a",
   "screens/app-update-390.png": "740589063fe824da0648f89be1f3ddf5b0b26b2d4766b639ba74c043305e7ae3",
   "screens/landing-390.png": "0bfc223662f302b6a6ffbbd90c94e9ac6577ffb3144961e18ff00280a5a73ec2"
