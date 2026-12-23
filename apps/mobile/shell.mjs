@@ -17,6 +17,10 @@ export const server = serverOrigin(process.env.MINGLE_APP_SERVER || undefined)
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const page = readFileSync(new URL('offline.html', here), 'utf8')
   if (!page.includes('__MINGLE_SERVER__')) throw Error('offline.html에 서버 주소 자리가 없습니다.')
+  // Xcode keeps its own copy of the version.
+  const project = readFileSync(new URL('ios/App/App.xcodeproj/project.pbxproj', here), 'utf8')
+  if (!project.includes(`MARKETING_VERSION = ${version};`))
+    throw Error('project.pbxproj의 MARKETING_VERSION을 package.json 버전과 맞추세요.')
   // iPhone refuses to start unless the start path `/app` also exists in the app's own files.
   mkdirSync(new URL('www/app/', here), { recursive: true })
   writeFileSync(new URL('www/index.html', here), page.replace('__MINGLE_SERVER__', server))

@@ -8,7 +8,8 @@ struct CapacitorApp: App {
     var body: some Scene {
         WindowGroup {
             CapacitorView()
-                .ignoresSafeArea()
+                // The page draws under the status bar but gets shorter above the keyboard.
+                .ignoresSafeArea(.container)
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }

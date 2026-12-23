@@ -41,13 +41,13 @@ import { Approvals } from './business'
 import { CompanyCalendar } from './company-calendar'
 import { useLogo } from './company-logo'
 import {
+  useCommand,
   alertFor,
   Loading,
   read,
   Starting,
   submitted,
   useAction,
-  useCommand,
   useDiscardGuard,
 } from './controls'
 import { openWindow } from './device'

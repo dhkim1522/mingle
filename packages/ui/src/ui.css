@@ -1,6 +1,6 @@
 @import "@mingle/design-tokens/styles.css";
 @import "@mingle/themes/styles.css";
-/* The phone app draws under the status and home bars. These are zero in a browser window. */
+/* The iPhone app draws under the status and home bars. These are zero everywhere else. */
 :root {
   --inset-top: env(safe-area-inset-top, 0px);
   --inset-right: env(safe-area-inset-right, 0px);

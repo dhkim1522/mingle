@@ -4,8 +4,17 @@
  */
 
 /** iPhone·Android 앱(`apps/mobile`)이 화면을 열 때 넣어 준다. 웹에는 없다. */
-type Phone = { nativePromise(plugin: string, method: string, options: object): Promise<unknown> }
+type Phone = {
+  getPlatform(): string
+  nativePromise(plugin: string, method: string, options: object): Promise<unknown>
+}
 const phone = () => (window as { Capacitor?: Phone }).Capacitor
+
+// The iPhone app draws under the status and home bars. Safari and the Android app keep their own margins.
+if (phone()?.getPlatform() === 'ios')
+  document
+    .querySelector('meta[name="viewport"]')
+    ?.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover')
 
 export async function saveFile(bytes: Blob, name: string) {
   const app = phone()

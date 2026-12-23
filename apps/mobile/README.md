@@ -1,0 +1,44 @@
+# 휴대폰 앱 (iPhone·Android)
+
+Capacitor 9로 웹 화면을 담은 시험용 앱이다. 앱은 시범판 서버의 화면을 바로 연다. 화면·문구·업무 규칙은 [웹](../web/README.md)에서만 고치고, 웹이 기기 기능을 쓸 때는 `apps/web/src/product/device.ts`만 거친다. 여기에는 여백, 뒤로 가기, 첨부 선택, 파일 저장, 연결 실패 화면만 둔다.
+
+- 이름은 `밍글`, 시험용 식별자는 `app.mingle.dev`, 버전은 `package.json`에서 정한다. 스토어용 식별자와 서명 키는 저장소에 넣지 않는다.
+- Android 10, iOS 17 이상을 지원한다.
+- 서버는 앱이 보내는 `MingleApp/버전`을 보고 직원 로그인을 30일 유지한다. 플랫폼 운영자는 앱에서도 [웹과 같은 시간](../../docs/architecture/provisioning.md)에 로그아웃된다.
+- 밍글 서버가 아닌 주소는 기본 브라우저에서 연다.
+- 알림은 아직 없다. 스토어 공개 전에 화면 파일을 앱에 넣고 알림을 연결한다. 할 일은 [모바일 앱 이슈](https://github.com/dhkim1522/mingle/issues/114)에서 관리한다.
+
+## Android에 설치
+
+JDK 21과 Android SDK가 필요하다.
+
+```sh
+pnpm install
+pnpm --filter @mingle/mobile run sync:android
+cd apps/mobile/android && ./gradlew assembleDebug
+```
+
+`app/build/outputs/apk/debug/app-debug.apk`를 휴대폰으로 옮겨 열거나, USB 디버깅을 켜고 `adb install -r <파일>`로 설치한다. 다른 컴퓨터에서 만든 파일은 서명이 달라 덮어쓸 수 없으므로 기존 앱을 지우고 설치한다.
+
+## iPhone에 설치
+
+Mac과 Xcode가 필요하다. 유료 개발자 계정이 없으면 7일마다 다시 설치한다.
+
+1. `pnpm install`과 `pnpm --filter @mingle/mobile run sync:ios`를 실행한다.
+2. `apps/mobile/ios/App/App.xcodeproj`를 Xcode로 열고 Signing & Capabilities에서 내 Apple 계정을 Team으로 고른다. 식별자를 쓸 수 없다고 나오면 내 컴퓨터에서만 다른 이름으로 바꾸고 커밋하지 않는다.
+3. iPhone을 연결하고 설정 → 개인정보 보호 및 보안에서 개발자 모드를 켠 뒤 Xcode에서 실행한다.
+4. 처음 한 번은 설정 → 일반 → VPN 및 기기 관리에서 개발자를 신뢰한다.
+
+## 다른 서버로 시험
+
+동기화할 때 `MINGLE_APP_SERVER`에 경로 없는 주소를 넣는다. 로그인 쿠키가 HTTPS에서만 저장되므로 `http://localhost`는 쓸 수 없다. 로컬 앱은 HTTPS 프록시를 거치고, 그 인증서를 시험 기기에만 등록한다. 시험이 끝나면 변수 없이 다시 동기화한다.
+
+## 고친 뒤 확인
+
+`offline.html`은 서버에 닿지 않을 때 보이는 [앱 연결 안 됨](../../docs/design/screen-spec.md) 화면이다. 웹 쪽 연결은 `tests/product/phone-app.mjs`가 검사한다. 앱 자체는 CI에서 빌드하지 않으므로 `apps/mobile`을 고치면 두 기기에서 확인한다.
+
+1. 로그인하고 앱을 완전히 종료했다 열어도 로그인이 유지된다.
+2. 대화 작성창, 멘션 목록, 대화상자 아래쪽 버튼이 키보드에 가리지 않는다.
+3. 사진 촬영·선택·파일 첨부와 첨부 저장이 된다.
+4. 뒤로 가기는 대화상자, 이전 화면 순으로 움직이고 첫 화면에서는 앱을 뒤로 보낸다.
+5. 비행기 모드로 열면 연결 안 됨 화면이 나오고, 연결되면 돌아온다.

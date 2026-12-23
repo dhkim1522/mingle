@@ -1,4 +1,5 @@
 import type { CapacitorConfig } from '@capacitor/cli'
+import { KeyboardResize } from '@capacitor/keyboard'
 import { server, version } from './shell.mjs'
 
 const config: CapacitorConfig = {
@@ -19,8 +20,10 @@ const config: CapacitorConfig = {
     includePlugins: ['@capacitor/keyboard'],
   },
   plugins: {
+    // iPhone: SwiftUI already makes the page shorter (`App.swift`) and would undo the plugin's own resize.
+    Keyboard: { resize: KeyboardResize.None },
     // The product is light by default, so the system bars need dark text whatever the device setting.
-    SystemBars: { style: 'LIGHT', initialViewportFitValueHint: 'cover' },
+    SystemBars: { style: 'LIGHT' },
   },
 }
 
