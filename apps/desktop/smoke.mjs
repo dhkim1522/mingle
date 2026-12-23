@@ -149,6 +149,36 @@ async function stop(running) {
   running.closeAllConnections()
   await closed
 }
+const debugging = 'http://127.0.0.1:52212'
+const targets = () => fetch(`${debugging}/json/list`).then((response) => response.json())
+// Playwright는 연결한 뒤에 열린 WebView2 창을 pages()에 넣지 않을 수 있다. 디버깅 포트에서 창을 찾아 직접 붙는다.
+async function attach(name, url) {
+  const target = await until(name, async () => (await targets()).find((one) => one.url === url))
+  const socket = new WebSocket(target.webSocketDebuggerUrl)
+  await until(`${name} 연결`, () => socket.readyState === WebSocket.OPEN, 10)
+  let last = 0
+  const send = (method, params) =>
+    new Promise((resolve, reject) => {
+      const id = ++last
+      const signal = AbortSignal.timeout(5000)
+      signal.addEventListener('abort', () => reject(new Error(`응답 없음: ${method}`)))
+      const receive = ({ data }) => {
+        const message = JSON.parse(data)
+        if (message.id !== id) return
+        socket.removeEventListener('message', receive)
+        if (message.error) reject(new Error(message.error.message))
+        else resolve(message.result)
+      }
+      socket.addEventListener('message', receive, { signal })
+      socket.send(JSON.stringify({ id, method, params }))
+    })
+  // 화면이 바뀌는 중에는 값을 읽지 못한다. 부르는 쪽에서 until로 다시 읽는다.
+  const read = (expression) =>
+    send('Runtime.evaluate', { expression, returnByValue: true }).then(({ result }) => result.value, String)
+  const heading = (text) => until(`${name} 제목 '${text}'`, async () => (await read(visibleHeading)) === text)
+  return { send, read, heading, close: () => socket.close() }
+}
+const visibleHeading = `[...document.querySelectorAll('h1')].find((one) => one.checkVisibility())?.textContent`
 const launch = () => spawn(executable, { stdio: 'inherit' })
 // 관리자 권한인 러너에서는 WebView2가 환경 변수로 준 인자를 쓰지 않아 정책 레지스트리로 디버깅 포트를 연다.
 function openDebugging() {
@@ -186,10 +216,16 @@ exit 1`
   const { status } = spawnSync('powershell', ['-NoProfile', '-Command', command], { timeout: 60_000 })
   assert.equal(status, 0, `${title} 창이 열리고 닫힌다`)
 }
+async function showWindows() {
+  const known = browser?.contexts().flatMap((context) => context.pages().map((one) => one.url()))
+  const open = await targets().then((all) => all.map(({ type, url }) => ({ type, url })), String)
+  console.error('Playwright 창:', known, '\n디버깅 포트의 창:', open)
+}
 // 실패하면 원인을 나눌 수 있게 앱과 WebView2의 상태, 러너 화면을 남긴다.
 async function explain() {
-  const port = await fetch('http://127.0.0.1:52212/json/version').then((response) => response.text(), String)
+  const port = await fetch(`${debugging}/json/version`).then((response) => response.text(), String)
   console.error(`앱 종료 코드: ${app?.exitCode}\n접속 오류: ${refused}\n디버깅 포트: ${port}`)
+  await showWindows()
   const shot = join(evidence, 'failure.png').replaceAll("'", "''")
   const command = `
 Get-CimInstance Win32_Process -Filter "Name='mingle.exe' or Name='msedgewebview2.exe'" | Select-Object ProcessId, CommandLine | Format-List | Out-String -Width 2000
@@ -206,19 +242,18 @@ $image.Save('${shot}')`
 }
 
 let app
+let browser
 let refused
 try {
   await mkdir(evidence, { recursive: true })
   openDebugging()
   // 서버를 켜지 않고 앱을 먼저 열어 연결 화면과 다시 시도를 확인한다.
   app = launch()
-  const browser = await until('WebView2', () =>
+  browser = await until('WebView2', () =>
     // noDefaults가 없으면 Playwright가 내려받기 위치를 자기 임시 폴더로 바꾼다.
-    chromium
-      .connectOverCDP('http://127.0.0.1:52212', { timeout: 10_000, noDefaults: true })
-      .catch((error) => {
-        refused = error.message
-      }),
+    chromium.connectOverCDP(debugging, { timeout: 10_000, noDefaults: true }).catch((error) => {
+      refused = error.message
+    }),
   )
   const page = await until('첫 창', () => browser.contexts()[0]?.pages()[0])
   await page.getByRole('heading', { name: '인터넷에 연결되지 않았어요' }).waitFor()
@@ -242,16 +277,19 @@ try {
   spawnSync('taskkill', ['/f', '/im', 'msedge.exe'])
 
   // 새 창에서 새로고침이 실패해도 다시 연결되면 업무 화면이 아니라 보던 화면으로 돌아간다.
-  const pages = () => browser.contexts()[0].pages()
-  const admin = await until('관리자 새 창', () => pages().find((one) => one.url().includes('/admin')))
-  const address = admin.url()
+  const address = 'http://127.0.0.1:52210/admin?tab=1'
+  const admin = await attach('관리자 새 창', address)
+  await showWindows()
+  await admin.heading('/admin')
   await stop(server)
-  void admin.reload().catch(() => {})
-  await admin.getByRole('heading', { name: '인터넷에 연결되지 않았어요' }).waitFor()
+  void admin.send('Page.reload').catch(() => {})
+  await admin.heading('인터넷에 연결되지 않았어요')
   server.listen(52210, '127.0.0.1')
-  await admin.getByRole('button', { name: '다시 시도' }).click()
-  await admin.getByRole('heading', { name: '/admin' }).waitFor()
-  assert.equal(admin.url(), address, '보던 주소로 돌아간다')
+  const retry = `(() => { const one = document.querySelector('button'); const ready = one.textContent === '다시 시도' && !one.disabled; if (ready) one.click(); return ready })()`
+  await until('관리자 새 창 다시 시도', async () => (await admin.read(retry)) === true)
+  await admin.heading('/admin')
+  assert.equal(await admin.read('location.href'), address, '보던 주소로 돌아간다')
+  admin.close()
 
   await page.bringToFront()
   let saved = []
