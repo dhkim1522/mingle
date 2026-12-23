@@ -7,7 +7,6 @@ import {
   IconTile,
   Input,
   Modal,
-  Notice,
   SearchField,
   Select,
   toast,
@@ -43,8 +42,10 @@ import {
   type Schedule,
   type Task,
   type Team,
+  periodLabel,
   useRows,
   wallClock,
+  zoneLabel,
 } from './workspace-data'
 import { EventEditor, TaskEditor } from './workspace-editors'
 
@@ -442,7 +443,7 @@ function TeamPanel({
             <Loading {...tasks} />
           ) : (assignee || term) && !results.length ? (
             <div className="msw-intro msw-panel-empty">
-              <EmptyState icon={Search} title="조건에 맞는 업무가 없어요">
+              <EmptyState icon={Search} title="검색 결과가 없어요">
                 <Button variant="secondary" onClick={clear}>
                   모든 업무 보기
                 </Button>
@@ -452,7 +453,7 @@ function TeamPanel({
             <div className="msw-intro msw-panel-empty">
               <EmptyState
                 icon={Columns3}
-                title="아직 등록된 업무가 없어요"
+                title="업무가 없어요"
                 description={team.name + '의 첫 업무를 만들어 보세요.'}
               />
             </div>
@@ -487,7 +488,7 @@ function TeamPanel({
                 <Badge tone="warning">부재</Badge>
               </div>
               <small>
-                {session.timeZone}
+                {zoneLabel(session.timeZone)}
                 {filtered && ' · 필터는 업무에만 적용돼요.'}
               </small>
             </div>
@@ -619,7 +620,7 @@ function TeamPanel({
                   </Button>
                 </div>
               )}
-              {!editingProject && <Notice>{team.name} 구성원에게 공개해요.</Notice>}
+              {!editingProject && <small>{`${team.name} 구성원 ${people.length}명에게 공개`}</small>}
               <div className="mx-actions">
                 <Button variant="secondary" onClick={closeProject} disabled={action.busy}>
                   취소
@@ -721,10 +722,7 @@ function Calendar({
     const value = item.type === 'event' ? item.event : item
     const start = wallClock(value.startsAt, zone)
     const end = wallClock(value.endsAt, zone)
-    const period =
-      start.slice(0, 10) === end.slice(0, 10)
-        ? `${start.slice(11)}–${end.slice(11)}`
-        : `${start.slice(5).replace('T', ' ')}–${end.slice(5).replace('T', ' ')}`
+    const period = periodLabel(start, end)
     // Subtract a millisecond because midnight belongs to the following day.
     const through = wallClock(new Date(Date.parse(value.endsAt) - 1).toISOString(), zone).slice(0, 10)
     return {
@@ -771,7 +769,7 @@ function Calendar({
       dates={dates}
       today={today}
       month={month}
-      empty="등록된 업무나 일정이 없어요."
+      empty="업무나 일정이 없어요"
     />
   )
 }
@@ -814,7 +812,7 @@ export function MonthView({
       const list = agendaRef.current
       const calendar = list?.closest('.msw-calendar')
       if (!list?.offsetHeight || !calendar) return
-      const first = list.querySelector('.msw-agenda-line, p') ?? list
+      const first = list.querySelector('.msw-agenda-line, .mg-empty') ?? list
       const delta = first.getBoundingClientRect().bottom - calendar.getBoundingClientRect().bottom
       if (delta > 0) calendar.scrollTop += delta + 8
     })
@@ -876,7 +874,7 @@ export function MonthView({
             </div>
           ))
         ) : (
-          <p>{empty}</p>
+          <EmptyState icon={CalendarDays} title={empty} />
         )}
       </div>
     </>

@@ -3,7 +3,7 @@ import { Avatar, Badge, Button, Input, Textarea } from '@mingle/ui'
 import type { ReactNode } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, stamp } from './controls'
-import { dayAt, wallClock } from './workspace-data'
+import { dayAt, dayLabel, wallClock } from './workspace-data'
 
 export type StaffProps = { client: Client; session: Schema['Session'] }
 export type Person = { id: string; name: string; teams: string; record?: Schema['HRRecord'] }
@@ -40,15 +40,17 @@ export function duration(value: number) {
 }
 export function dates(from: string, until: string, compact = false) {
   const last = dayAt(until, -1)
-  return from + ' – ' + (compact && from.slice(0, 5) === last.slice(0, 5) ? last.slice(5) : last)
+  return dayLabel(from, true) + ' ~ ' + dayLabel(last, !compact || from.slice(0, 4) !== last.slice(0, 4))
 }
-export function shiftTimes(start: string, end: string | null, zone: string) {
+export function shiftTimes(start: string, end: string | null, zone: string, dated = true) {
   const a = wallClock(start, zone)
-  const b = end ? wallClock(end, zone) : ''
+  const b = end && wallClock(end, zone)
+  const full = !!b && a.slice(0, 4) !== b.slice(0, 4)
   return (
-    a.replace('T', ' ') +
-    ' – ' +
-    (b ? (a.slice(0, 10) === b.slice(0, 10) ? b.slice(11) : b.replace('T', ' ')) : '근무 중')
+    (dated ? dayLabel(a, full) + ' ' : '') +
+    a.slice(11) +
+    ' ~ ' +
+    (b ? (a.slice(0, 10) === b.slice(0, 10) ? '' : dayLabel(b, full) + ' ') + b.slice(11) : '근무 중')
   )
 }
 export function Readout({ items }: { items: [string, ReactNode][] }) {
@@ -126,7 +128,7 @@ export function Submit({
       {alertFor(error)}
       {error && refresh && (
         <Button variant="secondary" onClick={refresh}>
-          닫고 최신 기록 확인
+          최신 정보 보기
         </Button>
       )}
       <div className="mx-actions">
