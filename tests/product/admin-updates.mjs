@@ -152,7 +152,7 @@ export async function adminUpdates(browser, origin, keys) {
     await button(ops, '회사 자료').click()
     const kinds = ops.getByRole('combobox', { name: '자료 종류' })
     await kinds.selectOption('teams')
-    const heading = ops.getByRole('heading', { name: '팀 · 2건' })
+    const heading = ops.getByRole('heading', { name: '팀 2건' })
     await expect(heading).toBeFocused()
     await expect(heading).toBeInViewport({ ratio: 1 })
     await expect(ops.getByText('상위 팀 · 운영실')).toBeVisible()

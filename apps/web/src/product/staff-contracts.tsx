@@ -16,7 +16,7 @@ import {
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
 import { DateField, type MemberProps, problem, Reason, Submit } from './staff-common'
-import { wallClock } from './workspace-data'
+import { dayLabel, wallClock } from './workspace-data'
 
 type Contract = Schema['Contract']
 const states = {
@@ -119,7 +119,7 @@ function Editor({
           />
         </div>
         <Reason label="등록 사유" field={fields.field('reason')} error={fields.message('reason')} />
-        <Notice>등록 후 첨부한 파일이 검사를 통과해야 적용돼요. 계약 서명은 별도예요.</Notice>
+        <small className="mx-muted">파일 검사를 통과해야 적용돼요.</small>
         <Submit label="등록" cancel={() => guard.request(close)} refresh={close} {...action} />
       </form>
     </Modal>
@@ -140,7 +140,7 @@ function VersionInfo({ row, session, actorName }: Registration & { row: Contract
         <Badge tone={tones[row.status]}>{states[row.status]}</Badge>
       </div>
       <small>
-        {row.validFrom} – {row.validTo ?? '종료일 미정'}
+        {dayLabel(row.validFrom, true)} ~ {row.validTo ? dayLabel(row.validTo, true) : '종료일 미정'}
       </small>
       {row.createdAt && row.actorId && (
         <small>
@@ -177,7 +177,7 @@ function Versions({
       ))}
     </div>
   ) : (
-    <p className="staff-muted">이전 버전이 없어요.</p>
+    <EmptyState icon={Copies} title="이전 버전이 없어요" />
   )
 }
 
@@ -226,12 +226,12 @@ export function Contracts(props: MemberProps) {
           </Button>
         </div>
       </div>
-      <Notice tone="warning">계약 문서를 열람하거나 내려받으면 기록이 남아요.</Notice>
+      <small className="mx-muted">열람과 내려받기는 기록돼요.</small>
       {feedback && <Notice tone="success">{feedback}</Notice>}
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
-        <EmptyState icon={Copies} title="등록된 계약이 없어요" />
+        <EmptyState icon={Copies} title="계약이 없어요" />
       ) : (
         data.map((row) => (
           <article key={row.versionId} className="staff-stack staff-contract">
