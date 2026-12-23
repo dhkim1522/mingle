@@ -85,11 +85,13 @@ async function until(name, check, seconds = 60) {
   }
   throw new Error(`시간 초과: ${name} (받은 결과 ${JSON.stringify([...seen, ...visits])})`)
 }
-const launch = () =>
-  spawn(executable, {
-    stdio: 'inherit',
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=52212' },
-  })
+const launch = () => spawn(executable, { stdio: 'inherit' })
+// 관리자 권한인 러너에서는 WebView2가 환경 변수로 준 인자를 쓰지 않아 정책 레지스트리로 디버깅 포트를 연다.
+function openDebugging() {
+  const key = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'
+  const value = ['/v', 'mingle.exe', '/t', 'REG_SZ', '/d', '--remote-debugging-port=52212', '/f']
+  assert.equal(spawnSync('reg', ['add', key, ...value]).status, 0, '디버깅 포트 설정')
+}
 async function close(app) {
   if (app.exitCode !== null || app.signalCode) return
   const ended = once(app, 'exit')
@@ -122,6 +124,7 @@ let app
 let refused
 try {
   await mkdir(evidence, { recursive: true })
+  openDebugging()
   // 서버를 켜지 않고 앱을 먼저 열어 연결 화면과 다시 시도를 확인한다.
   app = launch()
   const browser = await until('WebView2', () =>
