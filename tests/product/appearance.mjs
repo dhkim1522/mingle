@@ -144,8 +144,9 @@ export function appearanceIssues(landing = false) {
   return [...issues]
 }
 
-// Runs in the page: the title line sits at one height on every page, and every dialog
-// keeps its closing buttons at the bottom edge with a filled cancel button.
+// Runs in the page: the title line sits at one height on every page, and every dialog keeps its
+// closing buttons whole at the bottom edge at any scroll position, with a filled cancel button.
+// Buttons that belong to one <section> of the dialog stay in place.
 export function frameIssues(titleCenter) {
   const issues = []
   const shown = (node) => node.checkVisibility() && node.getClientRects().length > 0
@@ -167,14 +168,23 @@ export function frameIssues(titleCenter) {
     }
     return issues
   }
-  const closing = [...dialog.querySelectorAll('.mx-actions, .mp-actions')].filter(shown).at(-1)
+  const rows = [...dialog.querySelectorAll('.mx-actions, .mp-actions')].filter(shown)
+  for (const row of rows.filter((node) => node.closest('section'))) {
+    if (getComputedStyle(row).position === 'sticky') issues.push(['section buttons', row.innerText])
+  }
+  const closing = rows.filter((node) => !node.closest('section')).at(-1)
   if (!closing) return issues
   const { position } = getComputedStyle(closing)
   // The full-page schedule form registers from its heading line.
   if (position === 'absolute') return issues
   const panel = innerWidth > 900 ? (closing.closest('.msw-event-card') ?? dialog) : dialog
-  const gap = panel.getBoundingClientRect().bottom - closing.getBoundingClientRect().bottom
-  if (position !== 'sticky' || Math.abs(gap) > 2) issues.push(['dialog buttons', position, gap])
+  const start = dialog.scrollTop
+  for (const part of [0, 0.5, 1]) {
+    dialog.scrollTop = part * (dialog.scrollHeight - dialog.clientHeight)
+    const gap = panel.getBoundingClientRect().bottom - closing.getBoundingClientRect().bottom
+    if (position !== 'sticky' || Math.abs(gap) > 2) issues.push(['dialog buttons', position, part, gap])
+  }
+  dialog.scrollTop = start
   const cancel = closing.querySelector(':scope > .mg-btn[data-variant="secondary"]:first-child')
   if (cancel) {
     const sample = document.createElement('i')

@@ -557,7 +557,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
 
   const memberForm = await admin.post(url, { ...input, name: '기본 참조자 검증' }, 201)
   const memberClient = api(origin)
-  await memberClient.login('yun', keys.yun, 'sand')
+  const [writer] = await memberClient.login('yun', keys.yun, 'sand')
   const savedTitle = '기본 참조자 검증 기안'
   await memberClient.post(
     '/approvals',
@@ -595,6 +595,59 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
     approver: second.membershipId,
     boss: member.membershipId,
   })
+  await stepButtons({ page, admin, button, writer: writer.membershipId, large })
+}
+
+// Answering a document asks its question at the end of a long dialog. The buttons of that step stay
+// below the question and the reason, and only the buttons of a whole dialog stick to its edge.
+async function stepButtons({ page, admin, button, writer, large }) {
+  const title = `버튼 위치 확인 문서${large ? ' 큰 글자' : ''}`
+  const body = Array.from({ length: 30 }, (_, i) => `${i + 1}번째 준비 항목을 확인합니다.`).join('\n')
+  const { approval } = await admin.get('/me/policies')
+  const filed = await act(admin, await admin.post('/approvals', { title, body }, 201), 'submit', {
+    policyVersion: approval.version,
+    stages: [seq(writer)],
+  })
+  const dialog = page.getByRole('dialog').last()
+  const steps = [
+    ['결재 대기', title, '승인', '이 문서를 승인할까요?'],
+    ['결재 대기', title, '반려', '문서를 반려할까요?'],
+    ['내 기안', '새 항목 화면 검증', '회수', '상신한 문서를 회수할까요?'],
+  ]
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    for (const [list, name, action, question] of steps) {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await button(list).click()
+      await page
+        .getByRole('button', { name: new RegExp(name) })
+        .first()
+        .click()
+      await expect(button(action, dialog)).toBeVisible()
+      await page.setViewportSize({ width, height })
+      // Someone who read to the end presses the button there.
+      await dialog.evaluate((node) => node.scrollTo(0, node.scrollHeight))
+      await button(action, dialog).click()
+      await expect(dialog.getByText(question, { exact: true })).toBeVisible()
+      const covered = await dialog.evaluate((node) => {
+        const form = [...node.querySelectorAll('form')].at(-1)
+        const top = form.querySelector('.mx-actions').getBoundingClientRect().top
+        return [...form.querySelectorAll('b, textarea')]
+          .map((part) => [part.tagName, part.getBoundingClientRect().bottom - top])
+          .filter(([, over]) => over > 0)
+      })
+      assert.deepEqual(covered, [], `${action} 확인의 질문과 사유가 버튼에 가립니다 (${width}px)`)
+      await button('취소', dialog).click()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await act(admin, filed, 'withdraw')
 }
 
 // Writes and files a document that uses every newer kind of item.
