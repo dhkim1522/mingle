@@ -543,7 +543,7 @@ function boards(id = 'board') {
         ? div(
             'welcome',
             box('columns-3') +
-              `<h2>아직 등록된 업무가 없어요</h2>` +
+              `<h2>업무가 없어요</h2>` +
               muted('디자인팀의 첫 업무를 만들어 보세요.'),
           )
         : deck)
@@ -706,7 +706,6 @@ function calendarFilters(folded = false) {
       folded ? '' : orgRow('디자인팀', 'child', true) + orgRow('개발팀', 'child', false),
     ),
     div('', small('구성원'), checkRow('내 일정만', i('user-round', 17), false)),
-    div('schedule-note', small('선택한 일정만 내 달력에 표시돼요.')),
   )
 }
 
@@ -732,8 +731,8 @@ function companyCalendar(updated = false, folded = false) {
     31: [['종무식', '회사 행사']],
   }
   const today = [
-    ['calendar-days', '주간 전체 회의', '외근·미팅 · 10:00–11:00 · 3층 회의실', 'blue', 'company-event'],
-    ['clock-3', absence, updated ? '오후 2시–6시' : '12월 15일 하루 종일', 'peach', null],
+    ['calendar-days', '주간 전체 회의', '외근·미팅 · 10:00 ~ 11:00 · 3층 회의실', 'blue', 'company-event'],
+    ['clock-3', absence, updated ? '오후 2시 ~ 6시' : '12월 15일 하루 종일', 'peach', null],
   ]
   const cal = div(
     'calendar card stack',
@@ -1212,10 +1211,9 @@ function work(id) {
             : detail
               ? go('chat', note('연결된 대화 · 신규 서비스 출시 준비', 'lilac', 'messages-square'))
               : '',
-          note(
-            '제품팀 구성원 2명에게 공개돼요.' + (src ? ' 대화 원문과 첨부 파일은 복사하지 않아요.' : ''),
-            'mint',
-            'users-round',
+          small(
+            '제품팀 구성원 2명에게 공개' +
+              (detail ? ' · 작성자 김하늘' : src ? ' · 대화 원문과 첨부 파일은 복사하지 않아요.' : ''),
           ),
           inp('업무 제목', detail ? '자주 묻는 질문 업데이트' : '모바일 체험 신청 흐름 점검'),
           inp(
@@ -1244,7 +1242,7 @@ function work(id) {
         stack(
           person('제품팀', '모래상자'),
           inp('프로젝트 이름', '홈페이지 개편'),
-          note('제품팀 구성원에게 공개돼요.'),
+          small('제품팀 구성원 2명에게 공개'),
         ),
         footer('board', '만들기'),
       )
@@ -1256,7 +1254,7 @@ function work(id) {
         'calendar',
         pages[id].name,
         stack(
-          note('제품팀 · 서울 (UTC+09:00)', 'blue', 'calendar-days'),
+          note('제품팀 · 서울 시간', 'blue', 'calendar-days'),
           read
             ? stack(
                 `<h2>팀 정기 회의</h2>`,
