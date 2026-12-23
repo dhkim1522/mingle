@@ -201,6 +201,8 @@ export function useFormDraft(session: Schema['Session'], form?: Schema['Approval
     changed,
     keptAt,
     found,
+    /** Someone saved the form after this edit was kept, so resuming could never be saved. */
+    stale: !!found && found.etag !== etag,
     resume() {
       if (!found) return
       setDraft(found.draft)
