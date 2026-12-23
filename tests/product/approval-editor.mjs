@@ -246,8 +246,22 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await expect(editor.getByText(/이 기기에 임시 보관됨 · /)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(editor).toHaveCount(0)
-  await open('출장 신청서')
-  await expect(button('이어서 하기')).toBeVisible()
+  // Another tab may keep an edit of a newer version than this list shows. That edit can still be saved.
+  const shift = (by) =>
+    page.evaluate((by) => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('mingle.approvalForm.'))
+      const value = JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({ ...value, version: value.version + by }))
+    }, by)
+  for (const by of [1, -1]) {
+    await shift(by)
+    await open('출장 신청서')
+    await expect(button('이어서 하기')).toBeVisible()
+    if (by > 0) {
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
+  }
   await theirs('그사이 저장한 설명')
   await page.keyboard.press('Escape')
   await expect(editor).toHaveCount(0)
