@@ -205,7 +205,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
         )}
         {alertFor(error)}
         <Button type="submit" size="lg" loading={busy}>
-          {change ? '설정하고 시작하기' : '로그인'}
+          {change ? '비밀번호 설정' : '로그인'}
         </Button>
         {!change &&
           (busy && waiting ? (

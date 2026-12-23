@@ -174,6 +174,28 @@ export function wallClock(iso: string, zone: string) {
   return formatter.format(new Date(iso)).replace(' ', 'T')
 }
 
+// A company in Seoul reads "서울 시간"; other zones use their Korean name.
+export function zoneLabel(zone: string) {
+  if (zone === 'Asia/Seoul') return '서울 시간'
+  const name = new Intl.DateTimeFormat('ko-KR', { timeZone: zone, timeZoneName: 'longGeneric' })
+    .formatToParts()
+    .find((part) => part.type === 'timeZoneName')?.value
+  return name && !name.startsWith('GMT') ? name : zone
+}
+
+// Dates read "12월 14일". Another year, or a validity period (`full`), adds the year.
+export function dayLabel(date: string, full = false) {
+  const [year, month, day] = date.slice(0, 10).split('-').map(Number)
+  return `${full || year !== new Date().getFullYear() ? `${year}년 ` : ''}${month}월 ${day}일`
+}
+
+// Wall times on one day read "09:00 ~ 18:00"; a longer period names both days.
+export function periodLabel(start: string, end: string) {
+  if (start.slice(0, 10) === end.slice(0, 10)) return `${start.slice(11)} ~ ${end.slice(11)}`
+  const full = start.slice(0, 4) !== end.slice(0, 4)
+  return `${dayLabel(start, full)} ${start.slice(11)} ~ ${dayLabel(end, full)} ${end.slice(11)}`
+}
+
 // datetime-local does not carry a time zone. Resolve the wall time in
 // the company zone and reject a non-existent time during a DST gap.
 export function instant(local: string, zone: string) {
