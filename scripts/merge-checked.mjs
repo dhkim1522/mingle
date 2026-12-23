@@ -1,14 +1,15 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { owner } from './push-main.mjs'
 import { catalogPath, changedScreens, checkUIEvidence, isProductUI } from './ui-evidence.mjs'
 
-export const owner = 'dhkim1522'
+export { owner }
 export const repo = 'dhkim1522/mingle'
 const policy = JSON.parse(readFileSync(new URL('../.github/main-checks.json', import.meta.url)))
 const required = policy.rules.find((rule) => rule.type === 'required_status_checks').parameters
   .required_status_checks
-const rulesetFiles = ['main-checks.json', 'main-approval.json'].map((name) =>
+const rulesetFiles = ['main-history.json', 'main-checks.json', 'main-approval.json'].map((name) =>
   JSON.parse(readFileSync(new URL('../.github/' + name, import.meta.url))),
 )
 const workflows = { design: 'design-system', product: 'product', visual: 'product', rendering: 'product' }
