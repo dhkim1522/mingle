@@ -121,22 +121,20 @@ test('리뷰 훅은 막지 않고, 리뷰어는 코드를 고치지 못하며, m
   )
   assert.doesNotMatch(read('.claude/agents/mingle-reviewer.md'), /^tools:.*\b(Edit|Write|NotebookEdit)\b/m)
   assert.match(read('.github/CODEOWNERS'), /^\* @dhkim1522$/m)
-  // The owner is the only admin: they may push to main, but nobody may rewrite or delete it.
+  // The owner is the only admin: they may merge and push to main, but nobody may rewrite or delete it.
   const rules = (name) => JSON.parse(read('.github/main-' + name + '.json'))
-  const [history, checks, approval] = ['history', 'checks', 'approval'].map(rules)
+  const [history, checks, ownerOnly] = ['history', 'checks', 'owner'].map(rules)
   assert.deepEqual(history.bypass_actors, [])
   assert.deepEqual(
     history.rules.map((r) => r.type),
     ['deletion', 'non_fast_forward'],
   )
-  for (const { bypass_actors } of [checks, approval])
+  for (const { bypass_actors } of [checks, ownerOnly])
     assert.deepEqual(bypass_actors, [{ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }])
-  assert.deepEqual(
-    approval.rules.map((r) => r.type),
-    ['pull_request'],
-  )
-  assert.equal(approval.rules[0].parameters.required_approving_review_count, 1)
-  assert.equal(approval.rules[0].parameters.require_code_owner_review, true)
+  // Without this rule a collaborator could merge a PR once the checks pass.
+  assert.equal(ownerOnly.enforcement, 'active')
+  assert.deepEqual(ownerOnly.conditions.ref_name, { include: ['refs/heads/main'], exclude: [] })
+  assert.deepEqual(ownerOnly.rules, [{ type: 'update' }])
 })
 
 test('할 일은 기다리는 이슈가 많은 순서로 짧게 안내한다', () => {
@@ -155,7 +153,7 @@ test('할 일은 기다리는 이슈가 많은 순서로 짧게 안내한다', (
     author: { login },
     body,
     mergeStateStatus: 'CLEAN',
-    reviewDecision: 'REVIEW_REQUIRED',
+    reviewDecision: '',
     statusCheckRollup: ['design', 'product', 'visual', 'rendering'].map((name) => ({
       name,
       conclusion: 'SUCCESS',
@@ -194,8 +192,21 @@ test('할 일은 기다리는 이슈가 많은 순서로 짧게 안내한다', (
   assert.match(text, /담당자 없음: \[#8/)
   assert.match(text, /체크가 빠진 일: #1 ‘문구 통일’\(PR #19\)/)
 
-  const approved = pr(23, 'someone', '', { reviewDecision: 'APPROVED' })
-  assert.match(todo({ ...data, prs: [approved] }), /#23 PR\]\(\S+\): 승인됨/)
+  const ready = pr(23, 'someone')
+  assert.match(
+    todo({ ...data, prs: [data.prs[0], ready] }),
+    /PR\*\*\n- \[#23 PR\]\(\S+\): 병합 가능\n- \[#20/,
+  )
+  // Collaborators cannot merge, so their finished PR waits for the owner.
+  assert.match(
+    todo({
+      ...data,
+      login: 'someone',
+      issues: [issue(1, '일', 'MVP', '- [ ] 일', 'someone')],
+      prs: [ready],
+    }),
+    /\*\*내 PR\*\*\n- \[#23 PR\]\(\S+\): 소유자 병합 대기/,
+  )
   const past = todo({ ...data, today: '2027-01-20' })
   assert.match(past, /2027-01-15 마감\(5일 지남\) · 내 이슈 5개/)
 
