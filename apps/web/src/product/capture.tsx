@@ -682,6 +682,34 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       const covered = top + h > y && top < y + th
       again.current.style.top = `${covered ? y + th + sh + 6 : top}px`
     }
+    const grip = root.current?.querySelector<HTMLElement>('[data-grip="turn"]')
+    const picked = held === null ? undefined : marks[held]
+    if (grip && picked) {
+      // 회전 손잡이는 위, 아래, 왼쪽, 오른쪽 순서로 화면 안에 들어오고 도구 막대에 가리지 않는 자리에 두고,
+      // 없으면 안쪽에 둔다. 돌리는 동안에는 바꾸지 않는다.
+      const still = drag.current?.kind === 'mark' ? drag.current.mark : picked
+      const g = frameOf(still)
+      const covers = [tb, sub.current, again.current].flatMap((n) =>
+        n
+          ? [{ x: n.offsetLeft - 12, y: n.offsetTop - 12, w: n.offsetWidth + 24, h: n.offsetHeight + 24 }]
+          : [],
+      )
+      // 화면 옆 끝의 작은 표시도 위·아래에 두어 안쪽을 덮지 않게 한다.
+      const side = Math.min(18, g.w / 2, g.h / 2)
+      const screen = { x: side, y: 18, w: width - side * 2, h: height - 36 }
+      const spots: [Point, string, string][] = [
+        [[g.w / 2, -26], '50%', '-26px'],
+        [[g.w / 2, g.h + 26], '50%', 'calc(100% + 26px)'],
+        [[-26, g.h / 2], '-26px', '50%'],
+        [[g.w + 26, g.h / 2], 'calc(100% + 26px)', '50%'],
+      ]
+      const spot = spots.find(([[px, py]]) => {
+        const at = turn([g.x + px, g.y + py], centerOf(g), still.angle ?? 0)
+        return inside(at, screen) && !covers.some((r) => inside(at, r))
+      })
+      grip.style.left = spot?.[1] ?? '50%'
+      grip.style.top = spot?.[2] ?? `${Math.min(26, frameOf(picked).h / 2)}px`
+    }
   })
 
   const letGo = () => {
@@ -1192,35 +1220,14 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     if ('to' in m)
       return [knob('from', m.from[0], m.from[1], '끝점 옮기기'), knob('to', m.to[0], m.to[1], '끝점 옮기기')]
     const f = frameOf(m)
-    // 회전 손잡이는 위, 아래, 왼쪽, 오른쪽 순서로 화면 안에 들어오는 자리에 두고, 없으면 안쪽에 둔다. 돌리는 동안에는 바꾸지 않는다.
-    const still = drag.current?.kind === 'mark' ? drag.current.mark : m
-    const g = frameOf(still)
-    const spots: Point[] = [
-      [g.w / 2, -26],
-      [g.w / 2, g.h + 26],
-      [-26, g.h / 2],
-      [g.w + 26, g.h / 2],
-    ]
-    const spot = spots.findIndex(([x, y]) => {
-      const at = turn([g.x + x, g.y + y], centerOf(g), still.angle ?? 0)
-      // 화면 옆 끝의 작은 표시도 위·아래에 두어 안쪽을 덮지 않게 한다.
-      const side = Math.min(18, g.w / 2, g.h / 2)
-      return inside(at, { x: side, y: 18, w: width - side * 2, h: height - 36 })
-    })
-    const sides = [
-      ['50%', -26],
-      ['50%', 'calc(100% + 26px)'],
-      [-26, '50%'],
-      ['calc(100% + 26px)', '50%'],
-    ] as const
-    const [left, top] = sides[spot] ?? ['50%', Math.min(26, f.h / 2)]
     return (
       <div className="mc-held" style={{ ...place(f), transform: `rotate(${m.angle ?? 0}rad)` }}>
         {knob('nw', 0, 0, '크기 조절')}
         {knob('ne', '100%', 0, '크기 조절')}
         {knob('se', '100%', '100%', '크기 조절')}
         {knob('sw', 0, '100%', '크기 조절')}
-        {knob('turn', left, top, '회전', <RotateCw />)}
+        {/* 회전 손잡이 자리는 도구 막대를 놓은 뒤 위의 배치 효과에서 정한다. */}
+        {knob('turn', '50%', -26, '회전', <RotateCw />)}
       </div>
     )
   }

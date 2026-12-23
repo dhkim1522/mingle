@@ -984,6 +984,24 @@ async function review(owner, large) {
       }
       await page.keyboard.press('Escape')
       await expect(editor).toHaveCount(0)
+      // 도구 막대가 영역 위로 올라가면 위쪽 끝 표시의 회전 손잡이는 막대를 피해 아래에 둔다.
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      await drag([20, 260], [view.width - 20, view.height - 20])
+      await click('모자이크', bar)
+      await drag([view.width - 120, 266], [view.width - 60, 326])
+      await page.mouse.click(view.width - 90, 296)
+      const dodged = await middle(grab('turn'))
+      assert.deepEqual(dodged.map(Math.round), [view.width - 90, 352], '회전 손잡이가 도구 막대에 가려집니다')
+      const flat = await editor.locator('.mc-held').getAttribute('style')
+      await drag(dodged, [dodged[0] + 40, dodged[1] - 10])
+      assert.notEqual(
+        await editor.locator('.mc-held').getAttribute('style'),
+        flat,
+        '표시가 돌아가지 않습니다',
+      )
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
     }
   }
   // 한 번만 실패시킨다.
