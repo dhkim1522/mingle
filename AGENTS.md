@@ -22,7 +22,7 @@
 | 해야 할 일, 남은 작업, 다음 작업 | [mingle-todo](.agents/skills/mingle-todo/SKILL.md) |
 | 화면, 문구, 정렬, 접근성, 동작 중 흔들림 | [mingle-ui](.agents/skills/mingle-ui/SKILL.md) |
 | 기능 오류, 계정·권한, 업무 규칙, API·DB 변경 | [mingle-feature](.agents/skills/mingle-feature/SKILL.md) |
-| 변경 검토, 커밋, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·완료 처리 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
+| 변경 검토, 커밋, main에 바로 반영, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·완료 처리 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
 | 서버 모듈, API 계약, 동시성, 실시간 처리 | [mingle-backend](.agents/skills/mingle-backend/SKILL.md) |
 | 스키마, SQL 번호, 데이터 이전·복구 | [mingle-db](.agents/skills/mingle-db/SKILL.md) |
 | 인증, 권한, 개인정보와 고객사 격리 | [mingle-security](.agents/skills/mingle-security/SKILL.md) |
@@ -36,16 +36,19 @@
 
 ## 협업 규칙
 
-1. **브랜치** 수정 전 `git status -sb`를 확인한다. 새 작업은 최신 `origin/main`에서 `feat/...`, `fix/...`, `docs/...` 브랜치를 만들고, 같은 작업은 기존 브랜치에서 이어 간다. 다른 사람의 미완성 변경을 지우거나 함께 커밋하지 않는다.
-2. **main 보호** 새 복제본은 첫 수정 때 푸시 방지 훅을 설치한다([mingle-start](.agents/skills/mingle-start/SKILL.md)). `main` 직접 커밋·푸시, 강제 푸시, 훅 우회, 검사 생략으로 해결하지 않는다.
+**이슈에 있는 작업은 PR, 나머지는 `main`에 바로 푸시한다.** 바로 푸시는 소유자 계정만 할 수 있다. 다른 계정의 작업과 DB·로그인·권한·배포 검사 변경은 이슈가 없어도 PR로 올린다. `pnpm run push:main`이 검사한 뒤 푸시하며, 절차는 [main에 바로 반영](.agents/skills/mingle-pr/SKILL.md#main에-바로-반영)에 있다.
+
+1. **브랜치** 수정 전 `git status -sb`를 확인한다. 새 작업은 최신 `origin/main`에서 `feat/...`, `fix/...`, `docs/...` 브랜치를 만들고(바로 푸시할 작업은 `main`에서 해도 된다), 같은 작업은 기존 브랜치에서 이어 간다. 다른 사람의 미완성 변경을 지우거나 함께 커밋하지 않는다.
+2. **main 보호** 새 복제본은 첫 수정 때 푸시 검사 훅을 설치한다([mingle-start](.agents/skills/mingle-start/SKILL.md)). `main` 강제 푸시·삭제, 훅 우회, 검사 생략으로 해결하지 않는다.
 3. **범위와 보안** 요청한 변경만 넣는다. 실사용 데이터, 비밀번호, 토큰, `.env`, `.local` 내용을 채팅·로그·캡처·Git에 남기지 않는다. 표준 시범판 배포 외의 배포, 운영 DB, 요금제, 공개 범위, 계정·저장소 권한 변경은 별도 요청이 있어야 한다.
-4. **공유** 완성한 변경은 작업 브랜치로 `main` 대상 PR을 만들거나 갱신한다. PR은 이슈의 할 일 단위로 작게 나누고 본문에 관련 이슈를 적는다. 로컬 한정 요청은 푸시하지 않는다. PR을 만들거나 열린 PR에 푸시한 직후 [자동 리뷰](.agents/skills/mingle-review/SKILL.md)를 실행한다.
-5. **승인과 병합** 승인과 필수 검사(`design`, `product`, `visual`, `rendering`)는 GitHub 저장소 규칙이 강제한다. 승인은 소유자 `@dhkim1522`가 직접 하고 에이전트가 대신 등록하지 않는다. 병합은 [병합 절차](.agents/skills/mingle-pr/SKILL.md#승인과-병합)를 따른다. 작업 계정이 소유자이면 리뷰 통과와 필수 검사 성공 뒤 묻지 않고 병합한다.
+4. **공유** 이슈에 있는 작업은 작업 브랜치로 `main` 대상 PR을 만들거나 갱신한다. PR은 이슈의 할 일 단위로 작게 나누고 본문에 관련 이슈를 적는다. 로컬 한정 요청은 푸시하지 않는다. PR을 만들거나 열린 PR에 푸시한 직후 [자동 리뷰](.agents/skills/mingle-review/SKILL.md)를 실행한다.
+5. **승인과 병합** 승인과 필수 검사(`design`, `product`, `visual`, `rendering`)는 GitHub 저장소 규칙이 소유자 외 모든 계정에 강제하고, 소유자 PR은 병합 명령이 확인한다. 승인은 소유자 `@dhkim1522`가 직접 하고 에이전트가 대신 등록하지 않는다. 병합은 [병합 절차](.agents/skills/mingle-pr/SKILL.md#승인과-병합)를 따른다. 작업 계정이 소유자이면 리뷰 통과와 필수 검사 성공 뒤 묻지 않고 병합한다.
 6. **보고** 변경점, 직접 확인할 위치, 통과한 검사와 미확인 항목, 리뷰 판정과 다음 검토자를 구분해 알린다.
 
 ## 작업 재개와 통합
 
-- 수정 시작·재개와 PR 직전에 `git fetch origin main` 후 `pnpm run integration:check`를 실행한다. main 지침이 바뀌었으면 해당 원본을 다시 읽는다. 확인이 막히면 최신이라고 보고하지 않는다.
+- **최신 main 받기** 수정 요청을 받을 때마다(같은 세션의 다음 요청도) 파일을 고치기 전에, 그리고 PR·`main` 푸시 직전에 최신 main을 받는다. `git fetch origin main` 후 `main`에서는 `git merge --ff-only origin/main`, 작업 브랜치에서는 `git merge origin/main`을 실행한다. 커밋하지 않은 내 변경은 먼저 커밋하고, 다른 사람의 변경이 있으면 합치지 말고 알린다.
+- 받은 뒤 `pnpm run integration:check`를 실행한다. `AGENTS.md`나 스킬이 바뀌었으면 세션에 이미 읽어 둔 내용 대신 바뀐 원본을 다시 읽고 따른다. 받지 못했으면 최신이라고 보고하지 않는다.
 - 수정을 시작할 때 요청에 맞는 열린 이슈를 [찾아 연결](.agents/skills/mingle-pr/SKILL.md#이슈-연결)한다. 작업자에게 이슈 번호를 요구하지 않는다.
 - 진행 중인 작업은 PR 본문의 확정 범위와 남은 작업을 실제 브랜치와 대조해 이어 간다. 겹친 변경은 [mingle-integration](.agents/skills/mingle-integration/SKILL.md)을 따른다.
 - 같은 테이블·제약·계약 필드를 바꾸는 작업은 한 PR이나 앞 PR 위에 쌓은 PR로 진행한다. SQL 번호와 설계서 확정 버전은 미리 예약하지 않는다.
@@ -60,6 +63,6 @@
 화면에 영향을 주는 모든 변경(새 화면, 문구 한 줄, 간격, 상태·동작, 오류 수정, 공통 컴포넌트)은 사용자 확정을 받는다. 화면 작업 전에 [디자인 시스템 v1](docs/design/design-system.md)을 읽는다. 세부 절차와 PR 기록은 [mingle-ui](.agents/skills/mingle-ui/SKILL.md)에 있다.
 
 - **사전 확정(기본)** 기존·변경 비교 시안 표시 → 사용자 확정 → 화면설계서 반영 → 제품 구현. 시안은 저장소 밖에서 PC 1440px·모바일 390px로 나란히 만든다. 사용자가 그 비교안을 명시적으로 확정하기 전에는 설계서·제품 코드·기준 이미지를 바꾸지 않는다. 무응답, 최초 구현 요청, 비교 화면 없는 동의는 확정이 아니다.
-- **사후 확인** 화면 구조·흐름·상태·권한·공개 범위가 바뀌지 않는 작은 시각 교정(문구, 간격, 색, 정렬, 아이콘 크기)만 먼저 구현하고 전후 비교로 확정받는다. 거절하면 되돌린다. 확정 전에는 PR을 만들지 않는다.
+- **사후 확인** 화면 구조·흐름·상태·권한·공개 범위가 바뀌지 않는 작은 시각 교정(문구, 간격, 색, 정렬, 아이콘 크기)만 먼저 구현하고 전후 비교로 확정받는다. 거절하면 되돌린다. 확정 전에는 PR을 만들거나 `main`에 푸시하지 않는다.
 - **누락 발견** 구현과 완료 보고를 멈추고 변경을 보존한 채 사용자에게 알린다. 비교를 다시 보여 주고 재확정을 받은 뒤 설계서부터 보완한다. PR에는 사후 재확정으로 적는다.
-- UI 변경과 화면설계서는 항상 같은 PR에서 갱신한다.
+- UI 변경과 화면설계서는 항상 같은 PR이나 같은 푸시에서 갱신한다. 바로 푸시할 때는 확정 기록을 커밋 본문에 적는다.
