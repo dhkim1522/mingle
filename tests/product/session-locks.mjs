@@ -168,6 +168,7 @@ export async function sessionLocks(origin, keys) {
     assert.deepEqual(await lifetime(owner), { hours: 2, whole: false })
     await phone.request('DELETE', '/auth/sessions/current', undefined, 204)
     await phone.request('GET', '/rooms', undefined, 401)
+    await browser.request('DELETE', '/auth/sessions/current', undefined, 204)
 
     // 3. A request in flight delays logout until it commits.
     const reader = await signIn()
