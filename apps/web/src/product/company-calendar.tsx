@@ -40,7 +40,9 @@ import {
   monthAt,
   monthGrid,
   type Schedule,
+  periodLabel,
   wallClock,
+  zoneLabel,
 } from './workspace-data'
 import { EventEditor } from './workspace-editors'
 import { type CalendarSpan, MonthView } from './workspace-tasks'
@@ -123,7 +125,6 @@ function FilterList({
           onChange={(_, mine) => change({ ...value, mine })}
         />
       </fieldset>
-      <small className="msw-audience-note">선택한 일정만 내 달력에 표시돼요.</small>
     </div>
   )
 }
@@ -224,11 +225,7 @@ export function CompanyCalendar({
       item.type === 'company'
         ? item.event.allDay
         : item.type === 'absence' && start.endsWith('T00:00') && end.endsWith('T00:00')
-    const period = allDay
-      ? '하루 종일'
-      : start.slice(0, 10) === end.slice(0, 10)
-        ? `${start.slice(11)}–${end.slice(11)}`
-        : `${start.slice(5).replace('T', ' ')}–${end.slice(5).replace('T', ' ')}`
+    const period = allDay ? '하루 종일' : periodLabel(start, end)
     if (item.type === 'absence') {
       return {
         id: `absence-${index}`,
@@ -355,7 +352,7 @@ export function CompanyCalendar({
                 <Badge tone="success">회사 행사</Badge>
                 {!!filters.teams.length && <Badge>팀 일정</Badge>}
               </div>
-              <small>{zone === 'Asia/Seoul' ? '서울 시간' : zone}</small>
+              <small>{zoneLabel(zone)}</small>
             </div>
             {loaded?.items ? (
               <MonthView
@@ -365,7 +362,7 @@ export function CompanyCalendar({
                 dates={dates}
                 today={today}
                 month={first.slice(0, 7)}
-                empty="등록된 일정이 없어요."
+                empty="일정이 없어요"
               />
             ) : (
               <Loading error={loaded?.error} reload={() => setRetry((n) => n + 1)} />
@@ -761,7 +758,7 @@ function CompanyEventEditor({
                   fields.clear('end')
                 }}
               />
-              <small>{zone === 'Asia/Seoul' ? '서울 시간' : zone}</small>
+              <small>{zoneLabel(zone)}</small>
             </div>
             <div className="msw-two">
               <label htmlFor="msw-company-date">

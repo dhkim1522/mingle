@@ -13,7 +13,7 @@ import {
   Tabs,
   toast,
 } from '@mingle/ui'
-import { BookUser, ChevronRight, Clock3, PencilLine, Plus, Search, UsersRound } from 'lucide-react'
+import { BookUser, ChevronRight, Clock3, History, PencilLine, Plus, Search, UsersRound } from 'lucide-react'
 import { type RefObject, useCallback, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useWrite } from './business-common'
@@ -42,6 +42,7 @@ import {
 } from './staff-common'
 import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
+import { dayLabel, zoneLabel } from './workspace-data'
 import './account-forms.css'
 
 const labels: Record<string, string> = {
@@ -199,7 +200,7 @@ function Editor({
                 {rankError
                   ? '목록 조회 실패'
                   : !ranks
-                    ? '목록 불러오는 중'
+                    ? '목록 불러오는 중…'
                     : ranks.length
                       ? '직급 선택'
                       : '등록된 직급 없음'}
@@ -263,9 +264,7 @@ function Editor({
         )}
         <Reason label={reasonLabel} field={fields.field('reason')} error={fields.message('reason')} />
         {record ? (
-          <Notice tone="warning">
-            인사 기록은 즉시 반영돼요. 팀 권한 변경과 계정 정지는 회사 관리자가 별도로 처리해요.
-          </Notice>
+          <small className="mx-muted">즉시 반영돼요. 권한과 계정 정지는 회사 관리자가 처리해요.</small>
         ) : (
           <small className="mx-muted">등록 사유와 처리자가 인사 이력에 남아요.</small>
         )}
@@ -309,15 +308,14 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
         </div>
         <Readout
           items={[
-            ['입사일', record.joinedOn],
+            ['입사일', dayLabel(record.joinedOn, true)],
             ['사번', record.employeeNumber],
             ['부서', record.department],
             ['소속 팀', person.teams],
             ['직급', record.position],
-            ['퇴사일', record.endedOn ?? '미등록'],
+            ['퇴사일', record.endedOn ? dayLabel(record.endedOn, true) : '미등록'],
           ]}
         />
-        <Notice tone="warning">인사 담당자만 열람할 수 있는 정보예요.</Notice>
       </section>
       <section className="staff-stack">
         <h3>인사 변경 이력</h3>
@@ -326,7 +324,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
             {history.map((item) => (
               <article key={item.id} className="staff-stack staff-tight">
                 <div className="staff-row">
-                  <strong>{item.effectiveFrom} 적용</strong>
+                  <strong>{dayLabel(item.effectiveFrom, true)} 적용</strong>
                   <small>
                     {stamp(item.at, session.timeZone)} · {actorName(item.actorId)}
                   </small>
@@ -342,7 +340,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
             ))}
           </div>
         ) : (
-          <p className="staff-muted">변경 이력이 없어요.</p>
+          <EmptyState icon={History} title="변경 이력이 없어요" />
         )}
       </section>
     </>
@@ -516,7 +514,7 @@ function Reviews(
       <div className="staff-row">
         <h2 className="staff-heading">정정 요청 {data && <Badge>{list.length}건</Badge>}</h2>
         <div className="staff-inline">
-          <small>{session.timeZone} 기준</small>
+          <small>{zoneLabel(session.timeZone)}</small>
           <Select
             compact
             aria-label="근태 정정 처리 상태"

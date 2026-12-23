@@ -219,9 +219,6 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
         {collection === 'contracts' && (
           <Notice>인사 담당자가 새 버전에 파일을 첨부할 때까지 기존 계약을 유지해요.</Notice>
         )}
-        {collection.endsWith('Policies') && (
-          <Notice>새 버전은 회사 시간대 기준 오늘부터 적용할 수 있어요.</Notice>
-        )}
         <div hidden={!!review}>
           <form className="mx-form" onSubmit={submitted(prepare)} noValidate>
             {inputs.map((f) => (
