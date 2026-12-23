@@ -130,6 +130,7 @@ class ApiController {
       member: '',
       roles: none,
       requestId: res.locals.requestId,
+      nativeApp: /\bMingleApp\/\d/.test(req.get('user-agent') ?? ''),
       events: [],
       source:
         (pilot ? req.get('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined) ??
@@ -169,7 +170,7 @@ class ApiController {
           httpOnly: true,
           sameSite: 'lax',
           path: '/',
-          ...(ctx.cookie ? {} : { maxAge: 0 }),
+          ...(ctx.cookie ? (ctx.cookieUntil ? { expires: ctx.cookieUntil } : {}) : { maxAge: 0 }),
         })
       const etag = (response.body as { etag?: string } | undefined)?.etag
       if (etag) res.setHeader('ETag', etag)

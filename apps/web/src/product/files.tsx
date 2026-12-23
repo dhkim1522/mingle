@@ -4,6 +4,7 @@ import { Download, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Client } from './api'
 import { errorMessage } from './controls'
+import { saveFile } from './device'
 import './file.css'
 
 export type Parent =
@@ -27,12 +28,7 @@ export async function downloadFile(client: Client, file: FileItem, scope?: strin
     (scope ? '/platform' : '') + '/attachments/' + file.id + '/content',
     { scope },
   )
-  const url = URL.createObjectURL(bytes)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.name
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 30000)
+  await saveFile(bytes, file.name)
 }
 /** 내 PC 첨부와 같은 크기 제한·서버 검사를 거쳐 올린다. 실패하면 안내 문구를 돌려준다. */
 export async function uploadAttachment(
