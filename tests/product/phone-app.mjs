@@ -123,6 +123,7 @@ export async function phoneApp(browser, origin, keys) {
       // An approval draft that could not be saved yet is asked about too.
       const recovery = '**/v1/approvals/recovery/new'
       await page.goBack()
+      await button(page, '대화 목록').click()
       await button(page, '결재').click()
       await button(page, '새 기안').click()
       const draft = page.getByRole('dialog', { name: '새 기안' })
