@@ -47,6 +47,14 @@ test('토스트 · 표시 시간, 멈춤, 반복과 최대 개수', async ({ pag
   await expect(item('일부를 저장하지 못했어요')).toBeVisible()
   await expect(page.locator('.mg-toast')).toHaveCount(3)
   await expect(item('첫 번째 실패')).toHaveCount(0)
+
+  // A notice that waits for a decision also stays until its button or close is pressed.
+  await show('새 버전')
+  const update = item('새 버전이 있어요')
+  await page.clock.runFor(20000)
+  await expect(update).toBeVisible()
+  await update.getByRole('button', { name: '업데이트' }).click()
+  await expect(update).toHaveCount(0)
 })
 
 // Chromium has no iOS keyboard, so these two replay what iPhone Safari was measured to do.

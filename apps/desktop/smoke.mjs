@@ -1,0 +1,150 @@
+// 빌드한 앱을 시험용 서버에 붙여 창·내려받기·외부 링크·업데이트 거부·로그인 유지를 확인한다.
+// MINGLE_SERVER=http://127.0.0.1:52210 과 smoke.json으로 빌드한 실행 파일에만 쓴다. 실제 서버에는 접속하지 않는다.
+// 앱 창과 기본 브라우저가 여러 번 열리므로 작업 중인 PC가 아니라 GitHub Actions의 Windows 러너에서만 실행한다.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir, readdir, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { chromium } from '@playwright/test'
+
+assert.ok(process.platform === 'win32' && process.env.CI, 'GitHub Actions의 Windows 러너에서만 실행합니다')
+const executable = resolve(import.meta.dirname, 'src-tauri/target/release/mingle.exe')
+const downloads = join(homedir(), 'Downloads')
+const evidence = resolve(import.meta.dirname, '../../test-results/desktop')
+const file = `mingle-smoke-${process.pid}`
+const seen = new Map()
+const visits = []
+
+// 제품 서버와 같은 CSP에서 앱 명령이 통하는지 함께 본다.
+const csp =
+  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://127.0.0.1:52210; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+const script = `
+const report = (name, value) => fetch('/report', { method: 'POST', body: JSON.stringify([name, value]) })
+const call = async (command) => {
+  const late = new Promise((done) => setTimeout(done, 10_000, { error: '응답 없음' }))
+  try {
+    return await Promise.race([window.__TAURI_INTERNALS__.invoke(command).then((value) => ({ value })), late])
+  } catch (error) {
+    return { error: String(error) }
+  }
+}
+const link = (href, options) => { const a = Object.assign(document.createElement('a'), { href, ...options }); document.body.append(a); a.click() }
+if (location.pathname === '/admin') {
+  call('check_update').then((result) => report('admin-update', result))
+} else {
+  await report('window-command', await call('plugin:window|close'))
+  await report('check', await call('check_update'))
+  await report('install', await call('install_update'))
+  for (let count = 0; count < 2; count++) {
+    link(URL.createObjectURL(new Blob(['mingle'])), { download: '${file}.txt' })
+    await new Promise((done) => setTimeout(done, 1500))
+  }
+  window.open('/admin', '_blank', 'noopener,noreferrer')
+  link('http://127.0.0.1:52211/outside', { target: '_blank', rel: 'noopener noreferrer' })
+  await report('done', true)
+}`
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, 'http://127.0.0.1')
+  if (pathname === '/report') {
+    let body = ''
+    for await (const chunk of request) body += chunk
+    seen.set(...JSON.parse(body))
+    return response.end()
+  }
+  if (pathname === '/latest.json') {
+    const platform = { url: 'http://127.0.0.1:52210/setup.exe', signature: 'bm90LXNpZ25lZA==' }
+    const platforms = { 'windows-x86_64': platform }
+    return response.end(JSON.stringify({ version: '99.0.0', platforms }))
+  }
+  if (pathname === '/app' || pathname === '/admin') {
+    visits.push({ pathname, agent: request.headers['user-agent'], cookie: request.headers.cookie })
+    response.setHeader('Set-Cookie', 'mingle-smoke=1; Max-Age=600; HttpOnly; SameSite=Lax; Path=/')
+    response.setHeader('Content-Security-Policy', csp)
+    response.setHeader('Content-Type', 'text/html; charset=utf-8')
+    return response.end(
+      `<!doctype html><title>확인</title><h1>${pathname}</h1><script type="module" src="/run.js"></script>`,
+    )
+  }
+  if (pathname === '/run.js') response.setHeader('Content-Type', 'text/javascript')
+  response.end(pathname === '/run.js' ? script : 'ok')
+})
+const outside = createServer((request, response) => {
+  if (request.url === '/outside') seen.set('outside', request.headers['user-agent'])
+  response.end('ok')
+})
+
+async function until(name, check, seconds = 60) {
+  for (let count = 0; count < seconds * 4; count++) {
+    const value = await check()
+    if (value) return value
+    await wait(250)
+  }
+  throw new Error(`시간 초과: ${name} (받은 결과 ${JSON.stringify([...seen, ...visits])})`)
+}
+const launch = () =>
+  spawn(executable, {
+    stdio: 'inherit',
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=52212' },
+  })
+async function close(app) {
+  if (app.exitCode !== null || app.signalCode) return
+  const ended = once(app, 'exit')
+  // 창 닫기를 요청해 사용자가 끄는 것과 같게 끝낸다.
+  spawn('taskkill', ['/pid', String(app.pid)])
+  await Promise.race([ended, wait(10_000)])
+  if (app.exitCode === null && !app.signalCode) app.kill('SIGKILL')
+}
+
+let app
+try {
+  // 서버를 켜지 않고 앱을 먼저 열어 연결 화면과 다시 시도를 확인한다.
+  app = launch()
+  const browser = await until('WebView2', () =>
+    chromium.connectOverCDP('http://127.0.0.1:52212').catch(() => null),
+  )
+  const page = await until('첫 창', () => browser.contexts()[0]?.pages()[0])
+  await page.getByRole('heading', { name: '인터넷에 연결되지 않았어요' }).waitFor()
+  await mkdir(evidence, { recursive: true })
+  await page.screenshot({ path: join(evidence, 'offline.png') })
+  server.listen(52210, '127.0.0.1')
+  outside.listen(52211, '127.0.0.1')
+  await page.getByRole('button', { name: '다시 시도' }).click()
+
+  await until('첫 화면 확인', () => seen.has('done') && seen.has('admin-update'))
+  for (const visit of visits) assert.match(visit.agent, /\bMingleApp\/\d/, visit.pathname)
+  assert.deepEqual(seen.get('check'), { value: true }, '새 버전을 찾는다')
+  assert.ok(seen.get('install').error, '서명이 맞지 않는 설치 파일은 거부한다')
+  assert.match(seen.get('admin-update').error, /not allowed/, '새 창에는 업데이트 명령을 허용하지 않는다')
+  assert.match(seen.get('window-command').error, /not allowed/, '허용하지 않은 앱 명령은 거부한다')
+  assert.equal(app.exitCode, null, '업데이트가 실패해도 앱은 계속 실행된다')
+  const saved = await until('내려받기 두 개', async () => {
+    const names = (await readdir(downloads)).filter((name) => name.startsWith(file) && name.endsWith('.txt'))
+    return names.length === 2 && names
+  })
+  const agent = await until('기본 브라우저', () => seen.get('outside'))
+  assert.doesNotMatch(agent, /MingleApp/, '외부 링크는 기본 브라우저에서 연다')
+
+  const second = launch()
+  await Promise.race([once(second, 'exit'), wait(15_000)])
+  assert.notEqual(second.exitCode, null, '두 번째 실행은 바로 끝난다')
+
+  await wait(2000)
+  await close(app)
+  visits.length = 0
+  app = launch()
+  await until('다시 실행', () => visits.length)
+  assert.match(visits[0].cookie ?? '', /mingle-smoke=1/, '앱을 다시 열어도 로그인 정보가 남는다')
+  console.log(`앱 동작 확인 통과: ${visits[0].agent}\n내려받은 이름: ${saved.join(', ')}`)
+} finally {
+  if (app) await close(app)
+  server.closeAllConnections()
+  outside.closeAllConnections()
+  server.close()
+  outside.close()
+  for (const name of await readdir(downloads).catch(() => []))
+    if (name.startsWith(file)) await rm(join(downloads, name), { force: true })
+}

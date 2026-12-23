@@ -1,0 +1,159 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use tauri::{
+    AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry,
+    ipc::CapabilityBuilder,
+    webview::{NewWindowResponse, PageLoadEvent},
+};
+
+pub const MAIN: &str = "main";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
+
+/// 서버 주소의 원본은 Windows·모바일 앱이 함께 쓰는 연결 화면이다. 로컬 확인용 빌드만 MINGLE_SERVER로 바꾼다.
+fn server() -> &'static str {
+    option_env!("MINGLE_SERVER").unwrap_or_else(|| {
+        let page = include_str!("../../../../packages/assets/app/index.html");
+        page.split("data-server=\"").nth(1).and_then(|rest| rest.split('"').next()).expect("data-server")
+    })
+}
+
+/// 서버 화면의 첫 창에만 업데이트 명령 두 개를 허용한다. 파일·셸 같은 다른 기기 기능은 열지 않는다.
+pub fn allow_updates(app: &AppHandle) -> tauri::Result<()> {
+    app.add_capability(
+        CapabilityBuilder::new("server")
+            .local(false)
+            .remote(format!("{}/*", server()))
+            .window(MAIN)
+            .permission("allow-check-update")
+            .permission("allow-install-update"),
+    )
+}
+
+pub fn show_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(MAIN) {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    } else {
+        // 관리 창만 남기고 첫 창을 닫은 뒤 앱을 다시 실행한 경우다.
+        let _ = open_main(app);
+    }
+}
+
+pub fn open_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    // 연결 화면이 서버에 닿는지 확인한 뒤 서버 화면으로 넘어간다.
+    let start = WebviewUrl::App(format!("index.html#{}", server()).into());
+    prepare(app, WebviewWindowBuilder::new(app, MAIN, start)).build()
+}
+
+fn prepare<'a>(app: &AppHandle, builder: Builder<'a>) -> Builder<'a> {
+    let builder = builder
+        .title("밍글")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(390.0, 560.0)
+        .prevent_overflow()
+        .user_agent(&user_agent())
+        // 웹 화면의 파일 끌어놓기가 그대로 동작하게 한다.
+        .disable_drag_drop_handler()
+        .zoom_hotkeys_enabled(true)
+        .on_navigation(|url| inside(url) || open_outside(url))
+        .on_new_window({
+            let app = app.clone();
+            move |url, features| {
+                if !inside(&url) {
+                    open_outside(&url);
+                    return NewWindowResponse::Deny;
+                }
+                static COUNT: AtomicUsize = AtomicUsize::new(1);
+                let label = format!("window-{}", COUNT.fetch_add(1, Ordering::Relaxed));
+                let blank = WebviewUrl::External(Url::parse("about:blank").unwrap());
+                match prepare(&app, WebviewWindowBuilder::new(&app, label, blank)).window_features(features).build() {
+                    Ok(window) => NewWindowResponse::Create { window },
+                    Err(_) => NewWindowResponse::Deny,
+                }
+            }
+        })
+        .on_page_load(|window, page| {
+            if page.event() == PageLoadEvent::Finished {
+                recover(window);
+            }
+        });
+    // Windows는 처리기를 달지 않아야 다운로드 폴더 저장, 겹치지 않는 이름, 내려받기 표시가 모두 기본으로 동작한다.
+    #[cfg(not(windows))]
+    let builder = builder.on_download(|_, _| true);
+    builder
+}
+
+/// 쓰는 중에 새로고침이 실패하면 브라우저 오류 화면 대신 연결 화면을 보여 준다.
+fn recover(window: WebviewWindow) {
+    let target = window.clone();
+    let _ = window.eval_with_callback("location.protocol", move |protocol| {
+        if protocol.contains("chrome-error:") {
+            let _ = target.navigate(start_url());
+        }
+    });
+}
+
+fn start_url() -> Url {
+    let origin = if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" };
+    Url::parse(&format!("{origin}/index.html#{}", server())).unwrap()
+}
+
+/// 앱 창 안에서 열 주소: 연결 화면, 서버 화면, 서버 화면이 만든 임시 파일.
+fn inside(url: &Url) -> bool {
+    let start = start_url();
+    match url.scheme() {
+        "about" | "blob" | "data" => true,
+        scheme if scheme == start.scheme() && url.host() == start.host() => true,
+        _ => Url::parse(server()).is_ok_and(|server| server.origin() == url.origin()),
+    }
+}
+
+/// 다른 주소는 기본 브라우저·메일·전화 앱으로 연다. 그 밖의 형식은 열지 않는다. 앱 창은 이동하지 않으므로 늘 false다.
+fn open_outside(url: &Url) -> bool {
+    if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
+        let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
+    }
+    false
+}
+
+/// 서버가 앱을 알아보는 표시(MingleApp/버전)를 실제 웹 엔진 표기 뒤에 붙인다.
+fn user_agent() -> String {
+    let engine = tauri::webview_version().unwrap_or_default();
+    let major = engine.split('.').next().unwrap_or_default();
+    if cfg!(windows) {
+        format!(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36 Edg/{major}.0.0.0 MingleApp/{VERSION} (windows)"
+        )
+    } else {
+        format!(
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) MingleApp/{VERSION} (macos)"
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn url(value: &str) -> Url {
+        Url::parse(value).unwrap()
+    }
+
+    #[test]
+    fn only_server_pages_stay_in_the_app() {
+        assert!(server().starts_with("http"));
+        assert!(inside(&start_url()));
+        assert!(inside(&url(&format!("{}/admin", server()))));
+        for outside in ["https://example.com/", "mailto:a@example.com", "file:///etc/hosts", "ms-settings:about"] {
+            assert!(!inside(&url(outside)), "{outside}");
+        }
+        assert!(!inside(&url(&format!("{}.example.com/", server()))));
+    }
+
+    #[test]
+    fn server_recognizes_the_app() {
+        assert!(user_agent().contains(&format!(" MingleApp/{VERSION} (")));
+    }
+}

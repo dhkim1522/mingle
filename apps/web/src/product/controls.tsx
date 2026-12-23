@@ -12,8 +12,9 @@ import type { Schema } from '@mingle/contracts'
 import { ChevronRight, ShieldCheck } from 'lucide-react'
 import { wordmark, kit } from '@mingle/assets'
 import { themes, type Theme } from '@mingle/themes'
-import { Button, Input, IconTile, Modal, Notice, ThemePicker, Toaster } from '@mingle/ui'
+import { Button, Input, IconTile, Modal, Notice, ThemePicker, Toaster, toast } from '@mingle/ui'
 import { ApiError } from './api'
+import { findUpdate } from './device'
 import { FieldRejected } from './field-errors'
 
 export function errorMessage(error: unknown) {
@@ -315,4 +316,16 @@ const fixedControls = [
   '.msw-new-room',
   '.mg-modal :is(.mx-actions, .biz-actions, .mp-actions)',
 ].join()
-export const Toasts = () => <Toaster above={fixedControls} />
+export function Toasts() {
+  useEffect(() => {
+    void findUpdate().then((install) => {
+      if (!install) return
+      const start = () =>
+        void install().catch(() =>
+          toast.error('업데이트하지 못했어요.', { action: { label: '다시 시도', onClick: start } }),
+        )
+      toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: start } })
+    })
+  }, [])
+  return <Toaster above={fixedControls} />
+}

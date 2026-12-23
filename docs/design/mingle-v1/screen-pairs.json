@@ -211,6 +211,8 @@
   "screens/notice-removed-1440.png": "d32cf6dbb52df5f1508ef58bbb048099f0c75fb24ba38a5ff94b1ebea7066918",
   "screens/direct-menu-1440.png": "517c4404176fd391821c426fae7c11085d62efd0a326d51fa92bea75f49c70e9",
   "screens/room-hidden-1440.png": "a9fd5c52ec6b9c8382e7d57cd49ca004398905d68f7c48619d46878552f0084e",
+  "screens/app-offline-1440.png": "26a0d4e195b489a6b6d232dcac164f3989a684960b5622a31d050c537fa6d682",
+  "screens/app-update-1440.png": "3caac0e1ed8a12eedaab6a030027243bb31d662eb07ce2f1b760cec01cd4fe06",
   "screens/landing-1440.png": "13ca094f3f3cd81c4c6a3279f94555de3d07d50d434af42d4f51f4fcccacf047",
   "screens/ops-390.png": "cd720fe408e98daeea00ba34e090d3d38ede5a3efd23477316b71dd6ebc8b0c2",
   "screens/create-company-390.png": "5eb5cf1acc30626a29f35843b59439468201c60c42efef0957e97213062135ac",
@@ -423,5 +425,7 @@
   "screens/notice-removed-390.png": "d86b541d1bac9d83ddc9ecd5f83dee0b8af63b84ae9462810939e08fa8b78d12",
   "screens/direct-menu-390.png": "4885206a56aa1a7cbc5410f64799d5d1a226190c60bf0f5abcda1f4737b63d10",
   "screens/room-hidden-390.png": "02e51dad18b3fc5c4d6192003ddee75912eaa583b90a9cff5f62bf0c9fbba785",
+  "screens/app-offline-390.png": "5bc3e586574dad9f7da644576b0585bccd793ace1e3276327d2626bf3cec1a8a",
+  "screens/app-update-390.png": "82d642155e1dc3f7bf78f52a568c45dc2e1f606f14e92b0e0bb345e68c750330",
   "screens/landing-390.png": "0bfc223662f302b6a6ffbbd90c94e9ac6577ffb3144961e18ff00280a5a73ec2"
 }

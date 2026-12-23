@@ -1,0 +1,110 @@
+name: Mingle Windows app
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'apps/desktop/**'
+      - '!apps/desktop/*.md'
+      - 'packages/assets/app/**'
+      - '.github/workflows/windows.yml'
+      - '.github/actions/prepare/**'
+  # Run on main to publish the installer. Other branches build and check only.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - name: Check the Rust code
+        working-directory: apps/desktop/src-tauri
+        run: |
+          rustup toolchain install
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Run the app against a local test server
+        env:
+          MINGLE_SERVER: http://127.0.0.1:52210
+        run: |
+          pnpm --filter @mingle/desktop tauri build --no-bundle --config smoke.json -- --locked
+          node apps/desktop/smoke.mjs
+      - name: Build the installer, install it and remove it
+        run: |
+          pnpm --filter @mingle/desktop tauri build -- --locked
+          mkdir -p dist
+          for file in apps/desktop/src-tauri/target/release/bundle/nsis/*_x64-setup.exe; do
+            name=${file##*/}
+            cp "$file" "dist/mingle_${name#*_}"
+          done
+          MSYS_NO_PATHCONV=1 dist/mingle_*_x64-setup.exe /S
+          folder="$(cygpath "$LOCALAPPDATA")/밍글"
+          test -f "$folder/mingle.exe"
+          MSYS_NO_PATHCONV=1 "$folder/uninstall.exe" /S
+          ls -l dist
+      # A checked installer can be tried on a test PC before the PR merges.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-check
+          path: test-results/desktop/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Publishes the exact file checked above. Build scripts never see the signing key, and the
+  # environment gives it to main only.
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: windows-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer
+          path: dist
+      - name: Sign the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm --filter @mingle/desktop exec tauri signer sign "$(ls "$PWD"/dist/*-setup.exe)" > /dev/null
+      - name: Verify the signature and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node apps/desktop/release.mjs dist/*-setup.exe > dist/latest.json
+          gh release view windows > /dev/null 2>&1 ||
+            gh release create windows --target "$GITHUB_SHA" --latest=false --title '밍글 Windows 앱' \
+              --notes '`mingle_버전_x64-setup.exe` 가운데 가장 높은 버전을 내려받아 설치합니다. 이미 설치한 앱은 새 버전을 알려 줍니다. 테스트용이라 코드 서명이 없어 Windows가 경고를 표시합니다.'
+          # Installed apps read latest.json, so it changes last. Earlier installers stay for going back.
+          gh release upload windows dist/*-setup.exe --clobber
+          gh release upload windows dist/latest.json --clobber
