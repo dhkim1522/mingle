@@ -1,11 +1,12 @@
-// 빌드한 앱을 시험용 서버에 붙여 창·내려받기·외부 링크·업데이트 거부·로그인 유지를 확인한다.
+// 빌드한 앱을 시험용 서버에 붙여 창·파일 저장과 선택·외부 링크·업데이트 거부·로그인 유지를 확인한다.
 // MINGLE_SERVER=http://127.0.0.1:52210 과 smoke.json으로 빌드한 실행 파일에만 쓴다. 실제 서버에는 접속하지 않는다.
 // 앱 창과 기본 브라우저가 여러 번 열리므로 작업 중인 PC가 아니라 GitHub Actions의 Windows 러너에서만 실행한다.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, readdir, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { stripTypeScriptTypes } from 'node:module'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -16,13 +17,20 @@ const executable = resolve(import.meta.dirname, 'src-tauri/target/release/mingle
 const downloads = join(homedir(), 'Downloads')
 const evidence = resolve(import.meta.dirname, '../../test-results/desktop')
 const file = `mingle-smoke-${process.pid}`
+const picked = join(homedir(), `${file}-pick.txt`)
+const captured = join(homedir(), `${file}-capture.png`)
 const seen = new Map()
 const visits = []
+// 웹 화면이 실제로 쓰는 기기 연결 코드를 그대로 시험한다.
+const device = stripTypeScriptTypes(
+  await readFile(resolve(import.meta.dirname, '../web/src/product/device.ts'), 'utf8'),
+)
 
 // 제품 서버와 같은 CSP에서 앱 명령이 통하는지 함께 본다.
 const csp =
   "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://127.0.0.1:52210; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 const script = `
+import { findUpdate, saveFile } from '/device.js'
 const report = (name, value) => fetch('/report', { method: 'POST', body: JSON.stringify([name, value]) })
 const call = async (command) => {
   const late = new Promise((done) => setTimeout(done, 10_000, { error: '응답 없음' }))
@@ -37,14 +45,34 @@ if (location.pathname === '/admin') {
   call('check_update').then((result) => report('admin-update', result))
 } else {
   await report('window-command', await call('plugin:window|close'))
-  await report('check', await call('check_update'))
-  await report('install', await call('install_update'))
+  const install = await findUpdate()
+  await report('check', typeof install)
+  await report('install', await install().then(() => '설치됨', (error) => ({ error: String(error) })))
   for (let count = 0; count < 2; count++) {
-    link(URL.createObjectURL(new Blob(['mingle'])), { download: '${file}.txt' })
+    await saveFile(new Blob(['mingle']), '${file}.txt')
     await new Promise((done) => setTimeout(done, 1500))
   }
   window.open('/admin', '_blank', 'noopener,noreferrer')
   link('http://127.0.0.1:52211/outside', { target: '_blank', rel: 'noopener noreferrer' })
+  document.querySelector('input').onchange = async (event) => {
+    const [chosen] = event.target.files
+    await report('picked', [chosen.name, await chosen.text()])
+  }
+  // 캡처 화면과 같은 방법으로 저장 위치를 묻는다.
+  document.querySelector('button').onclick = async () => {
+    try {
+      const handle = await showSaveFilePicker({
+        suggestedName: '${file}-capture.png',
+        types: [{ description: 'PNG 이미지', accept: { 'image/png': ['.png'] } }],
+      })
+      const writable = await handle.createWritable()
+      await writable.write(new Blob(['capture']))
+      await writable.close()
+      await report('captured', handle.name)
+    } catch (error) {
+      await report('captured', String(error))
+    }
+  }
   await report('done', true)
 }`
 const server = createServer(async (request, response) => {
@@ -52,7 +80,9 @@ const server = createServer(async (request, response) => {
   if (pathname === '/report') {
     let body = ''
     for await (const chunk of request) body += chunk
-    seen.set(...JSON.parse(body))
+    const [name, value] = JSON.parse(body)
+    seen.set(name, value)
+    seen.set(`${name}:agent`, request.headers['user-agent'])
     return response.end()
   }
   if (pathname === '/latest.json') {
@@ -62,15 +92,16 @@ const server = createServer(async (request, response) => {
   }
   if (pathname === '/app' || pathname === '/admin') {
     visits.push({ pathname, agent: request.headers['user-agent'], cookie: request.headers.cookie })
-    response.setHeader('Set-Cookie', 'mingle-smoke=1; Max-Age=600; HttpOnly; SameSite=Lax; Path=/')
+    response.setHeader('Set-Cookie', 'mingle-smoke=1; Max-Age=2592000; HttpOnly; SameSite=Lax; Path=/')
     response.setHeader('Content-Security-Policy', csp)
     response.setHeader('Content-Type', 'text/html; charset=utf-8')
     return response.end(
-      `<!doctype html><title>확인</title><h1>${pathname}</h1><script type="module" src="/run.js"></script>`,
+      `<!doctype html><title>확인</title><h1>${pathname}</h1><input type="file"><button>저장</button><script type="module" src="/run.js"></script>`,
     )
   }
-  if (pathname === '/run.js') response.setHeader('Content-Type', 'text/javascript')
-  response.end(pathname === '/run.js' ? script : 'ok')
+  const code = { '/run.js': script, '/device.js': device }[pathname]
+  if (code) response.setHeader('Content-Type', 'text/javascript')
+  response.end(code ?? 'ok')
 })
 const outside = createServer((request, response) => {
   if (request.url === '/outside') seen.set('outside', request.headers['user-agent'])
@@ -101,6 +132,22 @@ async function close(app) {
   if (app.exitCode === null && !app.signalCode) app.kill('SIGKILL')
 }
 
+// Windows 파일 창에 경로를 입력하고 Enter를 누른다. 러너의 화면 언어가 영어라 창 이름도 영어다.
+function answer(title, path) {
+  const command = `
+$shell = New-Object -ComObject WScript.Shell
+for ($count = 0; $count -lt 60; $count++) {
+  if ($shell.AppActivate('${title}')) {
+    Start-Sleep -Milliseconds 1000
+    $shell.SendKeys('^a${path}{ENTER}')
+    exit 0
+  }
+  Start-Sleep -Milliseconds 250
+}
+exit 1`
+  const { status } = spawnSync('powershell', ['-NoProfile', '-Command', command], { timeout: 60_000 })
+  assert.equal(status, 0, `${title} 창이 열린다`)
+}
 // 실패하면 원인을 나눌 수 있게 앱과 WebView2의 상태, 러너 화면을 남긴다.
 async function explain() {
   const port = await fetch('http://127.0.0.1:52212/json/version').then((response) => response.text(), String)
@@ -140,8 +187,10 @@ try {
   await page.getByRole('button', { name: '다시 시도' }).click()
 
   await until('첫 화면 확인', () => seen.has('done') && seen.has('admin-update'))
-  for (const visit of visits) assert.match(visit.agent, /\bMingleApp\/\d/, visit.pathname)
-  assert.deepEqual(seen.get('check'), { value: true }, '새 버전을 찾는다')
+  // 새 창의 첫 문서 요청에는 WebView2가 앱 표시를 붙이지 않는다. 서버는 로그인 요청에서만 표시를 본다.
+  const agents = [visits[0].agent, seen.get('done:agent'), seen.get('admin-update:agent')]
+  for (const agent of agents) assert.match(agent, /\bMingleApp\/\d/)
+  assert.equal(seen.get('check'), 'function', '새 버전을 찾는다')
   assert.ok(seen.get('install').error, '서명이 맞지 않는 설치 파일은 거부한다')
   assert.match(seen.get('admin-update').error, /not allowed/, '새 창에는 업데이트 명령을 허용하지 않는다')
   assert.match(seen.get('window-command').error, /not allowed/, '허용하지 않은 앱 명령은 거부한다')
@@ -150,8 +199,19 @@ try {
     const names = (await readdir(downloads)).filter((name) => name.startsWith(file) && name.endsWith('.txt'))
     return names.length === 2 && names
   })
+  for (const name of saved) assert.equal(await readFile(join(downloads, name), 'utf8'), 'mingle')
   const agent = await until('기본 브라우저', () => seen.get('outside'))
   assert.doesNotMatch(agent, /MingleApp/, '외부 링크는 기본 브라우저에서 연다')
+
+  await writeFile(picked, '첨부')
+  await page.bringToFront()
+  await page.locator('input').click()
+  answer('Open', picked)
+  assert.deepEqual(await until('첨부 선택', () => seen.get('picked')), [`${file}-pick.txt`, '첨부'])
+  await page.getByRole('button', { name: '저장' }).click()
+  answer('Save As', captured)
+  assert.equal(await until('캡처 저장', () => seen.get('captured')), `${file}-capture.png`)
+  assert.equal(await readFile(captured, 'utf8'), 'capture')
 
   const second = launch()
   await Promise.race([once(second, 'exit'), wait(15_000)])
@@ -173,6 +233,7 @@ try {
   outside.closeAllConnections()
   server.close()
   outside.close()
+  for (const path of [picked, captured]) await rm(path, { force: true })
   for (const name of await readdir(downloads).catch(() => []))
     if (name.startsWith(file)) await rm(join(downloads, name), { force: true })
 }
