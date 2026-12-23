@@ -9,7 +9,6 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
-import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
 
@@ -26,21 +25,6 @@ public class MainActivity extends BridgeActivity {
                 public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                     // The connection screen returns to the address that failed.
                     if (request.isForMainFrame()) view.loadUrl(bridge.getErrorUrl() + "#" + request.getUrl());
-                }
-            }
-        );
-        bridge.addWebViewListener(
-            new WebViewListener() {
-                private boolean failed;
-
-                @Override
-                public void onPageLoaded(WebView view) {
-                    // Going back must not return to a load that failed before the retry.
-                    if (isConnecting(view)) failed = true;
-                    else if (failed) {
-                        failed = false;
-                        view.clearHistory();
-                    }
                 }
             }
         );

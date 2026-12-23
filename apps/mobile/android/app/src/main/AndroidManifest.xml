@@ -34,4 +34,6 @@
     </application>
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Without this the web view never learns that the connection came back. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>
