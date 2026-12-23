@@ -1,0 +1,20 @@
+{
+  "name": "@mingle/mobile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "sync:android": "node shell.mjs && cap sync android",
+    "sync:ios": "node shell.mjs && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/keyboard": "9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0",
+    "typescript": "5.9.3"
+  }
+}

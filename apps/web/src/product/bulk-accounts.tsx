@@ -1,9 +1,10 @@
-import { passwordLinksEnabled } from './password-link-mode'
 import type { Schema } from '@mingle/contracts'
 import { Button, Notice } from '@mingle/ui'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { alertFor } from './controls'
+import { saveFile } from './device'
+import { passwordLinksEnabled } from './password-link-mode'
 import './file.css'
 import type { Client } from './api'
 import { useFieldErrors } from './field-errors'
@@ -28,6 +29,7 @@ const basic = ['아이디', '이름', '부서']
 if (passwordLinksEnabled) basic.push('개인 이메일')
 const extra = ['사용자 유형', '직책', '사번', '직급', '입사일']
 const header = [...basic, ...extra].join(',')
+const template = '\ufeff' + header + '\r\n'
 function isDate(v: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith('0000')) return false
   const parsed = new Date(v + 'T00:00:00Z')
@@ -210,8 +212,12 @@ export function BulkAccounts(props: Props) {
             </div>
             <a
               className="mx-download"
-              href={'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + header + '\r\n')}
+              href={'data:text/csv;charset=utf-8,' + encodeURIComponent(template)}
               download="밍글-구성원.csv"
+              onClick={(event) => {
+                event.preventDefault()
+                void saveFile(new Blob([template], { type: 'text/csv' }), '밍글-구성원.csv')
+              }}
             >
               <Download size={16} />
               CSV 양식 받기

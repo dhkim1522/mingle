@@ -2,7 +2,28 @@
  * 기기 기능을 부르는 유일한 곳이다. 화면은 웹인지 설치형 앱인지 구분하지 않고 이 함수만 쓴다.
  * 앱마다 방식이 다른 기능은 여기서 나누고, 화면·업무 규칙은 넣지 않는다.
  */
+
+/** iPhone·Android 앱(`apps/mobile`)이 화면을 열 때 넣어 준다. 웹에는 없다. */
+type Phone = { nativePromise(plugin: string, method: string, options: object): Promise<unknown> }
+const phone = () => (window as { Capacitor?: Phone }).Capacitor
+
 export async function saveFile(bytes: Blob, name: string) {
+  const app = phone()
+  if (app) {
+    // A phone's web view ignores download links, so the app opens the system save screen.
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result).replace(/^[^,]*,?/, ''))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(bytes)
+    })
+    await app.nativePromise('SaveFile', 'save', {
+      name,
+      type: bytes.type.replace(/;.*/, '') || 'application/octet-stream',
+      data,
+    })
+    return
+  }
   const url = URL.createObjectURL(bytes)
   const link = document.createElement('a')
   link.href = url
@@ -10,3 +31,18 @@ export async function saveFile(bytes: Blob, name: string) {
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
+
+/** 지금 화면을 남겨 두고 새 창으로 연다. 창이 하나뿐인 휴대폰 앱에서는 같은 화면에서 옮겨 간다. */
+export function openWindow(path: string) {
+  // A new window on a phone is the default browser, which has no login.
+  if (phone()) location.assign(path)
+  else window.open(path, '_blank', 'noopener,noreferrer')
+}
+
+// The Android back button asks here first. Cancelling the event means the screen used it.
+window.addEventListener('mingle:back', (event) => {
+  const dialog = Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).at(-1)
+  if (!dialog) return
+  event.preventDefault()
+  dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+})

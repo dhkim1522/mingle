@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="only light" />
+    <title>인터넷에 연결되지 않았어요</title>
+    <!-- One file with no outside dependency. It must open with no connection, so the values of the
+         login card (product.css, base.css) are written out here. -->
+    <style>
+      * { box-sizing: border-box; margin: 0 }
+      body {
+        display: grid;
+        place-items: center;
+        min-height: 100dvh;
+        padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+        color: #222540;
+        background:
+          radial-gradient(ellipse at 68% 28%, #f0edff, transparent 62%),
+          linear-gradient(150deg, #f7f8ff, #f0f4ff 75%, #e2f6f3);
+        font-family: "Noto Sans KR Variable", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        letter-spacing: -0.025em;
+      }
+      main {
+        display: grid;
+        width: min(100%, 445px);
+        padding: 34px 38px;
+        gap: 24px;
+        background: #fff;
+        border-radius: 26px;
+        box-shadow: 0 17px 74px #4e39961a;
+      }
+      .brand { display: grid; justify-items: center; gap: 14px; text-align: center }
+      .wordmark { width: 119px; height: 33px }
+      .tile {
+        display: grid;
+        place-items: center;
+        width: 54px;
+        height: 54px;
+        margin-top: 18px;
+        border-radius: 18px;
+        color: #a45214;
+        background: #fff0dd;
+      }
+      h1 { font-size: 22px; line-height: 1.45; font-weight: 700; letter-spacing: -0.035em; word-break: keep-all }
+      button {
+        min-height: 41px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        color: #fff;
+        background: #6451ce;
+        box-shadow: 0 3px 10px #5742bd14;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 650;
+        line-height: 1.55;
+        letter-spacing: inherit;
+        cursor: pointer;
+      }
+      button:hover { filter: brightness(0.9) }
+      button:focus-visible { outline: 3px solid #6451ce66; outline-offset: 2px }
+      @media (max-width: 700px) {
+        body { padding-inline: 16px }
+        main { padding: 28px 23px }
+        h1 { font-size: 19px }
+        button { min-height: 43px }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <svg class="wordmark" role="img" aria-label="Mingle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 195 54" fill="none"><rect y="3" width="48" height="48" rx="14" fill="#6451ce"/><path d="M12 35V18v5q1-5 6-5 6 0 6 6v11-11q0-6 6-6t6 6v11q0 3 4 5" stroke="white" stroke-linecap="round" stroke-width="4.2"/><g stroke="#24233C" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"><path d="M64 38V13l11 17 11-17v25M97 21v17m11 0V21v7q1-7 8-7t7 8v9M148 21v19c0 8-10 10-16 5m27-33v23q0 3 3 3"/><circle cx="139" cy="29.5" r="8.6"/><path d="M185 36q-2 3-8 3c-12 0-12-19 0-19q9 0 9 10h-16"/></g><circle cx="97" cy="12" r="3.4" fill="#24233C"/></svg>
+        <span class="tile">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /><path d="M5 12.859a10 10 0 0 1 5.17-2.69" /><path d="M19 12.859a10 10 0 0 0-2.007-1.523" /><path d="M2 8.82a15 15 0 0 1 4.177-2.643" /><path d="M22 8.82a15 15 0 0 0-11.288-3.764" /><path d="m2 2 20 20" /></svg>
+        </span>
+        <h1>인터넷에 연결되지 않았어요</h1>
+      </div>
+      <button type="button">다시 시도</button>
+    </main>
+    <script>
+      // The app's build writes the server address here. Replacing keeps this page out of the back history.
+      const server = '__MINGLE_SERVER__'
+      document.querySelector('button').addEventListener('click', () => location.replace(server + '/app'))
+    </script>
+  </body>
+</html>
