@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { check, rulesetDrift, rulesetWarnings } from '../../scripts/merge-checked.mjs'
 import { authorized, digest, endpoint } from '../../scripts/staging-db/plan.mjs'
 import { checkDatabaseReceipt, deployStagingDatabase } from '../../scripts/db-release.mjs'
+import { checkDirectPaths, checkHook, checkPush, pushMain } from '../../scripts/push-main.mjs'
 import { release } from '../../scripts/release-checked.mjs'
 
 const installer = fileURLToPath(new URL('../../scripts/push-guard.mjs', import.meta.url))
@@ -26,7 +27,7 @@ function sandbox(t) {
   }
 }
 
-test('브랜치 이름 대신 푸시 대상 main을 검사하고 혼합 푸시도 전부 차단한다', (t) => {
+test('브랜치 이름 대신 푸시 대상 main을 검사하고 검사하지 못하면 혼합 푸시도 전부 차단한다', (t) => {
   const { git, guard } = sandbox(t)
   const commit = () =>
     git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '--allow-empty', '-m', 'test')
@@ -56,6 +57,92 @@ test('이미 설치된 훅이나 별도로 지정된 훅 경로는 건드리지 
   assert.equal(readFileSync(hook, 'utf8'), 'custom')
   git('config', 'core.hooksPath', 'other-hooks')
   assert.throws(() => guard('install'), /기존 Git 훅 경로/)
+})
+
+test('예전 훅은 새 훅으로 바꾼다', (t) => {
+  const { hook, guard } = sandbox(t)
+  const source = readFileSync(new URL('../../scripts/git/pre-push', import.meta.url), 'utf8')
+  const old = `#!/bin/sh
+# Check the destination, including refspecs, forced updates and deletions.
+while read -r local_ref local_sha remote_ref remote_sha
+do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo 'Mingle · main 직접 푸시를 중단했어요. 작업 브랜치에서 PR을 열어 주세요.' >&2
+    echo '검사 확인은 pnpm run pr:check <PR 번호>, 병합은 pnpm run pr:merge <PR 번호>로 진행하세요.' >&2
+    exit 1
+  fi
+done
+exit 0
+`
+  writeFileSync(hook, old)
+  guard('install')
+  assert.equal(readFileSync(hook, 'utf8'), source)
+})
+
+test('소유자가 최신 main에서 이어진 깨끗한 커밋을 검사한 뒤에만 푸시한다', () => {
+  function sandboxPush({ login = 'dhkim1522', files = 'README.md', after = {}, ...git } = {}) {
+    const state = { 'rev-parse origin/main': 'old', 'merge-base old new': 'old', 'rev-parse HEAD': 'new' }
+    Object.assign(state, { 'status --porcelain': '', 'log --format=%B old..new': '문서 수정' }, git)
+    const calls = []
+    const tools = {
+      login: () => login,
+      git: (...args) => (args[0] === 'diff' ? files + '\0' : (state[args.join(' ')] ?? '')),
+      verify: (base) => calls.push('verify ' + base) && Object.assign(state, after),
+      record: (value) => calls.push('record ' + value),
+      push: (sha) => calls.push('push ' + sha),
+    }
+    return { calls, tools }
+  }
+  const ok = sandboxPush()
+  pushMain(ok.tools)
+  assert.deepEqual(ok.calls, ['verify old', 'record new old', 'push new'])
+  checkHook('new', 'old', { ...ok.tools, recorded: () => 'new old' })
+  for (const value of ['', 'other old', 'new older'])
+    assert.throws(() => checkHook('new', 'old', { ...ok.tools, recorded: () => value }), /push:main/)
+  for (const [change, reason] of [
+    [{ login: 'contributor' }, /소유자만/],
+    [{ 'merge-base old new': 'older' }, /강제 푸시/],
+    [{ 'rev-parse origin/main': 'new', 'merge-base new new': 'new' }, /커밋이 없습니다/],
+    [{ 'status --porcelain': '?? note.txt' }, /커밋하지 않은/],
+    [{ files: 'README.md\0apps/server/sql/001-schema.sql' }, /PR로/],
+    [{ files: 'apps/web/src/product/home.css' }, /화면 변경 기록/],
+  ]) {
+    const { calls, tools } = sandboxPush(change)
+    assert.throws(() => pushMain(tools), reason)
+    assert.deepEqual(calls, [])
+  }
+  for (const after of [{ 'rev-parse HEAD': 'other' }, { 'status --porcelain': ' M README.md' }]) {
+    const { calls, tools } = sandboxPush({ after })
+    assert.throws(() => pushMain(tools), /검사하는 동안/)
+    assert.deepEqual(calls, ['verify old'])
+  }
+  for (const [local, remote, reason] of [
+    ['0'.repeat(40), 'old', /삭제/],
+    ['new', '0'.repeat(40), /새로 만들/],
+    ['new', 'older', /최신 main/],
+    ['other', 'old', /최신 main/],
+  ])
+    assert.throws(() => checkPush(local, remote, sandboxPush().tools), reason)
+})
+
+test('DB와 로그인·권한, 배포 검사 파일은 직접 반영하지 않는다', () => {
+  const server = ['auth', 'commands', 'core', 'directory', 'event-audience', 'invite', 'login-timing', 'main']
+  server.push('managed', 'password-links', 'password-mail', 'password', 'platform', 'realtime', 'scope')
+  server.push('staff-scope', 'throttle')
+  const paths = server.map((name) => 'apps/server/src/' + name + '.ts')
+  paths.push('infra/upgrades.json', 'infra/staging.sql', 'infra/pilot.mjs', '.github/main-checks.json')
+  paths.push('scripts/staging-db/plan.mjs', 'scripts/db-release.mjs', 'scripts/release-checked.mjs')
+  paths.push('scripts/merge-checked.mjs', 'scripts/push-main.mjs', 'scripts/push-guard.mjs')
+  for (const path of [...paths, 'scripts/git/pre-push']) {
+    assert.ok(existsSync(new URL('../../' + path, import.meta.url)), path)
+    assert.throws(() => checkDirectPaths([path]), /PR로/, path)
+  }
+  checkDirectPaths([
+    'AGENTS.md',
+    'apps/web/src/product/home.css',
+    'apps/server/src/notices.ts',
+    'infra/pilot.md',
+  ])
 })
 
 const owner = { login: 'dhkim1522' }
@@ -351,6 +438,7 @@ test('병합된 PR의 검사와 파일 내용, 병합자, 승인 시각을 배�
     [
       ({ responses }) => {
         responses['commits/merged/pulls'] = []
+        responses['commits/merged'] = { committer: { login: 'web-flow' } }
       },
       /병합 PR/,
     ],
@@ -405,6 +493,35 @@ test('병합된 PR의 검사와 파일 내용, 병합자, 승인 시각을 배�
   data.merged()
   assert.throws(() => release({ ...event, forced: true }, data.api), /소유자/)
   assert.throws(() => release({ ...event, sender: { login: 'contributor' } }, data.api), /소유자/)
+})
+
+test('소유자가 직접 푸시한 커밋은 PR 없이 배포하고 DB·권한 변경과 뒤처진 커밋은 막는다', () => {
+  function direct(change = () => {}) {
+    const compare = { status: 'ahead', files: [{ filename: 'README.md' }] }
+    const runs = { workflow_runs: [{ head_sha: 'merged' }, { head_sha: 'released' }] }
+    const responses = {
+      'commits/merged/pulls': [],
+      'commits/merged': { committer: owner },
+      'actions/workflows/release.yml/runs?branch=main&event=push&status=success&per_page=5': runs,
+      'compare/released...merged': compare,
+      'branches/main': { commit: { sha: 'merged' } },
+    }
+    change(compare, responses, runs)
+    return (path) => responses[path] ?? assert.fail(path)
+  }
+  assert.equal(release(event, direct()), null)
+  for (const [change, reason] of [
+    [(c) => (c.status = 'diverged'), /이어지지/],
+    [(c) => (c.files = Array(300).fill({ filename: 'README.md' })), /너무 많습니다/],
+    [(c) => (c.files[0].filename = 'apps/server/sql/099-new.sql'), /PR로/],
+    [(c) => (c.files[0].previous_filename = 'apps/server/src/auth.ts'), /PR로/],
+    [(_, r) => (r['branches/main'].commit.sha = 'newer'), /최신 main/],
+    [(_, r) => (r['commits/merged'].committer = null), /병합 PR/],
+    [(_, r, runs) => runs.workflow_runs.pop(), /마지막으로 배포/],
+  ]) {
+    assert.throws(() => release(event, direct(change)), reason)
+  }
+  assert.throws(() => release({ ...event, sender: { login: 'contributor' } }, direct()), /소유자/)
 })
 
 test('병합 직전에 이름 변경 전 경로까지 확인하고 화면 기록이 없으면 중단한다', () => {
@@ -506,7 +623,7 @@ test('the release identity binds the whole payload and a DB rejection stops depl
 })
 
 test('GitHub 규칙이 규칙 파일과 다르면 경고하고 GitHub가 덧붙인 값은 무시한다', () => {
-  const files = ['main-checks.json', 'main-approval.json'].map((name) =>
+  const files = ['main-checks.json', 'main-approval.json', 'main-history.json'].map((name) =>
     JSON.parse(readFileSync(new URL('../../.github/' + name, import.meta.url))),
   )
   const live = files.map((file, id) => ({
@@ -522,7 +639,7 @@ test('GitHub 규칙이 규칙 파일과 다르면 경고하고 GitHub가 덧붙�
   const api = (path) => (path.startsWith('rulesets?') ? live : live[Number(path.split('/')[1])])
   assert.deepEqual(rulesetWarnings(api), [])
   live[1].rules[0].parameters.required_approving_review_count = 0
-  live[0].bypass_actors = [{ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }]
+  live[0].bypass_actors = []
   assert.deepEqual(
     rulesetWarnings(api).map((w) => w.split(' · ')[1]),
     ['bypass_actors', 'rules[pull_request].parameters.required_approving_review_count'],

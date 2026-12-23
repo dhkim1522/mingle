@@ -24,7 +24,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - name: Verify the merged PR and migrate the staging database before Render deploys
+      - name: Verify the merged PR or owner push and migrate the staging database before Render deploys
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release-checked.mjs
