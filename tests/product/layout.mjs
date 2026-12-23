@@ -62,6 +62,42 @@ const only = process.env.MINGLE_LAYOUT_PROFILE
 assert.ok(!only || ['default', 'dark-large'].includes(only), 'MINGLE_LAYOUT_PROFILE: default | dark-large')
 const profiles = ['default', 'dark-large'].filter((profile) => !only || profile === only)
 const browser = await chromium.launch()
+// The Windows app is stood in for by its two commands: the first install fails, the retry succeeds.
+async function updateNotice(context) {
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    window.calls = []
+    window.__TAURI_INTERNALS__ = {
+      invoke: async (command) => {
+        window.calls.push(command)
+        if (command === 'check_update') return true
+        if (window.calls.length < 3) throw new Error('offline')
+      },
+    }
+  })
+  await page.goto(origin + '/app')
+  const shown = page.locator('.mg-toast')
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(shown).toHaveText('새 버전이 있어요업데이트')
+    await expect(shown).toBeInViewport()
+  }
+  // Longer than a notice with a button normally stays.
+  await page.waitForTimeout(6500)
+  await shown.getByRole('button', { name: '업데이트' }).click()
+  await expect(shown).toHaveText('업데이트하지 못했어요.다시 시도')
+  await shown.getByRole('button', { name: '다시 시도' }).click()
+  await expect(shown).toHaveCount(0)
+  assert.deepEqual(await page.evaluate(() => window.calls), [
+    'check_update',
+    'install_update',
+    'install_update',
+  ])
+  await page.close()
+}
 async function review(owner, large) {
   const tabPositions = new Map()
   const menuCoverage = new Map()
@@ -2488,6 +2524,7 @@ async function review(owner, large) {
       await width(1440)
       await page.unroute(hiding)
       await page.unroute(roomList)
+      await updateNotice(context)
       await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()
     }
