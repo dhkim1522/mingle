@@ -467,7 +467,7 @@ function recentChanges() {
             box(['users-round', 'key-round', 'file-text'][j], ['blue', 'lilac', 'peach'][j]),
             copy(text, actor + ' · ' + area),
           ),
-          small(when.slice(0, 5)),
+          small(when.replace(/ 오[전후].*/, '')),
           'change' + j + 'menu',
         ),
       )

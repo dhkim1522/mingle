@@ -117,7 +117,7 @@ async function review(owner, large) {
     }
     if (id === 'new-room-group') await expect(dialog.getByLabel('대화방 이름')).toBeVisible()
     if (id === 'task') {
-      await expect(dialog.getByText(/공개 대상.*구성원 \d+명/)).toBeVisible()
+      await expect(dialog.getByText(/구성원 \d+명에게 공개/)).toBeVisible()
       await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
     }
     if (visual) await nextPaint()
@@ -181,12 +181,12 @@ async function review(owner, large) {
       if (id === 'task' || id === 'detail') {
         await expect(btn(id === 'task' ? '만들기' : '저장', dialog)).toBeInViewport({ ratio: 0.99 })
         if (w <= 700) {
-          const notice = dialog.getByText(/공개 대상.*구성원 \d+명/)
+          const notice = dialog.getByText(/구성원 \d+명에게 공개/)
           await expect(notice).toBeInViewport({ ratio: 0.99 })
           assert.ok((await notice.boundingBox()).y < (await dialog.locator('#msw-title').boundingBox()).y)
         }
       }
-      if (id === 'attendance') await expect(btn('출근 기록하기')).toBeInViewport({ ratio: 0.99 })
+      if (id === 'attendance') await expect(btn('출근 기록')).toBeInViewport({ ratio: 0.99 })
       if (id === 'message-edit')
         await expect(page.locator('[data-editing=true] .mg-bubble-body')).toBeInViewport({ ratio: 0.99 })
       if (id === 'chat' || id === 'message-reply') {

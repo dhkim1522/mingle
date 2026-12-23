@@ -16,7 +16,7 @@ import {
 } from './controls'
 import { useFieldErrors } from './field-errors'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
-import { dayAt, wallClock } from './workspace-data'
+import { dayAt, dayLabel, wallClock } from './workspace-data'
 
 type Balance = Schema['Balance']
 type Mode = Schema['PostLeaveEntry']['kind']
@@ -215,7 +215,7 @@ function Entries({ client, session, person, actorName, target }: MemberProps & {
           </div>
         ))
       ) : (
-        <p className="staff-muted">선택한 기간의 원장 내역이 없어요.</p>
+        <EmptyState icon={CalendarDays} title="원장 내역이 없어요" />
       )}
     </div>
   )
@@ -338,7 +338,7 @@ export function Ledger(props: MemberProps) {
             />
             {target.carryUntil && (
               <small>
-                이월분 사용 기한 · {dayAt(target.carryUntil, -1)}까지 ·{' '}
+                이월분 사용 기한 · {dayLabel(dayAt(target.carryUntil, -1), true)}까지 ·{' '}
                 {target.expiredMinutes
                   ? `${duration(target.expiredMinutes)} 만료`
                   : `남은 이월분 ${duration(target.carryRemainingMinutes ?? 0)}`}
@@ -348,7 +348,6 @@ export function Ledger(props: MemberProps) {
               <Notice>본인의 잔액 변경은 다른 인사 담당자에게 요청해 주세요.</Notice>
             ) : (
               <>
-                <Notice>휴가 원장을 조정하면 사유와 처리자가 함께 기록돼요.</Notice>
                 <div className="staff-inline">
                   <Button onClick={() => edit('grant')}>휴가 부여</Button>
                   <Button variant="secondary" onClick={() => edit('adjustment')}>

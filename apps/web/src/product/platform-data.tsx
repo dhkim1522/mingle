@@ -1,13 +1,14 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { ChevronRight, FileText } from 'lucide-react'
-import { Tabs, Badge, Button, IconTile, Modal, SearchField, Select, toast } from '@mingle/ui'
+import { ChevronRight, FileText, FolderOpen, Logs, Search } from 'lucide-react'
+import { Tabs, Badge, Button, EmptyState, IconTile, Modal, SearchField, Select, toast } from '@mingle/ui'
 import { ApiError, type Client } from './api'
 import { dates, duration } from './staff-common'
 import { downloadFile } from './files'
 import { OwnerEditor } from './platform-edit'
 import { Loading, roleLabel, stamp, useLoad, useReturnRefresh } from './controls'
+import { dayLabel, zoneLabel } from './workspace-data'
 
 const collections = {
   members: '구성원',
@@ -49,7 +50,7 @@ const activityLabels = {
   accessStarted: '접근 시작',
   listed: '목록 조회',
   viewed: '열람',
-  downloaded: '다운로드',
+  downloaded: '내려받기',
   modified: '변경',
   tenantSuspended: '회사 정지',
   tenantResumed: '회사 재개',
@@ -127,9 +128,10 @@ export function Activity({
           ))}
         </div>
       ) : (
-        <p className="mx-empty">
-          {result !== '전체' ? '해당하는 운영 기록이 없어요.' : '운영 기록이 없어요.'}
-        </p>
+        <EmptyState
+          icon={result === '전체' ? Logs : Search}
+          title={result === '전체' ? '운영 기록이 없어요' : '검색 결과가 없어요'}
+        />
       )}
       <Modal title="운영 기록 상세" open={!!detail} width="narrow" onOpenChange={() => inspect(undefined)}>
         {detail && (
@@ -207,7 +209,7 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
         '만료 ' + when(row.value.expiresAt),
       ]
     case 'settings':
-      return [themes[row.value.theme].name, row.value.timeZone]
+      return [themes[row.value.theme].name, zoneLabel(row.value.timeZone)]
     case 'rooms':
       return [
         row.value.name,
@@ -223,13 +225,13 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
       return [
         row.value.title,
         { todo: '할 일', doing: '진행 중', done: '완료' }[row.value.status] +
-          (row.value.dueOn ? ' · 마감 ' + row.value.dueOn : ''),
+          (row.value.dueOn ? ' · 마감 ' + dayLabel(row.value.dueOn) : ''),
         row.value.description,
       ]
     case 'events':
       return [
         row.value.title,
-        when(row.value.startsAt) + ' – ' + when(row.value.endsAt),
+        when(row.value.startsAt) + ' ~ ' + when(row.value.endsAt),
         row.value.cancelledAt ? '일정 취소 · ' + when(row.value.cancelledAt) : undefined,
       ]
     case 'approvals':
@@ -241,7 +243,7 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
     case 'delegations':
       return [
         row.value.revoked ? '철회된 위임' : '결재 위임',
-        when(row.value.fromTime) + ' – ' + when(row.value.toTime),
+        when(row.value.fromTime) + ' ~ ' + when(row.value.toTime),
       ]
     case 'shifts':
       return [
@@ -258,7 +260,7 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
         (row.value.cancelledAt ? '휴가 취소' : phase[row.value.state]) +
           ' · ' +
           (row.value.leaveTypeName ?? '이전 정책 휴가'),
-        when(row.value.period.startsAt) + ' – ' + when(row.value.period.endsAt),
+        when(row.value.period.startsAt) + ' ~ ' + when(row.value.period.endsAt),
         row.value.reason,
       ]
     case 'leaveEntries':
@@ -274,30 +276,35 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
       return [
         row.value.employeeNumber + ' · ' + row.value.department,
         row.value.position,
-        '입사 ' + row.value.joinedOn,
+        '입사 ' + dayLabel(row.value.joinedOn, true),
       ]
     case 'history':
       return [
-        row.value.effectiveFrom + ' · ' + row.value.changes.length + '개 항목 변경',
+        dayLabel(row.value.effectiveFrom, true) + ' · ' + row.value.changes.length + '개 항목 변경',
         row.value.reason,
         when(row.value.at),
       ]
     case 'contracts':
       return [
         row.value.title + ' · v' + row.value.version,
-        row.value.validFrom + ' – ' + (row.value.validTo ?? '종료일 없음'),
+        dayLabel(row.value.validFrom, true) +
+          ' ~ ' +
+          (row.value.validTo ? dayLabel(row.value.validTo, true) : '종료일 없음'),
         row.value.reason,
       ]
     case 'attachments':
       return [
         row.value.name,
         Math.ceil(row.value.sizeBytes / 1024) + ' KB',
-        { clean: '다운로드 가능', quarantined: '확인 중', rejected: '차단됨' }[row.value.state],
+        { clean: '내려받기 가능', quarantined: '확인 중', rejected: '차단됨' }[row.value.state],
       ]
     case 'workPolicies':
     case 'leavePolicies':
     case 'approvalPolicies':
-      return [collections[row.collection] + ' · v' + row.value.version, '적용일 ' + row.value.effectiveFrom]
+      return [
+        collections[row.collection] + ' · v' + row.value.version,
+        '적용일 ' + dayLabel(row.value.effectiveFrom, true),
+      ]
     case 'notifications':
       return [
         {
@@ -405,7 +412,8 @@ function Records({
       {issue && <p role="alert">{issue}</p>}
       <div className="mx-row">
         <h3 ref={heading} tabIndex={-1}>
-          {roomId ? '선택한 대화방 메시지' : collections[collection]} · {filtered.length}건
+          {roomId ? '선택한 대화방 메시지' : collections[collection]}{' '}
+          <Badge tone="neutral">{filtered.length}건</Badge>
         </h3>
         <SearchField label="회사 자료 검색" value={query} onChange={(e) => search(e.target.value)} />
       </div>
@@ -437,7 +445,7 @@ function Records({
                       })
                     }}
                   >
-                    다운로드
+                    내려받기
                   </Button>
                 )}
                 {[
@@ -478,7 +486,10 @@ function Records({
           })}
         </div>
       ) : (
-        <p className="mx-empty">표시할 기록이 없어요.</p>
+        <EmptyState
+          icon={query.trim() ? Search : FolderOpen}
+          title={query.trim() ? '검색 결과가 없어요' : '기록이 없어요'}
+        />
       )}
     </>
   )

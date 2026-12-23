@@ -15,6 +15,7 @@ import {
   testNotification,
   unsubscribeDevice,
 } from './push-client'
+import { zoneLabel } from './workspace-data'
 import './notification-settings.css'
 
 type Options = Schema['NotificationOptions']
@@ -314,7 +315,7 @@ function QuietHours({
       </div>
       {!validate(options) && (
         <p>
-          {timeZone === 'Asia/Seoul' ? '서울' : timeZone} 시간 기준으로 {end < start ? '다음 날 ' : ''}
+          {zoneLabel(timeZone)} 기준으로 {end < start ? '다음 날 ' : ''}
           {end}에 푸시를 다시 받아요.
         </p>
       )}

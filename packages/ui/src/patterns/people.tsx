@@ -147,7 +147,7 @@ const attendanceStates = {
     title: '현장에서 업무를 시작해요',
     hint: '오늘 근무할 장소를 확인해 주세요.',
     icon: Clock3,
-    action: '출근 기록하기',
+    action: '출근 기록',
     alternate: '연결이 끊겼을 때',
   },
   working: {
@@ -156,7 +156,7 @@ const attendanceStates = {
     title: '오늘도 수고했어요',
     hint: '근무를 마치면 퇴근을 눌러 주세요.',
     icon: MapPin,
-    action: '퇴근 기록하기',
+    action: '퇴근 기록',
     alternate: '출근 전 예시로',
   },
   done: {
