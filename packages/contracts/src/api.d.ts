@@ -2992,6 +2992,8 @@ export interface components {
             status: "todo" | "doing" | "done";
             rank: string;
             sourceMessageId?: components["schemas"]["Id"];
+            /** @description 현재 버전을 저장한 사람. 만든 뒤 수정한 적이 없거나 기록이 없으면 생략한다. */
+            updatedBy?: components["schemas"]["ChangeActor"];
         };
         EventInput: {
             title: string;
@@ -3024,6 +3026,8 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
             timeZone: string;
+            /** @description 현재 버전을 저장한 사람. 만든 뒤 수정한 적이 없거나 기록이 없으면 생략한다. */
+            updatedBy?: components["schemas"]["ChangeActor"];
         };
         CalendarItem: {
             /** @enum {string} */
@@ -3100,6 +3104,8 @@ export interface components {
             audienceTeamIds: components["schemas"]["Id"][];
             attendeeIds: components["schemas"]["Id"][];
             timeZone: string;
+            /** @description 현재 버전을 저장한 사람. 만든 뒤 수정한 적이 없거나 기록이 없으면 생략한다. */
+            updatedBy?: components["schemas"]["ChangeActor"];
         };
         CompanyCalendarItem: {
             /** @enum {string} */

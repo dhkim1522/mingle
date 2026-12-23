@@ -240,6 +240,10 @@ async function inspect() {
     )
     if (!current.rowCount) throw Error('Missing current room notice index')
     console.log('PASS · 029 room notices')
+    if (['029', '030'].includes(process.argv[3])) return
+    for (const table of ['tasks', 'events', 'company_events'])
+      await client.query(`SELECT updated_by,updated_version FROM ${table} LIMIT 0`)
+    console.log('PASS · 031 last editors')
   } finally {
     await client.end()
   }

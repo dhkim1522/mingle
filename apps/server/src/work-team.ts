@@ -1,9 +1,13 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, type Context, check, emit, fail, tag } from './core'
+import { LastEditor } from './last-editor'
 import { messageValue } from './work-chat'
 
 type Task = Schema['Task']
-type TaskRow = Omit<Task, 'etag' | 'sourceMessageId'> & { sourceMessageId: string | null }
+type TaskRow = Omit<Task, 'etag' | 'sourceMessageId' | 'updatedBy'> & {
+  sourceMessageId: string | null
+  updatedBy: Schema['ChangeActor'] | null
+}
 type Filters = { projectId?: string | null; assigneeId?: string | null }
 type Range = { from: string; to: string }
 
@@ -140,7 +144,8 @@ async function taskRows(
   const { rows } = await ctx.db.query<TaskRow>(
     `SELECT t.id,t.version,t.title,t.description,t.team_id AS "teamId",t.created_by AS "createdBy",
             t.project_id AS "projectId",t.assignee_id AS "assigneeId",t.start_on::text AS "startOn",
-            t.due_on::text AS "dueOn",t.status,trim_scale(t.rank)::text AS rank,m.id AS "sourceMessageId"
+            t.due_on::text AS "dueOn",t.status,trim_scale(t.rank)::text AS rank,m.id AS "sourceMessageId",
+            ${LastEditor.projection('t')}
        FROM tasks t
        LEFT JOIN task_sources s ON s.tenant_id=t.tenant_id AND s.task_id=t.id
        LEFT JOIN messages m ON m.tenant_id=s.tenant_id AND m.id=s.message_id AND m.deleted_at IS NULL
@@ -166,13 +171,14 @@ async function taskRows(
       owner ? ctx.query.memberId : null,
     ],
   )
-  return rows.map(({ sourceMessageId, rank, ...row }): Task => {
+  return rows.map(({ sourceMessageId, updatedBy, rank, ...row }): Task => {
     const [whole, decimal] = rank.split('.')
     return {
       ...row,
       rank: whole.padStart(20, '0') + (decimal ? `.${decimal}` : ''),
       etag: tag(row.version),
       ...(sourceMessageId ? { sourceMessageId } : {}),
+      ...LastEditor.field(updatedBy),
     }
   })
 }
@@ -310,7 +316,7 @@ export async function updateTask(ctx: Context) {
       : current.rank
   const change = await ctx.db.query(
     `UPDATE tasks SET title=$3,description=$4,project_id=$5,assignee_id=$6,start_on=$7,due_on=$8,
-            status=$9,rank=$10,version=version+1 WHERE tenant_id=$1 AND id=$2 AND version=$11`,
+            status=$9,rank=$10,${LastEditor.save('$12')} WHERE tenant_id=$1 AND id=$2 AND version=$11`,
     [
       ctx.tenant,
       id,
@@ -323,6 +329,7 @@ export async function updateTask(ctx: Context) {
       next.status,
       rank,
       current.version,
+      LastEditor.id(ctx),
     ],
   )
   if (!change.rowCount) fail(412, 'VERSION_CONFLICT')

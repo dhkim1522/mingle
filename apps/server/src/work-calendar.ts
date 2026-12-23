@@ -2,13 +2,18 @@ import type { Schema } from '@mingle/contracts'
 import { absences } from './business'
 import type { Access } from './core'
 import { audit, type Context, check, emit, fail, tag } from './core'
+import { LastEditor } from './last-editor'
 import { listTasks, nonblank, teamAccess } from './work-team'
 
-type EventRow = Omit<Schema['Event'], 'etag' | 'startsAt' | 'endsAt' | 'cancelledBy' | 'cancelledAt'> & {
+type EventRow = Omit<
+  Schema['Event'],
+  'etag' | 'startsAt' | 'endsAt' | 'cancelledBy' | 'cancelledAt' | 'updatedBy'
+> & {
   startsAt: Date
   endsAt: Date
   cancelledBy: string | null
   cancelledAt: Date | null
+  updatedBy: Schema['ChangeActor'] | null
 }
 
 async function eventRows(
@@ -25,7 +30,8 @@ async function eventRows(
   // Each boundary is a local midnight. A daylight-saving change may make these days shorter or longer.
   const { rows } = await ctx.db.query<EventRow>(
     `SELECT e.id,e.team_id AS "teamId",e.created_by AS "createdBy",e.title,e.version,
-            e.starts_at AS "startsAt",e.ends_at AS "endsAt",e.time_zone AS "timeZone",a.at AS "cancelledAt",a.actor_id AS "cancelledBy"
+            e.starts_at AS "startsAt",e.ends_at AS "endsAt",e.time_zone AS "timeZone",a.at AS "cancelledAt",a.actor_id AS "cancelledBy",
+            ${LastEditor.projection('e')}
        FROM events e JOIN tenants t ON e.tenant_id=t.id
        LEFT JOIN audit a ON a.tenant_id=e.tenant_id AND a.target_type='event' AND a.target_id=e.id
          AND a.action='cancelEvent' AND a.result='allowed'
@@ -47,9 +53,10 @@ async function eventRows(
       owner ? ctx.query.memberId : null,
     ],
   )
-  return rows.map(({ cancelledAt, cancelledBy, ...row }): Schema['Event'] => ({
+  return rows.map(({ cancelledAt, cancelledBy, updatedBy, ...row }): Schema['Event'] => ({
     ...row,
     ...(cancelledAt && cancelledBy ? { cancelledAt: cancelledAt.toISOString(), cancelledBy } : {}),
+    ...LastEditor.field(updatedBy),
     etag: tag(row.version),
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),
@@ -116,7 +123,11 @@ export async function updateEvent(ctx: Context) {
   check(ctx, current.version)
   if (current.cancelledAt) fail(409, 'EVENT_CANCELLED')
   if (ctx.op === 'cancelEvent') {
-    await ctx.db.query('UPDATE events SET version=version+1 WHERE tenant_id=$1 AND id=$2', [ctx.tenant, id])
+    await ctx.db.query(`UPDATE events SET ${LastEditor.save('$3')} WHERE tenant_id=$1 AND id=$2`, [
+      ctx.tenant,
+      id,
+      LastEditor.id(ctx),
+    ])
     await audit(ctx as Access, 'cancelEvent', 'event', id)
     await emit(ctx, 'calendar.changed', id, current.version + 1, { teamId })
     return getEvent(ctx, id)
@@ -125,8 +136,8 @@ export async function updateEvent(ctx: Context) {
   const title = await validateEvent(ctx, { ...current, ...input })
   await ctx.db.query(
     `UPDATE events SET title=$3,starts_at=coalesce($4,starts_at),ends_at=coalesce($5,ends_at),
-       time_zone=coalesce($6,time_zone),version=version+1 WHERE tenant_id=$1 AND id=$2`,
-    [ctx.tenant, id, title, input.startsAt, input.endsAt, input.timeZone],
+       time_zone=coalesce($6,time_zone),${LastEditor.save('$7')} WHERE tenant_id=$1 AND id=$2`,
+    [ctx.tenant, id, title, input.startsAt, input.endsAt, input.timeZone, LastEditor.id(ctx)],
   )
   await emit(ctx, 'calendar.changed', id, current.version + 1, { teamId })
   return getEvent(ctx, id)

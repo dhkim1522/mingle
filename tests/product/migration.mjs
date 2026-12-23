@@ -102,6 +102,15 @@ export async function migrateLegacy(origin) {
           await db.query(`INSERT INTO approval_forms(tenant_id,id,name,fields,active,created_by)
             VALUES ('moon','own','우리 양식','[{"id":"a","label":"내용","kind":"text","required":true}]',false,'staff2')`)
         }
+        if (version === '031') {
+          // Both companies already hold edited schedules, so the upgrade meets versions above 1.
+          await db.query(`INSERT INTO events(tenant_id,id,team_id,created_by,title,starts_at,ends_at,time_zone,version)
+              VALUES ('moon','existing','app','staff2','기존 일정',now(),now()+interval '1 hour','Asia/Seoul',3),
+                ('sand','existing','app','staff1','기존 일정',now(),now()+interval '1 hour','Asia/Seoul',3);
+            INSERT INTO company_events(tenant_id,id,kind,title,created_by,starts_at,ends_at,time_zone,version)
+              VALUES ('moon','existing','meeting','기존 미팅','staff2',now(),now()+interval '1 hour','Asia/Seoul',3),
+                ('sand','existing','meeting','기존 미팅','staff1',now(),now()+interval '1 hour','Asia/Seoul',3)`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -288,6 +297,50 @@ export async function migrateLegacy(origin) {
           assert.deepEqual(await forms(), expected)
           await apply()
           assert.deepEqual(await forms(), expected)
+        }
+        if (version === '031') {
+          // Nobody knows who saved the existing rows, so they stay untouched without an editor.
+          const editors = async () =>
+            (
+              await db.query(`SELECT 'tasks' AS source,tenant_id,version,updated_by,updated_version FROM tasks
+                UNION ALL SELECT 'events',tenant_id,version,updated_by,updated_version FROM events
+                UNION ALL SELECT 'company_events',tenant_id,version,updated_by,updated_version FROM company_events
+                ORDER BY source,tenant_id`)
+            ).rows
+          const row = (source, tenant_id, version) => ({
+            source,
+            tenant_id,
+            version,
+            updated_by: null,
+            updated_version: null,
+          })
+          const expected = [
+            row('company_events', 'moon', 3),
+            row('company_events', 'sand', 3),
+            row('events', 'moon', 3),
+            row('events', 'sand', 3),
+            row('tasks', 'moon', 1),
+          ]
+          assert.deepEqual(await editors(), expected)
+          for (const table of ['tasks', 'events', 'company_events']) {
+            for (const [change, code] of [
+              // staff1 belongs to the other company.
+              ["updated_by='staff1',updated_version=version", '23503'],
+              ["updated_by='staff2'", '23514'],
+            ]) {
+              await db.query('SAVEPOINT invalid_editor')
+              await assert.rejects(db.query(`UPDATE ${table} SET ${change} WHERE tenant_id='moon'`), { code })
+              await db.query('ROLLBACK TO SAVEPOINT invalid_editor')
+            }
+            await db.query(
+              `UPDATE ${table} SET version=version+1,updated_version=version+1,updated_by='staff2' WHERE tenant_id='moon'`,
+            )
+          }
+          // A second run keeps the recorded editors.
+          const recorded = await editors()
+          assert.equal(recorded.filter((item) => item.updated_by === 'staff2').length, 3)
+          await apply()
+          assert.deepEqual(await editors(), recorded)
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
