@@ -21,7 +21,7 @@ function deadline(text, today) {
   return new Date(Date.UTC(year, Number(month), 0)).toISOString().slice(0, 10)
 }
 
-function prState(pr) {
+function prState(pr, canMerge) {
   const latest = new Map()
   for (const check of pr.statusCheckRollup ?? []) {
     const old = latest.get(check.name)
@@ -36,10 +36,9 @@ function prState(pr) {
   const waiting = [
     pr.mergeStateStatus === 'BEHIND' && 'main 반영 필요',
     results.includes('PENDING') && '검사 중',
-    pr.reviewDecision !== 'APPROVED' && '승인 대기',
+    !canMerge && '소유자 병합 대기',
   ].filter(Boolean)
-  if (pr.reviewDecision === 'APPROVED') return [1, ['승인됨', ...waiting].join(', ')]
-  return [3, waiting.join(', ')]
+  return [waiting.length ? 3 : 1, waiting.join(', ')]
 }
 
 export function todo({ login, milestones, issues, prs, merged, today }) {
@@ -71,12 +70,13 @@ export function todo({ login, milestones, issues, prs, merged, today }) {
     return seen.size - 1
   }
 
+  const canMerge = login === repo.split('/')[0]
   const own = prs.filter((pr) => pr.author.login === login)
   const relation = (pr) => (pr.body ?? '').match(/^- 관련 이슈:.*$/m)?.[0] ?? ''
   const active = new Map()
   for (const pr of own)
     for (const id of refs(relation(pr).split('·')[0]))
-      active.set(id, Math.min(active.get(id) ?? 9, prState(pr)[0]))
+      active.set(id, Math.min(active.get(id) ?? 9, prState(pr, canMerge)[0]))
 
   const rows = []
   for (const issue of issues) {
@@ -130,17 +130,12 @@ export function todo({ login, milestones, issues, prs, merged, today }) {
         .join(', ')}`,
     )
 
-  const line = (pr) => `- ${link(pr)}: ${prState(pr)[1] || '병합 가능'}`
-  const byState = (a, b) => prState(a)[0] - prState(b)[0] || a.number - b.number
+  const line = (pr) => `- ${link(pr)}: ${prState(pr, canMerge)[1] || '병합 가능'}`
+  const byState = (a, b) => prState(a, canMerge)[0] - prState(b, canMerge)[0] || a.number - b.number
   if (own.length) out.push('', '**내 PR**', ...own.sort(byState).map(line))
   // The repository owner approves and merges collaborators' pull requests.
   const review = prs.filter((pr) => pr.author.login !== login && !pr.isDraft)
-  if (login === repo.split('/')[0] && review.length)
-    out.push(
-      '',
-      '**승인·병합할 PR**',
-      ...review.sort(byState).map((pr) => line(pr).replace(/(, |: )승인 대기$/, '')),
-    )
+  if (canMerge && review.length) out.push('', '**승인·병합할 PR**', ...review.sort(byState).map(line))
 
   const orphan = issues.filter((i) => i.milestone?.title === current.title && !i.assignees.length)
   if (orphan.length) out.push('', `담당자 없음: ${orphan.map(link).join(', ')}`)

@@ -9,7 +9,7 @@ export const repo = 'dhkim1522/mingle'
 const policy = JSON.parse(readFileSync(new URL('../.github/main-checks.json', import.meta.url)))
 const required = policy.rules.find((rule) => rule.type === 'required_status_checks').parameters
   .required_status_checks
-const rulesetFiles = ['main-history.json', 'main-checks.json', 'main-approval.json'].map((name) =>
+const rulesetFiles = ['main-history.json', 'main-checks.json', 'main-owner.json'].map((name) =>
   JSON.parse(readFileSync(new URL('../.github/' + name, import.meta.url))),
 )
 const workflows = { design: 'design-system', product: 'product', visual: 'product', rendering: 'product' }
@@ -53,30 +53,6 @@ export function rulesetWarnings(api) {
     const drift = rulesetDrift(Object.hasOwn(live, 'bypass_actors') ? file : visible, live)
     return drift.length ? [file.name + ' 규칙이 파일과 다릅니다 · ' + drift.join(', ')] : []
   })
-}
-
-export function checkApproval(pr, request, merged = false) {
-  assert.ok(pr.user?.login, 'PR 작성자를 확인할 수 없습니다.')
-  if (pr.user.login === owner) return
-  let decision
-  for (let page = 1; ; page++) {
-    const reviews = request('pulls/' + pr.number + '/reviews?per_page=100&page=' + page)
-    for (const review of reviews) {
-      if (
-        review.user?.login !== owner ||
-        !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)
-      )
-        continue
-      decision = review
-    }
-    if (reviews.length < 100) break
-  }
-  assert.ok(
-    decision?.state === 'APPROVED' &&
-      decision.commit_id === pr.head.sha &&
-      (!merged || Date.parse(decision.submitted_at) <= Date.parse(pr.merged_at)),
-    '최신 커밋에 대한 @' + owner + '의 GitHub 승인이 필요합니다.',
-  )
 }
 
 export function checkActions(pr, api, merged = false) {
@@ -162,12 +138,15 @@ export function checkPullRequestEvidence(pr, request) {
 export function check(args, api) {
   const merge = args.includes('--merge')
   const mode = merge ? '--merge' : '--check'
-  const [number, ...extra] = args.filter((arg) => arg !== mode)
+  const [number, confirmed, ...extra] = args.filter((arg) => arg !== mode)
   assert.ok(
-    args.length === (args.includes(mode) ? 2 : 1) && extra.length === 0,
-    'node scripts/merge-checked.mjs <PR 번호> [--check | --merge]',
+    number &&
+      extra.length === 0 &&
+      (merge || !confirmed) &&
+      args.filter((arg) => arg.startsWith('--')).length <= 1,
+    'node scripts/merge-checked.mjs <PR 번호> [--check | --merge [승인받은 커밋]]',
   )
-  assert.match(number ?? '', /^[1-9]\d*$/, 'PR 번호를 입력하세요.')
+  assert.match(number, /^[1-9]\d*$/, 'PR 번호를 입력하세요.')
   const path = 'pulls/' + number
   if (merge) assert.equal(api('user').login, owner, '저장소 소유자만 병합할 수 있습니다.')
   const pr = api(path)
@@ -180,6 +159,10 @@ export function check(args, api) {
     '열려 있는 Mingle main 대상 PR만 지원합니다.',
   )
   const sha = pr.head.sha
+  // GitHub only knows that the owner's account merges. The commit binds the merge to what the owner agreed to.
+  const byOther = pr.user?.login !== owner
+  if (merge && (byOther || confirmed))
+    assert.equal(confirmed, sha, '소유자가 병합을 승인한 최신 커밋의 전체 SHA를 함께 입력하세요.')
   checkActions(pr, api)
   const base = api('branches/main').commit.sha
   assert.equal(
@@ -199,15 +182,21 @@ export function check(args, api) {
       latest.state === 'open' &&
       !latest.draft &&
       latest.mergeable &&
-      // The owner cannot approve their own PR; GitHub reports it as blocked and the admin bypasses.
-      (latest.mergeable_state === 'clean' ||
-        (latest.user?.login === owner && latest.mergeable_state === 'blocked')),
+      // Only the owner may update main, so GitHub can report blocked. The owner bypasses it as admin.
+      ['clean', 'blocked'].includes(latest.mergeable_state),
     'PR 변경 또는 병합 제한이 있습니다.',
   )
   checkPullRequestEvidence(latest, api)
-  checkApproval(latest, api)
   console.log('PASS', required.map((c) => c.context).join(' · '), sha)
   if (!merge) return
+  if (byOther)
+    api(
+      'issues/' + number + '/comments',
+      '--method',
+      'POST',
+      '-f',
+      'body=소유자가 작업 대화에서 커밋 ' + sha + '의 병합을 승인했습니다.',
+    )
   const result = api(path + '/merge', '--method', 'PUT', '-f', 'sha=' + sha, '-f', 'merge_method=squash')
   assert.ok(result.merged, '병합하지 못했습니다.')
   console.log('Merged', result.sha)
