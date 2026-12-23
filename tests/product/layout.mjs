@@ -5,7 +5,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 import { PNG } from 'pngjs'
 import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
-import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
+import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.mjs'
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { checkLanding } from './landing.mjs'
@@ -286,6 +286,8 @@ async function review(owner, large) {
         if (!tabPositions.has(key)) tabPositions.set(key, top)
         else assert.ok(Math.abs(top - tabPositions.get(key)) <= 1, '조직·계정 탭 위치 ' + id + ' ' + w)
       }
+      const frame = await page.evaluate(frameIssues, { 1440: 56.5, 390: 105.5 }[w])
+      if (frame.length) problems.push([profile, id, w, ...frame])
       const styles = await page.evaluate(appearanceIssues, id === 'landing')
       if (styles.length) problems.push([profile, id, w, ...styles])
       for (const [group, states] of stableTabs) {

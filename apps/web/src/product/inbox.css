@@ -35,7 +35,7 @@
   flex: 0 0 360px;
   min-height: 0;
   min-width: 0;
-  padding: 36px 18px 20px;
+  padding: var(--page-spacing) 18px 20px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -52,20 +52,26 @@
   align-items: center;
   gap: 4px;
 }
+.msw-inbox > header {
+  min-height: var(--header-height);
+}
 .msw-inbox > header h1 {
   margin-right: auto;
 }
 .msw-inbox .mg-btn[data-variant="ghost"] {
   padding-inline: 4px;
   font-size: 13px;
-  gap: 6px;
 }
 .msw-inbox .mg-icon {
   width: 44px;
   min-height: 44px;
 }
+/* The larger touch target must not push the title below the other pages. */
+.msw-inbox > header .mg-icon {
+  margin-block: calc((var(--header-height) - 44px) / 2);
+}
 .msw-notice-filters {
-  margin-top: 22px;
+  margin-top: var(--section-gap);
   margin-bottom: 12px;
   justify-content: space-between;
   gap: 8px;
@@ -167,11 +173,11 @@
   }
   .msw-inbox {
     flex: 1;
-    padding: 19px 16px 22px;
+    padding: var(--page-spacing) 16px 22px;
     border-right: 0;
   }
   .msw-notice-filters {
-    margin-block: 17px 10px;
+    margin-bottom: 10px;
   }
   .msw-notice-filters .mg-tabs button {
     padding-inline: 12px;

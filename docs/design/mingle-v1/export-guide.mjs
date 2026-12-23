@@ -45,6 +45,7 @@ const tokens = {
   themes: cols(d.themes, ([, value]) => value),
   states: cols(d.tones, ([, , text, background, usage]) => ({ text, background, usage })),
   spacing: cols(d.spacing, pair),
+  radii: cols(d.radii, pair),
   layout: d.layouts.map(pair),
   shadows: cols(d.shadows, ([, value]) => value),
   controlStates: d.controlStates,
@@ -101,6 +102,8 @@ add(
   `PC는 ${d.devices.pc}px, 모바일은 ${d.devices.mobile}px가 기준입니다. 시안은 ${d.devices.mobileMax}px 이하에서 모바일 배치를 사용합니다.`,
 )
 dims(Object.values(d.spacing), '간격')
+add('### 모서리', d.radiiRule)
+dims(Object.values(d.radii), '적용 대상')
 add('### 화면 구조')
 dims(d.layouts, '영역')
 add('### 그림자')

@@ -55,7 +55,7 @@
 .mn-sample {
   padding: 12px 15px;
   min-height: 62px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
 }
 .mn-device > div,
 .mn-sample > div {
@@ -95,13 +95,13 @@
 .mn-footer .mg-btn,
 .mn-options .mg-btn {
   font-size: var(--font-helper);
-  min-height: 41px;
+  min-height: var(--control-height);
   color: var(--accent-ink);
   padding-inline: 3px;
   flex: none;
 }
 .mn-privacy p {
-  gap: 5px;
+  gap: var(--icon-gap);
   font-size: var(--font-caption);
 }
 .mp .mn-device p,
@@ -163,15 +163,6 @@
 .mp .mn-quiet legend {
   font-size: var(--font-helper);
   font-weight: 700;
-}
-.mp[data-alerts] .mn-footer + .mp-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--action-gap);
-  min-height: var(--action-height);
-}
-.mn-footer + .mp-actions .mg-btn {
-  min-height: var(--action-height);
 }
 @media (max-width: 700px) {
   .mg-modal:has(.mp[data-alerts]) {
