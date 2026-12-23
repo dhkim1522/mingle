@@ -39,7 +39,8 @@
   display: grid;
   min-height: 100dvh;
   place-items: center;
-  padding: 24px;
+  padding: max(24px, var(--inset-top)) max(24px, var(--inset-right)) max(24px, var(--inset-bottom))
+    max(24px, var(--inset-left));
   background:
     radial-gradient(ellipse at 68% 28%, #f0edff, transparent 62%),
     linear-gradient(150deg, #f7f8ff, #f0f4ff 75%, #e2f6f3);
@@ -845,7 +846,8 @@
 }
 @media (max-width: 700px) {
   .mx-gate {
-    padding: 16px;
+    padding: max(16px, var(--inset-top)) max(16px, var(--inset-right)) max(16px, var(--inset-bottom))
+      max(16px, var(--inset-left));
   }
   .mx-card {
     padding: 28px 23px;

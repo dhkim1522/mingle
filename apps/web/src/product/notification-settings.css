@@ -2,7 +2,7 @@
 .mg-modal:has(.mp[data-alerts]) {
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 60px);
+  max-height: calc(var(--view-height) - 60px);
 }
 .mg-modal:has(.mp[data-alerts]) > .mg-modal-title {
   flex: none;
@@ -175,7 +175,7 @@
 }
 @media (max-width: 700px) {
   .mg-modal:has(.mp[data-alerts]) {
-    max-height: calc(100dvh - 40px);
+    max-height: calc(var(--view-height) - 40px);
   }
   .mp[data-alerts] .mp-content {
     margin-top: 14px;

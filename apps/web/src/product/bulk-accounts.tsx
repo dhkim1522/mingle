@@ -4,6 +4,7 @@ import { Button, Notice } from '@mingle/ui'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { alertFor } from './controls'
+import { saveFile } from './device'
 import './file.css'
 import type { Client } from './api'
 import { useFieldErrors } from './field-errors'
@@ -28,6 +29,7 @@ const basic = ['아이디', '이름', '부서']
 if (passwordLinksEnabled) basic.push('개인 이메일')
 const extra = ['사용자 유형', '직책', '사번', '직급', '입사일']
 const header = [...basic, ...extra].join(',')
+const template = '\ufeff' + header + '\r\n'
 function isDate(v: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith('0000')) return false
   const parsed = new Date(v + 'T00:00:00Z')
@@ -169,11 +171,13 @@ export function BulkAccounts(props: Props) {
   const [rows, load] = useState<Entry[]>([])
   const [filename, setFilename] = useState('')
   const [reading, wait] = useState(false)
+  const [templateError, setTemplateError] = useState('')
   const fields = useFieldErrors<'file'>('ma-bulk')
   async function preview(file?: File) {
     props.onReviewTitle()
     setFilename(file?.name ?? '')
     fields.clear()
+    setTemplateError('')
     load([])
     if (!file) return
     wait(true)
@@ -210,8 +214,15 @@ export function BulkAccounts(props: Props) {
             </div>
             <a
               className="mx-download"
-              href={'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + header + '\r\n')}
+              href={'data:text/csv;charset=utf-8,' + encodeURIComponent(template)}
               download="밍글-구성원.csv"
+              onClick={(event) => {
+                event.preventDefault()
+                setTemplateError('')
+                saveFile(new Blob([template], { type: 'text/csv' }), '밍글-구성원.csv').catch(() =>
+                  setTemplateError('저장하지 못했어요. 다시 시도해 주세요.'),
+                )
+              }}
             >
               <Download size={16} />
               CSV 양식 받기
@@ -304,7 +315,7 @@ export function BulkAccounts(props: Props) {
           )}
         </>
       )}
-      {alertFor(error)}
+      {alertFor(error || templateError)}
       <div className="mx-actions">
         <Button variant="secondary" onClick={props.cancel} disabled={busy}>
           취소

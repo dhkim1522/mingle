@@ -50,6 +50,7 @@ import {
   useAction,
   useDiscardGuard,
 } from './controls'
+import { openWindow } from './device'
 import { Inbox, useInbox } from './inbox'
 import { MyStatus, PresenceText } from './presence'
 import { Attendance, HR } from './staff'
@@ -224,9 +225,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     setCorrection(id)
     setArea('hr')
   }
+  const adminGuard = useDiscardGuard()
   function openAdmin() {
     // Keep the conversation and any unsent attachments in this tab.
-    window.open('/admin', '_blank', 'noopener,noreferrer')
+    openWindow('/admin', adminGuard.request)
   }
   const roomList = useRows<Room>(
     client,
@@ -636,6 +638,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
           }}
         />
       )}
+      {adminGuard.dialog}
       {!directory ? (
         <main className="msw-padded">
           <Loading error={members.error || teams.error} reload={() => refresh('ready')} />
