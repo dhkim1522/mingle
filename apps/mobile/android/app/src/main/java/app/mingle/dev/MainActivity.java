@@ -2,13 +2,10 @@ package app.mingle.dev;
 
 import android.os.Bundle;
 import android.webkit.CookieManager;
-import android.webkit.WebResourceError;
-import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
-import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
 
@@ -19,15 +16,7 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         if (bridge == null) return;
         bridge.getWebView().setWebChromeClient(new PhotoChooser(bridge));
-        bridge.setWebViewClient(
-            new BridgeWebViewClient(bridge) {
-                @Override
-                public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                    // The connection screen returns to the address that failed.
-                    if (request.isForMainFrame()) view.loadUrl(bridge.getErrorUrl() + "#" + request.getUrl());
-                }
-            }
-        );
+        bridge.setWebViewClient(new Reconnect(bridge));
         getOnBackPressedDispatcher().addCallback(
             this,
             new OnBackPressedCallback(true) {

@@ -25,8 +25,8 @@ cd apps/mobile/android && ./gradlew assembleDebug
 Mac과 Xcode가 필요하다. 유료 개발자 계정이 없으면 7일마다 다시 설치한다.
 
 1. `pnpm install`과 `pnpm --filter @mingle/mobile run sync:ios`를 실행한다.
-2. `apps/mobile/ios/App/App.xcodeproj`를 Xcode로 열고 Signing & Capabilities에서 내 Apple 계정을 Team으로 고른다. 식별자를 쓸 수 없다고 나오면 내 컴퓨터에서만 다른 이름으로 바꾸고 커밋하지 않는다.
-3. iPhone을 연결하고 설정 → 개인정보 보호 및 보안에서 개발자 모드를 켠 뒤 Xcode에서 실행한다.
+2. `apps/mobile/ios/App/App.xcodeproj`를 Xcode로 연다. 왼쪽 맨 위 App → TARGETS의 App → Signing & Capabilities에서 내 Apple 계정을 Team으로 고른다. 목록에 없으면 Add an Account…로 추가한다. 식별자를 쓸 수 없다고 나오면 내 컴퓨터에서만 다른 이름으로 바꾸고 커밋하지 않는다.
+3. iPhone을 케이블로 연결하고 설정 → 개인정보 보호 및 보안에서 개발자 모드를 켠다(다시 시작됨). Xcode 위쪽 기기 목록에서 내 iPhone을 고르고 ▶를 누른다.
 4. 처음 한 번은 설정 → 일반 → VPN 및 기기 관리에서 개발자를 신뢰한다.
 
 ## 다른 서버로 시험

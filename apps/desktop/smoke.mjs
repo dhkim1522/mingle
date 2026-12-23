@@ -126,6 +126,11 @@ const server = createServer(async (request, response) => {
       `<!doctype html><title>확인</title><h1>${pathname}</h1><input type="file"><button id="download">내려받기</button><button id="save">저장</button><script type="module" src="/run.js"></script>`,
     )
   }
+  // 연결 화면은 이 그림이 오는지로 서버가 정상인지 확인한다.
+  if (pathname === '/mingle.svg') {
+    response.setHeader('Content-Type', 'image/svg+xml')
+    return response.end('<svg xmlns="http://www.w3.org/2000/svg"/>')
+  }
   const code = { '/run.js': script, '/device.js': device }[pathname]
   if (code) response.setHeader('Content-Type', 'text/javascript')
   response.end(code ?? 'ok')
@@ -247,7 +252,7 @@ let refused
 try {
   await mkdir(evidence, { recursive: true })
   openDebugging()
-  // 서버를 켜지 않고 앱을 먼저 열어 연결 화면과 다시 시도를 확인한다.
+  // 서버를 켜지 않고 앱을 먼저 열어 연결 화면을 확인한다. 서버를 켜면 저절로 이어진다.
   app = launch()
   browser = await until('WebView2', () =>
     // noDefaults가 없으면 Playwright가 내려받기 위치를 자기 임시 폴더로 바꾼다.
@@ -260,7 +265,6 @@ try {
   await page.screenshot({ path: join(evidence, 'offline.png') })
   server.listen(52210, '127.0.0.1')
   outside.listen(52211, '127.0.0.1')
-  await page.getByRole('button', { name: '다시 시도' }).click()
 
   await until('첫 화면 확인', () => seen.has('done') && seen.has('admin-update'))
   // 새 창의 첫 문서 요청에는 WebView2가 앱 표시를 붙이지 않는다. 서버는 로그인 요청에서만 표시를 본다.
@@ -285,8 +289,6 @@ try {
   void admin.send('Page.reload').catch(() => {})
   await admin.heading('인터넷에 연결되지 않았어요')
   server.listen(52210, '127.0.0.1')
-  const retry = `(() => { const one = document.querySelector('button'); const ready = one.textContent === '다시 시도' && !one.disabled; if (ready) one.click(); return ready })()`
-  await until('관리자 새 창 다시 시도', async () => (await admin.read(retry)) === true)
   await admin.heading('/admin')
   assert.equal(await admin.read('location.href'), address, '보던 주소로 돌아간다')
   admin.close()

@@ -25,10 +25,32 @@ private class ViewController: CAPBridgeViewController {
 private class WebView: WKWebView {
     /// Capacitor opens the connection screen when a load fails. It returns to the screen that was open.
     override func load(_ request: URLRequest) -> WKNavigation? {
-        var request = request
-        if let page = request.url, page.lastPathComponent == "index.html", let open = url, open.scheme == "https" {
-            request.url = URL(string: "\(page.absoluteString)#\(open.absoluteString)")
+        guard let screen = request.url, screen.lastPathComponent == "index.html", let open = url else {
+            return super.load(request)
         }
-        return super.load(request)
+        // Already on the connection screen, which still holds the address.
+        if open.scheme != "https" { return reload() }
+        // Takes the place of the open screen, so a swipe back does not stop at the same screen twice.
+        callAsyncJavaScript(
+            "location.replace(screen)",
+            arguments: ["screen": "\(screen.absoluteString)#\(open.absoluteString)"],
+            in: nil,
+            in: .page
+        )
+        return nil
+    }
+}
+
+extension WebViewDelegationHandler {
+    /// The server answered with 4xx or 5xx. Capacitor would show that answer as a page with no way back.
+    /// Cancelling counts as a failed load, which opens the connection screen. Images and API calls never come here.
+    @objc(webView:decidePolicyForNavigationResponse:decisionHandler:)
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor response: WKNavigationResponse,
+        decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+    ) {
+        let status = (response.response as? HTTPURLResponse)?.statusCode ?? 200
+        decisionHandler(response.isForMainFrame && status >= 400 ? .cancel : .allow)
     }
 }

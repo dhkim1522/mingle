@@ -1,10 +1,19 @@
+import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 
 const app = new URL('../../packages/assets/app/', import.meta.url)
 const server = 'http://server.test'
+// The Windows app adds this policy to the screen. The mobile apps add none.
+const { csp } = JSON.parse(
+  readFileSync(new URL('../../apps/desktop/src-tauri/tauri.conf.json', import.meta.url), 'utf8'),
+).app.security
+const logo = { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }
+
+/** false: the server does not answer. A number: it answers with that error. */
+type Answer = boolean | number
 
 /** Opens the screen the Windows and mobile apps bundle, with `answer` standing in for each server check. */
-async function open(page: Page, answer: (attempt: number) => Promise<boolean> | boolean, path = '') {
+async function open(page: Page, answer: (attempt: number) => Answer | Promise<Answer>, path = '') {
   let attempt = 0
   const outside: string[] = []
   // Time stands still from here, so only runFor() reaches the one-second mark.
@@ -16,11 +25,17 @@ async function open(page: Page, answer: (attempt: number) => Promise<boolean> | 
   })
   await page.route('http://app.test/**', (route) => {
     const name = new URL(route.request().url()).pathname.slice(1)
-    return route.fulfill({ path: new URL(name, app).pathname })
+    return route.fulfill({
+      path: new URL(name, app).pathname,
+      headers: { 'Content-Security-Policy': csp },
+    })
   })
   await page.route(`${server}/**`, async (route) => {
-    if (new URL(route.request().url()).pathname !== '/login') return route.fulfill({ body: 'opened' })
-    return (await answer(++attempt)) ? route.fulfill({ body: '' }) : route.abort()
+    if (new URL(route.request().url()).pathname !== '/mingle.svg') return route.fulfill({ body: 'opened' })
+    const result = await answer(++attempt)
+    if (typeof result === 'number')
+      return route.fulfill({ status: result, contentType: 'text/html', body: 'error' })
+    return result ? route.fulfill(logo) : route.abort()
   })
   await page.goto(`http://app.test/index.html#${server}${path}`)
   return { attempts: () => attempt, outside }
@@ -48,6 +63,8 @@ async function strayFonts(page: Page, ...selectors: string[]) {
   await cdp.detach()
   return stray
 }
+/** Another round trip lets the page handle the answer before it. */
+const handled = (page: Page) => page.evaluate(() => fetch('./index.html').then(() => undefined))
 const card = (page: Page) => page.locator('main')
 const waiting = (page: Page) => page.getByText('불러오는 중…')
 const failed = (page: Page) => page.getByRole('heading', { name: '인터넷에 연결되지 않았어요' })
@@ -137,8 +154,7 @@ test('앱 첫 화면 · 새로 확인하는 동안 먼저 보낸 확인이 실�
   const lost = page.waitForEvent('requestfailed')
   first.release(false)
   await lost
-  // Another round trip lets the page handle that failure first.
-  await page.evaluate(() => fetch('./index.html').then(() => undefined))
+  await handled(page)
   await expect(waiting(page)).toBeVisible()
   await expect(failed(page)).toBeHidden()
   second.release(false)
@@ -146,11 +162,42 @@ test('앱 첫 화면 · 새로 확인하는 동안 먼저 보낸 확인이 실�
   await expect(retry(page)).toBeEnabled()
 })
 
+test('앱 첫 화면 · 서버 오류(5xx)가 풀리면 저절로 보던 화면을 엶', async ({ page }) => {
+  let status: Answer = 503
+  const { attempts } = await open(page, () => status, '/admin?tab=1')
+  await expect(failed(page)).toBeVisible()
+  await expect(retry(page)).toBeEnabled()
+  await page.clock.runFor(5000)
+  await expect.poll(attempts).toBe(2)
+  await handled(page)
+  // Checking in the background leaves the screen as it is.
+  await expect(failed(page)).toBeVisible()
+  await expect(retry(page)).toBeEnabled()
+  status = true
+  await page.clock.runFor(5000)
+  await expect(page).toHaveURL(`${server}/admin?tab=1`)
+})
+
 test('앱 첫 화면 · 방금 연 화면이 다시 실패하면 저절로 되풀이하지 않음', async ({ page }) => {
-  const { attempts } = await open(page, () => true)
+  let status: Answer = true
+  const { attempts } = await open(page, () => status)
   await expect(page).toHaveURL(`${server}/app`)
   await page.goto(`http://app.test/index.html#${server}/app`)
   await expect(failed(page)).toBeVisible()
   await expect(retry(page)).toBeEnabled()
-  expect(attempts()).toBe(1)
+  // The server is fine, so only that page fails. Opening it again would never end.
+  for (let checks = 2; checks < 6; checks++) {
+    await expect.poll(attempts).toBe(checks)
+    await handled(page)
+    await page.clock.runFor(5000)
+  }
+  await expect(failed(page)).toBeVisible()
+  // It opens again only after the server itself was down.
+  status = 503
+  await page.clock.runFor(5000)
+  await expect.poll(attempts).toBe(7)
+  await handled(page)
+  status = true
+  await page.clock.runFor(5000)
+  await expect(page).toHaveURL(`${server}/app`)
 })
