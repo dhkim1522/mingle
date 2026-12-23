@@ -120,6 +120,32 @@ export async function phoneApp(browser, origin, keys) {
       await arrived()
       assert.equal(nativePrompts, 0, 'The person must not be asked twice')
 
+      // An approval draft that could not be saved yet is asked about too.
+      const recovery = '**/v1/approvals/recovery/new'
+      await page.goBack()
+      await button(page, '결재').click()
+      await button(page, '새 기안').click()
+      const draft = page.getByRole('dialog', { name: '새 기안' })
+      await button(draft, '다음').click()
+      await page.route(recovery, (route) =>
+        route.request().method() === 'PUT' ? route.abort() : route.continue(),
+      )
+      const heading = draft.getByLabel('문서 제목')
+      await heading.fill('아직 저장하지 못한 기안')
+      await expect(button(draft, '다시 저장')).toBeVisible()
+      // The draft covers the menu, so the click goes straight to its button.
+      const adminButton = page.locator('.msw-admin')
+      await adminButton.dispatchEvent('click')
+      await button(confirm, '계속 작성').click()
+      await expect(confirm).toHaveCount(0)
+      await expect(page).toHaveURL(origin + '/app')
+      await expect(heading).toHaveValue('아직 저장하지 못한 기안')
+      await adminButton.dispatchEvent('click')
+      await button(confirm, '나가기').click()
+      await arrived()
+      assert.equal(nativePrompts, 0)
+      await page.unroute(recovery)
+
       // Nothing is left to lose, so the move does not ask.
       await page.goBack()
       await expect(button(page, '더보기')).toBeVisible()
