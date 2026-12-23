@@ -36,10 +36,8 @@ function prState(pr) {
   const waiting = [
     pr.mergeStateStatus === 'BEHIND' && 'main 반영 필요',
     results.includes('PENDING') && '검사 중',
-    pr.reviewDecision !== 'APPROVED' && '승인 대기',
   ].filter(Boolean)
-  if (pr.reviewDecision === 'APPROVED') return [1, ['승인됨', ...waiting].join(', ')]
-  return [3, waiting.join(', ')]
+  return [waiting.length ? 3 : 1, waiting.join(', ')]
 }
 
 export function todo({ login, milestones, issues, prs, merged, today }) {
@@ -136,11 +134,7 @@ export function todo({ login, milestones, issues, prs, merged, today }) {
   // The repository owner approves and merges collaborators' pull requests.
   const review = prs.filter((pr) => pr.author.login !== login && !pr.isDraft)
   if (login === repo.split('/')[0] && review.length)
-    out.push(
-      '',
-      '**승인·병합할 PR**',
-      ...review.sort(byState).map((pr) => line(pr).replace(/(, |: )승인 대기$/, '')),
-    )
+    out.push('', '**승인·병합할 PR**', ...review.sort(byState).map(line))
 
   const orphan = issues.filter((i) => i.milestone?.title === current.title && !i.assignees.length)
   if (orphan.length) out.push('', `담당자 없음: ${orphan.map(link).join(', ')}`)

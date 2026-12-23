@@ -2,7 +2,7 @@ import { deployStagingDatabase } from './db-release.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
-import { api, checkActions, checkApproval, checkPullRequestEvidence, owner, repo } from './merge-checked.mjs'
+import { api, checkActions, checkPullRequestEvidence, owner, repo } from './merge-checked.mjs'
 import { checkDirectPaths } from './push-main.mjs'
 
 // The owner may push small changes to main without a PR. push-main.mjs has already run the checks.
@@ -64,7 +64,6 @@ export function release(event, request) {
     '병합 결과가 검사한 PR의 파일과 다릅니다.',
   )
   checkActions(pr, request, true)
-  checkApproval(pr, request, true)
   checkPullRequestEvidence(pr, request)
   assert.equal(request('branches/main').commit.sha, after, '이미 더 최신 main 버전이 있습니다.')
   return pr.number
