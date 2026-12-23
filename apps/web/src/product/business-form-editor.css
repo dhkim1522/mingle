@@ -2,6 +2,7 @@
 .bfe {
   position: fixed;
   inset: 0;
+  padding: var(--inset-top) var(--inset-right) 0 var(--inset-left);
   z-index: 1400;
   display: flex;
   flex-direction: column;

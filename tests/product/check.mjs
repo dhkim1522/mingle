@@ -29,6 +29,7 @@ import { passwordLinksOff } from './password-links-off.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
 import { measurePerformance } from './performance.mjs'
+import { phoneApp } from './phone-app.mjs'
 import { measurePilot } from './pilot-performance.mjs'
 import { localParticipants, parallelLogin } from './pilot-concurrency.mjs'
 import { preferences } from './preferences.mjs'
@@ -158,6 +159,8 @@ async function product() {
   console.log('PASS · personal appearance, cross-account isolation, keyboard and default view settings')
   await navigation(browser, origin, keys)
   console.log('PASS · slow login, three screen retries, history and overlapping settings edits')
+  await phoneApp(browser, origin, keys)
+  console.log('PASS · phone app back button, saving, admin in one window and iPhone safe area')
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await operations(browser, origin, keys)
