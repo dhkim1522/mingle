@@ -33,8 +33,8 @@ type Point = [number, number]
 type Tool = 'mosaic' | 'shape' | 'text' | 'pen'
 type Shape = 'rect' | 'line' | 'arrow' | 'ellipse'
 type Mode = 'blur' | 'pixel'
-/** clip은 영역 밖으로 나가 지워진 뒤 남은 부분, angle은 틀 가운데를 중심으로 돌린 각도(라디안)다. */
-type Mark = { clip?: Rect; angle?: number } & (
+/** angle은 틀 가운데를 중심으로 돌린 각도(라디안)다. */
+type Mark = { angle?: number } & (
   | ({ type: 'mosaic'; mode: Mode } & Rect)
   | ({ type: 'rect' | 'ellipse'; color: string; width: number } & Rect)
   | { type: 'line' | 'arrow'; color: string; width: number; from: Point; to: Point }
@@ -42,15 +42,15 @@ type Mark = { clip?: Rect; angle?: number } & (
   | { type: 'text'; color: string; size: number; x: number; y: number; text: string }
 )
 type Snapshot = { sel: Rect | null; marks: Mark[] }
-/** 영역을 끄는 동안의 마지막 영역과 남은 표시 */
-type Trim = { last: Rect; marks: Mark[]; cut: boolean }
-type Drag =
+/** id는 끌기를 시작한 손가락·마우스다. 다른 손가락의 이동·떼기는 받지 않는다. last는 끄는 동안의 마지막 영역이다. */
+type Drag = { id: number } & (
   | { kind: 'select'; from: Point; previous: Rect | null }
-  | ({ kind: 'move'; from: Point; sel: Rect } & Trim)
-  | ({ kind: 'resize'; from: Point; sel: Rect; handle: string } & Trim)
+  | { kind: 'move'; from: Point; sel: Rect; last: Rect }
+  | { kind: 'resize'; from: Point; sel: Rect; last: Rect; handle: string }
   | { kind: 'draw'; from: Point }
   /** 그린 표시를 옮기거나(grip 없음) 손잡이로 크기·각도를 바꾼다. */
   | { kind: 'mark'; from: Point; index: number; mark: Mark; grip?: string; next?: Mark[] }
+)
 
 export const captureColors = [
   ['#D94763', '빨강'],
@@ -205,8 +205,6 @@ function gap(p: Point, a: Point, b: Point) {
 
 /** 선으로 된 표시는 선 가까이, 글자와 모자이크는 안쪽 어디나 잡힌다. */
 function touches(m: Mark, at: Point, reach: number) {
-  const near = (r: Rect, d: number) => inside(at, { x: r.x - d, y: r.y - d, w: r.w + d * 2, h: r.h + d * 2 })
-  if (m.clip && !near(m.clip, reach)) return false
   const f = frameOf(m)
   const p = m.angle ? turn(at, centerOf(f), -m.angle) : at
   if (m.type === 'text' || m.type === 'mosaic')
@@ -232,10 +230,9 @@ function touches(m: Mark, at: Point, reach: number) {
 
 function shifted(m: Mark, dx: number, dy: number): Mark {
   const by = ([x, y]: Point): Point => [x + dx, y + dy]
-  const clip = m.clip && { ...m.clip, x: m.clip.x + dx, y: m.clip.y + dy }
-  if (m.type === 'pen') return { ...m, clip, points: m.points.map(by) }
-  if ('to' in m) return { ...m, clip, from: by(m.from), to: by(m.to) }
-  return { ...m, clip, x: m.x + dx, y: m.y + dy }
+  if (m.type === 'pen') return { ...m, points: m.points.map(by) }
+  if ('to' in m) return { ...m, from: by(m.from), to: by(m.to) }
+  return { ...m, x: m.x + dx, y: m.y + dy }
 }
 
 /** 회전 손잡이를 from에서 to로 끌었을 때의 표시. 똑바른 각도 가까이에서는 맞춘다. */
@@ -249,7 +246,7 @@ function rotated(m: Mark, from: Point, to: Point, step: boolean): Mark {
 }
 
 /** 모서리 손잡이를 p로 끌었을 때의 표시. 반대쪽 모서리는 제자리에 둔다. */
-function resized(m: Mark, grip: string, p: Point): Mark {
+function resized(m: Mark, grip: string, p: Point, area: Rect): Mark {
   if ('to' in m) return grip === 'from' ? { ...m, from: p } : { ...m, to: p }
   const f = frameOf(m)
   const angle = m.angle ?? 0
@@ -258,12 +255,23 @@ function resized(m: Mark, grip: string, p: Point): Mark {
   const [cx, cy] = centerOf(f)
   const fixed = turn([cx - (sx * f.w) / 2, cy - (sy * f.h) / 2], [cx, cy], angle)
   const [vx, vy] = turn([p[0] - fixed[0], p[1] - fixed[1]], [0, 0], -angle)
-  let w = Math.max(10, vx * sx)
-  let h = Math.max(10, vy * sy)
+  // 밑줄처럼 처음부터 얇은 표시는 그 두께를 지킨다.
+  let w = Math.max(Math.min(10, f.w), vx * sx)
+  let h = Math.max(Math.min(10, f.h), vy * sy)
   let size = 0
   if (m.type === 'text') {
-    // 글자는 비율을 지키며 10~96px 안에서 바꾼다.
-    size = clamp(m.size * Math.max(w / f.w, h / f.h), 10, 96)
+    // 글자는 비율을 지키며 10~96px 안에서 바꾸고, 영역 밖으로 더 나가지 않는 크기에서 멈춘다.
+    let most = Infinity
+    for (const corner of cornersOf(m)) {
+      for (const [at, from, start, end] of [
+        [corner[0], fixed[0], area.x, area.x + area.w],
+        [corner[1], fixed[1], area.y, area.y + area.h],
+      ] as const) {
+        const limit = at > from ? Math.max(end, at) : Math.min(start, at)
+        if (Math.abs(at - from) > 0.01) most = Math.min(most, (limit - from) / (at - from))
+      }
+    }
+    size = clamp(m.size * Math.min(most, Math.max(w / f.w, h / f.h)), 10, 96)
     w = (f.w * size) / m.size
     h = (f.h * size) / m.size
   }
@@ -275,29 +283,6 @@ function resized(m: Mark, grip: string, p: Point): Mark {
   const kx = f.w ? w / f.w : 1
   const ky = f.h ? h / f.h : 1
   return { ...m, points: m.points.map(([a, b]) => [x + (a - f.x) * kx, y + (b - f.y) * ky]) }
-}
-
-/** 영역을 from에서 to로 바꿀 때 밖으로 나간 표시 부분을 지운다. */
-function trim(marks: Mark[], from: Rect, to: Rect) {
-  let cut = false
-  const kept = marks.flatMap((m) => {
-    // 원래 보이던 부분만 비교한다. 선 굵기처럼 처음부터 영역 밖이던 부분은 나간 것으로 보지 않는다.
-    const bounds = boundsOf(m)
-    const own = m.clip ? overlap(bounds, m.clip) : bounds
-    const seen = own && overlap(own, from)
-    if (!seen) return [m]
-    const rest = overlap(seen, to)
-    // 배율이 높은 화면은 1px보다 조금씩 움직이므로 계산 오차만 넘긴다.
-    if (rest && rest.w > seen.w - 0.01 && rest.h > seen.h - 0.01) return [m]
-    cut = true
-    if (!rest) return []
-    const next = { ...m, clip: rest }
-    // 가린 내용은 그대로이므로 줄인 그림을 다시 만들지 않는다.
-    const small = shrunk.get(m)
-    if (small) shrunk.set(next, small)
-    return [next]
-  })
-  return { marks: kept, cut }
 }
 
 function paintMosaic(
@@ -365,11 +350,6 @@ function paint(
   }
   for (const m of marks) {
     ctx.save()
-    if (m.clip) {
-      ctx.beginPath()
-      ctx.rect(m.clip.x, m.clip.y, m.clip.w, m.clip.h)
-      ctx.clip()
-    }
     if (m.angle && m.type !== 'mosaic') {
       const [cx, cy] = centerOf(frameOf(m))
       ctx.translate(cx, cy)
@@ -549,8 +529,6 @@ export async function snapshotScreen() {
   return { canvas, scale }
 }
 
-const cutNote = { text: '영역 밖으로 나간 표시를 지웠어요.', undo: true }
-
 type Props = {
   base: HTMLCanvasElement
   scale: number
@@ -581,6 +559,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   // 글자 입력을 Esc로 취소하면 초점이 떠날 때 글자를 남기지 않는다.
   const discard = useRef(false)
   const area = useRef<HTMLDivElement>(null)
+  const size = useRef<HTMLDivElement>(null)
+  const again = useRef<HTMLButtonElement>(null)
   const keysId = useId()
   const drag = useRef<Drag | null>(null)
   // 확인 후 이미지를 만드는 사이 취소하면 첨부하지 않는다.
@@ -604,7 +584,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   const [held, setHeld] = useState<number | null>(null)
   const [hover, setHover] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null)
+  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null)
   // 옵션 상자에서 펼친 목록
   const [open, setOpen] = useState<'color' | 'size' | null>(null)
   // 키보드로 바꾼 영역 크기를 화면 읽기 기능에 알린다.
@@ -612,6 +592,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   const width = base.width / scale
   const height = base.height / scale
   const narrow = width < 600
+  // 도구를 고르거나 표시를 그린 뒤에는 영역을 고정해 표시가 영역 밖으로 나가지 않게 한다.
+  // 영역을 바꾸려면 '영역 다시 고르기'로 표시를 지운다.
+  const locked = tool !== null || marks.length > 0
 
   useEffect(() => {
     Object.assign(remembered, style)
@@ -633,7 +616,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   }, [])
   useEffect(() => {
     // 실패 안내는 다시 시도할 때까지 남긴다.
-    if (!note || note.error || note.undo || busy) return
+    if (!note || note.error || busy) return
     const t = window.setTimeout(() => setNote(null), 2800)
     return () => window.clearTimeout(t)
   }, [note, busy])
@@ -679,25 +662,49 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       const up = top + sub.current.offsetHeight + drop > height - 4 && top - drop >= 4
       sub.current.classList.toggle('up', up)
     }
+    if (again.current && size.current) {
+      // 크기 표시 옆에 둔다. 오른쪽이 모자라면 왼쪽에, 위가 모자라거나 도구 막대가 있으면 영역 안쪽에 둔다.
+      const { offsetWidth: w, offsetHeight: h } = again.current
+      const right = sel.x + size.current.offsetWidth + 6
+      again.current.style.left = `${right + w > width - 4 ? Math.max(4, sel.x - w - 6) : right}px`
+      const top = below && sel.y >= h + 10 ? sel.y - h - 6 : sel.y + 6
+      // 화면 위 끝의 아주 낮은 영역에서는 도구 막대와 겹치지 않게 그 아래로 내린다.
+      const covered = top + h > y && top < y + th
+      again.current.style.top = `${covered ? y + th + sh + 6 : top}px`
+    }
   })
 
   const letGo = () => {
     setHeld(null)
     setHover(null)
   }
-  const clearCutNote = () => setNote((n) => (n?.undo ? null : n))
   function record(next: Snapshot) {
     setHistory((h) => ({ list: [...h.list.slice(0, h.at + 1), next], at: h.at + 1 }))
   }
   function restore(at: number) {
     const s = history.list[at]
-    if (!s) return
+    if (!s || drag.current) return
+    // 고정이 풀려 [영역 다시 고르기]가 사라지면 초점을 영역으로 옮긴다.
+    if (!tool && !s.marks.length && document.activeElement === again.current)
+      area.current?.focus({ preventScroll: true })
     setSel(s.sel)
     setMarks(s.marks)
     setText(null)
     letGo()
-    clearCutNote()
     setHistory((h) => ({ ...h, at }))
+  }
+  /** 그린 표시를 지우고 영역을 다시 고를 수 있게 한다. 실행 취소로 표시를 되살린다. */
+  function reselect(detail: number) {
+    if (!sel || busy || drag.current) return
+    setText(null)
+    letGo()
+    setOpen(null)
+    setTool(null)
+    // 누른 버튼은 사라지므로 초점을 편집 창이나, 키보드로 눌렀으면 영역에 둔다.
+    ;(detail ? root.current : area.current)?.focus({ preventScroll: true })
+    if (!marks.length) return
+    setMarks([])
+    record({ sel, marks: [] })
   }
   // 처음 고른 영역까지 취소하면 도구 막대도 사라지므로 그 앞에서 멈춘다.
   const canUndo = history.at > (history.list[0]?.sel ? 0 : 1)
@@ -740,11 +747,11 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   }
 
   function down(e: ReactPointerEvent<HTMLDivElement>) {
-    if (busy || e.button > 0) return
+    // 끄는 중 닿은 다른 손가락은 무시한다.
+    if (busy || e.button > 0 || drag.current) return
     const target = e.target as HTMLElement
     if (target.closest('[data-capture-ui]')) return
     e.preventDefault()
-    clearCutNote()
     if (open) {
       setOpen(null)
       return
@@ -759,10 +766,11 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     const p = point(e)
     const edge = target.closest('[data-edge]')
     const handle = target.closest<HTMLElement>('[data-handle]')?.dataset.handle
+    const id = e.pointerId
     const start = (d: Drag) => {
       drag.current = d
       setDragging(d.kind)
-      e.currentTarget.setPointerCapture(e.pointerId)
+      e.currentTarget.setPointerCapture(id)
     }
     let grip = target.closest<HTMLElement>('[data-grip]')?.dataset.grip
     const chosen = held === null ? undefined : marks[held]
@@ -785,13 +793,13 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     if (mark) {
       setHeld(index)
       setHover(null)
-      return start({ kind: 'mark', from: p, index, mark, grip })
+      return start({ id, kind: 'mark', from: p, index, mark, grip })
     }
     letGo()
-    const kept = { marks, cut: false }
-    if (sel && handle) return start({ kind: 'resize', from: p, sel, handle, last: sel, ...kept })
-    if (sel && (edge || (!tool && inside(p, sel))))
-      return start({ kind: 'move', from: p, sel, last: sel, ...kept })
+    if (sel && locked && !tool) return
+    if (sel && !locked && handle) return start({ id, kind: 'resize', from: p, sel, last: sel, handle })
+    if (sel && !locked && (edge || inside(p, sel)))
+      return start({ id, kind: 'move', from: p, sel, last: sel })
     if (sel && tool) {
       if (!inside(p, sel)) return
       if (tool === 'text') {
@@ -806,23 +814,12 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       else if (tool === 'pen') setDraft({ type: 'pen', ...line, points: [p] })
       else if (shape === 'line' || shape === 'arrow') setDraft({ type: shape, ...line, from: p, to: p })
       else setDraft({ type: shape, ...line, ...box })
-      return start({ kind: 'draw', from: p })
+      return start({ id, kind: 'draw', from: p })
     }
     // 초점이 있던 영역이 사라져도 단축키가 듣게 한다.
     root.current?.focus({ preventScroll: true })
-    start({ kind: 'select', from: p, previous: sel })
+    start({ id, kind: 'select', from: p, previous: sel })
     setSel({ x: p[0], y: p[1], w: 0, h: 0 })
-  }
-
-  // 표시는 화면 위 제자리에 두고 영역만 바꾼다. 영역 밖으로 나간 표시는 바로 지운다.
-  function reshape(d: Trim, next: Rect) {
-    const kept = trim(d.marks, d.last, next)
-    d.last = next
-    setSel(next)
-    if (!kept.cut) return
-    d.marks = kept.marks
-    d.cut = true
-    setMarks(kept.marks)
   }
 
   /** 표시를 옮기거나 크기·각도를 바꾼 모습. 옮길 때는 캡처 영역 안에 둔다. */
@@ -831,14 +828,19 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     if (grip === 'turn') return rotated(mark, d.from, p, step)
     if (grip) {
       // 점의 가운데에서 벗어난 곳을 잡아도 크기가 튀지 않게 그 차이를 유지한다.
+      // 돌려서 이미 영역 밖에 있는 모서리는 안으로 당기지 않는다. 당기면 가렸던 내용이 드러난다.
       const [ax, ay] = anchorOf(mark, grip)
-      return resized(mark, grip, [
-        clamp(p[0] + ax - d.from[0], area.x, area.x + area.w),
-        clamp(p[1] + ay - d.from[1], area.y, area.y + area.h),
-      ])
+      return resized(
+        mark,
+        grip,
+        [
+          clamp(p[0] + ax - d.from[0], Math.min(area.x, ax), Math.max(area.x + area.w, ax)),
+          clamp(p[1] + ay - d.from[1], Math.min(area.y, ay), Math.max(area.y + area.h, ay)),
+        ],
+        area,
+      )
     }
-    const all = boundsOf(mark)
-    const box = (mark.clip && overlap(all, mark.clip)) ?? all
+    const box = boundsOf(mark)
     // 돌려서 이미 영역 밖으로 나간 부분은 그대로 두고 더 나가지만 않게 한다.
     const within = (by: number, at: number, size: number, start: number, room: number) =>
       clamp(by, Math.min(0, start - at), Math.max(0, start + room - size - at))
@@ -851,6 +853,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
 
   function move(e: ReactPointerEvent<HTMLDivElement>) {
     const d = drag.current
+    if (d && e.pointerId !== d.id) return
     const p = point(e)
     if (!d) {
       if (e.pointerType !== 'mouse') return
@@ -888,12 +891,14 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       if (d.handle.includes('e')) r = clamp(r + dx, l + minimum, width)
       if (d.handle.includes('n')) t = clamp(t + dy, 0, b - minimum)
       if (d.handle.includes('s')) b = clamp(b + dy, t + minimum, height)
-      reshape(d, { x: l, y: t, w: r - l, h: b - t })
+      d.last = { x: l, y: t, w: r - l, h: b - t }
+      setSel(d.last)
     } else if (d.kind === 'move') {
       const s = d.sel
       const dx = clamp(p[0] - d.from[0], -s.x, width - s.x - s.w)
       const dy = clamp(p[1] - d.from[1], -s.y, height - s.y - s.h)
-      reshape(d, { ...s, x: s.x + dx, y: s.y + dy })
+      d.last = { ...s, x: s.x + dx, y: s.y + dy }
+      setSel(d.last)
     } else if (sel) {
       const q: Point = [clamp(p[0], sel.x, sel.x + sel.w), clamp(p[1], sel.y, sel.y + sel.h)]
       const [ox, oy] = d.from
@@ -912,9 +917,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     }
   }
 
-  function up() {
+  function up(e: ReactPointerEvent<HTMLDivElement>) {
     const d = drag.current
-    if (!d) return
+    if (!d || e.pointerId !== d.id) return
     drag.current = null
     setDragging(null)
     if (d.kind === 'mark') {
@@ -922,13 +927,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       if (d.next && moved && sel) record({ sel, marks: d.next })
     } else if (d.kind === 'select') {
       if (!sel || sel.w < minimum || sel.h < minimum) setSel(d.previous)
-      else {
-        setMarks([])
-        record({ sel, marks: [] })
-      }
+      else record({ sel, marks: [] })
     } else if (d.kind === 'move' || d.kind === 'resize') {
-      if (d.cut || JSON.stringify(d.last) !== JSON.stringify(d.sel)) record({ sel: d.last, marks: d.marks })
-      if (d.cut) setNote(cutNote)
+      if (JSON.stringify(d.last) !== JSON.stringify(d.sel)) record({ sel: d.last, marks })
     } else if (draft && sel) {
       setDraft(null)
       const mark = draft
@@ -946,7 +947,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   }
 
   async function finish(save: boolean) {
-    if (!sel || busy) return
+    // 끄는 중에는 그리던 표시가 결과에 빠지므로 확인·저장하지 않는다.
+    if (!sel || busy || drag.current) return
     const current = text
     if (current) commitText(current)
     const extra = textMark(current)
@@ -975,8 +977,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   }
 
   // 선택 영역에 초점이 있으면 화살표로 옮기고 Shift+화살표로 오른쪽·아래 끝을 늘이거나 줄인다.
+  // 영역이 고정된 뒤에는 움직이지 않는다.
   function nudge(key: string, resize: boolean) {
-    if (!sel || busy) return false
+    if (!sel || busy || locked) return false
     const dx = key === 'ArrowLeft' ? -keyStep : key === 'ArrowRight' ? keyStep : 0
     const dy = key === 'ArrowUp' ? -keyStep : key === 'ArrowDown' ? keyStep : 0
     if (!dx && !dy) return false
@@ -991,13 +994,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
           x: clamp(sel.x + dx, 0, width - sel.w),
           y: clamp(sel.y + dy, 0, height - sel.h),
         }
-    const kept = trim(marks, sel, next)
     letGo()
     setSel(next)
-    setMarks(kept.marks)
-    record({ sel: next, marks: kept.marks })
-    if (kept.cut) setNote(cutNote)
-    else clearCutNote()
+    record({ sel: next, marks })
     // 같은 크기가 이어져도 다시 읽히도록 끝 공백을 번갈아 붙인다.
     setSpoken((last) => `${Math.round(next.w)} × ${Math.round(next.h)}${last.endsWith(' ') ? '' : ' '}`)
     return true
@@ -1007,6 +1006,11 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     // 편집 중 누른 키는 뒤에 있는 밍글 화면의 단축키로 넘기지 않는다.
     e.stopPropagation()
     if (e.target === field.current) return
+    // 끄는 중에는 Esc(취소)만 받는다. 확인·실행 취소가 그리던 표시와 어긋나지 않게 한다.
+    if (drag.current && e.key !== 'Escape') {
+      e.preventDefault()
+      return
+    }
     const mod = e.ctrlKey || e.metaKey
     if (e.target === area.current && !mod && !e.altKey && nudge(e.key, e.shiftKey)) {
       e.preventDefault()
@@ -1147,9 +1151,7 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
       {icon}
     </i>
   )
-  // 일부가 지워진 표시는 옮기기만 한다.
   function knobs(m: Mark) {
-    if (m.clip) return <div className="mc-near" style={place(m.clip)} />
     if ('to' in m)
       return [knob('from', m.from[0], m.from[1], '끝점 옮기기'), knob('to', m.to[0], m.to[1], '끝점 옮기기')]
     const f = frameOf(m)
@@ -1159,7 +1161,9 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
     const spots = [-26, g.h + 26, Math.min(26, g.h / 2)]
     const spot = spots.findIndex((y) => {
       const at = turn([g.x + g.w / 2, g.y + y], centerOf(g), still.angle ?? 0)
-      return inside(at, { x: 18, y: 18, w: width - 36, h: height - 36 })
+      // 화면 옆 끝의 작은 표시도 위·아래에 두어 안쪽을 덮지 않게 한다.
+      const side = Math.min(18, g.w / 2, g.h / 2)
+      return inside(at, { x: side, y: 18, w: width - side * 2, h: height - 36 })
     })
     const top = [-26, 'calc(100% + 26px)', Math.min(26, f.h / 2)][spot < 0 ? 2 : spot] ?? -26
     return (
@@ -1213,12 +1217,18 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
             aria-describedby={keysId}
           />
           <p id={keysId} className="msw-sr">
-            화살표로 옮기고 Shift+화살표로 크기를 변경해요. Enter 확인, Esc 취소
+            {locked
+              ? '영역이 고정됐어요. 영역 다시 고르기로 바꿀 수 있어요. Enter 확인, Esc 취소'
+              : '화살표로 옮기고 Shift+화살표로 크기를 변경해요. Enter 확인, Esc 취소'}
           </p>
           <p className="msw-sr" role="status">
             {spoken}
           </p>
-          <div className="mc-size" style={{ left: sel.x, top: sel.y > 30 ? sel.y - 28 : sel.y + 6 }}>
+          <div
+            ref={size}
+            className="mc-size"
+            style={{ left: sel.x, top: sel.y > 30 ? sel.y - 28 : sel.y + 6 }}
+          >
             {Math.round(sel.w)} × {Math.round(sel.h)}
           </div>
           {guide && (
@@ -1229,34 +1239,50 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
           )}
           {dragging !== 'select' && (
             <>
-              {!tool && <div className="mc-move" style={R} />}
-              {[
-                [sel.x - grip / 2, sel.y - grip / 2, sel.w + grip, grip],
-                [sel.x - grip / 2, sel.y + sel.h - grip / 2, sel.w + grip, grip],
-                [sel.x - grip / 2, sel.y - grip / 2, grip, sel.h + grip],
-                [sel.x + sel.w - grip / 2, sel.y - grip / 2, grip, sel.h + grip],
-              ].map(([left, top, w, h], i) => (
-                <div
-                  key={i}
-                  className="mc-edge"
-                  data-edge=""
-                  title="끌어서 이동"
-                  style={{ left, top, width: w, height: h }}
-                />
-              ))}
-              {handles.map((h) => (
-                <div
-                  key={h}
-                  className="mc-handle"
-                  data-handle={h}
-                  style={{
-                    left: sel.x + (h.includes('w') ? 0 : h.includes('e') ? sel.w : sel.w / 2),
-                    top: sel.y + (h.includes('n') ? 0 : h.includes('s') ? sel.h : sel.h / 2),
-                    cursor: `${h}-resize`,
-                  }}
-                />
-              ))}
+              {/* 도구를 고르거나 표시를 그리면 손잡이와 이동 테두리를 숨겨 영역을 고정한다. */}
+              {!locked && <div className="mc-move" style={R} />}
+              {!locked &&
+                [
+                  [sel.x - grip / 2, sel.y - grip / 2, sel.w + grip, grip],
+                  [sel.x - grip / 2, sel.y + sel.h - grip / 2, sel.w + grip, grip],
+                  [sel.x - grip / 2, sel.y - grip / 2, grip, sel.h + grip],
+                  [sel.x + sel.w - grip / 2, sel.y - grip / 2, grip, sel.h + grip],
+                ].map(([left, top, w, h], i) => (
+                  <div
+                    key={i}
+                    className="mc-edge"
+                    data-edge=""
+                    title="끌어서 이동"
+                    style={{ left, top, width: w, height: h }}
+                  />
+                ))}
+              {!locked &&
+                handles.map((h) => (
+                  <div
+                    key={h}
+                    className="mc-handle"
+                    data-handle={h}
+                    style={{
+                      left: sel.x + (h.includes('w') ? 0 : h.includes('e') ? sel.w : sel.w / 2),
+                      top: sel.y + (h.includes('n') ? 0 : h.includes('s') ? sel.h : sel.h / 2),
+                      cursor: `${h}-resize`,
+                    }}
+                  />
+                ))}
               {pointed && <div className="mc-near" style={place(boundsOf(pointed))} />}
+              {locked && (
+                <Button
+                  ref={again}
+                  className="mc-again"
+                  data-capture-ui=""
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={(e) => reselect(e.detail)}
+                >
+                  영역 다시 고르기
+                </Button>
+              )}
               {chosen && knobs(chosen)}
               <div ref={bar} className="mc-bar" role="toolbar" aria-label="캡처 편집" data-capture-ui="">
                 <div>
@@ -1380,24 +1406,8 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
         </>
       )}
       {note && (
-        <div
-          className={'mc-hint' + (note.error ? ' err' : '')}
-          role={note.error ? 'alert' : 'status'}
-          data-capture-ui={note.undo ? '' : undefined}
-        >
+        <div className={'mc-hint' + (note.error ? ' err' : '')} role={note.error ? 'alert' : 'status'}>
           {note.text}
-          {note.undo && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                undo()
-                root.current?.focus({ preventScroll: true })
-              }}
-            >
-              실행 취소
-            </Button>
-          )}
         </div>
       )}
     </div>,

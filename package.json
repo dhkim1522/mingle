@@ -10,6 +10,7 @@
   "scripts": {
     "guard:install": "node scripts/push-guard.mjs install",
     "guard:remove": "node scripts/push-guard.mjs remove",
+    "push:main": "node scripts/push-main.mjs",
     "pr:check": "node scripts/merge-checked.mjs --check",
     "pr:merge": "node scripts/merge-checked.mjs --merge",
     "test:guards": "node --test tests/product/guards.test.mjs tests/product/agent-instructions.test.mjs tests/product/quality.test.mjs tests/product/ci-scope.test.mjs",

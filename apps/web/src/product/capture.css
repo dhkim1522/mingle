@@ -42,15 +42,6 @@
   text-align: center;
   pointer-events: none;
 }
-/* 실행 취소가 있는 안내만 누를 수 있다. */
-.mc-hint[data-capture-ui] {
-  z-index: 4;
-  cursor: default;
-  pointer-events: auto;
-}
-.mc-hint .mg-btn {
-  margin-left: 10px;
-}
 .mc-capture.narrow .mc-hint {
   font-size: var(--font-caption);
 }
@@ -77,6 +68,11 @@
   font-size: var(--font-caption);
   white-space: nowrap;
   pointer-events: none;
+}
+/* 영역이 고정됐을 때만 크기 표시 옆에 둔다. */
+.mc-again {
+  position: absolute;
+  z-index: 3;
 }
 .mc-move,
 .mc-edge {
@@ -342,13 +338,14 @@
   outline-offset: 4px;
   border-radius: 2px;
 }
+/* [영역 다시 고르기]와 겹쳐도 손잡이를 잡을 수 있게 위에 둔다. */
 .mc-held {
-  z-index: 2;
+  z-index: 3;
   outline: 1.5px solid var(--lilac);
 }
 .mc-grip {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   box-sizing: border-box;
   width: 12px;
   height: 12px;
