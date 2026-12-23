@@ -15,7 +15,7 @@ function formList() {
       tabs(policyTabs, 'approval-forms') +
       div(
         'policy',
-        card(row(flex(b('결재 양식'), tag('4개')), main('새 양식', 'approval-form-edit', 'plus')), list) +
+        card(row(flex(b('결재 양식'), tag('4개')), main('새 양식', 'approval-form-new', 'plus')), list) +
           card(
             title('info', '양식 안내'),
             facts([
@@ -28,42 +28,314 @@ function formList() {
     'rules',
   )
 }
-const formFields = [
-  ['heading', '짧은 글', '지출 목적'],
-  ['calendar-days', '날짜', '지출 일자'],
-  ['hash', '금액', '합계 금액'],
-  ['sheet', '표', '지출 내역'],
-  ['paperclip', '첨부 파일', '영수증'],
-]
 const formIcon = (k) => div('iconbtn', i(k, 16))
-function formEdit(bad = false) {
-  const rows = formFields
-    .map(([ic, kind, name], j) =>
-      div(
-        'form-field',
-        div('form-grip', i('ellipsis', 16)) +
-          div('form-name', b(name) + (j < 3 ? tag('필수', 'pink') : '')) +
-          div('form-kind', i(ic, 15) + kind) +
-          formIcon('pencil') +
-          formIcon('x'),
-      ),
+const required = (t) => t + '<span class="form-required">*</span>'
+// 전체 화면 양식 편집기. 이 화면에서만 쓰는 스타일이라 원본 안에 둔다.
+const FORM_ROW_CSS = `
+.fr{display:flex;gap:18px}
+.fr>*{flex:1 1 0;min-width:0}
+.fr>.fr-2{flex:2 1 18px}
+.fr .fieldval{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-notice{display:flex;gap:9px;background:#f2f4fa;border-radius:12px;padding:12px 14px;color:#484f70;font-size:13px}
+.fx-notice svg{color:var(--violet);margin-top:1px}
+.fx-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;font-weight:700}
+.fx-divider:after{content:"";flex:1;height:1px;background:#eceef5}
+.fx-checks{display:grid;gap:2px}
+.fx-checks>.flex{min-height:36px}
+.fx-chips{display:flex;flex-wrap:wrap;gap:6px}
+.fx-chip{display:inline-flex;align-items:center;gap:4px;background:var(--wash);color:#5742bd;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:600}
+.fx-pick{position:relative}
+.fx-fixed .input{background:#f3f4fa;border-color:#f3f4fa}
+.fx-box .fieldval{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fx-box .fx-chip{white-space:nowrap}
+.fx-box .fx-chip small{font-weight:400;color:#5b4bb8;font-size:13px}
+.fx-list{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #e3e6f1;border-radius:12px;box-shadow:0 10px 30px #1e1a5a1f;padding:4px;min-width:200px}
+.fx-list>.flex{padding:8px 9px;border-radius:9px}
+.fx-list>.flex:first-child{background:#f7f8fc}
+@media(max-width:700px){.fr{flex-direction:column;gap:14px}.fr>*,.fr>.fr-2{flex:none;width:100%}.fr>.fr-ghost{display:none}}
+`
+const formRowStyle = `<style>${FORM_ROW_CSS}</style>`
+const formRow = (...cells) => div('fr', cells.join('') + (cells.length === 1 ? div('fr-ghost', '') : ''))
+const FORM_EDITOR_CSS = `
+.fe{min-height:100vh;display:flex;flex-direction:column;background:#f7f8fc}
+.fe-top{height:76px;flex:none;background:#fff;border-bottom:1px solid #e3e6f1;display:flex;align-items:center;padding:0 24px;gap:12px}
+.fe-top h1{font-size:24px;white-space:nowrap}
+.fe-top .field{width:320px;position:relative}
+.fe-top .field>strong{display:none}
+.fe-top .field>small{position:absolute;top:100%;left:2px;white-space:nowrap}
+.fe-top>small{flex:1;font-size:12px}
+.fe-main{flex:1;display:flex}
+.fe-pal{width:256px;flex:none;background:#fff;border-right:1px solid #e3e6f1;padding:22px 16px}
+.fe-group{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px}
+.fe-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fe-grid+.fe-group{margin-top:16px}
+.fe-kind{min-height:41px;border:1px solid #e3e6f1;border-radius:12px;display:flex;align-items:center;gap:6px;padding:0 8px;font-size:13px;font-weight:600;color:#484f70;background:#fff;white-space:nowrap}
+.fe-kind svg{color:var(--violet)}
+.fe-kind.used{opacity:.45}
+.fe-kind small{margin-left:auto;font-size:11px}
+.fe-canvas{flex:1;min-width:0;padding:22px 30px 40px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.fe-doc,.fe-canvas>.fe-bar{width:100%;max-width:604px}
+.fe-doc{background:#fff;border:1px solid #e3e6f1;border-radius:24px;padding:24px 30px;display:grid;gap:6px;box-shadow:0 3px 14px #24235704}
+.fe-fixed{background:#f7f8fc;border-radius:13px;padding:11px 15px;color:var(--muted);font-size:13px;margin-bottom:8px}
+.fe-doc .fr{gap:4px}
+.fe-item{border:2px solid transparent;border-radius:12px;padding:8px 8px 10px 22px;position:relative}
+.fe-item>.fe-grip{position:absolute;left:2px;top:9px;color:#a7aec6}
+.fe-item.chosen{border-color:var(--violet);background:#fbfaff}
+.fe-item.wrong{border-color:#d94763;background:#fff7f9}
+.fe-item.wrong>small{display:block;margin-top:5px;color:var(--red);font-size:12px}
+.fe-item .field>strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fe-acts{position:absolute;top:-28px;right:10px;display:flex;gap:4px}
+.fe-acts>div{width:36px;height:41px;border:1px solid #dfe2ee;border-radius:9px;background:#fff;color:#58617d;display:grid;place-items:center}
+.fe-sum{display:flex;justify-content:space-between;padding:10px 12px;border-top:1px solid #eceef5;background:#fafafd;font-weight:700}
+.fe-set{width:332px;flex:none;background:#fff;border-left:1px solid #e3e6f1;padding:22px 20px}
+.fe-cols{display:grid;gap:6px}
+.fe-cols>div{display:grid;grid-template-columns:1fr 112px 28px;gap:6px;align-items:center;color:var(--muted)}
+.fe-moves{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fe-remove{color:var(--red);width:100%}
+.fe-empty{border:1.5px dashed #d6dbee;border-radius:16px;padding:26px 18px;text-align:center;color:var(--muted);font-size:13px;display:grid;gap:12px}
+.fe-empty>.flex{justify-content:center;flex-wrap:wrap;gap:6px}
+.fe-bar{display:flex;align-items:center;gap:10px;border-radius:13px;padding:11px 14px;font-size:13px}
+.fe-bar>div:nth-child(2){flex:1}
+.fe-bar.keep{background:var(--wash);color:#5742bd}
+.fe-bar.stop{background:#fff;border:1px solid #d94763;color:var(--red)}
+.fe-bar .btn{min-height:41px}
+.fe-m{display:none}
+@media(max-width:700px){
+.fe-pc{display:none}
+.fe-m{display:block}
+.fe-top{height:60px;padding:0 10px;gap:6px}
+.fe-top h1{font-size:20px;flex:1}
+.fe-body{padding:16px 16px 96px;display:grid;gap:14px}
+.fe-rows{display:grid;gap:8px}
+.fe-line{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e3e6f1;border-radius:14px;min-height:60px;padding:0 6px 0 10px}
+.fe-line>b{overflow:hidden;text-overflow:ellipsis}
+.fe-line>.fe-grip{color:#a7aec6}
+.fe-line>.fe-type{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12px;white-space:nowrap}
+.fe-line.wrong{border-color:#d94763}
+.fe-foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3e6f1;padding:10px 16px 16px}
+.fe-foot>.btn{width:100%;min-height:46px}
+.fe-bar{flex-wrap:wrap}
+.fe-bar>div:nth-child(2){flex:1 1 calc(100% - 40px)}
+.fe-bar .btn{flex:1}
+}
+`
+const formKinds = {
+  text: ['짧은 글', 'heading'],
+  number: ['숫자', 'hash'],
+  amount: ['금액', 'hash'],
+  date: ['날짜', 'calendar-days'],
+  period: ['기간', 'calendar-range'],
+  choice: ['선택 목록', 'list'],
+  member: ['구성원', 'user-round'],
+  department: ['부서', 'building-2'],
+  longText: ['긴 글', 'text-quote'],
+  multiChoice: ['여러 개 선택', 'list-checks'],
+  table: ['표', 'sheet'],
+  file: ['첨부 파일', 'paperclip'],
+  notice: ['안내 문구', 'info'],
+  divider: ['구분선', 'minus'],
+}
+const shortKinds = ['text', 'number', 'amount', 'date', 'period', 'choice', 'member', 'department']
+const longKinds = ['longText', 'multiChoice', 'table', 'file', 'notice', 'divider']
+// 이름, 종류, 필수
+const formFields = [
+  ['지출 목적', 'text', true],
+  ['지출 일자', 'date', true],
+  ['합계 금액', 'amount', true],
+  ['지출 내역', 'table', true],
+  ['영수증', 'file', false],
+]
+const palette14 = (long = ' · 한 줄 전체', short = ' · 자동 3칸', to, usedFile = true) =>
+  [
+    ['짧은 항목' + short, shortKinds],
+    ['긴 항목' + long, longKinds],
+  ]
+    .map(
+      ([name, kinds]) =>
+        div('fe-group', name) +
+        div(
+          'fe-grid',
+          kinds
+            .map((k) => {
+              const used = k === 'file' && usedFile
+              return go(used ? null : to, i(formKinds[k][1], 17) + formKinds[k][0] + (used ? small('1개만') : ''), 'fe-kind' + (used ? ' used' : ''))
+            })
+            .join(''),
+        ),
     )
     .join('')
-  return modal(
-    formList(),
-    'approval-forms',
-    bad ? '새 양식' : '양식 편집',
-    stack(
-      bad ? inp('양식 이름', '', 'error', '양식 이름을 입력해 주세요.') : inp('양식 이름', '지출결의서'),
-      inp('설명 (선택)', bad ? '' : '업무에 쓴 비용을 정산해요.'),
-      between(b('입력 항목'), btn('항목 추가', 'approval-form-edit', 'plus', 'soft')),
-      bad ? small('입력 항목을 하나 이상 추가해 주세요.') : div('form-fields', rows),
-      small('문서 제목과 내용은 모든 양식에 기본으로 들어가요.'),
-      b('기본 결재선'),
-      two(sel('결재자', bad ? '선택 안 함' : '정다은 → 김하늘'), sel('참조자 (선택)', bad ? '선택 안 함' : '이윤서')),
-      togg('새 기안에서 사용', '끄면 구성원이 이 양식을 고를 수 없어요. 이미 올린 문서는 그대로예요.', true),
+const formLabel = (name, need) => (need ? required(name) : name)
+const formTable = (sum = true) =>
+  div(
+    'form-table',
+    div('form-tr form-th', '<span>항목</span><span class="form-num">금액</span><span></span>') +
+      div('form-tr', '<span>입력</span><span class="form-num">0원</span>' + div('', i('x', 16))) +
+      (sum ? div('fe-sum', '<span>합계</span><span>0원</span>') : ''),
+  )
+const formControl = ([name, kind, need]) => {
+  const label = formLabel(name, need)
+  if (kind === 'table') return stack(between(b(label), btn('행 추가', '', 'plus', 'link')), formTable())
+  if (kind === 'file') return stack(b(label), fileAttachment())
+  if (kind === 'date') return inp(label, '날짜 선택', 'date hint')
+  if (kind === 'amount') return inp(label, '0', 'hint', '', '원')
+  if (kind === 'member') return inp(label, '이름으로 검색', 'hint')
+  return inp(label, '입력해 주세요', 'hint')
+}
+const canvasItem = (field, state = '', error = '') =>
+  div(
+    'fe-item ' + state,
+    (state === 'chosen' ? div('fe-acts', div('', i('copy', 15)) + div('', i('trash-2', 15))) : '') +
+      div('fe-grip', i('grip-vertical', 16)) +
+      formControl(field) +
+      (error ? small(error) : ''),
+  )
+const formSettings = (fresh = false) =>
+  stack(
+    inp('양식 설명 (선택)', fresh ? '' : '업무에 쓴 비용을 정산해요.'),
+    sel('기본 결재자 (선택)', fresh ? '선택 안 함' : '정다은 → 김하늘'),
+    sel('기본 참조자 (선택)', fresh ? '선택 안 함' : '이윤서'),
+    togg('새 기안에서 사용', '끄면 구성원이 이 양식을 고를 수 없어요.', true),
+  )
+const orderButtons = () =>
+  stack(b('순서'), div('fe-moves', btn(i('arrow-up', 17) + '위로') + btn(i('arrow-down', 17) + '아래로')))
+const removeItem = (to) => btn('이 항목 삭제', to, 'trash-2', 'fe-remove')
+const tableSettings = () =>
+  stack(
+    inp('항목 이름', '지출 내역'),
+    tick('필수 항목'),
+    div(
+      'stack',
+      b('열') +
+        div(
+          'fe-cols',
+          [
+            ['항목', '글'],
+            ['금액', '금액'],
+          ]
+            .map(([n, k]) => div('', div('input', div('fieldval', n)) + filterSelect(k) + i('x', 16)))
+            .join(''),
+        ) +
+        btn('열 추가', '', 'plus', 'link'),
     ),
-    footer('approval-forms', '저장', bad ? 'approval-form-invalid' : 'approval-forms'),
+    stack(b('합계'), tick('금액 열의 합계를 맨 아래에 보여 주기')),
+    orderButtons(),
+    removeItem('approval-form-edit'),
+  )
+const memberSettings = () =>
+  stack(inp('항목 이름', '출장자'), tick('필수 항목'), tick('여러 명 고를 수 있음'), orderButtons(), removeItem('approval-form-edit'))
+const panelHead = (name, kind) => `<h3>${name}</h3>` + (kind ? small(formKinds[kind][0]) : '')
+function formEditor(state = 'edit') {
+  const bad = state === 'invalid'
+  const fresh = state === 'new'
+  const chosen = { edit: 3, invalid: 1, item: 5 }[state]
+  const fields = fresh
+    ? []
+    : bad
+      ? [formFields[0], ['', 'date', true], formFields[2], formFields[4]]
+      : state === 'item'
+        ? [...formFields, ['출장자', 'member', true]]
+        : formFields
+  const wrong = '항목 이름을 입력해 주세요.'
+  const shown = (field) => (field[0] ? field : ['이름 없는 항목', field[1], field[2]])
+  const cell = (at) => canvasItem(shown(fields[at]), bad && at === 1 ? 'wrong' : at === chosen ? 'chosen' : '', bad && at === 1 ? wrong : '')
+  const nameValue = bad || fresh ? '' : '지출결의서'
+  const heading = fresh ? '새 양식' : '양식 편집'
+  const nameHint = '<span style="color:var(--placeholder,#717a95)">양식 이름 (예: 출장 신청서)</span>'
+  const quick = flex(...['date', 'amount', 'file'].map((k) => btn(formKinds[k][0], 'approval-form-item', formKinds[k][1])))
+  const bar = bad
+    ? div('fe-bar stop', i('circle-alert', 18) + copy('저장하지 못했어요.', '고칠 곳 2개를 빨간색으로 표시했어요.') + btn('첫 번째로 이동', 'approval-form-invalid'))
+    : state === 'draft'
+      ? div('fe-bar keep', i('rotate-ccw', 18) + copy('저장하지 않은 수정이 있어요.', '오후 2:18') + btn('버리기', 'approval-form-edit') + main('이어서 하기', 'approval-form-edit'))
+      : ''
+  const status = fresh ? '' : state === 'item' ? '이 기기에 임시 보관됨 · 오후 2:18' : bad ? '이 기기에 임시 보관됨 · 오후 2:18' : '모든 변경 저장됨'
+  const canvas = fresh
+    ? div('fe-empty', '<div>왼쪽에서 항목을 누르거나 끌어다 놓아 추가해요.<br>자주 쓰는 항목부터 넣어 볼까요?</div>' + quick)
+    : formRow(cell(0), cell(1), cell(2)) +
+      formRow(cell(3)).replace(div('fr-ghost', ''), '') +
+      (fields[4] ? formRow(cell(4)).replace(div('fr-ghost', ''), '') : '') +
+      (fields[5] ? formRow(cell(5)) : '')
+  const panel =
+    state === 'edit'
+      ? panelHead('지출 내역', 'table') + tableSettings()
+      : state === 'item'
+        ? panelHead('출장자', 'member') + memberSettings()
+        : bad
+          ? panelHead('이름 없는 항목', 'date') + stack(inp('항목 이름', '', 'error', wrong), tick('필수 항목'), orderButtons(), removeItem('approval-form-edit'))
+          : '<h3>양식 설정</h3>' + formSettings(fresh)
+  const pc = div(
+    'fe fe-pc',
+    div(
+      'fe-top',
+      ic('arrow-left', 'approval-forms') +
+        `<h1>${heading}</h1>` +
+        (bad ? inp('양식 이름', nameHint, 'error', '양식 이름을 입력해 주세요.') : inp('양식 이름', nameValue || nameHint, nameValue ? '' : 'hint')) +
+        small(status) +
+        btn('미리 보기', 'approval-form-preview', 'eye') +
+        btn('취소', 'approval-forms') +
+        main('저장', state === 'new' ? 'approval-form-invalid' : 'approval-forms'),
+    ) +
+      div(
+        'fe-main',
+        div('fe-pal', palette14(undefined, undefined, 'approval-form-item', !fresh)) +
+          div('fe-canvas', bar + div('fe-doc', div('fe-fixed', '문서 제목과 내용은 모든 양식에 기본으로 들어가요.') + canvas)) +
+          div('fe-set stack', panel),
+      ),
+  )
+  const line = (field, at) => {
+    const [name, kind, need] = shown(field)
+    return div(
+      'fe-line' + (bad && at === 1 ? ' wrong' : ''),
+      div('fe-grip', i('grip-vertical', 16)) +
+        go('approval-form-item', name, 'fe-name') +
+        (need ? tag('필수', 'pink') : '') +
+        div('fe-type', i(formKinds[kind][1], 15) + formKinds[kind][0] + (kind === 'table' ? ' · 합계' : '')) +
+        div('iconbtn', i('x', 17)),
+    )
+  }
+  const mobile = div(
+    'fe fe-m',
+    div(
+      'fe-top',
+      ic('arrow-left', 'approval-forms') +
+        `<h1>${heading}</h1>` +
+        btn('미리 보기', 'approval-form-preview') +
+        main('저장', state === 'new' ? 'approval-form-invalid' : 'approval-forms'),
+    ) +
+      div(
+        'fe-body',
+        bar +
+          (bad ? inp('양식 이름', nameHint, 'error', '양식 이름을 입력해 주세요.') : inp('양식 이름', nameValue || nameHint, nameValue ? '' : 'hint')) +
+          go('approval-form-settings', i('settings', 18) + b('양식 설정') + div('fe-type', '설명 · 결재선 · 사용') + i('chevron-right', 16), 'fe-line') +
+          stack(
+            b('입력 항목'),
+            fresh
+              ? div('fe-empty', '<div>아래 [항목 추가]를 누르거나 자주 쓰는 항목부터 넣어 보세요.</div>' + quick)
+              : div('fe-rows', fields.map(line).join('')),
+          ),
+      ) +
+      div('fe-foot', btn('항목 추가', 'approval-form-add', 'plus')),
+  )
+  return `<style>${FORM_ROW_CSS}${FORM_EDITOR_CSS}</style>` + pc + mobile
+}
+// PC에서는 옆 패널이 맡는 일을 모바일에서는 공통 모달로 연다.
+const mobileModal = (base, name, body, actions = '') =>
+  div('fe-pc', base) + div('fe-m', modal(base, 'approval-form-edit', name, body, actions))
+const doneFooter = div('actions single-action', main('완료', 'approval-form-edit'))
+function formPreview() {
+  return modal(
+    formEditor(),
+    'approval-form-edit',
+    '지출결의서',
+    div('fe-pc', div('tabs', div('selected', i('monitor', 16) + 'PC 폭') + div('', i('smartphone', 16) + '휴대폰 폭'))) +
+      stack(
+        inp(required('문서 제목'), '제목을 입력해 주세요', 'hint'),
+        formRow(...formFields.slice(0, 3).map(formControl)),
+        formControl(formFields[3]),
+        formControl(formFields[4]),
+        inp('내용 (선택)', '', 'area'),
+        note('미리 보기에서 입력한 내용은 저장되지 않아요.', 'gray'),
+      ),
+    footer('approval-form-edit', '필수 항목 확인', 'approval-form-preview', '닫기'),
   )
 }
 function formPick(only = false, chosen = only ? 0 : 2) {
@@ -99,7 +371,6 @@ function formPick(only = false, chosen = only ? 0 : 2) {
     flow(draftSteps, 0),
   )
 }
-const required = (t) => t + '<span class="form-required">*</span>'
 function formCompose(state = '') {
   const miss = state === 'missing'
   const off = state === 'inactive'
@@ -113,14 +384,14 @@ function formCompose(state = '') {
     approvals(),
     'approvals',
     '새 기안',
-    stack(
+    formRowStyle + stack(
       off
         ? note('이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 골라 주세요.', 'peach', 'triangle-alert')
         : '',
       between(flex(box('sheet', 'mint', 15), b('지출결의서')), btn('양식 변경', 'compose-pick', '', 'link')),
       inp(required('문서 제목'), '연말 워크숍 비용 정산'),
-      inp(required('지출 목적'), '팀 워크숍 공간 대관과 준비물 구입'),
-      two(
+      formRow(
+        inp(required('지출 목적'), '워크숍 대관·준비물'),
         miss
           ? inp(required('지출 일자'), '날짜 선택', 'error', '지출 일자를 선택해 주세요.')
           : date(required('지출 일자'), '2026. 12. 12.'),
@@ -136,6 +407,32 @@ function formCompose(state = '') {
     off
       ? footer('draft', '양식 변경', 'compose-pick', '임시 저장')
       : footer('draft', '결재선 확인', miss ? 'compose-form-missing' : 'route-form', '임시 저장'),
+    flow(draftSteps, 1),
+  )
+}
+// 구성원·부서 검색과 여러 개 선택, 안내 문구, 구분선이 들어간 양식.
+function formComposeItems() {
+  // 한 명 칸은 작성자 본인을 값으로 미리 넣고, 부서 칸은 그 사람의 부서를 따라가요.
+  const chip = (name, team) => div('fx-chip', name + (team ? small(' · ' + team) : '') + i('x', 13))
+  return modal(
+    approvals(),
+    'approvals',
+    '새 기안',
+    formRowStyle + stack(
+      between(flex(box('briefcase-business', 'blue', 15), b('외근 신청서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      inp(required('문서 제목'), '하반기 고객사 방문'),
+      div('fx-notice', i('info', 17) + div('', '방문 3일 전까지 올려 주세요.')),
+      formRow(
+        inp(required('외근자'), '김하늘'),
+        div('fx-fixed', inp(required('부서'), '제품팀')),
+      ),
+      div('fx-box', inp('함께 가는 사람 (선택)', chip('박솔', '디자인팀') + chip('정다은', '경영지원팀') + '<span class="hint">이름으로 검색</span>')),
+      formRow(div('fr-2', inp(required('기간'), '2026. 12. 21. ~ 2026. 12. 23.', 'date')), inp('예상 경비 (선택)', '120,000', '', '', '원')),
+      stack(b('준비물 (선택)'), div('fx-checks', tick('노트북') + tick('명함', false) + tick('제품 소개서', false))),
+      div('fx-divider', '정산 정보'),
+      inp('내용 (선택)', '', 'area'),
+    ),
+    footer('draft', '결재선 확인', 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
 }
@@ -177,12 +474,19 @@ function formChanged() {
 function forms(id) {
   const screens = {
     'approval-forms': () => formList(),
-    'approval-form-edit': () => formEdit(),
-    'approval-form-invalid': () => formEdit(true),
+    'approval-form-edit': () => formEditor(),
+    'approval-form-new': () => formEditor('new'),
+    'approval-form-invalid': () => formEditor('invalid'),
+    'approval-form-draft': () => formEditor('draft'),
+    'approval-form-item': () => mobileModal(formEditor('item'), '출장자', small('구성원') + memberSettings(), doneFooter),
+    'approval-form-settings': () => mobileModal(formEditor('settings'), '양식 설정', formSettings(), doneFooter),
+    'approval-form-add': () => mobileModal(formEditor('item'), '항목 추가', div('', palette14('', '', 'approval-form-item'))),
+    'approval-form-preview': () => formPreview(),
     'compose-pick': () => formPick(),
     'compose-pick-empty': () => formPick(true),
     'compose-pick-change': () => formSwitch(),
     'compose-form': () => formCompose(),
+    'compose-form-items': () => formComposeItems(),
     'compose-form-missing': () => formCompose('missing'),
     'compose-form-inactive': () => formCompose('inactive'),
     'compose-form-changed': () => formChanged(),
