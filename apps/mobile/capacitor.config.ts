@@ -7,10 +7,10 @@ const config: CapacitorConfig = {
   appName: '밍글',
   webDir: 'www',
   server: {
+    // The app starts on the shared connection screen, which moves on to the server.
     // The server's own screens open here. Every other address goes to the default browser.
-    // `/admin` and `/login` are the app too, so the path stays out of `url`.
-    url: server,
-    appStartPath: '/app',
+    // The host allows the move. Android also needs the origin when the address has a port.
+    allowNavigation: [new URL(server).hostname, server],
     errorPath: 'index.html',
   },
   // The server keeps the login for 30 days only when it sees this name.
