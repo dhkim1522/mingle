@@ -197,6 +197,16 @@ test('할 일은 기다리는 이슈가 많은 순서로 짧게 안내한다', (
     todo({ ...data, prs: [data.prs[0], ready] }),
     /PR\*\*\n- \[#23 PR\]\(\S+\): 병합 가능\n- \[#20/,
   )
+  // Collaborators cannot merge, so their finished PR waits for the owner.
+  assert.match(
+    todo({
+      ...data,
+      login: 'someone',
+      issues: [issue(1, '일', 'MVP', '- [ ] 일', 'someone')],
+      prs: [ready],
+    }),
+    /\*\*내 PR\*\*\n- \[#23 PR\]\(\S+\): 소유자 병합 대기/,
+  )
   const past = todo({ ...data, today: '2027-01-20' })
   assert.match(past, /2027-01-15 마감\(5일 지남\) · 내 이슈 5개/)
 
