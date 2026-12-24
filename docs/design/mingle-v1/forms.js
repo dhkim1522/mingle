@@ -5,23 +5,49 @@ const formRows = [
   ['briefcase-business', '출장 신청서', '입력 항목 6개 · 기본 결재선 없음', '사용 중', 'mint', 'blue'],
   ['files', '구매 요청서', '입력 항목 3개 · 새 기안에서 숨김', '사용 안 함', 'gray', 'peach'],
 ]
-function formList() {
+const formOwner = (name, role, body) =>
+  div(
+    'fo stack',
+    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f7f8fc}.fo .between{gap:8px}.fo-menu{padding:6px;border:1px solid var(--stroke);border-radius:14px;background:#fff;box-shadow:0 14px 40px #2221472e}.fo-menu>.between{padding:9px 10px;font-size:14px}</style>' +
+      between(`<span>${b('양식 담당자')} · ${name}${role}</span>`, body) +
+      small('담당자만 양식을 만들고 고칠 수 있어요.'),
+  )
+const formOwnerMenu = div(
+  'fo-menu',
+  [
+    ['김하늘', '지금 담당자'],
+    ['박솔', '관리자'],
+    ['이윤서', '관리자'],
+  ]
+    .map(([name, role]) => go('approval-forms-view', name + small(role), 'between'))
+    .join(''),
+)
+function formList(state = '') {
+  const view = state === 'view'
   const list = div(
     '',
-    formRows.map(([ic, t, d, s, c, bc]) => shortcut(ic, t, d, 'approval-form-edit', bc, tag(s, c))).join(''),
+    formRows.map(([ic, t, d, s, c, bc]) => shortcut(ic, t, d, view ? 'approval-form-preview' : 'approval-form-edit', bc, tag(s, c) + (view ? tag('보기만', 'gray') : ''))).join(''),
   )
   return adm(
     header('정책 설정', btn('발행 이력', 'versions', 'history')) +
       policyBar('approval-forms') +
       div(
         'policy',
-        card(row(flex(b('결재 양식'), tag('4개')), main('새 양식', 'approval-form-new', 'plus')), list) +
+        card(
+          (view ? note('결재 양식은 담당자 박솔님만 고칠 수 있어요.', 'peach') : '') +
+            row(flex(b('결재 양식'), tag('4개')), view ? '' : main('새 양식', 'approval-form-new', 'plus')),
+          list,
+        ) +
           card(
             title('info', '양식 안내'),
             facts([
               ['사용 중', '3개'],
               ['사용 안 함', '1개'],
             ]),
+            view
+              ? formOwner('박솔', '', btn('바꾸기', 'approval-form-owner'))
+              : formOwner('김하늘', ' (최고관리자)', btn('바꾸기', state === 'owner' ? 'approval-forms' : 'approval-form-owner')),
+            state === 'owner' ? formOwnerMenu : '',
             note('양식을 고쳐도 이미 올린 기안은 올릴 때의 양식 그대로 남아요.'),
           ),
       ),
@@ -474,6 +500,8 @@ function formChanged() {
 function forms(id) {
   const screens = {
     'approval-forms': () => formList(),
+    'approval-form-owner': () => formList('owner'),
+    'approval-forms-view': () => formList('view'),
     'approval-form-edit': () => formEditor(),
     'approval-form-new': () => formEditor('new'),
     'approval-form-invalid': () => formEditor('invalid'),

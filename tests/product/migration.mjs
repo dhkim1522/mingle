@@ -102,6 +102,17 @@ export async function migrateLegacy(origin) {
           await db.query(`INSERT INTO approval_forms(tenant_id,id,name,fields,active,created_by)
             VALUES ('moon','own','우리 양식','[{"id":"a","label":"내용","kind":"text","required":true}]',false,'staff2')`)
         }
+        if (version === '032') {
+          // One waiting correction of a recorded shift in each company.
+          await db.query(`INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
+              time_zone,work_date,started_at,ended_at,effective_start,effective_end)
+            SELECT t,'before',m,'fixed','office',1,'{}','Asia/Seoul','2026-12-14',s,e,s,e
+            FROM (VALUES ('moon','staff3'),('sand','staff1')) p(t,m),
+              (VALUES ('2026-12-14T00:00Z'::timestamptz,'2026-12-14T09:00Z'::timestamptz)) w(s,e);
+            INSERT INTO staff_requests(tenant_id,id,member_id,shift_id,shift_version,original_start,original_end,
+              requested_start,requested_end,reason)
+            SELECT tenant_id,'before',member_id,id,1,started_at,ended_at,started_at,ended_at,'기존 요청' FROM staff_shifts`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -288,6 +299,67 @@ export async function migrateLegacy(origin) {
           assert.deepEqual(await forms(), expected)
           await apply()
           assert.deepEqual(await forms(), expected)
+        }
+        if (version === '031') {
+          // Nobody is appointed at first. Losing the role ends an appointment in that company only.
+          const owners = async () =>
+            (await db.query('SELECT tenant_id,member_id FROM approval_form_owners ORDER BY tenant_id')).rows
+          assert.deepEqual(await owners(), [])
+          const people = (
+            await db.query(`SELECT DISTINCT ON (tenant_id) tenant_id,id AS member_id FROM members
+              WHERE tenant_id IN ('moon','sand') AND NOT is_owner ORDER BY tenant_id,id`)
+          ).rows
+          assert.ok(people.length)
+          await db.query('SAVEPOINT owners')
+          for (const p of people) {
+            await db.query(
+              `UPDATE members SET status='active',roles=jsonb_set(roles,'{admin}','true') WHERE tenant_id=$1 AND id=$2`,
+              [p.tenant_id, p.member_id],
+            )
+            await db.query('INSERT INTO approval_form_owners(tenant_id,member_id) VALUES($1,$2)', [
+              p.tenant_id,
+              p.member_id,
+            ])
+          }
+          assert.deepEqual(await owners(), people)
+          await db.query(
+            `UPDATE members SET roles=jsonb_set(roles,'{admin}','false') WHERE tenant_id=$1 AND id=$2`,
+            [people[0].tenant_id, people[0].member_id],
+          )
+          assert.deepEqual(await owners(), people.slice(1))
+          await db.query('SAVEPOINT foreign_owner')
+          await assert.rejects(
+            db.query(`INSERT INTO approval_form_owners(tenant_id,member_id)
+              SELECT 'sand',id FROM members WHERE tenant_id='moon' LIMIT 1`),
+            (e) => ['23503', '23505'].includes(e.code),
+          )
+          await db.query('ROLLBACK TO SAVEPOINT owners')
+        }
+        if (version === '032') {
+          const { rows } =
+            await db.query(`SELECT tenant_id,shift_id,requested_end IS NOT NULL AS ended,blocked_at
+            FROM staff_requests ORDER BY tenant_id`)
+          assert.deepEqual(
+            rows,
+            ['moon', 'sand'].map((tenant_id) => ({
+              tenant_id,
+              shift_id: 'before',
+              ended: true,
+              blocked_at: null,
+            })),
+          )
+          assert.equal((await db.query('SELECT 1 FROM attendance_networks')).rowCount, 0)
+          // Relaxed columns stay required for corrections, and a limit without an address cannot be on.
+          for (const text of [
+            "UPDATE staff_requests SET shift_id=NULL WHERE tenant_id='sand'",
+            "UPDATE staff_requests SET requested_end=NULL WHERE tenant_id='sand'",
+            "UPDATE staff_requests SET blocked_at=now() WHERE tenant_id='sand'",
+            "INSERT INTO attendance_networks(tenant_id,enabled) VALUES('sand',true)",
+          ]) {
+            await db.query('SAVEPOINT refused')
+            await assert.rejects(db.query(text), { code: '23514' }, text)
+            await db.query('ROLLBACK TO SAVEPOINT refused')
+          }
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
