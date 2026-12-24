@@ -28,7 +28,7 @@
 - [계정 발급과 이메일 항목](topics/accounts.md)
 - [알림 목록 배치](topics/notifications.md)
 - [캡처 편집](topics/capture-editing.md)
-- [앱 제작 방식과 로그인 유지](topics/apps.md)
+- [앱 제작 방식, 로그인 유지, 코드 서명](topics/apps.md)
 - [날짜 칸의 빈 상태](topics/date-input.md)
 - [입력 줄이기](topics/form-input.md)
 - [입력 오류 표시 시점](topics/form-errors.md)
