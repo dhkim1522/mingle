@@ -516,6 +516,29 @@ export async function editConflicts(browser, origin, keys) {
     await saved('다시 저장')
     await kept('대리', '제품')
 
+    // Saved again while the editor reads the latest: still two saves, so still nobody is named.
+    await openRecord()
+    await amend({ position: '사원' })
+    await page.route(
+      '**' + recordPath + '/history*',
+      async (route) => {
+        await amend({ department: '운영' }, me)
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    await field('직급').selectOption('과장')
+    await button('저장', dialog).click()
+    await stopped(
+      '다른 사람이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.',
+      '바꾸기 전 값 · 제품',
+      '먼저 저장된 값 · 사원',
+    )
+    await field('부서').fill('제품')
+    await field('직급').selectOption('대리')
+    await saved('다시 저장')
+    await kept('대리', '제품')
+
     // The same value is shown as theirs too, and leaves nothing of mine to save.
     await openRecord()
     await amend({ position: '과장' })

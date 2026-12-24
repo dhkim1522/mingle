@@ -94,10 +94,9 @@ function Editor({
     parts: recordParts,
     reload: async () => {
       const url = '/hr/records/' + person.id
-      const [latest, history] = await Promise.all([
-        client.request<Schema['HRRecord']>(url),
-        client.list<Schema['History']>(url + '/history'),
-      ])
+      // History first: a save in between then counts as two, and nobody is named by mistake.
+      const history = await client.list<Schema['History']>(url + '/history')
+      const latest = await client.request<Schema['HRRecord']>(url)
       return { ...latest, updatedBy: changeActor(history[0]?.actorId, actorName) }
     },
   })
