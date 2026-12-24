@@ -14,33 +14,6 @@ const measure = (tracked) =>
     }),
   )
 
-/** A check box is level with the input beside it, and leaves no spare room once it wraps below. */
-export async function checksLevel(root, label) {
-  const found = await root.evaluate((el) =>
-    [...el.querySelectorAll('.biz-columns > .mg-check')]
-      .filter((check) => check.getClientRects().length)
-      .map((check) => {
-        const input = check.previousElementSibling.querySelector('input, select')
-        const [box, own, other] = [check, input, check.previousElementSibling].map((x) =>
-          x.getBoundingClientRect(),
-        )
-        const beside = box.left >= other.right
-        return {
-          name: check.textContent,
-          beside,
-          off: beside ? box.top + box.height / 2 - own.top - own.height / 2 : box.top - other.bottom,
-        }
-      }),
-  )
-  assert.ok(found.length > 0, `${label}: 체크칸을 찾지 못했습니다`)
-  for (const { name, beside, off } of found)
-    assert.ok(
-      beside ? Math.abs(off) < 2 : off >= 0 && off < 20,
-      `${label}: ‘${name}’ 체크칸이 ${beside ? '옆 입력칸과 어긋났습니다' : '윗칸과 떨어졌습니다'} ${off}px`,
-    )
-  return found
-}
-
 // An error grows only below its own field. Fields that shared a line before it keep their place and size.
 // Fields that wrapped to a lower line may move down together, but not sideways or apart.
 export async function fieldsHold({ page, root, label, provoke, widths = [1440, 390], resize }) {

@@ -18,7 +18,15 @@ import { ApiError, type Client } from './api'
 import { type BusinessProps, fieldHint, type Person, problem, toggle, useWrite } from './business-common'
 import { ApprovalForms } from './business-forms'
 import { AttendanceNetworks } from './business-network'
-import { ApprovalFields, initial, LeaveFields, type Rules, validation, WorkFields } from './business-rules'
+import {
+  ApprovalFields,
+  completed,
+  initial,
+  LeaveFields,
+  type Rules,
+  validation,
+  WorkFields,
+} from './business-rules'
 import { alertFor, Loading, stamp, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
 import { sameRules } from './policy-changes'
@@ -66,8 +74,11 @@ function scopeLabel(teams: Team[], ids: string[]) {
         .join(', ')
     : '회사 전체'
 }
+/** Compares what would be published, so filled-in values never count as an edit without a row to show. */
 function differs(before: Rules, after: Rules) {
-  return kinds.filter((kind) => !sameRules(before[kind], after[kind]))
+  const published = (rules: Rules) => ({ ...rules, work: completed(rules.work) })
+  const [old, next] = [published(before), published(after)]
+  return kinds.filter((kind) => !sameRules(old[kind], next[kind]))
 }
 
 export function Policies({
@@ -207,7 +218,10 @@ function Editor({
       const attributes = { effectiveFrom: date, reason: reason.trim() }
       const payload: Schema['PublishBatch'] = {}
       if (dirty.includes('work'))
-        payload.work = { expectedTag: base.work[0].etag, policy: { ...attributes, rules: draft.work } }
+        payload.work = {
+          expectedTag: base.work[0].etag,
+          policy: { ...attributes, rules: completed(draft.work) },
+        }
       if (dirty.includes('leave'))
         payload.leave = { expectedTag: base.leave[0].etag, policy: { ...attributes, rules: draft.leave } }
       if (dirty.includes('approval'))
@@ -497,7 +511,7 @@ function Editor({
                 key={key}
                 title={`${labels[key]} · ${key === 'approval' ? '회사 전체' : label}`}
                 original={base[key][0]}
-                next={draft[key]}
+                next={key === 'work' ? completed(draft.work) : draft[key]}
                 people={people}
                 split={mixed(base, key)}
               />

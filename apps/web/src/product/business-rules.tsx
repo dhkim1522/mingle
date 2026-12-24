@@ -28,6 +28,8 @@ type Approval = Schema['ApprovalRules']
 export type Rules = { work: Work; leave: Leave; approval: Approval }
 type Props<T> = { rules: T; change: (rules: T) => void; fields: FieldErrors }
 const blankWindow = () => ({ start: '', end: '', endsNextDay: false })
+/** An end before the start is on the next day. Equal times stay on the same day, so no 24-hour shift is saved by mistake. */
+const spanned = (start: string, end: string) => ({ start, end, endsNextDay: !!start && !!end && end < start })
 const valid = (n: number | undefined, min = 0, max = 2147483647) =>
   n !== undefined && Number.isSafeInteger(n) && n >= min && n <= max
 const keys = <T extends string>(values: Record<T, string>) => Object.keys(values) as T[]
@@ -81,32 +83,40 @@ function duration(schedule: Schedule) {
   if (valid(amount, 1, 1440)) return amount
 }
 
-/** Same rule as the server: letters, digits, underscore and hyphen. */
-const codePattern = /^[A-Za-z0-9_-]{1,128}$/
-function scheduleIssue(schedule: Schedule, allowOvernight: boolean, dailyMinutes: number) {
+const fixedOf = (rules: Work) => rules.schedules.find((schedule) => schedule.mode === 'fixed')
+/** Fills in what the schedules already say, so nobody has to enter it twice. */
+export function completed(rules: Work): Work {
+  const fixed = fixedOf(rules)
+  return {
+    ...rules,
+    allowOvernight: rules.allowOvernight || rules.schedules.some((s) => s.window.endsNextDay),
+    dailyMinutes: (fixed && duration(fixed)) ?? rules.dailyMinutes,
+  }
+}
+
+function scheduleIssue(schedule: Schedule) {
   const label = workLabels[schedule.mode]
   if (!schedule.window.start || !schedule.window.end) return `${label} 시작·종료 시간을 입력해 주세요.`
   if (schedule.breaks.some((pause) => !pause.start || !pause.end))
     return '휴게 시작·종료 시간을 입력해 주세요.'
-  const value = duration(schedule)
-  if (!value) return '휴게 시간을 근무 시간 안에서 서로 겹치지 않게 입력해 주세요.'
-  if (schedule.window.endsNextDay && !allowOvernight)
-    return '다음 날 퇴근을 허용하거나 근무 종료를 당일로 변경해 주세요.'
-  // An invalid daily length is marked on its own field, so the two are compared only once it is valid.
-  if (schedule.mode === 'fixed' && valid(dailyMinutes, 1, 1440) && value !== dailyMinutes)
-    return `휴게 제외 ${minutes(value)}을 하루 기준 근무 시간과 같게 맞춰 주세요.`
+  if (schedule.window.start === schedule.window.end && !schedule.window.endsNextDay)
+    return `${label} 시작과 종료를 서로 다른 시간으로 입력해 주세요.`
+  if (!duration(schedule)) return '휴게 시간을 근무 시간 안에서 서로 겹치지 않게 입력해 주세요.'
 }
+/** Whether the leave year starts on a month and day that exist. */
+const datedYear = ({ fiscalStartMonth: month, fiscalStartDay: day }: LeaveType) =>
+  valid(month, 1, 12) && !!day && new Date(Date.UTC(2001, (month ?? 0) - 1, day)).getUTCDate() === day
 /** Every problem in one policy, keyed by the field to mark. Keys start with the policy kind. */
 export function validation(rules: Rules[keyof Rules], people: Person[]) {
   const found: Record<string, string> = {}
   if ('schedules' in rules) {
     if (!rules.workdays.length) found['work.workdays'] = '근무 요일을 하나 이상 선택해 주세요.'
-    if (!valid(rules.dailyMinutes, 1, 1440))
+    if (rules.schedules.length && !fixedOf(rules) && !valid(rules.dailyMinutes, 1, 1440))
       found['work.daily'] = '하루 기준 근무 시간을 1~1,440분 사이로 입력해 주세요. 예) 480'
     if (!rules.enabledLocations.length) found['work.locations'] = '허용 장소를 하나 이상 선택해 주세요.'
     if (!rules.schedules.length) found['work.modes'] = '근무 형태를 하나 이상 선택해 주세요.'
     for (const schedule of rules.schedules) {
-      const issue = scheduleIssue(schedule, rules.allowOvernight, rules.dailyMinutes)
+      const issue = scheduleIssue(schedule)
       if (issue) found[`work.schedule.${schedule.mode}`] = issue
       if (schedule.mode === 'flexible') {
         if (!schedule.flexStartFrom || !schedule.flexStartTo)
@@ -120,20 +130,9 @@ export function validation(rules: Rules[keyof Rules], people: Person[]) {
     if (!rules.leaveTypes.length) found['leave.types'] = '휴가 종류를 하나 이상 추가해 주세요.'
     rules.leaveTypes.forEach((t, i) => {
       if (!t.name.trim()) found[`leave.${i}.name`] = '휴가 이름을 입력해 주세요.'
-      if (!t.code) found[`leave.${i}.code`] = '휴가 코드를 입력해 주세요.'
-      else if (!codePattern.test(t.code))
-        found[`leave.${i}.code`] = '영문·숫자·밑줄(_)·붙임표(-)로 입력해 주세요. 예) annual_leave'
-      else if (rules.leaveTypes.findIndex((other) => other.code === t.code) < i)
-        found[`leave.${i}.code`] = '다른 휴가 종류와 겹치지 않는 코드로 입력해 주세요.'
       if (t.periodBasis === 'fiscalYear' && t.fiscalStartMonth == null && t.fiscalStartDay == null)
         found[`leave.${i}.fiscal`] = '회계연도 시작 월·일을 입력해 주세요. 예) 1월 1일'
-      else if (
-        t.periodBasis === 'fiscalYear' &&
-        (!valid(t.fiscalStartMonth, 1, 12) ||
-          !t.fiscalStartDay ||
-          new Date(Date.UTC(2001, (t.fiscalStartMonth ?? 0) - 1, t.fiscalStartDay)).getUTCDate() !==
-            t.fiscalStartDay)
-      )
+      else if (t.periodBasis === 'fiscalYear' && !datedYear(t))
         found[`leave.${i}.fiscal`] = '회계연도 시작일을 실제 있는 월·일로 입력해 주세요. 예) 1월 1일'
       if (t.grantMode === 'periodic' && !valid(t.periodGrantMinutes))
         found[`leave.${i}.grant`] = '기간별 부여 시간을 0 이상의 분 단위 숫자로 입력해 주세요.'
@@ -252,7 +251,7 @@ function WindowFields({
           type="time"
           aria-label={`${title} 시작`}
           value={value.start}
-          onChange={(e) => change({ ...value, start: e.target.value })}
+          onChange={(e) => change(spanned(e.target.value, value.end))}
           {...invalid?.start}
         />
       </label>
@@ -262,19 +261,17 @@ function WindowFields({
           type="time"
           aria-label={`${title} 종료`}
           value={value.end}
-          onChange={(e) => change({ ...value, end: e.target.value })}
+          onChange={(e) => change(spanned(value.start, e.target.value))}
           {...invalid?.end}
         />
+        {value.endsNextDay && <small>다음 날 {value.end}에 끝나요.</small>}
       </label>
-      <Checkbox
-        label="다음 날 종료"
-        checked={value.endsNextDay}
-        onChange={() => change({ ...value, endsNextDay: !value.endsNextDay })}
-      />
     </div>
   )
 }
 export function WorkFields({ rules, change, fields }: Props<Work>) {
+  const fixed = fixedOf(rules)
+  const daily = fixed && duration(fixed)
   function choose(mode: Schedule['mode']) {
     fields.clear('work.modes')
     const enabledModes = toggle(rules.enabledModes, mode)
@@ -306,19 +303,6 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
         ))}
         {fields.message('work.workdays')}
       </fieldset>
-      <div className="biz-columns">
-        <Amount
-          title="하루 기준 근무 시간 (분)"
-          invalid={markOf(fields, 'work.daily')}
-          value={rules.dailyMinutes}
-          change={(dailyMinutes) => change({ ...rules, dailyMinutes })}
-        />
-        <Checkbox
-          label="다음 날 퇴근 허용"
-          checked={rules.allowOvernight}
-          onChange={() => change({ ...rules, allowOvernight: !rules.allowOvernight })}
-        />
-      </div>
       <Options
         icon={MapPin}
         title="허용 장소"
@@ -338,6 +322,21 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
         invalid={markOf(fields, 'work.modes')}
         choose={choose}
       />
+      {fixed
+        ? !!daily && (
+            <dl className="biz-facts">
+              <dt>하루 기준 근무 시간</dt>
+              <dd>{minutes(daily)}</dd>
+            </dl>
+          )
+        : rules.schedules.length > 0 && (
+            <Amount
+              title="하루 기준 근무 시간 (분)"
+              invalid={markOf(fields, 'work.daily')}
+              value={rules.dailyMinutes}
+              change={(dailyMinutes) => change({ ...rules, dailyMinutes })}
+            />
+          )}
       {rules.schedules.map((schedule, i) => {
         const key = `work.schedule.${schedule.mode}`
         const flex = `work.flex.${schedule.mode}`
@@ -451,26 +450,13 @@ function LeaveTypeFields({
 }) {
   const fiscal = type.periodBasis === 'fiscalYear'
   const name = mark('name')
-  const code = mark('code')
   return (
     <>
-      <div className="biz-columns">
-        <label>
-          휴가 이름
-          <Input value={type.name} onChange={(e) => update({ name: e.target.value })} {...name.field} />
-          {name.message}
-        </label>
-        <label>
-          휴가 코드
-          <Input
-            maxLength={128}
-            value={type.code}
-            onChange={(e) => update({ code: e.target.value })}
-            {...code.field}
-          />
-          {code.message}
-        </label>
-      </div>
+      <label>
+        휴가 이름
+        <Input value={type.name} onChange={(e) => update({ name: e.target.value })} {...name.field} />
+        {name.message}
+      </label>
       <div className="biz-inline">
         <Checkbox label="유급 휴가" checked={type.paid} onChange={() => update({ paid: !type.paid })} />
         <Checkbox
@@ -483,45 +469,47 @@ function LeaveTypeFields({
               periodGrantMinutes: undefined,
               carryLimitMinutes: 0,
               carryValidDays: undefined,
+              // The leave year is hidden without a balance, so it cannot stay half filled in.
+              ...(fiscal && !datedYear(type) && { fiscalStartMonth: 1, fiscalStartDay: 1 }),
             })
           }
         />
       </div>
-      <div className="biz-columns">
-        <label>
-          사용 기간 기준
-          <Select
-            value={type.periodBasis}
-            onChange={(e) =>
-              update({
-                periodBasis: e.target.value as LeaveType['periodBasis'],
-                fiscalStartDay: undefined,
-                fiscalStartMonth: undefined,
-              })
-            }
-          >
-            <option value="hireDate">입사일</option>
-            <option value="fiscalYear">회계연도</option>
-          </Select>
-        </label>
-        {fiscal && (
-          <>
-            <Amount
-              title="시작 월"
-              invalid={mark('fiscal')}
-              value={type.fiscalStartMonth}
-              change={(fiscalStartMonth) => update({ fiscalStartMonth })}
-            />
-            <Amount
-              title="시작 일"
-              value={type.fiscalStartDay}
-              change={(fiscalStartDay) => update({ fiscalStartDay })}
-            />
-          </>
-        )}
-      </div>
       {type.usesBalance && (
         <>
+          <div className="biz-columns">
+            <label>
+              사용 기간 기준
+              <Select
+                value={type.periodBasis}
+                onChange={(e) =>
+                  update({
+                    periodBasis: e.target.value as LeaveType['periodBasis'],
+                    fiscalStartDay: undefined,
+                    fiscalStartMonth: undefined,
+                  })
+                }
+              >
+                <option value="hireDate">입사일</option>
+                <option value="fiscalYear">회계연도</option>
+              </Select>
+            </label>
+            {fiscal && (
+              <>
+                <Amount
+                  title="시작 월"
+                  invalid={mark('fiscal')}
+                  value={type.fiscalStartMonth}
+                  change={(fiscalStartMonth) => update({ fiscalStartMonth })}
+                />
+                <Amount
+                  title="시작 일"
+                  value={type.fiscalStartDay}
+                  change={(fiscalStartDay) => update({ fiscalStartDay })}
+                />
+              </>
+            )}
+          </div>
           <div className="biz-columns">
             <label>
               부여 방식
@@ -591,9 +579,6 @@ export function LeaveFields({ rules, change, fields }: Props<Leave>) {
         checked={rules.allowOverlap}
         onChange={() => change({ ...rules, allowOverlap: !rules.allowOverlap })}
       />
-      <p className="biz-muted">
-        휴가 코드를 변경하면 기존 잔액이 연결되지 않아요. 사용 중인 코드는 유지해 주세요.
-      </p>
       {rules.leaveTypes.map((type, i) => {
         const title = `휴가 종류 ${i + 1}`
         return (
@@ -633,8 +618,11 @@ export function LeaveFields({ rules, change, fields }: Props<Leave>) {
               ...rules.leaveTypes,
               {
                 name: '',
-                code: '',
+                // Balances are tied to this code. It is never shown and stays the same when the name changes.
+                code: crypto.randomUUID(),
                 periodBasis: 'fiscalYear',
+                fiscalStartMonth: 1,
+                fiscalStartDay: 1,
                 usesBalance: false,
                 paid: false,
                 grantMode: 'none',

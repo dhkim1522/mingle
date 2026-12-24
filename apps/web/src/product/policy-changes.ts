@@ -36,6 +36,8 @@ const modeOrder = ['sequential', 'parallel', 'delegation', 'reference', 'amountR
 
 // These are sets: the order boxes were ticked in means nothing.
 const sets = new Set(['workdays', 'enabledModes', 'enabledLocations', 'enabledUnits'])
+// Hidden and unused without a balance, so what is left in them is not a change.
+const leaveYear = new Set(['periodBasis', 'fiscalStartMonth', 'fiscalStartDay'])
 function canonical(value: unknown, key = ''): unknown {
   if (Array.isArray(value)) {
     const items = value.map((item) => canonical(item))
@@ -44,12 +46,15 @@ function canonical(value: unknown, key = ''): unknown {
       ? items.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1))
       : items
   }
-  if (value && typeof value === 'object')
+  if (value && typeof value === 'object') {
+    const unused = 'usesBalance' in value && !value.usesBalance
     return Object.fromEntries(
       Object.entries(value)
+        .filter(([name]) => !unused || !leaveYear.has(name))
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([name, item]) => [name, canonical(item, name)]),
     )
+  }
   return value
 }
 /** Whether two policies say the same thing, so that anything different has a row to show. */
@@ -163,8 +168,11 @@ function compareWork(before: Work, after: Work) {
 const paid = (t: LeaveType) => (t.paid ? '유급' : '무급')
 const grant = (t: LeaveType) =>
   grantLabels[t.grantMode] + (t.grantMode === 'periodic' ? ` ${minutes(t.periodGrantMinutes ?? 0)}` : '')
-const basis = (t: LeaveType) =>
-  t.periodBasis === 'hireDate' ? '입사일 기준' : `${t.fiscalStartMonth}월 ${t.fiscalStartDay}일 기준`
+/** Only a balance has a leave year. */
+const basis = (t: LeaveType) => {
+  if (!t.usesBalance) return []
+  return [t.periodBasis === 'hireDate' ? '입사일 기준' : `${t.fiscalStartMonth}월 ${t.fiscalStartDay}일 기준`]
+}
 const balance = (t: LeaveType) => (t.usesBalance ? '잔액 차감' : '잔액 차감 없음')
 const carry = (t: LeaveType) => (t.carryLimitMinutes ? minutes(t.carryLimitMinutes) : '이월 불가')
 const carryDays = (t: LeaveType) => (t.carryValidDays ? [`${t.carryValidDays}일`] : undefined)
@@ -174,7 +182,7 @@ function wholeLeave(t: LeaveType) {
     : t.carryLimitMinutes
       ? `이월 ${carry(t)}, ${t.carryValidDays}일 이내`
       : carry(t)
-  return [[paid(t), grant(t), kept].join(' · '), basis(t)]
+  return [[paid(t), grant(t), kept].join(' · '), ...basis(t)]
 }
 /** Pairs leave types by code, then by name, so that a changed code reads as a change and not as a new type. */
 function pairLeaves(before: LeaveType[], after: LeaveType[]) {
@@ -211,20 +219,35 @@ function compareLeave(before: Leave, after: Leave) {
       continue
     }
     if (old.name !== next.name) add('휴가 이름', [old.name], [next.name])
-    if (old.code !== next.code) add('휴가 코드', [old.code], [next.code], next.name)
+    // The code never shows. A type removed and added again under one name starts over, balances included.
+    if (old.code !== next.code)
+      add(
+        '휴가 종류',
+        ['기존 종류'],
+        [old.usesBalance && next.usesBalance ? '새 종류 · 잔액 새로 시작' : '새 종류'],
+        next.name,
+      )
     // What stays the same reads as one item, as in the summary of an untouched type.
     const facts: [string, (t: LeaveType) => string][] = [
       ['유급 여부', paid],
       ['부여 방식', grant],
       ['잔액 차감', balance],
-      ['사용 기간 기준', basis],
     ]
     const kept: string[] = []
     for (const [name, read] of facts) {
       if (read(old) !== read(next)) add(name, [read(old)], [read(next)], next.name)
-      else if (read !== basis && !(read === balance && next.usesBalance)) kept.push(read(next))
+      else if (!(read === balance && next.usesBalance)) kept.push(read(next))
     }
-    const rest = [kept.join(' · '), basis(old) === basis(next) ? basis(next) : ''].filter(Boolean)
+    const [period, nextPeriod] = [basis(old), basis(next)]
+    const samePeriod = String(period) === String(nextPeriod)
+    if (!samePeriod)
+      add(
+        '사용 기간 기준',
+        period.length ? period : undefined,
+        nextPeriod.length ? nextPeriod : undefined,
+        next.name,
+      )
+    const rest = [kept.join(' · '), ...(samePeriod ? nextPeriod : [])].filter(Boolean)
     if (rest.length) add(`${next.name} 부여`, rest, rest)
     if (!old.usesBalance && !next.usesBalance) continue
     add('이월 상한', [carry(old)], [carry(next)], next.name, `${next.name} 이월 상한`)
