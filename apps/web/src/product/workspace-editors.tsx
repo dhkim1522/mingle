@@ -454,7 +454,7 @@ export function EventEditor({
             <p>
               {stamp(event.startsAt, zone)} ~ {stamp(event.endsAt, zone)}
             </p>
-            <div className="mx-row">
+            <div className="mx-actions">
               <Button variant="secondary" disabled={action.busy} onClick={() => confirmCancel(false)}>
                 돌아가기
               </Button>
@@ -577,14 +577,6 @@ export function EventEditor({
             {alertFor(action.error)}
             {editable && (
               <>
-                <div className="mx-actions">
-                  <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
-                    취소
-                  </Button>
-                  <Button type="submit" loading={action.busy}>
-                    {latest ? '다시 저장' : event ? '저장' : '등록'}
-                  </Button>
-                </div>
                 {event && !latest && (
                   <Button
                     type="button"
@@ -595,6 +587,14 @@ export function EventEditor({
                     일정 취소
                   </Button>
                 )}
+                <div className="mx-actions">
+                  <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
+                    취소
+                  </Button>
+                  <Button type="submit" loading={action.busy}>
+                    {latest ? '다시 저장' : event ? '저장' : '등록'}
+                  </Button>
+                </div>
               </>
             )}
           </>

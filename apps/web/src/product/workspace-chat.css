@@ -24,7 +24,7 @@
 }
 .msw-room-list section > button {
   padding: 14px 10px;
-  border-radius: 15px;
+  border-radius: var(--panel-radius);
 }
 .msw-room-list .mg-badge {
   padding: 1px 6px;
@@ -77,7 +77,7 @@
   max-width: 100%;
   display: grid;
   justify-items: center;
-  gap: 19px;
+  gap: var(--stack-gap);
   overflow: auto;
   padding: 24px;
   text-align: center;
@@ -96,7 +96,7 @@
 }
 .msw-contacts > button {
   background: var(--canvas);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   display: flex;
   align-items: center;
   text-align: left;
@@ -178,7 +178,7 @@
   transform: translateX(-50%);
   z-index: 1;
   width: max-content;
-  border-radius: 20px;
+  border-radius: 999px;
   box-shadow: var(--shadow);
 }
 .msw-history {
@@ -371,7 +371,7 @@
   font-size: 14px;
   font-weight: 550;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
 }
 .msw-message-menu [data-highlighted] {
   outline: none;
@@ -408,7 +408,7 @@
 .msw-thread .mf-files > span {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 6px;
 }
 .msw-thread .mf-files button > svg {
@@ -508,7 +508,7 @@
   padding: 10px 14px;
   margin-bottom: 13px;
   border-left: 3px solid var(--accent);
-  border-radius: 12px;
+  border-radius: var(--radius);
   font-size: var(--font-body);
 }
 .msw-answer > div {
@@ -570,7 +570,7 @@ button.msw-quote:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--inline-gap);
   min-width: 0;
 }
 .msw-attach-chips > .mf-files:empty {
@@ -583,7 +583,7 @@ button.msw-quote:focus-visible {
   max-width: 100%;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--rail);
   color: var(--ink);
   font-size: 13px;
@@ -595,7 +595,7 @@ button.msw-quote:focus-visible {
   height: 64px;
   object-fit: contain;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   background: var(--surface);
 }
 .msw-capture-chip b {
@@ -627,7 +627,7 @@ button.msw-quote:focus-visible {
 .msw-quote-locked {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--icon-gap);
   opacity: 0.8;
 }
 .msw-invite-open {
@@ -635,7 +635,7 @@ button.msw-quote:focus-visible {
   align-items: center;
   gap: 10px;
   min-height: 49px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   color: var(--accent-ink);
   font-weight: 700;
   text-align: start;
@@ -658,7 +658,7 @@ button.msw-quote:focus-visible {
 .msw-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--inline-gap);
   margin: 0;
   padding: 0;
   list-style: none;

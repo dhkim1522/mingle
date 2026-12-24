@@ -5,7 +5,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 import { PNG } from 'pngjs'
 import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
-import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
+import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.mjs'
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
@@ -152,6 +152,8 @@ async function review(owner, large) {
       await expect(btn('대화 시작', dialog)).toBeDisabled()
     }
     if (id === 'new-room-group') await expect(dialog.getByLabel('대화방 이름')).toBeVisible()
+    // 업무 목록을 받기 전이나 받지 못한 화면을 보드로 잘못 검사하지 않는다.
+    if (id === 'board') await expect(page.locator('.msw-board')).toBeVisible()
     if (id === 'task') {
       await expect(dialog.getByText(/구성원 \d+명에게 공개/)).toBeVisible()
       await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
@@ -323,6 +325,8 @@ async function review(owner, large) {
         if (!tabPositions.has(key)) tabPositions.set(key, top)
         else assert.ok(Math.abs(top - tabPositions.get(key)) <= 1, '조직·계정 탭 위치 ' + id + ' ' + w)
       }
+      const frame = await page.evaluate(frameIssues, { 1440: 56.5, 390: 105.5 }[w])
+      if (frame.length) problems.push([profile, id, w, ...frame])
       const styles = await page.evaluate(appearanceIssues, id === 'landing')
       if (styles.length) problems.push([profile, id, w, ...styles])
       for (const [group, states] of stableTabs) {

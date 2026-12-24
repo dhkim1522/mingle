@@ -507,6 +507,9 @@ h3,
   flex-direction: column;
   gap: 22px;
 }
+.pagehead {
+  min-height: 41px;
+}
 .pagehead .muted {
   margin-top: 5px;
 }
@@ -787,6 +790,7 @@ h3 .ico {
   }
   .pagehead {
     gap: 13px;
+    min-height: 43px;
   }
   .pagehead .muted {
     font-size: 13px;

@@ -24,7 +24,7 @@
   font-size: 14px;
   font-weight: 550;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
 }
 /* The chosen alert is purple text and a check; the pointed item is a gray row
    with a purple ring, so both stay apparent on the same row. */
@@ -76,7 +76,7 @@
   max-height: 85dvh;
   overflow: auto;
   padding: 8px 14px max(18px, env(safe-area-inset-bottom));
-  border-radius: 22px 22px 0 0;
+  border-radius: var(--modal-radius) var(--modal-radius) 0 0;
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow);
@@ -110,7 +110,7 @@
   min-height: 48px;
   padding: 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--item-radius);
   background: none;
   color: inherit;
   font: inherit;
