@@ -14,7 +14,7 @@ import { replayWork, work } from './work'
 
 function service(path: string) {
   if (
-    /^\/v1\/(admin\/(policies|approval-forms)|me\/(policies|leave|delegations)|approvals|approval-forms|hr\/records\/[^/]+\/leave-)/.test(
+    /^\/v1\/(admin\/(policies|approval-form)|me\/(policies|leave|delegations)|approvals|approval-forms|hr\/records\/[^/]+\/leave-)/.test(
       path,
     )
   )

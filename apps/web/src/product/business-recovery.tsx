@@ -19,7 +19,7 @@ import {
   withAuthor,
 } from './business-form-fields'
 import { formIcon } from './business-form-kinds'
-import { useFormDirectory } from './business-form-picker'
+import { leaderOf, useFormDirectory } from './business-form-picker'
 import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
@@ -52,6 +52,8 @@ type Props = BusinessProps & {
 const pathFor = (slot: string) => '/approvals/recovery/' + slot
 /** Upload problems after the first save, keyed by document. Read once by the next step. */
 export const uploadNotes = new Map<string, string>()
+/** Items to fix after filing a saved draft was refused, keyed by document. The editor shows them once. */
+export const staleNotes = new Map<string, { errors: Record<string, string>; notes: Record<string, string> }>()
 
 // The editor and the list never persist document fields in browser storage.
 export function useRecovery(client: Client, slot?: string) {
@@ -126,6 +128,22 @@ function DraftEditor({
   const fields = useFieldErrors<string>('biz-draft')
   const existingFiles = base?.attachmentIds.length ?? 0
   const directory = useFormDirectory(client, form?.fields)
+  // Opened because filing was refused: point at what to fix once the items can be drawn.
+  const [notes, setNotes] = useState<Record<string, string>>()
+  useEffect(() => {
+    // Shown once: a directory that cannot load drops it rather than showing it on a later visit.
+    if (item && directory.error) staleNotes.delete(item.id)
+    const stale = item && directory.data && staleNotes.get(item.id)
+    if (!item || !stale) return
+    staleNotes.delete(item.id)
+    setNotes(stale.notes)
+    // With nothing to fix, the first item set right takes the focus instead.
+    if (fields.check(stale.errors)) {
+      const first = Object.keys(stale.notes)[0]
+      if (first) requestAnimationFrame(() => document.getElementById('biz-value-' + first)?.focus())
+    }
+    // biome-ignore lint/correctness/useExhaustiveDependencies: shown once, when the directory arrives
+  }, [item, directory.data, directory.error])
 
   const uncertain = useRef<Checkpoint | undefined>(undefined)
   const filed = !!item && item.state !== 'draft'
@@ -484,7 +502,12 @@ function DraftEditor({
             <FormInputs
               form={form}
               values={values}
-              set={setValue}
+              set={(id, value) => {
+                // Choosing someone else makes a note about the earlier person's department stale.
+                if (notes && id === leaderOf(form.fields)?.id) setNotes(undefined)
+                setValue(id, value)
+              }}
+              notes={notes}
               follow={(changes) => {
                 // Filling in departments is not an edit of its own; the next save carries them.
                 valuesRef.current = { ...valuesRef.current, ...changes }
