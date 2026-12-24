@@ -9,7 +9,7 @@ import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { editConflictLayout } from './edit-conflict-layout.mjs'
-import { checksLevel, fieldsHold } from './field-alignment.mjs'
+import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
