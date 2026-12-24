@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
 import { createHash } from 'node:crypto'
@@ -66,4 +66,9 @@ test('저장소 파일과 웹 주소는 시안으로 보지 않는다', () => {
       '/tmp/c.html',
       '/tmp/d.html',
     ])
+  if (process.platform !== 'win32')
+    assert.deepEqual(
+      sharedPages('경로:/tmp/a.html `/tmp/내 시안/b.html` ~/c.html file:///tmp/%E0%A4%A.html'),
+      ['/tmp/a.html', join(homedir(), 'c.html'), '/tmp/내 시안/b.html'],
+    )
 })

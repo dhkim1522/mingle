@@ -19,6 +19,8 @@ export function isNote(text) {
 const named = /^(?:button|a|option|h[1-6]|th|legend|summary|title|Button|IconButton|FieldError|EmptyState)$/
 const wording = /^(?:aria-|className$|placeholder$|alt$|id$|key$|label$|title$|name$|value$|type$|role$)/
 
+// Explanations handed over as data: { label: '…', hint: '…' }
+const explains = /^(?:hint|description|help|note|notice)$/
 const joins = new Set([
   ts.SyntaxKind.AmpersandAmpersandToken,
   ts.SyntaxKind.BarBarToken,
@@ -32,8 +34,21 @@ export function notesIn(source, file = 'screen.tsx') {
   const found = new Set()
   const add = (text) => isNote(text) && found.add(tidy(text))
   const template = (node) => node.head.text + node.templateSpans.map((s) => '…' + s.literal.text).join('')
-  // Strings an expression can put on screen: 'a', `a ${b}`, x ? 'a' : 'b', x && 'a'.
+  const constants = new Map()
+  const collect = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer)
+      constants.set(node.name.text, node.initializer)
+    ts.forEachChild(node, collect)
+  }
+  collect(root)
+  // Strings an expression can put on screen: 'a', `a ${b}`, x ? 'a' : 'b', x && 'a', a constant, list.map().
   function strings(node) {
+    if (ts.isIdentifier(node) && constants.has(node.text)) {
+      const value = constants.get(node.text)
+      constants.delete(node.text)
+      strings(value)
+    }
+    if (ts.isCallExpression(node)) for (const f of node.arguments.filter(ts.isArrowFunction)) strings(f.body)
     if (ts.isStringLiteralLike(node)) add(node.text)
     else if (ts.isTemplateExpression(node)) add(template(node))
     else if (ts.isConditionalExpression(node)) [node.whenTrue, node.whenFalse].forEach(strings)
@@ -73,6 +88,8 @@ export function notesIn(source, file = 'screen.tsx') {
         }
         add(line)
       }
+    } else if (ts.isPropertyAssignment(node) && explains.test(node.name.getText(root))) {
+      strings(node.initializer)
     } else if (ts.isJsxAttribute(node) && node.initializer && !wording.test(node.name.getText(root))) {
       const value = ts.isJsxExpression(node.initializer) ? node.initializer.expression : node.initializer
       if (value) strings(value)
