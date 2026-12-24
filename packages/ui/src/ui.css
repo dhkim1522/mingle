@@ -440,6 +440,10 @@ button svg {
   input:is([type="date"], [type="time"], [type="datetime-local"]).mg-field {
     appearance: none;
   }
+  /* WebKit on iOS centers the picked value. */
+  input.mg-field::-webkit-date-and-time-value {
+    text-align: start;
+  }
 }
 /* Preserve the native picker, list boxes and forced-colors indicator. */
 @media (forced-colors: none) {
@@ -470,6 +474,40 @@ button svg {
 .mg-field::placeholder {
   color: var(--placeholder);
   opacity: 1;
+}
+/* Date fields have no placeholder of their own. The hint stays drawn while the field is empty; browsers with editable
+   parts cover it during editing, and phones have no such part, so it stays until a date is picked. */
+input.mg-field[data-placeholder] {
+  position: relative;
+}
+input.mg-field[data-placeholder]::-webkit-datetime-edit {
+  position: relative;
+  background: var(--surface);
+}
+/* Hide the browser's format, not the layout, so a press still lands on the year, month or day under it. */
+input.mg-field[data-placeholder]:not(:focus-within)::-webkit-datetime-edit {
+  opacity: 0;
+}
+input.mg-field[data-placeholder]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0 22px;
+  height: fit-content;
+  margin-block: auto;
+  padding-inline: inherit;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--placeholder);
+  pointer-events: none;
+}
+/* Decoration only: screen readers keep the label and the empty value. */
+@supports (content: "" / "") {
+  input.mg-field[data-placeholder]::before {
+    content: attr(data-placeholder) / "";
+  }
 }
 textarea.mg-field {
   resize: vertical;

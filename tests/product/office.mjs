@@ -164,6 +164,13 @@ async function retiredChoices(page, label) {
   const type = panel.getByLabel('휴가 종류')
   const unit = panel.getByLabel('신청 단위')
   const schedule = panel.getByLabel('기준 근무표')
+  // The only choice left reads as text, so there is nothing to pick from.
+  const settled = async (field, name, value) => {
+    await expect(panel.locator('.biz-facts dt').getByText(name, { exact: true }).locator('+ dd')).toHaveText(
+      value,
+    )
+    await expect(field).toHaveCount(0)
+  }
   const seoul = (date, time) => new Date(`${date}T${time}:00+09:00`).toISOString()
   const next = new Date(Date.parse(label + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)
   const sent = []
@@ -267,7 +274,7 @@ async function retiredChoices(page, label) {
   }
   offer = only(['fixed'], ['day', 'halfDay'])
   await reopen()
-  await expect(schedule).toHaveValue('fixed')
+  await settled(schedule, '기준 근무표', '고정 출퇴근 · 09:00 – 18:00')
   await expect(panel.getByText(/항목은 이제 쓸 수 없어요/)).toBeVisible()
   await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(label)
   await expect(panel.getByLabel('마지막 날')).toHaveValue(label)
@@ -282,7 +289,7 @@ async function retiredChoices(page, label) {
   }
   offer = only(['fixed', 'flexible'], ['day'])
   await reopen()
-  await expect(unit).toHaveValue('day')
+  await settled(unit, '신청 단위', '하루')
   await expect(schedule).toHaveValue('')
   await schedule.selectOption('fixed')
   await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(label)

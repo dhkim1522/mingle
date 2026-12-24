@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Input, Notice, Select, Textarea } from '@mingle/ui'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import {
   type BusinessProps,
@@ -110,6 +110,13 @@ function reopen(old: Schema['LeavePeriod'], zone: string, { work, leave }: Reade
   return { type: old.leaveType, unit, mode, confirm, ...arrange(day, unit, schedule) }
 }
 
+const typeLabel = (type: NonNullable<Schema['Policies']['leave']>['leaveTypes'][number]) =>
+  type.name +
+  (type.paid === undefined ? '' : type.paid ? ' · 유급' : ' · 무급') +
+  (type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음')
+const shiftLabel = ({ mode, window }: Schema['Schedule']) =>
+  `${workLabels[mode]} · ${window.start} – ${window.endsNextDay ? '다음 날 ' : ''}${window.end}`
+
 export function LeaveForm({
   client,
   session,
@@ -126,6 +133,8 @@ export function LeaveForm({
   const [selectedUnit, change] = useState(initial?.unit ?? leave?.enabledUnits[0])
   const [selectedMode, selectMode] = useState(initial ? initial.mode : work?.schedules[0]?.mode)
   const [confirmSlot, requireSlot] = useState(initial?.confirm ?? false)
+  // A field that was picked from stays a field, so it never turns into text under the person's focus.
+  const [picked, pick] = useState({ type: false, unit: false, shift: false })
   const clearedSlot = useRef<number | undefined>(undefined)
   const unit =
     selectedUnit && leave?.enabledUnits.includes(selectedUnit) ? selectedUnit : leave?.enabledUnits[0]
@@ -167,6 +176,18 @@ export function LeaveForm({
   const split = partsFor(unit)
   const choices = split ? segments(schedule, split) : []
   const full = unit === 'day'
+  // A single choice reads as text. A retired selection stays a field until the person picks again, and so
+  // does a unit this shift cannot use, so its error has a place.
+  const oneType =
+    leave.leaveTypes.length === 1 && !missing.type && !picked.type ? leave.leaveTypes[0] : undefined
+  const oneUnit =
+    leave.enabledUnits.length === 1 && !missing.unit && !picked.unit && !(split > 0 && !choices.length)
+  const oneShift = work.schedules.length === 1 && !missing.shift && !picked.shift
+  const settled = [
+    ...(oneType ? [['휴가 종류', typeLabel(oneType)]] : []),
+    ...(oneUnit ? [['신청 단위', unitLabels[unit]]] : []),
+    ...(oneShift ? [['기준 근무표', shiftLabel(schedule)]] : []),
+  ]
   const wholeDay = (selectedUnit ?? unit) === 'day'
   // Without its own schedule the earlier time cannot be placed in a shift, so its calendar date stays.
   const presetDate = missing.shift ? from.slice(0, 10) : shiftDay(from, wholeDay, hours)
@@ -336,86 +357,107 @@ export function LeaveForm({
           </Notice>
         )}
         <fieldset disabled={!!fresh || action.busy} className="biz-stack">
-          <div className="biz-pair">
-            <label htmlFor="biz-leave-type">
-              휴가 종류
-              <Select
-                id="biz-leave-type"
-                name="type"
-                value={missing.type ? '' : (selectedType ?? leave.leaveTypes[0]?.code)}
-                onChange={(e) => selectType(e.target.value)}
-                {...fields.field('type')}
-              >
-                {missing.type && (
-                  <option value="" disabled>
-                    휴가 종류 선택
-                  </option>
-                )}
-                {leave.leaveTypes.map((type) => (
-                  <option key={type.code} value={type.code}>
-                    {type.name}
-                    {type.paid !== undefined && (type.paid ? ' · 유급' : ' · 무급')}
-                    {type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음'}
-                  </option>
-                ))}
-              </Select>
-              {fields.message('type')}
-            </label>
-            <label htmlFor="biz-leave-unit">
-              신청 단위
-              <Select
-                id="biz-leave-unit"
-                value={missing.unit ? '' : unit}
-                onChange={(e) => {
-                  const next = e.target.value as Schema['LeaveUnit']
-                  change(next)
-                  changePeriod(next, schedule)
-                }}
-                {...fields.field('unit')}
-              >
-                {missing.unit && (
-                  <option value="" disabled>
-                    신청 단위 선택
-                  </option>
-                )}
-                {leave.enabledUnits.map((key) => (
-                  <option key={key} value={key}>
-                    {unitLabels[key]}
-                  </option>
-                ))}
-              </Select>
-              {fields.message('unit')}
-            </label>
-          </div>
-          <label htmlFor="biz-leave-shift">
-            기준 근무표
-            <Select
-              id="biz-leave-shift"
-              value={missing.shift ? '' : mode}
-              {...fields.field('shift')}
-              onChange={(e) => {
-                fields.clear('shift')
-                const next = work.schedules.find((s) => s.mode === e.target.value)
-                fields.clear('unit')
-                if (!next) return
-                selectMode(next.mode)
-                changePeriod(unit, next)
-              }}
-            >
-              {missing.shift && (
-                <option value="" disabled>
-                  근무표 선택
-                </option>
-              )}
-              {work.schedules.map((s) => (
-                <option key={s.mode} value={s.mode}>
-                  {workLabels[s.mode]} · {s.window.start} – {s.window.endsNextDay ? '다음 날 ' : ''}
-                  {s.window.end}
-                </option>
+          {settled.length > 0 && (
+            <dl className="biz-facts">
+              {settled.map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </Fragment>
               ))}
-            </Select>
-            {fields.message('shift')}
-          </label>
+            </dl>
+          )}
+          {oneType && <input type="hidden" name="type" value={oneType.code} />}
+          {!(oneType && oneUnit) && (
+            <div className={oneType || oneUnit ? undefined : 'biz-pair'}>
+              {!oneType && (
+                <label htmlFor="biz-leave-type">
+                  휴가 종류
+                  <Select
+                    id="biz-leave-type"
+                    name="type"
+                    value={missing.type ? '' : (selectedType ?? leave.leaveTypes[0]?.code)}
+                    onChange={(e) => {
+                      pick({ ...picked, type: true })
+                      selectType(e.target.value)
+                    }}
+                    {...fields.field('type')}
+                  >
+                    {missing.type && (
+                      <option value="" disabled>
+                        휴가 종류 선택
+                      </option>
+                    )}
+                    {leave.leaveTypes.map((type) => (
+                      <option key={type.code} value={type.code}>
+                        {typeLabel(type)}
+                      </option>
+                    ))}
+                  </Select>
+                  {fields.message('type')}
+                </label>
+              )}
+              {!oneUnit && (
+                <label htmlFor="biz-leave-unit">
+                  신청 단위
+                  <Select
+                    id="biz-leave-unit"
+                    value={missing.unit ? '' : unit}
+                    onChange={(e) => {
+                      const next = e.target.value as Schema['LeaveUnit']
+                      pick({ ...picked, unit: true })
+                      change(next)
+                      changePeriod(next, schedule)
+                    }}
+                    {...fields.field('unit')}
+                  >
+                    {missing.unit && (
+                      <option value="" disabled>
+                        신청 단위 선택
+                      </option>
+                    )}
+                    {leave.enabledUnits.map((key) => (
+                      <option key={key} value={key}>
+                        {unitLabels[key]}
+                      </option>
+                    ))}
+                  </Select>
+                  {fields.message('unit')}
+                </label>
+              )}
+            </div>
+          )}
+          {!oneShift && (
+            <label htmlFor="biz-leave-shift">
+              기준 근무표
+              <Select
+                id="biz-leave-shift"
+                value={missing.shift ? '' : mode}
+                {...fields.field('shift')}
+                onChange={(e) => {
+                  fields.clear('shift')
+                  const next = work.schedules.find((s) => s.mode === e.target.value)
+                  fields.clear('unit')
+                  if (!next) return
+                  pick({ ...picked, shift: true })
+                  selectMode(next.mode)
+                  changePeriod(unit, next)
+                }}
+              >
+                {missing.shift && (
+                  <option value="" disabled>
+                    근무표 선택
+                  </option>
+                )}
+                {work.schedules.map((s) => (
+                  <option key={s.mode} value={s.mode}>
+                    {shiftLabel(s)}
+                  </option>
+                ))}
+              </Select>
+              {fields.message('shift')}
+            </label>
+          )}
           <small>
             {zone} 기준
             {work.workdays &&

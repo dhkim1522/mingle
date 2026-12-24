@@ -9,7 +9,7 @@ import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { editConflictLayout } from './edit-conflict-layout.mjs'
-import { checksLevel, fieldsHold } from './field-alignment.mjs'
+import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
@@ -526,7 +526,6 @@ async function review(owner, large) {
     await expect(page.getByText('정책을 발행해야 구성원이 신청할 수 있어요.')).toBeVisible()
     for (const name of ['월요일', '화요일', '수요일', '목요일', '금요일', '사무실', '재택', '고정 출퇴근'])
       await box(name).click()
-    await page.getByLabel('하루 기준 근무 시간 (분)').fill('480')
     await click('휴게 추가')
     for (const [name, time] of [
       ['근무 시작', '09:00'],
@@ -1394,7 +1393,8 @@ async function review(owner, large) {
         await dialog.locator('[name=' + name + ']').fill(value)
       }
       await click('다음', dialog)
-      await expect(dialog.locator('[name=reason]')).toBeVisible()
+      await expect(dialog.locator('[name=password]')).toBeVisible()
+      await expect(dialog.locator('[name=reason]')).toHaveCount(0)
       await inspect('review')
       await click('이전', dialog)
       await expect(dialog.locator('[name=slug]')).toHaveValue('moa')
@@ -2564,21 +2564,9 @@ async function review(owner, large) {
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
       if (!visual) {
-        // One wrong value beside a check box and one beside another field.
         await click('정책 설정')
         for (const tab of ['근무 정책', '휴가 정책']) {
           await click(tab)
-          if (tab === '근무 정책') {
-            // Large phones and tablets put the check box beside the input, small ones below it.
-            const places = new Set()
-            for (const w of [1440, 768, 700, 600, 430, 412, 390, 360]) {
-              await width(w)
-              const found = await checksLevel(page.locator('main'), `${tab} ${w}px`)
-              for (const { beside } of found) places.add(beside)
-            }
-            assert.equal(places.size, 2, '체크칸이 옆에 놓인 폭과 아래에 놓인 폭을 모두 확인하지 못했습니다')
-            await width(1440)
-          }
           // Not by label: an error joins the label text, and the next leave type would match instead.
           const field = page.locator('.ma-policy-editor .biz-columns input').first()
           await field.fill('')

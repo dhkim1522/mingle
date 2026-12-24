@@ -88,6 +88,17 @@
 .biz-between {
   justify-content: space-between;
 }
+/* The delete button stays level with the time inputs, even when a line of help follows one of them. */
+.biz-between > .biz-columns {
+  flex-basis: 334px;
+}
+@media (min-width: 701px) {
+  .biz-between > .biz-columns + .mg-btn {
+    align-self: flex-start;
+    min-height: var(--field-height);
+    margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
+  }
+}
 .biz-actions {
   justify-content: flex-end;
 }
@@ -166,23 +177,6 @@
   grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
   align-items: start;
   flex: 1 1 420px;
-  container: biz-columns / inline-size;
-}
-.biz-columns .mg-check {
-  justify-self: start;
-}
-/* A check box lines up with the inputs only while it sits beside them: two or three 160px columns and their gaps. */
-@container biz-columns (min-width: 334px) {
-  .biz-columns .mg-check:nth-child(2) {
-    margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
-    min-height: var(--field-height);
-  }
-}
-@container biz-columns (min-width: 508px) {
-  .biz-columns .mg-check:nth-child(3) {
-    margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
-    min-height: var(--field-height);
-  }
 }
 .biz-grow {
   gap: 4px;

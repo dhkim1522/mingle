@@ -5,7 +5,6 @@ import {
   Button,
   EmptyState,
   IconTile,
-  Input,
   Modal,
   Notice,
   SearchField,
@@ -118,8 +117,6 @@ function Editor({
     ),
   )
   const rankBlocked = !ranks || (!ranks.length && !record)
-  const [joined, setJoined] = useState(today)
-  const reasonLabel = record ? '변경 사유' : '등록 사유'
   const submit = submitted(
     (values) =>
       void action.run(async () => {
@@ -130,7 +127,7 @@ function Editor({
           department: read(values, 'department'),
           joinedOn: read(values, 'joinedOn'),
           endedOn: read(values, 'endedOn') || null,
-          reason: read(values, 'reason'),
+          reason: record ? read(values, 'reason') : '인사 정보 등록',
         }
         const effectiveFrom = read(values, 'effectiveFrom')
         const valid = fields.check({
@@ -138,7 +135,7 @@ function Editor({
           position: !params.position && '직급을 선택해 주세요.',
           joinedOn: !params.joinedOn && '입사일을 선택해 주세요.',
           effectiveFrom: !!record && !effectiveFrom && '발령 적용일을 선택해 주세요.',
-          reason: !params.reason && reasonLabel + '를 입력해 주세요.',
+          reason: !params.reason && '변경 사유를 입력해 주세요.',
         })
         if (!valid) return
         try {
@@ -172,11 +169,7 @@ function Editor({
       <form
         className="staff-form ma-staff-editor"
         noValidate
-        onChangeCapture={(event) => {
-          guard.markEdited()
-          if (event.target instanceof HTMLInputElement && event.target.name === 'joinedOn')
-            setJoined(event.target.value)
-        }}
+        onChangeCapture={guard.markEdited}
         onSubmit={submit}
       >
         {conflict.notice}
@@ -272,7 +265,7 @@ function Editor({
             회사에 등록된 직급이 없어요. 조직 관리자에게 직급 등록을 요청해 주세요.
           </Notice>
         )}
-        {record ? (
+        {record && (
           <div className="staff-pair">
             <DateField
               name="effectiveFrom"
@@ -305,21 +298,14 @@ function Editor({
               }
             />
           </div>
-        ) : (
-          <label htmlFor="staff-first-effective">
-            적용 시작일
-            <Input type="date" id="staff-first-effective" value={joined} readOnly />
-          </label>
         )}
-        <Reason
-          label={reasonLabel}
-          field={fields.field('reason', { limit: 1000 })}
-          error={fields.message('reason')}
-        />
         {record ? (
-          <small className="mx-muted">즉시 반영돼요. 권한과 계정 정지는 회사 관리자가 처리해요.</small>
+          <>
+            <Reason field={fields.field('reason', { limit: 1000 })} error={fields.message('reason')} />
+            <small className="mx-muted">즉시 반영돼요. 권한과 계정 정지는 회사 관리자가 처리해요.</small>
+          </>
         ) : (
-          <small className="mx-muted">등록 사유와 처리자가 인사 이력에 남아요.</small>
+          <small className="mx-muted">입사일부터 적용돼요. 처리자가 인사 이력에 남아요.</small>
         )}
         <Submit
           label={conflict.active ? '다시 저장' : record ? '저장' : '등록'}

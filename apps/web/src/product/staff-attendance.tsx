@@ -444,6 +444,8 @@ function Hours(props: StaffProps & { visible: boolean }) {
       )
   const finished = last && wallClock(end(last) ?? start(last), zone).startsWith(today) ? last : null
   const enabledMode = mode && work?.enabledModes.includes(mode) ? mode : work?.enabledModes[0]
+  const oneMode = work?.enabledModes.length === 1 ? work.enabledModes[0] : undefined
+  const oneLocation = work?.enabledLocations.length === 1 ? work.enabledLocations[0] : undefined
   const enabledLocation =
     location && work?.enabledLocations.includes(location) ? location : work?.enabledLocations[0]
   // Show the shift's recorded choices while clocked in. A new policy must never rewrite those values.
@@ -613,50 +615,63 @@ function Hours(props: StaffProps & { visible: boolean }) {
                 (active || work ? (
                   <div className="staff-form">
                     {active ? (
-                      <div className="staff-pair">
-                        <label htmlFor="staff-mode">
-                          근무 형태
-                          <Input id="staff-mode" readOnly value={modes[active.mode]} />
-                        </label>
-                        <label htmlFor="staff-location">
-                          근무 장소
-                          <Input id="staff-location" readOnly value={locations[active.location]} />
-                        </label>
-                      </div>
+                      <Readout
+                        items={[['근무 형태', modes[active.mode] + ' · ' + locations[active.location]]]}
+                      />
                     ) : (
                       work && (
-                        <div className="staff-pair">
-                          <label htmlFor="staff-mode">
-                            근무 형태
-                            <Select
-                              id="staff-mode"
-                              value={enabledMode}
-                              disabled={!!waiting && !another}
-                              onChange={(e) => choose(e.target.value as Schema['WorkMode'])}
-                            >
-                              {work.enabledModes.map((v) => (
-                                <option key={v} value={v}>
-                                  {modes[v]}
-                                </option>
-                              ))}
-                            </Select>
-                          </label>
-                          <label htmlFor="staff-location">
-                            근무 장소
-                            <Select
-                              id="staff-location"
-                              value={enabledLocation}
-                              disabled={!!waiting && !another}
-                              onChange={(e) => place(e.target.value as Schema['Location'])}
-                            >
-                              {work.enabledLocations.map((v) => (
-                                <option key={v} value={v}>
-                                  {locations[v]}
-                                </option>
-                              ))}
-                            </Select>
-                          </label>
-                        </div>
+                        <>
+                          {/* A single allowed value is not a choice, so it reads like a recorded shift. */}
+                          {(oneMode || oneLocation) && (
+                            <Readout
+                              items={
+                                oneMode && oneLocation
+                                  ? [['근무 형태', modes[oneMode] + ' · ' + locations[oneLocation]]]
+                                  : oneMode
+                                    ? [['근무 형태', modes[oneMode]]]
+                                    : [['근무 장소', oneLocation && locations[oneLocation]]]
+                              }
+                            />
+                          )}
+                          {!(oneMode && oneLocation) && (
+                            <div className={oneMode || oneLocation ? undefined : 'staff-pair'}>
+                              {!oneMode && (
+                                <label htmlFor="staff-mode">
+                                  근무 형태
+                                  <Select
+                                    id="staff-mode"
+                                    value={enabledMode}
+                                    disabled={!!waiting && !another}
+                                    onChange={(e) => choose(e.target.value as Schema['WorkMode'])}
+                                  >
+                                    {work.enabledModes.map((v) => (
+                                      <option key={v} value={v}>
+                                        {modes[v]}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                </label>
+                              )}
+                              {!oneLocation && (
+                                <label htmlFor="staff-location">
+                                  근무 장소
+                                  <Select
+                                    id="staff-location"
+                                    value={enabledLocation}
+                                    disabled={!!waiting && !another}
+                                    onChange={(e) => place(e.target.value as Schema['Location'])}
+                                  >
+                                    {work.enabledLocations.map((v) => (
+                                      <option key={v} value={v}>
+                                        {locations[v]}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                </label>
+                              )}
+                            </div>
+                          )}
+                        </>
                       )
                     )}
                     {schedule && (

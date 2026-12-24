@@ -11,7 +11,7 @@ import { problems, read } from '../../scripts/mockup-check.mjs'
 // Screens carry no explanatory copy by default (docs/working-agreements.md#설명-문구). copy-list.json fixes what
 // is on screen today. A new sentence needs an entry under `added` with what a user would get wrong without it.
 // `existing` may only shrink: lower the number below by the lines you removed.
-const existingLines = 260
+const existingLines = 258
 
 const list = JSON.parse(readFileSync('tests/design/copy-list.json', 'utf8'))
 const files = execFileSync('git', [

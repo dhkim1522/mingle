@@ -74,7 +74,9 @@ export async function workspace(browser, origin, keys) {
     await button(dialog, '메시지 첫 줄 넣기 · ' + message).click()
     await expect(dialog.getByLabel('업무 제목')).toHaveValue(message)
     await expect(dialog.getByLabel('업무 제목')).toBeFocused()
-    await dialog.getByLabel('공개할 팀').selectOption({ label: '제품팀' })
+    // With one team there is nothing to pick. The note still names it.
+    await expect(dialog.getByLabel('공개할 팀')).toHaveCount(0)
+    await expect(dialog.getByText(/^제품팀에 공유 · /)).toBeVisible()
     await dialog.getByLabel('업무 제목').fill(title)
     await dialog.getByLabel('담당자').selectOption({ label: '김하늘' })
     // The due date follows the start only while it would come before it.

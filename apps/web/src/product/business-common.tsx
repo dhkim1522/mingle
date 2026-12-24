@@ -305,10 +305,15 @@ export function StageBuilder({ people, enabled, stages, onChange, invalid }: Sta
     <div className="biz-stack">
       {stages.map((stage, index) => {
         const step = `${index + 1}단계`
+        // With one method there is nothing to choose, unless this stage still uses one no longer allowed.
+        const fixed = options.length === 1 && enabled.includes(stage.mode)
         return (
           <div className="biz-inset" key={step}>
             <div className="biz-between">
-              <b>{step}</b>
+              <b>
+                {step}
+                {fixed && ` · ${modeLabels[stage.mode]}`}
+              </b>
               <div className="biz-inline">
                 <IconButton label={`${step} 앞으로`} disabled={!index} onClick={() => move(index, -1)}>
                   <ArrowUp size={16} />
@@ -328,25 +333,27 @@ export function StageBuilder({ people, enabled, stages, onChange, invalid }: Sta
                 </IconButton>
               </div>
             </div>
-            <Select
-              {...mark(index, true)?.field}
-              aria-label={`${step} 결재 방식`}
-              value={stage.mode}
-              onChange={(e) =>
-                onChange(swap(stages, index, { mode: e.target.value as Stage['mode'], approverIds: [] }))
-              }
-            >
-              {!enabled.includes(stage.mode) && (
-                <option value={stage.mode} disabled>
-                  방식 변경 필요
-                </option>
-              )}
-              {options.map((mode) => (
-                <option key={mode} value={mode}>
-                  {modeLabels[mode]}
-                </option>
-              ))}
-            </Select>
+            {!fixed && (
+              <Select
+                {...mark(index, true)?.field}
+                aria-label={`${step} 결재 방식`}
+                value={stage.mode}
+                onChange={(e) =>
+                  onChange(swap(stages, index, { mode: e.target.value as Stage['mode'], approverIds: [] }))
+                }
+              >
+                {!enabled.includes(stage.mode) && (
+                  <option value={stage.mode} disabled>
+                    방식 변경 필요
+                  </option>
+                )}
+                {options.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {modeLabels[mode]}
+                  </option>
+                ))}
+              </Select>
+            )}
             {mark(index, true)?.message}
             {stage.mode === 'sequential' ? (
               <Select

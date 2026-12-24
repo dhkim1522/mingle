@@ -88,7 +88,6 @@ function registration(id) {
         ]),
     ),
     note('등록 직후 최고관리자의 임시 비밀번호를 한 번만 확인할 수 있어요.', 'peach', 'key-round'),
-    inp('처리 사유', '신규 고객사 개통 요청'),
     password('운영자 비밀번호'),
   )
   return modal(
@@ -557,7 +556,7 @@ function policy(id) {
         'clock-3',
         '기본 근무표',
         two(inp('출근 시각', '09:00'), inp('퇴근 시각', '18:00')) +
-          two(inp('휴게 시간', '12:00 ~ 13:00'), inp('하루 기준 근무', '480분')),
+          inp('휴게 시간', '12:00 ~ 13:00') + facts([['하루 기준 근무 시간', '8시간']]),
         'peach',
       ),
     block(
@@ -569,7 +568,7 @@ function policy(id) {
       block(
         'calendar-days',
         '휴가 종류',
-        two(inp('표시 이름', '연차'), inp('휴가 코드', 'annual')) +
+        inp('휴가 이름', '연차') +
           checks(['유급 휴가', '잔여량 차감']) +
           two(sel('부여 기준', '연도별'), inp('기준일', '매년 1월 1일')),
         'mint',
