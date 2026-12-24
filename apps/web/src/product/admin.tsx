@@ -1010,7 +1010,8 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
             next.set('to', until.toISOString().slice(0, 10))
           }
           apply(next.toString())
-          const full = !!from && !!last && from.slice(0, 4) !== last.slice(0, 4)
+          // An open end can reach another year.
+          const full = !from || !last || from.slice(0, 4) !== last.slice(0, 4)
           setPeriod(
             from || last
               ? (from ? dayLabel(from, full) : '처음') + ' ~ ' + (last ? dayLabel(last, full) : '현재')

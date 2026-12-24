@@ -142,7 +142,9 @@ export function GroupsPanel({
             )}
           </>
         ) : (
-          <EmptyState icon={UsersRound} title={empty} />
+          <div className="mx-idcard">
+            <p className="mx-muted">{empty}</p>
+          </div>
         )}
       </section>
     </div>
