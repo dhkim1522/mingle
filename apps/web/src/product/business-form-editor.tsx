@@ -41,6 +41,7 @@ const watchNarrow = (notify: () => void) => {
   narrowQuery.addEventListener('change', notify)
   return () => narrowQuery.removeEventListener('change', notify)
 }
+export const useNarrow = () => useSyncExternalStore(watchNarrow, () => narrowQuery.matches)
 const noIssues: DraftIssues = { items: {} }
 
 /** Full-screen editor for one approval form. The only work screen that leaves the shared dialog. */
@@ -63,7 +64,7 @@ export function FormEditor({
 }) {
   const kept = useFormDraft(session, form)
   const { draft, setDraft } = kept
-  const narrow = useSyncExternalStore(watchNarrow, () => narrowQuery.matches)
+  const narrow = useNarrow()
   const [selected, select] = useState<string>()
   // Narrow screens open the same settings in a dialog: the form, one item, or the list of kinds.
   const [sheet, openSheet] = useState<'form' | 'add' | 'item'>()

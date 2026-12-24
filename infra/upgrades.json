@@ -21,5 +21,6 @@
   "027": ["027-message-forward.sql"],
   "028": ["028-room-preferences.sql"],
   "029": ["029-room-notices.sql"],
-  "030": ["030-default-forms.sql"]
+  "030": ["030-default-forms.sql"],
+  "031": ["031-form-owner.sql"]
 }
