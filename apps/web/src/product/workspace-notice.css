@@ -74,9 +74,9 @@
 .msw-room-notice-card {
   display: grid;
   gap: 8px;
-  padding: 16px;
+  padding: var(--panel-pad);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--panel-radius);
   background: var(--surface);
 }
 .msw-room-notice-card > p,

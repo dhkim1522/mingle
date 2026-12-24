@@ -38,7 +38,7 @@
 .staff-directory,
 .staff-panel {
   flex-direction: column;
-  gap: 17px;
+  gap: var(--stack-gap);
 }
 .staff-root > .mg-tabs {
   justify-self: start;
@@ -85,7 +85,7 @@
 .staff-cards {
   display: grid;
   align-items: start;
-  gap: 18px;
+  gap: var(--column-gap);
   min-width: 0;
 }
 .staff-pair,
@@ -93,14 +93,14 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .staff-pair {
-  gap: 14px;
+  gap: var(--column-gap);
 }
 .staff-pair:has(input[type="datetime-local"]) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 262px), 1fr));
 }
 .staff-people {
   grid-template-columns: 345px minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--column-gap);
 }
 .staff-cards {
   grid-template-columns: minmax(0, 1fr);
@@ -119,7 +119,7 @@
   align-items: flex-start;
   background: var(--gray-bg);
   color: var(--gray);
-  border-radius: 13px;
+  border-radius: var(--group-radius);
   padding: 13px 15px;
   font-size: var(--font-label);
   line-height: 1.65;
@@ -145,7 +145,7 @@
 }
 .staff-summary {
   background: var(--canvas);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   padding: 17px;
   display: grid;
   gap: 4px;
@@ -158,7 +158,7 @@
   color: var(--mint);
 }
 .staff-reason {
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 9px 13px;
   border: 1px solid var(--line);
   white-space: pre-wrap;
@@ -219,7 +219,7 @@
 .staff-time {
   display: grid;
   justify-items: center;
-  border-radius: 15px;
+  border-radius: var(--panel-radius);
   background: var(--accent-soft);
   color: var(--accent-ink);
   padding: 23px 8px;
@@ -281,7 +281,7 @@
   gap: 10px;
   flex: none;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   text-align: start;
   max-width: 100%;
 }
@@ -310,7 +310,6 @@
 @media (max-width: 1040px) {
   .staff-people {
     grid-template-columns: minmax(225px, 0.5fr) minmax(0, 1fr);
-    gap: 18px;
   }
   .staff-person-list button {
     padding: 10px;
@@ -369,7 +368,7 @@
 }
 @media (max-width: 390px) {
   .staff-inline {
-    gap: 6px;
+    gap: var(--inline-gap);
   }
   .staff-reviews > .staff-row > .staff-inline {
     gap: 4px;

@@ -107,7 +107,7 @@
   font-size: var(--font-group);
 }
 .mx-card .mx-form {
-  gap: 17px;
+  gap: var(--stack-gap);
 }
 .mx-card .mg-notice {
   justify-content: center;
@@ -184,6 +184,11 @@
   margin-block: var(--page-spacing) var(--section-gap);
   padding-inline: var(--page-gutter);
 }
+/* The title keeps its line height when the controls wrap below it. */
+:is(.mx-header, .msw-page > .msw-top) > h1 {
+  min-height: var(--header-height);
+  align-content: center;
+}
 .mx-body {
   width: min(100%, 1240px);
   margin-inline: auto;
@@ -256,7 +261,7 @@
 .mx-domain-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--icon-gap);
   font-size: var(--font-helper);
   font-weight: 500;
 }
@@ -281,8 +286,8 @@
   display: grid;
   align-content: start;
   justify-items: start;
-  gap: 6px;
-  padding: 18px 21px;
+  gap: var(--icon-gap);
+  padding: var(--panel-pad);
   min-width: 0;
   text-align: start;
   background: var(--surface);
@@ -329,11 +334,11 @@
 .mx-links-list button {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: 16px;
+  gap: var(--list-gap);
   align-items: center;
-  padding: 15px 20px;
+  padding: 14px var(--panel-inset);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   text-align: start;
 }
 .mx-links-list button .mx-glyph {
@@ -406,7 +411,7 @@
   width: 39px;
   height: 39px;
   flex: none;
-  border-radius: 11px;
+  border-radius: var(--group-radius);
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
@@ -421,7 +426,7 @@
 }
 .mx-grow pre {
   background: var(--canvas);
-  border-radius: 10px;
+  border-radius: var(--item-radius);
   padding: 14px;
   white-space: pre-wrap;
   max-height: 320px;
@@ -431,7 +436,7 @@
 .mx-organization {
   display: grid;
   grid-template-columns: minmax(225px, 30%) minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--column-gap);
   align-items: start;
 }
 .mx-organization .mg-org-tree {
@@ -442,8 +447,8 @@
 .mx-facts,
 .mx-empty {
   background: var(--canvas);
-  border-radius: var(--radius);
-  padding: 17px;
+  border-radius: var(--panel-radius);
+  padding: var(--panel-pad);
   display: grid;
   gap: var(--form-gap);
   margin: 0;
@@ -474,14 +479,14 @@
   font-weight: 600;
 }
 .mx-options {
-  padding: 12px 16px 15px;
+  padding: 13px;
   border: 1px solid var(--line);
   display: flex;
   border-radius: var(--radius);
   width: 100%;
   min-width: 0;
   margin: 0;
-  gap: 10px 16px;
+  gap: 10px 14px;
   flex-wrap: wrap;
 }
 .mx-options legend {
@@ -492,7 +497,7 @@
 }
 .mx-preview {
   padding: 14px;
-  border-radius: 9px;
+  border-radius: var(--item-radius);
   flex: 1 0 100%;
   color: var(--accent-ink);
   background: var(--accent-soft);
@@ -501,9 +506,6 @@
   .mx-metrics {
     gap: 10px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .mx-metrics button {
-    padding: 14px;
   }
   .mx-organization {
     grid-template-columns: minmax(0, 1fr);
@@ -536,9 +538,6 @@
   .mx-header {
     gap: 8px;
   }
-  .mx-header .mx-inline {
-    gap: 3px;
-  }
   .mx-metrics:has(> button:nth-child(3):last-child) {
     gap: 8px;
   }
@@ -560,19 +559,12 @@
     flex-basis: 100%;
     justify-content: end;
   }
-  .mx-stack {
-    padding: 12px;
-  }
   .mx-member-actions {
-    gap: 6px;
-  }
-  .mx-member-actions .mx-inline {
-    gap: 6px;
+    gap: var(--inline-gap);
   }
   .mx-member-actions > .mg-btn,
   .mx-row .mx-inline .mg-btn {
     padding-inline: 8px;
-    gap: 5px;
   }
 }
 .mx-wrap {
@@ -605,7 +597,7 @@
   width: 42px;
   height: 42px;
   flex: none;
-  border-radius: 10px;
+  border-radius: var(--item-radius);
   color: var(--muted);
   position: absolute;
   right: 4px;
@@ -653,7 +645,7 @@
 .mx-form .mx-id {
   border: 1px solid var(--field-line);
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius);
   display: flex;
   align-items: center;
   margin: var(--field-gap) 0;
@@ -729,7 +721,7 @@
 .mx-download {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--icon-gap);
   color: var(--accent-ink);
   width: fit-content;
   font-weight: 600;
@@ -755,12 +747,12 @@
 
 .mx-idcard {
   min-width: 0;
-  padding: 18px;
+  padding: var(--panel-pad);
   display: grid;
   gap: 7px;
   background: var(--rail);
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: var(--panel-radius);
   overflow-wrap: anywhere;
 }
 .mx-idcard strong {
@@ -777,7 +769,7 @@
 }
 .mx-change-filter label {
   display: grid;
-  gap: 6px;
+  gap: var(--field-gap);
   min-width: 0;
   font-size: var(--font-helper);
   line-height: var(--leading-helper);
@@ -787,7 +779,7 @@
 .mx-change-filter > .mx-inline {
   min-height: var(--field-height);
   align-items: center;
-  margin-top: calc(var(--font-helper) * var(--leading-helper) + 6px);
+  margin-top: calc(var(--font-helper) * var(--leading-helper) + var(--field-gap));
 }
 @media (max-width: 520px) {
   .mx-change-filter > .mx-inline {
@@ -812,7 +804,7 @@
 }
 .mx-card .mx-lead {
   background: var(--accent-soft);
-  border-radius: 13px;
+  border-radius: var(--group-radius);
   padding: 13px 15px;
   color: var(--accent-ink);
   font-size: var(--font-label);
@@ -825,13 +817,31 @@
   margin: 0;
   min-height: 24px;
 }
-.mg-modal:not(.mg-drawer) :is(.mx-actions, .mp-actions):last-child:has(> .mg-btn):not(:has(> :nth-child(3))) {
+/* Only the closing row of the whole dialog stays at its bottom edge while the content scrolls above.
+   A row inside a <section>, or with visible content after it, belongs to that part and stays in place:
+   a sticky row there would cover the heading or question of its own part. */
+.mg-modal:not(.mg-drawer):has(:where(.mx-actions, .mp-actions):last-child:not(.mg-modal section *)) {
+  scroll-padding-bottom: calc(var(--action-height) + var(--modal-bottom) + var(--section-gap));
+}
+.mg-modal:not(.mg-drawer)
+  :where(.mx-actions, .mp-actions):last-child:where(
+    :not(.mg-modal section *, .mg-modal :has(~ :not([hidden])) *)
+  ) {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(-1 * var(--modal-bottom));
+  margin-bottom: calc(-1 * var(--modal-bottom));
+  padding: 10px 0 var(--modal-bottom);
+  background: var(--surface);
+}
+.mg-modal:not(.mg-drawer)
+  :where(.mx-actions, .mp-actions):last-child:where(:has(> .mg-btn):not(:has(> :nth-child(3)))) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: var(--action-gap);
   padding-top: 10px;
 }
-.mg-modal :is(.mx-actions, .mp-actions):last-child:not(:has(> :nth-child(3))) > .mg-btn {
+.mg-modal :where(.mx-actions, .mp-actions):last-child:where(:not(:has(> :nth-child(3)))) > .mg-btn {
   min-height: var(--action-height);
   font-size: var(--font-action);
   white-space: normal;
@@ -851,13 +861,6 @@
   }
   .mx-card {
     padding: 28px 23px;
-  }
-  .mx-card .mx-form {
-    gap: 14px;
-  }
-  .mx-stack,
-  .mx-facts {
-    padding: 14px;
   }
 }
 
