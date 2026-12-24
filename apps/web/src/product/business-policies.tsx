@@ -21,6 +21,7 @@ import { AttendanceNetworks } from './business-network'
 import {
   ApprovalFields,
   completed,
+  continued,
   initial,
   LeaveFields,
   type Rules,
@@ -41,11 +42,13 @@ type Versions = {
   work: Schema['WorkSetup'][]
   leave: Schema['LeaveSetup'][]
   approval: Schema['ApprovalSetup'][]
+  /** The company's own leave policy, read beside a team's. */
+  company?: Schema['LeaveSetup']
 }
 const endpoint = '/admin/policies/'
 async function fetchLatest(client: Client, targets: string[], signal?: AbortSignal): Promise<Versions> {
   const scopes = targets.length ? targets.map((id) => `?teamId=${encodeURIComponent(id)}`) : ['']
-  const [work, leave, approval] = await Promise.all([
+  const [work, leave, approval, company] = await Promise.all([
     Promise.all(
       scopes.map((scope) => client.request<Schema['WorkSetup']>(`${endpoint}work${scope}`, { signal })),
     ),
@@ -53,8 +56,9 @@ async function fetchLatest(client: Client, targets: string[], signal?: AbortSign
       scopes.map((scope) => client.request<Schema['LeaveSetup']>(`${endpoint}leave${scope}`, { signal })),
     ),
     client.request<Schema['ApprovalSetup']>(`${endpoint}approval`, { signal }),
+    targets.length ? client.request<Schema['LeaveSetup']>(`${endpoint}leave`, { signal }) : undefined,
   ])
-  return { work, leave, approval: [approval] }
+  return { work, leave, approval: [approval], company }
 }
 function mixed(versions: Versions, kind: Kind) {
   return versions[kind].some((row) => row.etag !== versions[kind][0].etag)
@@ -74,10 +78,15 @@ function scopeLabel(teams: Team[], ids: string[]) {
         .join(', ')
     : '회사 전체'
 }
+/** The rules as they are published, with what the form does not ask for filled in. */
+const published = (rules: Rules, versions: Versions): Rules => ({
+  ...rules,
+  work: completed(rules.work),
+  leave: continued(rules.leave, versions.leave[0].rules, versions.company?.rules),
+})
 /** Compares what would be published, so filled-in values never count as an edit without a row to show. */
-function differs(before: Rules, after: Rules) {
-  const published = (rules: Rules) => ({ ...rules, work: completed(rules.work) })
-  const [old, next] = [published(before), published(after)]
+function differs(before: Rules, after: Rules, versions: Versions) {
+  const [old, next] = [published(before, versions), published(after, versions)]
   return kinds.filter((kind) => !sameRules(old[kind], next[kind]))
 }
 
@@ -179,8 +188,13 @@ function Editor({
   // A field the server blamed, shown once the review dialog has closed and returned its focus.
   const blamed = useRef<[string, string]>(undefined)
   const before = formValues(base, targets)
-  const dirty = differs(before, draft)
-  const unsaved = !!(dirty.length || date || reason)
+  const edited = differs(before, draft, base)
+  // The first work policy starts filled in, so it can be published as it stands from its own tab.
+  const dirty = kinds.filter(
+    (key) => edited.includes(key) || (key === 'work' && key === kind && !base.work[0].rules),
+  )
+  const next = published(draft, base)
+  const unsaved = !!(edited.length || date || reason)
   useEffect(() => {
     onDirtyChange(unsaved)
     return () => onDirtyChange(false)
@@ -220,10 +234,10 @@ function Editor({
       if (dirty.includes('work'))
         payload.work = {
           expectedTag: base.work[0].etag,
-          policy: { ...attributes, rules: completed(draft.work) },
+          policy: { ...attributes, rules: next.work },
         }
       if (dirty.includes('leave'))
-        payload.leave = { expectedTag: base.leave[0].etag, policy: { ...attributes, rules: draft.leave } }
+        payload.leave = { expectedTag: base.leave[0].etag, policy: { ...attributes, rules: next.leave } }
       if (dirty.includes('approval'))
         payload.approval = {
           expectedTag: base.approval[0].etag,
@@ -242,13 +256,13 @@ function Editor({
       } catch (e) {
         if (e instanceof ApiError && e.status === 412) {
           const latest = await fetchLatest(client, targets)
-          const next = formValues(latest, targets)
+          const saved = formValues(latest, targets)
           // Keep user changes for review, but never write an untouched policy.
           rebase(latest)
           setDraft({
-            work: dirty.includes('work') ? draft.work : next.work,
-            leave: dirty.includes('leave') ? draft.leave : next.leave,
-            approval: dirty.includes('approval') ? draft.approval : next.approval,
+            work: dirty.includes('work') ? draft.work : saved.work,
+            leave: dirty.includes('leave') ? draft.leave : saved.leave,
+            approval: dirty.includes('approval') ? draft.approval : saved.approval,
           })
           warn(true)
         } else if (
@@ -297,7 +311,7 @@ function Editor({
               }}
             >
               {labels[key]}
-              {dirty.includes(key) && (
+              {edited.includes(key) && (
                 <span className="biz-edited">
                   <span className="msw-sr">변경</span>
                 </span>
@@ -340,14 +354,14 @@ function Editor({
             {kind !== 'approval' && <small>팀별 정책이 회사 기본 정책보다 우선해요.</small>}
           </section>
           <section className="biz-card ma-policy-editor">
-            {!disabled && (current.rules || dirty.includes(kind)) && (
+            {!disabled && (current.rules || edited.includes(kind)) && (
               <div className="biz-between">
                 {current.rules ? (
                   <Badge tone="neutral">
                     {inherited ? '회사 기본' : '최신 발행'} v{current.version} · {current.effectiveFrom}부터
                   </Badge>
                 ) : null}
-                {dirty.includes(kind) && (
+                {edited.includes(kind) && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -374,6 +388,7 @@ function Editor({
                 ) : kind === 'leave' ? (
                   <LeaveFields
                     rules={draft.leave}
+                    dailyMinutes={next.work.dailyMinutes}
                     fields={fields}
                     change={(leave) => setDraft({ ...draft, leave })}
                   />
@@ -406,7 +421,9 @@ function Editor({
                   value={date}
                   min={today}
                   onChange={(e) => setDate(e.target.value)}
-                  {...fields.field('effective')}
+                  {...fields.field('effective', {
+                    late: (value) => value < today && '오늘 또는 이후 날짜를 선택해 주세요.',
+                  })}
                 />
                 {fields.message('effective')}
               </label>
@@ -510,7 +527,7 @@ function Editor({
                 key={key}
                 title={`${labels[key]} · ${key === 'approval' ? '회사 전체' : label}`}
                 original={base[key][0]}
-                next={key === 'work' ? completed(draft.work) : draft[key]}
+                next={next[key]}
                 people={people}
                 split={mixed(base, key)}
               />

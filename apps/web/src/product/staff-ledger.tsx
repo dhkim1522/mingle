@@ -15,7 +15,7 @@ import {
   useLoad,
   useReturnRefresh,
 } from './controls'
-import { LengthInput, lengthMinutes, noLength } from './duration-input'
+import { LengthInput, lengthMinutes, lengthRule, noLength } from './duration-input'
 import { useFieldErrors } from './field-errors'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
@@ -151,7 +151,7 @@ function EditBalance({
             value={length}
             change={setLength}
             dailyMinutes={target.dailyMinutes}
-            field={fields.field('minutes')}
+            field={fields.field('minutes', lengthRule)}
             error={fields.message('minutes')}
           />
         )}

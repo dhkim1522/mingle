@@ -117,6 +117,8 @@ const typeLabel = (type: NonNullable<Schema['Policies']['leave']>['leaveTypes'][
 const shiftLabel = ({ mode, window }: Schema['Schedule']) =>
   `${workLabels[mode]} · ${window.start} – ${window.endsNextDay ? '다음 날 ' : ''}${window.end}`
 
+const lastDayOrder = '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
+const endOrder = '종료 시간을 시작 시간보다 늦게 입력해 주세요.'
 export function LeaveForm({
   client,
   session,
@@ -251,12 +253,7 @@ export function LeaveForm({
             ? full
               ? '마지막 날을 선택해 주세요.'
               : '종료 시간을 입력해 주세요.'
-            : startsAt &&
-              endsAt &&
-              startsAt >= endsAt &&
-              (full
-                ? '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
-                : '종료 시간을 시작 시간보다 늦게 입력해 주세요.'),
+            : startsAt && endsAt && startsAt >= endsAt && (full ? lastDayOrder : endOrder),
       })
     )
       return
@@ -555,7 +552,13 @@ export function LeaveForm({
                 type={full ? 'date' : 'datetime-local'}
                 id="biz-leave-end"
                 name="end"
-                {...fields.field('end')}
+                {...fields.field('end', {
+                  with: ['start'],
+                  late: (ended, other) => {
+                    const began = other('start')
+                    return !!began && (full ? ended < began && lastDayOrder : ended <= began && endOrder)
+                  },
+                })}
               />
               {fields.message('end')}
             </label>

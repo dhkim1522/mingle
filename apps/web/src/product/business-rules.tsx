@@ -19,6 +19,8 @@ import {
   workLabels,
 } from './business-common'
 import { dayNames, locationLabels } from './business-labels'
+import { lengthRule, MinutesInput } from './duration-input'
+import type { FieldRule } from './field-rules'
 
 type Work = Schema['WorkRules']
 type Schedule = Schema['Schedule']
@@ -38,20 +40,27 @@ const leaveParts: Record<string, string> = {
   fiscalStartMonth: 'fiscal',
   fiscalStartDay: 'fiscal',
   periodBasis: 'fiscal',
-  periodGrantMinutes: 'grant',
+  // The two typed lengths clear their own mark, or the reason shown while typing would vanish at once.
   grantMode: 'grant',
-  carryLimitMinutes: 'carry',
+  usesBalance: 'carry',
   carryValidDays: 'carryDays',
 }
 
+/** What a company starts from before its first policy. The usual office week is filled in to be adjusted. */
 export const initial: Rules = {
   work: {
-    workdays: [],
-    enabledModes: [],
-    enabledLocations: [],
+    workdays: [1, 2, 3, 4, 5],
+    enabledModes: ['fixed'],
+    enabledLocations: ['office'],
     dailyMinutes: Number.NaN,
     allowOvernight: false,
-    schedules: [],
+    schedules: [
+      {
+        mode: 'fixed',
+        window: { start: '09:00', end: '18:00', endsNextDay: false },
+        breaks: [{ start: '12:00', end: '13:00', endsNextDay: false }],
+      },
+    ],
     targetTeamIds: [],
   },
   leave: { enabledUnits: [], allowOverlap: false, leaveTypes: [], targetTeamIds: [] },
@@ -94,6 +103,26 @@ export function completed(rules: Work): Work {
   }
 }
 
+/**
+ * A type added to a team's policy continues the company's type of the same name, so what a person has left
+ * stays with them when they move between teams. A type the team already had keeps its code.
+ */
+export function continued(rules: Leave, saved?: Leave | null, company?: Leave | null): Leave {
+  const taken = new Set(rules.leaveTypes.map((type) => type.code))
+  return {
+    ...rules,
+    leaveTypes: rules.leaveTypes.map((type) => {
+      if (saved?.leaveTypes.some((old) => old.code === type.code)) return type
+      const same = company?.leaveTypes.find(
+        (old) => old.name.trim() === type.name.trim() && !taken.has(old.code),
+      )
+      if (!same) return type
+      taken.add(same.code)
+      return { ...type, code: same.code }
+    }),
+  }
+}
+
 function scheduleIssue(schedule: Schedule) {
   const label = workLabels[schedule.mode]
   if (!schedule.window.start || !schedule.window.end) return `${label} 시작·종료 시간을 입력해 주세요.`
@@ -130,14 +159,11 @@ export function validation(rules: Rules[keyof Rules], people: Person[]) {
     if (!rules.leaveTypes.length) found['leave.types'] = '휴가 종류를 하나 이상 추가해 주세요.'
     rules.leaveTypes.forEach((t, i) => {
       if (!t.name.trim()) found[`leave.${i}.name`] = '휴가 이름을 입력해 주세요.'
-      if (t.periodBasis === 'fiscalYear' && t.fiscalStartMonth == null && t.fiscalStartDay == null)
-        found[`leave.${i}.fiscal`] = '회계연도 시작 월·일을 입력해 주세요. 예) 1월 1일'
-      else if (t.periodBasis === 'fiscalYear' && !datedYear(t))
-        found[`leave.${i}.fiscal`] = '회계연도 시작일을 실제 있는 월·일로 입력해 주세요. 예) 1월 1일'
+      if (t.periodBasis === 'fiscalYear' && !datedYear(t))
+        found[`leave.${i}.fiscal`] = '회계연도가 시작하는 월과 일을 선택해 주세요.'
       if (t.grantMode === 'periodic' && !valid(t.periodGrantMinutes))
-        found[`leave.${i}.grant`] = '기간별 부여 시간을 0 이상의 분 단위 숫자로 입력해 주세요.'
-      if (!valid(t.carryLimitMinutes))
-        found[`leave.${i}.carry`] = '이월 상한을 0 이상의 분 단위 숫자로 입력해 주세요.'
+        found[`leave.${i}.grant`] = '기간마다 부여할 시간을 숫자로 입력해 주세요. 예) 15'
+      if (!valid(t.carryLimitMinutes)) found[`leave.${i}.carry`] = '이월 상한을 숫자로 입력해 주세요. 예) 5'
       else if (t.carryLimitMinutes > 0 && !valid(t.carryValidDays, 1))
         found[`leave.${i}.carryDays`] = '이월 사용 기한을 1일 이상으로 입력해 주세요.'
     })
@@ -439,15 +465,23 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
   )
 }
 
+/** Days of a month in a year without February 29, as a leave year has to start every year. */
+const daysIn = (month = 1) => new Date(Date.UTC(2001, month, 0)).getUTCDate()
+
 function LeaveTypeFields({
   type,
+  dailyMinutes,
   update,
   mark,
 }: {
   type: LeaveType
+  dailyMinutes?: number
   update: (input: Partial<LeaveType>) => void
-  mark: (part: string) => FieldMark
+  mark: (part: string, rule?: FieldRule) => FieldMark
 }) {
+  const grant = mark('grant', lengthRule)
+  const carry = mark('carry', lengthRule)
+  const year = mark('fiscal')
   const fiscal = type.periodBasis === 'fiscalYear'
   const name = mark('name')
   return (
@@ -482,13 +516,11 @@ function LeaveTypeFields({
               사용 기간 기준
               <Select
                 value={type.periodBasis}
-                onChange={(e) =>
-                  update({
-                    periodBasis: e.target.value as LeaveType['periodBasis'],
-                    fiscalStartDay: undefined,
-                    fiscalStartMonth: undefined,
-                  })
-                }
+                onChange={(e) => {
+                  const periodBasis = e.target.value as LeaveType['periodBasis']
+                  const start = periodBasis === 'fiscalYear' ? 1 : undefined
+                  update({ periodBasis, fiscalStartMonth: start, fiscalStartDay: start })
+                }}
               >
                 <option value="hireDate">입사일</option>
                 <option value="fiscalYear">회계연도</option>
@@ -496,17 +528,34 @@ function LeaveTypeFields({
             </label>
             {fiscal && (
               <>
-                <Amount
-                  title="시작 월"
-                  invalid={mark('fiscal')}
-                  value={type.fiscalStartMonth}
-                  change={(fiscalStartMonth) => update({ fiscalStartMonth })}
-                />
-                <Amount
-                  title="시작 일"
-                  value={type.fiscalStartDay}
-                  change={(fiscalStartDay) => update({ fiscalStartDay })}
-                />
+                <label>
+                  시작 월
+                  <Select
+                    value={type.fiscalStartMonth ?? ''}
+                    onChange={(e) => update({ fiscalStartMonth: Number(e.target.value) })}
+                  >
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
+                      <option key={month} value={month}>
+                        {month}월
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label>
+                  시작 일
+                  <Select
+                    value={type.fiscalStartDay ?? ''}
+                    onChange={(e) => update({ fiscalStartDay: Number(e.target.value) })}
+                    {...year.field}
+                  >
+                    {Array.from({ length: daysIn(type.fiscalStartMonth) }, (_, i) => i + 1).map((day) => (
+                      <option key={day} value={day}>
+                        {day}일
+                      </option>
+                    ))}
+                  </Select>
+                  {year.message}
+                </label>
               </>
             )}
           </div>
@@ -527,22 +576,29 @@ function LeaveTypeFields({
               </Select>
             </label>
             {type.grantMode === 'periodic' && (
-              <Amount
-                title="기간별 부여 (분)"
-                invalid={mark('grant')}
-                value={type.periodGrantMinutes}
+              <MinutesInput
+                id={`biz-grant-${type.code}`}
+                label="기간별 부여"
+                dailyMinutes={dailyMinutes}
+                minutes={type.periodGrantMinutes}
                 change={(periodGrantMinutes) => update({ periodGrantMinutes })}
+                field={grant.field}
+                error={grant.message}
               />
             )}
           </div>
           <div className="biz-columns">
-            <Amount
-              title="이월 상한 (분)"
-              invalid={mark('carry')}
-              value={type.carryLimitMinutes}
+            <MinutesInput
+              id={`biz-carry-${type.code}`}
+              label="이월 상한"
+              blank={0}
+              dailyMinutes={dailyMinutes}
+              minutes={type.carryLimitMinutes}
               change={(n) =>
                 update({ carryLimitMinutes: n, carryValidDays: n > 0 ? type.carryValidDays : undefined })
               }
+              field={carry.field}
+              error={carry.message}
             />
             {type.carryLimitMinutes > 0 && (
               <Amount
@@ -553,14 +609,21 @@ function LeaveTypeFields({
               />
             )}
           </div>
-          <small>이월을 허용하지 않으려면 0분을 입력해 주세요.</small>
         </>
       )}
     </>
   )
 }
 
-export function LeaveFields({ rules, change, fields }: Props<Leave>) {
+export function LeaveFields({
+  rules,
+  dailyMinutes,
+  change,
+  fields,
+}: Props<Leave> & {
+  /** Length of a working day in the work policy beside this one. */
+  dailyMinutes?: number
+}) {
   return (
     <div className="biz-stack">
       <Options
@@ -582,7 +645,7 @@ export function LeaveFields({ rules, change, fields }: Props<Leave>) {
       {rules.leaveTypes.map((type, i) => {
         const title = `휴가 종류 ${i + 1}`
         return (
-          <section key={title} className="biz-inset">
+          <section key={type.code} className="biz-inset">
             <div className="biz-between">
               <h3>{title}</h3>
               <Button
@@ -598,7 +661,8 @@ export function LeaveFields({ rules, change, fields }: Props<Leave>) {
             </div>
             <LeaveTypeFields
               type={type}
-              mark={(part) => markOf(fields, `leave.${i}.${part}`)}
+              dailyMinutes={valid(dailyMinutes, 1) ? dailyMinutes : undefined}
+              mark={(part, rule) => markOf(fields, `leave.${i}.${part}`, rule)}
               update={(patch) => {
                 for (const part of Object.keys(patch)) fields.clear(`leave.${i}.${leaveParts[part] ?? part}`)
                 change({ ...rules, leaveTypes: swap(rules.leaveTypes, i, { ...type, ...patch }) })
