@@ -10,6 +10,8 @@ export type FieldRule<K extends string = string> = {
   late?: (value: string, other: (key: K) => string) => Issue
   /** Fields that `late` compares with. Leaving or fixing one of them checks this field again. */
   with?: readonly K[]
+  /** The field is typed in several inputs. The rule gets all their values, one per line. */
+  parts?: boolean
   /** Another description of the control, read after the error. */
   describedBy?: string
 }

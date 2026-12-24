@@ -35,8 +35,11 @@ export function useFieldErrors<K extends string>(scope: string) {
   const rejected = useRef(new Set<string>())
   const rules = new Map<K, FieldRule<K>>()
   const errorId = (key: K) => `${scope}-${key}-error`
-  const typedIn = (key: K) =>
-    document.querySelector<HTMLInputElement>(`[data-field="${scope}-${key}"]`)?.value ?? ''
+  const typedIn = (key: K) => {
+    const inputs = document.querySelectorAll<HTMLInputElement>(`[data-field="${scope}-${key}"]`)
+    if (rules.get(key)?.parts) return Array.from(inputs, (input) => input.value).join('\n')
+    return inputs[0]?.value ?? ''
+  }
   const paired = (key: K) => [...rules].filter(([, rule]) => rule.with?.includes(key)).map(([other]) => other)
 
   useLayoutEffect(() => {
@@ -161,7 +164,7 @@ export function useFieldErrors<K extends string>(scope: string) {
         'aria-invalid': invalid || undefined,
         'aria-describedby': ids || undefined,
         onChangeCapture: (event: FormEvent<HTMLElement>) =>
-          type(key, (event.target as HTMLInputElement).value ?? ''),
+          type(key, rule.parts ? typedIn(key) : ((event.target as HTMLInputElement).value ?? '')),
         onBlurCapture: ({ target }: { target: EventTarget }) => {
           // Another window took the focus, or a button is being pressed: saving checks everything anyway.
           if (pressed === 'button' || document.activeElement === target) return

@@ -104,6 +104,11 @@ async function checkAutomaticRules(page) {
     await expect(added.getByLabel('시작 월')).toHaveCount(0)
     await added.getByLabel('사용 기간 기준').selectOption('fiscalYear')
     await expect(added.getByLabel('시작 일')).toHaveValue('1')
+    // A day the new month does not have moves to its last day.
+    await added.getByLabel('시작 일').selectOption('31')
+    await added.getByLabel('시작 월').selectOption('2')
+    await expect(added.getByLabel('시작 일')).toHaveValue('28')
+    await added.getByLabel('시작 일').selectOption('1')
     await added.getByLabel('시작 월').selectOption('3')
     // Days and hours are typed, whole minutes are saved.
     await added.getByLabel('부여 방식').selectOption('periodic')
@@ -112,6 +117,10 @@ async function checkAutomaticRules(page) {
     await expect(added.getByLabel('이월 사용 기한 (일)')).toHaveCount(0)
     await added.getByLabel('이월 상한 일').fill('5일')
     await expect(added.getByText('숫자로 입력해 주세요. 예) 4')).toBeVisible()
+    // A right value in one part does not hide the wrong one next to it.
+    await added.getByLabel('이월 상한 시간').fill('2')
+    await expect(added.getByText('숫자로 입력해 주세요. 예) 4')).toBeVisible()
+    await added.getByLabel('이월 상한 시간').fill('')
     await added.getByLabel('이월 상한 일').fill('5')
     await expect(added.getByText('숫자로 입력해 주세요. 예) 4')).toHaveCount(0)
     await added.getByLabel('이월 사용 기한 (일)').fill('90')

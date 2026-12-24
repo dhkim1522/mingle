@@ -524,7 +524,11 @@ function LeaveTypeFields({
                   시작 월
                   <Select
                     value={type.fiscalStartMonth ?? ''}
-                    onChange={(e) => update({ fiscalStartMonth: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const month = Number(e.target.value)
+                      const day = type.fiscalStartDay && Math.min(type.fiscalStartDay, daysIn(month))
+                      update({ fiscalStartMonth: month, fiscalStartDay: day })
+                    }}
                   >
                     {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
                       <option key={month} value={month}>

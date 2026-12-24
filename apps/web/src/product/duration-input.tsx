@@ -17,7 +17,9 @@ export function lengthMinutes(length: Length, dailyMinutes = 0) {
   return Number.isSafeInteger(total) ? total : Number.NaN
 }
 export const lengthRule: FieldRule<never> = {
-  now: (value) => !/^\d*\.?\d*$/.test(value.trim()) && '숫자로 입력해 주세요. 예) 4',
+  parts: true,
+  now: (value) =>
+    value.split('\n').some((part) => !/^\d*\.?\d*$/.test(part.trim())) && '숫자로 입력해 주세요. 예) 4',
 }
 
 /** Working days and hours in saved minutes. Minutes stay apart when hours cannot show them exactly. */
