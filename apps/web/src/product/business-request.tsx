@@ -79,6 +79,12 @@ export function LeaveForm({
   const previousEnd = old ? wallClock(old.endsAt, zone) : ''
   const [selectedUnit, change] = useState(old?.unit)
   const [selectedMode, selectMode] = useState(old?.workMode)
+  // Choices of the earlier request that the current policy no longer offers.
+  const [gone, setGone] = useState(() => ({
+    type: !!old && !leave?.leaveTypes.some((type) => type.code === old.leaveType),
+    unit: !!old && !leave?.enabledUnits.includes(old.unit),
+    shift: !!old?.workMode && !work?.schedules.some((s) => s.mode === old.workMode),
+  }))
   const [confirmSlot, requireSlot] = useState(false)
   const clearedSlot = useRef<number | undefined>(undefined)
   const unit =
@@ -100,7 +106,7 @@ export function LeaveForm({
   const send = useWrite(client)
   const guard = useDiscardGuard()
   const action = useAction()
-  const fields = useFieldErrors<'unit' | 'date' | 'slot' | 'start' | 'end'>('biz-leave')
+  const fields = useFieldErrors<'type' | 'unit' | 'shift' | 'date' | 'slot' | 'start' | 'end'>('biz-leave')
   if (!work || !leave || !unit || !schedule)
     return (
       <Modal title="휴가 신청" open onOpenChange={close}>
@@ -108,6 +114,19 @@ export function LeaveForm({
       </Modal>
     )
   const { window: hours, mode } = schedule
+  // A single remaining choice needs no decision. Otherwise the person picks, never the list order.
+  const pick = {
+    type: gone.type,
+    unit: gone.unit && leave.enabledUnits.length > 1,
+    shift: gone.shift && work.schedules.length > 1,
+  }
+  const goneNames =
+    old &&
+    [
+      gone.type && (previous?.leaveTypeName ?? '휴가 종류'),
+      gone.unit && unitLabels[old.unit],
+      gone.shift && old.workMode && workLabels[old.workMode],
+    ].filter(Boolean)
   const split = partsFor(unit)
   const choices = split ? segments(schedule, split) : []
   const full = unit === 'day'
@@ -158,7 +177,11 @@ export function LeaveForm({
     if (
       !fresh &&
       !fields.check({
-        unit: split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
+        type: pick.type && !read(values, 'type') && '휴가 종류를 선택해 주세요.',
+        shift: pick.shift && '기준 근무표를 선택해 주세요.',
+        unit: pick.unit
+          ? '신청 단위를 선택해 주세요.'
+          : split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
         date: noDate && '근무 시작일을 선택해 주세요.',
         slot: confirmSlot && '휴가 구간을 다시 선택해 주세요.',
         start: !noDate && !firstDay && (full ? '시작일을 선택해 주세요.' : '시작 시간을 입력해 주세요.'),
@@ -268,11 +291,26 @@ export function LeaveForm({
               : '기존 신청은 그대로 두고 현재 정책으로 다시 계산해요. 파일과 결재선을 다시 확인해 주세요.'}
           </Notice>
         )}
+        {!!goneNames?.length && (
+          <Notice tone="warning">
+            이전 신청의 {goneNames.join(', ')} 항목은 이제 쓸 수 없어요. 신청 내용을 다시 확인해 주세요.
+          </Notice>
+        )}
         <fieldset disabled={!!fresh || action.busy} className="biz-stack">
           <div className="biz-pair">
             <label htmlFor="biz-leave-type">
               휴가 종류
-              <Select id="biz-leave-type" name="type" defaultValue={old?.leaveType}>
+              <Select
+                id="biz-leave-type"
+                name="type"
+                defaultValue={gone.type ? '' : old?.leaveType}
+                {...fields.field('type')}
+              >
+                {gone.type && (
+                  <option value="" disabled>
+                    휴가 종류 선택
+                  </option>
+                )}
                 {leave.leaveTypes.map((type) => (
                   <option key={type.code} value={type.code}>
                     {type.name}
@@ -281,15 +319,24 @@ export function LeaveForm({
                   </option>
                 ))}
               </Select>
+              {fields.message('type')}
             </label>
             <label htmlFor="biz-leave-unit">
               신청 단위
               <Select
                 id="biz-leave-unit"
-                value={unit}
-                onChange={(e) => changePeriod(e.target.value as Schema['LeaveUnit'], schedule)}
+                value={pick.unit ? '' : unit}
+                onChange={(e) => {
+                  setGone({ ...gone, unit: false })
+                  changePeriod(e.target.value as Schema['LeaveUnit'], schedule)
+                }}
                 {...fields.field('unit')}
               >
+                {pick.unit && (
+                  <option value="" disabled>
+                    신청 단위 선택
+                  </option>
+                )}
                 {leave.enabledUnits.map((key) => (
                   <option key={key} value={key}>
                     {unitLabels[key]}
@@ -303,13 +350,21 @@ export function LeaveForm({
             기준 근무표
             <Select
               id="biz-leave-shift"
-              value={mode}
+              value={pick.shift ? '' : mode}
+              {...fields.field('shift')}
               onChange={(e) => {
+                setGone({ ...gone, shift: false })
+                fields.clear('shift')
                 const next = work.schedules.find((s) => s.mode === e.target.value)
                 fields.clear('unit')
                 if (next) changePeriod(unit, next)
               }}
             >
+              {pick.shift && (
+                <option value="" disabled>
+                  근무표 선택
+                </option>
+              )}
               {work.schedules.map((s) => (
                 <option key={s.mode} value={s.mode}>
                   {workLabels[s.mode]} · {s.window.start} – {s.window.endsNextDay ? '다음 날 ' : ''}
@@ -317,6 +372,7 @@ export function LeaveForm({
                 </option>
               ))}
             </Select>
+            {fields.message('shift')}
           </label>
           <small>
             {zone} 기준

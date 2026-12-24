@@ -190,9 +190,6 @@ function Editor({
           <label htmlFor="staff-position">
             직급
             <Select
-              // The list arrives after the window opens. Remounting then reapplies the saved rank;
-              // otherwise the browser falls back to the first one.
-              key={ranks ? 'ready' : 'loading'}
               id="staff-position"
               name="position"
               defaultValue={record?.position ?? ''}
