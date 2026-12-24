@@ -3,9 +3,12 @@ import { Badge, Button, Checkbox, IconButton, Notice, SearchField, Select } from
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
+import { minutes, modeLabels, nameOf, unitLabels } from './business-labels'
 import { errorMessage } from './controls'
 import type { useFieldErrors } from './field-errors'
 import { wallClock } from './workspace-data'
+
+export { minutes, modeLabels, nameOf, unitLabels, workLabels } from './business-labels'
 
 export type BusinessProps = { client: Client; session: Schema['Session'] }
 export type Person = Schema['PublicMember']
@@ -13,19 +16,10 @@ export type Stage = Schema['StageInput']
 export type Approval = Schema['Approval']
 export type Delegation = Schema['Delegation']
 export const kindLabels = { general: '일반 기안', leave: '휴가', all: '전체 문서' }
-export const unitLabels = { day: '하루', halfDay: '반차', quarterDay: '반반차', hour: '시간 단위' }
 export function leaveDuration(leave: Pick<Schema['Leave'], 'duration' | 'period'>) {
   if (leave.period.unit !== 'day') return unitLabels[leave.period.unit]
   if (!leave.duration) return '일 단위'
   return `${leave.duration.days}근무일 · ${minutes(leave.duration.minutes)}`
-}
-export const workLabels = { fixed: '고정 출퇴근', flexible: '시차·유연근무', shiftNight: '교대·야간' }
-export const modeLabels = {
-  sequential: '순차 결재',
-  parallel: '병렬 합의',
-  reference: '참조·열람',
-  delegation: '대결·위임',
-  amountRoute: '금액별 결재선',
 }
 export const stateLabels = {
   draft: '작성 중',
@@ -46,9 +40,6 @@ const stateTones = {
 export function State({ state }: { state: Approval['state'] }) {
   return <Badge tone={stateTones[state]}>{stateLabels[state]}</Badge>
 }
-export function nameOf(people: Person[], id: string) {
-  return people.find((person) => person.id === id)?.displayName ?? '이전 구성원'
-}
 export function personLabel(person: Person) {
   return [person.displayName, person.title, person.workEmail].filter(Boolean).join(' · ')
 }
@@ -56,16 +47,6 @@ export function period(start: string, end: string, zone: string) {
   const from = wallClock(start, zone).replace('T', ' ')
   const to = wallClock(end, zone).replace('T', ' ')
   return `${from} – ${from.slice(0, 10) === to.slice(0, 10) ? to.slice(11) : to}`
-}
-export function minutes(value: number) {
-  const n = Math.abs(value)
-  const amount = [
-    n >= 60 ? `${Math.floor(n / 60).toLocaleString('ko-KR')}시간` : '',
-    n % 60 || !n ? `${n % 60}분` : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-  return value < 0 ? `−${amount}` : amount
 }
 export function swap<T>(values: T[], i: number, value: T) {
   return values.map((v, j) => (i === j ? value : v))
@@ -192,11 +173,20 @@ export function useBusinessData<T>(
       })
     return () => handler.abort()
   }, [loader, tick, keepEditor])
+  // Shows what a save returned right away, then confirms it with a new read.
+  const replace = useCallback(
+    (data: T) => {
+      set({ loader, data })
+      reload()
+    },
+    [loader, reload],
+  )
   const latest = snapshot?.loader === loader ? snapshot : undefined
   return {
     data: latest?.data,
     error: latest?.error,
     reload,
+    replace,
     retryRefresh: latest?.error && latest.data !== undefined ? reload : undefined,
   }
 }
