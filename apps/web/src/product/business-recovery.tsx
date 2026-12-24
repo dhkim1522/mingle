@@ -133,7 +133,9 @@ function DraftEditor({
   useEffect(() => {
     // Shown once: a directory that cannot load drops it rather than showing it on a later visit.
     if (item && directory.error) staleNotes.delete(item.id)
-    const stale = item && directory.data && staleNotes.get(item.id)
+    const waiting =
+      !directory.data && form?.fields.some((f) => f.kind === 'member' || f.kind === 'department')
+    const stale = item && !waiting && staleNotes.get(item.id)
     if (!item || !stale) return
     staleNotes.delete(item.id)
     setNotes(stale.notes)

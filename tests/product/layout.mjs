@@ -8,6 +8,7 @@ import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.mjs'
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
+import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
@@ -2177,6 +2178,23 @@ async function review(owner, large) {
       ])
         await item(key, n)
       await item('delegate', '위임 등록', true)
+      if (!visual) {
+        await click('위임 등록')
+        await dialog.getByLabel('위임 종료').fill('2026-12-31T18:00')
+        await fieldsHold({
+          page,
+          root: dialog,
+          label: '위임 등록',
+          resize: width,
+          provoke: async () => {
+            await dialog.locator('button[type=submit]').click()
+            await expect(dialog.getByLabel('위임 시작')).toHaveAttribute('aria-invalid', 'true')
+          },
+        })
+        await page.keyboard.press('Escape')
+        await click('나가기')
+        await expect(dialog).toHaveCount(0)
+      }
       await item('attendance', '근태·휴가')
       await click('내 휴가')
       const leaveTabs = page.getByRole('group', { name: '휴가 신청 분류' })
@@ -2187,6 +2205,26 @@ async function review(owner, large) {
         await expect(btn(name, leaveTabs)).toHaveAttribute('aria-pressed', 'true')
       }
       await item('request', '휴가 신청', true)
+      if (!visual) {
+        await click('휴가 신청')
+        const last = dialog.locator('#biz-leave-end')
+        // The first day fills the last one, so clearing it leaves a single wrong field.
+        await dialog.locator('#biz-leave-start').fill('2026-12-28')
+        await last.fill('')
+        await fieldsHold({
+          page,
+          root: dialog,
+          label: '휴가 신청',
+          resize: width,
+          provoke: async () => {
+            await dialog.locator('button[type=submit]').click()
+            await expect(last).toHaveAttribute('aria-invalid', 'true')
+          },
+        })
+        await page.keyboard.press('Escape')
+        await click('나가기')
+        await expect(dialog).toHaveCount(0)
+      }
       await click(/내 프로필/)
       await click('내 계정', dialog)
       await expect(dialog.getByRole('heading', { name: '내 계정' })).toBeVisible()
@@ -2327,6 +2365,25 @@ async function review(owner, large) {
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
       if (!visual) {
+        // One wrong value beside a check box and one beside another field.
+        await click('정책 설정')
+        for (const tab of ['근무 정책', '휴가 정책']) {
+          await click(tab)
+          // Not by label: an error joins the label text, and the next leave type would match instead.
+          const field = page.locator('.ma-policy-editor .biz-columns input').first()
+          await field.fill('')
+          await fieldsHold({
+            page,
+            root: page.locator('main'),
+            label: tab,
+            resize: width,
+            provoke: async () => {
+              await click('변경 검토')
+              await expect(field).toHaveAttribute('aria-invalid', 'true')
+            },
+          })
+          await click('변경 취소')
+        }
         // A set logo must keep the brand row and the card stable at every width.
         // Removed again so later screens and the image baselines stay unchanged.
         await click('테마·시간대')
