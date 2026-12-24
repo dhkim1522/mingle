@@ -1,4 +1,11 @@
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
 import { Dialog, Switch as RadixSwitch, Tooltip as Tip } from 'radix-ui'
 import {
   X,
@@ -135,12 +142,41 @@ export function Input({ className = '', ...p }: ComponentProps<'input'>) {
 export function Textarea({ className = '', ...p }: ComponentProps<'textarea'>) {
   return <textarea className={'mg-field ' + className} {...p} />
 }
+/**
+ * A browser quietly selects the first option when the saved value is not listed, or not listed yet.
+ * Saving would then replace the value nobody touched, so the saved value is reapplied when a late list
+ * arrives, and the control stays empty while the value is missing.
+ */
 export function Select({
   className = '',
   compact = false,
+  ref,
+  onChange,
   ...p
 }: ComponentProps<'select'> & { compact?: boolean }) {
-  return <select className={'mg-field ' + className} data-compact={compact || undefined} {...p} />
+  const own = useRef<HTMLSelectElement>(null)
+  const initial = useRef(p.defaultValue)
+  const touched = useRef(false)
+  useImperativeHandle(ref, () => own.current as HTMLSelectElement)
+  useLayoutEffect(() => {
+    const node = own.current
+    const saved = p.value ?? (touched.current ? undefined : initial.current)
+    if (!node || node.multiple || saved === undefined || node.value === String(saved)) return
+    if ([...node.options].some((option) => option.value === String(saved))) node.value = String(saved)
+    else if (node.value) node.selectedIndex = -1
+  })
+  return (
+    <select
+      ref={own}
+      className={'mg-field ' + className}
+      data-compact={compact || undefined}
+      onChange={(event) => {
+        touched.current = true
+        onChange?.(event)
+      }}
+      {...p}
+    />
+  )
 }
 /** A collapsible field: the name on the left and an arrow at the right edge. */
 export function Disclosure({
