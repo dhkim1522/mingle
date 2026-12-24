@@ -203,9 +203,7 @@
     ],
     "apps/web/src/product/company-calendar.tsx": [
       "회사 캘린더에서 사라지고 취소 이력은 보관돼요.",
-      "등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.",
-      "다른 사람이 먼저 수정했어요",
-      "다시 저장하면 지금 입력한 내용으로 바뀌어요."
+      "등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요."
     ],
     "apps/web/src/product/company-logo.tsx": [
       "기본 표시로 돌아가요.",
@@ -327,8 +325,6 @@
     ],
     "apps/web/src/product/workspace-editors.tsx": [
       "· 대화 원문과 첨부 파일은 복사하지 않아요.",
-      "다른 사람이 먼저 수정했어요",
-      "다시 저장하면 내가 수정한 항목만 바뀌어요.",
       "저장하지 않은 수정 내용은 사라지고 팀원에게 취소 알림을 보내요. 취소 이력은 캘린더에서 볼 수 있어요."
     ],
     "apps/web/src/product/workspace-forward.tsx": [

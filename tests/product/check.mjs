@@ -15,8 +15,10 @@ import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { companyCalendar } from './company-calendar.mjs'
+import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { invitations } from './invitations.mjs'
+import { lastEditor } from './last-editor.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
 import { memberGroups } from './member-groups.mjs'
@@ -209,6 +211,14 @@ async function product() {
   await memberGroups(browser, origin, keys)
   console.log(
     'PASS · member groups, company isolation, departed members and group chat from the address book',
+  )
+  await lastEditor(origin, keys)
+  console.log(
+    'PASS · last editor of tasks and schedules: operator, departed member, team, audience and company isolation',
+  )
+  await editConflicts(browser, origin, keys)
+  console.log(
+    'PASS · simultaneous edits: merging, overlaps, changed audience, repeated conflicts, lost response, moved time zone and HR',
   )
   await teamOrder(browser, origin, keys)
   console.log('PASS · organization order: drag, touch, keyboard, stale lists, races and isolation')
