@@ -91,20 +91,26 @@ export function TeamOrder({
     setDraft(latest.current)
     return true
   }
+  function place(team: Team) {
+    const peers = branch(latest.current?.list ?? teams, team.parentId)
+    return `${team.name}, ${peers.length}개 중 ${peers.findIndex((peer) => peer.id === team.id) + 1}번째`
+  }
   function step(team: Team, by: -1 | 1) {
     if (busy || !move(team.id, by)) return
     refocus.current = team.id
-    const peers = branch(latest.current?.list ?? teams, team.parentId)
-    say(`${team.name}, ${peers.length}개 중 ${peers.findIndex((peer) => peer.id === team.id) + 1}번째`)
+    say(place(team))
   }
-  function start(event: PointerInput<HTMLElement>, id: string) {
+  function start(event: PointerInput<HTMLElement>, team: Team) {
     if (busy || stop.current || !event.isPrimary || event.button !== 0 || !root.current) return
     const { pointerId } = event
+    const { id } = team
+    const from = place(team)
     const before = latest.current
     const area = scroller(root.current)
     const controller = new AbortController()
     const { signal } = controller
     let y = event.clientY
+    let rest = y
     let frame = 0
     // The row moves as soon as the pointer passes the middle of its neighbour.
     function follow() {
@@ -125,16 +131,26 @@ export function TeamOrder({
         if (!done) return
       }
     }
+    // Holding still at the edge scrolls nothing, and the page stops where the row can go no further.
     function scroll() {
       const page = area === document.scrollingElement
       const rect = area.getBoundingClientRect()
       const top = page ? 0 : Math.max(0, rect.top)
       const bottom = page ? innerHeight : Math.min(innerHeight, rect.bottom)
-      const by = y < top + 48 ? -10 : y > bottom - 48 ? 10 : 0
-      if (by) {
-        const from = area.scrollTop
-        area.scrollBy(0, by)
-        if (area.scrollTop !== from) follow()
+      const edge = y < top + 48 ? -1 : y > bottom - 48 ? 1 : 0
+      // The least far the pointer has been towards this edge.
+      rest = !edge ? y : edge > 0 ? Math.min(rest, y) : Math.max(rest, y)
+      const peers = row(id)?.parentElement
+      if (peers && (y - rest) * edge >= 8) {
+        // At the top level the buttons below the list come into view too.
+        const end = peers === root.current ? peers.parentElement : peers
+        const left =
+          edge > 0
+            ? (end ?? peers).getBoundingClientRect().bottom - bottom
+            : top - peers.getBoundingClientRect().top
+        const was = area.scrollTop
+        if (left > 0) area.scrollBy(0, edge * Math.min(10, left))
+        if (area.scrollTop !== was) follow()
       }
       frame = requestAnimationFrame(scroll)
     }
@@ -148,6 +164,10 @@ export function TeamOrder({
       setDraft(before)
     }
     const cancel = () => finish(true)
+    function drop() {
+      finish()
+      if (place(team) !== from) say(place(team))
+    }
     stop.current = () => finish()
     hold(id)
     frame = requestAnimationFrame(scroll)
@@ -161,7 +181,7 @@ export function TeamOrder({
       },
       { signal },
     )
-    document.addEventListener('pointerup', (e) => e.pointerId === pointerId && finish(), { signal })
+    document.addEventListener('pointerup', (e) => e.pointerId === pointerId && drop(), { signal })
     document.addEventListener('pointercancel', (e) => e.pointerId === pointerId && cancel(), { signal })
     window.addEventListener('blur', cancel, { signal })
     window.addEventListener(
@@ -188,6 +208,7 @@ export function TeamOrder({
         // Someone changed the same level first. Start again from what they saved.
         if (e instanceof ApiError && e.status === 412) {
           setDraft(undefined)
+          say('')
           reload()
         }
         throw e
@@ -209,7 +230,7 @@ export function TeamOrder({
               className="ma-order-grip"
               aria-label={team.name + ' 끌어서 옮기기'}
               aria-keyshortcuts="ArrowUp ArrowDown"
-              onPointerDown={(event) => start(event, team.id)}
+              onPointerDown={(event) => start(event, team)}
               onKeyDown={(event) => {
                 if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
                 event.preventDefault()
