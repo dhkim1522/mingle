@@ -24,16 +24,6 @@ function fail(answered) {
   show(failed)
 }
 
-/** 서버가 정상으로 답하는지 본다. fetch는 다른 주소의 오류 응답을 알려 주지 않지만, 이미지는 그림이 오지 않으면 실패한다. */
-function reach() {
-  return new Promise((resolve, reject) => {
-    const image = new Image()
-    image.onload = resolve
-    image.onerror = reject
-    image.src = picture + Date.now()
-  })
-}
-
 /**
  * 그림이 오지 않았을 때 서버가 오류로라도 답하는지 본다. no-cors 요청은 내용을 숨기지만 답이 오면 성공한다.
  * 서버가 이 주소에 Cross-Origin-Resource-Policy: same-origin을 붙이면 답이 와도 실패한다.
@@ -45,6 +35,20 @@ function answers() {
   )
 }
 
+/**
+ * 서버가 정상으로 답하는지 본다. fetch는 다른 주소의 오류 응답을 알려 주지 않지만, 이미지는 그림이 오지 않으면 실패한다.
+ * 실패하면 answers()의 결과를 넘긴다. 응답이 늦을 때 두 번 기다리지 않게 함께 시작한다.
+ */
+function reach() {
+  const answered = answers()
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.onload = resolve
+    image.onerror = () => answered.then(reject)
+    image.src = picture + Date.now()
+  })
+}
+
 async function open() {
   const attempt = ++latest
   // 이미 안내가 떠 있으면 그대로 두고 버튼만 잠근다.
@@ -53,8 +57,7 @@ async function open() {
     await reach()
     sessionStorage.setItem('opened', Date.now())
     location.replace(target.origin + path)
-  } catch {
-    const answered = await answers()
+  } catch (answered) {
     // 연결이 돌아와 새로 확인하는 동안 먼저 보낸 확인이 늦게 실패해도 화면을 덮지 않는다.
     if (attempt !== latest) return
     lost = true
@@ -69,9 +72,8 @@ async function watch() {
   try {
     await reach()
     if (lost && !button.disabled) void open()
-  } catch {
+  } catch (answered) {
     lost = true
-    const answered = await answers()
     if (!button.disabled) fail(answered)
   }
 }
@@ -85,8 +87,11 @@ window.addEventListener('load', async () => {
   setTimeout(() => card.hidden && show(waiting), 1000)
   if (Date.now() - sessionStorage.getItem('opened') >= 10_000) return open()
   // 방금 연 화면이 바로 실패해 돌아왔으면 저절로 되풀이하지 않고 [다시 시도]를 기다린다.
-  const answered = await answers()
+  let answered = true
+  await reach().catch((reason) => {
+    lost = true
+    answered = reason
+  })
   if (latest) return
   fail(answered)
-  void watch()
 })

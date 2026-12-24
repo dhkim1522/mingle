@@ -15,7 +15,7 @@ type Answer = boolean | number
 /** Opens the screen the Windows and mobile apps bundle, with `answer` standing in for each server check. */
 async function open(page: Page, answer: (attempt: number) => Answer | Promise<Answer>, path = '') {
   let attempt = 0
-  let result: Answer | Promise<Answer> = false
+  let asked = 0
   const outside: string[] = []
   // Time stands still from here, so only runFor() reaches the one-second mark.
   await page.clock.install({ time: '2026-12-23T09:00:00' })
@@ -33,15 +33,14 @@ async function open(page: Page, answer: (attempt: number) => Answer | Promise<An
   })
   await page.route(`${server}/**`, async (route) => {
     if (new URL(route.request().url()).pathname !== '/mingle.svg') return route.fulfill({ body: 'opened' })
-    // The picture is the check. A fetch after it only asks whether the server answers at all.
-    if (route.request().resourceType() === 'image') result = answer(++attempt)
-    const now = await result
+    // Each check asks for the picture and, at the same time, whether the server answers at all.
+    const now = await answer(route.request().resourceType() === 'image' ? ++attempt : ++asked)
     if (typeof now === 'number')
       return route.fulfill({ status: now, contentType: 'text/html', body: 'error' })
     return now ? route.fulfill(logo) : route.abort()
   })
   await page.goto(`http://app.test/index.html#${server}${path}`)
-  return { attempts: () => attempt, outside }
+  return { attempts: () => attempt, asked: () => asked, outside }
 }
 function held() {
   let release = (_ok: boolean) => {}
@@ -115,9 +114,11 @@ test('앱 첫 화면 · 1초가 지나면 불러오는 중을 알리고 열리�
 test('앱 첫 화면 · 늦게 실패하면 안내로 바뀌고 다시 시도하면 열림', async ({ page }) => {
   const first = held()
   const second = held()
-  const { attempts } = await open(page, (attempt) => (attempt === 1 ? first.answer : second.answer))
+  const { attempts, asked } = await open(page, (attempt) => (attempt === 1 ? first.answer : second.answer))
   await page.clock.runFor(1000)
   await expect(waiting(page)).toBeVisible()
+  // Both questions are already out, so a slow connection is waited for only once.
+  await expect.poll(() => [attempts(), asked()]).toEqual([1, 1])
   first.release(false)
   await expect(failed(page)).toBeVisible()
   await expect(waiting(page)).toBeHidden()
@@ -155,7 +156,11 @@ test('앱 첫 화면 · 새로 확인하는 동안 먼저 보낸 확인이 실�
   await expect(waiting(page)).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect.poll(attempts).toBe(2)
-  const lost = page.waitForEvent('requestfailed')
+  const lost = Promise.all(
+    ['image', 'fetch'].map((type) =>
+      page.waitForEvent('requestfailed', (request) => request.resourceType() === type),
+    ),
+  )
   first.release(false)
   await lost
   await handled(page)
@@ -236,6 +241,27 @@ test('앱 첫 화면 · 방금 연 화면이 다시 실패하면 저절로 되�
   await expect.poll(attempts).toBe(7)
   await handled(page)
   status = true
+  await page.clock.runFor(5000)
+  await expect(page).toHaveURL(`${server}/app`)
+})
+
+test('앱 첫 화면 · 방금 연 화면이 연결이 끊겨 실패했으면 돌아왔을 때 저절로 열림', async ({ page }) => {
+  const down = held()
+  let status: Answer | Promise<Answer> = true
+  let requests = 0
+  await open(page, () => {
+    requests++
+    return status
+  })
+  await expect(page).toHaveURL(`${server}/app`)
+  requests = 0
+  status = down.answer
+  await page.goto(`http://app.test/index.html#${server}/app`)
+  await expect.poll(() => requests).toBe(2)
+  // The connection is back before the next check, so only this check saw it down.
+  status = true
+  down.release(false)
+  await expect(failed(page)).toBeVisible()
   await page.clock.runFor(5000)
   await expect(page).toHaveURL(`${server}/app`)
 })
