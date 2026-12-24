@@ -188,7 +188,7 @@ export async function change(
   ctx: Access,
   category: Schema['ChangeCategory'],
   action: Schema['AdminChange']['action'],
-  version: number,
+  version: number | null,
   id?: string,
 ) {
   const actor =

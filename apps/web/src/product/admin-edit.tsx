@@ -140,7 +140,7 @@ function TeamPicker({
   const left = free()
   function select(index: number, next: string) {
     if (index > 0) return set(teamIds.map((v, k) => (k === index ? next : v)))
-    if (!next) return set([...extra].sort())
+    if (!next) return set(extra)
     // Promote an existing secondary membership by swapping, never by dropping the previous primary.
     return set([next, ...extra.map((v) => (v === next ? primary : v))])
   }

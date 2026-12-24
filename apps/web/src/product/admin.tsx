@@ -66,6 +66,7 @@ import { usePreferences } from './preferences'
 import { Policies } from './business'
 import { CatalogView, catalogLabels } from './admin-catalog'
 import { LogoCard, ShellLogo } from './company-logo'
+import { orderable, TeamOrder } from './team-order'
 
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const logoutTab = { id: 'logout', utility: true, label: '로그아웃', icon: <LogOut size={20} /> }
@@ -162,13 +163,16 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const sections = [...adminTabs, preferencesTab, logoutTab]
   const [section, navigate] = useState('home')
   const [unsaved, setUnsaved] = useState(false)
-  const guard = useDiscardGuard('policy')
+  const guard = useDiscardGuard(section === 'policies' ? 'policy' : 'draft')
   const editorGuard = useDiscardGuard()
   const [historyRevision, refreshHistory] = useState(0)
   const [policy, setPolicy] = useState<PolicyKind>('work')
   const [memberView, selectView] = useState('전체 구성원')
   const [teamId, team] = useState('')
   const [groupId, pickGroup] = useState('')
+  const [ordering, setOrdering] = useState(false)
+  // The order just saved stands in for the loaded list until the next load arrives.
+  const [ordered, setOrdered] = useState<{ loaded: Schema['Team'][]; teams: Schema['Team'][] }>()
   const [query, search] = useState('')
   const [memberFilter, filterMembers] = useState<'all' | MemberState>('all')
   const [edit, setEdit] = useState<AdminEdit>()
@@ -187,6 +191,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     setPolicy(kind)
     search('')
     team('')
+    setOrdering(false)
     selectView('전체 구성원')
     filterMembers('all')
     navigate(id)
@@ -257,7 +262,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     })
   const name = session.membership.tenantName
   const me = session.membership.membershipId
-  const { teams = [], members = [], changes = [], groups = [] } = data ?? {}
+  const { members = [], changes = [], groups = [] } = data ?? {}
+  const teams = (ordered && ordered.loaded === data?.teams ? ordered.teams : data?.teams) ?? []
   const counts = {
     active: data?.overview.activeMembers ?? 0,
     pending: data?.overview.pendingAccounts ?? 0,
@@ -293,6 +299,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
         count: members.filter((m) => m.teamIds.includes(t.id)).length,
         children: tree(t.id),
       }))
+  const sortable = memberView === '조직' && orderable(teams)
   const teamNames = new Map(teams.map((t) => [t.id, t.name]))
   const names = (ids: string[]) =>
     ids
@@ -459,12 +466,15 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                 <div className="ma-member-tabs">
                   <MemberTabs
                     active={memberView}
-                    onSelect={(next) => {
-                      selectView(next)
-                      team(next === '조직' ? (current?.id ?? teams[0]?.id ?? '') : '')
-                      search('')
-                      filterMembers('all')
-                    }}
+                    onSelect={(next) =>
+                      guard.request(() => {
+                        setOrdering(false)
+                        selectView(next)
+                        team(next === '조직' ? (current?.id ?? teams[0]?.id ?? '') : '')
+                        search('')
+                        filterMembers('all')
+                      }, unsaved)
+                    }
                   />
                 </div>
                 {memberView === catalogTab ? (
@@ -489,46 +499,73 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                 ) : (
                   <div className="mx-organization ma-organization">
                     <div className="ma-card">
-                      <div className="mx-row">
-                        <h2>
-                          <IconTile icon={Network} size="section" />
-                          조직
-                        </h2>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
-                        >
-                          <Plus size={16} />새 조직
-                        </Button>
-                      </div>
-                      <div className="ma-tree">
-                        <OrgTree
-                          nodes={[{ id: '', name, count: members.length, children: tree(null) }]}
-                          selectedId={current?.id ?? ''}
-                          onSelect={selectTeam}
+                      {ordering ? (
+                        <TeamOrder
+                          client={client}
+                          teams={teams}
+                          onDirtyChange={setUnsaved}
+                          onClose={(saved) => {
+                            if (saved && data) setOrdered({ loaded: data.teams, teams: saved })
+                            setOrdering(false)
+                          }}
+                          reload={reload}
                         />
-                      </div>
-                      <div className="ma-team-list">
-                        <button type="button" aria-pressed={!current} onClick={() => selectTeam('')}>
-                          {name} {members.length}
-                        </button>
-                        {teams.map((t) => (
-                          <button
-                            type="button"
-                            key={t.id}
-                            aria-pressed={t.id === current?.id}
-                            aria-description={t.organizationType === 'division' ? '본부' : '팀'}
-                            onClick={() => selectTeam(t.id)}
-                          >
-                            {t.name} {members.filter((m) => m.teamIds.includes(t.id)).length}
-                          </button>
-                        ))}
-                      </div>
-                      {current && (
-                        <Button variant="secondary" onClick={() => open({ kind: 'team', team: current })}>
-                          조직 편집
-                        </Button>
+                      ) : (
+                        <>
+                          <div className="mx-row">
+                            <h2>
+                              <IconTile icon={Network} size="section" />
+                              조직
+                            </h2>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
+                            >
+                              <Plus size={16} />새 조직
+                            </Button>
+                          </div>
+                          <div className="ma-tree">
+                            <OrgTree
+                              nodes={[{ id: '', name, count: members.length, children: tree(null) }]}
+                              selectedId={current?.id ?? ''}
+                              onSelect={selectTeam}
+                            />
+                          </div>
+                          <div className="ma-team-list">
+                            <button type="button" aria-pressed={!current} onClick={() => selectTeam('')}>
+                              {name} {members.length}
+                            </button>
+                            {teams.map((t) => (
+                              <button
+                                type="button"
+                                key={t.id}
+                                aria-pressed={t.id === current?.id}
+                                aria-description={t.organizationType === 'division' ? '본부' : '팀'}
+                                onClick={() => selectTeam(t.id)}
+                              >
+                                {t.name} {members.filter((m) => m.teamIds.includes(t.id)).length}
+                              </button>
+                            ))}
+                          </div>
+                          {(current || sortable) && (
+                            <div className="ma-tree-actions">
+                              {current && (
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => open({ kind: 'team', team: current })}
+                                >
+                                  조직 편집
+                                </Button>
+                              )}
+                              {sortable && (
+                                <Button variant="secondary" onClick={() => setOrdering(true)}>
+                                  순서 바꾸기
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                     <div className="ma-card">
