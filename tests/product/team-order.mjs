@@ -185,8 +185,12 @@ export async function teamOrder(browser, origin, keys) {
     await expect(names).toHaveText(list)
 
     // A division takes its teams along. Cancel drops the draft without saving.
+    // The new place is announced on dropping, and only when it changed.
+    await expect(page.getByText(/개 중 \d+번째/)).toHaveCount(0)
     await drag('가상 연구소', '경영지원본부', 'above')
+    await expect(page.getByText(/개 중 \d+번째/)).toHaveCount(0)
     await page.mouse.up()
+    await expect(page.getByText('가상 연구소, 4개 중 1번째')).toBeAttached()
     await expect(names).toHaveText(['가상 연구소', ...list.slice(0, 6)])
     await button('취소').click()
     assert.deepEqual(await order(), ['hq', extra.id, 'pay', 'crew', 'art', 'plan', lab])
@@ -211,6 +215,8 @@ export async function teamOrder(browser, origin, keys) {
     await button('완료').click()
     await expect(page.getByText('다른 사람이 먼저 수정했어요. 최신 내용을 확인해 주세요.')).toBeVisible()
     await expect(names).toHaveText([...list.slice(0, 5), '가상 연구소', '제품팀'])
+    // The old place is cleared, so making the same move again is announced again.
+    await expect(page.getByText('경영지원본부, 4개 중 2번째')).toHaveCount(0)
     await grip('제품팀').press('ArrowUp')
     // A slow refresh after saving must not flash the previous order.
     let answer
@@ -284,6 +290,87 @@ export async function teamOrder(browser, origin, keys) {
       await touch('touchMove', x, last.y + 22 + ((first.y + 2 - last.y - 22) * i) / 8)
     await touch('touchEnd')
     await expect(page.locator('.ma-order-row > span')).toHaveText(moved)
+
+    // On a short screen, holding still at the bottom edge moves nothing.
+    await page.setViewportSize({ width: 390, height: 480 })
+    const names = page.locator('.ma-order-row > span')
+    const handle = page.getByRole('button', { name: '가상 연구소 끌어서 옮기기' })
+    const area = await handle.evaluateHandle((node) => {
+      let parent = node.parentElement
+      while (
+        parent &&
+        !(parent.scrollHeight > parent.clientHeight && /auto|scroll/.test(getComputedStyle(parent).overflowY))
+      )
+        parent = parent.parentElement
+      return parent ?? document.scrollingElement
+    })
+    const view = () =>
+      area.evaluate((node) => {
+        const page = node === document.scrollingElement
+        const rect = node.getBoundingClientRect()
+        return {
+          top: page ? 0 : Math.max(0, rect.top),
+          bottom: page ? innerHeight : Math.min(innerHeight, rect.bottom),
+          at: node.scrollTop,
+          left: node.scrollHeight - node.clientHeight - node.scrollTop,
+        }
+      })
+    const place = (y) => area.evaluate((node, by) => node.scrollBy(0, by), y)
+    const middle = async () => {
+      const box = await handle.boundingBox()
+      return box.y + box.height / 2
+    }
+    const { bottom } = await view()
+    await place((await middle()) - (bottom - 24))
+    const still = await view()
+    const edge = await middle()
+    assert.ok(edge > bottom - 48 && edge < bottom, 'the grip starts inside the bottom edge')
+    await touch('touchStart', x, edge)
+    await touch('touchMove', x, edge + 4)
+    await page.waitForTimeout(400)
+    assert.equal((await view()).at, still.at)
+    await expect(names).toHaveText(moved)
+
+    // Pulling on towards the edge scrolls to the end of the list and its buttons, and no further.
+    await touch('touchMove', x, edge + 14)
+    await expect(names).toHaveText([...list.slice(0, 4), '디자인팀', '제품팀', '가상 연구소'])
+    const done = page.getByRole('button', { name: '완료', exact: true })
+    await expect(done).toBeInViewport({ ratio: 1 })
+    await page.waitForTimeout(400)
+    const end = await view()
+    assert.ok(end.at > still.at && end.left > 50, 'the page could have scrolled past the list')
+    await expect(done).toBeInViewport({ ratio: 1 })
+    await expect(handle).toBeInViewport({ ratio: 1 })
+    await touch('touchEnd')
+    await expect(page.getByText('가상 연구소, 4개 중 4번째')).toBeAttached()
+
+    // The same towards the top, where the row stops at the first place of its level.
+    const low = await middle()
+    await touch('touchStart', x, low)
+    for (let i = 1; i <= 8; i++) await touch('touchMove', x, low + ((end.top + 10 - low) * i) / 8)
+    await expect(names).toHaveText(['가상 연구소', ...list.slice(0, 6)])
+    await page.waitForTimeout(400)
+    assert.ok((await view()).at > 50, 'the page could have scrolled past the list')
+    await expect(handle).toBeInViewport({ ratio: 1 })
+    await touch('touchEnd')
+    await handle.press('ArrowDown')
+    await expect(names).toHaveText(moved)
+
+    // A team stops at the last place under its own parent. Escape puts it back and announces nothing.
+    await area.evaluate((node) => node.scrollTo(0, 0))
+    const team = await page.getByRole('button', { name: '하늘팀 끌어서 옮기기' }).boundingBox()
+    const top = team.y + 22
+    await touch('touchStart', team.x + 22, top)
+    for (let i = 1; i <= 8; i++)
+      await touch('touchMove', team.x + 22, top + ((end.bottom - 10 - top) * i) / 8)
+    await expect(names.nth(3)).toHaveText('하늘팀')
+    await page.waitForTimeout(400)
+    const branch = await page.locator('.ma-order ul').first().boundingBox()
+    assert.ok(Math.abs(branch.y + branch.height - end.bottom) <= 1, 'the page stops at the last team')
+    await page.keyboard.press('Escape')
+    await touch('touchEnd')
+    await expect(names).toHaveText(moved)
+    await expect(page.getByText('가상 연구소, 4개 중 2번째')).toBeAttached()
     await tap('완료')
     await expect(page.getByText('조직 순서를 저장했어요.')).toBeVisible()
     assert.deepEqual(await roots(), ['hq', lab, 'art', 'plan'])
