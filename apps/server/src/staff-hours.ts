@@ -123,14 +123,9 @@ async function recordBlock(ctx: Access, block: Omit<Block, 'workDate'>) {
     throw error
   }
 }
-// A block that a waiting request uses stays, so a rejection the same day can be asked about again.
+// Clocking in ends the block. That shift is corrected like any other from then on.
 const clearBlock = (ctx: Access) =>
-  ctx.db.query(
-    `DELETE FROM staff_blocks b WHERE tenant_id=$1 AND member_id=$2
-      AND NOT EXISTS (SELECT 1 FROM staff_requests r WHERE r.tenant_id=b.tenant_id
-        AND r.member_id=b.member_id AND r.blocked_at=b.blocked_at AND r.status='pending')`,
-    [ctx.tenant, ctx.member],
-  )
+  ctx.db.query('DELETE FROM staff_blocks WHERE tenant_id=$1 AND member_id=$2', [ctx.tenant, ctx.member])
 
 async function current(ctx: Access): Promise<Schema['CurrentShift']> {
   const { rows } = await ctx.db.query<ShiftRow>(

@@ -143,10 +143,7 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
   const count = async () => (await employee.get(`${shifts}?from=${day(-2)}&to=${day(2)}`)).items.length
   const before = await count()
-  // Working elsewhere meanwhile does not use up the block the request stands for.
   const done = await employee.post(`${ask}/${second.id}/end`, undefined, 200, match(second))
-  const between = await employee.post(shifts, clock(remote))
-  await employee.post(shifts + '/' + between.id + '/end', undefined, 200, match(between))
   const rejected = await hr.post(
     decide(second.id),
     { decision: 'reject', reason: '출근 확인 안 됨' },
@@ -154,13 +151,25 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
     match(done),
   )
   assert.equal(rejected.shiftId, undefined)
-  assert.equal(await count(), before + 1)
+  assert.equal(await count(), before)
   assert.equal((await employee.get('/me/shifts/current')).blockedAt, again.blockedAt)
 
   // Other locations and clocking out are never limited.
   const away = await employee.post(shifts, clock(remote))
   assert.equal((await employee.get('/me/shifts/current')).blockedAt, undefined)
-  await employee.post(shifts + '/' + away.id + '/end', undefined, 200, match(away))
+  const home = await employee.post(shifts + '/' + away.id + '/end', undefined, 200, match(away))
+  // The block is over, so the recorded shift is what gets corrected, back to the blocked time if needed.
+  assert.equal(
+    await employee.post(ask, { requestedStart: again.blockedAt, reason: '다시 요청' }, 409),
+    'NO_BLOCKED_SHIFT',
+  )
+  const moved = await employee.post(
+    `${shifts}/${away.id}/correction-requests`,
+    { requestedStart: again.blockedAt, requestedEnd: home.endedAt, reason: '사무실에서 막힘' },
+    201,
+    match(home),
+  )
+  await hr.post(decide(moved.id), { decision: 'reject', reason: '검사 종료' }, 200, match(moved))
 
   // HR cannot decide on their own blocked clock-in.
   await closeShift(hr)
