@@ -1,6 +1,7 @@
 .msw {
   width: 100%;
   height: 100dvh;
+  padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
   display: flex;
   background: var(--surface);
   overflow: hidden;
@@ -91,7 +92,7 @@
 .msw-brand > .mg-company-logo {
   width: 31px;
   height: 31px;
-  border-radius: 9px;
+  border-radius: var(--tag-radius);
 }
 .msw-brand > span:not(.mg-company-logo) {
   width: 55px;
@@ -138,7 +139,7 @@
 .msw-side {
   flex: 0 0 311px;
   padding: 23px 18px;
-  gap: 19px;
+  gap: 18px;
   background: color-mix(in srgb, var(--canvas) 62%, var(--surface));
   border-right: 1px solid var(--line);
   overflow: auto;
@@ -163,7 +164,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 12px;
   width: 100%;
   text-align: left;
@@ -186,7 +187,7 @@
 }
 .msw-form,
 .msw-fields {
-  gap: 13px;
+  gap: var(--form-gap);
   overflow-wrap: anywhere;
 }
 .msw-form > .mg-tabs {
@@ -251,7 +252,7 @@
 }
 .msw-pair {
   display: grid;
-  gap: 18px;
+  gap: var(--column-gap);
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .msw-form .mg-field {
@@ -273,16 +274,16 @@
 }
 .msw-profile-data {
   display: grid;
-  gap: 14px;
-  padding: 17px;
-  border-radius: 14px;
+  gap: var(--fact-gap);
+  padding: var(--panel-pad);
+  border-radius: var(--panel-radius);
   background: var(--canvas);
 }
 .msw-profile-data p {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--fact-gap);
 }
 .msw-profile-data p > span {
   color: var(--muted);
@@ -294,7 +295,7 @@
 .msw-address {
   display: grid;
   grid-template-columns: 274px minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--column-gap);
   align-items: start;
 }
 .msw-org,
@@ -303,7 +304,7 @@
   border: 1px solid var(--line);
   box-shadow: var(--card-shadow);
   padding: var(--panel-inset);
-  border-radius: 19px;
+  border-radius: var(--card-radius);
 }
 .msw-org h2 {
   display: flex;
@@ -368,7 +369,7 @@
   gap: 10px;
   min-width: 0;
   text-align: start;
-  border-radius: 12px;
+  border-radius: var(--radius);
   overflow-wrap: anywhere;
 }
 .msw-person b,
@@ -408,6 +409,7 @@
 @media (max-width: 700px) {
   .msw {
     flex-direction: column;
+    padding-bottom: 0;
   }
   .msw-rail {
     order: 1;
@@ -440,7 +442,8 @@
     align-items: center;
     flex: none;
     gap: 8px;
-    padding: 12px 17px;
+    min-height: var(--mobile-bar);
+    padding-inline: 17px;
     border-bottom: 1px solid var(--line);
   }
   .msw-mobile-bar strong {
@@ -491,11 +494,6 @@
   .msw-pair,
   .msw-address {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .msw-org,
-  .msw-directory {
-    border-radius: 17px;
   }
   .msw-org h2 {
     margin-bottom: 8px;
@@ -523,29 +521,6 @@
     min-height: 34px;
     font-size: var(--font-helper);
   }
-  .msw-form,
-  .msw-fields {
-    gap: 14px;
-  }
-  .msw-pick {
-    gap: 0;
-  }
-  .msw-profile-data {
-    gap: 12px;
-    padding: 14px;
-  }
-}
-
-/* Keep the task form actions in reach without hiding the last field on focus. */
-.mg-modal:has(.msw-task-form) {
-  scroll-padding-bottom: calc(var(--action-height) + 32px);
-}
-.msw-task-form > .mx-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  background: var(--surface);
-  box-shadow: 0 28px 0 var(--surface);
 }
 
 @media (max-width: 700px) {
@@ -645,9 +620,9 @@
   padding-block: 10px;
 }
 .msw-status-current {
-  padding: 14px 17px;
+  padding: var(--panel-pad);
   background: var(--canvas);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
 }
 /* Center the 10px dot in the width of the 32px icon tile above it. */
 .msw-status-list .msw-presence-dot {
@@ -678,7 +653,7 @@
   flex: 1 1 94px;
 }
 .msw-org .mg-org-tree[aria-label="그룹"] .mg-org-select {
-  min-height: 41px;
+  min-height: var(--control-height);
 }
 .msw-direct-summary {
   display: flex;

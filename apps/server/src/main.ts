@@ -211,8 +211,8 @@ async function start() {
         SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq, edited_at FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
         SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0;
         SELECT until FROM member_presence LIMIT 0; SELECT team_id FROM company_event_audiences LIMIT 0;
-        SELECT organization_type FROM teams LIMIT 0;
-        SELECT form_values FROM approvals LIMIT 0; SELECT active FROM approval_forms LIMIT 0;
+        SELECT organization_type,position FROM teams LIMIT 0;
+        SELECT form_values FROM approvals LIMIT 0; SELECT active FROM approval_forms LIMIT 0; SELECT member_id FROM approval_form_owners LIMIT 0;
         SELECT name_version FROM rooms LIMIT 0; SELECT pinned_at,alerts,hidden_seq FROM room_members LIMIT 0; SELECT kind,mention_all,forwarded FROM messages LIMIT 0;
         SELECT member_id FROM message_mentions LIMIT 0; SELECT mention FROM notices LIMIT 0;
         SELECT ended_at FROM room_notices LIMIT 0;
@@ -279,6 +279,9 @@ async function start() {
       },
     }),
   )
+  // Installed apps check mingle.svg from another origin to see whether the server works. It must stay an image
+  // here, and without `Cross-Origin-Resource-Policy: same-origin`: with that header a server error looks to
+  // the apps like a lost internet connection (`packages/assets/app/index.js`).
   for (const file of ['notification-worker.js', 'app.webmanifest', 'mingle.svg']) {
     server.get('/' + file, (_req: Request, res: Response) => res.sendFile(file, { root: web }))
   }

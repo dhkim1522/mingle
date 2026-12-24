@@ -13,18 +13,18 @@ export type FormDirectory = { people: Person[]; teams: Schema['Team'][] }
 export type DirectoryState = { data?: FormDirectory; error?: string; reload?: () => void }
 
 /** Loads people and departments only for forms that have such an item. */
+export async function loadDirectory(client: Client, signal?: AbortSignal): Promise<FormDirectory> {
+  const [people, teams] = await Promise.all([
+    client.list<Person>('/members', { signal }),
+    client.list<Schema['Team']>('/teams', { signal }),
+  ])
+  return { people, teams }
+}
 export function useFormDirectory(client: Client, fields: FormField[] = []): DirectoryState {
   const needed = fields.some((f) => f.kind === 'member' || f.kind === 'department')
   return useLoad(
     useCallback(
-      async (signal: AbortSignal) => {
-        if (!needed) return undefined
-        const [people, teams] = await Promise.all([
-          client.list<Person>('/members', { signal }),
-          client.list<Schema['Team']>('/teams', { signal }),
-        ])
-        return { people, teams }
-      },
+      async (signal: AbortSignal) => (needed ? loadDirectory(client, signal) : undefined),
       [client, needed],
     ),
     { keepOnReload: true, keepOnError: true },
@@ -51,10 +51,9 @@ export const follows = (field: FormField, fields: FormField[]) =>
 export function departmentsOf(person: string | undefined, directory?: FormDirectory) {
   if (!directory) return undefined
   if (!person) return []
-  const name = (id: string) => directory.teams.find((team) => team.id === id)?.name
-  // The main department comes first; there is no other saved order, so the rest go by name.
-  const [main, ...rest] = (directory.people.find((p) => p.id === person)?.teamIds ?? []).filter(name)
-  return main ? [main, ...rest.sort((a, b) => (name(a) ?? '').localeCompare(name(b) ?? '', 'ko'))] : []
+  // The server lists the main department first and the rest in the order admins chose.
+  const known = new Set(directory.teams.map((team) => team.id))
+  return (directory.people.find((p) => p.id === person)?.teamIds ?? []).filter((id) => known.has(id))
 }
 /**
  * What the following department items should hold: the person's only department, or the one already

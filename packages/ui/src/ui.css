@@ -1,5 +1,13 @@
 @import "@mingle/design-tokens/styles.css";
 @import "@mingle/themes/styles.css";
+/* The iPhone app draws under the status and home bars. These are zero everywhere else. */
+:root {
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+  --view-height: calc(100dvh - var(--inset-top) - var(--inset-bottom));
+}
 :root {
   font-family: "Noto Sans KR Variable", "Malgun Gothic", sans-serif;
   font-weight: var(--weight-body);
@@ -17,12 +25,24 @@
   --icon-action: 19px;
   --icon-nav: 20px;
   --modal-pad: 30px;
+  --modal-bottom: 27px;
+  --mobile-bar: 62px;
+  --panel-pad: 17px;
   --panel-inset: 23px;
   --card-radius: 19px;
+  --modal-radius: 24px;
+  --panel-radius: 14px;
+  --group-radius: 13px;
+  --item-radius: 10px;
+  --tag-radius: 8px;
   --form-gap: 13px;
   --fact-gap: 14px;
   --list-gap: 14px;
   --field-gap: 7px;
+  --icon-gap: 7px;
+  --inline-gap: 8px;
+  --stack-gap: 17px;
+  --column-gap: 18px;
   --section-gap: 22px;
   background: var(--canvas);
   color: var(--ink);
@@ -37,11 +57,15 @@
     --action-gap: 10px;
     --tab-height: 36px;
     --modal-pad: 19px;
+    --modal-bottom: 20px;
+    --panel-pad: 14px;
     --panel-inset: 17px;
     --card-radius: 17px;
     --form-gap: 14px;
     --fact-gap: 12px;
     --list-gap: 8px;
+    --stack-gap: 14px;
+    --column-gap: 14px;
     --section-gap: 17px;
   }
 }
@@ -189,7 +213,7 @@ button svg {
 .mg-btn,
 .mg-icon {
   font-weight: 650;
-  gap: 7px;
+  gap: var(--icon-gap);
   border-radius: var(--radius);
   line-height: var(--leading-body);
   transition:
@@ -224,9 +248,8 @@ button svg {
 }
 .mg-btn[data-size="sm"] {
   min-height: 32px;
-  gap: 6px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   font-size: var(--font-helper);
 }
 .mg-btn[data-size="lg"] {
@@ -338,7 +361,7 @@ button svg {
 }
 [data-mode="dark"] .mg-wordmark {
   background: white;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   padding: 4px;
 }
 .mg-avatar img {
@@ -352,7 +375,7 @@ button svg {
   flex: none;
   display: inline-grid;
   place-items: center;
-  border-radius: 13px;
+  border-radius: var(--group-radius);
 }
 @media (max-width: 700px) {
   .mg-tile {
@@ -370,14 +393,14 @@ button svg {
   line-height: var(--leading-caption);
   vertical-align: middle;
   padding: 4px 9px;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   font-size: var(--font-caption);
   white-space: nowrap;
   gap: 5px;
 }
 .mg-notice {
   padding: 13px 15px;
-  border-radius: 13px;
+  border-radius: var(--group-radius);
   display: flex;
   gap: 9px;
   align-items: flex-start;
@@ -472,6 +495,39 @@ textarea.mg-field {
   text-align: start;
   overflow-wrap: anywhere;
 }
+.mg-disclosure {
+  min-width: 0;
+}
+.mg-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--icon-gap);
+  min-height: var(--field-height);
+  padding: 9px 13px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--font-input);
+  font-weight: var(--weight-input);
+  line-height: var(--leading-input);
+  list-style: none;
+  cursor: pointer;
+}
+.mg-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.mg-disclosure > summary > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mg-disclosure > summary > svg {
+  color: var(--muted);
+}
+.mg-disclosure[open] > summary > svg {
+  transform: rotate(180deg);
+}
 .mg-search {
   display: flex;
   position: relative;
@@ -485,8 +541,8 @@ textarea.mg-field {
   pointer-events: none;
 }
 .mg-search .mg-field {
-  padding: 8px 13px 8px 39px;
-  min-height: 41px;
+  padding: 0 13px 0 39px;
+  min-height: var(--control-height);
   font-size: var(--font-body);
 }
 .mg-check {
@@ -561,7 +617,7 @@ textarea.mg-field {
   font-weight: 500;
   background: var(--ink);
   color: var(--surface);
-  border-radius: 7px;
+  border-radius: var(--tag-radius);
   padding: 7px 10px;
   font-size: var(--font-caption);
 }
@@ -577,13 +633,13 @@ textarea.mg-field {
 }
 .mg-modal {
   position: fixed;
-  inset: 0;
+  inset: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
   margin: auto;
   width: min(var(--modal-width, 604px), calc(100% - 20px));
   height: fit-content;
-  max-height: calc(100dvh - 20px);
-  padding: 26px var(--modal-pad) 27px;
-  border-radius: 24px;
+  max-height: calc(var(--view-height) - 20px);
+  padding: 26px var(--modal-pad) var(--modal-bottom);
+  border-radius: var(--modal-radius);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -680,7 +736,7 @@ textarea.mg-field {
 }
 @media (max-width: 700px) {
   .mg-modal {
-    padding-block: 20px;
+    padding-top: 20px;
   }
   .mg-modal-title {
     min-height: 68px;
@@ -705,6 +761,8 @@ textarea.mg-field {
   transform: none;
   height: 100dvh;
   max-height: 100dvh;
+  border: 0 solid var(--surface);
+  border-block-width: var(--inset-top) var(--inset-bottom);
   border-radius: 0;
 }
 .mg-empty {
@@ -723,7 +781,7 @@ textarea.mg-field {
 }
 .mg-skeleton {
   background: var(--line);
-  border-radius: 7px;
+  border-radius: var(--tag-radius);
   animation: mg-pulse 1.4s ease-in-out infinite alternate;
 }
 @keyframes mg-pulse {
@@ -759,7 +817,7 @@ textarea.mg-field {
   max-width: 100%;
   padding: 11px 10px 11px 14px;
   border: 1px solid var(--toast-line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--tone-bg);
   color: var(--tone-ink);
   box-shadow: 0 14px 40px rgb(34 33 71 / 17%);
@@ -843,11 +901,11 @@ textarea.mg-field {
 .mg-toast .mg-toast-close {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--tag-radius);
 }
 .mg-toast .mg-toast-action {
   padding: 5px 9px;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   font-size: 13.5px;
   font-weight: 750;
   white-space: nowrap;
@@ -895,7 +953,7 @@ textarea.mg-field {
 }
 .mg-tabs {
   background: var(--tab-bg);
-  border-radius: 13px;
+  border-radius: var(--group-radius);
   gap: 4px;
   padding: 4px;
   max-width: 100%;
@@ -906,12 +964,12 @@ textarea.mg-field {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--icon-gap);
   color: var(--button-ink);
   min-height: var(--tab-height);
   line-height: var(--leading-tab);
   padding: 6px 14px;
-  border-radius: 10px;
+  border-radius: var(--item-radius);
   white-space: nowrap;
   font-weight: var(--weight-tab);
   font-size: var(--font-tab);
@@ -1096,7 +1154,7 @@ fieldset.mg-themes {
   min-height: 76px;
   padding: 12px;
   border: 1px dashed var(--field-line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
@@ -1117,7 +1175,7 @@ fieldset.mg-themes {
   position: relative;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   cursor: pointer;
 }
 .mg-file-picker[data-compact]:hover {
@@ -1158,7 +1216,7 @@ fieldset.mg-themes {
   min-width: 0;
   gap: 2px;
   background: var(--rail);
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   padding: 2px 4px;
 }
 .mg-attachment-file {
@@ -1170,7 +1228,7 @@ fieldset.mg-themes {
   min-height: 36px;
   padding: 4px 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   font: inherit;
   color: inherit;
   background: transparent;

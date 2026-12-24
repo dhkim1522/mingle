@@ -49,7 +49,7 @@ const image =
 // its data and contracts (the layout run starts the real app), dependencies, and the layout run with
 // every module it imports. Only these need the second (dark mode, large text) layout profile.
 const ui =
-  /^(?:apps\/web\/|apps\/server\/(?:src\/|sql\/|sample\.sql$|package\.json$|tsconfig[\w.-]*\.json$)|sites\/landing\/|packages\/(?:ui|themes|icons|assets|design-tokens|contracts)\/|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|tests\/product\/(?:layout|edit-conflict-layout|visual[\w-]*|check|appearance|approval-(?:forms|editor)|access|managed-login|landing|notifications)\.mjs$|scripts\/(?:ci-scope|local-runtime)\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
+  /^(?:apps\/web\/|apps\/server\/(?:src\/|sql\/|sample\.sql$|package\.json$|tsconfig[\w.-]*\.json$)|sites\/landing\/|packages\/(?:ui|themes|icons|assets|design-tokens|contracts)\/|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|tests\/product\/(?:layout|edit-conflict-layout|visual[\w-]*|check|appearance|approval-(?:forms|editor)|form-owner|access|managed-login|landing|notifications)\.mjs$|scripts\/(?:ci-scope|local-runtime)\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
 
 // Which optional checks a list of changed paths needs. An unknown change list needs all of them.
 export function scope(diff) {

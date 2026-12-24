@@ -18,6 +18,7 @@ import {
   updateDomain,
 } from './managed'
 import { myPresence, presences, setPresence } from './presence'
+import { orderTeams, placeLast, sortMemberTeams, teamRanks, teams } from './team-order'
 
 export function zone(input: string) {
   try {
@@ -26,13 +27,6 @@ export function zone(input: string) {
     fail(422, 'INVALID_TIME_ZONE')
   }
   return input
-}
-export async function teams(ctx: Access): Promise<Schema['Team'][]> {
-  const { rows } = await ctx.db.query(
-    `SELECT id,name,parent_id AS "parentId",organization_type AS "organizationType",version FROM teams WHERE tenant_id=$1 ORDER BY name,id`,
-    [ctx.tenant],
-  )
-  return rows.map((r) => ({ ...r, etag: tag(r.version) }))
 }
 async function editTeam(ctx: Access) {
   const list = await teams(ctx)
@@ -59,6 +53,7 @@ async function editTeam(ctx: Access) {
         'INSERT INTO teams(tenant_id,name,parent_id,organization_type) VALUES($1,$2,$3,$4) RETURNING id,version',
         [ctx.tenant, value, parent, organizationType],
       )
+  if (!old || old.parentId !== parent) await placeLast(ctx, list, parent, id)
   await change(ctx, 'organization', old ? 'updated' : 'created', version, id)
   // A move can also revoke access to an open event under the previous parent.
   await emit(ctx, 'organization.changed', 'directory', version, { everyone: true })
@@ -83,7 +78,13 @@ export async function members(ctx: Access, id?: string): Promise<Schema['AdminMe
  ORDER BY m.display_name,m.id`,
     [ctx.tenant, id, teamId, q, ctx.op === 'listAdminMembers'],
   )
-  return rows.map((r) => ({ ...r, etag: tag(r.version) }))
+  // One or two teams are already in order: the main team, then the other.
+  const ranks = rows.some((r) => r.teamIds.length > 2) ? await teamRanks(ctx) : undefined
+  return rows.map((r) => ({
+    ...r,
+    teamIds: ranks ? sortMemberTeams(r.teamIds, ranks) : r.teamIds,
+    etag: tag(r.version),
+  }))
 }
 // Presence is attached only after the active same-company filter above.
 async function withPresence(ctx: Access, people: Schema['PublicMember'][]) {
@@ -270,6 +271,8 @@ export async function directory(ctx: Access) {
     case 'createTeam':
     case 'editTeam':
       return editTeam(ctx)
+    case 'orderTeams':
+      return orderTeams(ctx)
     case 'listMembers': {
       const listed = page(
         ctx,

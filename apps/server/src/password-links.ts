@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, audit, bind, empty, fail, notifyAdmins, ok, one, same, seal } from './core'
+import { type Access, audit, bind, empty, fail, notifyAdmins, ok, same, seal } from './core'
 import { hashPassword, matches, passwordProblem } from './password'
+import { sortMemberTeams, teamRanks } from './team-order'
 import { reserve } from './throttle'
 import { deliverySettings, type LinkRow, signature } from './password-mail'
 
@@ -107,13 +108,14 @@ export async function mailReceipt(
   roles: Schema['Roles'],
 ): Promise<Schema['IssuedAccount']> {
   const delivery = await queueLink(ctx, account, true)
-  const { team } = await one<{ team: string }>(
-    ctx.db,
-    `SELECT coalesce(string_agg(t.name, ' · ' ORDER BY t.name),'소속 팀 없음') AS team
-  FROM teams t JOIN team_members tm ON t.tenant_id=tm.tenant_id AND t.id=tm.team_id
-  WHERE t.tenant_id=$1 AND tm.member_id=$2`,
+  const { rows } = await ctx.db.query<{ id: string; name: string }>(
+    `SELECT t.id,t.name FROM teams t JOIN team_members tm ON t.tenant_id=tm.tenant_id AND t.id=tm.team_id
+  WHERE t.tenant_id=$1 AND tm.member_id=$2 ORDER BY tm.is_primary DESC,t.id`,
     [ctx.tenant, id],
   )
+  const names = new Map(rows.map((row) => [row.id, row.name]))
+  const ids = sortMemberTeams([...names.keys()], rows.length > 2 ? await teamRanks(ctx) : new Map())
+  const team = ids.map((key) => names.get(key)).join(' · ') || '소속 팀 없음'
   const role = roles.admin
     ? '고객사 관리자'
     : roles.hrAll || roles.hrTeamIds.length

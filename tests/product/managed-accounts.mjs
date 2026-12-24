@@ -343,6 +343,9 @@ async function ownership(origin, keys) {
   await after.post(path(membershipId) + '/temporary-password', { password }, 403, match(owner))
   const eligible = await first.get(target)
   await first.post(transfer, { password: randomUUID() }, 401, match(eligible))
+  // An appointed approval form owner who becomes the top administrator keeps the forms by that role.
+  const formOwner = '/admin/approval-form-owner'
+  await first.request('PUT', formOwner, { membershipId: issued.id })
   await first.post(transfer, { password: keys.jin }, 204, match(eligible))
   await first.get('/me', 401)
   await after.get('/me', 401)
@@ -355,6 +358,14 @@ async function ownership(origin, keys) {
     owners.map((m) => m.id),
     [issued.id],
   )
+  assert.deepEqual((await successor.get('/admin/approval-forms')).owner, {
+    membershipId: issued.id,
+    displayName: candidate.displayName,
+    owner: true,
+  })
+  const previous = api(origin)
+  await previous.login('jin', keys.jin, 'moon')
+  assert.equal(await previous.request('PUT', formOwner, { membershipId }, 403), 'OWNER_REQUIRED')
   const pending = await successor.post('/admin/domain', { domain: 'example.org' }, 200)
   assert.ok(!pending.domainVerified && pending.txtValue)
   assert.equal(pending.domain, 'moon.mingle.test')

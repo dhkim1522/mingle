@@ -28,10 +28,24 @@ import {
   useWrite,
   workLabels,
 } from './business-common'
-import { useFormDirectory } from './business-form-picker'
-import { type FormDef, FormPicker, FormValuesView, formSteps, snapshotOf } from './business-form-fields'
+import {
+  type FormDef,
+  FormPicker,
+  FormValuesView,
+  formSteps,
+  snapshotOf,
+  staleValues,
+} from './business-form-fields'
 import type { ApprovalForm } from './business-form-kinds'
-import { type Discard, DraftForm, type FormSwitch, uploadNotes, useRecovery } from './business-recovery'
+import { loadDirectory, useFormDirectory } from './business-form-picker'
+import {
+  type Discard,
+  DraftForm,
+  type FormSwitch,
+  staleNotes,
+  uploadNotes,
+  useRecovery,
+} from './business-recovery'
 import { LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
@@ -346,7 +360,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
     return (
       <>
         {uploadNote && <Notice tone="warning">{uploadNote}</Notice>}
-        <SubmitRoute {...props} uploading={uploading} previous={edit} />
+        <SubmitRoute {...props} uploading={uploading} previous={edit} fix={edit} />
       </>
     )
   }
@@ -385,7 +399,12 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           )}
           {item.form ? (
             <>
-              <FormValuesView form={item.form} values={item.values} directory={directory.data} />
+              <FormValuesView
+                form={item.form}
+                values={item.values}
+                directory={directory.data}
+                draft={draft}
+              />
               {directory.error && <Loading error={directory.error} reload={directory.reload} />}
             </>
           ) : (
@@ -415,7 +434,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
         />
       )}
       {draft ? (
-        !formRetired && !recovery.data?.draft && <SubmitRoute {...props} uploading={uploading} />
+        !formRetired && !recovery.data?.draft && <SubmitRoute {...props} uploading={uploading} fix={edit} />
       ) : (
         <DecisionPanel {...props} key={item.etag} />
       )}
@@ -433,7 +452,8 @@ function SubmitRoute({
   uploading,
   activeForms,
   previous,
-}: ContentProps & Lock & { uploading: boolean; previous?: () => void }) {
+  fix,
+}: ContentProps & Lock & { uploading: boolean; previous?: () => void; fix?: () => void }) {
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
   const amount = item.amountKrw
@@ -501,7 +521,11 @@ function SubmitRoute({
   const preview = review?.signature === signature ? review.response : undefined
   const collapsed = !!previous && !editingRoute && !preview
   const mainAction = (
-    <Button onClick={act} loading={flow.busy} disabled={uploading || (auto && !policyRoute.data)}>
+    <Button
+      onClick={act}
+      loading={flow.busy}
+      disabled={uploading || (auto && !policyRoute.data && !policyRoute.error)}
+    >
       {preview ? '상신하기' : '결재선 검토'}
       <ChevronRight size={16} />
     </Button>
@@ -528,6 +552,16 @@ function SubmitRoute({
           })
       } catch (e) {
         const code = e instanceof ApiError ? e.code : ''
+        // A value saved earlier may no longer hold: open the draft at the item to fix.
+        if (code === 'INVALID_INPUT' && item.form && fix) {
+          const directory = await loadDirectory(client).catch(() => undefined)
+          const stale = directory && staleValues(item.form.fields, item.values ?? {}, directory)
+          if (stale && Object.keys({ ...stale.errors, ...stale.notes }).length) {
+            staleNotes.set(item.id, stale)
+            setPreview(undefined)
+            return fix()
+          }
+        }
         if (!auto && (code === 'INVALID_ROUTE' || code === 'APPROVER_UNAVAILABLE')) {
           setPreview(undefined)
           blame({ message: fieldHint[code] })

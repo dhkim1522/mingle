@@ -102,7 +102,7 @@ export async function migrateLegacy(origin) {
           await db.query(`INSERT INTO approval_forms(tenant_id,id,name,fields,active,created_by)
             VALUES ('moon','own','우리 양식','[{"id":"a","label":"내용","kind":"text","required":true}]',false,'staff2')`)
         }
-        if (version === '031') {
+        if (version === '033') {
           // Both companies already hold edited schedules, so the upgrade meets versions above 1.
           await db.query(`INSERT INTO events(tenant_id,id,team_id,created_by,title,starts_at,ends_at,time_zone,version)
               VALUES ('moon','existing','app','staff2','기존 일정',now(),now()+interval '1 hour','Asia/Seoul',3),
@@ -299,6 +299,51 @@ export async function migrateLegacy(origin) {
           assert.deepEqual(await forms(), expected)
         }
         if (version === '031') {
+          // Nobody is appointed at first. Losing the role ends an appointment in that company only.
+          const owners = async () =>
+            (await db.query('SELECT tenant_id,member_id FROM approval_form_owners ORDER BY tenant_id')).rows
+          assert.deepEqual(await owners(), [])
+          const people = (
+            await db.query(`SELECT DISTINCT ON (tenant_id) tenant_id,id AS member_id FROM members
+              WHERE tenant_id IN ('moon','sand') AND NOT is_owner ORDER BY tenant_id,id`)
+          ).rows
+          assert.ok(people.length)
+          await db.query('SAVEPOINT owners')
+          for (const p of people) {
+            await db.query(
+              `UPDATE members SET status='active',roles=jsonb_set(roles,'{admin}','true') WHERE tenant_id=$1 AND id=$2`,
+              [p.tenant_id, p.member_id],
+            )
+            await db.query('INSERT INTO approval_form_owners(tenant_id,member_id) VALUES($1,$2)', [
+              p.tenant_id,
+              p.member_id,
+            ])
+          }
+          assert.deepEqual(await owners(), people)
+          await db.query(
+            `UPDATE members SET roles=jsonb_set(roles,'{admin}','false') WHERE tenant_id=$1 AND id=$2`,
+            [people[0].tenant_id, people[0].member_id],
+          )
+          assert.deepEqual(await owners(), people.slice(1))
+          await db.query('SAVEPOINT foreign_owner')
+          await assert.rejects(
+            db.query(`INSERT INTO approval_form_owners(tenant_id,member_id)
+              SELECT 'sand',id FROM members WHERE tenant_id='moon' LIMIT 1`),
+            (e) => ['23503', '23505'].includes(e.code),
+          )
+          await db.query('ROLLBACK TO SAVEPOINT owners')
+        }
+        if (version === '032') {
+          // Nothing is rewritten: every organization starts without a position, which reads as name order.
+          const { rows } = await db.query(
+            'SELECT count(*)::int AS n,count(position)::int AS placed,max(version)::int AS version FROM teams',
+          )
+          assert.deepEqual(rows, [{ n: 4, placed: 0, version: 1 }])
+          await db.query('SAVEPOINT invalid_position')
+          await assert.rejects(db.query('UPDATE teams SET position=0'), { code: '23514' })
+          await db.query('ROLLBACK TO SAVEPOINT invalid_position')
+        }
+        if (version === '033') {
           // Nobody knows who saved the existing rows, so they stay untouched without an editor.
           const editors = async () =>
             (

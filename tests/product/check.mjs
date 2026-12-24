@@ -15,6 +15,7 @@ import { capacity } from './capacity.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { companyCalendar } from './company-calendar.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
+import { formOwnerTest } from './form-owner.mjs'
 import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
@@ -30,6 +31,7 @@ import { passwordLinksOff } from './password-links-off.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
 import { measurePerformance } from './performance.mjs'
+import { phoneApp } from './phone-app.mjs'
 import { measurePilot } from './pilot-performance.mjs'
 import { localParticipants, parallelLogin } from './pilot-concurrency.mjs'
 import { preferences } from './preferences.mjs'
@@ -45,6 +47,7 @@ import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
 import { sessionLocks } from './session-locks.mjs'
 import { staffTest } from './staff.mjs'
+import { teamOrder } from './team-order.mjs'
 import { visualInstant } from './visual-fixture.mjs'
 import { workspace } from './workspace.mjs'
 
@@ -158,6 +161,8 @@ async function product() {
   console.log('PASS · personal appearance, cross-account isolation, keyboard and default view settings')
   await navigation(browser, origin, keys)
   console.log('PASS · slow login, three screen retries, history and overlapping settings edits')
+  await phoneApp(browser, origin, keys)
+  console.log('PASS · phone app back button, saving, admin in one window and iPhone safe area')
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await operations(browser, origin, keys)
@@ -170,6 +175,8 @@ async function product() {
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await approvalFormsTest(origin, keys)
   console.log('PASS · approval forms by company, required items and pinned versions')
+  await formOwnerTest(origin, keys)
+  console.log('PASS · one approval form owner, refusals and hand-back to the top administrator')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
   await messageForwards(origin, keys)
@@ -210,6 +217,8 @@ async function product() {
   console.log(
     'PASS · simultaneous edits: merging, overlaps, changed audience, repeated conflicts, lost response, moved time zone and HR',
   )
+  await teamOrder(browser, origin, keys)
+  console.log('PASS · organization order: drag, touch, keyboard, stale lists, races and isolation')
   await restore(keys)
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 }

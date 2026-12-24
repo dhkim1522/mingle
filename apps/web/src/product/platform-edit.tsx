@@ -257,6 +257,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
               <Input id="op-reason" name="reason" maxLength={500} {...form.field('reason')} />
               {form.message('reason')}
             </label>
+            {alertFor(action.error)}
             <div className="mx-actions">
               <Button variant="secondary" onClick={close}>
                 취소
@@ -279,6 +280,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
                 <dd>{review.reason}</dd>
               </div>
             </dl>
+            {alertFor(action.error)}
             <div className="mx-actions">
               <Button
                 variant="secondary"
@@ -296,7 +298,6 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
             </div>
           </>
         )}
-        {alertFor(action.error)}
       </div>
     </Modal>
   )

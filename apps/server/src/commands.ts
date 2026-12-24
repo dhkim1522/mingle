@@ -3,18 +3,19 @@ import { memberGroups, replayGroup } from './groups'
 import { identity, security } from './auth'
 import { business, replayBusiness } from './business'
 import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
-import { catalog, directory, members, settings, teams } from './directory'
+import { catalog, directory, members, settings } from './directory'
 import { files } from './files'
 import { notices } from './notices'
 import { passwordLink } from './password-links'
 import { platform } from './platform'
 import { myPresence } from './presence'
 import { replayStaff, staff } from './staff'
+import { teams } from './team-order'
 import { replayWork, work } from './work'
 
 function service(path: string) {
   if (
-    /^\/v1\/(admin\/(policies|approval-forms)|me\/(policies|leave|delegations)|approvals|approval-forms|hr\/records\/[^/]+\/leave-)/.test(
+    /^\/v1\/(admin\/(policies|approval-form)|me\/(policies|leave|delegations)|approvals|approval-forms|hr\/records\/[^/]+\/leave-)/.test(
       path,
     )
   )

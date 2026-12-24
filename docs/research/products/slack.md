@@ -73,6 +73,10 @@
 - 개별 읽음(R)·지우기(C), 여러 개 선택해 모두 읽음, Unreads·Mentions 등 필터. 모바일은 하단 Activity 탭. — [Activity](https://slack.com/help/articles/19693583638803-Get-your-work-done-from-the-Activity-view)
 - 2023-08 재설계로 Activity 탭 신설, 2026-05 ‘피드가 아니라 인박스’로 개편. — [재설계](https://slack.com/blog/productivity/a-redesigned-slack-built-for-focus), [인박스 개편](https://slack.com/blog/news/slack-activity-triage-for-notifications)
 
+## 날짜 칸
+
+- 빈 날짜 칸에는 형식 대신 “Select a date” 같은 문구를 두고, 고르면 날짜를 표시한다. 처음 값(`initial_date`)을 미리 넣을 수 있다(2026-12-24 확인). — [Date picker element](https://docs.slack.dev/reference/block-kit/block-elements/date-picker-element)
+
 ## 확인 필요
 
 - 사람 추가로 새 그룹 DM이 생겨도 원래 1:1 DM은 남는다.

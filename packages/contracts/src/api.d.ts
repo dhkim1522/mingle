@@ -1082,6 +1082,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/teams/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 같은 상위 조직 안의 순서 저장. 그사이 목록이 바뀌었으면 전체 거부 */
+        put: operations["orderTeams"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/teams/{id}": {
         parameters: {
             query?: never;
@@ -1289,13 +1306,13 @@ export interface paths {
         };
         /**
          * 회사의 결재 양식 전체 조회
-         * @description 사용 중지한 양식을 포함해 현재 회사의 양식만 반환한다.
+         * @description 사용 중지한 양식을 포함해 현재 회사의 양식과 양식 담당자를 반환한다.
          */
         get: operations["listManagedApprovalForms"];
         put?: never;
         /**
          * 결재 양식 만들기
-         * @description 같은 회사 안에서 양식 이름은 고유하다. 기본 결재자와 참조자는 같은 회사의 활성 구성원이어야 한다.
+         * @description 양식 담당자만 호출한다. 같은 회사 안에서 양식 이름은 고유하다. 기본 결재자와 참조자는 같은 회사의 활성 구성원이어야 한다.
          */
         post: operations["createApprovalForm"];
         delete?: never;
@@ -1335,9 +1352,29 @@ export interface paths {
         get?: never;
         /**
          * 결재 양식 수정 또는 사용 여부 변경
-         * @description 수정할 때마다 양식 버전을 올린다. 이미 상신한 문서는 작성 당시의 양식을 유지한다.
+         * @description 양식 담당자만 호출한다. 수정할 때마다 양식 버전을 올린다. 이미 상신한 문서는 작성 당시의 양식을 유지한다.
          */
         put: operations["replaceApprovalForm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/approval-form-owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 결재 양식 담당자 지정
+         * @description 최고관리자만 호출한다. 같은 회사에서 첫 로그인을 마친 활성 관리자만 지정할 수 있고, 아니면 409 FORM_OWNER_UNAVAILABLE을 반환한다. 최고관리자 자신을 고르면 지정을 푼다. 담당자가 아닌 관리자의 양식 생성·수정은 403 FORM_OWNER_REQUIRED로 거부한다.
+         */
+        put: operations["changeApprovalFormOwner"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3145,6 +3182,16 @@ export interface components {
             name: string;
             parentId?: components["schemas"]["Id"];
         };
+        TeamOrder: {
+            /** @description 순서가 바뀐 상위 조직마다 한 건 */
+            groups: {
+                parentId: components["schemas"]["Id"] | null;
+                /** @description 화면에서 보던 순서. 저장된 순서와 다르면 412 */
+                previousTeamIds: components["schemas"]["Id"][];
+                /** @description 새 순서. previousTeamIds와 같은 조직을 빠짐없이 한 번씩 담는다 */
+                teamIds: components["schemas"]["Id"][];
+            }[];
+        };
         EditTeam: {
             organizationType?: components["schemas"]["OrganizationType"];
             name?: string;
@@ -3584,8 +3631,20 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description 결재 양식을 만들고 고칠 수 있는 한 사람이다. 지정한 관리자가 없으면 최고관리자다. */
+        ApprovalFormOwner: {
+            membershipId: components["schemas"]["Id"];
+            displayName: string;
+            /** @description 최고관리자인지 나타낸다. */
+            owner: boolean;
+        };
+        ApprovalFormOwnerInput: {
+            membershipId: components["schemas"]["Id"];
+        };
+        /** @description owner는 관리자용 목록 조회에만 담는다. */
         ApprovalFormList: {
             items: components["schemas"]["ApprovalForm"][];
+            owner?: components["schemas"]["ApprovalFormOwner"];
         };
         /** @description 문서를 마지막으로 저장할 때의 양식이다. 상신 후에는 바뀌지 않는다. */
         FormSnapshot: {
@@ -5413,6 +5472,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Leave"];
+            };
+        };
+        /** @description 처리 결과 */
+        ApprovalFormOwnerResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ApprovalFormOwner"];
             };
         };
         /** @description 조회 결과 */
@@ -8251,6 +8319,37 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    orderTeams: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamOrder"];
+            };
+        };
+        responses: {
+            204: components["responses"]["NoContent"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     editTeam: {
         parameters: {
             query?: never;
@@ -8890,6 +8989,36 @@ export interface operations {
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    changeApprovalFormOwner: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalFormOwnerInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ApprovalFormOwnerResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

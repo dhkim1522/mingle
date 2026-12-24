@@ -4,6 +4,7 @@ import {
   Button,
   Checkbox,
   CheckList,
+  Disclosure,
   IconButton,
   IconTile,
   Input,
@@ -780,7 +781,7 @@ function CompanyEventEditor({
         >
           <div className="msw-form">
             <strong>{current.title}</strong>
-            <div className="mx-row">
+            <div className="mx-actions">
               <Button variant="secondary" disabled={action.busy} onClick={() => confirmCancel(false)}>
                 돌아가기
               </Button>
@@ -938,11 +939,15 @@ function CompanyEventEditor({
               />
               {conflict.note('location')}
             </label>
-            <details className="msw-attendees" {...conflict.field('attendeeIds')}>
-              <summary>
-                참석자 ·{' '}
-                {attendees.length ? attendees.map((id) => memberLabel(directory, id)).join(', ') : '선택'}
-              </summary>
+            <Disclosure
+              className="msw-attendees"
+              {...conflict.field('attendeeIds')}
+              label={
+                attendees.length
+                  ? `참석자 · ${attendees.map((id) => memberLabel(directory, id)).join(', ')}`
+                  : '참석자 (선택)'
+              }
+            >
               <div>
                 {people.map((person) => (
                   <Checkbox
@@ -962,7 +967,7 @@ function CompanyEventEditor({
                   />
                 ))}
               </div>
-            </details>
+            </Disclosure>
             {conflict.note('attendeeIds')}
           </fieldset>
           <div
@@ -994,16 +999,6 @@ function CompanyEventEditor({
             <small>등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.</small>
           </div>
           {alertFor(action.error)}
-          <div className={event ? 'mx-actions' : 'msw-register-actions'}>
-            <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
-              {editable ? '취소' : '닫기'}
-            </Button>
-            {editable && (
-              <Button type="submit" loading={action.busy}>
-                {conflict.active ? '다시 저장' : event ? '저장' : '등록'}
-              </Button>
-            )}
-          </div>
           {event && editable && !conflict.active && (
             <Button
               type="button"
@@ -1014,6 +1009,16 @@ function CompanyEventEditor({
               일정 취소
             </Button>
           )}
+          <div className={event ? 'mx-actions' : 'mx-actions msw-register-actions'}>
+            <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
+              {editable ? '취소' : '닫기'}
+            </Button>
+            {editable && (
+              <Button type="submit" loading={action.busy}>
+                {conflict.active ? '다시 저장' : event ? '저장' : '등록'}
+              </Button>
+            )}
+          </div>
         </div>
       </form>
     </Modal>

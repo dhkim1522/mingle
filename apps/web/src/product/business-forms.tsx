@@ -4,8 +4,11 @@ import { ChevronRight, Info, Plus } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import type { Client } from './api'
 import type { Person } from './business-common'
-import { FormEditor } from './business-form-editor'
+import { draftOf } from './business-form-draft'
+import { FormEditor, useNarrow } from './business-form-editor'
 import { type ApprovalForm, formIcon, formTone } from './business-form-kinds'
+import { FormOwner } from './business-form-owner'
+import { FormPreview } from './business-form-preview'
 import { routeLabel } from './business-form-settings'
 import { Loading, useLoad } from './controls'
 
@@ -30,31 +33,48 @@ export function ApprovalForms({
 }) {
   const state = useLoad(
     useCallback(
-      async (signal: AbortSignal) =>
-        (await client.request<Schema['ApprovalFormList']>('/admin/approval-forms', { signal })).items,
-      [client],
+      async (signal: AbortSignal) => {
+        const [list, members] = await Promise.all([
+          client.request<Schema['ApprovalFormList']>('/admin/approval-forms', { signal }),
+          session.owner ? client.list<Schema['AdminMember']>('/admin/members', { signal }) : undefined,
+        ])
+        // The top administrator first, then the other administrators by name.
+        const candidates = members
+          ?.filter((m) => m.status === 'active' && m.roles.admin && !m.firstLogin)
+          .sort((a, b) => Number(b.owner) - Number(a.owner))
+        return { ...list, candidates }
+      },
+      [client, session.owner],
     ),
     { keepOnReload: true },
   )
+  const narrow = useNarrow()
   const [editing, edit] = useState<ApprovalForm | 'new'>()
-  const items = state.data
+  const { items, owner, candidates } = state.data ?? {}
+  // The server refuses everyone else as well, the top administrator included.
+  const editable = owner?.membershipId === session.membership.membershipId
   const active = items?.filter((f) => f.active).length ?? 0
   return (
     <div className="ma-policy biz-forms">
       <section className="biz-card ma-policy-editor">
+        {owner && !editable && (
+          <Notice tone="warning">결재 양식은 담당자 {owner.displayName}님만 고칠 수 있어요.</Notice>
+        )}
         <div className="biz-between">
           <h2 className="biz-heading">
             결재 양식
             <Badge>{items?.length ?? 0}개</Badge>
           </h2>
-          <Button
-            disabled={!items}
-            onClick={() => {
-              edit('new')
-            }}
-          >
-            <Plus size={17} />새 양식
-          </Button>
+          {(!items || editable) && (
+            <Button
+              disabled={!items}
+              onClick={() => {
+                edit('new')
+              }}
+            >
+              <Plus size={17} />새 양식
+            </Button>
+          )}
         </div>
         {!items ? (
           <Loading {...state} />
@@ -76,6 +96,7 @@ export function ApprovalForms({
                 <Badge tone={form.active ? 'success' : 'neutral'}>
                   {form.active ? '사용 중' : '사용 안 함'}
                 </Badge>
+                {!editable && <Badge tone="neutral">보기만</Badge>}
                 <ChevronRight size={16} />
               </button>
             ))}
@@ -97,9 +118,19 @@ export function ApprovalForms({
             <dd>{(items?.length ?? 0) - active}개</dd>
           </div>
         </dl>
+        {owner && <FormOwner client={client} owner={owner} candidates={candidates} changed={state.reload} />}
         <Notice>양식을 고쳐도 이미 올린 기안은 올릴 때의 양식 그대로 남아요.</Notice>
       </section>
-      {editing && (
+      {editing && editing !== 'new' && !editable && (
+        <FormPreview
+          draft={draftOf(editing)}
+          directory={{ people, teams }}
+          me={session.membership.membershipId}
+          narrow={narrow}
+          close={() => edit(undefined)}
+        />
+      )}
+      {editing && editable && (
         <FormEditor
           client={client}
           session={session}
