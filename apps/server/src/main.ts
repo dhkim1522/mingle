@@ -277,6 +277,9 @@ async function start() {
       },
     }),
   )
+  // Installed apps check mingle.svg from another origin to see whether the server works. It must stay an image
+  // here, and without `Cross-Origin-Resource-Policy: same-origin`: with that header a server error looks to
+  // the apps like a lost internet connection (`packages/assets/app/index.js`).
   for (const file of ['notification-worker.js', 'app.webmanifest', 'mingle.svg']) {
     server.get('/' + file, (_req: Request, res: Response) => res.sendFile(file, { root: web }))
   }

@@ -10,6 +10,11 @@ const back = (page) =>
 
 /** The same screens inside the iPhone and Android shells, with the native side replaced by a recorder. */
 export async function phoneApp(browser, origin, keys) {
+  // The apps' connection screen (`packages/assets/app`) opens the product only when this picture loads from another origin.
+  const picture = await fetch(origin + '/mingle.svg')
+  assert.equal(picture.status, 200)
+  assert.match(picture.headers.get('content-type'), /^image\/svg\+xml/)
+  assert.equal(picture.headers.get('cross-origin-resource-policy'), null)
   for (const platform of ['ios', 'android']) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
     await context.addInitScript((name) => {
