@@ -52,9 +52,11 @@
   font-size: var(--font-body);
   line-height: 1.45;
 }
+/* Side by side fields line up at the top, so an error under one never moves or stretches the others. */
 .biz-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 14px;
 }
 .biz-pair:has(input[type="datetime-local"]) {
@@ -166,12 +168,25 @@
 }
 .biz-columns {
   grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  align-items: center;
+  align-items: start;
   flex: 1 1 420px;
+  container: biz-columns / inline-size;
 }
 .biz-columns .mg-check {
-  margin-top: 24px;
   justify-self: start;
+}
+/* A check box lines up with the inputs only while it sits beside them: two or three 160px columns and their gaps. */
+@container biz-columns (min-width: 334px) {
+  .biz-columns .mg-check:nth-child(2) {
+    margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
+    min-height: var(--field-height);
+  }
+}
+@container biz-columns (min-width: 508px) {
+  .biz-columns .mg-check:nth-child(3) {
+    margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
+    min-height: var(--field-height);
+  }
 }
 .biz-grow {
   gap: 4px;
@@ -389,9 +404,6 @@
   .biz-choices .mg-check {
     justify-content: flex-start;
   }
-  .biz-columns .mg-check {
-    margin-top: 0;
-  }
   .biz-body .mg-search {
     width: 100%;
   }
@@ -542,6 +554,17 @@
 }
 .biz-table input {
   width: 100%;
+}
+.biz-table tr:has(.mg-field) td {
+  vertical-align: top;
+}
+/* The message wraps inside its column instead of widening it. */
+.biz-table td .mg-field-error {
+  width: 0;
+  min-width: 100%;
+}
+.biz-table tr:has(.mg-field) td:last-child .mg-icon {
+  height: var(--field-height);
 }
 .biz-values .biz-table td,
 .biz-values .biz-table th {
