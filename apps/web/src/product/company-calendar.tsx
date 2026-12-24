@@ -852,7 +852,11 @@ function CompanyEventEditor({
             selection={selection}
             value={targets}
             disabled={!editable || action.busy}
-            change={choose}
+            change={(ids) => {
+              choose(ids)
+              // A quick choice is a button, so the form sees no change event.
+              guard.markEdited()
+            }}
             error={{ id: 'msw-company-audience-list-error', message: fields.errors.audience }}
             note={conflict.note(audience)}
           />

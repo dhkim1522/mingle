@@ -2369,6 +2369,7 @@ async function review(owner, large) {
           label: '위임 등록',
           resize: width,
           provoke: async () => {
+            await dialog.getByLabel('위임 시작').fill('')
             await dialog.locator('button[type=submit]').click()
             await expect(dialog.getByLabel('위임 시작')).toHaveAttribute('aria-invalid', 'true')
           },

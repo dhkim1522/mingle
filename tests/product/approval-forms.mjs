@@ -868,6 +868,7 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
           { id: 'count', label: '수량', kind: 'number' },
         ],
       },
+      { id: 'total', label: '신청 금액', kind: 'amount', required: true },
     ],
     active: true,
     approverIds: [approver],
@@ -925,13 +926,13 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await draft.getByLabel('명함').check()
   await button('행 추가', draft).click()
   await draft.getByLabel('1행 구분').selectOption('교통')
-  // The total says at once that a wrong amount cannot add up. Saving marks the cell and stops there.
+  // An amount that can never be right is marked as it is typed, and the total says it cannot add up.
   const cost = draft.getByLabel('1행 금액')
   const issue = draft.getByText('0 이상의 원 단위 숫자로 입력해 주세요.', { exact: true })
   await cost.fill('1.5')
   await expect(draft.locator('tfoot')).toHaveText(/합계.*금액을 확인해 주세요/)
-  await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
-  await expect(issue).toHaveCount(0)
+  await expect(cost).toHaveAttribute('aria-invalid', 'true')
+  await expect(issue).toBeVisible()
   await cost.fill('-500')
   await draft.getByLabel('명함').focus()
   await button('결재선 확인', draft).click()
@@ -939,33 +940,32 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(cost).toHaveAttribute('aria-invalid', 'true')
   await expect(issue).toBeVisible()
   await expect(draft).toBeVisible()
-  // Editing clears the item's error, but the cell stays marked until its amount is right.
+  // The cell stays marked until its amount is right.
   await cost.fill('-5')
   await expect(cost).toHaveAttribute('aria-invalid', 'true')
   await cost.fill('30000')
   await expect(issue).toHaveCount(0)
-  // A fixed cell is forgotten: typing a wrong amount again stays quiet until the next save.
-  await cost.fill('1.5')
-  await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
-  await cost.fill('30000')
+  // Copied amounts lose their unit and gain commas.
+  await cost.fill('30,000원')
+  await expect(cost).toHaveValue('30,000')
   await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
   await expect(draft.locator('tfoot')).toHaveText(/합계.*30,000원/)
   // Each wrong cell says its own reason, and the cells beside it stay where they were.
   const count = draft.getByLabel('1행 수량')
   await expect(cost).toHaveAttribute('inputmode', 'numeric')
   await expect(count).toHaveAttribute('inputmode', 'decimal')
-  await count.fill('두 장')
   await fieldsHold({
     page,
     root: draft,
     label: '결재 양식 표',
     provoke: async () => {
-      await button('결재선 확인', draft).click()
-      await expect(count).toBeFocused()
+      await count.fill('두 장')
       await expect(draft.getByText('숫자로 입력해 주세요.', { exact: true })).toBeVisible()
       await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
     },
   })
+  await button('결재선 확인', draft).click()
+  await expect(count).toBeFocused()
   await count.fill('1.5')
   await expect(count).not.toHaveAttribute('aria-invalid', 'true')
   // Marks follow their row: removing a row takes its marks away and moves the ones below up.
@@ -982,6 +982,12 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await button('2행 삭제', draft).click()
   await expect(issue).toHaveCount(0)
   await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
+  // The total is offered beside the amount and goes in only when pressed.
+  const total = draft.getByLabel('신청 금액')
+  await expect(total).toHaveValue('')
+  await button('표 합계 30,000원 넣기', draft).click()
+  await expect(total).toHaveValue('30,000')
+  await expect(button('표 합계 30,000원 넣기', draft)).toHaveCount(0)
   await inspect('compose-form-items')
   await button('결재선 확인', draft).click()
   await button('결재선 검토', route).click()

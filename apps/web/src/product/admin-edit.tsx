@@ -759,6 +759,7 @@ function MemberEditor({
         <Notice>
           이전 소속 · {names(member.teamIds)}
           <br />
+          {member.teamIds.some((id) => teams.some((t) => t.id === id)) && '이전 팀을 채웠어요. '}
           조직장과 관리 권한은 필요하면 다시 선택해 주세요.
         </Notice>
       )}
