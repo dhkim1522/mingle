@@ -243,6 +243,10 @@ async function inspect() {
     if (['029', '030', '031'].includes(process.argv[3])) return
     await client.query('SELECT position FROM teams LIMIT 0')
     console.log('PASS · 032 organization order')
+    if (process.argv[3] === '032') return
+    await client.query('SELECT enabled,networks,version FROM attendance_networks LIMIT 0')
+    await client.query('SELECT blocked_at,blocked_shift FROM staff_requests LIMIT 0')
+    console.log('PASS · 033 attendance network')
   } finally {
     await client.end()
   }

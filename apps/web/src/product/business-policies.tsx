@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type BusinessProps, fieldHint, type Person, problem, toggle, useWrite } from './business-common'
 import { ApprovalForms } from './business-forms'
+import { AttendanceNetworks } from './business-network'
 import {
   ApprovalFields,
   initial,
@@ -80,7 +81,12 @@ export function Policies({
   session,
   initialKind = 'work',
   onDirtyChange,
-}: BusinessProps & { initialKind?: Kind; onDirtyChange: (dirty: boolean) => void }) {
+  onHistory,
+}: BusinessProps & {
+  initialKind?: Kind
+  onDirtyChange: (dirty: boolean) => void
+  onHistory: () => void
+}) {
   const [kind, setKind] = useState<Kind>(initialKind)
   const [targets, select] = useState<string[]>([])
   const [history, showHistory] = useState(false)
@@ -107,6 +113,7 @@ export function Policies({
             kind={kind}
             setKind={setKind}
             history={() => showHistory(true)}
+            onHistory={onHistory}
             client={client}
             session={session}
             select={(ids) => {
@@ -132,6 +139,7 @@ type EditorProps = BusinessProps & {
   teams: Team[]
   targets: string[]
   history: () => void
+  onHistory: () => void
   select: (targets: string[]) => void
   done: () => void
 }
@@ -145,6 +153,7 @@ function Editor({
   select,
   done,
   history,
+  onHistory,
   kind,
   setKind,
   onDirtyChange,
@@ -154,8 +163,8 @@ function Editor({
   const [review, setReview] = useState(false)
   const [conflict, warn] = useState(false)
   const [scope, changeScope] = useState<string[]>()
-  // The form tab keeps this editor mounted so unpublished policy changes stay intact.
-  const [forms, showForms] = useState(false)
+  // These tabs save on their own and keep this editor mounted, so unpublished policy changes stay intact.
+  const [extra, showExtra] = useState<'forms' | 'network'>()
   const [date, setDate] = useState('')
   const [reason, setReason] = useState('')
   const save = useAction()
@@ -273,9 +282,9 @@ function Editor({
             <button
               type="button"
               key={key}
-              aria-pressed={!forms && key === kind}
+              aria-pressed={!extra && key === kind}
               onClick={() => {
-                showForms(false)
+                showExtra(undefined)
                 setKind(key)
               }}
             >
@@ -287,16 +296,20 @@ function Editor({
               )}
             </button>
           ))}
-          <button type="button" aria-pressed={forms} onClick={() => showForms(true)}>
-            결재 양식
-          </button>
+          {(['forms', 'network'] as const).map((key) => (
+            <button type="button" key={key} aria-pressed={extra === key} onClick={() => showExtra(key)}>
+              {key === 'forms' ? '결재 양식' : '출근 확인'}
+            </button>
+          ))}
         </fieldset>
-        <Button variant="secondary" onClick={history}>
+        <Button variant="secondary" onClick={extra === 'network' ? onHistory : history}>
           <History size={17} />
-          발행 이력
+          {extra === 'network' ? '변경 이력' : '발행 이력'}
         </Button>
       </div>
-      {forms ? (
+      {extra === 'network' ? (
+        <AttendanceNetworks client={client} />
+      ) : extra === 'forms' ? (
         <ApprovalForms client={client} session={session} people={people} teams={teams} />
       ) : (
         <div className="ma-policy">

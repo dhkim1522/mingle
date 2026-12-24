@@ -42,6 +42,7 @@ const stableTabs = new Map([
       'leave-policy': '휴가 정책',
       'approval-policy': '결재 정책',
       'approval-forms': '결재 양식',
+      'attendance-check': '출근 확인',
     },
   ],
   ['구성원별 인사 메뉴', { hr: '인사 정보', contracts: '계약 문서', ledger: '휴가 원장' }],
@@ -2187,6 +2188,18 @@ async function review(owner, large) {
         await expect(btn(name, leaveTabs)).toHaveAttribute('aria-pressed', 'true')
       }
       await item('request', '휴가 신청', true)
+      const shiftNow = origin + '/v1/me/shifts/current'
+      await page.route(shiftNow, async (route) => {
+        const response = await route.fetch()
+        const now = await response.json()
+        // A refresh still in flight when the route is removed is answered by the server instead.
+        await route.fulfill({ response, json: { ...now, blockedAt: now.serverTime } }).catch(() => {})
+      })
+      await click('내 근태')
+      await expect(page.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeVisible()
+      await inspect('attendance-blocked')
+      await item('attendance-request', '정정 요청', true)
+      await page.unroute(shiftNow)
       await click(/내 프로필/)
       await click('내 계정', dialog)
       await expect(dialog.getByRole('heading', { name: '내 계정' })).toBeVisible()
@@ -2323,6 +2336,8 @@ async function review(owner, large) {
       await inspect('approval-forms-list')
       await approvalFormEditor({ page, inspect, width, large, origin, keys })
       await formOwnerLayout({ page, inspect, click, origin })
+      await item('attendance-check', '출근 확인')
+      await item('attendance-check-add', '인터넷 추가', true)
       await click('결재 정책')
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
