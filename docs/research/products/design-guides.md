@@ -52,6 +52,17 @@
 - **KRDS** 칸 안에 ‘YYYY-MM-DD’를 두되, 입력하면 사라지므로 형식은 칸 아래 도움말로 안내한다. — [날짜 입력](https://www.krds.go.kr/html/site/component/component_09_01.html)
 - **원티드 Montage** 직접 입력하거나 달력에서 고른다. 칸 안 문구나 제목으로 형식을 알리고, 디자인 기준 형식은 ‘YYYY. MM. DD’다. — [Date picker](https://montage.wanted.co.kr/docs/components/selection-and-input/date-picker/design)
 
+## 입력 오류 표시 시점
+
+2026-12-24 확인.
+
+- **IBM Carbon** 칸을 벗어날 때. — [Forms](https://carbondesignsystem.com/patterns/forms-pattern/)
+- **Microsoft** 쓸 수 없는 글자는 즉시, 형식은 칸을 벗어날 때(Windows 7 시기 지침). — [Text boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-text-boxes)
+- **NN/g** 칸을 벗어난 뒤, 새 비밀번호는 입력 중. — [Errors in forms](https://www.nngroup.com/articles/errors-forms-design-guidelines/)
+- **Baymard** 칸을 벗어날 때, 고치면 바로 지움. — [Inline validation](https://baymard.com/blog/inline-form-validation)
+- **GOV.UK** 제출할 때만. — [Validation](https://design-system.service.gov.uk/patterns/validation/)
+- **A List Apart** 22명 실험에서 칸을 벗어난 뒤가 입력 중보다 7~10초 빨랐다(2009). — [Inline validation](https://alistapart.com/article/inline-validation-in-web-forms/)
+
 ## 확인 필요
 
 - Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.
