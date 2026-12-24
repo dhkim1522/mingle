@@ -4,6 +4,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { fixture } from './managed-login.mjs'
+import { chooseOne, choosePeople, peopleField, peopleList } from './people.mjs'
 
 const url = '/admin/approval-forms'
 export const starterForms = ['지출결의서', '출장 신청서', '품의서']
@@ -581,8 +582,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await button('결재').click()
   await button('임시 저장').click()
   await page.getByRole('button', { name: new RegExp(savedTitle) }).click()
-  const references = route.getByText('참조자', { exact: true }).locator('..')
-  await expect(references.getByText('김하늘', { exact: true })).toBeVisible()
+  await expect(route.getByText('참조자', { exact: true }).locator('..')).toContainText('김하늘')
   await page.unroute(formList)
   await page.keyboard.press('Escape')
   await newKindsLayout({
@@ -888,16 +888,13 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(draft.getByLabel('출장 기간 시작일')).toBeFocused()
   await draft.getByLabel('출장 기간 종료일').fill('2026-12-24')
   // The writer starts as 출장자, and the department follows whoever is chosen there.
-  const lead = draft.getByRole('combobox', { name: '출장자' })
-  assert.ok(await lead.inputValue())
-  await expect(draft.getByRole('list', { name: '고른 출장자' })).toHaveCount(0)
+  const lead = peopleField(draft, '출장자')
+  await expect(lead).not.toHaveText('구성원을 선택해 주세요')
   await expect(draft.getByRole('textbox', { name: long })).toHaveValue('제품팀')
   // Someone in two departments gets the choice between them.
   const traveller = (await admin.get('/members')).items.find((p) => p.id === boss).displayName
-  await lead.fill(traveller)
-  await expect(draft.getByRole('listbox').getByRole('option')).toHaveCount(1)
-  await page.keyboard.press('Enter')
-  await expect(lead).toHaveValue(traveller)
+  await chooseOne(draft, '출장자', traveller)
+  await expect(lead).toHaveText(traveller)
   const team = draft.getByRole('combobox', { name: long })
   await expect(team.getByRole('option')).toHaveCount(3)
   await expect(team).toHaveValue('')
@@ -905,24 +902,25 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await button('결재선 확인', draft).click()
   await expect(draft.getByText(`${long}를 선택해 주세요.`)).toBeVisible()
   await team.selectOption({ label: '디자인팀' })
-  const people = draft.getByRole('combobox', { name: '동행자' })
-  // Several people sit in a box as tall as the fields beside it while it holds one line.
-  const box = await draft.locator('.biz-reference-box[data-many]').boundingBox()
-  assert.equal(Math.round(box.height), Math.round((await lead.boundingBox()).height))
-  // People are found by name only.
-  await people.fill('제품팀')
-  await expect(draft.getByRole('listbox').getByText('찾는 결과가 없어요.')).toBeVisible()
-  for (const name of ['이윤서', '박솔']) {
-    await people.fill(name)
-    await expect(draft.getByRole('listbox').getByRole('option')).toHaveCount(1)
-    await page.keyboard.press('Enter')
-  }
-  // Chosen people sit inside the box with their departments.
-  await expect(draft.getByRole('list', { name: '고른 동행자' }).getByRole('listitem')).toHaveText([
-    /이윤서 · 제품팀/,
-    /박솔 · 디자인팀/,
-  ])
-  await page.keyboard.press('Escape')
+  const people = peopleField(draft, '동행자')
+  // The folded field is as tall as the fields beside it.
+  assert.equal(Math.round((await people.boundingBox()).height), Math.round((await lead.boundingBox()).height))
+  await people.click()
+  const list = peopleList(draft, '동행자')
+  const search = list.getByRole('searchbox')
+  await search.fill('없는 사람')
+  await expect(list.getByText('검색 결과가 없어요.')).toBeVisible()
+  // A team name finds its people, and Enter takes the only match without submitting the form.
+  await search.fill('제품팀')
+  await expect(list.getByRole('listitem').filter({ hasText: '이윤서' })).toContainText('제품팀')
+  await search.fill('이윤서')
+  await search.press('Enter')
+  await expect(people).toHaveText('이윤서')
+  await choosePeople(list, '박솔')
+  await expect(people).toHaveText('이윤서, 박솔')
+  if (process.env.MINGLE_VISUAL !== '1') await inspect('compose-form-people')
+  await people.click()
+  await expect(list).toHaveCount(0)
   await draft.getByLabel('명함').check()
   await button('행 추가', draft).click()
   await draft.getByLabel('1행 구분').selectOption('교통')

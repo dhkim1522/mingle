@@ -4,7 +4,6 @@ import {
   Button,
   Checkbox,
   CheckList,
-  Disclosure,
   IconButton,
   IconTile,
   Input,
@@ -45,11 +44,11 @@ import {
 } from './controls'
 import { useFieldErrors } from './field-errors'
 import { endAfter, keepLength } from './field-rules'
+import { PeopleField } from './people-picker'
 import {
   type Directory,
   dayAt,
   dayLabel,
-  groupsOf,
   instant,
   memberLabel,
   monthAt,
@@ -998,35 +997,17 @@ function CompanyEventEditor({
               {fields.message('location')}
               {conflict.note('location')}
             </label>
-            <Disclosure
-              className="msw-attendees"
-              {...conflict.field('attendeeIds')}
-              label={
-                attendees.length
-                  ? `참석자 · ${attendees.map((id) => memberLabel(directory, id)).join(', ')}`
-                  : '참석자 (선택)'
-              }
-            >
-              <div>
-                {people.map((person) => (
-                  <Checkbox
-                    key={person.id}
-                    label={[person.displayName, groupsOf(directory, person), person.title]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    checked={attendees.includes(person.id)}
-                    disabled={attendees.length >= 100 && !attendees.includes(person.id)}
-                    onChange={(e) =>
-                      setAttendees(
-                        e.target.checked
-                          ? [...attendees, person.id]
-                          : attendees.filter((id) => id !== person.id),
-                      )
-                    }
-                  />
-                ))}
-              </div>
-            </Disclosure>
+            <PeopleField
+              label="참석자 (선택)"
+              name="참석자"
+              multiple
+              directory={{ people: directory.members, teams: directory.teams, session: directory.session }}
+              candidates={people}
+              value={attendees}
+              max={100}
+              onChange={setAttendees}
+              mark={conflict.field('attendeeIds')}
+            />
             {conflict.note('attendeeIds')}
           </fieldset>
           <div

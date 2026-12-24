@@ -67,16 +67,7 @@ const FORM_ROW_CSS = `
 .fx-divider:after{content:"";flex:1;height:1px;background:#eceef5}
 .fx-checks{display:grid;gap:2px}
 .fx-checks>.flex{min-height:36px}
-.fx-chips{display:flex;flex-wrap:wrap;gap:6px}
-.fx-chip{display:inline-flex;align-items:center;gap:4px;background:var(--wash);color:#5742bd;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:600}
-.fx-pick{position:relative}
 .fx-fixed .input{background:#f3f4fa;border-color:#f3f4fa}
-.fx-box .fieldval{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.fx-box .fx-chip{white-space:nowrap}
-.fx-box .fx-chip small{font-weight:400;color:#5b4bb8;font-size:13px}
-.fx-list{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #e3e6f1;border-radius:12px;box-shadow:0 10px 30px #1e1a5a1f;padding:4px;min-width:200px}
-.fx-list>.flex{padding:8px 9px;border-radius:9px}
-.fx-list>.flex:first-child{background:#f7f8fc}
 @media(max-width:700px){.fr{flex-direction:column;gap:14px}.fr>*,.fr>.fr-2{flex:none;width:100%}.fr>.fr-ghost{display:none}}
 `
 const formRowStyle = `<style>${FORM_ROW_CSS}</style>`
@@ -203,7 +194,7 @@ const formControl = ([name, kind, need]) => {
   if (kind === 'file') return stack(b(label), fileAttachment())
   if (kind === 'date') return inp(label, '날짜 선택', 'date hint')
   if (kind === 'amount') return inp(label, '0', 'hint', '', '원')
-  if (kind === 'member') return inp(label, '이름으로 검색', 'hint')
+  if (kind === 'member') return sel(label, '선택 안 함')
   return inp(label, '입력해 주세요', 'hint')
 }
 const canvasItem = (field, state = '', error = '') =>
@@ -217,8 +208,8 @@ const canvasItem = (field, state = '', error = '') =>
 const formSettings = (fresh = false) =>
   stack(
     inp('양식 설명 (선택)', fresh ? '' : '업무에 쓴 비용을 정산해요.'),
-    sel('기본 결재자 (선택)', fresh ? '선택 안 함' : '정다은 → 김하늘'),
-    sel('기본 참조자 (선택)', fresh ? '선택 안 함' : '이윤서'),
+    sel('기본 결재자 (선택)' + (fresh ? '' : ' · 2명'), fresh ? '선택 안 함' : '정다은 → 김하늘'),
+    sel('기본 참조자 (선택)' + (fresh ? '' : ' · 1명'), fresh ? '선택 안 함' : '이윤서'),
     togg('새 기안에서 사용', '끄면 구성원이 이 양식을 고를 수 없어요.', true),
   )
 const orderButtons = () =>
@@ -436,7 +427,6 @@ function formCompose(state = '') {
 // 구성원·부서 검색과 여러 개 선택, 안내 문구, 구분선이 들어간 양식.
 function formComposeItems() {
   // 한 명 칸은 작성자 본인을 값으로 미리 넣고, 부서 칸은 그 사람의 부서를 따라가요.
-  const chip = (name, team) => div('fx-chip', name + (team ? small(' · ' + team) : '') + i('x', 13))
   return modal(
     approvals(),
     'approvals',
@@ -446,10 +436,10 @@ function formComposeItems() {
       inp(required('문서 제목'), '하반기 고객사 방문'),
       div('fx-notice', i('info', 17) + div('', '방문 3일 전까지 올려 주세요.')),
       formRow(
-        inp(required('외근자'), '김하늘'),
+        sel(required('외근자'), '김하늘'),
         div('fx-fixed', inp(required('부서'), '제품팀')),
       ),
-      div('fx-box', inp('함께 가는 사람 (선택)', chip('박솔', '디자인팀') + chip('정다은', '경영지원팀') + '<span class="hint">이름으로 검색</span>')),
+      sel('함께 가는 사람 (선택) · 2명', '박솔, 정다은'),
       formRow(div('fr-2', inp(required('기간'), '2026. 12. 21. ~ 2026. 12. 23.', 'date')), inp('예상 경비 (선택)', '120,000', '', '', '원')),
       stack(b('준비물 (선택)'), div('fx-checks', tick('노트북') + tick('명함', false) + tick('제품 소개서', false))),
       div('fx-divider', '정산 정보'),

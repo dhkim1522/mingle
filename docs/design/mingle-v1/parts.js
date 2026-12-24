@@ -117,6 +117,46 @@ function fileAttachment(name) {
   return div('file-attachment', picker + small('PDF · JPG · PNG · TXT · 파일당 최대 5MB') + row)
 }
 
+// 사람 고르기. 제품의 PeopleField·RouteEditor와 같은 구조로, 사람을 고르는 모든 칸이 함께 쓴다.
+const pickStyle = `<style>
+.pk-box{border:1px solid #e3e6f1;border-radius:14px;padding:12px;background:#fff}
+.pk-box .search{width:100%;margin:0 0 6px}
+.pk-head{color:var(--muted);font-size:12px;font-weight:600;margin:8px 8px 2px}
+.pk-row{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 4px 0 8px}
+.pk-row>svg{flex:none;color:var(--muted)}
+.pk-name{flex:1;min-width:0}
+.pk-name span{color:var(--muted);font-size:13px;font-weight:400}
+.pk-row>small{color:var(--muted)}
+.pk-tag{flex:none;padding:2px 8px;border-radius:7px;background:#f7f8fc;color:var(--muted);font-size:12px}
+.pk-mark{flex:none;width:17px;height:17px;border:1px solid #68718c;border-radius:5px;margin-right:2px}
+.pk-mark.one{border-radius:50%}
+.pk-mark.on{display:grid;place-items:center;background:var(--violet);border-color:var(--violet);color:#fff}
+.pk-step{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--violet);color:#fff;font-size:12px;font-weight:700}
+.pk-lines{border-radius:14px;background:#f7f8fc;padding:4px 6px}
+.pk-lines .pk-row{min-height:46px;gap:8px;padding:0 6px}
+.pk-lines .pk-row>.iconbtn{flex:none}
+</style>`
+const pickName = (name, detail) => `<span class="pk-name"><b>${name}</b>${detail ? ` <span>${detail}</span>` : ''}</span>`
+// mark: 숫자면 결재 순서, 'on'이면 선택, 그 밖에는 빈 칸. one은 한 명만 고르는 칸.
+const pickPerson = (name, detail, mark, team = '', depth = 1, one = false) =>
+  `<div class="pk-row" style="padding-left:${8 + depth * 22}px">${pickName(name, detail)}${team ? `<span class="pk-tag">${team}</span>` : ''}${
+    typeof mark === 'number'
+      ? `<span class="pk-step">${mark}</span>`
+      : `<span class="pk-mark${one ? ' one' : ''}${mark === 'on' ? ' on' : ''}">${mark === 'on' && !one ? i('check', 13) : ''}</span>`
+  }</div>`
+const pickGroup = (name, count, open = true, depth = 0) =>
+  `<div class="pk-row" style="padding-left:${8 + depth * 22}px">${i(open ? 'chevron-down' : 'chevron-right', 16)}<span class="pk-name" style="font-weight:500">${name}</span><small>${count}명</small></div>`
+const pickHead = (name) => div('pk-head', name)
+const pickList = (...rows) => pickStyle + div('pk-box', search('이름·팀 검색') + rows.join(''))
+const routeLines = (...people) =>
+  pickStyle +
+  div(
+    'pk-lines',
+    people
+      .map(([name, detail], j) => div('pk-row', `<span class="pk-step">${j + 1}</span>` + pickName(name, detail) + ic('arrow-up') + ic('arrow-down') + ic('x')))
+      .join(''),
+  )
+
 const draftSteps = ['양식 선택', '문서 작성', '결재선 확인']
 const footer = (to, label = '저장', target, back = '취소', danger = false) =>
   div(

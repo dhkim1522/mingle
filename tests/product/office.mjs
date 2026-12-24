@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { loginPage } from './managed-login.mjs'
+import { chooseOne, choosePeople, peopleField, peopleList, routeSteps } from './people.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const dialog = (page) => page.getByRole('dialog')
 
 async function submitAndWithdraw(page, label) {
   const panel = dialog(page)
-  await panel.getByLabel('1단계 결재자', { exact: true }).selectOption({ label: '김하늘' })
+  if (!(await routeSteps(panel).count())) await choosePeople(peopleList(panel, '결재자'), '김하늘')
+  await expect(routeSteps(panel)).toHaveText([/김하늘/])
   await button(panel, '결재선 검토').click()
   await button(panel, '상신하기').click()
   await expect(panel).toHaveCount(0)
@@ -40,7 +42,8 @@ async function rewrite(page) {
   await panel.getByLabel('본문').fill('재기안한 문서')
   await button(panel, '결재선 확인').click()
   await expect(panel.getByText('재기안한 문서', { exact: true })).toBeVisible()
-  await expect(panel.getByLabel('1단계 결재자', { exact: true })).toHaveValue('')
+  await expect(peopleList(panel, '결재자')).toBeVisible()
+  await expect(routeSteps(panel)).toHaveCount(0)
   await button(panel, '닫기').click()
   await button(page, '내 기안').click()
   const search = page.getByLabel('제목 또는 기안자 검색')
@@ -64,17 +67,17 @@ async function delegationDraft(page) {
   const panel = dialog(page)
   await button(page, '위임 관리').click()
   await button(page, '위임 등록').click()
-  await panel.getByLabel('대결자').selectOption({ label: '박솔' })
+  await chooseOne(panel, '대결자', '박솔')
   await panel.getByLabel('위임 범위').selectOption('leave')
   await page.keyboard.press('Escape')
   await button(page, '계속 작성').click()
   await expect(panel.getByLabel('위임 범위')).toHaveValue('leave')
-  await expect(panel.locator('select[name=delegate] option:checked')).toHaveText('박솔')
+  await expect(peopleField(panel, '대결자')).toHaveText('박솔')
   await button(panel, '닫기').click()
   await button(page, '나가기').click()
   await expect(panel).toHaveCount(0)
   await button(page, '위임 등록').click()
-  await expect(panel.getByLabel('대결자')).toHaveValue('')
+  await expect(peopleField(panel, '대결자')).toHaveText('대결자를 선택해 주세요')
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
 }
@@ -153,7 +156,7 @@ async function nightShift(page) {
   await expect(panel.getByLabel('시작 시간')).toHaveValue(next + 'T04:15')
   await button(panel, '예상 시간 확인').click()
   await button(panel, '초안 만들기').click()
-  await expect(panel.locator('select[aria-label="1단계 결재자"] option:checked')).toHaveText('김하늘')
+  await expect(routeSteps(panel)).toHaveText([/김하늘/])
   await button(panel, '닫기').click()
   await retiredChoices(page, next)
 }
