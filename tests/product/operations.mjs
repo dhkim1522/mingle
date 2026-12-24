@@ -110,6 +110,18 @@ async function checkAutomaticRules(page) {
     expect(type.code).toMatch(/^[0-9a-f-]{36}$/)
     expect(type).toMatchObject({ periodBasis: 'fiscalYear', fiscalStartMonth: 1, fiscalStartDay: 1 })
     await button(page, '변경 취소').click()
+    // Entering the same schedule again is no edit, even after the hidden daily time was changed in between.
+    await button(page, /^근무 정책/).click()
+    await button(page, '변경 취소').click()
+    const times = fixed.locator('input[type="time"]')
+    const saved = await times.evaluateAll((inputs) => inputs.map((input) => input.value))
+    await page.getByRole('checkbox', { name: '고정 출퇴근', exact: true }).uncheck()
+    await page.getByLabel('하루 기준 근무 시간 (분)').fill('123')
+    await expect(button(page, '변경 취소')).toBeVisible()
+    await page.getByRole('checkbox', { name: '고정 출퇴근', exact: true }).check()
+    for (let i = 2; i < saved.length; i += 2) await button(fixed, '휴게 추가').click()
+    for (const [i, value] of saved.entries()) await times.nth(i).fill(value)
+    await expect(button(page, '변경 취소')).toHaveCount(0)
   } finally {
     await page.unroute(publish)
   }

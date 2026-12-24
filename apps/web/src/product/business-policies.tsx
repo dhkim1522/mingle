@@ -74,8 +74,11 @@ function scopeLabel(teams: Team[], ids: string[]) {
         .join(', ')
     : '회사 전체'
 }
+/** Compares what would be published, so filled-in values never count as an edit without a row to show. */
 function differs(before: Rules, after: Rules) {
-  return kinds.filter((kind) => !sameRules(before[kind], after[kind]))
+  const published = (rules: Rules) => ({ ...rules, work: completed(rules.work) })
+  const [old, next] = [published(before), published(after)]
+  return kinds.filter((kind) => !sameRules(old[kind], next[kind]))
 }
 
 export function Policies({

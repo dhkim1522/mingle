@@ -36,6 +36,8 @@ const modeOrder = ['sequential', 'parallel', 'delegation', 'reference', 'amountR
 
 // These are sets: the order boxes were ticked in means nothing.
 const sets = new Set(['workdays', 'enabledModes', 'enabledLocations', 'enabledUnits'])
+// Hidden and unused without a balance, so what is left in them is not a change.
+const leaveYear = new Set(['periodBasis', 'fiscalStartMonth', 'fiscalStartDay'])
 function canonical(value: unknown, key = ''): unknown {
   if (Array.isArray(value)) {
     const items = value.map((item) => canonical(item))
@@ -44,12 +46,15 @@ function canonical(value: unknown, key = ''): unknown {
       ? items.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1))
       : items
   }
-  if (value && typeof value === 'object')
+  if (value && typeof value === 'object') {
+    const unused = 'usesBalance' in value && !value.usesBalance
     return Object.fromEntries(
       Object.entries(value)
+        .filter(([name]) => !unused || !leaveYear.has(name))
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([name, item]) => [name, canonical(item, name)]),
     )
+  }
   return value
 }
 /** Whether two policies say the same thing, so that anything different has a row to show. */
@@ -216,7 +221,12 @@ function compareLeave(before: Leave, after: Leave) {
     if (old.name !== next.name) add('휴가 이름', [old.name], [next.name])
     // The code never shows. A type removed and added again under one name starts over, balances included.
     if (old.code !== next.code)
-      add('휴가 종류', ['기존 종류'], [old.usesBalance ? '새 종류 · 잔액 새로 시작' : '새 종류'], next.name)
+      add(
+        '휴가 종류',
+        ['기존 종류'],
+        [old.usesBalance && next.usesBalance ? '새 종류 · 잔액 새로 시작' : '새 종류'],
+        next.name,
+      )
     // What stays the same reads as one item, as in the summary of an untouched type.
     const facts: [string, (t: LeaveType) => string][] = [
       ['유급 여부', paid],

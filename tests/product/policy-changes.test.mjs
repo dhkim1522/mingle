@@ -181,6 +181,13 @@ test('휴가 코드 대신 새 종류로 바뀐 것만 알린다', () => {
     ['휴가 이름', '연차', '연차 휴가'],
   ])
   assert.ok(!JSON.stringify(policyItems(leave, people)).includes('annual'))
+  // 새 종류가 잔액을 차감하지 않으면 새로 시작할 잔액도 없다.
+  const free = { ...personal, code: 'annual_free', name: '연차' }
+  assert.deepEqual(compare(types(annual), types(free)).changed[0], [
+    '휴가 종류 (연차)',
+    '기존 종류',
+    '새 종류',
+  ])
 })
 test('휴가 종류의 추가·삭제·순서와 부여 기준 변경을 빠뜨리지 않는다', () => {
   const types = (...leaveTypes) => ({ ...leave, leaveTypes })
@@ -354,6 +361,11 @@ test('다시 고른 순서는 변경이 아니고, 줄로 보이는 차이는 �
   const { leaveDefaultStages, ...rest } = approval
   assert.ok(sameRules({ leaveDefaultStages, ...rest }, { ...rest, leaveDefaultStages }))
   assert.ok(!sameRules(leave, { ...leave, leaveTypes: leave.leaveTypes.toReversed() }))
+  // 잔액 차감을 켰다 끄면 보이지 않는 기간 기준만 남는다.
+  const year = { periodBasis: 'fiscalYear', fiscalStartMonth: 1, fiscalStartDay: 1 }
+  const toggled = { ...leave, leaveTypes: [annual, { ...personal, ...year }, reward] }
+  assert.ok(sameRules(leave, toggled))
+  assert.deepEqual(comparePolicy(leave, toggled, people).changed, [])
   // Every single edit the form can make must reach the review as at least one row.
   const type = (patch) => ({ leaveTypes: [{ ...annual, ...patch }, personal, reward] })
   const [fixed, flexible, night] = work.schedules

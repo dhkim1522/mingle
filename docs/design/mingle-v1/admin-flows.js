@@ -356,7 +356,7 @@ function adminFlow(id) {
         two(inp('사번', 'M-2026-041'), inp('부서', '제품팀')),
         two(sel('직급', empty ? hint('등록된 직급 없음') : '대리'), date('입사일', '2026. 12. 21.')),
         empty ? note('회사에 등록된 직급이 없어요. 조직 관리자에게 직급 등록을 요청해 주세요.', 'peach') : '',
-        small('입사일부터 적용돼요.'),
+        small('입사일부터 적용돼요. 처리자가 인사 이력에 남아요.'),
       ),
       empty
         ? div('actions', btn('취소', 'hr-empty', '', 'soft'), btn('등록', null, '', 'soft weak'))
