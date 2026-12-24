@@ -172,13 +172,21 @@ export function payload(fields: FormField[], values: Values): Values {
 }
 
 export const amountIssue = '0 이상의 원 단위 숫자로 입력해 주세요. 예) 150000'
-/** Said under each wrong amount cell of a table. The table itself shows no other message. */
-const cellAmountIssue = '0 이상의 원 단위 숫자로 입력해 주세요.'
+/** Marks a table with wrong cells. Each cell says its own reason, so the table shows no message. */
+const cellsIssue = '표시한 칸을 확인해 주세요.'
 /** An amount cell holding something other than whole won of 0 or more. Empty cells are fine. */
 function badAmount(value: unknown) {
   if (typeof value !== 'string' && typeof value !== 'number') return false
   const n = parse('amount', value)
   return n !== '' && (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0)
+}
+/** Why a table cell would be refused. Empty cells are fine. */
+function cellIssue(kind: string, value: unknown) {
+  if (kind === 'amount') return badAmount(value) ? '0 이상의 원 단위 숫자로 입력해 주세요.' : undefined
+  if (kind !== 'number' || typeof value !== 'string') return undefined
+  return typeof parse('number', value) === 'number' || !value.replaceAll(',', '').trim()
+    ? undefined
+    : '숫자로 입력해 주세요.'
 }
 /** Values the server would refuse, with the way to fix each. */
 export function invalidValues(fields: FormField[], values: Values, directory?: FormDirectory) {
@@ -200,9 +208,9 @@ export function invalidValues(fields: FormField[], values: Values, directory?: F
     }
     if (
       field.kind === 'table' &&
-      rowsOf(value).some((row) => field.columns?.some((c) => c.kind === 'amount' && badAmount(row[c.id])))
+      rowsOf(value).some((row) => field.columns?.some((c) => cellIssue(c.kind, row[c.id])))
     )
-      bad[field.id] = cellAmountIssue
+      bad[field.id] = cellsIssue
     if (numeric(field.kind) && typeof value === 'string' && value.trim()) {
       const n = parse(field.kind, value)
       if (typeof n !== 'number' || (field.kind === 'amount' && (!Number.isSafeInteger(n) || n < 0)))
@@ -254,6 +262,22 @@ export function staleValues(fields: FormField[], values: Values, directory: Form
     else notes[field.id] = `${why} 부서를 비웠어요.`
   }
   return { errors, notes }
+}
+/** Everything to fix or already set right in a saved draft that was refused, required gaps included. */
+export function refusedValues(fields: FormField[], values: Values, files: number, directory?: FormDirectory) {
+  const { errors, notes } = directory ? staleValues(fields, values, directory) : { errors: {}, notes: {} }
+  const gaps = missing(fields, values, files, directory)
+  const leader = leaderOf(fields)
+  const person = leader && listOf(values[leader.id])[0]
+  const own = departmentsOf(person, directory) ?? []
+  for (const field of fields)
+    if (gaps[field.id] && follows(field, fields) && own.length === 1) {
+      delete gaps[field.id]
+      const name = directory?.people.find((p) => p.id === person)?.displayName ?? ''
+      notes[field.id] =
+        `${name}님의 부서를 ${withDirection(referenceName('department', own[0], directory))} 채웠어요.`
+    }
+  return { errors: { ...gaps, ...errors } as Record<string, string>, notes: notes as Record<string, string> }
 }
 const chosenKinds = ['choice', 'date', 'period', ...listKinds]
 /** The reason for each required item left empty, keyed by item. */
@@ -379,14 +403,14 @@ export function FormInputs({
   // another cell clears the item's error. A fixed cell is forgotten, so typing in it again stays quiet.
   const cellKey = (field: string, r: number, c: string) => JSON.stringify([field, r, c])
   const [flagged, setFlagged] = useState<Record<string, true>>({})
-  const refused = form.fields.filter((f) => f.kind === 'table' && fields.errors[f.id] === cellAmountIssue)
+  const refused = form.fields.filter((f) => f.kind === 'table' && fields.errors[f.id] === cellsIssue)
   useEffect(() => {
     if (!refused.length) return
     const next: Record<string, true> = {}
     for (const field of refused)
       rowsOf(values[field.id]).forEach((row, r) => {
         for (const c of field.columns ?? [])
-          if (c.kind === 'amount' && badAmount(row[c.id])) next[cellKey(field.id, r, c.id)] = true
+          if (cellIssue(c.kind, row[c.id])) next[cellKey(field.id, r, c.id)] = true
       })
     setFlagged((current) => ({ ...current, ...next }))
     // biome-ignore lint/correctness/useExhaustiveDependencies: recorded when saving is refused
@@ -395,7 +419,8 @@ export function FormInputs({
     setFlagged((current) => {
       const keep = Object.keys(current).filter((key) => {
         const [field, r, c] = JSON.parse(key) as [string, number, string]
-        return badAmount(rowsOf(values[field])[r]?.[c])
+        const kind = form.fields.find((f) => f.id === field)?.columns?.find((x) => x.id === c)?.kind
+        return !!kind && !!cellIssue(kind, rowsOf(values[field])[r]?.[c])
       })
       return keep.length === Object.keys(current).length
         ? current
@@ -575,10 +600,23 @@ export function FormInputs({
       const update = (next: Row[]) => set(field.id, next)
       // Once saving is refused, wrong amounts are marked in their own cells and the first takes the focus.
       // Editing the table clears them, like any other item; the total says at once that it cannot add up.
-      const cells = fields.errors[field.id] === cellAmountIssue
+      const cells = fields.errors[field.id] === cellsIssue
       const table: Partial<typeof mark> = cells ? {} : mark
       const wrong = (r: number, c: { id: string; kind: string }) =>
-        c.kind === 'amount' && (cells || !!flagged[cellKey(field.id, r, c.id)]) && badAmount(rows[r]?.[c.id])
+        cells || flagged[cellKey(field.id, r, c.id)] ? cellIssue(c.kind, rows[r]?.[c.id]) : undefined
+      const removeRow = (gone: number) => {
+        // Marks belong to their rows, so the rows below take theirs along.
+        setFlagged((current) =>
+          Object.fromEntries(
+            Object.keys(current).flatMap((key) => {
+              const [id, r, c] = JSON.parse(key) as [string, number, string]
+              if (id !== field.id || r < gone) return [[key, true as const]]
+              return r === gone ? [] : [[cellKey(id, r - 1, c), true as const]]
+            }),
+          ),
+        )
+        update(rows.filter((_, i) => i !== gone))
+      }
       return (
         <div key={field.id} className="biz-stack" data-invalid={table['aria-invalid']}>
           <div className="biz-between">
@@ -636,26 +674,25 @@ export function FormInputs({
                             <Input
                               aria-label={`${r + 1}행 ${c.label}`}
                               className={numeric(c.kind) ? 'biz-number' : undefined}
-                              inputMode={numeric(c.kind) ? 'numeric' : undefined}
+                              inputMode={
+                                c.kind === 'amount' ? 'numeric' : c.kind === 'number' ? 'decimal' : undefined
+                              }
                               maxLength={500}
                               value={row[c.id] === undefined ? '' : String(row[c.id])}
-                              {...cellMark(wrong(r, c), `${id}-${r}-${c.id}`)}
+                              {...cellMark(!!wrong(r, c), `${id}-${r}-${c.id}`)}
                               onChange={(e) =>
                                 update(rows.map((x, i) => (i === r ? { ...x, [c.id]: e.target.value } : x)))
                               }
                             />
                             {wrong(r, c) && (
-                              <FieldError id={`${id}-${r}-${c.id}-error`}>{cellAmountIssue}</FieldError>
+                              <FieldError id={`${id}-${r}-${c.id}-error`}>{wrong(r, c)}</FieldError>
                             )}
                           </>
                         )}
                       </td>
                     ))}
                     <td>
-                      <IconButton
-                        label={`${r + 1}행 삭제`}
-                        onClick={() => update(rows.filter((_, i) => i !== r))}
-                      >
+                      <IconButton label={`${r + 1}행 삭제`} onClick={() => removeRow(r)}>
                         <X size={15} />
                       </IconButton>
                     </td>
