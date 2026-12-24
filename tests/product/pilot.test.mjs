@@ -5,8 +5,8 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { clientAddress, pilotSettings } from '../../apps/server/dist/config.js'
 import { connectDb, measure, traceLogin } from '../../apps/server/dist/login-timing.js'
 import { runPilot } from './pilot.mjs'
-import { evaluateBudget } from './pilot-performance.mjs'
 import { pilotTarget } from './pilot-target.mjs'
+import { evaluateBudget } from './pilot-performance.mjs'
 
 const sha = 'a'.repeat(40)
 const origin = 'https://pilot.example.org'

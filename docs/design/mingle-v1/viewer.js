@@ -221,8 +221,9 @@ const pathways = {
   settings: ['settings-work', 'alerts', 'account'],
   landing: ['board', 'login', 'chat'],
   loading: ['login'],
-  'app-loading': ['app-offline', 'login', 'start'],
-  'app-offline': ['login', 'start'],
+  'app-loading': ['app-offline', 'app-error', 'login', 'start'],
+  'app-offline': ['app-error', 'login', 'start'],
+  'app-error': ['app-offline', 'login', 'start'],
   'app-update': ['attendance', 'app-offline'],
   review: ['create-company', 'created'],
 }

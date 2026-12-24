@@ -1,6 +1,6 @@
 import 'reflect-metadata'
-import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { All, Controller, Module, Req, Res } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
@@ -11,22 +11,22 @@ import { Pool } from 'pg'
 import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
 import {
-  clientAddress,
   host,
   origin,
   passwordLinksEnabled,
   pilot,
   port,
-  release as revision,
   root,
   runtimeDb,
+  release as revision,
+  clientAddress,
 } from './config'
+import { logoMultipart } from './logo'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { expireDrafts, multipart } from './files'
-import { connectDb, measure, traceLogin } from './login-timing'
-import { logoMultipart } from './logo'
 import { startNotificationWorker } from './notification-worker'
+import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
@@ -277,6 +277,9 @@ async function start() {
       },
     }),
   )
+  // Installed apps check mingle.svg from another origin to see whether the server works. It must stay an image
+  // here, and without `Cross-Origin-Resource-Policy: same-origin`: with that header a server error looks to
+  // the apps like a lost internet connection (`packages/assets/app/index.js`).
   for (const file of ['notification-worker.js', 'app.webmanifest', 'mingle.svg']) {
     server.get('/' + file, (_req: Request, res: Response) => res.sendFile(file, { root: web }))
   }
