@@ -27,10 +27,14 @@ import {
   useLoad,
   useReturnRefresh,
 } from './controls'
+import { useEditConflict } from './edit-conflict'
+import { type EditPart, part, type Versioned } from './edit-merge'
 import { useFieldErrors } from './field-errors'
 import {
+  changeActor,
   type Correction,
   DateField,
+  formerMember,
   type MemberProps,
   type Person,
   problem,
@@ -63,9 +67,19 @@ const recordCodes = {
   INVALID_DATES: ['endedOn', endOrder],
   INVALID_EFFECTIVE_DATE: ['effectiveFrom', effectiveRange],
 } as const
+type EditedRecord = Schema['HRRecord'] & Versioned
+const recordParts: EditPart<EditedRecord>[] = [
+  part('employeeNumber', '사번', (item) => item.employeeNumber),
+  part('department', '부서', (item) => item.department),
+  part('position', '직급', (item) => item.position),
+  part('joinedOn', '입사일', (item) => dayLabel(item.joinedOn)),
+  part('endedOn', '퇴사일', (item) => (item.endedOn ? dayLabel(item.endedOn) : '미정')),
+]
+
 function Editor({
   person,
   client,
+  actorName,
   saved,
   close,
 }: MemberProps & { person: Person & { primaryTeam?: string }; saved: () => void; close: () => void }) {
@@ -74,7 +88,19 @@ function Editor({
   const write = useWrite(client)
   const fields = useFieldErrors<RecordField>('staff-record')
   const record = person.record
-  const [conflict, setConflict] = useState(false)
+  const [outdated, setOutdated] = useState(false)
+  // Every save of an employment record goes into the HR history, so nothing is merged unseen.
+  const conflict = useEditConflict<EditedRecord>('staff-record', record, {
+    parts: recordParts,
+    reload: async () => {
+      const url = '/hr/records/' + person.id
+      // History first: a save in between then counts as two, and nobody is named by mistake.
+      const history = await client.list<Schema['History']>(url + '/history')
+      const latest = await client.request<Schema['HRRecord']>(url)
+      return { ...latest, updatedBy: changeActor(history[0]?.actorId, actorName) }
+    },
+  })
+  const { base, values: shown } = conflict
   const {
     data: ranks,
     error: rankError,
@@ -90,7 +116,7 @@ function Editor({
     (values) =>
       void action.run(async () => {
         if (rankBlocked) return
-        setConflict(false)
+        setOutdated(false)
         const params = {
           employeeNumber: read(values, 'employeeNumber'),
           position: read(values, 'position'),
@@ -120,7 +146,10 @@ function Editor({
         try {
           if (record) {
             const body: Schema['HRPatch'] = { ...params, effectiveFrom }
-            await write('/hr/records/' + person.id, body, record.etag, 'PATCH')
+            const result = await conflict.review({ ...record, ...params }, (etag) =>
+              write('/hr/records/' + person.id, body, etag, 'PATCH'),
+            )
+            if (result === 'stopped') return
           } else {
             const body: Schema['InitialHR'] = { ...params, memberId: person.id }
             await write('/hr/records', body)
@@ -128,7 +157,7 @@ function Editor({
           saved()
         } catch (e) {
           if (fields.fromApi(e, recordCodes)) return
-          if (e instanceof ApiError && (e.status === 412 || e.code === 'CONFLICT')) setConflict(true)
+          if (e instanceof ApiError && (e.status === 412 || e.code === 'CONFLICT')) setOutdated(true)
           action.setError(problem(e))
         }
       }),
@@ -148,6 +177,7 @@ function Editor({
         onChangeCapture={guard.markEdited}
         onSubmit={submit}
       >
+        {conflict.notice}
         <div className="staff-inline">
           <Avatar name={person.name} />
           <div className="staff-grow">
@@ -155,40 +185,42 @@ function Editor({
             <small>{person.teams}</small>
           </div>
         </div>
-        <div className="staff-pair">
+        <div key={'job' + base?.etag} className="staff-pair">
           <label htmlFor="staff-number">
             사번
             <Input
               id="staff-number"
               name="employeeNumber"
-              defaultValue={record?.employeeNumber}
+              defaultValue={shown?.employeeNumber}
               maxLength={100}
-              {...fields.field('employeeNumber')}
+              {...conflict.field('employeeNumber', fields.field('employeeNumber'))}
             />
             {fields.message('employeeNumber')}
+            {conflict.note('employeeNumber')}
           </label>
           <label htmlFor="staff-dept">
             부서
             <Input
               id="staff-dept"
               name="department"
-              defaultValue={record?.department ?? person.primaryTeam}
+              defaultValue={shown?.department ?? person.primaryTeam}
               maxLength={100}
-              {...fields.field('department')}
+              {...conflict.field('department', fields.field('department'))}
             />
             {fields.message('department')}
+            {conflict.note('department')}
           </label>
         </div>
 
-        <div className="staff-pair">
+        <div key={'term' + base?.etag} className="staff-pair">
           <label htmlFor="staff-position">
             직급
             <Select
               id="staff-position"
               name="position"
-              defaultValue={record?.position ?? ''}
+              defaultValue={shown?.position ?? ''}
               disabled={rankBlocked}
-              {...fields.field('position')}
+              {...conflict.field('position', fields.field('position'))}
             >
               <option value="" disabled>
                 {rankError
@@ -199,9 +231,9 @@ function Editor({
                       ? '직급 선택'
                       : '등록된 직급 없음'}
               </option>
-              {record?.position && !ranks?.includes(record.position) && (
-                <option value={record.position}>
-                  {record.position}
+              {shown?.position && !ranks?.includes(shown.position) && (
+                <option value={shown.position}>
+                  {shown.position}
                   {ranks ? ' · 목록에 없음' : ''}
                 </option>
               )}
@@ -212,13 +244,19 @@ function Editor({
               ))}
             </Select>
             {fields.message('position')}
+            {conflict.note('position')}
           </label>
           <DateField
             name="joinedOn"
             label="입사일"
-            value={record?.joinedOn}
-            field={fields.field('joinedOn')}
-            error={fields.message('joinedOn')}
+            value={shown?.joinedOn}
+            field={conflict.field('joinedOn', fields.field('joinedOn'))}
+            error={
+              <>
+                {fields.message('joinedOn')}
+                {conflict.note('joinedOn')}
+              </>
+            }
           />
         </div>
         {rankError && (
@@ -243,11 +281,17 @@ function Editor({
               error={fields.message('effectiveFrom')}
             />
             <DateField
+              key={base?.etag}
               name="endedOn"
               label="퇴사일 (선택)"
-              value={record.endedOn}
-              field={fields.field('endedOn')}
-              error={fields.message('endedOn')}
+              value={shown?.endedOn}
+              field={conflict.field('endedOn', fields.field('endedOn'))}
+              error={
+                <>
+                  {fields.message('endedOn')}
+                  {conflict.note('endedOn')}
+                </>
+              }
             />
           </div>
         )}
@@ -260,11 +304,11 @@ function Editor({
           <small className="mx-muted">입사일부터 적용돼요. 처리자가 인사 이력에 남아요.</small>
         )}
         <Submit
-          label={record ? '저장' : '등록'}
+          label={conflict.active ? '다시 저장' : record ? '저장' : '등록'}
           disabled={rankBlocked}
           {...action}
           cancel={() => guard.request(close)}
-          refresh={conflict ? () => guard.request(close) : undefined}
+          refresh={outdated ? () => guard.request(close) : undefined}
         />
       </form>
     </Modal>
@@ -534,7 +578,7 @@ function Reviews(
         <div className="staff-cards">
           {list.map((request) => {
             const person = people.find((p) => p.id === request.memberId)
-            const name = person?.name ?? '이전 구성원'
+            const name = person?.name ?? formerMember
             return (
               <RequestCard
                 key={request.id}
@@ -632,7 +676,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
   const actorName = (id: string) => {
     if (id === 'platform') return '플랫폼 운영자'
     if (id === 'system') return '시스템'
-    return data?.names.get(id) ?? people?.find((person) => person.id === id)?.name ?? '이전 구성원'
+    return data?.names.get(id) ?? people?.find((person) => person.id === id)?.name ?? formerMember
   }
   const list =
     people?.filter((p) =>

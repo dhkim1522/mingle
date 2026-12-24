@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { expect } from '@playwright/test'
@@ -116,12 +117,16 @@ export async function workspace(browser, origin, keys) {
     await button(lead.getByRole('dialog'), '닫기').click()
     await button(lead, '나가기').click()
     await expect(lead.getByRole('dialog')).toHaveCount(0)
+    // The board moves the card before the server answers, so wait for the saved change itself.
+    const moved = lead.waitForResponse(
+      (response) => response.request().method() === 'PATCH' && response.url().includes('/v1/tasks/'),
+    )
     await lead.getByLabel(`${title} 상태 변경`).selectOption('doing')
+    assert.equal((await moved).status(), 200)
     await expect(button(lead.getByRole('region', { name: '진행 중' }), title)).toBeVisible()
-    // A second editor with a stale ETag must not revert a concurrent status change.
+    // A second editor with a stale ETag keeps the concurrent status change and saves its own field.
     await button(dialog, '저장').click()
-    await expect(dialog.getByText('다른 사람이 먼저 수정했어요')).toBeVisible()
-    await button(dialog, '다시 저장').click()
+    await expect(member.getByText('김하늘님이 바꾼 내용과 합쳐 저장했어요.')).toBeVisible()
     await expect(dialog).toHaveCount(0)
     await expect(member.getByLabel(`${title} 상태 변경`)).toHaveValue('doing')
     await button(member, '캘린더').click()

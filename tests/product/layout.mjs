@@ -8,7 +8,8 @@ import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.mjs'
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
-import { fieldsHold } from './field-alignment.mjs'
+import { editConflictLayout } from './edit-conflict-layout.mjs'
+import { checksLevel, fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
@@ -2174,6 +2175,8 @@ async function review(owner, large) {
       await item('task', '새 업무', true)
       await item('project', '새 프로젝트', true)
       await item('detail', /자주 묻는 질문/, true)
+      const conflicts = editConflictLayout({ page, origin, dialog, click, width, inspect })
+      await conflicts.tasks()
       await item('calendar', '캘린더')
       await page.setViewportSize({ width: 375, height: 667 })
       await page.locator('.msw-grid [data-faded="false"] .msw-pick-day').nth(3).click()
@@ -2195,6 +2198,7 @@ async function review(owner, large) {
       }
       await width(1440)
       await item('company-event', null, true)
+      await conflicts.audience()
       await width(390)
       await click('새 일정')
       await expect(page.getByRole('dialog', { name: '일정 공개 대상' })).toBeVisible()
@@ -2471,6 +2475,7 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
       await item('hr', '인사 관리')
       await item('register', '정보 등록', true)
+      await conflicts.hr()
       await item('contracts', '계약 문서')
       await item('ledger', '휴가 원장')
       await item('correction', '근태 정정')
