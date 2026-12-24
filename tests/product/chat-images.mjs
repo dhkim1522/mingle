@@ -155,10 +155,39 @@ export async function chatImages(browser, origin, keys) {
     await pc.getByRole('menuitem', { name: '메시지 수정' }).click()
     const field = pc.getByLabel('수정할 내용')
     await expect(field).toHaveValue('')
+    await expect(pc.locator('.msw-answer')).toContainText('첨부파일 1개')
     await field.fill('덧붙인 설명')
     await pc.getByRole('button', { name: '저장', exact: true }).click()
     await expect(own.locator('.mg-bubble-body')).toHaveText('덧붙인 설명')
     await expect(own.locator('.mg-image')).toHaveCount(1)
+
+    // 메시지를 고치면서 위쪽을 보는 동안 그림이 늦게 떠도 수정 중인 메시지로 끌려가지 않는다.
+    let release
+    const held = new Promise((resolve) => (release = resolve))
+    await pc.route(content, async (route) => {
+      await held
+      await route.continue()
+    })
+    await pc.reload()
+    await pc.getByRole('button', { name: new RegExp(name) }).click()
+    const last = pc.getByRole('article').filter({ hasText: '덧붙인 설명' })
+    await last.hover()
+    await last.getByRole('button', { name: '메시지 메뉴' }).click()
+    await pc.getByRole('menuitem', { name: '메시지 수정' }).click()
+    await expect(field).toBeFocused()
+    const history = pc.locator('.msw-history')
+    const hidden = () =>
+      history.evaluate(
+        (box) =>
+          box.querySelector('[data-editing="true"]').getBoundingClientRect().bottom -
+          box.getBoundingClientRect().bottom,
+      )
+    await history.evaluate((box) => (box.scrollTop = 0))
+    assert.ok((await hidden()) > 50, '수정 중인 메시지가 화면 밖에 있어야 합니다')
+    release()
+    for (const file of ['넓은 화면.png', '첫째.png', '둘째.jpg', '셋째.png']) await drawn(pc, file)
+    assert.equal(await history.evaluate((box) => box.scrollTop), 0)
+    await pc.unroute(content)
 
     // 서버가 원본을 거부하면 기억해 둔 축소 그림도 보여 주지 않는다. 거부 조건은 boundaries.mjs에서 확인한다.
     await phone.route(content, (route) => route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } }))

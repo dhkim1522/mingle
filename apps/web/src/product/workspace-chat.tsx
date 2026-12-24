@@ -793,12 +793,13 @@ function PendingMessage({
 
 const fileBody = (ids: string[] = []) => `첨부파일 ${ids.length}개`
 
-type EditSession = { id: string; seq: number; original: string; key: string }
+type EditSession = { id: string; seq: number; original: string; source: string; key: string }
 
 function MessageEditor({
   directory,
   room,
   original,
+  source,
   requireModifier,
   cancel,
   save,
@@ -806,6 +807,7 @@ function MessageEditor({
   directory: Directory
   room: Room
   original: string
+  source: string
   requireModifier: boolean
   cancel: () => void
   save: (body: string, key: string) => Promise<void>
@@ -846,7 +848,7 @@ function MessageEditor({
                   <Pencil size={15} aria-hidden />
                   메시지 수정
                 </b>
-                <span>{original}</span>
+                <span>{source}</span>
               </div>
               <IconButton label="수정 취소" onClick={close}>
                 <X size={18} />
@@ -942,7 +944,7 @@ function Conversation({
     if (node?.dataset.seq) reading.current = { node, offset: node.getBoundingClientRect().top - top }
   }
   // Keep the reader's place when the window or a message above changes height.
-  function settle() {
+  function settle(resized = false) {
     const box = scroll.current
     if (!box) return
     viewport.current = { width: box.clientWidth, height: box.clientHeight }
@@ -955,7 +957,9 @@ function Conversation({
       restored.current = box.scrollTop
     }
     // While editing, keep the highlighted bubble in view when the width or composer changes.
-    box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    // An image arriving must not do this: the reader may have scrolled up to look at something.
+    if (resized)
+      box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     // position() skips the scroll a resize causes, so recheck 최신 메시지 against the
     // restored position. Reading stays where it was; only the button follows the 24px rule.
     if (!pinned.current) setBelow(newer.current || toBottom(box) > 24)
@@ -963,7 +967,7 @@ function Conversation({
   useLayoutEffect(() => {
     const box = scroll.current
     if (!box) return
-    const resize = new ResizeObserver(settle)
+    const resize = new ResizeObserver(() => settle(true))
     resize.observe(box)
     return () => resize.disconnect()
   }, [])
@@ -1048,7 +1052,13 @@ function Conversation({
     setMessageError('')
     // 글 없이 보낸 첨부의 ‘첨부파일 N개’는 쓴 글이 아니므로 빈 칸에서 시작한다.
     const original = message.body === fileBody(message.attachmentIds) ? '' : message.body
-    const session = { id: message.id, seq: message.seq, original, key: crypto.randomUUID() }
+    const session = {
+      id: message.id,
+      seq: message.seq,
+      original,
+      source: message.body,
+      key: crypto.randomUUID(),
+    }
     activeEdit.current = session
     setEditing(session)
     focusComposer()
@@ -1723,6 +1733,7 @@ function Conversation({
             room={room}
             key={editing.key}
             original={editing.original}
+            source={editing.source}
             requireModifier={options.modifier}
             cancel={() => closeEdit(editing)}
             save={(body, key) => saveEdit(editing, body, key)}
