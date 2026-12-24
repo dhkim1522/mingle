@@ -28,11 +28,12 @@
 
 | 방법 | 비용 | 조건과 판단 |
 | --- | --- | --- |
-| [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) | [월 약 $9.99](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | **추천.** 한국은 조직만 신청할 수 있고 개인은 미국·캐나다만 된다. 조직 웹사이트와 그 도메인의 이메일이 필요하고 심사는 1~30영업일이다. 키 파일 없이 [Tauri 빌드](https://v2.tauri.app/distribute/sign/windows/)에서 서명한다. |
-| [Certum Standard(클라우드)](https://shop.certum.eu/standard-code-signing-in-the-cloud.html) | €209부터 | 대안. [개인도 신청할 수 있다](https://www.certum.eu/en/cert_offer_code_signing/). 접속할 때 휴대폰 앱의 인증 코드가 필요하다. 인증서 하나는 최대 459일이라 다시 발급받아야 한다. |
+| [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) | [월 약 $9.99](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | **추천.** 한국은 조직만 신청할 수 있고 개인은 미국·캐나다만 된다. 유료 Azure 구독([무료·체험 구독은 불가](https://learn.microsoft.com/en-us/azure/artifact-signing/faq)), 조직 웹사이트와 그 도메인의 이메일, 신청하는 대표 개인의 정부 발급 신분증이 필요하다. 심사는 1~30영업일이다. 키 파일 없이 [Tauri 빌드](https://v2.tauri.app/distribute/sign/windows/)에서 서명한다. |
+| [Certum Standard(클라우드)](https://shop.certum.eu/standard-code-signing-in-the-cloud.html) | 1년 €209부터 | 대안. [개인도 신청할 수 있다](https://www.certum.eu/en/cert_offer_code_signing/). 접속할 때 휴대폰 앱의 인증 코드가 필요하다. 인증서 하나는 최대 459일이라 다시 발급받아야 한다. |
+| [그 밖의 일반(OV) 인증서](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | 연 $150~300 | Artifact Signing을 쓸 수 없는 지역의 대안으로 안내된다. 키를 하드웨어 보안 장치에 두어야 한다. |
 | [Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | MSIX는 무료 | 보류. 경고가 없지만 Tauri는 [EXE·MSI만 만들고](https://v2.tauri.app/distribute/microsoft-store/), 이 형식은 스토어에 올릴 때도 인증서가 필요하다. |
 | EV 인증서 | 연 $400 이상 | 도입 안 함. 경고를 줄이는 효과가 일반 인증서와 같다. |
 
-**추천(검토 중)** 사업자 등록과 도메인 준비가 끝나면 조직으로 Artifact Signing을 신청하고, 거절되면 Certum을 쓴다. 심사 기간을 고려해 실제 도입 6주 전에는 신청한다.
+**추천(검토 중)** 사업자 등록과 도메인 준비가 끝나면 조직으로 Artifact Signing을 신청하고, 거절되면 Certum을 쓴다. 심사가 최대 30영업일(약 6주)이라 2026-12-25에 바로 신청해도 2027-02-01 첫 실도입 전에 끝나지 않을 수 있다. 서명 없이 시작하고 설치 안내를 따로 줄지는 정해야 한다.
 
-**확인하지 못한 것** Artifact Signing의 한국 조직 지원은 설정 문서(2026-05-21)에만 있고, 서명 방법 비교 문서(2026-11-10)는 미국·캐나다·EU·영국만 적었다. 신청 화면에서 한국을 고를 수 있는지, 개인사업자도 조직으로 인정하는지, Certum의 인증 코드 입력을 GitHub Actions에서 자동으로 처리할 수 있는지는 확인이 필요하다.
+**확인하지 못한 것** Artifact Signing의 한국 조직 지원은 설정 문서(2026-05-21)에만 있고, 서명 방법 비교 문서(2026-11-10)는 미국·캐나다·EU·영국만 적었다. 신청 화면에서 한국을 고를 수 있는지, 개인사업자도 조직으로 인정하는지(설정 문서는 신청 대상을 “an Organization or a DBA”로 적는다), Certum의 인증 코드 입력을 GitHub Actions에서 자동으로 처리할 수 있는지는 확인이 필요하다.
