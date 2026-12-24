@@ -398,3 +398,89 @@
     font-size: 32px;
   }
 }
+
+/* 휴가 잔액 변경: 누구의 어떤 잔액인지 카드로 먼저 보여 준다 */
+.staff-balance {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 17px;
+  border-radius: 14px;
+  background: var(--canvas);
+}
+.staff-balance-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--divider);
+}
+.staff-balance-who strong {
+  flex: 1;
+  min-width: 0;
+}
+.staff-balance dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.staff-balance dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.staff-balance dt {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.staff-balance dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.staff-balance .staff-balance-left {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+.staff-balance-move {
+  display: grid;
+  gap: 8px;
+}
+.staff-balance-move > svg {
+  justify-self: center;
+  color: var(--muted);
+}
+.staff-balance-after {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+.staff-balance-after [data-change="minus"] {
+  color: var(--danger);
+}
+.staff-balance-after [data-change="plus"] {
+  color: var(--mint);
+}
+.staff-balance-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.staff-balance-actions .mg-btn {
+  min-height: 48px;
+  border-color: transparent;
+  box-shadow: none;
+  font-size: 16px;
+}
+.staff-balance-actions .mg-btn[data-change="minus"] {
+  background: var(--rose-bg);
+  color: var(--danger);
+}
+.staff-balance-actions .mg-btn[data-change="plus"] {
+  background: var(--mint-bg);
+  color: var(--mint);
+}

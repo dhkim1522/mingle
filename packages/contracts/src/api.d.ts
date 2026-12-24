@@ -3509,6 +3509,8 @@ export interface components {
          *     }
          */
         Balance: {
+            /** @description 오늘 적용되는 근무 정책의 하루 근무 시간(분). 인사 관리자가 구성원 잔액을 볼 때만 있고, 근무 정책이 없으면 없음 */
+            dailyMinutes?: number;
             leaveTypeName?: string;
             leaveType: components["schemas"]["Id"];
             /** Format: date */

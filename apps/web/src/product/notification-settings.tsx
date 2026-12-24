@@ -65,16 +65,13 @@ function initialOptions(settings: Settings, old: Legacy): Options {
 }
 
 type QuietField = 'days' | 'start' | 'end'
+const sameTime = '종료 시간을 시작 시간과 다르게 선택해 주세요.'
 function validate(options: Options): Partial<Record<QuietField, string>> | undefined {
   if (!options.quiet) return
   const found = {
     days: !options.days.length ? '시작 요일을 하나 이상 선택해 주세요.' : undefined,
     start: !options.start ? '시작 시간을 선택해 주세요.' : undefined,
-    end: !options.end
-      ? '종료 시간을 선택해 주세요.'
-      : options.start === options.end
-        ? '종료 시간을 시작 시간과 다르게 선택해 주세요.'
-        : undefined,
+    end: !options.end ? '종료 시간을 선택해 주세요.' : options.start === options.end ? sameTime : undefined,
   }
   return Object.values(found).some(Boolean) ? found : undefined
 }
@@ -120,8 +117,6 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
     action.setError('')
     if (next.quiet !== undefined) fields.clear()
     if (next.days) fields.clear('days')
-    // A new start time can settle an end time that matched it.
-    if (next.start !== undefined && value.options.end) fields.clear('end')
     setEdit({ enabled, options: { ...value.options, ...next } })
   }
   function toggle(next: boolean) {
@@ -308,7 +303,10 @@ function QuietHours({
             aria-label="종료 시간"
             value={end}
             onChange={(e) => change({ end: e.target.value })}
-            {...fields.field('end')}
+            {...fields.field('end', {
+              with: ['start'],
+              late: (value, other) => value === other('start') && sameTime,
+            })}
           />
           {fields.message('end')}
         </label>

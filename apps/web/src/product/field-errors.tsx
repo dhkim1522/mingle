@@ -35,7 +35,7 @@ export function useFieldErrors<K extends string>(scope: string) {
   const rejected = useRef(new Set<string>())
   const rules = new Map<K, FieldRule<K>>()
   const errorId = (key: K) => `${scope}-${key}-error`
-  const valueOf = (key: K) =>
+  const typedIn = (key: K) =>
     document.querySelector<HTMLInputElement>(`[data-field="${scope}-${key}"]`)?.value ?? ''
   const paired = (key: K) => [...rules].filter(([, rule]) => rule.with?.includes(key)).map(([other]) => other)
 
@@ -67,21 +67,21 @@ export function useFieldErrors<K extends string>(scope: string) {
 
   function type(key: K, value: string) {
     const waiting = errors[key] && !rejected.current.delete(key)
-    put(key, broken(rules.get(key), value, !!waiting, valueOf))
+    put(key, broken(rules.get(key), value, !!waiting, typedIn))
     if (paired(key).some((other) => errors[other])) setEdited({ key })
   }
   // Runs after the edit is rendered, so a rule that reads the form's state sees the new value.
   useLayoutEffect(() => {
     if (!edited) return
     for (const other of paired(edited.key))
-      if (errors[other] && !rejected.current.has(other) && valueOf(other))
-        put(other, broken(rules.get(other), valueOf(other), true, valueOf))
+      if (errors[other] && !rejected.current.has(other) && typedIn(other))
+        put(other, broken(rules.get(other), typedIn(other), true, typedIn))
     // biome-ignore lint/correctness/useExhaustiveDependencies: only an edit of a paired field starts this
   }, [edited])
 
   function leave(key: K) {
     for (const one of [key, ...paired(key)]) {
-      const message = !errors[one] && broken(rules.get(one), valueOf(one), true, valueOf)
+      const message = !errors[one] && broken(rules.get(one), typedIn(one), true, typedIn)
       if (message) put(one, message)
     }
   }
@@ -125,7 +125,7 @@ export function useFieldErrors<K extends string>(scope: string) {
         if (typeof message === 'string' && message) next[key] = message
       }
       for (const [key, rule] of rules) {
-        const message = !next[key] && broken(rule, valueOf(key), true, valueOf)
+        const message = !next[key] && broken(rule, typedIn(key), true, typedIn)
         if (message) next[key] = message
       }
       report(next)

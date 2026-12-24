@@ -76,7 +76,6 @@ export function FormPreview({
             values={values}
             set={(id, value) => {
               setValues((current) => ({ ...current, [id]: value }))
-              fields.clear(id)
               setComplete(false)
             }}
             fields={fields}

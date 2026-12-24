@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { ChevronRight, Pencil, Plus, UsersRound } from 'lucide-react'
 import { Avatar, Badge, Button, Checkbox, IconTile, Input, Notice, SearchField, Select } from '@mingle/ui'
+import { ChevronRight, Pencil, Plus, UsersRound } from 'lucide-react'
+import { useState } from 'react'
 import type { Client } from './api'
 import { alertFor, read, submitted } from './controls'
 import { useFieldErrors } from './field-errors'
@@ -183,7 +183,7 @@ export function GroupEditor({
   )
   const chosen = members.filter((m) => picked.includes(m.id))
   const leader = picked.includes(leaderId) ? leaderId : ''
-  const fields = useFieldErrors<'name'>('ma-group')
+  const fields = useFieldErrors<'name' | 'description'>('ma-group')
   return (
     <form
       className="mx-form ma-group-form"
@@ -226,10 +226,11 @@ export function GroupEditor({
         <Input
           id="mx-group-description"
           name="description"
-          maxLength={200}
           defaultValue={group?.description ?? ''}
           placeholder="예: 신제품 출시 준비 · 2027년 3월까지"
+          {...fields.field('description', { limit: 200 })}
         />
+        {fields.message('description')}
       </label>
       <fieldset className="ma-membership ma-group-pick">
         <legend>구성원 · {picked.length}명 선택</legend>

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, read, submitted, useAction } from './controls'
 import { FieldRejected, useFieldErrors } from './field-errors'
+import { type FieldRule } from './field-rules'
 
 type Row = Schema['OwnerRecord']
 type Field = {
@@ -109,6 +110,16 @@ function fields(row: Row): Field[] {
       return []
   }
 }
+const notJson = 'JSON 형식으로 입력해 주세요. 예) {"key": "value"}'
+const json: FieldRule<never> = {
+  late: (value) => {
+    try {
+      JSON.parse(value)
+    } catch {
+      return notJson
+    }
+  },
+}
 // 을 after a final consonant, 를 otherwise. A trailing note in brackets is not read aloud.
 function object(label: string) {
   const word = label.replace(/\s*\(.*\)$/, '')
@@ -155,7 +166,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
         try {
           changes[field.key] = JSON.parse(val)
         } catch {
-          found[field.key] = 'JSON 형식으로 입력해 주세요. 예) {"key": "value"}'
+          found[field.key] = notJson
         }
       } else if (field.key === 'restoration' && row.collection === 'members') {
         changes.teamIds = val === 'previous' ? row.value.teamIds : []
@@ -237,7 +248,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
                     id={'op-' + f.key}
                     name={f.key}
                     defaultValue={f.value ?? ''}
-                    {...form.field(f.key)}
+                    {...form.field(f.key, f.type === 'json' ? json : undefined)}
                   />
                 ) : (
                   <Input

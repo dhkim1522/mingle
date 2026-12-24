@@ -2,7 +2,14 @@ import { Button, Checkbox, FieldError, IconButton, Input, Select, Switch, Textar
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react'
 import { useId } from 'react'
 import { nameOf, type Person } from './business-common'
-import { type FormDraft, type ItemIssue, newKey, newOptions } from './business-form-draft'
+import {
+  columnInvalid,
+  type FormDraft,
+  type ItemIssue,
+  newKey,
+  newOptions,
+  optionInvalid,
+} from './business-form-draft'
 import { columnLabels, type FormColumn, type FormField, isDecoration } from './business-form-kinds'
 
 export function routeLabel(people: Person[], ids: string[]) {
@@ -12,10 +19,13 @@ export function routeLabel(people: Person[], ids: string[]) {
 /** The description, default route and availability of the whole form. */
 export function FormSettings({
   draft,
+  issue,
   people,
   change,
 }: {
   draft: FormDraft
+  /** What is wrong with the description. */
+  issue?: string
   people: Person[]
   change: (patch: Partial<FormDraft>) => void
 }) {
@@ -30,9 +40,11 @@ export function FormSettings({
         <Input
           id={id}
           value={draft.description ?? ''}
-          maxLength={200}
+          aria-invalid={!!issue || undefined}
+          aria-describedby={issue ? id + '-error' : undefined}
           onChange={(e) => change({ description: e.target.value })}
         />
+        <FieldError id={id + '-error'}>{issue}</FieldError>
       </label>
       <PeopleChain
         label="기본 결재자 (선택)"
@@ -155,7 +167,6 @@ export function ItemSettings({
           <Textarea
             id={id + '-text'}
             rows={4}
-            maxLength={500}
             value={field.text ?? ''}
             {...mark('text')}
             onChange={(e) => change({ text: e.target.value })}
@@ -168,7 +179,6 @@ export function ItemSettings({
           <Input
             id={id + '-label'}
             value={field.label}
-            maxLength={40}
             {...mark('label')}
             onChange={(e) => change({ label: e.target.value })}
           />
@@ -247,8 +257,6 @@ export function ItemSettings({
 }
 
 type Mark = (invalid: boolean) => { 'aria-invalid'?: boolean; 'aria-describedby'?: string }
-const optionInvalid = (options: string[], i: number) =>
-  !options[i].trim() || options.findIndex((o) => o.trim() === options[i].trim()) < i
 
 function OptionsEditor({
   options,
@@ -270,7 +278,6 @@ function OptionsEditor({
           <Input
             aria-label={`${name} ${i + 1}`}
             value={option}
-            maxLength={40}
             {...mark(optionInvalid(options, i))}
             onChange={(e) => change(options.map((o, j) => (j === i ? e.target.value : o)))}
           />
@@ -318,8 +325,7 @@ function ColumnsEditor({
           <Input
             aria-label={`${i + 1}번째 열 이름`}
             value={column.label}
-            maxLength={40}
-            {...mark(!column.label.trim())}
+            {...mark(columnInvalid(column.label))}
             onChange={(e) => set(column.id, { label: e.target.value })}
           />
           <Select

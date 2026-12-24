@@ -483,7 +483,12 @@ textarea.mg-field {
 .mg-field[aria-invalid="true"] {
   border-color: var(--error-line);
 }
-/* 입력 오류: 문제 칸 바로 아래, 도움말 위에 고칠 방법을 한 줄로 적는다. */
+.mg-field[aria-invalid="true"]:focus {
+  border-color: var(--error-line);
+  outline: 3px solid var(--rose-bg);
+  outline-offset: 0;
+}
+/* 입력 오류: 문제 칸 바로 아래에 고칠 방법을 한 줄로 적는다. */
 .mg-field-error {
   display: block;
   margin-top: var(--field-gap);

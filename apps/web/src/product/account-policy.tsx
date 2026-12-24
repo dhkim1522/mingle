@@ -1,19 +1,20 @@
 import type { Schema } from '@mingle/contracts'
-import { IconTile, Badge, Button, Input, Notice, Select } from '@mingle/ui'
-import { useState } from 'react'
+import { Badge, Button, IconTile, Input, Notice, Select } from '@mingle/ui'
 import {
   ChevronRight,
-  UserRound,
   Globe2,
-  Shield,
   KeyRound,
-  ShieldCheck,
   PauseCircle,
+  Shield,
+  ShieldCheck,
   UserMinus,
+  UserRound,
 } from 'lucide-react'
-import { alertFor, read, submitted, useAction } from './controls'
+import { useState } from 'react'
 import type { Client } from './api'
+import { alertFor, read, submitted, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
+import { cleanDomain } from './field-rules'
 
 export function activeDomain(overview: Schema['AdminOverview']) {
   return overview.domainVerified && overview.customDomain ? overview.customDomain : overview.domain
@@ -112,7 +113,7 @@ export function CompanyDomain({
               className="mx-form mx-stack"
               noValidate
               onSubmit={submitted((data) => {
-                const value = read(data, 'domain').toLowerCase()
+                const value = cleanDomain(read(data, 'domain'))
                 if (fields.check({ domain: !value && '도메인을 입력해 주세요.' })) save(value)
               })}
             >
@@ -125,6 +126,9 @@ export function CompanyDomain({
                   placeholder="example.org"
                   spellCheck={false}
                   autoCapitalize="none"
+                  onBlur={(e) => {
+                    e.currentTarget.value = cleanDomain(e.currentTarget.value)
+                  }}
                   {...fields.field('domain', { limit: 190 })}
                 />
                 {fields.message('domain')}

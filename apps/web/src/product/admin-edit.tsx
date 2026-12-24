@@ -1,4 +1,3 @@
-import { passwordLinksEnabled } from './password-link-mode'
 import type { Schema } from '@mingle/contracts'
 import { Button, Checkbox, IconButton, IconTile, Input, Notice, Select } from '@mingle/ui'
 import {
@@ -21,6 +20,7 @@ import { alertFor, read, SettingsFields, submitted, useCommand } from './control
 import { type FieldControl, useFieldErrors } from './field-errors'
 import { accountId, emailAddress } from './field-rules'
 import { AccountName } from './issued-accounts'
+import { passwordLinksEnabled } from './password-link-mode'
 import { todayIn } from './workspace-data'
 import './account-forms.css'
 
@@ -1078,7 +1078,7 @@ export function Editor(props: EditorProps) {
             theme={theme}
             onTheme={setTheme}
             zone={settings.timeZone}
-            field={settingsFields.field('timeZone')}
+            field={settingsFields.field('timeZone', { limit: 80 })}
             error={settingsFields.message('timeZone')}
           />
         </div>

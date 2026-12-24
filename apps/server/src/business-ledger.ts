@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
-import { leaveRules, today } from './business-policy'
+import { leaveRules, today, workRules } from './business-policy'
 import { type Access, audit, check, clean, emit, fail, ok, page, tag } from './core'
 import { hasHr } from './scope'
 
@@ -261,7 +261,12 @@ export async function balances(ctx: Access) {
       if (type.periodBasis !== 'hireDate' || (state.joined && state.joined <= period.fromDate)) add(period)
     }
   }
-  const rows = Array.from(periods.values()).map((p) => account(state, p).value)
+  // Lets the amount of leave be written in working days. Only managers enter it.
+  const dailyMinutes = managed ? (await workRules(ctx, member, state.date))?.rules.dailyMinutes : undefined
+  const rows = Array.from(periods.values()).map((p) => ({
+    ...account(state, p).value,
+    ...(dailyMinutes ? { dailyMinutes } : {}),
+  }))
   const active = (row: Period) => Number(row.fromDate <= state.date && state.date < row.untilDate)
   rows.sort(
     (a, b) =>

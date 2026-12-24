@@ -659,6 +659,33 @@
 .mx-id:has([aria-invalid="true"]) {
   border-color: var(--error-line);
 }
+.mx-id:has([aria-invalid="true"]:focus) {
+  outline: 3px solid var(--rose-bg);
+  outline-offset: 0;
+}
+/* 단위가 붙은 입력칸: [ 0 ] 일 [ 4 ] 시간 */
+.mx-units,
+.mx-units > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mx-units > span {
+  flex: 1;
+}
+.mx-units i {
+  flex: none;
+  font-style: normal;
+}
+.mx-units .mg-field {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+.mx-id .mg-field[aria-invalid="true"]:focus {
+  outline: 0;
+}
 .mx-id .mg-field {
   flex: 1 1 auto;
   min-width: 0;

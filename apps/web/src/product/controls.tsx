@@ -1,18 +1,18 @@
+import { kit, wordmark } from '@mingle/assets'
+import type { Schema } from '@mingle/contracts'
+import { type Theme, themes } from '@mingle/themes'
+import { Button, EmptyState, IconTile, Input, Modal, Notice, ThemePicker, Toaster, toast } from '@mingle/ui'
+import { ChevronRight, CircleAlert, ShieldCheck } from 'lucide-react'
 import {
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useEffectEvent,
   useRef,
   useState,
-  type ComponentProps,
-  type ReactNode,
-  type FormEvent,
 } from 'react'
-import type { Schema } from '@mingle/contracts'
-import { ChevronRight, CircleAlert, ShieldCheck } from 'lucide-react'
-import { wordmark, kit } from '@mingle/assets'
-import { themes, type Theme } from '@mingle/themes'
-import { Button, EmptyState, Input, IconTile, Modal, Notice, ThemePicker, Toaster, toast } from '@mingle/ui'
 import { ApiError } from './api'
 import { findUpdate } from './device'
 import { FieldRejected } from './field-errors'
@@ -274,7 +274,7 @@ export function SettingsFields({
       </fieldset>
       <label htmlFor="mx-zone">
         시간대
-        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" maxLength={80} {...field} />
+        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" {...field} />
         {error}
       </label>
       <datalist id="mx-zones">

@@ -685,3 +685,14 @@
     display: none;
   }
 }
+
+/* 업무 제목에 넣을 메시지 첫 줄: 길면 한 줄로 줄인다 */
+.msw-first-line {
+  justify-self: start;
+  max-width: 100%;
+}
+.msw-first-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

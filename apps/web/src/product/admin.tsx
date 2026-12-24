@@ -1,71 +1,71 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import './management.css'
 import { kit } from '@mingle/assets'
 import {
-  Tabs,
-  IconTile,
   Avatar,
   Badge,
   Button,
+  IconTile,
   Input,
-  Select,
   Modal,
   Notice,
   SearchField,
+  Select,
+  Tabs,
   toast,
 } from '@mingle/ui'
-import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
+import { ManagementLayout, type OrgNode, OrgTree } from '@mingle/ui/patterns/people'
 import {
   ArrowRight,
   CalendarDays,
-  FileText,
-  KeyRound,
-  LockKeyhole,
-  Network,
-  Pencil,
   ChevronRight,
   Clock3,
+  FileSpreadsheet,
   Files,
+  FileText,
+  Globe2,
+  KeyRound,
   LayoutDashboard,
   ListChecks,
+  LockKeyhole,
   LogOut,
-  Globe2,
-  UserPlus,
-  SlidersHorizontal,
-  FileSpreadsheet,
+  Network,
   Palette,
+  Pencil,
   Plus,
   Settings,
+  SlidersHorizontal,
   TriangleAlert,
+  UserPlus,
   UserRoundCheck,
   UserRoundMinus,
   UsersRound,
 } from 'lucide-react'
-import { live, type Client } from './api'
-import { Editor, editTitles, type AdminEdit } from './admin-edit'
+import { activeDomain, CompanyDomain } from './account-policy'
+import { CatalogView, catalogLabels } from './admin-catalog'
+import { type AdminEdit, Editor, editTitles } from './admin-edit'
 import { GroupsPanel } from './admin-groups'
+import { type Client, live } from './api'
+import { Policies } from './business'
+import { LogoCard, ShellLogo } from './company-logo'
 import {
   Header,
   Loading,
   Metrics,
   roleLabel,
-  stamp,
   Starting,
+  stamp,
   useAction,
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
 } from './controls'
-
 import { useFieldErrors } from './field-errors'
+import { endAfter, type FieldRule } from './field-rules'
 import { IssuedAccounts } from './issued-accounts'
-import { activeDomain, CompanyDomain } from './account-policy'
 import { usePreferences } from './preferences'
-import { Policies } from './business'
-import { CatalogView, catalogLabels } from './admin-catalog'
-import { LogoCard, ShellLogo } from './company-logo'
 import { orderable, TeamOrder } from './team-order'
 
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
@@ -952,9 +952,12 @@ function History({
 }
 
 // Dates the change history can be filtered by; the last day is sent as the next midnight.
-function outside(date: string) {
-  return !!date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '0001-01-01' || date > '9999-12-30')
+const within: FieldRule<never> = {
+  late: (date) =>
+    (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '0001-01-01' || date > '9999-12-30') &&
+    '0001-01-01부터 9999-12-30 사이 날짜로 입력해 주세요.',
 }
+const until = endAfter('from', '마지막 날은 시작일과 같거나 이후 날짜로 선택해 주세요.', true)
 function ChangeHistory({ client, zone, revision }: { client: Client; zone: string; revision: number }) {
   const [filters, filter] = useState('')
   const [showDates, toggleDates] = useState(false)
@@ -993,14 +996,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           const category = String(values.get('category') || '')
           const from = String(values.get('from') || '')
           const last = String(values.get('last') || '')
-          const range = '0001-01-01부터 9999-12-30 사이 날짜로 입력해 주세요.'
-          const valid = fields.check({
-            from: outside(from) && range,
-            last: outside(last)
-              ? range
-              : !!from && last < from && '마지막 날은 시작일과 같거나 이후 날짜로 선택해 주세요.',
-          })
-          if (!valid) return toggleDates(true)
+          if (!fields.check({})) return toggleDates(true)
           const next = new URLSearchParams()
           if (category) next.set('category', category)
           if (from) next.set('from', from)
@@ -1044,12 +1040,27 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           <div className="mx-change-filter">
             <label>
               시작일
-              <Input name="from" type="date" min="0001-01-01" max="9999-12-30" {...fields.field('from')} />
+              <Input
+                name="from"
+                type="date"
+                min="0001-01-01"
+                max="9999-12-30"
+                {...fields.field('from', within)}
+              />
               {fields.message('from')}
             </label>
             <label>
               마지막 날
-              <Input name="last" type="date" min="0001-01-01" max="9999-12-30" {...fields.field('last')} />
+              <Input
+                name="last"
+                type="date"
+                min="0001-01-01"
+                max="9999-12-30"
+                {...fields.field('last', {
+                  ...until,
+                  late: (date, other) => within.late?.(date, () => '') || until.late?.(date, other),
+                })}
+              />
               {fields.message('last')}
             </label>
             <div className="mx-inline">

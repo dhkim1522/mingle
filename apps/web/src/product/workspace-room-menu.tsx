@@ -4,6 +4,7 @@ import { ContextMenu, Dialog } from 'radix-ui'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, useAction, useCommand } from './controls'
+import { useFieldErrors } from './field-errors'
 import type { Room } from './workspace-data'
 import './workspace-room-menu.css'
 
@@ -405,6 +406,7 @@ function RenameRoom({
 }) {
   const action = useAction()
   const command = useCommand()
+  const fields = useFieldErrors<'name'>('msw-room-rename')
   const [value, setValue] = useState(room.named ? room.name : '')
   const [notice, setNotice] = useState('')
   const seen = useRef(room.nameVersion)
@@ -421,6 +423,7 @@ function RenameRoom({
         className="msw-form"
         onSubmit={(e) => {
           e.preventDefault()
+          if (!fields.check({})) return
           action.run(async () => {
             const body = { name: value.trim() || null, nameVersion: seen.current }
             try {
@@ -442,15 +445,15 @@ function RenameRoom({
             id="msw-room-rename"
             name="name"
             value={value}
-            maxLength={100}
             autoComplete="off"
             placeholder={room.named ? autoName : room.name}
-            aria-describedby="msw-room-rename-help"
             onChange={(e) => {
               setValue(e.target.value)
               setNotice('')
             }}
+            {...fields.field('name', { limit: 100, describedBy: 'msw-room-rename-help' })}
           />
+          {fields.message('name')}
           <small id="msw-room-rename-help">모든 참여자에게 보여요.</small>
         </label>
         {alertFor(notice || action.error)}

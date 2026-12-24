@@ -27,6 +27,7 @@ import { Leave } from './business'
 import { useWrite } from './business-common'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
+import { type FieldRule } from './field-rules'
 import {
   duration,
   problem,
@@ -103,6 +104,15 @@ function CorrectionEditor({
     after = end(shift)
   const original = (value: string, iso: string | null) =>
     iso && value === wallClock(iso, zone) ? iso : instant(value, zone)
+  const ending: FieldRule<'start'> = {
+    with: ['start'],
+    late: (value, other) => {
+      const from = Date.parse(original(other('start'), before) ?? '')
+      const until = Date.parse(original(value, after) ?? '')
+      if (from >= until) return '퇴근 시각은 출근 시각보다 늦게 입력해 주세요.'
+      return until > Date.now() && '퇴근 시각은 지금보다 이른 시각으로 입력해 주세요.'
+    },
+  }
   const submit = submitted(
     (values) =>
       void action.run(async () => {
@@ -111,13 +121,7 @@ function CorrectionEditor({
         const reason = read(values, 'reason')
         const valid = fields.check({
           start: !requestedStart && '출근 시각을 입력해 주세요.',
-          end: !requestedEnd
-            ? '퇴근 시각을 입력해 주세요.'
-            : !!requestedStart &&
-              (Date.parse(requestedStart) >= Date.parse(requestedEnd)
-                ? '퇴근 시각은 출근 시각보다 늦게 입력해 주세요.'
-                : Date.parse(requestedEnd) > Date.now() &&
-                  '퇴근 시각은 지금보다 이른 시각으로 입력해 주세요.'),
+          end: !requestedEnd && '퇴근 시각을 입력해 주세요.',
           reason: !reason && '정정 사유를 입력해 주세요.',
         })
         if (!valid || !requestedStart || !requestedEnd) return
@@ -168,12 +172,16 @@ function CorrectionEditor({
               id="staff-finish"
               name="end"
               defaultValue={after ? wallClock(after, zone) : ''}
-              {...fields.field('end')}
+              {...fields.field('end', ending)}
             />
             {fields.message('end')}
           </label>
         </div>
-        <Reason label="정정 사유" field={fields.field('reason')} error={fields.message('reason')} />
+        <Reason
+          label="정정 사유"
+          field={fields.field('reason', { limit: 1000 })}
+          error={fields.message('reason')}
+        />
         <small className="mx-muted">인사 담당자가 승인하면 바뀌어요.</small>
         <Submit label="요청 완료" {...action} refresh={close} cancel={() => guard.request(close)} />
       </form>
@@ -194,16 +202,15 @@ function BlockedEditor({
   const fields = useFieldErrors<'start' | 'reason'>('staff-blocked')
   const zone = session.timeZone
   const [day, time] = wallClock(blockedAt, zone).split('T')
+  const moment = (value: string) => (value === time ? blockedAt : value && instant(`${day}T${value}`, zone))
   const submit = submitted(
     (values) =>
       void action.run(async () => {
         const value = read(values, 'start')
         const reason = read(values, 'reason')
-        const requestedStart = value === time ? blockedAt : value && instant(`${day}T${value}`, zone)
+        const requestedStart = moment(value)
         const valid = fields.check({
-          start: !requestedStart
-            ? '출근 시각을 08:52처럼 입력해 주세요.'
-            : Date.parse(requestedStart) > Date.now() && '지금보다 이른 시각으로 입력해 주세요.',
+          start: !requestedStart && '출근 시각을 08:52처럼 입력해 주세요.',
           reason: !reason && '정정 사유를 입력해 주세요.',
         })
         if (!valid) return
@@ -247,14 +254,17 @@ function BlockedEditor({
             id="staff-blocked-start"
             name="start"
             defaultValue={time}
-            {...fields.field('start')}
+            {...fields.field('start', {
+              late: (value) =>
+                Date.parse(moment(value) ?? '') > Date.now() && '지금보다 이른 시각으로 입력해 주세요.',
+            })}
           />
           {fields.message('start')}
         </label>
         <Reason
           label="정정 사유"
           placeholder="예) 사무실 와이파이가 끊겼어요."
-          field={fields.field('reason')}
+          field={fields.field('reason', { limit: 1000 })}
           error={fields.message('reason')}
         />
         <small className="mx-muted">인사 담당자가 승인하면 출근으로 기록돼요.</small>

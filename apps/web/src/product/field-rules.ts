@@ -15,6 +15,8 @@ export type FieldRule<K extends string = string> = {
 }
 
 export const tooLong = (limit: number) => `${limit.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`
+/** Counted as the server does: whole characters, without the spaces around the text. */
+export const exceeds = (value: string, limit: number) => [...value.trim()].length > limit
 
 /** The one thing to say about this value, or undefined. `left` adds the rules that wait for the end. */
 export function broken<K extends string>(
@@ -26,7 +28,7 @@ export function broken<K extends string>(
   if (!rule || !value.trim()) return
   return (
     rule.now?.(value) ||
-    (rule.limit && value.length > rule.limit && tooLong(rule.limit)) ||
+    (rule.limit && exceeds(value, rule.limit) && tooLong(rule.limit)) ||
     (left && rule.late?.(value, other)) ||
     undefined
   )
@@ -50,6 +52,13 @@ export function cleanAccountId(value: string, domain: string) {
   const id = value.replace(/\s/g, '').toLowerCase()
   return id.endsWith('@' + domain.toLowerCase()) ? id.slice(0, -domain.length - 1) : id
 }
+/** A domain copied from the address bar, without the scheme, the path and the capitals. */
+export const cleanDomain = (value: string) =>
+  value
+    .replace(/\s/g, '')
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/[/?#].*$/, '')
 const dots = '마침표는 연달아 쓰거나 끝에 둘 수 없어요.'
 export const accountId = (domain: string): FieldRule<never> => ({
   now: (value) => {
@@ -67,4 +76,43 @@ export const emailAddress: FieldRule<never> = {
   late: (value) =>
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) &&
     '이메일 주소 형식으로 입력해 주세요. 예) name@example.com',
+}
+
+/** The end of a period, checked against the field that holds its start. `same` also allows an equal end. */
+export const endAfter = <K extends string>(start: K, message: string, same = false): FieldRule<K> => ({
+  with: [start],
+  late: (value, other) => {
+    const from = other(start)
+    return !!from && (same ? value < from : value <= from) && message
+  },
+})
+
+type Length = { start: string; end: string; length: number }
+const lengths = new WeakMap<HTMLInputElement, Length>()
+const wall = (value: string) => {
+  const [date, time] = value.includes(':') ? ['1970-01-01', ...value.split('T')].slice(-2) : [value, '00:00']
+  return Date.parse(`${date}T${time}Z`)
+}
+/**
+ * Moves the end with its start, so the period keeps the length it had. Works on uncontrolled inputs of one
+ * kind (date, time or both). A time stays within its day. True when the end was changed.
+ */
+export function keepLength(start: HTMLInputElement, end?: HTMLInputElement | null) {
+  const from = wall(start.value)
+  if (Number.isNaN(from)) return false
+  const known = lengths.get(start)
+  const shown = end?.value ?? ''
+  // While the end is still the one set here, its first length counts: 23:59 may have cut it short.
+  const length =
+    known?.end && known.end === shown ? known.length : wall(shown) - wall(known?.start ?? start.defaultValue)
+  const moves = !!end && length >= 0 && (length > 0 || start.type === 'date')
+  let next = shown
+  if (moves) {
+    const iso = new Date(from + length).toISOString()
+    if (start.type === 'time') next = iso.startsWith('1970-01-01') ? iso.slice(11, 16) : '23:59'
+    else next = iso.slice(0, start.type === 'date' ? 10 : 16)
+    end.value = next
+  }
+  lengths.set(start, { start: start.value, end: moves ? next : '', length })
+  return moves
 }

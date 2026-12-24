@@ -44,8 +44,8 @@ import {
 import { DropdownMenu } from 'radix-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { alertFor, errorMessage, Loading, useAction } from './controls'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
+import { alertFor, errorMessage, Loading, useAction } from './controls'
 import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
 import { PresenceText } from './presence'
@@ -63,8 +63,8 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
-import { People } from './workspace-invite'
 import { ForwardDialog } from './workspace-forward'
+import { People } from './workspace-invite'
 import {
   callable,
   callsEveryone,
@@ -73,6 +73,7 @@ import {
   MentionText,
   mentionsMe,
 } from './workspace-mention'
+import { NoticeBar, type NoticePanel, RoomNotices } from './workspace-notice'
 import {
   type RoomDialog,
   RoomDialogs,
@@ -81,7 +82,6 @@ import {
   useRoomHidden,
   useRoomPreferences,
 } from './workspace-room-menu'
-import { NoticeBar, type NoticePanel, RoomNotices } from './workspace-notice'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -231,7 +231,7 @@ type ChatProps = {
   newRoom: (person?: Member) => void
   refresh: (type: string) => void
   connection: number
-  convert: (id: string) => void
+  convert: (message: { id: string; line: string }) => void
   created?: Task
   showTask: () => void
   showWork: (destination: WorkDestination) => void
@@ -1473,7 +1473,8 @@ function Conversation({
                               {canCreate && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
-                                    afterMenu.current = () => convert(m.id)
+                                    const line = m.body.trim().split('\n', 1)[0]
+                                    afterMenu.current = () => convert({ id: m.id, line })
                                   }}
                                 >
                                   <ListPlus size={18} />

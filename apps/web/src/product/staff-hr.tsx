@@ -31,8 +31,8 @@ import { useEditConflict } from './edit-conflict'
 import { type EditPart, part, type Versioned } from './edit-merge'
 import { useFieldErrors } from './field-errors'
 import {
-  changeActor,
   type Correction,
+  changeActor,
   DateField,
   formerMember,
   type MemberProps,
@@ -311,7 +311,11 @@ function Editor({
             <Input type="date" id="staff-first-effective" value={joined} readOnly />
           </label>
         )}
-        <Reason label={reasonLabel} field={fields.field('reason')} error={fields.message('reason')} />
+        <Reason
+          label={reasonLabel}
+          field={fields.field('reason', { limit: 1000 })}
+          error={fields.message('reason')}
+        />
         {record ? (
           <small className="mx-muted">즉시 반영돼요. 권한과 계정 정지는 회사 관리자가 처리해요.</small>
         ) : (
@@ -530,7 +534,7 @@ function Decision({
         <Reason
           label={approve ? '처리 의견' : '반려 사유'}
           optional={approve}
-          field={fields.field('reason')}
+          field={fields.field('reason', { limit: 1000 })}
           error={fields.message('reason')}
         />
         <Submit

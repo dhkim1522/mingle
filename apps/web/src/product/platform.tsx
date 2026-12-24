@@ -1,51 +1,53 @@
-import { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './management.css'
 import { kit } from '@mingle/assets'
+import type { Schema } from '@mingle/contracts'
+import { type Theme, themes } from '@mingle/themes'
 import {
-  Steps,
-  Tabs,
-  EmptyState,
-  IconTile,
   Badge,
   Button,
+  EmptyState,
+  IconTile,
   Input,
   Modal,
   Notice,
   SearchField,
   Select,
+  Steps,
+  Tabs,
   toast,
 } from '@mingle/ui'
 import { ManagementLayout } from '@mingle/ui/patterns/people'
-import type { Schema } from '@mingle/contracts'
-import { themes, type Theme } from '@mingle/themes'
 import {
+  ArrowLeft,
+  ArrowRight,
   Building2,
   ChevronRight,
-  Clock3,
-  UserRound,
   CirclePause,
+  Clock3,
   KeyRound,
-  ArrowRight,
-  ArrowLeft,
-  Palette,
-  Pencil,
   LogOut,
   Logs,
+  Palette,
+  Pencil,
   Plus,
   Search,
   Settings,
   ShieldCheck,
+  UserRound,
 } from 'lucide-react'
-import { ApiError, createClient, type Client } from './api'
+import { AccountSecurity } from './account-security'
+import { ApiError, type Client, createClient } from './api'
+import { suggestedCode } from './company-code'
 import {
   alertFor,
   Gate,
   Header,
   Loading,
-  Starting,
   Metrics,
   read,
   SettingsFields,
+  Starting,
   stamp,
   submitted,
   Toasts,
@@ -57,10 +59,8 @@ import {
 import { FieldRejected, useFieldErrors } from './field-errors'
 import { accountId, companyCode } from './field-rules'
 import { AccountName, IssuedAccounts } from './issued-accounts'
-import { AccountSecurity } from './account-security'
-import { suggestedCode } from './company-code'
-import { OwnerEditor } from './platform-edit'
 import { Activity, ScopedData } from './platform-data'
+import { OwnerEditor } from './platform-edit'
 import { Preferences, usePreferences } from './preferences'
 import { zoneLabel } from './workspace-data'
 
@@ -854,7 +854,7 @@ function Console({
                             pick(value)
                           }}
                           zone={zone}
-                          field={fields.field('timeZone')}
+                          field={fields.field('timeZone', { limit: 80 })}
                           error={fields.message('timeZone')}
                         />
                       </div>
