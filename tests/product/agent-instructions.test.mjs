@@ -111,7 +111,7 @@ test('화면 변경 PR은 기능별 비교 시안과 결정, 구현 후 검증�
   }
 })
 
-test('리뷰 훅은 막지 않고, 리뷰어는 코드를 고치지 못하며, main 규칙은 소유자만 우회한다', () => {
+test('리뷰 훅은 막지 않고, 시안 훅은 검사 전 전달을 막고, 리뷰어는 코드를 고치지 못하며, main 규칙은 소유자만 우회한다', () => {
   const settings = JSON.parse(read('.claude/settings.json')).hooks
   assert.equal(settings.PreToolUse, undefined, '리뷰 훅은 명령을 막지 않는다')
   assert.ok(
@@ -119,6 +119,7 @@ test('리뷰 훅은 막지 않고, 리뷰어는 코드를 고치지 못하며, m
       h.hooks.some((x) => x.command.includes('scripts/review-hook.mjs') && x.command.endsWith(' hook')),
     ),
   )
+  assert.ok(settings.Stop.some((h) => h.hooks.some((x) => x.command.includes('scripts/mockup-check.mjs'))))
   assert.doesNotMatch(read('.claude/agents/mingle-reviewer.md'), /^tools:.*\b(Edit|Write|NotebookEdit)\b/m)
   assert.match(read('.github/CODEOWNERS'), /^\* @dhkim1522$/m)
   // The owner is the only admin: they may merge and push to main, but nobody may rewrite or delete it.
