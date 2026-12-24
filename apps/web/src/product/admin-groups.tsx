@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, Checkbox, IconTile, Input, Notice, SearchField, Select } from '@mingle/ui'
+import { Avatar, Badge, Button, Checkbox, EmptyState, IconTile, Input, SearchField, Select } from '@mingle/ui'
 import { ChevronRight, Pencil, Plus, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import type { Client } from './api'
@@ -18,7 +18,7 @@ function composition(ids: string[], primaryTeams: Map<string, string>) {
     const name = primaryTeams.get(id) ?? '소속 팀 없음'
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
-  if (!counts.size) return '아직 구성원이 없어요'
+  if (!counts.size) return '구성원이 없어요'
   return [...counts]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
@@ -60,11 +60,14 @@ export function GroupsPanel({
   const current = shown.find((g) => g.id === selectedId) ?? shown[0]
   const included = new Set(current?.memberIds)
   const people = members.filter((m) => included.has(m.id))
+  const empty = groups.length ? '검색 결과가 없어요' : '그룹이 없어요'
   return (
     <div className="mx-organization ma-organization ma-groups">
       <section className="ma-card" aria-label="그룹 목록">
         <div className="mx-row">
-          <h2>그룹 · {groups.length}개</h2>
+          <h2>
+            그룹 <Badge>{groups.length}개</Badge>
+          </h2>
           <Button size="sm" onClick={onCreate}>
             <Plus size={16} />새 그룹
           </Button>
@@ -95,7 +98,7 @@ export function GroupsPanel({
             ))}
           </div>
         ) : (
-          <p className="mx-empty">{groups.length ? '검색한 그룹이 없어요.' : '아직 만든 그룹이 없어요.'}</p>
+          <EmptyState icon={UsersRound} title={empty} />
         )}
       </section>
       <section className="ma-card" aria-label="그룹 상세">
@@ -135,13 +138,11 @@ export function GroupsPanel({
                 ))}
               </div>
             ) : (
-              <p className="mx-empty">아직 구성원이 없어요. 구성원 편집에서 사람을 추가해 주세요.</p>
+              <EmptyState icon={UsersRound} title="구성원이 없어요" />
             )}
           </>
         ) : (
-          <div className="mx-idcard">
-            <p className="mx-muted">{groups.length ? '검색한 그룹이 없어요.' : '아직 그룹이 없어요.'}</p>
-          </div>
+          <EmptyState icon={UsersRound} title={empty} />
         )}
       </section>
     </div>
@@ -232,7 +233,9 @@ export function GroupEditor({
         {fields.message('description')}
       </label>
       <fieldset className="ma-membership ma-group-pick">
-        <legend>구성원 · {picked.length}명 선택</legend>
+        <legend>
+          구성원 <Badge>{picked.length}명 선택</Badge>
+        </legend>
         <SearchField
           label="구성원 검색"
           value={query}
@@ -254,7 +257,7 @@ export function GroupEditor({
             ))}
           </div>
         ) : (
-          <p className="mx-empty">검색한 구성원이 없어요.</p>
+          <p className="mx-empty">{query.trim() ? '검색 결과가 없어요.' : '구성원이 없어요.'}</p>
         )}
       </fieldset>
       <label htmlFor="mx-group-leader">
@@ -273,11 +276,11 @@ export function GroupEditor({
           ))}
         </Select>
       </label>
-      <Notice>모든 구성원이 주소록에서 이 그룹을 볼 수 있어요.</Notice>
+      <small className="mx-muted">모든 구성원이 주소록에서 볼 수 있어요.</small>
       {alertFor(error)}
       {error && (
         <Button variant="secondary" onClick={refresh}>
-          닫고 최신 정보 확인
+          최신 정보 보기
         </Button>
       )}
       <div className="mx-actions">
@@ -326,7 +329,7 @@ export function GroupDelete({
       {alertFor(error)}
       {error && (
         <Button variant="secondary" onClick={refresh}>
-          닫고 최신 정보 확인
+          최신 정보 보기
         </Button>
       )}
       <div className="mx-actions">

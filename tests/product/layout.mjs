@@ -1776,7 +1776,7 @@ async function review(owner, large) {
       await expect(btn('전달', dialog)).toBeDisabled()
       const forwardSearch = dialog.getByLabel('대화방 또는 이름 검색')
       await forwardSearch.fill('찾을 수 없는 이름')
-      await expect(dialog.getByText('일치하는 대화방이나 동료가 없어요.')).toBeVisible()
+      await expect(dialog.getByText('검색 결과가 없어요.')).toBeVisible()
       await forwardSearch.clear()
       const picks = dialog.getByRole('checkbox')
       await picks.nth(0).check()

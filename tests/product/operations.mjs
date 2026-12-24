@@ -1,5 +1,5 @@
 import { recoveryTest, defaultRouteTest } from './recovery.mjs'
-import { loginPage, returnToTab } from './managed-login.mjs'
+import { dayText, loginPage, returnToTab } from './managed-login.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -231,7 +231,7 @@ async function submit(page, reference = false) {
   if (reference) await panel.getByRole('checkbox', { name: /박솔/ }).check()
   await button(panel, '결재선 검토').click()
   await expect(panel.getByRole('heading', { name: '상신 전 확인' })).toBeVisible()
-  await button(panel, '상신하기').click()
+  await button(panel, '상신').click()
   await expect(panel).toHaveCount(0)
 }
 
@@ -250,7 +250,7 @@ async function draft(page, title, edit = false) {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await expect(panel.getByText(/최신 정보를 불러오지 못했어요/)).toBeVisible()
     await expect(panel.getByLabel('문서 제목')).toHaveValue(title)
-    await button(panel, '다시 불러오기').click()
+    await button(panel, '다시 시도').click()
     await expect(panel.getByText(/최신 정보를 불러오지 못했어요/)).toHaveCount(0)
     await expect(panel.getByLabel('본문')).toHaveValue('공개 전 초안')
   }
@@ -336,10 +336,11 @@ async function checkLeave(author, lead, suffix) {
   day.setUTCDate(day.getUTCDate() + 30)
   while (
     [0, 6].includes(day.getUTCDay()) ||
-    previous.some((label) => label.includes(day.toISOString().slice(0, 10)))
+    previous.some((label) => label.includes(dayText(day.toISOString().slice(0, 10))))
   )
     day.setUTCDate(day.getUTCDate() + 1)
   const date = day.toISOString().slice(0, 10)
+  const listed = dayText(date)
   // An empty list repeats the action in its empty state. Use the header button.
   await button(author, '휴가 신청').first().click()
   const panel = doc(author)
@@ -360,20 +361,20 @@ async function checkLeave(author, lead, suffix) {
   await expect(approver.locator('option:checked')).toHaveText('김하늘')
   await submit(author)
   await button(lead, '결재 대기').click()
-  await row(lead, date).filter({ hasText: '개인 휴가 신청' }).first().click()
+  await row(lead, listed).filter({ hasText: '개인 휴가 신청' }).first().click()
   await expect(doc(lead).getByText(`사유 · 반차 검토 ${suffix}`)).toBeVisible()
   await button(doc(lead), '승인').click()
   await button(doc(lead), '승인 확정').click()
   await expect(doc(lead)).toHaveCount(0)
   await returnToTab(author)
-  await expect(row(author, date).first()).toContainText('승인 완료')
+  await expect(row(author, listed).first()).toContainText('승인 완료')
   const filter = author.getByLabel('휴가 신청 상태')
   await filter.selectOption('rejected')
-  await expect(row(author, date)).toHaveCount(0)
+  await expect(row(author, listed)).toHaveCount(0)
   await filter.selectOption('approved')
-  await expect(row(author, date).first()).toContainText('승인 완료')
+  await expect(row(author, listed).first()).toContainText('승인 완료')
   await filter.selectOption('')
-  const selected = author.locator('.biz-list > div').filter({ hasText: date })
+  const selected = author.locator('.biz-list > div').filter({ hasText: listed })
   await button(selected, '일정 변경').click()
   await panel.getByLabel('취소 사유').fill('회의 일정 변경')
   await author.keyboard.press('Escape')
@@ -386,9 +387,9 @@ async function checkLeave(author, lead, suffix) {
   await expect(panel.getByLabel('신청 사유')).toHaveValue('반차 검토 ' + suffix)
   await button(panel, '닫기').click()
   await filter.selectOption('cancelled')
-  await expect(row(author, date).first()).toContainText('휴가 취소')
+  await expect(row(author, listed).first()).toContainText('휴가 취소')
   await filter.selectOption('approved')
-  await expect(row(author, date)).toHaveCount(0)
+  await expect(row(author, listed)).toHaveCount(0)
 }
 
 export async function operations(browser, origin, keys) {

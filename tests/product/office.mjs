@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import { loginPage } from './managed-login.mjs'
+import { dayText, loginPage } from './managed-login.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const dialog = (page) => page.getByRole('dialog')
@@ -9,7 +9,7 @@ async function submitAndWithdraw(page, label) {
   const panel = dialog(page)
   await panel.getByLabel('1단계 결재자', { exact: true }).selectOption({ label: '김하늘' })
   await button(panel, '결재선 검토').click()
-  await button(panel, '상신하기').click()
+  await button(panel, '상신').click()
   await expect(panel).toHaveCount(0)
   await page.getByRole('button').filter({ hasText: label }).filter({ hasText: '결재 중' }).click()
   await button(panel, '회수').click()
@@ -146,7 +146,7 @@ async function nightShift(page) {
   await button(panel, '예상 시간 확인').click()
   await expect(panel.getByText('휴게 제외 신청 시간 · 1시간 45분')).toBeVisible()
   await button(panel, '초안 만들기').click()
-  await submitAndWithdraw(page, next)
+  await submitAndWithdraw(page, dayText(next))
   await button(panel, '휴가 다시 신청').click()
   await expect(panel.getByLabel('신청 단위')).toHaveValue('quarterDay')
   await expect(panel.getByLabel('기준 근무표')).toHaveValue('shiftNight')
@@ -202,7 +202,7 @@ async function retiredChoices(page, label) {
     await button(page, '내 기안').click()
     await page
       .locator('.biz-list button')
-      .filter({ hasText: label })
+      .filter({ hasText: dayText(label) })
       .filter({ hasText: '회수' })
       .first()
       .click()
@@ -274,7 +274,7 @@ async function retiredChoices(page, label) {
   }
   offer = only(['fixed'], ['day', 'halfDay'])
   await reopen()
-  await settled(schedule, '기준 근무표', '고정 출퇴근 · 09:00 – 18:00')
+  await settled(schedule, '기준 근무표', '고정 출퇴근 · 09:00 ~ 18:00')
   await expect(panel.getByText(/항목은 이제 쓸 수 없어요/)).toBeVisible()
   await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(label)
   await expect(panel.getByLabel('마지막 날')).toHaveValue(label)

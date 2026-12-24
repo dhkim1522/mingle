@@ -8,7 +8,6 @@ import {
   IconButton,
   IconTile,
   Input,
-  Notice,
   SearchField,
   Select,
   Textarea,
@@ -385,12 +384,8 @@ export function FormPicker({
           </label>
         ))}
       </fieldset>
-      {!general && !visible.length && <p className="biz-muted">찾는 양식이 없어요.</p>}
-      {forms.length ? (
-        <small className="biz-muted">회사에서 사용 중인 양식만 보여요.</small>
-      ) : (
-        <Notice tone="neutral">회사에서 만든 양식이 아직 없어요. 일반 기안으로 작성할 수 있어요.</Notice>
-      )}
+      {!general && !visible.length && <p className="biz-muted">검색 결과가 없어요.</p>}
+      {!forms.length && <small className="biz-muted">사용할 수 있는 양식이 없어요</small>}
     </>
   )
 }

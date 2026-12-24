@@ -357,7 +357,7 @@ export async function workspace(browser, origin, keys) {
     await expect(received).toHaveCount(0)
     await expect(answer.getByText('원문을 볼 수 없어요.')).toBeVisible()
     await expect(quote).toHaveCount(0)
-    await expect(hits.getByText('일치하는 메시지가 없어요.')).toBeVisible()
+    await expect(hits.getByText('검색 결과가 없어요.')).toBeVisible()
     await search.fill('')
     await expect(compose).toHaveValue(draft)
     await button(member, '업무').click()
@@ -439,7 +439,7 @@ export async function workspace(browser, origin, keys) {
     )
     await button(lead, '다시 시도').click()
     try {
-      await expect(button(lead, '불러오는 중')).toBeDisabled()
+      await expect(button(lead, '불러오는 중…')).toBeDisabled()
     } finally {
       retryRooms.resolve()
     }

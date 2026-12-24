@@ -244,10 +244,10 @@ export function BulkAccounts(props: Props) {
               <dd>직급, 입사일</dd>
             </div>
           </dl>
-          <Notice>
+          <small className="mx-muted">
             필수 열만 있는 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 직급과 입사일을 함께 입력해
             주세요.
-          </Notice>
+          </small>
         </>
       )}
       <div className={rows.length ? 'ma-bulk-change mx-inline' : 'mx-stack ma-upload'}>

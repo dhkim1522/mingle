@@ -18,7 +18,7 @@ function adminFlow(id) {
     orgPage(
       'members',
       card(
-        row(b('구성원 1명'), search('이름 또는 아이디 검색'), at('members', filterSelect('재발급 필요'))),
+        row(flex(b('전체 구성원'), tag('1명')), search('이름 또는 아이디 검색'), at('members', filterSelect('재발급 필요'))),
         div(
           'memberrow',
           badgeName('한가람', '제품팀 · garam@sand.mingle.test', 'blue', stateTag('재발급 필요')) +
@@ -32,7 +32,7 @@ function adminFlow(id) {
       div(
         'split group-layout',
         card(
-          row(b('그룹 · 3개'), btn('새 그룹', 'group-edit', 'plus')),
+          row(flex(b('그룹'), tag('3개')), btn('새 그룹', 'group-edit', 'plus')),
           search('그룹 검색'),
           div(
             '',
@@ -79,7 +79,7 @@ function adminFlow(id) {
         search('이름 또는 팀 검색'),
         peopleList(userRows.slice(0, 4), [0, 1, 2]),
         sel('그룹장', '김하늘 · 제품팀'),
-        note('모든 구성원이 주소록에서 이 그룹을 볼 수 있어요.'),
+        muted('모든 구성원이 주소록에서 볼 수 있어요.'),
       ),
       footer('groups', editing ? '저장' : '만들기', 'groups'),
     )
@@ -278,7 +278,7 @@ function adminFlow(id) {
         issuing && !limited
           ? facts([
               ['직급', '대리'],
-              ['입사일', '2026. 12. 21.'],
+              ['입사일', '2026년 12월 21일'],
             ])
           : '',
         issuing
@@ -286,7 +286,7 @@ function adminFlow(id) {
               '임시 비밀번호는 발급 직후 한 번만 표시돼요. 72시간 안에 새 비밀번호를 설정해야 해요.',
               'peach',
             )
-          : note('소속이나 권한이 바뀌면 해당 구성원은 다시 로그인해야 해요.'),
+          : muted('저장하면 구성원이 다시 로그인해야 해요.'),
       ),
       footer(back, issuing ? '계정 발급' : '저장', issuing ? 'issued' : 'members', '이전'),
       '',
@@ -330,7 +330,7 @@ function adminFlow(id) {
               ['선택 3열', '사용자 유형, 직책, 사번'],
               ['인사 2열', '직급, 입사일'],
             ]),
-            note(
+            muted(
               '필수 열만 있는 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 직급과 입사일을 함께 입력해 주세요.',
             ),
             at(

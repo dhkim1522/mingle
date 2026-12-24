@@ -32,6 +32,12 @@ export async function fixture(origin, run) {
 }
 
 // Lists refresh when the person returns to the tab; there is no refresh button.
+// A list reads '2026-12-14' as "12월 14일" and adds the year when it is not this year.
+export function dayText(date) {
+  const [year, month, day] = date.split('-').map(Number)
+  return `${year === new Date().getFullYear() ? '' : `${year}년 `}${month}월 ${day}일`
+}
+
 export async function returnToTab(page) {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 }

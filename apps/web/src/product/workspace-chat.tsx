@@ -453,7 +453,7 @@ export function Chat(props: ChatProps) {
               {!filtered.length && (!keyword || scope === '대화방') && (
                 <p>
                   {keyword
-                    ? '일치하는 대화방이 없어요.'
+                    ? '검색 결과가 없어요.'
                     : filter !== '전체'
                       ? '안 읽은 메시지가 없어요.'
                       : '참여한 대화방이 없어요.'}
@@ -537,7 +537,7 @@ export function Chat(props: ChatProps) {
                 </>
               ) : (
                 <>
-                  <h1>{colleagues.length ? '누구와 대화할까요?' : '아직 등록된 동료가 없어요'}</h1>
+                  <h1>{colleagues.length ? '누구와 대화할까요?' : '등록된 동료가 없어요'}</h1>
                   <div className="msw-contacts">
                     {colleagues.map((person) => {
                       const direct = rooms.rows?.find(
@@ -580,7 +580,7 @@ function RoomRefreshNotice({ rooms }: { rooms: ChatProps['rooms'] }) {
       <Notice tone="warning">
         <span>{rooms.loading ? '대화 목록을 다시 불러오고 있어요.' : '대화 목록을 갱신하지 못했어요.'}</span>
         <Button size="sm" variant="secondary" disabled={rooms.loading} onClick={rooms.reload}>
-          {rooms.loading ? '불러오는 중' : '다시 시도'}
+          {rooms.loading ? '불러오는 중…' : '다시 시도'}
         </Button>
       </Notice>
     </div>
@@ -1377,7 +1377,7 @@ function Conversation({
           {!dated ? (
             <Loading {...messages} />
           ) : !dated.length && !outgoing ? (
-            <EmptyState icon={MessagesSquare} title="아직 메시지가 없어요" />
+            <EmptyState icon={MessagesSquare} title="메시지가 없어요" />
           ) : (
             dated.map(({ message: m, local }, i) => {
               if (m.deleted)

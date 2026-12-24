@@ -93,7 +93,7 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await expect(editor.getByText('저장하지 않은 수정이 있어요.')).toBeVisible()
   await expect(button('저장')).toBeDisabled()
   await inspect('approval-form-draft')
-  await button('이어서 하기').click()
+  await button('이어 쓰기').click()
   await expect(items).toHaveCount(15)
   await expect(editor.getByText(/이 기기에 임시 보관됨 · /)).toBeVisible()
   const stored = await page.evaluate(() =>
@@ -155,7 +155,7 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await expect(person).not.toHaveValue('')
   await expect(dialog.getByRole('combobox', { name: '부서' })).toHaveValue('')
   await person.fill('없는 사람 이름')
-  await expect(dialog.getByText('찾는 결과가 없어요.')).toBeVisible()
+  await expect(dialog.getByText('검색 결과가 없어요.')).toBeVisible()
   await person.fill('')
   await expect(dialog.getByRole('listbox').getByRole('option').first()).toBeVisible()
   await inspect('approval-form-preview')
@@ -255,7 +255,7 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   for (const by of [1, -1]) {
     await shift(by)
     await open('출장 신청서')
-    await expect(button('이어서 하기')).toBeVisible()
+    await expect(button('이어 쓰기')).toBeVisible()
     if (by > 0) {
       await page.keyboard.press('Escape')
       await expect(editor).toHaveCount(0)
@@ -275,7 +275,7 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
     expect(seen).toBe(true)
   }).toPass()
   await expect(editor.getByText(/에 보관한 뒤 다른 곳에서 이 양식을 먼저 변경했어요\.$/)).toBeVisible()
-  await expect(button('이어서 하기')).toHaveCount(0)
+  await expect(button('이어 쓰기')).toHaveCount(0)
   await expect(button('저장')).toBeDisabled()
   await button('확인').click()
   await expect(stale).toHaveCount(0)
