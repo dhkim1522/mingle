@@ -747,9 +747,16 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     ).toBeVisible()
     await team.selectOption({ label: '제품팀' })
     await expect(editor.getByText(/부서를 다시 골라 주세요/)).toHaveCount(0)
+    // The document just saved is used at once, even while it is still being read again.
+    const slow = /\/v1\/approvals\/[0-9a-f-]{36}$/
+    await page.route(slow, async (call) => {
+      if (call.request().method() === 'GET') await new Promise((done) => setTimeout(done, 2000))
+      await call.continue().catch(() => {})
+    })
     await button('결재선 확인', editor).click()
     await button('결재선 검토', route).click()
     await button('상신하기', route).click()
+    await page.unroute(slow)
     await expect(route).toHaveCount(0)
     // With one department left there is nothing to choose: it is set right and said plainly.
     await button('임시 저장').click()

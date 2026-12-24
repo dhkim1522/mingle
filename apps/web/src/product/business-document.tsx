@@ -170,7 +170,7 @@ export function DocumentDialog(props: DocumentProps) {
     edit(false)
     copy(false)
     props.saved(next, closeAfterSave)
-    if (!creating) doc.reload()
+    if (next.id === id) doc.replace(next)
   }
   return (
     <Modal
