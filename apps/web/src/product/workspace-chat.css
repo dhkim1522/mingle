@@ -384,6 +384,27 @@
 .msw-thread [data-mine="false"] > .mf-files {
   padding-left: min(12%, 49px);
 }
+.msw-thread .mf-files:empty {
+  display: none;
+}
+.msw-images {
+  max-width: 100%;
+}
+/* A message sent as images alone has no bubble, so the images carry its marks. */
+.msw-history [data-editing="true"] .mg-images {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+.msw-history [data-source="true"] .mg-images {
+  box-shadow: 0 0 0 2px var(--peach);
+}
+.msw-outgoing[data-state] .mg-images {
+  opacity: 0.55;
+}
+.msw-outgoing[data-state="failed"] .mg-images {
+  box-shadow: 0 0 0 1px var(--rose);
+}
 .msw-thread .mf-files > span {
   background: var(--surface);
   border: 1px solid var(--line);

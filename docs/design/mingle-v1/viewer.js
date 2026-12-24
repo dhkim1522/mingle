@@ -177,6 +177,7 @@ const pathways = {
   invite: ['first', 'expired-invite'],
   login: ['ask', 'login-return', 'first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
   chat: ['message-menu', 'message-search', 'message-reply', 'message-edit', 'chat-people', 'message-forward', 'message-sending', 'send-error', 'mention-pick'],
+  'chat-image': ['image-view', 'message-menu'],
   'message-menu': ['message-reply', 'message-forward', 'from-chat'],
   'message-forward': ['message-forwarded', 'chat'],
   'message-edit': ['message-edited', 'chat'],

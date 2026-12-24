@@ -17,21 +17,25 @@ export function Mention({ name }: { name: string }) {
 
 export interface MessageBubbleProps {
   author: string
-  children: ReactNode
+  /** 비우면 말풍선 없이 media만 보인다. */
+  children?: ReactNode
+  /** 말풍선 아래, 시각 위에 두는 이미지 */
+  media?: ReactNode
   time: ReactNode
   mine?: boolean
   tone?: Tone
   actions?: ReactNode
 }
 
-export function MessageBubble({ author, time, mine, tone, children, actions }: MessageBubbleProps) {
+export function MessageBubble({ author, time, mine, tone, children, media, actions }: MessageBubbleProps) {
   return (
     <article className="mg-bubble" data-mine={mine || undefined} aria-label={mine ? '내 메시지' : author}>
       {!mine && <Avatar name={author} tone={tone} />}
       <div className="mg-bubble-main">
         <div className="mg-bubble-line">
           {!mine && <b className="mg-bubble-author">{author}</b>}
-          <div className="mg-bubble-body">{children}</div>
+          {children != null && children !== false && <div className="mg-bubble-body">{children}</div>}
+          {media}
           {typeof time === 'string' ? <time>{time}</time> : time}
         </div>
         {actions}
