@@ -63,6 +63,8 @@ export function TaskEditor({
   const projects = useRows<Project>(client, destination ? `/teams/${teamId}/projects` : '', revision)
   const [project, selectProject] = useState(task?.projectId ?? projectId ?? '')
   const [kept, keepProject] = useState(task?.projectId)
+  // Controlled, so a member list that changes meanwhile never leaves the browser on the first choice.
+  const [assignee, assign] = useState(task ? (task.assigneeId ?? '') : (assigneeId ?? ''))
   const reassignmentBlocked =
     !!project &&
     project !== kept &&
@@ -100,6 +102,7 @@ export function TaskEditor({
     adopt: (values) => {
       selectProject(values.projectId ?? '')
       keepProject(values.projectId)
+      assign(values.assigneeId ?? '')
       setStart(values.startOn ?? '')
     },
   })
@@ -141,7 +144,7 @@ export function TaskEditor({
         title: read(form, 'title'),
         description: read(form, 'description'),
         projectId: project || null,
-        assigneeId: read(form, 'assignee') || null,
+        assigneeId: assignee || null,
         startOn: start || null,
         dueOn: due || null,
       }
@@ -219,6 +222,7 @@ export function TaskEditor({
                 value={teamId}
                 onChange={(e) => {
                   selectProject('')
+                  assign('')
                   fields.clear('project')
                   setTeamId(e.target.value)
                 }}
@@ -276,17 +280,18 @@ export function TaskEditor({
               </Select>
               {conflict.note('status')}
             </label>
-            <label key={teamId} htmlFor="msw-assignee">
+            <label htmlFor="msw-assignee">
               담당자
               <Select
                 id="msw-assignee"
                 name="assignee"
-                defaultValue={values?.assigneeId ?? (task ? '' : (assigneeId ?? ''))}
+                value={assignee}
+                onChange={(e) => assign(e.target.value)}
                 {...conflict.field('assigneeId')}
               >
                 <option value="">미지정</option>
-                {values?.assigneeId && !people.some((p) => p.id === values.assigneeId) && (
-                  <option value={values.assigneeId}>이전 구성원</option>
+                {assignee && !people.some((p) => p.id === assignee) && (
+                  <option value={assignee}>이전 구성원</option>
                 )}
                 {people.map((person) => (
                   <option key={person.id} value={person.id}>

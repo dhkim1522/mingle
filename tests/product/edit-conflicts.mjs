@@ -190,6 +190,38 @@ export async function editConflicts(browser, origin, keys) {
     )
     await saved('다시 저장')
 
+    // The member list can change while the editor is open: the assignee stays instead of becoming nobody.
+    await open('최종 제목')
+    const newcomer = '다온'
+    let listed = false
+    const people = (url) => url.pathname === '/v1/members'
+    await page.route(people, async (route) => {
+      const response = await route.fetch()
+      const body = await response.json()
+      const items = body.items.filter((person) => listed || person.displayName !== newcomer)
+      await route.fulfill({ response, json: { ...body, items } })
+    })
+    const late = await admin.colleague('daon', newcomer, [product.id])
+    await change(taskPath, { assigneeId: late.id, dueOn: `${year}-12-27` })
+    await field('마감일').fill(`${year}-12-28`)
+    await button('저장', dialog).click()
+    await stopped('이윤서님이 먼저 수정했어요. 마감일을 확인해 주세요.', '이윤서님이 저장한 값 · 12월 27일')
+    const assignee = field('담당자').locator('option:checked')
+    await expect(assignee).toHaveText('이전 구성원')
+    for (const [shown, team] of [
+      [newcomer, '새 팀 1'],
+      ['이전 구성원', '새 팀 2'],
+    ]) {
+      listed = shown === newcomer
+      await admin.post('/admin/teams', { name: team })
+      await expect(assignee).toHaveText(shown)
+      await expect(field('담당자')).toHaveValue(late.id)
+    }
+    await saved('다시 저장')
+    await page.unroute(people)
+    row = await me.get(taskPath)
+    assert.deepEqual([row.assigneeId, row.dueOn], [late.id, `${year}-12-28`])
+
     // The merged save loses the race as well: it stops after three tries, then the next press works.
     await open('최종 제목')
     await field('설명 (선택)').fill('세 번째 설명')
@@ -516,6 +548,24 @@ export async function editConflicts(browser, origin, keys) {
     await saved()
     await lost.stop()
     await kept('대리', '제품')
+
+    // A rank only they changed is filled in, never the first of the list, even when the list opened without it.
+    const { etag } = await admin.get('/catalog')
+    await openRecord()
+    await expect(field('직급')).toBeEnabled()
+    await expect(field('직급')).toHaveValue('대리')
+    await admin.patch('/admin/catalog', { ranks: ['사원', '대리', '과장', '이사'] }, etag)
+    await amend({ position: '과장' })
+    await field('부서').fill('경영')
+    await button('저장', dialog).click()
+    await stopped('한결님이 직급을 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 대리')
+    await expect(field('직급')).toHaveValue('과장')
+    await amend({ position: '이사' })
+    await button('다시 저장', dialog).click()
+    await stopped('한결님이 직급을 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 과장')
+    await expect(field('직급')).toHaveValue('이사')
+    await saved('다시 저장')
+    await kept('이사', '경영')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
