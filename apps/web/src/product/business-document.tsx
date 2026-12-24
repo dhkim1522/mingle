@@ -399,7 +399,12 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           )}
           {item.form ? (
             <>
-              <FormValuesView form={item.form} values={item.values} directory={directory.data} />
+              <FormValuesView
+                form={item.form}
+                values={item.values}
+                directory={directory.data}
+                draft={draft}
+              />
               {directory.error && <Loading error={directory.error} reload={directory.reload} />}
             </>
           ) : (

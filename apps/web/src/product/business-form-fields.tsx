@@ -801,19 +801,23 @@ export function FormValuesView({
   form,
   values,
   directory,
+  draft = false,
 }: {
   form: FormDef
   values?: Values
   directory?: FormDirectory
+  draft?: boolean
 }) {
   const leader = leaderOf(form.fields)
   const chosen = !!leader && listOf(values?.[leader.id]).length > 0
-  // An empty department is either not chosen yet, or the person has none. Someone no longer listed
-  // cannot be looked up, so their empty department reads as not chosen.
+  // A filed document has an empty department only when the person had none, whatever teams they join
+  // later. In a draft it may also be not chosen yet; someone no longer listed cannot be looked up, so
+  // their empty department reads as not chosen.
   const person = leader && listOf(values?.[leader.id])[0]
   const own = departmentsOf(person, directory)
   const listed = !!directory?.people.some((p) => p.id === person)
-  const empty = !own ? '' : own.length || !listed ? '선택하지 않음' : '소속 부서 없음'
+  const none = !draft || (listed && own?.length === 0)
+  const empty = none ? '소속 부서 없음' : own ? '선택하지 않음' : ''
   // A department that follows someone without one still says so.
   const rows = form.fields.filter(
     (f) => f.kind !== 'file' && (values?.[f.id] !== undefined || (chosen && follows(f, form.fields))),

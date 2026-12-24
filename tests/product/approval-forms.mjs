@@ -599,7 +599,8 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
 }
 
 // A saved draft whose department no longer fits the writer goes back to the item to fix. A draft
-// left without a department for someone in several says it was not chosen.
+// left without a department for someone in several says it was not chosen, while a document filed for
+// someone who had none keeps saying so after they join one.
 async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
   const writer = api(origin)
   const yunId = (await writer.login('yun', keys.yun, 'sand')).find((m) => m.tenantId === 'sand').membershipId
@@ -632,6 +633,27 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
         member,
       ]),
     )
+  const filed = '부서 없이 올린 기안'
+  const teams = await fixture(origin, (db) =>
+    db.query(
+      `DELETE FROM team_members WHERE tenant_id='sand' AND member_id=$1
+       RETURNING tenant_id,team_id,member_id,is_primary`,
+      [solId],
+    ),
+  )
+  try {
+    const none = await writer.post('/approvals', { ...data, title: filed, values: { lead: [solId] } }, 201)
+    const { version } = await admin.get('/admin/policies/approval')
+    await act(writer, none, 'submit', { policyVersion: version, stages: [seq(boss)] })
+  } finally {
+    await fixture(origin, async (db) => {
+      for (const row of teams.rows)
+        await db.query(
+          'INSERT INTO team_members(tenant_id,team_id,member_id,is_primary) VALUES ($1,$2,$3,$4)',
+          [row.tenant_id, row.team_id, row.member_id, row.is_primary],
+        )
+    })
+  }
   await join('design')
   await join('product', solId)
   const settled = '부서가 하나로 바뀐 기안'
@@ -696,6 +718,10 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await button('임시 저장').click()
     await page.getByRole('button', { name: /부서를 고르지 않은 기안/ }).click()
     await expect(page.getByText('선택하지 않음', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await button('내 기안').click()
+    await page.getByRole('button', { name: new RegExp(filed) }).click()
+    await expect(page.getByText('소속 부서 없음', { exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
   } finally {
     await leave('design')
