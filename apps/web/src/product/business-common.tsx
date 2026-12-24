@@ -5,7 +5,8 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { minutes, modeLabels, nameOf, unitLabels } from './business-labels'
 import { errorMessage } from './controls'
-import type { useFieldErrors } from './field-errors'
+import type { FieldControl, useFieldErrors } from './field-errors'
+import type { FieldRule } from './field-rules'
 import { wallClock } from './workspace-data'
 
 export { minutes, modeLabels, nameOf, unitLabels, workLabels } from './business-labels'
@@ -83,19 +84,13 @@ const hints: Record<string, string> = {
 export function problem(e: unknown) {
   return e instanceof ApiError ? (hints[e.code] ?? errorMessage(e)) : errorMessage(e)
 }
-/** What useFieldErrors().field gives a control. */
-export type FieldProps = {
-  'aria-invalid'?: boolean
-  'aria-describedby'?: string
-  onChangeCapture?: () => void
-}
 /** A field error to show inside a shared control: the props for the blamed element and the reason. */
-export type FieldMark = { field: FieldProps; message: ReactNode }
+export type FieldMark = { field: FieldControl; message: ReactNode }
 /** A form's field errors keyed by free-form names, for forms whose fields come from data. */
 export type FieldErrors = ReturnType<typeof useFieldErrors<string>>
 /** Field props and the reason under it, for a child component that draws the control. */
-export const markOf = (fields: FieldErrors, key: string): FieldMark => ({
-  field: fields.field(key),
+export const markOf = (fields: FieldErrors, key: string, rule?: FieldRule): FieldMark => ({
+  field: fields.field(key, rule),
   message: fields.message(key),
 })
 

@@ -195,6 +195,7 @@ export function AudienceList({
   disabled,
   error,
   note,
+  quick = [],
 }: {
   tree: AudienceTree
   selection: ReturnType<AudienceTree['describe']>
@@ -205,11 +206,31 @@ export function AudienceList({
   error?: { id: string; message?: ReactNode }
   /** What the summary replaced, when someone else changed the audience. */
   note?: ReactNode
+  /** Audiences to choose with one press. */
+  quick?: { label: string; ids: string[] }[]
 }) {
   const { items, summary, valid } = selection
   const reason = error?.message
   return (
     <div className="msw-audience">
+      {quick.length > 0 && (
+        <div className="msw-audience-quick">
+          <small>빠른 선택</small>
+          <div>
+            {quick.map(({ label, ids }) => (
+              <Button
+                key={label}
+                size="sm"
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => change(ids)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="msw-audience-tree">
         <CheckList
           items={items}
@@ -230,7 +251,6 @@ export function AudienceList({
         {reason && !summary.length ? null : <AudienceSummary names={summary} editable={!disabled} />}
         {reason && <FieldError id={error.id}>{reason}</FieldError>}
         {note}
-        <small>상위 조직을 고르면 하위 조직도 포함돼요.</small>
       </div>
     </div>
   )

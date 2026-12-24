@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, read, submitted, useAction } from './controls'
 import { FieldRejected, useFieldErrors } from './field-errors'
+import { type FieldRule } from './field-rules'
 
 type Row = Schema['OwnerRecord']
 type Field = {
@@ -83,7 +84,6 @@ function fields(row: Row): Field[] {
       ]
     case 'records':
       return [
-        { key: 'employeeNumber', label: '사번', value: row.value.employeeNumber },
         { key: 'department', label: '부서', value: row.value.department },
         { key: 'position', label: '직급', value: row.value.position },
         { key: 'effectiveFrom', label: '발령일', type: 'date' },
@@ -109,6 +109,16 @@ function fields(row: Row): Field[] {
     default:
       return []
   }
+}
+const notJson = 'JSON 형식으로 입력해 주세요. 예) {"key": "value"}'
+const json: FieldRule<never> = {
+  late: (value) => {
+    try {
+      JSON.parse(value)
+    } catch {
+      return notJson
+    }
+  },
 }
 // 을 after a final consonant, 를 otherwise. A trailing note in brackets is not read aloud.
 function object(label: string) {
@@ -156,7 +166,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
         try {
           changes[field.key] = JSON.parse(val)
         } catch {
-          found[field.key] = 'JSON 형식으로 입력해 주세요. 예) {"key": "value"}'
+          found[field.key] = notJson
         }
       } else if (field.key === 'restoration' && row.collection === 'members') {
         changes.teamIds = val === 'previous' ? row.value.teamIds : []
@@ -238,7 +248,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
                     id={'op-' + f.key}
                     name={f.key}
                     defaultValue={f.value ?? ''}
-                    {...form.field(f.key)}
+                    {...form.field(f.key, f.type === 'json' ? json : undefined)}
                   />
                 ) : (
                   <Input
@@ -254,7 +264,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
             ))}
             <label htmlFor="op-reason">
               변경 사유
-              <Input id="op-reason" name="reason" maxLength={500} {...form.field('reason')} />
+              <Input id="op-reason" name="reason" {...form.field('reason', { limit: 500 })} />
               {form.message('reason')}
             </label>
             {alertFor(action.error)}

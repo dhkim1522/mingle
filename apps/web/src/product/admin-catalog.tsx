@@ -109,9 +109,7 @@ export function CatalogView({
           })}
         </div>
       ) : (
-        <p className="mx-empty">
-          아직 정한 {label}이 없어요. 목록을 만들면 계정을 관리할 때 목록에서 골라요.
-        </p>
+        <p className="mx-empty">아직 정한 {label}이 없어요.</p>
       )}
       {open !== undefined && (
         <Modal

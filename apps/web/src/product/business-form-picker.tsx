@@ -3,7 +3,8 @@ import { Avatar, IconButton, Input } from '@mingle/ui'
 import { Building2, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useState } from 'react'
 import type { Client } from './api'
-import type { FieldProps, Person } from './business-common'
+import type { Person } from './business-common'
+import type { FieldControl } from './field-errors'
 import type { FormField } from './business-form-kinds'
 import { Loading, useLoad } from './controls'
 import { avatarTone } from './workspace-data'
@@ -101,7 +102,7 @@ export function ReferencePicker({
   value: string[]
   change: (ids: string[]) => void
   directory: DirectoryState
-  mark: FieldProps
+  mark: FieldControl
 }) {
   const [query, search] = useState('')
   const [editing, setEditing] = useState(false)

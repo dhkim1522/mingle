@@ -46,11 +46,26 @@ export async function history(ctx: Access, memberId?: string, id?: string) {
   return rows
 }
 
+// The lowest number from 1001 that neither a record nor this batch uses.
+async function nextNumber(ctx: Access, reserved: string[]) {
+  const { number } = await one<{ number: string }>(
+    ctx.db,
+    `SELECT n::text AS number FROM generate_series(1001,
+      1001+(SELECT count(*) FROM hr_records WHERE tenant_id=$1)+cardinality($2::text[])) n
+    WHERE n::text<>ALL($2::text[])
+    AND NOT EXISTS(SELECT 1 FROM hr_records r WHERE r.tenant_id=$1 AND r.employee_number=n::text)
+    ORDER BY n LIMIT 1`,
+    [ctx.tenant, reserved],
+  )
+  return number
+}
+
 async function saveRecord(
   ctx: Access,
   value: Schema['InitialHR'] | Schema['HRPatch'],
   existing?: RecordValue,
   catalog = new CompanyCatalog(ctx),
+  reserved: string[] = [],
 ) {
   const who = actor(ctx)
   const memberId = 'memberId' in value ? value.memberId : (existing?.memberId ?? fail(422, 'INVALID_INPUT'))
@@ -62,8 +77,13 @@ async function saveRecord(
   if (endedOn && endedOn < joinedOn) fail(422, 'INVALID_DATES')
   const effectiveFrom = 'effectiveFrom' in value ? value.effectiveFrom : joinedOn
   if (effectiveFrom < joinedOn || (endedOn && effectiveFrom > endedOn)) fail(422, 'INVALID_EFFECTIVE_DATE')
+  // Two registrations at once would otherwise be given the same number.
+  if (!existing || value.employeeNumber)
+    await ctx.db.query(`SELECT pg_advisory_xact_lock(hashtextextended('hr_numbers:'||$1,0))`, [ctx.tenant])
   const next = {
-    employeeNumber: clean(value.employeeNumber ?? existing?.employeeNumber ?? ''),
+    employeeNumber: clean(
+      value.employeeNumber ?? existing?.employeeNumber ?? (await nextNumber(ctx, reserved)),
+    ),
     department: clean(value.department ?? existing?.department ?? ''),
     position: clean(value.position ?? existing?.position ?? ''),
     joinedOn,
@@ -119,6 +139,7 @@ export async function openRecord(
   input: NonNullable<Schema['StaffAccount']['record']>,
   department: string,
   catalog: CompanyCatalog,
+  reserved: string[],
 ) {
   if (ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes('records')) fail(403, 'FORBIDDEN')
   await saveRecord(
@@ -126,6 +147,7 @@ export async function openRecord(
     { memberId, ...input, department, endedOn: null, reason: '계정 발급' },
     undefined,
     catalog,
+    reserved,
   )
 }
 

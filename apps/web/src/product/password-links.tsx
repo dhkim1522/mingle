@@ -14,8 +14,8 @@ import {
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { Gate, Loading, Starting, alertFor, submitted, useAction, useLoad } from './controls'
-import { useFieldErrors } from './field-errors'
-import { checkNewPassword, passwordCodes, type PasswordField } from './password-rules'
+import { type FieldControl, useFieldErrors } from './field-errors'
+import { checkNewPassword, passwordCodes, passwordFieldRules, type PasswordField } from './password-rules'
 
 function Back({ back, disabled }: { back: () => void; disabled?: boolean }) {
   return (
@@ -31,12 +31,15 @@ export function FindPassword({
   back,
   field,
   email,
+  suffix,
 }: {
   client: Client
   back: () => void
   // The login ID field, drawn with this form's error state.
-  field: (state: Field, error: ReactNode) => ReactNode
+  field: (state: FieldControl, error: ReactNode) => ReactNode
   email: string
+  /** Added to an ID typed without a domain. */
+  suffix: string
 }) {
   const { busy, run, error } = useAction()
   const [result, setResult] = useState<{ address: string; resent: boolean }>()
@@ -52,13 +55,11 @@ export function FindPassword({
     }, 500)
     return () => clearInterval(interval)
   }, [result])
+  const issue = (address: string) =>
+    !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address) && '회사 도메인까지 입력해 주세요. 예) yun@sand.mingle.test'
   function send() {
     const ready = fields.check({
-      email:
-        !email || email.startsWith('@')
-          ? '아이디를 입력해 주세요.'
-          : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) &&
-            '회사 도메인까지 입력해 주세요. 예) yun@sand.mingle.test',
+      email: !email || email.startsWith('@') ? '아이디를 입력해 주세요.' : issue(email),
     })
     if (!ready) return
     void run(async () => {
@@ -95,7 +96,12 @@ export function FindPassword({
     <Gate title="비밀번호 찾기" icon={KeyRound} tone="accent">
       <form className="mx-form" onSubmit={submitted(send)} noValidate>
         <p className="mx-gate-copy mx-link-copy">등록된 개인 이메일로 재설정 링크를 보내드려요.</p>
-        {field(fields.field('email'), fields.message('email'))}
+        {field(
+          fields.field('email', {
+            late: (value) => issue(value.includes('@') ? value.trim() : value.trim() + suffix),
+          }),
+          fields.message('email'),
+        )}
         {alertFor(error)}
         <Button type="submit" size="lg" loading={busy}>
           링크 보내기
@@ -106,8 +112,6 @@ export function FindPassword({
   )
 }
 
-type Field = ReturnType<ReturnType<typeof useFieldErrors>['field']>
-
 function NewPassword({
   name,
   label,
@@ -116,7 +120,7 @@ function NewPassword({
 }: {
   name: PasswordField
   label: string
-  state: Field
+  state: FieldControl
   error: ReactNode
 }) {
   const [visible, show] = useState(false)
@@ -129,7 +133,6 @@ function NewPassword({
           name={name}
           type={visible ? 'text' : 'password'}
           placeholder={name === 'confirm' ? '새 비밀번호 다시 입력' : '새 비밀번호 입력'}
-          maxLength={128}
           autoComplete="new-password"
           {...state}
         />
@@ -261,7 +264,7 @@ export function SetPassword({
             key={name}
             name={name}
             label={label}
-            state={fields.field(name)}
+            state={fields.field(name, passwordFieldRules[name])}
             error={fields.message(name)}
           />
         ))}

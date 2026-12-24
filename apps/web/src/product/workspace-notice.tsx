@@ -3,6 +3,7 @@ import { Button, Drawer, IconButton, IconTile, Modal, Textarea } from '@mingle/u
 import { ChevronDown, ChevronRight, ChevronUp, History, Megaphone, Pencil, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
+import { useFieldErrors } from './field-errors'
 import { type Directory, memberLabel, type Room, wallClock } from './workspace-data'
 import './workspace-notice.css'
 
@@ -259,6 +260,7 @@ function NoticeEditor({
   const { client } = directory
   const action = useAction()
   const command = useCommand()
+  const fields = useFieldErrors<'body'>('msw-room-notice')
   const [text, setText] = useState(notice?.body ?? '')
   const count = [...text].length
   const path = notice ? `/rooms/${room.id}/notices/${notice.id}` : `/rooms/${room.id}/notices`
@@ -269,7 +271,7 @@ function NoticeEditor({
         onSubmit={(e) => {
           e.preventDefault()
           const value = text.trim()
-          if (!value) return
+          if (!value || !fields.check({})) return
           action.run(async () => {
             const body = notice ? { body: value, version: notice.version } : { body: value }
             // When someone else changed or took it down first, the text stays for the writer to keep.
@@ -286,12 +288,12 @@ function NoticeEditor({
           aria-label="공지 내용"
           placeholder="공지 내용"
           value={text}
-          maxLength={NOTICE_LIMIT}
           rows={6}
           autoFocus
-          aria-describedby="msw-room-notice-count"
           onChange={(e) => setText(e.target.value)}
+          {...fields.field('body', { limit: NOTICE_LIMIT, describedBy: 'msw-room-notice-count' })}
         />
+        {fields.message('body')}
         <small id="msw-room-notice-count" className="msw-room-notice-count">
           {count.toLocaleString('ko-KR')} / {NOTICE_LIMIT.toLocaleString('ko-KR')}
         </small>

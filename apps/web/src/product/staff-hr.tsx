@@ -5,7 +5,6 @@ import {
   Button,
   EmptyState,
   IconTile,
-  Input,
   Modal,
   Notice,
   SearchField,
@@ -31,8 +30,8 @@ import { useEditConflict } from './edit-conflict'
 import { type EditPart, part, type Versioned } from './edit-merge'
 import { useFieldErrors } from './field-errors'
 import {
-  changeActor,
   type Correction,
+  changeActor,
   DateField,
   formerMember,
   type MemberProps,
@@ -46,7 +45,7 @@ import {
 } from './staff-common'
 import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
-import { dayLabel, zoneLabel } from './workspace-data'
+import { dayLabel, todayIn, zoneLabel } from './workspace-data'
 import './account-forms.css'
 
 const labels: Record<string, string> = {
@@ -56,20 +55,17 @@ const labels: Record<string, string> = {
   joinedOn: '입사일',
   endedOn: '퇴사일',
 }
-type RecordField =
-  'employeeNumber' | 'department' | 'position' | 'joinedOn' | 'effectiveFrom' | 'endedOn' | 'reason'
+type RecordField = 'department' | 'position' | 'joinedOn' | 'effectiveFrom' | 'endedOn' | 'reason'
 const effectiveRange = '발령 적용일은 입사일부터 퇴사일 사이로 선택해 주세요.'
 const endOrder = '퇴사일은 입사일과 같거나 이후로 선택해 주세요.'
 // Server rejections that blame one field of the record form.
 const recordCodes = {
-  EMPLOYEE_NUMBER_TAKEN: ['employeeNumber', '이미 사용 중인 사번이에요. 다른 사번을 입력해 주세요.'],
   INVALID_RANK: ['position', '목록에 없는 직급이에요. 다시 선택해 주세요.'],
   INVALID_DATES: ['endedOn', endOrder],
   INVALID_EFFECTIVE_DATE: ['effectiveFrom', effectiveRange],
 } as const
 type EditedRecord = Schema['HRRecord'] & Versioned
 const recordParts: EditPart<EditedRecord>[] = [
-  part('employeeNumber', '사번', (item) => item.employeeNumber),
   part('department', '부서', (item) => item.department),
   part('position', '직급', (item) => item.position),
   part('joinedOn', '입사일', (item) => dayLabel(item.joinedOn)),
@@ -79,14 +75,22 @@ const recordParts: EditPart<EditedRecord>[] = [
 function Editor({
   person,
   client,
+  session,
+  departments,
   actorName,
   saved,
   close,
-}: MemberProps & { person: Person & { primaryTeam?: string }; saved: () => void; close: () => void }) {
+}: MemberProps & {
+  person: Person & { primaryTeam?: string }
+  departments: string[]
+  saved: () => void
+  close: () => void
+}) {
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
   const fields = useFieldErrors<RecordField>('staff-record')
+  const today = todayIn(session.timeZone)
   const record = person.record
   const [outdated, setOutdated] = useState(false)
   // Every save of an employment record goes into the HR history, so nothing is merged unseen.
@@ -101,6 +105,7 @@ function Editor({
     },
   })
   const { base, values: shown } = conflict
+  const department = shown?.department ?? person.primaryTeam ?? ''
   const {
     data: ranks,
     error: rankError,
@@ -118,7 +123,6 @@ function Editor({
         if (rankBlocked) return
         setOutdated(false)
         const params = {
-          employeeNumber: read(values, 'employeeNumber'),
           position: read(values, 'position'),
           department: read(values, 'department'),
           joinedOn: read(values, 'joinedOn'),
@@ -126,20 +130,11 @@ function Editor({
           reason: record ? read(values, 'reason') : '인사 정보 등록',
         }
         const effectiveFrom = read(values, 'effectiveFrom')
-        const { joinedOn, endedOn } = params
         const valid = fields.check({
-          employeeNumber: !params.employeeNumber && '사번을 입력해 주세요.',
-          department: !params.department && '부서를 입력해 주세요.',
+          department: !params.department && '부서를 선택해 주세요.',
           position: !params.position && '직급을 선택해 주세요.',
-          joinedOn: !joinedOn && '입사일을 선택해 주세요.',
-          effectiveFrom:
-            !!record &&
-            (!effectiveFrom
-              ? '발령 적용일을 선택해 주세요.'
-              : !!joinedOn &&
-                (effectiveFrom < joinedOn || (!!endedOn && effectiveFrom > endedOn)) &&
-                effectiveRange),
-          endedOn: !!joinedOn && !!endedOn && endedOn < joinedOn && endOrder,
+          joinedOn: !params.joinedOn && '입사일을 선택해 주세요.',
+          effectiveFrom: !!record && !effectiveFrom && '발령 적용일을 선택해 주세요.',
           reason: !params.reason && '변경 사유를 입력해 주세요.',
         })
         if (!valid) return
@@ -186,33 +181,29 @@ function Editor({
           </div>
         </div>
         <div key={'job' + base?.etag} className="staff-pair">
-          <label htmlFor="staff-number">
-            사번
-            <Input
-              id="staff-number"
-              name="employeeNumber"
-              defaultValue={shown?.employeeNumber}
-              maxLength={100}
-              {...conflict.field('employeeNumber', fields.field('employeeNumber'))}
-            />
-            {fields.message('employeeNumber')}
-            {conflict.note('employeeNumber')}
-          </label>
           <label htmlFor="staff-dept">
             부서
-            <Input
+            <Select
               id="staff-dept"
               name="department"
-              defaultValue={shown?.department ?? person.primaryTeam}
-              maxLength={100}
+              defaultValue={department}
               {...conflict.field('department', fields.field('department'))}
-            />
+            >
+              <option value="" disabled>
+                부서 선택
+              </option>
+              {department && !departments.includes(department) && (
+                <option value={department}>{department} · 목록에 없음</option>
+              )}
+              {departments.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </Select>
             {fields.message('department')}
             {conflict.note('department')}
           </label>
-        </div>
-
-        <div key={'term' + base?.etag} className="staff-pair">
           <label htmlFor="staff-position">
             직급
             <Select
@@ -246,10 +237,12 @@ function Editor({
             {fields.message('position')}
             {conflict.note('position')}
           </label>
+        </div>
+        <div key={'term' + base?.etag} className="staff-pair">
           <DateField
             name="joinedOn"
             label="입사일"
-            value={shown?.joinedOn}
+            value={record ? shown?.joinedOn : today}
             field={conflict.field('joinedOn', fields.field('joinedOn'))}
             error={
               <>
@@ -277,7 +270,12 @@ function Editor({
             <DateField
               name="effectiveFrom"
               label="발령 적용일"
-              field={fields.field('effectiveFrom')}
+              field={fields.field('effectiveFrom', {
+                with: ['joinedOn', 'endedOn'],
+                late: (from, other) =>
+                  (from < other('joinedOn') || (!!other('endedOn') && from > other('endedOn'))) &&
+                  effectiveRange,
+              })}
               error={fields.message('effectiveFrom')}
             />
             <DateField
@@ -285,7 +283,13 @@ function Editor({
               name="endedOn"
               label="퇴사일 (선택)"
               value={shown?.endedOn}
-              field={conflict.field('endedOn', fields.field('endedOn'))}
+              field={conflict.field(
+                'endedOn',
+                fields.field('endedOn', {
+                  with: ['joinedOn'],
+                  late: (ended, other) => ended < other('joinedOn') && endOrder,
+                }),
+              )}
               error={
                 <>
                   {fields.message('endedOn')}
@@ -297,8 +301,8 @@ function Editor({
         )}
         {record ? (
           <>
-            <Reason field={fields.field('reason')} error={fields.message('reason')} />
-            <small className="mx-muted">즉시 반영돼요. 권한과 계정 정지는 회사 관리자가 처리해요.</small>
+            <Reason field={fields.field('reason', { limit: 1000 })} error={fields.message('reason')} />
+            <small className="mx-muted">권한과 계정 정지는 회사 관리자가 처리해요.</small>
           </>
         ) : (
           <small className="mx-muted">입사일부터 적용돼요. 처리자가 인사 이력에 남아요.</small>
@@ -390,6 +394,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
 
 function Profile(
   props: MemberProps & {
+    departments: string[]
     reload: () => void
     saved: () => void
     heading: RefObject<HTMLHeadingElement | null>
@@ -493,8 +498,8 @@ function Decision({
           await write('/hr/shift-corrections/' + request.id + '/decisions', body, request.etag)
           if (request.blockedAt)
             toast.success(approve ? '승인했어요. 출근이 기록됐어요.' : '정정 요청을 반려했어요.')
-          else if (approve) toast.success('정정을 승인했어요.', { description: '기존 기록도 함께 보관해요.' })
-          else toast.success('정정 요청을 반려했어요.', { description: '기존 근무 시각이 유지돼요.' })
+          else if (approve) toast.success('정정을 승인했어요.')
+          else toast.success('정정 요청을 반려했어요.')
           done()
         } catch (e) {
           action.setError(problem(e))
@@ -515,7 +520,7 @@ function Decision({
         <Reason
           label={approve ? '처리 의견' : '반려 사유'}
           optional={approve}
-          field={fields.field('reason')}
+          field={fields.field('reason', { limit: 1000 })}
           error={fields.message('reason')}
         />
         <Submit
@@ -666,7 +671,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
             })
           }
         const names = new Map(members.map((m) => [m.id, m.displayName]))
-        return { rows, names }
+        return { rows, names, departments: [...new Set(teams.map((team) => team.name))] }
       },
       [client, session.hrAll, teamScope, canRead],
     ),
@@ -777,6 +782,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                   onTabChange={setProfileTab}
                   {...props}
                   person={person}
+                  departments={data.departments}
                   actorName={actorName}
                   reload={refresh}
                   saved={() => {

@@ -3,7 +3,7 @@ import { Badge, Button, IconTile, Input, Modal, Notice, Select } from '@mingle/u
 import { Clock3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { useCommand, alertFor, errorMessage, Loading, useAction } from './controls'
+import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
 import { useFieldErrors } from './field-errors'
 
 type State = Schema['PresenceState']
@@ -124,7 +124,7 @@ export function MyStatus({
   const edited = useRef(false)
   const action = useAction()
   const command = useCommand()
-  const fields = useFieldErrors<'keep'>('msw-status')
+  const fields = useFieldErrors<'keep' | 'message'>('msw-status')
   useEffect(() => {
     const controller = new AbortController()
     setFailure('')
@@ -238,13 +238,12 @@ export function MyStatus({
             <Input
               id="msw-status-message"
               name="message"
-              maxLength={60}
               placeholder="예) 오후 3시까지 외근"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              aria-describedby="msw-status-message-help"
+              {...fields.field('message', { limit: 60 })}
             />
-            <small id="msw-status-message-help">주소록과 대화에서 동료에게 보여요.</small>
+            {fields.message('message')}
           </label>
           {(choice || message.trim()) && (
             <label htmlFor="msw-status-keep">

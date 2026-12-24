@@ -106,11 +106,10 @@ function NetworkEditor({
           <Input
             id="biz-network-name"
             name="name"
-            maxLength={50}
             autoComplete="off"
             placeholder="예) 본사"
             defaultValue={editing?.name}
-            {...fields.field('name')}
+            {...fields.field('name', { limit: 50 })}
           />
           {fields.message('name')}
         </label>
@@ -118,14 +117,13 @@ function NetworkEditor({
           인터넷 주소 (IP)
           <Input
             id="biz-network-address"
-            maxLength={60}
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
             placeholder="예) 203.0.113.10"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            {...fields.field('address')}
+            {...fields.field('address', { limit: 60 })}
           />
           {fields.message('address')}
           {!fields.has('address') && (

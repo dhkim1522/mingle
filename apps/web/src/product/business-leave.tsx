@@ -158,10 +158,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             ) : (
               <p>이 기간에 부여된 휴가가 없어요.</p>
             )}
-            <div className="biz-between">
-              {!!visible.length && <small>최종 승인 시 차감돼요.</small>}
-              {!!noDeduction?.length && <small>잔액 차감 없음 · {noDeduction.join(', ')}</small>}
-            </div>
+            {!!noDeduction?.length && <small>잔액 차감 없음 · {noDeduction.join(', ')}</small>}
           </section>
           <section className="biz-card">
             <div className="biz-history-filter">

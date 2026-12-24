@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { useEffect, useState } from 'react'
 import { columnLabels, type FormField, type FormKind, formKinds, isDecoration } from './business-form-kinds'
+import { exceeds, tooLong } from './field-rules'
 
 export type FormDraft = Schema['ApprovalFormInput']
 type Column = Schema['FormColumn']
@@ -46,6 +47,22 @@ export function copyField(field: FormField): FormField {
 
 /** Where the problem of an item sits in its settings, and how to fix it. */
 export type ItemIssue = { part: 'label' | 'options' | 'columns' | 'text'; message: string }
+/** Longest texts the server accepts in a form. */
+export const formLimits = { name: 60, description: 200, text: 500, label: 40 }
+const long = (value: string) => exceeds(value, formLimits.label)
+/** The problems shown while typing: a text longer than the server accepts. */
+export function lengthIssue({ kind, label, text = '', options, columns }: FormField): ItemIssue | undefined {
+  const message = tooLong(formLimits.label)
+  if (kind === 'notice')
+    return exceeds(text, formLimits.text) ? { part: 'text', message: tooLong(formLimits.text) } : undefined
+  if (long(label)) return { part: 'label', message }
+  if (options?.some(long)) return { part: 'options', message }
+  if (columns?.some((c) => long(c.label) || c.options?.some(long))) return { part: 'columns', message }
+}
+/** Whether this option is the one to fix: empty, too long or a repeat of an earlier one. */
+export const optionInvalid = (options: string[], i: number) =>
+  !options[i].trim() || long(options[i]) || options.findIndex((o) => o.trim() === options[i].trim()) < i
+export const columnInvalid = (label: string) => !label.trim() || long(label)
 function optionIssue(options: string[] = []) {
   const names = options.map((o) => o.trim())
   if (!names.length) return '선택지를 하나 이상 입력해 주세요.'
@@ -53,6 +70,8 @@ function optionIssue(options: string[] = []) {
   if (new Set(names).size !== names.length) return '같은 선택지를 하나만 남겨 주세요.'
 }
 function itemIssue(field: FormField): ItemIssue | undefined {
+  const tooLongPart = lengthIssue(field)
+  if (tooLongPart) return tooLongPart
   if (field.kind === 'notice')
     return field.text?.trim() ? undefined : { part: 'text', message: '안내 문구를 입력해 주세요.' }
   if (!field.label.trim()) return { part: 'label', message: '항목 이름을 입력해 주세요.' }
@@ -69,7 +88,16 @@ function itemIssue(field: FormField): ItemIssue | undefined {
     }
   }
 }
-export type DraftIssues = { name?: string; fields?: string; items: Record<string, ItemIssue> }
+export type DraftIssues = {
+  name?: string
+  description?: string
+  fields?: string
+  items: Record<string, ItemIssue>
+}
+export const nameLength = (name: string) =>
+  exceeds(name, formLimits.name) ? tooLong(formLimits.name) : undefined
+export const descriptionLength = (description = '') =>
+  exceeds(description, formLimits.description) ? tooLong(formLimits.description) : undefined
 export function issuesOf(draft: FormDraft): DraftIssues {
   const items: DraftIssues['items'] = {}
   for (const field of draft.fields) {
@@ -77,15 +105,16 @@ export function issuesOf(draft: FormDraft): DraftIssues {
     if (issue) items[field.id] = issue
   }
   return {
-    ...(draft.name.trim() ? {} : { name: '양식 이름을 입력해 주세요.' }),
+    name: draft.name.trim() ? nameLength(draft.name) : '양식 이름을 입력해 주세요.',
+    description: descriptionLength(draft.description),
     ...(draft.fields.some((f) => !isDecoration(f.kind))
       ? {}
       : { fields: '입력 항목을 하나 이상 추가해 주세요.' }),
     items,
   }
 }
-export const countIssues = ({ name, fields, items }: DraftIssues) =>
-  Number(!!name) + Number(!!fields) + Object.keys(items).length
+export const countIssues = ({ name, description, fields, items }: DraftIssues) =>
+  Number(!!name) + Number(!!description) + Number(!!fields) + Object.keys(items).length
 
 const trimmed = (options?: string[]) => options?.map((o) => o.trim()).filter(Boolean)
 function normalizeColumn({ id, label, kind, options }: Column): Column {

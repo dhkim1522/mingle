@@ -174,7 +174,6 @@ export async function formOwnerLayout({ page, inspect, click, origin }) {
     await page.getByRole('button', { name: /^지출결의서/ }).click()
     const preview = page.getByRole('dialog', { name: '지출결의서', exact: true })
     await preview.getByLabel('문서 제목').fill('저장되지 않는 입력')
-    await expect(preview.getByText('미리 보기에서 입력한 내용은 저장되지 않아요.')).toBeVisible()
     await expect(page.locator('.bfe')).toHaveCount(0)
     await expect(preview.getByRole('button', { name: /저장|삭제|양식 설정/ })).toHaveCount(0)
     await inspect('approval-forms-view-open')

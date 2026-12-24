@@ -70,12 +70,18 @@ export async function workspace(browser, origin, keys) {
     await messageMenu.click()
     await member.getByRole('menuitem', { name: '업무 만들기' }).click()
     await expect(dialog.getByLabel('설명')).toHaveValue('')
-    // With one team there is nothing to pick. The audience still names it.
+    // The message goes into the shared title only when its button is pressed.
+    await button(dialog, '메시지 첫 줄 넣기 · ' + message).click()
+    await expect(dialog.getByLabel('업무 제목')).toHaveValue(message)
+    await expect(dialog.getByLabel('업무 제목')).toBeFocused()
+    // With one team there is nothing to pick. The note still names it.
     await expect(dialog.getByLabel('공개할 팀')).toHaveCount(0)
-    await expect(dialog.getByText(/^제품팀 구성원 \d+명에게 공개/)).toBeVisible()
+    await expect(dialog.getByText(/^제품팀에 공유 · /)).toBeVisible()
     await dialog.getByLabel('업무 제목').fill(title)
     await dialog.getByLabel('담당자').selectOption({ label: '김하늘' })
-    await dialog.getByLabel('마감일').fill(today)
+    // The due date follows the start only while it would come before it.
+    await dialog.getByLabel('시작일').fill(today)
+    await expect(dialog.getByLabel('마감일')).toHaveValue(today)
     await button(dialog, '팀에 공유').click()
     await button(member, '업무 보기').click()
     await expect(button(dialog, '원문 열기')).toBeVisible()
@@ -133,6 +139,17 @@ export async function workspace(browser, origin, keys) {
     await expect(button(member, `업무 · ${title}`)).toBeVisible()
     await button(member, '새 일정').click()
     await dialog.getByLabel('일정 제목').fill(meeting)
+    // Moving the start keeps the length, so the end goes along with it.
+    const [from, to] = [
+      dialog.getByLabel('시작', { exact: true }),
+      dialog.getByLabel('종료', { exact: true }),
+    ]
+    const [starts, ends] = [await from.inputValue(), await to.inputValue()]
+    const nextDay = (value) => new Date(Date.parse(value + 'Z') + 86400000).toISOString().slice(0, 16)
+    await from.fill(nextDay(starts))
+    await expect(to).toHaveValue(nextDay(ends))
+    await from.fill(starts)
+    await expect(to).toHaveValue(ends)
     await button(dialog, '등록').click()
     await expect(member.getByRole('button', { name: new RegExp(`일정 · .*${meeting}`) })).toBeVisible()
     await button(member, '보드').click()

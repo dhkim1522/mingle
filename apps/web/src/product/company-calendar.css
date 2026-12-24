@@ -111,6 +111,19 @@
 .msw-change-targets.mg-btn {
   display: none;
 }
+.msw-audience-quick {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.msw-audience-quick > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.msw-audience-quick small {
+  color: var(--muted);
+}
 .msw-audience-note {
   border-top: 1px solid var(--line);
   margin-top: 12px;

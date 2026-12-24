@@ -76,7 +76,10 @@ export async function adminUpdates(browser, origin, keys) {
     await button(admin, '재활성화').click()
     const membership = dialog.getByRole('group', { name: '팀과 소속' })
     const teamChoice = membership.getByLabel('주 소속 팀', { exact: true })
-    await expect(teamChoice).toHaveValue('')
+    // The previous team is filled in, but not the roles held there.
+    await expect(teamChoice).toHaveValue(team.id)
+    await expect(dialog.getByText('이전 팀을 채웠어요.')).toBeVisible()
+    await teamChoice.selectOption('')
     // Saving without a team names the problem under the team fields instead of blocking the button.
     const noTeam = membership.getByRole('checkbox', { name: '소속 팀 없이 복직' })
     const teamError = dialog.getByText('복직할 팀을 선택하거나 소속 팀 없이 복직을 선택해 주세요.')

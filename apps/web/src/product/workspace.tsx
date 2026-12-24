@@ -42,16 +42,17 @@ import { Approvals } from './business'
 import { CompanyCalendar } from './company-calendar'
 import { useLogo } from './company-logo'
 import {
-  useCommand,
   alertFor,
   Loading,
   read,
   Starting,
   submitted,
   useAction,
+  useCommand,
   useDiscardGuard,
 } from './controls'
 import { openWindow } from './device'
+import { useFieldErrors } from './field-errors'
 import { Inbox, useInbox } from './inbox'
 import { MyStatus, PresenceText } from './presence'
 import { Attendance, HR } from './staff'
@@ -147,7 +148,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const [approval, setApproval] = useState<string>()
   const [team, setTeam] = useState(() => workViews.lastTeam ?? '')
   const [roomDialog, setRoomDialog] = useState<Member | 'new' | GroupRoom>()
-  const [convert, setConvert] = useState<string>()
+  const [convert, setConvert] = useState<{ id?: string; line?: string }>()
   const [created, setCreated] = useState<Schema['Task']>()
   const [version, update] = useState({ directory: 0, chat: 0, work: 0, notices: 0, presence: 0, groups: 0 })
   const refresh = useCallback((type: string) => {
@@ -712,7 +713,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 refresh={refresh}
                 convert={setConvert}
                 created={created}
-                showTask={() => setConvert('')}
+                showTask={() => setConvert({})}
                 showWork={showWork}
               />
             )}
@@ -756,14 +757,15 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               }}
             />
           )}
-          {convert !== undefined && (
+          {convert && (
             <TaskEditor
               directory={directory}
               revision={version.work}
               sourceRevision={version.chat}
               initialTeam={directory.myTeams[0]?.id ?? ''}
-              task={convert ? undefined : created}
-              sourceId={convert || undefined}
+              task={convert.id ? undefined : created}
+              sourceId={convert.id}
+              sourceLine={convert.line}
               close={() => setConvert(undefined)}
               openSource={(room, seq) => {
                 setConvert(undefined)
@@ -1089,6 +1091,7 @@ function NewRoom({
   const missing = !!preset && !!groups && !source
   const waiting = !!preset && (!source || rejected === groups)
 
+  const fields = useFieldErrors<'name'>('msw-room')
   const [groupName, setGroupName] = useState(preset?.name ?? '')
   const guard = useDiscardGuard()
   const title = editedName ? groupName : (source?.name ?? groupName)
@@ -1123,7 +1126,7 @@ function NewRoom({
         className={preset ? 'msw-form msw-room-invite' : 'msw-form'}
         onSubmit={submitted((values) =>
           action.run(async () => {
-            if (blocked) return
+            if (blocked || !fields.check({})) return
             const otherMemberIds = selected.map((m) => m.id)
             const name = read(values, 'name')
             const body: Schema['RoomInput'] = group
@@ -1157,10 +1160,11 @@ function NewRoom({
               }}
               name="name"
               id="msw-room-name"
-              maxLength={100}
               autoComplete="off"
               placeholder={autoName}
+              {...fields.field('name', { limit: 100 })}
             />
+            {fields.message('name')}
           </label>
         )}
         {preset &&
@@ -1216,9 +1220,6 @@ function NewRoom({
             <p>{query ? '검색 결과가 없어요.' : '대화할 수 있는 구성원이 없어요.'}</p>
           )}
         </fieldset>
-        {preset && group && (
-          <small>새 대화방을 만들어요. 이후 그룹을 변경해도 대화방 참여자는 유지돼요.</small>
-        )}
         {(!preset || !group) && (
           <small role="status" className="msw-room-count">
             {!!selected.length &&

@@ -39,7 +39,17 @@ import {
   referenceName,
 } from './business-form-picker'
 import { Loading } from './controls'
+import { exceeds, type FieldRule, tooLong } from './field-rules'
 import { documentAttachmentAccept, documentAttachmentHint } from './files'
+import {
+  amountIssue,
+  amountRule,
+  groupNumber,
+  NumberInput,
+  numberIssue,
+  numberRule,
+  plainNumber,
+} from './number-input'
 
 export type FormDef = Schema['FormSnapshot']
 export type Values = Schema['FormValues']
@@ -63,6 +73,10 @@ export function snapshotOf(form: ApprovalForm): FormDef {
   return { id: form.id, version: form.version, name: form.name, fields: form.fields }
 }
 
+/** A saved figure as its input shows it. */
+const written = (kind: string, value: string | number) =>
+  numeric(kind) ? groupNumber(kind === 'amount' ? 'amount' : 'number', String(value)) : String(value)
+
 /** Keeps only values that still belong to the given items. Text kept as typed; numbers parsed on save. */
 export function carryValues(fields: FormField[], values: Values = {}, previous?: FormField[]): Values {
   const out: Values = {}
@@ -85,13 +99,17 @@ export function carryValues(fields: FormField[], values: Values = {}, previous?:
         return ids.has(id) && (column?.kind !== 'choice' || !!column.options?.includes(String(cell)))
       }
       out[field.id] = rowsOf(value).map((row) =>
-        Object.fromEntries(Object.entries(row).filter(([k, v]) => fits(k, v))),
+        Object.fromEntries(
+          Object.entries(row)
+            .filter(([k, v]) => fits(k, v))
+            .map(([k, v]) => [k, written(field.columns?.find((c) => c.id === k)?.kind ?? 'text', v)]),
+        ),
       )
     } else if (listKinds.includes(field.kind)) {
       const kept = listOf(value).filter((v) => field.kind !== 'multiChoice' || field.options?.includes(v))
       out[field.id] = field.kind === 'multiChoice' || field.multiple ? kept : kept.slice(0, 1)
     } else if (field.kind === 'choice' && !field.options?.includes(String(value))) continue
-    else out[field.id] = typeof value === 'number' ? String(value) : value
+    else out[field.id] = typeof value === 'number' ? written(field.kind, value) : value
   }
   return out
 }
@@ -122,14 +140,15 @@ const filled = (value: unknown): boolean =>
     : value !== undefined && value !== null && String(value).trim() !== ''
 /** Whether moving to other form items would drop something already entered. */
 export function losesValues(fields: FormField[], values: Values, next: FormField[]) {
+  const before = carryValues(fields, values)
   const kept = carryValues(next, values, fields)
   return fields.some(
-    ({ id }) => filled(values[id]) && JSON.stringify(kept[id]) !== JSON.stringify(values[id]),
+    ({ id }) => filled(values[id]) && JSON.stringify(kept[id]) !== JSON.stringify(before[id]),
   )
 }
 function parse(kind: string, value: string | number) {
   if (!numeric(kind) || typeof value === 'number') return value
-  const text = value.replaceAll(',', '').trim()
+  const text = plainNumber(kind === 'amount' ? 'amount' : 'number', value)
   if (!text) return ''
   const n = Number(text)
   return Number.isFinite(n) ? n : value
@@ -171,7 +190,6 @@ export function payload(fields: FormField[], values: Values): Values {
   return out
 }
 
-export const amountIssue = '0 이상의 원 단위 숫자로 입력해 주세요. 예) 150000'
 /** Marks a table with wrong cells. Each cell says its own reason, so the table shows no message. */
 const cellsIssue = '표시한 칸을 확인해 주세요.'
 /** An amount cell holding something other than whole won of 0 or more. Empty cells are fine. */
@@ -183,10 +201,33 @@ function badAmount(value: unknown) {
 /** Why a table cell would be refused. Empty cells are fine. */
 function cellIssue(kind: string, value: unknown) {
   if (kind === 'amount') return badAmount(value) ? '0 이상의 원 단위 숫자로 입력해 주세요.' : undefined
-  if (kind !== 'number' || typeof value !== 'string') return undefined
-  return typeof parse('number', value) === 'number' || !value.replaceAll(',', '').trim()
+  if (typeof value !== 'string' || !value.trim()) return undefined
+  if (kind === 'text') return exceeds(value, textLimit) ? tooLong(textLimit) : undefined
+  return kind === 'number' && typeof parse('number', value) !== 'number' ? '숫자로 입력해 주세요.' : undefined
+}
+/** What a cell says while it is being typed: a number may still be on its way, such as "-" or "3.". */
+const typingIssue = (kind: string, value: unknown) =>
+  kind === 'number' && typeof value === 'string' && !numberRule.now?.(value)
     ? undefined
-    : '숫자로 입력해 주세요.'
+    : cellIssue(kind, value)
+/** Longest single line the server accepts. */
+const textLimit = 500
+const inputRules: Record<string, FieldRule<never> | undefined> = {
+  text: { limit: textLimit },
+  amount: amountRule,
+  number: numberRule,
+}
+/** What the tables of a form add up to, for filling in its amount. */
+function tableTotals(fields: FormField[], values: Values) {
+  const totals = fields
+    .filter((field) => field.kind === 'table' && field.sum)
+    .flatMap((field) => {
+      const rows = rowsOf(values[field.id])
+      return (field.columns ?? [])
+        .filter((c) => c.kind === 'amount' && !rows.some((row) => badAmount(row[c.id])))
+        .map((c) => columnTotal(rows, c.id))
+    })
+  return [...new Set(totals)].filter((total) => total > 0 && Number.isSafeInteger(total))
 }
 /** Values the server would refuse, with the way to fix each. */
 export function invalidValues(fields: FormField[], values: Values, directory?: FormDirectory) {
@@ -214,7 +255,7 @@ export function invalidValues(fields: FormField[], values: Values, directory?: F
     if (numeric(field.kind) && typeof value === 'string' && value.trim()) {
       const n = parse(field.kind, value)
       if (typeof n !== 'number' || (field.kind === 'amount' && (!Number.isSafeInteger(n) || n < 0)))
-        bad[field.id] = field.kind === 'amount' ? amountIssue : '숫자로 입력해 주세요. 예) 3.5'
+        bad[field.id] = field.kind === 'amount' ? amountIssue : numberIssue
     }
   }
   return bad
@@ -399,6 +440,11 @@ export function FormInputs({
   removeFile: (index: number) => void
 }) {
   const columns = useFormColumns()
+  // A typed item settles its own error. Choices and tables have none, so a new value takes theirs away.
+  const put = (id: string, value: Values[string]) => {
+    set(id, value)
+    fields.clear(id)
+  }
   // Cells marked when saving was refused stay marked until each one is fixed, even after editing
   // another cell clears the item's error. A fixed cell is forgotten, so typing in it again stays quiet.
   const cellKey = (field: string, r: number, c: string) => JSON.stringify([field, r, c])
@@ -432,13 +478,19 @@ export function FormInputs({
     const changes = JSON.parse(followed) as Values
     if (!Object.keys(changes).length) return
     if (follow) follow(changes)
-    else for (const [id, value] of Object.entries(changes)) set(id, value)
+    else for (const [id, value] of Object.entries(changes)) put(id, value)
     // Only a different result needs filling in again.
     // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the result
   }, [followed])
   function draw(field: FormField) {
     const id = 'biz-value-' + field.id
-    const mark = fields.field(field.id)
+    const ordered: FieldRule<never> = {
+      late: () => {
+        const { start, end } = periodOf(values[field.id])
+        return !!end && start > end && '종료일을 시작일과 같거나 늦게 선택해 주세요.'
+      },
+    }
+    const mark = fields.field(field.id, field.kind === 'period' ? ordered : inputRules[field.kind])
     // A wrong cell also points at the item's error, so a refused save moves the focus to it.
     const cellMark = (wrong: boolean, cell: string) =>
       wrong
@@ -478,7 +530,7 @@ export function FormInputs({
               label={option}
               checked={chosen.includes(option)}
               {...mark}
-              onChange={() => set(field.id, toggle(chosen, option))}
+              onChange={() => put(field.id, toggle(chosen, option))}
             />
           ))}
           {note}
@@ -503,7 +555,7 @@ export function FormInputs({
                 {...common}
                 aria-label={field.label}
                 value={listOf(value)[0] ?? ''}
-                onChange={(e) => set(field.id, e.target.value ? [e.target.value] : [])}
+                onChange={(e) => put(field.id, e.target.value ? [e.target.value] : [])}
               >
                 <option value="">부서를 골라 주세요</option>
                 {own.map((team) => (
@@ -553,10 +605,10 @@ export function FormInputs({
             field={field}
             value={listOf(value)}
             change={(ids) => {
-              set(field.id, ids)
+              put(field.id, ids)
               // Another person starts their departments over.
               if (field === leaderOf(form.fields) && ids[0] !== listOf(value)[0])
-                for (const other of form.fields) if (follows(other, form.fields)) set(other.id, [])
+                for (const other of form.fields) if (follows(other, form.fields)) put(other.id, [])
             }}
             directory={directory}
             mark={mark}
@@ -577,7 +629,7 @@ export function FormInputs({
               type="date"
               aria-label={`${field.label} 시작일`}
               value={start}
-              onChange={(e) => set(field.id, joinPeriod(e.target.value, end))}
+              onChange={(e) => put(field.id, joinPeriod(e.target.value, end))}
             />
             <span aria-hidden>~</span>
             <Input
@@ -587,7 +639,7 @@ export function FormInputs({
               min={start || undefined}
               aria-label={`${field.label} 종료일`}
               value={end}
-              onChange={(e) => set(field.id, joinPeriod(start, e.target.value))}
+              onChange={(e) => put(field.id, joinPeriod(start, e.target.value))}
             />
           </div>
           {note}
@@ -597,13 +649,13 @@ export function FormInputs({
     if (field.kind === 'table') {
       const rows = rowsOf(value)
       const columns = field.columns ?? []
-      const update = (next: Row[]) => set(field.id, next)
+      const update = (next: Row[]) => put(field.id, next)
       // Once saving is refused, wrong amounts are marked in their own cells and the first takes the focus.
       // Editing the table clears them, like any other item; the total says at once that it cannot add up.
       const cells = fields.errors[field.id] === cellsIssue
       const table: Partial<typeof mark> = cells ? {} : mark
       const wrong = (r: number, c: { id: string; kind: string }) =>
-        cells || flagged[cellKey(field.id, r, c.id)] ? cellIssue(c.kind, rows[r]?.[c.id]) : undefined
+        (cells || flagged[cellKey(field.id, r, c.id)] ? cellIssue : typingIssue)(c.kind, rows[r]?.[c.id])
       const removeRow = (gone: number) => {
         // Marks belong to their rows, so the rows below take theirs along.
         setFlagged((current) =>
@@ -652,45 +704,40 @@ export function FormInputs({
                   // Rows have no identity beyond their position while editing.
                   // biome-ignore lint/suspicious/noArrayIndexKey: positional rows
                   <tr key={r}>
-                    {columns.map((c) => (
-                      <td key={c.id}>
-                        {c.kind === 'choice' ? (
-                          <Select
-                            aria-label={`${r + 1}행 ${c.label}`}
-                            value={row[c.id] === undefined ? '' : String(row[c.id])}
-                            onChange={(e) =>
-                              update(rows.map((x, i) => (i === r ? { ...x, [c.id]: e.target.value } : x)))
-                            }
-                          >
-                            <option value="">선택</option>
-                            {c.options?.map((o) => (
-                              <option key={o} value={o}>
-                                {o}
-                              </option>
-                            ))}
-                          </Select>
-                        ) : (
-                          <>
-                            <Input
-                              aria-label={`${r + 1}행 ${c.label}`}
-                              className={numeric(c.kind) ? 'biz-number' : undefined}
-                              inputMode={
-                                c.kind === 'amount' ? 'numeric' : c.kind === 'number' ? 'decimal' : undefined
-                              }
-                              maxLength={500}
-                              value={row[c.id] === undefined ? '' : String(row[c.id])}
-                              {...cellMark(!!wrong(r, c), `${id}-${r}-${c.id}`)}
-                              onChange={(e) =>
-                                update(rows.map((x, i) => (i === r ? { ...x, [c.id]: e.target.value } : x)))
-                              }
-                            />
-                            {wrong(r, c) && (
-                              <FieldError id={`${id}-${r}-${c.id}-error`}>{wrong(r, c)}</FieldError>
-                            )}
-                          </>
-                        )}
-                      </td>
-                    ))}
+                    {columns.map((c) => {
+                      const write = (next: string) =>
+                        update(rows.map((x, i) => (i === r ? { ...x, [c.id]: next } : x)))
+                      const cell = {
+                        'aria-label': `${r + 1}행 ${c.label}`,
+                        value: row[c.id] === undefined ? '' : String(row[c.id]),
+                        ...cellMark(!!wrong(r, c), `${id}-${r}-${c.id}`),
+                      }
+                      return (
+                        <td key={c.id}>
+                          {c.kind === 'choice' ? (
+                            <Select {...cell} onChange={(e) => write(e.target.value)}>
+                              <option value="">선택</option>
+                              {c.options?.map((o) => (
+                                <option key={o} value={o}>
+                                  {o}
+                                </option>
+                              ))}
+                            </Select>
+                          ) : (
+                            <>
+                              {c.kind === 'amount' || c.kind === 'number' ? (
+                                <NumberInput {...cell} kind={c.kind} className="biz-number" change={write} />
+                              ) : (
+                                <Input {...cell} onChange={(e) => write(e.target.value)} />
+                              )}
+                              {wrong(r, c) && (
+                                <FieldError id={`${id}-${r}-${c.id}-error`}>{wrong(r, c)}</FieldError>
+                              )}
+                            </>
+                          )}
+                        </td>
+                      )
+                    })}
                     <td>
                       <IconButton label={`${r + 1}행 삭제`} onClick={() => removeRow(r)}>
                         <X size={15} />
@@ -745,7 +792,10 @@ export function FormInputs({
         </div>
       )
     }
-    return (
+    const current = parse('amount', text)
+    const totals =
+      field.kind === 'amount' ? tableTotals(form.fields, values).filter((total) => total !== current) : []
+    const input = (
       <label key={field.id} htmlFor={id}>
         <span>
           <Label field={field} />
@@ -763,26 +813,43 @@ export function FormInputs({
           </Select>
         ) : field.kind === 'amount' ? (
           <span className="biz-suffix">
-            <Input
-              {...common}
-              inputMode="numeric"
-              value={text}
-              onChange={(e) => set(field.id, e.target.value)}
-            />
+            <NumberInput {...common} kind="amount" value={text} change={(next) => set(field.id, next)} />
             <small className="biz-unit">원</small>
           </span>
+        ) : field.kind === 'number' ? (
+          <NumberInput {...common} kind="number" value={text} change={(next) => set(field.id, next)} />
         ) : (
           <Input
             {...common}
             type={field.kind === 'date' ? 'date' : 'text'}
-            inputMode={field.kind === 'number' ? 'decimal' : undefined}
-            maxLength={field.kind === 'text' ? 500 : undefined}
             value={text}
             onChange={(e) => set(field.id, e.target.value)}
           />
         )}
         {note}
       </label>
+    )
+    // Wrapped even while there is nothing to fill in, so the input keeps the focus when the button comes.
+    if (field.kind !== 'amount') return input
+    return (
+      <div key={field.id} className="biz-form-cell">
+        {input}
+        {totals.length > 0 && (
+          <div className="biz-total-fill">
+            {totals.map((total) => (
+              <Button
+                key={total}
+                size="sm"
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => put(field.id, written('amount', total))}
+              >
+                표 합계 {won(total)} 넣기
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
     )
   }
   return formRows(form.fields, columns).map((row) => (
@@ -792,17 +859,17 @@ export function FormInputs({
   ))
 }
 
+const columnTotal = (rows: Row[], id: string) =>
+  rows.reduce((sum, row) => {
+    const n = parse('amount', row[id] ?? '')
+    return typeof n === 'number' ? sum + n : sum
+  }, 0)
 const won = (value: number) => value.toLocaleString('ko-KR') + '원'
 /** Totals of every amount column, when the form asks for them. */
 export function TableSum({ field, rows, trailing }: { field: FormField; rows: Row[]; trailing?: boolean }) {
   const columns = field.columns ?? []
   if (!field.sum || !columns.some((c) => c.kind === 'amount')) return null
   const title = columns.findIndex((c) => c.kind !== 'amount')
-  const total = (id: string) =>
-    rows.reduce((sum, row) => {
-      const n = parse('amount', row[id] ?? '')
-      return typeof n === 'number' ? sum + n : sum
-    }, 0)
   return (
     <tfoot>
       <tr>
@@ -810,7 +877,9 @@ export function TableSum({ field, rows, trailing }: { field: FormField; rows: Ro
           <td key={c.id} className={numeric(c.kind) ? 'biz-number' : undefined}>
             {c.kind === 'amount'
               ? (title < 0 && !i ? '합계 ' : '') +
-                (rows.some((row) => badAmount(row[c.id])) ? '금액을 확인해 주세요' : won(total(c.id)))
+                (rows.some((row) => badAmount(row[c.id]))
+                  ? '금액을 확인해 주세요'
+                  : won(columnTotal(rows, c.id)))
               : i === title && '합계'}
           </td>
         ))}

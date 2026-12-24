@@ -2,12 +2,13 @@ import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
 import { type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { CalendarDays, MessageSquareText } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDiscardGuard } from './controls'
 import { useEditConflict } from './edit-conflict'
 import { type EditPart, part } from './edit-merge'
 import { useFieldErrors } from './field-errors'
+import { endAfter, keepLength } from './field-rules'
 import {
   canEdit,
   type Directory,
@@ -34,6 +35,8 @@ type TaskProps = EditorProps & {
   task?: Task
   initialStatus?: TaskStatus
   sourceId?: string
+  /** First line of the chat message this task starts from. */
+  sourceLine?: string
   openSource: (id: string, seq: number) => void
   /** `merged` says whose change was saved together with mine. */
   saved: (task: Task, merged?: string) => void
@@ -51,6 +54,7 @@ export function TaskEditor({
   task,
   initialStatus,
   sourceId,
+  sourceLine,
   openSource,
   close,
   saved,
@@ -74,6 +78,9 @@ export function TaskEditor({
   const guard = useDiscardGuard()
   const action = useAction()
   const [start, setStart] = useState(task?.startOn ?? '')
+  const [due, setDue] = useState(task ? (task.dueOn ?? '') : (dueOn ?? ''))
+  const [titled, setTitled] = useState(false)
+  const titleInput = useRef<HTMLInputElement>(null)
   const day = (value?: string | null) => (value ? dayLabel(value) : '미정')
   const parts: EditPart<Task>[] = [
     part('title', '업무 제목', (item) => item.title),
@@ -104,6 +111,7 @@ export function TaskEditor({
       keepProject(values.projectId)
       assign(values.assigneeId ?? '')
       setStart(values.startOn ?? '')
+      setDue(values.dueOn ?? '')
     },
   })
   const { values } = conflict
@@ -128,15 +136,10 @@ export function TaskEditor({
   }, [client, task?.sourceMessageId, task?.id, session.menus, revision, sourceRevision])
   function submit(form: FormData) {
     if (!editable || !projects.rows) return
-    const due = read(form, 'due')
     const valid = fields.check({
       title: !read(form, 'title') && '업무 제목을 입력해 주세요.',
       project: reassignmentBlocked && '선택한 프로젝트가 보관됐어요. 프로젝트를 다시 선택해 주세요.',
-      due:
-        !!start &&
-        (!due
-          ? '시작일을 정했다면 마감일도 선택해 주세요.'
-          : due < start && '마감일은 시작일과 같거나 늦은 날짜로 선택해 주세요.'),
+      due: !!start && !due && '시작일을 정했다면 마감일도 선택해 주세요.',
     })
     if (!valid) return
     void action.run(async () => {
@@ -237,21 +240,41 @@ export function TaskEditor({
           )}
           {destination && !task && (
             <small>
-              {audience}
-              {sourceId && ' · 대화 원문과 첨부 파일은 복사하지 않아요.'}
+              {sourceId
+                ? `${destination.name}에 공유 · 제목과 설명에 적은 내용만 ${destination.name}에 보여요.`
+                : audience}
             </small>
           )}
           <label htmlFor="msw-title">
             업무 제목
             <Input
+              ref={titleInput}
               id="msw-title"
               name="title"
               defaultValue={values?.title}
+              onChange={(e) => setTitled(!!e.target.value.trim())}
               {...conflict.field('title', fields.field('title'))}
             />
             {fields.message('title')}
             {conflict.note('title')}
           </label>
+          {sourceLine && !titled && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="msw-first-line"
+              onClick={() => {
+                if (!titleInput.current) return
+                titleInput.current.value = sourceLine
+                titleInput.current.focus()
+                setTitled(true)
+                fields.clear('title')
+                guard.markEdited()
+              }}
+            >
+              <span>메시지 첫 줄 넣기 · {sourceLine}</span>
+            </Button>
+          )}
           <label htmlFor="msw-description">
             설명 (선택)
             <Textarea
@@ -335,7 +358,10 @@ export function TaskEditor({
                 id="msw-start"
                 value={start}
                 onChange={(e) => {
-                  setStart(e.target.value)
+                  const next = e.target.value
+                  setStart(next)
+                  // The due date can never be earlier, so it follows only when it would be.
+                  if (next && due < next) setDue(next)
                   fields.clear('due')
                 }}
                 {...conflict.field('startOn')}
@@ -348,8 +374,15 @@ export function TaskEditor({
                 type="date"
                 id="msw-due"
                 name="due"
-                defaultValue={values?.dueOn ?? (task ? '' : (dueOn ?? ''))}
-                {...conflict.field('dueOn', fields.field('due'))}
+                value={due}
+                onChange={(e) => setDue(e.target.value)}
+                {...conflict.field(
+                  'dueOn',
+                  fields.field('due', {
+                    late: (value) =>
+                      !!start && value < start && '마감일은 시작일과 같거나 늦은 날짜로 선택해 주세요.',
+                  }),
+                )}
               />
               {fields.message('due')}
               {conflict.note('dueOn')}
@@ -415,6 +448,7 @@ export function EventEditor({
   const guard = useDiscardGuard()
   const action = useAction()
   const fields = useFieldErrors<'title' | 'start' | 'end'>('msw-event')
+  const endInput = useRef<HTMLInputElement>(null)
   function cancel() {
     if (!event || !editable) return
     void action.run(async () => {
@@ -440,11 +474,7 @@ export function EventEditor({
     const valid = fields.check({
       title: !title && '일정 제목을 입력해 주세요.',
       start: !startsAt && '시작 시간을 선택해 주세요.',
-      end: !endsAt
-        ? '종료 시간을 선택해 주세요.'
-        : !!startsAt &&
-          Date.parse(startsAt) >= Date.parse(endsAt) &&
-          '종료 시간은 시작 시간보다 늦게 선택해 주세요.',
+      end: !endsAt && '종료 시간을 선택해 주세요.',
     })
     if (!valid || !startsAt || !endsAt) return
     void action.run(async () => {
@@ -584,7 +614,9 @@ export function EventEditor({
                   id="msw-event-start"
                   name="start"
                   defaultValue={start}
-                  onChange={() => fields.clear('end')}
+                  onChange={(e) => {
+                    if (keepLength(e.currentTarget, endInput.current)) fields.clear('end')
+                  }}
                   {...conflict.field('startsAt', fields.field('start'))}
                 />
                 {fields.message('start')}
@@ -593,11 +625,15 @@ export function EventEditor({
               <label htmlFor="msw-event-end">
                 종료
                 <Input
+                  ref={endInput}
                   type="datetime-local"
                   id="msw-event-end"
                   name="end"
                   defaultValue={end}
-                  {...conflict.field('endsAt', fields.field('end'))}
+                  {...conflict.field(
+                    'endsAt',
+                    fields.field('end', endAfter('start', '종료 시간은 시작 시간보다 늦게 선택해 주세요.')),
+                  )}
                 />
                 {fields.message('end')}
                 {conflict.note('endsAt')}

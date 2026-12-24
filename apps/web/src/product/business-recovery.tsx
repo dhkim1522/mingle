@@ -5,7 +5,6 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type Approval, type BusinessProps, problem, useBusinessData, useWrite } from './business-common'
 import {
-  amountIssue,
   carryValues,
   type FormDef,
   FormInputs,
@@ -23,6 +22,7 @@ import { leaderOf, useFormDirectory } from './business-form-picker'
 import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
+import { amountIssue, amountRule, groupNumber, NumberInput, plainNumber } from './number-input'
 
 type Copy = Schema['DraftRecovery']
 type InputValue = Schema['DraftRecoveryInput']
@@ -228,7 +228,7 @@ function DraftEditor({
     pending.current = {
       title: String(data.get('title') ?? ''),
       body: String(data.get('body') ?? ''),
-      amount: String(data.get('amount') ?? ''),
+      amount: plainNumber('amount', String(data.get('amount') ?? '')),
       baseEtag: base?.etag,
       ...(snapshot ? { formId: snapshot.id, form: snapshot, values: valuesRef.current } : {}),
     }
@@ -301,7 +301,6 @@ function DraftEditor({
   function setValue(id: string, value: Values[string]) {
     valuesRef.current = { ...valuesRef.current, [id]: value }
     setValues(valuesRef.current)
-    fields.clear(id)
     markEdited()
     if (formRef.current) queue(formRef.current)
   }
@@ -331,7 +330,7 @@ function DraftEditor({
       return
     }
     const body: Schema['Draft'] = { title: read(data, 'title'), body: read(data, 'body') }
-    const amount = read(data, 'amount')
+    const amount = plainNumber('amount', read(data, 'amount'))
     if (amount && !form) body.amountKrw = Number(amount)
     // A draft saved for later may leave required items empty. Its title and number formats still matter.
     const found: Record<string, string | undefined> = {
@@ -493,9 +492,8 @@ function DraftEditor({
           <Input
             id="biz-title"
             name="title"
-            maxLength={500}
             defaultValue={recovery.draft?.title ?? initial?.title}
-            {...fields.field('title')}
+            {...fields.field('title', { limit: 500 })}
           />
           {fields.message('title')}
         </label>
@@ -543,13 +541,12 @@ function DraftEditor({
         ) : (
           <label htmlFor="biz-amount">
             금액 (원, 선택)
-            <Input
+            <NumberInput
               id="biz-amount"
               name="amount"
-              type="number"
-              inputMode="numeric"
-              defaultValue={recovery.draft?.amount ?? initial?.amountKrw}
-              {...fields.field('amount')}
+              kind="amount"
+              defaultValue={groupNumber('amount', String(recovery.draft?.amount ?? initial?.amountKrw ?? ''))}
+              {...fields.field('amount', amountRule)}
             />
             {fields.message('amount')}
           </label>
@@ -558,7 +555,6 @@ function DraftEditor({
           {form ? '내용 (선택)' : '본문'}
           <Textarea id="biz-body" name="body" rows={4} defaultValue={recovery.draft?.body ?? initial?.body} />
         </label>
-        {form && <small className="biz-muted">결재를 요청하기 전까지 나만 볼 수 있어요.</small>}
       </fieldset>
       {status !== 'changed' && (
         <small role="status" className="biz-muted">
