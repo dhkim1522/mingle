@@ -10,7 +10,6 @@ import {
   minutes,
   modeLabels,
   type Person,
-  Route,
   type Stage,
   StageBuilder,
   stageProblem,
@@ -19,6 +18,7 @@ import {
   unitLabels,
   workLabels,
 } from './business-common'
+import { dayNames, locationLabels } from './business-labels'
 
 type Work = Schema['WorkRules']
 type Schedule = Schema['Schedule']
@@ -27,9 +27,6 @@ type LeaveType = Schema['LeaveType']
 type Approval = Schema['ApprovalRules']
 export type Rules = { work: Work; leave: Leave; approval: Approval }
 type Props<T> = { rules: T; change: (rules: T) => void; fields: FieldErrors }
-const locationLabels = { office: '사무실', remote: '재택', field: '외근' }
-const days = ['월', '화', '수', '목', '금', '토', '일']
-const grantLabels = { manual: '수동 부여', periodic: '정기 부여', none: '부여 안 함' }
 const blankWindow = () => ({ start: '', end: '', endsNextDay: false })
 const valid = (n: number | undefined, min = 0, max = 2147483647) =>
   n !== undefined && Number.isSafeInteger(n) && n >= min && n <= max
@@ -295,7 +292,7 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
             근무 요일
           </span>
         </legend>
-        {days.map((day, i) => (
+        {dayNames.map((day, i) => (
           <Checkbox
             {...(i === 0 ? fields.field('work.workdays') : undefined)}
             key={day}
@@ -809,81 +806,5 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
         </>
       )}
     </div>
-  )
-}
-
-export function Summary({ rules, people }: { rules: Rules[keyof Rules] | null; people: Person[] }) {
-  if (!rules) return <p>미설정</p>
-  if ('schedules' in rules)
-    return (
-      <>
-        <p>
-          {rules.workdays.map((d) => days[d - 1]).join('·')} · {rules.dailyMinutes}분 ·{' '}
-          {rules.allowOvernight ? '다음 날 퇴근 허용' : '당일 퇴근'}
-        </p>
-        <p>{rules.enabledLocations.map((mode) => locationLabels[mode]).join(' · ')}</p>
-        {rules.schedules.map((s) => (
-          <p key={s.mode}>
-            {workLabels[s.mode]} · {s.window.start} – {s.window.endsNextDay ? '다음 날 ' : ''}
-            {s.window.end}
-            {s.mode === 'flexible' && ` · 출근 ${s.flexStartFrom} – ${s.flexStartTo}`}
-            {s.breaks.map((b, i) => (
-              <span key={b.start + (i + 1)}>
-                {' '}
-                · 휴게 {b.start} – {b.endsNextDay ? '다음 날 ' : ''}
-                {b.end}
-              </span>
-            ))}
-          </p>
-        ))}
-      </>
-    )
-  if ('leaveTypes' in rules)
-    return (
-      <>
-        <p>
-          {rules.enabledUnits.map((unit) => unitLabels[unit]).join(' · ')} ·{' '}
-          {rules.allowOverlap ? '기간 중복 허용' : '중복 불가'}
-        </p>
-        {rules.leaveTypes.map((t) => (
-          <p key={t.code}>
-            <b>
-              {t.name} ({t.code})
-            </b>{' '}
-            · {t.paid ? '유급' : '무급'} · {grantLabels[t.grantMode]}
-            {t.grantMode === 'periodic' && ` ${t.periodGrantMinutes}분`} ·{' '}
-            {t.periodBasis === 'hireDate'
-              ? '입사일 기준'
-              : `${t.fiscalStartMonth}월 ${t.fiscalStartDay}일 기준`}
-            {t.usesBalance
-              ? t.carryLimitMinutes
-                ? ` · 이월 ${t.carryLimitMinutes}분, ${t.carryValidDays}일 이내`
-                : ' · 이월 불가'
-              : ' · 잔액 차감 없음'}
-          </p>
-        ))}
-      </>
-    )
-  return (
-    <>
-      <p>{rules.enabledModes.map((mode) => modeLabels[mode]).join(' · ')}</p>
-      {rules.leaveDefaultStages && (
-        <div>
-          <b>휴가 기본 결재선</b>
-          <Route people={people} stages={rules.leaveDefaultStages} />
-        </div>
-      )}
-      {rules.amountRoutes.map((route) => (
-        <div key={route.minKrw}>
-          <b>
-            {route.minKrw.toLocaleString('ko-KR')}원 이상 ·{' '}
-            {route.maxExclusiveKrw === null
-              ? '상한 없음'
-              : `${route.maxExclusiveKrw.toLocaleString('ko-KR')}원 미만`}
-          </b>
-          <Route people={people} stages={route.stages} />
-        </div>
-      ))}
-    </>
   )
 }
