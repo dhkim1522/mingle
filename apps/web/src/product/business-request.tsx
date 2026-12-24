@@ -102,7 +102,10 @@ function reopen(old: Schema['LeavePeriod'], zone: string, { work, leave }: Reade
   const to = old.unit === 'day' && endsNextDay ? dayAt(end.slice(0, 10), -1) + 'T00:00' : end
   const schedule = work?.schedules.find((s) => s.mode === mode)
   const confirm = unit !== old.unit || mode !== old.workMode
-  if (unit === old.unit || !schedule) return { type: old.leaveType, unit, mode, from, to, confirm }
+  const kept = { type: old.leaveType, unit, mode, from, to, confirm }
+  if (unit === old.unit) return kept
+  // Part of a shift is never more than one day off, even when it ran past midnight.
+  if (!schedule) return unit === 'day' ? { ...kept, to: from } : kept
   const day = mode === old.workMode ? shiftDay(from, old.unit === 'day', schedule.window) : from.slice(0, 10)
   return { type: old.leaveType, unit, mode, confirm, ...arrange(day, unit, schedule) }
 }

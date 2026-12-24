@@ -273,6 +273,22 @@ async function retiredChoices(page, label) {
   await expect(panel.getByLabel('마지막 날')).toHaveValue(label)
   await estimate({ workMode: 'fixed', startsAt: seoul(label, '09:00'), endsAt: seoul(label, '18:00') })
 
+  // Half of that shift runs past midnight. It is still one day when only whole days are left.
+  period = {
+    unit: 'halfDay',
+    workMode: 'shiftNight',
+    startsAt: seoul(label, '22:00'),
+    endsAt: seoul(next, '02:00'),
+  }
+  offer = only(['fixed', 'flexible'], ['day'])
+  await reopen()
+  await expect(unit).toHaveValue('day')
+  await expect(schedule).toHaveValue('')
+  await schedule.selectOption('fixed')
+  await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(label)
+  await expect(panel.getByLabel('마지막 날')).toHaveValue(label)
+  await estimate({ unit: 'day', startsAt: seoul(label, '09:00'), endsAt: seoul(label, '18:00') })
+
   // The policy can also change while the form is open.
   period = undefined
   offer = (all) => all
