@@ -173,11 +173,20 @@ export function useBusinessData<T>(
       })
     return () => handler.abort()
   }, [loader, tick, keepEditor])
+  // Shows what a save returned right away, then confirms it with a new read.
+  const replace = useCallback(
+    (data: T) => {
+      set({ loader, data })
+      reload()
+    },
+    [loader, reload],
+  )
   const latest = snapshot?.loader === loader ? snapshot : undefined
   return {
     data: latest?.data,
     error: latest?.error,
     reload,
+    replace,
     retryRefresh: latest?.error && latest.data !== undefined ? reload : undefined,
   }
 }
