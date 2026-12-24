@@ -420,6 +420,8 @@
   padding-inline-start: 8px;
 }
 .ma-order[data-dragging] {
+  /* Rows change places here. The browser must not scroll to follow one of them. */
+  overflow-anchor: none;
   cursor: grabbing;
   user-select: none;
 }
