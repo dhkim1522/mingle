@@ -143,14 +143,18 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
   const count = async () => (await employee.get(`${shifts}?from=${day(-2)}&to=${day(2)}`)).items.length
   const before = await count()
+  // Working elsewhere meanwhile does not use up the block the request stands for.
+  const done = await employee.post(`${ask}/${second.id}/end`, undefined, 200, match(second))
+  const between = await employee.post(shifts, clock(remote))
+  await employee.post(shifts + '/' + between.id + '/end', undefined, 200, match(between))
   const rejected = await hr.post(
     decide(second.id),
     { decision: 'reject', reason: '출근 확인 안 됨' },
     200,
-    match(second),
+    match(done),
   )
   assert.equal(rejected.shiftId, undefined)
-  assert.equal(await count(), before)
+  assert.equal(await count(), before + 1)
   assert.equal((await employee.get('/me/shifts/current')).blockedAt, again.blockedAt)
 
   // Other locations and clocking out are never limited.
@@ -195,7 +199,7 @@ async function isolation(origin, keys, employee) {
   assert.ok(!(await other.get('/admin/change-history')).items.some((c) => c.category === 'attendanceNetwork'))
 }
 
-async function adminScreen(browser, origin, keys) {
+async function adminScreen(browser, origin, keys, admin) {
   const page = await browser.newPage()
   try {
     page.setDefaultTimeout(8000)
@@ -223,6 +227,31 @@ async function adminScreen(browser, origin, keys) {
     await dialog.getByLabel('인터넷 주소 (IP)').fill(branch.address)
     await btn('추가', dialog).click()
     await expect(page.getByText('부산 지점 인터넷을 추가했어요.')).toBeVisible()
+    // Another administrator removes the entry being edited. Trying again must not touch the next one.
+    await page.getByRole('button').filter({ hasText: main.address }).click()
+    const latest = await admin.get(path)
+    const replaced = { name: '대구 지점', address: '192.0.2.10' }
+    const kept = [replaced, branch]
+    await admin.request('PUT', path, { enabled: true, networks: kept }, 200, match(latest))
+    await dialog.getByLabel('이름').fill('본사 2층')
+    for (const name of ['저장', '저장', '삭제']) {
+      const refused = page.waitForResponse((r) => r.url().endsWith(path) && r.status() === 412)
+      await btn(name, dialog).click()
+      await refused
+      await expect(dialog.getByText(/다른 사람이 먼저 수정했어요/)).toBeVisible()
+    }
+    const after = await admin.get(path)
+    assert.deepEqual(
+      after.networks.map(({ name, address }) => ({ name, address })),
+      kept,
+    )
+    await page.keyboard.press('Escape')
+    await btn('나가기').click()
+    await expect(page.getByRole('button').filter({ hasText: replaced.address })).toBeVisible()
+    await admin.request('PUT', path, { enabled: true, networks: [main, branch] }, 200, match(after))
+    await page.reload()
+    await btn('정책 설정').first().click()
+    await btn('출근 확인').click()
     for (const name of ['부산 지점', '본사']) {
       await page.getByRole('button').filter({ hasText: name }).click()
       await btn(name === '본사' ? '삭제하고 출근 확인 끄기' : '삭제', dialog).click()
@@ -304,7 +333,7 @@ export async function attendanceNetworkTest(origin, keys, browser) {
     const state = await registration(admin)
     await clockIns({ origin, admin, employee, hr: admin, outsider, state })
     await isolation(origin, keys, employee)
-    await adminScreen(browser, origin, keys)
+    await adminScreen(browser, origin, keys, admin)
     await employeeScreen({ browser, origin, keys, hr: admin })
   } finally {
     const last = await admin.get(path)

@@ -1,6 +1,6 @@
 import 'reflect-metadata'
-import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { All, Controller, Module, Req, Res } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
@@ -11,21 +11,22 @@ import { Pool } from 'pg'
 import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
 import {
+  clientAddress,
   host,
   origin,
   passwordLinksEnabled,
   pilot,
   port,
+  release as revision,
   root,
   runtimeDb,
-  release as revision,
 } from './config'
-import { logoMultipart } from './logo'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { expireDrafts, multipart } from './files'
-import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
+import { logoMultipart } from './logo'
+import { startNotificationWorker } from './notification-worker'
 import { drainMail } from './password-mail'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
@@ -132,10 +133,7 @@ class ApiController {
       requestId: res.locals.requestId,
       nativeApp: /\bMingleApp\/\d/.test(req.get('user-agent') ?? ''),
       events: [],
-      source:
-        (pilot ? req.get('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined) ??
-        req.socket.remoteAddress ??
-        host,
+      source: clientAddress(pilot, req.get('x-forwarded-for'), req.socket.remoteAddress),
       sid: '',
       auth: undefined as unknown as Login,
     }
@@ -178,7 +176,7 @@ class ApiController {
     } catch (error) {
       await db.query('ROLLBACK')
       if (ctx.onRollback)
-        await ctx.onRollback().catch(() => console.error('Pending object cleanup', ctx.requestId))
+        await ctx.onRollback().catch(() => console.error('Follow-up after rollback', ctx.op, ctx.requestId))
       if (error instanceof ApiFailure && (ctx.surface === 'platform' || error.status === 403))
         try {
           await denied(ctx)

@@ -19,7 +19,7 @@ import { useFieldErrors } from './field-errors'
 
 type State = Schema['AttendanceNetwork']
 type Network = Schema['AttendanceNetworkInput']['networks'][number]
-type Save = (next: { enabled: boolean; networks: Network[] }, message: string) => Promise<void>
+type Save = (from: State, next: { enabled: boolean; networks: Network[] }, message: string) => Promise<void>
 const endpoint = '/admin/attendance-network'
 const entries = (state: State): Network[] => state.networks.map(({ name, address }) => ({ name, address }))
 
@@ -36,6 +36,8 @@ const addressCodes = {
 // Devices on one IPv6 line each have their own address within the same /64.
 const suggested = (address: string) => (address.includes(':') ? address + '/64' : address)
 
+// Works on the list as it was when the window opened. After someone else's change every save is refused
+// until it is reopened, so an entry is never mistaken for the one that took its place.
 function NetworkEditor({
   state,
   index,
@@ -80,6 +82,7 @@ function NetworkEditor({
     else networks[index] = next
     run(() =>
       save(
+        state,
         { enabled: state.enabled || turnOn, networks },
         turnOn
           ? `${next.name} 인터넷을 추가하고 켰어요.`
@@ -154,6 +157,7 @@ function NetworkEditor({
             onClick={() =>
               run(() =>
                 save(
+                  state,
                   {
                     enabled: state.enabled && !last,
                     networks: entries(state).filter((_, position) => position !== index),
@@ -183,7 +187,7 @@ function NetworkEditor({
 export function AttendanceNetworks({ client }: { client: Client }) {
   const write = useWrite(client)
   const action = useAction()
-  const [dialog, open] = useState<{ index?: number; turnOn?: boolean } | 'confirm'>()
+  const [dialog, open] = useState<{ from: State; index?: number; turnOn?: boolean } | 'confirm'>()
   const { data, error, reload } = useLoad(
     useCallback((signal: AbortSignal) => client.request<State>(endpoint, { signal }), [client]),
     { keepOnReload: true },
@@ -197,10 +201,10 @@ export function AttendanceNetworks({ client }: { client: Client }) {
     )
   const state = data
   const here = state.networks.find((item) => item.current)
-  const save: Save = async (next, message) => {
-    const before = { enabled: state.enabled, networks: entries(state) }
+  const save: Save = async (from, next, message) => {
+    const before = { enabled: from.enabled, networks: entries(from) }
     try {
-      const saved = await write<State>(endpoint, next, state.etag, 'PUT')
+      const saved = await write<State>(endpoint, next, from.etag, 'PUT')
       toast.success(message, {
         action: {
           label: '되돌리기',
@@ -219,7 +223,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
   }
   const change = (enabled: boolean) =>
     void action.run(() =>
-      save({ enabled, networks: entries(state) }, `출근 확인을 ${enabled ? '켰' : '껐'}어요.`),
+      save(state, { enabled, networks: entries(state) }, `출근 확인을 ${enabled ? '켰' : '껐'}어요.`),
     )
   return (
     <div className="ma-policy biz-networks">
@@ -234,7 +238,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
             checked={state.enabled}
             disabled={action.busy}
             onCheckedChange={(next) => {
-              if (next && !state.networks.length) open({ turnOn: true })
+              if (next && !state.networks.length) open({ from: state, turnOn: true })
               else if (next && !here) open('confirm')
               else change(next)
             }}
@@ -246,7 +250,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
             회사 인터넷
             <Badge>{state.networks.length}개</Badge>
           </h2>
-          <Button onClick={() => open({})}>
+          <Button onClick={() => open({ from: state })}>
             <Plus size={17} />
             인터넷 추가
           </Button>
@@ -258,7 +262,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
                 variant="ghost"
                 className="biz-network-row"
                 key={item.address}
-                onClick={() => open({ index })}
+                onClick={() => open({ from: state, index })}
               >
                 <IconTile icon={Wifi} tone="mint" />
                 <span className="biz-grow">
@@ -321,7 +325,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
       ) : (
         dialog && (
           <NetworkEditor
-            state={state}
+            state={dialog.from}
             index={dialog.index}
             turnOn={!!dialog.turnOn}
             save={save}

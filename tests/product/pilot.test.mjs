@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { pilotSettings } from '../../apps/server/dist/config.js'
+import { clientAddress, pilotSettings } from '../../apps/server/dist/config.js'
 import { connectDb, measure, traceLogin } from '../../apps/server/dist/login-timing.js'
 import { runPilot } from './pilot.mjs'
-import { pilotTarget } from './pilot-target.mjs'
 import { evaluateBudget } from './pilot-performance.mjs'
+import { pilotTarget } from './pilot-target.mjs'
 
 const sha = 'a'.repeat(40)
 const origin = 'https://pilot.example.org'
@@ -18,6 +18,12 @@ test('후보 평가에서 4회 중 p75와 최댓값을 각각 판정하고 누�
   assert.equal(evaluateBudget([451, 300, 1, 100], 300).pass, false)
   assert.throws(() => evaluateBudget([1, 1, 1], 300))
   assert.throws(() => evaluateBudget([1, 1, 1, undefined], 300))
+})
+
+test('접속 주소는 프록시가 붙인 마지막 값만 쓰고 시범판이 아니면 헤더를 읽지 않는다', () => {
+  assert.equal(clientAddress(true, '203.0.113.10, 198.51.100.24', '10.0.0.1'), '198.51.100.24')
+  assert.equal(clientAddress(true, undefined, '10.0.0.1'), '10.0.0.1')
+  assert.equal(clientAddress(false, '203.0.113.10', '198.51.100.24'), '198.51.100.24')
 })
 
 test('기본 Render 설정과 별도 시범 주소는 하나의 출처와 전체 커밋만 허용한다', () => {

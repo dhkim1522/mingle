@@ -12,9 +12,9 @@ import {
   ok,
   one,
   page,
+  type Reply,
   tag,
   tenant,
-  type Reply,
 } from './core'
 import { presenceChanged } from './presence'
 import { hasHr } from './scope'
@@ -123,8 +123,14 @@ async function recordBlock(ctx: Access, block: Omit<Block, 'workDate'>) {
     throw error
   }
 }
-const clearBlock = (ctx: Access, memberId: string) =>
-  ctx.db.query('DELETE FROM staff_blocks WHERE tenant_id=$1 AND member_id=$2', [ctx.tenant, memberId])
+// A block that a waiting request uses stays, so a rejection the same day can be asked about again.
+const clearBlock = (ctx: Access) =>
+  ctx.db.query(
+    `DELETE FROM staff_blocks b WHERE tenant_id=$1 AND member_id=$2
+      AND NOT EXISTS (SELECT 1 FROM staff_requests r WHERE r.tenant_id=b.tenant_id
+        AND r.member_id=b.member_id AND r.blocked_at=b.blocked_at AND r.status='pending')`,
+    [ctx.tenant, ctx.member],
+  )
 
 async function current(ctx: Access): Promise<Schema['CurrentShift']> {
   const { rows } = await ctx.db.query<ShiftRow>(
@@ -213,7 +219,7 @@ async function clockIn(ctx: Access) {
       })
     fail(422, 'OUTSIDE_OFFICE')
   }
-  await clearBlock(ctx, ctx.member)
+  await clearBlock(ctx)
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO staff_shifts
