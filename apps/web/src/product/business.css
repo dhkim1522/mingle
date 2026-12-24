@@ -170,11 +170,23 @@
   grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
   align-items: start;
   flex: 1 1 420px;
+  container: biz-columns / inline-size;
 }
 .biz-columns .mg-check {
-  margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
-  min-height: var(--field-height);
   justify-self: start;
+}
+/* A check box lines up with the inputs only while it sits beside them: two or three 160px columns and their gaps. */
+@container biz-columns (min-width: 334px) {
+  .biz-columns .mg-check:nth-child(2) {
+    margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
+    min-height: var(--field-height);
+  }
+}
+@container biz-columns (min-width: 508px) {
+  .biz-columns .mg-check:nth-child(3) {
+    margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
+    min-height: var(--field-height);
+  }
 }
 .biz-grow {
   gap: 4px;
@@ -391,10 +403,6 @@
   }
   .biz-choices .mg-check {
     justify-content: flex-start;
-  }
-  .biz-columns .mg-check {
-    margin-top: 0;
-    min-height: 0;
   }
   .biz-body .mg-search {
     width: 100%;
