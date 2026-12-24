@@ -1,6 +1,7 @@
 import { passwordLinksEnabled } from './config'
 import type { Schema } from '@mingle/contracts'
 import { none } from './auth'
+import { attendanceNetwork, editAttendanceNetwork } from './attendance-network'
 import { policyVersions, suspended as revokeApprovals, validateMembership } from './business'
 import { CompanyCatalog, type Kind } from './company-catalog'
 import { type Access, change, check, clean, emit, fail, ok, one, page, same, seal, tag, tenant } from './core'
@@ -312,6 +313,10 @@ export async function directory(ctx: Access) {
       return editSettings(ctx)
     case 'getCatalog':
       return ok(await catalog(ctx))
+    case 'getAttendanceNetwork':
+      return ok(await attendanceNetwork(ctx))
+    case 'editAttendanceNetwork':
+      return editAttendanceNetwork(ctx)
     case 'applyCatalog':
       return editCatalog(ctx)
     case 'uploadLogo':
@@ -350,7 +355,7 @@ export async function directory(ctx: Access) {
       // The audit rows are immutable. Keyset pagination stays aligned even if
       // a new change arrives while reading an older page.
       const { rows } = await ctx.db.query(
-        `SELECT id,at,actor,category,action,version,release_id AS "releaseId",effective_from::text AS "effectiveFrom" FROM changes
+        `SELECT id,at,actor,category,action,version,release_id AS "releaseId",effective_from::text AS "effectiveFrom",detail FROM changes
      WHERE tenant_id=$1 AND ($2::text IS NULL OR category=$2)
      AND ($3::date IS NULL OR at>=($3::date::timestamp AT TIME ZONE $5))
      AND ($4::date IS NULL OR at<($4::date::timestamp AT TIME ZONE $5))
@@ -364,6 +369,7 @@ export async function directory(ctx: Access) {
           effectiveFrom: row.effectiveFrom ?? undefined,
           releaseId: row.releaseId ?? undefined,
           version: row.version ?? undefined,
+          detail: row.detail ?? undefined,
         })),
         nextCursor: rows.length > limit ? token(rows[limit - 1].id) : null,
       })

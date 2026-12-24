@@ -11,6 +11,8 @@ const hourOperations = new Set([
   'clockIn',
   'clockOut',
   'requestCorrection',
+  'requestBlockedShift',
+  'endBlockedShift',
   'listMyCorrections',
   'listCorrections',
   'decideCorrection',
