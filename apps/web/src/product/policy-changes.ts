@@ -60,21 +60,23 @@ function collector() {
   const result: Comparison = { changed: [], same: [] }
   return {
     result,
-    /** Records an item under the group it belongs to. An undefined side means the item is not there. */
+    /**
+     * Records an item under the group it belongs to. An undefined side means the item is not there.
+     * `gone` lists the old lines without a successor. A line that only reads differently is not one of them.
+     */
     add(
       name: string,
       before: string[] | undefined,
       after: string[] | undefined,
       scope?: string,
       sameName = name,
+      gone = after ? [] : before,
     ) {
       if (JSON.stringify(before) === JSON.stringify(after)) {
         result.same.push({ name: sameName, lines: after ? text(...after) : absent })
         return
       }
-      // A shorter list lost the lines that are no longer in it. Otherwise a line was only changed.
-      const lost = (before?.length ?? 0) > (after?.length ?? 0)
-      const line = (value: string): Line => [{ text: value, gone: lost && !after?.includes(value) }]
+      const line = (value: string): Line => [{ text: value, gone: gone?.includes(value) }]
       result.changed.push({
         name,
         scope,
@@ -106,7 +108,25 @@ function collector() {
 
 const span = ({ start, end, endsNextDay }: Schedule['window']) =>
   `${start} ~ ${endsNextDay ? '다음 날 ' : ''}${end}`
-const hours = (s: Schedule) => [span(s.window), ...s.breaks.map((pause) => `휴게 ${span(pause)}`)]
+const breakLine = (pause: Schedule['window']) => `휴게 ${span(pause)}`
+const hours = (s: Schedule) => [span(s.window), ...s.breaks.map(breakLine)]
+const minuteOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+/** How far apart two breaks start, around the clock because a night shift passes midnight. */
+function apart(a: Schedule['window'], b: Schedule['window']) {
+  const gap = Math.abs(minuteOf(a.start) - minuteOf(b.start))
+  return Math.min(gap, 1440 - gap)
+}
+/** The breaks that were taken away. One that moved is the old break that started closest to the new one. */
+function lostBreaks(old: Schedule, next: Schedule) {
+  const missing = (from: Schedule, other: Schedule) =>
+    from.breaks.filter((pause) => !other.breaks.some((b) => span(b) === span(pause)))
+  let left = missing(old, next)
+  for (const moved of missing(next, old)) {
+    const [closest] = [...left].sort((a, b) => apart(a, moved) - apart(b, moved))
+    left = left.filter((pause) => pause !== closest)
+  }
+  return left.map(breakLine)
+}
 const arrival = (s: Schedule) => `${s.flexStartFrom} ~ ${s.flexStartTo}`
 function compareWork(before: Work, after: Work) {
   const { result, add, choices } = collector()
@@ -130,11 +150,12 @@ function compareWork(before: Work, after: Work) {
       const [work, ...breaks] = hours(s)
       return mode === 'flexible' ? [work, `출근 ${arrival(s)}`, ...breaks] : [work, ...breaks]
     }
+    const gone = old && next && lostBreaks(old, next)
     // A flexible schedule has two things to change, so only the changed one is listed.
     if (mode === 'flexible' && old && next && String(whole(old)) !== String(whole(next))) {
       add('출근 가능 시간', [arrival(old)], [arrival(next)], label, `${label} 출근 가능 시간`)
-      add('근무 시간', hours(old), hours(next), label, `${label} 근무 시간`)
-    } else add(label, whole(old), whole(next))
+      add('근무 시간', hours(old), hours(next), label, `${label} 근무 시간`, gone)
+    } else add(label, whole(old), whole(next), undefined, label, gone)
   }
   return result
 }
@@ -210,7 +231,8 @@ function compareLeave(before: Leave, after: Leave) {
     if (old.carryLimitMinutes || next.carryLimitMinutes)
       add('이월 사용 기한', carryDays(old), carryDays(next), next.name, `${next.name} 이월 사용 기한`)
   }
-  const matched = [...pairs.values()]
+  // In the order of the new list. The pairs themselves are in the order they were found.
+  const matched = after.leaveTypes.flatMap((t) => pairs.get(t) ?? [])
   for (const old of before.leaveTypes)
     if (!matched.includes(old)) add(old.name, wholeLeave(old), undefined, '휴가 종류')
   const order = (types: LeaveType[]) => [types.map((t) => t.name).join(' · ')]

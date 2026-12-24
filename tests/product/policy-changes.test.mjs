@@ -106,6 +106,52 @@ test('근무 형태를 빼거나 더하면 없음과 비교하고, 뺀 휴게만
     ['교대·야간', '~22:00 ~ 다음 날 06:00~ / ~휴게 02:00 ~ 03:00~', '없음'],
   ])
 })
+test('휴게를 지우면서 시간도 바꾸면 없어진 휴게만 지운 것으로 표시한다', () => {
+  const [lunch, rest] = [window('12:00', '13:00'), window('15:00', '15:30')]
+  const moved = window('10:00', '19:00')
+  const cases = [
+    [[lunch], moved, [], '09:00 ~ 18:00 / ~휴게 12:00 ~ 13:00~'],
+    [[lunch, rest], moved, [lunch], '09:00 ~ 18:00 / 휴게 12:00 ~ 13:00 / ~휴게 15:00 ~ 15:30~'],
+    // 남은 휴게의 시간까지 바뀌면 시작이 가장 가까운 휴게가 바뀐 것으로 본다.
+    [
+      [lunch, rest],
+      moved,
+      [window('13:00', '14:00')],
+      '09:00 ~ 18:00 / 휴게 12:00 ~ 13:00 / ~휴게 15:00 ~ 15:30~',
+    ],
+    [
+      [lunch, rest],
+      moved,
+      [window('14:30', '15:00')],
+      '09:00 ~ 18:00 / ~휴게 12:00 ~ 13:00~ / 휴게 15:00 ~ 15:30',
+    ],
+    // 지운 휴게가 없으면 아무것도 지우지 않는다.
+    [[lunch], moved, [rest], '09:00 ~ 18:00 / 휴게 12:00 ~ 13:00'],
+    [[lunch], moved, [lunch, rest], '09:00 ~ 18:00 / 휴게 12:00 ~ 13:00'],
+  ]
+  for (const [index, name] of [
+    [0, '고정 출퇴근'],
+    [1, '근무 시간 (시차·유연근무)'],
+    [2, '교대·야간'],
+  ])
+    for (const [breaks, hours, left, shown] of cases) {
+      const rules = (edit) => ({
+        ...work,
+        schedules: work.schedules.map((s, i) => (i === index ? { ...s, ...edit } : s)),
+      })
+      const before = rules({ window: window('09:00', '18:00'), breaks })
+      const { changed } = compare(before, rules({ window: hours, breaks: left }))
+      assert.deepEqual([changed.length, ...changed[0].slice(0, 2)], [1, name, shown])
+      assert.ok(!changed[0][2].includes('~휴게'))
+    }
+  // 자정을 넘기는 휴게도 가까운 시각끼리 짝짓는다.
+  const night = (...breaks) => ({ ...work, schedules: [{ ...work.schedules[2], breaks }] })
+  assert.equal(
+    compare(night(window('20:00', '20:30'), window('23:50', '00:20', true)), night(window('00:10', '00:40')))
+      .changed[0][1],
+    '22:00 ~ 다음 날 06:00 / ~휴게 20:00 ~ 20:30~ / 휴게 23:50 ~ 다음 날 00:20',
+  )
+})
 test('휴가 종류의 바뀐 값만 보여 주고 나머지는 한 항목으로 묶는다', () => {
   const next = {
     ...leave,
@@ -145,6 +191,17 @@ test('휴가 종류의 추가·삭제·순서와 부여 기준 변경을 빠뜨�
   assert.deepEqual(compare(types(annual, personal), types(personal, annual)).changed, [
     ['휴가 종류 순서', '연차 · 개인 휴가', '개인 휴가 · 연차'],
   ])
+  // 코드를 바꿔 이름으로 짝지은 종류가 있어도 순서는 목록에 놓인 대로 견준다.
+  const recoded = compare(types(annual, personal), types({ ...annual, code: 'annual_leave' }, personal))
+  assert.deepEqual(recoded.changed, [['휴가 코드 (연차)', 'annual', 'annual_leave']])
+  assert.ok(!JSON.stringify(recoded.same).includes('휴가 종류 순서'))
+  assert.deepEqual(
+    compare(types(annual, personal), types({ ...personal, code: 'personal_leave' }, annual)).changed,
+    [
+      ['휴가 코드 (개인 휴가)', 'personal', 'personal_leave'],
+      ['휴가 종류 순서', '연차 · 개인 휴가', '개인 휴가 · 연차'],
+    ],
+  )
   const free = { ...personal, code: 'annual', name: '연차', paid: true }
   assert.deepEqual(compare(types(annual), types(free)), {
     changed: [
