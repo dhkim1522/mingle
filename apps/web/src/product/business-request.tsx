@@ -63,6 +63,49 @@ function segments(schedule: Schema['Schedule'], parts: number) {
     duration,
   }))
 }
+// An overnight shift's last slots belong to the day the shift started.
+function shiftDay(from: string, wholeDay: boolean, hours: Schema['Schedule']['window']) {
+  const date = from.slice(0, 10)
+  return date && !wholeDay && hours.endsNextDay && from.slice(11) < hours.start ? dayAt(date, -1) : date
+}
+function arrange(
+  day: string,
+  unit: Schema['LeaveUnit'],
+  schedule: Schema['Schedule'],
+  index = 0,
+  lastDay = day,
+) {
+  const slot = segments(schedule, partsFor(unit))[index]
+  return {
+    from: slot ? localTime(day, slot.start) : day + 'T' + schedule.window.start,
+    to: unit === 'day' ? lastDay + 'T' + schedule.window.end : slot ? localTime(day, slot.end) : '',
+  }
+}
+/**
+ * The earlier request under the current policy. A retired unit or schedule is replaced only when one is
+ * left. A retired leave type never is, because it decides which balance pays.
+ */
+function reopen(old: Schema['LeavePeriod'], zone: string, { work, leave }: Readers['policies']) {
+  const keep = <T,>(value: T, list: T[] = []) =>
+    !list.includes(value) && list.length === 1 ? list[0] : value
+  const unit = keep(old.unit, leave?.enabledUnits)
+  const mode =
+    old.workMode &&
+    keep(
+      old.workMode,
+      work?.schedules.map((s) => s.mode),
+    )
+  const from = wallClock(old.startsAt, zone)
+  const end = wallClock(old.endsAt, zone)
+  // Read from the request itself: its schedule may be gone, and another one can end on a different day.
+  const endsNextDay = end.slice(11) <= from.slice(11)
+  const to = old.unit === 'day' && endsNextDay ? dayAt(end.slice(0, 10), -1) + 'T00:00' : end
+  const schedule = work?.schedules.find((s) => s.mode === mode)
+  const confirm = unit !== old.unit || mode !== old.workMode
+  if (unit === old.unit || !schedule) return { type: old.leaveType, unit, mode, from, to, confirm }
+  const day = mode === old.workMode ? shiftDay(from, old.unit === 'day', schedule.window) : from.slice(0, 10)
+  return { type: old.leaveType, unit, mode, confirm, ...arrange(day, unit, schedule) }
+}
 
 export function LeaveForm({
   client,
@@ -75,27 +118,17 @@ export function LeaveForm({
   const { work, leave } = policies
   const old = previous?.period
   const zone = session.timeZone
-  const previousStart = old ? wallClock(old.startsAt, zone) : ''
-  const previousEnd = old ? wallClock(old.endsAt, zone) : ''
-  const [selectedUnit, change] = useState(old?.unit)
-  const [selectedMode, selectMode] = useState(old?.workMode)
-  // Choices of the earlier request that the current policy no longer offers.
-  const [gone, setGone] = useState(() => ({
-    type: !!old && !leave?.leaveTypes.some((type) => type.code === old.leaveType),
-    unit: !!old && !leave?.enabledUnits.includes(old.unit),
-    shift: !!old?.workMode && !work?.schedules.some((s) => s.mode === old.workMode),
-  }))
-  const [confirmSlot, requireSlot] = useState(false)
+  const [initial] = useState(() => old && reopen(old, zone, policies))
+  const [selectedType, selectType] = useState(initial?.type ?? leave?.leaveTypes[0]?.code)
+  const [selectedUnit, change] = useState(initial?.unit ?? leave?.enabledUnits[0])
+  const [selectedMode, selectMode] = useState(initial ? initial.mode : work?.schedules[0]?.mode)
+  const [confirmSlot, requireSlot] = useState(initial?.confirm ?? false)
   const clearedSlot = useRef<number | undefined>(undefined)
   const unit =
     selectedUnit && leave?.enabledUnits.includes(selectedUnit) ? selectedUnit : leave?.enabledUnits[0]
   const schedule = work?.schedules.find((s) => s.mode === selectedMode) ?? work?.schedules[0]
-  const [from, setFrom] = useState(previousStart)
-  const [to, setTo] = useState(() =>
-    old?.unit === 'day' && (previousEnd.endsWith('T00:00') || schedule?.window.endsNextDay)
-      ? dayAt(previousEnd.slice(0, 10), -1) + 'T00:00'
-      : previousEnd,
-  )
+  const [from, setFrom] = useState(initial?.from ?? '')
+  const [to, setTo] = useState(initial?.to ?? '')
   const [preview, setPreview] = useState<{ summary: Schema['Preview']; input: Schema['LeaveInput'] }>()
   const summaryPanel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -114,53 +147,51 @@ export function LeaveForm({
       </Modal>
     )
   const { window: hours, mode } = schedule
-  // A single remaining choice needs no decision. Otherwise the person picks, never the list order.
-  const pick = {
-    type: gone.type,
-    unit: gone.unit && leave.enabledUnits.length > 1,
-    shift: gone.shift && work.schedules.length > 1,
+  const typeOf = (code?: string) => leave.leaveTypes.find((type) => type.code === code)
+  // The policy no longer offers these selections. The person picks again, never the list order.
+  const missing = {
+    type: !!selectedType && !typeOf(selectedType),
+    unit: !!selectedUnit && selectedUnit !== unit,
+    shift: !!selectedMode && selectedMode !== mode,
   }
-  const goneNames =
+  const retired =
     old &&
     [
-      gone.type && (previous?.leaveTypeName ?? '휴가 종류'),
-      gone.unit && unitLabels[old.unit],
-      gone.shift && old.workMode && workLabels[old.workMode],
+      !typeOf(old.leaveType) && (previous?.leaveTypeName ?? '휴가 종류'),
+      !leave.enabledUnits.includes(old.unit) && unitLabels[old.unit],
+      old.workMode && !work.schedules.some((s) => s.mode === old.workMode) && workLabels[old.workMode],
     ].filter(Boolean)
   const split = partsFor(unit)
   const choices = split ? segments(schedule, split) : []
   const full = unit === 'day'
-  // An overnight shift's last slots belong to the day the shift started.
-  const date = from.slice(0, 10)
-  const presetDate =
-    date && !full && hours.endsNextDay && from.slice(11) < hours.start ? dayAt(date, -1) : date
+  const wholeDay = (selectedUnit ?? unit) === 'day'
+  // Without its own schedule the earlier time cannot be placed in a shift, so its calendar date stays.
+  const presetDate = missing.shift ? from.slice(0, 10) : shiftDay(from, wholeDay, hours)
   const selectedSlot = presetDate
     ? choices.findIndex(
         (slot) => from === localTime(presetDate, slot.start) && to === localTime(presetDate, slot.end),
       )
     : -1
   function changePeriod(nextUnit: Schema['LeaveUnit'], nextSchedule: Schema['Schedule']) {
-    change(nextUnit)
     clearedSlot.current = undefined
-    requireSlot(Boolean(presetDate && partsFor(nextUnit) && nextSchedule.mode !== mode))
-    selectMode(nextSchedule.mode)
+    // A slot carried over from another schedule or a retired choice is only a suggestion.
+    requireSlot(
+      confirmSlot ||
+        missing.unit ||
+        missing.shift ||
+        Boolean(presetDate && partsFor(nextUnit) && nextSchedule.mode !== mode),
+    )
     setPreview(undefined)
     action.setError('')
     if (!presetDate) {
       setTo('')
       return
     }
-    const nextSplit = partsFor(nextUnit)
-    const index = selectedSlot < 0 ? 0 : Math.floor((selectedSlot * nextSplit) / split)
-    const slot = nextSplit ? segments(nextSchedule, nextSplit)[index] : undefined
-    const nextHours = nextSchedule.window
-    setFrom(slot ? localTime(presetDate, slot.start) : presetDate + 'T' + nextHours.start)
-    if (nextUnit === 'day') {
-      const lastDay = full && to ? to.slice(0, 10) : presetDate
-      setTo(lastDay + 'T' + nextHours.end)
-    } else {
-      setTo(slot ? localTime(presetDate, slot.end) : '')
-    }
+    const index = selectedSlot < 0 ? 0 : Math.floor((selectedSlot * partsFor(nextUnit)) / split)
+    const lastDay = wholeDay && to ? to.slice(0, 10) : presetDate
+    const next = arrange(presetDate, nextUnit, nextSchedule, index, lastDay)
+    setFrom(next.from)
+    setTo(next.to)
   }
   const fresh =
     preview &&
@@ -177,13 +208,18 @@ export function LeaveForm({
     if (
       !fresh &&
       !fields.check({
-        type: pick.type && !read(values, 'type') && '휴가 종류를 선택해 주세요.',
-        shift: pick.shift && '기준 근무표를 선택해 주세요.',
-        unit: pick.unit
+        type: missing.type && '휴가 종류를 선택해 주세요.',
+        shift: missing.shift && '기준 근무표를 선택해 주세요.',
+        unit: missing.unit
           ? '신청 단위를 선택해 주세요.'
           : split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
         date: noDate && '근무 시작일을 선택해 주세요.',
-        slot: confirmSlot && '휴가 구간을 다시 선택해 주세요.',
+        slot:
+          confirmSlot &&
+          choices.length > 0 &&
+          !missing.unit &&
+          !missing.shift &&
+          '휴가 구간을 다시 선택해 주세요.',
         start: !noDate && !firstDay && (full ? '시작일을 선택해 주세요.' : '시작 시간을 입력해 주세요.'),
         end: noDate
           ? undefined
@@ -291,9 +327,9 @@ export function LeaveForm({
               : '기존 신청은 그대로 두고 현재 정책으로 다시 계산해요. 파일과 결재선을 다시 확인해 주세요.'}
           </Notice>
         )}
-        {!!goneNames?.length && (
+        {!!retired?.length && (
           <Notice tone="warning">
-            이전 신청의 {goneNames.join(', ')} 항목은 이제 쓸 수 없어요. 신청 내용을 다시 확인해 주세요.
+            이전 신청의 {retired.join(', ')} 항목은 이제 쓸 수 없어요. 신청 내용을 다시 확인해 주세요.
           </Notice>
         )}
         <fieldset disabled={!!fresh || action.busy} className="biz-stack">
@@ -303,10 +339,11 @@ export function LeaveForm({
               <Select
                 id="biz-leave-type"
                 name="type"
-                defaultValue={gone.type ? '' : old?.leaveType}
+                value={missing.type ? '' : (selectedType ?? leave.leaveTypes[0]?.code)}
+                onChange={(e) => selectType(e.target.value)}
                 {...fields.field('type')}
               >
-                {gone.type && (
+                {missing.type && (
                   <option value="" disabled>
                     휴가 종류 선택
                   </option>
@@ -325,14 +362,15 @@ export function LeaveForm({
               신청 단위
               <Select
                 id="biz-leave-unit"
-                value={pick.unit ? '' : unit}
+                value={missing.unit ? '' : unit}
                 onChange={(e) => {
-                  setGone({ ...gone, unit: false })
-                  changePeriod(e.target.value as Schema['LeaveUnit'], schedule)
+                  const next = e.target.value as Schema['LeaveUnit']
+                  change(next)
+                  changePeriod(next, schedule)
                 }}
                 {...fields.field('unit')}
               >
-                {pick.unit && (
+                {missing.unit && (
                   <option value="" disabled>
                     신청 단위 선택
                   </option>
@@ -350,17 +388,18 @@ export function LeaveForm({
             기준 근무표
             <Select
               id="biz-leave-shift"
-              value={pick.shift ? '' : mode}
+              value={missing.shift ? '' : mode}
               {...fields.field('shift')}
               onChange={(e) => {
-                setGone({ ...gone, shift: false })
                 fields.clear('shift')
                 const next = work.schedules.find((s) => s.mode === e.target.value)
                 fields.clear('unit')
-                if (next) changePeriod(unit, next)
+                if (!next) return
+                selectMode(next.mode)
+                changePeriod(unit, next)
               }}
             >
-              {pick.shift && (
+              {missing.shift && (
                 <option value="" disabled>
                   근무표 선택
                 </option>
@@ -416,6 +455,8 @@ export function LeaveForm({
                       size="sm"
                       onClick={() => {
                         const date = presetDate
+                        if (missing.shift) return fields.show('shift', '기준 근무표를 선택해 주세요.')
+                        if (missing.unit) return fields.show('unit', '신청 단위를 선택해 주세요.')
                         if (!date) return fields.show('date', '근무 시작일을 먼저 선택해 주세요.')
                         fields.clear('slot')
                         requireSlot(false)
