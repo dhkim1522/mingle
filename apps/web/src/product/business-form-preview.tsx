@@ -64,9 +64,8 @@ export function FormPreview({
           <Input
             id="biz-preview-title"
             value={title}
-            maxLength={500}
             aria-required
-            {...fields.field('title')}
+            {...fields.field('title', { limit: 500 })}
             onChange={(e) => setTitle(e.target.value)}
           />
           {fields.message('title')}

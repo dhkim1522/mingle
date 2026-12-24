@@ -6675,6 +6675,7 @@ components:
           additionalProperties: false
           properties:
             employeeNumber:
+              description: 비우면 회사에서 쓰지 않은 번호를 1001부터 자동으로 부여한다.
               type: string
               minLength: 1
               maxLength: 100
@@ -6688,7 +6689,6 @@ components:
               type: string
               format: date
           required:
-          - employeeNumber
           - position
           - joinedOn
       required:
@@ -12864,6 +12864,7 @@ components:
         memberId:
           $ref: '#/components/schemas/Id'
         employeeNumber:
+          description: 비우면 회사에서 쓰지 않은 번호를 1001부터 자동으로 부여한다.
           type: string
           minLength: 1
         position:
@@ -12885,7 +12886,6 @@ components:
           minLength: 1
       required:
       - memberId
-      - employeeNumber
       - position
       - joinedOn
       - endedOn

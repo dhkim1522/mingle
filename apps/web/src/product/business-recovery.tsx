@@ -493,9 +493,8 @@ function DraftEditor({
           <Input
             id="biz-title"
             name="title"
-            maxLength={500}
             defaultValue={recovery.draft?.title ?? initial?.title}
-            {...fields.field('title')}
+            {...fields.field('title', { limit: 500 })}
           />
           {fields.message('title')}
         </label>

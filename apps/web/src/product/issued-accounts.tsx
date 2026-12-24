@@ -3,8 +3,9 @@ import type { Schema } from '@mingle/contracts'
 import { Button, IconTile, Input, Modal, Notice } from '@mingle/ui'
 import { Copy, Check, Eye, EyeOff, CircleCheck } from 'lucide-react'
 import { stamp, useDiscardGuard } from './controls'
+import type { FieldControl } from './field-errors'
+import { cleanAccountId } from './field-rules'
 
-export const usernamePattern = '[a-zA-Z0-9](?:[a-zA-Z0-9_\\-]|\\.(?!\\.|$)){0,47}'
 export function AccountName({
   username,
   update,
@@ -15,8 +16,8 @@ export function AccountName({
   username: string
   update: (value: string) => void
   domain: string
-  // From useFieldErrors: the error state and the reason rendered between the field and its format hint.
-  field?: { 'aria-invalid'?: boolean; 'aria-describedby'?: string; onChangeCapture?: () => void }
+  /** Error state from useFieldErrors, with the accountId rule. */
+  field?: FieldControl
   error?: ReactNode
 }) {
   return (
@@ -28,35 +29,33 @@ export function AccountName({
           id="mx-id"
           type="text"
           value={username}
-          onChange={(e) => update(e.target.value.toLowerCase())}
-          maxLength={48}
+          onChange={(e) => update(cleanAccountId(e.target.value, domain))}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="none"
           placeholder="yun"
           {...field}
-          aria-describedby={[field?.['aria-describedby'], 'mx-id-format'].filter(Boolean).join(' ')}
         />
         <span>@{domain}</span>
       </div>
       {error}
-      <small className="mx-muted" id="mx-id-format">
-        영문·숫자로 시작하는 1~48자, _ - . 사용 가능
-      </small>
     </div>
   )
 }
 
-/** Why an ID cannot be issued, or undefined. The server repeats the check. */
-export function usernameIssue(username: string) {
-  if (!username) return '아이디를 입력해 주세요.'
-  if (!new RegExp('^(?:' + usernamePattern + ')$').test(username))
-    return '영문·숫자로 시작해 1~48자로 입력해 주세요. 마침표는 연달아 쓰거나 끝에 둘 수 없어요.'
-}
-
-function Issued({ item, close }: { item: Schema['IssuedBatch']['accounts'][number]; close?: () => void }) {
+function Issued({
+  item,
+  close,
+  again,
+}: {
+  item: Schema['IssuedBatch']['accounts'][number]
+  close?: () => void
+  /** Starts the next account. `copied` tells whether the password has been taken. */
+  again?: (copied: boolean) => void
+}) {
   const [visible, show] = useState(false)
   const [feedback, tell] = useState('')
+  const [copied, setCopied] = useState(false)
   if (item.maskedEmail)
     return (
       <>
@@ -85,6 +84,7 @@ function Issued({ item, close }: { item: Schema['IssuedBatch']['accounts'][numbe
     if (!item.temporaryPassword) return
     try {
       await navigator.clipboard.writeText(item.temporaryPassword)
+      setCopied(true)
       tell('임시 비밀번호를 복사했어요.')
     } catch {
       show(true)
@@ -130,6 +130,11 @@ function Issued({ item, close }: { item: Schema['IssuedBatch']['accounts'][numbe
           <Copy size={16} />
           {close ? '복사' : '비밀번호 복사'}
         </Button>
+        {again && (
+          <Button variant="secondary" onClick={() => again(copied)}>
+            이어서 발급
+          </Button>
+        )}
         {close && (
           <Button onClick={close}>
             <Check size={16} />
@@ -150,9 +155,11 @@ function DeliveryNote() {
 export function IssuedAccounts({
   batch,
   close,
+  again,
   registration = false,
 }: {
   registration?: boolean
+  again?: () => void
   batch: Schema['IssuedBatch']
   close: () => void
 }) {
@@ -170,7 +177,12 @@ export function IssuedAccounts({
       {guard.dialog}
       <div className="mx-form">
         {batch.accounts.map((item) => (
-          <Issued item={item} key={item.id} close={batch.accounts.length === 1 ? close : undefined} />
+          <Issued
+            item={item}
+            key={item.id}
+            close={batch.accounts.length === 1 ? close : undefined}
+            again={again && ((copied) => guard.request(again, !copied))}
+          />
         ))}
         {mail && (
           <>
@@ -180,6 +192,11 @@ export function IssuedAccounts({
               발송 후 72시간 안에 설정할 수 있어요.
             </Notice>
             <div className="mx-actions">
+              {again && (
+                <Button variant="secondary" onClick={again}>
+                  이어서 발급
+                </Button>
+              )}
               <Button onClick={close}>완료</Button>
             </div>
           </>

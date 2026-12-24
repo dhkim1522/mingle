@@ -83,7 +83,6 @@ function fields(row: Row): Field[] {
       ]
     case 'records':
       return [
-        { key: 'employeeNumber', label: '사번', value: row.value.employeeNumber },
         { key: 'department', label: '부서', value: row.value.department },
         { key: 'position', label: '직급', value: row.value.position },
         { key: 'effectiveFrom', label: '발령일', type: 'date' },
@@ -254,7 +253,7 @@ export function OwnerEditor({ client, scope, row, target, title, expired, saved,
             ))}
             <label htmlFor="op-reason">
               변경 사유
-              <Input id="op-reason" name="reason" maxLength={500} {...form.field('reason')} />
+              <Input id="op-reason" name="reason" {...form.field('reason', { limit: 500 })} />
               {form.message('reason')}
             </label>
             {alertFor(action.error)}

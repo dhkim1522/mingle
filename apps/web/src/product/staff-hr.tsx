@@ -168,8 +168,7 @@ function Editor({
               id="staff-number"
               name="employeeNumber"
               defaultValue={record?.employeeNumber}
-              maxLength={100}
-              {...fields.field('employeeNumber')}
+              {...fields.field('employeeNumber', { limit: 100 })}
             />
             {fields.message('employeeNumber')}
           </label>
@@ -179,8 +178,7 @@ function Editor({
               id="staff-dept"
               name="department"
               defaultValue={record?.department ?? person.primaryTeam}
-              maxLength={100}
-              {...fields.field('department')}
+              {...fields.field('department', { limit: 100 })}
             />
             {fields.message('department')}
           </label>

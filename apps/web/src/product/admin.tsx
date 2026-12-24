@@ -193,7 +193,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     setReviewTitle(undefined)
     setEdit(next)
   }
-  const [issued, share] = useState<Schema['IssuedBatch']>()
+  const [issued, share] = useState<{ batch: Schema['IssuedBatch']; again?: AdminEdit }>()
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
   const go = (id: string, kind: PolicyKind = 'work') => {
@@ -264,11 +264,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     open(undefined)
     setError('')
   }
-  const save = (job: () => Promise<unknown>, message: string) =>
+  const save = (job: () => Promise<unknown>, message: string, again?: AdminEdit) =>
     void run(async () => {
       const result = await job()
       close()
-      if (result && typeof result === 'object' && 'accounts' in result) share(result as Schema['IssuedBatch'])
+      if (result && typeof result === 'object' && 'accounts' in result)
+        share({ batch: result as Schema['IssuedBatch'], again })
       toast.success(message)
       reload()
     })
@@ -332,7 +333,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       </Button>
       <Button
         variant={teams.length ? 'primary' : 'secondary'}
-        onClick={() => open({ kind: 'issue', teamId: current?.id ?? '' })}
+        onClick={() => open({ kind: 'issue', teamIds: current ? [current.id] : [] })}
       >
         <UserPlus size={16} />
         계정 발급
@@ -763,7 +764,19 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
           </>
         )}
       </div>
-      {issued && <IssuedAccounts batch={issued} close={() => share(undefined)} />}
+      {issued && (
+        <IssuedAccounts
+          batch={issued.batch}
+          close={() => share(undefined)}
+          again={
+            issued.again &&
+            (() => {
+              share(undefined)
+              open(issued.again)
+            })
+          }
+        />
+      )}
       <Modal
         open={!!edit}
         width={

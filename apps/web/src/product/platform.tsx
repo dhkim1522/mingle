@@ -55,8 +55,10 @@ import {
   useReturnRefresh,
 } from './controls'
 import { FieldRejected, useFieldErrors } from './field-errors'
-import { AccountName, IssuedAccounts, usernameIssue } from './issued-accounts'
+import { accountId, companyCode } from './field-rules'
+import { AccountName, IssuedAccounts } from './issued-accounts'
 import { AccountSecurity } from './account-security'
+import { suggestedCode } from './company-code'
 import { OwnerEditor } from './platform-edit'
 import { Activity, ScopedData } from './platform-data'
 import { Preferences, usePreferences } from './preferences'
@@ -190,6 +192,8 @@ function Console({
     'name' | 'slug' | 'displayName' | 'username' | 'timeZone' | 'reason' | 'password'
   >('ma-tenant')
   const [slug, setSlug] = useState('')
+  // Once the code is typed by hand, the company name no longer changes it.
+  const [ownCode, keepCode] = useState(false)
   const [username, setUsername] = useState('')
   const [theme, pick] = useState<Theme>('lilac')
   const [query, search] = useState('')
@@ -217,6 +221,7 @@ function Console({
     nameOwner('')
     setZone('Asia/Seoul')
     setSlug('')
+    keepCode(false)
     setUsername('')
     choose(target)
     show(dialog)
@@ -315,12 +320,9 @@ function Console({
       panel === 'new' && !review
         ? fields.check({
             name: !company.trim() && '고객사 이름을 입력해 주세요.',
-            slug: !slug
-              ? '회사 코드를 입력해 주세요.'
-              : !/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(slug) &&
-                '영문 소문자로 시작해 3~32자로 입력해 주세요. 하이픈은 중간에만 쓸 수 있어요.',
+            slug: !slug && '회사 코드를 입력해 주세요.',
             displayName: !ownerName.trim() && '최고관리자 이름을 입력해 주세요.',
-            username: usernameIssue(username),
+            username: !username && '아이디를 입력해 주세요.',
             timeZone: !read(values, 'timeZone') && '시간대를 입력해 주세요.',
           })
         : fields.check({
@@ -778,10 +780,15 @@ function Console({
                           <Input
                             id="mx-tenant"
                             name="name"
-                            maxLength={100}
                             value={company}
-                            onChange={(e) => nameCompany(e.target.value)}
-                            {...fields.field('name')}
+                            onChange={(e) => {
+                              nameCompany(e.target.value)
+                              if (ownCode) return
+                              const used = tenants?.map((t) => t.domain.split('.')[0]) ?? []
+                              setSlug(suggestedCode(e.target.value, used))
+                              fields.clear('slug')
+                            }}
+                            {...fields.field('name', { limit: 100 })}
                           />
                           {fields.message('name')}
                         </label>
@@ -791,19 +798,19 @@ function Console({
                             <Input
                               id="mx-code"
                               name="slug"
-                              maxLength={32}
                               value={slug}
-                              onChange={(e) => setSlug(e.target.value.toLowerCase())}
+                              onChange={(e) => {
+                                const code = e.target.value.replace(/\s/g, '').toLowerCase()
+                                setSlug(code)
+                                keepCode(!!code)
+                              }}
                               autoCapitalize="none"
                               placeholder="sand"
-                              {...fields.field('slug', 'mx-code-info')}
+                              {...fields.field('slug', companyCode)}
                             />
                             <span>.mingle.test</span>
                           </div>
                           {fields.message('slug')}
-                          <small id="mx-code-info" className="mx-muted">
-                            영문 소문자로 시작하는 3~32자
-                          </small>
                         </div>
                       </div>
                     </section>
@@ -819,10 +826,9 @@ function Console({
                             id="mx-name"
                             name="displayName"
                             aria-label="최고관리자 이름"
-                            maxLength={100}
                             value={ownerName}
                             onChange={(e) => nameOwner(e.target.value)}
-                            {...fields.field('displayName')}
+                            {...fields.field('displayName', { limit: 100 })}
                           />
                           {fields.message('displayName')}
                         </label>
@@ -830,7 +836,7 @@ function Console({
                           domain={(slug || '회사코드') + '.mingle.test'}
                           username={username}
                           update={setUsername}
-                          field={fields.field('username')}
+                          field={fields.field('username', accountId((slug || '회사코드') + '.mingle.test'))}
                           error={fields.message('username')}
                         />
                       </div>
@@ -876,10 +882,9 @@ function Console({
                 <Input
                   id="mx-reason"
                   name="reason"
-                  maxLength={500}
                   value={reasonDraft}
                   onChange={(e) => setReasonDraft(e.target.value)}
-                  {...fields.field('reason')}
+                  {...fields.field('reason', { limit: 500 })}
                 />
                 {fields.message('reason')}
               </label>

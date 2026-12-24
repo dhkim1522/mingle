@@ -215,10 +215,9 @@ export function GroupEditor({
         <Input
           id="mx-group-name"
           name="name"
-          maxLength={100}
           defaultValue={group?.name}
           placeholder="예: 신제품 TF"
-          {...fields.field('name')}
+          {...fields.field('name', { limit: 100 })}
         />
         {fields.message('name')}
       </label>

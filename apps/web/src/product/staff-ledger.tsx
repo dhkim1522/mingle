@@ -138,7 +138,9 @@ function EditBalance({
                 step={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                {...fields.field('minutes', kind === 'adjustment' ? 'staff-minutes-hint' : undefined)}
+                {...fields.field('minutes', {
+                  describedBy: kind === 'adjustment' ? 'staff-minutes-hint' : undefined,
+                })}
               />
               {fields.message('minutes')}
             </label>

@@ -751,9 +751,8 @@ function CompanyEventEditor({
               <Input
                 id="msw-company-title"
                 name="title"
-                maxLength={100}
                 defaultValue={event?.title}
-                {...fields.field('title')}
+                {...fields.field('title', { limit: 100 })}
               />
               {fields.message('title')}
             </label>

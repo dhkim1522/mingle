@@ -960,7 +960,7 @@ function DecisionPanel({
           {choice.type === 'reject' && (
             <label htmlFor="biz-reason">
               반려 사유
-              <Textarea id="biz-reason" name="reason" maxLength={2000} rows={3} {...fields.field('reason')} />
+              <Textarea id="biz-reason" name="reason" rows={3} {...fields.field('reason', { limit: 2000 })} />
               {fields.message('reason')}
             </label>
           )}

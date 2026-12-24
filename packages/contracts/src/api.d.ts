@@ -2484,7 +2484,8 @@ export interface components {
             userType?: string;
             /** @description First HR record, saved only when the issuer has HR scope over the new member. */
             record?: {
-                employeeNumber: string;
+                /** @description 비우면 회사에서 쓰지 않은 번호를 1001부터 자동으로 부여한다. */
+                employeeNumber?: string;
                 position: string;
                 /** Format: date */
                 joinedOn: string;
@@ -4765,7 +4766,8 @@ export interface components {
         };
         InitialHR: {
             memberId: components["schemas"]["Id"];
-            employeeNumber: string;
+            /** @description 비우면 회사에서 쓰지 않은 번호를 1001부터 자동으로 부여한다. */
+            employeeNumber?: string;
             position: string;
             /** Format: date */
             joinedOn: string;

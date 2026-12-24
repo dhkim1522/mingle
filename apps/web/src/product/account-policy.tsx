@@ -121,12 +121,11 @@ export function CompanyDomain({
                 <Input
                   id="mx-domain"
                   name="domain"
-                  maxLength={190}
                   autoComplete="off"
                   placeholder="example.org"
                   spellCheck={false}
                   autoCapitalize="none"
-                  {...fields.field('domain')}
+                  {...fields.field('domain', { limit: 190 })}
                 />
                 {fields.message('domain')}
               </label>

@@ -96,9 +96,8 @@ function Editor({
           <Input
             id="staff-title"
             name="title"
-            maxLength={200}
             defaultValue={previous?.title}
-            {...fields.field('title')}
+            {...fields.field('title', { limit: 200 })}
           />
           {fields.message('title')}
         </label>

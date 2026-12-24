@@ -402,9 +402,8 @@ function Editor({
                   id="biz-policy-reason"
                   value={reason}
                   rows={2}
-                  maxLength={500}
                   onChange={(e) => setReason(e.target.value)}
-                  {...fields.field('reason')}
+                  {...fields.field('reason', { limit: 500 })}
                 />
                 {fields.message('reason')}
               </label>

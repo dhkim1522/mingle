@@ -18,8 +18,10 @@ import { GroupDelete, GroupEditor } from './admin-groups'
 import type { Client } from './api'
 import { BulkAccounts } from './bulk-accounts'
 import { alertFor, read, SettingsFields, submitted, useCommand } from './controls'
-import { useFieldErrors } from './field-errors'
-import { AccountName, usernameIssue } from './issued-accounts'
+import { type FieldControl, useFieldErrors } from './field-errors'
+import { accountId, emailAddress } from './field-rules'
+import { AccountName } from './issued-accounts'
+import { wallClock } from './workspace-data'
 import './account-forms.css'
 
 type Team = Schema['Team']
@@ -28,7 +30,7 @@ type Group = Schema['MemberGroup']
 export type AdminEdit =
   | { kind: 'create-team'; parentId: string }
   | { kind: 'team'; team: Team }
-  | { kind: 'issue'; teamId: string }
+  | { kind: 'issue'; teamIds: string[]; title?: string; userType?: string }
   | { kind: 'bulk' }
   | { kind: 'member'; member: Member }
   | { kind: 'access'; member: Member }
@@ -65,7 +67,8 @@ type EditorProps = {
   settings: Schema['Settings']
   catalog: Schema['Catalog']
   onSettings: (settings: Schema['Settings']) => void
-  save: (job: () => Promise<unknown>, message: string) => void
+  /** `again` opens the same kind of form from the result, with what the next account shares. */
+  save: (job: () => Promise<unknown>, message: string, again?: AdminEdit) => void
   busy: boolean
   error: string
   refresh: () => void
@@ -74,7 +77,6 @@ type EditorProps = {
 // Server rejections that blame one field of the account form.
 const accountCodes = {
   ACCOUNT_EXISTS: ['username', '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.'],
-  EMPLOYEE_NUMBER_TAKEN: ['employeeNumber', '이미 사용 중인 사번이에요. 다른 사번을 입력해 주세요.'],
   INVALID_TITLE: ['title', '목록에 없는 직책이에요. 다시 선택해 주세요.'],
   INVALID_USER_TYPE: ['userType', '목록에 없는 사용자 유형이에요. 다시 선택해 주세요.'],
   INVALID_RANK: ['rank', '목록에 없는 직급이에요. 다시 선택해 주세요.'],
@@ -93,10 +95,7 @@ export function ChoiceField({
   value: string
   onChange?: (value: string) => void
   name?: string
-  'aria-invalid'?: boolean
-  'aria-describedby'?: string
-  onChangeCapture?: () => void
-}) {
+} & FieldControl) {
   // Always a company list, so the same role is never spelled two ways.
   return (
     <Select
@@ -256,7 +255,6 @@ function CatalogList({
         <Input
           id={id}
           aria-label={'새 ' + label}
-          maxLength={30}
           placeholder={'예) ' + example}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -266,7 +264,7 @@ function CatalogList({
               add()
             }
           }}
-          {...fields.field('draft')}
+          {...fields.field('draft', { limit: 30 })}
         />
         <Button variant="secondary" onClick={add}>
           <Plus size={16} />
@@ -401,6 +399,7 @@ function MemberEditor({
   onReviewTitle,
   onEdited,
   catalog,
+  settings,
 }: EditorProps & { submit: (label: string, back?: () => void) => React.ReactNode }) {
   const member = edit.kind === 'member' ? edit.member : undefined
   const self = member?.id === me
@@ -408,8 +407,10 @@ function MemberEditor({
   const restoring = member?.status === 'suspended'
   const domain = activeDomain(overview)
   const initial = member && !restoring ? member.roles : undefined
-  const [teamIds, setTeams] = useState(
-    restoring ? [] : (member?.teamIds ?? (edit.kind === 'issue' && edit.teamId ? [edit.teamId] : [])),
+  const like = edit.kind === 'issue' ? edit : undefined
+  // A team removed while the member was away cannot be restored.
+  const [teamIds, setTeams] = useState(() =>
+    (member?.teamIds ?? like?.teamIds ?? []).filter((id) => teams.some((t) => t.id === id)),
   )
   const [noTeam, confirmNoTeam] = useState(false)
   const unassigned = restoring && teams.length > 0 && !teamIds.length && !noTeam
@@ -419,9 +420,12 @@ function MemberEditor({
   const [admin, setAdmin] = useState(initial?.admin ?? false)
   const [hrEnabled, setHrEnabled] = useState(!!(initial?.hrAll || initial?.hrTeamIds.length))
   const [review, confirm] = useState(false)
-  const [card, editCard] = useState(member?.contact ?? {})
-  const [userType, setUserType] = useState(member?.userType ?? '')
-  const [hr, editHr] = useState({ employeeNumber: '', position: '', joinedOn: '' })
+  const [card, editCard] = useState<Schema['DirectoryCard']>(
+    member?.contact ?? (like?.title ? { title: like.title } : {}),
+  )
+  const [userType, setUserType] = useState(member?.userType ?? like?.userType ?? '')
+  const today = wallClock(new Date().toISOString(), settings.timeZone).slice(0, 10)
+  const [hr, editHr] = useState({ position: '', joinedOn: '' })
   // The first HR record can be written only by someone with HR records scope over the new member.
   const mine = members.find((m) => m.id === me)?.roles
   const canRecord =
@@ -430,10 +434,8 @@ function MemberEditor({
     teamIds.length > 0 &&
     (!mine.hrPermissions || mine.hrPermissions.includes('records')) &&
     (mine.hrAll || mine.hrTeamIds.includes(teamIds[0]))
-  const hrValues = Object.values(hr).map((v) => v.trim())
-  const record =
-    canRecord && hrValues.every(Boolean) ? { ...hr, employeeNumber: hr.employeeNumber.trim() } : undefined
-  const partial = hrValues.some(Boolean) && !record
+  const record = canRecord && hr.position && hr.joinedOn ? hr : undefined
+  const partial = !!(hr.position || hr.joinedOn) && !record
   const contact = Object.fromEntries(
     Object.entries(card)
       .filter(([, v]) => v?.trim())
@@ -458,7 +460,8 @@ function MemberEditor({
     | 'teams'
     | 'hr'
     | 'hrRecord'
-    | 'employeeNumber'
+    | 'workEmail'
+    | 'workPhone'
     | 'rank'
   >('ma-account')
   const personal = personalEmail.trim()
@@ -469,19 +472,16 @@ function MemberEditor({
       displayName: !displayName.trim() && '이름을 입력해 주세요.',
       username:
         !member &&
-        (usernameIssue(username) ?? (duplicate && '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.')),
-      personalEmail:
-        !member &&
-        (personal
-          ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personal) &&
-            '이메일 주소 형식으로 입력해 주세요. 예) name@example.com'
-          : passwordLinksEnabled && '개인 이메일을 입력해 주세요.'),
+        (!username
+          ? '아이디를 입력해 주세요.'
+          : duplicate && '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.'),
+      personalEmail: !member && passwordLinksEnabled && !personal && '개인 이메일을 입력해 주세요.',
       teams: unassigned && '복직할 팀을 선택하거나 소속 팀 없이 복직을 선택해 주세요.',
       hr: incomplete && (scoped ? '담당 기능을 한 가지 이상 선택해 주세요.' : '담당 범위를 선택해 주세요.'),
       hrRecord:
         partial &&
         (canRecord
-          ? '사번, 직급, 입사일을 모두 입력하거나 모두 비워 주세요.'
+          ? '직급과 입사일을 모두 입력하거나 모두 비워 주세요.'
           : '현재 주 소속에는 입력한 인사 정보를 등록할 수 없어요. 이전 팀을 다시 선택하거나 지워 주세요.'),
     })
   const names = (ids: string[]) => ids.map((id) => teams.find((t) => t.id === id)?.name).join(' · ') || '없음'
@@ -589,10 +589,6 @@ function MemberEditor({
         {record && (
           <dl className="mx-facts">
             <div>
-              <dt>사번</dt>
-              <dd>{record.employeeNumber}</dd>
-            </div>
-            <div>
               <dt>직급</dt>
               <dd>{record.position}</dd>
             </div>
@@ -626,6 +622,7 @@ function MemberEditor({
                   onReviewTitle()
                 }),
               member ? '구성원 정보를 저장했어요.' : '계정을 발급했어요.',
+              like && { kind: 'issue', teamIds, title: contact.title, userType },
             ),
           )}
         >
@@ -664,9 +661,8 @@ function MemberEditor({
             name="displayName"
             value={displayName}
             onChange={(e) => setName(e.target.value)}
-            maxLength={100}
             autoComplete="off"
-            {...fields.field('displayName')}
+            {...fields.field('displayName', { limit: 100 })}
           />
           {fields.message('displayName')}
         </label>
@@ -675,7 +671,7 @@ function MemberEditor({
             username={username}
             update={update}
             domain={domain}
-            field={fields.field('username')}
+            field={fields.field('username', accountId(domain))}
             error={fields.message('username')}
           />
         )}
@@ -714,10 +710,12 @@ function MemberEditor({
             name="personalEmail"
             type="email"
             autoComplete="off"
-            maxLength={254}
             value={personalEmail}
             onChange={(e) => setPersonalEmail(e.target.value)}
-            {...fields.field('personalEmail', passwordLinksEnabled ? 'personal-email-hint' : undefined)}
+            {...fields.field('personalEmail', {
+              ...emailAddress,
+              describedBy: passwordLinksEnabled ? 'personal-email-hint' : undefined,
+            })}
           />
           {fields.message('personalEmail')}
           {passwordLinksEnabled && (
@@ -728,26 +726,30 @@ function MemberEditor({
         </div>
       )}
       {member && (
-        <details className="ma-optional">
+        <details
+          className="ma-optional"
+          open={fields.has('workEmail') || fields.has('workPhone') || undefined}
+        >
           <summary>주소록에 공개할 업무 연락처</summary>
           <fieldset className="mx-form">
             <legend>선택 정보</legend>
             <small className="mx-muted">입력한 항목만 모든 구성원에게 공개돼요.</small>
             {(
               [
-                ['workEmail', '업무 이메일', 160],
-                ['workPhone', '업무 전화', 40],
+                ['workEmail', '업무 이메일', { ...emailAddress, limit: 160 }],
+                ['workPhone', '업무 전화', { limit: 40 }],
               ] as const
-            ).map(([key, label, max]) => (
+            ).map(([key, label, rule]) => (
               <label key={key} htmlFor={'mx-' + key}>
                 {label}
                 <Input
                   id={'mx-' + key}
-                  maxLength={max}
                   type={key === 'workEmail' ? 'email' : 'text'}
                   value={card[key] ?? ''}
                   onChange={(e) => editCard({ ...card, [key]: e.target.value })}
+                  {...fields.field(key, rule)}
                 />
+                {fields.message(key)}
               </label>
             ))}
           </fieldset>
@@ -757,7 +759,7 @@ function MemberEditor({
         <Notice>
           이전 소속 · {names(member.teamIds)}
           <br />
-          복직할 팀과 권한을 다시 선택해 주세요.
+          조직장과 관리 권한은 필요하면 다시 선택해 주세요.
         </Notice>
       )}
       {teams.length ? (
@@ -807,50 +809,30 @@ function MemberEditor({
               인사 정보 · 선택
             </span>
           </legend>
-          <>
-            <div className="ma-fields">
-              <label htmlFor="mx-employee-number">
-                사번
-                <Input
-                  id="mx-employee-number"
-                  maxLength={100}
-                  value={hr.employeeNumber}
-                  onChange={(e) => editHr({ ...hr, employeeNumber: e.target.value })}
-                  {...(fields.has('employeeNumber')
-                    ? fields.field('employeeNumber')
-                    : recordField(hr.employeeNumber))}
-                />
-                {fields.message('employeeNumber')}
-              </label>
-              <label htmlFor="mx-rank">
-                직급
-                <ChoiceField
-                  id="mx-rank"
-                  list={catalog.ranks}
-                  value={hr.position}
-                  onChange={(position) => editHr({ ...hr, position })}
-                  {...(fields.has('rank') ? fields.field('rank') : recordField(hr.position))}
-                />
-                {fields.message('rank')}
-              </label>
-            </div>
-            <div className="ma-fields">
-              <label htmlFor="mx-joined-on">
-                입사일
-                <Input
-                  id="mx-joined-on"
-                  type="date"
-                  value={hr.joinedOn}
-                  onChange={(e) => editHr({ ...hr, joinedOn: e.target.value })}
-                  {...recordField(hr.joinedOn)}
-                />
-              </label>
-            </div>
-            {fields.message('hrRecord')}
-            <small className="mx-muted">
-              세 항목을 모두 입력하면 {names(teamIds.slice(0, 1))}으로 첫 인사 기록을 만들어요.
-            </small>
-          </>
+          <div className="ma-fields">
+            <label htmlFor="mx-rank">
+              직급
+              <ChoiceField
+                id="mx-rank"
+                list={catalog.ranks}
+                value={hr.position}
+                onChange={(position) => editHr({ position, joinedOn: position && (hr.joinedOn || today) })}
+                {...(fields.has('rank') ? fields.field('rank') : recordField(hr.position))}
+              />
+              {fields.message('rank')}
+            </label>
+            <label htmlFor="mx-joined-on">
+              입사일
+              <Input
+                id="mx-joined-on"
+                type="date"
+                value={hr.joinedOn}
+                onChange={(e) => editHr({ ...hr, joinedOn: e.target.value })}
+                {...recordField(hr.joinedOn)}
+              />
+            </label>
+          </div>
+          {fields.message('hrRecord')}
         </fieldset>
       )}
       {!member && teamIds.length > 0 && !canRecord && (
@@ -863,7 +845,7 @@ function MemberEditor({
             {...fields.field('hrRecord')}
             onClick={() => {
               fields.clear('hrRecord')
-              editHr({ employeeNumber: '', position: '', joinedOn: '' })
+              editHr({ position: '', joinedOn: '' })
             }}
           >
             모두 지우기
@@ -1017,9 +999,8 @@ export function Editor(props: EditorProps) {
           <Input
             id="mx-team"
             name="name"
-            maxLength={100}
             defaultValue={team?.name}
-            {...teamFields.field('name')}
+            {...teamFields.field('name', { limit: 100 })}
           />
           {teamFields.message('name')}
         </label>
