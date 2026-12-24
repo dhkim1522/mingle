@@ -49,9 +49,7 @@ function registration(id) {
         '회사 코드',
         invalid ? 'Mo_a' : 'moa',
         invalid ? 'error' : '',
-        invalid
-          ? ['영문 소문자, 숫자, 하이픈만 사용해 주세요.', '영문 소문자로 시작하는 3~32자']
-          : '영문 소문자로 시작하는 3~32자',
+        invalid ? '영문 소문자·숫자·하이픈(-)만 쓸 수 있어요.' : '',
         '.mingle.test',
       ),
     ),
@@ -65,7 +63,7 @@ function registration(id) {
         '아이디',
         invalid ? 'jiwoo..' : 'jiwoo',
         invalid ? 'error' : '',
-        invalid ? '영문·숫자로 시작해 1~48자로 입력해 주세요. 마침표는 연달아 쓰거나 끝에 둘 수 없어요.' : '',
+        invalid ? '마침표는 연달아 쓰거나 끝에 둘 수 없어요.' : '',
         invalid ? '@회사코드.mingle.test' : '@moa.mingle.test',
       ),
     ),
@@ -570,7 +568,9 @@ function policy(id) {
         '휴가 종류',
         inp('휴가 이름', '연차') +
           checks(['유급 휴가', '잔여량 차감']) +
-          two(sel('부여 기준', '연도별'), inp('기준일', '매년 1월 1일')),
+          sel('사용 기간 기준', '회계연도') +
+          two(sel('시작 월', '1월'), sel('시작 일', '1일')) +
+          two(inp('기간별 부여 일', '15'), inp('기간별 부여 시간', '0')),
         'mint',
       ),
     block(

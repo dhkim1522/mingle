@@ -803,6 +803,8 @@ const audienceNames = [
   '영업1팀', '영업2팀', '운영팀', '정보보호팀', '품질관리팀',
 ]
 
+const QUICK_CSS = `<style>.quickpick{ display: grid; gap: 6px;} .quickpick .flex{ flex-wrap: wrap; gap: 8px;} .quickpick .btn{ justify-self: start; max-width: 100%; min-height: 36px; padding: 0 12px; font-size: 13px;}</style>`
+
 function audienceSummary(expanded, next) {
   const count = audienceNames.length
   return div(
@@ -820,6 +822,12 @@ function scheduleAudience(summary, full = false, toggle = null, folded = false, 
   return div(
     'stack schedule-list',
     div(
+      'quickpick',
+      QUICK_CSS +
+        small('빠른 선택') +
+        flex(btn('내 팀 · 디자인팀', null, '', 'soft'), btn('최근 · 경영지원본부 전체', null, '', 'soft')),
+    ),
+    div(
       many ? 'schedule-many' + (expanded ? ' expanded' : '') : '',
       orgRow('경영지원본부', 'branch', true),
       orgRow('인사팀', 'child', true),
@@ -832,7 +840,7 @@ function scheduleAudience(summary, full = false, toggle = null, folded = false, 
           (folded ? '' : orgRow('디자인팀', 'child', true) + orgRow('개발팀', 'child', full, toggle)) +
           orgRow('영업본부', 'leaf', false),
     ),
-    div('schedule-note', summary, small('상위 조직을 고르면 하위 조직도 포함돼요.')),
+    div('schedule-note', summary),
   )
 }
 
@@ -1309,10 +1317,12 @@ function work(id) {
               ? go('chat', note('연결된 대화 · 신규 서비스 출시 준비', 'lilac', 'messages-square'))
               : '',
           small(
-            '제품팀 구성원 2명에게 공개' +
-              (detail ? ' · 작성자 김하늘' : src ? ' · 대화 원문과 첨부 파일은 복사하지 않아요.' : ''),
+            src
+              ? '제품팀에 공유 · 제목과 설명에 적은 내용만 제품팀에 보여요.'
+              : '제품팀 구성원 2명에게 공개' + (detail ? ' · 작성자 김하늘' : ''),
           ),
-          inp('업무 제목', detail ? '자주 묻는 질문 업데이트' : '모바일 체험 신청 흐름 점검'),
+          inp('업무 제목', detail ? '자주 묻는 질문 업데이트' : src ? '' : '모바일 체험 신청 흐름 점검'),
+          src ? div('quickpick', QUICK_CSS + btn('메시지 첫 줄 넣기 · 모바일 체험 신청 흐름 점검', null, '', 'soft')) : '',
           inp(
             '설명',
             detail
