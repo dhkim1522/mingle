@@ -998,7 +998,8 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
     .getByRole('button', { name: new RegExp(input.name) })
     .first()
     .click()
-  await expect(page.getByText('2026-12-23 ~ 2026-12-24')).toBeVisible()
+  // The year shows once these days are no longer in the current year.
+  await expect(page.getByText(/^(2026년 )?12월 23일 ~ (2026년 )?12월 24일$/)).toBeVisible()
   await expect(page.getByText('이윤서, 박솔')).toBeVisible()
   await expect(page.getByText(traveller, { exact: true }).first()).toBeVisible()
   await expect(page.getByText('디자인팀', { exact: true }).first()).toBeVisible()

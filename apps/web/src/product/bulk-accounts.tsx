@@ -9,6 +9,7 @@ import './file.css'
 import type { Client } from './api'
 import { useFieldErrors } from './field-errors'
 import { accountId, broken, cleanAccountId, emailAddress } from './field-rules'
+import { dayLabel } from './workspace-data'
 
 type Props = {
   onReviewTitle: (title?: string) => void
@@ -296,7 +297,11 @@ export function BulkAccounts(props: Props) {
                         account.contact?.title,
                         account.record?.position,
                         account.record?.employeeNumber,
-                        account.record?.joinedOn,
+                        // A date that failed the check stays as typed so it can be found in the file.
+                        account.record &&
+                          (isDate(account.record.joinedOn)
+                            ? dayLabel(account.record.joinedOn, true)
+                            : account.record.joinedOn),
                       ]
                         .filter(Boolean)
                         .join(' · ')}

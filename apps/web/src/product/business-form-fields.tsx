@@ -49,6 +49,7 @@ import {
   numberRule,
   plainNumber,
 } from './number-input'
+import { dayLabel } from './workspace-data'
 
 export type FormDef = Schema['FormSnapshot']
 export type Values = Schema['FormValues']
@@ -891,7 +892,13 @@ function show(field: FormField, value: unknown, directory?: FormDirectory, empty
       .map((id) => referenceName(field.kind, id, directory))
       .join(', ')
   if (field.kind === 'multiChoice') return listOf(value).join(', ')
-  if (field.kind === 'period' && typeof value === 'string') return value.replace('/', ' ~ ')
+  if (field.kind === 'date' && typeof value === 'string') return dayLabel(value)
+  if (field.kind === 'period') {
+    // A draft may hold only one of the two days.
+    const { start, end } = periodOf(value)
+    const full = !!start && !!end && start.slice(0, 4) !== end.slice(0, 4)
+    return `${start && dayLabel(start, full)} ~ ${end && dayLabel(end, full)}`.trim()
+  }
   if (field.kind === 'amount' && typeof value === 'number') return won(value)
   if (typeof value === 'number') return value.toLocaleString('ko-KR')
   return String(value)

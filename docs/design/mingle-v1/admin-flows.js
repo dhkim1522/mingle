@@ -305,7 +305,7 @@ function adminFlow(id) {
             panels(
               stack(
                 copy('2행 · 한가람', '제품팀 · 팀원 · 정규직'),
-                small('대리 · 2026. 12. 21.'),
+                small('대리 · 2026년 12월 21일'),
               ),
             ),
             panels(

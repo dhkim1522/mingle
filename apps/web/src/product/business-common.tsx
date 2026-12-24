@@ -227,7 +227,7 @@ export function PeoplePicker({
   return (
     <fieldset className="biz-picker">
       <legend>
-        {title} · {ids.length}명
+        {title} <Badge>{ids.length}명</Badge>
       </legend>
       {people.length > 6 && (
         <SearchField label={`${title} 검색`} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -252,7 +252,9 @@ export function PeoplePicker({
               onChange={() => onChange(toggle(ids, id))}
             />
           ))}
-        {!visible.length && <p>선택할 수 있는 구성원이 없어요.</p>}
+        {!visible.length && (
+          <p>{people.length ? '검색 결과가 없어요.' : '선택할 수 있는 구성원이 없어요.'}</p>
+        )}
       </div>
       {invalid?.message}
     </fieldset>
