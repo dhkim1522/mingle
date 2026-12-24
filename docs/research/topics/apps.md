@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) | [월 약 $9.99](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | **추천.** 한국은 조직만 신청할 수 있고 개인은 미국·캐나다만 된다. 유료 Azure 구독([무료·체험 구독은 불가](https://learn.microsoft.com/en-us/azure/artifact-signing/faq)), 조직 웹사이트와 그 도메인의 이메일, 신청하는 대표 개인의 정부 발급 신분증이 필요하다. 심사는 1~30영업일이고 추가 서류를 요청받으면 더 걸릴 수 있다. 키 파일 없이 [Tauri 빌드](https://v2.tauri.app/distribute/sign/windows/)에서 서명한다. |
 | [Certum Standard(클라우드)](https://shop.certum.eu/standard-code-signing-in-the-cloud.html) | 1년 €209부터 | 대안. [개인도 신청할 수 있다](https://www.certum.eu/en/cert_offer_code_signing/). 접속할 때 휴대폰 앱의 인증 코드가 필요하다. 인증서 하나는 최대 459일이라 다시 발급받아야 한다. |
-| [그 밖의 일반(OV) 인증서](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | 연 $150~300 | 보류. 비용과 키 관리에서 Certum보다 나은 점을 찾지 못했다. Artifact Signing을 쓸 수 없는 지역의 대안으로 안내된다. 키를 하드웨어 보안 장치에 두어야 한다. |
+| [그 밖의 일반(OV) 인증서](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | 연 $150~300 | 보류. 인증기관별 가격과 키 보관 방식은 비교하지 않았다. Artifact Signing을 쓸 수 없는 지역의 대안으로 안내된다. 키를 하드웨어 보안 장치에 두어야 한다. |
 | [Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | MSIX는 무료 | 보류. 경고가 없지만 Tauri는 [EXE·MSI만 만들고](https://v2.tauri.app/distribute/microsoft-store/), 이 형식은 스토어에 올릴 때도 인증서가 필요하다. |
 | EV 인증서 | 연 $400 이상 | 도입 안 함. 경고를 줄이는 효과가 일반 인증서와 같다. |
 
