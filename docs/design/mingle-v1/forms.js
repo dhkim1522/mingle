@@ -12,7 +12,7 @@ function formList() {
   )
   return adm(
     header('정책 설정', btn('발행 이력', 'versions', 'history')) +
-      tabs(policyTabs, 'approval-forms') +
+      policyBar('approval-forms') +
       div(
         'policy',
         card(row(flex(b('결재 양식'), tag('4개')), main('새 양식', 'approval-form-new', 'plus')), list) +

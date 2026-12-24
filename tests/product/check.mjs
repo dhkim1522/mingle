@@ -8,6 +8,7 @@ import { acquireTestLock } from '../../scripts/local-runtime.mjs'
 import { access, isolation } from './access.mjs'
 import { account } from './account.mjs'
 import { approvalFormsTest } from './approval-forms.mjs'
+import { attendanceNetworkTest } from './attendance-network.mjs'
 import { board } from './board.mjs'
 import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
@@ -161,6 +162,8 @@ async function product() {
   console.log('PASS · phone app back button, saving, admin in one window and iPhone safe area')
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
+  await attendanceNetworkTest(origin, keys, browser)
+  console.log('PASS · office clock-in by company network, forged headers, blocked-day requests and isolation')
   await operations(browser, origin, keys)
   console.log('PASS · policies, approval, attachment, delegation and mobile half-day')
   await office(browser, origin, keys)

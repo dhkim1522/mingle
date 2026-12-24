@@ -190,6 +190,7 @@ export async function change(
   action: Schema['AdminChange']['action'],
   version: number,
   id?: string,
+  detail?: Schema['ChangeDetail'],
 ) {
   const actor =
     ctx.surface === 'platform'
@@ -205,13 +206,10 @@ export async function change(
             )
           ).display_name,
         }
-  await ctx.db.query('INSERT INTO changes(tenant_id,category,actor,action,version) VALUES($1,$2,$3,$4,$5)', [
-    ctx.tenant,
-    category,
-    actor,
-    action,
-    version,
-  ])
+  await ctx.db.query(
+    'INSERT INTO changes(tenant_id,category,actor,action,version,detail) VALUES($1,$2,$3,$4,$5,$6)',
+    [ctx.tenant, category, actor, action, version, detail],
+  )
   await audit(ctx, ctx.op, category, id)
 }
 

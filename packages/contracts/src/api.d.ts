@@ -1395,7 +1395,10 @@ export interface paths {
         /** 본인 근무 기록 */
         get: operations["listShifts"];
         put?: never;
-        /** 허용된 형태로 직접 출근 기록 */
+        /**
+         * 허용된 형태로 직접 출근 기록
+         * @description 근무 장소가 사무실이고 회사 인터넷 출근 확인이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 재택·외근은 확인하지 않는다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다.
+         */
         post: operations["clockIn"];
         delete?: never;
         options?: never;
@@ -2037,6 +2040,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/attendance-network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 회사 인터넷 출근 확인 설정
+         * @description 정책 설정의 출근 확인 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 고객사 관리자에게만 제공한다.
+         */
+        get: operations["getAttendanceNetwork"];
+        /**
+         * 회사 인터넷 출근 확인 설정 저장
+         * @description 전체 상태를 바로 적용하고 달라진 항목을 변경 이력에 남긴다. 주소는 IPv4 한 개 또는 /24~/32, IPv6 한 개 또는 /48~/128이며 내부망 주소는 INTERNAL_NETWORK, 너무 넓은 IPv4 범위는 WIDE_NETWORK, 형식 오류는 INVALID_NETWORK, 중복은 DUPLICATE_NETWORK로 거절한다. 등록한 주소가 없으면 켤 수 없다.
+         */
+        put: operations["editAttendanceNetwork"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/change-history": {
         parameters: {
             query?: never;
@@ -2305,7 +2332,31 @@ export interface paths {
         /** 본인의 정정 요청과 처리 결과 */
         get: operations["listMyCorrections"];
         put?: never;
-        post?: never;
+        /**
+         * 회사 인터넷 확인으로 막힌 출근의 정정 요청
+         * @description 오늘 출근이 OUTSIDE_OFFICE로 거절된 본인만 요청한다. 막힌 날짜의 현재 이전 시각을 받으며 막힌 기록이 없으면 NO_BLOCKED_SHIFT다. 요청만으로 근무를 만들지 않는다.
+         */
+        post: operations["requestBlockedShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-corrections/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 승인 대기 중인 출근 요청에 퇴근 시각 기록
+         * @description 막힌 출근의 미처리 요청에 서버 시각을 퇴근 시각으로 한 번 담는다. 퇴근은 접속한 인터넷을 확인하지 않는다. 이미 처리됐거나 퇴근이 있으면 SHIFT_CLOSED다.
+         */
+        post: operations["endBlockedShift"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4346,7 +4397,48 @@ export interface components {
             txtValue?: string;
         };
         /** @enum {string} */
-        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "group" | "calendar";
+        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "group" | "calendar" | "attendanceNetwork";
+        /** @description 출근 확인의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기의 변경 전·후 값이다. */
+        ChangeDetail: {
+            /** @enum {string} */
+            kind: "enabled" | "network" | "undo";
+            name?: string;
+            before: string | null;
+            after: string | null;
+        };
+        AttendanceNetwork: {
+            version: number;
+            etag: components["schemas"]["ETag"];
+            enabled: boolean;
+            networks: {
+                name: string;
+                address: string;
+                /** @description 지금 요청이 이 주소로 들어왔는지 */
+                current: boolean;
+            }[];
+            /** @description 서버가 확인한 이 요청의 접속 주소 */
+            currentAddress: string;
+        };
+        /**
+         * @example {
+         *       "enabled": true,
+         *       "networks": [
+         *         {
+         *           "name": "본사",
+         *           "address": "203.0.113.10"
+         *         }
+         *       ]
+         *     }
+         */
+        AttendanceNetworkInput: {
+            enabled: boolean;
+            networks: {
+                name: string;
+                address: string;
+            }[];
+            /** @description 직전 변경을 되돌린 저장이면 변경 이력에 한 건으로 남긴다. */
+            undo?: boolean;
+        };
         /** @description 회사 소속의 공개 표시명 또는 고정된 운영 주체 명칭만 제공한다. 운영자의 계정과 선택 사유는 제외한다. */
         ChangeActor: {
             /** @enum {string} */
@@ -4360,7 +4452,7 @@ export interface components {
             displayName: "플랫폼 운영자";
         };
         /**
-         * @description 회사 범위로 필드를 제한한 확정 변경 이력이다. 원문·대상자 식별자·이메일·사유·설정값·운영자 감사 세부 정보를 포함하지 않는다.
+         * @description 회사 범위로 필드를 제한한 확정 변경 이력이다. 원문·대상자 식별자·이메일·사유·설정값·운영자 감사 세부 정보를 포함하지 않는다. 회사 인터넷 출근 확인만 변경 전·후 값을 detail로 제공한다.
          * @example {
          *       "id": "change-7",
          *       "at": "2027-01-04T05:00:00Z",
@@ -4388,6 +4480,7 @@ export interface components {
             /** Format: date */
             effectiveFrom?: string;
             releaseId?: components["schemas"]["Id"];
+            detail?: components["schemas"]["ChangeDetail"];
         } & unknown;
         AdminChangePage: {
             items: components["schemas"]["AdminChange"][];
@@ -4605,6 +4698,11 @@ export interface components {
             latestCompleted: components["schemas"]["Shift"] | null;
             /** Format: date-time */
             serverTime: string;
+            /**
+             * Format: date-time
+             * @description 오늘 회사 인터넷 확인으로 출근이 막힌 첫 시각. 근무나 미처리 요청이 생기면 제공하지 않는다.
+             */
+            blockedAt?: string;
         };
         InitialHR: {
             memberId: components["schemas"]["Id"];
@@ -4668,17 +4766,17 @@ export interface components {
             items: components["schemas"]["LeaveEntry"][];
             nextCursor: string | null;
         };
+        /** @description 기존 근무의 정정이면 근무와 원본 시각이 있다. 막힌 출근의 요청이면 blockedAt만 있고 승인할 때 만든 근무의 ID를 담는다. */
         CorrectionRequest: {
             id: components["schemas"]["Id"];
             version: number;
             etag: components["schemas"]["ETag"];
-            shiftId: components["schemas"]["Id"];
+            shiftId?: components["schemas"]["Id"];
             memberId: components["schemas"]["Id"];
-            shiftVersion: number;
+            shiftVersion?: number;
             /** Format: date-time */
             requestedStart: string;
-            /** Format: date-time */
-            requestedEnd: string;
+            requestedEnd: string | null;
             reason: string;
             /** Format: date-time */
             requestedAt: string;
@@ -4688,10 +4786,25 @@ export interface components {
             /** Format: date-time */
             decidedAt?: string;
             decisionReason?: string;
-            /** Format: date-time */
-            originalStart: string;
+            originalStart: string | null;
+            /**
+             * Format: date-time
+             * @description 회사 인터넷 확인으로 출근이 막힌 시각. 있으면 기존 근무가 없는 요청이다.
+             */
+            blockedAt?: string;
             originalEnd: string | null;
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown);
+        /**
+         * @example {
+         *       "requestedStart": "2027-01-06T08:52:00+09:00",
+         *       "reason": "사무실 와이파이가 끊겼어요."
+         *     }
+         */
+        RequestBlockedShift: {
+            /** Format: date-time */
+            requestedStart: string;
+            reason: string;
+        };
         /**
          * @example {
          *       "requestedStart": "2027-01-06T09:00:00+09:00",
@@ -5667,6 +5780,17 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AdminOverview"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        AttendanceNetworkWithTagResult: {
+            headers: {
+                /** @description 단건의 강한 검증자 */
+                ETag: components["schemas"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AttendanceNetwork"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -10418,6 +10542,63 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    getAttendanceNetwork: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AttendanceNetworkWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    editAttendanceNetwork: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceNetworkInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AttendanceNetworkWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listAdminChanges: {
         parameters: {
             query?: {
@@ -10892,6 +11073,68 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    requestBlockedShift: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestBlockedShift"];
+            };
+        };
+        responses: {
+            201: components["responses"]["CorrectionRequestWithTagCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    endBlockedShift: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["CorrectionRequestWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

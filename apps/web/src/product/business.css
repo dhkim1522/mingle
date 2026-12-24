@@ -573,8 +573,37 @@
 }
 @media (max-width: 700px) {
   .ma-policy-heading .mg-tabs.biz-policy-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, auto);
   }
+  .ma-policy-heading .mg-tabs.biz-policy-tabs > button {
+    padding-inline: 2px;
+    white-space: nowrap;
+  }
+}
+.biz-network-switch {
+  flex-wrap: nowrap;
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--divider);
+}
+.biz-network-switch .biz-grow {
+  gap: 4px;
+}
+.biz-networks .mx-facts dd {
+  font-variant-numeric: tabular-nums;
+}
+.biz-list > .biz-network-row {
+  justify-content: flex-start;
+  height: auto;
+  padding-inline: 0;
+  border-radius: 0;
+  color: inherit;
+  font-weight: inherit;
+}
+.biz-network-remove.mg-btn {
+  justify-self: start;
+  min-height: 44px;
+  color: var(--danger);
+  font-weight: 650;
 }
 .biz-suffix {
   position: relative;

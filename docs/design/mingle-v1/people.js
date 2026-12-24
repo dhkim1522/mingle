@@ -278,20 +278,36 @@ function approvals(id = 'approvals') {
 }
 function attendance(id = 'attendance') {
   const leave = id === 'leave',
-    on = id === 'on-duty'
+    on = id === 'on-duty',
+    blocked = id === 'attendance-blocked',
+    waiting = id === 'attendance-waiting'
   const timeBox = card(
-    row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : '출근 전', on ? 'mint' : 'lilac')),
+    row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : waiting ? '승인 대기' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'lilac')),
     div(
       'clockface ' + (on ? 'mint' : 'lilac'),
       b('12월 15일 화요일') +
         '<h1>' +
         (on ? '12:00:00' : '08:52:00') +
         '</h1>' +
-        div('', on ? '09:00 출근 · 3시간 경과' : '서울 시간'),
+        div('', on ? '09:00 출근 · 3시간 경과' : waiting ? '08:52 출근 요청' : '서울 시간'),
     ),
     two(sel('근무 형태', '고정 출퇴근'), sel('근무 장소', '사무실')),
     note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
-    main(on ? '퇴근 기록' : '출근 기록', on ? 'attendance' : 'on-duty', on ? 'log-out' : 'log-in'),
+    blocked
+      ? stack(
+          note(
+            '<b>회사 인터넷에 연결해야 출근할 수 있어요.</b><br>회사 와이파이나 사무실 인터넷에 연결한 뒤 다시 눌러 주세요.',
+            'pink',
+            'wifi-off',
+          ),
+          btn('정정 요청', 'attendance-request', 'pencil'),
+        )
+      : '',
+    main(
+      on || waiting ? '퇴근 기록' : '출근 기록',
+      on ? 'attendance' : waiting ? null : 'on-duty',
+      on || waiting ? 'log-out' : 'log-in',
+    ),
   )
   const records = card(
     between(b('근무 기록'), flex(ic('chevron-left'), '2026년 12월', ic('chevron-right'))),
@@ -311,6 +327,14 @@ function attendance(id = 'attendance') {
         .join(''),
     ),
     small('근무 기록을 선택하면 정정을 요청할 수 있어요.'),
+  )
+  const mine = card(
+    between(b('내 정정 요청'), tag('검토 대기', 'peach')),
+    two(
+      div('panel', copy('12월 15일 출근 기록 없음', '08:52에 회사 밖이라 막힘')),
+      div('panel mint', copy('정정 요청', '08:52 출근')),
+    ),
+    small('사무실 와이파이가 끊겨 휴대폰 데이터로 접속했어요.'),
   )
   const balance = card(
     title('calendar-check', '휴가 잔여량', 'mint'),
@@ -347,7 +371,7 @@ function attendance(id = 'attendance') {
         ],
         leave ? 'leave' : 'attendance',
       ) +
-      (leave ? leavePanel : two(timeBox, records)),
+      (leave ? leavePanel : two(timeBox, waiting ? stack(records, mine) : records)),
   )
 }
 function hr(id, empty = false) {
@@ -412,30 +436,32 @@ function hr(id, empty = false) {
               ['이월', '0시간'],
             ]),
           )
+  const missed = id === 'correction-blocked'
   const corrections = card(
     row(flex(b('정정 요청'), tag('1건')), filterSelect('검토 대기')),
-    person('이윤서', '제품팀 · 12월 14일 월요일', 'blue'),
+    person('이윤서', missed ? '제품팀 · 12월 15일 화요일' : '제품팀 · 12월 14일 월요일', 'blue'),
     two(
-      div('panel', copy('기존 기록', '09:00 ~ 18:00')),
-      div('panel mint', copy('정정 요청', '09:00 ~ 18:30')),
+      div('panel', missed ? copy('12월 15일 출근 기록 없음', '08:52에 회사 밖이라 막힘') : copy('기존 기록', '09:00 ~ 18:00')),
+      div('panel mint', copy('정정 요청', missed ? '08:52 출근' : '09:00 ~ 18:30')),
     ),
-    inp('정정 사유', '고객사 회의 종료 시간이 연장되었어요.'),
+    inp('정정 사유', missed ? '사무실 와이파이가 끊겨 휴대폰 데이터로 접속했어요.' : '고객사 회의 종료 시간이 연장되었어요.'),
     inp('처리 의견', '처리 사유 입력', 'hint'),
     flex(btn('반려', 'correction'), main('승인', 'hr')),
   )
+  const reviewing = missed || id === 'correction'
   return desk(
     'hr',
     header(
-      id === 'correction' ? '근태 정정' : '인사 관리',
+      reviewing ? '근태 정정' : '인사 관리',
       flex(
         btn(
-          id === 'correction' ? '인사 정보' : '근태 정정',
-          id === 'correction' ? 'hr' : 'correction',
+          reviewing ? '인사 정보' : '근태 정정',
+          reviewing ? 'hr' : 'correction',
           'clock-3',
         ),
       ),
     ) +
-      (id === 'correction'
+      (reviewing
         ? corrections
         : div('split hrgrid', list + card(empty ? row(who, tag('인사 정보 미등록', 'peach')) : who, tabsHr, mainHr))),
   )
@@ -592,6 +618,8 @@ function passwordLink(id) {
 }
 
 // 앱 전용 화면: 여는 중·연결 안내 카드와 새 버전 토스트(공통 기본 토스트의 정적 표현).
+icons['wifi'] =
+  '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>'
 icons['wifi-off'] =
   '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>'
 const APP_UPDATE_CSS = `.shell{ position: relative;} .apptoast{ position: absolute; z-index: 3; height: 50px; padding: 0 10px 0 14px; border-radius: 12px; background: #222540; color: #fff; font-size: 14px; font-weight: 550; box-shadow: 0 14px 40px #2221472b;} .apptoast > .flex{ gap: 10px; height: 100%;} .apptoast span{ flex: 1; white-space: nowrap;} .apptoast b{ display: block; padding: 5px 9px; border-radius: 8px; background: #ffffff1a; color: #c9c2ee; font-size: 13.5px; font-weight: 750;} .apptoast.at-pc{ left: calc(50% + 47px); bottom: 28px; transform: translateX(-50%);} .apptoast.at-phone{ left: 16px; right: 16px; bottom: 100px;}`
@@ -617,8 +645,8 @@ function people(id) {
   if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
-  if (['attendance', 'on-duty', 'leave'].includes(id)) return attendance(id)
-  if (['hr', 'contracts', 'ledger', 'correction'].includes(id)) return hr(id)
+  if (['attendance', 'on-duty', 'leave', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
+  if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
   if (id === 'hr-empty') return hr('hr', true)
   if (id === 'contracts-empty') return hr('contracts', true)
   switch (id) {
@@ -720,6 +748,19 @@ function people(id) {
           note('변경 내역에 등록 사유와 처리자가 기록돼요.', 'peach'),
         ),
         footer('hr-empty', '등록', 'hr'),
+      )
+    case 'attendance-request':
+      return modal(
+        attendance('attendance-blocked'),
+        'attendance-blocked',
+        '근태 정정 요청',
+        stack(
+          div('panel', copy('12월 15일 화요일', '출근 기록 없음 · 08:52에 막힘')),
+          inp('출근 시각', '08:52'),
+          inp('정정 사유', '예) 사무실 와이파이가 끊겼어요.', 'area hint'),
+          small('인사 담당자가 승인하면 출근으로 기록돼요.'),
+        ),
+        footer('attendance-blocked', '정정 요청', 'attendance-waiting'),
       )
     case 'correct-request':
       return modal(
