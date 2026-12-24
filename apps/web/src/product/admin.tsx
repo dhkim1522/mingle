@@ -131,6 +131,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   logo: '회사 로고',
   group: '그룹',
   calendar: '회사 캘린더',
+  attendanceNetwork: '출근 확인',
 }
 const changeMark = (category: Schema['ChangeCategory']) =>
   ['organization', 'group', 'titles'].includes(category)
@@ -148,6 +149,17 @@ const actions = {
   reactivated: '재활성화',
   published: '발행',
   deleted: '삭제',
+}
+const label = ({ category, action, detail }: Schema['AdminChange']) => {
+  if (detail?.kind === 'enabled') return `출근 확인 ${detail.after}`
+  if (detail?.kind === 'undo') return '직전 변경 되돌림'
+  if (detail) return `${detail.name} 인터넷 ${!detail.before ? '추가' : detail.after ? '변경' : '삭제'}`
+  return categories[category] + ' ' + actions[action]
+}
+const detailFields = {
+  enabled: '회사 인터넷에서만 출근',
+  network: '회사 인터넷',
+  undo: '출근 확인',
 }
 type AdminProps = {
   session: Schema['Session']
@@ -355,7 +367,13 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       </Header>
       <div className={section === 'policies' ? 'msw-section' : 'mx-body'} key={section}>
         {section === 'policies' && (
-          <Policies client={client} session={session} initialKind={policy} onDirtyChange={setUnsaved} />
+          <Policies
+            client={client}
+            session={session}
+            initialKind={policy}
+            onDirtyChange={setUnsaved}
+            onHistory={() => guard.request(() => go('changes'), unsaved)}
+          />
         )}
         {!data ? (
           <Loading error={problem} reload={reload} />
@@ -819,7 +837,6 @@ function History({
 }) {
   const [selected, inspect] = useState<string>()
   const detail = entries.find((item) => item.id === selected)
-  const label = (item: Schema['AdminChange']) => categories[item.category] + ' ' + actions[item.action]
   if (!entries.length) return <p className="mx-empty">표시할 변경 이력이 없어요.</p>
   return (
     <>
@@ -878,6 +895,22 @@ function History({
                 <dt>변경자</dt>
                 <dd>{detail.actor.displayName}</dd>
               </div>
+              {detail.detail && (
+                <>
+                  <div>
+                    <dt>항목</dt>
+                    <dd>{detailFields[detail.detail.kind]}</dd>
+                  </div>
+                  <div>
+                    <dt>변경 전</dt>
+                    <dd>{detail.detail.before ?? '없음'}</dd>
+                  </div>
+                  <div>
+                    <dt>변경 후</dt>
+                    <dd>{detail.detail.after ?? '없음'}</dd>
+                  </div>
+                </>
+              )}
               {detail.version && (
                 <div>
                   <dt>버전</dt>

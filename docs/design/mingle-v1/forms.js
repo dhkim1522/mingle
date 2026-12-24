@@ -30,7 +30,7 @@ function formList(state = '') {
   )
   return adm(
     header('정책 설정', btn('발행 이력', 'versions', 'history')) +
-      tabs(policyTabs, 'approval-forms') +
+      policyBar('approval-forms') +
       div(
         'policy',
         card(
