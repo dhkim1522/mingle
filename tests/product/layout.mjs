@@ -365,6 +365,88 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
     }
   }
+  // 발행 전 확인: 한 항목(접힘·펼침), 여러 항목, 결재선, 첫 발행. 발행하지 않고 나온다.
+  async function policyReview() {
+    const box = (name) => page.getByRole('checkbox', { name, exact: true })
+    const open = async () => {
+      await page.getByLabel('적용 시작일').fill('2027-03-02')
+      await page.getByLabel('변경 사유').fill('근무 기준 정리')
+      await click('변경 검토')
+      await expect(dialog).toHaveAccessibleName('발행 전 확인')
+    }
+    const back = () => click('편집으로', dialog)
+    const leave = async () => {
+      await click('테마·시간대')
+      await click('나가기', dialog)
+      await expect(dialog).toHaveCount(0)
+    }
+    await click('근무 정책')
+    await box('외근').uncheck()
+    await open()
+    await expect(dialog.getByText('2027년 3월 2일 (서울 시간)', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('1개 변경', { exact: true })).toBeVisible()
+    await expect(dialog.locator('.biz-diff-old s')).toHaveText('외근')
+    await inspect('policy-review-one')
+    const same = dialog.locator('.biz-same')
+    await expect(same.getByText('하루 기준 근무 시간')).toBeHidden()
+    await same.locator('summary').click()
+    await expect(same.getByText('하루 기준 근무 시간')).toBeVisible()
+    await inspect('policy-review-open')
+    await back()
+    await page.getByLabel('가장 이른 출근').fill('07:00')
+    await click('휴가 정책')
+    await page
+      .getByLabel(/이월 상한/)
+      .first()
+      .fill('2400')
+    await box('휴가 중복 신청 허용').click()
+    await open()
+    await expect(dialog.getByText('2개 변경', { exact: true })).toHaveCount(2)
+    await inspect('policy-review-many')
+    await back()
+    await leave()
+    await click('정책 설정')
+    await click('결재 정책')
+    await box('금액별 결재선').click()
+    await click('금액 구간 추가')
+    await page.getByLabel('상한 미만 (원)').fill('1000000')
+    for (const approver of await page.getByLabel('1단계 결재자', { exact: true }).all())
+      await approver.selectOption({ index: 1 })
+    await open()
+    await expect(dialog.getByText('100만 원 미만', { exact: false }).first()).toBeVisible()
+    await inspect('policy-review-route')
+    await back()
+    await leave()
+    // Only the reading of the policies is replaced, so nothing is published for later screens.
+    const setups = /\/v1\/admin\/policies\/(?:work|leave|approval)(?:\?|$)/
+    await page.route(setups, async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...(await response.json()), rules: null } })
+    })
+    await click('정책 설정')
+    await click('근무 정책')
+    await expect(page.getByText('정책을 발행해야 구성원이 신청할 수 있어요.')).toBeVisible()
+    for (const name of ['월요일', '화요일', '수요일', '목요일', '금요일', '사무실', '재택', '고정 출퇴근'])
+      await box(name).click()
+    await page.getByLabel('하루 기준 근무 시간 (분)').fill('480')
+    await click('휴게 추가')
+    for (const [name, time] of [
+      ['근무 시작', '09:00'],
+      ['근무 종료', '18:00'],
+      ['휴게 1 시작', '12:00'],
+      ['휴게 1 종료', '13:00'],
+    ])
+      await page.getByLabel(name, { exact: true }).fill(time)
+    await open()
+    await expect(dialog.getByText('첫 발행', { exact: true })).toBeVisible()
+    await expect(dialog.locator('.biz-same')).toHaveCount(0)
+    await inspect('policy-review-first')
+    await back()
+    await leave()
+    await page.unroute(setups)
+    await click('정책 설정')
+    await click('결재 정책')
+  }
   // 영역 캡처: 화면 덮기 → 영역 고르기 → 도구 막대·세부 줄이 화면 안 → 키보드 → 작성창 칩
   async function checkCapture() {
     const editor = page.getByRole('dialog', { name: '영역 캡처' })
@@ -2318,6 +2400,7 @@ async function review(owner, large) {
       await item('rules', '정책 설정')
       await item('leave-policy', '휴가 정책')
       await item('approval-policy', '결재 정책')
+      await policyReview()
       await item('approval-forms', '결재 양식')
       await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
       await inspect('approval-forms-list')

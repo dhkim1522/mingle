@@ -17,18 +17,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type BusinessProps, fieldHint, type Person, problem, toggle, useWrite } from './business-common'
 import { ApprovalForms } from './business-forms'
-import {
-  ApprovalFields,
-  initial,
-  LeaveFields,
-  type Rules,
-  Summary,
-  validation,
-  WorkFields,
-} from './business-rules'
+import { ApprovalFields, initial, LeaveFields, type Rules, validation, WorkFields } from './business-rules'
 import { alertFor, Loading, stamp, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
-import { wallClock } from './workspace-data'
+import { sameRules } from './policy-changes'
+import { PolicyReview } from './policy-review'
+import { dayLabel, wallClock, zoneLabel } from './workspace-data'
 
 type Kind = keyof Rules
 const kinds: Kind[] = ['work', 'leave', 'approval']
@@ -72,7 +66,7 @@ function scopeLabel(teams: Team[], ids: string[]) {
     : '회사 전체'
 }
 function differs(before: Rules, after: Rules) {
-  return kinds.filter((kind) => JSON.stringify(before[kind]) !== JSON.stringify(after[kind]))
+  return kinds.filter((kind) => !sameRules(before[kind], after[kind]))
 }
 
 export function Policies({
@@ -467,10 +461,14 @@ function Editor({
           }}
         >
           <div className="biz-form">
-            <p>
-              적용 시작일 · {date} ({session.timeZone})
-            </p>
-            <p className="biz-text">변경 사유 · {reason}</p>
+            <dl className="biz-facts">
+              <dt>적용 시작일</dt>
+              <dd>
+                {dayLabel(date, true)} ({zoneLabel(session.timeZone)})
+              </dd>
+              <dt>변경 사유</dt>
+              <dd className="biz-text">{reason}</dd>
+            </dl>
             {dirty.length > 1 && (
               <Notice>한 건이라도 저장에 실패하면 모든 정책을 기존 상태로 유지해요.</Notice>
             )}
@@ -481,33 +479,16 @@ function Editor({
               </Notice>
             )}
             {!dirty.length && <Notice>현재 정책과 달라진 내용이 없어요.</Notice>}
-            {dirty.map((key) => {
-              const original = base[key][0]
-              return (
-                <section className="biz-stack biz-separator" key={key}>
-                  <h3>
-                    {labels[key]} · {key === 'approval' ? '회사 전체' : label}
-                  </h3>
-                  {mixed(base, key) ? (
-                    <Notice tone="warning">팀별 정책이 변경됐어요. 적용 대상을 다시 선택해 주세요.</Notice>
-                  ) : (
-                    <>
-                      <div className="biz-inset">
-                        <strong>
-                          최신 발행{' '}
-                          {original.rules ? `v${original.version} · ${original.effectiveFrom}부터` : ''}
-                        </strong>
-                        <Summary rules={original.rules} people={people} />
-                      </div>
-                      <div className="biz-inset biz-next">
-                        <strong>변경 후</strong>
-                        <Summary rules={draft[key]} people={people} />
-                      </div>
-                    </>
-                  )}
-                </section>
-              )
-            })}
+            {dirty.map((key) => (
+              <PolicyReview
+                key={key}
+                title={`${labels[key]} · ${key === 'approval' ? '회사 전체' : label}`}
+                original={base[key][0]}
+                next={draft[key]}
+                people={people}
+                split={mixed(base, key)}
+              />
+            ))}
             {alertFor(save.error)}
             <div className="mx-actions">
               <Button variant="secondary" disabled={save.busy} onClick={() => setReview(false)}>

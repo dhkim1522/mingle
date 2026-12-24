@@ -150,10 +150,6 @@
 .biz-inset .biz-inset {
   background: var(--surface);
 }
-.biz-inset.biz-next {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
 .biz-cards,
 .biz-columns {
   display: grid;
@@ -909,4 +905,127 @@
 }
 .biz-owner-menu [data-highlighted] small {
   color: inherit;
+}
+
+/* 발행 전 확인: 바뀐 항목만 기존과 변경 후를 나란히 두고, 그대로인 항목은 접는다 */
+.biz-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 20px;
+  margin: 0;
+}
+.biz-facts dt {
+  color: var(--muted);
+}
+.biz-facts dd {
+  margin: 0;
+}
+.biz-review {
+  display: grid;
+  gap: 12px;
+}
+.biz-review-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.biz-review-title h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.biz-review-title .mg-badge {
+  flex: none;
+}
+.biz-diff {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.biz-diff ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.biz-diff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) 18px minmax(0, 1.3fr);
+  align-items: center;
+  gap: 12px;
+  padding: 13px 17px;
+  overflow-wrap: anywhere;
+}
+.biz-diff-row + .biz-diff-row,
+.biz-diff-head + ul {
+  border-top: 1px solid var(--line);
+}
+.biz-diff-row > svg {
+  color: var(--muted);
+}
+.biz-diff-head {
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: var(--font-helper);
+  padding-block: 9px;
+}
+.biz-diff-name {
+  font-weight: 600;
+}
+.biz-diff-name small {
+  display: block;
+}
+.biz-diff-old {
+  color: var(--muted);
+}
+.biz-diff-old s {
+  text-decoration-thickness: 1.5px;
+}
+.biz-diff-new {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.biz-diff-line {
+  display: block;
+}
+.biz-diff-pair {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.biz-same > summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 0;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
+.biz-same .biz-diff-name {
+  color: var(--muted);
+  font-weight: 400;
+}
+@media (max-width: 600px) {
+  .biz-diff-head {
+    display: none;
+  }
+  .biz-diff-head + ul {
+    border-top: 0;
+  }
+  /* 기존 값이 길어도 변경 후 자리를 절반은 남긴다 */
+  .biz-diff-row {
+    grid-template-columns: fit-content(50%) 16px minmax(0, 1fr);
+    gap: 4px 8px;
+    padding: 12px 14px;
+  }
+  .biz-diff-name {
+    grid-column: 1 / -1;
+  }
+  .biz-diff-name small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .biz-diff-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

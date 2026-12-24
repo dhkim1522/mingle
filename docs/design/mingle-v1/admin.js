@@ -572,6 +572,75 @@ function policy(id) {
     'rules',
   )
 }
+// 발행 전 확인: 바뀐 항목 표와 접힌 나머지 항목. 이 화면에서만 쓴다.
+const POLICY_REVIEW_CSS = `
+.pdmeta{display:grid;grid-template-columns:auto 1fr;gap:8px 20px}
+.pdsec{display:grid;gap:12px;border-top:1px solid var(--stroke);padding-top:20px;margin-top:6px}
+.pdtable{border:1px solid var(--stroke);border-radius:14px;overflow:hidden}
+.pdrow{display:grid;grid-template-columns:1.1fr 1.3fr 18px 1.3fr;align-items:center;gap:12px;padding:13px 17px}
+.pdrow+.pdrow{border-top:1px solid var(--stroke)}
+.pdrow.head{padding-block:9px;background:var(--surface);color:var(--muted);font-size:13px}
+.pdrow b{font-weight:600}.pdrow small{display:block}.pdrow .new{color:var(--deep)}
+.pdrow s{text-decoration-thickness:1.5px}.pdrow svg{color:var(--muted)}
+.pdmore{display:flex;align-items:center;gap:6px;min-height:44px;color:var(--muted)}
+@media (max-width:600px){
+.pdrow{grid-template-columns:fit-content(50%) 16px 1fr;gap:4px 8px;padding:12px 14px}
+.pdrow.head{display:none}.pdrow.head+.pdrow{border-top:0}
+.pdrow>:first-child{grid-column:1/-1}.pdrow small{display:inline;margin-left:6px}}`
+function policyReview() {
+  const section = (name, changes, same) =>
+    div(
+      'pdsec',
+      between(`<h3>${name} · 회사 전체</h3>`, tag(changes.length + '개 변경', 'gray')) +
+        div(
+          'pdtable',
+          div('pdrow head', '<span>항목</span><span>기존 v1</span><span></span><span>변경 후</span>') +
+            changes
+              .map(([item, scope, before, after]) =>
+                div(
+                  'pdrow',
+                  div('', b(item) + (scope ? small(scope) : '')) +
+                    muted(before) +
+                    i('arrow-right', 16) +
+                    `<b class="new">${after}</b>`,
+                ),
+              )
+              .join(''),
+        ) +
+        div('pdmore', `그대로인 항목 ${same}개` + i('chevron-down', 16)),
+    )
+  return modal(
+    policy('rules'),
+    'rules',
+    '발행 전 확인',
+    `<style>${POLICY_REVIEW_CSS}</style>` +
+      div(
+        'pdmeta',
+        muted('적용 시작일') +
+          div('', '2027년 3월 2일 (서울 시간)') +
+          muted('변경 사유') +
+          div('', '근무 기준 정리'),
+      ) +
+      note('한 건이라도 저장에 실패하면 모든 정책을 기존 상태로 유지해요.') +
+      section(
+        '근무 정책',
+        [
+          ['허용 장소', '', '사무실 · 재택 · <s>외근</s>', '사무실 · 재택'],
+          ['출근 가능 시간', '시차·유연근무', '08:00 ~ 10:00', '07:00 ~ 10:00'],
+        ],
+        6,
+      ) +
+      section(
+        '휴가 정책',
+        [
+          ['휴가 중복 신청', '', '허용 안 함', '허용'],
+          ['이월 상한', '연차', '8시간', '40시간'],
+        ],
+        5,
+      ),
+    footer('rules', '정책 발행', 'versions', '편집으로'),
+  )
+}
 function admin(id) {
   if (['create-company', 'invalid', 'custom', 'review'].includes(id)) return registration(id)
   if (['issued', 'created'].includes(id)) return issued(id === 'created')
@@ -743,22 +812,7 @@ function admin(id) {
         footer('rules', '정책 보기'),
       )
     case 'publish':
-      return modal(
-        policy('rules'),
-        'rules',
-        '정책 변경 검토',
-        stack(
-          note('모래상자 전체 구성원에게 적용돼요.', 'peach'),
-          facts([
-            ['기준 근무표', '고정 출퇴근'],
-            ['출근 시각', '09:00 → 09:30'],
-            ['퇴근 시각', '18:00 → 18:30'],
-          ]),
-          date('적용 시작일', '2027. 01. 01.'),
-          inp('변경 사유', '근무 시간 조정 안내 반영'),
-        ),
-        footer('rules', '정책 발행', 'versions'),
-      )
+      return policyReview()
     case 'changes':
       return adm(
         header('변경 이력') +
