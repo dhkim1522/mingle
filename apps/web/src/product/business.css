@@ -602,8 +602,6 @@
 .biz-network-remove.mg-btn {
   justify-self: start;
   min-height: 44px;
-  color: var(--danger);
-  font-weight: 650;
 }
 .biz-suffix {
   position: relative;

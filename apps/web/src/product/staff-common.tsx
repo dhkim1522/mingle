@@ -73,10 +73,12 @@ export function Reason({
   label = '변경 사유',
   optional = false,
   limit = 1000,
+  placeholder,
   field,
   error,
 }: {
   label?: string
+  placeholder?: string
   optional?: boolean
   limit?: number
 } & FieldProps) {
@@ -84,7 +86,14 @@ export function Reason({
     <label htmlFor="staff-reason">
       {label}
       {optional ? ' (선택)' : ''}
-      <Textarea id="staff-reason" name="reason" rows={3} maxLength={limit} {...field} />
+      <Textarea
+        id="staff-reason"
+        name="reason"
+        rows={3}
+        maxLength={limit}
+        placeholder={placeholder}
+        {...field}
+      />
       {error}
     </label>
   )

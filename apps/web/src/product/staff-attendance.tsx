@@ -251,7 +251,12 @@ function BlockedEditor({
           />
           {fields.message('start')}
         </label>
-        <Reason label="정정 사유" field={fields.field('reason')} error={fields.message('reason')} />
+        <Reason
+          label="정정 사유"
+          placeholder="예) 사무실 와이파이가 끊겼어요."
+          field={fields.field('reason')}
+          error={fields.message('reason')}
+        />
         <small className="mx-muted">인사 담당자가 승인하면 출근으로 기록돼요.</small>
         <Submit label="정정 요청" {...action} refresh={close} cancel={() => guard.request(close)} />
       </form>
@@ -668,7 +673,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
               )}
               {blocked && (!finished || another) && (
                 <div className="staff-stack" ref={blockedNote}>
-                  <Notice tone="danger">
+                  <Notice tone="danger" icon={WifiOff}>
                     <span>
                       <b>회사 인터넷에 연결해야 출근할 수 있어요.</b>
                       <br />

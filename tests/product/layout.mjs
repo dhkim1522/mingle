@@ -2188,7 +2188,8 @@ async function review(owner, large) {
       await page.route(shiftNow, async (route) => {
         const response = await route.fetch()
         const now = await response.json()
-        await route.fulfill({ response, json: { ...now, blockedAt: now.serverTime } })
+        // A refresh still in flight when the route is removed is answered by the server instead.
+        await route.fulfill({ response, json: { ...now, blockedAt: now.serverTime } }).catch(() => {})
       })
       await click('내 근태')
       await expect(page.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeVisible()

@@ -786,7 +786,7 @@ function admin(id) {
           inp('이름', '본사'),
           inp('인터넷 주소 (IP)', '203.0.113.10', '', '여러 주소는 203.0.113.0/24처럼 범위로 입력해요.'),
           btn('지금 접속한 주소로 채우기', null, 'wifi'),
-          btn('삭제', 'attendance-check', '', 'link redtext'),
+          btn('삭제', 'attendance-check', '', 'link'),
         ),
         footer('attendance-check', '저장'),
       )

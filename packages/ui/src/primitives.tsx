@@ -268,9 +268,10 @@ export function SearchField({ label, ...props }: Omit<ComponentProps<'input'>, '
     </div>
   )
 }
-export function Notice({ tone = 'accent', children }: Slot & { tone?: Tone }) {
+export function Notice({ tone = 'accent', icon, children }: Slot & { tone?: Tone; icon?: LucideIcon }) {
   const StatusIcon =
-    tone === 'success' ? CircleCheck : tone === 'danger' || tone === 'warning' ? TriangleAlert : Info
+    icon ??
+    (tone === 'success' ? CircleCheck : tone === 'danger' || tone === 'warning' ? TriangleAlert : Info)
   return (
     <div className="mg-notice" role={tone === 'danger' ? 'alert' : 'status'} data-tone={tone}>
       <StatusIcon size={18} aria-hidden />
