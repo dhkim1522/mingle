@@ -25,7 +25,8 @@ import {
   tag,
   tenant,
 } from './core'
-import { members, profile, settings, teams, zone } from './directory'
+import { members, profile, settings, zone } from './directory'
+import { teams } from './team-order'
 import { invitations } from './invite'
 import { issueAccounts, reissue } from './managed'
 import { ownerRows } from './work'

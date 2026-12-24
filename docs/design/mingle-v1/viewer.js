@@ -168,6 +168,7 @@ const pathways = {
   access: ['company', 'data'],
   home: ['members', 'issue', 'rules'],
   members: ['members-expired', 'groups', 'catalog', 'org', 'permissions', 'roles', 'manage', 'issue', 'import'],
+  org: ['org-order', 'team-edit', 'team'],
   'login-return': ['remembered', 'login', 'first-login', 'start', 'expired'],
   issued: ['invite', 'first', 'expired-invite'],
   ask: ['remembered', 'bad', 'reset-sent'],

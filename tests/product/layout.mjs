@@ -309,7 +309,7 @@ async function review(owner, large) {
           tiny: [...new Set(tiny)],
         }
       })
-      if (['members', 'org', 'permissions', 'catalog', 'groups'].includes(id)) {
+      if (['members', 'org', 'org-order', 'permissions', 'catalog', 'groups'].includes(id)) {
         const tabs = page.getByRole('group', { name: '구성원 보기', exact: true })
         await expect(tabs.getByRole('button')).toHaveText(
           w <= 700
@@ -2257,6 +2257,8 @@ async function review(owner, large) {
         .getByRole('button', { name: /제품팀/ })
         .click()
       await item('team-edit', '조직 편집', true)
+      await item('org-order', '순서 바꾸기')
+      await click('취소')
       await click('전체 구성원')
       await item('permissions', '권한')
       await item('catalog', '직책·직급·유형')
