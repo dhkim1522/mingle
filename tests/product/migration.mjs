@@ -103,6 +103,17 @@ export async function migrateLegacy(origin) {
             VALUES ('moon','own','우리 양식','[{"id":"a","label":"내용","kind":"text","required":true}]',false,'staff2')`)
         }
         if (version === '033') {
+          // One waiting correction of a recorded shift in each company.
+          await db.query(`INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
+              time_zone,work_date,started_at,ended_at,effective_start,effective_end)
+            SELECT t,'before',m,'fixed','office',1,'{}','Asia/Seoul','2026-12-14',s,e,s,e
+            FROM (VALUES ('moon','staff3'),('sand','staff1')) p(t,m),
+              (VALUES ('2026-12-14T00:00Z'::timestamptz,'2026-12-14T09:00Z'::timestamptz)) w(s,e);
+            INSERT INTO staff_requests(tenant_id,id,member_id,shift_id,shift_version,original_start,original_end,
+              requested_start,requested_end,reason)
+            SELECT tenant_id,'before',member_id,id,1,started_at,ended_at,started_at,ended_at,'기존 요청' FROM staff_shifts`)
+        }
+        if (version === '034') {
           // Both companies already hold edited schedules, so the upgrade meets versions above 1.
           await db.query(`INSERT INTO events(tenant_id,id,team_id,created_by,title,starts_at,ends_at,time_zone,version)
               VALUES ('moon','existing','app','staff2','기존 일정',now(),now()+interval '1 hour','Asia/Seoul',3),
@@ -344,6 +355,32 @@ export async function migrateLegacy(origin) {
           await db.query('ROLLBACK TO SAVEPOINT invalid_position')
         }
         if (version === '033') {
+          const { rows } =
+            await db.query(`SELECT tenant_id,shift_id,requested_end IS NOT NULL AS ended,blocked_at
+            FROM staff_requests ORDER BY tenant_id`)
+          assert.deepEqual(
+            rows,
+            ['moon', 'sand'].map((tenant_id) => ({
+              tenant_id,
+              shift_id: 'before',
+              ended: true,
+              blocked_at: null,
+            })),
+          )
+          assert.equal((await db.query('SELECT 1 FROM attendance_networks')).rowCount, 0)
+          // Relaxed columns stay required for corrections, and a limit without an address cannot be on.
+          for (const text of [
+            "UPDATE staff_requests SET shift_id=NULL WHERE tenant_id='sand'",
+            "UPDATE staff_requests SET requested_end=NULL WHERE tenant_id='sand'",
+            "UPDATE staff_requests SET blocked_at=now() WHERE tenant_id='sand'",
+            "INSERT INTO attendance_networks(tenant_id,enabled) VALUES('sand',true)",
+          ]) {
+            await db.query('SAVEPOINT refused')
+            await assert.rejects(db.query(text), { code: '23514' }, text)
+            await db.query('ROLLBACK TO SAVEPOINT refused')
+          }
+        }
+        if (version === '034') {
           // Nobody knows who saved the existing rows, so they stay untouched without an editor.
           const editors = async () =>
             (

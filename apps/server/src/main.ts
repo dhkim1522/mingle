@@ -19,6 +19,7 @@ import {
   root,
   runtimeDb,
   release as revision,
+  clientAddress,
 } from './config'
 import { logoMultipart } from './logo'
 import { route } from './contract'
@@ -132,10 +133,7 @@ class ApiController {
       requestId: res.locals.requestId,
       nativeApp: /\bMingleApp\/\d/.test(req.get('user-agent') ?? ''),
       events: [],
-      source:
-        (pilot ? req.get('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined) ??
-        req.socket.remoteAddress ??
-        host,
+      source: clientAddress(pilot, req.get('x-forwarded-for'), req.socket.remoteAddress),
       sid: '',
       auth: undefined as unknown as Login,
     }
@@ -178,7 +176,7 @@ class ApiController {
     } catch (error) {
       await db.query('ROLLBACK')
       if (ctx.onRollback)
-        await ctx.onRollback().catch(() => console.error('Pending object cleanup', ctx.requestId))
+        await ctx.onRollback().catch(() => console.error('Follow-up after rollback', ctx.op, ctx.requestId))
       if (error instanceof ApiFailure && (ctx.surface === 'platform' || error.status === 403))
         try {
           await denied(ctx)
@@ -216,6 +214,8 @@ async function start() {
         SELECT name_version FROM rooms LIMIT 0; SELECT pinned_at,alerts,hidden_seq FROM room_members LIMIT 0; SELECT kind,mention_all,forwarded FROM messages LIMIT 0;
         SELECT member_id FROM message_mentions LIMIT 0; SELECT mention FROM notices LIMIT 0;
         SELECT ended_at FROM room_notices LIMIT 0;
+        SELECT enabled FROM attendance_networks LIMIT 0; SELECT detail FROM changes LIMIT 0;
+        SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
         SELECT updated_by,updated_version FROM tasks LIMIT 0; SELECT updated_by,updated_version FROM events LIMIT 0;
         SELECT updated_by,updated_version FROM company_events LIMIT 0`)
       res.json({ ready: true, release: revision })

@@ -1,4 +1,5 @@
 import type { Request } from 'express'
+import { attendanceNetwork } from './attendance-network'
 import { memberGroups, replayGroup } from './groups'
 import { identity, security } from './auth'
 import { business, replayBusiness } from './business'
@@ -71,6 +72,8 @@ async function replay(ctx: Access, id: string, status: number) {
       return ok(await settings(ctx))
     case 'applyCatalog':
       return ok(await catalog(ctx))
+    case 'editAttendanceNetwork':
+      return ok(await attendanceNetwork(ctx))
     case 'setMyPresence':
       return ok(await myPresence(ctx))
     case 'requestPasswordLink':

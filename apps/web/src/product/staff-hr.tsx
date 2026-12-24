@@ -501,7 +501,9 @@ function Decision({
           : { decision: 'reject', reason }
         try {
           await write('/hr/shift-corrections/' + request.id + '/decisions', body, request.etag)
-          if (approve) toast.success('정정을 승인했어요.', { description: '기존 기록도 함께 보관해요.' })
+          if (request.blockedAt)
+            toast.success(approve ? '승인했어요. 출근이 기록됐어요.' : '정정 요청을 반려했어요.')
+          else if (approve) toast.success('정정을 승인했어요.', { description: '기존 기록도 함께 보관해요.' })
           else toast.success('정정 요청을 반려했어요.', { description: '기존 근무 시각이 유지돼요.' })
           done()
         } catch (e) {

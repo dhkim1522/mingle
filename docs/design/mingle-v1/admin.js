@@ -503,7 +503,46 @@ const policyTabs = [
   ['leave-policy', '휴가 정책'],
   ['approval-policy', '결재 정책'],
   ['approval-forms', '결재 양식'],
+  ['attendance-check', '출근 확인'],
 ]
+// 탭 다섯 개를 휴대폰에서도 한 줄에 둔다. 정책 설정에서만 써서 원본 안에 둔다.
+const policyBar = (id) =>
+  tabs(policyTabs, id).replace('class="tabs"', 'class="tabs policy-tabs"') +
+  '<style>@media(max-width:700px){.policy-tabs{flex-wrap:nowrap;width:100%;gap:0}.tabs.policy-tabs>div{flex:1 1 auto;padding:5px 4px;font-size:12.5px;white-space:nowrap}}</style>'
+const companyNetworks = [
+  ['본사', '203.0.113.10'],
+  ['부산 지점', '198.51.100.0/28'],
+]
+function attendanceCheck(here = '203.0.113.10') {
+  const known = companyNetworks.find(([, address]) => address === here)
+  const list = companyNetworks
+    .map(([name, address]) =>
+      shortcut('wifi', name, address, 'attendance-check-edit', 'mint', known?.[0] === name ? tag('지금 접속 중', 'mint') : ''),
+    )
+    .join('')
+  return adm(
+    header('정책 설정', btn('변경 이력', 'changes', 'history')) +
+      policyBar('attendance-check') +
+      div(
+        'policy',
+        card(
+          togg('회사 인터넷에서만 출근', '근무 장소가 사무실일 때 확인해요.', true),
+          '<hr style="width:100%;border:0;border-top:1px solid var(--stroke)">',
+          row(flex(b('회사 인터넷'), tag('2개')), main('인터넷 추가', 'attendance-check-add', 'plus')),
+          div('', list),
+        ) +
+          card(
+            title('wifi', '지금 접속한 인터넷'),
+            facts([
+              ['주소', here],
+              ['등록', known?.[0] ?? '등록 안 됨'],
+            ]),
+            known ? '' : note('이 인터넷에서는 사무실 출근이 막혀요.', 'peach'),
+          ),
+      ),
+    'rules',
+  )
+}
 function policy(id) {
   const k = ['rules', 'leave-policy', 'approval-policy'].indexOf(id)
   const body = [
@@ -551,10 +590,7 @@ function policy(id) {
   ][k]
   return adm(
     header('정책 설정', btn('발행 이력', 'versions', 'history')) +
-      tabs(
-        policyTabs,
-        id,
-      ) +
+      policyBar(id) +
       div(
         'policy',
         card(body) +
@@ -758,6 +794,42 @@ function admin(id) {
           inp('변경 사유', '근무 시간 조정 안내 반영'),
         ),
         footer('rules', '정책 발행', 'versions'),
+      )
+    case 'attendance-check':
+      return attendanceCheck()
+    case 'attendance-check-outside':
+      return attendanceCheck('198.51.100.24')
+    case 'attendance-check-add':
+      return modal(
+        attendanceCheck('198.51.100.24'),
+        'attendance-check',
+        '회사 인터넷 추가',
+        stack(
+          inp('이름', '예) 본사', 'hint'),
+          inp('인터넷 주소 (IP)', '198.51.100.24', '', '지금 접속한 주소예요. 회사 인터넷일 때만 등록해 주세요.'),
+        ),
+        footer('attendance-check', '추가'),
+      )
+    case 'attendance-check-edit':
+      return modal(
+        attendanceCheck('198.51.100.24'),
+        'attendance-check',
+        '회사 인터넷 수정',
+        stack(
+          inp('이름', '본사'),
+          inp('인터넷 주소 (IP)', '203.0.113.10', '', '여러 주소는 203.0.113.0/24처럼 범위로 입력해요.'),
+          btn('지금 접속한 주소로 채우기', null, 'wifi'),
+          btn('삭제', 'attendance-check', '', 'link'),
+        ),
+        footer('attendance-check', '저장'),
+      )
+    case 'attendance-check-confirm':
+      return modal(
+        attendanceCheck('198.51.100.24'),
+        'attendance-check',
+        '회사 인터넷이 맞는지 확인해 주세요',
+        note('지금 접속한 인터넷(198.51.100.24)은 등록돼 있지 않아요. 켜면 여기서는 사무실 출근이 막혀요.', 'peach'),
+        footer('attendance-check', '켜기', 'attendance-check-outside'),
       )
     case 'changes':
       return adm(

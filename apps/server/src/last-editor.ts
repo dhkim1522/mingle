@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import type { Access, Context } from './core'
 
-// Who saved the current version of a task, team event or company event (033-last-editor.sql).
+// Who saved the current version of a task, team event or company event (034-last-editor.sql).
 // Raise the version only through `save`, so that the editor always changes with it.
 export const LastEditor = {
   // SET fragment. Bind LastEditor.id(ctx) to the given parameter.
