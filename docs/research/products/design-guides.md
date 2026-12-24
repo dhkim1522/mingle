@@ -63,6 +63,15 @@
 - **GOV.UK** 제출할 때만. — [Validation](https://design-system.service.gov.uk/patterns/validation/)
 - **A List Apart** 22명 실험에서 칸을 벗어난 뒤가 입력 중보다 7~10초 빨랐다(2009). — [Inline validation](https://alistapart.com/article/inline-validation-in-web-forms/)
 
+## 입력 오류 줄이기
+
+2026-12-24 확인.
+
+- **NN/g** 규칙이 분명할 때만 입력을 제한하고, 실제 목적에 맞을 만한 값을 기본값으로 두며, 형식은 너그럽게 받는다(2015). — [Preventing User Errors](https://www.nngroup.com/articles/slips/)
+- **Baymard** 입력 형식 자동 적용은 형식을 미리 보여 줘 도움이 되지만 완벽하게 동작하지 않으면 오히려 해롭다. 형식을 확인하지 못한 값에는 제한을 두지 않는다(2017). — [Input masks](https://baymard.com/blog/input-masking-form-field)
+- **GOV.UK** 숫자는 `type="number"` 대신 글자 입력칸에 `inputmode`(정수 `numeric`, 소수 `decimal`)를 쓴다. 복사·붙여넣기를 막지 않고, 알리지 않은 채 입력을 자르지 않는다. — [Text input](https://design-system.service.gov.uk/components/text-input/)
+- **GOV.UK** `type="number"`는 Chrome에서 `e`를 뺀 글자를 알림 없이 버리고, 스크롤로 값이 바뀔 수 있다(2020). — [Input type for numbers](https://technology.blog.gov.uk/2020/02/24/why-the-gov-uk-design-system-team-changed-the-input-type-for-numbers/)
+
 ## 확인 필요
 
 - Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.
