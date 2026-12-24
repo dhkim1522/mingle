@@ -101,7 +101,7 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
     assert.ok(!JSON.stringify(rows).includes('127.0.0.1'))
   })
 
-  const remote = work.rules.enabledLocations.find((location) => location !== 'office')
+  const remote = work.enabledLocations.find((location) => location !== 'office')
   assert.ok(remote, 'the sample policy allows another location')
 
   // The day's first block can be answered with one request, then finished before HR decides.
@@ -140,7 +140,8 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   const again = await employee.get('/me/shifts/current')
   const second = await employee.post(ask, { requestedStart: again.blockedAt, reason: '다시 막힘' }, 201)
   await hr.post(decide(second.id), { decision: 'reject' }, 422, match(second))
-  const count = async () => (await employee.get(shifts)).items.length
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const count = async () => (await employee.get(`${shifts}?from=${day(-2)}&to=${day(2)}`)).items.length
   const before = await count()
   const rejected = await hr.post(
     decide(second.id),
@@ -257,7 +258,7 @@ async function employeeScreen({ browser, origin, keys, hr }) {
     const dialog = phone.getByRole('dialog')
     await btn('더보기').click()
     await btn('근태·휴가').click()
-    if (await btn('새 근무 시작').count()) await btn('새 근무 시작').click()
+    await btn('새 근무 시작').click()
     await phone.getByLabel('근무 장소').selectOption('office')
     await btn('출근 기록').click()
     await expect(phone.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeInViewport({ ratio: 1 })
