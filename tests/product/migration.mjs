@@ -102,7 +102,7 @@ export async function migrateLegacy(origin) {
           await db.query(`INSERT INTO approval_forms(tenant_id,id,name,fields,active,created_by)
             VALUES ('moon','own','우리 양식','[{"id":"a","label":"내용","kind":"text","required":true}]',false,'staff2')`)
         }
-        if (version === '032') {
+        if (version === '033') {
           // One waiting correction of a recorded shift in each company.
           await db.query(`INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
               time_zone,work_date,started_at,ended_at,effective_start,effective_end)
@@ -336,6 +336,16 @@ export async function migrateLegacy(origin) {
           await db.query('ROLLBACK TO SAVEPOINT owners')
         }
         if (version === '032') {
+          // Nothing is rewritten: every organization starts without a position, which reads as name order.
+          const { rows } = await db.query(
+            'SELECT count(*)::int AS n,count(position)::int AS placed,max(version)::int AS version FROM teams',
+          )
+          assert.deepEqual(rows, [{ n: 4, placed: 0, version: 1 }])
+          await db.query('SAVEPOINT invalid_position')
+          await assert.rejects(db.query('UPDATE teams SET position=0'), { code: '23514' })
+          await db.query('ROLLBACK TO SAVEPOINT invalid_position')
+        }
+        if (version === '033') {
           const { rows } =
             await db.query(`SELECT tenant_id,shift_id,requested_end IS NOT NULL AS ended,blocked_at
             FROM staff_requests ORDER BY tenant_id`)

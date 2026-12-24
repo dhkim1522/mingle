@@ -39,6 +39,7 @@
 | 07 회사 계정과 최고관리자 | `/admin/domain` | POST　[도메인 등록](managed-accounts.html#1) |
 | 07 회사 계정과 최고관리자 | `/admin/domain/verify` | POST　[소유권 확인](managed-accounts.html#1) |
 | 07 회사 계정과 최고관리자 | `/admin/teams` | GET · POST　[20](review.html#20) · [26](review.html#26) |
+| 07 회사 계정과 최고관리자 | `/admin/teams/order` | PUT　[조직 순서](mingle-v1/index.html#org-order) |
 | 07 회사 계정과 최고관리자 | `/admin/teams/{id}` | PATCH　[76](review.html#76) |
 | 07 회사 계정과 최고관리자 | `/admin/members` | GET　[20](review.html#20) |
 | 07 회사 계정과 최고관리자 | `/admin/members/{id}` | GET · PATCH　[25](review.html#25) · [74](review.html#74) · [퇴사](managed-accounts.html#8) |

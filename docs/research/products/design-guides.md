@@ -40,6 +40,18 @@
 
 - “Never use a warning when you mean undo.”(Aza Raskin, 2007). — [A List Apart](https://alistapart.com/article/neveruseawarning/)
 
+## 날짜 입력
+
+2026-12-24 확인.
+
+- **Chrome** 기본 날짜 칸에 직접 입력할 수 있고 형식은 칸 안에 회색으로 보인다. 형식은 운영체제 설정을 따르며 웹 페이지가 바꿀 수 없다(Chrome 20 무렵의 오래된 글). — [input type=date FAQ](https://developer.chrome.com/blog/quick-faqs-on-input-type-date-in-google-chrome)
+- **MDN** 표시 형식은 사용자 브라우저의 언어·지역을 따르고, `date`가 지원하는 속성에 `placeholder`가 없다. — [input type=date](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/date)
+- **Android** 누르면 달력 창이 열리는 칸의 예시 코드가 “MM/DD/YYYY”를 보여 준다. 달력 창의 제목은 “Select Date”다. — [Compose](https://developer.android.com/develop/ui/compose/components/datepickers), [Material Android](https://github.com/material-components/material-components-android/blob/master/docs/components/DatePicker.md)
+- **Atlassian** 고정 형식보다 사용자 언어·지역에 익숙한 형식을 쓴다. — [Date time picker](https://atlassian.design/components/datetime-picker/usage)
+- **GOV.UK** 형식 예시를 칸 안이 아니라 칸 밖 힌트로 둔다. — [Date input](https://design-system.service.gov.uk/components/date-input/)
+- **KRDS** 칸 안에 ‘YYYY-MM-DD’를 두되, 입력하면 사라지므로 형식은 칸 아래 도움말로 안내한다. — [날짜 입력](https://www.krds.go.kr/html/site/component/component_09_01.html)
+- **원티드 Montage** 직접 입력하거나 달력에서 고른다. 칸 안 문구나 제목으로 형식을 알리고, 디자인 기준 형식은 ‘YYYY. MM. DD’다. — [Date picker](https://montage.wanted.co.kr/docs/components/selection-and-input/date-picker/design)
+
 ## 확인 필요
 
 - Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.
