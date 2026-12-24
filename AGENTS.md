@@ -11,7 +11,7 @@
 ## 요청을 받으면
 
 - 한국어로 사용자가 보게 될 변화와 확인 방법을 설명한다. 화면 이름·증상·스크린샷만으로도 관련 경로를 먼저 찾고, 결과를 바꾸는 결정이 필요할 때만 묻는다.
-- 확정된 기준에 답이 없어 결정이 애매하거나 확신이 없으면, 묻거나 추천하기 전에 다른 서비스의 동작을 [조사](.agents/skills/mingle-research/SKILL.md)한다. 조사 근거와 함께 추천안 하나를 제시하고 확인하지 못한 것은 따로 밝힌다. 추천안은 사용자 확정을 대신하지 않는다.
+- 추천안을 제시하거나 결정을 묻기 전에는 항상 여러 선진 플랫폼·서비스 기업의 동작을 [조사](.agents/skills/mingle-research/SKILL.md#결정-전-조사)한다. 추천안 하나와 함께 어느 기업의 사례인지, 어떻게 동작하는지, 출처를 적고 확인하지 못한 것은 따로 밝힌다. 추천안은 사용자 확정을 대신하지 않는다.
 - 설명·검토 요청은 읽기만 한다. 수정 요청은 준비·구현·검사까지 맡고 "로컬에서만", "PR까지" 같은 범위를 지킨다.
 - 처음 받은 수정·실행 요청은 [mingle-start](.agents/skills/mingle-start/SKILL.md)부터 한다. 로컬 앱과 제품 검사는 Docker 없이 프로젝트 전용 PostgreSQL로 실행한다(`pnpm run app:dev`).
 - 아래 표에서 해당하는 절차를 모두 읽는다. 자동으로 선택되지 않아도 링크를 직접 연다. 스킬명이나 터미널 명령을 사용자에게 요구하지 않는다.
@@ -30,7 +30,7 @@
 | PR 생성·푸시 직후 자동 리뷰 | [mingle-review](.agents/skills/mingle-review/SKILL.md) |
 | 작업 재개, main·열린 PR과 겹친 변경 통합 | [mingle-integration](.agents/skills/mingle-integration/SKILL.md) |
 | 인프라, 성능, 배포 준비와 장애 복구 | [mingle-infra](.agents/skills/mingle-infra/SKILL.md) |
-| 경쟁사·비교 제품 조사, 결정이 애매해 추천 근거가 필요할 때 | [mingle-research](.agents/skills/mingle-research/SKILL.md) |
+| 경쟁사·비교 제품 조사, 추천안을 제시하거나 결정을 묻기 전 | [mingle-research](.agents/skills/mingle-research/SKILL.md) |
 
 수정 중에는 `pnpm run scope:check`가 제시하는 절차도 확인한다. 검수 기준은 [quality.md](docs/quality.md)를 따른다.
 

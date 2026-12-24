@@ -322,21 +322,21 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
         invalid={markOf(fields, 'work.modes')}
         choose={choose}
       />
-      {fixed ? (
-        <dl className="biz-facts">
-          <dt>하루 기준 근무 시간</dt>
-          <dd>{daily ? minutes(daily) : '고정 근무 시간을 입력하면 계산해요.'}</dd>
-        </dl>
-      ) : (
-        rules.schedules.length > 0 && (
-          <Amount
-            title="하루 기준 근무 시간 (분)"
-            invalid={markOf(fields, 'work.daily')}
-            value={rules.dailyMinutes}
-            change={(dailyMinutes) => change({ ...rules, dailyMinutes })}
-          />
-        )
-      )}
+      {fixed
+        ? !!daily && (
+            <dl className="biz-facts">
+              <dt>하루 기준 근무 시간</dt>
+              <dd>{minutes(daily)}</dd>
+            </dl>
+          )
+        : rules.schedules.length > 0 && (
+            <Amount
+              title="하루 기준 근무 시간 (분)"
+              invalid={markOf(fields, 'work.daily')}
+              value={rules.dailyMinutes}
+              change={(dailyMinutes) => change({ ...rules, dailyMinutes })}
+            />
+          )}
       {rules.schedules.map((schedule, i) => {
         const key = `work.schedule.${schedule.mode}`
         const flex = `work.flex.${schedule.mode}`
