@@ -14,6 +14,7 @@ import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { companyCalendar } from './company-calendar.mjs'
+import { formOwnerTest } from './form-owner.mjs'
 import { invitations } from './invitations.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
@@ -171,6 +172,8 @@ async function product() {
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await approvalFormsTest(origin, keys)
   console.log('PASS · approval forms by company, required items and pinned versions')
+  await formOwnerTest(origin, keys)
+  console.log('PASS · one approval form owner, refusals and hand-back to the top administrator')
   await boundaries(origin, keys)
   console.log('PASS · contact privacy, attachments, notifications, operator access and correction')
   await messageForwards(origin, keys)

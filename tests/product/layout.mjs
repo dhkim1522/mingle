@@ -8,6 +8,7 @@ import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.mjs'
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
+import { formOwnerLayout } from './form-owner.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
@@ -2319,6 +2320,7 @@ async function review(owner, large) {
       await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
       await inspect('approval-forms-list')
       await approvalFormEditor({ page, inspect, width, large, origin, keys })
+      await formOwnerLayout({ page, inspect, click, origin })
       await click('결재 정책')
       await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
