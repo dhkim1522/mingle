@@ -10,7 +10,13 @@ function Lines({ lines }: { lines: Line[] }) {
       {line.map((part, j) =>
         part.gone ? (
           <Fragment key={String(j)}>
-            <s>{part.text}</s>
+            {/* A line through the dot between two values would read as a dash. */}
+            {part.text.split(' · ').map((value, k) => (
+              <Fragment key={String(k)}>
+                {k > 0 && ' · '}
+                <s>{value}</s>
+              </Fragment>
+            ))}
             {!line[j + 1]?.gone && <span className="msw-sr">(삭제됨)</span>}
           </Fragment>
         ) : (

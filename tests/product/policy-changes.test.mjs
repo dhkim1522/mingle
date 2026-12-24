@@ -60,6 +60,7 @@ const leave = {
 const people = [
   { id: 'a', displayName: '김하늘' },
   { id: 'b', displayName: '박솔' },
+  { id: 'c', displayName: '이윤서' },
 ]
 const stage = (...approverIds) => ({ mode: 'sequential', approverIds })
 const approval = {
@@ -182,13 +183,79 @@ test('결재 방식과 결재선을 줄로 나누고 금액 구간에 이름을 
     ['순차 결재', '병렬 합의', '대결·위임', '참조·열람'].map((name) => [name, '사용']),
   )
   assert.deepEqual(compare(next, { ...next, leaveDefaultStages: undefined }).changed, [
-    ['휴가 기본 결재선', '~1. ~~김하늘~ / ~2. ~~박솔~', '없음'],
+    ['휴가 기본 결재선', '~1. 김하늘~ / ~2. 박솔~', '없음'],
   ])
 })
 test('병렬 합의와 떠난 결재자를 구분한다', () => {
   const both = { ...approval, leaveDefaultStages: [{ mode: 'parallel', approverIds: ['a', 'gone'] }] }
   assert.deepEqual(compare(both, approval).changed, [
     ['휴가 기본 결재선', '1. 김하늘, ~이전 구성원~ (병렬 합의)', '1. 김하늘'],
+  ])
+})
+test('결재선은 단계별로 견줘 없어진 단계와 빠진 사람을 나눠 표시한다', () => {
+  const all = (...approverIds) => ({ mode: 'parallel', approverIds })
+  const cases = [
+    // 앞 단계를 지우면 똑같이 남은 뒤 단계가 번호만 당겨진다.
+    [[all('a', 'b', 'c'), stage('a')], [stage('a')], '~1. 김하늘, 박솔, 이윤서 (병렬 합의)~ / 2. 김하늘'],
+    [[stage('a'), all('a', 'b')], [stage('a')], '1. 김하늘 / ~2. 김하늘, 박솔 (병렬 합의)~'],
+    [[stage('a'), stage('b'), stage('c')], [stage('a'), stage('c')], '1. 김하늘 / ~2. 박솔~ / 3. 이윤서'],
+    // 같은 사람이 두 번 나와도 순서를 지켜 짝짓는다.
+    [[stage('a'), stage('b'), stage('a')], [stage('b'), stage('a')], '~1. 김하늘~ / 2. 박솔 / 3. 김하늘'],
+    [[stage('a'), stage('a')], [stage('a')], '1. 김하늘 / ~2. 김하늘~'],
+    [[all('a', 'b', 'c')], [all('a', 'c')], '1. 김하늘, ~박솔~, 이윤서 (병렬 합의)'],
+    [[stage('a'), stage('c')], [all('a', 'b'), stage('c')], '1. 김하늘 / 2. 이윤서'],
+    [[stage('a'), stage('b')], [stage('b'), stage('a')], '1. 김하늘 / 2. 박솔'],
+    [[stage('a')], [stage('b')], '~1. 김하늘~'],
+  ]
+  for (const [before, after, shown] of cases) {
+    const rules = (leaveDefaultStages) => ({ ...approval, leaveDefaultStages })
+    const { changed } = compare(rules(before), rules(after))
+    assert.deepEqual([changed.length, changed[0][1]], [1, shown])
+    assert.ok(!changed[0][2].includes('~'))
+  }
+})
+test('금액 구간 수가 같으면 바뀐 금액과 결재자만 보여 준다', () => {
+  // routes(100, [stage], 500, [stage], [stage]): 만 원 단위 상한과 그 아래 결재선을 차례로 적는다.
+  const routes = (...parts) => {
+    const amountRoutes = []
+    let minKrw = 0
+    for (let i = 0; i < parts.length; i += 2) {
+      const last = i === parts.length - 1
+      const maxExclusiveKrw = last ? null : parts[i] * 10_000
+      amountRoutes.push({ minKrw, maxExclusiveKrw, stages: last ? parts[i] : parts[i + 1] })
+      minKrw = maxExclusiveKrw
+    }
+    return { ...approval, enabledModes: [...approval.enabledModes, 'amountRoute'], amountRoutes }
+  }
+  const [one, two] = [[stage('a')], [stage('a'), stage('b')]]
+  const moved = compare(routes(100, one, two), routes(200, one, two))
+  assert.deepEqual(moved.changed, [['금액 기준 (금액별 결재선)', '100만 원', '200만 원']])
+  assert.deepEqual(moved.same.slice(-2), [
+    ['금액별 결재선 200만 원 미만', '1. 김하늘'],
+    ['금액별 결재선 200만 원 이상', '1. 김하늘 / 2. 박솔'],
+  ])
+  // 금액과 결재자가 함께 바뀌면 구간 이름은 새 금액으로, 예전 금액은 옆에 적는다.
+  assert.deepEqual(compare(routes(100, one, two), routes(200, one, [stage('a'), stage('c')])).changed, [
+    ['금액 기준 (금액별 결재선)', '100만 원', '200만 원'],
+    ['200만 원 이상 (금액별 결재선 · 기존 100만 원 이상)', '1. 김하늘 / ~2. 박솔~', '1. 김하늘 / 2. 이윤서'],
+  ])
+  assert.deepEqual(compare(routes(100, one, two), routes(100, two, two)).changed, [
+    ['100만 원 미만 (금액별 결재선)', '1. 김하늘', '1. 김하늘 / 2. 박솔'],
+  ])
+  // 기준이 여럿이면 편집 화면의 '금액 구간 N' 번호를 붙인다.
+  const three = routes(100, one, 500, two, two)
+  assert.deepEqual(compare(three, routes(100, one, 1000, two, two)).changed, [
+    ['금액 기준 2 (금액별 결재선)', '500만 원', '1,000만 원'],
+  ])
+  assert.deepEqual(compare(three, routes(200, one, 1000, two, two)).changed, [
+    ['금액 기준 1 (금액별 결재선)', '100만 원', '200만 원'],
+    ['금액 기준 2 (금액별 결재선)', '500만 원', '1,000만 원'],
+  ])
+  // 구간 수가 달라지면 없어진 구간과 생긴 구간을 그대로 보여 준다.
+  assert.deepEqual(compare(routes(100, one, two), three).changed, [
+    ['100만 원 이상 500만 원 미만 (금액별 결재선)', '없음', '1. 김하늘 / 2. 박솔'],
+    ['100만 원 이상 (금액별 결재선)', '~1. 김하늘~ / ~2. 박솔~', '없음'],
+    ['500만 원 이상 (금액별 결재선)', '없음', '1. 김하늘 / 2. 박솔'],
   ])
 })
 test('금액을 읽기 쉬운 단위로 적는다', () => {

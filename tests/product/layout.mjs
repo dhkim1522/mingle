@@ -365,7 +365,8 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
     }
   }
-  // 발행 전 확인: 한 항목(접힘·펼침), 여러 항목, 결재선, 첫 발행. 발행하지 않고 나온다.
+  // 발행 전 확인: 한 항목(접힘·펼침), 여러 항목, 결재선, 금액과 결재자, 긴 삭제, 먼저 발행됨, 첫 발행.
+  // 실제로 발행하지 않고 나온다.
   async function policyReview() {
     const box = (name) => page.getByRole('checkbox', { name, exact: true })
     const open = async () => {
@@ -415,15 +416,109 @@ async function review(owner, large) {
     await open()
     await expect(dialog.getByText('100만 원 미만', { exact: false }).first()).toBeVisible()
     await inspect('policy-review-route')
+    const people = await page
+      .getByLabel('1단계 결재자', { exact: true })
+      .first()
+      .locator('option')
+      .evaluateAll((all) => all.map((option) => option.value).filter(Boolean))
     await back()
     await leave()
-    // Only the reading of the policies is replaced, so nothing is published for later screens.
-    const setups = /\/v1\/admin\/policies\/(?:work|leave|approval)(?:\?|$)/
-    await page.route(setups, async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, json: { ...(await response.json()), rules: null } })
+    // Only the answers to this page are replaced, so nothing is published for later screens.
+    const setups = /\/v1\/admin\/policies\/(work|leave|approval)(?:\?|$)/
+    let published = false
+    const answer = async (edits) => {
+      await page.unroute(setups)
+      await page.route(setups, async (route) => {
+        if (route.request().method() !== 'GET') {
+          published = true
+          return route.fulfill({ status: 412, json: { code: 'VERSION_CONFLICT' } })
+        }
+        const response = await route.fetch()
+        const setup = await response.json()
+        const edit = edits[route.request().url().match(setups)[1]]
+        await route.fulfill({ response, json: edit ? { ...setup, ...edit(setup) } : setup })
+      })
+      await click('정책 설정')
+    }
+    const withRules =
+      (change) =>
+      ({ rules }) => ({ rules: { ...rules, ...change(rules) } })
+    const stage = (...approverIds) => ({
+      mode: approverIds.length > 1 ? 'parallel' : 'sequential',
+      approverIds,
     })
-    await click('정책 설정')
+    const [first, second, third] = people
+    await answer({
+      approval: withRules(({ enabledModes }) => ({
+        enabledModes: [...new Set([...enabledModes, 'amountRoute'])],
+        amountRoutes: [
+          { minKrw: 0, maxExclusiveKrw: 1_000_000, stages: [stage(first)] },
+          { minKrw: 1_000_000, maxExclusiveKrw: null, stages: [stage(first), stage(second)] },
+        ],
+      })),
+    })
+    await click('결재 정책')
+    await page.getByLabel('상한 미만 (원)').fill('2000000')
+    await page.getByLabel('2단계 결재자', { exact: true }).selectOption(third)
+    await open()
+    await expect(dialog.getByText('금액별 결재선 · 기존 100만 원 이상', { exact: true })).toBeVisible()
+    await inspect('policy-review-amount')
+    await back()
+    await leave()
+    // 모바일에서 기존 값이 가장 길어지는 경우다. 구분점까지 그으면 줄표처럼 보인다.
+    await answer({
+      work: withRules(() => ({ workdays: [1, 2, 3, 4, 5, 6, 7] })),
+      approval: withRules(() => ({ leaveDefaultStages: [stage(first, second, third), stage(first)] })),
+    })
+    await click('근무 정책')
+    for (const name of ['토요일', '일요일']) await box(name).click()
+    await click('휴가 정책')
+    await page.getByRole('button', { name: '종류 삭제', exact: true }).last().click()
+    await click('결재 정책')
+    await click('1단계 삭제')
+    await open()
+    const struck = await dialog.locator('.biz-diff-old s').allInnerTexts()
+    assert.ok(struck.includes('토') && struck.includes('일'), '빠진 요일의 취소선')
+    assert.match(struck.at(-1), /^1\. .+ \(병렬 합의\)$/, '없어진 단계는 번호부터 취소선')
+    assert.deepEqual(
+      struck.filter((value) => value.includes('·')),
+      [],
+      '구분점에는 취소선을 긋지 않는다',
+    )
+    await inspect('policy-review-long')
+    await back()
+    await leave()
+    // 두 팀의 정책을 고치는 동안 다른 관리자가 먼저 발행했다.
+    await answer({
+      work: ({ rules, version }) =>
+        published && {
+          version: version + 1,
+          rules: {
+            ...rules,
+            schedules: rules.schedules.map((s) =>
+              s.mode === 'flexible' ? { ...s, flexStartTo: '11:00' } : s,
+            ),
+          },
+        },
+    })
+    await click('근무 정책')
+    await click('적용 대상 변경')
+    for (const name of ['디자인팀', '제품팀'])
+      await dialog.getByRole('checkbox', { name, exact: true }).click()
+    await click('불러오기', dialog)
+    await expect(dialog).toHaveCount(0)
+    await box('외근').uncheck()
+    await open()
+    await expect(dialog.getByRole('heading', { name: /^근무 정책 · .+, .+/ })).toBeVisible()
+    await click('정책 발행', dialog)
+    await expect(btn('다시 발행', dialog)).toBeEnabled()
+    await expect(dialog.getByText(/^다른 관리자가 먼저 정책을 변경했어요/)).toBeVisible()
+    await expect(dialog.getByText('2개 변경', { exact: true })).toBeVisible()
+    await inspect('policy-review-conflict')
+    await back()
+    await leave()
+    const none = () => ({ rules: null })
+    await answer({ work: none, leave: none, approval: none })
     await click('근무 정책')
     await expect(page.getByText('정책을 발행해야 구성원이 신청할 수 있어요.')).toBeVisible()
     for (const name of ['월요일', '화요일', '수요일', '목요일', '금요일', '사무실', '재택', '고정 출퇴근'])

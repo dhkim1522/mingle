@@ -235,6 +235,53 @@ function range({ minKrw, maxExclusiveKrw }: Route) {
   if (maxExclusiveKrw === null) return minKrw ? `${won(minKrw)} 이상` : '모든 금액'
   return `${minKrw ? `${won(minKrw)} 이상 ` : ''}${won(maxExclusiveKrw)} 미만`
 }
+const sameStages = (a?: Stage[], b?: Stage[]) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b))
+/** How much two stages have in common: 0 without a shared approver, and an equal stage above any other. */
+function likeness(a: Stage, b: Stage) {
+  const shared = a.approverIds.filter((id) => b.approverIds.includes(id)).length
+  const most = Math.max(a.approverIds.length, b.approverIds.length)
+  return shared === most && a.mode === b.mode ? 100 : shared / most
+}
+/** Finds the stage each old one became. One approver may sit in several stages, so names alone cannot tell. */
+function pairStages(before: Stage[], after: Stage[]) {
+  type Match = { score: number; pairs: [Stage, Stage][] }
+  // The closest match that keeps the order: a deleted stage only moves the later ones up.
+  const best = (i: number, j: number): Match => table[i]?.[j] ?? { score: 0, pairs: [] }
+  const table: Match[][] = before.map(() => [])
+  for (let i = before.length - 1; i >= 0; i--)
+    for (let j = after.length - 1; j >= 0; j--) {
+      const [down, right, both] = [best(i + 1, j), best(i, j + 1), best(i + 1, j + 1)]
+      const skip = down.score > right.score ? down : right
+      const alike = likeness(before[i], after[j])
+      const score = alike + both.score
+      table[i][j] =
+        alike && score >= skip.score ? { score, pairs: [[before[i], after[j]], ...both.pairs] } : skip
+    }
+  const pairs = new Map(best(0, 0).pairs)
+  // What is left may have changed places with another stage.
+  for (const old of before) {
+    if (pairs.has(old)) continue
+    const used = [...pairs.values()]
+    const next = after.find((stage) => !used.includes(stage) && likeness(old, stage))
+    if (next) pairs.set(old, next)
+  }
+  return pairs
+}
+/** One line per stage. Given what each stage became, a stage without a successor is gone as a whole. */
+function stageLines(people: People, stages?: Stage[], kept?: Map<Stage, Stage>): Line[] {
+  if (!stages) return absent
+  return stages.map((stage, i) => {
+    const next = kept ? kept.get(stage) : stage
+    const names = stage.approverIds.map((id) => nameOf(people, id))
+    const mode = stage.mode === 'parallel' ? ` (${modeLabels.parallel})` : ''
+    if (!next) return [{ text: `${i + 1}. ${names.join(', ')}${mode}`, gone: true }]
+    const parts = stage.approverIds.flatMap((id, j) => [
+      { text: j ? ', ' : `${i + 1}. ` },
+      { text: names[j], gone: !next.approverIds.includes(id) },
+    ])
+    return mode ? [...parts, { text: mode }] : parts
+  })
+}
 function compareApproval(before: Approval, after: Approval, people: People) {
   const { result } = collector()
   const flipped = modeOrder.filter(
@@ -250,32 +297,39 @@ function compareApproval(before: Approval, after: Approval, people: People) {
   for (const mode of modeOrder)
     if (!flipped.includes(mode)) result.same.push({ name: modeLabels[mode], lines: text(usage(after, mode)) })
 
-  const route = (stages: Stage[] | undefined, other: Stage[] | undefined): Line[] => {
-    if (!stages) return absent
-    const kept = other?.flatMap((stage) => stage.approverIds) ?? []
-    return stages.map((stage, i) => {
-      const gone = !stage.approverIds.some((id) => kept.includes(id))
-      const names = stage.approverIds.flatMap((id, j) => [
-        ...(j ? [{ text: ', ', gone }] : []),
-        { text: nameOf(people, id), gone: !kept.includes(id) },
-      ])
-      const mode = stage.mode === 'parallel' ? [{ text: ` (${modeLabels.parallel})`, gone }] : []
-      return [{ text: `${i + 1}. `, gone }, ...names, ...mode]
-    })
-  }
   const addRoute = (name: string, old?: Stage[], next?: Stage[], scope?: string) => {
-    if (JSON.stringify(canonical(old)) === JSON.stringify(canonical(next)))
-      result.same.push({ name: scope ? `${scope} ${name}` : name, lines: route(next, next) })
-    else result.changed.push({ name, scope, before: route(old, next), after: route(next, next) })
+    if (sameStages(old, next))
+      result.same.push({ name: scope ? `${scope} ${name}` : name, lines: stageLines(people, next) })
+    else {
+      const kept = pairStages(old ?? [], next ?? [])
+      const before = stageLines(people, old, kept)
+      result.changed.push({ name, scope, before, after: stageLines(people, next) })
+    }
   }
   addRoute('휴가 기본 결재선', before.leaveDefaultStages, after.leaveDefaultStages)
+  const label = modeLabels.amountRoute
+  // Ranges run without a gap from 0, so as many ranges as before means the same ranges with moved limits.
+  if (before.amountRoutes.length === after.amountRoutes.length) {
+    const pairs = after.amountRoutes.map((next, i) => [before.amountRoutes[i], next])
+    pairs.forEach(([{ maxExclusiveKrw: old }, { maxExclusiveKrw: next }], i) => {
+      if (old === next || old === null || next === null) return
+      // With several limits the number is that of the range in the form, whose upper limit this is.
+      const name = pairs.length > 2 ? `금액 기준 ${i + 1}` : '금액 기준'
+      result.changed.push({ name, scope: label, before: text(won(old)), after: text(won(next)) })
+    })
+    for (const [old, next] of pairs) {
+      const moved = range(old) !== range(next) && !sameStages(old.stages, next.stages)
+      addRoute(range(next), old.stages, next.stages, moved ? `${label} · 기존 ${range(old)}` : label)
+    }
+    return result
+  }
   const ranges = new Map([...before.amountRoutes, ...after.amountRoutes].map((r) => [range(r), r]))
   const find = (rules: Approval, name: string) => rules.amountRoutes.find((r) => range(r) === name)?.stages
   const ordered = [...ranges].sort(
     ([, a], [, b]) =>
       a.minKrw - b.minKrw || (a.maxExclusiveKrw ?? Infinity) - (b.maxExclusiveKrw ?? Infinity),
   )
-  for (const [name] of ordered) addRoute(name, find(before, name), find(after, name), modeLabels.amountRoute)
+  for (const [name] of ordered) addRoute(name, find(before, name), find(after, name), label)
   return result
 }
 
