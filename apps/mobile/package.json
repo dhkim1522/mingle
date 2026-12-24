@@ -1,7 +1,7 @@
 {
   "name": "@mingle/mobile",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "sync:android": "node shell.mjs && cap sync android",

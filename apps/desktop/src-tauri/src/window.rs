@@ -85,12 +85,14 @@ fn prepare<'a>(app: &AppHandle, builder: Builder<'a>) -> Builder<'a> {
     builder
 }
 
-/// 쓰는 중에 새로고침이 실패하면 브라우저 오류 화면 대신 연결 화면을 보여 주고, 연결되면 보던 화면으로 돌아간다.
+/// 쓰는 중에 새로고침이 실패하거나 서버가 오류로 답하면 그 화면 대신 연결 화면을 보여 주고, 연결되면 보던 화면으로 돌아간다.
 fn recover(window: WebviewWindow, failed: &Url) {
     let target = window.clone();
     let connect = return_url(failed);
-    let _ = window.eval_with_callback("location.protocol", move |protocol| {
-        if protocol.contains("chrome-error:") {
+    let broken =
+        "location.protocol === 'chrome-error:' || performance.getEntriesByType('navigation')[0]?.responseStatus >= 400";
+    let _ = window.eval_with_callback(broken, move |result| {
+        if result == "true" {
             let _ = target.navigate(connect.clone());
         }
     });
