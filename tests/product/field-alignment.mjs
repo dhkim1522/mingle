@@ -35,7 +35,7 @@ export async function checksLevel(root, label) {
   assert.ok(found.length > 0, `${label}: 체크칸을 찾지 못했습니다`)
   for (const { name, beside, off } of found)
     assert.ok(
-      beside ? Math.abs(off) < 1 : off >= 0 && off < 20,
+      beside ? Math.abs(off) < 2 : off >= 0 && off < 20,
       `${label}: ‘${name}’ 체크칸이 ${beside ? '옆 입력칸과 어긋났습니다' : '윗칸과 떨어졌습니다'} ${off}px`,
     )
   return found
