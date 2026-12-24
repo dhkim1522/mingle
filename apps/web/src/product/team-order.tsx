@@ -208,6 +208,7 @@ export function TeamOrder({
         // Someone changed the same level first. Start again from what they saved.
         if (e instanceof ApiError && e.status === 412) {
           setDraft(undefined)
+          say('')
           reload()
         }
         throw e

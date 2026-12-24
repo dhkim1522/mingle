@@ -215,6 +215,8 @@ export async function teamOrder(browser, origin, keys) {
     await button('완료').click()
     await expect(page.getByText('다른 사람이 먼저 수정했어요. 최신 내용을 확인해 주세요.')).toBeVisible()
     await expect(names).toHaveText([...list.slice(0, 5), '가상 연구소', '제품팀'])
+    // The old place is cleared, so making the same move again is announced again.
+    await expect(page.getByText('경영지원본부, 4개 중 2번째')).toHaveCount(0)
     await grip('제품팀').press('ArrowUp')
     // A slow refresh after saving must not flash the previous order.
     let answer
