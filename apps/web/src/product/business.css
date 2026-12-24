@@ -95,10 +95,10 @@
 .biz-search .mg-search {
   width: min(256px, 100%);
 }
-/* 칸 오류 문구(.mg-field-error)는 공통 색을 그대로 쓴다 */
+/* 칸 오류 문구(.mg-field-error)와 대신 고친 안내(.biz-field-note)는 자기 색을 쓴다 */
 .biz-body .biz-muted,
-.biz-body small:where(:not(.mg-field-error)),
-.biz-form small:where(:not(.mg-field-error)) {
+.biz-body small:where(:not(.mg-field-error, .biz-field-note)),
+.biz-form small:where(:not(.mg-field-error, .biz-field-note)) {
   font-size: var(--font-helper);
   line-height: var(--leading-helper);
   color: var(--muted);
@@ -715,7 +715,7 @@
   align-items: center;
   gap: 6px;
   min-height: var(--field-height);
-  padding: 6px 8px;
+  padding: 4px 8px;
   background: var(--surface);
   border: 1px solid var(--field-line);
   border-radius: var(--radius);
@@ -734,8 +734,10 @@
   flex: 1 1 96px;
   width: auto;
   min-width: 0;
-  min-height: 34px;
-  padding: 0 6px;
+  /* One line is as tall as the fields beside it: with the box's 4px padding and 1px border, the input
+     keeps the 9px top and bottom space of a field. */
+  min-height: calc(var(--field-height) - 10px);
+  padding: 5px 6px;
   border: 0;
   outline: 0;
   background: none;
@@ -747,6 +749,13 @@
 }
 .biz-chip-detail {
   font-weight: 400;
+}
+/* What was set right on the user's behalf: plain help under the item, not an error. */
+.biz-field-note {
+  color: var(--accent-ink);
+  font-size: var(--font-helper);
+  font-weight: 600;
+  line-height: var(--leading-helper);
 }
 /* A department that follows the chosen person is shown, not typed. */
 .biz-reference .mg-field[readonly] {

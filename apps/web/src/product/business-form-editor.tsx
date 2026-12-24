@@ -174,6 +174,9 @@ export function FormEditor({
           kept.drop()
           return action.setError('다른 곳에서 이 양식을 먼저 변경했어요. 닫고 다시 열어 주세요.')
         }
+        // The shared message for 413 is about attachments; a form is only this large with many items.
+        if (e instanceof ApiError && e.status === 413)
+          return action.setError('양식이 너무 커서 저장하지 못했어요. 입력 항목이나 선택지를 줄여 주세요.')
         action.setError(problem(e))
       }
     })
