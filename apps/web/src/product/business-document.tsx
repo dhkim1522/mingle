@@ -34,7 +34,7 @@ import {
   FormValuesView,
   formSteps,
   snapshotOf,
-  staleValues,
+  refusedValues,
 } from './business-form-fields'
 import type { ApprovalForm } from './business-form-kinds'
 import { loadDirectory, useFormDirectory } from './business-form-picker'
@@ -553,10 +553,15 @@ function SubmitRoute({
       } catch (e) {
         const code = e instanceof ApiError ? e.code : ''
         // A value saved earlier may no longer hold: open the draft at the item to fix.
-        if (code === 'INVALID_INPUT' && item.form && fix) {
+        if ((code === 'INVALID_INPUT' || code === 'REQUIRED_MISSING') && item.form && fix) {
           const directory = await loadDirectory(client).catch(() => undefined)
-          const stale = directory && staleValues(item.form.fields, item.values ?? {}, directory)
-          if (stale && Object.keys({ ...stale.errors, ...stale.notes }).length) {
+          const stale = refusedValues(
+            item.form.fields,
+            item.values ?? {},
+            item.attachmentIds.length,
+            directory,
+          )
+          if (Object.keys({ ...stale.errors, ...stale.notes }).length) {
             staleNotes.set(item.id, stale)
             setPreview(undefined)
             return fix()
