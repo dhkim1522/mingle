@@ -14,7 +14,6 @@ import {
 import { ScheduleItem, type TaskStatus } from '@mingle/ui/patterns/work'
 import {
   CalendarDays,
-  CalendarPlus,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -331,7 +330,7 @@ function TeamPanel({
           <div className="msw-row">
             {!board && (
               <Button onClick={() => schedule('new')}>
-                <CalendarPlus size={18} />새 일정
+                <Plus size={18} />새 일정
               </Button>
             )}
             <Button variant={board ? 'primary' : 'secondary'} onClick={() => add()}>
@@ -622,14 +621,6 @@ function TeamPanel({
                 </div>
               )}
               {!editingProject && <small>{`${team.name} 구성원 ${people.length}명에게 공개`}</small>}
-              <div className="mx-actions">
-                <Button variant="secondary" onClick={closeProject} disabled={action.busy}>
-                  취소
-                </Button>
-                <Button loading={action.busy} type="submit">
-                  {editingProject ? '변경' : '만들기'}
-                </Button>
-              </div>
               {editingProject && (
                 <>
                   <p>
@@ -654,6 +645,14 @@ function TeamPanel({
                   </Button>
                 </>
               )}
+              <div className="mx-actions">
+                <Button variant="secondary" onClick={closeProject} disabled={action.busy}>
+                  취소
+                </Button>
+                <Button loading={action.busy} type="submit">
+                  {editingProject ? '변경' : '만들기'}
+                </Button>
+              </div>
             </form>
           </Modal>
         )}

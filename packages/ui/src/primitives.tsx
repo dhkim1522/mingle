@@ -10,6 +10,7 @@ import {
   TriangleAlert,
   FolderOpen,
   type LucideIcon,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
@@ -140,6 +141,23 @@ export function Select({
   ...p
 }: ComponentProps<'select'> & { compact?: boolean }) {
   return <select className={'mg-field ' + className} data-compact={compact || undefined} {...p} />
+}
+/** A collapsible field: the name on the left and an arrow at the right edge. */
+export function Disclosure({
+  label,
+  className = '',
+  children,
+  ...p
+}: ComponentProps<'details'> & { label: ReactNode }) {
+  return (
+    <details className={`mg-disclosure ${className}`} {...p}>
+      <summary>
+        <span>{label}</span>
+        <ChevronDown size={16} aria-hidden />
+      </summary>
+      {children}
+    </details>
+  )
 }
 // One line under an invalid control. Point the control's aria-describedby at the same id.
 /**

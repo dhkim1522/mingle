@@ -38,7 +38,7 @@ html[data-cards="compact"] .msw-board [data-before]::before {
 .mp {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--stack-gap);
 }
 .mp p {
   color: var(--muted);
@@ -91,7 +91,7 @@ html[data-cards="compact"] .msw-board [data-before]::before {
 .mp-modes button > span:last-child {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--icon-gap);
 }
 .mp-example {
   position: relative;
@@ -99,7 +99,7 @@ html[data-cards="compact"] .msw-board [data-before]::before {
   background: #fff;
   border: 1px solid var(--line);
   padding: 11px 12px 10px 34%;
-  border-radius: 11px;
+  border-radius: var(--item-radius);
   overflow: hidden;
   display: grid;
   gap: 6px;
@@ -163,7 +163,7 @@ html[data-cards="compact"] .msw-board [data-before]::before {
 .mp-colors button {
   gap: 6px;
   padding: 7px 0;
-  border-radius: 9px;
+  border-radius: var(--item-radius);
 }
 .mp-colors span {
   width: 24px;

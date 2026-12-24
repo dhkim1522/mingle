@@ -14,7 +14,7 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   padding: 4px 9px;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   background: var(--surface);
 }
 .msw-teams .msw-new-project {
@@ -31,9 +31,8 @@
 }
 .msw-team-panel {
   --edge: 28px;
-  --board-gap: 21px;
-  padding-block: 29px;
-  gap: var(--board-gap);
+  padding-block: var(--page-spacing);
+  gap: var(--section-gap);
 }
 .msw-team-panel > :not(.msw-scroll) {
   flex-shrink: 0;
@@ -56,7 +55,7 @@
 .msw-filters .mg-tabs button {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--icon-gap);
 }
 .msw-panel-empty {
   display: flex;
@@ -127,8 +126,8 @@
 .msw-board > section {
   min-width: 0;
   background: color-mix(in srgb, var(--gray-bg) 65%, var(--surface));
-  border-radius: 19px;
-  padding: 15px;
+  border-radius: var(--card-radius);
+  padding: var(--panel-pad);
   display: flex;
   flex-direction: column;
   gap: 13px;
@@ -160,12 +159,12 @@
   background: var(--lilac-bg);
 }
 .msw-add-card {
-  min-height: 41px;
+  min-height: var(--control-height);
   justify-content: center;
   color: var(--button-ink);
   font-weight: 650;
   font-size: var(--font-body);
-  border-radius: 12px;
+  border-radius: var(--radius);
   gap: 7px;
   position: relative;
 }
@@ -227,7 +226,7 @@
   position: absolute;
   inset: -9px 4px auto;
   height: 3px;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   background: var(--accent);
 }
 .msw-drag-preview {
@@ -237,7 +236,7 @@
   pointer-events: none;
   padding: 15px 18px;
   background: var(--surface);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   box-shadow: 0 12px 32px #2020432b;
   border: 1px solid var(--accent);
   color: var(--ink);
@@ -259,17 +258,17 @@
   box-shadow: var(--shadow);
   border: 1px solid var(--line);
   padding: 8px 12px 8px 20px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   z-index: 4;
 }
 .msw-event-summary {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--icon-gap);
   background: var(--blue-bg);
   color: var(--blue);
   padding: 13px 15px;
-  border-radius: 13px;
+  border-radius: var(--group-radius);
   font-size: var(--font-helper);
 }
 .msw-form .msw-event-name[readonly] {
@@ -288,12 +287,12 @@
 }
 .msw-event-info {
   display: grid;
-  gap: 14px;
+  gap: var(--fact-gap);
 }
 .msw-event-info p {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--fact-gap);
 }
 .msw-event-info b {
   text-align: right;
@@ -305,8 +304,8 @@
 .msw-calendar {
   margin-inline: var(--edge);
   border: 1px solid var(--line);
-  padding: 17px;
-  border-radius: 19px;
+  padding: var(--panel-pad);
+  border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);
 }
 .msw-month,
@@ -314,7 +313,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--inline-gap);
 }
 .msw-month {
   padding-bottom: 18px;
@@ -398,8 +397,6 @@
   @container work (max-width: 1120px) {
     .msw-team-panel {
       --edge: 15px;
-      --board-gap: 15px;
-      padding-block: 18px;
     }
     .msw-side.msw-teams {
       flex-basis: 160px;
@@ -456,7 +453,7 @@
       display: flex;
       flex-direction: row;
       gap: 12px;
-      padding: 12px 15px 0;
+      padding-inline: 15px;
     }
     .msw-mobile-team {
       flex: 1;
@@ -470,9 +467,13 @@
   .msw-side.msw-teams {
     flex: 0 1 auto;
     width: 100%;
-    padding: 18px 14px 0;
+    padding: var(--page-spacing) var(--page-gutter) 0;
     background: var(--surface);
     border: 0;
+  }
+  /* The team picker above already holds the top margin of the page. */
+  .msw-teams ~ .msw-team-panel {
+    padding-top: var(--section-gap);
   }
   .msw-teams > :is(h2, h3, button) {
     display: none;
@@ -497,20 +498,15 @@
 }
 @media (max-width: 700px) {
   .msw-team-panel {
-    --edge: 14px;
-    --board-gap: 15px;
-    padding-block: 15px 18px;
+    --edge: var(--page-gutter);
+    padding-bottom: var(--stack-gap);
   }
   .msw-team-panel .msw-top,
   .msw-team-panel .msw-row {
-    gap: 6px;
+    gap: var(--inline-gap);
   }
   .msw-team-panel .msw-top button {
-    gap: 5px;
     padding-inline: 9px;
-  }
-  .msw-team-panel .msw-row .mg-btn[data-variant="secondary"] svg {
-    display: none;
   }
   .msw-filters {
     gap: 6px;
@@ -547,10 +543,6 @@
   .msw-board > section {
     padding: 12px;
   }
-  .msw-calendar {
-    padding: 13px;
-    border-radius: 17px;
-  }
   .msw-month {
     gap: 3px;
     padding-bottom: 12px;
@@ -575,7 +567,7 @@
     flex: 1;
     width: 100%;
     position: relative;
-    border-radius: 10px;
+    border-radius: var(--item-radius);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -669,9 +661,6 @@
 }
 @media (max-width: 380px) {
   .msw-filters .mg-tabs button svg {
-    display: none;
-  }
-  .msw-team-panel .msw-row .mg-btn[data-variant="primary"] svg {
     display: none;
   }
 }
