@@ -402,7 +402,7 @@ async function review(owner, large) {
     await page
       .getByLabel(/이월 상한/)
       .first()
-      .fill('2400')
+      .fill('5')
     await box('휴가 중복 신청 허용').click()
     await open()
     await expect(dialog.getByText('2개 변경', { exact: true })).toHaveCount(2)
@@ -524,16 +524,9 @@ async function review(owner, large) {
     await answer({ work: none, leave: none, approval: none })
     await click('근무 정책')
     await expect(page.getByText('정책을 발행해야 구성원이 신청할 수 있어요.')).toBeVisible()
-    for (const name of ['월요일', '화요일', '수요일', '목요일', '금요일', '사무실', '재택', '고정 출퇴근'])
-      await box(name).click()
-    await click('휴게 추가')
-    for (const [name, time] of [
-      ['근무 시작', '09:00'],
-      ['근무 종료', '18:00'],
-      ['휴게 1 시작', '12:00'],
-      ['휴게 1 종료', '13:00'],
-    ])
-      await page.getByLabel(name, { exact: true }).fill(time)
+    // The usual office week is already filled in.
+    await expect(page.getByLabel('휴게 1 종료', { exact: true })).toHaveValue('13:00')
+    await box('재택').click()
     await open()
     await expect(dialog.getByText('첫 발행', { exact: true })).toBeVisible()
     await expect(dialog.locator('.biz-same')).toHaveCount(0)
@@ -2569,7 +2562,9 @@ async function review(owner, large) {
           await click(tab)
           // Not by label: an error joins the label text, and the next leave type would match instead.
           const field = page.locator('.ma-policy-editor .biz-columns input').first()
-          await field.fill('')
+          // Days and hours make one length, so it is only empty once both are.
+          const parts = page.locator('.ma-policy-editor .biz-columns .mx-units').first().locator('input')
+          for (const part of tab === '휴가 정책' ? await parts.all() : [field]) await part.fill('')
           await fieldsHold({
             page,
             root: page.locator('main'),
