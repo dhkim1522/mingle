@@ -39,6 +39,10 @@ export function pilotSettings(env: NodeJS.ProcessEnv) {
   if (!sha || !/^[0-9a-f]{40}$/.test(sha)) throw Error('Invalid pilot release')
   return { origin: url, release: sha.slice(0, 12) }
 }
+// Render appends the address it saw, so only the last entry counts. Earlier entries come from the
+// client, and outside the pilot the header is not read at all.
+export const clientAddress = (behindProxy: boolean, forwarded?: string, socket?: string) =>
+  (behindProxy ? forwarded?.split(',').at(-1)?.trim() : undefined) ?? socket ?? host
 export const { origin, release } = pilot
   ? pilotSettings(process.env)
   : { origin: `http://${host}:${port}`, release: 'local' }

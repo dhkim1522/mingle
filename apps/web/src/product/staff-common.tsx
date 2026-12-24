@@ -17,6 +17,8 @@ const messages: Record<string, string> = {
   SHIFT_OVERLAP: '이미 기록된 근무와 겹쳐요. 최근 근무와 입력 시각을 확인해 주세요.',
   SHIFT_CHANGED: '요청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 정정 요청을 다시 받아 주세요.',
   INVALID_SHIFT: '근무 형태와 장소, 시각 순서를 확인해 주세요. 미래 시각은 기록할 수 없어요.',
+  SHIFT_REQUESTED: '승인을 기다리는 출근 요청이 있어요. 퇴근할 때는 퇴근 기록을 눌러 주세요.',
+  NO_BLOCKED_SHIFT: '막힌 출근 기록이 없어요. 최신 근무 상태를 확인해 주세요.',
   SHIFT_CLOSED: '이미 종료된 근무예요. 현재 근무를 다시 확인해 주세요.',
   CONTRACT_PENDING: '파일이 빠진 계약이 있어요. 먼저 해당 계약에 파일을 등록해 주세요.',
   CONTRACT_CLOSED: '이미 파일을 등록한 버전이에요. 최신 버전을 확인해 주세요.',
@@ -71,10 +73,12 @@ export function Reason({
   label = '변경 사유',
   optional = false,
   limit = 1000,
+  placeholder,
   field,
   error,
 }: {
   label?: string
+  placeholder?: string
   optional?: boolean
   limit?: number
 } & FieldProps) {
@@ -82,7 +86,14 @@ export function Reason({
     <label htmlFor="staff-reason">
       {label}
       {optional ? ' (선택)' : ''}
-      <Textarea id="staff-reason" name="reason" rows={3} maxLength={limit} {...field} />
+      <Textarea
+        id="staff-reason"
+        name="reason"
+        rows={3}
+        maxLength={limit}
+        placeholder={placeholder}
+        {...field}
+      />
       {error}
     </label>
   )
@@ -170,11 +181,22 @@ export function RequestCard({
       <div className="staff-pair">
         <div className="staff-summary">
           <strong>기존 기록</strong>
-          <span>{shiftTimes(r.originalStart, r.originalEnd, zone)}</span>
+          {r.originalStart ? (
+            <span>{shiftTimes(r.originalStart, r.originalEnd, zone)}</span>
+          ) : (
+            <>
+              <span>{dayLabel(wallClock(r.requestedStart, zone))} 출근 기록 없음</span>
+              {r.blockedAt && <small>{wallClock(r.blockedAt, zone).slice(11)}에 회사 밖이라 막힘</small>}
+            </>
+          )}
         </div>
         <div className="staff-summary staff-proposed">
           <strong>정정 요청</strong>
-          <span>{shiftTimes(r.requestedStart, r.requestedEnd, zone)}</span>
+          <span>
+            {r.requestedEnd
+              ? shiftTimes(r.requestedStart, r.requestedEnd, zone)
+              : wallClock(r.requestedStart, zone).slice(11) + ' 출근'}
+          </span>
         </div>
       </div>
       <div className="staff-stack staff-tight">
