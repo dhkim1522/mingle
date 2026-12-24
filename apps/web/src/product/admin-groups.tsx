@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { ChevronRight, Pencil, Plus, UsersRound } from 'lucide-react'
 import { Avatar, Badge, Button, Checkbox, IconTile, Input, Notice, SearchField, Select } from '@mingle/ui'
+import { ChevronRight, Pencil, Plus, UsersRound } from 'lucide-react'
+import { useState } from 'react'
 import type { Client } from './api'
 import { alertFor, read, submitted } from './controls'
 import { useFieldErrors } from './field-errors'
@@ -10,7 +10,6 @@ type Group = Schema['MemberGroup']
 type Member = Schema['AdminMember']
 type Team = Schema['Team']
 const tones = ['lilac', 'mint', 'blue', 'peach', 'rose'] as const
-export const groupNotice = '팀과 상관없이 묶은 사람들이에요. 소속 팀과 권한은 바뀌지 않아요.'
 
 // "제품팀 2 · 디자인팀 2 · 개발 1": the teams people come from, largest first.
 function composition(ids: string[], primaryTeams: Map<string, string>) {
@@ -141,7 +140,7 @@ export function GroupsPanel({
           </>
         ) : (
           <div className="mx-idcard">
-            <p className="mx-muted">{groups.length ? '검색한 그룹이 없어요.' : groupNotice}</p>
+            <p className="mx-muted">{groups.length ? '검색한 그룹이 없어요.' : '아직 그룹이 없어요.'}</p>
           </div>
         )}
       </section>
@@ -183,7 +182,7 @@ export function GroupEditor({
   )
   const chosen = members.filter((m) => picked.includes(m.id))
   const leader = picked.includes(leaderId) ? leaderId : ''
-  const fields = useFieldErrors<'name'>('ma-group')
+  const fields = useFieldErrors<'name' | 'description'>('ma-group')
   return (
     <form
       className="mx-form ma-group-form"
@@ -215,10 +214,9 @@ export function GroupEditor({
         <Input
           id="mx-group-name"
           name="name"
-          maxLength={100}
           defaultValue={group?.name}
           placeholder="예: 신제품 TF"
-          {...fields.field('name')}
+          {...fields.field('name', { limit: 100 })}
         />
         {fields.message('name')}
       </label>
@@ -227,10 +225,11 @@ export function GroupEditor({
         <Input
           id="mx-group-description"
           name="description"
-          maxLength={200}
           defaultValue={group?.description ?? ''}
           placeholder="예: 신제품 출시 준비 · 2027년 3월까지"
+          {...fields.field('description', { limit: 200 })}
         />
+        {fields.message('description')}
       </label>
       <fieldset className="ma-membership ma-group-pick">
         <legend>구성원 · {picked.length}명 선택</legend>
@@ -274,7 +273,7 @@ export function GroupEditor({
           ))}
         </Select>
       </label>
-      <Notice>모든 구성원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.</Notice>
+      <Notice>모든 구성원이 주소록에서 이 그룹을 볼 수 있어요.</Notice>
       {alertFor(error)}
       {error && (
         <Button variant="secondary" onClick={refresh}>

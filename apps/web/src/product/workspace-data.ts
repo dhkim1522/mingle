@@ -173,6 +173,7 @@ export function wallClock(iso: string, zone: string) {
   }
   return formatter.format(new Date(iso)).replace(' ', 'T')
 }
+export const todayIn = (zone: string) => wallClock(new Date().toISOString(), zone).slice(0, 10)
 
 // A company in Seoul reads "서울 시간"; other zones use their Korean name.
 export function zoneLabel(zone: string) {

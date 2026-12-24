@@ -152,7 +152,7 @@ function preferences(id) {
         div(
           '',
           shortcut('key-round', '비밀번호 변경', '모든 기기에서 다시 로그인해야 해요.', 'password') +
-            shortcut('monitor', '다른 기기 로그아웃', '현재 기기의 로그인만 유지해요.', null, 'blue'),
+            shortcut('monitor', '다른 기기 로그아웃', '', null, 'blue'),
         ),
       ),
       footer(back, '개인 설정', 'settings', '닫기'),
@@ -673,7 +673,6 @@ function people(id) {
           inp('문서 제목', '연말 워크숍 진행 요청'),
           inp('금액 (선택)', '450,000원'),
           inp('내용', '팀 워크숍을 위한 공간 대관비와 준비물 구입비를 요청합니다.', 'area'),
-          small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
         ),
         footer('draft', '결재선 확인', 'route', '임시 저장'),
         flow(draftSteps, 1),
@@ -688,7 +687,6 @@ function people(id) {
           title('workflow', '순차 결재'),
           person('박솔', '디자인팀 · 결재자', 'pink'),
           sel('참조자', '이윤서 · 제품팀'),
-          note('제출하면 결재자와 참조자가 문서를 열람할 수 있어요.'),
         ),
         footer('compose', '결재 요청', 'sent', '이전'),
         flow(draftSteps, 2),
@@ -722,7 +720,6 @@ function people(id) {
           sel('대리 결재자', '박솔 · 디자인팀'),
           two(date('시작일', '2026. 12. 21.'), date('종료일', '2026. 12. 23.')),
           inp('사유', '연차 사용', 'area'),
-          note('위임 기간에 대리 결재자가 처리한 기록이 남아요.', 'peach'),
         ),
         footer('delegation', '등록'),
       )
@@ -801,9 +798,9 @@ function notificationSettings(id) {
   const details = on ? div('alert-options',
     line('메시지 미리보기',filterSelect('모두 숨김')),
     div('alert-sample',mark,copy('밍글','새 메시지가 도착했어요.'),small('지금')),
-    between(flex(i('lock-keyhole',14),small('이름과 내용을 숨겨요.')),btn('테스트 알림',null,'','link')),
+    between('<span></span>',btn('테스트 알림',null,'','link')),
     line('알림음',toggle(true)),
-    go(quiet?'alerts-on':'alerts-quiet',line('방해 금지',toggle(quiet),quiet?'푸시와 알림음을 멈춰요.':'')),
+    go(quiet?'alerts-on':'alerts-quiet',line('방해 금지',toggle(quiet))),
     quiet ? stack(b('시작 요일'),div('alert-week',[...'월화수목금토일'].map(day=>div('lilac',day)).join('')),
       two(inp('시작','22:00'),inp('종료','08:00')),small('서울 시간 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
   return modal(approvals(),'leave','개인 설정',stack(

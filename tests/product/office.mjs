@@ -36,7 +36,7 @@ async function rewrite(page) {
   await button(panel, '다시 기안').click()
   await expect(panel.getByLabel('문서 제목')).toHaveValue(title)
   await expect(panel.getByLabel('본문')).toHaveValue('수정 전 문서')
-  await expect(panel.getByLabel('금액')).toHaveValue('1500')
+  await expect(panel.getByLabel('금액')).toHaveValue('1,500')
   await panel.getByLabel('본문').fill('재기안한 문서')
   await button(panel, '결재선 확인').click()
   await expect(panel.getByText('재기안한 문서', { exact: true })).toBeVisible()

@@ -20,6 +20,7 @@ import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
+import { lessInput } from './less-input.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
 import { memberGroups } from './member-groups.mjs'
@@ -179,6 +180,8 @@ async function product() {
   console.log('PASS · company logo upload, validation, same-company display, isolation and removal')
   await businessTest(origin, keys)
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
+  await lessInput(browser, origin, keys)
+  console.log('PASS · suggested codes, tidied input, error timing and leave adjustments')
   await approvalFormsTest(origin, keys)
   console.log('PASS · approval forms by company, required items and pinned versions')
   await formOwnerTest(origin, keys)

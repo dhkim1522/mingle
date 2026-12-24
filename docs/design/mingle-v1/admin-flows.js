@@ -79,7 +79,7 @@ function adminFlow(id) {
         search('이름 또는 팀 검색'),
         peopleList(userRows.slice(0, 4), [0, 1, 2]),
         sel('그룹장', '김하늘 · 제품팀'),
-        note('모든 구성원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.'),
+        note('모든 구성원이 주소록에서 이 그룹을 볼 수 있어요.'),
       ),
       footer('groups', editing ? '저장' : '만들기', 'groups'),
     )
@@ -175,7 +175,6 @@ function adminFlow(id) {
             )
             .join(''),
         ),
-        note('목록에서 삭제해도 기존 구성원의 기록은 유지돼요.'),
       ),
       footer(kind, '저장'),
       '',
@@ -242,9 +241,7 @@ function adminFlow(id) {
           ? block(
               'briefcase-business',
               '인사 정보 · 선택',
-              two(inp('사번', 'M-2026-041'), sel('직급', '대리')) +
-                date('입사일', '2026. 12. 21.') +
-                small('세 항목을 모두 입력하면 제품팀으로 첫 인사 기록을 만들어요.'),
+              two(sel('직급', '대리'), date('입사일', '2026. 12. 21.')),
               'blue',
             )
           : add
@@ -280,7 +277,6 @@ function adminFlow(id) {
         ),
         issuing && !limited
           ? facts([
-              ['사번', 'M-2026-041'],
               ['직급', '대리'],
               ['입사일', '2026. 12. 21.'],
             ])
@@ -309,13 +305,13 @@ function adminFlow(id) {
             panels(
               stack(
                 copy('2행 · 한가람', '제품팀 · 팀원 · 정규직'),
-                small('M-2026-041 · 대리 · 2026. 12. 21.'),
+                small('대리 · 2026. 12. 21.'),
               ),
             ),
             panels(
               stack(
                 copy('3행 · 송지수', '디자인팀 · 팀원 · 정규직'),
-                div('danger-text', '사번과 직급을 입력했어요. 입사일도 입력해 주세요.'),
+                div('danger-text', '인사 정보를 등록하려면 직급과 입사일을 모두 입력해 주세요.'),
               ),
             ),
             note('오류를 수정한 파일을 다시 선택해 주세요. 아직 발급된 계정은 없어요.', 'peach'),
@@ -331,11 +327,11 @@ function adminFlow(id) {
             ),
             facts([
               ['필수 3열', '아이디, 이름, 부서'],
-              ['선택 2열', '사용자 유형, 직책'],
-              ['인사 3열', '사번, 직급, 입사일'],
+              ['선택 3열', '사용자 유형, 직책, 사번'],
+              ['인사 2열', '직급, 입사일'],
             ]),
             note(
-              '기존 3열 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 세 항목을 함께 입력해 주세요.',
+              '필수 열만 있는 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 직급과 입사일을 함께 입력해 주세요.',
             ),
             at(
               'import-check',
@@ -353,7 +349,7 @@ function adminFlow(id) {
       '인사 정보 등록',
       stack(
         person('한가람', '제품팀 · 팀원', 'blue'),
-        two(inp('사번', 'M-2026-041'), inp('부서', '제품팀')),
+        sel('부서', '제품팀'),
         two(sel('직급', empty ? hint('등록된 직급 없음') : '대리'), date('입사일', '2026. 12. 21.')),
         empty ? note('회사에 등록된 직급이 없어요. 조직 관리자에게 직급 등록을 요청해 주세요.', 'peach') : '',
         small('입사일부터 적용돼요. 처리자가 인사 이력에 남아요.'),
@@ -371,11 +367,11 @@ function adminFlow(id) {
       stack(
         conflictNote('이윤서님이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.'),
         person('한가람', '제품팀 · 팀원', 'blue'),
-        two(inp('사번', 'M-2026-041'), conflictField(inp('부서', '고객경험팀'), '바꾸기 전 값 · 제품팀')),
+        conflictField(sel('부서', '고객경험팀'), '바꾸기 전 값 · 제품팀'),
         two(conflictField(sel('직급', '대리'), '이윤서님이 저장한 값 · 과장'), date('입사일', '2025. 03. 04.')),
         two(date('발령 적용일', '2026. 12. 23.'), date('퇴사일 (선택)', hint('연도. 월. 일.'))),
         inp('변경 사유', '정기 승진', 'area'),
-        small('즉시 반영돼요. 권한과 계정 정지는 회사 관리자가 처리해요.'),
+        small('권한과 계정 정지는 회사 관리자가 처리해요.'),
       ),
       footer('hr', '다시 저장', 'hr'),
     )
@@ -416,7 +412,6 @@ function adminFlow(id) {
             ['표준 시간', 'UTC+09:00'],
             ['시간대 이름', 'Asia/Seoul'],
           ]),
-          note('근태 기록과 일정, 정책 적용일에 이 시간대를 사용해요.'),
         ),
       'theme',
     )
@@ -439,11 +434,9 @@ function adminFlow(id) {
             copy('모래상자', remove ? '기본 회사 아이콘' : 'PNG · 120 × 120px'),
           ),
         ),
-        muted(
-          remove
-            ? '관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.'
-            : '관리 메뉴와 그룹웨어에 표시돼요. 로그인 화면에는 표시되지 않아요.',
-        ),
+        remove
+          ? muted('관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.')
+          : '',
       ),
       footer('theme', remove ? '삭제' : '로고 등록', remove ? 'logo-empty' : 'theme', '취소', remove),
       '',
@@ -466,7 +459,7 @@ function adminFlow(id) {
         logoPage(true),
         'theme',
         '테마·시간대 변경',
-        stack(themeFields(), note('개인 강조색을 설정한 구성원은 선택한 색상을 유지해요.')),
+        stack(themeFields()),
         footer('theme'),
       ),
     groups: groupPage,

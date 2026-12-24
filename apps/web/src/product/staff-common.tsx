@@ -83,7 +83,6 @@ export type FieldProps = { field?: object; error?: ReactNode }
 export function Reason({
   label = '변경 사유',
   optional = false,
-  limit = 1000,
   placeholder,
   field,
   error,
@@ -91,20 +90,12 @@ export function Reason({
   label?: string
   placeholder?: string
   optional?: boolean
-  limit?: number
 } & FieldProps) {
   return (
     <label htmlFor="staff-reason">
       {label}
       {optional ? ' (선택)' : ''}
-      <Textarea
-        id="staff-reason"
-        name="reason"
-        rows={3}
-        maxLength={limit}
-        placeholder={placeholder}
-        {...field}
-      />
+      <Textarea id="staff-reason" name="reason" rows={3} placeholder={placeholder} {...field} />
       {error}
     </label>
   )

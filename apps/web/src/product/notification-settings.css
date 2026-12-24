@@ -89,6 +89,9 @@
   min-height: 44px;
   gap: 8px;
 }
+.mn-privacy > .mg-btn:only-child {
+  margin-left: auto;
+}
 .mn-footer {
   margin: 2px 0 6px;
 }

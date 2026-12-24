@@ -41,7 +41,8 @@ import { DocumentDialog, grantState, useGrantClock } from './business-document'
 import { useRecovery } from './business-recovery'
 import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
-import { instant } from './workspace-data'
+import { endAfter, type FieldRule } from './field-rules'
+import { instant, wallClock } from './workspace-data'
 
 const boxes = {
   inbox: '결재 대기',
@@ -274,11 +275,21 @@ function Delegations({
   const now = useGrantClock(delegations, reload)
   const send = useWrite(client)
   const fields = useFieldErrors<'delegate' | 'from' | 'to'>('biz-delegation')
+  const [opened, setOpened] = useState('')
   function open(value: Delegation | 'new') {
     guard.reset()
     action.setError('')
     fields.clear()
+    setOpened(wallClock(new Date().toISOString(), session.timeZone))
     show(value)
+  }
+  const order = endAfter('from', '위임 종료를 시작보다 늦은 시각으로 입력해 주세요.')
+  const ending: FieldRule<'from'> = {
+    ...order,
+    late: (value, other) =>
+      order.late?.(value, other) ||
+      (Date.parse(instant(value, session.timeZone) ?? '') <= Date.now() &&
+        '위임 종료를 현재 시각 이후로 입력해 주세요.'),
   }
   function save(values: FormData) {
     if (!current) return
@@ -290,11 +301,7 @@ function Delegations({
       !fields.check({
         delegate: !delegateId && '대결자를 선택해 주세요.',
         from: !fromTime && '위임 시작 시간을 입력해 주세요.',
-        to: !toTime
-          ? '위임 종료 시간을 입력해 주세요.'
-          : fromTime && fromTime >= toTime
-            ? '위임 종료를 시작보다 늦은 시각으로 입력해 주세요.'
-            : Date.parse(toTime) <= Date.now() && '위임 종료를 현재 시각 이후로 입력해 주세요.',
+        to: !toTime && '위임 종료 시간을 입력해 주세요.',
       })
     )
       return
@@ -410,19 +417,22 @@ function Delegations({
                 <div className="biz-pair">
                   <label htmlFor="biz-from">
                     위임 시작
-                    <Input type="datetime-local" id="biz-from" name="from" {...fields.field('from')} />
+                    <Input
+                      type="datetime-local"
+                      id="biz-from"
+                      name="from"
+                      defaultValue={opened}
+                      {...fields.field('from')}
+                    />
                     {fields.message('from')}
                   </label>
                   <label htmlFor="biz-to">
                     위임 종료
-                    <Input type="datetime-local" id="biz-to" name="to" {...fields.field('to')} />
+                    <Input type="datetime-local" id="biz-to" name="to" {...fields.field('to', ending)} />
                     {fields.message('to')}
                   </label>
                 </div>
                 <small>{session.timeZone} 기준 · 종료 시각 제외</small>
-                <Notice tone="warning">
-                  위임 중에도 본인이 결재할 수 있어요. 대결자가 처리한 기록이 남아요.
-                </Notice>
               </>
             ) : (
               <p>

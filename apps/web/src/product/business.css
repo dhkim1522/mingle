@@ -616,6 +616,12 @@
   justify-self: start;
   min-height: 44px;
 }
+.biz-total-fill {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 .biz-suffix {
   position: relative;
   display: block;

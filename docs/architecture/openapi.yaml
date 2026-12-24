@@ -6675,6 +6675,7 @@ components:
           additionalProperties: false
           properties:
             employeeNumber:
+              description: 비우면 회사에서 쓰지 않은 번호를 1001부터 자동으로 부여한다.
               type: string
               minLength: 1
               maxLength: 100
@@ -6688,7 +6689,6 @@ components:
               type: string
               format: date
           required:
-          - employeeNumber
           - position
           - joinedOn
       required:
@@ -9652,6 +9652,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        dailyMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: 오늘 적용되는 근무 정책의 하루 근무 시간(분). 인사 관리자가 구성원 잔액을 볼 때만 있고, 근무 정책이 없으면 없음
         leaveTypeName:
           type: string
           minLength: 1
@@ -12873,6 +12878,7 @@ components:
         memberId:
           $ref: '#/components/schemas/Id'
         employeeNumber:
+          description: 비우면 회사에서 쓰지 않은 번호를 1001부터 자동으로 부여한다.
           type: string
           minLength: 1
         position:
@@ -12894,7 +12900,6 @@ components:
           minLength: 1
       required:
       - memberId
-      - employeeNumber
       - position
       - joinedOn
       - endedOn

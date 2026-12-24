@@ -33,7 +33,6 @@ import { type EditPart, part } from './edit-merge'
 import { AudienceList, AudienceSummary, AudienceTree, CalendarTree } from './schedule-audience'
 import './company-calendar.css'
 import {
-  useCommand,
   alertFor,
   errorMessage,
   Loading,
@@ -41,20 +40,22 @@ import {
   stamp,
   submitted,
   useAction,
+  useCommand,
   useDiscardGuard,
 } from './controls'
 import { useFieldErrors } from './field-errors'
+import { endAfter, keepLength } from './field-rules'
 import {
   type Directory,
   dayAt,
   dayLabel,
-  instant,
   groupsOf,
+  instant,
   memberLabel,
   monthAt,
   monthGrid,
-  type Schedule,
   periodLabel,
+  type Schedule,
   wallClock,
   zoneLabel,
 } from './workspace-data'
@@ -65,6 +66,32 @@ type CompanyEvent = Schema['CompanyEvent']
 type CompanyItem = Schema['CompanyCalendarItem']
 type Kind = CompanyEvent['kind']
 const kindLabel: Record<Kind, string> = { meeting: '외근·미팅', company: '회사 행사' }
+
+const recentKey = (directory: Directory) =>
+  `mingle.companyCalendar.audience.${directory.session.membership.tenantId}.${directory.me}`
+function rememberAudience(directory: Directory, ids: string[]) {
+  try {
+    localStorage.setItem(recentKey(directory), JSON.stringify(ids))
+  } catch {
+    // Storage may be unavailable in a private browser window.
+  }
+}
+/** My teams, then the audience I last shared an event with from this device. Nothing is chosen for me. */
+function quickAudiences(directory: Directory, tree: AudienceTree) {
+  const quick = directory.myTeams.map((team) => ({ label: `내 팀 · ${team.name}`, ids: [team.id] }))
+  let recent: unknown
+  try {
+    recent = JSON.parse(localStorage.getItem(recentKey(directory)) ?? 'null')
+  } catch {
+    recent = null
+  }
+  if (!Array.isArray(recent)) return quick
+  const ids = recent.filter((id) => typeof id === 'string')
+  const { summary, valid } = tree.describe(ids)
+  if (!valid || (ids.length === 1 && quick.some((one) => one.ids[0] === ids[0]))) return quick
+  const label = summary[0] + (summary.length > 1 ? ` 외 ${summary.length - 1}` : '')
+  return [...quick, { label: `최근 · ${label}`, ids }]
+}
 
 type Filters = { absence: boolean; meeting: boolean; company: boolean; teams: string[]; mine: boolean }
 
@@ -491,6 +518,7 @@ function CompanyEventEditor({
   // The inputs keep the wall clock they were filled with, even when the company moves while this is open.
   const [zone] = useState(companyZone)
   const tree = useMemo(() => new AudienceTree(directory.teams), [directory.teams])
+  const quick = useMemo(() => quickAudiences(directory, tree), [directory, tree])
   const [targets, setTargets] = useState(event?.audienceTeamIds ?? [])
   const [pending, setPending] = useState<string[] | undefined>(() =>
     !event && window.matchMedia('(max-width: 900px)').matches ? [] : undefined,
@@ -506,7 +534,14 @@ function CompanyEventEditor({
   const command = useCommand()
   const guard = useDiscardGuard()
   const action = useAction()
-  const fields = useFieldErrors<'audience' | 'title' | 'date' | 'last' | 'start' | 'end'>('msw-company')
+  const fields = useFieldErrors<'audience' | 'title' | 'date' | 'last' | 'start' | 'end' | 'location'>(
+    'msw-company',
+  )
+  const dateInput = useRef<HTMLInputElement>(null)
+  const lastInput = useRef<HTMLInputElement>(null)
+  const endInput = useRef<HTMLInputElement>(null)
+  // The day picked before the end date appears, so an all-day event starts out as that one day.
+  const [picked, pick] = useState('')
   const audienceCard = useRef<HTMLElement>(null)
   function choose(ids: string[]) {
     setTargets(ids)
@@ -590,6 +625,7 @@ function CompanyEventEditor({
       setAttendees(next.attendeeIds)
       setTargets(next.audienceTeamIds)
       setPending(undefined)
+      pick('')
     },
   })
   const { current, values } = conflict
@@ -597,6 +633,10 @@ function CompanyEventEditor({
   const start = values ? local(values.startsAt) : `${day}T09:00`
   const end = values ? local(values.endsAt) : `${day}T10:00`
   const lastDay = values?.allDay ? lastDate(values) : start.slice(0, 10)
+  function wholeDay(next: boolean) {
+    pick(dateInput.current?.value ?? '')
+    setAllDay(next)
+  }
   const people = directory.members.filter((member) => member.id !== (event?.createdBy ?? me))
   /** The event can disappear for me at any step: while saving, cancelling or reading the newest version. */
   async function reachable(job: () => Promise<void>) {
@@ -639,7 +679,6 @@ function CompanyEventEditor({
           : undefined
     const startsAt = kept?.startsAt ?? pickedStart
     const endsAt = kept?.endsAt ?? pickedEnd
-    const reversed = !!startsAt && !!endsAt && Date.parse(startsAt) >= Date.parse(endsAt)
     const audienceError =
       !valid &&
       (!targets.length
@@ -651,7 +690,6 @@ function CompanyEventEditor({
       audience: audienceError,
       title: !title && '제목을 입력해 주세요.',
       date: !date && (allDay ? '시작 날짜를 선택해 주세요.' : '날짜를 선택해 주세요.'),
-      last: allDay && reversed && '끝 날짜는 시작 날짜와 같거나 늦은 날짜로 선택해 주세요.',
       start:
         !allDay &&
         (!from
@@ -661,9 +699,7 @@ function CompanyEventEditor({
         !allDay &&
         (!to
           ? '종료 시간을 선택해 주세요.'
-          : date && !endsAt
-            ? '이 시간대에 없는 시각이에요. 다른 시간을 선택해 주세요.'
-            : reversed && '종료 시간은 시작 시간보다 늦게 선택해 주세요.'),
+          : !!date && !endsAt && '이 시간대에 없는 시각이에요. 다른 시간을 선택해 주세요.'),
     })
     if (!checked || !startsAt || !endsAt) {
       // On a wide screen the organization list beside the form is the field; the change button is hidden.
@@ -687,7 +723,13 @@ function CompanyEventEditor({
       if (!event) {
         const path = '/company/events'
         const body: Schema['CompanyEventInput'] = { kind, ...attributes }
-        saved(await client.request<CompanyEvent>(path, { method: 'POST', body, key: command(path, body) }))
+        const created = await client.request<CompanyEvent>(path, {
+          method: 'POST',
+          body,
+          key: command(path, body),
+        })
+        rememberAudience(directory, targets)
+        saved(created)
         return
       }
       const path = `/company/events/${event.id}`
@@ -738,7 +780,7 @@ function CompanyEventEditor({
       }}
     >
       <div className="msw-form">
-        <AudienceList tree={tree} selection={draft} value={pending} change={setPending} />
+        <AudienceList tree={tree} selection={draft} value={pending} change={setPending} quick={quick} />
         <div className="mx-actions">
           <Button variant="secondary" onClick={() => setPending([])}>
             초기화
@@ -806,10 +848,15 @@ function CompanyEventEditor({
           </h3>
           <AudienceList
             tree={tree}
+            quick={editable ? quick : undefined}
             selection={selection}
             value={targets}
             disabled={!editable || action.busy}
-            change={choose}
+            change={(ids) => {
+              choose(ids)
+              // A quick choice is a button, so the form sees no change event.
+              guard.markEdited()
+            }}
             error={{ id: 'msw-company-audience-list-error', message: fields.errors.audience }}
             note={conflict.note(audience)}
           />
@@ -829,7 +876,7 @@ function CompanyEventEditor({
                 const value = next === '회사 행사' ? 'company' : 'meeting'
                 guard.markEdited()
                 setKind(value)
-                setAllDay(value === 'company')
+                wholeDay(value === 'company')
               }}
             />
           ) : null}
@@ -845,9 +892,8 @@ function CompanyEventEditor({
               <Input
                 id="msw-company-title"
                 name="title"
-                maxLength={100}
                 defaultValue={values?.title}
-                {...conflict.field('title', fields.field('title'))}
+                {...conflict.field('title', fields.field('title', { limit: 100 }))}
               />
               {fields.message('title')}
               {conflict.note('title')}
@@ -857,7 +903,7 @@ function CompanyEventEditor({
                 label="하루 종일"
                 checked={allDay}
                 onChange={(e) => {
-                  setAllDay(e.target.checked)
+                  wholeDay(e.target.checked)
                   fields.clear('last')
                   fields.clear('start')
                   fields.clear('end')
@@ -871,11 +917,14 @@ function CompanyEventEditor({
               <label htmlFor="msw-company-date">
                 {allDay ? '시작 날짜' : '날짜'}
                 <Input
+                  ref={dateInput}
                   type="date"
                   id="msw-company-date"
                   name="date"
                   defaultValue={start.slice(0, 10)}
-                  onChange={() => fields.clear('last')}
+                  onChange={(e) => {
+                    if (keepLength(e.currentTarget, lastInput.current)) fields.clear('last')
+                  }}
                   {...conflict.field('date', fields.field('date'))}
                 />
                 {fields.message('date')}
@@ -885,11 +934,18 @@ function CompanyEventEditor({
                 <label htmlFor="msw-company-last">
                   끝 날짜
                   <Input
+                    ref={lastInput}
                     type="date"
                     id="msw-company-last"
                     name="last"
-                    defaultValue={lastDay}
-                    {...conflict.field('last', fields.field('last'))}
+                    defaultValue={picked && picked !== start.slice(0, 10) ? picked : lastDay}
+                    {...conflict.field(
+                      'last',
+                      fields.field(
+                        'last',
+                        endAfter('date', '끝 날짜는 시작 날짜와 같거나 늦은 날짜로 선택해 주세요.', true),
+                      ),
+                    )}
                   />
                   {fields.message('last')}
                   {conflict.note('last')}
@@ -906,8 +962,7 @@ function CompanyEventEditor({
                     name="start"
                     defaultValue={start.slice(11)}
                     onChange={(e) => {
-                      if (e.currentTarget.form && read(new FormData(e.currentTarget.form), 'end'))
-                        fields.clear('end')
+                      if (keepLength(e.currentTarget, endInput.current)) fields.clear('end')
                     }}
                     {...conflict.field('start', fields.field('start'))}
                   />
@@ -917,11 +972,15 @@ function CompanyEventEditor({
                 <label htmlFor="msw-company-end">
                   종료 시간
                   <Input
+                    ref={endInput}
                     type="time"
                     id="msw-company-end"
                     name="end"
                     defaultValue={end.slice(11)}
-                    {...conflict.field('end', fields.field('end'))}
+                    {...conflict.field(
+                      'end',
+                      fields.field('end', endAfter('start', '종료 시간은 시작 시간보다 늦게 선택해 주세요.')),
+                    )}
                   />
                   {fields.message('end')}
                   {conflict.note('end')}
@@ -933,10 +992,10 @@ function CompanyEventEditor({
               <Input
                 id="msw-company-location"
                 name="location"
-                maxLength={100}
                 defaultValue={values?.location}
-                {...conflict.field('location')}
+                {...conflict.field('location', fields.field('location', { limit: 100 }))}
               />
+              {fields.message('location')}
               {conflict.note('location')}
             </label>
             <Disclosure
@@ -996,7 +1055,6 @@ function CompanyEventEditor({
               {conflict.note(audience, '-summary')}
             </div>
             {fields.message('audience')}
-            <small>등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.</small>
           </div>
           {alertFor(action.error)}
           {event && editable && !conflict.active && (

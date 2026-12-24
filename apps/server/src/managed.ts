@@ -145,9 +145,11 @@ export async function issueAccounts(
       )
         fail(403, 'FORBIDDEN')
       await catalog.requireChoice('ranks', input.record.position)
-      const number = clean(input.record.employeeNumber)
-      if (employeeNumbers.has(number)) fail(409, 'EMPLOYEE_NUMBER_TAKEN')
-      employeeNumbers.add(number)
+      if (input.record.employeeNumber !== undefined) {
+        const number = clean(input.record.employeeNumber)
+        if (employeeNumbers.has(number)) fail(409, 'EMPLOYEE_NUMBER_TAKEN')
+        employeeNumbers.add(number)
+      }
     }
   }
   if (
@@ -192,7 +194,7 @@ export async function issueAccounts(
     await ctx.db.query(primaryFirst, [ctx.tenant, teamIds, id])
     await validateMembership(ctx, id)
     if (input.record) {
-      await openRecord(ctx, id, input.record, teams.name(teamIds[0]), catalog)
+      await openRecord(ctx, id, input.record, teams.name(teamIds[0]), catalog, [...employeeNumbers])
     }
     await change(ctx, 'membership', 'created', 1, id)
     if (mail) {

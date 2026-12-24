@@ -6,7 +6,7 @@ import { usePreferences } from './preferences'
 import type { Client } from './api'
 import { alertFor, Loading, submitted, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
-import { checkNewPassword, passwordCodes } from './password-rules'
+import { checkNewPassword, passwordCodes, passwordFieldRules } from './password-rules'
 
 type Props = {
   client: Client
@@ -105,8 +105,7 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
                     type="password"
                     name={field}
                     autoComplete="new-password"
-                    maxLength={128}
-                    {...fields.field(field)}
+                    {...fields.field(field, passwordFieldRules[field])}
                   />
                   {fields.message(field)}
                 </div>
@@ -156,7 +155,6 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
               <IconTile icon={MonitorSmartphone} tone="blue" size="section" />
               <span className="mx-grow">
                 <strong>다른 기기 로그아웃</strong>
-                <small>현재 기기만 로그인한 채로 유지해요.</small>
               </span>
             </button>
           </div>

@@ -456,6 +456,8 @@ export async function editConflicts(browser, origin, keys) {
       await field('발령 적용일').fill(today)
       await field('변경 사유').fill('내 정정')
     }
+    // The department is chosen from the company's teams.
+    for (const name of ['제품', '경영']) await admin.post('/admin/teams', { name })
     await page.reload()
     await button('인사 관리').click()
     await page.getByRole('button').filter({ hasText: record.employeeNumber }).click()
@@ -534,7 +536,7 @@ export async function editConflicts(browser, origin, keys) {
       '바꾸기 전 값 · 제품',
       '먼저 저장된 값 · 사원',
     )
-    await field('부서').fill('제품')
+    await field('부서').selectOption('제품')
     await field('직급').selectOption('대리')
     await saved('다시 저장')
     await kept('대리', '제품')
@@ -579,7 +581,7 @@ export async function editConflicts(browser, origin, keys) {
     await expect(field('직급')).toHaveValue('대리')
     await admin.patch('/admin/catalog', { ranks: ['사원', '대리', '과장', '이사'] }, etag)
     await amend({ position: '과장' })
-    await field('부서').fill('경영')
+    await field('부서').selectOption('경영')
     await button('저장', dialog).click()
     await stopped('한결님이 직급을 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 대리')
     await expect(field('직급')).toHaveValue('과장')

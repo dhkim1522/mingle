@@ -68,10 +68,9 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
           <Textarea
             id="biz-cancel-reason"
             name="reason"
-            maxLength={500}
             rows={3}
             disabled={action.busy}
-            {...fields.field('reason')}
+            {...fields.field('reason', { limit: 500 })}
           />
           {fields.message('reason')}
         </label>

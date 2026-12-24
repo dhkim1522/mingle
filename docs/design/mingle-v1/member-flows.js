@@ -61,7 +61,6 @@ function memberFlow(key) {
             .map(([name, team, color]) => line(person(name, team, color), div('tick on', i('check', 13))))
             .join(''),
         ),
-        small('새 대화방을 만들어요. 이후 그룹을 변경해도 대화방 참여자는 유지돼요.'),
       ),
       footer(
         'contacts-group',
@@ -110,8 +109,6 @@ function memberFlow(key) {
         inp(
           '상태 메시지',
           busy || away ? '오후 3시까지 외근' : '<span class="weak">예) 오후 3시까지 외근</span>',
-          '',
-          '주소록과 대화에서 동료에게 보여요.',
         ),
         busy || away ? sel('유지 시간', '그대로 · 오늘 오후 3시') : '',
       ),

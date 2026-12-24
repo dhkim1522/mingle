@@ -119,7 +119,6 @@ export function ApprovalForms({
           </div>
         </dl>
         {owner && <FormOwner client={client} owner={owner} candidates={candidates} changed={state.reload} />}
-        <Notice>양식을 고쳐도 이미 올린 기안은 올릴 때의 양식 그대로 남아요.</Notice>
       </section>
       {editing && editing !== 'new' && !editable && (
         <FormPreview

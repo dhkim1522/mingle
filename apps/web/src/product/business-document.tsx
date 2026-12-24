@@ -713,13 +713,6 @@ function SubmitRoute({
           {modes.includes('reference') && (!auto || policyRoute.data) && (
             <PeoplePicker title="참조자" people={available} ids={references} onChange={setRefs} />
           )}
-          {!auto && stages.some((step) => step.mode === 'parallel') && (
-            <small>병렬 합의는 전원이 승인해야 완료돼요.</small>
-          )}
-          {references.length > 0 && <small>참조자는 문서만 열람할 수 있어요.</small>}
-          {suggestion?.source === 'form' && !manual && (
-            <Notice>양식에 지정된 결재선이에요. 필요하면 변경할 수 있어요.</Notice>
-          )}
         </fieldset>
       )}
       {alertFor(flow.error)}
@@ -873,7 +866,6 @@ function DecisionPanel({
           결재자의 계정이 정지돼 결재가 종료됐어요.{author && ' 결재자를 변경해 다시 기안해 주세요.'}
         </Notice>
       )}
-      {reference && <Notice>참조자는 문서만 열람할 수 있어요.</Notice>}
       {item.steps.map((step) => {
         const actor = currentActor(step)
         const grant = actor?.grant
@@ -960,7 +952,7 @@ function DecisionPanel({
           {choice.type === 'reject' && (
             <label htmlFor="biz-reason">
               반려 사유
-              <Textarea id="biz-reason" name="reason" maxLength={2000} rows={3} {...fields.field('reason')} />
+              <Textarea id="biz-reason" name="reason" rows={3} {...fields.field('reason', { limit: 2000 })} />
               {fields.message('reason')}
             </label>
           )}

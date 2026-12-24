@@ -620,6 +620,10 @@
 .ma-fields .mx-id {
   --field-height: 45px;
 }
+/* 다른 칸처럼 이름표가 한 줄을 차지해야 옆 칸과 입력칸 높이가 맞는다 */
+.mx-account-input > label {
+  display: block;
+}
 .ma-fields .mx-account-input .mx-muted {
   display: block;
   font-size: var(--font-caption);

@@ -6,8 +6,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { FindPassword } from './password-links'
 import { ApiError, type Client } from './api'
 import { alertFor, Gate, read, submitted, useAction } from './controls'
-import { useFieldErrors } from './field-errors'
-import { checkNewPassword, passwordCodes } from './password-rules'
+import { type FieldControl, useFieldErrors } from './field-errors'
+import { checkNewPassword, passwordCodes, passwordFieldRules } from './password-rules'
 
 // Only a successful login can supply a new suffix. Never persist the credentials object.
 const loginKey = 'mingle.login'
@@ -115,7 +115,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
       })
   })
   // Shared with password recovery, which checks the same field with its own errors.
-  const idField = (state: ReturnType<typeof fields.field>, error: ReactNode) => (
+  const idField = (state: FieldControl, error: ReactNode) => (
     <div>
       <label htmlFor="mx-email">아이디</label>
       <div className={suffix ? 'mx-id' : 'mx-login-field'}>
@@ -147,6 +147,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
         client={client}
         field={idField}
         email={id.trim() + suffix}
+        suffix={saved.suffix}
         back={() => {
           setFinding(false)
           requestAnimationFrame(() => input.current?.focus())
@@ -175,9 +176,10 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
               type={visible ? 'text' : 'password'}
               name={change ? 'newPassword' : 'password'}
               placeholder={change ? undefined : '비밀번호 입력'}
-              maxLength={change ? 128 : undefined}
               autoComplete={change ? 'new-password' : 'current-password'}
-              {...fields.field(change ? 'newPassword' : 'password')}
+              {...(change
+                ? fields.field('newPassword', passwordFieldRules.newPassword)
+                : fields.field('password'))}
             />
             <button
               type="button"
@@ -196,9 +198,8 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
               id="mx-confirm"
               type="password"
               name="confirm"
-              maxLength={128}
               autoComplete="new-password"
-              {...fields.field('confirm')}
+              {...fields.field('confirm', passwordFieldRules.confirm)}
             />
             {fields.message('confirm')}
           </div>

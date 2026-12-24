@@ -64,9 +64,8 @@ export function FormPreview({
           <Input
             id="biz-preview-title"
             value={title}
-            maxLength={500}
             aria-required
-            {...fields.field('title')}
+            {...fields.field('title', { limit: 500 })}
             onChange={(e) => setTitle(e.target.value)}
           />
           {fields.message('title')}
@@ -77,7 +76,6 @@ export function FormPreview({
             values={values}
             set={(id, value) => {
               setValues((current) => ({ ...current, [id]: value }))
-              fields.clear(id)
               setComplete(false)
             }}
             fields={fields}
@@ -96,7 +94,6 @@ export function FormPreview({
           내용 (선택)
           <Textarea id="biz-preview-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
         </label>
-        <Notice tone="neutral">미리 보기에서 입력한 내용은 저장되지 않아요.</Notice>
         {complete && <Notice tone="success">필수 항목을 모두 채웠어요.</Notice>}
         <div className="mx-actions">
           <Button variant="secondary" onClick={close}>

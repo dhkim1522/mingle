@@ -1,71 +1,71 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import './management.css'
 import { kit } from '@mingle/assets'
 import {
-  Tabs,
-  IconTile,
   Avatar,
   Badge,
   Button,
+  IconTile,
   Input,
-  Select,
   Modal,
   Notice,
   SearchField,
+  Select,
+  Tabs,
   toast,
 } from '@mingle/ui'
-import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
+import { ManagementLayout, type OrgNode, OrgTree } from '@mingle/ui/patterns/people'
 import {
   ArrowRight,
   CalendarDays,
-  FileText,
-  KeyRound,
-  LockKeyhole,
-  Network,
-  Pencil,
   ChevronRight,
   Clock3,
+  FileSpreadsheet,
   Files,
+  FileText,
+  Globe2,
+  KeyRound,
   LayoutDashboard,
   ListChecks,
+  LockKeyhole,
   LogOut,
-  Globe2,
-  UserPlus,
-  SlidersHorizontal,
-  FileSpreadsheet,
+  Network,
   Palette,
+  Pencil,
   Plus,
   Settings,
+  SlidersHorizontal,
   TriangleAlert,
+  UserPlus,
   UserRoundCheck,
   UserRoundMinus,
   UsersRound,
 } from 'lucide-react'
-import { live, type Client } from './api'
-import { Editor, editTitles, type AdminEdit } from './admin-edit'
+import { activeDomain, CompanyDomain } from './account-policy'
+import { CatalogView, catalogLabels } from './admin-catalog'
+import { type AdminEdit, Editor, editTitles } from './admin-edit'
 import { GroupsPanel } from './admin-groups'
+import { type Client, live } from './api'
+import { Policies } from './business'
+import { LogoCard, ShellLogo } from './company-logo'
 import {
   Header,
   Loading,
   Metrics,
   roleLabel,
-  stamp,
   Starting,
+  stamp,
   useAction,
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
 } from './controls'
-
 import { useFieldErrors } from './field-errors'
+import { endAfter, type FieldRule } from './field-rules'
 import { IssuedAccounts } from './issued-accounts'
-import { activeDomain, CompanyDomain } from './account-policy'
 import { usePreferences } from './preferences'
-import { Policies } from './business'
-import { CatalogView, catalogLabels } from './admin-catalog'
-import { LogoCard, ShellLogo } from './company-logo'
 import { orderable, TeamOrder } from './team-order'
 
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
@@ -193,7 +193,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     setReviewTitle(undefined)
     setEdit(next)
   }
-  const [issued, share] = useState<Schema['IssuedBatch']>()
+  const [issued, share] = useState<{ batch: Schema['IssuedBatch']; again?: AdminEdit }>()
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
   const go = (id: string, kind: PolicyKind = 'work') => {
@@ -264,11 +264,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     open(undefined)
     setError('')
   }
-  const save = (job: () => Promise<unknown>, message: string) =>
+  const save = (job: () => Promise<unknown>, message: string, again?: AdminEdit) =>
     void run(async () => {
       const result = await job()
       close()
-      if (result && typeof result === 'object' && 'accounts' in result) share(result as Schema['IssuedBatch'])
+      if (result && typeof result === 'object' && 'accounts' in result)
+        share({ batch: result as Schema['IssuedBatch'], again })
       toast.success(message)
       reload()
     })
@@ -332,7 +333,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       </Button>
       <Button
         variant={teams.length ? 'primary' : 'secondary'}
-        onClick={() => open({ kind: 'issue', teamId: current?.id ?? '' })}
+        onClick={() => open({ kind: 'issue', teamIds: current ? [current.id] : [] })}
       >
         <UserPlus size={16} />
         계정 발급
@@ -388,7 +389,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                   <div className="mx-idcard ma-first-team">
                     <div>
                       <strong>아직 등록된 조직이 없어요</strong>
-                      <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어져요.</p>
                       <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
                         <Plus size={16} />첫 조직 만들기
                       </Button>
@@ -618,9 +618,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           ))}
                         </Select>
                       </div>
-                      {memberView === '권한' && (
-                        <Notice>회사 역할은 전체 조직에, 조직장 권한은 소속 팀에만 적용돼요.</Notice>
-                      )}
                       {memberView === '조직' &&
                         (current ? (
                           <Notice tone="success">
@@ -751,7 +748,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       <dd>{activeDomain(data.overview)}</dd>
                     </div>
                   </dl>
-                  <Notice>근무 기록과 정책 적용일은 회사 시간대를 기준으로 해요.</Notice>
                 </section>
               </div>
             )}
@@ -763,7 +759,19 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
           </>
         )}
       </div>
-      {issued && <IssuedAccounts batch={issued} close={() => share(undefined)} />}
+      {issued && (
+        <IssuedAccounts
+          batch={issued.batch}
+          close={() => share(undefined)}
+          again={
+            issued.again &&
+            (() => {
+              share(undefined)
+              open(issued.again)
+            })
+          }
+        />
+      )}
       <Modal
         open={!!edit}
         width={
@@ -939,9 +947,12 @@ function History({
 }
 
 // Dates the change history can be filtered by; the last day is sent as the next midnight.
-function outside(date: string) {
-  return !!date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '0001-01-01' || date > '9999-12-30')
+const within: FieldRule<never> = {
+  late: (date) =>
+    (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '0001-01-01' || date > '9999-12-30') &&
+    '0001-01-01부터 9999-12-30 사이 날짜로 입력해 주세요.',
 }
+const until = endAfter('from', '마지막 날은 시작일과 같거나 이후 날짜로 선택해 주세요.', true)
 function ChangeHistory({ client, zone, revision }: { client: Client; zone: string; revision: number }) {
   const [filters, filter] = useState('')
   const [showDates, toggleDates] = useState(false)
@@ -980,14 +991,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           const category = String(values.get('category') || '')
           const from = String(values.get('from') || '')
           const last = String(values.get('last') || '')
-          const range = '0001-01-01부터 9999-12-30 사이 날짜로 입력해 주세요.'
-          const valid = fields.check({
-            from: outside(from) && range,
-            last: outside(last)
-              ? range
-              : !!from && last < from && '마지막 날은 시작일과 같거나 이후 날짜로 선택해 주세요.',
-          })
-          if (!valid) return toggleDates(true)
+          if (!fields.check({})) return toggleDates(true)
           const next = new URLSearchParams()
           if (category) next.set('category', category)
           if (from) next.set('from', from)
@@ -1031,12 +1035,27 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           <div className="mx-change-filter">
             <label>
               시작일
-              <Input name="from" type="date" min="0001-01-01" max="9999-12-30" {...fields.field('from')} />
+              <Input
+                name="from"
+                type="date"
+                min="0001-01-01"
+                max="9999-12-30"
+                {...fields.field('from', within)}
+              />
               {fields.message('from')}
             </label>
             <label>
               마지막 날
-              <Input name="last" type="date" min="0001-01-01" max="9999-12-30" {...fields.field('last')} />
+              <Input
+                name="last"
+                type="date"
+                min="0001-01-01"
+                max="9999-12-30"
+                {...fields.field('last', {
+                  ...until,
+                  late: (date, other) => within.late?.(date, () => '') || until.late?.(date, other),
+                })}
+              />
               {fields.message('last')}
             </label>
             <div className="mx-inline">
