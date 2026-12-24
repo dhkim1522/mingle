@@ -165,6 +165,9 @@ export function AttachedMessage({
   const [open, setOpen] = useState<string>()
   const [near, setNear] = useState(false)
   const media = useRef<HTMLDivElement>(null)
+  // 기억하는 장수를 넘겨 저장소에서 빠져도 이미 보여 준 그림은 그대로 둔다.
+  const kept = useRef(new Map<string, Picture>())
+  const pictureOf = (id: string) => store.pictures.get(id) ?? kept.current.get(id)
 
   const images = ids.flatMap((id) => {
     const file = store.files.get(id)
@@ -206,7 +209,13 @@ export function AttachedMessage({
   const load = useCallback(
     (file: FileItem) => {
       setFailed((old) => (old.has(file.id) ? new Set([...old].filter((id) => id !== file.id)) : old))
-      void loadPicture(client, file).then(refresh, () => setFailed((old) => new Set(old).add(file.id)))
+      void loadPicture(client, file).then(
+        (picture) => {
+          kept.current.set(file.id, picture)
+          refresh()
+        },
+        () => setFailed((old) => new Set(old).add(file.id)),
+      )
     },
     [client],
   )
@@ -215,7 +224,7 @@ export function AttachedMessage({
     if (!near) return
     for (const id of wanted.split(',')) {
       const file = store.files.get(id)
-      if (file && !store.pictures.has(id)) load(file)
+      if (file && !kept.current.has(id)) load(file)
     }
   }, [near, wanted, store, load])
   useEffect(() => {
@@ -251,7 +260,7 @@ export function AttachedMessage({
                   ...images.map(({ id, name }) => ({
                     id,
                     name,
-                    ...store.pictures.get(id),
+                    ...pictureOf(id),
                     failed: failed.has(id),
                   })),
                   ...waiting.map((id) => ({ id, name: '첨부파일' })),
