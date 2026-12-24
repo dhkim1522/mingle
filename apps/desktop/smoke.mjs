@@ -98,7 +98,12 @@ if (location.pathname === '/admin') {
   }
   await report('done', true)
 }`
+let broken = false
 const server = createServer(async (request, response) => {
+  if (broken) {
+    response.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' })
+    return response.end('<!doctype html><h1>503</h1>')
+  }
   const { pathname } = new URL(request.url, 'http://127.0.0.1')
   if (pathname === '/report') {
     let body = ''
@@ -291,6 +296,13 @@ try {
   server.listen(52210, '127.0.0.1')
   await admin.heading('/admin')
   assert.equal(await admin.read('location.href'), address, '보던 주소로 돌아간다')
+  // 서버가 오류로 답하면 그 오류 화면이나 인터넷 안내가 아니라 서버 오류 안내를 보여 준다.
+  broken = true
+  void admin.send('Page.reload').catch(() => {})
+  await admin.heading('밍글에 연결하지 못했어요')
+  broken = false
+  await admin.heading('/admin')
+  assert.equal(await admin.read('location.href'), address, '서버 오류가 풀리면 보던 주소로 돌아간다')
   admin.close()
 
   await page.bringToFront()

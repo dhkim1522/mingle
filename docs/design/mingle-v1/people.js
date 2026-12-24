@@ -602,6 +602,17 @@ function appScreen(id) {
       'entry',
       div('entrycard', div('center', logo + box('wifi-off', 'peach', 22) + '<h2>인터넷에 연결되지 않았어요</h2>') + main('다시 시도', 'start')),
     )
+  if (id === 'app-error')
+    return (
+      div(
+        'entry',
+        div(
+          'entrycard',
+          div('center', logo + box('circle-alert', 'peach', 22) + '<h2>밍글에 연결하지 못했어요</h2>' + muted('잠시 후 다시 시도해 주세요.')) +
+            main('다시 시도', 'start'),
+        ),
+      ) + '<style>.entrycard .muted{margin-top:-6px;font-size:14px;font-weight:400;color:#5d6485}</style>'
+    )
   const toast = flex(i('info', 18), '<span>새 버전이 있어요</span>', go('app-offline', b('업데이트')), i('x', 16))
   return attendance().replace(/<\/div>$/, div('pc apptoast at-pc', toast) + div('phone apptoast at-phone', toast) + '</div>') + `<style>${APP_UPDATE_CSS}</style>`
 }
