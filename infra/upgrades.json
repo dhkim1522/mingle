@@ -23,5 +23,6 @@
   "029": ["029-room-notices.sql"],
   "030": ["030-default-forms.sql"],
   "031": ["031-form-owner.sql"],
-  "032": ["032-team-order.sql"]
+  "032": ["032-team-order.sql"],
+  "033": ["033-attendance-network.sql"]
 }
