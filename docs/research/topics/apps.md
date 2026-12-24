@@ -1,6 +1,6 @@
-# 앱 제작 방식과 로그인 유지
+# 앱 제작 방식, 로그인 유지, 코드 서명
 
-조사일 2026-12-23 · 범위: Windows·iPhone·Android 앱을 웹과 한 벌로 관리하는 방식, 앱에서 로그인을 유지하는 기간.
+조사일 2026-12-23 · 범위: Windows·iPhone·Android 앱을 웹과 한 벌로 관리하는 방식, 앱에서 로그인을 유지하는 기간. Windows 코드 서명은 2026-12-25 조사.
 
 ## 제작 방식
 
@@ -21,3 +21,18 @@
 | [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) | 가장 낮은 인증 단계(AAL1)에서 30일 이내 재인증 권고 |
 
 **판단** 앱만 로그인 후 30일을 유지하고 웹과 플랫폼 운영자는 기존 시간을 유지한다(2026-12-23 확정). 네이버웍스의 앱 세션 기간은 공식 자료에서 찾지 못했다.
+
+## Windows 코드 서명
+
+서명이 없으면 설치할 때 SmartScreen 경고가 뜨고, 스마트 앱 컨트롤이 켜진 PC에서는 막힐 수 있다. 인증서로 서명하면 게시자 이름이 보이고 신뢰가 다음 버전으로 이어진다. 다만 처음에는 서명해도 경고가 뜰 수 있고, 비싼 EV 인증서도 같다([SmartScreen 평판](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)).
+
+| 방법 | 비용 | 조건과 판단 |
+| --- | --- | --- |
+| [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) | [월 약 $9.99](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | **추천.** 한국은 조직만 신청할 수 있고 개인은 미국·캐나다만 된다. 조직 웹사이트와 그 도메인의 이메일이 필요하고 심사는 1~30영업일이다. 키 파일 없이 [Tauri 빌드](https://v2.tauri.app/distribute/sign/windows/)에서 서명한다. |
+| [Certum Standard(클라우드)](https://shop.certum.eu/standard-code-signing-in-the-cloud.html) | €209부터 | 대안. [개인도 신청할 수 있다](https://www.certum.eu/en/cert_offer_code_signing/). 접속할 때 휴대폰 앱의 인증 코드가 필요하다. 인증서 하나는 최대 459일이라 다시 발급받아야 한다. |
+| [Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | MSIX는 무료 | 보류. 경고가 없지만 Tauri는 [EXE·MSI만 만들고](https://v2.tauri.app/distribute/microsoft-store/), 이 형식은 스토어에 올릴 때도 인증서가 필요하다. |
+| EV 인증서 | 연 $400 이상 | 도입 안 함. 경고를 줄이는 효과가 일반 인증서와 같다. |
+
+**추천(검토 중)** 사업자 등록과 도메인 준비가 끝나면 조직으로 Artifact Signing을 신청하고, 거절되면 Certum을 쓴다. 심사 기간을 고려해 실제 도입 6주 전에는 신청한다.
+
+**확인하지 못한 것** Artifact Signing의 한국 조직 지원은 설정 문서(2026-05-21)에만 있고, 서명 방법 비교 문서(2026-11-10)는 미국·캐나다·EU·영국만 적었다. 신청 화면에서 한국을 고를 수 있는지, 개인사업자도 조직으로 인정하는지, Certum의 인증 코드 입력을 GitHub Actions에서 자동으로 처리할 수 있는지는 확인이 필요하다.
