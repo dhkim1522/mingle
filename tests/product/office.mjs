@@ -154,6 +154,157 @@ async function nightShift(page) {
   await button(panel, '예상 시간 확인').click()
   await button(panel, '초안 만들기').click()
   await expect(panel.locator('select[aria-label="1단계 결재자"] option:checked')).toHaveText('김하늘')
+  await button(panel, '닫기').click()
+  await retiredChoices(page, next)
+}
+
+// A choice the policy no longer offers stays empty. It must not turn into the first one of the list.
+async function retiredChoices(page, label) {
+  const panel = dialog(page)
+  const type = panel.getByLabel('휴가 종류')
+  const unit = panel.getByLabel('신청 단위')
+  const schedule = panel.getByLabel('기준 근무표')
+  const seoul = (date, time) => new Date(`${date}T${time}:00+09:00`).toISOString()
+  const next = new Date(Date.parse(label + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)
+  const sent = []
+  let offer = (policies) => policies
+  let period
+  const policies = async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: offer(await response.json()) })
+  }
+  const documents = async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    if (json.leave && period) json.leave.period = { ...json.leave.period, ...period }
+    await route.fulfill({ response, json })
+  }
+  const watch = (request) => request.url().endsWith('/me/leave-preview') && sent.push(request.postDataJSON())
+  const only = (modes, units) => (all) => {
+    const fixed = all.work.schedules.find((s) => s.mode === 'fixed')
+    all.work.schedules = modes.map(
+      (mode) => all.work.schedules.find((s) => s.mode === mode && mode !== 'flexible') ?? { ...fixed, mode },
+    )
+    all.leave.enabledUnits = units
+    return all
+  }
+  const reopen = async () => {
+    sent.length = 0
+    await page.reload()
+    await button(page, '결재').click()
+    await button(page, '내 기안').click()
+    await page
+      .locator('.biz-list button')
+      .filter({ hasText: label })
+      .filter({ hasText: '회수' })
+      .first()
+      .click()
+    await button(panel, '휴가 다시 신청').click()
+  }
+  const estimate = async (expected) => {
+    await button(panel, '예상 시간 확인').click()
+    await expect.poll(() => sent.length).toBe(1)
+    expect(sent[0]).toMatchObject(expected)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route('**/v1/me/policies', policies)
+  await page.route(/\/v1\/approvals\/[0-9a-f-]{36}$/, documents)
+  page.on('request', watch)
+
+  offer = (all) => {
+    only(['fixed', 'flexible'], ['day', 'halfDay'])(all)
+    all.leave.leaveTypes = all.leave.leaveTypes.filter((item) => item.code !== 'personal')
+    return all
+  }
+  await reopen()
+  for (const field of [type, unit, schedule]) await expect(field).toHaveValue('')
+  await expect(panel.getByText(/항목은 이제 쓸 수 없어요/)).toBeVisible()
+  await button(panel, '예상 시간 확인').click()
+  for (const text of [
+    '휴가 종류를 선택해 주세요.',
+    '신청 단위를 선택해 주세요.',
+    '기준 근무표를 선택해 주세요.',
+  ])
+    await expect(panel.getByText(text, { exact: true })).toBeVisible()
+  expect(sent).toEqual([])
+  await type.selectOption({ index: 1 })
+  await schedule.selectOption('fixed')
+  await expect(unit).toHaveValue('')
+  await unit.selectOption('day')
+  await panel.getByLabel('시작일', { exact: true }).fill(label)
+  await panel.getByLabel('마지막 날').fill(label)
+  await estimate({ leaveType: await type.inputValue(), unit: 'day', workMode: 'fixed' })
+
+  // A slot of the retired unit or schedule has to be picked again, even when the unit itself remains.
+  const slots = [
+    [
+      { unit: 'halfDay', workMode: 'shiftNight' },
+      next,
+      '02:00',
+      '06:00',
+      () => schedule.selectOption('fixed'),
+    ],
+    [{ unit: 'quarterDay', workMode: 'fixed' }, label, '16:00', '18:00', () => unit.selectOption('halfDay')],
+  ]
+  offer = only(['fixed', 'flexible'], ['day', 'halfDay'])
+  for (const [old, date, start, end, choose] of slots) {
+    period = { ...old, startsAt: seoul(date, start), endsAt: seoul(date, end) }
+    await reopen()
+    await choose()
+    await button(panel, '예상 시간 확인').click()
+    await expect(panel.getByText('휴가 구간을 다시 선택해 주세요.')).toBeVisible()
+    expect(sent).toEqual([])
+    await panel.getByRole('button', { name: /2구간/ }).click()
+    await estimate({ unit: 'halfDay', startsAt: seoul(date, '14:00'), endsAt: seoul(date, '18:00') })
+  }
+
+  // One night shift off is one day, also under the day schedule that replaces it.
+  period = {
+    unit: 'day',
+    workMode: 'shiftNight',
+    startsAt: seoul(label, '22:00'),
+    endsAt: seoul(next, '06:00'),
+  }
+  offer = only(['fixed'], ['day', 'halfDay'])
+  await reopen()
+  await expect(schedule).toHaveValue('fixed')
+  await expect(panel.getByText(/항목은 이제 쓸 수 없어요/)).toBeVisible()
+  await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(label)
+  await expect(panel.getByLabel('마지막 날')).toHaveValue(label)
+  await estimate({ workMode: 'fixed', startsAt: seoul(label, '09:00'), endsAt: seoul(label, '18:00') })
+
+  // Half of that shift runs past midnight. It is still one day when only whole days are left.
+  period = {
+    unit: 'halfDay',
+    workMode: 'shiftNight',
+    startsAt: seoul(label, '22:00'),
+    endsAt: seoul(next, '02:00'),
+  }
+  offer = only(['fixed', 'flexible'], ['day'])
+  await reopen()
+  await expect(unit).toHaveValue('day')
+  await expect(schedule).toHaveValue('')
+  await schedule.selectOption('fixed')
+  await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(label)
+  await expect(panel.getByLabel('마지막 날')).toHaveValue(label)
+  await estimate({ unit: 'day', startsAt: seoul(label, '09:00'), endsAt: seoul(label, '18:00') })
+
+  // The policy can also change while the form is open.
+  period = undefined
+  offer = (all) => all
+  await reopen()
+  await expect(type).toHaveValue('personal')
+  offer = (all) => {
+    all.leave.leaveTypes = all.leave.leaveTypes.filter((item) => item.code !== 'personal')
+    return only(['fixed', 'flexible'], ['day', 'halfDay'])(all)
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event('mingle:business')))
+  for (const field of [type, unit, schedule]) await expect(field).toHaveValue('')
+  await button(panel, '예상 시간 확인').click()
+  await expect(panel.getByText('휴가 종류를 선택해 주세요.', { exact: true })).toBeVisible()
+  expect(sent).toEqual([])
+  page.off('request', watch)
+  await page.unrouteAll({ behavior: 'wait' })
 }
 export async function office(browser, origin, keys) {
   const context = await browser.newContext()
