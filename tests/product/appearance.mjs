@@ -181,7 +181,9 @@ export function frameIssues(titleCenter) {
   const start = dialog.scrollTop
   for (const part of [0, 0.5, 1]) {
     dialog.scrollTop = part * (dialog.scrollHeight - dialog.clientHeight)
-    const gap = panel.getBoundingClientRect().bottom - closing.getBoundingClientRect().bottom
+    // A card longer than the dialog runs past its lower edge, where the buttons stay in sight.
+    const edge = Math.min(panel.getBoundingClientRect().bottom, dialog.getBoundingClientRect().bottom)
+    const gap = edge - closing.getBoundingClientRect().bottom
     if (position !== 'sticky' || Math.abs(gap) > 2) issues.push(['dialog buttons', position, part, gap])
   }
   dialog.scrollTop = start

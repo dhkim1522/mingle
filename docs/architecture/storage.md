@@ -79,6 +79,13 @@
 - `staff_requests`는 기존 근무의 정정과 막힌 출근 요청을 함께 담는다. 막힌 요청은 `blocked_at`·`blocked_shift`가 있고 승인할 때 만든 근무의 `shift_id`를 채운다. 처리 전 요청은 막힌 시각마다 하나, 퇴근 시각이 없는 요청은 구성원마다 하나다.
 - 직전 서버는 비어 있는 `shift_id`·`requested_end`를 읽지 못한다. 되돌리기 전에 처리 전 막힌 요청을 모두 결정하고, 남은 막힌 요청 행을 백업한 뒤 옮긴다. 새 열과 테이블은 그대로 둔다.
 
+## [034](../../apps/server/sql/034-last-editor.sql) 업무·일정의 마지막 수정자
+
+- `tasks`, `events`, `company_events`에 `updated_by`(같은 회사의 구성원)와 `updated_version`(그 저장으로 만들어진 버전)을 둔다. 버전을 올리는 같은 `UPDATE`에서 함께 바꾼다. 수정·보드 이동·취소와 퇴사 인계가 모두 해당한다.
+- `updated_version`이 `version`과 같을 때만 수정자로 읽는다. `updated_by`가 비어 있으면 플랫폼 운영자다. 운영자 계정은 이 열에 저장하지 않으며 감사 기록에서만 확인한다. 만든 뒤 수정하지 않은 행과 034 이전에 수정한 행은 수정자가 없다.
+- 이름은 저장하지 않고 조회할 때 구성원의 현재 표시명을 읽는다. 퇴사한 사람도 구성원 행이 남으므로 이름을 유지한다.
+- 직전 서버로 되돌려도 열을 그대로 둔다. 직전 서버는 `version`만 올리므로 그 행의 이전 수정자는 자동으로 무효가 된다.
+
 [논리 모델·ERD](domain-model.md) · [권한](access.md) · [계정](provisioning.md) · [동시성 처리](sequences.md)
 
 [마이그레이션 SQL](../../apps/server/sql)이 시범판의 실제 스키마다. 아래 계정 관련 제약은 [008-managed.sql](../../apps/server/sql/008-managed.sql)을 기준으로 한다. 나머지 표에는 정식 출시를 위한 제안도 포함한다.

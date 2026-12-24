@@ -2,6 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import type { Access, Context } from './core'
 import { change, check, clean, emit, fail, tag } from './core'
 import { EventAudience, eventVisibleTo } from './event-audience'
+import { LastEditor } from './last-editor'
 
 type CompanyEvent = Schema['CompanyEvent']
 type Kind = CompanyEvent['kind']
@@ -30,6 +31,7 @@ type Row = {
   version: number
   cancelledAt: Date | null
   cancelledBy: string | null
+  updatedBy: Schema['ChangeActor'] | null
 }
 
 const range = (from: number, to: number) =>
@@ -44,6 +46,7 @@ async function companyRows(
     `SELECT e.id,e.kind,e.title,e.starts_at AS "startsAt",e.ends_at AS "endsAt",e.all_day AS "allDay",
             e.location,e.attendee_ids AS "attendeeIds",e.time_zone AS "timeZone",e.created_by AS "createdBy",
             e.version,e.cancelled_at AS "cancelledAt",e.cancelled_by AS "cancelledBy",
+            ${LastEditor.projection('e')},
             ${EventAudience.projection}
        FROM company_events e JOIN tenants t ON t.id=e.tenant_id
       WHERE e.tenant_id=$1 AND ($2::text IS NULL OR e.id=$2) AND ${range(3, 4)}
@@ -52,10 +55,11 @@ async function companyRows(
       ORDER BY e.starts_at,e.id ${options.lock ? 'FOR UPDATE OF e' : ''}`,
     [ctx.tenant, options.id, options.from, options.to, ctx.member],
   )
-  return rows.map(({ cancelledAt, cancelledBy, location, startsAt, endsAt, ...row }) => ({
+  return rows.map(({ cancelledAt, cancelledBy, updatedBy, location, startsAt, endsAt, ...row }) => ({
     ...row,
     ...(location ? { location } : {}),
     ...(cancelledAt && cancelledBy ? { cancelledAt: cancelledAt.toISOString(), cancelledBy } : {}),
+    ...LastEditor.field(updatedBy),
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),
     etag: tag(row.version),
@@ -95,10 +99,15 @@ async function teamEvents(ctx: Context, teamIds: string[], from: string, to: str
   )
   if (allowed.rowCount !== teamIds.length) fail(403, 'FORBIDDEN')
   const { rows } = await ctx.db.query<
-    Omit<Schema['Event'], 'etag' | 'startsAt' | 'endsAt'> & { startsAt: Date; endsAt: Date }
+    Omit<Schema['Event'], 'etag' | 'startsAt' | 'endsAt' | 'updatedBy'> & {
+      startsAt: Date
+      endsAt: Date
+      updatedBy: Schema['ChangeActor'] | null
+    }
   >(
     `SELECT e.id,e.team_id AS "teamId",e.created_by AS "createdBy",e.title,e.version,
-            e.starts_at AS "startsAt",e.ends_at AS "endsAt",e.time_zone AS "timeZone"
+            e.starts_at AS "startsAt",e.ends_at AS "endsAt",e.time_zone AS "timeZone",
+            ${LastEditor.projection('e')}
        FROM events e JOIN tenants t ON t.id=e.tenant_id
       WHERE e.tenant_id=$1 AND e.team_id=ANY($2::text[]) AND ${range(3, 4)}
         AND NOT EXISTS (SELECT 1 FROM audit a WHERE a.tenant_id=e.tenant_id AND a.target_type='event'
@@ -106,10 +115,11 @@ async function teamEvents(ctx: Context, teamIds: string[], from: string, to: str
       ORDER BY e.starts_at,e.id`,
     [ctx.tenant, teamIds, from, to],
   )
-  return rows.map((row): Schema['CompanyCalendarItem'] => ({
+  return rows.map(({ updatedBy, ...row }): Schema['CompanyCalendarItem'] => ({
     type: 'team',
     event: {
       ...row,
+      ...LastEditor.field(updatedBy),
       etag: tag(row.version),
       startsAt: row.startsAt.toISOString(),
       endsAt: row.endsAt.toISOString(),
@@ -139,21 +149,26 @@ export async function getCompanyEvent(ctx: Context, id = ctx.params.id) {
 }
 
 type Input = Omit<Schema['CompanyEventInput'], 'kind'>
-async function validate(ctx: Context, input: Input) {
+const timeFields = ['startsAt', 'endsAt', 'allDay', 'timeZone'] as const
+
+async function validate(ctx: Context, input: Input, edited: Partial<Input> = input) {
   const startsAt = new Date(input.startsAt)
   const endsAt = new Date(input.endsAt)
   if (!(startsAt < endsAt) || startsAt.getUTCFullYear() < 1 || endsAt.getUTCFullYear() > 9999)
     fail(422, 'INVALID_INPUT')
   if (input.timeZone.includes('\0')) fail(422, 'INVALID_INPUT')
-  // Test both local midnights instead of assuming every day lasts 24 hours.
-  const zone = await ctx.db.query(
-    `SELECT 1 FROM tenants WHERE id=$1 AND time_zone=$2
-       AND (NOT $3::boolean OR (
-         ($4::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'
-         AND ($5::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'))`,
-    [ctx.tenant, input.timeZone, input.allDay ?? false, startsAt, endsAt],
-  )
-  if (!zone.rowCount) fail(422, 'INVALID_INPUT')
+  // Saved times stay valid after the company moves to another zone. Only new ones have to match it.
+  if (timeFields.some((key) => edited[key] !== undefined)) {
+    // Test both local midnights instead of assuming every day lasts 24 hours.
+    const zone = await ctx.db.query(
+      `SELECT 1 FROM tenants WHERE id=$1 AND time_zone=$2
+         AND (NOT $3::boolean OR (
+           ($4::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'
+           AND ($5::timestamptz AT TIME ZONE time_zone)::time = TIME '00:00'))`,
+      [ctx.tenant, input.timeZone, input.allDay ?? false, startsAt, endsAt],
+    )
+    if (!zone.rowCount) fail(422, 'INVALID_INPUT')
+  }
   const attendees = [...new Set(input.attendeeIds ?? [])]
   if (attendees.length) {
     const found = await ctx.db.query(
@@ -208,21 +223,22 @@ export async function updateCompanyEvent(ctx: Context) {
   const version = current.version + 1
   if (ctx.op === 'cancelCompanyEvent') {
     await ctx.db.query(
-      `UPDATE company_events SET cancelled_at=clock_timestamp(),cancelled_by=$3,version=version+1
+      `UPDATE company_events SET cancelled_at=clock_timestamp(),cancelled_by=$3,${LastEditor.save('$4')}
         WHERE tenant_id=$1 AND id=$2`,
-      [ctx.tenant, id, ctx.member],
+      [ctx.tenant, id, ctx.member, LastEditor.id(ctx)],
     )
     if (current.kind === 'company') await change(ctx as Access, 'calendar', 'revoked', version, id)
   } else {
     const patch = ctx.body as Schema['CompanyEventPatch']
-    const next = await validate(ctx, { ...current, ...patch })
+    const next = await validate(ctx, { ...current, ...patch }, patch)
     if (patch.audienceTeamIds) {
       const audience = await EventAudience.select(ctx, patch.audienceTeamIds)
       await audience.save(ctx, id)
     }
     await ctx.db.query(
       `UPDATE company_events SET title=$3,starts_at=coalesce($4,starts_at),ends_at=coalesce($5,ends_at),
-         all_day=coalesce($6,all_day),location=$7,attendee_ids=$8,time_zone=coalesce($9,time_zone),version=version+1
+         all_day=coalesce($6,all_day),location=$7,attendee_ids=$8,time_zone=coalesce($9,time_zone),
+         ${LastEditor.save('$10')}
         WHERE tenant_id=$1 AND id=$2`,
       [
         ctx.tenant,
@@ -234,6 +250,7 @@ export async function updateCompanyEvent(ctx: Context) {
         next.location,
         next.attendees,
         patch.timeZone,
+        LastEditor.id(ctx),
       ],
     )
     if (current.kind === 'company') await change(ctx as Access, 'calendar', 'updated', version, id)

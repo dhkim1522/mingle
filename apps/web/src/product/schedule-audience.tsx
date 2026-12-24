@@ -194,6 +194,7 @@ export function AudienceList({
   change,
   disabled,
   error,
+  note,
 }: {
   tree: AudienceTree
   selection: ReturnType<AudienceTree['describe']>
@@ -202,6 +203,8 @@ export function AudienceList({
   disabled?: boolean
   /** The save check's reason. It takes the place of the prompt and warnings that say the same thing. */
   error?: { id: string; message?: ReactNode }
+  /** What the summary replaced, when someone else changed the audience. */
+  note?: ReactNode
 }) {
   const { items, summary, valid } = selection
   const reason = error?.message
@@ -226,6 +229,7 @@ export function AudienceList({
       <div className="msw-audience-note">
         {reason && !summary.length ? null : <AudienceSummary names={summary} editable={!disabled} />}
         {reason && <FieldError id={error.id}>{reason}</FieldError>}
+        {note}
         <small>상위 조직을 고르면 하위 조직도 포함돼요.</small>
       </div>
     </div>
