@@ -69,6 +69,17 @@ export async function chatImages(browser, origin, keys) {
             .catch(() => 0),
         )
         .toBeGreaterThan(0)
+    // 보내는 중인 메시지가 보낸 메시지로 바뀌는 순간에는 잡은 요소가 없어질 수 있어 다시 잰다.
+    const boxOf = async (page, file) => {
+      let box = null
+      await expect
+        .poll(async () => {
+          box = await picture(page, file).boundingBox()
+          return box !== null
+        })
+        .toBe(true)
+      return box
+    }
     const atBottom = (page) =>
       expect
         .poll(() =>
@@ -83,7 +94,7 @@ export async function chatImages(browser, origin, keys) {
       [phone, 240],
     ]) {
       await drawn(page, '넓은 화면.png')
-      const box = await picture(page, '넓은 화면.png').boundingBox()
+      const box = await boxOf(page, '넓은 화면.png')
       assert.ok(Math.abs(box.width - width) <= 1, `그림 폭 ${box.width}`)
       assert.ok(Math.abs(box.height - width / 1.6) <= 1, `그림 높이 ${box.height}`)
       await expect(page.locator('.msw-history').getByText('첨부파일 1개')).toHaveCount(0)
@@ -107,7 +118,7 @@ export async function chatImages(browser, origin, keys) {
       for (const file of ['첫째.png', '둘째.jpg', '셋째.png']) await drawn(page, file)
       await expect(page.getByRole('button', { name: /설명\.txt/ })).toBeVisible()
       const [one, two, three] = await Promise.all(
-        ['첫째.png', '둘째.jpg', '셋째.png'].map((file) => picture(page, file).boundingBox()),
+        ['첫째.png', '둘째.jpg', '셋째.png'].map((file) => boxOf(page, file)),
       )
       assert.ok(one.width > two.width * 1.9 && Math.abs(two.y - three.y) <= 1, '묶음 배치가 다릅니다')
       assert.ok(
