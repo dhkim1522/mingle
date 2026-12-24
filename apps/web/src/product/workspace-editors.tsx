@@ -198,7 +198,7 @@ export function TaskEditor({
         )}
         {!editable && <Badge tone="neutral">읽기 전용</Badge>}
         <fieldset className="msw-fields" disabled={!editable || action.busy}>
-          {sourceId && (
+          {sourceId && !(destination && myTeams.length === 1) && (
             <label htmlFor="msw-target">
               공개할 팀
               <Select

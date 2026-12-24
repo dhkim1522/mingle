@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Input, Notice, Select, Textarea } from '@mingle/ui'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import {
   type BusinessProps,
@@ -64,6 +64,13 @@ function segments(schedule: Schema['Schedule'], parts: number) {
   }))
 }
 
+const typeLabel = (type: NonNullable<Schema['Policies']['leave']>['leaveTypes'][number]) =>
+  type.name +
+  (type.paid === undefined ? '' : type.paid ? ' · 유급' : ' · 무급') +
+  (type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음')
+const shiftLabel = ({ mode, window }: Schema['Schedule']) =>
+  `${workLabels[mode]} · ${window.start} – ${window.endsNextDay ? '다음 날 ' : ''}${window.end}`
+
 export function LeaveForm({
   client,
   session,
@@ -111,6 +118,15 @@ export function LeaveForm({
   const split = partsFor(unit)
   const choices = split ? segments(schedule, split) : []
   const full = unit === 'day'
+  // A single choice reads as text. A unit this shift cannot use stays a field, so its error has a place.
+  const oneType = leave.leaveTypes.length === 1 ? leave.leaveTypes[0] : undefined
+  const oneUnit = leave.enabledUnits.length === 1 && !(split > 0 && !choices.length)
+  const oneShift = work.schedules.length === 1
+  const settled = [
+    ...(oneType ? [['휴가 종류', typeLabel(oneType)]] : []),
+    ...(oneUnit ? [['신청 단위', unitLabels[unit]]] : []),
+    ...(oneShift ? [['기준 근무표', shiftLabel(schedule)]] : []),
+  ]
   // An overnight shift's last slots belong to the day the shift started.
   const date = from.slice(0, 10)
   const presetDate =
@@ -269,55 +285,71 @@ export function LeaveForm({
           </Notice>
         )}
         <fieldset disabled={!!fresh || action.busy} className="biz-stack">
-          <div className="biz-pair">
-            <label htmlFor="biz-leave-type">
-              휴가 종류
-              <Select id="biz-leave-type" name="type" defaultValue={old?.leaveType}>
-                {leave.leaveTypes.map((type) => (
-                  <option key={type.code} value={type.code}>
-                    {type.name}
-                    {type.paid !== undefined && (type.paid ? ' · 유급' : ' · 무급')}
-                    {type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음'}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label htmlFor="biz-leave-unit">
-              신청 단위
-              <Select
-                id="biz-leave-unit"
-                value={unit}
-                onChange={(e) => changePeriod(e.target.value as Schema['LeaveUnit'], schedule)}
-                {...fields.field('unit')}
-              >
-                {leave.enabledUnits.map((key) => (
-                  <option key={key} value={key}>
-                    {unitLabels[key]}
-                  </option>
-                ))}
-              </Select>
-              {fields.message('unit')}
-            </label>
-          </div>
-          <label htmlFor="biz-leave-shift">
-            기준 근무표
-            <Select
-              id="biz-leave-shift"
-              value={mode}
-              onChange={(e) => {
-                const next = work.schedules.find((s) => s.mode === e.target.value)
-                fields.clear('unit')
-                if (next) changePeriod(unit, next)
-              }}
-            >
-              {work.schedules.map((s) => (
-                <option key={s.mode} value={s.mode}>
-                  {workLabels[s.mode]} · {s.window.start} – {s.window.endsNextDay ? '다음 날 ' : ''}
-                  {s.window.end}
-                </option>
+          {settled.length > 0 && (
+            <dl className="biz-facts">
+              {settled.map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </Fragment>
               ))}
-            </Select>
-          </label>
+            </dl>
+          )}
+          {oneType && <input type="hidden" name="type" value={oneType.code} />}
+          {!(oneType && oneUnit) && (
+            <div className={oneType || oneUnit ? undefined : 'biz-pair'}>
+              {!oneType && (
+                <label htmlFor="biz-leave-type">
+                  휴가 종류
+                  <Select id="biz-leave-type" name="type" defaultValue={old?.leaveType}>
+                    {leave.leaveTypes.map((type) => (
+                      <option key={type.code} value={type.code}>
+                        {typeLabel(type)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
+              {!oneUnit && (
+                <label htmlFor="biz-leave-unit">
+                  신청 단위
+                  <Select
+                    id="biz-leave-unit"
+                    value={unit}
+                    onChange={(e) => changePeriod(e.target.value as Schema['LeaveUnit'], schedule)}
+                    {...fields.field('unit')}
+                  >
+                    {leave.enabledUnits.map((key) => (
+                      <option key={key} value={key}>
+                        {unitLabels[key]}
+                      </option>
+                    ))}
+                  </Select>
+                  {fields.message('unit')}
+                </label>
+              )}
+            </div>
+          )}
+          {!oneShift && (
+            <label htmlFor="biz-leave-shift">
+              기준 근무표
+              <Select
+                id="biz-leave-shift"
+                value={mode}
+                onChange={(e) => {
+                  const next = work.schedules.find((s) => s.mode === e.target.value)
+                  fields.clear('unit')
+                  if (next) changePeriod(unit, next)
+                }}
+              >
+                {work.schedules.map((s) => (
+                  <option key={s.mode} value={s.mode}>
+                    {shiftLabel(s)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
           <small>
             {zone} 기준
             {work.workdays &&

@@ -306,7 +306,7 @@ function Console({
       reload()
     })
   }
-  const asksReason = !!panel && panel !== 'logout' && (panel !== 'new' || review)
+  const asksReason = !!panel && panel !== 'logout' && panel !== 'new'
   const asksPassword = (panel === 'new' && review) || panel === 'scope'
   const submit = submitted((values) => {
     const reason = read(values, 'reason')
@@ -350,7 +350,7 @@ function Console({
             displayName: ownerName.trim(),
             timeZone: zone,
             theme,
-            reason,
+            reason: '고객사 등록',
             password,
           }
           const registered = await client

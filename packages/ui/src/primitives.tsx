@@ -1,4 +1,13 @@
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
 import { Dialog, Switch as RadixSwitch, Tooltip as Tip } from 'radix-ui'
 import {
   X,
@@ -129,8 +138,44 @@ export function Badge({ tone = 'accent', children }: Slot & { tone?: Tone }) {
     </span>
   )
 }
+const dateHints: Record<string, string | undefined> = {
+  date: '날짜 선택',
+  'datetime-local': '날짜·시간 선택',
+}
 export function Input({ className = '', ...p }: ComponentProps<'input'>) {
-  return <input className={'mg-field ' + className} {...p} />
+  const field = { className: 'mg-field ' + className, ...p }
+  const hint = dateHints[p.type ?? '']
+  return hint ? <DateInput hint={hint} {...field} /> : <input {...field} />
+}
+/** Browsers ignore `placeholder` on date fields, so ui.css draws `data-placeholder` until one is being edited. */
+function DateInput({ hint, ref, ...p }: ComponentProps<'input'> & { hint: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [empty, setEmpty] = useState(false)
+  useImperativeHandle(ref, () => input.current as HTMLInputElement, [])
+  // A half-typed date also has an empty value, but badInput tells it apart.
+  const check = useCallback(() => {
+    if (input.current) setEmpty(!input.current.value && !input.current.validity.badInput)
+  }, [])
+  // Any render may bring a new value; before paint, so the browser's own format never flashes.
+  useLayoutEffect(check)
+  useEffect(() => {
+    const field = input.current
+    if (!field) return
+    // The form restores its values only after the event has finished.
+    const reset = (event: Event) => {
+      if (event.target === field.form) setTimeout(check)
+    }
+    // Native events also cover autofill. Half-typed dates fire no input event, so look again on leaving.
+    field.addEventListener('input', check)
+    field.addEventListener('blur', check)
+    document.addEventListener('reset', reset, true)
+    return () => {
+      field.removeEventListener('input', check)
+      field.removeEventListener('blur', check)
+      document.removeEventListener('reset', reset, true)
+    }
+  }, [check])
+  return <input {...p} ref={input} data-placeholder={empty ? hint : undefined} />
 }
 export function Textarea({ className = '', ...p }: ComponentProps<'textarea'>) {
   return <textarea className={'mg-field ' + className} {...p} />

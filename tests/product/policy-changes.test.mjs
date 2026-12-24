@@ -167,15 +167,15 @@ test('휴가 종류의 바뀐 값만 보여 주고 나머지는 한 항목으로
       ['허용 단위', '하루 · 반차 · 반반차 · 시간 단위'],
       ['연차 부여', '유급 · 정기 부여 120시간 / 1월 1일 기준'],
       ['연차 이월 사용 기한', '90일'],
-      ['개인 휴가', '무급 · 부여 안 함 · 잔액 차감 없음 / 입사일 기준'],
+      ['개인 휴가', '무급 · 부여 안 함 · 잔액 차감 없음'],
       ['보상 휴가', '유급 · 수동 부여 · 이월 8시간, 90일 이내 / 1월 1일 기준'],
     ],
   })
 })
-test('휴가 코드는 바뀌었을 때만 보여 준다', () => {
+test('휴가 코드 대신 새 종류로 바뀐 것만 알린다', () => {
   const types = (...leaveTypes) => ({ ...leave, leaveTypes })
   assert.deepEqual(compare(types(annual), types({ ...annual, code: 'annual_leave' })).changed, [
-    ['휴가 코드 (연차)', 'annual', 'annual_leave'],
+    ['휴가 종류 (연차)', '기존 종류', '새 종류 · 잔액 새로 시작'],
   ])
   assert.deepEqual(compare(types(annual), types({ ...annual, name: '연차 휴가' })).changed, [
     ['휴가 이름', '연차', '연차 휴가'],
@@ -186,19 +186,19 @@ test('휴가 종류의 추가·삭제·순서와 부여 기준 변경을 빠뜨�
   const types = (...leaveTypes) => ({ ...leave, leaveTypes })
   assert.deepEqual(compare(types(annual, personal), types(reward, annual)).changed, [
     ['보상 휴가 (휴가 종류)', '없음', '유급 · 수동 부여 · 이월 8시간, 90일 이내 / 1월 1일 기준'],
-    ['개인 휴가 (휴가 종류)', '~무급 · 부여 안 함 · 잔액 차감 없음~ / ~입사일 기준~', '없음'],
+    ['개인 휴가 (휴가 종류)', '~무급 · 부여 안 함 · 잔액 차감 없음~', '없음'],
   ])
   assert.deepEqual(compare(types(annual, personal), types(personal, annual)).changed, [
     ['휴가 종류 순서', '연차 · 개인 휴가', '개인 휴가 · 연차'],
   ])
   // 코드를 바꿔 이름으로 짝지은 종류가 있어도 순서는 목록에 놓인 대로 견준다.
   const recoded = compare(types(annual, personal), types({ ...annual, code: 'annual_leave' }, personal))
-  assert.deepEqual(recoded.changed, [['휴가 코드 (연차)', 'annual', 'annual_leave']])
+  assert.deepEqual(recoded.changed, [['휴가 종류 (연차)', '기존 종류', '새 종류 · 잔액 새로 시작']])
   assert.ok(!JSON.stringify(recoded.same).includes('휴가 종류 순서'))
   assert.deepEqual(
     compare(types(annual, personal), types({ ...personal, code: 'personal_leave' }, annual)).changed,
     [
-      ['휴가 코드 (개인 휴가)', 'personal', 'personal_leave'],
+      ['휴가 종류 (개인 휴가)', '기존 종류', '새 종류'],
       ['휴가 종류 순서', '연차 · 개인 휴가', '개인 휴가 · 연차'],
     ],
   )
@@ -207,7 +207,7 @@ test('휴가 종류의 추가·삭제·순서와 부여 기준 변경을 빠뜨�
     changed: [
       ['부여 방식 (연차)', '정기 부여 120시간', '부여 안 함'],
       ['잔액 차감 (연차)', '잔액 차감', '잔액 차감 없음'],
-      ['사용 기간 기준 (연차)', '1월 1일 기준', '입사일 기준'],
+      ['사용 기간 기준 (연차)', '~1월 1일 기준~', '없음'],
       ['이월 상한 (연차)', '8시간', '이월 불가'],
       ['이월 사용 기한 (연차)', '~90일~', '없음'],
     ],
