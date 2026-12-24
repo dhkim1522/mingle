@@ -37,16 +37,17 @@ export function notesIn(source, file = 'screen.tsx') {
   const constants = new Map()
   const collect = (node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer)
-      constants.set(node.name.text, node.initializer)
+      constants.set(node.name.text, [...(constants.get(node.name.text) ?? []), node.initializer])
     ts.forEachChild(node, collect)
   }
   collect(root)
   // Strings an expression can put on screen: 'a', `a ${b}`, x ? 'a' : 'b', x && 'a', a constant, list.map().
   function strings(node) {
     if (ts.isIdentifier(node) && constants.has(node.text)) {
-      const value = constants.get(node.text)
+      // The same name in two components: every value counts.
+      const values = constants.get(node.text)
       constants.delete(node.text)
-      strings(value)
+      values.forEach(strings)
     }
     if (ts.isCallExpression(node)) for (const f of node.arguments.filter(ts.isArrowFunction)) strings(f.body)
     if (ts.isStringLiteralLike(node)) add(node.text)

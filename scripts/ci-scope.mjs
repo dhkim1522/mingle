@@ -11,7 +11,7 @@ const guidance = new RegExp(
       String.raw`(?!apps/web/(?:src|product-public)/|sites/landing/)(?:[\w.-]+/)*[\w.-]+\.md`,
       String.raw`\.claude/settings\.json`,
       String.raw`\.github/CODEOWNERS`,
-      String.raw`scripts/(?:mockup-check|push-guard|quality|quality-rules|review-hook|todo)\.mjs`,
+      String.raw`scripts/(?:push-guard|quality|quality-rules|review-hook|todo)\.mjs`,
       String.raw`tests/product/(?:agent-instructions|guards|mockup-check|quality)\.test\.mjs`,
     ].join('|') +
     ')$',

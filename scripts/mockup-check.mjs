@@ -84,11 +84,16 @@ export async function read(file) {
     await page.goto(pathToFileURL(file).href)
     return await page.evaluate((source) => {
       const screenText = new Function('return ' + source)()
-      const wide = (e) => e.getBoundingClientRect().width > 200
+      // Icons and avatars stay below this size. A shrunken capture does not.
+      const big = (e) => {
+        const { width, height } = e.getBoundingClientRect()
+        return width > 200 || (width > 100 && height > 100)
+      }
       const picture = (e) =>
         e.matches('img,iframe,canvas,video,object,embed') ||
-        getComputedStyle(e).backgroundImage.includes('url(')
-      const large = [...document.body.querySelectorAll('*')].filter((e) => wide(e) && picture(e))
+        // A form control's background is its icon, such as the arrow of a select.
+        (!e.matches('select,input,textarea,button') && getComputedStyle(e).backgroundImage.includes('url('))
+      const large = [...document.body.querySelectorAll('*')].filter((e) => big(e) && picture(e))
       // Text inside a picture is unreadable: it has to come from data-text. Nothing readable is null.
       const text = (e) => {
         if (e.dataset.text !== undefined) return e.dataset.text.trim() ? e.dataset.text.split('\n') : null

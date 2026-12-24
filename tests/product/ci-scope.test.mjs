@@ -21,7 +21,6 @@ test('only regular changes to documentation, agent guidance and its tools qualif
     'apps/server/README.md',
     'apps/AGENTS.md',
     'scripts/review-hook.mjs',
-    'scripts/mockup-check.mjs',
     'tests/product/guards.test.mjs',
   ])
     assert.equal(isDocumentationOnly(diff(path)), true, path)
@@ -39,6 +38,7 @@ test('only regular changes to documentation, agent guidance and its tools qualif
     '.claude/hooks/run.sh',
     'scripts/ci-scope.mjs',
     'scripts/copy-rules.mjs',
+    'scripts/mockup-check.mjs',
     'scripts/merge-checked.mjs',
     'scripts/db-release.mjs',
     'docs/guide.md\napps/server/src/index.ts',
