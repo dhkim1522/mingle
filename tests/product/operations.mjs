@@ -72,6 +72,61 @@ async function checkPolicyReview(page) {
   }
 }
 
+// What the schedule and the leave name already say is filled in on publish. Nothing is saved here.
+async function checkAutomaticRules(page) {
+  let sent
+  const publish = '**/v1/admin/policies/publish'
+  await page.route(publish, (route) => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ status: 422, json: { code: 'POLICY_CONFLICT', requestId: randomUUID() } })
+  })
+  try {
+    await page.goto(new URL('/admin', page.url()).href)
+    await button(page, '정책 설정').first().click()
+    const fixed = page
+      .locator('.biz-inset')
+      .filter({ has: page.getByRole('heading', { name: '고정 출퇴근', exact: true }) })
+    await expect(fixed).toBeVisible()
+    await expect(page.getByLabel('하루 기준 근무 시간 (분)')).toHaveCount(0)
+    const removals = fixed.getByRole('button', { name: /^휴게 \d+ 삭제$/ })
+    while (await removals.count()) await removals.first().click()
+    await fixed.getByLabel('근무 시작', { exact: true }).fill('22:00')
+    await fixed.getByLabel('근무 종료', { exact: true }).fill('06:00')
+    await expect(fixed.getByText('다음 날 06:00에 끝나요.', { exact: true })).toBeVisible()
+    await expect(page.locator('.biz-facts dd').first()).toHaveText('8시간')
+    await button(page, '휴가 정책').click()
+    await button(page, '휴가 종류 추가').click()
+    await page.getByLabel('휴가 이름').last().fill('자동 설정 확인')
+    await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
+    await page.getByLabel('변경 사유').fill('자동으로 채운 값 확인')
+    await button(page, '변경 검토').click()
+    await button(doc(page), '정책 발행').click()
+    await expect(doc(page)).toHaveCount(0)
+    const rules = sent.work.policy.rules
+    const night = rules.schedules.find((schedule) => schedule.mode === 'fixed')
+    expect(night.window).toEqual({ start: '22:00', end: '06:00', endsNextDay: true })
+    expect(rules).toMatchObject({ allowOvernight: true, dailyMinutes: 480 })
+    const type = sent.leave.policy.rules.leaveTypes.find((item) => item.name === '자동 설정 확인')
+    expect(type.code).toMatch(/^[0-9a-f-]{36}$/)
+    expect(type).toMatchObject({ periodBasis: 'fiscalYear', fiscalStartMonth: 1, fiscalStartDay: 1 })
+    await button(page, '변경 취소').click()
+    // Entering the same schedule again is no edit, even after the hidden daily time was changed in between.
+    await button(page, /^근무 정책/).click()
+    await button(page, '변경 취소').click()
+    const times = fixed.locator('input[type="time"]')
+    const saved = await times.evaluateAll((inputs) => inputs.map((input) => input.value))
+    await page.getByRole('checkbox', { name: '고정 출퇴근', exact: true }).uncheck()
+    await page.getByLabel('하루 기준 근무 시간 (분)').fill('123')
+    await expect(button(page, '변경 취소')).toBeVisible()
+    await page.getByRole('checkbox', { name: '고정 출퇴근', exact: true }).check()
+    for (let i = 2; i < saved.length; i += 2) await button(fixed, '휴게 추가').click()
+    for (const [i, value] of saved.entries()) await times.nth(i).fill(value)
+    await expect(button(page, '변경 취소')).toHaveCount(0)
+  } finally {
+    await page.unroute(publish)
+  }
+}
+
 async function submit(page, reference = false) {
   const panel = doc(page)
   await panel.getByLabel('1단계 결재자', { exact: true }).selectOption({ label: '김하늘' })
@@ -254,6 +309,7 @@ export async function operations(browser, origin, keys) {
       contexts.map((context, i) => signIn(context, ['yun', 'min', 'sol'][i])),
     )
     const suffix = randomUUID().slice(0, 8)
+    await checkAutomaticRules(lead)
     await checkPolicyReview(lead)
     for (const page of [author, lead, reviewer]) await button(page, '결재').click()
     await recoveryTest(origin, keys, author, reviewer)

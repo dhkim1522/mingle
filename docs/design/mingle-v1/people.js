@@ -291,7 +291,9 @@ function attendance(id = 'attendance') {
         '</h1>' +
         div('', on ? '09:00 출근 · 3시간 경과' : waiting ? '08:52 출근 요청' : '서울 시간'),
     ),
-    two(sel('근무 형태', '고정 출퇴근'), sel('근무 장소', '사무실')),
+    on
+      ? facts([['근무 형태', '고정 출퇴근 · 사무실']])
+      : two(sel('근무 형태', '고정 출퇴근'), sel('근무 장소', '사무실')),
     note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
     blocked
       ? stack(
@@ -753,10 +755,8 @@ function people(id) {
         '인사 정보 등록',
         stack(
           person('김하늘', '제품팀 · 대표'),
-          two(date('적용 시작일', '2025. 03. 04.'), sel('고용 형태', '정규직')),
+          sel('고용 형태', '정규직'),
           two(inp('직책', '대표'), inp('근무지', '서울 본사')),
-          inp('등록 사유', '최초 인사 정보 등록', 'area'),
-          note('변경 내역에 등록 사유와 처리자가 기록돼요.', 'peach'),
         ),
         footer('hr-empty', '등록', 'hr'),
       )
