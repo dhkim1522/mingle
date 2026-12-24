@@ -69,7 +69,9 @@ export async function workspace(browser, origin, keys) {
     await messageMenu.click()
     await member.getByRole('menuitem', { name: '업무 만들기' }).click()
     await expect(dialog.getByLabel('설명')).toHaveValue('')
-    await dialog.getByLabel('공개할 팀').selectOption({ label: '제품팀' })
+    // With one team there is nothing to pick. The audience still names it.
+    await expect(dialog.getByLabel('공개할 팀')).toHaveCount(0)
+    await expect(dialog.getByText(/^제품팀 구성원 \d+명에게 공개/)).toBeVisible()
     await dialog.getByLabel('업무 제목').fill(title)
     await dialog.getByLabel('담당자').selectOption({ label: '김하늘' })
     await dialog.getByLabel('마감일').fill(today)
