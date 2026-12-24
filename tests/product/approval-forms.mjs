@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
+import { fieldsHold } from './field-alignment.mjs'
 import { fixture } from './managed-login.mjs'
 
 const url = '/admin/approval-forms'
@@ -766,6 +767,57 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await button('결재선 검토', route).click()
     await button('상신하기', route).click()
     await expect(route).toHaveCount(0)
+    // A required item left empty in a draft leads back to it. A single department is filled in and said.
+    const gap = '부서를 비워 둔 기안'
+    await writer.post('/approvals', { ...data, title: gap, values: { lead: [solId] } }, 201)
+    await page.goto(page.url())
+    await button('결재').click()
+    await button('임시 저장').click()
+    await page.getByRole('button', { name: new RegExp(gap) }).click()
+    await button('결재선 검토', route).click()
+    await expect(fixed).toHaveValue('디자인팀')
+    await expect(editor.getByText('박솔님의 부서를 디자인팀으로 채웠어요.')).toBeVisible()
+    await expect(fixed).not.toHaveAttribute('aria-invalid', 'true')
+    await button('결재선 확인', editor).click()
+    await button('결재선 검토', route).click()
+    await button('상신하기', route).click()
+    await expect(route).toHaveCount(0)
+    // The same holds for a form that names no one, where there is no directory to wait for.
+    const plain = await admin.post(
+      url,
+      {
+        ...input,
+        name: '빈칸 이어 주기 검증',
+        fields: [{ id: 'why', label: '사유', kind: 'text', required: true }],
+      },
+      201,
+    )
+    const blank = '사유를 비워 둔 기안'
+    await writer.post(
+      '/approvals',
+      { body: '', formId: plain.id, formVersion: plain.version, title: blank, values: {} },
+      201,
+    )
+    await page.goto(page.url())
+    await button('결재').click()
+    await button('임시 저장').click()
+    await page.getByRole('button', { name: new RegExp(blank) }).click()
+    await button('결재선 검토', route).click()
+    const why = editor.getByLabel('사유')
+    await expect(why).toBeFocused()
+    await expect(why).toHaveAttribute('aria-invalid', 'true')
+    await why.fill('행사 준비')
+    await button('결재선 확인', editor).click()
+    await button('결재선 검토', route).click()
+    await button('상신하기', route).click()
+    await expect(route).toHaveCount(0)
+    await admin.request(
+      'PUT',
+      `${url}/${plain.id}`,
+      { ...input, name: plain.name, fields: plain.fields, active: false },
+      200,
+      match(plain),
+    )
     // Once the form is retired the draft shows its values; the missing choice is not a lack of one.
     await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
     await button('임시 저장').click()
@@ -806,6 +858,7 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
         columns: [
           { id: 'type', label: '구분', kind: 'choice', options: ['교통', '숙박'] },
           { id: 'cost', label: '금액', kind: 'amount' },
+          { id: 'count', label: '수량', kind: 'number' },
         ],
       },
     ],
@@ -890,6 +943,38 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await cost.fill('30000')
   await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
   await expect(draft.locator('tfoot')).toHaveText(/합계.*30,000원/)
+  // Each wrong cell says its own reason, and the cells beside it stay where they were.
+  const count = draft.getByLabel('1행 수량')
+  await expect(cost).toHaveAttribute('inputmode', 'numeric')
+  await expect(count).toHaveAttribute('inputmode', 'decimal')
+  await count.fill('두 장')
+  await fieldsHold({
+    page,
+    root: draft,
+    label: '결재 양식 표',
+    provoke: async () => {
+      await button('결재선 확인', draft).click()
+      await expect(count).toBeFocused()
+      await expect(draft.getByText('숫자로 입력해 주세요.', { exact: true })).toBeVisible()
+      await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
+    },
+  })
+  await count.fill('1.5')
+  await expect(count).not.toHaveAttribute('aria-invalid', 'true')
+  // Marks follow their row: removing a row takes its marks away and moves the ones below up.
+  await button('행 추가', draft).click()
+  await button('행 추가', draft).click()
+  await draft.getByLabel('3행 금액').fill('-7')
+  await button('결재선 확인', draft).click()
+  await expect(draft.getByLabel('3행 금액')).toBeFocused()
+  await draft.getByLabel('2행 수량').fill('2')
+  await button('2행 삭제', draft).click()
+  await expect(draft.getByLabel('2행 금액')).toHaveValue('-7')
+  await expect(draft.getByLabel('2행 금액')).toHaveAttribute('aria-invalid', 'true')
+  await expect(issue).toHaveCount(1)
+  await button('2행 삭제', draft).click()
+  await expect(issue).toHaveCount(0)
+  await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
   await inspect('compose-form-items')
   await button('결재선 확인', draft).click()
   await button('결재선 검토', route).click()
