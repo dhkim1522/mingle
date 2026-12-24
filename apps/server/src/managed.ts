@@ -9,6 +9,7 @@ import { CompanyCatalog } from './company-catalog'
 import { type Access, audit, change, check, clean, emit, empty, fail, ok, one, tenant } from './core'
 import { primaryFirst } from './directory'
 import { groupsChanged } from './groups'
+import { LastEditor } from './last-editor'
 import { hashPassword, secret } from './password'
 import { openRecord } from './staff-records'
 
@@ -289,8 +290,8 @@ export async function handover(ctx: Access, old: string, next?: string) {
   )
   if (!valid.rowCount) fail(409, 'HANDOVER_REQUIRED')
   const { rows } = await ctx.db.query(
-    `UPDATE tasks SET assignee_id=$3,version=version+1 WHERE tenant_id=$1 AND status<>'done' AND assignee_id=$2 RETURNING team_id,id,version`,
-    [ctx.tenant, old, next],
+    `UPDATE tasks SET assignee_id=$3,${LastEditor.save('$4')} WHERE tenant_id=$1 AND status<>'done' AND assignee_id=$2 RETURNING team_id,id,version`,
+    [ctx.tenant, old, next, LastEditor.id(ctx)],
   )
   for (const task of rows) await emit(ctx, 'task.changed', task.id, task.version, { teamId: task.team_id })
   await audit(ctx, 'workTransferred', 'membership', old, 'allowed', next)

@@ -21,7 +21,7 @@ import { alertFor, read, SettingsFields, submitted, useCommand } from './control
 import { type FieldControl, useFieldErrors } from './field-errors'
 import { accountId, emailAddress } from './field-rules'
 import { AccountName } from './issued-accounts'
-import { wallClock } from './workspace-data'
+import { todayIn } from './workspace-data'
 import './account-forms.css'
 
 type Team = Schema['Team']
@@ -424,7 +424,7 @@ function MemberEditor({
     member?.contact ?? (like?.title ? { title: like.title } : {}),
   )
   const [userType, setUserType] = useState(member?.userType ?? like?.userType ?? '')
-  const today = wallClock(new Date().toISOString(), settings.timeZone).slice(0, 10)
+  const today = todayIn(settings.timeZone)
   const [hr, editHr] = useState({ position: '', joinedOn: '' })
   // The first HR record can be written only by someone with HR records scope over the new member.
   const mine = members.find((m) => m.id === me)?.roles

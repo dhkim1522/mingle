@@ -247,6 +247,10 @@ async function inspect() {
     await client.query('SELECT enabled,networks,version FROM attendance_networks LIMIT 0')
     await client.query('SELECT blocked_at,blocked_shift FROM staff_requests LIMIT 0')
     console.log('PASS · 033 attendance network')
+    if (process.argv[3] === '033') return
+    for (const table of ['tasks', 'events', 'company_events'])
+      await client.query(`SELECT updated_by,updated_version FROM ${table} LIMIT 0`)
+    console.log('PASS · 034 last editors')
   } finally {
     await client.end()
   }

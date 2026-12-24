@@ -365,6 +365,23 @@ function adminFlow(id) {
         : footer('hr-empty', '등록', 'hr'),
     )
 
+  const recordConflict = () =>
+    modal(
+      people('hr'),
+      'hr',
+      '발령·재직 정보 변경',
+      stack(
+        conflictNote('이윤서님이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.'),
+        person('한가람', '제품팀 · 팀원', 'blue'),
+        two(inp('사번', 'M-2026-041'), conflictField(inp('부서', '고객경험팀'), '바꾸기 전 값 · 제품팀')),
+        two(conflictField(sel('직급', '대리'), '이윤서님이 저장한 값 · 과장'), date('입사일', '2025. 03. 04.')),
+        two(date('발령 적용일', '2026. 12. 23.'), date('퇴사일 (선택)', hint('연도. 월. 일.'))),
+        inp('변경 사유', '정기 승진', 'area'),
+        small('즉시 반영돼요. 권한과 계정 정지는 회사 관리자가 처리해요.'),
+      ),
+      footer('hr', '다시 저장', 'hr'),
+    )
+
   const symbol = div('logo-sample', '모')
   const logoPage = (hasLogo) => {
     const page = adm(
@@ -485,6 +502,7 @@ function adminFlow(id) {
     'issue-check': () => reviewAccount(true),
     register: () => recordForm(false),
     'register-empty': () => recordForm(true),
+    'hr-conflict': recordConflict,
     import: () => bulk(false),
     'import-check': () => bulk(true),
     theme: () => logoPage(true),

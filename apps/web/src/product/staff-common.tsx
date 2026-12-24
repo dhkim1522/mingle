@@ -11,6 +11,7 @@ export type MemberProps = StaffProps & { person: Person; actorName: (id: string)
 export type Correction = Schema['CorrectionRequest']
 export type Shift = Schema['Shift']
 
+export const formerMember = '이전 구성원'
 const messages: Record<string, string> = {
   FLEX_WINDOW: '유연근무 출근 가능 시간이 아니에요. 허용된 출근 시간대를 확인해 주세요.',
   POLICY_CHANGED: '근무 정책이 바뀌었어요. 최신 근무 형태와 장소를 다시 확인해 주세요.',
@@ -26,6 +27,16 @@ const messages: Record<string, string> = {
   CARRY_CONFLICT: '이월 기한과 이미 처리한 이월 기록을 확인해 주세요.',
   INVALID_LEAVE_PERIOD: '대상 기간과 이월 가능 여부를 확인해 주세요.',
   CONFLICT: '이미 등록된 정보이거나 현재 상태에서 처리할 수 없어요. 최신 내용을 확인해 주세요.',
+}
+/** Who made a change, for a person the company can still name. */
+export function changeActor(
+  id: string | undefined,
+  actorName: (id: string) => string,
+): Schema['ChangeActor'] | undefined {
+  if (!id || id === 'system') return
+  if (id === 'platform') return { kind: 'owner', displayName: '플랫폼 운영자' }
+  const displayName = actorName(id)
+  return displayName === formerMember ? undefined : { kind: 'member', membershipId: id, displayName }
 }
 // Rejections that one field causes are shown under that field instead (see each form's codes).
 export function problem(e: unknown) {
