@@ -324,6 +324,16 @@ export async function migrateLegacy(origin) {
           )
           await db.query('ROLLBACK TO SAVEPOINT owners')
         }
+        if (version === '032') {
+          // Nothing is rewritten: every organization starts without a position, which reads as name order.
+          const { rows } = await db.query(
+            'SELECT count(*)::int AS n,count(position)::int AS placed,max(version)::int AS version FROM teams',
+          )
+          assert.deepEqual(rows, [{ n: 4, placed: 0, version: 1 }])
+          await db.query('SAVEPOINT invalid_position')
+          await assert.rejects(db.query('UPDATE teams SET position=0'), { code: '23514' })
+          await db.query('ROLLBACK TO SAVEPOINT invalid_position')
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )
