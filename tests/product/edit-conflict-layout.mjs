@@ -131,5 +131,76 @@ export function editConflictLayout({ page, origin, dialog, click, width, inspect
       await refresh()
       await expect(chip).toHaveCount(0)
     },
+    /** Starts on the HR page. The sample has no employment record, so the answers give the first person one. */
+    async hr() {
+      const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      const asked = page.waitForRequest((request) => new URL(request.url()).pathname === '/v1/hr/records')
+      await refresh()
+      const headers = await (await asked).allHeaders()
+      const { items: members } = await (
+        await page.request.get(origin + '/v1/members?limit=100', { headers })
+      ).json()
+      const editor = members.find((member) => member.displayName === '이윤서')
+      const person = members.find((member) => member.id !== editor.id)
+      const record = {
+        id: 'conflict-record',
+        version: 1,
+        etag: '"first"',
+        memberId: person.id,
+        employeeNumber: 'M-2026-041',
+        department: '제품팀',
+        position: '사원',
+        joinedOn: '2025-03-04',
+        endedOn: null,
+      }
+      const change = {
+        id: 'conflict-change',
+        actorId: editor.id,
+        at: '2026-12-23T01:00:00.000Z',
+        reason: '조직 개편',
+        effectiveFrom: '2026-12-23',
+        changes: [{ field: 'department', before: '제품팀', after: '고객경험팀' }],
+      }
+      const path = '/hr/records/' + person.id
+      const answers = {
+        '/v1/hr/records': { items: [record], nextCursor: null },
+        ['/v1' + path]: record,
+        [`/v1${path}/history`]: { items: [change], nextCursor: null },
+      }
+      const records = (url) => Object.hasOwn(answers, url.pathname)
+      const answer = (route) => route.fulfill({ json: answers[new URL(route.request().url()).pathname] })
+      const catalog = origin + '/v1/catalog'
+      const ranks = async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), ranks: ['사원', '대리', '과장'] },
+        })
+      }
+      await page.route(records, answer)
+      await page.route(catalog, ranks)
+      const row = page.locator('.staff-person-list button').filter({ hasText: record.employeeNumber })
+      try {
+        await refresh()
+        await row.click()
+        await state('hr-conflict', {
+          path,
+          open: () => click('정보 변경'),
+          edit: async () => {
+            await field('직급').selectOption('대리')
+            await field('발령 적용일').fill('2026-12-23')
+            await field('변경 사유').fill('정기 승진')
+          },
+          latest: () => ({ ...record, department: '고객경험팀', position: '과장' }),
+          message: '이윤서님이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.',
+          notes: ['바꾸기 전 값 · 제품팀', '이윤서님이 저장한 값 · 과장'],
+        })
+      } finally {
+        await page.unroute(records, answer)
+        await page.unroute(catalog, ranks)
+      }
+      await refresh()
+      await expect(row).toHaveCount(0)
+    },
   }
 }

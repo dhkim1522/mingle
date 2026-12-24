@@ -2247,6 +2247,7 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
       await item('hr', '인사 관리')
       await item('register', '정보 등록', true)
+      await conflicts.hr()
       await item('contracts', '계약 문서')
       await item('ledger', '휴가 원장')
       await item('correction', '근태 정정')
