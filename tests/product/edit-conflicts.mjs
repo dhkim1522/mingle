@@ -401,7 +401,7 @@ export async function editConflicts(browser, origin, keys) {
     assert.deepEqual([row.startsAt, row.timeZone], [call.startsAt, timeZone])
     assert.equal(wall(row.endsAt, newYork), `${today} 06:00`)
 
-    // HR records never merge by themselves: overlaps are marked, anything else asks to reopen.
+    // HR records never merge by themselves: whatever the other person changed is marked first.
     const record = await me.post('/hr/records', {
       memberId: other.id,
       employeeNumber: 'QA-' + randomUUID().slice(0, 6),
@@ -427,31 +427,95 @@ export async function editConflicts(browser, origin, keys) {
     await page.reload()
     await button('인사 관리').click()
     await page.getByRole('button').filter({ hasText: record.employeeNumber }).click()
+    const kept = async (position, department) => {
+      const { items } = await me.get(recordPath + '/history')
+      row = await me.get(recordPath)
+      assert.deepEqual([row.position, row.department], [position, department])
+      return items[0]
+    }
+
+    // Different fields: my own value stays, theirs is filled in and nothing is saved until I press again.
     await openRecord()
-    row = await amend({ position: '대리', department: '영업' })
-    await field('직급').selectOption('과장')
-    await button('저장', dialog).click()
-    await stopped('한결님이 먼저 수정했어요. 직급을 확인해 주세요.', '한결님이 저장한 값 · 대리')
-    await expect(field('부서')).toHaveValue('영업')
-    await expect(field('변경 사유')).toHaveValue('내 정정')
-    assert.equal((await me.get(recordPath)).version, row.version)
-    await saved('다시 저장')
-    row = await me.get(recordPath)
-    assert.deepEqual([row.position, row.department], ['과장', '영업'])
-    await openRecord()
-    await amend({ position: '사원' })
-    await amend({ department: '기획' }, me)
+    row = await amend({ department: '영업' })
     await field('직급').selectOption('대리')
     await button('저장', dialog).click()
-    await stopped('다른 사람이 먼저 수정했어요. 직급을 확인해 주세요.', '먼저 저장된 값 · 사원')
+    await stopped('한결님이 부서를 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 제품')
+    await expect(field('부서')).toHaveValue('영업')
+    await expect(field('부서')).toHaveAccessibleDescription('바꾸기 전 값 · 제품')
+    await expect(field('직급')).toHaveValue('대리')
+    await expect(field('발령 적용일')).toHaveValue(today)
+    await expect(field('변경 사유')).toHaveValue('내 정정')
+    await expect(button('최신 정보 보기', dialog)).toHaveCount(0)
+    assert.equal((await me.get(recordPath)).version, row.version)
     await saved('다시 저장')
+    // The history credits me with my own change only.
+    const entry = await kept('대리', '영업')
+    assert.equal(entry.actorId, me.id)
+    assert.deepEqual(entry.changes, [{ field: 'position', before: '사원', after: '대리' }])
+
+    // The same field and another one, then a newer change while I look at them.
     await openRecord()
-    await amend({ department: '운영' })
+    await amend({ position: '사원', department: '기획' })
     await field('직급').selectOption('과장')
+    await button('저장', dialog).click()
+    await stopped(
+      '한결님이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.',
+      '바꾸기 전 값 · 영업',
+      '한결님이 저장한 값 · 사원',
+    )
+    await amend({ department: '운영' })
+    await button('다시 저장', dialog).click()
+    await stopped('한결님이 부서를 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 기획')
+    await expect(field('직급')).toHaveValue('과장')
+    await saved('다시 저장')
+    await kept('과장', '운영')
+
+    // Saved twice: nobody is named.
+    await openRecord()
+    await amend({ position: '사원' })
+    await amend({ department: '제품' }, me)
+    await field('직급').selectOption('대리')
+    await button('저장', dialog).click()
+    await stopped(
+      '다른 사람이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.',
+      '바꾸기 전 값 · 운영',
+      '먼저 저장된 값 · 사원',
+    )
+    await saved('다시 저장')
+    await kept('대리', '제품')
+
+    // The same value is shown as theirs too, and leaves nothing of mine to save.
+    await openRecord()
+    await amend({ position: '과장' })
+    await field('직급').selectOption('과장')
+    await button('저장', dialog).click()
+    await stopped('한결님이 직급을 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 대리')
+    await button('다시 저장', dialog).click()
+    await expect(dialog.getByRole('alert')).toHaveText('변경된 내용이 없어요. 수정할 항목을 확인해 주세요.')
+    await button('취소', dialog).click()
+    await button('나가기').click()
+    await expect(dialog).toHaveCount(0)
+
+    // Changed and put back: there is nothing to look at, so my edit goes through.
+    await openRecord()
+    await amend({ department: '영업' })
+    await amend({ department: '제품' })
+    await field('직급').selectOption('사원')
+    await saved()
+    await kept('사원', '제품')
+
+    // Losing every try says so once. The next press continues from the newest version.
+    await openRecord()
+    await field('직급').selectOption('대리')
+    const lost = await intercept(recordPath, 'PATCH', 3, conflict)
     await button('저장', dialog).click()
     await expect(button('최신 정보 보기', dialog)).toBeVisible()
     await expect(notice).toHaveCount(0)
-    assert.equal((await me.get(recordPath)).position, '대리')
+    assert.equal(lost.sent.length, 3)
+    await expect(field('직급')).toHaveValue('대리')
+    await saved()
+    await lost.stop()
+    await kept('대리', '제품')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

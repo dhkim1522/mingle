@@ -113,14 +113,30 @@ export function useEditConflict<T extends Versioned>(
         throw error
       }
     },
-    /** For forms that never merge by themselves. False when no field overlaps, and nothing changes then. */
-    async review(mine: T) {
-      if (!base || !seen) return false
-      const latest = credited(seen, await reload())
-      const result = merge(parts, { base, mine, latest })
-      if (!result.marks.length) return false
-      settle(latest, result.values, result.marks)
-      return true
+    /**
+     * `save` for forms that never merge by themselves: 'stopped' after any change by someone else, all of
+     * them marked. Repeats on its own only when nothing in the form differs from the version I started with.
+     */
+    async review<R>(mine: T, send: (etag: string) => Promise<R>) {
+      if (!base || !seen) throw new Error('Nothing to compare with')
+      let from = base
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return { item: await send(from.etag) }
+        } catch (error) {
+          if (!stale(error)) {
+            // As in `save`: the next try has to repeat exactly this request.
+            if (from !== base) settle(from, mine, [])
+            throw error
+          }
+          const latest = credited(seen, await reload())
+          const { values, marks } = merge(parts, { base, mine, latest, every: true })
+          if (marks.length || attempt >= attempts) settle(latest, values, marks)
+          if (marks.length) return 'stopped'
+          if (attempt >= attempts) throw error
+          from = latest
+        }
+      }
     },
     marked: (id: string) => (find(id) ? true : undefined),
     /** Adds the overlap to a control's own props, such as those of `useFieldErrors().field`. */

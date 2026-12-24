@@ -209,7 +209,7 @@ const pathways = {
   'event-detail': ['event-audience-changed'],
   approvals: ['compose', 'document', 'delegation'],
   attendance: ['on-duty', 'correct-request', 'leave'],
-  hr: ['hr-empty', 'register', 'ledger', 'correction'],
+  hr: ['hr-empty', 'register', 'hr-conflict', 'ledger', 'correction'],
   request: ['draft', 'document', 'calendar'],
   account: ['password', 'settings'],
   inbox: ['inbox-read', 'inbox-unread', 'alerts', 'document'],

@@ -89,7 +89,7 @@ function Editor({
   const fields = useFieldErrors<RecordField>('staff-record')
   const record = person.record
   const [outdated, setOutdated] = useState(false)
-  // Every save of an employment record goes into the HR history, so it is never merged unseen.
+  // Every save of an employment record goes into the HR history, so nothing is merged unseen.
   const conflict = useEditConflict<EditedRecord>('staff-record', record, {
     parts: recordParts,
     reload: async () => {
@@ -147,9 +147,12 @@ function Editor({
         })
         if (!valid) return
         try {
-          if (base) {
+          if (record) {
             const body: Schema['HRPatch'] = { ...params, effectiveFrom }
-            await write('/hr/records/' + person.id, body, base.etag, 'PATCH')
+            const result = await conflict.review({ ...record, ...params }, (etag) =>
+              write('/hr/records/' + person.id, body, etag, 'PATCH'),
+            )
+            if (result === 'stopped') return
           } else {
             const body: Schema['InitialHR'] = { ...params, memberId: person.id }
             await write('/hr/records', body)
@@ -157,9 +160,7 @@ function Editor({
           saved()
         } catch (e) {
           if (fields.fromApi(e, recordCodes)) return
-          const stale = e instanceof ApiError && e.status === 412
-          if (stale && record && (await conflict.review({ ...record, ...params }))) return
-          if (stale || (e instanceof ApiError && e.code === 'CONFLICT')) setOutdated(true)
+          if (e instanceof ApiError && (e.status === 412 || e.code === 'CONFLICT')) setOutdated(true)
           action.setError(problem(e))
         }
       }),

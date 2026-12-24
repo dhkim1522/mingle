@@ -34,8 +34,8 @@ const parts = [
   part('people', '참석자', (item) => item.people.join(',')),
   { ...part('open', '공개 대상', (item) => item.open.join(',')), confirm: true },
 ]
-const run = (mine, latest, locked) =>
-  merge(parts, { base, mine: { ...base, ...mine }, latest: { ...base, ...latest }, locked })
+const run = (mine, latest, options) =>
+  merge(parts, { base, mine: { ...base, ...mine }, latest: { ...base, ...latest }, ...options })
 const marked = (result) => result.marks.map(({ id, text }) => [id, text])
 const member = {
   version: 2,
@@ -89,11 +89,35 @@ test('asks before saving into an audience someone else changed', () => {
   const both = run({ open: ['t3'] }, { open: ['t2'] })
   assert.deepEqual(both.marks, [{ id: 'open', label: '공개 대상', text: 't2', previous: false }])
   assert.deepEqual(both.values.open, ['t3'])
+  // Choosing the same audience is an answer already.
+  assert.deepEqual(run({ open: ['t2'] }, { open: ['t2'] }).marks, [])
+})
+
+test('marks every change of theirs when a form never merges by itself', () => {
+  const every = { every: true }
+  const other = run({ title: '새 견적' }, { note: '상대 메모' }, every)
+  assert.deepEqual(other.marks, [{ id: 'note', label: '설명', text: '없음', previous: true }])
+  assert.deepEqual([other.values.title, other.values.note], ['새 견적', '상대 메모'])
+  const mixed = run({ title: 'ㄱ' }, { title: 'ㄴ', note: '상대 메모' }, every)
+  assert.deepEqual(
+    mixed.marks.map(({ id, text, previous }) => [id, text, previous]),
+    [
+      ['title', 'ㄴ', false],
+      ['note', '없음', true],
+    ],
+  )
+  // The same value still came from someone else, so show what it replaced.
+  assert.deepEqual(run({ title: 'ㄱ' }, { title: 'ㄱ' }, every).marks, [
+    { id: 'title', label: '제목', text: '견적', previous: true },
+  ])
+  // Of a linked group only the controls that changed. Nothing changed, nothing to look at.
+  assert.deepEqual(marked(run({}, { due: '9일' }, every)), [['due', '3일']])
+  assert.deepEqual(run({ title: 'ㄱ' }, {}, every).marks, [])
 })
 
 test('marks every unsaved edit of mine once the item is locked', () => {
-  assert.deepEqual(marked(run({ title: '새 견적' }, { open: ['t2'] }, true)), [['title', '견적']])
-  assert.deepEqual(run({}, { title: '취소됨' }, true).marks, [])
+  assert.deepEqual(marked(run({ title: '새 견적' }, { open: ['t2'] }, { locked: true })), [['title', '견적']])
+  assert.deepEqual(run({}, { title: '취소됨' }, { locked: true }).marks, [])
 })
 
 test('words name the person only when the server knows', () => {

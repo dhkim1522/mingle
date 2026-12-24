@@ -41,27 +41,33 @@ export function changes<T>(parts: EditPart<T>[], base: T, mine: T): Partial<T> {
 /**
  * Three-way comparison. `values` is the latest version with my edits on top; `marks` lists the controls
  * the user has to look at first, and is empty when both edits fit together. When the item can no longer
- * be saved (`locked`), every edit of mine that did not make it is marked.
+ * be saved (`locked`), every edit of mine that did not make it is marked. With `every`, so is each part
+ * someone else changed, whether or not I touched it.
  */
 export function merge<T extends object>(
   parts: EditPart<T>[],
-  { base, mine, latest, locked = false }: { base: T; mine: T; latest: T; locked?: boolean },
+  {
+    base,
+    mine,
+    latest,
+    locked = false,
+    every = false,
+  }: { base: T; mine: T; latest: T; locked?: boolean; every?: boolean },
 ) {
   const marks: EditMark[] = []
   for (const p of parts) {
     const theirs = !equal(p, base, latest)
-    if (equal(p, base, mine)) {
-      if (p.confirm && theirs && !locked)
-        for (const { id, label, text } of p.fields)
-          marks.push({ id, label, text: text(base, latest), previous: true })
-    } else if ((theirs || locked) && !equal(p, mine, latest)) {
-      const shown = p.fields.filter(
-        ({ id, differs }) => differs?.(mine, latest) ?? !same(mine[id as keyof T], latest[id as keyof T]),
-      )
-      // Never drop an overlap just because no single control shows it.
-      for (const { id, label, text } of shown.length ? shown : p.fields.slice(-1))
-        marks.push({ id, label, text: text(latest, mine), previous: false })
-    }
+    const edited = !equal(p, base, mine)
+    const overlap = edited && !equal(p, mine, latest)
+    if (overlap ? !theirs && !locked : !theirs || locked || !(every || (p.confirm && !edited))) continue
+    // The control holds my value next to theirs, or theirs next to the one it replaced.
+    const [shown, other] = overlap ? [mine, latest] : [latest, base]
+    const fields = p.fields.filter(
+      ({ id, differs }) => differs?.(shown, other) ?? !same(shown[id as keyof T], other[id as keyof T]),
+    )
+    // Never drop a change just because no single control shows it.
+    for (const { id, label, text } of fields.length ? fields : p.fields.slice(-1))
+      marks.push({ id, label, text: text(other, shown), previous: !overlap })
   }
   return { values: { ...latest, ...changes(parts, base, mine) } as T, marks }
 }
