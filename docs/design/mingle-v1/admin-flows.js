@@ -79,7 +79,7 @@ function adminFlow(id) {
         search('이름 또는 팀 검색'),
         peopleList(userRows.slice(0, 4), [0, 1, 2]),
         sel('그룹장', '김하늘 · 제품팀'),
-        note('모든 구성원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.'),
+        note('모든 구성원이 주소록에서 이 그룹을 볼 수 있어요.'),
       ),
       footer('groups', editing ? '저장' : '만들기', 'groups'),
     )
@@ -175,7 +175,6 @@ function adminFlow(id) {
             )
             .join(''),
         ),
-        note('목록에서 삭제해도 기존 구성원의 기록은 유지돼요.'),
       ),
       footer(kind, '저장'),
       '',
@@ -372,7 +371,7 @@ function adminFlow(id) {
         two(conflictField(sel('직급', '대리'), '이윤서님이 저장한 값 · 과장'), date('입사일', '2025. 03. 04.')),
         two(date('발령 적용일', '2026. 12. 23.'), date('퇴사일 (선택)', hint('연도. 월. 일.'))),
         inp('변경 사유', '정기 승진', 'area'),
-        small('즉시 반영돼요. 권한과 계정 정지는 회사 관리자가 처리해요.'),
+        small('권한과 계정 정지는 회사 관리자가 처리해요.'),
       ),
       footer('hr', '다시 저장', 'hr'),
     )
@@ -413,7 +412,6 @@ function adminFlow(id) {
             ['표준 시간', 'UTC+09:00'],
             ['시간대 이름', 'Asia/Seoul'],
           ]),
-          note('근태 기록과 일정, 정책 적용일에 이 시간대를 사용해요.'),
         ),
       'theme',
     )
@@ -436,11 +434,9 @@ function adminFlow(id) {
             copy('모래상자', remove ? '기본 회사 아이콘' : 'PNG · 120 × 120px'),
           ),
         ),
-        muted(
-          remove
-            ? '관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.'
-            : '관리 메뉴와 그룹웨어에 표시돼요. 로그인 화면에는 표시되지 않아요.',
-        ),
+        remove
+          ? muted('관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.')
+          : '',
       ),
       footer('theme', remove ? '삭제' : '로고 등록', remove ? 'logo-empty' : 'theme', '취소', remove),
       '',
@@ -463,7 +459,7 @@ function adminFlow(id) {
         logoPage(true),
         'theme',
         '테마·시간대 변경',
-        stack(themeFields(), note('개인 강조색을 설정한 구성원은 선택한 색상을 유지해요.')),
+        stack(themeFields()),
         footer('theme'),
       ),
     groups: groupPage,

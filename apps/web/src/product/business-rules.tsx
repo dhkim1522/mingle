@@ -297,7 +297,6 @@ function WindowFields({
 }
 export function WorkFields({ rules, change, fields }: Props<Work>) {
   const fixed = fixedOf(rules)
-  const daily = fixed && duration(fixed)
   function choose(mode: Schedule['mode']) {
     fields.clear('work.modes')
     const enabledModes = toggle(rules.enabledModes, mode)
@@ -348,21 +347,14 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
         invalid={markOf(fields, 'work.modes')}
         choose={choose}
       />
-      {fixed
-        ? !!daily && (
-            <dl className="biz-facts">
-              <dt>하루 기준 근무 시간</dt>
-              <dd>{minutes(daily)}</dd>
-            </dl>
-          )
-        : rules.schedules.length > 0 && (
-            <Amount
-              title="하루 기준 근무 시간 (분)"
-              invalid={markOf(fields, 'work.daily')}
-              value={rules.dailyMinutes}
-              change={(dailyMinutes) => change({ ...rules, dailyMinutes })}
-            />
-          )}
+      {!fixed && rules.schedules.length > 0 && (
+        <Amount
+          title="하루 기준 근무 시간 (분)"
+          invalid={markOf(fields, 'work.daily')}
+          value={rules.dailyMinutes}
+          change={(dailyMinutes) => change({ ...rules, dailyMinutes })}
+        />
+      )}
       {rules.schedules.map((schedule, i) => {
         const key = `work.schedule.${schedule.mode}`
         const flex = `work.flex.${schedule.mode}`
@@ -391,7 +383,7 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
             <div className="biz-between">
               <h3>{workLabels[schedule.mode]}</h3>
               {amount ? (
-                <Badge tone="neutral">휴게 제외 {minutes(amount)}</Badge>
+                <Badge tone="neutral">하루 {minutes(amount)} · 휴게 제외</Badge>
               ) : (
                 <Badge tone="warning">시간표 확인 필요</Badge>
               )}
@@ -754,9 +746,6 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
         invalid={markOf(fields, 'approval.modes')}
         choose={choose}
       />
-      {enabledModes.includes('parallel') && (
-        <small>병렬 합의는 결재자 2명 이상이 모두 승인해야 해요. 한 명이라도 반려하면 종료돼요.</small>
-      )}
       <div className="biz-stack">
         <h3>휴가 기본 결재선</h3>
         <Checkbox
@@ -771,33 +760,27 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
           }}
         />
         {rules.leaveDefaultStages ? (
-          <>
-            <small>신청자가 상신 전에 변경할 수 있어요. 본인이 포함된 경우 직접 선택해요.</small>
-            <StageBuilder
-              stages={rules.leaveDefaultStages}
-              enabled={enabledModes}
-              people={people}
-              invalid={stagesMark('approval.leaveDefault', rules.leaveDefaultStages)}
-              onChange={(leaveDefaultStages) => {
-                fields.clear('approval.leaveDefault')
-                change({ ...rules, leaveDefaultStages })
-              }}
-            />
-          </>
+          <StageBuilder
+            stages={rules.leaveDefaultStages}
+            enabled={enabledModes}
+            people={people}
+            invalid={stagesMark('approval.leaveDefault', rules.leaveDefaultStages)}
+            onChange={(leaveDefaultStages) => {
+              fields.clear('approval.leaveDefault')
+              change({ ...rules, leaveDefaultStages })
+            }}
+          />
         ) : (
           <small>
             {enabledModes.includes('sequential')
-              ? '소속 팀장, 휴가 담당자 순으로 한 명만 추천해요. 후보가 여러 명이면 신청자가 직접 선택해요.'
+              ? '소속 팀장, 휴가 담당자 순으로 추천해요.'
               : '신청자가 직접 결재자를 선택해요.'}
           </small>
         )}
       </div>
       {enabledModes.includes('amountRoute') && (
         <>
-          <small>
-            0원부터 빈 구간 없이 설정해 주세요. 상한액은 다음 구간에 포함돼요. 금액 없는 문서와 휴가는
-            제외돼요.
-          </small>
+          <small>금액 없는 문서와 휴가에는 적용되지 않아요.</small>
           {amountRoutes.map((route, i) => {
             const label = `금액 구간 ${i + 1}`
             return (

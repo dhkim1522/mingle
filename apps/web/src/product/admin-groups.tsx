@@ -10,7 +10,6 @@ type Group = Schema['MemberGroup']
 type Member = Schema['AdminMember']
 type Team = Schema['Team']
 const tones = ['lilac', 'mint', 'blue', 'peach', 'rose'] as const
-export const groupNotice = '팀과 상관없이 묶은 사람들이에요. 소속 팀과 권한은 바뀌지 않아요.'
 
 // "제품팀 2 · 디자인팀 2 · 개발 1": the teams people come from, largest first.
 function composition(ids: string[], primaryTeams: Map<string, string>) {
@@ -141,7 +140,7 @@ export function GroupsPanel({
           </>
         ) : (
           <div className="mx-idcard">
-            <p className="mx-muted">{groups.length ? '검색한 그룹이 없어요.' : groupNotice}</p>
+            <p className="mx-muted">{groups.length ? '검색한 그룹이 없어요.' : '아직 그룹이 없어요.'}</p>
           </div>
         )}
       </section>
@@ -274,7 +273,7 @@ export function GroupEditor({
           ))}
         </Select>
       </label>
-      <Notice>모든 구성원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.</Notice>
+      <Notice>모든 구성원이 주소록에서 이 그룹을 볼 수 있어요.</Notice>
       {alertFor(error)}
       {error && (
         <Button variant="secondary" onClick={refresh}>

@@ -345,7 +345,7 @@ function members(id = 'members') {
         filterSelect('모든 상태'),
       ),
       role
-        ? note('회사 역할은 전체 조직에, 조직장 권한은 소속 팀에만 적용돼요.')
+        ? ''
         : org
           ? note('팀장 미지정 · 상위 조직 모래상자', 'mint', 'circle-check')
           : '',
@@ -553,8 +553,9 @@ function policy(id) {
       block(
         'clock-3',
         '기본 근무표',
-        two(inp('출근 시각', '09:00'), inp('퇴근 시각', '18:00')) +
-          inp('휴게 시간', '12:00 ~ 13:00') + facts([['하루 기준 근무 시간', '8시간']]),
+        between(b('고정 출퇴근'), tag('하루 8시간 · 휴게 제외', 'gray')) +
+          two(inp('출근 시각', '09:00'), inp('퇴근 시각', '18:00')) +
+          inp('휴게 시간', '12:00 ~ 13:00'),
         'peach',
       ),
     block(
@@ -656,7 +657,6 @@ function policyReview() {
           muted('변경 사유') +
           div('', '근무 기준 정리'),
       ) +
-      note('한 건이라도 저장에 실패하면 모든 정책을 기존 상태로 유지해요.') +
       section(
         '근무 정책',
         [

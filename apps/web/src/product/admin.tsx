@@ -389,7 +389,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                   <div className="mx-idcard ma-first-team">
                     <div>
                       <strong>아직 등록된 조직이 없어요</strong>
-                      <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어져요.</p>
                       <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
                         <Plus size={16} />첫 조직 만들기
                       </Button>
@@ -619,9 +618,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           ))}
                         </Select>
                       </div>
-                      {memberView === '권한' && (
-                        <Notice>회사 역할은 전체 조직에, 조직장 권한은 소속 팀에만 적용돼요.</Notice>
-                      )}
                       {memberView === '조직' &&
                         (current ? (
                           <Notice tone="success">
@@ -752,7 +748,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       <dd>{activeDomain(data.overview)}</dd>
                     </div>
                   </dl>
-                  <Notice>근무 기록과 정책 적용일은 회사 시간대를 기준으로 해요.</Notice>
                 </section>
               </div>
             )}

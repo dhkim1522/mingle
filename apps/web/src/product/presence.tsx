@@ -241,10 +241,9 @@ export function MyStatus({
               placeholder="예) 오후 3시까지 외근"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              {...fields.field('message', { limit: 60, describedBy: 'msw-status-message-help' })}
+              {...fields.field('message', { limit: 60 })}
             />
             {fields.message('message')}
-            <small id="msw-status-message-help">주소록과 대화에서 동료에게 보여요.</small>
           </label>
           {(choice || message.trim()) && (
             <label htmlFor="msw-status-keep">

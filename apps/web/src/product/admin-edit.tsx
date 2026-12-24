@@ -300,7 +300,7 @@ function CatalogList({
           ))}
         </ol>
       ) : (
-        <p className="mx-muted">목록에 항목을 추가하면 해당 값을 선택할 수 있어요.</p>
+        <p className="mx-muted">아직 항목이 없어요.</p>
       )}
     </fieldset>
   )
@@ -361,7 +361,6 @@ function CatalogEditor({
         }}
       />
       {unchanged && <Notice tone="warning">변경한 항목이 없어요.</Notice>}
-      <Notice>목록에서 삭제해도 기존 구성원의 기록은 유지돼요.</Notice>
       {submit('저장')}
     </form>
   )
@@ -733,7 +732,6 @@ function MemberEditor({
           <summary>주소록에 공개할 업무 연락처</summary>
           <fieldset className="mx-form">
             <legend>선택 정보</legend>
-            <small className="mx-muted">입력한 항목만 모든 구성원에게 공개돼요.</small>
             {(
               [
                 ['workEmail', '업무 이메일', { ...emailAddress, limit: 160 }],
@@ -1083,7 +1081,6 @@ export function Editor(props: EditorProps) {
             error={settingsFields.message('timeZone')}
           />
         </div>
-        <p className="mx-muted">개인이 선택한 강조색이 회사 기본색보다 우선해요.</p>
         {submit('변경 적용')}
       </form>
     )

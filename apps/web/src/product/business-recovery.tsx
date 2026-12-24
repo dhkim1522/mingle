@@ -555,7 +555,6 @@ function DraftEditor({
           {form ? '내용 (선택)' : '본문'}
           <Textarea id="biz-body" name="body" rows={4} defaultValue={recovery.draft?.body ?? initial?.body} />
         </label>
-        {form && <small className="biz-muted">결재를 요청하기 전까지 나만 볼 수 있어요.</small>}
       </fieldset>
       {status !== 'changed' && (
         <small role="status" className="biz-muted">

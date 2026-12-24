@@ -1220,9 +1220,6 @@ function NewRoom({
             <p>{query ? '검색 결과가 없어요.' : '대화할 수 있는 구성원이 없어요.'}</p>
           )}
         </fieldset>
-        {preset && group && (
-          <small>새 대화방을 만들어요. 이후 그룹을 변경해도 대화방 참여자는 유지돼요.</small>
-        )}
         {(!preset || !group) && (
           <small role="status" className="msw-room-count">
             {!!selected.length &&

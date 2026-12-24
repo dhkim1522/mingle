@@ -48,7 +48,6 @@ function formList(state = '') {
               ? formOwner('박솔', '', btn('바꾸기', 'approval-form-owner'))
               : formOwner('김하늘', ' (최고관리자)', btn('바꾸기', state === 'owner' ? 'approval-forms' : 'approval-form-owner')),
             state === 'owner' ? formOwnerMenu : '',
-            note('양식을 고쳐도 이미 올린 기안은 올릴 때의 양식 그대로 남아요.'),
           ),
       ),
     'rules',
@@ -275,7 +274,7 @@ function formEditor(state = 'edit') {
       : ''
   const status = fresh ? '' : state === 'item' ? '이 기기에 임시 보관됨 · 오후 2:18' : bad ? '이 기기에 임시 보관됨 · 오후 2:18' : '모든 변경 저장됨'
   const canvas = fresh
-    ? div('fe-empty', '<div>왼쪽에서 항목을 누르거나 끌어다 놓아 추가해요.<br>자주 쓰는 항목부터 넣어 볼까요?</div>' + quick)
+    ? div('fe-empty', '<div>자주 쓰는 항목부터 넣어 볼까요?</div>' + quick)
     : formRow(cell(0), cell(1), cell(2)) +
       formRow(cell(3)).replace(div('fr-ghost', ''), '') +
       (fields[4] ? formRow(cell(4)).replace(div('fr-ghost', ''), '') : '') +
@@ -359,7 +358,6 @@ function formPreview() {
         formControl(formFields[3]),
         formControl(formFields[4]),
         inp('내용 (선택)', '', 'area'),
-        note('미리 보기에서 입력한 내용은 저장되지 않아요.', 'gray'),
       ),
     footer('approval-form-edit', '필수 항목 확인', 'approval-form-preview', '닫기'),
   )
@@ -428,7 +426,6 @@ function formCompose(state = '') {
       stack(between(b('지출 내역 (선택)'), btn('행 추가', 'compose-form', 'plus', 'link')), table),
       stack(b('영수증 (선택)'), fileAttachment('영수증.txt')),
       inp('내용 (선택)', '세부 영수증을 첨부합니다.', 'area'),
-      small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
     ),
     off
       ? footer('draft', '양식 변경', 'compose-pick', '임시 저장')

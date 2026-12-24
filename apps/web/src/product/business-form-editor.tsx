@@ -486,13 +486,7 @@ export function FormEditor({
                       {fieldsError}
                     </>
                   ) : (
-                    empty(
-                      <>
-                        왼쪽에서 항목을 누르거나 끌어다 놓아 추가해요.
-                        <br />
-                        자주 쓰는 항목부터 넣어 볼까요?
-                      </>,
-                    )
+                    empty('자주 쓰는 항목부터 넣어 볼까요?')
                   )}
                 </section>
               </div>

@@ -433,9 +433,6 @@ function Delegations({
                   </label>
                 </div>
                 <small>{session.timeZone} 기준 · 종료 시각 제외</small>
-                <Notice tone="warning">
-                  위임 중에도 본인이 결재할 수 있어요. 대결자가 처리한 기록이 남아요.
-                </Notice>
               </>
             ) : (
               <p>

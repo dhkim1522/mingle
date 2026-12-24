@@ -228,11 +228,11 @@ export function LogoCard({
                 </small>
               </div>
             </div>
-            <p className="mx-muted">
-              {confirm === 'remove'
-                ? '관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.'
-                : '관리 메뉴와 그룹웨어에 표시돼요. 로그인 화면에는 표시되지 않아요.'}
-            </p>
+            {confirm === 'remove' && (
+              <p className="mx-muted">
+                관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.
+              </p>
+            )}
             {error && <Notice tone="danger">{error}</Notice>}
             <div className="mx-actions">
               <Button

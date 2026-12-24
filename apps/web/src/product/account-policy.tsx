@@ -74,7 +74,6 @@ export function CompanyDomain({
             </div>
           )}
         </dl>
-        <Notice>새 계정의 아이디 뒤에 도메인이 붙어요.</Notice>
       </section>
       <section className="ma-card">
         <h2>

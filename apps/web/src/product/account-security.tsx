@@ -155,7 +155,6 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
               <IconTile icon={MonitorSmartphone} tone="blue" size="section" />
               <span className="mx-grow">
                 <strong>다른 기기 로그아웃</strong>
-                <small>현재 기기만 로그인한 채로 유지해요.</small>
               </span>
             </button>
           </div>

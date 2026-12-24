@@ -123,7 +123,6 @@ function Editor({
           field={fields.field('reason', { limit: 1000 })}
           error={fields.message('reason')}
         />
-        <small className="mx-muted">파일 검사를 통과해야 적용돼요.</small>
         <Submit label="등록" cancel={() => guard.request(close)} refresh={close} {...action} />
       </form>
     </Modal>

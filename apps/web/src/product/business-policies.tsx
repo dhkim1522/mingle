@@ -351,7 +351,6 @@ function Editor({
                 </Button>
               )}
             </div>
-            {kind !== 'approval' && <small>팀별 정책이 회사 기본 정책보다 우선해요.</small>}
           </section>
           <section className="biz-card ma-policy-editor">
             {!disabled && (current.rules || edited.includes(kind)) && (
@@ -474,10 +473,7 @@ function Editor({
                 {!teams.length && <p>등록된 팀이 없어요.</p>}
               </div>
             </fieldset>
-            <p>
-              팀을 선택하지 않으면 회사 전체에 적용돼요. 여러 팀에 속한 구성원에게는 정책별로 한 팀의 예외만
-              적용할 수 있어요.
-            </p>
+            <p>팀을 선택하지 않으면 회사 전체에 적용돼요.</p>
             {unsaved && (
               <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
             )}
@@ -512,9 +508,6 @@ function Editor({
               <dt>변경 사유</dt>
               <dd className="biz-text">{reason}</dd>
             </dl>
-            {dirty.length > 1 && (
-              <Notice>한 건이라도 저장에 실패하면 모든 정책을 기존 상태로 유지해요.</Notice>
-            )}
             {conflict && (
               <Notice tone="warning">
                 다른 관리자가 먼저 정책을 변경했어요. 최신 정책과 비교한 뒤 내 수정안으로 교체할지 결정해

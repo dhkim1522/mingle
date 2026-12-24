@@ -1055,7 +1055,6 @@ function CompanyEventEditor({
               {conflict.note(audience, '-summary')}
             </div>
             {fields.message('audience')}
-            <small>등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.</small>
           </div>
           {alertFor(action.error)}
           {event && editable && !conflict.active && (

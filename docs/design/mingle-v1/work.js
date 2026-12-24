@@ -906,7 +906,6 @@ function audienceConflict() {
           'panel conflictcard',
           between(b('공개 대상'), btn('변경', 'company-audience', '', 'soft')),
           summary,
-          small('등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.'),
         )
       : actions,
   )
@@ -983,7 +982,6 @@ function scheduleRegistration(id) {
             btn('변경', many ? 'audience-summary' : member || company ? null : 'company-audience', '', 'soft'),
           ),
           summary,
-          small('등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.'),
         )
       : '',
   )

@@ -147,7 +147,6 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   // The preview takes input the way members will see it, and drops it on close.
   await button('미리 보기').click()
   await expect(dialog).toHaveAccessibleName(await name.inputValue().catch(() => /통합 신청서/))
-  await expect(dialog.getByText('미리 보기에서 입력한 내용은 저장되지 않아요.')).toBeVisible()
   await button('필수 항목 확인', dialog).click()
   await expect(dialog.getByLabel('문서 제목')).toBeFocused()
   await expect(dialog.getByText(`${longLabel}`).last()).toBeVisible()

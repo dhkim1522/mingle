@@ -302,7 +302,7 @@ function Editor({
         {record ? (
           <>
             <Reason field={fields.field('reason', { limit: 1000 })} error={fields.message('reason')} />
-            <small className="mx-muted">즉시 반영돼요. 권한과 계정 정지는 회사 관리자가 처리해요.</small>
+            <small className="mx-muted">권한과 계정 정지는 회사 관리자가 처리해요.</small>
           </>
         ) : (
           <small className="mx-muted">입사일부터 적용돼요. 처리자가 인사 이력에 남아요.</small>
@@ -498,8 +498,8 @@ function Decision({
           await write('/hr/shift-corrections/' + request.id + '/decisions', body, request.etag)
           if (request.blockedAt)
             toast.success(approve ? '승인했어요. 출근이 기록됐어요.' : '정정 요청을 반려했어요.')
-          else if (approve) toast.success('정정을 승인했어요.', { description: '기존 기록도 함께 보관해요.' })
-          else toast.success('정정 요청을 반려했어요.', { description: '기존 근무 시각이 유지돼요.' })
+          else if (approve) toast.success('정정을 승인했어요.')
+          else toast.success('정정 요청을 반려했어요.')
           done()
         } catch (e) {
           action.setError(problem(e))

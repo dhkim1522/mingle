@@ -220,11 +220,7 @@ function Device({ editor }: { editor: Editor }) {
         <Bell size={20} aria-hidden />
         <div>
           <strong>{label}</strong>
-          {!enabled && (
-            <p>
-              {permission === 'default' ? '켜면 알림 권한을 요청해요.' : '푸시를 꺼도 알림 목록에 남아요.'}
-            </p>
-          )}
+          {!enabled && permission === 'default' && <p>켜면 알림 권한을 요청해요.</p>}
         </div>
         <Switch label={label} checked={enabled} onCheckedChange={toggle} />
       </div>
@@ -363,14 +359,14 @@ function Delivery({
         <span>지금</span>
       </div>
       <div className="mn-privacy">
-        <p>
-          <LockKeyhole size={14} aria-hidden />
-          {preview === 'hidden'
-            ? '이름과 내용을 숨겨요.'
-            : preview === 'sender'
+        {preview !== 'hidden' && (
+          <p>
+            <LockKeyhole size={14} aria-hidden />
+            {preview === 'sender'
               ? '잠금 화면에 이름이 보일 수 있어요.'
               : '잠금 화면에 이름과 내용이 보일 수 있어요.'}
-        </p>
+          </p>
+        )}
         <Button variant="ghost" size="sm" onClick={() => void action.run(() => testNotification(options))}>
           테스트 알림
         </Button>
@@ -380,10 +376,7 @@ function Delivery({
         <Switch label="알림음" checked={sound} onCheckedChange={(sound) => change({ sound })} />
       </div>
       <div className="mp-row" ref={row}>
-        <div>
-          <strong>방해 금지</strong>
-          {quiet && <p>푸시와 알림음을 멈춰요.</p>}
-        </div>
+        <strong>방해 금지</strong>
         <Switch label="방해 금지" checked={quiet} onCheckedChange={(quiet) => change({ quiet })} />
       </div>
       {quiet && <QuietHours options={options} change={change} fields={fields} timeZone={timeZone} />}

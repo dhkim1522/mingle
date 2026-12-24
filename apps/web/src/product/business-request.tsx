@@ -564,7 +564,6 @@ export function LeaveForm({
             </label>
           </div>
           {full && schedule.window.endsNextDay && <small>야간 근무는 출근일을 선택해 주세요.</small>}
-          {!full && !split && !!schedule.breaks.length && <small>휴게 시간은 제외돼요.</small>}
           <label htmlFor="biz-leave-reason">
             신청 사유 (선택)
             <Textarea id="biz-leave-reason" name="reason" defaultValue={previous?.reason} rows={3} />
@@ -599,12 +598,10 @@ export function LeaveForm({
               <>
                 <b>예정 결재선</b>
                 <Route stages={policies.approval.leaveDefault.stages} people={people} />
-                <p>초안에서 결재자를 변경할 수 있어요.</p>
               </>
             ) : (
               <p>결재자는 초안에서 선택해요.</p>
             )}
-            <Notice tone="success">최종 승인 후에 차감량과 일정이 반영돼요.</Notice>
           </div>
         )}
         {preview && !fresh && (
