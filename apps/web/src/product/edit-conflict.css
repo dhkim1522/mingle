@@ -11,7 +11,7 @@
 }
 /* 입력 오류가 함께 있으면 오류 색을 먼저 보여 준다. */
 .mg-field[data-conflict]:not([aria-invalid="true"]),
-[data-conflict] > summary,
+.mg-pick-open[data-conflict]:not([aria-invalid="true"]),
 .msw-audience-card[data-conflict],
 .msw-public-summary[data-conflict] {
   border: 1px solid var(--peach);

@@ -123,7 +123,7 @@ export function ApprovalForms({
       {editing && editing !== 'new' && !editable && (
         <FormPreview
           draft={draftOf(editing)}
-          directory={{ people, teams }}
+          directory={{ people, teams, session }}
           me={session.membership.membershipId}
           narrow={narrow}
           close={() => edit(undefined)}
