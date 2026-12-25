@@ -11,7 +11,6 @@ import {
   Modal,
   Notice,
   SearchField,
-  toast,
 } from '@mingle/ui'
 import { CompanyLogo, type OrgNode, OrgTree } from '@mingle/ui/patterns/people'
 import {
@@ -771,8 +770,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 setConvert(undefined)
                 enter(room, seq)
               }}
-              saved={(task, merged) => {
-                if (merged) toast.success(merged)
+              saved={(task) => {
                 setCreated(task)
                 setConvert(undefined)
                 refresh('task.changed')
