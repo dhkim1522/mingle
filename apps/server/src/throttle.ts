@@ -28,20 +28,33 @@ async function claimQuery<T extends Record<string, unknown>>(text: string, value
   }
 }
 
-export async function reserve(key: string, maximum: number) {
-  const bucket = seal('rate-v1', key)
-  // A row update serializes claims for the same bucket. Only keep recent attempts.
-  const result = await claimQuery<{ stamp: string }>(
-    `INSERT INTO login_attempts(bucket,attempts,last_at)
-     VALUES($1,ARRAY[clock_timestamp()],clock_timestamp())
+// A row update serializes claims for the same bucket. Only keep recent attempts.
+const claim = (bucket: string, maximum: string) => `INSERT INTO login_attempts(bucket,attempts,last_at)
+     ${bucket}
      ON CONFLICT(bucket) DO UPDATE SET
        attempts=array(SELECT t FROM unnest(login_attempts.attempts) t
          WHERE t > clock_timestamp()-interval '15 minutes') || ARRAY[clock_timestamp()],
        last_at=clock_timestamp()
-     WHERE cardinality(login_attempts.attempts)<$2
+     WHERE cardinality(login_attempts.attempts)<${maximum}
        OR login_attempts.attempts[1]<=clock_timestamp()-interval '15 minutes'
-     RETURNING last_at::text AS stamp`,
-    [bucket, maximum],
+     RETURNING last_at::text AS stamp`
+
+export async function reserve(key: string, maximum: number) {
+  const result = await claimQuery(claim('VALUES($1,ARRAY[clock_timestamp()],clock_timestamp())', '$2'), [
+    seal('rate-v1', key),
+    maximum,
+  ])
+  if (!result.rowCount) fail(429, 'RATE_LIMIT')
+}
+
+// Claim the source before the account in one round trip. A blocked source never
+// uses up an account's attempts, and an attempt on a blocked account still counts for its source.
+export async function reserveLogin(source: string, key: string) {
+  const bucket = seal('rate-v1', key)
+  const result = await claimQuery<{ stamp: string }>(
+    `WITH source AS (${claim('VALUES($1,ARRAY[clock_timestamp()],clock_timestamp())', '300')})
+     ${claim('SELECT $2,ARRAY[clock_timestamp()],clock_timestamp() FROM source', '5')}`,
+    [seal('rate-v1', `login:${source}`), bucket],
   )
   if (!result.rowCount) fail(429, 'RATE_LIMIT')
   // A concurrent later failure must survive confirmation of this attempt.

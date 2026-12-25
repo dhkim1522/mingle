@@ -42,7 +42,7 @@ import {
   X,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
@@ -217,6 +217,7 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
   return { pending, send, retry, discard, drafts, save }
 }
 
+type RoomSignals = RefObject<Set<(roomId: string) => void>>
 type ChatProps = {
   inboxOpen: boolean
   linkVisit: number
@@ -232,6 +233,7 @@ type ChatProps = {
   newRoom: (person?: Member) => void
   refresh: (type: string) => void
   connection: number
+  signals: RoomSignals
   convert: (message: { id: string; line: string }) => void
   created?: Task
   showTask: () => void
@@ -599,7 +601,7 @@ type History = {
   version?: number
   last: number
 }
-function useMessages(client: Client, room: Room, connection: number, target?: number) {
+function useMessages(client: Client, room: Room, connection: number, signals: RoomSignals, target?: number) {
   const [{ after, until }, setRange] = useState(() => {
     const focus = target ?? (room.unreadCount > 0 ? room.readSeq + 1 : room.lastSeq)
     const old = focus <= room.lastSeq - windowSize
@@ -618,6 +620,41 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
     JSON.stringify([id, after, until, retry, version === undefined ? null : version - lastSeq]),
     connection,
   )
+  const read = useCallback(
+    async (cursor: number, limit: number, signal: AbortSignal) =>
+      (
+        await client.request<{ items: Message[] }>(
+          `/rooms/${id}/messages?afterSeq=${cursor}&limit=${limit}&includeOwnIds=true`,
+          { signal },
+        )
+      ).items,
+    [client, id],
+  )
+  // Read the tail as soon as the room changes. The room list still decides
+  // whether it may be appended, and anything missing is requested as usual.
+  type Tail = { after: number; pending: boolean; items?: Promise<Message[] | undefined> }
+  const ahead = useRef<Tail>(undefined)
+  useEffect(() => {
+    const rooms = signals.current
+    const stop = new AbortController()
+    const start = (roomId: string) => {
+      const current = snapshot.current
+      if (roomId !== id || !current || current.through < current.last || ahead.current?.pending) return
+      const tail: Tail = { after: current.through, pending: true }
+      tail.items = read(current.through, windowSize, stop.signal)
+        .catch(() => undefined)
+        .finally(() => {
+          tail.pending = false
+        })
+      ahead.current = tail
+    }
+    rooms.add(start)
+    return () => {
+      rooms.delete(start)
+      stop.abort()
+      ahead.current = undefined
+    }
+  }, [id, read, signals])
   useEffect(() => {
     void enqueue(async (signal) => {
       const current = snapshot.current
@@ -634,13 +671,15 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
         const page: Message[] = []
         const end = prepend ? current.after : through
         let cursor = append ? current.through : after
+        const fits = (m: Message) => m.seq > cursor && m.seq <= end
+        if (append && cursor < end && ahead.current?.after === cursor) {
+          const items = (await ahead.current.items)?.filter(fits) ?? []
+          if (signal.aborted) return
+          page.push(...items)
+          cursor = items.at(-1)?.seq ?? cursor
+        }
         while (cursor < end) {
-          const limit = Math.min(100, end - cursor)
-          const { items } = await client.request<{ items: Message[] }>(
-            `/rooms/${id}/messages?afterSeq=${cursor}&limit=${limit}&includeOwnIds=true`,
-            { signal },
-          )
-          const batch = items.filter((m) => m.seq > cursor && m.seq <= end)
+          const batch = (await read(cursor, Math.min(100, end - cursor), signal)).filter(fits)
           const last = batch.at(-1)?.seq
           if (!last) break
           page.push(...batch)
@@ -659,7 +698,7 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
         fail(errorMessage(e))
       }
     })
-  }, [client, id, version, lastSeq, after, until, through, connection, retry, enqueue])
+  }, [read, version, lastSeq, after, until, through, connection, retry, enqueue])
   const rows = state?.rows
   const busy = state?.after !== after || state?.through !== through
   return {
@@ -894,6 +933,7 @@ function Conversation({
   rooms,
   acknowledgeRead,
   connection,
+  signals,
   refresh,
   target,
   enter,
@@ -912,7 +952,7 @@ function Conversation({
 }) {
   const { client, session, me } = directory
   const { options } = usePreferences()
-  const messages = useMessages(client, room, connection, target)
+  const messages = useMessages(client, room, connection, signals, target)
   const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
