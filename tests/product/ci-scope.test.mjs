@@ -90,6 +90,7 @@ test('changes that cannot affect the product skip its checks, and the design gui
   const tools =
     diff('.agents/skills/mingle-todo/SKILL.md') +
     diff('scripts/todo.mjs', 'A', '000000') +
+    diff('scripts/progress.mjs', 'A', '000000') +
     diff('tests/product/agent-instructions.test.mjs')
   const skipped = { product: false, performance: false, image: false, ui: false }
   assert.deepEqual(scope(handbook), { docsOnly: false, ...skipped })

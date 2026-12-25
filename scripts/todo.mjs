@@ -2,9 +2,9 @@ import { execFile } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
-const repo = 'dhkim1522/mingle'
+export const repo = 'dhkim1522/mingle'
 const required = ['design', 'product', 'visual', 'rendering']
-const link = ({ number, title, url }) => `[#${number} ${title}](${url})`
+export const link = ({ number, title, url }) => `[#${number} ${title}](${url})`
 const openTasks = (body) => [...(body ?? '').matchAll(/^\s*[-*] \[ \] (.+?)\s*$/gm)].map(([, text]) => text)
 const refs = (text) => [...text.matchAll(/#(\d+)/g)].map(([, id]) => Number(id))
 const before = (body) => refs((body ?? '').match(/^선행:.*$/m)?.[0] ?? '')
@@ -21,7 +21,7 @@ function deadline(text, today) {
   return new Date(Date.UTC(year, Number(month), 0)).toISOString().slice(0, 10)
 }
 
-function prState(pr, canMerge) {
+export function prState(pr, canMerge) {
   const latest = new Map()
   for (const check of pr.statusCheckRollup ?? []) {
     const old = latest.get(check.name)
@@ -40,6 +40,13 @@ function prState(pr, canMerge) {
   ].filter(Boolean)
   return [waiting.length ? 3 : 1, waiting.join(', ')]
 }
+
+export const run = promisify(execFile)
+export const gh = async (...args) =>
+  JSON.parse((await run('gh', args, { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 })).stdout)
+export const list = (kind, state, limit, fields) =>
+  gh(kind, 'list', '--repo', repo, '--state', state, '--limit', String(limit), '--json', fields)
+export const seoulToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
 
 export function todo({ login, milestones, issues, prs, merged, today }) {
   const dated = milestones
@@ -152,11 +159,6 @@ export function todo({ login, milestones, issues, prs, merged, today }) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const run = promisify(execFile)
-  const gh = async (...args) =>
-    JSON.parse((await run('gh', args, { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 })).stdout)
-  const list = (kind, state, limit, fields) =>
-    gh(kind, 'list', '--repo', repo, '--state', state, '--limit', String(limit), '--json', fields)
   try {
     const [user, milestones, issues, prs, merged] = await Promise.all([
       gh('api', process.argv[2] ? 'users/' + encodeURIComponent(process.argv[2]) : 'user'),
@@ -170,10 +172,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       ),
       list('pr', 'merged', 30, 'number,author,body'),
     ])
-    const today = new Date().toLocaleDateString('sv-SE', {
-      timeZone: 'Asia/Seoul',
-    })
-    console.log(todo({ login: user.login, milestones, issues, prs, merged, today }))
+    console.log(todo({ login: user.login, milestones, issues, prs, merged, today: seoulToday() }))
   } catch (error) {
     console.error('할 일을 조회하지 못했습니다. ' + (error.stderr || error.message).trim())
     process.exitCode = 1
