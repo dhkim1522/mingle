@@ -646,7 +646,6 @@
 }
 .msw-status-current .mg-btn {
   flex: none;
-  margin-block: -3px;
   background: var(--surface);
 }
 .msw-status-shortcuts {

@@ -2817,7 +2817,7 @@ export interface components {
             /** @description 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름. */
             person?: string;
             /**
-             * @description 결재가 끝난 문서의 결과. 진행 중이거나 결재 요청 알림이면 생략한다.
+             * @description 결재가 끝날 때 보낸 알림에만 담는 결과. 진행 중에 보낸 알림과 결재 요청 알림은 생략한다.
              * @enum {string}
              */
             result?: "approved" | "rejected";
