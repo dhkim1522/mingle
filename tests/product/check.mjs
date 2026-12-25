@@ -212,6 +212,8 @@ async function product() {
   notificationDelivery(origin)
   await securityTest(browser, origin, keys)
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
+  // The run signs in about 300 times from one address, the most the server allows in 15 minutes.
+  await fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
   await sessionLocks(origin, keys)
   console.log(
     'PASS · same-session requests in parallel, renewal without waiting, expiry, logout, rotation, password and membership races',
