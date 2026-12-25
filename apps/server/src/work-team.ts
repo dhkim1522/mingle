@@ -1,12 +1,13 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, type Context, check, emit, fail, tag } from './core'
-import { LastEditor } from './last-editor'
+import { type EditorRow, LastEditor } from './last-editor'
 import { messageValue } from './work-chat'
 
 type Task = Schema['Task']
-type TaskRow = Omit<Task, 'etag' | 'sourceMessageId' | 'updatedBy'> & {
+type TaskRow = Omit<Task, 'etag' | 'sourceMessageId' | 'updatedBy' | 'updatedAt'> & {
   sourceMessageId: string | null
-  updatedBy: Schema['ChangeActor'] | null
+  updatedBy: EditorRow['updatedBy']
+  updatedAt: EditorRow['updatedAt']
 }
 type Filters = { projectId?: string | null; assigneeId?: string | null }
 type Range = { from: string; to: string }
@@ -171,14 +172,14 @@ async function taskRows(
       owner ? ctx.query.memberId : null,
     ],
   )
-  return rows.map(({ sourceMessageId, updatedBy, rank, ...row }): Task => {
+  return rows.map(({ sourceMessageId, updatedBy, updatedAt, rank, ...row }): Task => {
     const [whole, decimal] = rank.split('.')
     return {
       ...row,
       rank: whole.padStart(20, '0') + (decimal ? `.${decimal}` : ''),
       etag: tag(row.version),
       ...(sourceMessageId ? { sourceMessageId } : {}),
-      ...LastEditor.field(updatedBy),
+      ...LastEditor.fields({ updatedBy, updatedAt }),
     }
   })
 }
@@ -314,9 +315,15 @@ export async function updateTask(ctx: Context) {
     input.beforeTaskId !== undefined || current.status !== next.status
       ? await nextRank(ctx, teamId, next.status, input.beforeTaskId, id)
       : current.rank
+  // Moving a card within its column changes the order only, not the task.
+  const edited =
+    title !== current.title ||
+    (['description', 'projectId', 'assigneeId', 'startOn', 'dueOn', 'status'] as const).some(
+      (key) => next[key] !== current[key],
+    )
   const change = await ctx.db.query(
     `UPDATE tasks SET title=$3,description=$4,project_id=$5,assignee_id=$6,start_on=$7,due_on=$8,
-            status=$9,rank=$10,${LastEditor.save('$12')} WHERE tenant_id=$1 AND id=$2 AND version=$11`,
+            status=$9,rank=$10,${edited ? LastEditor.save('$12') : LastEditor.keep} WHERE tenant_id=$1 AND id=$2 AND version=$11`,
     [
       ctx.tenant,
       id,
@@ -329,7 +336,7 @@ export async function updateTask(ctx: Context) {
       next.status,
       rank,
       current.version,
-      LastEditor.id(ctx),
+      ...(edited ? [LastEditor.id(ctx)] : []),
     ],
   )
   if (!change.rowCount) fail(412, 'VERSION_CONFLICT')

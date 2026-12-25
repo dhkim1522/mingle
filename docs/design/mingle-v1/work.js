@@ -803,6 +803,11 @@ const audienceNames = [
 
 const QUICK_CSS = `<style>.quickpick{ display: grid; gap: 6px;} .quickpick .flex{ flex-wrap: wrap; gap: 8px;} .quickpick .btn{ justify-self: start; max-width: 100%; min-height: 36px; padding: 0 12px; font-size: 13px;}</style>`
 
+// 제품의 공통 컴포넌트 UpdateInfo와 같은 모양. 상세의 맨 아래, 버튼 바로 위에 둔다.
+const UPDATE_CSS = `<style>.updateinfo{ display: grid; gap: 4px; border-top: 1px solid var(--stroke); padding-top: 12px; color: var(--muted); font-size: 13px;} .updateinfo p{ margin: 0;}</style>`
+const updateInfo = (creator, updated) =>
+  div('updateinfo', UPDATE_CSS + `<p>최근 업데이트: ${updated}</p><p>생성자: ${creator}</p>`)
+
 function audienceSummary(expanded, next) {
   const count = audienceNames.length
   return div(
@@ -1234,7 +1239,7 @@ function work(id) {
           small(
             src
               ? '제품팀에 공유 · 제목과 설명에 적은 내용만 제품팀에 보여요.'
-              : '제품팀 구성원 2명에게 공개' + (detail ? ' · 작성자 김하늘' : ''),
+              : '제품팀 구성원 2명에게 공개',
           ),
           inp('업무 제목', detail ? '자주 묻는 질문 업데이트' : src ? '' : '모바일 체험 신청 흐름 점검'),
           src ? div('quickpick', QUICK_CSS + btn('메시지 첫 줄 넣기 · 모바일 체험 신청 흐름 점검', null, '', 'soft')) : '',
@@ -1248,6 +1253,7 @@ function work(id) {
           div('two task-pair', sel('상태', '할 일'), sel('담당자', detail ? '김하늘' : '이윤서')),
           sel('프로젝트', '홈페이지 개편'),
           two(date('시작일', '2026. 12. 15.'), date('마감일', detail ? '2026. 12. 17.' : '2026. 12. 16.')),
+          detail ? updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)') : '',
         ),
         footer(
           back,
@@ -1285,6 +1291,7 @@ function work(id) {
                   ['시간', '14:00 ~ 15:00'],
                   ['소속 팀', '제품팀'],
                 ]),
+                updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)'),
               )
             : stack(
                 inp('일정 제목', '팀 정기 회의'),

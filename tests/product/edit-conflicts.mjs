@@ -40,6 +40,17 @@ export async function editConflicts(browser, origin, keys) {
   const year = new Date().getFullYear()
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date())
   const at = (time) => new Date(`${today}T${time}:00+09:00`).toISOString()
+  // The last lines of a detail: who updated it last, when, and who created it.
+  const updateInfo = (creator, by, options) =>
+    expect(dialog.locator('.mg-update-info p')).toHaveText(
+      [
+        ...(by
+          ? [new RegExp(`^최근 업데이트: ${by} \\(\\d{4}\\. \\d+\\. \\d+\\. 오[전후] \\d+:\\d{2}\\)$`)]
+          : []),
+        `생성자: ${creator}`,
+      ],
+      options,
+    )
   async function saved() {
     await button('저장', dialog).click()
     await expect(dialog).toHaveCount(0)
@@ -77,11 +88,12 @@ export async function editConflicts(browser, origin, keys) {
     await button('업무').click()
     // The board reloads after each save. Reopen until the editor starts from the newest version.
     const open = async (title = '견적 정리') => {
-      const { description } = await me.get(taskPath)
+      const { description, updatedBy } = await me.get(taskPath)
       await expect(async () => {
         if (await dialog.count()) await button('취소', dialog).click()
         await button(title).click()
         await expect(field('설명 (선택)')).toHaveValue(description, { timeout: 500 })
+        await updateInfo('나래', updatedBy?.displayName, { timeout: 500 })
       }).toPass({ timeout: 10_000 })
     }
 
@@ -214,8 +226,12 @@ export async function editConflicts(browser, origin, keys) {
       timeZone,
     })
     const eventPath = '/events/' + event.id
-    const openEvent = async (title) => {
-      await page.getByRole('button', { name: new RegExp('일정 · .*' + title) }).click()
+    const openEvent = async (title, by) => {
+      await expect(async () => {
+        if (await dialog.count()) await button('일정 상세 닫기', dialog).click()
+        await page.getByRole('button', { name: new RegExp('일정 · .*' + title) }).click()
+        await updateInfo('나래', by, { timeout: 500 })
+      }).toPass({ timeout: 10_000 })
       await button('일정 수정', dialog).click()
     }
     await button('캘린더').click()
@@ -227,7 +243,7 @@ export async function editConflicts(browser, origin, keys) {
     row = await me.get(eventPath)
     assert.deepEqual([row.startsAt, row.endsAt, row.timeZone], [at('10:00'), at('11:30'), 'Asia/Tokyo'])
     // Cancelling a changed event is never repeated by itself.
-    await openEvent('주간 회의')
+    await openEvent('주간 회의', '나래')
     await change(eventPath, { title: '월간 회의' })
     await button('일정 취소', dialog).click()
     await button('취소 확정').click()
@@ -240,7 +256,7 @@ export async function editConflicts(browser, origin, keys) {
     assert.ok((await me.get(eventPath)).cancelledAt)
 
     // Someone cancelled it first: only who and when, over what is really saved. Nothing of mine is left to lose.
-    const cancelledFirst = async (path, title, edit) => {
+    const cancelledFirst = async (path, title, edit, creator) => {
       await edit()
       await other.post(path + '/cancel', undefined, 200, { 'if-match': (await other.get(path)).etag })
       await button('저장', dialog).click()
@@ -249,6 +265,7 @@ export async function editConflicts(browser, origin, keys) {
       await expect(dialog.getByText(/먼저 수정했어요/)).toHaveCount(0)
       await expect(title).toBeDisabled()
       await expect(button('저장', dialog)).toHaveCount(0)
+      if (creator) await updateInfo(creator)
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
     }
@@ -282,6 +299,7 @@ export async function editConflicts(browser, origin, keys) {
     }
     await button('일정').click()
     await openMeeting('현장 방문')
+    await updateInfo('이윤서')
     await change(meetingPath, { location: '2층', startsAt: at('13:00') })
     await field('제목').fill('현장 점검')
     watch = await intercept(meetingPath, 'PATCH', 0)
@@ -297,6 +315,7 @@ export async function editConflicts(browser, origin, keys) {
 
     // They changed the audience: mine is saved without it, so their choice stays.
     await openMeeting('현장 점검')
+    await updateInfo('이윤서', '나래')
     await change(meetingPath, { audienceTeamIds: [product.id, design.id] })
     await field('장소').fill('3층')
     watch = await intercept(meetingPath, 'PATCH', 0)
@@ -342,9 +361,14 @@ export async function editConflicts(browser, origin, keys) {
       // The page may have asked again meanwhile and dropped this request.
       await route.continue().catch(() => {})
     })
-    await cancelledFirst('/company/events/' + outing.id, field('제목'), async () => {
-      await field('장소').fill('6층')
-    })
+    await cancelledFirst(
+      '/company/events/' + outing.id,
+      field('제목'),
+      async () => {
+        await field('장소').fill('6층')
+      },
+      '이윤서',
+    )
     held.resolve()
     await page.unroute(month)
     assert.equal((await me.get('/company/events/' + outing.id)).location, '5층')

@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
+import { Badge, Button, Input, Modal, Notice, Select, Textarea, UpdateInfo } from '@mingle/ui'
 import { type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { CalendarDays, MessageSquareText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -19,6 +19,7 @@ import {
   type Project,
   type Schedule,
   type Task,
+  updateInfo,
   useRows,
   wallClock,
   zoneLabel,
@@ -100,6 +101,7 @@ export function TaskEditor({
   const { values } = conflict
   const editable = !!destination && (!conflict.current || canEdit(directory, conflict.current))
   const [hidden, hide] = useState(false)
+  const sourced = !!task?.sourceMessageId && session.menus.includes('chat') && !hidden
   const fields = useFieldErrors<'title' | 'project' | 'due'>('msw-task')
   // A message may disappear while its task is being edited. Keep the
   // user's draft but remove the link immediately when access is revoked.
@@ -180,12 +182,10 @@ export function TaskEditor({
         noValidate
         onSubmit={submitted(submit)}
       >
-        {task && (
+        {task && (audience || sourced) && (
           <div className="msw-between">
-            <span>
-              {destination && `${audience} · `}작성자 {memberLabel(directory, task.createdBy)}
-            </span>
-            {task.sourceMessageId && session.menus.includes('chat') && !hidden && (
+            <span>{audience}</span>
+            {sourced && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -350,6 +350,9 @@ export function TaskEditor({
           </div>
         </fieldset>
         {alertFor(action.error)}
+        {conflict.current && (
+          <UpdateInfo {...updateInfo(directory, conflict.current)} timeZone={session.timeZone} />
+        )}
         {editable && (
           <div className="mx-actions">
             <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
@@ -530,6 +533,7 @@ export function EventEditor({
                 <b>{teamName}</b>
               </p>
             </div>
+            <UpdateInfo {...updateInfo(directory, current ?? event)} timeZone={zone} />
             <div className="mx-actions">
               <Button variant="secondary" type="button" aria-label="일정 상세 닫기" onClick={close}>
                 닫기
