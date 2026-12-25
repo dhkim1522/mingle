@@ -3,6 +3,7 @@ import { Badge, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui
 import { ChevronRight, KeyRound, PauseCircle, ShieldCheck, UserMinus, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import type { Client } from './api'
+import { useAsking } from './company-logo'
 import { alertFor, CopyButton, read, submitted, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
 import { cleanDomain } from './field-rules'
@@ -18,14 +19,17 @@ export function DomainRow({
   owner,
   client,
   reload,
+  onAsking,
 }: {
   overview: Schema['AdminOverview']
   owner: boolean
   client: Client
   reload: () => void
+  onAsking: (open: boolean) => void
 }) {
   const [connecting, connect] = useState(false)
   const { domain, customDomain, domainVerified } = overview
+  useAsking(connecting, onAsking)
   return (
     <div>
       <dt>도메인</dt>
@@ -72,7 +76,7 @@ function DomainDialog({
 }) {
   const { run, busy, error, setError } = useAction()
   const fields = useFieldErrors<'domain'>('ma-domain')
-  // The answer to a request shows its record at once, before the page behind reloads.
+  // The answer to a request shows its record at once. The page behind reloads when the dialog closes.
   const [answer, setAnswer] = useState(overview)
   const [changing, change] = useState(false)
   const { customDomain, txtValue } = answer
@@ -85,8 +89,11 @@ function DomainDialog({
       )
       setAnswer(next)
       change(false)
-      reload()
     })
+  const leave = () => {
+    close()
+    if (answer !== overview) reload()
+  }
   const verify = () =>
     void run(async () => {
       await client.request('/admin/domain/verify', { method: 'POST' })
@@ -99,7 +106,7 @@ function DomainDialog({
       open
       title={waiting ? customDomain + ' 연결' : '회사 도메인 연결'}
       onOpenChange={(open) => {
-        if (!open && !busy) close()
+        if (!open && !busy) leave()
       }}
     >
       {waiting ? (
@@ -166,7 +173,7 @@ function DomainDialog({
           </p>
           {alertFor(error)}
           <div className="mx-actions">
-            <Button variant="secondary" disabled={busy} onClick={close}>
+            <Button variant="secondary" disabled={busy} onClick={leave}>
               취소
             </Button>
             <Button type="submit" loading={busy}>

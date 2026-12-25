@@ -177,6 +177,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const sections = [...adminTabs, preferencesTab, logoutTab]
   const [section, navigate] = useState('home')
   const [unsaved, setUnsaved] = useState(false)
+  // A dialog the company facts open themselves, such as the domain record someone copies to another tab.
+  const [asking, setAsking] = useState(false)
   const guard = useDiscardGuard(section === 'policies' ? 'policy' : 'draft')
   const editorGuard = useDiscardGuard()
   const [historyRevision, refreshHistory] = useState(0)
@@ -237,15 +239,15 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const refreshOverview = useEffectEvent(() => {
     // Defer background reads while editing. A transient failure in any of
     // the requests must not unmount the form or erase the draft.
-    if (edit || unsaved) pendingRefresh.current = true
+    if (edit || unsaved || asking) pendingRefresh.current = true
     else reload()
   })
   useEffect(() => {
-    if (!edit && !unsaved && pendingRefresh.current) {
+    if (!edit && !unsaved && !asking && pendingRefresh.current) {
       pendingRefresh.current = false
       reload()
     }
-  }, [edit, unsaved, reload])
+  }, [edit, unsaved, asking, reload])
   useEffect(() => {
     // Include reconnects so an activation during a dropped connection isn't missed.
     return live(
@@ -705,6 +707,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       client={client}
                       company={name}
                       settings={data.settings}
+                      onAsking={setAsking}
                       onChange={(settings) => {
                         onSettings(settings)
                         refreshHistory((n) => n + 1)
@@ -730,6 +733,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       overview={data.overview}
                       client={client}
                       reload={reload}
+                      onAsking={setAsking}
                       owner={session.owner}
                     />
                   </dl>

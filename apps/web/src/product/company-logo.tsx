@@ -78,16 +78,28 @@ async function preview(file: File): Promise<Preview> {
   await image.decode()
   return { file, src, width: image.naturalWidth, height: image.naturalHeight }
 }
+
+/** Tells the page a dialog is open, so a background read that fails cannot take it away. */
+export function useAsking(open: boolean, onAsking: (open: boolean) => void) {
+  useEffect(() => {
+    if (!open) return
+    onAsking(true)
+    return () => onAsking(false)
+  }, [open, onAsking])
+}
+
 /** The logo line of the company facts, with the dialogs that change it. */
 export function LogoRow({
   client,
   company,
   settings,
+  onAsking,
   onChange,
 }: {
   client: Client
   company: string
   settings: Schema['Settings']
+  onAsking: (open: boolean) => void
   onChange: (settings: Schema['Settings']) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -96,6 +108,7 @@ export function LogoRow({
   const [confirm, show] = useState<Preview | 'remove'>()
   const [checking, check] = useState(false)
   const { logo } = settings
+  useAsking(!!confirm, onAsking)
   const send = async (kind: 'upload' | 'remove', file?: File) => {
     setBusy(kind)
     setError('')

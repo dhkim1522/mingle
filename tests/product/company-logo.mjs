@@ -39,6 +39,10 @@ async function companyFacts({ page, admin, helper, outsider, home }) {
   const dialog = page.getByRole('dialog')
   const button = (name, root = page) => root.getByRole('button', { name, exact: true })
   const card = page.locator('.ma-card', { hasText: '회사 정보' })
+  const events = []
+  page.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => events.push(JSON.parse(String(payload)).type)),
+  )
   await page.reload()
   await button('회사 설정').click()
   await button('회사 이름 변경').click()
@@ -85,6 +89,20 @@ async function companyFacts({ page, admin, helper, outsider, home }) {
   await expect(dialog).toHaveAccessibleName('회사 도메인 연결')
   await expect(dialog.getByRole('alert')).toHaveCount(0)
   await dialog.getByLabel('회사 보유 도메인').fill('example.net')
+  // Setting DNS up takes a while. A background read waits for the dialog, so its failure cannot erase the draft.
+  let reads = 0
+  const failing = async (route) => {
+    reads++
+    await route.fulfill({ status: 503, contentType: 'application/problem+json', body: '{}' })
+  }
+  await page.route('**/admin/overview', failing)
+  events.length = 0
+  await helper.post('/admin/teams', { name: '새 팀' }, 201)
+  await expect.poll(() => events).toContain('organization.changed')
+  await page.waitForTimeout(500)
+  assert.equal(reads, 0)
+  await expect(dialog.getByLabel('회사 보유 도메인')).toHaveValue('example.net')
+  await page.unroute('**/admin/overview', failing)
   await button('인증 값 받기', dialog).click()
   await expect(dialog).toHaveAccessibleName('example.net 연결')
   await page.keyboard.press('Escape')
