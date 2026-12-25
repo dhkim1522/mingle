@@ -80,6 +80,15 @@ async function checkPolicyReview(page) {
 async function checkAutomaticRules(page) {
   let sent
   const publish = '**/v1/admin/policies/publish'
+  const current = /\/v1\/admin\/policies\/work(\?.*)?$/
+  // A company that already follows one work type.
+  await page.route(current, async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.rules.enabledModes = ['fixed']
+    body.rules.schedules = body.rules.schedules.filter((schedule) => schedule.mode === 'fixed')
+    return route.fulfill({ response, json: body })
+  })
   await page.route(publish, (route) => {
     sent = route.request().postDataJSON()
     return route.fulfill({ status: 422, json: { code: 'POLICY_CONFLICT', requestId: randomUUID() } })
@@ -148,20 +157,17 @@ async function checkAutomaticRules(page) {
       carryValidDays: 90,
     })
     await button(page, '변경 취소').click()
-    // Entering the same schedule again is no edit, even after the hidden daily time was changed in between.
+    // Going back to the first work type is no edit, even after the hidden daily time was changed in between.
     await button(page, /^근무 정책/).click()
     await button(page, '변경 취소').click()
-    const times = fixed.locator('input[type="time"]')
-    const saved = await times.evaluateAll((inputs) => inputs.map((input) => input.value))
-    await page.getByRole('checkbox', { name: '고정 출퇴근', exact: true }).uncheck()
+    await page.getByRole('radio', { name: '교대·야간', exact: true }).check()
     await page.getByLabel('하루 기준 근무 시간 (분)').fill('123')
     await expect(button(page, '변경 취소')).toBeVisible()
-    await page.getByRole('checkbox', { name: '고정 출퇴근', exact: true }).check()
-    for (let i = 2; i < saved.length; i += 2) await button(fixed, '휴게 추가').click()
-    for (const [i, value] of saved.entries()) await times.nth(i).fill(value)
+    await page.getByRole('radio', { name: '고정 출퇴근', exact: true }).check()
     await expect(button(page, '변경 취소')).toHaveCount(0)
   } finally {
     await page.unroute(publish)
+    await page.unroute(current)
   }
 }
 

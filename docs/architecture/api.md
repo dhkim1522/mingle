@@ -47,7 +47,7 @@
 | 달력과 일정 | `GET /teams/{id}/calendar?from=…&to=…`, `POST /teams/{id}/events`, `GET·PATCH /events/{id}`. 일정 작성자와 팀장이 일정을 편집한다. 프로젝트·담당자 필터는 업무에만 적용한다. |
 | 결재 | `GET·POST /approvals`, `GET·PATCH /approvals/{id}`. 문서 경로 뒤에 `/route-preview`, `/submit`, `/withdraw`, `/decisions`를 붙여 POST한다. 결재함은 `box`로 지정한다. |
 | 위임 | `GET·POST /me/delegations`, `POST /me/delegations/{id}/revoke`. 범위와 시작·종료, 위임자와 실제 판단자를 구분한다. |
-| 출퇴근 | `GET·POST /me/shifts`, `GET /me/shifts/current`, `GET /me/shifts/{id}`, `POST /me/shifts/{id}/end`. 외근자도 웹에서 직접 기록한다. 서버 시각을 쓰고 자정 이후에도 같은 근무를 종료한다. |
+| 출퇴근 | `GET·POST /me/shifts`, `GET /me/shifts/current`, `GET /me/shifts/{id}`, `POST /me/shifts/{id}/end`. PC와 휴대폰 웹에서 직접 기록한다. 서버 시각을 쓰고 자정 이후에도 같은 근무를 종료한다. |
 | 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 신청 시 연결된 결재 초안도 만든다. 반환한 `approvalId`로 원문과 ETag를 읽은 뒤 상신한다. |
 | 인사와 계약 | `GET·POST /hr/records`, `GET·PATCH /hr/records/{memberId}`, 하위 `GET /history`, `GET·POST /contracts`, `GET·POST /hr/contracts/{id}/versions`. 담당 범위에서만 열고 변경 사유와 이전 버전을 남긴다. |
 | 첨부 | `POST /attachments`에 임시 메시지·기존 메시지·결재·계약 버전 중 한 대상과 파일을 multipart로 보낸다. `GET /attachments/{id}`에서 검사 상태 확인 후 `GET /attachments/{id}/content`에서 부모 권한을 다시 확인한다. |
@@ -91,7 +91,7 @@
 | `PUT /admin/teams/order` | 같은 상위 조직 안의 순서를 한 번에 저장한다. 변경 이력에는 조직 변경 한 건을 남긴다. |
 | `GET /admin/members`, `GET·PATCH /admin/members/{id}` | 역할·팀·상태를 관리한다. 조직 관리자는 자신이나 다른 관리자·기능 담당자의 역할을 바꿀 수 없다. 최고관리자의 본인 소속·기능 담당 범위 설정은 허용한다. `departed`와 `handoverId`로 퇴사와 미완료 업무 인계를 함께 처리한다. |
 | `GET·PATCH /admin/settings` | 테마는 lilac, forest, ocean, terracotta 중 하나다. 미리보기에서는 저장하지 않는다. |
-| `GET·PUT /admin/policies/work` | 고정 출퇴근, 시차·유연, 교대·야간, 재택·외근을 허용 목록으로 설정한다. 출근 시 근무 시간표와 장소를 조합해 검사한다. |
+| `GET·PUT /admin/policies/work` | 고정 출퇴근, 시차·유연, 교대·야간 중 하나를 설정한다. 이전 정책에 여러 형태가 있으면 서버는 모두 받고 웹은 `enabledModes`의 첫 번째 형태로 출근한다. `enabledLocations`는 `office`로 발행한다. |
 | `GET·PUT /admin/attendance-network` | [출근 확인](../design/mingle-v1/index.html#attendance-check)의 켜짐과 회사 인터넷 목록 전체를 읽고 바꾼다. `If-Match`가 필요하다. 주소는 범위의 첫 주소로 맞춰 저장하고 내부·과도한 범위·중복 주소는 422로 거부한다. `currentAddress`는 서버가 확인한 관리자 본인의 접속 주소다. |
 | `GET·PUT /admin/policies/leave` | 하루·반차·반반차·시간 단위와 휴가 종류를 정한다. 팀을 선택하거나 회사 전체를 지정한다. 실제 근무 예정 분에서 휴게를 제외해 계산하고 반올림 기준이 없으면 나누어떨어지지 않는 신청은 거부한다. |
 | `GET·PUT /admin/policies/approval` | 순차·병렬·대결 및 위임·참조 및 열람·금액별 결재선의 허용 범위를 정한다. 금액은 원 단위, 구간은 하한 포함·상한 제외다. 빈 구간과 중첩을 막는다. |
@@ -114,7 +114,7 @@
 
 ## 근무와 휴가
 
-- [출근](../design/review.html#91) 때 근무 정책을 고정한다. 근무 형태와 장소는 별도 항목이다. 유연근무의 출근 허용 구간은 양 끝을 포함하는 안이다. [응답 유실](../design/review.html#94) 때는 `GET /me/shifts/current`로 진행 중인 근무와 최근 종료 기록을 확인하고 필요하면 ID로 조회한다. 자정을 넘겨도 같은 근무이며 미확정 명령만 기존 키로 재시도한다.
+- [출근](../design/review.html#91) 때 근무 정책을 고정한다. `location`은 `office`만 받고 다른 값은 422 `INVALID_SHIFT`로 거절한다. 이전 정책의 `enabledLocations`에 `office`가 없어도 출근할 수 있다. 유연근무의 출근 허용 구간은 양 끝을 포함하는 안이다. [응답 유실](../design/review.html#94) 때는 `GET /me/shifts/current`로 진행 중인 근무와 최근 종료 기록을 확인하고 필요하면 ID로 조회한다. 자정을 넘겨도 같은 근무이며 미확정 명령만 기존 키로 재시도한다.
 - [출근 확인](../design/mingle-v1/index.html#attendance-check)이 켜져 있으면 `location=office`인 출근만 접속 주소를 검사한다. 주소는 서버가 정한 접속원만 쓰고 본문이나 클라이언트가 보낸 헤더는 믿지 않는다. 등록되지 않았으면 422 `OUTSIDE_OFFICE`를 반환하고, 거절된 명령과 별도 트랜잭션으로 당일 첫 막힌 시각을 남긴다. `GET /me/shifts/current`의 `blockedAt`이 그 시각이다. 등록한 주소는 직원 응답에 넣지 않는다.
 - 휴가 및 위임은 시작 포함, 끝 제외다. 화면에서 마지막 날을 포함해 입력하면 다음 날 0시로 바꾼다. 휴가 사용 기간은 회계연도 또는 입사일 기준이며 경계를 넘으면 기간별로 나눈다. 휴게를 뺀 480분 근무일 예시에서 하루·반차·반반차는 480·240·120분이다.
 - [신청](../design/review.html#6) 전 예상 차감량을 확인하고 상신 시 계산 기준을 고정한다. 미리보기 이후 조건이 달라지면 409로 재확인한다. 중간 승인은 잔액을 바꾸지 않는다. 최종 승인과 차감 대상 휴가의 사용 기록을 함께 확정한다. [잔액·기간 충돌](../design/review.html#95)이면 결재 중으로 남기고 부재도 표시하지 않는다.

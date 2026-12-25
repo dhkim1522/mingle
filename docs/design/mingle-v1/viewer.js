@@ -167,8 +167,10 @@ function destinationName(id) {
   return pages[id]?.name || sheets[id][0]
 }
 const pathways = {
-  today: ['today-on', 'today-missed', 'today-many', 'today-empty'],
-  'today-on': ['today', 'on-duty'],
+  today: ['today-on', 'today-done', 'today-blocked', 'today-missed', 'today-many', 'today-empty'],
+  'today-on': ['today-done', 'on-duty'],
+  'today-done': ['attendance-done', 'today'],
+  'today-blocked': ['attendance-request', 'attendance-blocked'],
   'today-missed': ['correct-request', 'today'],
   ops: ['create-company', 'company', 'events'],
   company: ['access', 'company-edit', 'recover', 'status'],
@@ -219,7 +221,7 @@ const pathways = {
   'attendance-check': ['attendance-check-add', 'attendance-check-edit', 'attendance-check-confirm', 'changes', 'attendance-blocked'],
   'attendance-blocked': ['attendance-request', 'attendance-waiting', 'correction-blocked'],
   'attendance-waiting': ['correction-blocked', 'attendance'],
-  attendance: ['on-duty', 'attendance-blocked', 'correct-request', 'leave'],
+  attendance: ['on-duty', 'attendance-done', 'attendance-blocked', 'correct-request', 'leave'],
   hr: ['hr-empty', 'register', 'ledger', 'correction'],
   request: ['draft', 'document', 'calendar'],
   account: ['password', 'settings'],

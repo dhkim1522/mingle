@@ -579,7 +579,7 @@ function attendanceCheck(here = '203.0.113.10') {
       div(
         'policy',
         card(
-          togg('회사 인터넷에서만 출근', '근무 장소가 사무실일 때 확인해요.', true),
+          togg('회사 인터넷에서만 출근', '', true),
           '<hr style="width:100%;border:0;border-top:1px solid var(--stroke)">',
           row(flex(b('회사 인터넷'), tag('2개')), main('인터넷 추가', 'attendance-check-add', 'plus')),
           div('', list),
@@ -594,12 +594,17 @@ function attendanceCheck(here = '203.0.113.10') {
                   ['등록', known?.[0] ?? '등록 안 됨'],
                 ]),
               ),
-            known ? '' : note('이 인터넷에서는 사무실 출근이 막혀요.', 'peach'),
+            known ? '' : note('이 인터넷에서는 출근이 막혀요.', 'peach'),
           ),
       ),
     'rules',
   )
 }
+const radios = (items) =>
+  div(
+    'chips',
+    items.map((x, j) => flex(`<span class="tick" style="border-radius:50%${j ? '' : ';border:5px solid var(--violet)'}"></span>`, x)).join(''),
+  )
 function policy(id) {
   const k = ['rules', 'leave-policy', 'approval-policy'].indexOf(id)
   const body = [
@@ -607,7 +612,7 @@ function policy(id) {
       block(
         'briefcase-business',
         '근무 형태',
-        checks(['사무실', '재택', '외근']) + checks(['고정 출퇴근', '시차 출퇴근', '교대 근무'], 1),
+        radios(['고정 출퇴근', '시차·유연근무', '교대·야간']),
         'mint',
       ) +
       block(
@@ -720,7 +725,7 @@ function policyReview() {
       section(
         '근무 정책',
         [
-          ['허용 장소', '', '사무실 · 재택 · <s>외근</s>', '사무실 · 재택'],
+          ['근무 요일', '', '월 · 화 · 수 · 목 · 금 · <s>토</s>', '월 · 화 · 수 · 목 · 금'],
           ['출근 가능 시간', '시차·유연근무', '08:00 ~ 10:00', '07:00 ~ 10:00'],
         ],
         6,
@@ -961,7 +966,7 @@ function admin(id) {
         attendanceCheck('198.51.100.24'),
         'attendance-check',
         '회사 인터넷이 맞는지 확인해 주세요',
-        note('지금 접속한 인터넷(198.51.100.24)은 등록돼 있지 않아요. 켜면 여기서는 사무실 출근이 막혀요.', 'peach'),
+        note('지금 접속한 인터넷(198.51.100.24)은 등록돼 있지 않아요. 켜면 여기서는 출근이 막혀요.', 'peach'),
         footer('attendance-check', '켜기', 'attendance-check-outside'),
       )
     case 'changes':

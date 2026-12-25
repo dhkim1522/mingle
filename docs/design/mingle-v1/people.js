@@ -284,6 +284,8 @@ const TODAY_CSS = `.home{gap:20px}.home .pagehead{margin:0}
 .meter{display:grid;gap:8px}.meter>i{display:block;height:8px;border-radius:99px;background:#eceef5;overflow:hidden}
 .meter em{display:block;height:100%;border-radius:99px;background:#6451ce}
 .ends{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}.ends small{font-size:12px}.ends b{font-size:13px;font-weight:600}
+.blocked{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:46px;margin-top:-24px;padding:5px 6px 5px 15px;border-radius:14px;background:#fff0dd;color:#9d4d0f;font-size:14px;font-weight:600}
+.blocked>svg{flex:none}.blocked>.btn{margin-left:auto;min-height:36px;padding:0 13px;border:0;color:#9d4d0f}
 .wide{display:grid;grid-template-columns:1.65fr minmax(0,1fr);gap:20px}.wide>.card{align-content:start}
 .wide .row{min-height:27px}.wide .row>.link{min-height:24px}
 .listrow.past .copy b{font-weight:500;color:#68718c}
@@ -291,12 +293,14 @@ const TODAY_CSS = `.home{gap:20px}.home .pagehead{margin:0}
 .nothing{display:grid;justify-items:center;align-content:center;gap:12px;min-height:190px;font-size:15px}.nothing b{font-weight:600}
 @media(max-width:700px){.home,.wide{gap:14px}.wide{grid-template-columns:minmax(0,1fr)}.wide .row>.link{margin-right:-8px}
 .home .punch{grid-template-columns:minmax(0,1fr) auto;gap:16px}.punch>.flex{gap:10px}.punch .ico{width:39px;height:39px}.punch .copy>b{font-size:16px}
-.punch>.meter{grid-row:2;grid-column:1/-1}.punch>.btn{min-width:0}.nothing{min-height:132px}}`
+.punch>.meter{grid-row:2;grid-column:1/-1}.blocked{margin-top:0}.punch>.btn{min-width:0}.nothing{min-height:132px}}`
 function today(id) {
   const on = id === 'today-on',
     empty = id === 'today-empty',
     late = id === 'today-missed',
-    many = id === 'today-many'
+    many = id === 'today-many',
+    done = id === 'today-done',
+    blocked = id === 'today-blocked'
   const all = btn('전체 보기', 'company-calendar', 'arrow-right', 'link')
   const head = (name, count, end = '') => row(flex(b(name), count ? tag(count + '건', 'gray') : ''), end)
   const work = (name, end) => line(flex(box('square-check', 'lilac'), copy(name, '업무 · 홈페이지 개편')), end, 'task')
@@ -314,18 +318,32 @@ function today(id) {
     paper('디자인 자료 구입 요청', '박솔 · 320,000원', '2일 전 요청'),
     many ? '' : paper('휴가 신청 · 연차 1일', '이윤서 · 12월 22일', '어제 요청'),
   ]
+  const bar = (width, from, text, to) =>
+    div('meter', `<i><em style="width:${width}%"></em></i>` + div('ends', small(from) + b(text) + small(to)))
   const punch = div(
     'card punch',
     flex(
       box('clock-3', 'lilac', 22),
-      div('copy', b((on ? '09:00 출근' : '오늘의 근무') + tag(on ? '근무 중' : '출근 전', on ? 'mint' : 'lilac')) + small('고정 출퇴근 · 사무실')),
-    ) +
       div(
-        'meter',
-        `<i><em style="width:${on ? 33.3 : 0}%"></em></i>` +
-          div('ends', small('09:00') + b(on ? '퇴근까지 6시간' : '시작까지 8분') + small('18:00')),
-      ) +
-      (on ? btn('퇴근하기', 'today', 'log-out') : main('출근하기', 'today-on', 'log-in')),
+        'copy',
+        b(
+          (on ? '09:00 출근' : '오늘의 근무') +
+            tag(on ? '근무 중' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : done ? 'gray' : 'lilac'),
+        ),
+      ),
+    ) +
+      (done
+        ? bar(100, '08:58', '8시간 7분 근무', '18:05')
+        : bar(on ? 33.3 : 0, '09:00', on ? '퇴근까지 6시간' : blocked ? '시작 시각 5분 지남' : '시작까지 8분', '18:00')) +
+      (done ? '' : on ? btn('퇴근하기', 'today-done', 'log-out') : main('출근하기', 'today-on', 'log-in')) +
+      (blocked
+        ? div(
+            'blocked',
+            i('wifi-off', 18) +
+              '<span>회사 인터넷에 연결해야 출근할 수 있어요.</span>' +
+              btn('정정 요청', 'attendance-request'),
+          )
+        : ''),
   )
   const todo = empty
     ? card(head('할 일'), nothing('square-check', 'lilac', '할 일이 없어요'))
@@ -334,7 +352,7 @@ function today(id) {
     ? card(head('오늘 일정', 0, all), nothing('calendar-days', 'blue', '오늘 일정이 없어요'))
     : card(
         head('오늘 일정', 2, all),
-        div('', event('주간 전체 회의', '10:00 ~ 11:00 · 3층 회의실', on) + event('팀 정기 회의', '14:00 ~ 15:00 · 제품팀')),
+        div('', event('주간 전체 회의', '10:00 ~ 11:00 · 3층 회의실', on || done) + event('팀 정기 회의', '14:00 ~ 15:00 · 제품팀', done)),
       )
   return desk('today', div('stack home', header('홈', '', '12월 15일 화요일') + punch + div('wide', todo + events))) + `<style>${TODAY_CSS}</style>`
 }
@@ -342,21 +360,24 @@ function attendance(id = 'attendance') {
   const leave = id === 'leave',
     on = id === 'on-duty',
     blocked = id === 'attendance-blocked',
-    waiting = id === 'attendance-waiting'
+    waiting = id === 'attendance-waiting',
+    done = id === 'attendance-done'
   const timeBox = card(
-    row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : waiting ? '승인 대기' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'lilac')),
+    row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : waiting ? '승인 대기' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'lilac')),
     div(
       'clockface ' + (on ? 'mint' : 'lilac'),
       b('12월 15일 화요일') +
         '<h1>' +
-        (on ? '12:00:00' : '08:52:00') +
+        (on ? '12:00:00' : done ? '18:30:00' : '08:52:00') +
         '</h1>' +
-        div('', on ? '09:00 출근 · 3시간 경과' : waiting ? '08:52 출근 요청' : 'Asia/Seoul'),
+        (on || waiting ? div('', on ? '09:00 출근 · 3시간 경과' : '08:52 출근 요청') : ''),
     ),
-    on
-      ? facts([['근무 형태', '고정 출퇴근 · 사무실']])
-      : two(sel('근무 형태', '고정 출퇴근'), sel('근무 장소', '사무실')),
-    note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
+    done
+      ? facts([
+          ['출근', '12월 15일 오전 8:58'],
+          ['퇴근', '12월 15일 오후 6:05'],
+        ])
+      : note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
     blocked
       ? stack(
           note(
@@ -367,11 +388,13 @@ function attendance(id = 'attendance') {
           btn('정정 요청', 'attendance-request', 'pencil'),
         )
       : '',
-    main(
-      on || waiting ? '퇴근 기록' : '출근 기록',
-      on ? 'attendance' : waiting ? null : 'on-duty',
-      on || waiting ? 'log-out' : 'log-in',
-    ),
+    done
+      ? btn('새 근무 시작', 'attendance')
+      : main(
+          on || waiting ? '퇴근 기록' : '출근 기록',
+          on ? 'attendance-done' : waiting ? null : 'on-duty',
+          on || waiting ? 'log-out' : 'log-in',
+        ),
   )
   const records = card(
     between(b('근무 기록'), flex(ic('chevron-left'), '2026년 12월', ic('chevron-right'))),
@@ -383,9 +406,9 @@ function attendance(id = 'attendance') {
             'clock-3',
             '12월 ' + d + '일 ' + ['월', '금', '목', '수'][j] + '요일',
             '09:0' + j + ' ~ 18:0' + j,
-            j ? null : 'correct-request',
-            j ? 'gray' : 'mint',
-            tag('8시간', 'gray'),
+            'correct-request',
+            'gray',
+
           ),
         )
         .join(''),
@@ -721,7 +744,7 @@ function people(id) {
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
   if (id === 'today' || id.startsWith('today-')) return today(id)
-  if (['attendance', 'on-duty', 'leave', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
+  if (['attendance', 'on-duty', 'attendance-done', 'leave', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
   if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
   if (id === 'hr-empty') return hr('hr', true)
   if (id === 'contracts-empty') return hr('contracts', true)
@@ -801,7 +824,7 @@ function people(id) {
         '휴가 신청',
         stack(
           two(sel('휴가 종류', '연차 · 잔여 120시간'), sel('신청 단위', '하루')),
-          sel('기준 근무표', '고정 출퇴근 · 09:00 ~ 18:00'),
+          small('근무 요일 월·화·수·목·금 · 휴게 12:00 ~ 13:00'),
           two(date('시작일', '2026. 12. 22.'), date('마지막 날', '2026. 12. 22.')),
           inp('신청 사유 (선택)', '개인 일정'),
           div(

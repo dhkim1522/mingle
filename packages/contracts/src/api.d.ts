@@ -1474,7 +1474,7 @@ export interface paths {
         put?: never;
         /**
          * 허용된 형태로 직접 출근 기록
-         * @description 근무 장소가 사무실이고 회사 인터넷 출근 확인이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 재택·외근은 확인하지 않는다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다. 퇴근을 기록하지 않은 지난 근무와 지난 요청은 새 출근을 막지 않는다.
+         * @description location은 office만 받고 다른 값은 INVALID_SHIFT로 거절한다. 회사 인터넷 출근 확인이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다. 퇴근을 기록하지 않은 지난 근무와 지난 요청은 새 출근을 막지 않는다.
          */
         post: operations["clockIn"];
         delete?: never;
@@ -3517,7 +3517,7 @@ export interface components {
             maxExclusiveKrw: number | null;
             stages: components["schemas"]["StageInput"][];
         };
-        /** @description 활성 근무 형태마다 시간표를 하나씩 지정한다. 장소는 별도로 조합하며 유연근무 시작 범위는 양 끝을 포함한다. 요일은 월요일 1부터 일요일 7까지다. */
+        /** @description 활성 근무 형태마다 시간표를 하나씩 지정한다. enabledModes가 여러 개인 이전 정책은 첫 번째 형태로 출근한다. enabledLocations는 office로 발행한다. 유연근무 시작 범위는 양 끝을 포함한다. 요일은 월요일 1부터 일요일 7까지다. */
         WorkRules: {
             enabledModes: components["schemas"]["WorkMode"][];
             workdays: number[];
