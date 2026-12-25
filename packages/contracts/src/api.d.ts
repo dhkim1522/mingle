@@ -1967,8 +1967,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 플랫폼 전역 사건 또는 본인의 방금 종료한 운영 기록
-         * @description 59번 화면. 전용 로그인은 유지한다. 선택 종료 시 기존 자료 접근은 즉시 폐기한다. 직전 종료 ID가 서버가 기록한 본인 로그인과 일치할 때만 해당 회사의 시작·열람·정정·종료 메타데이터를 제한 조회한다. 타사 선택이나 재로그인 시 이전 조회를 거부한다. 전체 회사 감사는 재인증·재선택 후 /platform/data/audit에서만 제공한다.
+         * 본인의 플랫폼 운영 기록
+         * @description 59번 화면. 본인이 한 로그인, 고객사 등록·수정·정지·재개·복구와 회사 자료 열람·변경을 사유와 함께 최신순으로 반환한다. 기간은 Asia/Seoul 날짜로 센다. 열람한 내용은 자료 종류 이름까지만 담는다. 회사 전체 감사는 비밀번호를 다시 확인한 뒤 /platform/data/audit에서만 제공한다.
          */
         get: operations["platformAudit"];
         put?: never;
@@ -2013,10 +2013,30 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * 선택한 회사 정지 또는 재개
-         * @description 현재 선택한 회사의 상태만 변경한다. 정지는 해당 회사 세션과 소켓을 회수하고 대기 작업을 보류한다. 정지된 회사의 운영 선택은 상태와 재개 등 제한된 관리만 허용한다. 재개 시 이전 세션은 되살리지 않는다.
+         * 고객사 정지 또는 재개
+         * @description 비밀번호를 다시 확인하고 사유를 기록한다. 회사 자료 열람과 별개이며 선택한 회사가 없어도 된다. 정지는 해당 회사 세션과 소켓을 회수하고 대기 작업을 보류한다. 재개 시 이전 세션은 되살리지 않는다.
          */
         patch: operations["changeTenant"];
+        trace?: never;
+    };
+    "/platform/tenants/{id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 고객사 이름·시간대·테마 수정
+         * @description 운영 중인 회사만 수정한다. 비밀번호를 다시 확인하고 사유를 기록한다. 로그인 도메인은 바꾸지 않는다.
+         */
+        patch: operations["editTenant"];
         trace?: never;
     };
     "/platform/data/{collection}": {
@@ -4045,13 +4065,32 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
-        Reason: {
+        OwnerConfirm: {
             reason: string;
+            /**
+             * Format: password
+             * @description 새 화면은 늘 보낸다. 배포 때 열려 있던 이전 화면은 보내지 않으므로, 없으면 비밀번호를 이미 확인한 같은 회사 선택(X-Tenant-Session)이 유효할 때만 처리한다.
+             */
+            password?: string;
+        };
+        TenantEdit: {
+            name: string;
+            timeZone: string;
+            /** @enum {string} */
+            theme: "lilac" | "forest" | "ocean" | "terracotta";
+            reason: string;
+            /** Format: password */
+            password: string;
         };
         TenantState: {
             /** @enum {string} */
             state: "active" | "suspended";
             reason: string;
+            /**
+             * Format: password
+             * @description 새 화면은 늘 보낸다. 배포 때 열려 있던 이전 화면은 보내지 않으므로, 없으면 비밀번호를 이미 확인한 같은 회사 선택(X-Tenant-Session)이 유효할 때만 처리한다.
+             */
+            password?: string;
         };
         TenantPage: {
             items: components["schemas"]["Tenant"][];
@@ -4097,170 +4136,195 @@ export interface components {
         };
         /** @enum {string} */
         Collection: "members" | "profiles" | "teams" | "invitations" | "rooms" | "messages" | "projects" | "tasks" | "events" | "approvals" | "delegations" | "shifts" | "corrections" | "leaves" | "leaveEntries" | "records" | "history" | "contracts" | "attachments" | "settings" | "workPolicies" | "leavePolicies" | "approvalPolicies" | "notifications" | "audit" | "correctionRequests";
+        /** @description 이 자료가 ID로 가리키는 같은 회사의 구성원·팀·프로젝트 이름. 삭제된 메시지에는 넣지 않는다. */
+        RecordNames: {
+            [key: string]: string;
+        };
         /** @description 요청한 collection과 일치하는 응답만 반환한다. */
         OwnerRecord: {
             /** @enum {string} */
             collection: "members";
-            previousTeams?: string;
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["AdminMember"];
         } | {
             /** @enum {string} */
             collection: "profiles";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["PublicMember"];
         } | {
             /** @enum {string} */
             collection: "teams";
-            parentName?: string;
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Team"];
         } | {
             /** @enum {string} */
             collection: "invitations";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Invitation"];
         } | {
             /** @enum {string} */
             collection: "rooms";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Room"];
         } | {
             /** @enum {string} */
             collection: "messages";
-            senderName?: string;
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Message"];
         } | {
             /** @enum {string} */
             collection: "projects";
-            teamName?: string;
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Project"];
         } | {
             /** @enum {string} */
             collection: "tasks";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Task"];
         } | {
             /** @enum {string} */
             collection: "events";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Event"];
         } | {
             /** @enum {string} */
             collection: "approvals";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Approval"];
         } | {
             /** @enum {string} */
             collection: "delegations";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Delegation"];
         } | {
             /** @enum {string} */
             collection: "shifts";
-            memberName?: string;
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Shift"];
         } | {
             /** @enum {string} */
             collection: "corrections";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Correction"];
         } | {
             /** @enum {string} */
             collection: "leaves";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Leave"];
         } | {
             /** @enum {string} */
             collection: "leaveEntries";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["LeaveEntry"];
         } | {
             /** @enum {string} */
             collection: "records";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["HRRecord"];
         } | {
             /** @enum {string} */
             collection: "history";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["History"];
         } | {
             /** @enum {string} */
             collection: "contracts";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Contract"];
         } | {
             /** @enum {string} */
             collection: "attachments";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Attachment"];
         } | {
             /** @enum {string} */
             collection: "settings";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Settings"];
         } | {
             /** @enum {string} */
             collection: "workPolicies";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["WorkPolicy"];
         } | {
             /** @enum {string} */
             collection: "leavePolicies";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["LeavePolicy"];
         } | {
             /** @enum {string} */
             collection: "approvalPolicies";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["ApprovalPolicy"];
         } | {
             /** @enum {string} */
             collection: "notifications";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Notification"];
         } | {
             /** @enum {string} */
             collection: "audit";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["Audit"];
         } | {
             /** @enum {string} */
             collection: "correctionRequests";
+            names?: components["schemas"]["RecordNames"];
             id: components["schemas"]["Id"];
             etag: components["schemas"]["ETag"];
             value: components["schemas"]["CorrectionRequest"];
         };
-        /** @description 운영자 본인의 정정 사유를 기록한다. 업무 원본, 인사 계약과 정책은 이전 버전을 유지하고 변경 이력을 추가한다. 다른 사람의 결재와 서명을 대신 처리할 수 없다. */
+        /** @description 운영자 본인의 정정 사유를 기록한다. 업무 원본과 인사 계약은 이전 버전을 유지하고 변경 이력을 추가한다. 회사 설정은 고객사 수정에서, 정책은 고객사가 직접 바꾼다. 다른 사람의 결재와 서명을 대신 처리할 수 없다. */
         OwnerChange: {
             /** @enum {string} */
             collection: "members";
@@ -4283,11 +4347,6 @@ export interface components {
             changes: components["schemas"]["EventPatch"];
         } | {
             /** @enum {string} */
-            collection: "settings";
-            reason: string;
-            changes: components["schemas"]["SettingsPatch"];
-        } | {
-            /** @enum {string} */
             collection: "records";
             reason: string;
             changes: components["schemas"]["HRPatch"];
@@ -4296,21 +4355,6 @@ export interface components {
             collection: "contracts";
             reason: string;
             changes: components["schemas"]["ContractInput"];
-        } | {
-            /** @enum {string} */
-            collection: "workPolicies";
-            reason: string;
-            changes: components["schemas"]["WorkPublish"];
-        } | {
-            /** @enum {string} */
-            collection: "leavePolicies";
-            reason: string;
-            changes: components["schemas"]["LeavePublish"];
-        } | {
-            /** @enum {string} */
-            collection: "approvalPolicies";
-            reason: string;
-            changes: components["schemas"]["ApprovalPublish"];
         };
         OwnerRecordPage: {
             items: components["schemas"]["OwnerRecord"][];
@@ -4508,7 +4552,7 @@ export interface components {
             txtValue?: string;
         };
         /** @enum {string} */
-        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "group" | "calendar" | "attendanceNetwork";
+        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "name" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "group" | "calendar" | "attendanceNetwork";
         /** @description 출근 확인의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기의 변경 전·후 값이다. */
         ChangeDetail: {
             /** @enum {string} */
@@ -4598,15 +4642,19 @@ export interface components {
             nextCursor: string | null;
         };
         /**
-         * @description 전체 감사와 구분하여 운영자 본인의 직전 접근에 관한 제한적 요약 또는 로그인·생성 등 전역 기록을 반환한다. 직원·관리자·인사 계정은 접근하지 못한다.
+         * @description 운영자 본인의 기록만 반환한다. 회사 자료의 내용과 기록 ID는 담지 않는다. 직원·관리자·인사 계정은 접근하지 못한다.
          * @example {
          *       "id": "activity-8",
          *       "ownerId": "owner-1",
          *       "at": "2027-01-04T05:02:00Z",
-         *       "action": "accessEnded",
+         *       "action": "accessStarted",
          *       "result": "allowed",
          *       "tenantId": "tenant-1",
-         *       "scopeId": "scope-4"
+         *       "reason": "업무 화면 오류 문의 확인",
+         *       "collections": [
+         *         "tasks",
+         *         "events"
+         *       ]
          *     }
          */
         OwnerActivity: {
@@ -4615,22 +4663,13 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            action: "login" | "logout" | "tenantCreated" | "tenantSelectionDenied" | "passwordChanged" | "otherSessionsEnded";
+            action: "login" | "logout" | "passwordChanged" | "otherSessionsEnded" | "tenantCreated" | "tenantEdited" | "tenantSuspended" | "tenantResumed" | "tenantRecovered" | "tenantSelectionDenied" | "accessStarted" | "modified" | "downloaded";
             /** @enum {string} */
             result: "allowed" | "denied" | "failed";
             tenantId?: components["schemas"]["Id"];
-        } | {
-            id: components["schemas"]["Id"];
-            ownerId: components["schemas"]["Id"];
-            /** Format: date-time */
-            at: string;
-            /** @enum {string} */
-            action: "accessStarted" | "listed" | "viewed" | "downloaded" | "modified" | "tenantSuspended" | "tenantResumed" | "accessEnded";
-            /** @enum {string} */
-            result: "allowed" | "denied" | "failed";
-            tenantId: components["schemas"]["Id"];
-            scopeId: components["schemas"]["Id"];
-            collection?: components["schemas"]["Collection"];
+            reason?: string;
+            /** @description 열람은 그동안 본 자료 종류, 변경과 내려받기는 그 자료 종류 하나. */
+            collections?: components["schemas"]["Collection"][];
         };
         OwnerActivityPage: {
             items: components["schemas"]["OwnerActivity"][];
@@ -6339,8 +6378,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
-                "X-Tenant-Session": components["parameters"]["Scope"];
                 /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
                 "Idempotency-Key": components["parameters"]["Key"];
                 /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
@@ -6354,7 +6391,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Reason"];
+                "application/json": components["schemas"]["OwnerConfirm"];
             };
         };
         responses: {
@@ -10526,7 +10563,10 @@ export interface operations {
                 from: components["parameters"]["From"];
                 /** @description 회사 현지 날짜, 제외 */
                 to: components["parameters"]["To"];
-                /** @description 생략하면 전역 사건을 조회한다. 지정하면 같은 로그인에서 본인이 방금 닫은 선택 기록만 확인한다. */
+                /**
+                 * @deprecated
+                 * @description 이전 화면 호환용. 받기만 하고 결과에는 쓰지 않는다.
+                 */
                 scopeId?: components["schemas"]["Id"];
             };
             header?: never;
@@ -10575,8 +10615,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 소유자가 재인증하여 선택한 현재 회사 세션 ID. 운영자 세션과 함께 검증한다. */
-                "X-Tenant-Session": components["parameters"]["Scope"];
                 /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
                 "Idempotency-Key": components["parameters"]["Key"];
                 /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
@@ -10591,6 +10629,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TenantState"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TenantWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    editTenant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantEdit"];
             };
         };
         responses: {

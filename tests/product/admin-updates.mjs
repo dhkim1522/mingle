@@ -165,37 +165,65 @@ export async function adminUpdates(browser, origin, keys) {
     await loginPage(ops, origin, keys, 'owner', '/admin')
     await button(ops, new RegExp(name)).click()
     const modal = ops.getByRole('dialog')
-    await modal.locator('[name=reason]').fill('신규 회사 지원')
-    await modal.locator('[name=password]').fill(keys.owner)
-    await button(modal, '접근 시작').click()
-    await button(ops, '회사 자료').click()
+    async function act(label, reason, submit) {
+      await button(ops, label).click()
+      await modal.locator('[name=reason]').fill(reason)
+      await modal.locator('[name=password]').fill(keys.owner)
+      await button(modal, submit).click()
+      await expect(modal).toHaveCount(0)
+    }
+    await act(/회사 자료 열람/, '신규 회사 지원', '접근 시작')
     const kinds = ops.getByRole('combobox', { name: '자료 종류' })
     await kinds.selectOption('teams')
-    const heading = ops.getByRole('heading', { name: '팀 2건' })
-    await expect(heading).toBeFocused()
-    await expect(heading).toBeInViewport({ ratio: 1 })
+    await expect(ops.getByText('2건', { exact: true })).toBeVisible()
     await expect(ops.getByText('상위 팀 · 운영실')).toBeVisible()
+    await button(ops, '대화').click()
     await kinds.selectOption('messages')
     await expect(ops.getByText(/작성자 신규 구성원/)).toBeVisible()
+    await button(ops, '나가기').click()
 
-    async function changeState(label) {
-      await button(ops, new RegExp(label)).click()
-      await modal.locator('[name=reason]').fill('운영 상태 전환 확인')
-      await button(modal, '변경').click()
-    }
+    // Renaming asks once more and shows at once.
+    const renamed = name + ' 스튜디오'
+    await button(ops, '수정').click()
+    await modal.locator('[name=name]').fill(renamed)
+    await modal.locator('[name=reason]').fill('회사 이름 변경 요청')
+    await modal.locator('[name=password]').fill(keys.owner)
+    await button(modal, '저장').click()
+    await expect(modal).toHaveCount(0)
+    await expect(ops.locator('.ma-company-name')).toContainText(renamed)
+
+    // A company changed elsewhere is reported, not overwritten.
+    await button(ops, '수정').click()
+    const latest = (await operator.get('/platform/tenants')).items.find((item) => item.id === company.id)
+    await operator.patch(
+      '/platform/tenants/' + company.id + '/settings',
+      { name, timeZone: latest.timeZone, theme: 'ocean', reason: '다른 창에서 수정', password: keys.owner },
+      latest.etag,
+    )
+    await modal.locator('[name=name]').fill('덮어쓴 이름')
+    await modal.locator('[name=reason]').fill('늦은 수정')
+    await modal.locator('[name=password]').fill(keys.owner)
+    await button(modal, '저장').click()
+    await expect(modal).toHaveCount(0)
+    await expect(ops.getByRole('alert').first()).toBeVisible()
+    await expect(ops.locator('.ma-company-name strong')).toHaveText(name)
+
     await expect(admin.getByText(account.email, { exact: true })).toBeVisible()
-    await button(ops, '기본 정보').click()
-    await changeState('회사 정지')
-    await expect(button(ops, /회사 재개/)).toBeVisible()
+    await act(/운영 정지/, '운영 상태 전환 확인', '운영 정지')
+    await expect(button(ops, /운영 재개/)).toBeVisible()
+    await expect(button(ops, /회사 자료 열람/)).toHaveCount(0)
     await expect(admin).toHaveURL(origin + '/login?next=admin', { timeout: 4500 })
     await expect(admin.getByText(account.email, { exact: true })).toHaveCount(0)
     await client.get('/admin/overview', 401)
-    await changeState('회사 재개')
-    await expect(button(ops, /회사 정지/)).toBeVisible()
-    await button(ops, '나가기').click()
-    await expect(ops.getByText('회사 재개', { exact: true })).toBeVisible()
-    await expect(ops.getByText('회사 정지', { exact: true })).toBeVisible()
-    await expect(ops.getByText('운영 상태 전환 확인')).toHaveCount(0)
+    await act(/운영 재개/, '운영 상태 전환 확인', '운영 재개')
+    await expect(button(ops, /운영 정지/)).toBeVisible()
+    await button(ops, '운영 기록').click()
+    await ops.getByRole('combobox', { name: '고객사' }).selectOption(company.id)
+    for (const action of ['운영 정지', '운영 재개'])
+      await expect(ops.locator('.ma-log-row').filter({ hasText: action })).toContainText(
+        '운영 상태 전환 확인',
+      )
+    await expect(ops.locator('.ma-log-row').filter({ hasText: '늦은 수정' })).toContainText('거부')
   } finally {
     await admin.close()
     await ops.close()

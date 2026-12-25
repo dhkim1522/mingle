@@ -12,7 +12,7 @@ function adminFlow(id) {
     orgPage(
       'members',
       card(
-        row(flex(b('전체 구성원'), tag('1명')), search('이름 또는 아이디 검색'), at('members', filterSelect('재발급 필요'))),
+        memberFilters('전체 구성원', '1명', at('members', filterSelect('재발급 필요'))),
         div(
           'memberrow',
           badgeName('한가람', '제품팀 · garam@sand.mingle.test', 'blue', stateTag('재발급 필요')) +
@@ -382,11 +382,14 @@ function adminFlow(id) {
         ) +
         card(
           title('globe-2', '회사 시간대', 'mint'),
-          facts([
-            ['지역', '대한민국 · 서울'],
-            ['표준 시간', 'UTC+09:00'],
-            ['시간대 이름', 'Asia/Seoul'],
-          ]),
+          `<style>${readFacts('.zone-facts .facts')}</style>` +
+            div(
+              'zone-facts',
+              facts([
+                ['시간대', 'Asia/Seoul'],
+                ['회사 도메인', 'sand.mingle.test'],
+              ]),
+            ),
         ),
       'theme',
     )

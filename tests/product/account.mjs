@@ -166,52 +166,67 @@ export async function account(browser, origin, keys) {
     await expect(dialog.getByLabel('고객사 이름')).toHaveValue('')
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
-    await page.getByRole('button', { name: /모래상자/ }).click()
-    await dialog.locator('input[name=reason]').fill('회사별 팀 등록 결과 확인')
+    // Details open at once. Only an action asks for a reason and the operator's password.
+    await button(/모래상자/).click()
+    await expect(page.getByRole('heading', { name: '고객사 상세' })).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    await button(/회사 자료 열람/).click()
+    await button('접근 시작', dialog).click()
+    await expect(dialog.locator('input[name=reason]')).toHaveAttribute('aria-invalid', 'true')
+    await expect(dialog.locator('input[name=password]')).toHaveAttribute('aria-invalid', 'true')
+    const reason = '회사별 팀 등록 결과 확인 ' + randomUUID().slice(0, 8)
+    await dialog.locator('input[name=reason]').fill(reason)
+    await dialog.locator('input[name=password]').fill(randomUUID())
+    await button('접근 시작', dialog).click()
+    await expect(dialog.getByText('운영자 비밀번호가 맞지 않아요. 다시 입력해 주세요.')).toBeVisible()
+    await expect(dialog.locator('input[name=reason]')).toHaveValue(reason)
     await dialog.locator('input[name=password]').fill(keys.owner)
     await button('접근 시작', dialog).click()
     await expect(page.getByRole('timer')).toContainText('남은 시간')
-    const settings = /\/v1\/platform\/data\/settings(?:\?|$)/
+    await expect(dialog).toHaveCount(0)
+    // A slow answer for one kind of data never fills the next one.
+    const members = /\/v1\/platform\/data\/members(?:\?|$)/
     const hold = Promise.withResolvers()
+    await expect(page.locator('.mx-list > div').first()).toBeVisible()
+    await button('업무').click()
+    await expect(page.locator('.mx-list > div').first()).toBeVisible()
     await page.route(
-      settings,
+      members,
       async (route) => {
         await hold.promise
-        await route.continue()
+        await route.continue().catch(() => {})
       },
       { times: 1 },
     )
+    const kinds = page.getByRole('combobox', { name: '자료 종류' })
     try {
-      await Promise.all([page.waitForRequest(settings), button('수정').click()])
-      await expect(button(/최고관리자 복구/)).toBeDisabled()
-      await expect(button(/운영 상태 변경/)).toBeDisabled()
-      await button('회사 자료').click()
-      await expect(page.getByRole('heading', { name: '회사 정보' })).toBeVisible()
+      await Promise.all([page.waitForRequest(members), button('구성원').click()])
+      await expect(page.locator('.mx-list > div')).toHaveCount(0)
+      await kinds.selectOption('teams')
+      await expect(page.getByText(name, { exact: true })).toBeVisible()
     } finally {
       hold.resolve()
     }
-    await expect(dialog).toHaveCount(1)
-    await button('닫기', dialog).click()
-    await expect(dialog).toHaveCount(0)
-    await button('회사 자료').click()
-    await button('팀').click()
+    await expect(kinds).toHaveValue('teams')
     await expect(page.getByText(name, { exact: true })).toBeVisible()
     await button('나가기').click()
-    await expect(page.getByRole('heading', { name: '직전 접근 기록' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '고객사 상세' })).toBeVisible()
     await expect(page.getByText(name, { exact: true })).toHaveCount(0)
-    await expect(page.getByText('접근 종료', { exact: true }).first()).toBeVisible()
-    await button('실패').click()
-    await expect(page.getByText('접근 종료', { exact: true })).toHaveCount(0)
+    await button('운영 기록').click()
+    const entry = page.locator('.ma-log-row').filter({ hasText: reason })
+    // The wrong password is a refused access, and the accepted one is listed once.
+    await expect(entry).toHaveCount(2)
+    await button('거부').click()
+    await expect(entry).toHaveCount(1)
     await button('성공').click()
-    await expect(page.getByText('접근 종료', { exact: true }).first()).toBeVisible()
-    const auditReload = page.waitForResponse((response) => {
-      const url = new URL(response.url())
-      return (
-        url.pathname === '/v1/platform/audit' &&
-        url.searchParams.has('scopeId') &&
-        !url.searchParams.has('cursor')
-      )
-    })
+    await expect(entry).toHaveCount(1)
+    await entry.click()
+    await expect(dialog.getByText(reason)).toBeVisible()
+    await button('확인', dialog).click()
+    await expect(dialog).toHaveCount(0)
+    const auditReload = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/v1/platform/audit',
+    )
     await returnToTab(page)
     expect((await auditReload).ok()).toBe(true)
     await expect(button('성공')).toHaveAttribute('aria-pressed', 'true')

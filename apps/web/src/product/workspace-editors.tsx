@@ -23,7 +23,6 @@ import {
   updateInfo,
   useRows,
   wallClock,
-  zoneLabel,
 } from './workspace-data'
 
 type EditorProps = { directory: Directory; close: () => void }
@@ -485,7 +484,7 @@ export function EventEditor({
       >
         <div className="msw-event-summary">
           <CalendarDays size={17} />
-          {teamName} · {zoneLabel(zone)}
+          {teamName} · {zone}
         </div>
         {current?.cancelledAt && current.cancelledBy ? (
           <Notice tone="warning">
