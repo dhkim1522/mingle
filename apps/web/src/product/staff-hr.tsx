@@ -543,7 +543,6 @@ function Reviews(props: StaffProps & { correctionId?: string; actorName: MemberP
       <div className="staff-row">
         <h2 className="staff-heading">정정 요청 {data && <Badge>{list.length}건</Badge>}</h2>
         <div className="staff-inline">
-          <small>{session.timeZone}</small>
           <Select
             compact
             aria-label="근태 정정 처리 상태"

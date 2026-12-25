@@ -9,7 +9,7 @@ type DocumentRow = { document: Omit<Approval, 'etag'>; delegated: string[] }
 
 // A delegate can see a pending document only while a delegated step is actionable.
 // A reference or author never obtains decision rights through a second relationship.
-const eligibleDelegate = `
+export const eligibleDelegate = `
   d.tenant_id=a.tenant_id AND d.grantor_id=s.approver_id AND s.state='active' AND a.state='pending'
   AND d.scope IN (a.kind,'all') AND NOT d.revoked AND d.from_time<=clock_timestamp() AND d.to_time>clock_timestamp()
   AND d.delegate_id<>a.author_id AND NOT d.delegate_id=ANY(a.reference_ids)

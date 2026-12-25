@@ -47,7 +47,7 @@ const DIRECT_HIDE_CSS = `.roommenu.dmmenu{ top: 392px; left: 250px;} .hidtoast{ 
 // 멘션 목록·강조·알림도 대화 화면 몇 곳에서만 쓰므로 여기서 정의한다.
 const MENTION_CSS = `.shell.messenger{ position: relative;} .composer{ position: relative;} .mentionlist{ position: absolute; left: 8px; bottom: calc(100% + 8px); z-index: 3; width: min(320px, calc(100% - 16px)); padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .mentionlist > small{ display: block; padding: 6px 10px 4px; font-size: 12px; font-weight: 650; color: var(--muted);} .mentionlist .opt{ gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 9px;} .mentionlist .opt.sel{ background: #ece9ff;} .mentionlist .opt b{ display: block; font-size: 14px;} .mentionlist .opt small{ display: block; font-size: 12px; color: var(--muted);} .mentionall{ display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--violet); color: #fff; font-weight: 700;} .mention{ padding: 0 3px; border-radius: 5px; background: #ece9ff; color: #4736a1;} .bubble.own .mention{ background: #ffffff33; color: inherit;} .bubble.mentioned{ margin: -6px -8px; padding: 6px 8px; border-radius: 12px; background: #f2f0ff; box-shadow: inset 3px 0 0 var(--violet);} .bubble.mentioned .mention{ background: #fff;} .roomat{ display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%; background: var(--violet); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle;} .mentionalert{ position: absolute; top: 20px; right: 24px; z-index: 3; width: 360px; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px #292c5030; align-items: flex-start;} .mentionalert .copy{ display: grid; gap: 3px; min-width: 0;} .mentionalert .copy span{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px;} @media (max-width: 700px){ .mentionalert{ left: 10px; right: 10px; top: 10px; width: auto;}}`
 // 대화방 안 검색 패널은 이 화면에서만 쓴다. PC는 대화 오른쪽에, 모바일은 대화를 덮어 보여 준다.
-const FIND_CSS = `.talk{ display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 320px;} .talk > .chatheader{ grid-column: 1 / -1;} .talk > .messages, .talk > .composer{ grid-column: 1;} .findpane{ grid-area: 2 / 2 / 4 / 3; display: grid; align-content: start; gap: 14px; padding: 18px; border-left: 1px solid var(--stroke);} .findbar{ display: flex; align-items: center; gap: 6px;} .findbar > .search{ flex: 1; min-width: 0; color: var(--ink);} .findpane .result{ display: grid; gap: 4px; font-size: 14px; line-height: 1.6;} .findpane .result small{ font-size: 12px;} .findpane mark{ border-radius: 3px; background: #ece9ff; color: #4736a1; font-weight: 700;} .findhits{ display: grid; gap: 6px;} .chatheader .iconbtn.on{ background: #ece9ff; color: #5742bd;} @media (max-width: 700px){ .talk{ grid-template-columns: minmax(0, 1fr);} .talk > .messages, .talk > .composer{ display: none;} .findpane{ grid-column: 1; padding: 12px 16px; border-left: 0;}}`
+const FIND_CSS = `.talk{ display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 320px;} .talk > .chatheader{ grid-column: 1 / -1;} .talk > .messages, .talk > .composer{ grid-column: 1;} .findpane{ grid-area: 2 / 2 / 4 / 3; display: grid; align-content: start; gap: 14px; padding: 18px; border-left: 1px solid var(--stroke);} .findbar{ display: flex; align-items: center; gap: 6px;} .findbar > .search{ flex: 1; min-width: 0; color: var(--ink);} .findpane .result{ display: grid; gap: 4px; font-size: 14px; line-height: 1.6;} .findpane .result small{ font-size: 12px;} .findpane mark{ border-radius: 3px; background: #ece9ff; color: #4736a1; font-weight: 700;} .findhits{ display: grid; gap: 6px;} .chatheader .iconbtn.finding{ background: #ece9ff; color: #5742bd;} @media (max-width: 700px){ .talk{ grid-template-columns: minmax(0, 1fr);} .talk > .messages, .talk > .composer{ display: none;} .findpane{ grid-column: 1; padding: 12px 16px; border-left: 0;}}`
 icons['forward'] = '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'
 icons['list-plus'] =
   '<path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>'
@@ -348,7 +348,7 @@ function chats(id) {
       ) +
         flex(
           div('pc', dm ? '제품팀' : joined ? '참여자 4명' : callingAll ? '참여자 48명' : '참여자 3명'),
-          finding ? go('chat', i('search', 19), 'iconbtn on') : ic('search', 'chat-find'),
+          finding ? go('chat', i('search', 19), 'iconbtn finding') : ic('search', 'chat-find'),
           ic('users-round', dm ? 'direct-people' : 'chat-people'),
           ic('info', 'room-info'),
           div('phone', ic('ellipsis', 'workmenu')),
@@ -826,7 +826,7 @@ function companyCalendar(updated = false, folded = false) {
     ) +
       div(
         'phone',
-        between(btn('캘린더 선택 · 4', 'company-calendar-filter', 'list-filter'), small('Asia/Seoul')),
+        btn('캘린더 선택 · 4', 'company-calendar-filter', 'list-filter'),
       ) +
       div(
         'calgrid',
@@ -960,7 +960,7 @@ function scheduleRegistration(id) {
           company ? 'company-holiday' : 'company-event',
         ),
     inp('제목', many ? '' : company ? '송년회' : '주간 전체 회의'),
-    between(tick('하루 종일', company), small('Asia/Seoul')),
+    tick('하루 종일', company),
     many
       ? two(date('날짜', '2026. 12. 16.'), div('schedule-times', inp('시작 시간', '09:00'), inp('종료 시간', '10:00')))
       : company
@@ -1342,7 +1342,7 @@ function work(id) {
         'calendar',
         pages[id].name,
         stack(
-          note('제품팀 · Asia/Seoul', 'blue', 'calendar-days'),
+          note('제품팀', 'blue', 'calendar-days'),
           read
             ? stack(
                 `<h2>팀 정기 회의</h2>`,

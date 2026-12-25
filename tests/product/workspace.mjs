@@ -19,6 +19,7 @@ export async function workspace(browser, origin, keys) {
       page.on('pageerror', (error) => errors.push(error.name))
       await loginPage(page, origin, keys, alias)
       await expect(page).toHaveURL(/\/app$/)
+      await button(page, '대화').click()
       await expect(page.locator('.msw-new-room')).toBeVisible()
       return page
     }
@@ -371,6 +372,7 @@ export async function workspace(browser, origin, keys) {
     const later = await lead.context().newPage()
     later.on('pageerror', (error) => errors.push(error.name))
     await later.goto(origin + '/app')
+    await button(later, '대화').click()
     await later
       .getByRole('complementary')
       .getByRole('button', { name: /이윤서/ })
@@ -847,6 +849,7 @@ export async function workspace(browser, origin, keys) {
       await dialog.accept()
     })
     await Promise.all([member.reload(), unloading])
+    await member.getByRole('button', { name: '대화', exact: true }).click()
     await expect(member.getByRole('heading', { name: '김하늘' })).toBeVisible()
     await expect(member.getByLabel('메시지 보내기')).toHaveValue('')
     expect(errors).toEqual([])

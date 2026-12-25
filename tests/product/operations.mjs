@@ -33,7 +33,10 @@ async function checkPolicyReview(page) {
     const policyTabs = page.getByRole('group', { name: '정책 종류' })
     await page.evaluate(() => document.fonts.ready)
     const start = await policyTabs.boundingBox()
-    await page.getByRole('checkbox', { name: '재택', exact: true }).click()
+    await page.getByRole('radio', { name: '교대·야간', exact: true }).check()
+    // Hours typed for another work type are still there on the way back.
+    await expect(page.getByLabel('근무 시작', { exact: true })).toHaveValue('22:00')
+    await page.getByRole('radio', { name: '고정 출퇴근', exact: true }).check()
     await button(page, '휴가 정책').click()
     await page.getByRole('checkbox', { name: '휴가 중복 신청 허용' }).click()
     await expect(button(page, '적용 대상 변경')).toBeVisible()
@@ -46,10 +49,10 @@ async function checkPolicyReview(page) {
     await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
     await page.getByLabel('변경 사유').fill('변경 전후 확인 후 취소')
     await button(page, '변경 검토').click()
-    // Only what changed is listed. The rest stays folded, and the removed place is named for screen readers.
-    await expect(doc(page).getByText('1개 변경', { exact: true })).toHaveCount(3)
+    // Only what changed is listed. The rest stays folded, and what was removed is named for screen readers.
+    await expect(doc(page).getByText('1개 변경', { exact: true })).toHaveCount(2)
     const changed = (name) => doc(page).getByRole('listitem').filter({ hasText: name })
-    await expect(changed('허용 장소')).toContainText('재택(삭제됨)')
+    await expect(changed('교대·야간')).toContainText('없음')
     await expect(changed('휴가 중복 신청')).toContainText('변경 후')
     await expect(changed('휴가 기본 결재선')).toContainText('1. 김하늘')
     await expect(doc(page).getByText('근무 요일', { exact: true })).toBeHidden()
@@ -77,6 +80,15 @@ async function checkPolicyReview(page) {
 async function checkAutomaticRules(page) {
   let sent
   const publish = '**/v1/admin/policies/publish'
+  const current = /\/v1\/admin\/policies\/work(\?.*)?$/
+  // A company that already follows one work type.
+  await page.route(current, async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.rules.enabledModes = ['fixed']
+    body.rules.schedules = body.rules.schedules.filter((schedule) => schedule.mode === 'fixed')
+    return route.fulfill({ response, json: body })
+  })
   await page.route(publish, (route) => {
     sent = route.request().postDataJSON()
     return route.fulfill({ status: 422, json: { code: 'POLICY_CONFLICT', requestId: randomUUID() } })
@@ -145,20 +157,17 @@ async function checkAutomaticRules(page) {
       carryValidDays: 90,
     })
     await button(page, '변경 취소').click()
-    // Entering the same schedule again is no edit, even after the hidden daily time was changed in between.
+    // Going back to the first work type is no edit, even after the hidden daily time was changed in between.
     await button(page, /^근무 정책/).click()
     await button(page, '변경 취소').click()
-    const times = fixed.locator('input[type="time"]')
-    const saved = await times.evaluateAll((inputs) => inputs.map((input) => input.value))
-    await page.getByRole('checkbox', { name: '고정 출퇴근', exact: true }).uncheck()
+    await page.getByRole('radio', { name: '교대·야간', exact: true }).check()
     await page.getByLabel('하루 기준 근무 시간 (분)').fill('123')
     await expect(button(page, '변경 취소')).toBeVisible()
-    await page.getByRole('checkbox', { name: '고정 출퇴근', exact: true }).check()
-    for (let i = 2; i < saved.length; i += 2) await button(fixed, '휴게 추가').click()
-    for (const [i, value] of saved.entries()) await times.nth(i).fill(value)
+    await page.getByRole('radio', { name: '고정 출퇴근', exact: true }).check()
     await expect(button(page, '변경 취소')).toHaveCount(0)
   } finally {
     await page.unroute(publish)
+    await page.unroute(current)
   }
 }
 

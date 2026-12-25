@@ -14,10 +14,10 @@ export type Shift = Schema['Shift']
 export const formerMember = '이전 구성원'
 const messages: Record<string, string> = {
   FLEX_WINDOW: '유연근무 출근 가능 시간이 아니에요. 허용된 출근 시간대를 확인해 주세요.',
-  POLICY_CHANGED: '근무 정책이 바뀌었어요. 최신 근무 형태와 장소를 다시 확인해 주세요.',
+  POLICY_CHANGED: '근무 정책이 바뀌었어요. 최신 근무 시간을 다시 확인해 주세요.',
   SHIFT_OVERLAP: '이미 기록된 근무와 겹쳐요. 최근 근무와 입력 시각을 확인해 주세요.',
   SHIFT_CHANGED: '요청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 정정 요청을 다시 받아 주세요.',
-  INVALID_SHIFT: '근무 형태와 장소, 시각 순서를 확인해 주세요. 미래 시각은 기록할 수 없어요.',
+  INVALID_SHIFT: '출근과 퇴근 시각의 순서를 확인해 주세요. 미래 시각은 기록할 수 없어요.',
   SHIFT_REQUESTED: '승인을 기다리는 출근 요청이 있어요. 퇴근할 때는 퇴근 기록을 눌러 주세요.',
   NO_BLOCKED_SHIFT: '막힌 출근 기록이 없어요. 최신 근무 상태를 확인해 주세요.',
   SHIFT_CLOSED: '이미 종료된 근무예요. 현재 근무를 다시 확인해 주세요.',
@@ -45,7 +45,8 @@ export function dates(from: string, until: string, compact = false) {
   const last = dayAt(until, -1)
   return dayLabel(from, true) + ' ~ ' + dayLabel(last, !compact || from.slice(0, 4) !== last.slice(0, 4))
 }
-export function shiftTimes(start: string, end: string | null, zone: string, dated = true) {
+export const noClockOut = '퇴근 기록 없음'
+export function shiftTimes(start: string, end: string | null, zone: string, dated = true, open = '근무 중') {
   const a = wallClock(start, zone)
   const b = end && wallClock(end, zone)
   const full = !!b && a.slice(0, 4) !== b.slice(0, 4)
@@ -53,7 +54,7 @@ export function shiftTimes(start: string, end: string | null, zone: string, date
     (dated ? dayLabel(a, full) + ' ' : '') +
     a.slice(11) +
     ' ~ ' +
-    (b ? (a.slice(0, 10) === b.slice(0, 10) ? '' : dayLabel(b, full) + ' ') + b.slice(11) : '근무 중')
+    (b ? (a.slice(0, 10) === b.slice(0, 10) ? '' : dayLabel(b, full) + ' ') + b.slice(11) : open)
   )
 }
 export function Readout({ items }: { items: [string, ReactNode][] }) {
@@ -174,7 +175,7 @@ export function RequestCard({
         <div className="staff-summary">
           <strong>기존 기록</strong>
           {r.originalStart ? (
-            <span>{shiftTimes(r.originalStart, r.originalEnd, zone)}</span>
+            <span>{shiftTimes(r.originalStart, r.originalEnd, zone, true, noClockOut)}</span>
           ) : (
             <>
               <span>{dayLabel(wallClock(r.requestedStart, zone))} 출근 기록 없음</span>

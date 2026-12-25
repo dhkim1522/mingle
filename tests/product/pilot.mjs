@@ -50,6 +50,7 @@ export async function runPilot(expected, name, read) {
       '/rooms/launch/messages',
       '/me/policies',
       '/me/shifts/current',
+      '/me/home',
       '/approvals?box=inbox',
       '/notifications',
     ])

@@ -260,6 +260,15 @@ async function inspect() {
     const viewed = await client.query("SELECT 1 FROM pg_indexes WHERE indexname='global_activity_viewed'")
     if (!viewed.rowCount) throw Error('Missing operator activity index')
     console.log('PASS · 036 operator activity')
+    if (process.argv[3] === '036') return
+    const { rows: open } = await client.query(
+      `SELECT indexname FROM pg_indexes WHERE schemaname=current_schema() AND indexname IN
+        ('staff_open_shift','staff_open_shift_day','staff_one_unfinished','staff_one_unfinished_day') ORDER BY 1`,
+    )
+    if (open.map((row) => row.indexname).join() !== 'staff_one_unfinished_day,staff_open_shift_day')
+      throw Error('Missing per-day open shift indexes')
+    await client.query('SELECT submitted_at FROM approvals LIMIT 0')
+    console.log('PASS · 037 home')
   } finally {
     await client.end()
   }

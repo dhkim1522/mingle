@@ -27,5 +27,6 @@
   "033": ["033-attendance-network.sql"],
   "034": ["034-last-editor.sql"],
   "035": ["035-last-update.sql"],
-  "036": ["036-operator-activity.sql"]
+  "036": ["036-operator-activity.sql"],
+  "037": ["037-home.sql"]
 }

@@ -25,6 +25,7 @@ import {
   Columns3,
   ContactRound,
   ExternalLink,
+  House,
   LockKeyhole,
   LogOut,
   Menu,
@@ -54,6 +55,7 @@ import {
 } from './controls'
 import { openWindow } from './device'
 import { useFieldErrors } from './field-errors'
+import { Home } from './home'
 import { Inbox, useInbox } from './inbox'
 import { orgScope } from './org-scope'
 import { PeopleField } from './people-picker'
@@ -98,6 +100,7 @@ export function Workspace(props: WorkspaceProps) {
 const withoutPresence = (member: Member): Member => ({ ...member, presence: undefined })
 
 const views = [
+  { id: 'home', text: '홈', icon: House },
   { id: 'chat', text: '대화', icon: MessagesSquare },
   { id: 'tasks', text: '업무', icon: Columns3 },
   { id: 'calendar', text: '일정', icon: CalendarDays },
@@ -107,6 +110,8 @@ const views = [
 ] as const
 
 type Area = (typeof views)[number]['id'] | 'hr'
+// The phone's bottom bar has five places. The rest are under 더보기.
+const extras: readonly Area[] = ['calendar', 'directory', 'attendance', 'hr']
 
 // Browser history has only a per-mount nonce, step and screen type.
 // Keep room IDs in this session's memory, outside URLs and history state.
@@ -149,6 +154,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const [target, setTarget] = useState<number>()
   const [work, setWork] = useState<WorkDestination>()
   const [approval, setApproval] = useState<string>()
+  const [companyEvent, setCompanyEvent] = useState<Schema['CompanyEvent']>()
   const [team, setTeam] = useState(() => workViews.lastTeam ?? '')
   const [roomDialog, setRoomDialog] = useState<Member | 'new' | GroupRoom>()
   const [convert, setConvert] = useState<{ id?: string; line?: string }>()
@@ -212,6 +218,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       history.replaceState({ visit, area: next, step: step.current, room: !!room }, '', '/app')
       setWork(undefined)
       setApproval(undefined)
+      setCompanyEvent(undefined)
       setCorrection(undefined)
       setTarget(undefined)
       setCreated(undefined)
@@ -412,6 +419,16 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     setWork(next)
     setArea('tasks')
   }
+  function openApproval(id: string) {
+    visitLink((previous) => previous + 1)
+    setApproval(id)
+    setArea('approvals')
+  }
+  function openCalendar(event?: Schema['CompanyEvent']) {
+    visitLink((previous) => previous + 1)
+    setCompanyEvent(event)
+    setArea('calendar')
+  }
   function enter(id: string, seq?: number) {
     if (area === 'chat' && id === roomId && target === seq) {
       inbox.close()
@@ -482,12 +499,13 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             {session.menus.includes(id) && (
               <button
                 type="button"
-                className={id === 'attendance' || id === 'calendar' ? 'msw-extra' : undefined}
+                className={extras.includes(id) ? 'msw-extra' : undefined}
                 aria-current={!inbox.open && id === area ? 'page' : undefined}
                 onClick={() => {
                   if (area === id) return inbox.close()
                   setWork(undefined)
                   setApproval(undefined)
+                  setCompanyEvent(undefined)
                   setTarget(undefined)
                   setArea(id)
                 }}
@@ -504,11 +522,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
           className="msw-more"
           data-utility=""
           aria-haspopup="dialog"
-          aria-current={
-            !inbox.open && (area === 'hr' || area === 'attendance' || area === 'calendar')
-              ? 'page'
-              : undefined
-          }
+          aria-current={!inbox.open && extras.includes(area) ? 'page' : undefined}
           onClick={() => showMore(true)}
         >
           <Menu size={22} />
@@ -607,9 +621,15 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               </Button>
             )}
             {active.some((view) => view.id === 'calendar') && (
-              <Button variant="secondary" onClick={() => openFromMenu(() => setArea('calendar'))}>
+              <Button variant="secondary" onClick={() => openFromMenu(() => openCalendar())}>
                 <CalendarDays size={18} />
                 일정
+              </Button>
+            )}
+            {active.some((view) => view.id === 'directory') && (
+              <Button variant="secondary" onClick={() => openFromMenu(() => setArea('directory'))}>
+                <ContactRound size={18} />
+                주소록
               </Button>
             )}
             {active.some((view) => view.id === 'attendance') && (
@@ -678,14 +698,22 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               }}
               showWork={showWork}
               onReview={openHR}
-              openApproval={(id) => {
-                visitLink((previous) => previous + 1)
-                setApproval(id)
-                setArea('approvals')
-              }}
+              openApproval={openApproval}
             />
           )}
           <div className="msw-content">
+            {area === 'home' && (
+              <main className="msw-section">
+                <Home
+                  client={client}
+                  session={session}
+                  revision={version.work}
+                  showWork={showWork}
+                  openApproval={openApproval}
+                  openCalendar={openCalendar}
+                />
+              </main>
+            )}
             {area === 'approvals' && (
               <main className="msw-section">
                 <Approvals key={linkVisit} client={client} session={session} initialApprovalId={approval} />
@@ -697,7 +725,13 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               </main>
             )}
             {area === 'calendar' && (
-              <CompanyCalendar directory={directory} revision={version.work} refresh={refresh} />
+              <CompanyCalendar
+                key={linkVisit}
+                directory={directory}
+                revision={version.work}
+                refresh={refresh}
+                initial={companyEvent}
+              />
             )}
             {area === 'attendance' && (
               <main className="msw-section">

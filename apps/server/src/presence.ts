@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, clean, emit, fail, ok } from './core'
 import { eventVisibleTo } from './event-audience'
+import { missedShift } from './missed-shift'
 
 type State = Schema['PresenceState']
 type Choice = 'busy' | 'away'
@@ -53,7 +54,7 @@ async function facts(ctx: Access, memberIds: string[]) {
      )
      SELECT m.id,
        EXISTS(SELECT 1 FROM staff_shifts s WHERE s.tenant_id=m.tenant_id AND s.member_id=m.id
-         AND s.effective_end IS NULL AND s.effective_start<=now()) AS working,
+         AND s.effective_end IS NULL AND s.effective_start<=now() AND NOT ${missedShift('s')}) AS working,
        EXISTS(SELECT 1 FROM staff_shifts s WHERE s.tenant_id=m.tenant_id AND s.member_id=m.id
          AND s.effective_end<=now()
          AND s.effective_end>=(date_trunc('day',now() AT TIME ZONE t.time_zone) AT TIME ZONE t.time_zone)) AS off,

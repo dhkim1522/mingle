@@ -276,8 +276,8 @@ export async function access(origin, keys) {
   // One conversation: other rooms stay out, and naming a room grants nothing.
   const inRoom = { ...term, roomId: privateRoom.id }
   const elsewhere = (await admin.get('/rooms')).items.find((r) => r.id !== privateRoom.id)
-  const scoped = await admin.post(search, inRoom, 200)
-  assert.equal(scoped.items[0].seq, sent.seq)
+  const oneRoom = await admin.post(search, inRoom, 200)
+  assert.equal(oneRoom.items[0].seq, sent.seq)
   assert.deepEqual(await admin.post(search, { ...term, roomId: elsewhere.id }, 200), {
     items: [],
     nextCursor: null,
@@ -285,9 +285,9 @@ export async function access(origin, keys) {
   for (const denied of [staff, second]) {
     assert.deepEqual(await denied.post(search, inRoom, 200), { items: [], nextCursor: null })
   }
-  const scopedNext = search + '&cursor=' + encodeURIComponent(scoped.nextCursor)
-  assert.equal((await admin.post(scopedNext, inRoom, 200)).items[0].seq, parent.seq)
-  await admin.post(scopedNext, term, 400)
+  const roomNext = search + '&cursor=' + encodeURIComponent(oneRoom.nextCursor)
+  assert.equal((await admin.post(roomNext, inRoom, 200)).items[0].seq, parent.seq)
+  await admin.post(roomNext, term, 400)
   await admin.post(next, inRoom, 400)
   const history = async () => (await admin.get(roomPath)).items.find((item) => item.seq === sent.seq)
   // Simulate a later membership start. An old position stays closed. A reply

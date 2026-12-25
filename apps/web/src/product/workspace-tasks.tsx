@@ -489,10 +489,7 @@ function TeamPanel({
                 <Badge tone="blue">일정</Badge>
                 <Badge tone="warning">부재</Badge>
               </div>
-              <small>
-                {session.timeZone}
-                {filtered && ' · 필터는 업무에만 적용돼요.'}
-              </small>
+              {filtered && <small>필터는 업무에만 적용돼요.</small>}
             </div>
             {items.rows ? (
               <Calendar

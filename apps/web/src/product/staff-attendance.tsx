@@ -1,16 +1,4 @@
-import type { Schema } from '@mingle/contracts'
-import {
-  Badge,
-  Button,
-  EmptyState,
-  IconButton,
-  IconTile,
-  Input,
-  Modal,
-  Notice,
-  Select,
-  toast,
-} from '@mingle/ui'
+import { Badge, Button, EmptyState, IconButton, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import {
   CalendarDays,
   ChevronLeft,
@@ -22,14 +10,15 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from './api'
 import { Leave } from './business'
-import { useWrite } from './business-common'
+import { scheduleOf, useWrite } from './business-common'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
 import { type FieldRule } from './field-rules'
+import { end, start, useShiftClock } from './staff-clock'
 import {
   duration,
+  noClockOut,
   problem,
   Readout,
   Reason,
@@ -41,17 +30,6 @@ import {
 } from './staff-common'
 import { instant, monthAt, wallClock } from './workspace-data'
 
-const locations = { office: '사무실', remote: '재택', field: '외근' }
-const modes = { fixed: '고정 출퇴근', flexible: '시차·유연근무', shiftNight: '교대·야간' }
-type Snapshot = Schema['CurrentShift']
-type Command = { key: string; shift?: Shift; body?: Schema['ClockIn']; previous?: string }
-function start(shift: Shift) {
-  return shift.effectiveStartedAt ?? shift.startedAt
-}
-function end(shift: Shift) {
-  return shift.effectiveEndedAt ?? shift.endedAt
-}
-
 function Clock({ sync, zone, since, note }: { sync: number; zone: string; since?: string; note?: string }) {
   const [time, tick] = useState(Date.now())
   useEffect(() => {
@@ -59,6 +37,9 @@ function Clock({ sync, zone, since, note }: { sync: number; zone: string; since?
     return () => clearInterval(timer)
   }, [])
   const now = new Date(time + sync)
+  const line = since
+    ? `${wallClock(since, zone).slice(11)} 출근 · ${duration(Math.max(0, Math.floor((now.getTime() - Date.parse(since)) / 60000)))} 경과`
+    : note
   return (
     <div className="staff-time" data-active={!!since}>
       <span>
@@ -73,11 +54,7 @@ function Clock({ sync, zone, since, note }: { sync: number; zone: string; since?
           timeZone: zone,
         })}
       </time>
-      <div>
-        {since
-          ? `${wallClock(since, zone).slice(11)} 출근 · ${duration(Math.max(0, Math.floor((now.getTime() - Date.parse(since)) / 60000)))} 경과`
-          : (note ?? zone)}
-      </div>
+      {line && <div>{line}</div>}
     </div>
   )
 }
@@ -88,7 +65,7 @@ const correctionCodes = {
   SHIFT_OVERLAP: ['start', '다른 근무 기록과 겹쳐요. 겹치지 않는 시각으로 입력해 주세요.'],
 } as const
 
-function CorrectionEditor({
+export function CorrectionEditor({
   client,
   session,
   shift,
@@ -149,9 +126,7 @@ function CorrectionEditor({
       <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
         <div className="staff-summary">
           <strong>현재 기록 · 근무 정책 {shift.workPolicyVersion}</strong>
-          <small>
-            {shiftTimes(before, after, zone)} · {zone}
-          </small>
+          <small>{shiftTimes(before, after, zone, true, shift.missed ? noClockOut : undefined)}</small>
         </div>
         <div className="staff-pair">
           <label htmlFor="staff-begin">
@@ -189,7 +164,7 @@ function CorrectionEditor({
   )
 }
 
-function BlockedEditor({
+export function BlockedEditor({
   client,
   session,
   blockedAt,
@@ -332,21 +307,25 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
                   disabled={waiting}
                   onClick={() => correct(row)}
                 >
-                  <IconTile icon={Clock3} tone={!until || row.correctionId ? 'mint' : 'gray'} />
+                  <IconTile
+                    icon={Clock3}
+                    tone={row.missed ? 'peach' : !until || row.correctionId ? 'mint' : 'gray'}
+                  />
                   <span className="staff-grow">
                     <strong>{date}</strong>
                     <small>
-                      {shiftTimes(from, until, zone, false)} · {locations[row.location]}
+                      {shiftTimes(from, until, zone, false, row.missed ? noClockOut : undefined)}
                       <span className="msw-sr"> · 근무 정책 {row.workPolicyVersion}</span>
                     </small>
-                    {row.correctionId && <small>원본 · {shiftTimes(row.startedAt, row.endedAt, zone)}</small>}
+                    {row.correctionId && (
+                      <small>원본 · {shiftTimes(row.startedAt, row.endedAt, zone, true, noClockOut)}</small>
+                    )}
                   </span>
                   <span className="staff-inline">
                     {waiting ? (
                       <Badge tone="warning">정정 검토 중</Badge>
                     ) : (
                       <>
-                        <Badge tone="neutral">{modes[row.mode]}</Badge>
                         <span className="msw-sr">정정 요청</span>
                         <ChevronRight size={16} />
                       </>
@@ -364,31 +343,16 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
 }
 
 function Hours(props: StaffProps & { visible: boolean }) {
-  const { client, session } = props
-  const { data, error, reload, reloading } = useLoad(
-    useCallback(
-      async (signal: AbortSignal) => {
-        const [policies, requests, snapshot] = await Promise.all([
-          client.request<Schema['Policies']>('/me/policies', { signal }),
-          client.list<Schema['CorrectionRequest']>('/me/shift-corrections', { signal }),
-          client.request<Snapshot>('/me/shifts/current', { signal }),
-        ])
-        return { work: policies.work, requests, snapshot, sync: Date.parse(snapshot.serverTime) - Date.now() }
-      },
-      [client],
-    ),
-    { keepOnReload: true },
-  )
-  const action = useAction()
-  const write = useWrite(client)
-  const [mode, choose] = useState<Schema['WorkMode']>()
-  const [location, place] = useState<Schema['Location']>()
-  const [uncertain, hold] = useState<Command>()
-  const [checked, verify] = useState(false)
+  const { session } = props
   const [correction, correct] = useState<Shift>()
   const [another, prepare] = useState(false)
   const [asking, ask] = useState(false)
-  const [blocks, countBlock] = useState(0)
+  const clock = useShiftClock({
+    ...props,
+    editing: !!correction || asking,
+    settledToo: () => prepare(false),
+  })
+  const { action, blocks, checked, refresh, reload, settled } = clock
   const errorNote = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!action.error || action.busy || !props.visible) return
@@ -400,138 +364,24 @@ function Hours(props: StaffProps & { visible: boolean }) {
   useEffect(() => {
     if (blocks) blockedNote.current?.scrollIntoView({ block: 'center', behavior: 'instant' })
   }, [blocks])
-  // The hours panel stays mounted under the leave tab. Fetch a fresh snapshot on return.
-  const previousVisible = useRef(props.visible)
-  useEffect(() => {
-    const refreshIfReady = () => {
-      if (document.hidden || !props.visible || correction || asking || uncertain || action.busy) return
-      reload()
-    }
-    if (!previousVisible.current && props.visible) refreshIfReady()
-    previousVisible.current = props.visible
-    window.addEventListener('mingle:business', refreshIfReady)
-    window.addEventListener('online', refreshIfReady)
-    document.addEventListener('visibilitychange', refreshIfReady)
-    return () => {
-      window.removeEventListener('mingle:business', refreshIfReady)
-      window.removeEventListener('online', refreshIfReady)
-      document.removeEventListener('visibilitychange', refreshIfReady)
-    }
-  }, [reload, correction, asking, uncertain, action.busy, props.visible])
-  const refresh = () => {
-    action.setError('')
-    reload()
-  }
-  if (!data)
+  if (!clock.data)
     return (
       <div className="staff-content">
-        <Loading error={error} reload={reload} />
+        <Loading error={clock.error} reload={reload} />
       </div>
     )
+  const { data, today, waiting, finished, uncertain } = clock
   const { work, snapshot, requests } = data
   const active = snapshot.active
-  const last = snapshot.latestCompleted
   const zone = session.timeZone
-  const today = wallClock(snapshot.serverTime, zone).slice(0, 10)
-  // A request without a clock-out stands for the shift in progress, whatever day it began.
-  const waiting = active
-    ? undefined
-    : requests.find(
-        (r) =>
-          r.blockedAt &&
-          r.status === 'pending' &&
-          (!r.requestedEnd || wallClock(r.requestedStart, zone).startsWith(today)),
-      )
-  const finished = last && wallClock(end(last) ?? start(last), zone).startsWith(today) ? last : null
-  const enabledMode = mode && work?.enabledModes.includes(mode) ? mode : work?.enabledModes[0]
-  const oneMode = work?.enabledModes.length === 1 ? work.enabledModes[0] : undefined
-  const oneLocation = work?.enabledLocations.length === 1 ? work.enabledLocations[0] : undefined
-  const enabledLocation =
-    location && work?.enabledLocations.includes(location) ? location : work?.enabledLocations[0]
-  // Show the shift's recorded choices while clocked in. A new policy must never rewrite those values.
-  const schedule =
-    !active || active.workPolicyVersion === work?.version
-      ? work?.schedules.find((s) => s.mode === (active?.mode ?? enabledMode))
-      : undefined
-  const settled = () => {
-    hold(undefined)
-    prepare(false)
-    verify(false)
-    reload()
-  }
-  const blocked = !active && !waiting && enabledLocation === 'office' ? snapshot.blockedAt : undefined
+  const schedule = scheduleOf(work, active)
+  const blocked = !active && !waiting ? snapshot.blockedAt : undefined
   const requestTimes =
     waiting &&
     wallClock(waiting.requestedStart, zone).slice(11) +
       (waiting.requestedEnd
         ? ' ~ ' + wallClock(waiting.requestedEnd, zone).slice(11) + ' 근무 요청'
         : ' 출근 요청')
-  async function finishRequest(request: Schema['CorrectionRequest']) {
-    try {
-      const result = await write<Schema['CorrectionRequest']>(
-        '/me/shift-corrections/' + request.id + '/end',
-        undefined,
-        request.etag,
-      )
-      toast.success('퇴근 시각도 요청에 담았어요. ' + wallClock(result.requestedEnd ?? '', zone).slice(11))
-    } catch (e) {
-      action.setError(problem(e))
-    }
-    reload()
-  }
-  async function send(command: Command) {
-    verify(false)
-    const { key, shift, body } = command
-    try {
-      const result = await client.request<Shift>(shift ? '/me/shifts/' + shift.id + '/end' : '/me/shifts', {
-        method: 'POST',
-        key,
-        body,
-        etag: shift?.etag,
-      })
-      settled()
-      toast.success(
-        (shift ? '퇴근' : '출근') +
-          '을 기록했어요. ' +
-          stamp(shift ? (end(result) ?? result.startedAt) : result.startedAt, zone),
-      )
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status >= 500) {
-        hold(command)
-      } else if (e.code === 'OUTSIDE_OFFICE') {
-        hold(undefined)
-        reload()
-        countBlock((n) => n + 1)
-      } else {
-        hold(undefined)
-        action.setError(problem(e))
-        reload()
-      }
-    }
-  }
-  async function reconcile(command: Command) {
-    const result = await client.request<Snapshot>('/me/shifts/current')
-    const resolved = command.shift
-      ? !!end(await client.request<Shift>('/me/shifts/' + command.shift.id))
-      : !!result.active || result.latestCompleted?.id !== command.previous
-    if (resolved) {
-      settled()
-      toast.info('서버에 저장된 근무 기록을 확인했어요.')
-    } else verify(true)
-  }
-  function record() {
-    const key = crypto.randomUUID()
-    if (active) void action.run(() => send({ key, shift: active }))
-    else if (waiting && !waiting.requestedEnd) void action.run(() => finishRequest(waiting))
-    else if (work && enabledMode && enabledLocation)
-      void action.run(() =>
-        send({
-          key,
-          previous: last?.id,
-          body: { mode: enabledMode, location: enabledLocation, workPolicyVersion: work.version },
-        }),
-      )
-  }
   return (
     <div className="staff-content">
       <div className="staff-attendance">
@@ -576,21 +426,11 @@ function Hours(props: StaffProps & { visible: boolean }) {
                   ? '저장된 기록이 없어요. 다시 기록해 주세요.'
                   : '응답을 받지 못해 저장 여부를 알 수 없어요.'}
               </Notice>
-              <Button
-                loading={action.busy}
-                onClick={() => void action.run(() => (checked ? send(uncertain) : reconcile(uncertain)))}
-              >
+              <Button loading={action.busy} onClick={clock.retry}>
                 {checked ? '다시 기록' : '다시 확인'}
               </Button>
               {checked && (
-                <Button
-                  variant="ghost"
-                  disabled={action.busy}
-                  onClick={() => {
-                    hold(undefined)
-                    refresh()
-                  }}
-                >
+                <Button variant="ghost" disabled={action.busy} onClick={clock.abandon}>
                   최신 정보 보기
                 </Button>
               )}
@@ -600,7 +440,6 @@ function Hours(props: StaffProps & { visible: boolean }) {
               {!active && !waiting && finished && (
                 <Readout
                   items={[
-                    ['근무 형태', modes[finished.mode] + ' · ' + locations[finished.location]],
                     ['출근', stamp(start(finished), zone)],
                     ['퇴근', stamp(end(finished) ?? finished.startedAt, zone)],
                   ]}
@@ -614,66 +453,6 @@ function Hours(props: StaffProps & { visible: boolean }) {
               {(active || another || (waiting ? !waiting.requestedEnd : !finished)) &&
                 (active || work ? (
                   <div className="staff-form">
-                    {active ? (
-                      <Readout
-                        items={[['근무 형태', modes[active.mode] + ' · ' + locations[active.location]]]}
-                      />
-                    ) : (
-                      work && (
-                        <>
-                          {/* A single allowed value is not a choice, so it reads like a recorded shift. */}
-                          {(oneMode || oneLocation) && (
-                            <Readout
-                              items={
-                                oneMode && oneLocation
-                                  ? [['근무 형태', modes[oneMode] + ' · ' + locations[oneLocation]]]
-                                  : oneMode
-                                    ? [['근무 형태', modes[oneMode]]]
-                                    : [['근무 장소', oneLocation && locations[oneLocation]]]
-                              }
-                            />
-                          )}
-                          {!(oneMode && oneLocation) && (
-                            <div className={oneMode || oneLocation ? undefined : 'staff-pair'}>
-                              {!oneMode && (
-                                <label htmlFor="staff-mode">
-                                  근무 형태
-                                  <Select
-                                    id="staff-mode"
-                                    value={enabledMode}
-                                    disabled={!!waiting && !another}
-                                    onChange={(e) => choose(e.target.value as Schema['WorkMode'])}
-                                  >
-                                    {work.enabledModes.map((v) => (
-                                      <option key={v} value={v}>
-                                        {modes[v]}
-                                      </option>
-                                    ))}
-                                  </Select>
-                                </label>
-                              )}
-                              {!oneLocation && (
-                                <label htmlFor="staff-location">
-                                  근무 장소
-                                  <Select
-                                    id="staff-location"
-                                    value={enabledLocation}
-                                    disabled={!!waiting && !another}
-                                    onChange={(e) => place(e.target.value as Schema['Location'])}
-                                  >
-                                    {work.enabledLocations.map((v) => (
-                                      <option key={v} value={v}>
-                                        {locations[v]}
-                                      </option>
-                                    ))}
-                                  </Select>
-                                </label>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      )
-                    )}
                     {schedule && (
                       <p className="staff-note">
                         <CalendarDays size={18} /> {schedule.window.start} ~{' '}
@@ -714,7 +493,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
               {(active ||
                 (waiting && !waiting.requestedEnd) ||
                 (work && (another || (!waiting && !finished)))) && (
-                <Button loading={action.busy} disabled={reloading} onClick={record}>
+                <Button loading={action.busy} disabled={clock.reloading} onClick={clock.record}>
                   {active || (waiting && !another) ? <LogOut size={17} /> : <LogIn size={17} />}
                   {active || (waiting && !another) ? '퇴근 기록' : '출근 기록'}
                 </Button>

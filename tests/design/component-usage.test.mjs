@@ -11,7 +11,7 @@ const rules = {
     files: 'apps/web/src/product/*.tsx',
     // Hidden fields carry form data, not UI, and have no shared component.
     pattern: /<(?:button|input|select|textarea)(?=[\s>])(?![^>]*type="hidden")/g,
-    advice: '@mingle/ui의 Button·IconButton·Input·Select·Textarea·Checkbox를 쓰세요',
+    advice: '@mingle/ui의 Button·IconButton·Input·Select·Textarea·Checkbox·Radio를 쓰세요',
     allowed: {
       'apps/web/src/product/account-policy.tsx': 4,
       'apps/web/src/product/account-security.tsx': 2,
