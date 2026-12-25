@@ -4,7 +4,7 @@
 
 | 항목 | 비교 제품 | 밍글 현재 | 판단 |
 | --- | --- | --- | --- |
-| 이름과 로고의 위치 | 한 화면: flex [근거](../products/flex.md#회사-정보-설정), Notion [근거](../products/groupware.md#notion), Slack Enterprise [근거](../products/slack.md#워크스페이스-이름과-도메인-설정). 따로: 네이버웍스 [근거](../products/naverworks.md#회사-이름과-도메인-설정), Microsoft 365 [근거](../products/groupware.md#microsoft-365) | 로고만 ‘테마·시간대’에 있음 | 검토 중: ‘회사 설정’ 한 화면 |
+| 이름과 로고의 위치 | 한 화면: flex [근거](../products/flex.md#회사-정보-설정), Notion [근거](../products/groupware.md#notion), Slack Enterprise [근거](../products/slack.md#워크스페이스-이름과-도메인-설정). 따로: 네이버웍스 [근거](../products/naverworks.md#회사-이름과-도메인-설정), Microsoft 365 [근거](../products/microsoft-365.md#설정-위치) | 로고만 ‘테마·시간대’에 있음 | 검토 중: ‘회사 설정’ 한 화면 |
 | 이름을 바꾸는 사람 | 소유자: Slack, Notion. 권한 있는 관리자: flex | 플랫폼 운영자 | 검토 중: 최고관리자 |
 | 로고 확인 | 저장 전 미리보기: Google [근거](../products/groupware.md#google-workspace). 자르기: Slack | 정사각 미리보기와 파일 크기 | 검토 중: 실제 보일 자리로 미리보기 |
 | 도메인의 위치 | 설정 안의 별도 메뉴: 네이버웍스, Microsoft 365, Google. 보안 설정 안: Slack | 관리 메뉴의 ‘회사 도메인’ | 검토 중: ‘회사 설정’의 한 줄 |

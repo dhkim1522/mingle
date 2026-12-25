@@ -41,7 +41,7 @@
 - [동시 수정](topics/edit-conflict.md)
 - [사람 고르기](topics/people-picker.md)
 - [회사 설정](topics/company-settings.md)
-- [주소록과 회사 로고](topics/directory.md)
+- [주소록](topics/directory.md)
 - [내 상태](topics/presence.md)
 - [홈과 오늘 할 일](topics/home.md)
 - [업무·결재 상세와 이어서 처리](topics/detail-panel.md)

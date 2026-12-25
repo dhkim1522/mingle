@@ -21,11 +21,6 @@
 - 도메인은 ‘Account > Manage domains’에서 TXT 값을 복사해 DNS에 넣고 확인한다. — [도메인 확인](https://knowledge.workspace.google.com/admin/domains/verify-your-domain-with-a-txt-record?hl=en)
 - 서비스 로고는 그대로 두고 회사 로고(320×132)를 오른쪽 위 프로필 사진 옆에 둔다. 모바일에는 나오지 않는다. — [로고 추가](https://knowledge.workspace.google.com/admin/getting-started/add-your-logo-to-google-workspace)
 
-## Microsoft 365
-
-- 회사 로고를 상단 막대에 두고 누르면 열릴 주소를 정한다. 좁은 화면에서는 숨을 수 있다. — [회사 테마](https://learn.microsoft.com/en-us/microsoft-365/admin/setup/customize-your-organization-theme?view=o365-worldwide)
-- 조직 설정의 ‘Organization profile’ 안에 회사 정보와 회사 테마(로고·색)가 따로 있다. 도메인은 ‘Settings > Domains’에 있다. — [조직 프로필](https://learn.microsoft.com/en-us/training/modules/configure-microsoft-365-experience/3-configure-organizational-profile-microsoft-365), [도메인 추가](https://learn.microsoft.com/en-us/microsoft-365/admin/setup/add-domain?view=o365-worldwide)
-
 ## Notion
 
 - 설정의 ‘General’ 한 화면에서 소유자가 워크스페이스 이름과 아이콘을 바꾼다. — [워크스페이스 설정](https://www.notion.com/help/workspace-settings)
