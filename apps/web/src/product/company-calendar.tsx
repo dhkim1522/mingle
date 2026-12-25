@@ -12,6 +12,7 @@ import {
   Notice,
   Tabs,
   toast,
+  UpdateInfo,
 } from '@mingle/ui'
 import { ScheduleItem } from '@mingle/ui/patterns/work'
 import {
@@ -55,6 +56,7 @@ import {
   monthGrid,
   periodLabel,
   type Schedule,
+  updateInfo,
   wallClock,
   zoneLabel,
 } from './workspace-data'
@@ -803,7 +805,7 @@ function CompanyEventEditor({
           {event ? (
             <div className="msw-event-summary">
               <CalendarDays size={17} />
-              {kindLabel[event.kind]} · {memberLabel(directory, event.createdBy)} 등록
+              {kindLabel[event.kind]}
             </div>
           ) : admin ? (
             <Tabs
@@ -990,6 +992,7 @@ function CompanyEventEditor({
               일정 취소
             </Button>
           )}
+          {current && <UpdateInfo {...updateInfo(directory, current)} timeZone={zone} />}
           <div className={event ? 'mx-actions' : 'mx-actions msw-register-actions'}>
             <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
               {editable ? '취소' : '닫기'}

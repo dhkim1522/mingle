@@ -67,7 +67,7 @@ export async function lastEditor(origin, keys) {
   assert.ok(sorted.rank > second.rank)
   assert.equal(sorted.version, moved.version + 1)
   assert.deepEqual([sorted.updatedBy, sorted.updatedAt], [ga.actor, moved.updatedAt])
-  const untouched = await ga.patch(`/tasks/${second.id}`, { beforeTaskId: null }, second.etag)
+  const untouched = await na.patch(`/tasks/${second.id}`, { beforeTaskId: null }, second.etag)
   assert.ok(!('updatedBy' in untouched) && !('updatedAt' in untouched))
 
   const eventPath = rows[1][0]
