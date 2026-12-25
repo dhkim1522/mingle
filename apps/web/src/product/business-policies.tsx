@@ -368,7 +368,8 @@ function Editor({
               <div className="biz-between">
                 {current.rules ? (
                   <Badge tone="neutral">
-                    {inherited ? '회사 기본' : '최신 발행'} v{current.version} · {current.effectiveFrom}부터
+                    {inherited ? '회사 기본' : '최신 발행'} v{current.version} ·{' '}
+                    {dayLabel(current.effectiveFrom, true)}부터
                   </Badge>
                 ) : null}
                 {edited.includes(kind) && (
@@ -421,7 +422,9 @@ function Editor({
               </h2>
               {dirty.length > 0 && <Badge tone="neutral">{dirty.length}개 변경</Badge>}
             </div>
-            <small>{session.timeZone} 기준 · 이미 시작한 근무와 상신한 문서에는 기존 정책이 적용돼요.</small>
+            <small>
+              {zoneLabel(session.timeZone)} 기준 · 이미 시작한 근무와 상신한 문서에는 기존 정책이 적용돼요.
+            </small>
             <div className="biz-columns">
               <label htmlFor="biz-effective">
                 적용 시작일
@@ -471,7 +474,9 @@ function Editor({
               회사 전체 기본값
             </Button>
             <fieldset className="biz-picker">
-              <legend>팀별 예외 · {scope.length}개 팀</legend>
+              <legend>
+                팀별 예외 <Badge>{scope.length}개 팀</Badge>
+              </legend>
               <div>
                 {teams.map((team) => (
                   <Checkbox
@@ -591,8 +596,8 @@ function HistoryDialog({ client, session, close }: BusinessProps & { close: () =
               </strong>
               {rows.map((row) => (
                 <p key={row.id}>
-                  {labels[row.category.replace('Policy', '') as Kind]} v{row.version} · {row.effectiveFrom}
-                  부터
+                  {labels[row.category.replace('Policy', '') as Kind]} v{row.version}
+                  {row.effectiveFrom && ` · ${dayLabel(row.effectiveFrom, true)}부터`}
                 </p>
               ))}
             </div>

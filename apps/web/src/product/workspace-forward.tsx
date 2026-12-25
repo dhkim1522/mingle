@@ -134,9 +134,7 @@ export function ForwardDialog({
             <small className="msw-pick-limit">동료는 20명까지 고를 수 있어요.</small>
           )}
           {!groups.length && !people.length && (
-            <p>
-              {keyword ? '일치하는 대화방이나 동료가 없어요.' : '전달할 수 있는 대화방이나 동료가 없어요.'}
-            </p>
+            <p>{keyword ? '검색 결과가 없어요.' : '전달할 수 있는 대화방이나 동료가 없어요.'}</p>
           )}
         </fieldset>
         {alertFor(action.error)}

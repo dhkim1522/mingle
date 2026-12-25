@@ -249,7 +249,7 @@ function approvals(id = 'approvals') {
       ['기획 자료 인쇄 요청', '이윤서 · 제품팀', '반려', 'pink'],
     ],
     reference: [['분기별 운영 보고서', '이윤서 · 열람 전용', '참조', 'blue']],
-    delegation: [['박솔 · 디자인팀', '2026. 12. 21. ~ 12. 23.', '위임 예정', 'peach']],
+    delegation: [['박솔 · 디자인팀', '12월 21일 ~ 12월 23일', '위임 예정', 'peach']],
   }
   const rows = data[id]
     .map(([t, d, status, c, to], j) =>
@@ -429,7 +429,7 @@ function hr(id, empty = false) {
             btn('계약 등록', null, 'plus'),
           )
         : stack(
-            sel('휴가 종류와 사용 기간', '연차 · 2026-01-01 – 12-31'),
+            sel('휴가 종류와 사용 기간', '연차 · 2026년 1월 1일 ~ 2026년 12월 31일'),
             div('balance lilac', b('남은 연차') + '<h2>120시간</h2>'),
             facts([
               ['부여', '120시간'],
@@ -711,7 +711,7 @@ function people(id) {
           div(
             'panel',
             facts([
-              ['기간', '2026. 12. 22. (화)'],
+              ['기간', '12월 22일'],
               ['차감 예정', '8시간'],
               ['결재선', '이윤서 → 김하늘'],
             ]),

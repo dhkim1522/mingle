@@ -6,7 +6,7 @@ import { minutes, modeLabels, nameOf, type PersonLabel, unitLabels } from './bus
 import { errorMessage } from './controls'
 import type { FieldControl, useFieldErrors } from './field-errors'
 import type { FieldRule } from './field-rules'
-import { wallClock } from './workspace-data'
+import { dayLabel, periodLabel, wallClock } from './workspace-data'
 
 export { minutes, modeLabels, nameOf, type PersonLabel, unitLabels, workLabels } from './business-labels'
 
@@ -49,9 +49,10 @@ export function State({ state }: { state: Approval['state'] }) {
   return <Badge tone={stateTones[state]}>{stateLabels[state]}</Badge>
 }
 export function period(start: string, end: string, zone: string) {
-  const from = wallClock(start, zone).replace('T', ' ')
-  const to = wallClock(end, zone).replace('T', ' ')
-  return `${from} – ${from.slice(0, 10) === to.slice(0, 10) ? to.slice(11) : to}`
+  const from = wallClock(start, zone)
+  const to = wallClock(end, zone)
+  const times = periodLabel(from, to)
+  return from.slice(0, 10) === to.slice(0, 10) ? `${dayLabel(from)} ${times}` : times
 }
 export function swap<T>(values: T[], i: number, value: T) {
   return values.map((v, j) => (i === j ? value : v))
@@ -123,7 +124,7 @@ export function RefreshNotice({ retry }: { retry?: () => void }) {
       <div className="biz-between">
         <span>최신 정보를 불러오지 못했어요. 이전 내용을 표시해요.</span>
         <Button size="sm" variant="secondary" onClick={retry}>
-          다시 불러오기
+          다시 시도
         </Button>
       </div>
     </Notice>

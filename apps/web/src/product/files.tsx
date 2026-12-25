@@ -20,6 +20,8 @@ type Props = {
   onUploaded?: (file: FileItem) => void
   onRemove?: (id: string) => void
   onBusy?: (active: boolean) => void
+  /** 파일 정보를 알게 되면 부른다. 불러오지 못하면 file 없이 부른다. */
+  onFile?: (id: string, file?: FileItem) => void
   compact?: boolean
   block?: boolean
 }
@@ -67,12 +69,14 @@ function Attachment({
   id,
   index,
   onRemove,
+  onFile,
   block,
 }: {
   client: Client
   id: string
   index: number
   onRemove?: Props['onRemove']
+  onFile?: Props['onFile']
   block: boolean
 }) {
   const [row, setRow] = useState<FileItem>()
@@ -85,13 +89,17 @@ function Attachment({
     void client
       .request<FileItem>('/attachments/' + id, { signal })
       .then((item) => {
-        if (!signal.aborted) setRow(item)
+        if (signal.aborted) return
+        setRow(item)
+        onFile?.(id, item)
       })
       .catch(() => {
-        if (!signal.aborted) report(`첨부파일 ${index + 1}을 불러오지 못했어요.`)
+        if (signal.aborted) return
+        report(`첨부파일 ${index + 1}을 불러오지 못했어요.`)
+        onFile?.(id)
       })
     return () => controller.abort()
-  }, [client, id, index, attempt])
+  }, [client, id, index, attempt, onFile])
   useEffect(() => {
     if (!error) return
     const reload = () => retry((n) => n + 1)
@@ -116,6 +124,7 @@ function Attachment({
         {error && <small role="alert">{error}</small>}
       </div>
     )
+  if (!row && !error && !onRemove) return null
   return (
     <span>
       {row && (
@@ -150,6 +159,7 @@ export function Files({
   onUploaded,
   onRemove,
   onBusy,
+  onFile,
   compact,
   block = !!upload && !compact,
 }: Props) {
@@ -188,7 +198,15 @@ export function Files({
         />
       )}
       {ids.map((id, index) => (
-        <Attachment key={id} id={id} index={index} client={client} onRemove={onRemove} block={block} />
+        <Attachment
+          key={id}
+          id={id}
+          index={index}
+          client={client}
+          onRemove={onRemove}
+          onFile={onFile}
+          block={block}
+        />
       ))}
       {error && <small role="alert">{error}</small>}
     </div>

@@ -21,7 +21,7 @@ import { type FieldControl, useFieldErrors } from './field-errors'
 import { accountId, emailAddress } from './field-rules'
 import { AccountName } from './issued-accounts'
 import { passwordLinksEnabled } from './password-link-mode'
-import { todayIn } from './workspace-data'
+import { dayLabel, todayIn } from './workspace-data'
 import './account-forms.css'
 
 type Team = Schema['Team']
@@ -300,7 +300,7 @@ function CatalogList({
           ))}
         </ol>
       ) : (
-        <p className="mx-muted">아직 항목이 없어요.</p>
+        <p className="mx-muted">항목이 없어요.</p>
       )}
     </fieldset>
   )
@@ -593,12 +593,12 @@ function MemberEditor({
             </div>
             <div>
               <dt>입사일</dt>
-              <dd>{record.joinedOn}</dd>
+              <dd>{dayLabel(record.joinedOn, true)}</dd>
             </div>
           </dl>
         )}
         {member && !self && !restoring && (
-          <Notice>변경을 저장하면 해당 구성원은 다시 로그인해야 해요.</Notice>
+          <small className="mx-muted">저장하면 구성원이 다시 로그인해야 해요.</small>
         )}
         {!member && (
           <Notice>
@@ -941,7 +941,7 @@ export function Editor(props: EditorProps) {
       {alertFor(error)}
       {error && (
         <Button variant="secondary" onClick={refresh}>
-          닫고 최신 정보 확인
+          최신 정보 보기
         </Button>
       )}
       <div className="mx-actions">

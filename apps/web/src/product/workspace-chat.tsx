@@ -13,7 +13,7 @@ import {
   toast,
   toastSpace,
 } from '@mingle/ui'
-import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
+import { Composer } from '@mingle/ui/patterns/work'
 import {
   ArrowDown,
   ArrowLeft,
@@ -45,6 +45,7 @@ import { DropdownMenu } from 'radix-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
+import { AttachedMessage } from './chat-images'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
 import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
@@ -453,7 +454,7 @@ export function Chat(props: ChatProps) {
               {!filtered.length && (!keyword || scope === '대화방') && (
                 <p>
                   {keyword
-                    ? '일치하는 대화방이 없어요.'
+                    ? '검색 결과가 없어요.'
                     : filter !== '전체'
                       ? '안 읽은 메시지가 없어요.'
                       : '참여한 대화방이 없어요.'}
@@ -537,7 +538,7 @@ export function Chat(props: ChatProps) {
                 </>
               ) : (
                 <>
-                  <h1>{colleagues.length ? '누구와 대화할까요?' : '아직 등록된 동료가 없어요'}</h1>
+                  <h1>{colleagues.length ? '누구와 대화할까요?' : '등록된 동료가 없어요'}</h1>
                   <div className="msw-contacts">
                     {colleagues.map((person) => {
                       const direct = rooms.rows?.find(
@@ -580,7 +581,7 @@ function RoomRefreshNotice({ rooms }: { rooms: ChatProps['rooms'] }) {
       <Notice tone="warning">
         <span>{rooms.loading ? '대화 목록을 다시 불러오고 있어요.' : '대화 목록을 갱신하지 못했어요.'}</span>
         <Button size="sm" variant="secondary" disabled={rooms.loading} onClick={rooms.reload}>
-          {rooms.loading ? '불러오는 중' : '다시 시도'}
+          {rooms.loading ? '불러오는 중…' : '다시 시도'}
         </Button>
       </Notice>
     </div>
@@ -690,6 +691,8 @@ function timeLabel(local: string) {
 // An unsent message stays where it was written. A failed one opens its
 // choices from the icon beside it; later ones wait behind it.
 function PendingMessage({
+  client,
+  onResize,
   entry,
   author,
   status,
@@ -698,6 +701,8 @@ function PendingMessage({
   edit,
   focusComposer,
 }: {
+  client: Client
+  onResize: () => void
   entry: Pending
   author: string
   status: string
@@ -711,7 +716,11 @@ function PendingMessage({
   const failed = !!entry.error
   return (
     <div className="msw-outgoing" data-state={failed ? 'failed' : 'waiting'}>
-      <MessageBubble
+      <AttachedMessage
+        client={client}
+        ids={entry.attachmentIds}
+        automatic={entry.body === fileBody(entry.attachmentIds)}
+        onResize={onResize}
         mine
         author={author}
         time={
@@ -777,19 +786,20 @@ function PendingMessage({
         }
       >
         {entry.body}
-      </MessageBubble>
+      </AttachedMessage>
     </div>
   )
 }
 
 const fileBody = (ids: string[] = []) => `첨부파일 ${ids.length}개`
 
-type EditSession = { id: string; seq: number; original: string; key: string }
+type EditSession = { id: string; seq: number; original: string; source: string; key: string }
 
 function MessageEditor({
   directory,
   room,
   original,
+  source,
   requireModifier,
   cancel,
   save,
@@ -797,6 +807,7 @@ function MessageEditor({
   directory: Directory
   room: Room
   original: string
+  source: string
   requireModifier: boolean
   cancel: () => void
   save: (body: string, key: string) => Promise<void>
@@ -837,7 +848,7 @@ function MessageEditor({
                   <Pencil size={15} aria-hidden />
                   메시지 수정
                 </b>
-                <span>{original}</span>
+                <span>{source}</span>
               </div>
               <IconButton label="수정 취소" onClick={close}>
                 <X size={18} />
@@ -932,25 +943,31 @@ function Conversation({
     const node = children[low] as HTMLElement | undefined
     if (node?.dataset.seq) reading.current = { node, offset: node.getBoundingClientRect().top - top }
   }
+  // Keep the reader's place when the window or a message above changes height.
+  function settle(resized = false) {
+    const box = scroll.current
+    if (!box) return
+    viewport.current = { width: box.clientWidth, height: box.clientHeight }
+    const prior = reading.current
+    if (pinned.current) box.scrollTop = box.scrollHeight
+    else if (prior && box.contains(prior.node)) {
+      const rect = prior.node.getBoundingClientRect()
+      const offset = Math.max(prior.offset, 1 - rect.height)
+      box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
+      restored.current = box.scrollTop
+    }
+    // While editing, keep the highlighted bubble in view when the width or composer changes.
+    // An image arriving must not do this: the reader may have scrolled up to look at something.
+    if (resized)
+      box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    // position() skips the scroll a resize causes, so recheck 최신 메시지 against the
+    // restored position. Reading stays where it was; only the button follows the 24px rule.
+    if (!pinned.current) setBelow(newer.current || toBottom(box) > 24)
+  }
   useLayoutEffect(() => {
     const box = scroll.current
     if (!box) return
-    const resize = new ResizeObserver(() => {
-      viewport.current = { width: box.clientWidth, height: box.clientHeight }
-      const prior = reading.current
-      if (pinned.current) box.scrollTop = box.scrollHeight
-      else if (prior && box.contains(prior.node)) {
-        const rect = prior.node.getBoundingClientRect()
-        const offset = Math.max(prior.offset, 1 - rect.height)
-        box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
-        restored.current = box.scrollTop
-      }
-      // While editing, keep the highlighted bubble in view when the width or composer changes.
-      box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      // position() skips the scroll a resize causes, so recheck 최신 메시지 against the
-      // restored position. Reading stays where it was; only the button follows the 24px rule.
-      if (!pinned.current) setBelow(newer.current || toBottom(box) > 24)
-    })
+    const resize = new ResizeObserver(() => settle(true))
     resize.observe(box)
     return () => resize.disconnect()
   }, [])
@@ -1033,7 +1050,15 @@ function Conversation({
   }
   function startEdit(message: Extract<Message, { deleted: false }>) {
     setMessageError('')
-    const session = { id: message.id, seq: message.seq, original: message.body, key: crypto.randomUUID() }
+    // 글 없이 보낸 첨부의 ‘첨부파일 N개’는 쓴 글이 아니므로 빈 칸에서 시작한다.
+    const original = message.body === fileBody(message.attachmentIds) ? '' : message.body
+    const session = {
+      id: message.id,
+      seq: message.seq,
+      original,
+      source: message.body,
+      key: crypto.randomUUID(),
+    }
     activeEdit.current = session
     setEditing(session)
     focusComposer()
@@ -1377,7 +1402,7 @@ function Conversation({
           {!dated ? (
             <Loading {...messages} />
           ) : !dated.length && !outgoing ? (
-            <EmptyState icon={MessagesSquare} title="아직 메시지가 없어요" />
+            <EmptyState icon={MessagesSquare} title="메시지가 없어요" />
           ) : (
             dated.map(({ message: m, local }, i) => {
               if (m.deleted)
@@ -1418,7 +1443,40 @@ function Conversation({
                 >
                   {day}
                   {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
-                  <MessageBubble
+                  <AttachedMessage
+                    client={directory.client}
+                    ids={m.attachmentIds}
+                    automatic={!!m.attachmentIds?.length && shown.body === fileBody(m.attachmentIds)}
+                    onResize={settle}
+                    quote={
+                      m.replyTo ? (
+                        // A quote of a message from before I joined shows its
+                        // preview, but the source itself stays closed.
+                        <button
+                          type="button"
+                          className="msw-quote"
+                          onClick={() => {
+                            if (m.replyBeforeJoin) toast.info('참여 이전 메시지라 이동할 수 없어요')
+                            else if (m.replyTo) jump(room.id, m.replyTo.seq)
+                          }}
+                        >
+                          <b>
+                            <Reply size={14} aria-hidden />
+                            {memberLabel(directory, m.replyTo.senderId)}
+                            {!m.replyBeforeJoin && <span className="msw-sr"> 원문으로 이동</span>}
+                          </b>
+                          <span>{m.replyTo.excerpt}</span>
+                          {m.replyTo.attachmentCount && <small>첨부 {m.replyTo.attachmentCount}개</small>}
+                        </button>
+                      ) : m.replyTo === null && m.replyBeforeJoin ? (
+                        <span className="msw-quote msw-quote-locked">
+                          <LockKeyhole size={14} aria-hidden />
+                          참여 이전 메시지라 볼 수 없어요
+                        </span>
+                      ) : m.replyTo === null ? (
+                        <span className="msw-quote">원문을 볼 수 없어요.</span>
+                      ) : null
+                    }
                     author={memberLabel(directory, m.senderId)}
                     mine={mine}
                     tone={avatarTone(m.senderId)}
@@ -1516,41 +1574,13 @@ function Conversation({
                         전달된 메시지
                       </span>
                     )}
-                    {m.replyTo ? (
-                      // A quote of a message from before I joined shows its
-                      // preview, but the source itself stays closed.
-                      <button
-                        type="button"
-                        className="msw-quote"
-                        onClick={() => {
-                          if (m.replyBeforeJoin) toast.info('참여 이전 메시지라 이동할 수 없어요')
-                          else if (m.replyTo) jump(room.id, m.replyTo.seq)
-                        }}
-                      >
-                        <b>
-                          <Reply size={14} aria-hidden />
-                          {memberLabel(directory, m.replyTo.senderId)}
-                          {!m.replyBeforeJoin && <span className="msw-sr"> 원문으로 이동</span>}
-                        </b>
-                        <span>{m.replyTo.excerpt}</span>
-                        {m.replyTo.attachmentCount && <small>첨부 {m.replyTo.attachmentCount}개</small>}
-                      </button>
-                    ) : m.replyTo === null && m.replyBeforeJoin ? (
-                      <span className="msw-quote msw-quote-locked">
-                        <LockKeyhole size={14} aria-hidden />
-                        참여 이전 메시지라 볼 수 없어요
-                      </span>
-                    ) : m.replyTo === null ? (
-                      <span className="msw-quote">원문을 볼 수 없어요.</span>
-                    ) : null}
                     <MentionText
                       directory={directory}
                       body={shown.body}
                       ids={shown.mentionIds}
                       all={shown.mentionAll}
                     />
-                  </MessageBubble>
-                  {m.attachmentIds?.length ? <Files client={directory.client} ids={m.attachmentIds} /> : null}
+                  </AttachedMessage>
                 </div>
               )
             })
@@ -1561,13 +1591,17 @@ function Conversation({
               (m) =>
                 !m.deleted && (
                   <div key={m.id} className="msw-outgoing">
-                    <MessageBubble
+                    <AttachedMessage
+                      client={client}
+                      ids={m.attachmentIds}
+                      automatic={!!m.attachmentIds?.length && m.body === fileBody(m.attachmentIds)}
+                      onResize={settle}
                       mine
                       author={memberLabel(directory, me)}
                       time={timeLabel(wallClock(m.createdAt, session.timeZone))}
                     >
                       {m.body}
-                    </MessageBubble>
+                    </AttachedMessage>
                   </div>
                 ),
             )}
@@ -1576,6 +1610,8 @@ function Conversation({
             pending.map((entry) => (
               <PendingMessage
                 key={entry.clientMessageId}
+                client={client}
+                onResize={settle}
                 entry={entry}
                 author={memberLabel(directory, me)}
                 status={entry !== pending[0] ? '전송 대기 중' : entry.checking ? '전송 확인 중' : '전송 중'}
@@ -1698,6 +1734,7 @@ function Conversation({
             room={room}
             key={editing.key}
             original={editing.original}
+            source={editing.source}
             requireModifier={options.modifier}
             cancel={() => closeEdit(editing)}
             save={(body, key) => saveEdit(editing, body, key)}

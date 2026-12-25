@@ -17,7 +17,7 @@ import {
 } from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
-import { dayAt, instant, wallClock } from './workspace-data'
+import { dayAt, dayLabel, instant, wallClock, zoneLabel } from './workspace-data'
 
 type DetailProps = BusinessProps & {
   readers: Readers
@@ -115,7 +115,7 @@ const typeLabel = (type: NonNullable<Schema['Policies']['leave']>['leaveTypes'][
   (type.paid === undefined ? '' : type.paid ? ' · 유급' : ' · 무급') +
   (type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음')
 const shiftLabel = ({ mode, window }: Schema['Schedule']) =>
-  `${workLabels[mode]} · ${window.start} – ${window.endsNextDay ? '다음 날 ' : ''}${window.end}`
+  `${workLabels[mode]} · ${window.start} ~ ${window.endsNextDay ? '다음 날 ' : ''}${window.end}`
 
 const lastDayOrder = '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
 const endOrder = '종료 시간을 시작 시간보다 늦게 입력해 주세요.'
@@ -456,11 +456,11 @@ export function LeaveForm({
             </label>
           )}
           <small>
-            {zone} 기준
+            {zoneLabel(zone)} 기준
             {work.workdays &&
               ` · 근무 요일 ${weekdays.filter((_, i) => work.workdays?.includes(i + 1)).join('·')}`}
             {schedule.breaks.length > 0 &&
-              ` · 휴게 ${schedule.breaks.map((b) => b.start + '–' + b.end).join(', ')}`}
+              ` · 휴게 ${schedule.breaks.map((b) => b.start + ' ~ ' + b.end).join(', ')}`}
           </small>
           {split > 0 &&
             (choices.length ? (
@@ -509,7 +509,7 @@ export function LeaveForm({
                       <span>{i + 1}구간</span>
                       <span>
                         {slot.start >= 1440 ? '다음 날 ' : ''}
-                        {clock(slot.start)}–{slot.start < 1440 && slot.end >= 1440 ? '다음 날 ' : ''}
+                        {clock(slot.start)} ~ {slot.start < 1440 && slot.end >= 1440 ? '다음 날 ' : ''}
                         {clock(slot.end)}
                       </span>
                     </Button>
@@ -582,7 +582,7 @@ export function LeaveForm({
             {preview.summary.balances && preview.summary.balances.length > 1 ? (
               preview.summary.balances.map((balance) => (
                 <p key={balance.fromDate}>
-                  {balance.fromDate} – {dayAt(balance.untilDate, -1)}
+                  {dayLabel(balance.fromDate, true)} ~ {dayLabel(dayAt(balance.untilDate, -1), true)}
                   <br />
                   차감 {minutes(balance.minutesToDebit)} · 승인 후 잔액 {minutes(balance.remainingAfter)}
                 </p>

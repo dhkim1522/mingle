@@ -8,7 +8,6 @@ import {
   IconButton,
   IconTile,
   Input,
-  Notice,
   SearchField,
   Select,
   Textarea,
@@ -51,6 +50,7 @@ import {
   numberRule,
   plainNumber,
 } from './number-input'
+import { dayLabel } from './workspace-data'
 
 export type FormDef = Schema['FormSnapshot']
 export type Values = Schema['FormValues']
@@ -386,12 +386,8 @@ export function FormPicker({
           </label>
         ))}
       </fieldset>
-      {!general && !visible.length && <p className="biz-muted">찾는 양식이 없어요.</p>}
-      {forms.length ? (
-        <small className="biz-muted">회사에서 사용 중인 양식만 보여요.</small>
-      ) : (
-        <Notice tone="neutral">회사에서 만든 양식이 아직 없어요. 일반 기안으로 작성할 수 있어요.</Notice>
-      )}
+      {!general && !visible.length && <p className="biz-muted">검색 결과가 없어요.</p>}
+      {!forms.length && <small className="biz-muted">사용할 수 있는 양식이 없어요</small>}
     </>
   )
 }
@@ -915,7 +911,13 @@ function show(field: FormField, value: unknown, directory?: FormDirectory, empty
       .map((id) => referenceName(field.kind, id, directory))
       .join(', ')
   if (field.kind === 'multiChoice') return listOf(value).join(', ')
-  if (field.kind === 'period' && typeof value === 'string') return value.replace('/', ' ~ ')
+  if (field.kind === 'date' && typeof value === 'string') return dayLabel(value)
+  if (field.kind === 'period') {
+    // A draft may hold only one of the two days.
+    const { start, end } = periodOf(value)
+    const full = !!start && !!end && start.slice(0, 4) !== end.slice(0, 4)
+    return `${start && dayLabel(start, full)} ~ ${end && dayLabel(end, full)}`.trim()
+  }
   if (field.kind === 'amount' && typeof value === 'number') return won(value)
   if (typeof value === 'number') return value.toLocaleString('ko-KR')
   return String(value)

@@ -46,6 +46,7 @@ import { LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
+import { zoneLabel } from './workspace-data'
 
 type DocumentProps = BusinessProps & {
   readers: Readers
@@ -381,7 +382,8 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           </strong>
           <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>
           <small>
-            {zone} · {leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '잔액 차감 없음'}
+            {zoneLabel(zone)} ·{' '}
+            {leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '잔액 차감 없음'}
           </small>
           {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
           {leave.cancelledAt && <Notice>취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.</Notice>}
@@ -524,7 +526,7 @@ function SubmitRoute({
       loading={flow.busy}
       disabled={uploading || (auto && !policyRoute.data && !policyRoute.error)}
     >
-      {preview ? '상신하기' : '결재선 검토'}
+      {preview ? '상신' : '결재선 검토'}
       <ChevronRight size={16} />
     </Button>
   )
@@ -688,7 +690,7 @@ function SubmitRoute({
           )}
           {auto ? (
             policyRoute.data ? (
-              <Notice>금액에 따라 결재선이 자동으로 정해져요.</Notice>
+              <small>금액에 따라 결재선이 자동으로 정해져요.</small>
             ) : (
               <Loading {...policyRoute} />
             )

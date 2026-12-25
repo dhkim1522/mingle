@@ -42,7 +42,7 @@ import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from '
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
 import { PeopleField } from './people-picker'
-import { instant, wallClock } from './workspace-data'
+import { instant, wallClock, zoneLabel } from './workspace-data'
 
 const boxes = {
   inbox: '결재 대기',
@@ -362,7 +362,7 @@ function Delegations({
                   </b>
                   <small>
                     {kindLabels[d.scope]} · {period(d.fromTime, d.toTime, session.timeZone)} ·{' '}
-                    {session.timeZone}
+                    {zoneLabel(session.timeZone)}
                   </small>
                 </div>
                 <Badge tone={state === '위임 중' ? 'success' : state === '예정' ? 'warning' : 'neutral'}>
@@ -436,7 +436,7 @@ function Delegations({
                     {fields.message('to')}
                   </label>
                 </div>
-                <small>{session.timeZone} 기준 · 종료 시각 제외</small>
+                <small>{zoneLabel(session.timeZone)} 기준 · 종료 시각 제외</small>
               </>
             ) : (
               <p>

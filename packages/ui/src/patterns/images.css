@@ -1,0 +1,159 @@
+.mg-images {
+  --image-max: 320px;
+  display: grid;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: 4px 18px 18px;
+  overflow: hidden;
+}
+.mg-bubble[data-mine] .mg-images {
+  border-radius: 18px 4px 18px 18px;
+}
+.mg-images[data-album] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: var(--image-max);
+}
+.mg-image {
+  /* A picture keeps its ratio inside a square; until its size is known the box stays 8:5. */
+  width: min(var(--image-max), var(--w) * 1px, var(--image-max) * var(--w) / var(--h));
+  min-width: 48px;
+  min-height: 48px;
+  max-width: 100%;
+  aspect-ratio: var(--w) / var(--h);
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: var(--font-helper);
+  text-align: center;
+}
+button.mg-image {
+  cursor: zoom-in;
+}
+.mg-images[data-album] .mg-image {
+  width: auto;
+  aspect-ratio: 1;
+}
+.mg-images[data-album] .mg-image:first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+  aspect-ratio: 2 / 1;
+}
+.mg-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.mg-images[data-album] .mg-image img {
+  object-fit: cover;
+}
+.mg-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+.mg-images:not([data-album]) .mg-image {
+  border-radius: inherit;
+}
+.mg-image:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+.mg-image-wait,
+.mg-viewer-wait {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--field-line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: mg-image-wait 1s linear infinite;
+}
+@keyframes mg-image-wait {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-image-wait,
+  .mg-viewer-wait {
+    animation: none;
+  }
+}
+@media (max-width: 700px) {
+  .mg-images {
+    --image-max: 240px;
+  }
+}
+
+.mg-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  flex-direction: column;
+  padding: var(--inset-top, 0) var(--inset-right, 0) var(--inset-bottom, 0) var(--inset-left, 0);
+  background: var(--canvas);
+  color: var(--ink);
+}
+.mg-viewer header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 18px;
+}
+.mg-viewer h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-body);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mg-viewer header > span {
+  flex: none;
+  font-size: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.mg-viewer .mg-icon {
+  flex: none;
+  color: var(--ink);
+}
+.mg-viewer-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px 24px;
+}
+.mg-viewer-picture {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+}
+.mg-viewer-picture img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.mg-viewer-picture [role="alert"] {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}

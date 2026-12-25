@@ -193,7 +193,7 @@ export function LogoCard({
               show('remove')
             }}
           >
-            {busy === 'remove' ? '삭제하는 중…' : '삭제'}
+            {busy === 'remove' ? '삭제 중…' : '삭제'}
           </Button>
         )}
       </div>

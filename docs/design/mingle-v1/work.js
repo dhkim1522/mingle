@@ -143,6 +143,8 @@ function chats(id) {
     edited = id === 'message-edited',
     refreshError = id === 'room-refresh-error',
     capturing = id === 'capture',
+    // 보낸 이미지는 첨부 파일 대신 그림으로 보인다. 여러 장은 한 묶음이다.
+    pictured = id === 'chat-image',
     captured = id === 'capture-attached',
     // 화면을 준비하는 동안 캡처 아이콘 자리에 진행 표시를 둔다.
     preparing = id === 'capture-preparing',
@@ -392,6 +394,7 @@ function chats(id) {
                 menuOpen ? messageMenu : action,
                 called && 'mention',
               ) +
+              (pictured ? sentImages(action) : '') +
               (forwarded ? bubble('', '오후 12:30', forwardedLabel + forwardText) : '')) +
           (sending
             ? `<div class="bubble own"><div class="msg"><div class="msgbody" style="background:#efedff;color:#5742bd">네, 검토한 뒤 오후에 공유드릴게요.</div><small role="img" aria-label="전송 중" style="display:flex;color:var(--muted)">${i('clock-3', 15)}</small></div></div>`
@@ -450,7 +453,7 @@ function chats(id) {
                   ? `<div class="iconbtn" role="img" aria-label="화면 준비 중"><span style="display:block;width:16px;height:16px;border:2px solid var(--violet);border-right-color:transparent;border-radius:50%"></span></div>`
                   : ic('scan', 'capture'),
             ),
-            edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal'),
+            edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : captured ? 'chat-image' : 'chat', 'send-horizontal'),
           ),
       ),
   )
@@ -672,6 +675,54 @@ function captureLayer() {
     <div>${go('chat', i('x', 20), 'captool')}${tool('download', '저장')}${go('capture-attached', i('check', 20), 'captool ok')}</div>
   </div>
 </div>`
+}
+// 대화 속 이미지 · 예시 그림 세 장. crop은 묶음 칸을 채우고, 아니면 전체를 보여 준다.
+const samples = {
+  home: [1200, 750, '<rect width="1200" height="750" fill="#fff0dd"/><rect width="1200" height="90" fill="#fff"/><rect x="60" y="32" width="190" height="26" rx="8" fill="#a45214"/><rect x="70" y="220" width="400" height="50" rx="10" fill="#222540"/><rect x="70" y="295" width="310" height="50" rx="10" fill="#222540"/><rect x="70" y="430" width="230" height="66" rx="12" fill="#a45214"/><rect x="640" y="170" width="490" height="430" rx="24" fill="#fff"/><path d="M690 260h390M690 350h390M690 440h390M690 530h250" stroke="#e3e6f1" stroke-width="34" stroke-linecap="round"/>'],
+  form: [600, 900, '<rect width="600" height="900" fill="#f7f8fc"/><circle cx="300" cy="270" r="84" fill="#dff6ee"/><path d="M260 272l30 30 54-60" fill="none" stroke="#08745f" stroke-width="15" stroke-linecap="round"/><rect x="130" y="410" width="340" height="38" rx="10" fill="#222540"/><rect x="60" y="560" width="480" height="82" rx="16" fill="#08745f"/><rect x="60" y="668" width="480" height="82" rx="16" fill="#e3e6f1"/>'],
+  mail: [1000, 700, '<rect width="1000" height="700" fill="#fff"/><rect width="260" height="700" fill="#e7f0ff"/><rect x="25" y="100" width="210" height="56" rx="12" fill="#255fbc"/><rect x="310" y="62" width="480" height="38" rx="10" fill="#222540"/><path d="M325 220h560M325 270h430" stroke="#d3d6e6" stroke-width="22" stroke-linecap="round"/><rect x="310" y="330" width="240" height="70" rx="14" fill="#255fbc"/>'],
+}
+const sample = (key, name, crop) => {
+  const [w, h, art] = samples[key]
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid ${crop ? 'slice' : 'meet'}" role="img" aria-label="${name}" style="display:block;width:100%;height:100%">${art}</svg>`
+}
+function sentImages(action) {
+  const width = scheduleMobile() ? 240 : 320
+  const tile = (key, name, style) => `<div data-to="image-view" style="overflow:hidden;${style}">${sample(key, name, true)}</div>`
+  return (
+    div(
+      'bubble',
+      av('이윤서', 'blue') +
+        div(
+          'msg',
+          b('이윤서') +
+            div('msgbody', '메일 화면도 같이 봐 주세요.') +
+            `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;width:${width}px;border-radius:4px 18px 18px;overflow:hidden;box-shadow:0 0 0 1px #e3e6f1">${tile('mail', '확인 메일.png', 'grid-column:1/-1;aspect-ratio:2/1')}${tile('home', '첫 화면.png', 'aspect-ratio:1')}${tile('form', '신청 완료 화면.png', 'aspect-ratio:1')}</div>` +
+            small('오전 11:58'),
+        ) +
+        action,
+    ) +
+    div(
+      'bubble own',
+      div(
+        'msg',
+        `<div data-to="image-view" style="width:${width}px;aspect-ratio:8/5;border-radius:18px 4px 18px 18px;overflow:hidden;box-shadow:0 0 0 1px #e3e6f1">${sample('home', '캡처 이미지', true)}</div>` +
+          small('오후 12:03'),
+      ),
+    )
+  )
+}
+function imageViewer(base) {
+  const tool = (icon, name, to) =>
+    `<div class="iconbtn" ${to ? `data-to="${to}"` : ''} role="img" aria-label="${name}" style="color:#f3f3fc;flex:none">${i(icon, 20)}</div>`
+  return div(
+    'scene',
+    div('behind', base) +
+      `<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:#151624;color:#f3f3fc">
+    <div class="flex" style="gap:6px;padding:14px 18px;flex-wrap:nowrap"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">확인 메일.png</b><span>1 / 3</span>${tool('download', '내려받기')}${tool('x', '닫기', 'chat-image')}</div>
+    <div class="flex" style="flex:1;min-height:0;gap:4px;padding:0 8px 24px;flex-wrap:nowrap">${tool('chevron-left', '이전 이미지')}<div style="flex:1;min-width:0;height:100%">${sample('mail', '확인 메일.png')}</div>${tool('chevron-right', '다음 이미지')}</div>
+  </div>`,
+  )
 }
 // 작성창 첨부 칩 · 캡처는 축소 이미지와 ‘캡처 이미지’로 표시하고 X로 뺀다.
 function captureChip() {
@@ -948,8 +999,9 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'chat-image', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
+  if (id === 'image-view') return imageViewer(chats('chat-image'))
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
     desk(
