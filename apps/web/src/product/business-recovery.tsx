@@ -127,7 +127,7 @@ function DraftEditor({
   // Keys are 'title', 'amount' and the ids of the form's own items.
   const fields = useFieldErrors<string>('biz-draft')
   const existingFiles = base?.attachmentIds.length ?? 0
-  const directory = useFormDirectory(client, form?.fields)
+  const directory = useFormDirectory({ client, session }, form?.fields)
   // Opened because filing was refused: point at what to fix once the items can be drawn.
   const [notes, setNotes] = useState<Record<string, string>>()
   useEffect(() => {

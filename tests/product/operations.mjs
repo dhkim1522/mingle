@@ -1,5 +1,6 @@
 import { recoveryTest, defaultRouteTest } from './recovery.mjs'
 import { loginPage, returnToTab } from './managed-login.mjs'
+import { chooseOne, choosePeople, peopleField, peopleList, routeSteps } from './people.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -41,7 +42,7 @@ async function checkPolicyReview(page) {
     await expect(page.getByRole('heading', { name: '결재 적용 대상' })).toBeVisible()
     expect(await policyTabs.boundingBox()).toEqual(start)
     await page.getByRole('checkbox', { name: '회사 기본 결재선 지정' }).check()
-    await page.getByLabel('1단계 결재자', { exact: true }).first().selectOption({ label: '김하늘' })
+    await choosePeople(peopleList(page, '결재자').first(), '김하늘')
     await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
     await page.getByLabel('변경 사유').fill('변경 전후 확인 후 취소')
     await button(page, '변경 검토').click()
@@ -227,8 +228,13 @@ async function checkFirstPolicy(page) {
 
 async function submit(page, reference = false) {
   const panel = doc(page)
-  await panel.getByLabel('1단계 결재자', { exact: true }).selectOption({ label: '김하늘' })
-  if (reference) await panel.getByRole('checkbox', { name: /박솔/ }).check()
+  if (!(await routeSteps(panel).count())) await choosePeople(peopleList(panel, '결재자'), '김하늘')
+  await expect(routeSteps(panel)).toHaveText([/김하늘/])
+  if (reference) {
+    await peopleField(panel, '참조자').click()
+    await choosePeople(peopleList(panel, '참조자'), '박솔')
+    await expect(peopleField(panel, '참조자')).toHaveText('박솔')
+  }
   await button(panel, '결재선 검토').click()
   await expect(panel.getByRole('heading', { name: '상신 전 확인' })).toBeVisible()
   await button(panel, '상신하기').click()
@@ -294,7 +300,7 @@ async function reviewWithDelegate(author, lead, delegate, suffix) {
   await button(lead, '위임 관리').click()
   await button(lead, '위임 등록').click()
   const form = doc(lead)
-  await form.getByLabel('대결자').selectOption({ label: '박솔' })
+  await chooseOne(form, '대결자', '박솔')
   await form.getByLabel('위임 범위').selectOption('general')
   await form.getByLabel('위임 시작').fill(localTime(-3))
   await form.getByLabel('위임 종료').fill(localTime(30))
@@ -352,12 +358,17 @@ async function checkLeave(author, lead, suffix) {
   await expect(panel.getByText('잔액을 차감하지 않는 휴가예요.')).toBeVisible()
   await expect(panel.getByText('예정 결재선')).toBeVisible()
   await button(panel, '초안 만들기').click()
-  const approver = panel.getByLabel('1단계 결재자', { exact: true })
-  await expect(approver.locator('option:checked')).toHaveText('김하늘')
-  await approver.selectOption({ label: '박솔' })
-  await expect(approver.locator('option:checked')).toHaveText('박솔')
+  const steps = routeSteps(panel)
+  await expect(steps).toHaveText([/김하늘/])
+  // The order of checking is the order of approval, and the lines on top change it.
+  await choosePeople(peopleList(panel, '결재자'), '박솔')
+  await expect(steps).toHaveText([/김하늘/, /박솔/])
+  await button(panel, '박솔 앞으로').click()
+  await expect(steps).toHaveText([/박솔/, /김하늘/])
+  await button(panel, '김하늘 빼기').click()
+  await expect(steps).toHaveText([/박솔/])
   await button(panel, '추천 결재선 복원').click()
-  await expect(approver.locator('option:checked')).toHaveText('김하늘')
+  await expect(steps).toHaveText([/김하늘/])
   await submit(author)
   await button(lead, '결재 대기').click()
   await row(lead, date).filter({ hasText: '개인 휴가 신청' }).first().click()

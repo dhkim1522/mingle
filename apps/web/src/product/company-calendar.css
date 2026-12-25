@@ -35,21 +35,6 @@
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: var(--column-gap);
 }
-.msw-attendees > div {
-  margin-top: var(--field-gap);
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 7px 14px;
-  max-height: 148px;
-  overflow: auto;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.msw-attendees .mg-check {
-  justify-content: flex-start;
-  min-width: 0;
-}
 @media (max-width: 900px) {
   .msw-cal-side {
     display: none;

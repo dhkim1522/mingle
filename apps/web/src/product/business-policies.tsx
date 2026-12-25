@@ -394,7 +394,7 @@ function Editor({
                 ) : (
                   <ApprovalFields
                     rules={draft.approval}
-                    people={people}
+                    directory={{ people, teams, session }}
                     fields={fields}
                     change={(approval) => setDraft({ ...draft, approval })}
                   />

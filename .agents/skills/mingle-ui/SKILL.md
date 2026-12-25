@@ -40,7 +40,7 @@ description: 밍글의 화면·모바일 배치, 문구, 아이콘, 테마, 화�
 
 ## 입력
 
-입력칸을 만들거나 고칠 때는 [입력 기준](../../../docs/working-agreements.md#입력)을 따른다. 묻는 값을 먼저 줄이고, 비교 시안에 입력칸 수와 누르는 횟수를 기존과 변경으로 적는다. 오류는 [공통 코드](../../../apps/web/src/product/field-errors.tsx)의 칸별 규칙으로 정해진 때에 띄우고 `maxLength`로 자르지 않는다.
+입력칸을 만들거나 고칠 때는 [입력 기준](../../../docs/working-agreements.md#입력)을 따른다. 묻는 값을 먼저 줄이고, 비교 시안에 입력칸 수와 누르는 횟수를 기존과 변경으로 적는다. 오류는 [공통 코드](../../../apps/web/src/product/field-errors.tsx)의 칸별 규칙으로 정해진 때에 띄우고 `maxLength`로 자르지 않는다. 사람을 고르는 칸은 [공통 목록](../../../apps/web/src/product/people-picker.tsx)의 `PeopleField`와 `RouteEditor`만 쓴다.
 
 오류 문구가 떠도 같은 줄의 다른 칸은 위치·너비·높이가 그대로여야 한다. 나란한 입력칸을 새로 만들면 [칸 정렬 검사](../../../tests/product/field-alignment.mjs)를 해당 화면의 배치 검사에 추가한다.
 
