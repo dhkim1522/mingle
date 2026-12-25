@@ -60,7 +60,6 @@ const rules = {
       'apps/web/src/product/capture.css': 8,
       'apps/web/src/product/capture.tsx': 10,
       'apps/web/src/product/inbox.css': 3,
-      'apps/web/src/product/management.css': 1,
       'apps/web/src/product/preferences.css': 13,
       'apps/web/src/product/product.css': 5,
       'apps/web/src/product/workspace-chat.css': 1,

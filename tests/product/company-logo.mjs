@@ -19,6 +19,81 @@ const form = (bytes, name, type) => {
   return body
 }
 
+// The rest of the company settings: only the owner renames the company or connects its domain.
+async function companyFacts({ page, admin, helper, outsider, home }) {
+  const before = await admin.get('/admin/settings')
+  assert.equal(before.name, home.name)
+  const rename = (client, body, etag, status) =>
+    client.request('PATCH', '/admin/settings', body, status, { 'If-Match': etag })
+  // Another administrator changes the theme but not the name, and a refused name changes nothing.
+  assert.equal(await rename(helper, { name: '다른 이름' }, before.etag, 403), 'OWNER_REQUIRED')
+  assert.equal(
+    await rename(helper, { name: '다른 이름', theme: 'forest' }, before.etag, 403),
+    'OWNER_REQUIRED',
+  )
+  assert.deepEqual(await admin.get('/admin/settings'), before)
+  const themed = await rename(helper, { name: home.name, theme: 'forest' }, before.etag, 200)
+  assert.equal(themed.theme, 'forest')
+  assert.equal(await rename(admin, { name: '   ' }, themed.etag, 422), 'INVALID_INPUT')
+
+  const dialog = page.getByRole('dialog')
+  const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+  const card = page.locator('.ma-card', { hasText: '회사 정보' })
+  await page.reload()
+  await button('회사 설정').click()
+  await button('회사 이름 변경').click()
+  await dialog.getByLabel('회사 이름').fill(' ')
+  await button('저장', dialog).click()
+  await expect(dialog.getByLabel('회사 이름')).toHaveAttribute('aria-invalid', 'true')
+  const renamed = home.name + ' 새'
+  await dialog.getByLabel('회사 이름').fill(renamed)
+  await button('저장', dialog).click()
+  await expect(dialog).toHaveCount(0)
+  // The page and the shell around it follow at once.
+  await expect(card).toContainText(renamed)
+  await expect(page.locator('.mg-management-scope')).toContainText(renamed)
+  assert.equal((await admin.get('/admin/settings')).name, renamed)
+  assert.equal((await helper.get('/me')).membership.tenantName, renamed)
+  assert.notEqual((await outsider.get('/me')).membership.tenantName, renamed)
+  assert.equal((await admin.get('/admin/change-history?category=name')).items.length, 1)
+
+  await button('도메인 연결').click()
+  await expect(dialog).toHaveAccessibleName('회사 도메인 연결')
+  const field = dialog.getByLabel('회사 보유 도메인')
+  await field.fill('company.local')
+  await button('인증 값 받기', dialog).click()
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await field.fill('example.org')
+  await button('인증 값 받기', dialog).click()
+  await expect(dialog).toHaveAccessibleName('example.org 연결')
+  const { txtValue } = await admin.get('/admin/overview')
+  await expect(dialog).toContainText(txtValue)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await button('값 복사', dialog).click()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), txtValue)
+  // The record is not on the test domain, so the dialog stays with the reason.
+  await page.route('**/admin/domain/verify', (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ code: 'DOMAIN_UNVERIFIED', status: 422, title: 'Unverified' }),
+    }),
+  )
+  await button('인증 확인', dialog).click()
+  await expect(dialog.getByRole('alert')).toContainText('DNS에서 확인 값을 찾지 못했어요.')
+  await button('도메인 변경', dialog).click()
+  await expect(dialog).toHaveAccessibleName('회사 도메인 연결')
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await dialog.getByLabel('회사 보유 도메인').fill('example.net')
+  await button('인증 값 받기', dialog).click()
+  await expect(dialog).toHaveAccessibleName('example.net 연결')
+  await page.keyboard.press('Escape')
+  await expect(card).toContainText('인증 대기')
+  await button('이어서 연결').click()
+  await expect(dialog).toHaveAccessibleName('example.net 연결')
+  await page.keyboard.press('Escape')
+}
+
 // Two separate companies: the logo must stay inside the company that set it.
 export async function companyLogo(browser, origin, keys) {
   const operator = api(origin, 'platform')
@@ -48,20 +123,16 @@ export async function companyLogo(browser, origin, keys) {
   const other = await company('다른 회사')
   const { client: admin, newPassword } = await activate(home.leader)
   const { client: outsider } = await activate(other.leader)
-  const {
-    accounts: [staff],
-  } = await admin.post('/admin/accounts', {
-    accounts: [
-      {
-        username: 'staff',
-        personalEmail: 'staff@example.com',
-        displayName: '일반 구성원',
-        teamIds: [],
-        roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
-      },
-    ],
-  })
+  // An administrator is never issued in a batch, so each account is its own request.
+  const issue = async (username, displayName, isAdmin) => {
+    const roles = { admin: isAdmin, hrAll: false, hrTeamIds: [], leadTeamIds: [] }
+    const account = { username, personalEmail: username + '@example.com', displayName, teamIds: [], roles }
+    return (await admin.post('/admin/accounts', { accounts: [account] })).accounts[0]
+  }
+  const staff = await issue('staff', '일반 구성원', false)
+  const appointed = await issue('helper', '일반 관리자', true)
   const { client: member } = await activate(staff)
+  const { client: helper, newPassword: helperPassword } = await activate(appointed)
   const put = (client, body, etag, status, extra = {}) =>
     client.request('PUT', '/admin/settings/logo', body, status, etag ? { 'If-Match': etag, ...extra } : extra)
 
@@ -135,10 +206,10 @@ export async function companyLogo(browser, origin, keys) {
     await loginPage(page, origin, { [home.leader.email]: newPassword }, home.leader.email, '/admin')
     const alt = home.name + ' 로고'
     await expect(page.locator('.mg-management-scope').getByRole('img', { name: alt })).toBeVisible()
-    await page.getByRole('button', { name: '테마·시간대' }).click()
-    const card = page.locator('.ma-logo')
+    await page.getByRole('button', { name: '회사 설정' }).click()
+    const card = page.locator('.ma-card', { hasText: '회사 정보' })
     await expect(card.getByRole('img', { name: alt })).toBeVisible()
-    await expect(card).toContainText('PNG · 120×120px')
+    await expect(card.getByRole('button', { name: '로고 변경' })).toBeVisible()
     // Replace through the card, then remove it and fall back to the company icon.
     await card.locator('input[type=file]').setInputFiles({
       name: 'next.png',
@@ -147,11 +218,15 @@ export async function companyLogo(browser, origin, keys) {
     })
     const dialog = page.getByRole('dialog')
     await expect(dialog).toHaveAccessibleName('회사 로고 확인')
-    await expect(dialog.getByRole('img', { name: /미리보기/ })).toBeVisible()
+    // The preview shows both shells: beside the name on mobile and above it on PC.
+    await expect(dialog.getByRole('img', { name: alt })).toHaveCount(2)
     assert.equal((await admin.get('/admin/settings')).logo.id, saved.logo.id)
     await dialog.getByRole('button', { name: '등록', exact: true }).click()
     await expect(page.locator('.mg-toast')).toHaveText('회사 로고를 변경했어요.')
-    await expect(card).toContainText('PNG · 240×120px')
+    await expect(async () => {
+      const box = await card.getByRole('img', { name: alt }).boundingBox()
+      assert.ok(Math.abs(box.width / box.height - 2) < 0.1, `card logo ${box.width}×${box.height}`)
+    }).toPass()
     await card.locator('input[type=file]').setInputFiles({
       name: 'notes.txt',
       mimeType: 'text/plain',
@@ -185,18 +260,31 @@ export async function companyLogo(browser, origin, keys) {
     await page.goto(origin + '/admin')
     await expect(page.locator('.mg-management-brand').getByRole('img', { name: alt })).toBeVisible()
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.getByRole('button', { name: '테마·시간대' }).click()
-    await card.getByRole('button', { name: '삭제', exact: true }).click()
+    await page.getByRole('button', { name: '회사 설정' }).click()
+    await card.getByRole('button', { name: '로고 삭제' }).click()
     await expect(dialog).toHaveAccessibleName('회사 로고를 삭제할까요?')
     await dialog.getByRole('button', { name: '취소' }).click()
-    await expect(card).toContainText('PNG · 240×120px')
-    await card.getByRole('button', { name: '삭제', exact: true }).click()
+    await expect(card.getByRole('img', { name: alt })).toBeVisible()
+    await card.getByRole('button', { name: '로고 삭제' }).click()
     await dialog.getByRole('button', { name: '삭제', exact: true }).click()
     await expect(page.locator('.mg-toast', { hasText: '회사 로고를 삭제했어요.' })).toBeVisible()
     await expect(card.getByRole('button', { name: '로고 등록' })).toBeVisible()
     await expect(page.locator('.mg-management-scope .mg-company-logo')).toHaveCount(0)
+    await companyFacts({ page, admin, helper, outsider, home })
   } finally {
     await context.close()
+  }
+  // Other administrators see the same facts without the owner's two buttons.
+  const appointedContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  try {
+    const view = await appointedContext.newPage()
+    await loginPage(view, origin, { [appointed.email]: helperPassword }, appointed.email, '/admin')
+    await view.getByRole('button', { name: '회사 설정' }).click()
+    const facts = view.locator('.ma-card', { hasText: '회사 정보' })
+    await expect(facts).toContainText('example.net')
+    await expect(facts.getByRole('button')).toHaveText(['등록'])
+  } finally {
+    await appointedContext.close()
   }
   const removed = await admin.get('/admin/settings')
   assert.equal(removed.logo, undefined)

@@ -20,13 +20,13 @@ import {
 import { ManagementLayout, OrgTree } from '@mingle/ui/patterns/people'
 import {
   ArrowRight,
+  Building2,
   CalendarDays,
   ChevronRight,
   Clock3,
   FileSpreadsheet,
   Files,
   FileText,
-  Globe2,
   KeyRound,
   LayoutDashboard,
   ListChecks,
@@ -34,7 +34,6 @@ import {
   LogOut,
   Network,
   Palette,
-  Pencil,
   Plus,
   Settings,
   SlidersHorizontal,
@@ -44,13 +43,13 @@ import {
   UserRoundMinus,
   UsersRound,
 } from 'lucide-react'
-import { activeDomain, CompanyDomain } from './account-policy'
+import { activeDomain, DomainRow } from './account-policy'
 import { CatalogView, catalogLabels } from './admin-catalog'
 import { type AdminEdit, Editor, editTitles } from './admin-edit'
 import { GroupsPanel } from './admin-groups'
 import { type Client, live } from './api'
 import { Policies } from './business'
-import { LogoCard, ShellLogo } from './company-logo'
+import { LogoRow, ShellLogo } from './company-logo'
 import {
   Header,
   Loading,
@@ -99,8 +98,7 @@ function MemberTabs({ active, onSelect }: { active: string; onSelect: (tab: stri
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={20} /> },
   { id: 'members', label: '조직·계정', icon: <UsersRound size={20} /> },
-  { id: 'domain', label: '회사 도메인', icon: <Globe2 size={20} /> },
-  { id: 'settings', label: '테마·시간대', icon: <Palette size={20} /> },
+  { id: 'settings', label: '회사 설정', icon: <Palette size={20} /> },
   { id: 'policies', label: '정책 설정', icon: <SlidersHorizontal size={20} /> },
   { id: 'changes', label: '변경 이력', icon: <ListChecks size={20} /> },
 ]
@@ -354,12 +352,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       {guard.dialog}
       <Header title={selected?.label ?? '관리자 시스템'}>
         {(section === 'home' || section === 'members') && data && issue}
-        {section === 'settings' && data && (
-          <Button onClick={() => open({ kind: 'settings' })}>
-            <Pencil size={17} />
-            테마·시간대 변경
-          </Button>
-        )}
       </Header>
       <div className={section === 'policies' ? 'msw-section' : 'mx-body'} key={section}>
         {section === 'policies' && (
@@ -377,7 +369,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
           <>
             {section === 'home' && (
               <>
-                <button type="button" className="mx-domain-link ma-domain" onClick={() => go('domain')}>
+                <button type="button" className="mx-domain-link ma-domain" onClick={() => go('settings')}>
                   {name} · {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
                 </button>
                 {teams.length === 0 ? (
@@ -701,52 +693,72 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                 )}
               </>
             )}
-            {section === 'domain' && (
-              <CompanyDomain overview={data.overview} client={client} reload={reload} owner={session.owner} />
-            )}
             {section === 'settings' && (
-              <div className="ma-pair">
-                <LogoCard
-                  client={client}
-                  company={name}
-                  settings={data.settings}
-                  onChange={(settings) => {
-                    onSettings(settings)
-                    refreshHistory((n) => n + 1)
-                    reload()
-                  }}
-                />
+              <div className="ma-pair ma-company-settings">
                 <section className="ma-card">
                   <h2>
-                    <IconTile icon={Palette} size="section" />
-                    회사 테마
+                    <IconTile icon={Building2} tone="peach" size="section" />
+                    회사 정보
                   </h2>
-                  <div className="ma-hero" data-theme={data.settings.theme}>
+                  <dl className="ma-rows">
+                    <LogoRow
+                      client={client}
+                      company={name}
+                      settings={data.settings}
+                      onChange={(settings) => {
+                        onSettings(settings)
+                        refreshHistory((n) => n + 1)
+                        reload()
+                      }}
+                    />
                     <div>
-                      <small>회사 기본색</small>
-                      <h3>{themes[data.settings.theme].name}</h3>
-                      <small>강조색 미리보기</small>
+                      <dt>이름</dt>
+                      <dd>{name}</dd>
+                      {session.owner && (
+                        <dd className="ma-row-actions">
+                          <Button
+                            variant="ghost"
+                            aria-label="회사 이름 변경"
+                            onClick={() => open({ kind: 'company-name' })}
+                          >
+                            변경
+                          </Button>
+                        </dd>
+                      )}
                     </div>
-                    <img src={kit} alt="" />
-                  </div>
-                  <div className="mx-inline" data-theme={data.settings.theme}>
-                    <Badge>선택한 메뉴</Badge>
-                    <span className="ma-primary-sample">기본 버튼</span>
-                  </div>
+                    <DomainRow
+                      overview={data.overview}
+                      client={client}
+                      reload={reload}
+                      owner={session.owner}
+                    />
+                  </dl>
                 </section>
-                <section className="ma-card ma-wide">
-                  <h2>
-                    <IconTile icon={Clock3} tone="mint" size="section" />
-                    회사 시간대
-                  </h2>
-                  <dl className="mx-facts mx-facts-start">
+                <section className="ma-card">
+                  <div className="ma-card-head">
+                    <h2>
+                      <IconTile icon={Palette} size="section" />
+                      테마·시간대
+                    </h2>
+                    <Button
+                      variant="ghost"
+                      aria-label="테마·시간대 변경"
+                      onClick={() => open({ kind: 'settings' })}
+                    >
+                      변경
+                    </Button>
+                  </div>
+                  <dl className="ma-rows">
+                    <div>
+                      <dt>테마</dt>
+                      <dd>
+                        <i className="ma-theme-dot" data-theme={data.settings.theme} aria-hidden />
+                        {themes[data.settings.theme].name}
+                      </dd>
+                    </div>
                     <div>
                       <dt>시간대</dt>
                       <dd>{data.settings.timeZone}</dd>
-                    </div>
-                    <div>
-                      <dt>회사 도메인</dt>
-                      <dd>{activeDomain(data.overview)}</dd>
                     </div>
                   </dl>
                 </section>
@@ -818,6 +830,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
               owner={session.owner}
               onAccessChange={onAccessChange}
               client={client}
+              company={name}
               {...data}
               save={save}
               busy={busy}
