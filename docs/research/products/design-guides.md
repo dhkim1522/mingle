@@ -85,6 +85,14 @@
 
 - **Windows** 앱 설정은 바꾸면 바로 반영하고 확인 버튼을 두지 않는다. — [App settings](https://learn.microsoft.com/en-us/windows/apps/design/app-settings/guidelines-for-app-settings)
 
+## 목록 검색의 위치
+
+2026-12-25 확인.
+
+- **PatternFly** 카드 안의 목록·표를 거르는 도구 모음은 카드 안, 목록 위에 둔다. — [Toolbar](https://www.patternfly.org/components/toolbar/design-guidelines)
+- **IBM Carbon** 검색 위치는 찾는 범위에 따라 정한다. 전체 검색은 공통 헤더, 표 검색은 표 제목 아래에 둔다. — [Search](https://carbondesignsystem.com/patterns/search-pattern), [Data table](https://carbondesignsystem.com/components/data-table/usage/)
+- **SAP Fiori** 표 도구 모음의 왼쪽에 제목, 오른쪽에 검색을 둔다(검색 요약만 확인). — [Table toolbar](https://www.sap.com/design-system/fiori-design-web/v1-145/ui-elements/table-bar/usage)
+
 ## 확인 필요
 
 - Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.

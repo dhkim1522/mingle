@@ -62,11 +62,12 @@
 
 - 관리자가 조직도 표시 방식을 정하며 ‘하위조직포함’ 선택이 있다. — [주소록 설정](https://help.worksmobile.com/ko/admin-guides/manage-service/contacts/contacts-settings/)
 - 조직도에서 부서명을 누르면 그 부서의 구성원을 본다. — [조직도 보기](https://help.worksmobile.com/ko/use-guides/contacts/company-members/open-organization-contact/)
-- 이름, 닉네임, 이메일, 그룹명, 부서명, 담당 업무, 전화번호로 찾고 구성원·조직으로 거른다. — [구성원 검색](https://help.worksmobile.com/ko/use-guides/contacts/company-members/search-organization-contact/)
+- 이름, 닉네임, 이메일, 그룹명, 부서명, 담당 업무, 전화번호로 찾고 구성원·조직으로 거른다. PC 웹의 검색창은 화면 오른쪽 위에 있다. — [구성원 검색](https://help.worksmobile.com/ko/use-guides/contacts/company-members/search-organization-contact/)
+- 근태·비용 현황에서 부서를 고르면 겸직 중인 사람은 ‘겸직 포함’을 켤 때 함께 나오고, 부서 항목에 원소속 부서를 보여 준다. — [매니지먼트](https://help.worksmobile.com/ko/use-guides/my-work/management/)
 
 ## 확인 필요
 
-- ‘하위조직포함’의 기본값과 부서를 고른 채 검색할 때의 범위: 확인 못 함.
+- ‘하위조직포함’의 기본값과 부서를 고른 채 검색할 때의 범위, 주소록 조직도의 인원에 겸직을 넣는지: 확인 못 함.
 
 - 로그인 직후 홈이 자동으로 열리는지는 확인 못 함.
 
