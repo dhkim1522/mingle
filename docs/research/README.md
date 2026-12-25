@@ -36,3 +36,4 @@
 - [동시 수정](topics/edit-conflict.md)
 - [사람 고르기](topics/people-picker.md)
 - [홈과 오늘 할 일](topics/home.md)
+- [운영자의 고객사 관리와 활동 기록](topics/operator-access.md)
