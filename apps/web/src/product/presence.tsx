@@ -222,6 +222,7 @@ export function MyStatus({
                   setChoice(item.choice)
                   setMessage(item.message)
                   setKeep(item.keep)
+                  fields.clear()
                 }}
               >
                 {item.message}

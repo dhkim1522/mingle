@@ -11,6 +11,7 @@ type Row = Alert & { detail: Partial<Alert> }
 // A mention removed by an edit reads as a plain new message; the stored flag
 // only keeps that person from being called twice by the same message.
 // Only the notice sent with the final decision names it, not the ones from earlier steps.
+// Cancelled leave keeps its approved document, so the notice of the cancellation names no decision.
 export async function list(ctx: Access, owner = false, id?: string) {
   const { rows } = await ctx.db.query<Row & { category: Schema['NotificationCategory'] }>(
     `SELECT coalesce(n.category, CASE n.kind
@@ -48,7 +49,8 @@ export async function list(ctx: Access, owner = false, id?: string) {
           WHERE s.tenant_id=a.tenant_id AND s.approval_id=a.id
           ORDER BY s.decided_at DESC,s.position DESC LIMIT 1) decided
         ON n.category IS DISTINCT FROM 'approvalRequest' AND a.state IN ('approved','rejected')
-          AND n.created_at>=decided.decided_at
+          AND n.created_at>=decided.decided_at AND NOT EXISTS(SELECT 1 FROM leave_requests l
+            WHERE l.tenant_id=a.tenant_id AND l.approval_id=a.id AND l.cancelled_at<=n.created_at)
       WHERE n.tenant_id=$1 AND ($2::text IS NULL OR n.member_id=$2) AND ($3::text IS NULL OR n.id=$3)
         AND ($4::boolean OR n.category IS DISTINCT FROM 'due' OR
           (t.assignee_id=n.member_id AND t.status<>'done' AND t.due_on=n.reminder_date))

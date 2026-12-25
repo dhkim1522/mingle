@@ -97,14 +97,16 @@ async function inactiveMembers(ctx: Access): Promise<Schema['MemberName'][]> {
   return rows
 }
 // Presence is attached only after the active same-company filter above.
+// Only the member learns when their own status ends.
 async function withPresence(ctx: Access, people: Schema['PublicMember'][]) {
   const states = await presences(
     ctx,
     people.map((p) => p.id),
   )
   return people.map((person) => {
-    const presence = states.get(person.id)
-    return presence && Object.keys(presence).length ? { ...person, presence } : person
+    const { until, ...shown } = states.get(person.id) ?? {}
+    const presence = until && person.id === ctx.member ? { ...shown, until } : shown
+    return Object.keys(presence).length ? { ...person, presence } : person
   })
 }
 export function profile({

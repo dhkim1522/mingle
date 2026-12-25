@@ -314,10 +314,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     version.directory + version.groups,
     version.directory + version.groups,
   )
+  const me = session.membership.membershipId
   const [statusOpen, openStatus] = useState(false)
   // Meetings, absences and the local workday can change without any write.
-  // Refresh only while a surface showing presence is visible. Manual choices
-  // also have an exact deadline, which may be before the next minute boundary.
+  // Refresh only while a surface showing presence is visible. My own choice
+  // also has an exact deadline, which may be before the next minute boundary.
   const showPresence = more || statusOpen || area === 'directory' || area === 'chat'
   useEffect(() => {
     if (!showPresence) return
@@ -327,12 +328,9 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       if (document.hidden) return
       const now = Date.now()
       let next = 60_000 - (now % 60_000)
-      for (const person of members.rows ?? []) {
-        const until = person.presence?.until
-        if (!until) continue
-        const delay = Date.parse(until) - now
-        if (delay > 0) next = Math.min(next, delay)
-      }
+      const until = members.rows?.find((person) => person.id === me)?.presence?.until
+      const delay = until ? Date.parse(until) - now : 0
+      if (delay > 0) next = Math.min(next, delay)
       timer = window.setTimeout(() => {
         refresh('presence.changed')
         schedule()
@@ -348,7 +346,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [showPresence, members.rows, refresh])
+  }, [showPresence, members.rows, me, refresh])
   useEffect(() => {
     if (showPresence) refresh('presence.changed')
   }, [showPresence, refresh])
@@ -382,7 +380,6 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     mobile.addEventListener('change', sync)
     return () => mobile.removeEventListener('change', sync)
   }, [inRoom, roomId, visit, pushStep])
-  const me = session.membership.membershipId
   const self = members.rows?.find((person) => person.id === me)
   const directory =
     members.rows && teams.rows && (inactive.rows || inactive.error)

@@ -2723,7 +2723,7 @@ export interface components {
             message?: string;
             /**
              * Format: date-time
-             * @description 직접 고른 상태나 메시지가 자동으로 끝나는 시각
+             * @description 직접 고른 상태나 메시지가 자동으로 끝나는 시각. 본인을 조회할 때만 있다.
              */
             until?: string;
         };
