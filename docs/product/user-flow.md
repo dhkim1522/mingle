@@ -37,7 +37,7 @@
 
 **다른 시작점**　팀장은 [프로젝트](../design/review.html#28)를 만들고 구성원은 [새 업무](../design/review.html#29)를 추가한다. [빈 보드](../design/review.html#89)에서는 프로젝트 없이도 첫 업무를 만들 수 있음을 안내한다.
 
-**복구**　[동시 수정](../design/review.html#31)이 감지되면 서로 다른 칸은 [합쳐 저장](../design/mingle-v1/index.html#task-merged)하고, [같은 칸](../design/mingle-v1/index.html#task-conflict)이면 다른 사람이 저장한 값과 내 입력을 비교하고 다시 확인한다. [알림](../design/review.html#39)을 눌렀을 때 권한이 없으면 [접근 제한](../design/review.html#32)을 안내하고 미리보기도 지운다.
+**복구**　[동시 수정](../design/review.html#31)은 묻지 않고 각자 고친 칸만 저장하며, 같은 칸은 마지막 저장이 남는다. [알림](../design/review.html#39)을 눌렀을 때 권한이 없으면 [접근 제한](../design/review.html#32)을 안내하고 미리보기도 지운다.
 
 ## 4. 출퇴근하고 잘못 기록한 시각을 확인한다
 

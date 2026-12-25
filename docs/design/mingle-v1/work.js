@@ -482,8 +482,7 @@ const tasks = [
 ]
 function boards(id = 'board') {
   const cal = id === 'calendar',
-    empty = id === 'empty-board',
-    merged = id === 'task-merged'
+    empty = id === 'empty-board'
   const side = div(
     'teams',
     `<h2>업무</h2>` +
@@ -515,7 +514,7 @@ function boards(id = 'board') {
                   d === '17' ? 'detail' : null,
                   between(tag('홈페이지 개편', j === 2 ? 'mint' : 'lilac'), i('ellipsis', 17)) +
                     `<h4>${t}</h4>` +
-                    between(flex(i('calendar-days', 15), small(`12월 ${merged && d === '17' ? 21 : d}일`)), av(n, c)),
+                    between(flex(i('calendar-days', 15), small(`12월 ${d}일`)), av(n, c)),
                   'taskcard',
                 ),
               )
@@ -557,8 +556,7 @@ function boards(id = 'board') {
           'phone',
           row(btn('팀·프로젝트', 'teammenu', 'folder'), btn('새 프로젝트', 'project', 'plus', 'link')),
         ) +
-          body +
-          (merged ? mergedToast() : ''),
+          body,
       ),
     'boardview',
   )
@@ -844,85 +842,6 @@ function scheduleAudience(summary, full = false, toggle = null, folded = false, 
   )
 }
 
-// 동시 수정 표시. 안내는 창 제목 바로 아래에, 다른 사람이 저장한 값은 겹친 칸 바로 아래에 둔다.
-const CONFLICT_CSS = `.conflictfield{ display: grid; gap: 6px; align-content: start;} .conflictfield .input, .card.conflictcard, .panel.conflictcard{ border: 1px solid #a45214;} .conflictfield > small, small.conflictsaved{ display: block; color: #a45214;} .conflictwide{ margin-bottom: 20px;} .mergetoast{ position: absolute; z-index: 3; bottom: 28px; left: 50%; translate: -50% 0; box-sizing: border-box; height: 50px; padding: 0 14px; border: 1px solid #afe3d0; border-radius: 12px; background: #dff6ee; color: #08745f; font-size: 14px; font-weight: 550; box-shadow: 0 14px 40px #2221472b; white-space: nowrap;} .mergetoast .flex{ gap: 10px; height: 100%;} .workarea:has(> .mergetoast){ position: relative;} @media (max-width: 700px){ .mergetoast{ bottom: 10px;}}`
-const conflictNote = (text) => `<style>${CONFLICT_CSS}</style>` + note(text, 'peach', 'triangle-alert')
-const conflictField = (field, saved) => div('conflictfield', field + small(saved))
-const mergedToast = () =>
-  `<style>${CONFLICT_CSS}</style>` +
-  div(
-    'mergetoast',
-    flex(i('circle-check', 18), '<span>이윤서님이 바꾼 내용과 합쳐 저장했어요.</span>', i('x', 16)),
-  )
-
-function taskConflict(id) {
-  const many = id === 'task-conflict-many'
-  const who = id === 'task-conflict-unknown' ? '다른 사람이' : '이윤서님이'
-  const saved = (value) => (who === '다른 사람이' ? '먼저 저장된 값 · ' : who + ' 저장한 값 · ') + value
-  const title = inp('업무 제목', many ? '자주 묻는 질문 12월 업데이트' : '자주 묻는 질문 업데이트')
-  return modal(
-    boards(),
-    'board',
-    '업무 상세',
-    div(
-      'stack task-fields',
-      conflictNote(
-        who + ' 먼저 수정했어요. ' + (many ? '표시한 칸 2개를' : '마감일을') + ' 확인해 주세요.',
-      ),
-      small('제품팀 구성원 2명에게 공개 · 작성자 김하늘'),
-      many ? conflictField(title, saved('자주 묻는 질문 정리')) : title,
-      inp('설명', '확인 메일과 받은편지함 안내 문구를 추가해요.', 'area'),
-      div('two task-pair', sel('상태', '할 일'), sel('담당자', '김하늘')),
-      sel('프로젝트', '홈페이지 개편'),
-      two(
-        date('시작일', '2026. 12. 15.'),
-        conflictField(date('마감일', '2026. 12. 21.'), saved('12월 18일')),
-      ),
-    ),
-    footer('board', '다시 저장', 'board'),
-  )
-}
-
-function audienceConflict() {
-  const mobile = scheduleMobile()
-  const alert = conflictNote('이윤서님이 공개 대상을 수정했어요. 확인한 뒤 다시 저장해 주세요.')
-  const summary =
-    div('schedule-summary', '경영지원본부 전체 · 디자인팀') +
-    '<small class="conflictsaved">바꾸기 전 값 · 경영지원본부 전체</small>'
-  const actions = footer('company-calendar', '다시 저장', 'company-calendar')
-  const form = stack(
-    mobile ? alert : '',
-    note('회사 행사 · 김하늘 등록', 'blue', 'calendar-days'),
-    inp('제목', '신제품 발표 준비'),
-    between(tick('하루 종일', false), small('서울 시간')),
-    two(
-      date('날짜', '2026. 12. 14.'),
-      div('schedule-times', inp('시작 시간', '14:00'), inp('종료 시간', '15:30')),
-    ),
-    inp('장소', '본관 3층 회의실'),
-    div('input', flex(i('chevron-right', 15), '참석자 · 선택')),
-    mobile
-      ? div(
-          'panel conflictcard',
-          between(b('공개 대상'), btn('변경', 'company-audience', '', 'soft')),
-          summary,
-        )
-      : actions,
-  )
-  if (mobile)
-    return modal(companyCalendar(), 'company-calendar', '일정 수정', form, actions, '', false, 'narrow')
-  return desk(
-    'company-calendar',
-    header('일정 수정', ic('x', 'company-calendar')) +
-      div('conflictwide', alert) +
-      div(
-        'split schedule-editor',
-        div('card stack conflictcard', title('network', '일정 공개 대상') + scheduleAudience(summary)),
-        div('card', form),
-      ),
-  )
-}
-
 function scheduleRegistration(id) {
   const mobile = scheduleMobile()
   const company = id === 'company-holiday'
@@ -1026,9 +945,7 @@ function work(id) {
     return scheduleRegistration(id)
   if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
-  if (['board', 'empty-board', 'calendar', 'task-merged'].includes(id)) return boards(id)
-  if (id.startsWith('task-conflict')) return taskConflict(id)
-  if (id === 'event-audience-changed') return audienceConflict()
+  if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
     desk(
       'contacts',

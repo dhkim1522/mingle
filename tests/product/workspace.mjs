@@ -132,7 +132,7 @@ export async function workspace(browser, origin, keys) {
     await expect(button(lead.getByRole('region', { name: '진행 중' }), title)).toBeVisible()
     // A second editor with a stale ETag keeps the concurrent status change and saves its own field.
     await button(dialog, '저장').click()
-    await expect(member.getByText('김하늘님이 바꾼 내용과 합쳐 저장했어요.')).toBeVisible()
+    await expect(member.getByText('업무를 저장했어요.', { exact: true })).toBeVisible()
     await expect(dialog).toHaveCount(0)
     await expect(member.getByLabel(`${title} 상태 변경`)).toHaveValue('doing')
     await button(member, '캘린더').click()

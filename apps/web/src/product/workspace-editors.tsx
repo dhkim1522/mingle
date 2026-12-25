@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDiscardGuard } from './controls'
 import { useEditConflict } from './edit-conflict'
-import { type EditPart, part } from './edit-merge'
+import { type EditPart, each } from './edit-merge'
 import { useFieldErrors } from './field-errors'
 import { endAfter, keepLength } from './field-rules'
 import {
@@ -38,9 +38,13 @@ type TaskProps = EditorProps & {
   /** First line of the chat message this task starts from. */
   sourceLine?: string
   openSource: (id: string, seq: number) => void
-  /** `merged` says whose change was saved together with mine. */
-  saved: (task: Task, merged?: string) => void
+  saved: (task: Task) => void
 }
+const taskParts = [
+  ...each<Task>('title', 'description', 'status', 'assigneeId', 'projectId'),
+  { keys: ['startOn', 'dueOn'] } satisfies EditPart<Task>,
+]
+const eventParts = [...each<Schedule>('title'), { keys: ['startsAt', 'endsAt'] } satisfies EditPart<Schedule>]
 const states = Object.keys(taskLabels) as TaskStatus[]
 
 export function TaskEditor({
@@ -81,29 +85,8 @@ export function TaskEditor({
   const [due, setDue] = useState(task ? (task.dueOn ?? '') : (dueOn ?? ''))
   const [titled, setTitled] = useState(false)
   const titleInput = useRef<HTMLInputElement>(null)
-  const day = (value?: string | null) => (value ? dayLabel(value) : '미정')
-  const parts: EditPart<Task>[] = [
-    part('title', '업무 제목', (item) => item.title),
-    part('description', '설명', (item) => item.description || '없음'),
-    part('status', '상태', (item) => taskLabels[item.status]),
-    part('assigneeId', '담당자', (item) =>
-      item.assigneeId ? memberLabel(directory, item.assigneeId) : '미지정',
-    ),
-    part('projectId', '프로젝트', (item) =>
-      item.projectId
-        ? (projects.rows?.find((p) => p.id === item.projectId)?.name ?? '보관된 프로젝트')
-        : '미지정',
-    ),
-    {
-      keys: ['startOn', 'dueOn'],
-      fields: [
-        { id: 'startOn', label: '시작일', text: (item) => day(item.startOn) },
-        { id: 'dueOn', label: '마감일', text: (item) => day(item.dueOn) },
-      ],
-    },
-  ]
-  const conflict = useEditConflict('msw-task', task, {
-    parts,
+  const conflict = useEditConflict(task, {
+    parts: taskParts,
     reload: () => client.request<Task>(`/tasks/${task?.id}`),
     editable: (latest) => canEdit(directory, latest),
     adopt: (values) => {
@@ -158,7 +141,8 @@ export function TaskEditor({
           client.request<Task>(path, { method: 'PATCH', body, etag, key: command(path, body, etag) }),
         )
         if (result === 'unchanged') close()
-        else if (result !== 'stopped') saved(result.item, result.merged)
+        else if (result === 'stopped') guard.reset()
+        else saved(result.item)
         return
       }
       const path = `/teams/${teamId}/tasks`
@@ -196,7 +180,6 @@ export function TaskEditor({
         noValidate
         onSubmit={submitted(submit)}
       >
-        {conflict.notice}
         {task && (
           <div className="msw-between">
             <span>
@@ -253,10 +236,9 @@ export function TaskEditor({
               name="title"
               defaultValue={values?.title}
               onChange={(e) => setTitled(!!e.target.value.trim())}
-              {...conflict.field('title', fields.field('title'))}
+              {...fields.field('title')}
             />
             {fields.message('title')}
-            {conflict.note('title')}
           </label>
           {sourceLine && !titled && (
             <Button
@@ -277,31 +259,18 @@ export function TaskEditor({
           )}
           <label htmlFor="msw-description">
             설명 (선택)
-            <Textarea
-              name="description"
-              id="msw-description"
-              rows={3}
-              defaultValue={values?.description}
-              {...conflict.field('description')}
-            />
-            {conflict.note('description')}
+            <Textarea name="description" id="msw-description" rows={3} defaultValue={values?.description} />
           </label>
           <div className="msw-pair">
             <label htmlFor="msw-status">
               상태
-              <Select
-                id="msw-status"
-                name="status"
-                defaultValue={values?.status ?? initialStatus ?? 'todo'}
-                {...conflict.field('status')}
-              >
+              <Select id="msw-status" name="status" defaultValue={values?.status ?? initialStatus ?? 'todo'}>
                 {states.map((key) => (
                   <option key={key} value={key}>
                     {taskLabels[key]}
                   </option>
                 ))}
               </Select>
-              {conflict.note('status')}
             </label>
             <label htmlFor="msw-assignee">
               담당자
@@ -310,7 +279,6 @@ export function TaskEditor({
                 name="assignee"
                 value={assignee}
                 onChange={(e) => assign(e.target.value)}
-                {...conflict.field('assigneeId')}
               >
                 <option value="">미지정</option>
                 {assignee && !people.some((p) => p.id === assignee) && (
@@ -322,7 +290,6 @@ export function TaskEditor({
                   </option>
                 ))}
               </Select>
-              {conflict.note('assigneeId')}
             </label>
           </div>
           {!projects.rows ? (
@@ -335,7 +302,7 @@ export function TaskEditor({
                 name="project"
                 value={project}
                 onChange={(e) => selectProject(e.target.value)}
-                {...conflict.field('projectId', fields.field('project'))}
+                {...fields.field('project')}
               >
                 <option value="">미지정</option>
                 {projects.rows
@@ -347,7 +314,6 @@ export function TaskEditor({
                   ))}
               </Select>
               {fields.message('project')}
-              {conflict.note('projectId')}
             </label>
           )}
           <div className="msw-pair">
@@ -364,9 +330,7 @@ export function TaskEditor({
                   if (next && due < next) setDue(next)
                   fields.clear('due')
                 }}
-                {...conflict.field('startOn')}
               />
-              {conflict.note('startOn')}
             </label>
             <label htmlFor="msw-due">
               마감일
@@ -376,16 +340,12 @@ export function TaskEditor({
                 name="due"
                 value={due}
                 onChange={(e) => setDue(e.target.value)}
-                {...conflict.field(
-                  'dueOn',
-                  fields.field('due', {
-                    late: (value) =>
-                      !!start && value < start && '마감일은 시작일과 같거나 늦은 날짜로 선택해 주세요.',
-                  }),
-                )}
+                {...fields.field('due', {
+                  late: (value) =>
+                    !!start && value < start && '마감일은 시작일과 같거나 늦은 날짜로 선택해 주세요.',
+                })}
               />
               {fields.message('due')}
-              {conflict.note('dueOn')}
             </label>
           </div>
         </fieldset>
@@ -396,7 +356,7 @@ export function TaskEditor({
               취소
             </Button>
             <Button type="submit" loading={action.busy} disabled={!projects.rows}>
-              {conflict.active ? '다시 저장' : task ? '저장' : sourceId ? '팀에 공유' : '만들기'}
+              {task ? '저장' : sourceId ? '팀에 공유' : '만들기'}
             </Button>
           </div>
         )}
@@ -416,28 +376,15 @@ export function EventEditor({
   teamId: string
   day: string
   event?: Schedule
-  saved: (event: Schedule, merged?: string) => void
+  saved: (event: Schedule) => void
 }) {
   const { client } = directory
   const [confirming, confirmCancel] = useState(false)
   const [editing, edit] = useState(!event)
   const teamName = directory.teams.find((team) => team.id === teamId)?.name
   const canSave = (item: Schedule) => !item.cancelledAt && canEdit(directory, item)
-  const moment = (iso: string) => {
-    const local = wallClock(iso, zone)
-    return `${dayLabel(local)} ${local.slice(11)}`
-  }
-  const conflict = useEditConflict('msw-event', event, {
-    parts: [
-      part<Schedule>('title', '일정 제목', (item) => item.title),
-      {
-        keys: ['startsAt', 'endsAt'],
-        fields: [
-          { id: 'startsAt', label: '시작 시간', text: (item) => moment(item.startsAt) },
-          { id: 'endsAt', label: '종료 시간', text: (item) => moment(item.endsAt) },
-        ],
-      },
-    ],
+  const conflict = useEditConflict(event, {
+    parts: eventParts,
     reload: () => client.request<Schedule>(`/events/${event?.id}`),
     editable: canSave,
   })
@@ -458,6 +405,7 @@ export function EventEditor({
           client.request<Schedule>(path, { method: 'POST', etag, key: command(path, null, etag) }),
         )
         if (result) saved(result.item)
+        else guard.reset()
       } finally {
         confirmCancel(false)
       }
@@ -485,7 +433,8 @@ export function EventEditor({
           client.request<Schedule>(path, { method: 'PATCH', body, etag, key: command(path, body, etag) }),
         )
         if (result === 'unchanged') close()
-        else if (result !== 'stopped') saved(result.item, result.merged)
+        else if (result === 'stopped') guard.reset()
+        else saved(result.item)
         return
       }
       const path = `/teams/${teamId}/events`
@@ -540,7 +489,6 @@ export function EventEditor({
           if (editing) submit(values)
         })}
       >
-        {conflict.notice}
         <div className="msw-event-summary">
           <CalendarDays size={17} />
           {teamName} · {zoneLabel(zone)}
@@ -602,10 +550,9 @@ export function EventEditor({
                   id="msw-event-title"
                   name="title"
                   defaultValue={values?.title}
-                  {...conflict.field('title', fields.field('title'))}
+                  {...fields.field('title')}
                 />
                 {fields.message('title')}
-                {conflict.note('title')}
               </label>
               <label htmlFor="msw-event-start">
                 시작
@@ -617,10 +564,9 @@ export function EventEditor({
                   onChange={(e) => {
                     if (keepLength(e.currentTarget, endInput.current)) fields.clear('end')
                   }}
-                  {...conflict.field('startsAt', fields.field('start'))}
+                  {...fields.field('start')}
                 />
                 {fields.message('start')}
-                {conflict.note('startsAt')}
               </label>
               <label htmlFor="msw-event-end">
                 종료
@@ -630,19 +576,15 @@ export function EventEditor({
                   id="msw-event-end"
                   name="end"
                   defaultValue={end}
-                  {...conflict.field(
-                    'endsAt',
-                    fields.field('end', endAfter('start', '종료 시간은 시작 시간보다 늦게 선택해 주세요.')),
-                  )}
+                  {...fields.field('end', endAfter('start', '종료 시간은 시작 시간보다 늦게 선택해 주세요.'))}
                 />
                 {fields.message('end')}
-                {conflict.note('endsAt')}
               </label>
             </fieldset>
             {alertFor(action.error)}
             {editable && (
               <>
-                {event && !conflict.active && (
+                {event && (
                   <Button
                     type="button"
                     variant="secondary"
@@ -657,7 +599,7 @@ export function EventEditor({
                     취소
                   </Button>
                   <Button type="submit" loading={action.busy}>
-                    {conflict.active ? '다시 저장' : event ? '저장' : '등록'}
+                    {event ? '저장' : '등록'}
                   </Button>
                 </div>
               </>
