@@ -808,6 +808,18 @@ textarea.mg-field {
   border-block-width: var(--inset-top) var(--inset-bottom);
   border-radius: 0;
 }
+.mg-update-info {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: var(--font-helper);
+  overflow-wrap: anywhere;
+}
+.mg-update-info p {
+  margin: 0;
+}
 .mg-empty {
   text-align: center;
   margin: auto;
