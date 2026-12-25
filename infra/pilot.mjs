@@ -255,6 +255,11 @@ async function inspect() {
     for (const table of ['tasks', 'events', 'company_events'])
       await client.query(`SELECT updated_at FROM ${table} LIMIT 0`)
     console.log('PASS · 035 last updates')
+    if (process.argv[3] === '035') return
+    await client.query('SELECT reason,scope_id,collection FROM global_activity LIMIT 0')
+    const viewed = await client.query("SELECT 1 FROM pg_indexes WHERE indexname='global_activity_viewed'")
+    if (!viewed.rowCount) throw Error('Missing operator activity index')
+    console.log('PASS · 036 operator activity')
   } finally {
     await client.end()
   }

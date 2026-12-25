@@ -3,6 +3,7 @@ import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
 import { type Access, audit, emit, fail, ok, one, tag } from './core'
 import { approvalFile } from './business'
+import { record } from './platform'
 import { contractFile } from './staff'
 import { safeContent } from './screening'
 import { getObject, putObject, removeObject } from './objects'
@@ -241,6 +242,8 @@ export async function files(ctx: Access) {
   if (bytes.length !== row.bytes || digest(bytes) !== row.digest) fail(503, 'CORRUPT_OBJECT')
   if (!(await safeContent(bytes))) fail(409, 'FILE_BLOCKED')
   await audit(ctx, 'downloaded', 'attachments', id)
+  if (ctx.surface === 'platform')
+    await record(ctx, 'downloaded', { reason: ctx.auth.scope_reason, collection: 'attachments' })
   return { status: 200, download: { bytes, name: row.filename } }
 }
 export async function expireDrafts(ctx: Pick<Access, 'db' | 'tenant'>) {

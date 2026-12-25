@@ -41,7 +41,7 @@ import { alertFor, Loading, stamp, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
 import { sameRules } from './policy-changes'
 import { PolicyReview } from './policy-review'
-import { dayLabel, wallClock, zoneLabel } from './workspace-data'
+import { dayLabel, wallClock } from './workspace-data'
 
 type Kind = keyof Rules
 const kinds: Kind[] = ['work', 'leave', 'approval']
@@ -422,9 +422,7 @@ function Editor({
               </h2>
               {dirty.length > 0 && <Badge tone="neutral">{dirty.length}개 변경</Badge>}
             </div>
-            <small>
-              {zoneLabel(session.timeZone)} 기준 · 이미 시작한 근무와 상신한 문서에는 기존 정책이 적용돼요.
-            </small>
+            <small>{session.timeZone} 기준 · 이미 시작한 근무와 상신한 문서에는 기존 정책이 적용돼요.</small>
             <div className="biz-columns">
               <label htmlFor="biz-effective">
                 적용 시작일
@@ -519,7 +517,7 @@ function Editor({
             <dl className="biz-facts">
               <dt>적용 시작일</dt>
               <dd>
-                {dayLabel(date, true)} ({zoneLabel(session.timeZone)})
+                {dayLabel(date, true)} ({session.timeZone})
               </dd>
               <dt>변경 사유</dt>
               <dd className="biz-text">{reason}</dd>

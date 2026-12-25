@@ -218,11 +218,13 @@ function palette(active = 0) {
   )
 }
 const themeFields = (idx = 0) =>
-  two(stack(b('테마 색상'), palette(idx)), sel('시간대', idx ? '도쿄 (UTC+09:00)' : '서울 (UTC+09:00)'))
+  two(stack(b('테마 색상'), palette(idx)), sel('시간대', idx ? 'Asia/Tokyo' : 'Asia/Seoul'))
 const opNav = [
   ['ops', '고객사 목록', 'building-2'],
   ['events', '운영 기록', 'logs'],
 ]
+// While a company's records are open there is nowhere else to go but out.
+const accessNav = [['data', '고객사 상세', 'shield-check']]
 const adNav = [
   ['home', '관리 홈', 'layout-dashboard'],
   ['members', '조직·계정', 'users-round'],
@@ -245,9 +247,9 @@ const workNav = [
 function shell(active, content, type = 'work', extra = '') {
   const ops = type === 'ops',
     desk = type === 'work',
-    nav = ops ? opNav : desk ? workNav : adNav,
+    accessing = ops && ['data', 'data-edit'].includes(current),
+    nav = accessing ? accessNav : ops ? opNav : desk ? workNav : adNav,
     settings = ops ? 'ops-settings' : 'settings'
-  const accessing = ops && ['company', 'company-edit', 'status', 'recover', 'data'].includes(current)
   const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read'].includes(current)
   const count = hasFeed && current.endsWith('-read') ? 2 : 3
   const badge = hasFeed ? div('feed-badge', count) : ''
@@ -255,7 +257,7 @@ function shell(active, content, type = 'work', extra = '') {
     go(
       id,
       i(key, desk ? 22 : 20) + text + (id === 'inbox' ? badge : ''),
-      'navitem ' + ((accessing ? current === id : hasFeed ? id === 'inbox' : (active === id || (active === 'company-calendar' && id === 'workmenu'))) ? 'active' : ''),
+      'navitem ' + ((accessing || (hasFeed ? id === 'inbox' : (active === id || (active === 'company-calendar' && id === 'workmenu')))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
@@ -266,19 +268,17 @@ function shell(active, content, type = 'work', extra = '') {
         : div('orglabel', ops ? '플랫폼 운영' : flex(box('building-2'), copy('모래상자', '관리자 시스템')))) +
       div(
         'navgroup',
-        accessing
-          ? item(['company', '고객사 상세', 'building-2']) + item(['data', '회사 자료', 'files'])
-          : nav.map(item).join(''),
+        nav.map(item).join(''),
       ) +
       div(
         'bottom',
         (desk ? item([settings, '설정', 'settings-2']) : '') +
           go(
-            desk ? 'account' : accessing ? null : accountMenu,
+            desk ? 'account' : accountMenu,
             desk
               ? av()
               : person(ops ? '김민준' : '김하늘', ops ? '플랫폼 운영자' : '최고관리자') +
-                  (accessing ? '' : i('chevron-up', 17)),
+                  i('chevron-up', 17),
             'me',
           ),
       ),
@@ -287,25 +287,25 @@ function shell(active, content, type = 'work', extra = '') {
   const top = div(
     'mobiletop',
     flex(mark, b(ops ? '플랫폼 운영' : desk ? '모래상자' : '모래상자 관리')) +
-      (accessing
-        ? tag('회사 자료 열람 중', 'peach')
-        : flex(
-            desk ? go(hasFeed ? 'approvals' : 'inbox', i('bell') + badge, 'iconbtn' + (hasFeed ? ' active' : '')) : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
-            desk ? '' : go(ops ? 'opsmenu' : 'adminmenu', i('menu'), secondary ? 'iconbtn active' : 'iconbtn'),
-          )),
+      flex(
+        desk ? go(hasFeed ? 'approvals' : 'inbox', i('bell') + badge, 'iconbtn' + (hasFeed ? ' active' : '')) : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
+        desk ? '' : go(ops ? 'opsmenu' : 'adminmenu', i('menu'), secondary ? 'iconbtn active' : 'iconbtn'),
+      ),
   )
   const bottom = div(
     'mobilebottom',
     (desk
       ? [...nav.filter(([id]) => id !== 'inbox' && id !== 'company-calendar').slice(0, 4), ['workmenu', '더보기', 'menu']]
-      : ops
+      : accessing
+        ? nav
+        : ops
         ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
         : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]
     )
       .map(item)
       .join(''),
   )
-  return div('shell ' + type + ' ' + extra, side + top + (hasFeed ? notificationPanel(count) : '') + div('body', content) + (accessing ? '' : bottom))
+  return div('shell ' + type + ' ' + extra, side + top + (hasFeed ? notificationPanel(count) : '') + div('body', content) + bottom)
 }
 const opsPage = (x, id = 'ops') => shell(id, x, 'ops')
 const adm = (x, id = 'home') => shell(id, x, 'admin')

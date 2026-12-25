@@ -35,6 +35,10 @@ export interface Access extends Context {
   auth: Login
   surface: 'app' | 'platform'
   scope?: string
+  // The company access an operator's screen says it is in; see confirm() in platform.ts.
+  claimed?: string
+  // What the operator gave for this request; kept with the company's audit.
+  reason?: string
   events: Notice[]
   cookie?: string
   cookieUntil?: Date
@@ -178,7 +182,7 @@ export async function audit(
       action,
       target,
       id,
-      reason ?? (owner ? ctx.auth.scope_reason : null),
+      reason ?? ctx.reason ?? (ctx.scope ? ctx.auth.scope_reason : null),
       result,
       ctx.requestId,
     ],

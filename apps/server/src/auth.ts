@@ -290,9 +290,8 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
       fail(403, 'SCOPE_EXPIRED')
     ctx.scope = auth.scope_id
     await bind(ctx, auth.tenant_id, req.method !== 'GET')
-    if (ctx.params.id && ['changeTenant', 'recoverTenant'].includes(ctx.op) && ctx.params.id !== ctx.tenant)
-      fail(404, 'NOT_FOUND')
   } else if (!['public', 'owner', 'account'].includes(access)) fail(403, 'FORBIDDEN')
+  else ctx.claimed = req.get('X-Tenant-Session')
 }
 
 type MemberContext = Access & { isOwner?: boolean }

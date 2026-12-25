@@ -17,7 +17,7 @@ import {
 } from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
-import { dayAt, dayLabel, instant, wallClock, zoneLabel } from './workspace-data'
+import { dayAt, dayLabel, instant, wallClock } from './workspace-data'
 
 type DetailProps = BusinessProps & {
   readers: Readers
@@ -456,7 +456,7 @@ export function LeaveForm({
             </label>
           )}
           <small>
-            {zoneLabel(zone)} 기준
+            {zone} 기준
             {work.workdays &&
               ` · 근무 요일 ${weekdays.filter((_, i) => work.workdays?.includes(i + 1)).join('·')}`}
             {schedule.breaks.length > 0 &&

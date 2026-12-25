@@ -25,11 +25,12 @@
 | 05 플랫폼 운영과 회사 등록 | `/platform/security` | GET · POST　[내 계정](managed-accounts.html#6) |
 | 05 플랫폼 운영과 회사 등록 | `/platform/sessions/current` | DELETE　[101](review.html#101) · [55](review.html#55) |
 | 05 플랫폼 운영과 회사 등록 | `/platform/tenants` | GET · POST　[목록](review.html#55) · [회사 개설](managed-accounts.html#0) |
-| 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}` | PATCH　[102](review.html#102) |
-| 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}/recover` | POST　[회사 선택](review.html#57) · [재발급 결과](managed-accounts.html#4) |
-| 06 운영 세션과 정정 감사 | `/platform/tenant-sessions` | POST　[57](review.html#57) · [58](review.html#58) |
-| 06 운영 세션과 정정 감사 | `/platform/audit` | GET　[59](review.html#59) |
-| 06 운영 세션과 정정 감사 | `/platform/tenant-sessions/current` | DELETE　[58](review.html#58) · [61](review.html#61) · [59](review.html#59) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}` | PATCH　[운영 정지](mingle-v1/index.html#status)·재개 |
+| 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}/settings` | PATCH　[고객사 수정](mingle-v1/index.html#company-edit) |
+| 05 플랫폼 운영과 회사 등록 | `/platform/tenants/{id}/recover` | POST　[최고관리자 복구](mingle-v1/index.html#recover) · [재발급 결과](managed-accounts.html#4) |
+| 06 운영 세션과 정정 감사 | `/platform/tenant-sessions` | POST　[회사 자료 접근](mingle-v1/index.html#access) · [회사 자료](mingle-v1/index.html#data) |
+| 06 운영 세션과 정정 감사 | `/platform/audit` | GET　[운영 기록](mingle-v1/index.html#events) |
+| 06 운영 세션과 정정 감사 | `/platform/tenant-sessions/current` | DELETE　[회사 자료](mingle-v1/index.html#data) |
 | 06 운영 세션과 정정 감사 | `/platform/data/{collection}` | GET　[58](review.html#58) · [61](review.html#61) |
 | 06 운영 세션과 정정 감사 | `/platform/data/{collection}/{id}` | GET · PATCH　[61](review.html#61) · [103](review.html#103) |
 | 06 운영 세션과 정정 감사 | `/platform/attachments/{id}/content` | GET　[61](review.html#61) |

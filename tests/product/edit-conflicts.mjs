@@ -411,7 +411,7 @@ export async function editConflicts(browser, origin, keys) {
     const times = ({ startsAt, endsAt, timeZone }) => ({ startsAt, endsAt, timeZone })
     // Untouched times are never sent, even when the zone changes under the open editor.
     await openMeeting('시차 회의')
-    await moveCompany(newYork, '미 동부 시간')
+    await moveCompany(newYork, newYork)
     await field('장소').fill('별관')
     watch = await intercept(callPath, 'PATCH', 0)
     await saved()
@@ -452,7 +452,7 @@ export async function editConflicts(browser, origin, keys) {
     )
     // A time typed before the page noticed the change means the zone the editor still shows.
     await openMeeting('시차 회의')
-    await moveCompany(timeZone, '서울 시간')
+    await moveCompany(timeZone, timeZone)
     await field('종료 시간').fill('06:00')
     await saved()
     row = await me.get(callPath)

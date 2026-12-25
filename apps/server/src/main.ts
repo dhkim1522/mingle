@@ -28,6 +28,7 @@ import { expireDrafts, multipart } from './files'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
+import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
 
@@ -65,11 +66,8 @@ async function denied(ctx: Access) {
     return
   }
   const { db, auth } = ctx
-  if (ctx.op === 'selectTenant') {
-    await db.query(
-      "INSERT INTO global_activity(owner_id,action,result) VALUES ($1,'tenantSelectionDenied','denied')",
-      [auth.account_id],
-    )
+  if (['selectTenant', 'changeTenant', 'editTenant', 'recoverTenant'].includes(ctx.op)) {
+    await recordDenied(ctx)
   } else if (auth.scope_id && auth.tenant_id) {
     ctx.scope = auth.scope_id
     await db.query('BEGIN')
@@ -215,6 +213,7 @@ async function start() {
         SELECT member_id FROM message_mentions LIMIT 0; SELECT mention FROM notices LIMIT 0;
         SELECT ended_at FROM room_notices LIMIT 0;
         SELECT enabled FROM attendance_networks LIMIT 0; SELECT detail FROM changes LIMIT 0;
+        SELECT reason,scope_id,collection FROM global_activity LIMIT 0;
         SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;

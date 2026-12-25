@@ -374,6 +374,51 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
     }
   }
+  // 고객사 상세와 처리 창, 회사 자료, 정지된 회사. 회사 상태는 실제로 바꾸지 않는다.
+  async function companyDetails() {
+    await item('company', /모래상자/)
+    await item('company-edit', '수정', true)
+    await item('company-recover', /최고관리자 복구/, true)
+    await item('company-stop', /운영 정지/, true)
+    await click(/회사 자료 열람/)
+    await click('접근 시작', dialog)
+    await expect(dialog.locator('[name=reason]')).toHaveAttribute('aria-invalid', 'true')
+    await inspect('company-access')
+    await dialog.locator('[name=reason]').fill('화면 배치 확인')
+    await dialog.locator('[name=password]').fill(keys.owner)
+    await click('접근 시작', dialog)
+    await expect(dialog).toHaveCount(0)
+    const first = page.locator('.mx-list > div').first()
+    await expect(first).toBeVisible()
+    await inspect('company-data', false)
+    await click('업무')
+    await first.locator('summary').click()
+    await inspect('company-record', false)
+    await page.getByRole('combobox', { name: '자료 종류' }).selectOption('events')
+    await click('수정', first)
+    await inspect('company-record-edit', false)
+    await click('취소', dialog)
+    await expect(dialog).toHaveCount(0)
+    await click('나가기')
+    await expect(btn(/회사 자료 열람/)).toBeVisible()
+    const companies = origin + '/v1/platform/tenants'
+    await page.route(companies + '*', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      await route.fulfill({
+        response,
+        json: { ...json, items: json.items.map((company) => ({ ...company, state: 'suspended' })) },
+      })
+    })
+    await page.reload()
+    await click(/모래상자/)
+    await expect(btn(/회사 자료 열람/)).toHaveCount(0)
+    await item('company-stopped')
+    await item('company-resume', /운영 재개/, true)
+    await page.unroute(companies + '*')
+    await page.reload()
+    await btn('고객사 등록').waitFor()
+  }
   // 발행 전 확인: 한 항목(접힘·펼침), 여러 항목, 결재선, 금액과 결재자, 긴 삭제, 먼저 발행됨, 첫 발행.
   // 실제로 발행하지 않고 나온다.
   async function policyReview() {
@@ -393,7 +438,7 @@ async function review(owner, large) {
     await click('근무 정책')
     await box('외근').uncheck()
     await open()
-    await expect(dialog.getByText('2027년 3월 2일 (서울 시간)', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('2027년 3월 2일 (Asia/Seoul)', { exact: true })).toBeVisible()
     await expect(dialog.getByText('1개 변경', { exact: true })).toBeVisible()
     await expect(dialog.locator('.biz-diff-old s')).toHaveText('외근')
     await inspect('policy-review-one')
@@ -1405,6 +1450,7 @@ async function review(owner, large) {
       await page.keyboard.press('Escape')
       await click('나가기')
       await expect(dialog).toHaveCount(0)
+      await companyDetails()
       await item('events', '운영 기록')
       await page.locator('.ma-log-row').first().click()
       await expect(dialog).toHaveAccessibleName('운영 기록 상세')

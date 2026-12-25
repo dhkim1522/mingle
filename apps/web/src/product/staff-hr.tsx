@@ -44,7 +44,7 @@ import {
 } from './staff-common'
 import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
-import { dayLabel, todayIn, zoneLabel } from './workspace-data'
+import { dayLabel, todayIn } from './workspace-data'
 import './account-forms.css'
 
 const labels: Record<string, string> = {
@@ -543,7 +543,7 @@ function Reviews(props: StaffProps & { correctionId?: string; actorName: MemberP
       <div className="staff-row">
         <h2 className="staff-heading">정정 요청 {data && <Badge>{list.length}건</Badge>}</h2>
         <div className="staff-inline">
-          <small>{zoneLabel(session.timeZone)}</small>
+          <small>{session.timeZone}</small>
           <Select
             compact
             aria-label="근태 정정 처리 상태"

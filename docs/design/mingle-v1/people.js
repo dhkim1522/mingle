@@ -289,7 +289,7 @@ function attendance(id = 'attendance') {
         '<h1>' +
         (on ? '12:00:00' : '08:52:00') +
         '</h1>' +
-        div('', on ? '09:00 출근 · 3시간 경과' : waiting ? '08:52 출근 요청' : '서울 시간'),
+        div('', on ? '09:00 출근 · 3시간 경과' : waiting ? '08:52 출근 요청' : 'Asia/Seoul'),
     ),
     on
       ? facts([['근무 형태', '고정 출퇴근 · 사무실']])
@@ -810,7 +810,7 @@ function notificationSettings(id) {
     line('알림음',toggle(true)),
     go(quiet?'alerts-on':'alerts-quiet',line('방해 금지',toggle(quiet))),
     quiet ? stack(b('시작 요일'),div('alert-week',[...'월화수목금토일'].map(day=>div('lilac',day)).join('')),
-      two(inp('시작','22:00'),inp('종료','08:00')),small('서울 시간 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
+      two(inp('시작','22:00'),inp('종료','08:00')),small('Asia/Seoul 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
   return modal(approvals(),'leave','개인 설정',stack(
     tabs([['settings','화면'],['settings-work','대화와 업무'],['alerts','알림']],'alerts'),
     div('alert-form',summary,details,
