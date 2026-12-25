@@ -31,7 +31,6 @@ export async function business(ctx: Access): Promise<Reply> {
     case 'replaceLeavePolicy':
     case 'replaceApprovalPolicy':
     case 'publishPolicies':
-    case 'modifyTenantData':
       return publish(ctx)
     case 'listEffectivePolicies':
       return ok(await effectivePolicies(ctx))
@@ -131,11 +130,6 @@ export async function replayBusiness(ctx: Access, id: string): Promise<Reply> {
     case 'previewLeave':
     case 'previewApprovalRoute':
       return business(ctx)
-    case 'modifyTenantData':
-      return ok({
-        collection: ctx.params.collection,
-        ...((await businessRows(ctx, ctx.params.collection, id))[0] ?? fail(404, 'NOT_FOUND')),
-      })
     default:
       return fail(404, 'NOT_FOUND')
   }

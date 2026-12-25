@@ -41,11 +41,30 @@
   background: none;
   padding: 0;
 }
-.ma-company .mx-facts > div {
-  grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
-}
 .ma-card .mx-facts dd {
   text-align: end;
+}
+/* Wide areas keep each value next to its name instead of at the far edge. */
+.mx-facts.mx-facts-start {
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 24px;
+}
+.mx-facts-start > div {
+  display: contents;
+}
+.mx-facts.mx-facts-start dd {
+  text-align: start;
+}
+/* Side by side, the facts share the row height of the operations next to them. */
+@media (min-width: 1061px) {
+  .ma-company > .ma-card:first-child {
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .ma-company .mx-facts-start {
+    grid-auto-rows: 1fr;
+    align-items: center;
+  }
 }
 .ma-card .mx-empty {
   background: none;
@@ -248,6 +267,9 @@
   max-width: 100%;
   flex-wrap: nowrap;
   gap: 10px;
+}
+section > .ma-company-name {
+  justify-self: start;
 }
 .ma-company .ma-card h2 {
   font-size: calc(var(--font-section) + 2px);
@@ -486,6 +508,69 @@
 }
 .ma-log-row strong {
   font-weight: 650;
+}
+.ma-log-row strong small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--font-helper);
+  font-weight: 400;
+}
+.ma-log-filters > .mg-field {
+  width: auto;
+  min-width: 142px;
+  max-width: 100%;
+}
+/* The type, count and search move to the next line together, never one by one. */
+.ma-data-bar,
+.ma-data-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ma-data-bar {
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.ma-data-tabs {
+  max-width: 100%;
+}
+.ma-data-find {
+  flex: 1 1 400px;
+}
+.ma-data-find > .mg-field {
+  width: auto;
+  min-width: 0;
+}
+.ma-data-find > .mg-badge {
+  flex: none;
+}
+.ma-data-find > .mg-search {
+  width: 210px;
+  margin-inline-start: auto;
+}
+/* Record details open below the whole row, so the icon and buttons stay on the first line. */
+.ma-records > div {
+  align-items: flex-start;
+  row-gap: 6px;
+}
+.ma-records details {
+  flex-basis: 100%;
+  min-width: 0;
+  padding-inline-start: calc(32px + var(--list-gap));
+}
+.ma-records summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--accent-ink);
+  font-weight: 500;
+  font-size: var(--font-helper);
+}
+.ma-records .mx-facts {
+  width: fit-content;
+  max-width: min(100%, 640px);
+  margin-top: 10px;
 }
 .ma-log-row > svg {
   justify-self: end;
@@ -966,4 +1051,34 @@ fieldset.ma-catalog {
 .mx-delivery-facts dd {
   text-align: right;
   overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .ma-data-tabs {
+    width: 100%;
+  }
+  .ma-data-tabs .mg-tabs {
+    display: grid;
+    grid-template-columns: 1.35fr repeat(6, 1fr);
+    width: 100%;
+  }
+  .ma-data-tabs .mg-tabs button {
+    min-width: 0;
+    padding-inline: 0;
+  }
+  .ma-data-find {
+    flex-basis: 100%;
+  }
+  .ma-data-find > .mg-search {
+    flex: 1 1 100px;
+  }
+  .ma-records details {
+    padding-inline-start: 42px;
+  }
+  .ma-filters-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ma-filters-line h2 {
+    grid-column: 1 / -1;
+  }
 }

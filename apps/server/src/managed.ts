@@ -224,7 +224,7 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
     if (member.id === ctx.member || member.owner) fail(403, 'FORBIDDEN')
     if (privileged(member.roles)) await requireOwner(ctx)
     await verify(ctx, (ctx.body as Schema['ReissueInput']).password)
-  } else if (!ctx.scope || !member.owner) fail(403, 'FORBIDDEN')
+  } else if (ctx.op !== 'recoverTenant' || !member.owner) fail(403, 'FORBIDDEN')
   const mail = passwordLinksEnabled && ctx.surface === 'app' && member.emailDelivery
   const password = mail ? undefined : secret(18)
   const row = await one<{ id: string; temporary_until: Date }>(

@@ -72,8 +72,10 @@
 
 ## 7. 개발자가 한 고객사의 자료를 확인하고 접근을 끝낸다
 
-[운영자 로그인](../design/review.html#101) 후 [회사를 선택](../design/review.html#57)한다. 사유를 입력하고 비밀번호를 재확인하면 고객사 승인 없이 해당 회사의 모든 자료를 열 수 있다. [운영 중](../design/review.html#58)에는 대상과 운영자 신분을 계속 표시한다.
+[운영자 로그인](../design/review.html#101) 후 고객사 목록에서 회사를 누르면 [고객사 상세](../design/mingle-v1/index.html#company)가 바로 열린다. 수정·운영 정지·재개·최고관리자 복구는 여기서 사유와 비밀번호를 한 번 확인하고 끝낸다.
 
-[회사 자료](../design/review.html#61)에서 [업무 마감일 정정](../design/review.html#103)을 검토한다. 변경 전후와 실제 작업자를 남기고 다른 사람 명의로 전송·출근·결재·서명할 수 없도록 한다. 접근을 끝내면 [운영 기록](../design/review.html#59)으로 결과를 확인한다. 이전 회사의 자료를 다시 열려면 대상과 권한을 새로 확인한다.
+[회사 자료](../design/mingle-v1/index.html#data)는 [접근 사유와 비밀번호](../design/mingle-v1/index.html#access)를 확인하면 고객사 승인 없이 10분 동안 모두 열 수 있다. 열람 중에는 대상 회사와 운영자 신분을 계속 표시한다. 정정은 변경 사유와 실제 작업자를 남기고 다른 사람 명의로 전송·출근·결재·서명할 수 없도록 한다.
+
+[운영 기록](../design/mingle-v1/index.html#events)에서 본인이 한 처리와 사유를 언제든 다시 확인한다. 회사 자료를 다시 열려면 사유와 비밀번호를 새로 확인한다.
 
 [역할별 권한](../architecture/access.md) · [처리 순서](../architecture/sequences.md) · [시범 운영 판단표](pilot.md)

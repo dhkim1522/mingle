@@ -190,15 +190,6 @@ export function wallClock(iso: string, zone: string) {
 }
 export const todayIn = (zone: string) => wallClock(new Date().toISOString(), zone).slice(0, 10)
 
-// A company in Seoul reads "서울 시간"; other zones use their Korean name.
-export function zoneLabel(zone: string) {
-  if (zone === 'Asia/Seoul') return '서울 시간'
-  const name = new Intl.DateTimeFormat('ko-KR', { timeZone: zone, timeZoneName: 'longGeneric' })
-    .formatToParts()
-    .find((part) => part.type === 'timeZoneName')?.value
-  return name && !name.startsWith('GMT') ? name : zone
-}
-
 // Dates read "12월 14일". Another year, or a validity period (`full`), adds the year.
 export function dayLabel(date: string, full = false) {
   const [year, month, day] = date.slice(0, 10).split('-').map(Number)

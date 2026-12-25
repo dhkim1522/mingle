@@ -14,6 +14,13 @@ export async function fixDisplayTime(page, origin) {
       },
     }),
   )
+  // An access ends ten minutes after the shown time, not after the server's.
+  await page.route(origin + '/v1/platform/tenant-sessions', async (route) => {
+    const response = await route.fetch()
+    if (!response.ok()) return route.fulfill({ response })
+    const expiresAt = new Date(Date.parse(visualInstant) + 600_000).toISOString()
+    await route.fulfill({ response, json: { ...(await response.json()), expiresAt } })
+  })
   const serverYear = Number(
     new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Seoul' }).format(new Date()),
   )

@@ -57,7 +57,6 @@ import {
   type Schedule,
   updateInfo,
   wallClock,
-  zoneLabel,
 } from './workspace-data'
 import { EventEditor } from './workspace-editors'
 import { type CalendarSpan, MonthView } from './workspace-tasks'
@@ -399,7 +398,7 @@ export function CompanyCalendar({
                 <Badge tone="success">회사 행사</Badge>
                 {!!filters.teams.length && <Badge>팀 일정</Badge>}
               </div>
-              <small>{zoneLabel(zone)}</small>
+              <small>{zone}</small>
             </div>
             {loaded?.items ? (
               <MonthView
@@ -850,7 +849,7 @@ function CompanyEventEditor({
                   fields.clear('end')
                 }}
               />
-              <small>{zoneLabel(zone)}</small>
+              <small>{zone}</small>
             </div>
             <div className="msw-two">
               <label htmlFor="msw-company-date">

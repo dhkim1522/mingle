@@ -3,7 +3,7 @@ import { attendanceNetwork } from './attendance-network'
 import { memberGroups, replayGroup } from './groups'
 import { identity, security } from './auth'
 import { business, replayBusiness } from './business'
-import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
+import { type Access, bind, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { catalog, directory, members, settings } from './directory'
 import { files } from './files'
 import { notices } from './notices'
@@ -86,6 +86,8 @@ async function replay(ctx: Access, id: string, status: number) {
     case 'verifyDomain':
       return fail(409, 'ALREADY_USED')
     case 'changeTenant':
+    case 'editTenant':
+      await bind(ctx, ctx.params.id, false)
       return ok(await tenant(ctx), status)
     default:
       return status === 204 ? empty : ok(await replayWork(ctx, id), status)

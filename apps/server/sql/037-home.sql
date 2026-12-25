@@ -19,5 +19,5 @@ CREATE INDEX IF NOT EXISTS audit_cancelled_events
   ON audit (tenant_id,target_id) WHERE target_type='event' AND action='cancelEvent';
 -- Safe to run again.
 
--- Rollback: keep the column and indexes. A server from 035 leaves submitted_at empty, shows only the
+-- Rollback: keep the column and indexes. A server from 036 leaves submitted_at empty, shows only the
 -- latest unended shift and blocks clock-in until HR corrects the earlier ones (infra/pilot.md).

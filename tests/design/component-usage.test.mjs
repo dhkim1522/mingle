@@ -35,7 +35,7 @@ const rules = {
       'apps/web/src/product/notification-settings.tsx': 2,
       'apps/web/src/product/password-links.tsx': 2,
       'apps/web/src/product/platform-data.tsx': 1,
-      'apps/web/src/product/platform.tsx': 3,
+      'apps/web/src/product/platform.tsx': 2,
       'apps/web/src/product/preferences.tsx': 2,
       'apps/web/src/product/presence.tsx': 1,
       'apps/web/src/product/staff-attendance.tsx': 3,

@@ -12,18 +12,22 @@ function companies() {
           metric('정지', '0곳', 'circle-pause', 'pink', 'ops'),
       ) +
       card(
-        row(
-          flex(b('전체 고객사'), tag('2곳')),
-          flex(search('고객사명 또는 도메인'), filterSelect('모든 상태')),
-        ),
+        `<style>
+@media(max-width:700px){.company-filter,.company-filter>.flex:last-child{width:100%}.company-filter>.flex:last-child{flex-wrap:nowrap}.company-filter .search{flex:1;width:auto}.company-filter .filter-select{flex:none}}
+</style>` +
+          div(
+            'row company-filter',
+            flex(b('전체 고객사'), tag('2곳')) +
+              flex(search('고객사명 또는 도메인'), filterSelect('모든 상태')),
+          ),
         div(
           '',
           rows
             .map(([name, slug, c]) =>
               line(
                 flex(div('markbox ' + c, name[0]), copy(name, slug + '.mingle.test')),
-                flex(div('pc', '서울 · UTC+09:00'), tag('운영 중', 'mint')),
-                slug === 'sand' ? 'access' : null,
+                flex(div('pc', '라일락 · Asia/Seoul'), tag('운영 중', 'mint')),
+                slug === 'sand' ? 'company' : null,
               ),
             )
             .join(''),
@@ -82,7 +86,7 @@ function registration(id) {
         facts([
           ['최고관리자', '김지우'],
           ['로그인 아이디', 'jiwoo@moa.mingle.test'],
-          ['회사 환경', '라일락 · 서울 (UTC+09:00)'],
+          ['회사 환경', '라일락 · Asia/Seoul'],
         ]),
     ),
     note('등록 직후 최고관리자의 임시 비밀번호를 한 번만 확인할 수 있어요.', 'peach', 'key-round'),
@@ -154,76 +158,115 @@ function issued(ops) {
   )
 }
 
+// 회사 자료의 업무 묶음. 첫 줄만 ‘기록 상세’를 펼친 모습이다.
+const companyTasks = [
+  [
+    '모바일 체험 신청 흐름 점검',
+    '할 일 · 마감 12월 17일',
+    [
+      ['담당자', '이윤서'],
+      ['팀', '제품팀'],
+      ['프로젝트', '홈페이지 개편'],
+      ['등록자', '김하늘'],
+      ['시작일', '없음'],
+      ['설명', '없음'],
+    ],
+  ],
+  ['자주 묻는 질문 업데이트', '할 일 · 마감 12월 18일'],
+]
+// 넓은 자리에서는 값을 반대쪽 끝이 아니라 이름 바로 옆에 둔다.
+const readFacts = (at) => `${at}{grid-template-columns:max-content minmax(0,1fr);column-gap:24px}
+${at}>.between{display:contents}
+${at} b{text-align:left}`
+const recordStyle = `<style>
+.record-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.record-find{display:flex;align-items:center;gap:8px;flex:1 1 400px;min-width:0}
+.record-find .search{margin-left:auto;width:210px}
+.record-find .filter-select,.record-find .tag{flex:none}
+.company-record{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 14px;align-items:start}
+.record-more{grid-column:2/-1}
+.record-toggle{display:inline-flex;align-items:center;gap:4px;color:var(--main);font-size:13px;font-weight:560}
+${readFacts('.record-more .facts')}
+.record-more .panel{width:fit-content;max-width:min(100%,640px);margin-top:10px}
+@media(max-width:700px){.record-tabs,.record-find{width:100%}.record-find{flex-basis:100%}.record-find .search{flex:1;width:auto}.record-tabs .tabs{display:grid;grid-template-columns:1.35fr repeat(6,1fr);width:100%}.record-tabs .tabs>div{padding-inline:0}}
+</style>`
+// 모바일에서 제목 아래 검색과 상태 선택을 한 줄에 둔다.
+const memberFilters = (name, count, select) =>
+  `<style>
+@media(max-width:700px){.member-filters{display:grid;grid-template-columns:minmax(0,1fr) auto}.member-filters>.flex:first-child{grid-column:1/-1}.member-filters .search{width:auto}}
+</style>` + div('row member-filters', flex(b(name), tag(count)) + search('이름·아이디 검색') + select)
 function company(id) {
   const data = id === 'data'
-  return opsPage(
-    header(data ? '회사 자료' : '고객사 상세', btn('나가기', 'events', 'log-out')) +
-      note('플랫폼 운영자 김민준 · 모래상자 열람 중 · 남은 시간 14분 23초', 'peach', 'shield-alert') +
-      row(
-        flex(div('markbox lilac', '모'), copy('모래상자', 'sand.mingle.test'), tag('운영 중', 'mint')),
-        tabs(
-          [
-            ['company', '기본 정보'],
-            ['data', '회사 자료'],
-          ],
-          id,
-        ),
-      ) +
-      (data
-        ? card(
-            row(
-              tabs(
-                [
-                  ['data', '대화'],
-                  [null, '업무'],
-                  [null, '인사'],
-                  [null, '계약'],
-                ],
-                'data',
-              ),
-              search('회사 자료 검색'),
-            ),
-            note('열람한 자료와 접근 사유가 운영 기록에 남아요.'),
+  const name = flex(
+    div('markbox lilac', '모'),
+    copy('모래상자', 'sand.mingle.test'),
+    tag('운영 중', 'mint'),
+  )
+  if (data)
+    return opsPage(
+      header('회사 자료', btn('나가기', 'company', 'log-out')) +
+        note('플랫폼 운영자 · 모래상자 열람 중 · 남은 시간 9분 54초', 'peach', 'shield-alert') +
+        name +
+        card(
+          div(
+            'record-bar',
             div(
-              '',
-              shortcut(
-                'messages-square',
-                '신규 서비스 출시 준비',
-                '그룹 대화 · 참여자 3명',
+              'record-tabs',
+              tabs(
+                ['구성원', '대화', '업무', '결재', '근태', '인사', '설정'].map((label) => [
+                  label === '업무' ? 'data' : null,
+                  label,
+                ]),
                 'data',
-                'blue',
-                small('12월 14일'),
-              ) +
-                shortcut(
-                  'user-round',
-                  '김하늘 · 이윤서',
-                  '1:1 대화 · 참여자 2명',
-                  'data',
-                  'lilac',
-                  small('12월 11일'),
-                ),
-            ),
-          )
-        : div(
-            'two company-info',
-            card(
-              between(title('building-2', '회사 정보'), btn('수정', 'company-edit', 'pencil')),
-              facts([
-                ['로그인 도메인', 'sand.mingle.test'],
-                ['최고관리자', '김하늘'],
-                ['시간대', '서울 (UTC+09:00)'],
-                ['회사 테마', '라일락'],
-              ]),
-            ),
-            card(
-              title('shield-check', '운영 관리'),
-              div(
-                '',
-                shortcut('key-round', '최고관리자 복구', '로그인 정보 재발급', 'recover', 'peach') +
-                  shortcut('circle-pause', '운영 상태 변경', '접속 정지 또는 재개', 'status', 'pink'),
               ),
-            ),
-          )),
+            ) + div('record-find', filterSelect('업무') + tag('2건') + search('검색')),
+          ),
+          div(
+            '',
+            recordStyle +
+              companyTasks
+              .map(([label, desc, detail]) =>
+                div(
+                  'listrow company-record',
+                  box('file-text', 'blue') +
+                    copy(label, desc) +
+                    btn('수정', 'data-edit') +
+                    div(
+                      'record-more',
+                      `<span class="record-toggle">${i(detail ? 'chevron-down' : 'chevron-right', 14)}기록 상세</span>` +
+                        (detail ? div('panel', facts(detail)) : ''),
+                    ),
+                ),
+              )
+              .join(''),
+          ),
+        ),
+    )
+  return opsPage(
+    header('고객사 상세', btn('고객사 목록', 'ops', 'arrow-left')) +
+      name +
+      div(
+        'two company-info',
+        card(
+          `<style>${readFacts('.company-info .facts')}
+@media(min-width:1061px){.company-info>.card:first-child{grid-template-rows:auto minmax(0,1fr);align-content:stretch}.company-info .facts{align-content:stretch;grid-auto-rows:1fr;align-items:center}}
+</style>` + between(title('building-2', '회사 정보'), btn('수정', 'company-edit', 'pencil')),
+          facts([
+            ['로그인 도메인', 'sand.mingle.test'],
+            ['시간대', 'Asia/Seoul'],
+            ['회사 테마', '라일락'],
+          ]),
+        ),
+        card(
+          title('shield-check', '운영 관리'),
+          div(
+            '',
+            shortcut('building-2', '회사 자료 열람', '10분 동안 열람', 'access', 'blue') +
+              shortcut('key-round', '최고관리자 복구', '로그인 정보 재발급', 'recover', 'peach') +
+              shortcut('circle-pause', '운영 정지', '모든 구성원 접속 종료', 'status', 'pink'),
+          ),
+        ),
+      ),
   )
 }
 function memberProfile() {
@@ -339,9 +382,9 @@ function members(id = 'members') {
   )
   function cardList() {
     return card(
-      row(
-        flex(b(org ? '연구소' : role ? '관리 권한' : '전체 구성원'), tag(org ? '0명' : '3명')),
-        search('이름 또는 아이디 검색'),
+      memberFilters(
+        org ? '연구소' : role ? '관리 권한' : '전체 구성원',
+        org ? '0명' : '3명',
         filterSelect('모든 상태'),
       ),
       role
@@ -471,24 +514,37 @@ function recentChanges() {
       .join(''),
   )
 }
+// 운영 기록에서만 써서 원본 안에 둔다.
+const operationsStyle = `<style>
+.operations .logline{grid-template-columns:23% 18% 1fr 12% 16px}
+.operations .logline:not(.loghead){min-height:62px}
+.operations .logline b small{display:block;margin-top:2px}
+.operations .logstatus{justify-self:start}
+@media(max-width:700px){
+.operations .logline{grid-template-columns:auto 1fr auto 15px;grid-template-areas:'action action result arrow' 'time area result arrow'}
+.operations .logline:not(.loghead){min-height:78px}
+}
+</style>`
 function records(ops = false) {
-  const rows = ops ? eventRows : changeRows
   const headers = ops
-    ? ['일시 (UTC)', '고객사', '작업 내용', '작업자', '결과']
+    ? ['처리 일시', '고객사', '처리 내용', '처리 결과']
     : ['일시', '구분', '변경 내용', '작업자']
+  const rows = ops
+    ? eventRows.map(([when, area, text, status, reason]) => [
+        when,
+        area,
+        `<b>${text}${reason ? small(reason) : ''}</b>` + tag(status, 'logstatus ' + eventTone(status)),
+      ])
+    : changeRows.map(([when, area, text, actor]) => [when, area, b(text) + div('logactor', actor)])
   return div(
     'records' + (ops ? ' operations' : ''),
-    div('logline loghead', headers.map((x) => '<span>' + x + '</span>').join('')) +
+    (ops ? operationsStyle : '') +
+      div('logline loghead', headers.map((x) => '<span>' + x + '</span>').join('')) +
       rows
-        .map(([when, area, text, actor, status], index) =>
+        .map(([when, area, rest], index) =>
           go(
             (ops ? 'event' : 'change') + index + 'menu',
-            div('logtime', when) +
-              div('logarea', area) +
-              b(text) +
-              div('logactor', actor) +
-              (ops ? tag(status, 'logstatus ' + eventTone(status)) : '') +
-              i('chevron-right', 15),
+            div('logtime', when) + div('logarea', area) + rest + i('chevron-right', 15),
             'logline',
           ),
         )
@@ -530,10 +586,14 @@ function attendanceCheck(here = '203.0.113.10') {
         ) +
           card(
             title('wifi', '지금 접속한 인터넷'),
-            facts([
-              ['주소', here],
-              ['등록', known?.[0] ?? '등록 안 됨'],
-            ]),
+            `<style>${readFacts('.here-facts .facts')}</style>` +
+              div(
+                'here-facts',
+                facts([
+                  ['주소', here],
+                  ['등록', known?.[0] ?? '등록 안 됨'],
+                ]),
+              ),
             known ? '' : note('이 인터넷에서는 사무실 출근이 막혀요.', 'peach'),
           ),
       ),
@@ -653,7 +713,7 @@ function policyReview() {
       div(
         'pdmeta',
         muted('적용 시작일') +
-          div('', '2027년 3월 2일 (서울 시간)') +
+          div('', '2027년 3월 2일 (Asia/Seoul)') +
           muted('변경 사유') +
           div('', '근무 기준 정리'),
       ) +
@@ -676,6 +736,8 @@ function policyReview() {
     footer('rules', '정책 발행', 'versions', '편집으로'),
   )
 }
+const operated = () =>
+  row(flex(div('markbox lilac', '모'), copy('모래상자', 'sand.mingle.test')), tag('운영 중', 'mint'))
 function admin(id) {
   if (['create-company', 'invalid', 'custom', 'review'].includes(id)) return registration(id)
   if (['issued', 'created'].includes(id)) return issued(id === 'created')
@@ -687,18 +749,21 @@ function admin(id) {
       return companies()
     case 'events':
       return opsPage(
-        header('운영 기록', '', '김민준 · UTC 기준') +
+        header('운영 기록') +
           card(
             row(
-              b('12월 15일 화요일'),
-              tabs(
-                [
-                  ['events', '전체'],
-                  [null, '성공'],
-                  [null, '거부'],
-                  [null, '실패'],
-                ],
-                'events',
+              muted('최근 30일 · Asia/Seoul'),
+              flex(
+                filterSelect('모든 고객사'),
+                tabs(
+                  [
+                    ['events', '전체'],
+                    [null, '성공'],
+                    [null, '거부'],
+                    [null, '실패'],
+                  ],
+                  'events',
+                ),
               ),
             ),
             records(true),
@@ -707,20 +772,34 @@ function admin(id) {
       )
     case 'access':
       return modal(
-        companies(),
-        'ops',
+        company('company'),
+        'company',
         '회사 자료 접근',
         stack(
-          flex(div('markbox lilac', '모'), copy('모래상자', 'sand.mingle.test')),
+          operated(),
           note(
-            '고객사 승인 없이 1:1 대화와 인사·계약 자료까지 열 수 있어요. 접근 사유와 조회·변경 내역을 모두 기록해요.',
+            '1:1 대화와 인사 기록을 포함한 회사 자료를 고객사 승인 없이 열람할 수 있어요. 사유와 모든 접근·변경을 기록해요.',
             'peach',
             'shield-alert',
           ),
-          inp('접근 사유', '관리자 요청에 따른 계정 상태 확인', 'area'),
-          password('운영자 비밀번호'),
+          inp('접근 사유', '업무 화면 오류 문의 확인'),
+          password('운영자 비밀번호 재확인'),
         ),
-        footer('ops', '접근 시작', 'company'),
+        footer('company', '접근 시작', 'data'),
+      )
+    case 'data-edit':
+      return modal(
+        company('data'),
+        'data',
+        '일정 수정',
+        stack(
+          b('출시 전 최종 검토'),
+          inp('일정 제목', '출시 전 최종 검토'),
+          date('시작', '2026. 12. 18. 오후 2:00'),
+          date('종료', '2026. 12. 18. 오후 2:30'),
+          inp('변경 사유', '회의 시간 정정 요청'),
+        ),
+        footer('data'),
       )
     case 'company-edit':
       return modal(
@@ -728,9 +807,12 @@ function admin(id) {
         'company',
         '고객사 수정',
         stack(
+          operated(),
           inp('고객사 이름', '모래상자'),
-          div('panel', facts([['기본 도메인', 'sand.mingle.test']])),
-          inp('변경 사유', '고객사명 표기 정정', 'area'),
+          sel('기준 시간대', 'Asia/Seoul'),
+          sel('테마', '라일락'),
+          inp('변경 사유', '고객사명 표기 정정'),
+          password('운영자 비밀번호 재확인'),
         ),
         footer('company'),
       )
@@ -742,20 +824,18 @@ function admin(id) {
         'company',
         pages[id].name,
         stack(
-          flex(
-            div('markbox lilac', '모'),
-            copy('모래상자', stop ? 'sand.mingle.test' : '김하늘 · min@sand.mingle.test'),
-          ),
+          operated(),
           note(
             stop
               ? '이용을 정지하면 현재 모든 구성원의 접속이 종료되고 재개할 때까지 로그인할 수 없어요.'
-              : '이전 비밀번호와 로그인 세션이 만료돼요. 임시 비밀번호는 발급 후 한 번만 확인할 수 있어요.',
+              : '모래상자 최고관리자의 비밀번호를 초기화하고 모든 기기에서 로그아웃해요. 본인임을 확인한 뒤 진행해 주세요.',
             stop ? 'pink' : 'peach',
             'shield-alert',
           ),
-          inp('처리 사유', stop ? '이용 중단 요청 확인' : '본인 확인 후 복구 요청', 'area'),
+          inp('처리 사유', stop ? '계약 종료 요청' : '본인 확인 후 복구 요청'),
+          password('운영자 비밀번호 재확인'),
         ),
-        footer('company', stop ? '변경' : '임시 비밀번호 재발급', 'company', '취소', stop),
+        footer('company', stop ? '운영 정지' : '최고관리자 복구', 'company', '취소', stop),
       )
     }
     case 'home':

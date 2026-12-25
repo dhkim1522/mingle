@@ -46,7 +46,6 @@ import { LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
-import { zoneLabel } from './workspace-data'
 
 type DocumentProps = BusinessProps & {
   readers: Readers
@@ -382,8 +381,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           </strong>
           <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>
           <small>
-            {zoneLabel(zone)} ·{' '}
-            {leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '잔액 차감 없음'}
+            {zone} · {leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '잔액 차감 없음'}
           </small>
           {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
           {leave.cancelledAt && <Notice>취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.</Notice>}

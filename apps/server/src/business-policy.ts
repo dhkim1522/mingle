@@ -261,7 +261,6 @@ async function publishOne(
   policy: Publication,
   expectedTag: string | undefined,
   releaseId: string,
-  ownerBase?: string,
 ) {
   const { rules, effectiveFrom } = policy
   const targets = 'targetTeamIds' in rules ? rules.targetTeamIds : []
@@ -271,11 +270,7 @@ async function publishOne(
   if (effectiveFrom < localDate) fail(409, 'POLICY_CONFLICT')
   for (const target of targets.length ? targets : [undefined]) {
     const current = await latest(ctx, kind, target)
-    if (
-      expectedTag !== current.etag ||
-      (ownerBase && (!('releaseId' in current) || current.releaseId !== ownerBase))
-    )
-      fail(412, 'VERSION_CONFLICT')
+    if (expectedTag !== current.etag) fail(412, 'VERSION_CONFLICT')
     if (current.rules && isDeepStrictEqual(current.rules, rules)) fail(409, 'NO_CHANGES')
   }
   if (
@@ -373,25 +368,6 @@ export async function publish(ctx: Access) {
     }
     await notifyRelease(ctx, releaseId)
     return ok(result, 201)
-  }
-  if (ctx.op === 'modifyTenantData') {
-    const body = ctx.body as Schema['OwnerChange']
-    if (
-      body.collection !== ctx.params.collection ||
-      !['workPolicies', 'leavePolicies', 'approvalPolicies'].includes(body.collection)
-    )
-      fail(422, 'INVALID_INPUT')
-    const kind = policyKind(body.collection)
-    const value = await publishOne(
-      ctx,
-      kind,
-      body.changes as Publication,
-      ctx.match,
-      releaseId,
-      ctx.params.id,
-    )
-    await notifyRelease(ctx, releaseId)
-    return ok({ collection: body.collection, id: releaseId, etag: value.etag, value })
   }
   const kind = kindForOperation(ctx.op)
   const result = await publishOne(ctx, kind, ctx.body as Publication, ctx.match, releaseId)

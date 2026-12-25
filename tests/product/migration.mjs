@@ -122,7 +122,7 @@ export async function migrateLegacy(origin) {
               VALUES ('moon','existing','meeting','기존 미팅','staff2',now(),now()+interval '1 hour','Asia/Seoul',3),
                 ('sand','existing','meeting','기존 미팅','staff1',now(),now()+interval '1 hour','Asia/Seoul',3)`)
         }
-        if (version === '036') {
+        if (version === '037') {
           // Each company has an unended shift and a document waiting for a decision.
           await db.query(`INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
               time_zone,work_date,started_at,effective_start)
@@ -462,8 +462,45 @@ export async function migrateLegacy(origin) {
             await apply()
             assert.deepEqual(await saved(), recorded)
           }
+          // What the operator had recorded before 036.
+          await db.query(
+            "INSERT INTO accounts(id,email,display_name,password_hash,surface) VALUES('owner','owner@mingle.test','운영자','!owner','platform')",
+          )
+          await db.query(
+            "INSERT INTO global_activity(owner_id,action,result,tenant_id) VALUES('owner','login','allowed',NULL),('owner','tenantCreated','allowed','moon'),('owner','tenantCreated','allowed','sand')",
+          )
         }
         if (version === '036') {
+          const activity = async () =>
+            (
+              await db.query(
+                'SELECT action,result,tenant_id,reason,scope_id,collection FROM global_activity ORDER BY action,tenant_id,scope_id,collection',
+              )
+            ).rows
+          const row = (action, tenant_id, more) => ({
+            action,
+            result: 'allowed',
+            tenant_id,
+            reason: null,
+            scope_id: null,
+            collection: null,
+            ...more,
+          })
+          const before = [row('login', null), row('tenantCreated', 'moon'), row('tenantCreated', 'sand')]
+          assert.deepEqual(await activity(), before)
+          // One access remembers a kind of data once; other actions may repeat.
+          const view = (scope) =>
+            db.query(
+              "INSERT INTO global_activity(owner_id,action,result,tenant_id,scope_id,collection) VALUES('owner','viewed','allowed','moon',$1,'tasks') ON CONFLICT DO NOTHING",
+              [scope],
+            )
+          for (const scope of ['one', 'one', 'two']) await view(scope)
+          const recorded = await activity()
+          assert.equal(recorded.length, before.length + 2)
+          await apply()
+          assert.deepEqual(await activity(), recorded)
+        }
+        if (version === '037') {
           // The same document ID in two companies keeps its own time; finished documents stay empty.
           const submitted = async () =>
             (

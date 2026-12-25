@@ -68,7 +68,7 @@ import { endAfter, type FieldRule } from './field-rules'
 import { IssuedAccounts } from './issued-accounts'
 import { usePreferences } from './preferences'
 import { orderable, TeamOrder } from './team-order'
-import { dayLabel, zoneLabel } from './workspace-data'
+import { dayLabel } from './workspace-data'
 
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const logoutTab = { id: 'logout', utility: true, label: '로그아웃', icon: <LogOut size={20} /> }
@@ -134,6 +134,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   group: '그룹',
   calendar: '회사 캘린더',
   attendanceNetwork: '출근 확인',
+  name: '회사 이름',
 }
 const changeMark = (category: Schema['ChangeCategory']) =>
   ['organization', 'group', 'titles'].includes(category)
@@ -594,7 +595,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           관리자와 인사·근태·휴가 담당자 계정은 최고관리자만 수정할 수 있어요.
                         </p>
                       )}
-                      <div className="ma-filters">
+                      <div className="ma-filters ma-filters-line">
                         <h2>
                           {current?.name ?? (memberView === '권한' ? '관리 권한' : '전체 구성원')}{' '}
                           <Badge>{filtered.length}명</Badge>
@@ -602,7 +603,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                         <SearchField
                           label="구성원 검색"
                           value={query}
-                          placeholder="이름 또는 아이디 검색"
+                          placeholder="이름·아이디 검색"
                           onChange={(e) => search(e.target.value)}
                         />
                         <Select
@@ -745,10 +746,10 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                     <IconTile icon={Clock3} tone="mint" size="section" />
                     회사 시간대
                   </h2>
-                  <dl className="mx-facts">
+                  <dl className="mx-facts mx-facts-start">
                     <div>
                       <dt>시간대</dt>
-                      <dd>{zoneLabel(data.settings.timeZone)}</dd>
+                      <dd>{data.settings.timeZone}</dd>
                     </div>
                     <div>
                       <dt>회사 도메인</dt>
@@ -905,7 +906,7 @@ function History({
               <div>
                 <dt>변경 일시</dt>
                 <dd>
-                  {stamp(detail.at, zone)} · {zoneLabel(zone)}
+                  {stamp(detail.at, zone)} · {zone}
                 </dd>
               </div>
               <div>
@@ -1040,7 +1041,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
             </Button>
           </div>
           <div className="mx-inline">
-            <small className="mx-muted">{zoneLabel(zone)}</small>
+            <small className="mx-muted">{zone}</small>
             <Button type="reset" variant="ghost">
               초기화
             </Button>

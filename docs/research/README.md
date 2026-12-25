@@ -38,6 +38,7 @@
 - [동시 수정](topics/edit-conflict.md)
 - [사람 고르기](topics/people-picker.md)
 - [홈과 오늘 할 일](topics/home.md)
+- [운영자의 고객사 관리와 활동 기록](topics/operator-access.md)
 - [업무·결재 상세와 이어서 처리](topics/detail-panel.md)
 - [카드와 목록의 구성](topics/list-layout.md)
 - [회사 로고와 서비스 이름](topics/branding.md)

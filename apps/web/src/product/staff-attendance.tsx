@@ -40,7 +40,7 @@ import {
   Submit,
   shiftTimes,
 } from './staff-common'
-import { instant, monthAt, wallClock, zoneLabel } from './workspace-data'
+import { instant, monthAt, wallClock } from './workspace-data'
 
 function Clock({ sync, zone, since, note }: { sync: number; zone: string; since?: string; note?: string }) {
   const [time, tick] = useState(Date.now())
@@ -66,7 +66,7 @@ function Clock({ sync, zone, since, note }: { sync: number; zone: string; since?
       <div>
         {since
           ? `${wallClock(since, zone).slice(11)} 출근 · ${duration(Math.max(0, Math.floor((now.getTime() - Date.parse(since)) / 60000)))} 경과`
-          : (note ?? zoneLabel(zone))}
+          : (note ?? zone)}
       </div>
     </div>
   )
@@ -140,7 +140,7 @@ export function CorrectionEditor({
         <div className="staff-summary">
           <strong>현재 기록 · 근무 정책 {shift.workPolicyVersion}</strong>
           <small>
-            {shiftTimes(before, after, zone, true, shift.missed ? noClockOut : undefined)} · {zoneLabel(zone)}
+            {shiftTimes(before, after, zone, true, shift.missed ? noClockOut : undefined)}
           </small>
         </div>
         <div className="staff-pair">

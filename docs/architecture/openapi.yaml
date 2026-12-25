@@ -231,7 +231,7 @@ paths:
   /platform/tenants/{id}/recover:
     post:
       tags:
-      - 선택 회사 운영
+      - 플랫폼 관리
       operationId: recoverTenant
       summary: 고객사 최고관리자 복구
       security:
@@ -266,10 +266,9 @@ paths:
           $ref: "#/components/responses/Error429"
         "503":
           $ref: "#/components/responses/Error503"
-      x-access: tenantOwner
+      x-access: owner
       parameters:
       - $ref: "#/components/parameters/pathid"
-      - $ref: "#/components/parameters/Scope"
       - $ref: "#/components/parameters/Key"
       - $ref: "#/components/parameters/Match"
       requestBody:
@@ -277,7 +276,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Reason"
+              $ref: "#/components/schemas/OwnerConfirm"
   /auth/csrf:
     get:
       tags:
@@ -5335,7 +5334,7 @@ paths:
       tags:
       - 플랫폼 관리
       operationId: platformAudit
-      summary: 플랫폼 전역 사건 또는 본인의 방금 종료한 운영 기록
+      summary: 본인의 플랫폼 운영 기록
       security:
       - Owner: []
       responses:
@@ -5358,8 +5357,8 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       x-access: owner
-      description: 59번 화면. 전용 로그인은 유지한다. 선택 종료 시 기존 자료 접근은 즉시 폐기한다. 직전 종료 ID가 서버가 기록한 본인 로그인과 일치할 때만 해당 회사의 시작·열람·정정·종료 메타데이터를
-        제한 조회한다. 타사 선택이나 재로그인 시 이전 조회를 거부한다. 전체 회사 감사는 재인증·재선택 후 /platform/data/audit에서만 제공한다.
+      description: 59번 화면. 본인이 한 로그인, 고객사 등록·수정·정지·재개·복구와 회사 자료 열람·변경을 사유와 함께 최신순으로 반환한다. 기간은 Asia/Seoul 날짜로 센다. 열람한 내용은 자료 종류 이름까지만
+        담는다. 회사 전체 감사는 비밀번호를 다시 확인한 뒤 /platform/data/audit에서만 제공한다.
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
@@ -5367,10 +5366,11 @@ paths:
       - $ref: '#/components/parameters/To'
       - name: scopeId
         in: query
-        description: 생략하면 전역 사건을 조회한다. 지정하면 같은 로그인에서 본인이 방금 닫은 선택 기록만 확인한다.
+        description: 이전 화면 호환용. 받기만 하고 결과에는 쓰지 않는다.
+        deprecated: true
+        required: false
         schema:
           $ref: '#/components/schemas/Id'
-        required: false
   /platform/tenant-sessions/current:
     delete:
       tags:
@@ -5407,9 +5407,9 @@ paths:
   /platform/tenants/{id}:
     patch:
       tags:
-      - 선택 회사 운영
+      - 플랫폼 관리
       operationId: changeTenant
-      summary: 선택한 회사 정지 또는 재개
+      summary: 고객사 정지 또는 재개
       security:
       - Owner: []
         Csrf: []
@@ -5438,10 +5438,9 @@ paths:
           $ref: '#/components/responses/Error428'
         '415':
           $ref: '#/components/responses/Error415'
-      x-access: tenantOwner
+      x-access: owner
       parameters:
       - $ref: '#/components/parameters/pathid'
-      - $ref: '#/components/parameters/Scope'
       - $ref: '#/components/parameters/Key'
       - $ref: '#/components/parameters/Match'
       requestBody:
@@ -5450,8 +5449,54 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/TenantState'
-      description: 현재 선택한 회사의 상태만 변경한다. 정지는 해당 회사 세션과 소켓을 회수하고 대기 작업을 보류한다. 정지된 회사의 운영 선택은 상태와 재개 등 제한된 관리만 허용한다. 재개 시 이전
-        세션은 되살리지 않는다.
+      description: 비밀번호를 다시 확인하고 사유를 기록한다. 회사 자료 열람과 별개이며 선택한 회사가 없어도 된다. 정지는 해당 회사 세션과 소켓을 회수하고 대기 작업을 보류한다. 재개 시 이전 세션은
+        되살리지 않는다.
+  /platform/tenants/{id}/settings:
+    patch:
+      tags:
+      - 플랫폼 관리
+      operationId: editTenant
+      summary: 고객사 이름·시간대·테마 수정
+      security:
+      - Owner: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/TenantWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: owner
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantEdit'
+      description: 운영 중인 회사만 수정한다. 비밀번호를 다시 확인하고 사유를 기록한다. 로그인 도메인은 바꾸지 않는다.
   /platform/data/{collection}:
     get:
       tags:
@@ -11328,15 +11373,53 @@ components:
       - tenantId
       - ownerId
       - expiresAt
-    Reason:
+    OwnerConfirm:
       type: object
       additionalProperties: false
       properties:
         reason:
           type: string
           minLength: 1
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 1
+          description: 새 화면은 늘 보낸다. 배포 때 열려 있던 이전 화면은 보내지 않으므로, 없으면 비밀번호를 이미 확인한 같은 회사 선택(X-Tenant-Session)이 유효할 때만 처리한다.
       required:
       - reason
+    TenantEdit:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        timeZone:
+          type: string
+          minLength: 1
+        theme:
+          type: string
+          enum:
+          - lilac
+          - forest
+          - ocean
+          - terracotta
+        reason:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 1
+      required:
+      - name
+      - timeZone
+      - theme
+      - reason
+      - password
     TenantState:
       type: object
       additionalProperties: false
@@ -11349,6 +11432,12 @@ components:
         reason:
           type: string
           minLength: 1
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 1
+          description: 새 화면은 늘 보낸다. 배포 때 열려 있던 이전 화면은 보내지 않으므로, 없으면 비밀번호를 이미 확인한 같은 회사 선택(X-Tenant-Session)이 유효할 때만 처리한다.
       required:
       - state
       - reason
@@ -11511,6 +11600,11 @@ components:
       - notifications
       - audit
       - correctionRequests
+    RecordNames:
+      type: object
+      additionalProperties:
+        type: string
+      description: 이 자료가 ID로 가리키는 같은 회사의 구성원·팀·프로젝트 이름. 삭제된 메시지에는 넣지 않는다.
     OwnerRecord:
       oneOf:
       - type: object
@@ -11520,9 +11614,8 @@ components:
             type: string
             enum:
             - members
-          previousTeams:
-            type: string
-            minLength: 1
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11541,6 +11634,8 @@ components:
             type: string
             enum:
             - profiles
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11559,9 +11654,8 @@ components:
             type: string
             enum:
             - teams
-          parentName:
-            type: string
-            minLength: 1
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11580,6 +11674,8 @@ components:
             type: string
             enum:
             - invitations
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11598,6 +11694,8 @@ components:
             type: string
             enum:
             - rooms
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11616,9 +11714,8 @@ components:
             type: string
             enum:
             - messages
-          senderName:
-            type: string
-            minLength: 1
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11637,9 +11734,8 @@ components:
             type: string
             enum:
             - projects
-          teamName:
-            type: string
-            minLength: 1
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11658,6 +11754,8 @@ components:
             type: string
             enum:
             - tasks
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11676,6 +11774,8 @@ components:
             type: string
             enum:
             - events
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11694,6 +11794,8 @@ components:
             type: string
             enum:
             - approvals
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11712,6 +11814,8 @@ components:
             type: string
             enum:
             - delegations
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11730,9 +11834,8 @@ components:
             type: string
             enum:
             - shifts
-          memberName:
-            type: string
-            minLength: 1
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11751,6 +11854,8 @@ components:
             type: string
             enum:
             - corrections
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11769,6 +11874,8 @@ components:
             type: string
             enum:
             - leaves
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11787,6 +11894,8 @@ components:
             type: string
             enum:
             - leaveEntries
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11805,6 +11914,8 @@ components:
             type: string
             enum:
             - records
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11823,6 +11934,8 @@ components:
             type: string
             enum:
             - history
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11841,6 +11954,8 @@ components:
             type: string
             enum:
             - contracts
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11859,6 +11974,8 @@ components:
             type: string
             enum:
             - attachments
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11877,6 +11994,8 @@ components:
             type: string
             enum:
             - settings
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11895,6 +12014,8 @@ components:
             type: string
             enum:
             - workPolicies
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11913,6 +12034,8 @@ components:
             type: string
             enum:
             - leavePolicies
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11931,6 +12054,8 @@ components:
             type: string
             enum:
             - approvalPolicies
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11949,6 +12074,8 @@ components:
             type: string
             enum:
             - notifications
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11967,6 +12094,8 @@ components:
             type: string
             enum:
             - audit
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -11985,6 +12114,8 @@ components:
             type: string
             enum:
             - correctionRequests
+          names:
+            $ref: '#/components/schemas/RecordNames'
           id:
             $ref: '#/components/schemas/Id'
           etag:
@@ -12071,22 +12202,6 @@ components:
           collection:
             type: string
             enum:
-            - settings
-          reason:
-            type: string
-            minLength: 1
-          changes:
-            $ref: '#/components/schemas/SettingsPatch'
-        required:
-        - collection
-        - reason
-        - changes
-      - type: object
-        additionalProperties: false
-        properties:
-          collection:
-            type: string
-            enum:
             - records
           reason:
             type: string
@@ -12113,55 +12228,7 @@ components:
         - collection
         - reason
         - changes
-      - type: object
-        additionalProperties: false
-        properties:
-          collection:
-            type: string
-            enum:
-            - workPolicies
-          reason:
-            type: string
-            minLength: 1
-          changes:
-            $ref: '#/components/schemas/WorkPublish'
-        required:
-        - collection
-        - reason
-        - changes
-      - type: object
-        additionalProperties: false
-        properties:
-          collection:
-            type: string
-            enum:
-            - leavePolicies
-          reason:
-            type: string
-            minLength: 1
-          changes:
-            $ref: '#/components/schemas/LeavePublish'
-        required:
-        - collection
-        - reason
-        - changes
-      - type: object
-        additionalProperties: false
-        properties:
-          collection:
-            type: string
-            enum:
-            - approvalPolicies
-          reason:
-            type: string
-            minLength: 1
-          changes:
-            $ref: '#/components/schemas/ApprovalPublish'
-        required:
-        - collection
-        - reason
-        - changes
-      description: 운영자 본인의 정정 사유를 기록한다. 업무 원본, 인사 계약과 정책은 이전 버전을 유지하고 변경 이력을 추가한다. 다른 사람의 결재와 서명을 대신 처리할 수 없다.
+      description: 운영자 본인의 정정 사유를 기록한다. 업무 원본과 인사 계약은 이전 버전을 유지하고 변경 이력을 추가한다. 회사 설정은 고객사 수정에서, 정책은 고객사가 직접 바꾼다. 다른 사람의 결재와 서명을 대신 처리할 수 없다.
     OwnerRecordPage:
       type: object
       additionalProperties: false
@@ -12441,6 +12508,7 @@ components:
       - invitation
       - membership
       - role
+      - name
       - theme
       - timeZone
       - workPolicy
@@ -12681,90 +12749,66 @@ components:
       - items
       - nextCursor
     OwnerActivity:
-      oneOf:
-      - type: object
-        additionalProperties: false
-        properties:
-          id:
-            $ref: '#/components/schemas/Id'
-          ownerId:
-            $ref: '#/components/schemas/Id'
-          at:
-            type: string
-            format: date-time
-          action:
-            type: string
-            enum:
-            - login
-            - logout
-            - tenantCreated
-            - tenantSelectionDenied
-            - passwordChanged
-            - otherSessionsEnded
-          result:
-            type: string
-            enum:
-            - allowed
-            - denied
-            - failed
-          tenantId:
-            $ref: '#/components/schemas/Id'
-        required:
-        - id
-        - ownerId
-        - at
-        - action
-        - result
-      - type: object
-        additionalProperties: false
-        properties:
-          id:
-            $ref: '#/components/schemas/Id'
-          ownerId:
-            $ref: '#/components/schemas/Id'
-          at:
-            type: string
-            format: date-time
-          action:
-            type: string
-            enum:
-            - accessStarted
-            - listed
-            - viewed
-            - downloaded
-            - modified
-            - tenantSuspended
-            - tenantResumed
-            - accessEnded
-          result:
-            type: string
-            enum:
-            - allowed
-            - denied
-            - failed
-          tenantId:
-            $ref: '#/components/schemas/Id'
-          scopeId:
-            $ref: '#/components/schemas/Id'
-          collection:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        ownerId:
+          $ref: '#/components/schemas/Id'
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+          enum:
+          - login
+          - logout
+          - passwordChanged
+          - otherSessionsEnded
+          - tenantCreated
+          - tenantEdited
+          - tenantSuspended
+          - tenantResumed
+          - tenantRecovered
+          - tenantSelectionDenied
+          - accessStarted
+          - modified
+          - downloaded
+        result:
+          type: string
+          enum:
+          - allowed
+          - denied
+          - failed
+        tenantId:
+          $ref: '#/components/schemas/Id'
+        reason:
+          type: string
+          minLength: 1
+        collections:
+          type: array
+          description: 열람은 그동안 본 자료 종류, 변경과 내려받기는 그 자료 종류 하나.
+          items:
             $ref: '#/components/schemas/Collection'
-        required:
-        - id
-        - ownerId
-        - at
-        - action
-        - result
-        - tenantId
-        - scopeId
-      description: 전체 감사와 구분하여 운영자 본인의 직전 접근에 관한 제한적 요약 또는 로그인·생성 등 전역 기록을 반환한다. 직원·관리자·인사 계정은 접근하지 못한다.
+      required:
+      - id
+      - ownerId
+      - at
+      - action
+      - result
+      description: 운영자 본인의 기록만 반환한다. 회사 자료의 내용과 기록 ID는 담지 않는다. 직원·관리자·인사 계정은 접근하지 못한다.
       examples:
       - id: activity-8
         ownerId: owner-1
         at: '2027-01-04T05:02:00Z'
-        action: accessEnded
+        action: accessStarted
         result: allowed
         tenantId: tenant-1
-        scopeId: scope-4
+        reason: 업무 화면 오류 문의 확인
+        collections:
+        - tasks
+        - events
     OwnerActivityPage:
       type: object
       additionalProperties: false
