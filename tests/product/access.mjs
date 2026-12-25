@@ -435,6 +435,8 @@ export async function access(origin, keys) {
   await lead.get('/me', 401)
   // An access that was already open shows nothing of a suspended company.
   await owner.get('/platform/data/teams', 403, currentScope)
+  // Details opened before the suspension are out of date first, so the screen reads the company again.
+  await owner.patch(companyPath + '/settings', { ...unnamed, name: '정지 중 수정' }, edited.etag, 412)
   await owner.patch(companyPath + '/settings', { ...unnamed, name: '정지 중 수정' }, paused.etag, 409)
   await owner.post(companyPath + '/recover', { reason, password }, 409, { 'If-Match': paused.etag })
   // A screen opened before the deployment confirms with its own access instead of a password.
@@ -477,6 +479,7 @@ export async function access(origin, keys) {
     ['tenantSuspended', 'allowed', reason],
     ['tenantEdited', 'allowed', '이름 변경'],
     ['accessStarted', 'allowed', reason],
+    ['tenantCreated', 'allowed', reason],
   ])
     assert.ok(
       own.some((item) => isDeepStrictEqual(item, entry)),

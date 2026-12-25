@@ -254,7 +254,7 @@ export async function platform(ctx: Access) {
         true,
       )
       await addDefaultForms(ctx, issued.accounts[0].id)
-      await record(ctx, 'tenantCreated')
+      await record(ctx, 'tenantCreated', { reason })
       await audit(ctx, 'tenantCreated', 'tenant', id, 'allowed', reason)
       return ok({ ...(await tenant(ctx)), issued }, 201)
     }
@@ -301,7 +301,9 @@ export async function platform(ctx: Access) {
     }
     case 'editTenant': {
       await confirm(ctx, ctx.body as Schema['TenantEdit'])
-      if ((await tenant(ctx)).state !== 'active') fail(409, 'CONFLICT')
+      const company = await tenant(ctx)
+      check(ctx, company.version)
+      if (company.state !== 'active') fail(409, 'CONFLICT')
       await editSettings(ctx)
       await record(ctx, 'tenantEdited')
       return ok(await tenant(ctx))
