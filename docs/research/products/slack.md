@@ -1,6 +1,6 @@
 # Slack
 
-조사일 2026-12-25 · 범위: 메신저(1:1·그룹 DM·채널), 알림 목록, 사람 찾기, 내 상태, 워크스페이스 아이콘·이름·도메인 설정. [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-26 · 범위: 메신저(1:1·그룹 DM·채널), 대화방 안 검색(2026-12-26), 알림 목록, 사람 찾기, 내 상태, 워크스페이스 아이콘·이름·도메인 설정, 관리자 감사 로그(2026-12-26). [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 사람 추가와 그룹 전환
 
@@ -100,6 +100,14 @@
 - 이름과 주소는 소유자가 ‘Edit workspace’의 ‘Name and URL’에서 바꾼다. — [이름 변경](https://slack.com/help/articles/201663443-Change-your-workspace-or-org-name-and-URL)
 - 아이콘은 소유자와 관리자가 올리고 잘라 저장한다. Enterprise 조직은 ‘Name, domain, and icon’ 한 줄에서 함께 바꾼다. — [아이콘 등록](https://slack.com/help/articles/204379773-Upload-a-Slack-icon)
 - 이메일 도메인은 ‘Workspace settings > Security > Email domains’에서 확인한다. — [도메인 확인](https://slack.com/help/articles/5513043606547-Claim-and-verify-email-domains)
+
+## 대화방 안 검색
+
+- 열어 둔 대화에서 ⌘F(Windows는 Ctrl+F)로 그 대화 안을 찾는다. 전체 검색에서는 `in:`으로 좁힌다. 모바일 방법과 결과 위치는 확인 못 함. — [Slack 검색](https://slack.com/help/articles/202528808-Search-in-Slack)
+
+## 관리자 감사 로그
+
+- Enterprise 요금제에서 조직 소유자와 감사 로그 관리자만 조직 설정의 ‘Security → Audit logs’에서 본다. 기간, 행동한 사람, 대상, 이벤트로 거르고 최대 2년 보관한다. — [감사 로그](https://slack.com/help/articles/360000394286-Audit-logs-in-Slack)
 
 ## 확인 필요
 
