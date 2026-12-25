@@ -17,6 +17,7 @@
 - [두레이](products/dooray.md)
 - [화면 캡처 도구](products/capture-tools.md)
 - [협업·운영 도구](products/collab-tools.md)
+- [근태·인사 서비스의 홈](products/hr-home.md)
 - [해외 디자인 기준](products/design-guides.md)
 
 ## 주제

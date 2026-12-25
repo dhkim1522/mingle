@@ -45,7 +45,9 @@
 ## 홈
 
 - PC와 모바일에 위젯을 모은 홈이 있다. ‘Today’는 오늘 일정, 오늘 마감 할 일, 안 읽은 필독 글을 모은다. — [모바일 위젯](https://help.worksmobile.com/ko/use-guides/home/mobile/widget/), [PC 홈](https://help.worksmobile.com/ko/use-guides/home/pc/)
-- 모바일 위젯에서 바로 출퇴근을 기록한다. 결재 대기 문서는 최대 4건을 보여 주고 제목을 누르면 상세를 연다. — [모바일 위젯](https://help.worksmobile.com/ko/use-guides/home/mobile/widget/)
+- 모바일 위젯에서 바로 출퇴근을 기록한다. 결재 대기 문서는 오래된 순으로 최대 4건을 보여 주고 제목을 누르면 상세를 연다. — [모바일 위젯](https://help.worksmobile.com/ko/use-guides/home/mobile/widget/)
+- PC 홈은 위젯 카드 격자다. 아이콘은 카드 제목에만 두고, 오늘 일정은 줄마다 파란 세로 막대, 할 일은 완료 동그라미로 구분한다(도움말 화면 그림). — [PC 홈](https://help.worksmobile.com/ko/use-guides/home/pc/)
+- 출퇴근 기록이 빠진 날이 있으면 출퇴근 위젯에 미입력(!) 아이콘을 표시하고, 누르면 현황에서 입력하거나 신청서를 쓴다. — [PC 홈](https://help.worksmobile.com/ko/use-guides/home/pc/)
 
 ## 업무 댓글
 
