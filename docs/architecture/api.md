@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | `/app` | 회사 아이디·비밀번호, 활성 회사 소속 | `/me`와 업무 API. 팀·대화 참여와 문서 관계를 검사한다. 인사 담당자는 `/hr/*`에서 허용된 기능과 담당 범위 안에서만 기록을 관리한다. |
 | `/admin` | 활성 소속 중 회사 관리자 | 관리자는 `/admin/*`에서 회사 설정과 계정을 관리한다. 관리자라는 이유로 개인 대화나 인사 원문을 볼 수 없다. |
-| `/admin` | 플랫폼 슈퍼관리자 | `/platform/*`에서 회사 목록·생성을 관리하고, 상세 자료는 한 회사씩 선택해 접근한다. 회사 세션은 접근할 수 없다. |
+| `/admin` | 플랫폼 슈퍼관리자 | `/platform/*`에서 회사 목록·생성·수정·상태를 관리하고, 회사 자료는 한 회사씩 사유와 비밀번호를 확인해 접근한다. 회사 세션은 접근할 수 없다. |
 
 1. `GET /auth/csrf?surface=app`에서 로그인 전 브라우저에 묶인 토큰을 받는다. 공통 로그인 이후 `/platform/*` 변경 요청부터 `surface=platform`을 쓴다. GET 이외 요청은 허용한 Origin, `X-CSRF-Token`과 `Idempotency-Key`를 확인한다. 인증이나 소속 변경으로 세션이 교체되면 토큰도 다시 받는다.
 2. `POST /auth/login`에 `email`(회사 아이디 또는 운영자 아이디)과 `password`를 보낸다. 유효한 임시 비밀번호를 사용하면 202와 `{"step":"change"}`를 받는다. 이때만 `newPassword`를 더해 같은 경로로 다시 제출한다. 입력은 완료 전까지 메모리에만 둔다. 성공 시 회사 계정은 200, 운영자는 201과 새 `__Host-mingle` 쿠키를 받는다. 새 탭에서는 `GET /auth/session`으로 세션을 연장하지 않고 계정 종류와 소속 선택 여부를 확인한다. `GET /auth/account`는 본인 계정 ID와 로그인 아이디만 반환한다.
@@ -150,10 +150,10 @@
 1. `POST /auth/login`으로 운영자 자격을 확인한다. `POST /platform/sessions`는 기존 클라이언트 호환용이다. `GET /platform/tenants`에서 고객사를 찾는다. `POST /platform/tenants`는 회사·기본 도메인·설정과 최고관리자 계정을 함께 만든다. `issued`에 최초 접속 정보를 한 번만 반환한다. 업무 정책은 회사에서 입력할 때까지 미설정으로 둔다.
 2. `POST /platform/tenant-sessions`에 회사 ID, 본인 비밀번호, 접근 사유를 보낸다. 회사의 별도 승인은 받지 않는다. 선택 결과의 `scopeId`를 이후 `X-Tenant-Session`으로 보낸다. 서버는 소유자·선택 회사·재인증 유효기간을 확인하고 동일한 회사별 DB 접근 정책을 적용한다.
 3. `GET /platform/data/{collection}`과 하위 `GET /{id}`로 선택한 회사의 모든 업무 자료를 열람한다. 1:1 메시지, 인사 기록, 계약 버전, 비공개 결재와 첨부도 포함한다. 파일은 `GET /platform/attachments/{id}/content`로 연다. [운영자 정정](../design/review.html#103)의 `PATCH /platform/data/{collection}/{id}`는 명세의 유형별 변경만 허용하며 운영자 본인과 정정 사유를 남긴다. 타인 명의의 발신·출근·결재·서명과 감사 변경은 제공하지 않는다.
-4. [회사 정지](../design/review.html#102)는 `PATCH /platform/tenants/{id}`로 처리한다. 해당 회사 세션·소켓을 회수하고 대기 작업을 보류한다. 정지 중에는 상태 확인과 재개 등 제한된 관리만 허용한다. 재개해도 만료된 세션은 복구하지 않는다. 활성 회사에서 `POST /platform/tenants/{id}/recover`로 사유를 남겨 현재 최고관리자의 임시 비밀번호를 재발급한다. 경로의 회사가 현재 선택과 일치해야 한다.
+4. [회사 정지](../design/review.html#102)는 `PATCH /platform/tenants/{id}`로 처리한다. 해당 회사 세션·소켓을 회수하고 대기 작업을 보류한다. 정지 중에는 재개만 허용한다. 재개해도 만료된 세션은 복구하지 않는다. 활성 회사의 이름·시간대·테마는 `PATCH /platform/tenants/{id}/settings`로 바꾸고, `POST /platform/tenants/{id}/recover`로 현재 최고관리자의 임시 비밀번호를 재발급한다. 세 요청 모두 `reason`과 `password`를 함께 보내며 회사 자료를 먼저 열지 않는다. `password`가 없는 이전 화면의 요청은 그 회사의 유효한 `X-Tenant-Session`이 있을 때만 받는다.
 5. 회사 선택 중의 전체 업무 감사는 `GET /platform/data/audit`로 읽는다. 열람·정정·다운로드·거부 사실에 실제 주체, 회사, 선택 ID, 사유, 대상, 시각, 요청 ID와 결과를 남긴다. 기록할 수 없으면 자료를 반환하거나 변경하지 않는다.
-6. `DELETE /platform/tenant-sessions/current`로 선택을 명시적으로 해제하면 회사 원문·전체 감사·첨부 접근을 즉시 폐기한다. [운영 기록](../design/review.html#59)은 운영자 로그인만 유지한 상태에서 `GET /platform/audit?from=…&to=…&scopeId=…`로 본인이 방금 닫은 선택의 시작·조치·종료 요약을 확인한다. 실제 운영자 ID를 포함하되 자료 원문과 사유는 제공하지 않는다. 기존 회사의 감사에서 허용된 필드만 읽으며 전역에 복사하지 않는다.
-7. `scopeId`를 생략하면 로그인·회사 생성 등 전역 사건만 반환한다. 새 회사를 선택하거나 `DELETE /platform/sessions/current`로 로그아웃하면 직전 기록 참조도 폐기한다. 이전 선택으로 새 회사 자료를 받거나 이전 선택을 다시 열 수 없다. 전체 감사와 원문은 대상 회사를 재선택하고 비밀번호를 다시 확인해야 열 수 있다.
+6. `DELETE /platform/tenant-sessions/current`로 선택을 해제하면 회사 원문·전체 감사·첨부 접근을 즉시 폐기한다. 이전 선택으로 새 회사 자료를 받거나 이전 선택을 다시 열 수 없다.
+7. [운영 기록](../design/mingle-v1/index.html#events)은 `GET /platform/audit?from=…&to=…`로 본인이 한 처리를 최신순으로 받는다. 기간은 Asia/Seoul 날짜로 센다. 로그인, 회사 등록·수정·정지·재개·복구, 회사 자료 열람·변경과 거부된 시도를 사유와 함께 주고, 열람은 연 자료의 종류 이름만 담는다. 원문과 대상 이름은 전역 기록에 복사하지 않는다. `scopeId`는 이전 화면 호환용으로 받기만 한다.
 
 ## 공통 응답과 동시성
 

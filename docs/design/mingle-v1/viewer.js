@@ -28,22 +28,25 @@ function eventBadge(status) {
   return `<span class="ds-tag" style="color:${text};background:${background}">${status}</span>`
 }
 function recordBody({ row, ops }) {
-  const [time, scope, action, actor, field, oldValue, newValue] = row
-  const data = [
-    ['일시', time + (ops ? ' UTC' : '')],
-    [ops ? '고객사' : '구분', scope],
-    ['작업자', actor],
-    ...(ops
-      ? [
-          ['결과', eventBadge(field)],
-          ['처리 내용', oldValue],
-        ]
-      : [
-          ['항목', field],
-          ['변경 전', oldValue],
-          ['변경 후', newValue],
-        ]),
-  ]
+  const [time, scope, action] = row
+  const [, , , status, reason] = row
+  const [, , , actor, field, oldValue, newValue] = row
+  const data = ops
+    ? [
+        ['처리 일시', time + ' (Asia/Seoul)'],
+        ['고객사', scope],
+        ['처리자', '본인 · 플랫폼 운영자'],
+        ['처리 결과', eventBadge(status)],
+        ...(reason ? [['사유', reason]] : []),
+      ]
+    : [
+        ['일시', time],
+        ['구분', scope],
+        ['작업자', actor],
+        ['항목', field],
+        ['변경 전', oldValue],
+        ['변경 후', newValue],
+      ]
   return (
     '<section class="record-detail"><h3>' +
     action +
@@ -163,9 +166,10 @@ function destinationName(id) {
   return pages[id]?.name || sheets[id][0]
 }
 const pathways = {
-  ops: ['create-company', 'access', 'events'],
+  ops: ['create-company', 'company', 'events'],
+  company: ['access', 'company-edit', 'recover', 'status'],
   'create-company': ['invalid', 'custom', 'review'],
-  access: ['company', 'data'],
+  access: ['data', 'data-edit'],
   home: ['members', 'issue', 'rules'],
   members: ['members-expired', 'groups', 'catalog', 'org', 'permissions', 'roles', 'manage', 'issue', 'import'],
   org: ['org-order', 'team-edit', 'team'],

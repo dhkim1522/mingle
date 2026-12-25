@@ -46,7 +46,6 @@ import {
   type Team,
   useRows,
   wallClock,
-  zoneLabel,
 } from './workspace-data'
 import { EventEditor, TaskEditor } from './workspace-editors'
 
@@ -491,7 +490,7 @@ function TeamPanel({
                 <Badge tone="warning">부재</Badge>
               </div>
               <small>
-                {zoneLabel(session.timeZone)}
+                {session.timeZone}
                 {filtered && ' · 필터는 업무에만 적용돼요.'}
               </small>
             </div>

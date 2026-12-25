@@ -281,7 +281,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
           <IconTile icon={Wifi} size="section" />
           지금 접속한 인터넷
         </h2>
-        <dl className="mx-facts">
+        <dl className="mx-facts mx-facts-start">
           <div>
             <dt>주소</dt>
             <dd>{state.currentAddress}</dd>
