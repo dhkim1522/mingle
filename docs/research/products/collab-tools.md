@@ -1,6 +1,6 @@
 # 협업·운영 도구
 
-조사일 2026-12-25 · 범위: 같은 자료를 다른 사람이 먼저 저장했을 때의 동작, 비활성 사용자의 이름, 홈과 내 할 일, 상세 패널과 댓글, 이어서 승인. 문서로만 확인했고 화면은 직접 보지 않았다.
+조사일 2026-12-25 · 범위: 같은 자료를 다른 사람이 먼저 저장했을 때의 동작, 비활성 사용자의 이름, 홈과 내 할 일, 상세 패널과 댓글, 이어서 승인, 팀 구성원과 알림 이유. 문서로만 확인했고 화면은 직접 보지 않았다.
 
 ## 동시 수정
 
@@ -32,3 +32,8 @@
 ## 이어서 승인
 
 - SAP Fiori 승인 앱: 처리한 문서는 목록에서 빠지고 다음 문서가 선택되며 완료 메시지가 나온다(검색 요약만 확인). — [SAP 설계 지침](https://experience.sap.com/fiori-design-web/v1-32/approval-app)
+
+## 팀 구성원과 알림 이유
+
+- GitHub: 상위 팀의 Members 탭에서 하위 팀 구성원까지 본다. — [About teams](https://docs.github.com/en/organizations/organizing-members-into-teams/about-teams)
+- GitHub: 알림마다 받은 이유를 이름표로 보여 준다. — [About notifications](https://docs.github.com/en/subscriptions-and-notifications/concepts/about-notifications)

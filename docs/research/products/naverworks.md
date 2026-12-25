@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-25 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-25 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -58,7 +58,15 @@
 
 - 관리자가 켜면 결재 대기 목록에서 여러 문서를 골라 한 번에 승인한다. — [관리자 도움말](https://help.worksmobile.com/ko/admin-guides/manage-service/manage-approval/settings/)
 
+## 주소록
+
+- 관리자가 조직도 표시 방식을 정하며 ‘하위조직포함’ 선택이 있다. — [주소록 설정](https://help.worksmobile.com/ko/admin-guides/manage-service/contacts/contacts-settings/)
+- 조직도에서 부서명을 누르면 그 부서의 구성원을 본다. — [조직도 보기](https://help.worksmobile.com/ko/use-guides/contacts/company-members/open-organization-contact/)
+- 이름, 닉네임, 이메일, 그룹명, 부서명, 담당 업무, 전화번호로 찾고 구성원·조직으로 거른다. — [구성원 검색](https://help.worksmobile.com/ko/use-guides/contacts/company-members/search-organization-contact/)
+
 ## 확인 필요
+
+- ‘하위조직포함’의 기본값과 부서를 고른 채 검색할 때의 범위: 확인 못 함.
 
 - 로그인 직후 홈이 자동으로 열리는지는 확인 못 함.
 

@@ -1,6 +1,6 @@
 # Microsoft Teams
 
-조사일 2026-12-25 · 범위: 알림 목록(Activity, 2026-12-21), 승인 허브.
+조사일 2026-12-25 · 범위: 알림 목록(Activity, 2026-12-21), 승인 허브, 알림 문구.
 
 ## 알림 목록
 
@@ -11,6 +11,10 @@
 ## 승인 허브
 
 - 보내거나 받은 승인을 완료된 것까지 한곳에서 본다. — [Approvals](https://support.microsoft.com/en-us/office/what-is-approvals-a9a01c95-e0bf-4d20-9ada-f7be3fc283d3)
+
+## 알림 문구
+
+- 알림 첫 줄에 보낸 사람과 이유를 함께 쓴다(Actor + reason). — [디자인 지침](https://learn.microsoft.com/en-us/microsoftteams/platform/concepts/design/activity-feed-notifications), [Graph](https://learn.microsoft.com/en-us/graph/teams-send-activityfeednotifications)
 
 ## 확인 필요
 
