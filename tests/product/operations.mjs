@@ -35,7 +35,7 @@ async function checkPolicyReview(page) {
     const start = await policyTabs.boundingBox()
     await page.getByRole('radio', { name: '교대·야간', exact: true }).check()
     // Hours typed for another work type are still there on the way back.
-    await expect(page.getByLabel('교대·야간 시작', { exact: true })).toHaveValue('22:00')
+    await expect(page.getByLabel('근무 시작', { exact: true })).toHaveValue('22:00')
     await page.getByRole('radio', { name: '고정 출퇴근', exact: true }).check()
     await button(page, '휴가 정책').click()
     await page.getByRole('checkbox', { name: '휴가 중복 신청 허용' }).click()
