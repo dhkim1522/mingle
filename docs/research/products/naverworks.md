@@ -1,11 +1,16 @@
 # 네이버웍스
 
-조사일 2026-12-24 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록. 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-24 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
 - 메시지를 프로젝트 업무에 담고 원래 대화로 돌아간다. — [도움말](https://help.worksmobile.com/ko/use-guides/message/check-message/send-message-to-project/)
 - 프로젝트를 보드와 타임라인으로 본다. — [도움말](https://help.worksmobile.com/ko/use-guides/project/project/view/types/)
+
+## 일정의 수정 표시
+
+- 일정 정보 하단에 생성자, 최근에 업데이트한 사람과 일시를 보여 준다(모바일, PC 웹). — [일정 수정](https://help.worksmobile.com/ko/?p=108615)
+- PC 웹에서 하단의 최근 수정을 누르면 최근 3개월 동안 수정한 멤버, 시간, 내용을 볼 수 있다. — [수정 내역 확인](https://help.worksmobile.com/ko/use-guides/calendar/check-event/edit-history/)
 
 ## 근태
 
