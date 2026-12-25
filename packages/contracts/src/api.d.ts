@@ -403,6 +403,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inactive-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 이용 정지되거나 퇴사한 구성원의 이름
+         * @description 남아 있는 기록에 이름을 표시할 때만 쓴다. 이메일·전화번호·소속·상태는 보내지 않는다.
+         */
+        get: operations["listInactiveMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/presence": {
         parameters: {
             query?: never;
@@ -2709,6 +2729,14 @@ export interface components {
         };
         PublicMemberPage: {
             items: components["schemas"]["PublicMember"][];
+            nextCursor: string | null;
+        };
+        MemberName: {
+            id: components["schemas"]["Id"];
+            displayName: string;
+        };
+        MemberNamePage: {
+            items: components["schemas"]["MemberName"][];
             nextCursor: string | null;
         };
         /** @enum {string} */
@@ -5206,6 +5234,15 @@ export interface components {
             };
         };
         /** @description 조회 또는 처리 결과 */
+        MemberNamePageResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MemberNamePage"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
         MyPresenceResult: {
             headers: {
                 [name: string]: unknown;
@@ -6887,6 +6924,34 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["PublicMemberGroupPageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listInactiveMembers: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MemberNamePageResult"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

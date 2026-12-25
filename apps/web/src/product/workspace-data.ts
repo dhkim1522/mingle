@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
+import { nameOf, type PersonLabel } from './business-labels'
 import { errorMessage } from './controls'
 
 export type Member = Schema['PublicMember']
@@ -15,6 +16,8 @@ export type Directory = {
   client: Client
   session: Schema['Session']
   members: Member[]
+  /** The members and everyone suspended or gone, to name who is behind a record. */
+  names: PersonLabel[]
   teams: Team[]
   myTeams: Team[]
   me: string
@@ -141,7 +144,7 @@ export function autoRoomName(names: string[]) {
   return names.length > 3 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}명` : names.join(', ')
 }
 export function memberLabel(directory: Directory, id: string) {
-  return directory.members.find((member) => member.id === id)?.displayName ?? '이전 구성원'
+  return nameOf(directory.names, id)
 }
 /** What UpdateInfo shows for a saved item. A cancelled one already says who cancelled it and when. */
 export function updateInfo(

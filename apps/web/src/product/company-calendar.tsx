@@ -930,7 +930,7 @@ function CompanyEventEditor({
               label="참석자 (선택)"
               name="참석자"
               multiple
-              directory={{ people: directory.members, teams: directory.teams, session: directory.session }}
+              directory={{ ...directory, people: directory.members }}
               candidates={people}
               value={attendees}
               max={100}

@@ -282,7 +282,7 @@ export function TaskEditor({
               >
                 <option value="">미지정</option>
                 {assignee && !people.some((p) => p.id === assignee) && (
-                  <option value={assignee}>이전 구성원</option>
+                  <option value={assignee}>{memberLabel(directory, assignee)}</option>
                 )}
                 {people.map((person) => (
                   <option key={person.id} value={person.id}>

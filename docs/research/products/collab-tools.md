@@ -1,6 +1,6 @@
 # 협업·운영 도구
 
-조사일 2026-12-25 · 범위: 같은 자료를 다른 사람이 먼저 저장했을 때의 동작. 문서로만 확인했고 화면은 직접 보지 않았다.
+조사일 2026-12-25 · 범위: 같은 자료를 다른 사람이 먼저 저장했을 때의 동작, 비활성 사용자의 이름. 문서로만 확인했고 화면은 직접 보지 않았다.
 
 ## 동시 수정
 
@@ -13,3 +13,8 @@
 - MediaWiki: 별도 화면에 두 글을 나란히 놓고 고른다. — [MediaWiki 도움말](https://www.mediawiki.org/wiki/Help:Paragraph-based_Edit_Conflict_Interface)
 - ServiceNow: 칸 옆 아이콘으로 누가 바꿨는지 알리고 내가 쓴 값은 그대로 둔다. — [ServiceNow 문서](https://www.servicenow.com/docs/r/platform-user-interface/t_EditingInForms.html)
 - PTC RV&S: 창에 바뀐 내용을 나열하고, 편집 화면에서는 칸 옆 아이콘에 마우스를 올리면 보여 준다. — [PTC 도움말](https://support.ptc.com/help/rvs/r13.5.0.0/en/IntegrityHelp/int-user/client_items_resolving_item_edit_conflicts.mif-2.html)
+
+## 비활성 사용자의 이름
+
+- Jira: 이슈의 담당자 이름을 유지하고 비활성 표시를 붙이는 것이 기대 동작이다(2022-06-30 수정된 오류 기록). — [JRACLOUD-74382](https://jira.atlassian.com/browse/JRACLOUD-74382)
+- Asana: 댓글의 이름은 남고 누를 수 없으며 사진은 없어진다(2차). 공식 도움말은 확인 못 함. — [커뮤니티 202645](https://forum.asana.com/t/202645)

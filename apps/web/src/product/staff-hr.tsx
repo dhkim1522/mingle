@@ -15,7 +15,7 @@ import {
 import { BookUser, ChevronRight, Clock3, History, PencilLine, Plus, Search, UsersRound } from 'lucide-react'
 import { type RefObject, useCallback, useRef, useState } from 'react'
 import { ApiError } from './api'
-import { useWrite } from './business-common'
+import { loadPeople, useWrite } from './business-common'
 import {
   Loading,
   read,
@@ -518,10 +518,8 @@ function Decision({
   )
 }
 
-function Reviews(
-  props: StaffProps & { correctionId?: string; people: Person[]; actorName: MemberProps['actorName'] },
-) {
-  const { session, client, people } = props
+function Reviews(props: StaffProps & { correctionId?: string; actorName: MemberProps['actorName'] }) {
+  const { session, client } = props
   const { data, error, reload } = useLoad(
     useCallback(
       (signal: AbortSignal) => client.list<Correction>('/hr/shift-corrections', { signal }),
@@ -565,8 +563,7 @@ function Reviews(
       ) : list.length ? (
         <div className="staff-cards">
           {list.map((request) => {
-            const person = people.find((p) => p.id === request.memberId)
-            const name = person?.name ?? formerMember
+            const name = props.actorName(request.memberId)
             return (
               <RequestCard
                 key={request.id}
@@ -621,8 +618,8 @@ export function HR(props: StaffProps & { correctionId?: string }) {
   const { data, error, reload } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
-        const [members, teams, records] = await Promise.all([
-          client.list<Schema['PublicMember']>('/members', { signal }),
+        const [{ people: members, names }, teams, records] = await Promise.all([
+          loadPeople(client, signal),
           client.list<Schema['Team']>('/teams', { signal }),
           canRead ? client.list<Schema['HRRecord']>('/hr/records', { signal }) : [],
         ])
@@ -653,8 +650,11 @@ export function HR(props: StaffProps & { correctionId?: string }) {
               record,
             })
           }
-        const names = new Map(members.map((m) => [m.id, m.displayName]))
-        return { rows, names, departments: [...new Set(teams.map((team) => team.name))] }
+        return {
+          rows,
+          names: new Map(names.map((m) => [m.id, m.displayName])),
+          departments: [...new Set(teams.map((team) => team.name))],
+        }
       },
       [client, session.hrAll, teamScope, canRead],
     ),
@@ -705,7 +705,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
         {!people ? (
           <Loading error={error} reload={reload} />
         ) : tab === '정정' ? (
-          <Reviews {...props} people={people} actorName={actorName} />
+          <Reviews {...props} actorName={actorName} />
         ) : (
           <>
             <div className="staff-people">

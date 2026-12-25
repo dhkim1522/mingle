@@ -180,7 +180,16 @@ export async function editConflicts(browser, origin, keys) {
       await expect(assignee).toHaveText(shown)
       await expect(field('담당자')).toHaveValue(late.id)
     }
+    // Leaving in the meantime takes the person off the list but keeps the name on the task.
+    const former = (url) => url.pathname === '/v1/inactive-members'
+    await page.route(former, (route) =>
+      route.fulfill({ json: { items: [{ id: late.id, displayName: newcomer }], nextCursor: null } }),
+    )
+    await admin.post('/admin/teams', { name: '새 팀 3' })
+    await expect(assignee).toHaveText(newcomer)
+    await expect(field('담당자')).toHaveValue(late.id)
     await saved()
+    await page.unroute(former)
     await page.unroute(people)
     row = await me.get(taskPath)
     assert.deepEqual([row.assigneeId, row.dueOn], [late.id, `${year}-12-28`])

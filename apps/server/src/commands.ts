@@ -34,7 +34,7 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (path.startsWith('/v1/platform/')) return platform(ctx)
   if (/^\/v1\/(admin\/)?groups\b/.test(path)) return memberGroups(ctx)
   if (
-    /^\/v1\/(admin|members|company\/logo)\b/.test(path) ||
+    /^\/v1\/(admin|members|inactive-members|company\/logo)\b/.test(path) ||
     path === '/v1/teams' ||
     path === '/v1/catalog' ||
     path === '/v1/me/presence'
