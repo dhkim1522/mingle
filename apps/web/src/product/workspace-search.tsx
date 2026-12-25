@@ -2,8 +2,8 @@ import type { Schema } from '@mingle/contracts'
 import { Button, IconButton } from '@mingle/ui'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { errorMessage, Loading } from './controls'
-import { type Directory, memberLabel, type Room, wallClock } from './workspace-data'
+import { errorMessage, Loading, stamp } from './controls'
+import { type Directory, memberLabel, type Room } from './workspace-data'
 
 type Results = Schema['MessageSearchPage']
 
@@ -110,7 +110,7 @@ export function MessageSearch({
           }}
         />
       ) : !items.length ? (
-        <p role="status">일치하는 메시지가 없어요.</p>
+        <p role="status">검색 결과가 없어요.</p>
       ) : (
         items.map((hit) => (
           <button
@@ -122,9 +122,7 @@ export function MessageSearch({
             <b>{names.get(hit.roomId)}</b>
             <small>
               {memberLabel(directory, hit.senderId)} ·{' '}
-              <time dateTime={hit.createdAt}>
-                {wallClock(hit.createdAt, directory.session.timeZone).replace('T', ' ')}
-              </time>
+              <time dateTime={hit.createdAt}>{stamp(hit.createdAt, directory.session.timeZone)}</time>
             </small>
             <span>
               <Excerpt text={hit.excerpt} keyword={keyword} />

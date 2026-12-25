@@ -1,4 +1,4 @@
-import { Button, Input, Modal, Notice, Tabs, Textarea } from '@mingle/ui'
+import { Button, Input, Modal, Tabs, Textarea } from '@mingle/ui'
 import { Monitor, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { itemName } from './business-form-canvas'
@@ -30,7 +30,6 @@ export function FormPreview({
   const [body, setBody] = useState('')
   const [values, setValues] = useState<Values>(() => withAuthor(normalize(draft).fields, {}, me))
   const [files, setFiles] = useState<File[]>([])
-  const [complete, setComplete] = useState(false)
   const fields = useFieldErrors<string>('biz-preview')
   const clean = normalize(draft)
   const form = {
@@ -40,13 +39,11 @@ export function FormPreview({
     fields: clean.fields.map((f) => ({ ...f, label: itemName(f) })),
   }
   function check() {
-    setComplete(
-      fields.check({
-        title: title.trim() ? undefined : '문서 제목을 입력해 주세요.',
-        ...missing(form.fields, values, files.length, directory),
-        ...invalidValues(form.fields, values, directory),
-      }),
-    )
+    fields.check({
+      title: title.trim() ? undefined : '문서 제목을 입력해 주세요.',
+      ...missing(form.fields, values, files.length, directory),
+      ...invalidValues(form.fields, values, directory),
+    })
   }
   return (
     <Modal open title={form.name || '이름 없는 양식'} onOpenChange={close}>
@@ -74,10 +71,7 @@ export function FormPreview({
           <FormInputs
             form={form}
             values={values}
-            set={(id, value) => {
-              setValues((current) => ({ ...current, [id]: value }))
-              setComplete(false)
-            }}
+            set={(id, value) => setValues((current) => ({ ...current, [id]: value }))}
             fields={fields}
             files={files}
             existingFiles={null}
@@ -94,7 +88,6 @@ export function FormPreview({
           내용 (선택)
           <Textarea id="biz-preview-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
         </label>
-        {complete && <Notice tone="success">필수 항목을 모두 채웠어요.</Notice>}
         <div className="mx-actions">
           <Button variant="secondary" onClick={close}>
             닫기

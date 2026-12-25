@@ -9,6 +9,7 @@ import './file.css'
 import type { Client } from './api'
 import { useFieldErrors } from './field-errors'
 import { accountId, broken, cleanAccountId, emailAddress } from './field-rules'
+import { dayLabel } from './workspace-data'
 
 type Props = {
   onReviewTitle: (title?: string) => void
@@ -244,10 +245,10 @@ export function BulkAccounts(props: Props) {
               <dd>직급, 입사일</dd>
             </div>
           </dl>
-          <Notice>
+          <small className="mx-muted">
             필수 열만 있는 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 직급과 입사일을 함께 입력해
             주세요.
-          </Notice>
+          </small>
         </>
       )}
       <div className={rows.length ? 'ma-bulk-change mx-inline' : 'mx-stack ma-upload'}>
@@ -296,7 +297,11 @@ export function BulkAccounts(props: Props) {
                         account.contact?.title,
                         account.record?.position,
                         account.record?.employeeNumber,
-                        account.record?.joinedOn,
+                        // A date that failed the check stays as typed so it can be found in the file.
+                        account.record &&
+                          (isDate(account.record.joinedOn)
+                            ? dayLabel(account.record.joinedOn, true)
+                            : account.record.joinedOn),
                       ]
                         .filter(Boolean)
                         .join(' · ')}

@@ -261,7 +261,7 @@ function formEditor(state = 'edit') {
   const bar = bad
     ? div('fe-bar stop', i('circle-alert', 18) + copy('저장하지 못했어요.', '고칠 곳 2개를 빨간색으로 표시했어요.') + btn('첫 번째로 이동', 'approval-form-invalid'))
     : state === 'draft'
-      ? div('fe-bar keep', i('rotate-ccw', 18) + copy('저장하지 않은 수정이 있어요.', '오후 2:18') + btn('버리기', 'approval-form-edit') + main('이어서 하기', 'approval-form-edit'))
+      ? div('fe-bar keep', i('rotate-ccw', 18) + copy('저장하지 않은 수정이 있어요.', '오후 2:18') + btn('버리기', 'approval-form-edit') + main('이어 쓰기', 'approval-form-edit'))
       : ''
   const status = fresh ? '' : state === 'item' ? '이 기기에 임시 보관됨 · 오후 2:18' : bad ? '이 기기에 임시 보관됨 · 오후 2:18' : '모든 변경 저장됨'
   const canvas = fresh
@@ -378,9 +378,7 @@ function formPick(only = false, chosen = only ? 0 : 2) {
           )
           .join(''),
       ),
-      only
-        ? note('회사에서 만든 양식이 아직 없어요. 일반 기안으로 작성할 수 있어요.', 'gray')
-        : small('회사에서 사용 중인 양식만 보여요.'),
+      only ? small('사용할 수 있는 양식이 없어요') : '',
     ),
     footer('approvals', '다음', only ? 'compose' : 'compose-form'),
     flow(draftSteps, 0),

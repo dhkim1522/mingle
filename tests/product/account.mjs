@@ -93,7 +93,7 @@ export async function account(browser, origin, keys) {
       await page.route(path, loseFirstResponse)
       try {
         await button(label, dialog).click()
-        await expect(button('닫고 최신 정보 확인', dialog)).toBeVisible()
+        await expect(button('최신 정보 보기', dialog)).toBeVisible()
         await button(label, dialog).click()
         await expect(dialog).toHaveCount(0)
         expect(keys.length === 2 && !!keys[0] && keys[0] === keys[1]).toBe(true)
@@ -132,7 +132,7 @@ export async function account(browser, origin, keys) {
     await page.getByLabel('시작일', { exact: true }).fill('2000-01-01')
     await page.getByLabel('마지막 날').fill('2000-01-01')
     await button('조회').click()
-    await expect(page.getByText('표시할 변경 이력이 없어요.')).toBeVisible()
+    await expect(page.getByText('검색 결과가 없어요')).toBeVisible()
     const historyReload = page.waitForResponse((response) => {
       const url = new URL(response.url())
       return (

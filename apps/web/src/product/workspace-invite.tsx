@@ -136,7 +136,7 @@ export function People({
               </label>
             )
           })}
-          {!results.length && <p>{query ? '찾는 동료가 없어요.' : '초대할 수 있는 동료가 없어요.'}</p>}
+          {!results.length && <p>{query ? '검색 결과가 없어요.' : '초대할 수 있는 동료가 없어요.'}</p>}
         </fieldset>
         {alertFor(action.error)}
         <div className="mx-actions">

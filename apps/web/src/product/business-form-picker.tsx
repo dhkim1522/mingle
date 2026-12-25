@@ -188,7 +188,7 @@ export function DepartmentPicker({
             ))}
             {!found.length && (
               <div role="option" tabIndex={-1} aria-selected={false} aria-disabled>
-                {directory.data ? '찾는 결과가 없어요.' : '불러오는 중…'}
+                {directory.data ? '검색 결과가 없어요.' : '불러오는 중…'}
               </div>
             )}
           </div>

@@ -340,17 +340,17 @@ function members(id = 'members') {
   function cardList() {
     return card(
       row(
-        b(org ? '연구소 · 0명' : role ? '관리 권한 · 3명' : '전체 구성원 · 3명'),
+        flex(b(org ? '연구소' : role ? '관리 권한' : '전체 구성원'), tag(org ? '0명' : '3명')),
         search('이름 또는 아이디 검색'),
         filterSelect('모든 상태'),
       ),
       role
         ? ''
         : org
-          ? note('팀장 미지정 · 상위 조직 모래상자', 'mint', 'circle-check')
+          ? muted('팀장 미지정 · 상위 조직 모래상자')
           : '',
       org
-        ? div('center', muted('해당하는 구성원이 없어요.'))
+        ? div('center', box('users-round') + b('구성원이 없어요'))
         : div(
             '',
             userRows
@@ -431,7 +431,7 @@ function adminHome() {
         row(b('업무 정책'), btn('정책 설정', 'rules', 'arrow-right', 'link')),
         div(
           '',
-          shortcut('clock-3', '근무 정책', '월~금 · 09:00~18:00', 'rules', 'blue', tag('발행됨', 'mint')) +
+          shortcut('clock-3', '근무 정책', '월~금 · 09:00 ~ 18:00', 'rules', 'blue', tag('발행됨', 'mint')) +
             shortcut(
               'calendar-days',
               '휴가 정책',
@@ -599,7 +599,7 @@ function policy(id) {
             facts([
               ['대상', '회사 전체'],
               ['발행 버전', 'v1'],
-              ['적용일', '2026. 12. 01.'],
+              ['적용일', '2026년 12월 1일'],
             ]),
             note('발행 전에는 구성원에게 기존 기준이 적용돼요.'),
             main('변경 내용 검토', 'publish', 'list-checks'),
@@ -839,7 +839,7 @@ function admin(id) {
             between(b('v1 · 회사 전체'), tag('적용 중', 'mint')) +
               facts([
                 ['발행자', '김하늘'],
-                ['적용일', '2026. 12. 01.'],
+                ['적용일', '2026년 12월 1일'],
                 ['사유', '기본 근무표 적용'],
               ]),
           ),

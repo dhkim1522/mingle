@@ -7,6 +7,7 @@ import {
   Avatar,
   Badge,
   Button,
+  EmptyState,
   IconTile,
   Input,
   Modal,
@@ -67,6 +68,7 @@ import { endAfter, type FieldRule } from './field-rules'
 import { IssuedAccounts } from './issued-accounts'
 import { usePreferences } from './preferences'
 import { orderable, TeamOrder } from './team-order'
+import { dayLabel, zoneLabel } from './workspace-data'
 
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const logoutTab = { id: 'logout', utility: true, label: '로그아웃', icon: <LogOut size={20} /> }
@@ -388,7 +390,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                 {teams.length === 0 ? (
                   <div className="mx-idcard ma-first-team">
                     <div>
-                      <strong>아직 등록된 조직이 없어요</strong>
+                      <strong>등록된 조직이 없어요</strong>
                       <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
                         <Plus size={16} />첫 조직 만들기
                       </Button>
@@ -594,8 +596,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       )}
                       <div className="ma-filters">
                         <h2>
-                          {current?.name ?? (memberView === '권한' ? '관리 권한' : '전체 구성원')} ·{' '}
-                          {filtered.length}명
+                          {current?.name ?? (memberView === '권한' ? '관리 권한' : '전체 구성원')}{' '}
+                          <Badge>{filtered.length}명</Badge>
                         </h2>
                         <SearchField
                           label="구성원 검색"
@@ -620,14 +622,14 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       </div>
                       {memberView === '조직' &&
                         (current ? (
-                          <Notice tone="success">
+                          <p className="mx-muted">
                             팀장{' '}
                             {members
                               .filter((m) => m.roles.leadTeamIds.includes(current.id))
                               .map((m) => m.displayName)
                               .join(', ') || '미지정'}{' '}
                             · 상위 조직 {teams.find((t) => t.id === current.parentId)?.name ?? name}
-                          </Notice>
+                          </p>
                         ) : (
                           <Notice>조직을 먼저 만들어 주세요.</Notice>
                         ))}
@@ -693,7 +695,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           ))}
                         </div>
                       ) : (
-                        <p className="mx-empty">해당하는 구성원이 없어요.</p>
+                        <EmptyState
+                          icon={UsersRound}
+                          title={
+                            query.trim() || memberFilter !== 'all' ? '검색 결과가 없어요' : '구성원이 없어요'
+                          }
+                        />
                       )}
                     </div>
                   </div>
@@ -741,7 +748,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                   <dl className="mx-facts">
                     <div>
                       <dt>시간대</dt>
-                      <dd>{data.settings.timeZone}</dd>
+                      <dd>{zoneLabel(data.settings.timeZone)}</dd>
                     </div>
                     <div>
                       <dt>회사 도메인</dt>
@@ -838,14 +845,16 @@ function History({
   entries,
   zone,
   summary = false,
+  filtered = false,
 }: {
   entries: Schema['AdminChange'][]
   zone: string
   summary?: boolean
+  filtered?: boolean
 }) {
   const [selected, inspect] = useState<string>()
   const detail = entries.find((item) => item.id === selected)
-  if (!entries.length) return <p className="mx-empty">표시할 변경 이력이 없어요.</p>
+  if (!entries.length) return <EmptyState title={filtered ? '검색 결과가 없어요' : '변경 이력이 없어요'} />
   return (
     <>
       <div className={summary ? 'ma-shortcuts' : 'ma-log'}>
@@ -896,7 +905,7 @@ function History({
               <div>
                 <dt>변경 일시</dt>
                 <dd>
-                  {stamp(detail.at, zone)} · {zone}
+                  {stamp(detail.at, zone)} · {zoneLabel(zone)}
                 </dd>
               </div>
               <div>
@@ -928,7 +937,7 @@ function History({
               {detail.effectiveFrom && (
                 <div>
                   <dt>적용일</dt>
-                  <dd>{detail.effectiveFrom}부터</dd>
+                  <dd>{dayLabel(detail.effectiveFrom, true)}부터</dd>
                 </div>
               )}
               <div>
@@ -1001,7 +1010,13 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
             next.set('to', until.toISOString().slice(0, 10))
           }
           apply(next.toString())
-          setPeriod(from || last ? (from || '처음') + ' ~ ' + (last || '현재') : '전체 기간')
+          // An open end can reach another year.
+          const full = !from || !last || from.slice(0, 4) !== last.slice(0, 4)
+          setPeriod(
+            from || last
+              ? (from ? dayLabel(from, full) : '처음') + ' ~ ' + (last ? dayLabel(last, full) : '현재')
+              : '전체 기간',
+          )
         }}
       >
         <div className="mx-row">
@@ -1025,7 +1040,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
             </Button>
           </div>
           <div className="mx-inline">
-            <small className="mx-muted">{zone} 기준</small>
+            <small className="mx-muted">{zoneLabel(zone)}</small>
             <Button type="reset" variant="ghost">
               초기화
             </Button>
@@ -1068,7 +1083,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
       </form>
       {data ? (
         <>
-          <History entries={data.items} zone={zone} />
+          <History entries={data.items} zone={zone} filtered={!!filters} />
           {(data.nextCursor || cursors.length > 0) && (
             <div className="mx-actions">
               <Button variant="secondary" disabled={!cursor} onClick={() => move(cursors.slice(0, -1))}>

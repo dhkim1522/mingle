@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, IconTile, Modal, SearchField, Tabs } from '@mingle/ui'
+import { Avatar, Badge, Button, EmptyState, IconTile, Modal, SearchField, Tabs } from '@mingle/ui'
 import { ChevronRight, Pencil, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'
 
@@ -109,7 +109,7 @@ export function CatalogView({
           })}
         </div>
       ) : (
-        <p className="mx-empty">아직 정한 {label}이 없어요.</p>
+        <EmptyState icon={UserRoundCheck} title={label + '이 없어요'} />
       )}
       {open !== undefined && (
         <Modal
@@ -165,9 +165,10 @@ export function CatalogView({
                 ))}
               </div>
             ) : (
-              <p className="mx-empty">
-                {query.trim() ? '검색 결과가 없어요.' : '이 항목을 쓰는 구성원이 없어요.'}
-              </p>
+              <EmptyState
+                icon={UserRoundCheck}
+                title={query.trim() ? '검색 결과가 없어요' : '이 항목을 쓰는 구성원이 없어요'}
+              />
             )}
             {filtered.length > limit && (
               <>

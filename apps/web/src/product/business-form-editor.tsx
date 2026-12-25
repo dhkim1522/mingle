@@ -250,7 +250,7 @@ export function FormEditor({
         <Button variant="secondary" onClick={kept.discard}>
           버리기
         </Button>
-        <Button onClick={kept.resume}>이어서 하기</Button>
+        <Button onClick={kept.resume}>이어 쓰기</Button>
       </div>
     )
   else if (refused && problems)

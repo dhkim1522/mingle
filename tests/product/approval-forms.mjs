@@ -542,7 +542,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await expect(route.getByText('지정된 참조자가 없어요.', { exact: true })).toBeVisible()
   await inspect('route-form')
   await button('결재선 검토', route).click()
-  await expect(button('상신하기', route)).toBeVisible()
+  await expect(button('상신', route)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(route).toHaveCount(0)
   await admin.request('PUT', `${url}/${form.id}`, { ...updatedInput, active: false }, 200, match(updated))
@@ -756,7 +756,7 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     })
     await button('결재선 확인', editor).click()
     await button('결재선 검토', route).click()
-    await button('상신하기', route).click()
+    await button('상신', route).click()
     await page.unroute(slow)
     await expect(route).toHaveCount(0)
     // With one department left there is nothing to choose: it is set right and said plainly.
@@ -772,7 +772,7 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await expect(fixed).not.toHaveAttribute('aria-invalid', 'true')
     await button('결재선 확인', editor).click()
     await button('결재선 검토', route).click()
-    await button('상신하기', route).click()
+    await button('상신', route).click()
     await expect(route).toHaveCount(0)
     // A required item left empty in a draft leads back to it. A single department is filled in and said.
     const gap = '부서를 비워 둔 기안'
@@ -787,7 +787,7 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await expect(fixed).not.toHaveAttribute('aria-invalid', 'true')
     await button('결재선 확인', editor).click()
     await button('결재선 검토', route).click()
-    await button('상신하기', route).click()
+    await button('상신', route).click()
     await expect(route).toHaveCount(0)
     // The same holds for a form that names no one, where there is no directory to wait for.
     const plain = await admin.post(
@@ -816,7 +816,7 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await why.fill('행사 준비')
     await button('결재선 확인', editor).click()
     await button('결재선 검토', route).click()
-    await button('상신하기', route).click()
+    await button('상신', route).click()
     await expect(route).toHaveCount(0)
     await admin.request(
       'PUT',
@@ -1006,14 +1006,15 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await inspect('compose-form-items')
   await button('결재선 확인', draft).click()
   await button('결재선 검토', route).click()
-  await button('상신하기', route).click()
+  await button('상신', route).click()
   await expect(route).toHaveCount(0)
   await button('내 기안').click()
   await page
     .getByRole('button', { name: new RegExp(input.name) })
     .first()
     .click()
-  await expect(page.getByText('2026-12-23 ~ 2026-12-24')).toBeVisible()
+  // The year shows once these days are no longer in the current year.
+  await expect(page.getByText(/^(2026년 )?12월 23일 ~ (2026년 )?12월 24일$/)).toBeVisible()
   await expect(page.getByText('이윤서, 박솔')).toBeVisible()
   await expect(page.getByText(traveller, { exact: true }).first()).toBeVisible()
   await expect(page.getByText('디자인팀', { exact: true }).first()).toBeVisible()
