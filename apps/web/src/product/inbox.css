@@ -77,6 +77,11 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+.msw-notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
 .msw-notice-filters .mg-tabs {
   min-width: 0;
 }

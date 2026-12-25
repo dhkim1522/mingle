@@ -205,15 +205,6 @@ html[data-cards="compact"] .msw-board [data-before]::before {
   border: none;
   padding: 0;
 }
-.mp-reset {
-  align-self: flex-end;
-  margin: -10px 0;
-}
-.mp-reset .mg-btn {
-  padding: 0 4px;
-  min-height: 32px;
-  font-size: var(--font-helper);
-}
 .mp-colors button > span {
   width: 27px;
   height: 27px;

@@ -168,7 +168,7 @@ export async function preferences(browser, origin, keys) {
     await settings()
     await expect(dialog.getByRole('heading', { name: '개인 설정' })).toBeVisible()
     assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
-    await button('기본값', dialog).click()
+    await button('기본값으로', dialog).click()
     await mode('light')
     await button('취소', dialog).click()
     await mode('dark')
@@ -198,7 +198,7 @@ export async function preferences(browser, origin, keys) {
     await expect(button(/내 프로필/)).toBeVisible()
     await mode('dark')
     await settings()
-    await button('기본값', dialog).click()
+    await button('기본값으로', dialog).click()
     await button('저장', dialog).click()
     await mode('light')
   } finally {

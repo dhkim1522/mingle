@@ -1,6 +1,6 @@
 # Slack
 
-조사일 2026-12-25 · 범위: 메신저(1:1·그룹 DM·채널), 알림 목록, 워크스페이스 아이콘. [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-25 · 범위: 메신저(1:1·그룹 DM·채널), 알림 목록, 사람 찾기, 내 상태, 워크스페이스 아이콘·이름·도메인 설정. [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 사람 추가와 그룹 전환
 
@@ -77,10 +77,29 @@
 
 - 빈 날짜 칸에는 형식 대신 “Select a date” 같은 문구를 두고, 고르면 날짜를 표시한다. 처음 값(`initial_date`)을 미리 넣을 수 있다(2026-12-24 확인). — [Date picker element](https://docs.slack.dev/reference/block-kit/block-elements/date-picker-element)
 
+## 사람 찾기
+
+- People 탭에서 이름, 직함, 팀, 이메일로 찾는다. — [Browse people](https://slack.com/help/articles/360003534892)
+
+## 내 상태
+
+[status]: https://slack.com/intl/ko-kr/help/articles/201864558-Slack-상태-및-대화-가능-여부-설정
+[ooo]: https://slack.com/intl/ko-kr/help/articles/20584016893843-부재-중-상태-설정
+
+- 프로필 사진에서 상태를 바로 쓰거나 제안된 상태를 고르고, 지울 시기를 정한다. 지금 상태는 ‘상태 지우기’로 없앤다. — [상태][status]
+- 이모티콘은 이름이 보이는 곳마다 붙고, 전체 내용은 프로필이나 커서를 올렸을 때 보인다. 데스크톱은 30분 동안 쓰지 않으면 자리 비움이 된다. — [상태][status]
+- 부재 중이면 이름 옆 표시와 DM 입력칸 위 안내가 나오고, 멘션한 사람에게 부재 메시지를 보여 준다. — [부재 중][ooo]
+
 ## 워크스페이스 아이콘과 이름
 
 - 회사가 올린 정사각 아이콘으로 워크스페이스를 구분한다. — [아이콘 등록](https://slack.com/help/articles/204379773-Upload-a-Slack-icon)
 - 왼쪽 위 워크스페이스 아이콘을 누르면 로그인한 워크스페이스 목록이 열린다. — [전환](https://slack.com/help/articles/1500002200741-Switch-between-workspaces)
+
+## 워크스페이스 이름과 도메인 설정
+
+- 이름과 주소는 소유자가 ‘Edit workspace’의 ‘Name and URL’에서 바꾼다. — [이름 변경](https://slack.com/help/articles/201663443-Change-your-workspace-or-org-name-and-URL)
+- 아이콘은 소유자와 관리자가 올리고 잘라 저장한다. Enterprise 조직은 ‘Name, domain, and icon’ 한 줄에서 함께 바꾼다. — [아이콘 등록](https://slack.com/help/articles/204379773-Upload-a-Slack-icon)
+- 이메일 도메인은 ‘Workspace settings > Security > Email domains’에서 확인한다. — [도메인 확인](https://slack.com/help/articles/5513043606547-Claim-and-verify-email-domains)
 
 ## 확인 필요
 

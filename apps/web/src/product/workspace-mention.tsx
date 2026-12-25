@@ -10,11 +10,12 @@ import {
   useRef,
   useState,
 } from 'react'
+import { isAwayFromTalk, PresenceText } from './presence'
 import { avatarTone, type Directory, groupsOf, memberLabel } from './workspace-data'
 import './workspace-mention.css'
 
 type Room = Schema['Room']
-type Candidate = { id: string; name: string; detail: string }
+type Candidate = { id: string; name: string; detail: string; presence?: Schema['Presence'] }
 const EVERYONE = '모두'
 // 참여자 수가 이만큼 이상인 방에서는 @모두를 보내기 전에 한 번 묻는다.
 export const EVERYONE_CONFIRM_FROM = 10
@@ -95,6 +96,7 @@ export function MentionPicker({
       id: member.id,
       name: memberLabel(directory, member.id),
       detail: [groupsOf(directory, member), member.title].filter(Boolean).join(' · '),
+      presence: isAwayFromTalk(member.presence) ? member.presence : undefined,
     }))
     .filter((person) => person.name.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
@@ -276,7 +278,14 @@ export function MentionPicker({
                   </span>
                 )}
                 <span>
-                  <b>{highlight(option.name, typed?.query ?? '')}</b>
+                  <span className="msw-mention-name">
+                    <b>{highlight(option.name, typed?.query ?? '')}</b>
+                    <PresenceText
+                      presence={option.presence}
+                      timeZone={directory.session.timeZone}
+                      message={false}
+                    />
+                  </span>
                   {option.detail && <small>{option.detail}</small>}
                 </span>
               </div>

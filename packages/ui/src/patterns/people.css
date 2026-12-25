@@ -240,8 +240,9 @@
   flex: none;
   justify-content: center;
   align-items: center;
-  width: 28px;
   height: 28px;
+  min-width: 28px;
+  max-width: 84px;
   overflow: hidden;
   border-radius: var(--tag-radius);
   background: var(--surface);
@@ -371,8 +372,9 @@
     text-overflow: ellipsis;
   }
   .mg-management-brand .mg-company-logo {
-    width: 24px;
     height: 24px;
+    min-width: 24px;
+    max-width: 72px;
     border-radius: 7px;
   }
   .mg-management-brand .mg-wordmark,

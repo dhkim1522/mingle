@@ -795,7 +795,7 @@ export async function workspace(browser, origin, keys) {
     await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
     await expect(button(panel, '안 읽음 2')).toBeFocused()
     await button(panel, '모두 읽음').click()
-    await expect(panel).toContainText('안 읽은 알림이 없어요')
+    await expect(panel).toContainText('안 읽은 대화 알림이 없어요')
     await expect(bell).not.toHaveAttribute('aria-description', /.+/)
     await button(panel, '전체 알림 보기').click()
     await notices.first().click()
