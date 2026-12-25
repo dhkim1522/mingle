@@ -255,6 +255,14 @@ export function Checkbox({ label, ...p }: Omit<ComponentProps<'input'>, 'type'> 
     </label>
   )
 }
+export function Radio({ label, ...p }: Omit<ComponentProps<'input'>, 'type'> & { label: string }) {
+  return (
+    <label className="mg-check">
+      <input type="radio" {...p} />
+      {label}
+    </label>
+  )
+}
 export function Switch({
   label,
   ...p

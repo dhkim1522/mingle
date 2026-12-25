@@ -361,8 +361,7 @@ function Delegations({
                     {nameOf(names, own ? d.delegateId : d.grantorId)}
                   </b>
                   <small>
-                    {kindLabels[d.scope]} · {period(d.fromTime, d.toTime, session.timeZone)} ·{' '}
-                    {session.timeZone}
+                    {kindLabels[d.scope]} · {period(d.fromTime, d.toTime, session.timeZone)}
                   </small>
                 </div>
                 <Badge tone={state === '위임 중' ? 'success' : state === '예정' ? 'warning' : 'neutral'}>
@@ -436,7 +435,7 @@ function Delegations({
                     {fields.message('to')}
                   </label>
                 </div>
-                <small>{session.timeZone} 기준 · 종료 시각 제외</small>
+                <small>종료 시각 제외</small>
               </>
             ) : (
               <p>

@@ -26,7 +26,7 @@ const budgets = {
 // Menu, its heading, and whether a phone keeps it under '더보기'.
 const menus = {
   inbox: ['알림', '알림'],
-  directory: ['주소록', '주소록'],
+  directory: ['주소록', '주소록', true],
   approvals: ['결재', '전자결재'],
   calendar: ['일정', '회사 캘린더', true],
   attendance: ['근태·휴가', '근태·휴가', true],
@@ -137,6 +137,7 @@ async function open(browser, width) {
 async function colleague(browser, origin, keys, width) {
   const page = await open(browser, width)
   await loginPage(page, origin, keys, 'yun')
+  await page.getByRole('button', { name: '대화', exact: true }).first().click()
   await page.getByTitle(roomTitle, { exact: true }).first().click()
   await painted(page, '.msw-history [data-seq]', '다음 주부터')
   return page
@@ -158,8 +159,9 @@ async function sample(browser, origin, keys, width, index, peer) {
     const loginResponse = page.waitForResponse(origin + '/v1/auth/login')
     await button('로그인').click()
     values.feedback = await painted(page, 'button[type=submit][aria-busy=true]')
-    const rooms = '.msw-room-copy'
-    values.signIn = await painted(page, rooms, roomTitle)
+    // Home is the first screen. Its schedule card appears once today's work and the shift are loaded.
+    const first = '.home-columns'
+    values.signIn = await painted(page, first, '오늘 일정')
     // Reported only when the budget fails. Same-session API calls can queue on
     // the server, so the order of these requests explains a slow sample.
     values.signInRequests = await page.evaluate(() =>
@@ -176,7 +178,7 @@ async function sample(browser, origin, keys, width, index, peer) {
     assert.match((await login.headerValue('x-request-id')) ?? '', /^[a-f0-9-]{36}$/)
     assert.equal(await login.headerValue('server-timing'), null)
     await page.reload({ waitUntil: 'commit' })
-    values.restore = await painted(page, rooms, roomTitle, true)
+    values.restore = await painted(page, first, '오늘 일정', true)
     await button('업무').click()
     values.board = await painted(page, '[data-card=subject]', '확인 메일 제목 수정')
     for (const [name, [menu, heading, more]] of Object.entries(menus)) {

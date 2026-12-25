@@ -7,7 +7,7 @@ export async function navigation(browser, origin, keys) {
   for (const [screen, who, path, label] of [
     ['admin', 'min', '/admin', '조직·계정'],
     ['platform', 'owner', '/admin', '고객사 등록'],
-    ['workspace', 'min', '/login', '새 대화'],
+    ['workspace', 'min', '/login', '출근하기'],
   ]) {
     const context = await browser.newContext()
     try {
@@ -32,7 +32,7 @@ export async function navigation(browser, origin, keys) {
       await button(page, '업무').click()
       await current('업무')
       await page.goBack()
-      await current('대화')
+      await current('홈')
       await page.goForward()
       await current('업무')
       await button(page, '개인 설정').click()

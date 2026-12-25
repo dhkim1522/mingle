@@ -208,7 +208,8 @@ export async function memberGroups(browser, origin, keys) {
     await loginPage(member, origin, { [ga.email]: gaPassword }, ga.email)
     const groupList = '**/v1/groups*'
     await member.route(groupList, (route) => route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }))
-    await button(member, '주소록').click()
+    await button(member, '더보기').click()
+    await button(member.getByRole('dialog', { name: '더보기' }), '주소록').click()
     // Narrow screens keep the teams and groups folded in one line.
     const fold = member.locator('.msw-org-fold')
     await fold.click()

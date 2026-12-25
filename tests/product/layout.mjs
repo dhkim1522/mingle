@@ -10,6 +10,7 @@ import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
+import { homeLayout } from './home.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
@@ -210,8 +211,8 @@ async function review(owner, large) {
         }
         if (w === 1440) {
           const rail = page.getByRole('navigation', { name: '주 메뉴' })
-          await expect(rail.getByRole('button').nth(2)).toHaveAccessibleName('일정')
-          await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('일정')
+          await expect(rail.getByRole('button').nth(4)).toHaveAccessibleName('알림')
           await expect(btn('새 기안')).toBeVisible()
         }
         if (w <= 700) {
@@ -437,12 +438,40 @@ async function review(owner, large) {
       await click('나가기', dialog)
       await expect(dialog).toHaveCount(0)
     }
+    // Only the answers to this page are replaced, so nothing is published for later screens.
+    const setups = /\/v1\/admin\/policies\/(work|leave|approval)(?:\?|$)/
+    let published = false
+    const answer = async (edits) => {
+      await page.unroute(setups)
+      await page.route(setups, async (route) => {
+        if (route.request().method() !== 'GET') {
+          published = true
+          return route.fulfill({ status: 412, json: { code: 'VERSION_CONFLICT' } })
+        }
+        const response = await route.fetch()
+        const setup = await response.json()
+        const edit = edits[route.request().url().match(setups)[1]]
+        await route.fulfill({ response, json: edit ? { ...setup, ...edit(setup) } : setup })
+      })
+      await click('정책 설정')
+    }
+    const withRules =
+      (change) =>
+      ({ rules }) => ({ rules: { ...rules, ...change(rules) } })
+    // The sample policy still allows every work type, and any edit leaves only one of them.
+    const single = withRules(({ schedules }) => ({
+      enabledModes: ['flexible'],
+      enabledLocations: ['office'],
+      schedules: schedules.filter((s) => s.mode === 'flexible'),
+    }))
+    await click('회사 설정')
+    await answer({ work: single })
     await click('근무 정책')
-    await box('외근').uncheck()
+    await box('금요일').uncheck()
     await open()
     await expect(dialog.getByText('2027년 3월 2일 (Asia/Seoul)', { exact: true })).toBeVisible()
     await expect(dialog.getByText('1개 변경', { exact: true })).toBeVisible()
-    await expect(dialog.locator('.biz-diff-old s')).toHaveText('외근')
+    await expect(dialog.locator('.biz-diff-old s')).toHaveText('금')
     await inspect('policy-review-one')
     const same = dialog.locator('.biz-same')
     await expect(same.getByText('하루 기준 근무 시간')).toBeHidden()
@@ -481,26 +510,6 @@ async function review(owner, large) {
     const people = members.map((member) => member.id)
     await back()
     await leave()
-    // Only the answers to this page are replaced, so nothing is published for later screens.
-    const setups = /\/v1\/admin\/policies\/(work|leave|approval)(?:\?|$)/
-    let published = false
-    const answer = async (edits) => {
-      await page.unroute(setups)
-      await page.route(setups, async (route) => {
-        if (route.request().method() !== 'GET') {
-          published = true
-          return route.fulfill({ status: 412, json: { code: 'VERSION_CONFLICT' } })
-        }
-        const response = await route.fetch()
-        const setup = await response.json()
-        const edit = edits[route.request().url().match(setups)[1]]
-        await route.fulfill({ response, json: edit ? { ...setup, ...edit(setup) } : setup })
-      })
-      await click('정책 설정')
-    }
-    const withRules =
-      (change) =>
-      ({ rules }) => ({ rules: { ...rules, ...change(rules) } })
     const stage = (...approverIds) => ({
       mode: approverIds.length > 1 ? 'parallel' : 'sequential',
       approverIds,
@@ -528,7 +537,10 @@ async function review(owner, large) {
     await leave()
     // 모바일에서 기존 값이 가장 길어지는 경우다. 구분점까지 그으면 줄표처럼 보인다.
     await answer({
-      work: withRules(() => ({ workdays: [1, 2, 3, 4, 5, 6, 7] })),
+      work: (setup) => {
+        const { rules } = single(setup)
+        return { rules: { ...rules, workdays: [1, 2, 3, 4, 5, 6, 7] } }
+      },
       approval: withRules(() => ({ leaveDefaultStages: [stage(first, second, third), stage(first)] })),
     })
     await click('근무 정책')
@@ -551,16 +563,12 @@ async function review(owner, large) {
     await leave()
     // 두 팀의 정책을 고치는 동안 다른 관리자가 먼저 발행했다.
     await answer({
-      work: ({ rules, version }) =>
-        published && {
-          version: version + 1,
-          rules: {
-            ...rules,
-            schedules: rules.schedules.map((s) =>
-              s.mode === 'flexible' ? { ...s, flexStartTo: '11:00' } : s,
-            ),
-          },
-        },
+      work: (setup) => {
+        const { rules } = single(setup)
+        if (!published) return { rules }
+        const schedules = rules.schedules.map((s) => ({ ...s, flexStartTo: '11:00' }))
+        return { version: setup.version + 1, rules: { ...rules, schedules } }
+      },
     })
     await click('근무 정책')
     await click('적용 대상 변경')
@@ -568,7 +576,7 @@ async function review(owner, large) {
       await dialog.getByRole('checkbox', { name, exact: true }).click()
     await click('불러오기', dialog)
     await expect(dialog).toHaveCount(0)
-    await box('외근').uncheck()
+    await box('금요일').uncheck()
     await open()
     await expect(dialog.getByRole('heading', { name: /^근무 정책 · .+, .+/ })).toBeVisible()
     await click('정책 발행', dialog)
@@ -584,7 +592,7 @@ async function review(owner, large) {
     await expect(page.getByText('정책을 발행해야 구성원이 신청할 수 있어요.')).toBeVisible()
     // The usual office week is already filled in.
     await expect(page.getByLabel('휴게 1 종료', { exact: true })).toHaveValue('13:00')
-    await box('재택').click()
+    await box('토요일').click()
     await open()
     await expect(dialog.getByText('첫 발행', { exact: true })).toBeVisible()
     await expect(dialog.locator('.biz-same')).toHaveCount(0)
@@ -1412,7 +1420,7 @@ async function review(owner, large) {
     await loginId.fill(owner && !large ? alias : address(alias))
     await page.locator('[name=password]').fill(keys[alias])
     await click('로그인')
-    await btn(owner ? '고객사 등록' : '새 대화').waitFor()
+    await btn(owner ? '고객사 등록' : '오늘 일정 전체 보기').waitFor()
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
     if (large) {
       if (owner) await click(/내 프로필/)
@@ -1460,7 +1468,10 @@ async function review(owner, large) {
       await click(/내 프로필/)
       await item('ops-settings', '개인 설정', true)
     } else {
-      await item('start')
+      await expect(page.locator('.home-columns')).toBeVisible()
+      await item('today')
+      await homeLayout({ page, origin, inspect })
+      await item('start', '대화')
       await item('new-room', '새 대화', true)
       // One checklist decides the kind; a second person opens the optional room name.
       await click('새 대화')
@@ -1881,6 +1892,7 @@ async function review(owner, large) {
       const roomList = (url) => url.pathname === '/v1/rooms'
       await page.route(roomList, manyRooms)
       await page.reload()
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await click('메시지 메뉴', own)
       await page.getByRole('menuitem', { name: '전달' }).click()
@@ -1899,6 +1911,7 @@ async function review(owner, large) {
       await page.unroute(roomList, manyRooms)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       // Room notice: one line under the header, unfolded in place, and the room information
@@ -1970,6 +1983,7 @@ async function review(owner, large) {
       await page.route(roomList, withNotice)
       await page.route(noticeList, listNotices)
       await page.reload()
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       const noticeBar = page.getByRole('region', { name: '공지' })
       const noticeLine = noticeBar.locator('.msw-room-notice-line')
@@ -2046,6 +2060,7 @@ async function review(owner, large) {
       await page.unroute(noticeList, listNotices)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       await expect(page.getByRole('region', { name: '공지' })).toHaveCount(0)
@@ -2084,6 +2099,7 @@ async function review(owner, large) {
       await page.route(mentionRoutes, callAll)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(page.locator('[data-mentioned]')).toContainText('@모두 모바일에서 체험 신청부터')
       await expect(page.getByRole('img', { name: '나를 멘션한 메시지' }).first()).toBeVisible()
@@ -2094,6 +2110,7 @@ async function review(owner, large) {
       await page.unroute(mentionRoutes, callAll)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       // 참여자 10명 이상인 방에서만 @모두를 보내기 전에 묻는다. 가상 참여자로 인원을 맞추고,
@@ -2147,6 +2164,7 @@ async function review(owner, large) {
         crowd = total
         await page.reload()
         if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+        await click('대화')
         await click(/신규 서비스 출시 준비/)
         await expect(btn(`참여자 ${total}명`)).toBeVisible()
         assert.equal(crowdError, undefined)
@@ -2191,6 +2209,7 @@ async function review(owner, large) {
       }
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       await checkCaptureReentry()
@@ -2767,6 +2786,7 @@ async function review(owner, large) {
       const reopen = async () => {
         await width(1440)
         await page.goto(origin + '/app')
+        await click('대화')
         await click(/신규 서비스 출시 준비/)
         await expect(page.locator('.msw-top h1')).toHaveText('신규 서비스 출시 준비')
       }

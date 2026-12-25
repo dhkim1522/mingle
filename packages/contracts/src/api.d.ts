@@ -1012,6 +1012,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 오늘 처리할 본인 업무·결재와 오늘 일정 조회
+         * @description 회사 현지 날짜를 기준으로 본인이 담당하고 마감일이 오늘이거나 지난 미완료 업무, 본인이나 유효한 위임으로 지금 결정할 수 있는 결재 문서, 오늘과 겹치는 일정을 반환한다. 일정은 공개된 회사 행사, 본인이 만들었거나 참석하는 외근·미팅, 직접 소속한 팀의 일정이며 취소한 일정은 제외한다. 업무는 마감일이 이른 것부터, 결재는 오래 기다린 것부터 정렬한다.
+         */
+        get: operations["getHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/company/calendar": {
         parameters: {
             query?: never;
@@ -1454,7 +1474,7 @@ export interface paths {
         put?: never;
         /**
          * 허용된 형태로 직접 출근 기록
-         * @description 근무 장소가 사무실이고 회사 인터넷 출근 확인이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 재택·외근은 확인하지 않는다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다.
+         * @description location은 office만 받고 다른 값은 INVALID_SHIFT로 거절한다. 회사 인터넷 출근 확인이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다. 퇴근을 기록하지 않은 지난 근무와 지난 요청은 새 출근을 막지 않는다.
          */
         post: operations["clockIn"];
         delete?: never;
@@ -1474,7 +1494,7 @@ export interface paths {
         put?: never;
         /**
          * 근무 ID를 지정하여 퇴근 기록
-         * @description 해당 근무를 서버 시각으로 종료한다. 응답을 못 받으면 본인 근무 ID로 종료 여부를 확인한 뒤 같은 키로 재시도한다.
+         * @description 해당 근무를 서버 시각으로 종료한다. 퇴근을 기록하지 않은 지난 근무는 SHIFT_CLOSED로 거절하며 정정으로 처리한다. 응답을 못 받으면 본인 근무 ID로 종료 여부를 확인한 뒤 같은 키로 재시도한다.
          */
         post: operations["clockOut"];
         delete?: never;
@@ -2230,7 +2250,7 @@ export interface paths {
         };
         /**
          * 날짜와 무관하게 현재 진행 중인 본인 근무 확인
-         * @description 출근 전·퇴근 후에는 active가 null이다. 자정을 넘겨도 진행 중인 같은 근무를 반환한다. 브라우저 시계로 출퇴근을 확정하지 않는다.
+         * @description 출근 전·퇴근 후에는 active가 null이다. 자정을 넘겨도 진행 중인 같은 근무를 반환한다. 출근한 지 18시간이 지나고 근무일도 바뀐 근무는 active가 아니라 missed로 반환한다. 브라우저 시계로 출퇴근을 확정하지 않는다.
          */
         get: operations["getCurrentShift"];
         put?: never;
@@ -2431,7 +2451,7 @@ export interface paths {
         put?: never;
         /**
          * 승인 대기 중인 출근 요청에 퇴근 시각 기록
-         * @description 막힌 출근의 미처리 요청에 서버 시각을 퇴근 시각으로 한 번 담는다. 퇴근은 접속한 인터넷을 확인하지 않는다. 이미 처리됐거나 퇴근이 있으면 SHIFT_CLOSED다.
+         * @description 막힌 출근의 미처리 요청에 서버 시각을 퇴근 시각으로 한 번 담는다. 퇴근은 접속한 인터넷을 확인하지 않는다. 이미 처리됐거나 퇴근이 있거나 지난 근무일로 넘어갔으면 SHIFT_CLOSED다.
          */
         post: operations["endBlockedShift"];
         delete?: never;
@@ -2637,7 +2657,7 @@ export interface components {
             hrAll: boolean;
             hrTeamIds: components["schemas"]["Id"][];
             leadTeamIds: components["schemas"]["Id"][];
-            menus: ("chat" | "tasks" | "calendar" | "directory" | "approvals" | "attendance" | "hr" | "admin")[];
+            menus: ("home" | "chat" | "tasks" | "calendar" | "directory" | "approvals" | "attendance" | "hr" | "admin")[];
             owner: boolean;
             hrPermissions: ("records" | "attendance" | "leave")[];
         };
@@ -3284,6 +3304,55 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
         };
+        /** @description today는 회사 현지 날짜다. 목록은 줄이지 않고 모두 반환한다. */
+        Home: {
+            /** Format: date */
+            today: string;
+            /** Format: date-time */
+            serverTime: string;
+            tasks: components["schemas"]["HomeTask"][];
+            approvals: components["schemas"]["HomeApproval"][];
+            events: components["schemas"]["HomeEvent"][];
+        };
+        HomeTask: {
+            id: components["schemas"]["Id"];
+            teamId: components["schemas"]["Id"];
+            title: string;
+            projectName?: string;
+            /** Format: date */
+            dueOn: string;
+        };
+        HomeApproval: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            kind: "general" | "leave";
+            title: string;
+            authorName: string;
+            amountKrw?: number;
+            /** Format: date-time */
+            leaveStartsAt?: string;
+            /** Format: date-time */
+            leaveEndsAt?: string;
+            /**
+             * Format: date-time
+             * @description 마지막으로 결재를 요청한 시각
+             */
+            submittedAt: string;
+        };
+        HomeEvent: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "company" | "team";
+            teamId?: components["schemas"]["Id"];
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            allDay: boolean;
+            /** @description 회사 일정은 장소, 팀 일정은 팀 이름 */
+            place?: string;
+        };
         CompanyCalendar: {
             items: components["schemas"]["CompanyCalendarItem"][];
         };
@@ -3459,7 +3528,7 @@ export interface components {
             maxExclusiveKrw: number | null;
             stages: components["schemas"]["StageInput"][];
         };
-        /** @description 활성 근무 형태마다 시간표를 하나씩 지정한다. 장소는 별도로 조합하며 유연근무 시작 범위는 양 끝을 포함한다. 요일은 월요일 1부터 일요일 7까지다. */
+        /** @description 활성 근무 형태마다 시간표를 하나씩 지정한다. enabledModes가 여러 개인 이전 정책은 첫 번째 형태로 출근한다. enabledLocations는 office로 발행한다. 유연근무 시작 범위는 양 끝을 포함한다. 요일은 월요일 1부터 일요일 7까지다. */
         WorkRules: {
             enabledModes: components["schemas"]["WorkMode"][];
             workdays: number[];
@@ -3561,6 +3630,8 @@ export interface components {
             /** Format: date-time */
             effectiveEndedAt?: string;
             correctionId?: components["schemas"]["Id"];
+            /** @description 지난 근무일에 퇴근을 기록하지 않아 정정이 필요한 근무면 true. 그 밖에는 제공하지 않는다. */
+            missed?: boolean;
         };
         ShiftPage: {
             items: components["schemas"]["Shift"][];
@@ -4864,6 +4935,8 @@ export interface components {
              * @description 오늘 회사 인터넷 확인으로 출근이 막힌 첫 시각. 근무나 미처리 요청이 생기면 제공하지 않는다.
              */
             blockedAt?: string;
+            /** @description 퇴근을 기록하지 않은 지난 근무 중 처리를 기다리는 정정 요청이 없는 것. 오래된 순서다. */
+            missed: components["schemas"]["Shift"][];
         };
         InitialHR: {
             memberId: components["schemas"]["Id"];
@@ -4955,6 +5028,8 @@ export interface components {
              */
             blockedAt?: string;
             originalEnd: string | null;
+            /** @description 막힌 출근 요청이 퇴근 없이 지난 근무일로 넘어갔으면 true. 새 출근을 막지 않는다. */
+            missed?: boolean;
         } & (unknown & unknown & unknown);
         /**
          * @example {
@@ -8340,6 +8415,37 @@ export interface operations {
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getHome: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 조회 결과 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Home"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

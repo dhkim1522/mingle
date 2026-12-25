@@ -383,17 +383,20 @@ export async function editConflicts(browser, origin, keys) {
 
     // The company moves to another time zone. A schedule keeps its moment until someone edits the time.
     const newYork = 'America/New_York'
-    const moveCompany = async (next, label) => {
-      const { etag } = await admin.get('/admin/settings')
-      await admin.patch('/admin/settings', { timeZone: next }, etag)
-      // The open page notices at its next session check, with the editor still open.
-      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-      await expect(page.getByText(label).first()).toBeAttached()
-    }
     const wall = (iso, zone) =>
       new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(
         new Date(iso),
       )
+    const moveCompany = async (next) => {
+      const { etag } = await admin.get('/admin/settings')
+      await admin.patch('/admin/settings', { timeZone: next }, etag)
+      // The open page notices at its next session check, with the editor still open.
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      // Its list then shows the meeting at the new local time.
+      await expect(
+        page.locator('.msw-agenda-line').filter({ hasText: '시차 회의' }).locator('small'),
+      ).toContainText(wall(call.startsAt, next).slice(11) + ' ~')
+    }
     const tomorrow = new Date(Date.parse(today) + 864e5).toISOString().slice(0, 10)
     const plan = (title, times) =>
       me.post('/company/events', {
@@ -411,7 +414,7 @@ export async function editConflicts(browser, origin, keys) {
     const times = ({ startsAt, endsAt, timeZone }) => ({ startsAt, endsAt, timeZone })
     // Untouched times are never sent, even when the zone changes under the open editor.
     await openMeeting('시차 회의')
-    await moveCompany(newYork, newYork)
+    await moveCompany(newYork)
     await field('장소').fill('별관')
     watch = await intercept(callPath, 'PATCH', 0)
     await saved()
@@ -452,7 +455,7 @@ export async function editConflicts(browser, origin, keys) {
     )
     // A time typed before the page noticed the change means the zone the editor still shows.
     await openMeeting('시차 회의')
-    await moveCompany(timeZone, timeZone)
+    await moveCompany(timeZone)
     await field('종료 시간').fill('06:00')
     await saved()
     row = await me.get(callPath)

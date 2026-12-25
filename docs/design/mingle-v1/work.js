@@ -805,7 +805,7 @@ function companyCalendar(updated = false, folded = false) {
     ) +
       div(
         'phone',
-        between(btn('캘린더 선택 · 4', 'company-calendar-filter', 'list-filter'), small('Asia/Seoul')),
+        btn('캘린더 선택 · 4', 'company-calendar-filter', 'list-filter'),
       ) +
       div(
         'calgrid',
@@ -939,7 +939,7 @@ function scheduleRegistration(id) {
           company ? 'company-holiday' : 'company-event',
         ),
     inp('제목', many ? '' : company ? '송년회' : '주간 전체 회의'),
-    between(tick('하루 종일', company), small('Asia/Seoul')),
+    tick('하루 종일', company),
     many
       ? two(date('날짜', '2026. 12. 16.'), div('schedule-times', inp('시작 시간', '09:00'), inp('종료 시간', '10:00')))
       : company
@@ -1321,7 +1321,7 @@ function work(id) {
         'calendar',
         pages[id].name,
         stack(
-          note('제품팀 · Asia/Seoul', 'blue', 'calendar-days'),
+          note('제품팀', 'blue', 'calendar-days'),
           read
             ? stack(
                 `<h2>팀 정기 회의</h2>`,

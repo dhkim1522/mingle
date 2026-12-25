@@ -49,6 +49,7 @@ export async function phoneApp(browser, origin, keys) {
       await expect(inbox).toBeVisible()
       assert.equal(await back(page), true)
       await expect(inbox).toHaveCount(0)
+      await button(page, '대화').click()
       await page.locator('.msw-room-list button[aria-pressed]').first().click()
       await page.getByLabel('메시지 보내기').fill('휴대폰 앱에서 보냄')
       await button(page, '메시지 전송').click()
@@ -128,7 +129,6 @@ export async function phoneApp(browser, origin, keys) {
       // An approval draft that could not be saved yet is asked about too.
       const recovery = '**/v1/approvals/recovery/new'
       await page.goBack()
-      await button(page, '대화 목록').click()
       await button(page, '결재').click()
       await button(page, '새 기안').click()
       const draft = page.getByRole('dialog', { name: '새 기안' })

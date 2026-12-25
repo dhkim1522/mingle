@@ -119,8 +119,8 @@ async function teamEvents(ctx: Context, teamIds: string[], from: string, to: str
       ORDER BY e.starts_at,e.id`,
     [ctx.tenant, teamIds, from, to],
   )
-  return rows.map(({ updatedBy, updatedAt, ...row }): Schema['CompanyCalendarItem'] => ({
-    type: 'team',
+  return rows.map(({ updatedBy, updatedAt, ...row }) => ({
+    type: 'team' as const,
     event: {
       ...row,
       ...LastEditor.fields({ updatedBy, updatedAt }),
@@ -146,6 +146,46 @@ export async function companyCalendar(ctx: Context): Promise<Schema['CompanyCale
       ...(await companyAbsences(ctx, from, to)),
     ],
   }
+}
+
+// One day for one person: company-wide events, the meetings they made or attend, and their teams' events.
+export async function dayEvents(ctx: Context, from: string, to: string): Promise<Schema['HomeEvent'][]> {
+  const { rows: teams } = await ctx.db.query<{ id: string; name: string }>(
+    `SELECT t.id,t.name FROM teams t JOIN team_members m ON m.tenant_id=t.tenant_id AND m.team_id=t.id
+      WHERE t.tenant_id=$1 AND m.member_id=$2`,
+    [ctx.tenant, ctx.member],
+  )
+  const names = new Map(teams.map((team) => [team.id, team.name]))
+  const own = await companyRows(ctx, { from, to, activeOnly: true })
+  const shared = await teamEvents(ctx, [...names.keys()], from, to)
+  const events: Schema['HomeEvent'][] = own
+    .filter(
+      (event) =>
+        event.kind === 'company' || event.createdBy === ctx.member || event.attendeeIds.includes(ctx.member),
+    )
+    .map(({ id, title, startsAt, endsAt, allDay, location }) => ({
+      id,
+      type: 'company',
+      title,
+      startsAt,
+      endsAt,
+      allDay,
+      ...(location ? { place: location } : {}),
+    }))
+  for (const { event } of shared) {
+    const { id, teamId, title, startsAt, endsAt } = event
+    events.push({
+      id,
+      type: 'team',
+      teamId,
+      title,
+      startsAt,
+      endsAt,
+      allDay: false,
+      place: names.get(teamId),
+    })
+  }
+  return events.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))
 }
 
 export async function getCompanyEvent(ctx: Context, id = ctx.params.id) {

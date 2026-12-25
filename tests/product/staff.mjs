@@ -206,7 +206,6 @@ export async function staffTest(origin, keys, browser) {
           ? route.fulfill({ status: 422, json: { code: 'FLEX_WINDOW', requestId: randomUUID() } })
           : route.continue(),
       )
-      await phone.getByLabel('근무 형태').selectOption('flexible')
       await button('출근 기록').click()
       const warning = phone.getByText(/근무 기록을 저장하지 못했어요.*유연근무/)
       await expect(warning).toBeInViewport({ ratio: 1 })

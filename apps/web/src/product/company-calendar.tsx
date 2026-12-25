@@ -180,10 +180,13 @@ export function CompanyCalendar({
   directory,
   revision,
   refresh,
+  initial,
 }: {
   directory: Directory
   revision: number
   refresh: (type: string) => void
+  /** Opens on this event's day with its detail, for a link from home. */
+  initial?: CompanyEvent
 }) {
   const { client, session, me } = directory
   const zone = session.timeZone
@@ -199,8 +202,8 @@ export function CompanyCalendar({
   )
   const filters = { ...stored, teams: tree.eligible(stored.teams) }
   const [sheet, setSheet] = useState<Filters>()
-  const [selected, select] = useState(today)
-  const [editing, edit] = useState<CompanyEvent | 'new'>()
+  const [selected, select] = useState(initial ? wallClock(initial.startsAt, zone).slice(0, 10) : today)
+  const [editing, edit] = useState<CompanyEvent | 'new' | undefined>(initial)
   const [teamEvent, openTeamEvent] = useState<Schedule>()
   const first = monthAt(selected, 0)
   const { from, to, dates } = monthGrid(first)
@@ -395,7 +398,6 @@ export function CompanyCalendar({
                 <Badge tone="success">회사 행사</Badge>
                 {!!filters.teams.length && <Badge>팀 일정</Badge>}
               </div>
-              <small>{zone}</small>
             </div>
             {loaded?.items ? (
               <MonthView
@@ -835,19 +837,16 @@ function CompanyEventEditor({
               />
               {fields.message('title')}
             </label>
-            <div className="msw-between">
-              <Checkbox
-                label="하루 종일"
-                checked={allDay}
-                onChange={(e) => {
-                  wholeDay(e.target.checked)
-                  fields.clear('last')
-                  fields.clear('start')
-                  fields.clear('end')
-                }}
-              />
-              <small>{zone}</small>
-            </div>
+            <Checkbox
+              label="하루 종일"
+              checked={allDay}
+              onChange={(e) => {
+                wholeDay(e.target.checked)
+                fields.clear('last')
+                fields.clear('start')
+                fields.clear('end')
+              }}
+            />
             <div className="msw-two">
               <label htmlFor="msw-company-date">
                 {allDay ? '시작 날짜' : '날짜'}
