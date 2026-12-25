@@ -286,7 +286,7 @@ export function FormEditor({
     <FormSettings
       draft={draft}
       issue={issues.description}
-      people={people}
+      directory={{ people, teams, session }}
       change={(patch) => {
         change(patch)
         if ('description' in patch)
@@ -522,7 +522,7 @@ export function FormEditor({
           {preview && (
             <FormPreview
               draft={draft}
-              directory={{ people, teams }}
+              directory={{ people, teams, session }}
               me={session.membership.membershipId}
               narrow={narrow}
               close={() => setPreview(false)}
