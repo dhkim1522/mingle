@@ -11,7 +11,6 @@ import {
   Modal,
   Notice,
   SearchField,
-  toast,
 } from '@mingle/ui'
 import { CompanyLogo, OrgTree } from '@mingle/ui/patterns/people'
 import {
@@ -25,7 +24,6 @@ import {
   Clock3,
   Columns3,
   ContactRound,
-  Copy,
   ExternalLink,
   House,
   LockKeyhole,
@@ -46,6 +44,7 @@ import { CompanyCalendar } from './company-calendar'
 import { useLogo } from './company-logo'
 import {
   alertFor,
+  CopyButton,
   Loading,
   read,
   Starting,
@@ -1118,22 +1117,12 @@ function AddressBook({
 }
 
 function Contact({ label, value, href }: { label: string; value: string; href: string }) {
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value)
-      toast.success(`${label}${label === '이메일' ? '을' : '를'} 복사했어요`)
-    } catch {
-      toast.error(`${label}${label === '이메일' ? '을' : '를'} 선택해 직접 복사해 주세요.`)
-    }
-  }
   return (
     <span className="msw-contact">
       <a className="msw-link" href={href}>
         {value}
       </a>
-      <IconButton label={`${label} 복사`} onClick={copy}>
-        <Copy size={16} />
-      </IconButton>
+      <CopyButton label={label} object={label + (label === '이메일' ? '을' : '를')} value={value} />
     </span>
   )
 }

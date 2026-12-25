@@ -466,7 +466,7 @@ function adminHome() {
       '관리 홈',
       flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
     ) +
-      go('domain', '모래상자 · sand.mingle.test' + i('chevron-right', 14), 'homedomain') +
+      go('theme', '모래상자 · sand.mingle.test' + i('chevron-right', 14), 'homedomain') +
       memberStatus() +
       two(
         card(row(b('최근 변경'), btn('전체 보기', 'changes', 'arrow-right', 'link')), recentChanges()),
@@ -888,29 +888,6 @@ function admin(id) {
         '',
         false,
         'manage-account',
-      )
-    case 'domain':
-      return adm(
-        header('회사 도메인') +
-          two(
-            card(
-              title('globe-2', '기본 도메인'),
-              div(
-                'panel',
-                facts([
-                  ['회사 주소', 'sand.mingle.test'],
-                  ['내 로그인 아이디', 'min@sand.mingle.test'],
-                ]),
-              ),
-              note('도메인을 포함한 아이디로 로그인해요.'),
-            ),
-            card(
-              title('shield-check', '회사 보유 도메인', 'mint'),
-              inp('확인할 도메인', 'example.org', 'hint'),
-              main('소유 확인 시작', 'domain', 'arrow-right'),
-            ),
-          ),
-        'domain',
       )
     case 'versions':
       return modal(

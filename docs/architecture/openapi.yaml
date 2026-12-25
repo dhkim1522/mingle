@@ -3232,7 +3232,7 @@ paths:
       tags:
       - 회사 관리
       operationId: applySettings
-      summary: 테마 또는 시간대 적용
+      summary: 회사 이름·테마·시간대 적용
       security:
       - Session: []
         Csrf: []
@@ -9294,6 +9294,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        name:
+          description: 회사 이름. 구성원과 관리자 화면에 표시한다.
+          type: string
+          minLength: 1
+          maxLength: 100
         theme:
           type: string
           enum:
@@ -9355,6 +9360,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        name:
+          description: 회사 이름. 최고관리자만 바꿀 수 있고 다른 관리자가 보내면 403 OWNER_REQUIRED다.
+          type: string
+          minLength: 1
+          maxLength: 100
         theme:
           type: string
           enum:

@@ -434,7 +434,7 @@ async function review(owner, large) {
     }
     const back = () => click('편집으로', dialog)
     const leave = async () => {
-      await click('테마·시간대')
+      await click('회사 설정')
       await click('나가기', dialog)
       await expect(dialog).toHaveCount(0)
     }
@@ -2663,8 +2663,9 @@ async function review(owner, large) {
         ['import', '일괄 발급'],
       ])
         await item(key, n, true)
-      await item('domain', '회사 도메인')
-      await item('theme', '테마·시간대')
+      await item('theme', '회사 설정')
+      await item('company-name', '회사 이름 변경', true)
+      await item('domain', '도메인 연결', true)
       await item('edit-theme', '테마·시간대 변경', true)
       await item('rules', '정책 설정')
       await item('leave-policy', '휴가 정책')
@@ -2704,8 +2705,8 @@ async function review(owner, large) {
         }
         // A set logo must keep the brand row and the card stable at every width.
         // Removed again so later screens and the image baselines stay unchanged.
-        await click('테마·시간대')
-        const card = page.locator('.ma-logo')
+        await click('회사 설정')
+        const card = page.locator('.ma-card', { hasText: '회사 정보' })
         await card.locator('input[type=file]').setInputFiles({
           name: 'logo.png',
           mimeType: 'image/png',
@@ -2716,11 +2717,27 @@ async function review(owner, large) {
         await click('등록', dialog)
         await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()
         await inspect('theme-logo')
-        await click('삭제', card)
+        await click('로고 삭제', card)
         await expect(dialog).toHaveAccessibleName('회사 로고를 삭제할까요?')
         await inspect('logo-remove')
         await click('삭제', dialog)
         await expect(btn('로고 등록', card)).toBeVisible()
+        // A long record wraps beside its copy button. The company itself stays without a domain.
+        const overview = '**/v1/admin/overview'
+        await page.route(overview, async (route) => {
+          const response = await route.fetch()
+          const txtValue = 'mingle-verification=' + 'A1b2C3d4'.repeat(5)
+          await route.fulfill({
+            response,
+            json: { ...(await response.json()), customDomain: 'example.org', txtValue },
+          })
+        })
+        await click('관리 홈')
+        await click('회사 설정')
+        await expect(card).toContainText('인증 대기')
+        await inspect('domain-waiting')
+        await item('domain-record', '이어서 연결', true)
+        await page.unroute(overview)
       }
     }
 

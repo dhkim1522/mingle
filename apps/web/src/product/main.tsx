@@ -258,6 +258,10 @@ function MemberApp({
                     theme: settings.theme,
                     timeZone: settings.timeZone,
                     logo: settings.logo,
+                    membership: {
+                      ...session.membership,
+                      tenantName: settings.name ?? session.membership.tenantName,
+                    },
                   })
                 }
                 {...actions}

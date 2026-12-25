@@ -255,19 +255,16 @@ async function editCatalog(ctx: Access) {
   return ok(await catalog(ctx))
 }
 export async function settings(ctx: Access) {
-  const { theme, timeZone, version, etag } = await tenant(ctx)
+  const { name, theme, timeZone, version, etag } = await tenant(ctx)
   const logo = await currentLogo(ctx)
-  return { theme, timeZone, ...(logo ? { logo } : {}), version, etag }
+  return { name, theme, timeZone, ...(logo ? { logo } : {}), version, etag }
 }
 export async function editSettings(ctx: Access) {
   const old = await tenant(ctx)
   check(ctx, old.version)
-  // Only the operator's contract (TenantEdit) carries a name.
-  const {
-    name = old.name,
-    theme = old.theme,
-    timeZone = old.timeZone,
-  } = ctx.body as Schema['SettingsPatch'] & { name?: string }
+  const { name = old.name, theme = old.theme, timeZone = old.timeZone } = ctx.body as Schema['SettingsPatch']
+  // Operators rename through editTenant, which already confirmed their password.
+  if (ctx.op === 'applySettings' && name !== old.name) await requireOwner(ctx)
   zone(timeZone)
   if (!(await ctx.db.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [timeZone])).rowCount)
     fail(422, 'INVALID_TIME_ZONE')

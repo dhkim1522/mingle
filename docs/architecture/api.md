@@ -90,7 +90,7 @@
 | `GET·POST /admin/teams`, `PATCH /admin/teams/{id}` | 상위 팀의 회사 일치와 순환을 검사한다. |
 | `PUT /admin/teams/order` | 같은 상위 조직 안의 순서를 한 번에 저장한다. 변경 이력에는 조직 변경 한 건을 남긴다. |
 | `GET /admin/members`, `GET·PATCH /admin/members/{id}` | 역할·팀·상태를 관리한다. 조직 관리자는 자신이나 다른 관리자·기능 담당자의 역할을 바꿀 수 없다. 최고관리자의 본인 소속·기능 담당 범위 설정은 허용한다. `departed`와 `handoverId`로 퇴사와 미완료 업무 인계를 함께 처리한다. |
-| `GET·PATCH /admin/settings` | 테마는 lilac, forest, ocean, terracotta 중 하나다. 미리보기에서는 저장하지 않는다. |
+| `GET·PATCH /admin/settings` | 테마는 lilac, forest, ocean, terracotta 중 하나다. 미리보기에서는 저장하지 않는다. 회사 이름(`name`)은 최고관리자만 바꾸며 다른 관리자는 403(`OWNER_REQUIRED`)이다. |
 | `GET·PUT /admin/policies/work` | 고정 출퇴근, 시차·유연, 교대·야간 중 하나를 설정한다. 이전 정책에 여러 형태가 있으면 서버는 모두 받고 웹은 `enabledModes`의 첫 번째 형태로 출근한다. `enabledLocations`는 `office`로 발행한다. |
 | `GET·PUT /admin/attendance-network` | [출근 확인](../design/mingle-v1/index.html#attendance-check)의 켜짐과 회사 인터넷 목록 전체를 읽고 바꾼다. `If-Match`가 필요하다. 주소는 범위의 첫 주소로 맞춰 저장하고 내부·과도한 범위·중복 주소는 422로 거부한다. `currentAddress`는 서버가 확인한 관리자 본인의 접속 주소다. |
 | `GET·PUT /admin/policies/leave` | 하루·반차·반반차·시간 단위와 휴가 종류를 정한다. 팀을 선택하거나 회사 전체를 지정한다. 실제 근무 예정 분에서 휴게를 제외해 계산하고 반올림 기준이 없으면 나누어떨어지지 않는 신청은 거부한다. |
@@ -178,7 +178,7 @@
 | `approval.changed`, `leave.changed` | 허용된 결재함·문서 또는 본인의 신청·잔액. 팀에는 휴가 이벤트를 보내지 않는다. |
 | `settings.changed`, `permissions.changed` | 메뉴·테마·정책을 다시 읽는다. 접근 회수 시 기존 데이터를 먼저 지운다. |
 | `organization.changed` | 조직 생성·수정 후 같은 회사의 활성 연결에 고정 식별자 `directory`만 전달한다. 조직도와 일정 조회를 갱신하고 현재 공개 대상에서 빠진 일정 상세는 닫는다. |
-| `presence.changed` | 같은 회사 활성 구성원의 주소록을 다시 읽는다. 상태 변경, 출퇴근, 휴가 승인·취소 시 보낸다. 프레임에는 구성원 ID만 있고 상태·메시지는 없다. 직접 고른 상태의 유지 시간이 끝날 때는 이벤트 없이 화면이 만료 시각에 다시 읽는다. |
+| `presence.changed` | 같은 회사 활성 구성원의 주소록을 다시 읽는다. 상태 변경, 출퇴근, 휴가 승인·취소 시 보낸다. 프레임에는 구성원 ID만 있고 상태·메시지는 없다. 직접 고른 상태의 유지 시간이 끝날 때는 이벤트가 없다. 본인 화면은 만료 시각에, 동료 화면은 1분마다 다시 읽는다. |
 | `session.revoked` | 연결과 재시도를 중단하고 세션을 폐기한다. 통지가 유실돼도 서버가 다음 요청을 차단한다. |
 
 같은 이벤트 ID와 대상별 이전 버전은 버린다. 연결을 복구하면 새 티켓과 권한을 확인하고 현재 화면을 다시 읽는다. 조회 중 받은 변경은 다시 조회해 ID로 합친다. 확정되지 않은 메시지만 기존 `clientMessageId`로 재시도한다. 다른 계정으로 로그인한 뒤 이전 대기열을 자동 전송하지 않는다.

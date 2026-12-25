@@ -228,8 +228,7 @@ const accessNav = [['data', '고객사 상세', 'shield-check']]
 const adNav = [
   ['home', '관리 홈', 'layout-dashboard'],
   ['members', '조직·계정', 'users-round'],
-  ['domain', '회사 도메인', 'globe-2'],
-  ['theme', '테마·시간대', 'palette'],
+  ['theme', '회사 설정', 'palette'],
   ['rules', '정책 설정', 'sliders-horizontal'],
   ['changes', '변경 이력', 'list-checks'],
 ]
@@ -284,7 +283,7 @@ function shell(active, content, type = 'work', extra = '') {
           ),
       ),
   )
-  const secondary = !desk && !ops && ['domain', 'theme', 'changes'].includes(active)
+  const secondary = !desk && !ops && ['theme', 'changes'].includes(active)
   const top = div(
     'mobiletop',
     flex(mark, b(ops ? '플랫폼 운영' : desk ? '모래상자' : '모래상자 관리')) +

@@ -35,6 +35,7 @@ export type AdminEdit =
   | { kind: 'bulk' }
   | { kind: 'member'; member: Member }
   | { kind: 'access'; member: Member }
+  | { kind: 'company-name' }
   | { kind: 'settings' }
   | { kind: 'catalog'; list: CatalogKind }
   | { kind: 'create-group' }
@@ -48,6 +49,7 @@ export const editTitles: Record<AdminEdit['kind'], string> = {
   bulk: '일괄 발급',
   member: '소속·역할 관리',
   access: '계정 관리',
+  'company-name': '회사 이름 변경',
   settings: '테마·시간대 변경',
   catalog: '목록 변경',
   'create-group': '새 그룹',
@@ -56,6 +58,7 @@ export const editTitles: Record<AdminEdit['kind'], string> = {
 }
 type EditorProps = {
   edit: AdminEdit
+  company: string
   client: Client
   teams: Team[]
   members: Member[]
@@ -937,6 +940,7 @@ export function Editor(props: EditorProps) {
   const [theme, setTheme] = useState(settings.theme)
   const teamFields = useFieldErrors<'name' | 'parentId'>('ma-team')
   const settingsFields = useFieldErrors<'timeZone'>('ma-settings')
+  const nameFields = useFieldErrors<'name'>('ma-company-name')
   const submit = (label: string, back?: () => void) => (
     <>
       {alertFor(error)}
@@ -1048,6 +1052,39 @@ export function Editor(props: EditorProps) {
       </form>
     )
   }
+  if (edit.kind === 'company-name')
+    return (
+      <form
+        className="mx-form"
+        noValidate
+        onSubmit={submitted((values) => {
+          const name = read(values, 'name')
+          if (!nameFields.check({ name: !name && '회사 이름을 입력해 주세요.' })) return
+          save(async () => {
+            onSettings(
+              await client.request<Schema['Settings']>('/admin/settings', {
+                method: 'PATCH',
+                etag: settings.etag,
+                body: { name },
+              }),
+            )
+          }, '회사 설정을 변경했어요.')
+        })}
+      >
+        <label htmlFor="mx-company-name">
+          회사 이름
+          <Input
+            id="mx-company-name"
+            name="name"
+            autoComplete="off"
+            defaultValue={props.company}
+            {...nameFields.field('name', { limit: 100 })}
+          />
+          {nameFields.message('name')}
+        </label>
+        {submit('저장')}
+      </form>
+    )
   if (edit.kind === 'settings')
     return (
       <form

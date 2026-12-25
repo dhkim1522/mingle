@@ -1,6 +1,5 @@
 /* Shared surfaces for the operator console and the administration area. */
-.ma-card,
-.ma-hero {
+.ma-card {
   min-width: 0;
   padding: var(--panel-inset);
   border-radius: 19px;
@@ -69,43 +68,6 @@
 .ma-card .mx-empty {
   background: none;
 }
-.ma-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  background: linear-gradient(112deg, var(--accent-soft), var(--rail) 65%, var(--blue-bg));
-}
-.ma-hero .mx-domain-link {
-  margin-top: 0;
-  font-weight: 650;
-  color: var(--accent-ink);
-}
-.ma-hero h2 {
-  font-size: var(--font-intro);
-  margin-block: 7px 4px;
-}
-.ma-hero p,
-.ma-hero small {
-  color: var(--label);
-  font-size: var(--font-helper);
-}
-.ma-hero img {
-  width: min(26%, 236px);
-  max-height: 119px;
-  object-fit: contain;
-}
-.ma-card .ma-hero img {
-  max-width: 118px;
-}
-.ma-primary-sample {
-  display: inline-flex;
-  background: var(--accent);
-  color: white;
-  border-radius: 9px;
-  padding: 7px 13px;
-  font-weight: 650;
-}
 /* The company line belongs to the page title above it. The scroll area itself moves up, so the line is not clipped. */
 .mx-body:has(> .ma-domain) {
   margin-top: calc(12px - var(--section-gap));
@@ -163,42 +125,179 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
 }
-.ma-pair > .ma-card:only-child,
-.ma-pair > .ma-wide {
+.ma-pair > .ma-card:only-child {
   grid-column: 1 / -1;
 }
-/* A fixed preview box: the image fits inside and never resizes the card. */
-.ma-logo-current {
+/* Company settings: each fact on one line, with what changes it at the end. */
+.ma-company-settings {
+  align-items: start;
+}
+.ma-card-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 10px;
   min-width: 0;
 }
-.ma-logo-current small {
+/* The space around a button's label reaches into the card's padding, so the label ends at the card's text edge. */
+.ma-card-head:has(> .mg-btn) {
+  margin-right: -12px;
+}
+.ma-card-head > .mg-btn {
+  margin-block: -8px;
+}
+.ma-rows {
+  display: grid;
+  margin: 0 -12px -10px 0;
+}
+.ma-rows > div {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 0 14px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 0;
+}
+.ma-rows > div + div {
+  background: linear-gradient(var(--line), var(--line)) 0 0 / calc(100% - 12px) 1px no-repeat;
+}
+.ma-rows dt {
+  color: var(--muted);
+}
+.ma-rows dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ma-rows small {
   display: block;
   margin-top: 3px;
   color: var(--muted);
 }
-.ma-logo-preview {
+.ma-rows .mg-badge {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.ma-rows .ma-row-actions {
+  display: flex;
+  gap: 2px;
+}
+.ma-rows .ma-row-note {
+  grid-column: 1 / -1;
+  padding: 8px 12px 8px 0;
+}
+.ma-rows .mg-company-logo {
+  height: 48px;
+  min-width: 48px;
+  max-width: min(150px, 100%);
+  border-radius: 10px;
+  vertical-align: top;
+}
+.ma-theme-dot {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: -3px;
+}
+.ma-logo-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ma-logo-empty small {
+  display: block;
+  margin-top: 0;
+  color: var(--muted);
+}
+.ma-logo-mark {
   display: inline-flex;
   flex: none;
   justify-content: center;
   align-items: center;
-  width: 64px;
-  height: 64px;
-  overflow: hidden;
-  border-radius: 16px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   background: var(--canvas);
   color: var(--accent-ink);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.ma-logo-preview > img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+/* The two places employees meet the logo, at the sizes those shells use; text stays at 12px or more. */
+.ma-logo-shells {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
-.ma-logo-guide {
+.ma-logo-shells figure {
+  min-width: 0;
+  margin: 0;
+}
+.ma-logo-shells figcaption {
+  margin-bottom: 6px;
   color: var(--muted);
+  font-size: var(--font-helper);
+}
+.ma-logo-shells figure > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 92px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ma-logo-shells b {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ma-logo-shells .mg-company-logo {
+  height: 24px;
+  min-width: 24px;
+  max-width: 72px;
+  border-radius: 7px;
+}
+.ma-logo-shells [data-device="pc"] > div {
+  flex-direction: column;
+  gap: 6px;
+}
+.ma-logo-shells [data-device="pc"] b {
+  font-size: 12px;
+}
+.ma-logo-shells [data-device="pc"] .mg-company-logo {
+  height: 31px;
+  min-width: 31px;
+  max-width: 66px;
+}
+.ma-record {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--canvas);
+}
+.ma-record > div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.ma-record dt {
+  color: var(--muted);
+}
+.ma-record dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .ma-blocks,
 .ma-block {
@@ -753,20 +852,14 @@ section > .ma-company-name {
   }
 }
 @media (max-width: 700px) {
-  .ma-card,
-  .ma-hero {
+  .ma-card {
     border-radius: 17px;
     gap: 14px;
   }
   .ma-first-team img {
     width: 72px;
   }
-  .ma-hero img {
-    width: 27%;
-    max-height: 72px;
-  }
   .ma-card,
-  .ma-hero,
   .ma-profile {
     padding: 17px;
   }

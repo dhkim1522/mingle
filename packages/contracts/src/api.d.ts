@@ -1244,7 +1244,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** 테마 또는 시간대 적용 */
+        /** 회사 이름·테마·시간대 적용 */
         patch: operations["applySettings"];
         trace?: never;
     };
@@ -3453,6 +3453,8 @@ export interface components {
             userType?: string;
         };
         Settings: {
+            /** @description 회사 이름. 구성원과 관리자 화면에 표시한다. */
+            name?: string;
             /** @enum {string} */
             theme: "lilac" | "forest" | "ocean" | "terracotta";
             timeZone: string;
@@ -3473,6 +3475,8 @@ export interface components {
             file: string;
         };
         SettingsPatch: {
+            /** @description 회사 이름. 최고관리자만 바꿀 수 있고 다른 관리자가 보내면 403 OWNER_REQUIRED다. */
+            name?: string;
             /** @enum {string} */
             theme?: "lilac" | "forest" | "ocean" | "terracotta";
             timeZone?: string;
