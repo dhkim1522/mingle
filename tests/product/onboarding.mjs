@@ -93,8 +93,18 @@ export async function onboarding(browser, origin, keys) {
     await button(member, '더보기').click()
     await expect(button(member, '관리자 시스템')).toHaveCount(0)
     await button(member.getByRole('dialog'), '로그아웃').click()
+    // The live connection can report the ended session before the response does.
+    let expiredFirst
+    await member.route('**/v1/auth/sessions/current', async (route) => {
+      const response = await route.fetch()
+      await new Promise((done) => setTimeout(done, 1500))
+      expiredFirst = await member.getByText('로그인 시간이 지났어요').count()
+      await route.fulfill({ response })
+    })
     await button(member.getByRole('dialog'), '로그아웃').click()
-    await expect(member.getByRole('heading', { name: '로그인' })).toBeVisible()
+    await expect(member.getByRole('heading', { name: '로그인', exact: true })).toBeVisible()
+    expect(expiredFirst).toBe(0)
+    await member.unroute('**/v1/auth/sessions/current')
     await expect(field(member, 'email')).toHaveAccessibleDescription('@sand.mingle.test')
     await expect(field(member, 'email')).toHaveValue('')
     await field(member, 'email').fill(username)

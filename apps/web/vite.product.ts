@@ -54,11 +54,31 @@ export default defineConfig({
           (file) => file.type === 'chunk' && file.facadeModuleId?.endsWith('/src/product/main.tsx'),
         )
         if (main?.type !== 'chunk') throw Error('Missing product login chunk')
+        // List the workspace files without a rel, so nothing loads until the login form
+        // shows and main.tsx turns them into prefetches.
+        const later = new Set<string>()
+        const collect = (name: string) => {
+          const file = bundle?.[name]
+          if (file?.type !== 'chunk' || file === main || later.has(name)) return
+          later.add(name)
+          for (const css of file.viteMetadata?.importedCss ?? []) later.add(css)
+          file.imports.forEach(collect)
+        }
+        const workspace = main.dynamicImports.find((name) => {
+          const file = bundle?.[name]
+          return file?.type === 'chunk' && file.facadeModuleId?.endsWith('/src/product/workspace.tsx')
+        })
+        if (!workspace) throw Error('Missing workspace chunk')
+        collect(workspace)
         return [
           { tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + main.fileName } },
           ...Array.from(main.viteMetadata?.importedCss ?? [], (css) => ({
             tag: 'link',
             attrs: { rel: 'preload', as: 'style', href: '/' + css },
+          })),
+          ...Array.from(later, (name) => ({
+            tag: 'link',
+            attrs: { 'data-later': true, as: name.endsWith('.css') ? 'style' : 'script', href: '/' + name },
           })),
         ]
       },

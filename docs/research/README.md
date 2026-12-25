@@ -17,6 +17,8 @@
 - [두레이](products/dooray.md)
 - [화면 캡처 도구](products/capture-tools.md)
 - [협업·운영 도구](products/collab-tools.md)
+- [근태·인사 서비스의 홈](products/hr-home.md)
+- [그룹웨어의 회사 로고](products/groupware.md)
 - [해외 디자인 기준](products/design-guides.md)
 
 ## 주제
@@ -38,3 +40,5 @@
 - [홈과 오늘 할 일](topics/home.md)
 - [운영자의 고객사 관리와 활동 기록](topics/operator-access.md)
 - [업무·결재 상세와 이어서 처리](topics/detail-panel.md)
+- [카드와 목록의 구성](topics/list-layout.md)
+- [회사 로고와 서비스 이름](topics/branding.md)

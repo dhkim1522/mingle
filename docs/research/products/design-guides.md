@@ -72,6 +72,13 @@
 - **GOV.UK** 숫자는 `type="number"` 대신 글자 입력칸에 `inputmode`(정수 `numeric`, 소수 `decimal`)를 쓴다. 복사·붙여넣기를 막지 않고, 알리지 않은 채 입력을 자르지 않는다. — [Text input](https://design-system.service.gov.uk/components/text-input/)
 - **GOV.UK** `type="number"`는 Chrome에서 `e`를 뺀 글자를 알림 없이 버리고, 스크롤로 값이 바뀔 수 있다(2020). — [Input type for numbers](https://technology.blog.gov.uk/2020/02/24/why-the-gov-uk-design-system-team-changed-the-input-type-for-numbers/)
 
+## 상태 라벨과 아이콘 상자
+
+2026-12-25 확인.
+
+- **Atlassian** 라벨은 상태처럼 중요한 정보에 쓰고 색만으로 뜻을 전하지 않는다(페이지 뒷부분은 요약으로만 확인). — [Lozenge](https://atlassian.design/components/lozenge/usage)
+- **Atlassian** 아이콘 상자는 글 옆에서 아이콘을 돋보이게 할 때 쓰고, 목록·표처럼 촘촘한 곳에는 진한 색을 쓰지 않는다. — [Icon tile](https://atlassian.design/components/icon/icon-tile/usage)
+
 ## 확인 필요
 
 - Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.

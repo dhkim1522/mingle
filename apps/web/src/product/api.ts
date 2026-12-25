@@ -77,6 +77,16 @@ export class ApiError extends Error {
   }
 }
 
+const writes = new Set<Promise<unknown>>()
+// Signing out or changing a password ends this tab's own session, and the
+// revocation can overtake the response. Let that response explain the exit,
+// but never keep a revoked screen open for a request that hangs.
+async function settled() {
+  const limit = new Promise((done) => setTimeout(done, 3000))
+  if (writes.size) await Promise.race([Promise.allSettled(writes), limit])
+  await new Promise((done) => setTimeout(done))
+}
+
 export function createClient(
   surface: 'app' | 'platform',
   membership?: string,
@@ -84,7 +94,16 @@ export function createClient(
 ): Client {
   const life = new AbortController()
   let csrf: Promise<string> | undefined
-  async function request<T>(path: string, options: Options = {}): Promise<T> {
+  function request<T>(path: string, options: Options = {}): Promise<T> {
+    const sent = send<T>(path, options)
+    if (options.method && options.method !== 'GET') {
+      const done = () => writes.delete(sent)
+      writes.add(sent)
+      sent.then(done, done)
+    }
+    return sent
+  }
+  async function send<T>(path: string, options: Options): Promise<T> {
     const { method = 'GET', etag, key, body, scope } = options
     const signal = options.signal ? AbortSignal.any([life.signal, options.signal]) : life.signal
     const headers = new Headers()
@@ -126,7 +145,9 @@ export function createClient(
         (membership || surface === 'platform') &&
         ((res.status === 401 && err.code !== 'INVALID_CREDENTIALS') || err.code === 'MEMBERSHIP_CHANGED')
       )
-        onExpired?.()
+        void settled().then(() => {
+          if (!life.signal.aborted) onExpired?.()
+        })
       throw new ApiError(res.status, err.code ?? 'SERVER_ERROR')
     }
     const result =
@@ -195,7 +216,10 @@ export function live(
       }
       ws.onclose = ({ code, reason }) => {
         if (stop.signal.aborted) return
-        if (onRevoked && code === 1008 && reason === 'session.revoked') onRevoked()
+        if (onRevoked && code === 1008 && reason === 'session.revoked')
+          void settled().then(() => {
+            if (!stop.signal.aborted) onRevoked()
+          })
         else reconnect()
       }
     } catch (error) {

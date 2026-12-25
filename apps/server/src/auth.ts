@@ -14,12 +14,10 @@ import {
   page,
   same,
   seal,
-  tenant,
 } from './core'
 import { groupsChanged } from './groups'
-import { currentLogo } from './logo'
 import { hashPassword, matches, passwordProblem, secret } from './password'
-import { reserve } from './throttle'
+import { reserve, reserveLogin } from './throttle'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
 // Reauthentication is only for an already authenticated principal. Never use
@@ -27,8 +25,7 @@ export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: 
 export async function verify(ctx: Access, password: string) {
   if (!ctx.auth.account_id) fail(401, 'UNAUTHENTICATED')
   const key = seal('reauth', ctx.surface, ctx.auth.account_id)
-  await reserve(`login:${ctx.source}`, 300)
-  const clear = await reserve(key, 5)
+  const clear = await reserveLogin(ctx.source, key)
   const {
     rows: [row],
   } = await ctx.db.query(
@@ -43,21 +40,30 @@ type CredentialRow = Schema['Account'] & {
   password_hash: string
   company_id: string | null
   temporary_until: Date | null
+  member: string | null
+  version: number | null
 }
 
 async function credentials(ctx: Access, input: Schema['Credentials']) {
   const id = input.email.toLowerCase()
   const email = id.includes('@') ? id : id + '@mingle.test'
   const key = seal('attempt', email)
-  await reserve(`login:${ctx.source}`, 300)
-  const clear = await reserve(key, 5)
+  const clear = await reserveLogin(ctx.source, key)
   // Only a unique, active identifier may choose a realm. Never try a
   // second password hash or let a client choose a more privileged role.
-  const candidates = await ctx.db.query<{ surface: Access['surface']; company_id: string | null }>(
-    'SELECT surface, company_id FROM accounts WHERE email=$1 AND NOT archived LIMIT 2',
+  // Company membership and credential updates share the same lock order, so the
+  // company is locked first. This lookup can only select a lock, never establish authorization.
+  const { rows: candidates } = await ctx.db.query<{ surface: Access['surface']; tenant: string | null }>(
+    `WITH candidates AS MATERIALIZED (
+       SELECT surface,company_id FROM accounts WHERE email=$1 AND NOT archived LIMIT 2
+     ), locked AS MATERIALIZED (
+       SELECT id FROM tenants WHERE id=(SELECT min(company_id) FROM candidates HAVING count(*)=1) FOR SHARE
+     )
+     SELECT c.surface,set_config('mingle.tenant',l.id,true) AS tenant
+     FROM candidates c LEFT JOIN locked l ON l.id=c.company_id`,
     [email],
   )
-  const realm = candidates.rowCount === 1 ? candidates.rows[0].surface : undefined
+  const realm = candidates.length === 1 ? candidates[0].surface : undefined
   if (
     !realm ||
     (ctx.op === 'loginOwner' && realm !== 'platform') ||
@@ -67,29 +73,25 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
     fail(401, 'INVALID_CREDENTIALS')
   }
   ctx.surface = realm
-  // Company membership and credential updates share the same lock order.
-  // The first lookup can only select a lock, never establish authorization.
-  const company = candidates.rows[0].company_id
-  if (ctx.surface === 'app' && company) await bind(ctx, company, false)
+  if (realm === 'app') ctx.tenant = candidates[0].tenant ?? ''
+  // The company lock keeps the membership unchanged until this request commits.
   const {
     rows: [row],
   } = await ctx.db.query<CredentialRow>(
-    `SELECT id AS "accountId", email,password_hash,company_id,temporary_until
-     FROM accounts WHERE surface=$1 AND email=$2 AND NOT archived FOR UPDATE`,
-    [ctx.surface, email],
+    `SELECT a.id AS "accountId",a.email,a.password_hash,a.company_id,a.temporary_until,m.id AS member,m.version
+     FROM accounts a
+     LEFT JOIN tenants t ON t.id=a.company_id AND t.id=$3 AND t.state='active'
+     LEFT JOIN members m ON m.tenant_id=t.id AND m.account_id=a.id AND m.status='active'
+     WHERE a.surface=$1 AND a.email=$2 AND NOT a.archived FOR UPDATE OF a`,
+    [ctx.surface, email, ctx.tenant],
   )
   if (!(await matches(input.password, row?.password_hash))) fail(401, 'INVALID_CREDENTIALS')
   await clear()
   let membership: { id: string; version: number } | undefined
   if (ctx.surface === 'app') {
-    if (!row.company_id || row.company_id !== ctx.tenant) fail(401, 'INVALID_CREDENTIALS')
-    const result = await ctx.db.query<{ id: string; version: number }>(
-      `SELECT m.id,m.version FROM members m JOIN tenants t ON t.id=m.tenant_id
-       WHERE m.tenant_id=$1 AND m.account_id=$2 AND t.state='active' AND m.status='active'`,
-      [ctx.tenant, row.accountId],
-    )
-    if (result.rowCount !== 1) fail(401, 'INVALID_CREDENTIALS')
-    membership = result.rows[0]
+    if (!row.company_id || row.company_id !== ctx.tenant || !row.member || row.version === null)
+      fail(401, 'INVALID_CREDENTIALS')
+    membership = { id: row.member, version: row.version }
   }
   if (row.temporary_until && row.temporary_until.getTime() <= Date.now()) fail(403, 'TEMP_EXPIRED')
   return { row, membership }
@@ -130,7 +132,7 @@ async function login(ctx: Access, input: Schema['Credentials']) {
   if (member) {
     const active = await current(ctx, member)
     if (active.version !== ctx.auth.permission_version) fail(409, 'MEMBERSHIP_CHANGED')
-    return ok(await session(ctx))
+    return ok(session(ctx))
   }
   if (ctx.surface === 'app') return ok({ accountId, email })
   await db.query("INSERT INTO global_activity(owner_id,action,result) VALUES($1,'login','allowed')", [
@@ -294,24 +296,30 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
   else ctx.claimed = req.get('X-Tenant-Session')
 }
 
-type MemberContext = Access & { isOwner?: boolean }
+type Company = Pick<Schema['Tenant'], 'name' | 'theme' | 'timeZone'> & { logo: Schema['CompanyLogo'] | null }
+type MemberContext = Access & { isOwner?: boolean; company?: Company }
 async function current(ctx: MemberContext, id: string) {
-  const row = await one<{ roles: Schema['Roles']; version: number; owner: boolean }>(
+  const { roles, version, owner, ...company } = await one<
+    Company & { roles: Schema['Roles']; version: number; owner: boolean }
+  >(
     ctx.db,
-    `SELECT m.roles,m.version,m.is_owner AS owner FROM members m JOIN tenants t ON t.id=m.tenant_id
+    `SELECT m.roles,m.version,m.is_owner AS owner,t.name,t.theme,t.time_zone AS "timeZone",
+ (SELECT jsonb_build_object('id',l.id,'mediaType',l.media_type,'width',l.width,'height',l.height)
+  FROM company_logos l WHERE l.tenant_id=t.id) AS logo FROM members m JOIN tenants t ON t.id=m.tenant_id
  JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id AND a.surface='app' AND NOT a.archived
  WHERE m.tenant_id=$1 AND m.id=$2 AND m.account_id=$3 AND m.status='active' AND t.state='active'
  AND a.temporary_until IS NULL ${['clockIn', 'clockOut'].includes(ctx.op) ? 'FOR UPDATE OF m' : ''}`,
     [ctx.tenant, id, ctx.auth.account_id],
   )
   ctx.member = id
-  ctx.roles = row.roles
-  ctx.isOwner = row.owner
-  return row
+  ctx.roles = roles
+  ctx.isOwner = owner
+  ctx.company = company
+  return { roles, version }
 }
-async function session(ctx: MemberContext): Promise<Schema['Session']> {
-  const company = await tenant(ctx)
-  const logo = await currentLogo(ctx)
+// current() read the company with the live permissions.
+function session(ctx: MemberContext): Schema['Session'] {
+  const { logo, ...company } = ctx.company ?? fail(401, 'UNAUTHENTICATED')
   return {
     ...(logo ? { logo } : {}),
     owner: ctx.isOwner === true,
@@ -319,7 +327,7 @@ async function session(ctx: MemberContext): Promise<Schema['Session']> {
       ctx.roles.hrAll || ctx.roles.hrTeamIds.length
         ? (ctx.roles.hrPermissions ?? ['records', 'attendance', 'leave'])
         : [],
-    membership: { membershipId: ctx.member, tenantId: company.id, tenantName: company.name },
+    membership: { membershipId: ctx.member, tenantId: ctx.tenant, tenantName: company.name },
     expiresAt: ctx.auth.expires_at.toISOString(),
     permissionVersion: ctx.auth.permission_version ?? 1,
     timeZone: company.timeZone,
@@ -413,12 +421,12 @@ export async function identity(ctx: Access) {
       const member = await current(ctx, membershipId)
       if (ctx.auth.permission_version !== member.version) fail(409, 'MEMBERSHIP_CHANGED')
       await rotate(ctx, ctx.auth.account_id ?? undefined, membershipId, member.version)
-      return ok(await session(ctx), 201)
+      return ok(session(ctx), 201)
     }
     case 'logout':
       return logout(ctx)
     case 'getMe':
-      return ok(await session(ctx))
+      return ok(session(ctx))
     case 'issueSocketTicket': {
       const ticket = secret()
       const row = await one<{ expiresAt: Date }>(

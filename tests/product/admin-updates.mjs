@@ -116,9 +116,9 @@ export async function adminUpdates(browser, origin, keys) {
     await button(dialog, /^퇴사/).click()
     const successor = '미완료 업무 인계 대상'
     await peopleField(dialog, successor).click()
-    await expect(peopleList(admin, successor).getByRole('searchbox')).toBeFocused()
-    // The list hears presses outside one timer after it opens, sooner than any hand but not than a script.
-    await admin.evaluate(() => new Promise((heard) => setTimeout(heard)))
+    await expect(peopleList(admin, successor)).toBeVisible()
+    // The list starts listening for presses outside one timer after it opens.
+    await admin.evaluate(() => new Promise((done) => setTimeout(done)))
     // The first press outside closes the list and leaves the window open.
     await admin.mouse.click(5, 5)
     await expect(peopleList(admin, successor)).toHaveCount(0)

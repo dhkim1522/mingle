@@ -11,6 +11,7 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import { ArrowLeft, ArrowRight, Clock3 } from 'lucide-react'
@@ -100,7 +101,18 @@ function MemberApp({
     session?.expiresAt,
   ])
   const workViews = useMemo<WorkViews>(() => ({ scope, teams: new Map() }), [scope])
-  const leave = useCallback(() => onLeave(expired), [onLeave])
+  // The first reason to leave wins. A later revocation must not replace it.
+  const left = useRef(false)
+  const quit = useCallback(
+    (note?: string) => {
+      if (left.current) return
+      left.current = true
+      if (note !== expired) announce()
+      onLeave(note)
+    },
+    [onLeave],
+  )
+  const leave = useCallback(() => quit(expired), [quit])
   const client = useMemo(
     () => (membership ? createClient('app', membership, leave) : undefined),
     [membership, leave],
@@ -213,8 +225,7 @@ function MemberApp({
     } catch (e) {
       if (!(e instanceof ApiError && e.status === 401)) throw e
     }
-    announce()
-    onLeave()
+    quit()
   }
   if (page === 'workspace' && client && session) {
     const actions = {
@@ -240,10 +251,7 @@ function MemberApp({
                 session={session}
                 client={client}
                 onExit={backToMingle}
-                onAccessChange={() => {
-                  announce()
-                  onLeave('계정 권한이 변경됐어요. 다시 로그인해 주세요.')
-                }}
+                onAccessChange={() => quit('계정 권한이 변경됐어요. 다시 로그인해 주세요.')}
                 onSettings={(settings) =>
                   setSession({
                     ...session,
@@ -282,10 +290,7 @@ function MemberApp({
               company={session.membership.tenantName}
               name={security}
               onClose={() => showSecurity(undefined)}
-              onChanged={() => {
-                announce()
-                onLeave('비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.')
-              }}
+              onChanged={() => quit('비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.')}
             />
           )}
           <Modal
@@ -453,6 +458,14 @@ function Root() {
       window.removeEventListener('pageshow', restore)
     }
   }, [account, enter, leave, link])
+
+  // Fetch the workspace while the person types. A prefetch only fills the HTTP
+  // cache, so a failure here cannot break the later import.
+  const waiting = destination === 'login' && fontsReady && !admin
+  useEffect(() => {
+    if (!waiting) return
+    for (const later of document.querySelectorAll<HTMLLinkElement>('link[data-later]')) later.rel = 'prefetch'
+  }, [waiting])
 
   if (link && fontsReady)
     return (
