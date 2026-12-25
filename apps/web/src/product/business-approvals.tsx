@@ -108,7 +108,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   }
   const list = readers.data
     ? documents.data?.filter((row) =>
-        [row.title, nameOf(readers.data?.people ?? [], row.authorId)]
+        [row.title, nameOf(readers.data?.names ?? [], row.authorId)]
           .join(' ')
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
@@ -206,7 +206,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                   <span className="biz-grow">
                     <strong className="biz-list-title">{item.title}</strong>
                     <small>
-                      {nameOf(readers.data?.people ?? [], item.authorId)} · {documentDescription(box, item)}
+                      {nameOf(readers.data?.names ?? [], item.authorId)} · {documentDescription(box, item)}
                       {item.amountKrw !== undefined && ` · ${item.amountKrw.toLocaleString('ko-KR')}원`}
                       {item.leave &&
                         ` · ${period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone)}`}
@@ -264,7 +264,7 @@ const delegationCodes = {
 function Delegations({
   client,
   session,
-  readers: { delegations, policies, people, teams, retryRefresh },
+  readers: { delegations, policies, people, names, teams, retryRefresh },
   reload,
 }: BusinessProps & { readers: Readers; reload: () => void }) {
   const me = session.membership.membershipId
@@ -358,7 +358,7 @@ function Delegations({
                 <div className="biz-grow">
                   <b>
                     {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} ·{' '}
-                    {nameOf(people, own ? d.delegateId : d.grantorId)}
+                    {nameOf(names, own ? d.delegateId : d.grantorId)}
                   </b>
                   <small>
                     {kindLabels[d.scope]} · {period(d.fromTime, d.toTime, session.timeZone)} ·{' '}
@@ -395,7 +395,7 @@ function Delegations({
                   <PeopleField
                     label="대결자"
                     name="대결자"
-                    directory={{ people, teams, session }}
+                    directory={{ people, names, teams, session }}
                     candidates={people.filter((person) => person.id !== me)}
                     value={delegateId ? [delegateId] : []}
                     placeholder="대결자를 선택해 주세요"
@@ -440,8 +440,8 @@ function Delegations({
               </>
             ) : (
               <p>
-                {nameOf(people, current.delegateId)}님의 {kindLabels[current.scope]} 대결 권한이 즉시
-                종료돼요. 이미 처리한 결재는 유지돼요.
+                {nameOf(names, current.delegateId)}님의 {kindLabels[current.scope]} 대결 권한이 즉시 종료돼요.
+                이미 처리한 결재는 유지돼요.
               </p>
             )}
             {alertFor(action.error)}

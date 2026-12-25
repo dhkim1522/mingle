@@ -2,7 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { IconButton, Input } from '@mingle/ui'
 import { Building2, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useState } from 'react'
-import { type BusinessProps, nameOf, type Person } from './business-common'
+import { type BusinessProps, loadPeople, nameOf } from './business-common'
 import type { FieldControl } from './field-errors'
 import type { FormField } from './business-form-kinds'
 import { Loading, useLoad } from './controls'
@@ -17,11 +17,11 @@ export async function loadDirectory(
   { client, session }: BusinessProps,
   signal?: AbortSignal,
 ): Promise<FormDirectory> {
-  const [people, teams] = await Promise.all([
-    client.list<Person>('/members', { signal }),
+  const [{ people, names }, teams] = await Promise.all([
+    loadPeople(client, signal),
     client.list<Schema['Team']>('/teams', { signal }),
   ])
-  return { people, teams, session }
+  return { people, names, teams, session }
 }
 export function useFormDirectory(
   { client, session }: BusinessProps,
@@ -74,7 +74,7 @@ export function followedValues(
 
 export function referenceName(kind: FormField['kind'], id: string, directory?: FormDirectory) {
   if (!directory) return '…'
-  if (kind === 'member') return nameOf(directory.people, id)
+  if (kind === 'member') return nameOf(directory.names, id)
   return directory.teams.find((team) => team.id === id)?.name ?? '없어진 부서'
 }
 

@@ -50,6 +50,7 @@ import {
   useCommand,
   useDiscardGuard,
 } from './controls'
+import type { PersonLabel } from './business-labels'
 import { openWindow } from './device'
 import { useFieldErrors } from './field-errors'
 import { Inbox, useInbox } from './inbox'
@@ -296,6 +297,13 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       onTransientError: withoutPresence,
     },
   )
+  // A failed read only costs the names of those who left, so it never holds the workspace back.
+  const inactive = useRows<PersonLabel>(
+    client,
+    '/inactive-members?limit=100',
+    version.directory,
+    version.directory,
+  )
   const [statusOpen, openStatus] = useState(false)
   // Meetings, absences and the local workday can change without any write.
   // Refresh only while a surface showing presence is visible. Manual choices
@@ -371,11 +379,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const me = session.membership.membershipId
   const self = members.rows?.find((person) => person.id === me)
   const directory =
-    members.rows && teams.rows
+    members.rows && teams.rows && (inactive.rows || inactive.error)
       ? {
           client,
           session,
           members: members.rows,
+          names: [...members.rows, ...(inactive.rows ?? [])],
           teams: teams.rows,
           me,
           myTeams: teams.rows

@@ -120,7 +120,7 @@
 | 소속·정책·인사 | 열과 제약 |
 | --- | --- |
 | accounts · sessions | 비밀번호 해시 `password_hash`와 최초 설정 대기 또는 임시 비밀번호 기한 `temporary_until`을 확인한다. 013부터 계정 전용 `personal_email`과 현재 일회용 링크의 난수·만료·요청·발송 대기 시각을 보관한다. 서명은 회사·계정·개인 이메일·용도·난수를 묶어 발송 시 생성한다. 인증된 세션은 `managed=true`여야 한다. |
-| members | `active`·`suspended`·`departed` 상태와 역할·권한 버전·최고관리자 여부를 관리한다. 퇴사 후에도 작성자 참조를 보존한다. |
+| members | `active`·`suspended`·`departed` 상태와 역할·권한 버전·최고관리자 여부를 관리한다. 퇴사 후에도 작성자 참조와 표시명을 보존한다. 기록에 이름을 표시할 때만 `active`가 아닌 행의 ID와 표시명을 읽는다. |
 | owner_context · tenant_actor | 운영 세션·운영자·사유·재확인·만료·종료 시각. I(owner_session_id, closed_at). 행위자는 member_id 또는 owner_id 중 하나만 가지며 각각 U(member_id), U(owner_id). 운영자 작업마다 선택 기록 ID도 남긴다. |
 | member_groups · group_members | 회사별 U(lower(name)). 그룹장은 같은 회사 구성원이며 그룹에 포함될 때만 표시한다. 권한 의미가 없다. |
 | teams · team_members · members.roles | 상위 팀은 동일 회사 팀을 참조한다. U(team_id, member_id). 조직장 권한, 기능별 허용 목록과 전사·부서별 담당 범위를 분리한다. |

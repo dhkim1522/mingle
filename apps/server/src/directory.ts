@@ -87,6 +87,15 @@ export async function members(ctx: Access, id?: string): Promise<Schema['AdminMe
     etag: tag(r.version),
   }))
 }
+// Records outlive the people in them. Everyone in the company may read who that was, and nothing else.
+async function inactiveMembers(ctx: Access): Promise<Schema['MemberName'][]> {
+  const { rows } = await ctx.db.query(
+    `SELECT id,display_name AS "displayName" FROM members
+     WHERE tenant_id=$1 AND status<>'active' ORDER BY display_name,id`,
+    [ctx.tenant],
+  )
+  return rows
+}
 // Presence is attached only after the active same-company filter above.
 async function withPresence(ctx: Access, people: Schema['PublicMember'][]) {
   const states = await presences(
@@ -281,6 +290,8 @@ export async function directory(ctx: Access) {
       )
       return ok({ ...listed, items: await withPresence(ctx, listed.items) })
     }
+    case 'listInactiveMembers':
+      return ok(page(ctx, await inactiveMembers(ctx)))
     case 'getMember': {
       const found = profile(
         (await members(ctx, ctx.params.id)).find((m) => m.status === 'active' && !m.firstLogin) ??

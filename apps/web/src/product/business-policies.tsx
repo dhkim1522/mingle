@@ -15,7 +15,16 @@ import {
 import { SlidersHorizontal, Send, Check, ChevronRight, History, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { type BusinessProps, fieldHint, type Person, problem, toggle, useWrite } from './business-common'
+import {
+  type BusinessProps,
+  fieldHint,
+  loadPeople,
+  type Person,
+  type PersonLabel,
+  problem,
+  toggle,
+  useWrite,
+} from './business-common'
 import { ApprovalForms } from './business-forms'
 import { AttendanceNetworks } from './business-network'
 import {
@@ -107,12 +116,12 @@ export function Policies({
   const state = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
-        const [teams, people, versions] = await Promise.all([
+        const [teams, { people, names }, versions] = await Promise.all([
           client.list<Team>('/admin/teams', { signal }),
-          client.list<Person>('/members', { signal }),
+          loadPeople(client, signal),
           fetchLatest(client, targets, signal),
         ])
-        return { teams, people, versions, targets }
+        return { teams, people, names, versions, targets }
       },
       [client, targets],
     ),
@@ -150,6 +159,7 @@ type EditorProps = BusinessProps & {
   setKind: (kind: Kind) => void
   versions: Versions
   people: Person[]
+  names: PersonLabel[]
   teams: Team[]
   targets: string[]
   history: () => void
@@ -163,6 +173,7 @@ function Editor({
   targets,
   versions,
   people,
+  names,
   teams,
   select,
   done,
@@ -332,7 +343,7 @@ function Editor({
       {extra === 'network' ? (
         <AttendanceNetworks client={client} />
       ) : extra === 'forms' ? (
-        <ApprovalForms client={client} session={session} people={people} teams={teams} />
+        <ApprovalForms client={client} session={session} people={people} names={names} teams={teams} />
       ) : (
         <div className="ma-policy">
           <section className="biz-card ma-scope">
@@ -394,7 +405,7 @@ function Editor({
                 ) : (
                   <ApprovalFields
                     rules={draft.approval}
-                    directory={{ people, teams, session }}
+                    directory={{ people, names, teams, session }}
                     fields={fields}
                     change={(approval) => setDraft({ ...draft, approval })}
                   />
@@ -521,7 +532,7 @@ function Editor({
                 title={`${labels[key]} · ${key === 'approval' ? '회사 전체' : label}`}
                 original={base[key][0]}
                 next={next[key]}
-                people={people}
+                names={names}
                 split={mixed(base, key)}
               />
             ))}

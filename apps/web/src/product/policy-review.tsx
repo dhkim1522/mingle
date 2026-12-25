@@ -1,7 +1,7 @@
 import { Badge, Disclosure, Notice } from '@mingle/ui'
 import { ArrowRight } from 'lucide-react'
 import { Fragment } from 'react'
-import type { Person } from './business-common'
+import type { PersonLabel } from './business-common'
 import { comparePolicy, type Item, type Line, policyItems, type PolicyRules } from './policy-changes'
 
 function Lines({ lines }: { lines: Line[] }) {
@@ -47,13 +47,14 @@ type Props = {
   title: string
   original: { rules: PolicyRules | null; version: number }
   next: PolicyRules
-  people: Person[]
+  /** Those who left included. */
+  names: PersonLabel[]
   /** The chosen teams no longer share one version to compare with. */
   split: boolean
 }
 /** One policy in the review before publishing: the items that change, then the untouched ones folded. */
-export function PolicyReview({ title, original, next, people, split }: Props) {
-  const compared = !split && original.rules ? comparePolicy(original.rules, next, people) : undefined
+export function PolicyReview({ title, original, next, names, split }: Props) {
+  const compared = !split && original.rules ? comparePolicy(original.rules, next, names) : undefined
   return (
     <section className="biz-separator biz-review">
       <div className="biz-review-title">
@@ -99,7 +100,7 @@ export function PolicyReview({ title, original, next, people, split }: Props) {
           )}
         </>
       ) : (
-        <Items items={policyItems(next, people)} />
+        <Items items={policyItems(next, names)} />
       )}
     </section>
   )

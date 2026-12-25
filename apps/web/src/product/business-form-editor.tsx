@@ -14,7 +14,7 @@ import {
 import { Dialog } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, type Client } from './api'
-import { type Person, problem, useWrite } from './business-common'
+import { type Person, type PersonLabel, problem, useWrite } from './business-common'
 import { FormCanvas, itemName, KindPalette } from './business-form-canvas'
 import {
   copyField,
@@ -52,6 +52,7 @@ export function FormEditor({
   client,
   session,
   people,
+  names,
   teams,
   form,
   close,
@@ -60,6 +61,7 @@ export function FormEditor({
   client: Client
   session: Schema['Session']
   people: Person[]
+  names: PersonLabel[]
   teams: Schema['Team'][]
   form?: ApprovalForm
   close: () => void
@@ -286,7 +288,7 @@ export function FormEditor({
     <FormSettings
       draft={draft}
       issue={issues.description}
-      directory={{ people, teams, session }}
+      directory={{ people, names, teams, session }}
       change={(patch) => {
         change(patch)
         if ('description' in patch)
@@ -522,7 +524,7 @@ export function FormEditor({
           {preview && (
             <FormPreview
               draft={draft}
-              directory={{ people, teams, session }}
+              directory={{ people, names, teams, session }}
               me={session.membership.membershipId}
               narrow={narrow}
               close={() => setPreview(false)}

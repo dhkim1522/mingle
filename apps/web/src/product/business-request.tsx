@@ -122,7 +122,7 @@ const endOrder = '종료 시간을 시작 시간보다 늦게 입력해 주세�
 export function LeaveForm({
   client,
   session,
-  readers: { policies, retryRefresh, people },
+  readers: { policies, retryRefresh, names },
   close,
   created,
   previous,
@@ -597,7 +597,7 @@ export function LeaveForm({
             {policies.approval?.leaveDefault ? (
               <>
                 <b>예정 결재선</b>
-                <Route stages={policies.approval.leaveDefault.stages} people={people} />
+                <Route stages={policies.approval.leaveDefault.stages} names={names} />
               </>
             ) : (
               <p>결재자는 초안에서 선택해요.</p>

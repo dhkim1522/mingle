@@ -332,7 +332,7 @@ type Lock = { lock: (busy: boolean) => void }
 function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const {
     item,
-    readers: { people },
+    readers: { names },
     session,
     client,
     reload,
@@ -364,9 +364,9 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
     <>
       <div className="biz-between">
         <div className="biz-person">
-          <Avatar name={nameOf(people, item.authorId)} tone="blue" />
+          <Avatar name={nameOf(names, item.authorId)} tone="blue" />
           <div className="biz-grow">
-            <strong>{nameOf(people, item.authorId)}</strong>
+            <strong>{nameOf(names, item.authorId)}</strong>
             <small>{item.form?.name ?? kindLabels[item.kind]}</small>
           </div>
         </div>
@@ -439,7 +439,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
 }
 
 function SubmitRoute({
-  readers: { policies, people, teams },
+  readers: { policies, people, names, teams },
   session,
   item,
   client,
@@ -502,7 +502,7 @@ function SubmitRoute({
     return (
       <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 회사 관리자에게 설정을 요청해 주세요.</Notice>
     )
-  const directory = { people, teams, session }
+  const directory = { people, names, teams, session }
   const candidates = people.filter((p) => p.id !== item.authorId)
   const shownStages = auto ? (policyRoute.data?.stages ?? []) : stages
   const blocked = new Set(shownStages.flatMap((stage) => stage.approverIds))
@@ -587,7 +587,7 @@ function SubmitRoute({
           <small>
             {[
               item.form?.name,
-              nameOf(people, item.authorId),
+              nameOf(names, item.authorId),
               amount !== undefined ? `${amount.toLocaleString('ko-KR')}원` : undefined,
             ]
               .filter(Boolean)
@@ -610,9 +610,9 @@ function SubmitRoute({
         {shownStages.flatMap((stage, index) =>
           stage.approverIds.map((id) => (
             <div className="biz-person" key={`${index}-${id}`}>
-              <Avatar name={nameOf(people, id)} />
+              <Avatar name={nameOf(names, id)} />
               <div className="biz-grow">
-                <strong>{nameOf(people, id)}</strong>
+                <strong>{nameOf(names, id)}</strong>
                 <small>
                   {index + 1}단계{stage.mode === 'parallel' ? ' · 병렬 합의' : ''}
                 </small>
@@ -629,7 +629,7 @@ function SubmitRoute({
             <strong>참조자</strong>
             <small>
               {references.length
-                ? references.map((id) => nameOf(people, id)).join(', ')
+                ? references.map((id) => nameOf(names, id)).join(', ')
                 : '지정된 참조자가 없어요.'}
             </small>
           </div>
@@ -664,7 +664,7 @@ function SubmitRoute({
                   ? defaultLabel
                   : '직접 지정한 결재선'}
             </strong>
-            <Route people={people} stages={preview.stages} refs={preview.referenceIds} />
+            <Route names={names} stages={preview.stages} refs={preview.referenceIds} />
           </div>
           <Notice>
             상신 후에는 본문과 결재선을 수정할 수 없어요. 첫 결재자가 처리하기 전까지 회수할 수 있어요.
@@ -791,7 +791,7 @@ function DecisionPanel({
   item,
   session,
   client,
-  readers: { people, delegations },
+  readers: { names, delegations },
   saved,
   reload,
   lock,
@@ -880,7 +880,7 @@ function DecisionPanel({
           <div key={step.id} className="biz-inset">
             <div className="biz-between">
               <b>
-                {step.order}단계 · {nameOf(people, step.approverId)}
+                {step.order}단계 · {nameOf(names, step.approverId)}
               </b>
               <Badge
                 tone={
@@ -902,13 +902,13 @@ function DecisionPanel({
             </small>
             {step.actualActorId && (
               <p>
-                {step.delegationId ? '대결자' : '처리자'} · {nameOf(people, step.actualActorId)}
+                {step.delegationId ? '대결자' : '처리자'} · {nameOf(names, step.actualActorId)}
               </p>
             )}
             {step.reason && <p className="biz-text">반려 사유 · {step.reason}</p>}
             {grant && (
               <Notice>
-                {nameOf(people, grant.grantorId)}님을 대신해 결재해요. {stamp(grant.toTime, session.timeZone)}
+                {nameOf(names, grant.grantorId)}님을 대신해 결재해요. {stamp(grant.toTime, session.timeZone)}
                 에 끝나요.
               </Notice>
             )}
@@ -930,7 +930,7 @@ function DecisionPanel({
         )
       })}
       {!!item.referenceIds.length && (
-        <p>참조 · {item.referenceIds.map((id) => nameOf(people, id)).join(', ')}</p>
+        <p>참조 · {item.referenceIds.map((id) => nameOf(names, id)).join(', ')}</p>
       )}
       {pending && !actionable && !reference && !author && (
         <small>아직 내 결재 차례가 아니거나 이미 처리한 문서예요.</small>
@@ -953,7 +953,7 @@ function DecisionPanel({
           </b>
           {choice.type !== 'withdraw' && choice.grant && (
             <p>
-              원 결재자 · {nameOf(people, choice.grant.grantorId)} / 대결자 · {nameOf(people, me)}
+              원 결재자 · {nameOf(names, choice.grant.grantorId)} / 대결자 · {nameOf(names, me)}
             </p>
           )}
           {choice.type === 'reject' && (
