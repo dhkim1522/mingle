@@ -10,6 +10,7 @@ import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
+import { homeLayout } from './home.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
@@ -210,8 +211,8 @@ async function review(owner, large) {
         }
         if (w === 1440) {
           const rail = page.getByRole('navigation', { name: '주 메뉴' })
-          await expect(rail.getByRole('button').nth(2)).toHaveAccessibleName('일정')
-          await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('일정')
+          await expect(rail.getByRole('button').nth(4)).toHaveAccessibleName('알림')
           await expect(btn('새 기안')).toBeVisible()
         }
         if (w <= 700) {
@@ -1365,7 +1366,7 @@ async function review(owner, large) {
     await loginId.fill(owner && !large ? alias : address(alias))
     await page.locator('[name=password]').fill(keys[alias])
     await click('로그인')
-    await btn(owner ? '고객사 등록' : '새 대화').waitFor()
+    await btn(owner ? '고객사 등록' : '오늘 일정 전체 보기').waitFor()
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
     if (large) {
       if (owner) await click(/내 프로필/)
@@ -1412,7 +1413,10 @@ async function review(owner, large) {
       await click(/내 프로필/)
       await item('ops-settings', '개인 설정', true)
     } else {
-      await item('start')
+      await expect(page.locator('.home-columns')).toBeVisible()
+      await item('today')
+      await homeLayout({ page, origin, inspect })
+      await item('start', '대화')
       await item('new-room', '새 대화', true)
       // One checklist decides the kind; a second person opens the optional room name.
       await click('새 대화')
@@ -1833,6 +1837,7 @@ async function review(owner, large) {
       const roomList = (url) => url.pathname === '/v1/rooms'
       await page.route(roomList, manyRooms)
       await page.reload()
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await click('메시지 메뉴', own)
       await page.getByRole('menuitem', { name: '전달' }).click()
@@ -1851,6 +1856,7 @@ async function review(owner, large) {
       await page.unroute(roomList, manyRooms)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       // Room notice: one line under the header, unfolded in place, and the room information
@@ -1922,6 +1928,7 @@ async function review(owner, large) {
       await page.route(roomList, withNotice)
       await page.route(noticeList, listNotices)
       await page.reload()
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       const noticeBar = page.getByRole('region', { name: '공지' })
       const noticeLine = noticeBar.locator('.msw-room-notice-line')
@@ -1998,6 +2005,7 @@ async function review(owner, large) {
       await page.unroute(noticeList, listNotices)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       await expect(page.getByRole('region', { name: '공지' })).toHaveCount(0)
@@ -2036,6 +2044,7 @@ async function review(owner, large) {
       await page.route(mentionRoutes, callAll)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(page.locator('[data-mentioned]')).toContainText('@모두 모바일에서 체험 신청부터')
       await expect(page.getByRole('img', { name: '나를 멘션한 메시지' }).first()).toBeVisible()
@@ -2046,6 +2055,7 @@ async function review(owner, large) {
       await page.unroute(mentionRoutes, callAll)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       // 참여자 10명 이상인 방에서만 @모두를 보내기 전에 묻는다. 가상 참여자로 인원을 맞추고,
@@ -2099,6 +2109,7 @@ async function review(owner, large) {
         crowd = total
         await page.reload()
         if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+        await click('대화')
         await click(/신규 서비스 출시 준비/)
         await expect(btn(`참여자 ${total}명`)).toBeVisible()
         assert.equal(crowdError, undefined)
@@ -2143,6 +2154,7 @@ async function review(owner, large) {
       }
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       await checkCaptureReentry()
@@ -2700,6 +2712,7 @@ async function review(owner, large) {
       const reopen = async () => {
         await width(1440)
         await page.goto(origin + '/app')
+        await click('대화')
         await click(/신규 서비스 출시 준비/)
         await expect(page.locator('.msw-top h1')).toHaveText('신규 서비스 출시 준비')
       }

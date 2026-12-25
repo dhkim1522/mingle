@@ -16,6 +16,7 @@ import {
   tag,
   tenant,
 } from './core'
+import { missedRequest, missedShift } from './missed-shift'
 import { presenceChanged } from './presence'
 import { hasHr } from './scope'
 import { requireHr, visibleIds } from './staff-scope'
@@ -27,11 +28,13 @@ type ShiftRow = Omit<Shift, 'etag' | 'startedAt' | 'endedAt' | 'effectiveStarted
   endedAt: Date | null
   effectiveStartedAt: Date
   effectiveEndedAt: Date | null
+  missed: boolean
 }
 
 const shiftColumns = `id, member_id AS "memberId", version, mode, location,
   work_policy_version AS "workPolicyVersion", started_at AS "startedAt", ended_at AS "endedAt",
-  effective_start AS "effectiveStartedAt", effective_end AS "effectiveEndedAt", correction_id AS "correctionId"`
+  effective_start AS "effectiveStartedAt", effective_end AS "effectiveEndedAt", correction_id AS "correctionId",
+  ${missedShift()} AS missed`
 
 function asShift(row: ShiftRow): Shift {
   return {
@@ -44,6 +47,7 @@ function asShift(row: ShiftRow): Shift {
     workPolicyVersion: row.workPolicyVersion,
     startedAt: row.startedAt.toISOString(),
     endedAt: row.endedAt?.toISOString() ?? null,
+    ...(row.missed ? { missed: true } : {}),
     ...(row.correctionId
       ? {
           correctionId: row.correctionId,
@@ -128,17 +132,22 @@ const clearBlock = (ctx: Access) =>
   ctx.db.query('DELETE FROM staff_blocks WHERE tenant_id=$1 AND member_id=$2', [ctx.tenant, ctx.member])
 
 async function current(ctx: Access): Promise<Schema['CurrentShift']> {
-  const { rows } = await ctx.db.query<ShiftRow>(
-    `SELECT ${shiftColumns} FROM staff_shifts
-    WHERE tenant_id=$1 AND member_id=$2 ORDER BY effective_start DESC,id LIMIT 2`,
+  const { rows } = await ctx.db.query<ShiftRow & { requested: boolean }>(
+    `SELECT ${shiftColumns}, EXISTS(SELECT 1 FROM staff_requests r WHERE r.tenant_id=staff_shifts.tenant_id
+      AND r.shift_id=staff_shifts.id AND r.status='pending') AS requested
+    FROM staff_shifts WHERE tenant_id=$1 AND member_id=$2 AND (effective_end IS NULL OR id=(
+      SELECT id FROM staff_shifts WHERE tenant_id=$1 AND member_id=$2 AND effective_end IS NOT NULL
+      ORDER BY effective_start DESC,id LIMIT 1))
+    ORDER BY effective_start,id`,
     [ctx.tenant, ctx.member],
   )
   const block = await openBlock(ctx)
-  const active = rows.find((row) => !row.effectiveEndedAt)
+  const active = rows.find((row) => !row.effectiveEndedAt && !row.missed)
   const latest = rows.find((row) => row.effectiveEndedAt)
   return {
     active: active ? asShift(active) : null,
     latestCompleted: latest ? asShift(latest) : null,
+    missed: rows.filter((row) => row.missed && !row.requested).map(asShift),
     ...(block ? { blockedAt: block.blockedAt.toISOString() } : {}),
     serverTime: new Date().toISOString(),
   }
@@ -149,21 +158,26 @@ async function byId(ctx: Access, id: string, member = ctx.member) {
 }
 
 // Caller holds the member row or tenant write lock. Intervals are [start, end).
+// Nobody knows when a missed shift ended, so only its start is taken.
 async function checkInterval(
   ctx: Access,
   memberId: string,
   start: string,
   end: string | null,
   except?: string,
+  missed = false,
 ) {
   if (end !== null && (Date.parse(start) >= Date.parse(end) || Date.parse(end) > Date.now()))
     fail(422, 'INVALID_SHIFT')
   const result = await ctx.db.query(
     `SELECT 1 FROM staff_shifts
     WHERE tenant_id=$1 AND member_id=$2 AND id IS DISTINCT FROM $3::text
-      AND tstzrange(effective_start,effective_end,'[)') && tstzrange($4::timestamptz,$5::timestamptz,'[)')
+      AND CASE WHEN ${missedShift()} THEN tstzrange(effective_start,effective_start,'[]')
+        ELSE tstzrange(effective_start,effective_end,'[)') END
+        && CASE WHEN $6 THEN tstzrange($4::timestamptz,$4::timestamptz,'[]')
+        ELSE tstzrange($4::timestamptz,$5::timestamptz,'[)') END
     LIMIT 1`,
-    [ctx.tenant, memberId, except, start, end],
+    [ctx.tenant, memberId, except, start, end, missed],
   )
   if (result.rowCount) fail(409, 'SHIFT_OVERLAP')
 }
@@ -197,9 +211,10 @@ async function clockIn(ctx: Access) {
   )
     fail(422, 'FLEX_WINDOW')
   await checkInterval(ctx, ctx.member, now.toISOString(), null)
-  // An unfinished request already stands for the shift in progress.
+  // An unfinished request already stands for the shift in progress, until its work day is over.
   const waiting = await ctx.db.query(
-    "SELECT 1 FROM staff_requests WHERE tenant_id=$1 AND member_id=$2 AND status='pending' AND requested_end IS NULL",
+    `SELECT 1 FROM staff_requests WHERE tenant_id=$1 AND member_id=$2 AND status='pending'
+      AND requested_end IS NULL AND NOT ${missedRequest}`,
     [ctx.tenant, ctx.member],
   )
   if (waiting.rowCount) fail(409, 'SHIFT_REQUESTED')
@@ -230,7 +245,8 @@ async function clockIn(ctx: Access) {
 async function clockOut(ctx: Access) {
   const row = await byId(ctx, ctx.params.id)
   check(ctx, row.version)
-  if (row.endedAt || row.effectiveEndedAt) fail(409, 'SHIFT_CLOSED')
+  // Ending a missed shift now would record the whole night. It is corrected instead.
+  if (row.endedAt || row.effectiveEndedAt || row.missed) fail(409, 'SHIFT_CLOSED')
   const now = new Date().toISOString()
   await checkInterval(ctx, ctx.member, row.effectiveStartedAt ?? row.startedAt, now, row.id)
   await ctx.db.query(
@@ -255,6 +271,7 @@ type RequestRow = Omit<
   | 'requestedAt'
   | 'decidedAt'
   | 'blockedAt'
+  | 'missed'
 > & {
   shiftId: string | null
   shiftVersion: number | null
@@ -265,6 +282,7 @@ type RequestRow = Omit<
   requestedEnd: Date | null
   requestedAt: Date
   decidedAt: Date | null
+  missed: boolean
 }
 export async function requests(
   ctx: Access,
@@ -277,15 +295,17 @@ export async function requests(
     `SELECT id,member_id AS "memberId",version,shift_id AS "shiftId",
     shift_version AS "shiftVersion",blocked_at AS "blockedAt",original_start AS "originalStart",original_end AS "originalEnd",
     requested_start AS "requestedStart",requested_end AS "requestedEnd",reason,requested_at AS "requestedAt",status,
-    decided_at AS "decidedAt",decided_by AS "decidedBy",decision_reason AS "decisionReason"
+    decided_at AS "decidedAt",decided_by AS "decidedBy",decision_reason AS "decisionReason",
+    ${missedRequest} AS missed
     FROM staff_requests WHERE tenant_id=$1 AND ($2::text IS NULL OR member_id=$2)
     AND ($3::text IS NULL OR id=$3) AND ($4::text[] IS NULL OR member_id=ANY($4))
     AND ($5::text IS NULL OR status=$5) ORDER BY requested_at DESC,id`,
     [ctx.tenant, memberId, id, allowed, status],
   )
   return rows.map(
-    (row): CorrectionRequest => ({
+    ({ missed, ...row }): CorrectionRequest => ({
       ...row,
+      ...(missed ? { missed } : {}),
       etag: tag(row.version),
       shiftId: row.shiftId ?? undefined,
       shiftVersion: row.shiftVersion ?? undefined,
@@ -407,7 +427,7 @@ async function requestBlockedShift(ctx: Access) {
 async function endBlockedShift(ctx: Access) {
   const row = (await requests(ctx, ctx.member, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND')
   check(ctx, row.version)
-  if (!row.blockedAt || row.status !== 'pending' || row.requestedEnd) fail(409, 'SHIFT_CLOSED')
+  if (!row.blockedAt || row.status !== 'pending' || row.requestedEnd || row.missed) fail(409, 'SHIFT_CLOSED')
   const now = new Date().toISOString()
   await checkInterval(ctx, ctx.member, row.requestedStart, now)
   await ctx.db.query(
@@ -419,7 +439,7 @@ async function endBlockedShift(ctx: Access) {
 }
 
 async function createBlockedShift(ctx: Access, row: CorrectionRequest) {
-  await checkInterval(ctx, row.memberId, row.requestedStart, row.requestedEnd)
+  await checkInterval(ctx, row.memberId, row.requestedStart, row.requestedEnd, undefined, row.missed)
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO staff_shifts(tenant_id,member_id,mode,location,work_policy_version,policy,time_zone,work_date,

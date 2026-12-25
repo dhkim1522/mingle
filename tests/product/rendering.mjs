@@ -270,7 +270,7 @@ export async function rendering(origin, keys) {
       await retryEntry(browser, origin)
       // WebKit requires HTTPS for Secure cookies. Keep the local test server loopback-only.
       if (engine === chromium) {
-        await roleEntry(browser, origin, keys, 'yun', '/login', '새 대화', '업무')
+        await roleEntry(browser, origin, keys, 'yun', '/login', '오늘 일정 전체 보기', '업무')
         await roleEntry(browser, origin, keys, 'min', '/admin', '계정 발급', '조직·계정')
         await roleEntry(browser, origin, keys, 'owner', '/admin', '고객사 등록', '운영 기록')
       }

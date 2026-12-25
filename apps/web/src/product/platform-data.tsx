@@ -248,7 +248,11 @@ function project(row: Schema['OwnerRecord'], zone: string): [string, ...(string 
     case 'shifts':
       return [
         '출근 ' + when(row.value.effectiveStartedAt ?? row.value.startedAt),
-        row.value.endedAt ? '퇴근 ' + when(row.value.effectiveEndedAt ?? row.value.endedAt) : '근무 중',
+        row.value.endedAt
+          ? '퇴근 ' + when(row.value.effectiveEndedAt ?? row.value.endedAt)
+          : row.value.missed
+            ? '퇴근 기록 없음'
+            : '근무 중',
         row.memberName ?? '구성원 확인 불가',
       ]
     case 'corrections':

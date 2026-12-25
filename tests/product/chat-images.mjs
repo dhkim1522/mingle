@@ -27,6 +27,7 @@ export async function chatImages(browser, origin, keys) {
       page.setDefaultTimeout(10000)
       page.on('pageerror', (error) => errors.push(error.message))
       await loginPage(page, origin, keys, alias)
+      await page.getByRole('button', { name: '대화', exact: true }).click()
       await page.getByRole('button', { name: new RegExp(name) }).click()
       await expect(page.getByLabel('메시지 보내기')).toBeEnabled()
       return page
@@ -180,6 +181,7 @@ export async function chatImages(browser, origin, keys) {
       await route.continue()
     })
     await pc.reload()
+    await pc.getByRole('button', { name: '대화', exact: true }).click()
     await pc.getByRole('button', { name: new RegExp(name) }).click()
     const last = pc.getByRole('article').filter({ hasText: '덧붙인 설명' })
     await last.hover()

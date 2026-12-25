@@ -90,7 +90,7 @@ export async function submit(ctx: Access) {
   const result = await route(ctx, doc)
   if (ctx.op === 'previewApprovalRoute') return ok(result)
   await ctx.db.query(
-    `UPDATE approvals SET state='pending',version=version+1,policy_version=$3,reference_ids=$4,
+    `UPDATE approvals SET state='pending',version=version+1,policy_version=$3,reference_ids=$4,submitted_at=clock_timestamp(),
        updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,
     [ctx.tenant, doc.id, result.policyVersion, result.referenceIds],
   )

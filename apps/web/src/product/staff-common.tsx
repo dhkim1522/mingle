@@ -45,7 +45,8 @@ export function dates(from: string, until: string, compact = false) {
   const last = dayAt(until, -1)
   return dayLabel(from, true) + ' ~ ' + dayLabel(last, !compact || from.slice(0, 4) !== last.slice(0, 4))
 }
-export function shiftTimes(start: string, end: string | null, zone: string, dated = true) {
+export const noClockOut = '퇴근 기록 없음'
+export function shiftTimes(start: string, end: string | null, zone: string, dated = true, open = '근무 중') {
   const a = wallClock(start, zone)
   const b = end && wallClock(end, zone)
   const full = !!b && a.slice(0, 4) !== b.slice(0, 4)
@@ -53,7 +54,7 @@ export function shiftTimes(start: string, end: string | null, zone: string, date
     (dated ? dayLabel(a, full) + ' ' : '') +
     a.slice(11) +
     ' ~ ' +
-    (b ? (a.slice(0, 10) === b.slice(0, 10) ? '' : dayLabel(b, full) + ' ') + b.slice(11) : '근무 중')
+    (b ? (a.slice(0, 10) === b.slice(0, 10) ? '' : dayLabel(b, full) + ' ') + b.slice(11) : open)
   )
 }
 export function Readout({ items }: { items: [string, ReactNode][] }) {
@@ -174,7 +175,7 @@ export function RequestCard({
         <div className="staff-summary">
           <strong>기존 기록</strong>
           {r.originalStart ? (
-            <span>{shiftTimes(r.originalStart, r.originalEnd, zone)}</span>
+            <span>{shiftTimes(r.originalStart, r.originalEnd, zone, true, noClockOut)}</span>
           ) : (
             <>
               <span>{dayLabel(wallClock(r.requestedStart, zone))} 출근 기록 없음</span>

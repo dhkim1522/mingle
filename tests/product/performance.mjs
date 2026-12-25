@@ -100,8 +100,9 @@ async function sample(browser, origin, keys, width, index) {
     const loginResponse = page.waitForResponse(origin + '/v1/auth/login')
     await button('로그인').click()
     values.feedback = await painted(page, 'button[type=submit][aria-busy=true]')
-    const rooms = '.msw-room-copy'
-    values.signIn = await painted(page, rooms, roomTitle)
+    // Home is the first screen. Its schedule card appears once today's work and the shift are loaded.
+    const first = '.home-columns'
+    values.signIn = await painted(page, first, '오늘 일정')
     // Reported only when the budget fails. Same-session API calls can queue on
     // the server, so the order of these requests explains a slow sample.
     values.signInRequests = await page.evaluate(() =>
@@ -118,7 +119,7 @@ async function sample(browser, origin, keys, width, index) {
     assert.match((await login.headerValue('x-request-id')) ?? '', /^[a-f0-9-]{36}$/)
     assert.equal(await login.headerValue('server-timing'), null)
     await page.reload({ waitUntil: 'commit' })
-    values.restore = await painted(page, rooms, roomTitle, true)
+    values.restore = await painted(page, first, '오늘 일정', true)
     await button('업무').click()
     values.board = await painted(page, '[data-card=subject]', '확인 메일 제목 수정')
     await button('대화').click()

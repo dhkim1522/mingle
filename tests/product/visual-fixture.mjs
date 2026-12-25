@@ -41,4 +41,10 @@ export async function fixDisplayTime(page, origin) {
     const snapshot = await response.json()
     await route.fulfill({ response, json: { ...snapshot, serverTime: visualInstant } })
   })
+  await page.route(origin + '/v1/me/home', async (route) => {
+    const response = await route.fetch()
+    if (!response.ok()) return route.fulfill({ response })
+    const today = visualInstant.slice(0, 10)
+    await route.fulfill({ response, json: { ...(await response.json()), today, serverTime: visualInstant } })
+  })
 }

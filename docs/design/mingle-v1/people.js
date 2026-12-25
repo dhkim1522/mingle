@@ -74,7 +74,7 @@ function entry(id) {
               'smartphone',
               '모바일에서도 사용할 수 있나요?',
               '모바일 웹에서 대화와 업무, 출퇴근을 이용할 수 있어요.',
-              'start',
+              'today',
               'mint',
             ) +
             muted('도입 문의는 준비 중이에요.'),
@@ -90,7 +90,7 @@ function entry(id) {
     ? stack(
         accountField(returning),
         inp('비밀번호', '비밀번호 입력', 'pass hint'),
-        main('로그인', 'start'),
+        main('로그인', 'today'),
         between(tick('아이디 저장', false), btn('비밀번호 찾기', returning ? 'remembered' : 'ask', '', 'link')),
       )
     : first
@@ -99,13 +99,13 @@ function entry(id) {
           note('yun@sand.mingle.test', 'lilac', 'user-round'),
           password('새 비밀번호'),
           password('새 비밀번호 확인'),
-          main('비밀번호 설정', 'start'),
+          main('비밀번호 설정', 'today'),
         )
       : stack(
           muted(expired ? '계속하려면 다시 로그인해 주세요.' : '관리 권한이 있는 구성원만 들어올 수 있어요.'),
           main(
             expired ? i('arrow-right', 17) + '다시 로그인' : i('arrow-left', 17) + '돌아가기',
-            expired ? 'login-return' : 'start',
+            expired ? 'login-return' : 'today',
           ),
         )
   return div(
@@ -275,6 +275,68 @@ function approvals(id = 'approvals') {
         div('', rows),
       ),
   )
+}
+const TODAY_CSS = `.home{gap:20px}.home .pagehead{margin:0}
+.home .punch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:44px}
+.punch>.flex{gap:14px}.punch .ico{width:46px;height:46px}
+.punch .copy>b{font-size:17px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.punch>.btn{min-width:136px;min-height:46px}
+.meter{display:grid;gap:8px}.meter>i{display:block;height:8px;border-radius:99px;background:#eceef5;overflow:hidden}
+.meter em{display:block;height:100%;border-radius:99px;background:#6451ce}
+.ends{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}.ends small{font-size:12px}.ends b{font-size:13px;font-weight:600}
+.wide{display:grid;grid-template-columns:1.65fr minmax(0,1fr);gap:20px}.wide>.card{align-content:start}
+.wide .row{min-height:27px}.wide .row>.link{min-height:24px}
+.listrow.past .copy b{font-weight:500;color:#68718c}
+.daybar{width:4px;height:38px;border-radius:99px;background:#255fbc;flex:none}.past .daybar{background:#cdd2e0}
+.nothing{display:grid;justify-items:center;align-content:center;gap:12px;min-height:190px;font-size:15px}.nothing b{font-weight:600}
+@media(max-width:700px){.home,.wide{gap:14px}.wide{grid-template-columns:minmax(0,1fr)}.wide .row>.link{margin-right:-8px}
+.home .punch{grid-template-columns:minmax(0,1fr) auto;gap:16px}.punch>.flex{gap:10px}.punch .ico{width:39px;height:39px}.punch .copy>b{font-size:16px}
+.punch>.meter{grid-row:2;grid-column:1/-1}.punch>.btn{min-width:0}.nothing{min-height:132px}}`
+function today(id) {
+  const on = id === 'today-on',
+    empty = id === 'today-empty',
+    late = id === 'today-missed',
+    many = id === 'today-many'
+  const all = btn('전체 보기', 'company-calendar', 'arrow-right', 'link')
+  const head = (name, count, end = '') => row(flex(b(name), count ? tag(count + '건', 'gray') : ''), end)
+  const work = (name, end) => line(flex(box('square-check', 'lilac'), copy(name, '업무 · 홈페이지 개편')), end, 'task')
+  const paper = (name, about, end) => line(flex(box('clipboard-check', 'mint'), copy(name, '결재 · ' + about)), end, 'document')
+  const event = (name, about, past) => {
+    const item = line(flex(div('daybar'), copy(name, about)), '', 'company-event')
+    return past ? item.replace('listrow', 'listrow past') : item
+  }
+  const nothing = (key, tone, text) => div('nothing', box(key, tone, 22) + b(text))
+  const rows = [
+    late ? line(flex(box('clock-3', 'peach'), copy('어제 퇴근 시각 입력', '근태 · 12월 14일 09:00 출근')), '', 'correct-request') : '',
+    work('체험 안내 문구 교정', tag('3일 지남', 'pink')),
+    work('확인 메일 제목 수정', '오늘까지'),
+    ...(many ? [work('신청 흐름 점검', '오늘까지'), work('체험 화면 캡처', '오늘까지')] : []),
+    paper('디자인 자료 구입 요청', '박솔 · 320,000원', '2일 전 요청'),
+    many ? '' : paper('휴가 신청 · 연차 1일', '이윤서 · 12월 22일', '어제 요청'),
+  ]
+  const punch = div(
+    'card punch',
+    flex(
+      box('clock-3', 'lilac', 22),
+      div('copy', b((on ? '09:00 출근' : '오늘의 근무') + tag(on ? '근무 중' : '출근 전', on ? 'mint' : 'lilac')) + small('고정 출퇴근 · 사무실')),
+    ) +
+      div(
+        'meter',
+        `<i><em style="width:${on ? 33.3 : 0}%"></em></i>` +
+          div('ends', small('09:00') + b(on ? '퇴근까지 6시간' : '시작까지 8분') + small('18:00')),
+      ) +
+      (on ? btn('퇴근하기', 'today', 'log-out') : main('출근하기', 'today-on', 'log-in')),
+  )
+  const todo = empty
+    ? card(head('할 일'), nothing('square-check', 'lilac', '할 일이 없어요'))
+    : card(head('할 일', many ? 12 : late ? 5 : 4), div('', rows.join('')), many ? btn('7건 더 보기', null, 'chevron-down') : '')
+  const events = empty
+    ? card(head('오늘 일정', 0, all), nothing('calendar-days', 'blue', '오늘 일정이 없어요'))
+    : card(
+        head('오늘 일정', 2, all),
+        div('', event('주간 전체 회의', '10:00 ~ 11:00 · 3층 회의실', on) + event('팀 정기 회의', '14:00 ~ 15:00 · 제품팀')),
+      )
+  return desk('today', div('stack home', header('홈', '', '12월 15일 화요일') + punch + div('wide', todo + events))) + `<style>${TODAY_CSS}</style>`
 }
 function attendance(id = 'attendance') {
   const leave = id === 'leave',
@@ -630,7 +692,7 @@ function appScreen(id) {
   if (id === 'app-offline')
     return div(
       'entry',
-      div('entrycard', div('center', logo + box('wifi-off', 'peach', 22) + '<h2>인터넷에 연결되지 않았어요</h2>') + main('다시 시도', 'start')),
+      div('entrycard', div('center', logo + box('wifi-off', 'peach', 22) + '<h2>인터넷에 연결되지 않았어요</h2>') + main('다시 시도', 'today')),
     )
   if (id === 'app-error')
     return (
@@ -639,7 +701,7 @@ function appScreen(id) {
         div(
           'entrycard',
           div('center', logo + box('circle-alert', 'peach', 22) + '<h2>밍글에 연결하지 못했어요</h2>' + muted('잠시 후 다시 시도해 주세요.')) +
-            main('다시 시도', 'start'),
+            main('다시 시도', 'today'),
         ),
       ) + '<style>.entrycard .muted{margin-top:-6px;font-size:14px;font-weight:400;color:#5d6485}</style>'
     )
@@ -658,6 +720,7 @@ function people(id) {
   if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
+  if (id === 'today' || id.startsWith('today-')) return today(id)
   if (['attendance', 'on-duty', 'leave', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
   if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
   if (id === 'hr-empty') return hr('hr', true)

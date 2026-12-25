@@ -232,6 +232,7 @@ const adNav = [
   ['changes', '변경 이력', 'list-checks'],
 ]
 const workNav = [
+  ['today', '홈', 'home'],
   ['start', '대화', 'messages-square'],
   ['board', '업무', 'columns-3'],
   ['company-calendar', '일정', 'calendar-days'],
@@ -255,12 +256,12 @@ function shell(active, content, type = 'work', extra = '') {
     go(
       id,
       i(key, desk ? 22 : 20) + text + (id === 'inbox' ? badge : ''),
-      'navitem ' + ((accessing ? current === id : hasFeed ? id === 'inbox' : (active === id || (active === 'company-calendar' && id === 'workmenu'))) ? 'active' : ''),
+      'navitem ' + ((accessing ? current === id : hasFeed ? id === 'inbox' : (active === id || (['company-calendar', 'contacts', 'attendance', 'hr'].includes(active) && id === 'workmenu'))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
     'side',
-    go(accessing ? null : ops ? 'ops' : desk ? 'start' : 'home', desk ? mark + div('brand-name', logo) : logo, 'brand') +
+    go(accessing ? null : ops ? 'ops' : desk ? 'today' : 'home', desk ? mark + div('brand-name', logo) : logo, 'brand') +
       (desk
         ? ''
         : div('orglabel', ops ? '플랫폼 운영' : flex(box('building-2'), copy('모래상자', '관리자 시스템')))) +
@@ -297,7 +298,7 @@ function shell(active, content, type = 'work', extra = '') {
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.filter(([id]) => id !== 'inbox' && id !== 'company-calendar').slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? [...nav.filter(([id]) => !['inbox', 'company-calendar', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
       : ops
         ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
         : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]

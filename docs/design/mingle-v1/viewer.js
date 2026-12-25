@@ -1,10 +1,10 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'my-status', 'inbox', 'company-calendar', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
+  workmenu: ['더보기', 'my-status', 'inbox', 'company-calendar', 'contacts', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
   adminmenu: ['관리자 시스템', 'home', 'members', 'domain', 'theme', 'rules', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
-  managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'start', 'login-return'],
+  managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'today', 'login-return'],
   ...Object.fromEntries(
     Object.entries(recordMenus).map(([id, { row, ops }]) => [
       id,
@@ -17,7 +17,7 @@ const menuOptions = {
   login: ['log-out', '로그아웃'],
   'login-return': ['log-out', '로그아웃'],
   account: ['user-round', '내 계정'],
-  start: ['messages-square', '그룹웨어로 이동'],
+  today: ['home', '그룹웨어로 이동'],
   settings: ['settings-2', '개인 설정'],
   'ops-settings': ['settings-2', '개인 설정'],
   operatormenu: ['user-round', '계정 메뉴'],
@@ -65,6 +65,7 @@ function showMenu(id) {
               'my-status': ['circle-dot', '내 상태'],
               inbox: ['bell', '알림'],
               'company-calendar': ['calendar-days', '일정'],
+              contacts: ['contact-round', '주소록'],
               attendance: ['clock-3', '근태·휴가'],
               hr: ['briefcase-business', '인사 관리'],
               home: ['building-2', '관리자 시스템'],
@@ -163,19 +164,22 @@ function destinationName(id) {
   return pages[id]?.name || sheets[id][0]
 }
 const pathways = {
+  today: ['today-on', 'today-missed', 'today-many', 'today-empty'],
+  'today-on': ['today', 'on-duty'],
+  'today-missed': ['correct-request', 'today'],
   ops: ['create-company', 'access', 'events'],
   'create-company': ['invalid', 'custom', 'review'],
   access: ['company', 'data'],
   home: ['members', 'issue', 'rules'],
   members: ['members-expired', 'groups', 'catalog', 'org', 'permissions', 'roles', 'manage', 'issue', 'import'],
   org: ['org-order', 'team-edit', 'team'],
-  'login-return': ['remembered', 'login', 'first-login', 'start', 'expired'],
+  'login-return': ['remembered', 'login', 'first-login', 'today', 'expired'],
   issued: ['invite', 'first', 'expired-invite'],
   ask: ['remembered', 'bad', 'reset-sent'],
   'reset-sent': ['ready', 'resent', 'email', 'expire'],
   reset: ['mismatch', 'done', 'expire'],
   invite: ['first', 'expired-invite'],
-  login: ['ask', 'login-return', 'first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
+  login: ['ask', 'login-return', 'first-login', 'today', 'ops', 'expired', 'loading', 'no-access'],
   chat: ['message-menu', 'message-search', 'message-reply', 'message-edit', 'chat-people', 'message-forward', 'message-sending', 'send-error', 'mention-pick'],
   'chat-image': ['image-view', 'message-menu'],
   'message-menu': ['message-reply', 'message-forward', 'from-chat'],
@@ -222,9 +226,9 @@ const pathways = {
   settings: ['settings-work', 'alerts', 'account'],
   landing: ['board', 'login', 'chat'],
   loading: ['login'],
-  'app-loading': ['app-offline', 'app-error', 'login', 'start'],
-  'app-offline': ['app-error', 'login', 'start'],
-  'app-error': ['app-offline', 'login', 'start'],
+  'app-loading': ['app-offline', 'app-error', 'login', 'today'],
+  'app-offline': ['app-error', 'login', 'today'],
+  'app-error': ['app-offline', 'login', 'today'],
   'app-update': ['attendance', 'app-offline'],
   review: ['create-company', 'created'],
 }

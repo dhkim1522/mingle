@@ -19,6 +19,7 @@ import { companyCalendar } from './company-calendar.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { formerNames } from './former-names.mjs'
+import { homeTest } from './home.mjs'
 import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
 import { lessInput } from './less-input.mjs'
@@ -169,6 +170,8 @@ async function product() {
   console.log('PASS · slow login, three screen retries, history and overlapping settings edits')
   await phoneApp(browser, origin, keys)
   console.log('PASS · phone app back button, saving, admin in one window and iPhone safe area')
+  await homeTest(origin, keys, browser)
+  console.log("PASS · home: clock-in, forgotten clock-out, today's work, approvals, schedule and isolation")
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await attendanceNetworkTest(origin, keys, browser)

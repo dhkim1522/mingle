@@ -181,10 +181,13 @@ export function CompanyCalendar({
   directory,
   revision,
   refresh,
+  initial,
 }: {
   directory: Directory
   revision: number
   refresh: (type: string) => void
+  /** Opens on this event's day with its detail, for a link from home. */
+  initial?: CompanyEvent
 }) {
   const { client, session, me } = directory
   const zone = session.timeZone
@@ -200,8 +203,8 @@ export function CompanyCalendar({
   )
   const filters = { ...stored, teams: tree.eligible(stored.teams) }
   const [sheet, setSheet] = useState<Filters>()
-  const [selected, select] = useState(today)
-  const [editing, edit] = useState<CompanyEvent | 'new'>()
+  const [selected, select] = useState(initial ? wallClock(initial.startsAt, zone).slice(0, 10) : today)
+  const [editing, edit] = useState<CompanyEvent | 'new' | undefined>(initial)
   const [teamEvent, openTeamEvent] = useState<Schedule>()
   const first = monthAt(selected, 0)
   const { from, to, dates } = monthGrid(first)

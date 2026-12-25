@@ -1,0 +1,438 @@
+import type { Schema } from '@mingle/contracts'
+import { Badge, Button, IconTile, Notice, toast } from '@mingle/ui'
+import {
+  ArrowRight,
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  ClipboardCheck,
+  Clock3,
+  LogIn,
+  LogOut,
+  type LucideIcon,
+  PencilLine,
+  SquareCheck,
+  WifiOff,
+} from 'lucide-react'
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { alertFor, errorMessage, Loading, useAction, useLoad, useReturnRefresh } from './controls'
+import { dayProgress, daysBetween } from './home-day'
+import { BlockedEditor, CorrectionEditor } from './staff-attendance'
+import { end, locations, modes, start, useShiftClock } from './staff-clock'
+import { type Shift, type StaffProps, shiftTimes } from './staff-common'
+import { dayLabel, periodLabel, type Schedule, type Task, wallClock } from './workspace-data'
+import type { WorkDestination } from './workspace-tasks'
+import './staff.css'
+import './home.css'
+
+type HomeData = Schema['Home']
+type HomeEvent = Schema['HomeEvent']
+type Clock = ReturnType<typeof useShiftClock>
+const shown = 5
+
+function Row({
+  mark,
+  title,
+  note,
+  end,
+  past,
+  ...props
+}: { mark: ReactNode; title: string; note: string; end?: ReactNode; past?: boolean } & Pick<
+  ComponentProps<'button'>,
+  'onClick' | 'disabled'
+>) {
+  return (
+    <Button variant="ghost" className="home-row" data-past={past || undefined} {...props}>
+      {mark}
+      <span className="home-text">
+        <strong>{title}</strong>
+        <small>{note}</small>
+      </span>
+      {end}
+      <ChevronRight size={16} />
+    </Button>
+  )
+}
+
+function Nothing({ icon, tone, children }: { icon: LucideIcon; tone: 'lilac' | 'blue'; children: string }) {
+  return (
+    <div className="home-nothing">
+      <IconTile icon={icon} tone={tone} />
+      {children}
+    </div>
+  )
+}
+
+function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: string; ask: () => void }) {
+  const { action, blocks, checked } = clock
+  const note = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (blocks) note.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [blocks])
+  if (!clock.data)
+    return (
+      <section className="staff-panel" aria-label="오늘의 근무">
+        <Loading error={clock.error} reload={clock.reload} />
+      </section>
+    )
+  const { data, finished, uncertain, waiting } = clock
+  const { snapshot, work } = data
+  const { active } = snapshot
+  // The last shift decides how the next one is recorded. The attendance screen offers the other choices.
+  const last = active ?? snapshot.latestCompleted
+  const mode = work?.enabledModes.find((one) => one === last?.mode) ?? work?.enabledModes[0]
+  const location = work?.enabledLocations.find((one) => one === last?.location) ?? work?.enabledLocations[0]
+  const kept = active ?? finished
+  const [workMode, place] = kept ? [kept.mode, kept.location] : [mode, location]
+  const schedule =
+    !waiting && !finished && (!active || active.workPolicyVersion === work?.version)
+      ? work?.schedules.find((one) => one.mode === workMode)
+      : undefined
+  const progress =
+    schedule &&
+    dayProgress({
+      schedule,
+      now,
+      since: active ? wallClock(start(active), zone) : undefined,
+      workdays: work?.workdays,
+    })
+  const leaving = !!active || (!!waiting && !waiting.requestedEnd)
+  const blocked = !kept && !waiting && location === 'office' && snapshot.blockedAt
+  const title = active
+    ? `${wallClock(start(active), zone).slice(11)} 출근`
+    : waiting
+      ? waiting.requestedEnd
+        ? shiftTimes(waiting.requestedStart, waiting.requestedEnd, zone, false)
+        : `${wallClock(waiting.requestedStart, zone).slice(11)} 출근`
+      : finished
+        ? shiftTimes(start(finished), end(finished), zone, false)
+        : '오늘의 근무'
+  const [state, tone] = uncertain
+    ? ([action.busy ? '처리 중…' : '확인 필요', 'warning'] as const)
+    : active
+      ? (['근무 중', 'success'] as const)
+      : waiting
+        ? (['승인 대기', 'warning'] as const)
+        : finished
+          ? (['퇴근 완료', 'neutral'] as const)
+          : (['출근 전', 'accent'] as const)
+  return (
+    <section className="staff-panel" aria-label="오늘의 근무">
+      <div className="home-punch">
+        <div className="home-shift">
+          <IconTile icon={Clock3} />
+          <div className="home-text">
+            <h2>
+              {title}
+              <Badge tone={tone}>{state}</Badge>
+            </h2>
+            {workMode && place && !waiting && (
+              <small>
+                {modes[workMode]} · {locations[place]}
+              </small>
+            )}
+          </div>
+        </div>
+        {progress && (
+          <div className="home-meter">
+            <i aria-hidden="true">
+              <i style={{ width: `${progress.done * 100}%` }} />
+            </i>
+            <div>
+              <small>{progress.from}</small>
+              <strong>{progress.text}</strong>
+              <small>{progress.to}</small>
+            </div>
+          </div>
+        )}
+        {uncertain ? (
+          <Button loading={action.busy} onClick={clock.retry}>
+            {checked ? '다시 기록' : '다시 확인'}
+          </Button>
+        ) : (
+          (leaving || (work && !waiting && !finished)) && (
+            <Button
+              variant={leaving ? 'secondary' : 'primary'}
+              loading={action.busy}
+              disabled={clock.reloading}
+              onClick={() => clock.record({ mode, location })}
+            >
+              {leaving ? <LogOut size={17} /> : <LogIn size={17} />}
+              {leaving ? '퇴근하기' : '출근하기'}
+            </Button>
+          )
+        )}
+      </div>
+      {uncertain && (
+        <Notice tone="warning" icon={WifiOff}>
+          {checked
+            ? '저장된 기록이 없어요. 다시 기록해 주세요.'
+            : '응답을 받지 못해 저장 여부를 알 수 없어요.'}
+        </Notice>
+      )}
+      {!work && !leaving && !waiting && !finished && (
+        <Notice tone="warning">적용할 근무 정책이 없어요. 회사 관리자에게 설정을 요청해 주세요.</Notice>
+      )}
+      {action.error && alertFor('근무 기록을 저장하지 못했어요. ' + action.error)}
+      {blocked && !uncertain && (
+        <div className="staff-stack" ref={note}>
+          <Notice tone="danger" icon={WifiOff}>
+            <span>
+              <b>회사 인터넷에 연결해야 출근할 수 있어요.</b>
+              <br />
+              회사 와이파이나 사무실 인터넷에 연결한 뒤 다시 눌러 주세요.
+            </span>
+          </Notice>
+          <Button variant="secondary" onClick={ask}>
+            <PencilLine size={17} />
+            정정 요청
+          </Button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function approvalNote(item: HomeData['approvals'][number], zone: string) {
+  const parts = ['결재', item.authorName]
+  if (item.leaveStartsAt && item.leaveEndsAt) {
+    const from = wallClock(item.leaveStartsAt, zone).slice(0, 10)
+    // A whole day ends at the next midnight.
+    const last = wallClock(new Date(Date.parse(item.leaveEndsAt) - 1).toISOString(), zone).slice(0, 10)
+    const until = from.slice(0, 7) === last.slice(0, 7) ? `${Number(last.slice(8))}일` : dayLabel(last)
+    parts.push(dayLabel(from) + (from === last ? '' : ` ~ ${until}`))
+  } else if (item.amountKrw !== undefined) parts.push(`${item.amountKrw.toLocaleString('ko-KR')}원`)
+  return parts.join(' · ')
+}
+
+export function Home({
+  client,
+  session,
+  revision,
+  showWork,
+  openApproval,
+  openCalendar,
+}: StaffProps & {
+  revision: number
+  showWork: (next: WorkDestination) => void
+  openApproval: (id: string) => void
+  openCalendar: (event?: Schema['CompanyEvent']) => void
+}) {
+  const zone = session.timeZone
+  const [correction, correct] = useState<Shift>()
+  const [asking, ask] = useState(false)
+  const [all, showAll] = useState(false)
+  const clock = useShiftClock({ client, session, editing: !!correction || asking })
+  const { data, error, reload } = useLoad(
+    useCallback((signal: AbortSignal) => client.request<HomeData>('/me/home', { signal }), [client]),
+    { keepOnReload: true, keepOnError: true, revision: String(revision) },
+  )
+  useReturnRefresh(reload)
+  useEffect(() => {
+    window.addEventListener('mingle:business', reload)
+    return () => window.removeEventListener('mingle:business', reload)
+  }, [reload])
+  // Server time, so a wrong device clock neither shifts the bar nor the date.
+  const sync = data ? Date.parse(data.serverTime) : 0
+  const base = useRef({ sync: 0, offset: 0 })
+  if (data && base.current.sync !== sync) base.current = { sync, offset: sync - Date.now() }
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 15_000)
+    return () => clearInterval(timer)
+  }, [])
+  const instant = new Date(Date.now() + base.current.offset)
+  const now = wallClock(instant.toISOString(), zone)
+  const today = now.slice(0, 10)
+  const outdated = !!data && data.today < today
+  const { reload: reloadShift } = clock
+  useEffect(() => {
+    if (!outdated) return
+    reload()
+    reloadShift()
+  }, [outdated, reload, reloadShift])
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (all) list.current?.querySelectorAll<HTMLElement>('.home-row')[shown]?.focus({ preventScroll: true })
+  }, [all])
+  const opening = useAction()
+  const follow = (job: () => Promise<void>) =>
+    void opening.run(() => job().catch((e) => void toast.error(errorMessage(e))))
+  const openEvent = (item: HomeEvent) =>
+    follow(async () => {
+      const { teamId } = item
+      if (item.type === 'company' || !teamId)
+        return openCalendar(await client.request<Schema['CompanyEvent']>(`/company/events/${item.id}`))
+      const event = await client.request<Schedule>(`/events/${item.id}`)
+      showWork({ teamId, event, calendar: true, day: wallClock(event.startsAt, zone).slice(0, 10) })
+    })
+
+  const missed = clock.data?.snapshot.missed ?? []
+  const rows = data && [
+    ...missed.map((shift) => {
+      const from = wallClock(start(shift), zone)
+      const day = daysBetween(from, today) === 1 ? '어제' : dayLabel(from)
+      return (
+        <Row
+          key={shift.id}
+          mark={<IconTile icon={Clock3} tone="peach" />}
+          title={`${day} 퇴근 시각 입력`}
+          note={`근태 · ${dayLabel(from)} ${from.slice(11)} 출근`}
+          onClick={() => correct(shift)}
+        />
+      )
+    }),
+    ...data.tasks.map((task) => {
+      const late = daysBetween(task.dueOn, today)
+      return (
+        <Row
+          key={task.id}
+          mark={<IconTile icon={SquareCheck} />}
+          title={task.title}
+          note={['업무', task.projectName].filter(Boolean).join(' · ')}
+          end={late > 0 ? <Badge tone="rose">{late}일 지남</Badge> : <small>오늘까지</small>}
+          onClick={() =>
+            follow(async () =>
+              showWork({ teamId: task.teamId, task: await client.request<Task>(`/tasks/${task.id}`) }),
+            )
+          }
+        />
+      )
+    }),
+    ...data.approvals.map((item) => {
+      const age = daysBetween(wallClock(item.submittedAt, zone), today)
+      return (
+        <Row
+          key={item.id}
+          mark={<IconTile icon={ClipboardCheck} tone="mint" />}
+          title={item.title}
+          note={approvalNote(item, zone)}
+          end={<small>{age > 1 ? `${age}일 전` : age === 1 ? '어제' : '오늘'} 요청</small>}
+          onClick={() => openApproval(item.id)}
+        />
+      )
+    }),
+  ]
+  const ready = (data || error) && (clock.data || clock.error)
+  return (
+    <div className="msw-page home">
+      <header className="msw-top">
+        <h1>홈</h1>
+        <time dateTime={today}>
+          {instant.toLocaleDateString('ko-KR', {
+            month: 'long',
+            day: 'numeric',
+            weekday: 'long',
+            timeZone: zone,
+          })}
+        </time>
+      </header>
+      {!ready ? (
+        <Loading />
+      ) : (
+        <>
+          <Punch clock={clock} zone={zone} now={now} ask={() => ask(true)} />
+          {!data || !rows ? (
+            <Loading error={error} reload={reload} />
+          ) : (
+            <div className="home-columns">
+              <section className="staff-panel" aria-labelledby="home-todo">
+                <div className="home-head">
+                  <h2 id="home-todo">할 일</h2>
+                  {!!rows.length && <Badge tone="neutral">{rows.length}건</Badge>}
+                </div>
+                {rows.length ? (
+                  <div className="home-list" ref={list}>
+                    {all ? rows : rows.slice(0, shown)}
+                  </div>
+                ) : (
+                  <Nothing icon={SquareCheck} tone="lilac">
+                    할 일이 없어요
+                  </Nothing>
+                )}
+                {!all && rows.length > shown && (
+                  <Button variant="secondary" onClick={() => showAll(true)}>
+                    {rows.length - shown}건 더 보기
+                    <ChevronDown size={17} />
+                  </Button>
+                )}
+              </section>
+              <section className="staff-panel" aria-labelledby="home-events">
+                <div className="home-head">
+                  <h2 id="home-events">오늘 일정</h2>
+                  {!!data.events.length && <Badge tone="neutral">{data.events.length}건</Badge>}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="오늘 일정 전체 보기"
+                    onClick={() => openCalendar()}
+                  >
+                    전체 보기
+                    <ArrowRight size={16} />
+                  </Button>
+                </div>
+                {data.events.length ? (
+                  <div className="home-list">
+                    {data.events.map((item) => (
+                      <Row
+                        key={item.id}
+                        mark={<i className="home-bar" aria-hidden="true" />}
+                        title={item.title}
+                        note={[
+                          item.allDay
+                            ? '하루 종일'
+                            : periodLabel(wallClock(item.startsAt, zone), wallClock(item.endsAt, zone)),
+                          item.place,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                        past={Date.parse(item.endsAt) <= instant.getTime()}
+                        onClick={() => openEvent(item)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <Nothing icon={CalendarDays} tone="blue">
+                    오늘 일정이 없어요
+                  </Nothing>
+                )}
+              </section>
+            </div>
+          )}
+        </>
+      )}
+      {asking && clock.data?.snapshot.blockedAt && (
+        <BlockedEditor
+          client={client}
+          session={session}
+          blockedAt={clock.data.snapshot.blockedAt}
+          close={() => {
+            ask(false)
+            clock.refresh()
+          }}
+          saved={() => {
+            ask(false)
+            clock.settled()
+            toast.success('인사 담당자에게 정정을 요청했어요.')
+          }}
+        />
+      )}
+      {correction && (
+        <CorrectionEditor
+          client={client}
+          session={session}
+          shift={correction}
+          close={() => {
+            correct(undefined)
+            clock.refresh()
+          }}
+          saved={() => {
+            correct(undefined)
+            clock.settled()
+            toast.success('인사 담당자에게 근무 시각 정정을 요청했어요.')
+          }}
+        />
+      )}
+    </div>
+  )
+}

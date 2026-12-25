@@ -122,6 +122,21 @@ export async function migrateLegacy(origin) {
               VALUES ('moon','existing','meeting','기존 미팅','staff2',now(),now()+interval '1 hour','Asia/Seoul',3),
                 ('sand','existing','meeting','기존 미팅','staff1',now(),now()+interval '1 hour','Asia/Seoul',3)`)
         }
+        if (version === '036') {
+          // Each company has an unended shift and a document waiting for a decision.
+          await db.query(`INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
+              time_zone,work_date,started_at,effective_start)
+            SELECT t,'open',m,'fixed','office',1,'{}','Asia/Seoul','2026-12-15',s,s
+            FROM (VALUES ('moon','staff3'),('sand','staff1')) p(t,m),(VALUES ('2026-12-15T00:00Z'::timestamptz)) w(s);
+            INSERT INTO approvals(tenant_id,id,author_id,kind,title,body,state,policy_version) VALUES
+              ('moon','waiting','staff2','general','기다리는 결재','본문','pending',1),
+              ('moon','decided','staff2','general','끝난 결재','본문','approved',1),
+              ('sand','waiting','staff1','general','기다리는 결재','본문','pending',1);
+            INSERT INTO audit(tenant_id,actor_type,actor_id,action,target_type,target_id,result,request_id,at) VALUES
+              ('moon','member','staff2','submitted','approvals','waiting','allowed','r','2026-12-14T01:00Z'),
+              ('moon','member','staff2','submitted','approvals','decided','allowed','r','2026-12-14T02:00Z'),
+              ('sand','member','staff1','submitted','approvals','waiting','allowed','r','2026-12-14T03:00Z')`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -447,6 +462,43 @@ export async function migrateLegacy(origin) {
             await apply()
             assert.deepEqual(await saved(), recorded)
           }
+        }
+        if (version === '036') {
+          // The same document ID in two companies keeps its own time; finished documents stay empty.
+          const submitted = async () =>
+            (
+              await db.query(`SELECT tenant_id,id,submitted_at FROM approvals
+                WHERE state<>'draft' ORDER BY tenant_id,id`)
+            ).rows
+          const row = (tenant_id, id, at) => ({ tenant_id, id, submitted_at: at && new Date(at) })
+          const expected = [
+            row('moon', 'decided', null),
+            row('moon', 'waiting', '2026-12-14T01:00Z'),
+            row('sand', 'waiting', '2026-12-14T03:00Z'),
+          ]
+          assert.deepEqual(await submitted(), expected)
+          const open = () =>
+            db.query('SELECT tenant_id,id FROM staff_shifts WHERE effective_end IS NULL ORDER BY 1,2')
+          assert.deepEqual((await open()).rows, [
+            { tenant_id: 'moon', id: 'open' },
+            { tenant_id: 'sand', id: 'open' },
+          ])
+          // One unended shift for each work day.
+          const add = (id, day) =>
+            db.query(
+              `INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
+                time_zone,work_date,started_at,effective_start)
+              SELECT tenant_id,$1,member_id,mode,location,work_policy_version,policy,time_zone,$2,
+                started_at,effective_start FROM staff_shifts WHERE tenant_id='sand' AND id='open'`,
+              [id, day],
+            )
+          await db.query('SAVEPOINT same_day')
+          await assert.rejects(add('again', '2026-12-15'), { code: '23505' })
+          await db.query('ROLLBACK TO SAVEPOINT same_day')
+          await add('next', '2026-12-16')
+          await apply()
+          assert.equal((await open()).rowCount, 3)
+          assert.deepEqual(await submitted(), expected)
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',

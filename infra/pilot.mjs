@@ -255,6 +255,15 @@ async function inspect() {
     for (const table of ['tasks', 'events', 'company_events'])
       await client.query(`SELECT updated_at FROM ${table} LIMIT 0`)
     console.log('PASS · 035 last updates')
+    if (process.argv[3] === '035') return
+    const { rows: open } = await client.query(
+      `SELECT indexname FROM pg_indexes WHERE schemaname=current_schema() AND indexname IN
+        ('staff_open_shift','staff_open_shift_day','staff_one_unfinished','staff_one_unfinished_day') ORDER BY 1`,
+    )
+    if (open.map((row) => row.indexname).join() !== 'staff_one_unfinished_day,staff_open_shift_day')
+      throw Error('Missing per-day open shift indexes')
+    await client.query('SELECT submitted_at FROM approvals LIMIT 0')
+    console.log('PASS · 036 home')
   } finally {
     await client.end()
   }

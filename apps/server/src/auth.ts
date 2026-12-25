@@ -329,6 +329,7 @@ async function session(ctx: MemberContext): Promise<Schema['Session']> {
     hrAll: ctx.roles.hrAll,
     hrTeamIds: ctx.roles.hrTeamIds,
     menus: [
+      'home',
       'chat',
       'tasks',
       'calendar',
