@@ -9,7 +9,7 @@ const zone = 'Asia/Seoul'
 const time = { startsAt: '2031-07-08T01:00:00.000Z', endsAt: '2031-07-08T02:00:00.000Z', timeZone: zone }
 const range = '?from=2031-07-01&to=2031-08-01'
 
-// Tasks and schedules say who saved their current version, but only to people who can already
+// Tasks and schedules say who last changed them and when, but only to people who can already
 // read them. Two fresh companies keep the departure away from the shared fixtures.
 export async function lastEditor(origin, keys) {
   const operator = api(origin, 'platform')
@@ -41,8 +41,8 @@ export async function lastEditor(origin, keys) {
     ['/company/events/' + meeting.id, meeting],
   ]
   for (const [path, row] of rows) {
-    assert.ok(!('updatedBy' in row))
-    assert.ok(!('updatedBy' in (await na.get(path))))
+    for (const value of [row, await na.get(path)])
+      assert.ok(!('updatedBy' in value) && !('updatedAt' in value))
   }
 
   // A stale save changes neither the version nor the name. Rereading gives both at once.
@@ -51,13 +51,24 @@ export async function lastEditor(origin, keys) {
   const change = { title: '견적 정리 완료' }
   const saved = await na.patch(taskPath, change, task.etag, 200, key)
   assert.deepEqual(saved.updatedBy, na.actor)
+  assert.ok(Math.abs(Date.now() - Date.parse(saved.updatedAt)) < 60_000)
   assert.equal(saved.version, task.version + 1)
   assert.equal(await ga.patch(taskPath, { title: '늦은 저장' }, task.etag, 412), 'VERSION_CONFLICT')
   assert.deepEqual(await ga.get(taskPath), saved)
   const moved = await ga.patch(taskPath, { status: 'doing' }, saved.etag)
   assert.deepEqual(moved.updatedBy, ga.actor)
+  assert.ok(moved.updatedAt > saved.updatedAt)
   // Replaying an earlier save reports the current row, not the replayed author.
   assert.deepEqual((await na.patch(taskPath, change, task.etag, 200, key)).updatedBy, ga.actor)
+
+  // Moving a card within its column is not an edit: the version rises, the name and time stay.
+  const second = await na.post(`/teams/${team.id}/tasks`, { title: '계약 검토', status: 'doing' })
+  const sorted = await na.patch(taskPath, { beforeTaskId: null }, moved.etag)
+  assert.ok(sorted.rank > second.rank)
+  assert.equal(sorted.version, moved.version + 1)
+  assert.deepEqual([sorted.updatedBy, sorted.updatedAt], [ga.actor, moved.updatedAt])
+  const untouched = await ga.patch(`/tasks/${second.id}`, { beforeTaskId: null }, second.etag)
+  assert.ok(!('updatedBy' in untouched) && !('updatedAt' in untouched))
 
   const eventPath = rows[1][0]
   const renamed = await na.patch(eventPath, { title: '주간 점검' }, event.etag)
@@ -77,8 +88,11 @@ export async function lastEditor(origin, keys) {
     [`/teams/${team.id}/calendar${range}`, event.id, na.actor],
     [companyCalendar, event.id, na.actor],
     [companyCalendar, meeting.id, ra.actor],
-  ])
-    assert.deepEqual((await listed(ga, path, id)).updatedBy, actor, path)
+  ]) {
+    const item = await listed(ga, path, id)
+    assert.deepEqual(item.updatedBy, actor, path)
+    assert.ok(item.updatedAt, path)
+  }
 
   // Another team, people outside the audience and another company get neither the row nor a name.
   for (const reader of [da, outsider]) {
@@ -149,7 +163,10 @@ export async function lastEditor(origin, keys) {
         id,
       ])
   })
-  for (const [path] of rows) assert.ok(!('updatedBy' in (await ga.get(path))))
+  for (const [path] of rows) {
+    const value = await ga.get(path)
+    assert.ok(!('updatedBy' in value) && !('updatedAt' in value))
+  }
   const current = await ga.get(taskPath)
   assert.deepEqual((await ga.patch(taskPath, { status: 'done' }, current.etag)).updatedBy, ga.actor)
 }

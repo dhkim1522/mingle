@@ -216,8 +216,9 @@ async function start() {
         SELECT ended_at FROM room_notices LIMIT 0;
         SELECT enabled FROM attendance_networks LIMIT 0; SELECT detail FROM changes LIMIT 0;
         SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
-        SELECT updated_by,updated_version FROM tasks LIMIT 0; SELECT updated_by,updated_version FROM events LIMIT 0;
-        SELECT updated_by,updated_version FROM company_events LIMIT 0`)
+        SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;
+        SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
+        SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })

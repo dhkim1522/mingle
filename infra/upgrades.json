@@ -25,5 +25,6 @@
   "031": ["031-form-owner.sql"],
   "032": ["032-team-order.sql"],
   "033": ["033-attendance-network.sql"],
-  "034": ["034-last-editor.sql"]
+  "034": ["034-last-editor.sql"],
+  "035": ["035-last-update.sql"]
 }
