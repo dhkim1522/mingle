@@ -464,7 +464,7 @@ async function review(owner, large) {
       enabledLocations: ['office'],
       schedules: schedules.filter((s) => s.mode === 'flexible'),
     }))
-    await click('테마·시간대')
+    await click('회사 설정')
     await answer({ work: single })
     await click('근무 정책')
     await box('금요일').uncheck()
