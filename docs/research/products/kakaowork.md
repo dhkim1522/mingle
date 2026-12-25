@@ -1,6 +1,6 @@
 # 카카오워크
 
-조사일 2026-12-21 · 범위: 기존 채팅방(1:1·그룹·전체), 알림 목록. ‘2.0’은 베타 채널 구조.
+조사일 2026-12-25 · 범위: 기존 채팅방(1:1·그룹·전체), 알림 목록(2026-12-21), 내 상태. ‘2.0’은 베타 채널 구조.
 
 ## 사람 추가와 그룹 전환
 
@@ -61,6 +61,11 @@
 - 메신저 전체를 모은 알림 목록은 가이드에 없다. 시스템 알림은 봇 대화방으로 받는다. — [채팅](https://kakaowork.gitbook.io/kakao-work/basic/user/chat)
 - 워크보드 알림센터: PC 앱은 왼쪽 워크보드 탭의 ‘알림’ 메뉴로 본문에 목록, 웹은 오른쪽 위 종 아래 드롭다운(뒤 화면 안 어둡게). 전체·나를 멘션 탭, 모두 읽음, 누르면 원문 이동과 읽음. — [워크보드](https://kakaowork.gitbook.io/kakao-work/basic/user/workboard/use#alarm-center)
 - 모바일은 워크보드 탭에 5개, ‘알림 더보기’로 전체 화면. 2023-04-13 V.2.9.0에서 추가. — [워크보드](https://kakaowork.gitbook.io/kakao-work/basic/user/workboard/use#alarm-center), [릴리스 노트](https://kakaowork.gitbook.io/kakao-work/basic/user)
+
+## 내 상태
+
+- 근무 시간에는 프로필에 초록 불, 휴가 중에는 파라솔과 ‘휴가중’을 자동으로 표시한다. — [blog 50](https://blog.kakaowork.com/50)
+- 휴가이거나 퇴근한 상대에게는 대화 입력창에도 안내한다. 연차·반차는 근무 상태와 연동한다. — [blog 164](https://blog.kakaowork.com/164)
 
 ## 확인 필요
 

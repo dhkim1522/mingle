@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-25 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-25 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -64,6 +64,12 @@
 - 조직도에서 부서명을 누르면 그 부서의 구성원을 본다. — [조직도 보기](https://help.worksmobile.com/ko/use-guides/contacts/company-members/open-organization-contact/)
 - 이름, 닉네임, 이메일, 그룹명, 부서명, 담당 업무, 전화번호로 찾고 구성원·조직으로 거른다. PC 웹의 검색창은 화면 오른쪽 위에 있다. — [구성원 검색](https://help.worksmobile.com/ko/use-guides/contacts/company-members/search-organization-contact/)
 - 근태·비용 현황에서 부서를 고르면 겸직 중인 사람은 ‘겸직 포함’을 켤 때 함께 나오고, 부서 항목에 원소속 부서를 보여 준다. — [매니지먼트](https://help.worksmobile.com/ko/use-guides/my-work/management/)
+
+## 내 상태
+
+- 바쁨, 자리 비움, 퇴근, 부재를 직접 고르고 휴직, 일정 있음, 미접속은 자동으로 표시한다. 메시지는 50자, 기간은 ‘상세 설정’에서 정한다. 모바일은 내 프로필의 현재 상태를 눌러 바꾼다. — [상태 설정](https://help.worksmobile.com/ko/use-guides/settings/personal/set-my-status/)
+- 프로필, 1:1 메시지방 목록과 상단, 단체방의 대화 중·읽은·멘션할 멤버 목록, 구성원 목록에 표시한다. — [상태 설정](https://help.worksmobile.com/ko/use-guides/settings/personal/set-my-status/)
+- 유료 상품은 관리자가 상태를 20개까지 추가한다. — [관리자 도움말](https://help.worksmobile.com/ko/admin-guides/manage-members/status/)
 
 ## 확인 필요
 
