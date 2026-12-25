@@ -37,3 +37,4 @@
 - [사람 고르기](topics/people-picker.md)
 - [홈과 오늘 할 일](topics/home.md)
 - [업무·결재 상세와 이어서 처리](topics/detail-panel.md)
+- [카드와 목록의 구성](topics/list-layout.md)

@@ -41,6 +41,13 @@
 
 - 입력 중 규칙을 어긴 순간 띄운다. 첫 글자에는 뜨지 않았다(예제에 직접 입력, 문서에 정한 문장 없음). — [TDS TextField](https://tossmini-docs.toss.im/tds-mobile/components/TextField/text-field/)
 
+## 목록 행
+
+2026-12-25 확인.
+
+- 목록 행을 왼쪽(아이콘·그림), 가운데(글), 오른쪽(보조 정보·조작)으로 나누고 화살표를 켤 수 있다. — [TDS ListRow](https://tossmini-docs.toss.im/tds-mobile/components/ListRow/list-row-overview/)
+- 목록 머리는 제목이 필수이고 오른쪽에 글자나 화살표를 둔다. — [TDS ListHeader](https://tossmini-docs.toss.im/tds-react-native/components/list-header/)
+
 ## 남긴 설명
 
 - 메모를 채팅으로 오해하는 사용자(100건 중 5~10건)가 있어 “나만 볼 수 있는 메모” 한 줄을 넣었다(개선 후 수치 없음). — [toss.tech](https://toss.tech/article/thinking-user-perspective)
