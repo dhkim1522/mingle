@@ -8,7 +8,15 @@ import type { FieldControl, useFieldErrors } from './field-errors'
 import type { FieldRule } from './field-rules'
 import { dayLabel, periodLabel, wallClock } from './workspace-data'
 
-export { minutes, modeLabels, nameOf, type PersonLabel, unitLabels, workLabels } from './business-labels'
+export {
+  minutes,
+  modeLabels,
+  nameOf,
+  type PersonLabel,
+  scheduleOf,
+  unitLabels,
+  workLabels,
+} from './business-labels'
 
 export type BusinessProps = { client: Client; session: Schema['Session'] }
 export type Person = Schema['PublicMember']

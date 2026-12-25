@@ -398,7 +398,6 @@ export function CompanyCalendar({
                 <Badge tone="success">회사 행사</Badge>
                 {!!filters.teams.length && <Badge>팀 일정</Badge>}
               </div>
-              <small>{zone}</small>
             </div>
             {loaded?.items ? (
               <MonthView
@@ -838,19 +837,16 @@ function CompanyEventEditor({
               />
               {fields.message('title')}
             </label>
-            <div className="msw-between">
-              <Checkbox
-                label="하루 종일"
-                checked={allDay}
-                onChange={(e) => {
-                  wholeDay(e.target.checked)
-                  fields.clear('last')
-                  fields.clear('start')
-                  fields.clear('end')
-                }}
-              />
-              <small>{zone}</small>
-            </div>
+            <Checkbox
+              label="하루 종일"
+              checked={allDay}
+              onChange={(e) => {
+                wholeDay(e.target.checked)
+                fields.clear('last')
+                fields.clear('start')
+                fields.clear('end')
+              }}
+            />
             <div className="msw-two">
               <label htmlFor="msw-company-date">
                 {allDay ? '시작 날짜' : '날짜'}

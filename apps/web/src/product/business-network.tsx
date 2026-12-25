@@ -229,7 +229,6 @@ export function AttendanceNetworks({ client }: { client: Client }) {
         <div className="biz-between biz-network-switch">
           <div className="biz-grow">
             <strong>회사 인터넷에서만 출근</strong>
-            <small>근무 장소가 사무실일 때 확인해요.</small>
           </div>
           <Switch
             label="회사 인터넷에서만 출근"
@@ -291,7 +290,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
             <dd>{here?.name ?? '등록 안 됨'}</dd>
           </div>
         </dl>
-        {state.enabled && !here && <Notice tone="warning">이 인터넷에서는 사무실 출근이 막혀요.</Notice>}
+        {state.enabled && !here && <Notice tone="warning">이 인터넷에서는 출근이 막혀요.</Notice>}
       </section>
       {dialog === 'confirm' ? (
         <Modal
@@ -302,8 +301,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
         >
           <div className="biz-form">
             <Notice tone="warning">
-              지금 접속한 인터넷({state.currentAddress})은 등록돼 있지 않아요. 켜면 여기서는 사무실 출근이
-              막혀요.
+              지금 접속한 인터넷({state.currentAddress})은 등록돼 있지 않아요. 켜면 여기서는 출근이 막혀요.
             </Notice>
             <div className="mx-actions">
               <Button variant="secondary" onClick={() => open(undefined)}>

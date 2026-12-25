@@ -235,10 +235,13 @@
 .staff-time time {
   font-weight: 700;
   font-size: 45px;
-  margin-block: 5px;
+  margin-top: 5px;
   line-height: 1.45;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+}
+.staff-time > div {
+  margin-top: 5px;
 }
 .staff-records {
   flex: 1;
@@ -383,18 +386,13 @@
   .staff-clock .staff-form {
     gap: 10px;
   }
-  .staff-clock .staff-pair {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    gap: 8px;
-  }
-  .staff-clock .staff-pair .mg-field {
-    padding-inline-start: 8px;
-  }
   .staff-clock .staff-time {
     padding-block: 7px;
   }
+  .staff-clock .staff-time :is(time, div) {
+    margin-top: 0;
+  }
   .staff-clock .staff-time time {
-    margin-block: 0;
     font-size: 32px;
   }
 }

@@ -80,6 +80,29 @@
   font-size: 13px;
   font-weight: 600;
 }
+.home-blocked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 5px 6px 5px 15px;
+  border-radius: var(--panel-radius);
+  background: var(--peach-bg);
+  color: var(--peach);
+  font-size: 14px;
+  font-weight: 600;
+}
+.home-blocked > svg {
+  flex: none;
+}
+.home-blocked > .mg-btn {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  background: var(--surface);
+  color: var(--peach);
+}
 .home-head {
   display: flex;
   align-items: center;

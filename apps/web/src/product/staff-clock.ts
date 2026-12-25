@@ -7,8 +7,6 @@ import { stamp, useAction, useLoad } from './controls'
 import { problem, type Shift, type StaffProps } from './staff-common'
 import { wallClock } from './workspace-data'
 
-export const locations = { office: '사무실', remote: '재택', field: '외근' }
-export const modes = { fixed: '고정 출퇴근', flexible: '시차·유연근무', shiftNight: '교대·야간' }
 type Snapshot = Schema['CurrentShift']
 type Request = Schema['CorrectionRequest']
 type Command = { key: string; shift?: Shift; body?: Schema['ClockIn']; previous?: string }
@@ -157,15 +155,19 @@ export function useShiftClock({
       hold(undefined)
       refresh()
     },
-    /** Clocks out of the shift in progress, or in with the given choices. */
-    record: (choice: { mode?: Schema['WorkMode']; location?: Schema['Location'] }) => {
+    /** Clocks out of the shift in progress, or in under the company's work type. */
+    record: () => {
       const key = crypto.randomUUID()
-      const { mode, location } = choice
+      const mode = work?.enabledModes[0]
       if (active) void action.run(() => send({ key, shift: active }))
       else if (waiting && !waiting.requestedEnd) void action.run(() => finishRequest(waiting))
-      else if (work && mode && location)
+      else if (work && mode)
         void action.run(() =>
-          send({ key, previous: last?.id, body: { mode, location, workPolicyVersion: work.version } }),
+          send({
+            key,
+            previous: last?.id,
+            body: { mode, location: 'office', workPolicyVersion: work.version },
+          }),
         )
     },
   }

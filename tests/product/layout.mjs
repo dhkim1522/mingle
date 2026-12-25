@@ -436,12 +436,40 @@ async function review(owner, large) {
       await click('나가기', dialog)
       await expect(dialog).toHaveCount(0)
     }
+    // Only the answers to this page are replaced, so nothing is published for later screens.
+    const setups = /\/v1\/admin\/policies\/(work|leave|approval)(?:\?|$)/
+    let published = false
+    const answer = async (edits) => {
+      await page.unroute(setups)
+      await page.route(setups, async (route) => {
+        if (route.request().method() !== 'GET') {
+          published = true
+          return route.fulfill({ status: 412, json: { code: 'VERSION_CONFLICT' } })
+        }
+        const response = await route.fetch()
+        const setup = await response.json()
+        const edit = edits[route.request().url().match(setups)[1]]
+        await route.fulfill({ response, json: edit ? { ...setup, ...edit(setup) } : setup })
+      })
+      await click('정책 설정')
+    }
+    const withRules =
+      (change) =>
+      ({ rules }) => ({ rules: { ...rules, ...change(rules) } })
+    // The sample policy still allows every work type, and any edit leaves only one of them.
+    const single = withRules(({ schedules }) => ({
+      enabledModes: ['flexible'],
+      enabledLocations: ['office'],
+      schedules: schedules.filter((s) => s.mode === 'flexible'),
+    }))
+    await click('테마·시간대')
+    await answer({ work: single })
     await click('근무 정책')
-    await box('외근').uncheck()
+    await box('금요일').uncheck()
     await open()
     await expect(dialog.getByText('2027년 3월 2일 (Asia/Seoul)', { exact: true })).toBeVisible()
     await expect(dialog.getByText('1개 변경', { exact: true })).toBeVisible()
-    await expect(dialog.locator('.biz-diff-old s')).toHaveText('외근')
+    await expect(dialog.locator('.biz-diff-old s')).toHaveText('금')
     await inspect('policy-review-one')
     const same = dialog.locator('.biz-same')
     await expect(same.getByText('하루 기준 근무 시간')).toBeHidden()
@@ -480,26 +508,6 @@ async function review(owner, large) {
     const people = members.map((member) => member.id)
     await back()
     await leave()
-    // Only the answers to this page are replaced, so nothing is published for later screens.
-    const setups = /\/v1\/admin\/policies\/(work|leave|approval)(?:\?|$)/
-    let published = false
-    const answer = async (edits) => {
-      await page.unroute(setups)
-      await page.route(setups, async (route) => {
-        if (route.request().method() !== 'GET') {
-          published = true
-          return route.fulfill({ status: 412, json: { code: 'VERSION_CONFLICT' } })
-        }
-        const response = await route.fetch()
-        const setup = await response.json()
-        const edit = edits[route.request().url().match(setups)[1]]
-        await route.fulfill({ response, json: edit ? { ...setup, ...edit(setup) } : setup })
-      })
-      await click('정책 설정')
-    }
-    const withRules =
-      (change) =>
-      ({ rules }) => ({ rules: { ...rules, ...change(rules) } })
     const stage = (...approverIds) => ({
       mode: approverIds.length > 1 ? 'parallel' : 'sequential',
       approverIds,
@@ -527,7 +535,10 @@ async function review(owner, large) {
     await leave()
     // 모바일에서 기존 값이 가장 길어지는 경우다. 구분점까지 그으면 줄표처럼 보인다.
     await answer({
-      work: withRules(() => ({ workdays: [1, 2, 3, 4, 5, 6, 7] })),
+      work: (setup) => {
+        const { rules } = single(setup)
+        return { rules: { ...rules, workdays: [1, 2, 3, 4, 5, 6, 7] } }
+      },
       approval: withRules(() => ({ leaveDefaultStages: [stage(first, second, third), stage(first)] })),
     })
     await click('근무 정책')
@@ -550,16 +561,12 @@ async function review(owner, large) {
     await leave()
     // 두 팀의 정책을 고치는 동안 다른 관리자가 먼저 발행했다.
     await answer({
-      work: ({ rules, version }) =>
-        published && {
-          version: version + 1,
-          rules: {
-            ...rules,
-            schedules: rules.schedules.map((s) =>
-              s.mode === 'flexible' ? { ...s, flexStartTo: '11:00' } : s,
-            ),
-          },
-        },
+      work: (setup) => {
+        const { rules } = single(setup)
+        if (!published) return { rules }
+        const schedules = rules.schedules.map((s) => ({ ...s, flexStartTo: '11:00' }))
+        return { version: setup.version + 1, rules: { ...rules, schedules } }
+      },
     })
     await click('근무 정책')
     await click('적용 대상 변경')
@@ -567,7 +574,7 @@ async function review(owner, large) {
       await dialog.getByRole('checkbox', { name, exact: true }).click()
     await click('불러오기', dialog)
     await expect(dialog).toHaveCount(0)
-    await box('외근').uncheck()
+    await box('금요일').uncheck()
     await open()
     await expect(dialog.getByRole('heading', { name: /^근무 정책 · .+, .+/ })).toBeVisible()
     await click('정책 발행', dialog)
@@ -583,7 +590,7 @@ async function review(owner, large) {
     await expect(page.getByText('정책을 발행해야 구성원이 신청할 수 있어요.')).toBeVisible()
     // The usual office week is already filled in.
     await expect(page.getByLabel('휴게 1 종료', { exact: true })).toHaveValue('13:00')
-    await box('재택').click()
+    await box('토요일').click()
     await open()
     await expect(dialog.getByText('첫 발행', { exact: true })).toBeVisible()
     await expect(dialog.locator('.biz-same')).toHaveCount(0)

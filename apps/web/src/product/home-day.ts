@@ -17,21 +17,26 @@ const span = (ms: number) => {
 export const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / day)
 
+/** The scheduled hours a moment belongs to. */
+function hoursAt({ window }: Schedule, moment: string) {
+  let from = at(moment.slice(0, 10), window.start)
+  let to = at(moment.slice(0, 10), window.end)
+  if (window.endsNextDay) {
+    // After midnight a night shift still belongs to the day it started on.
+    if (Date.parse(`${moment}Z`) < to) from -= day
+    else to += day
+  }
+  return { from, to }
+}
+
 /**
  * How far today's work has come. Every time is a wall time in the company zone ("2026-12-15T09:00").
  * `since` is the clock-in of the shift in progress.
  */
 export function dayProgress({ schedule, now, since, workdays }: Day) {
-  const { window, flexStartFrom, flexStartTo } = schedule
+  const { flexStartFrom, flexStartTo } = schedule
   const current = Date.parse(`${now}Z`)
-  const pivot = since ?? now
-  let from = at(pivot.slice(0, 10), window.start)
-  let to = at(pivot.slice(0, 10), window.end)
-  if (window.endsNextDay) {
-    // After midnight a night shift still belongs to the day it started on.
-    if (Date.parse(`${pivot}Z`) < to) from -= day
-    else to += day
-  }
+  let { from, to } = hoursAt(schedule, since ?? now)
   const workday = new Date(from).getUTCDay() || 7
   if (since && flexStartFrom) {
     // Flexible hours keep their length and move with the clock-in.
@@ -56,4 +61,21 @@ export function dayProgress({ schedule, now, since, workdays }: Day) {
             ? `시작까지 ${span(from - current)}`
             : `시작 시각 ${span(current - from)} 지남`
   return { ...ends, done: 0, text }
+}
+
+/** A finished day: its own times, and the time worked without the breaks. Unknown hours leave the time out. */
+export function dayWorked({ schedule, since, until }: { schedule?: Schedule; since: string; until: string }) {
+  const start = Date.parse(`${since}Z`)
+  const finish = Date.parse(`${until}Z`)
+  const ends = { from: time(start), to: time(finish), done: 1 }
+  if (!schedule) return { ...ends, text: '' }
+  const date = new Date(hoursAt(schedule, since).from).toISOString().slice(0, 10)
+  let worked = finish - start
+  for (const pause of schedule.breaks) {
+    const from = at(date, pause.start) + (pause.start < schedule.window.start ? day : 0)
+    let to = at(date, pause.end)
+    if (to <= from) to += day
+    worked -= Math.max(0, Math.min(to, finish) - Math.max(from, start))
+  }
+  return { ...ends, text: `${span(worked)} 근무` }
 }

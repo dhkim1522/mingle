@@ -80,13 +80,10 @@ const compare = (before, after) => {
   }
 }
 
-test('바뀐 근무 항목만 나누고 빠진 장소를 표시한다', () => {
+test('바뀐 근무 항목만 나눈다', () => {
   const schedules = work.schedules.map((s) => (s.mode === 'flexible' ? { ...s, flexStartFrom: '07:00' } : s))
-  assert.deepEqual(compare(work, { ...work, enabledLocations: ['remote', 'office'], schedules }), {
-    changed: [
-      ['허용 장소', '사무실 · 재택 · ~외근~', '사무실 · 재택'],
-      ['출근 가능 시간 (시차·유연근무)', '08:00 ~ 10:00', '07:00 ~ 10:00'],
-    ],
+  assert.deepEqual(compare(work, { ...work, schedules }), {
+    changed: [['출근 가능 시간 (시차·유연근무)', '08:00 ~ 10:00', '07:00 ~ 10:00']],
     same: [
       ['근무 요일', '월·화·수·목·금'],
       ['하루 기준 근무 시간', '8시간'],
@@ -344,19 +341,12 @@ test('금액을 읽기 쉬운 단위로 적는다', () => {
 test('첫 발행은 모든 항목을 보여 준다', () => {
   assert.deepEqual(
     policyItems(work, people).map((item) => item.name),
-    [
-      '근무 요일',
-      '하루 기준 근무 시간',
-      '다음 날 퇴근',
-      '허용 장소',
-      '고정 출퇴근',
-      '시차·유연근무',
-      '교대·야간',
-    ],
+    ['근무 요일', '하루 기준 근무 시간', '다음 날 퇴근', '고정 출퇴근', '시차·유연근무', '교대·야간'],
   )
 })
 test('다시 고른 순서는 변경이 아니고, 줄로 보이는 차이는 모두 변경이다', () => {
-  assert.ok(sameRules(work, { ...work, enabledLocations: ['field', 'office', 'remote'] }))
+  // 근무 장소는 화면에 없어 달라도 변경으로 보지 않는다.
+  assert.ok(sameRules(work, { ...work, enabledLocations: ['office'] }))
   assert.ok(sameRules(work, { ...work, schedules: work.schedules.toReversed() }))
   const { leaveDefaultStages, ...rest } = approval
   assert.ok(sameRules({ leaveDefaultStages, ...rest }, { ...rest, leaveDefaultStages }))
@@ -373,7 +363,6 @@ test('다시 고른 순서는 변경이 아니고, 줄로 보이는 차이는 �
     [work, { workdays: [1, 2, 3, 4] }],
     [work, { dailyMinutes: 420 }],
     [work, { allowOvernight: false }],
-    [work, { enabledLocations: ['office'] }],
     [work, { schedules: [{ ...fixed, window: window('09:00', '18:00', true) }, flexible, night] }],
     [work, { schedules: [fixed, { ...flexible, flexStartTo: '11:00' }, night] }],
     [work, { schedules: [fixed, { ...flexible, breaks: [] }, night] }],

@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { IconTile, Badge, Button, Checkbox, Input, Select } from '@mingle/ui'
-import { CalendarDays, Clock3, ClipboardCheck, MapPin, Plus, type LucideIcon } from 'lucide-react'
-import { Fragment } from 'react'
+import { IconTile, Badge, Button, Checkbox, Input, Radio, Select } from '@mingle/ui'
+import { CalendarDays, Clock3, ClipboardCheck, Plus, type LucideIcon } from 'lucide-react'
+import { Fragment, useRef } from 'react'
 import {
   type FieldErrors,
   type FieldMark,
@@ -15,7 +15,7 @@ import {
   unitLabels,
   workLabels,
 } from './business-common'
-import { dayNames, locationLabels } from './business-labels'
+import { dayNames } from './business-labels'
 import { lengthRule, MinutesInput } from './duration-input'
 import type { FieldRule } from './field-rules'
 import { type PeopleDirectory, RouteEditor, stageProblem } from './people-picker'
@@ -140,8 +140,6 @@ export function validation(rules: Rules[keyof Rules], people: Person[]) {
     if (!rules.workdays.length) found['work.workdays'] = '근무 요일을 하나 이상 선택해 주세요.'
     if (rules.schedules.length && !fixedOf(rules) && !valid(rules.dailyMinutes, 1, 1440))
       found['work.daily'] = '하루 기준 근무 시간을 1~1,440분 사이로 입력해 주세요. 예) 480'
-    if (!rules.enabledLocations.length) found['work.locations'] = '허용 장소를 하나 이상 선택해 주세요.'
-    if (!rules.schedules.length) found['work.modes'] = '근무 형태를 하나 이상 선택해 주세요.'
     for (const schedule of rules.schedules) {
       const issue = scheduleIssue(schedule)
       if (issue) found[`work.schedule.${schedule.mode}`] = issue
@@ -200,6 +198,7 @@ function Options<T extends string>({
   active,
   choose,
   invalid,
+  one,
 }: {
   title: string
   icon: LucideIcon
@@ -207,6 +206,7 @@ function Options<T extends string>({
   active: T[]
   choose: (value: T) => void
   invalid?: FieldMark
+  one?: string
 }) {
   return (
     <fieldset className="biz-choices">
@@ -216,15 +216,25 @@ function Options<T extends string>({
           {title}
         </span>
       </legend>
-      {keys(labels).map((mode, i) => (
-        <Checkbox
-          {...(i === 0 ? invalid?.field : undefined)}
-          key={mode}
-          label={labels[mode]}
-          checked={active.includes(mode)}
-          onChange={() => choose(mode)}
-        />
-      ))}
+      {keys(labels).map((mode, i) =>
+        one ? (
+          <Radio
+            key={mode}
+            name={one}
+            label={labels[mode]}
+            checked={active.includes(mode)}
+            onChange={() => choose(mode)}
+          />
+        ) : (
+          <Checkbox
+            {...(i === 0 ? invalid?.field : undefined)}
+            key={mode}
+            label={labels[mode]}
+            checked={active.includes(mode)}
+            onChange={() => choose(mode)}
+          />
+        ),
+      )}
       {invalid?.message}
     </fieldset>
   )
@@ -294,14 +304,19 @@ function WindowFields({
   )
 }
 export function WorkFields({ rules, change, fields }: Props<Work>) {
-  const fixed = fixedOf(rules)
-  function choose(mode: Schedule['mode']) {
-    fields.clear('work.modes')
-    const enabledModes = toggle(rules.enabledModes, mode)
-    const schedules = enabledModes.includes(mode)
-      ? [...rules.schedules, { mode, window: blankWindow(), breaks: [] }]
-      : rules.schedules.filter((s) => s.mode !== mode)
-    change({ ...rules, enabledModes, schedules })
+  const mode = rules.enabledModes[0]
+  // Hours typed for another work type come back when it is chosen again.
+  const kept = useRef(rules.schedules)
+  const schedules = rules.schedules.filter((s) => s.mode === mode)
+  /** Any edit leaves one work type, also in a policy that was published with several. */
+  function edit(patch: Partial<Work>, next = schedules) {
+    const enabledModes = next.map((s) => s.mode)
+    change({ ...rules, ...patch, enabledModes, enabledLocations: ['office'], schedules: next })
+  }
+  function choose(next: Schedule['mode']) {
+    kept.current = [...kept.current.filter((s) => s.mode !== mode), ...schedules]
+    const found = kept.current.find((s) => s.mode === next)
+    edit({}, [found ?? { mode: next, window: blankWindow(), breaks: [] }])
   }
   return (
     <div className="biz-stack">
@@ -320,45 +335,34 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
             checked={rules.workdays.includes(i + 1)}
             onChange={() => {
               fields.clear('work.workdays')
-              change({ ...rules, workdays: toggle(rules.workdays, i + 1).sort() })
+              edit({ workdays: toggle(rules.workdays, i + 1).sort() })
             }}
           />
         ))}
         {fields.message('work.workdays')}
       </fieldset>
       <Options
-        icon={MapPin}
-        title="허용 장소"
-        labels={locationLabels}
-        active={rules.enabledLocations}
-        invalid={markOf(fields, 'work.locations')}
-        choose={(mode) => {
-          fields.clear('work.locations')
-          change({ ...rules, enabledLocations: toggle(rules.enabledLocations, mode) })
-        }}
-      />
-      <Options
         icon={Clock3}
         title="근무 형태"
         labels={workLabels}
-        active={rules.enabledModes}
-        invalid={markOf(fields, 'work.modes')}
+        active={[mode]}
         choose={choose}
+        one="biz-work-mode"
       />
-      {!fixed && rules.schedules.length > 0 && (
+      {mode !== 'fixed' && (
         <Amount
           title="하루 기준 근무 시간 (분)"
           invalid={markOf(fields, 'work.daily')}
           value={rules.dailyMinutes}
-          change={(dailyMinutes) => change({ ...rules, dailyMinutes })}
+          change={(dailyMinutes) => edit({ dailyMinutes })}
         />
       )}
-      {rules.schedules.map((schedule, i) => {
+      {schedules.map((schedule) => {
         const key = `work.schedule.${schedule.mode}`
         const flex = `work.flex.${schedule.mode}`
         const update = (patch: Partial<Schedule>) => {
           fields.clear('flexStartFrom' in patch || 'flexStartTo' in patch ? flex : key)
-          change({ ...rules, schedules: swap(rules.schedules, i, { ...schedule, ...patch }) })
+          edit({}, [{ ...schedule, ...patch }])
         }
         const amount = duration(schedule)
         // The schedule is checked as a whole. Mark the empty times the message asks for, otherwise the start.

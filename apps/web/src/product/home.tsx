@@ -10,15 +10,15 @@ import {
   LogIn,
   LogOut,
   type LucideIcon,
-  PencilLine,
   SquareCheck,
   WifiOff,
 } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { scheduleOf } from './business-labels'
 import { alertFor, errorMessage, Loading, useAction, useLoad, useReturnRefresh } from './controls'
-import { dayProgress, daysBetween } from './home-day'
+import { dayProgress, daysBetween, dayWorked } from './home-day'
 import { BlockedEditor, CorrectionEditor } from './staff-attendance'
-import { end, locations, modes, start, useShiftClock } from './staff-clock'
+import { end, start, useShiftClock } from './staff-clock'
 import { type Shift, type StaffProps, shiftTimes } from './staff-common'
 import { dayLabel, periodLabel, type Schedule, type Task, wallClock } from './workspace-data'
 import type { WorkDestination } from './workspace-tasks'
@@ -78,35 +78,28 @@ function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: str
   const { data, finished, uncertain, waiting } = clock
   const { snapshot, work } = data
   const { active } = snapshot
-  // The last shift decides how the next one is recorded. The attendance screen offers the other choices.
-  const last = active ?? snapshot.latestCompleted
-  const mode = work?.enabledModes.find((one) => one === last?.mode) ?? work?.enabledModes[0]
-  const location = work?.enabledLocations.find((one) => one === last?.location) ?? work?.enabledLocations[0]
   const kept = active ?? finished
-  const [workMode, place] = kept ? [kept.mode, kept.location] : [mode, location]
-  const schedule =
-    !waiting && !finished && (!active || active.workPolicyVersion === work?.version)
-      ? work?.schedules.find((one) => one.mode === workMode)
-      : undefined
+  const schedule = waiting && !active ? undefined : scheduleOf(work, kept)
+  const wall = (value: string) => wallClock(value, zone)
   const progress =
-    schedule &&
-    dayProgress({
-      schedule,
-      now,
-      since: active ? wallClock(start(active), zone) : undefined,
-      workdays: work?.workdays,
-    })
+    finished && !active && !waiting
+      ? dayWorked({ schedule, since: wall(start(finished)), until: wall(end(finished) ?? start(finished)) })
+      : schedule &&
+        dayProgress({
+          schedule,
+          now,
+          since: active ? wall(start(active)) : undefined,
+          workdays: work?.workdays,
+        })
   const leaving = !!active || (!!waiting && !waiting.requestedEnd)
-  const blocked = !kept && !waiting && location === 'office' && snapshot.blockedAt
+  const blocked = !active && !finished && !waiting && snapshot.blockedAt
   const title = active
     ? `${wallClock(start(active), zone).slice(11)} 출근`
     : waiting
       ? waiting.requestedEnd
         ? shiftTimes(waiting.requestedStart, waiting.requestedEnd, zone, false)
         : `${wallClock(waiting.requestedStart, zone).slice(11)} 출근`
-      : finished
-        ? shiftTimes(start(finished), end(finished), zone, false)
-        : '오늘의 근무'
+      : '오늘의 근무'
   const [state, tone] = uncertain
     ? ([action.busy ? '처리 중…' : '확인 필요', 'warning'] as const)
     : active
@@ -126,11 +119,6 @@ function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: str
               {title}
               <Badge tone={tone}>{state}</Badge>
             </h2>
-            {workMode && place && !waiting && (
-              <small>
-                {modes[workMode]} · {locations[place]}
-              </small>
-            )}
           </div>
         </div>
         {progress && (
@@ -155,7 +143,7 @@ function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: str
               variant={leaving ? 'secondary' : 'primary'}
               loading={action.busy}
               disabled={clock.reloading}
-              onClick={() => clock.record({ mode, location })}
+              onClick={clock.record}
             >
               {leaving ? <LogOut size={17} /> : <LogIn size={17} />}
               {leaving ? '퇴근하기' : '출근하기'}
@@ -175,16 +163,10 @@ function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: str
       )}
       {action.error && alertFor('근무 기록을 저장하지 못했어요. ' + action.error)}
       {blocked && !uncertain && (
-        <div className="staff-stack" ref={note}>
-          <Notice tone="danger" icon={WifiOff}>
-            <span>
-              <b>회사 인터넷에 연결해야 출근할 수 있어요.</b>
-              <br />
-              회사 와이파이나 사무실 인터넷에 연결한 뒤 다시 눌러 주세요.
-            </span>
-          </Notice>
-          <Button variant="secondary" onClick={ask}>
-            <PencilLine size={17} />
+        <div className="home-blocked" role="alert" ref={note}>
+          <WifiOff size={18} />
+          <span>회사 인터넷에 연결해야 출근할 수 있어요.</span>
+          <Button variant="secondary" size="sm" onClick={ask}>
             정정 요청
           </Button>
         </div>

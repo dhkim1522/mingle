@@ -18,7 +18,7 @@ const workRules = {
   dailyMinutes: 540,
   allowOvernight: true,
   enabledModes: ['fixed'],
-  enabledLocations: ['office', 'remote'],
+  enabledLocations: ['office'],
   schedules: [{ mode: 'fixed', window: { start: '09:00', end: '18:00', endsNextDay: false }, breaks: [] }],
 }
 const publish = (admin, kind, rules) =>
@@ -43,7 +43,7 @@ const age = (origin, id, hours) =>
 
 async function missedShifts({ origin, admin, hr, member, peer, outsider }) {
   const { version } = (await member.get('/me/policies')).work
-  const clock = { mode: 'fixed', location: 'remote', workPolicyVersion: version }
+  const clock = { mode: 'fixed', location: 'office', workPolicyVersion: version }
   const current = () => member.get('/me/shifts/current')
   const status = async () => (await peer.get('/members/' + member.id)).presence?.state
   const decide = (id) => '/hr/shift-corrections/' + id + '/decisions'
@@ -113,14 +113,16 @@ async function missedShifts({ origin, admin, hr, member, peer, outsider }) {
 
   // The same rule for a blocked clock-in whose clock-out was never added to the request.
   const network = '/admin/attendance-network'
-  await admin.request(
-    'PUT',
-    network,
-    { enabled: true, networks: [{ name: '본사', address: '203.0.113.10' }] },
-    200,
-    match(await admin.get(network)),
-  )
-  assert.equal(await peer.post('/me/shifts', { ...clock, location: 'office' }, 422), 'OUTSIDE_OFFICE')
+  const check = async (enabled) =>
+    admin.request(
+      'PUT',
+      network,
+      { enabled, networks: [{ name: '본사', address: '203.0.113.10' }] },
+      200,
+      match(await admin.get(network)),
+    )
+  await check(true)
+  assert.equal(await peer.post('/me/shifts', clock, 422), 'OUTSIDE_OFFICE')
   const { blockedAt } = await peer.get('/me/shifts/current')
   const request = await peer.post(
     '/me/shift-corrections',
@@ -143,6 +145,7 @@ async function missedShifts({ origin, admin, hr, member, peer, outsider }) {
     await peer.post(`/me/shift-corrections/${request.id}/end`, undefined, 409, match(waiting)),
     'SHIFT_CLOSED',
   )
+  await check(false)
   const next = await peer.post('/me/shifts', clock)
   await hr.post(decide(request.id), { decision: 'approve' }, 200, match(waiting))
   now = await peer.get('/me/shifts/current')

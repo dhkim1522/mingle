@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { locationLabels, unitLabels, workLabels } from './business-labels'
+import { unitLabels, workLabels } from './business-labels'
 import { roleLabel, stamp } from './controls'
 import { policyItems } from './policy-changes'
 import { dates, duration } from './staff-common'
@@ -268,7 +268,11 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
         '출근 ' +
           when(row.value.effectiveStartedAt ?? row.value.startedAt) +
           ' · ' +
-          (row.value.endedAt ? '퇴근 ' + when(row.value.effectiveEndedAt ?? row.value.endedAt) : '근무 중'),
+          (row.value.endedAt
+            ? '퇴근 ' + when(row.value.effectiveEndedAt ?? row.value.endedAt)
+            : row.value.missed
+              ? '퇴근 기록 없음'
+              : '근무 중'),
       ]
     case 'corrections':
       return ['근태 정정 · ' + when(row.value.decidedAt), row.value.reason]
@@ -480,7 +484,6 @@ export function facts(row: Row, zone: string): Fact[] {
     case 'shifts':
       return [
         ['근무 형태', workLabels[row.value.mode]],
-        ['근무 장소', locationLabels[row.value.location]],
         ...(row.value.correctionId
           ? [
               ['정정 전 출근', when(row.value.startedAt)] as Fact,

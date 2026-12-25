@@ -11,6 +11,7 @@ import {
   type Readers,
   RefreshNotice,
   Route,
+  scheduleOf,
   unitLabels,
   useWrite,
   workLabels,
@@ -82,40 +83,35 @@ function arrange(
   }
 }
 /**
- * The earlier request under the current policy. A retired unit or schedule is replaced only when one is
+ * The earlier request under the current policy and work type. A retired unit is replaced only when one is
  * left. A retired leave type never is, because it decides which balance pays.
  */
 function reopen(old: Schema['LeavePeriod'], zone: string, { work, leave }: Readers['policies']) {
   const keep = <T,>(value: T, list: T[] = []) =>
     !list.includes(value) && list.length === 1 ? list[0] : value
   const unit = keep(old.unit, leave?.enabledUnits)
-  const mode =
-    old.workMode &&
-    keep(
-      old.workMode,
-      work?.schedules.map((s) => s.mode),
-    )
+  const schedule = scheduleOf(work)
+  const mode = schedule?.mode
+  const moved = !!old.workMode && old.workMode !== mode
   const from = wallClock(old.startsAt, zone)
   const end = wallClock(old.endsAt, zone)
   // Read from the request itself: its schedule may be gone, and another one can end on a different day.
   const endsNextDay = end.slice(11) <= from.slice(11)
   const to = old.unit === 'day' && endsNextDay ? dayAt(end.slice(0, 10), -1) + 'T00:00' : end
-  const schedule = work?.schedules.find((s) => s.mode === mode)
-  const confirm = unit !== old.unit || mode !== old.workMode
-  const kept = { type: old.leaveType, unit, mode, from, to, confirm }
-  if (unit === old.unit) return kept
+  const confirm = unit !== old.unit || moved
+  const kept = { type: old.leaveType, unit, from, to, confirm }
+  // Part of another work type's day is placed again, on the date it was asked for.
+  if (unit === old.unit && !(moved && partsFor(unit))) return kept
   // Part of a shift is never more than one day off, even when it ran past midnight.
   if (!schedule) return unit === 'day' ? { ...kept, to: from } : kept
-  const day = mode === old.workMode ? shiftDay(from, old.unit === 'day', schedule.window) : from.slice(0, 10)
-  return { type: old.leaveType, unit, mode, confirm, ...arrange(day, unit, schedule) }
+  const day = moved ? from.slice(0, 10) : shiftDay(from, old.unit === 'day', schedule.window)
+  return { type: old.leaveType, unit, confirm, ...arrange(day, unit, schedule) }
 }
 
 const typeLabel = (type: NonNullable<Schema['Policies']['leave']>['leaveTypes'][number]) =>
   type.name +
   (type.paid === undefined ? '' : type.paid ? ' · 유급' : ' · 무급') +
   (type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음')
-const shiftLabel = ({ mode, window }: Schema['Schedule']) =>
-  `${workLabels[mode]} · ${window.start} ~ ${window.endsNextDay ? '다음 날 ' : ''}${window.end}`
 
 const lastDayOrder = '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
 const endOrder = '종료 시간을 시작 시간보다 늦게 입력해 주세요.'
@@ -133,14 +129,13 @@ export function LeaveForm({
   const [initial] = useState(() => old && reopen(old, zone, policies))
   const [selectedType, selectType] = useState(initial?.type ?? leave?.leaveTypes[0]?.code)
   const [selectedUnit, change] = useState(initial?.unit ?? leave?.enabledUnits[0])
-  const [selectedMode, selectMode] = useState(initial ? initial.mode : work?.schedules[0]?.mode)
   const [confirmSlot, requireSlot] = useState(initial?.confirm ?? false)
   // A field that was picked from stays a field, so it never turns into text under the person's focus.
-  const [picked, pick] = useState({ type: false, unit: false, shift: false })
+  const [picked, pick] = useState({ type: false, unit: false })
   const clearedSlot = useRef<number | undefined>(undefined)
   const unit =
     selectedUnit && leave?.enabledUnits.includes(selectedUnit) ? selectedUnit : leave?.enabledUnits[0]
-  const schedule = work?.schedules.find((s) => s.mode === selectedMode) ?? work?.schedules[0]
+  const schedule = scheduleOf(work)
   const [from, setFrom] = useState(initial?.from ?? '')
   const [to, setTo] = useState(initial?.to ?? '')
   const [preview, setPreview] = useState<{ summary: Schema['Preview']; input: Schema['LeaveInput'] }>()
@@ -153,7 +148,7 @@ export function LeaveForm({
   const send = useWrite(client)
   const guard = useDiscardGuard()
   const action = useAction()
-  const fields = useFieldErrors<'type' | 'unit' | 'shift' | 'date' | 'slot' | 'start' | 'end'>('biz-leave')
+  const fields = useFieldErrors<'type' | 'unit' | 'date' | 'slot' | 'start' | 'end'>('biz-leave')
   if (!work || !leave || !unit || !schedule)
     return (
       <Modal title="휴가 신청" open onOpenChange={close}>
@@ -166,14 +161,13 @@ export function LeaveForm({
   const missing = {
     type: !!selectedType && !typeOf(selectedType),
     unit: !!selectedUnit && selectedUnit !== unit,
-    shift: !!selectedMode && selectedMode !== mode,
   }
   const retired =
     old &&
     [
       !typeOf(old.leaveType) && (previous?.leaveTypeName ?? '휴가 종류'),
       !leave.enabledUnits.includes(old.unit) && unitLabels[old.unit],
-      old.workMode && !work.schedules.some((s) => s.mode === old.workMode) && workLabels[old.workMode],
+      old.workMode && old.workMode !== mode && workLabels[old.workMode],
     ].filter(Boolean)
   const split = partsFor(unit)
   const choices = split ? segments(schedule, split) : []
@@ -184,29 +178,25 @@ export function LeaveForm({
     leave.leaveTypes.length === 1 && !missing.type && !picked.type ? leave.leaveTypes[0] : undefined
   const oneUnit =
     leave.enabledUnits.length === 1 && !missing.unit && !picked.unit && !(split > 0 && !choices.length)
-  const oneShift = work.schedules.length === 1 && !missing.shift && !picked.shift
   const settled = [
     ...(oneType ? [['휴가 종류', typeLabel(oneType)]] : []),
     ...(oneUnit ? [['신청 단위', unitLabels[unit]]] : []),
-    ...(oneShift ? [['기준 근무표', shiftLabel(schedule)]] : []),
   ]
+  const notes = [
+    work.workdays && `근무 요일 ${weekdays.filter((_, i) => work.workdays?.includes(i + 1)).join('·')}`,
+    schedule.breaks.length > 0 && `휴게 ${schedule.breaks.map((b) => b.start + ' ~ ' + b.end).join(', ')}`,
+  ].filter(Boolean)
   const wholeDay = (selectedUnit ?? unit) === 'day'
-  // Without its own schedule the earlier time cannot be placed in a shift, so its calendar date stays.
-  const presetDate = missing.shift ? from.slice(0, 10) : shiftDay(from, wholeDay, hours)
+  const presetDate = shiftDay(from, wholeDay, hours)
   const selectedSlot = presetDate
     ? choices.findIndex(
         (slot) => from === localTime(presetDate, slot.start) && to === localTime(presetDate, slot.end),
       )
     : -1
-  function changePeriod(nextUnit: Schema['LeaveUnit'], nextSchedule: Schema['Schedule']) {
+  const changePeriod = (nextUnit: Schema['LeaveUnit']) => {
     clearedSlot.current = undefined
-    // A slot carried over from another schedule or a retired choice is only a suggestion.
-    requireSlot(
-      confirmSlot ||
-        missing.unit ||
-        missing.shift ||
-        Boolean(presetDate && partsFor(nextUnit) && nextSchedule.mode !== mode),
-    )
+    // A slot carried over from a retired choice is only a suggestion.
+    requireSlot(confirmSlot || missing.unit)
     setPreview(undefined)
     action.setError('')
     if (!presetDate) {
@@ -215,7 +205,7 @@ export function LeaveForm({
     }
     const index = selectedSlot < 0 ? 0 : Math.floor((selectedSlot * partsFor(nextUnit)) / split)
     const lastDay = wholeDay && to ? to.slice(0, 10) : presetDate
-    const next = arrange(presetDate, nextUnit, nextSchedule, index, lastDay)
+    const next = arrange(presetDate, nextUnit, schedule, index, lastDay)
     setFrom(next.from)
     setTo(next.to)
   }
@@ -235,17 +225,11 @@ export function LeaveForm({
       !fresh &&
       !fields.check({
         type: missing.type && '휴가 종류를 선택해 주세요.',
-        shift: missing.shift && '기준 근무표를 선택해 주세요.',
         unit: missing.unit
           ? '신청 단위를 선택해 주세요.'
           : split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
         date: noDate && '근무 시작일을 선택해 주세요.',
-        slot:
-          confirmSlot &&
-          choices.length > 0 &&
-          !missing.unit &&
-          !missing.shift &&
-          '휴가 구간을 다시 선택해 주세요.',
+        slot: confirmSlot && choices.length > 0 && !missing.unit && '휴가 구간을 다시 선택해 주세요.',
         start: !noDate && !firstDay && (full ? '시작일을 선택해 주세요.' : '시작 시간을 입력해 주세요.'),
         end: noDate
           ? undefined
@@ -404,7 +388,7 @@ export function LeaveForm({
                       const next = e.target.value as Schema['LeaveUnit']
                       pick({ ...picked, unit: true })
                       change(next)
-                      changePeriod(next, schedule)
+                      changePeriod(next)
                     }}
                     {...fields.field('unit')}
                   >
@@ -424,44 +408,7 @@ export function LeaveForm({
               )}
             </div>
           )}
-          {!oneShift && (
-            <label htmlFor="biz-leave-shift">
-              기준 근무표
-              <Select
-                id="biz-leave-shift"
-                value={missing.shift ? '' : mode}
-                {...fields.field('shift')}
-                onChange={(e) => {
-                  fields.clear('shift')
-                  const next = work.schedules.find((s) => s.mode === e.target.value)
-                  fields.clear('unit')
-                  if (!next) return
-                  pick({ ...picked, shift: true })
-                  selectMode(next.mode)
-                  changePeriod(unit, next)
-                }}
-              >
-                {missing.shift && (
-                  <option value="" disabled>
-                    근무표 선택
-                  </option>
-                )}
-                {work.schedules.map((s) => (
-                  <option key={s.mode} value={s.mode}>
-                    {shiftLabel(s)}
-                  </option>
-                ))}
-              </Select>
-              {fields.message('shift')}
-            </label>
-          )}
-          <small>
-            {zone} 기준
-            {work.workdays &&
-              ` · 근무 요일 ${weekdays.filter((_, i) => work.workdays?.includes(i + 1)).join('·')}`}
-            {schedule.breaks.length > 0 &&
-              ` · 휴게 ${schedule.breaks.map((b) => b.start + ' ~ ' + b.end).join(', ')}`}
-          </small>
+          {notes.length > 0 && <small>{notes.join(' · ')}</small>}
           {split > 0 &&
             (choices.length ? (
               <div className="biz-stack">
@@ -497,7 +444,6 @@ export function LeaveForm({
                       size="sm"
                       onClick={() => {
                         const date = presetDate
-                        if (missing.shift) return fields.show('shift', '기준 근무표를 선택해 주세요.')
                         if (missing.unit) return fields.show('unit', '신청 단위를 선택해 주세요.')
                         if (!date) return fields.show('date', '근무 시작일을 먼저 선택해 주세요.')
                         fields.clear('slot')

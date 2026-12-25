@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dayProgress, daysBetween } from '../../apps/web/src/product/home-day.ts'
+import { dayProgress, daysBetween, dayWorked } from '../../apps/web/src/product/home-day.ts'
 
 const window = (start, end, endsNextDay = false) => ({ start, end, endsNextDay })
 const fixed = { mode: 'fixed', window: window('09:00', '18:00'), breaks: [] }
@@ -45,6 +45,23 @@ test('유연근무는 실제 출근 시각부터 정해진 길이만큼 센다',
     done: 0.5,
     text: '퇴근까지 4시간 30분',
   })
+})
+
+test('퇴근한 날은 휴게를 뺀 근무 시간을 알린다', () => {
+  const lunch = { ...fixed, breaks: [window('12:00', '13:00')] }
+  const worked = (schedule, since, until) => dayWorked({ schedule, since, until }).text
+  assert.deepEqual(dayWorked({ schedule: lunch, since: '2026-12-15T08:58', until: '2026-12-15T18:05' }), {
+    from: '08:58',
+    to: '18:05',
+    done: 1,
+    text: '8시간 7분 근무',
+  })
+  assert.equal(worked(lunch, '2026-12-15T09:00', '2026-12-15T12:20'), '3시간 근무')
+  assert.equal(worked(lunch, '2026-12-15T13:00', '2026-12-15T18:00'), '5시간 근무')
+  const late = { ...night, breaks: [window('02:00', '03:00'), window('23:30', '00:30', true)] }
+  assert.equal(worked(late, '2026-12-15T22:00', '2026-12-16T07:00'), '7시간 근무')
+  assert.equal(worked(late, '2026-12-16T00:00', '2026-12-16T07:00'), '5시간 30분 근무')
+  assert.equal(worked(undefined, '2026-12-15T09:00', '2026-12-15T18:00'), '')
 })
 
 test('날짜 사이의 날 수를 센다', () => {

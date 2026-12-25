@@ -101,8 +101,10 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
     assert.ok(!JSON.stringify(rows).includes('127.0.0.1'))
   })
 
-  const remote = work.enabledLocations.find((location) => location !== 'office')
-  assert.ok(remote, 'the sample policy allows another location')
+  // Everyone works at the office for now, so naming another place is no way around the check.
+  assert.ok(work.enabledLocations.includes('remote'), 'the sample policy still lists another location')
+  for (const location of ['remote', 'field'])
+    assert.equal(await employee.post(shifts, clock(location), 422), 'INVALID_SHIFT')
 
   // The day's first block can be answered with one request, then finished before HR decides.
   const ask = '/me/shift-corrections'
@@ -119,7 +121,7 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   assert.equal(request.blockedAt, blocked.blockedAt)
   assert.equal((await employee.get('/me/shifts/current')).blockedAt, undefined)
   assert.equal(await employee.post(ask, body, 409), 'NO_BLOCKED_SHIFT')
-  assert.equal(await employee.post(shifts, clock(remote), 409), 'SHIFT_REQUESTED')
+  assert.equal(await employee.post(shifts, clock('office'), 409), 'SHIFT_REQUESTED')
   const end = ask + '/' + request.id + '/end'
   await hr.post(end, undefined, 404, match(request))
   const ended = await employee.post(end, undefined, 200, match(request))
@@ -154,20 +156,30 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   assert.equal(await count(), before)
   assert.equal((await employee.get('/me/shifts/current')).blockedAt, again.blockedAt)
 
-  // Other locations and clocking out are never limited.
-  const away = await employee.post(shifts, clock(remote))
+  // The connection the server sees is what counts, so registering it lets the clock-in through.
+  const register = (address) =>
+    fixture(origin, (db) =>
+      db.query("UPDATE attendance_networks SET networks=$1,version=version+1 WHERE tenant_id='sand'", [
+        JSON.stringify([{ name: '본사', address }]),
+      ]),
+    )
+  await register('127.0.0.0/28')
+  assert.equal((await admin.get(path)).networks[0].current, true)
+  const inside = await employee.post(shifts, clock('office'))
   assert.equal((await employee.get('/me/shifts/current')).blockedAt, undefined)
-  const home = await employee.post(shifts + '/' + away.id + '/end', undefined, 200, match(away))
+  // Leaving the office network does not stop the clock-out.
+  await register(main.address)
+  const left = await employee.post(shifts + '/' + inside.id + '/end', undefined, 200, match(inside))
   // The block is over, so the recorded shift is what gets corrected, back to the blocked time if needed.
   assert.equal(
     await employee.post(ask, { requestedStart: again.blockedAt, reason: '다시 요청' }, 409),
     'NO_BLOCKED_SHIFT',
   )
   const moved = await employee.post(
-    `${shifts}/${away.id}/correction-requests`,
-    { requestedStart: again.blockedAt, requestedEnd: home.endedAt, reason: '사무실에서 막힘' },
+    `${shifts}/${inside.id}/correction-requests`,
+    { requestedStart: again.blockedAt, requestedEnd: left.endedAt, reason: '사무실에서 막힘' },
     201,
-    match(home),
+    match(left),
   )
   await hr.post(decide(moved.id), { decision: 'reject', reason: '검사 종료' }, 200, match(moved))
 
@@ -181,20 +193,6 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   )
   await hr.post(decide(own.id), { decision: 'approve' }, 403, match(own))
   await outsider.post(decide(own.id), { decision: 'reject', reason: '확인 안 됨' }, [200, 403], match(own))
-
-  // The connection the server sees is what counts, so registering it lets the clock-in through.
-  const register = (address) =>
-    fixture(origin, (db) =>
-      db.query("UPDATE attendance_networks SET networks=$1,version=version+1 WHERE tenant_id='sand'", [
-        JSON.stringify([{ name: '본사', address }]),
-      ]),
-    )
-  await register('127.0.0.0/28')
-  assert.equal((await admin.get(path)).networks[0].current, true)
-  const inside = await employee.post(shifts, clock('office'))
-  // Leaving the office network does not stop the clock-out.
-  await register(main.address)
-  await employee.post(shifts + '/' + inside.id + '/end', undefined, 200, match(inside))
   return state
 }
 
@@ -219,7 +217,7 @@ async function adminScreen(browser, origin, keys, admin) {
     const limit = page.getByRole('switch', { name: '회사 인터넷에서만 출근' })
     await btn('정책 설정').first().click()
     await btn('출근 확인').click()
-    await expect(page.getByText('이 인터넷에서는 사무실 출근이 막혀요.')).toBeVisible()
+    await expect(page.getByText('이 인터넷에서는 출근이 막혀요.')).toBeVisible()
     await limit.click()
     await expect(page.getByText('출근 확인을 껐어요.')).toBeVisible()
     await btn('되돌리기').click()
@@ -297,7 +295,6 @@ async function employeeScreen({ browser, origin, keys, hr }) {
     await btn('더보기').click()
     await btn('근태·휴가').click()
     await btn('새 근무 시작').click()
-    await phone.getByLabel('근무 장소').selectOption('office')
     await btn('출근 기록').click()
     await expect(phone.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeInViewport({ ratio: 1 })
     await btn('정정 요청').click()

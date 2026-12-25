@@ -484,7 +484,7 @@ export function EventEditor({
       >
         <div className="msw-event-summary">
           <CalendarDays size={17} />
-          {teamName} · {zone}
+          {teamName}
         </div>
         {current?.cancelledAt && current.cancelledBy ? (
           <Notice tone="warning">

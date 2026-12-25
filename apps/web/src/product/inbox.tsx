@@ -545,19 +545,11 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
 
 function PolicySummary({ current }: { current: Schema['Policies'] }) {
   const { work, leave, approval } = current
-  const locations = { office: '사무실', remote: '재택', field: '외근' }
   return (
     <>
       <div>
         <strong>근무</strong>
-        <p>
-          {work
-            ? [
-                ...work.enabledModes.map((m) => workLabels[m]),
-                ...work.enabledLocations.map((l) => locations[l]),
-              ].join(' · ')
-            : '미설정'}
-        </p>
+        <p>{work ? workLabels[work.enabledModes[0]] : '미설정'}</p>
       </div>
       <div>
         <strong>휴가</strong>

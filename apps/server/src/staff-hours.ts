@@ -200,8 +200,8 @@ async function clockIn(ctx: Access) {
   if (!policy || policy.version !== workPolicyVersion) fail(409, 'POLICY_CHANGED')
   const { rules } = policy
   const schedule = rules.schedules.find((s) => s.mode === mode)
-  if (!schedule || !rules.enabledModes.includes(mode) || !rules.enabledLocations.includes(location))
-    fail(422, 'INVALID_SHIFT')
+  // Work happens at the office for now, whatever locations an earlier policy lists.
+  if (!schedule || !rules.enabledModes.includes(mode) || location !== 'office') fail(422, 'INVALID_SHIFT')
   if (
     mode === 'flexible' &&
     (!schedule.flexStartFrom ||
@@ -218,7 +218,7 @@ async function clockIn(ctx: Access) {
     [ctx.tenant, ctx.member],
   )
   if (waiting.rowCount) fail(409, 'SHIFT_REQUESTED')
-  if (location === 'office' && (await outsideOffice(ctx))) {
+  if (await outsideOffice(ctx)) {
     ctx.onRollback = () =>
       recordBlock(ctx, {
         blockedAt: now,

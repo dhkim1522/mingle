@@ -2,7 +2,6 @@ import type { Schema } from '@mingle/contracts'
 import {
   dayNames,
   grantLabels,
-  locationLabels,
   minutes,
   modeLabels,
   nameOf,
@@ -35,7 +34,7 @@ const keys = <T extends string>(labels: Record<T, string>) => Object.keys(labels
 const modeOrder = ['sequential', 'parallel', 'delegation', 'reference', 'amountRoute'] as const
 
 // These are sets: the order boxes were ticked in means nothing.
-const sets = new Set(['workdays', 'enabledModes', 'enabledLocations', 'enabledUnits'])
+const sets = new Set(['workdays', 'enabledModes', 'enabledUnits'])
 // Hidden and unused without a balance, so what is left in them is not a change.
 const leaveYear = new Set(['periodBasis', 'fiscalStartMonth', 'fiscalStartDay'])
 function canonical(value: unknown, key = ''): unknown {
@@ -50,7 +49,7 @@ function canonical(value: unknown, key = ''): unknown {
     const unused = 'usesBalance' in value && !value.usesBalance
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([name]) => !unused || !leaveYear.has(name))
+        .filter(([name]) => name !== 'enabledLocations' && (!unused || !leaveYear.has(name)))
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([name, item]) => [name, canonical(item, name)]),
     )
@@ -139,14 +138,6 @@ function compareWork(before: Work, after: Work) {
   choices('근무 요일', before.workdays, after.workdays, weekdays, (day) => dayNames[day - 1], '·')
   add('하루 기준 근무 시간', [minutes(before.dailyMinutes)], [minutes(after.dailyMinutes)])
   add('다음 날 퇴근', [allowed(before.allowOvernight)], [allowed(after.allowOvernight)])
-  choices(
-    '허용 장소',
-    before.enabledLocations,
-    after.enabledLocations,
-    keys(locationLabels),
-    (place) => locationLabels[place],
-    ' · ',
-  )
   for (const mode of keys(workLabels)) {
     const label = workLabels[mode]
     const [old, next] = [before, after].map((rules) => rules.schedules.find((s) => s.mode === mode))
