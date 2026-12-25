@@ -193,6 +193,13 @@ export async function chatImages(browser, origin, keys) {
           box.querySelector('[data-editing="true"]').getBoundingClientRect().bottom -
           box.getBoundingClientRect().bottom,
       )
+    // 수정을 시작하면 두 프레임 뒤에 그 메시지를 한 번 화면에 맞춘다. 그다음에 위로 올린다.
+    await pc.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))),
+        ),
+    )
     await history.evaluate((box) => (box.scrollTop = 0))
     assert.ok((await hidden()) > 50, '수정 중인 메시지가 화면 밖에 있어야 합니다')
     release()
