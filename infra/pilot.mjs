@@ -251,6 +251,10 @@ async function inspect() {
     for (const table of ['tasks', 'events', 'company_events'])
       await client.query(`SELECT updated_by,updated_version FROM ${table} LIMIT 0`)
     console.log('PASS · 034 last editors')
+    if (process.argv[3] === '034') return
+    for (const table of ['tasks', 'events', 'company_events'])
+      await client.query(`SELECT updated_at FROM ${table} LIMIT 0`)
+    console.log('PASS · 035 last updates')
   } finally {
     await client.end()
   }

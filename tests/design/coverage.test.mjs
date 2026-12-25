@@ -24,6 +24,7 @@ const componentNames = new Set([
   'Composer',
   'TaskCard',
   'ScheduleItem',
+  'UpdateInfo',
   'OrgTree',
   'ApprovalLine',
   'AttendanceCard',
@@ -107,6 +108,7 @@ test('대표 시안과 역할별 화면의 주요 구성요소가 유지된다',
   expect(2, 'Drawer')
   expect(3, 'TaskCard')
   expect(4, 'ScheduleItem')
+  for (const id of [14, 88]) expect(id, 'UpdateInfo')
   expect(7, 'ApprovalLine')
   expect(9, 'OrgTree')
   for (const id of [49, 55, 108]) expect(id, 'ManagementLayout')

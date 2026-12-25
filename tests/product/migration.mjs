@@ -424,6 +424,30 @@ export async function migrateLegacy(origin) {
           await apply()
           assert.deepEqual(await editors(), recorded)
         }
+        if (version === '035') {
+          // The editors recorded by 034 stay without a time, and a time needs a recorded save.
+          for (const table of ['tasks', 'events', 'company_events']) {
+            const saved = async () =>
+              (await db.query(`SELECT tenant_id,updated_by,updated_at FROM ${table} ORDER BY tenant_id`)).rows
+            assert.deepEqual(
+              (await saved()).filter((item) => item.tenant_id === 'moon'),
+              [{ tenant_id: 'moon', updated_by: 'staff2', updated_at: null }],
+            )
+            assert.ok((await saved()).every((item) => item.updated_at === null))
+            await db.query('SAVEPOINT invalid_time')
+            await assert.rejects(
+              db.query(`UPDATE ${table} SET updated_version=NULL,updated_by=NULL,updated_at=now()`),
+              {
+                code: '23514',
+              },
+            )
+            await db.query('ROLLBACK TO SAVEPOINT invalid_time')
+            await db.query(`UPDATE ${table} SET updated_at=now() WHERE tenant_id='moon'`)
+            const recorded = await saved()
+            await apply()
+            assert.deepEqual(await saved(), recorded)
+          }
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

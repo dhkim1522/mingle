@@ -86,6 +86,12 @@
 - 이름은 저장하지 않고 조회할 때 구성원의 현재 표시명을 읽는다. 퇴사한 사람도 구성원 행이 남으므로 이름을 유지한다.
 - 직전 서버로 되돌려도 열을 그대로 둔다. 직전 서버는 `version`만 올리므로 그 행의 이전 수정자는 자동으로 무효가 된다.
 
+## [035](../../apps/server/sql/035-last-update.sql) 업무·일정의 마지막 수정 시각
+
+- `tasks`, `events`, `company_events`에 `updated_at`을 둔다. 034의 `updated_by`·`updated_version`과 같은 `UPDATE`에서 함께 바꾸고 함께 읽는다. 034 때 수정한 행은 수정자만 있고 시각은 비어 있다.
+- 같은 상태 안에서 업무 순서만 옮기면 `version`과 `updated_version`만 올리고 수정자와 시각은 유지한다.
+- 034 서버로 되돌리면 새로 저장한 행에 이전 시각이 남는다. 다시 035로 전환하기 전에 `updated_at`을 비운다.
+
 [논리 모델·ERD](domain-model.md) · [권한](access.md) · [계정](provisioning.md) · [동시성 처리](sequences.md)
 
 [마이그레이션 SQL](../../apps/server/sql)이 시범판의 실제 스키마다. 아래 계정 관련 제약은 [008-managed.sql](../../apps/server/sql/008-managed.sql)을 기준으로 한다. 나머지 표에는 정식 출시를 위한 제안도 포함한다.
