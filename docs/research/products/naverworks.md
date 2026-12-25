@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-25 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-25 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 회사 로고, 회사 이름과 도메인 설정(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -71,6 +71,14 @@
 - 프로필, 1:1 메시지방 목록과 상단, 단체방의 대화 중·읽은·멘션할 멤버 목록, 구성원 목록에 표시한다. — [상태 설정](https://help.worksmobile.com/ko/use-guides/settings/personal/set-my-status/)
 - 유료 상품은 관리자가 상태를 20개까지 추가한다. — [관리자 도움말](https://help.worksmobile.com/ko/admin-guides/manage-members/status/)
 
+## 회사 로고와 서비스 이름
+
+- PC 웹 상단에 회사 로고를 등록한다(2MB 미만, 120×30으로 변환). 로고를 누르면 열릴 주소도 정한다. — [PC웹 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/pc-web/)
+- 로고는 왼쪽 위에 놓이고 상단 막대에 서비스 이름은 따로 없다(2019년 화면). — [적용 예시](https://gov-naverworks.com/blog/190125/)
+- 2024년 개편 화면의 왼쪽 위는 ‘결재’, ‘홈’처럼 지금 쓰는 기능의 아이콘과 이름이다. — [개편 안내](https://naver.worksmobile.com/whats-new/workplace-user-notice/change-in-screen/pc-web-design-changed/)
+- 모바일 앱은 로딩 화면에만 회사 로고를 넣고 회사 이름 표시를 고른다. — [모바일앱 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/mobile-app/)
+- WORKPLACE 통합 뒤 회사 로고는 PC 웹 상단에만 나오고 로그인 화면에는 나오지 않는다. — [통합 안내](https://naver.worksmobile.com/whats-new/workplace-user-notice/change-in-screen/admin/)
+
 ## 확인 필요
 
 - ‘하위조직포함’의 기본값과 부서를 고른 채 검색할 때의 범위, 주소록 조직도의 인원에 겸직을 넣는지: 확인 못 함.
@@ -81,3 +89,4 @@
 - 일괄 추가 한 번의 최대 인원: 한국어 절 250명, 일본어 절 100명으로 다르다. — [일괄 가이드][bulk]
 - 개인 이메일이 다른 구성원의 주소록·인사 카드에 보이는지: 확인 못 함.
 - 도움말 본문은 요약으로 읽었다. 원문 문구는 재확인 필요.
+- 2024년 개편 뒤 회사 로고를 등록한 화면에서 로고와 기능 아이콘·이름이 놓이는 순서.
