@@ -313,6 +313,11 @@ async function review(owner, large) {
           tiny: [...new Set(tiny)],
         }
       })
+      for (const tabs of await page.locator('.mg-tabs:visible').all()) {
+        const over = await tabs.evaluate((el) => el.scrollWidth - el.clientWidth)
+        if (over > 0)
+          problems.push([profile, id, w, '탭 가로 넘침', await tabs.getAttribute('aria-label'), over])
+      }
       if (['members', 'org', 'org-order', 'permissions', 'catalog', 'groups'].includes(id)) {
         const tabs = page.getByRole('group', { name: '구성원 보기', exact: true })
         await expect(tabs.getByRole('button')).toHaveText(

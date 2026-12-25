@@ -592,6 +592,14 @@
     white-space: nowrap;
   }
 }
+@media (max-width: 365px) {
+  .ma-policy-heading .mg-tabs.biz-policy-tabs {
+    gap: 2px;
+  }
+  html[data-text-size="large"] .ma-policy-heading .mg-tabs.biz-policy-tabs {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
 .biz-network-switch {
   flex-wrap: nowrap;
   padding-bottom: 17px;
