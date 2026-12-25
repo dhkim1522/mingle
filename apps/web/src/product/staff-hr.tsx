@@ -314,6 +314,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
       },
       [client, person.id],
     ),
+    { keepOnReload: true, revision: person.record?.etag },
   )
   if (!data) return <Loading error={error} reload={reload} />
   const { record, history } = data
@@ -432,7 +433,7 @@ function Profile(
       ) : tab === '계약 문서' ? (
         <Contracts {...props} />
       ) : (
-        <RecordInfo key={person.record?.etag} {...props} edit={() => edit(true)} />
+        <RecordInfo {...props} edit={() => edit(true)} />
       )}
       {editor && (
         <Editor
