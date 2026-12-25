@@ -534,12 +534,19 @@ export async function workspace(browser, origin, keys) {
       await verified
     } catch (error) {
       const draft = await composer.inputValue().catch(() => '?')
+      const online = await member.evaluate(() => navigator.onLine).catch(() => '?')
       const outbox = await member
         .locator('.msw-outgoing')
         .allInnerTexts()
         .catch(() => [])
       console.error(
-        ['응답 유실 단계 진단', ...trail, `작성창: ${JSON.stringify(draft)}`, `전송 대기: ${outbox.length}건`]
+        [
+          '응답 유실 단계 진단',
+          ...trail,
+          `작성창: ${JSON.stringify(draft)}`,
+          `온라인: ${online}`,
+          `전송 대기: ${outbox.length}건`,
+        ]
           .concat(outbox.map((text) => text.replace(/\s+/g, ' ').slice(0, 120)))
           .join('\n'),
       )
@@ -552,6 +559,34 @@ export async function workspace(browser, origin, keys) {
     await expect(lead.getByRole('article').filter({ hasText: ack })).toHaveCount(1)
     await expect(member.locator('.msw-outgoing').filter({ hasText: ack })).toHaveCount(0)
     await expect(button(member, '전송 실패, 메뉴 열기')).toHaveCount(0)
+    // The ID check can fail too. The history already shows the message, so it must not hold the next one.
+    const lost = '확인 유실 ' + suffix
+    const lookup = '**/messages?clientMessageId=*'
+    let lookups = 0
+    await member.route(lookup, async (route) => {
+      lookups++
+      await route.abort('connectionreset')
+    })
+    await member.route(
+      endpoint,
+      async (route) => {
+        await route.fetch()
+        await route.abort('connectionreset')
+      },
+      { times: 1 },
+    )
+    try {
+      await send(lost)
+      await expect.poll(() => lookups).toBeGreaterThan(0)
+      await expect(member.locator('.msw-history [data-seq]').filter({ hasText: lost })).toHaveCount(1)
+    } finally {
+      await member.unroute(lookup)
+    }
+    const next = '확인 유실 다음 ' + suffix
+    await send(next)
+    await expect(lead.getByRole('article').filter({ hasText: next })).toHaveCount(1)
+    await expect(member.locator('.msw-outgoing')).toHaveCount(0)
+    await expect(lead.getByRole('article').filter({ hasText: lost })).toHaveCount(1)
     // A slow send must hold the next request in this room.
     const gate = Promise.withResolvers()
     const started = Promise.withResolvers()
@@ -655,18 +690,18 @@ export async function workspace(browser, origin, keys) {
       const box = row.parentElement
       box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - 2
     })
+    // Row heights are fractional and scrollTop is whole. Compare with the place before the resize, unrounded.
+    const offset = () =>
+      anchor.evaluate(
+        (row) => row.getBoundingClientRect().top - row.parentElement.getBoundingClientRect().top,
+      )
+    const place = await offset()
     await expect(button(lead, '최신 메시지')).toBeVisible()
     await send(line(11))
     await expect(burstRows).toHaveCount(11)
     await expect(summary).toHaveAttribute('aria-description', '안 읽음 1건')
     await lead.setViewportSize({ width: 1440, height: 900 })
-    await expect
-      .poll(() =>
-        anchor.evaluate((row) =>
-          Math.round(row.getBoundingClientRect().top - row.parentElement.getBoundingClientRect().top),
-        ),
-      )
-      .toBeCloseTo(2, 0)
+    await expect.poll(offset).toBeCloseTo(place, 0)
     await expect(summary).toHaveAttribute('aria-description', '안 읽음 1건')
     await button(lead, '최신 메시지').click()
     await expect(summary).not.toHaveAttribute('aria-description', '안 읽음 1건')
