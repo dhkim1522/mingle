@@ -61,10 +61,7 @@
       "부재 일정이 삭제돼요. 잔액은 바뀌지 않아요.",
       "새 신청서를 제출하지 않아도 기존 휴가는 취소돼요. 변경한 일정은 다시 승인을 받아야 해요."
     ],
-    "apps/web/src/product/business-common.tsx": [
-      "최신 정보를 불러오지 못했어요. 이전 내용을 표시해요.",
-      "순차 결재 또는 병렬 합의를 허용해야 결재선을 작성할 수 있어요."
-    ],
+    "apps/web/src/product/business-common.tsx": ["최신 정보를 불러오지 못했어요. 이전 내용을 표시해요."],
     "apps/web/src/product/business-document.tsx": [
       "문서 제목과 내용은 그대로 남아요. 지금 양식에 입력한 항목과 고른 파일은 사라져요.",
       "새 기안에는 파일과 결재선을 다시 지정해 주세요.",
@@ -192,6 +189,9 @@
       "모든 기기에서 로그아웃됐어요.",
       "새 비밀번호로 다시 로그인해 주세요.",
       "비밀번호를 변경하면 모든 기기에서 로그아웃돼요."
+    ],
+    "apps/web/src/product/people-picker.tsx": [
+      "순차 결재 또는 병렬 합의를 허용해야 결재선을 작성할 수 있어요."
     ],
     "apps/web/src/product/platform-data.tsx": ["최근 30일 · UTC 기준"],
     "apps/web/src/product/platform-edit.tsx": [

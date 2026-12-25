@@ -3,7 +3,6 @@ import { IconTile, Badge, Button, Checkbox, Input, Select } from '@mingle/ui'
 import { CalendarDays, Clock3, ClipboardCheck, MapPin, Plus, type LucideIcon } from 'lucide-react'
 import { Fragment } from 'react'
 import {
-  emptyStage,
   type FieldErrors,
   type FieldMark,
   markOf,
@@ -11,8 +10,6 @@ import {
   modeLabels,
   type Person,
   type Stage,
-  StageBuilder,
-  stageProblem,
   swap,
   toggle,
   unitLabels,
@@ -21,6 +18,7 @@ import {
 import { dayNames, locationLabels } from './business-labels'
 import { lengthRule, MinutesInput } from './duration-input'
 import type { FieldRule } from './field-rules'
+import { type PeopleDirectory, RouteEditor, stageProblem } from './people-picker'
 
 type Work = Schema['WorkRules']
 type Schedule = Schema['Schedule']
@@ -700,9 +698,15 @@ export function LeaveFields({
   )
 }
 
-export function ApprovalFields({ rules, people, change, fields }: Props<Approval> & { people: Person[] }) {
+export function ApprovalFields({
+  rules,
+  directory,
+  change,
+  fields,
+}: Props<Approval> & { directory: PeopleDirectory }) {
+  const { people } = directory
   const { enabledModes, amountRoutes } = rules
-  // The stage builder points at the stage and control to fix, recomputed from the current rules.
+  // The route editor points at the step to fix, recomputed from the current rules.
   const stagesMark = (key: string, stages: Stage[]) =>
     fields.has(key)
       ? { ...markOf(fields, key), issue: stageProblem(stages, enabledModes, people) }
@@ -716,7 +720,7 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
         ? amountRoutes
         : enabledModes.includes(mode)
           ? []
-          : [{ minKrw: 0, maxExclusiveKrw: null, stages: [emptyStage(modes)] }]
+          : [{ minKrw: 0, maxExclusiveKrw: null, stages: [] }]
     change({ ...rules, enabledModes: modes, amountRoutes: routes })
   }
   function remove(index: number) {
@@ -737,7 +741,7 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
     const routes = amountRoutes.map((route) =>
       route.maxExclusiveKrw === null ? { ...route, maxExclusiveKrw: Number.NaN } : route,
     )
-    routes.push({ minKrw: Number.NaN, maxExclusiveKrw: null, stages: [emptyStage(enabledModes)] })
+    routes.push({ minKrw: Number.NaN, maxExclusiveKrw: null, stages: [] })
     change({ ...rules, amountRoutes: routes })
   }
   return (
@@ -759,14 +763,15 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
             fields.clear('approval.leaveDefault')
             const next = { ...rules }
             if (next.leaveDefaultStages) delete next.leaveDefaultStages
-            else next.leaveDefaultStages = [emptyStage(enabledModes)]
+            else next.leaveDefaultStages = []
             change(next)
           }}
         />
         {rules.leaveDefaultStages ? (
-          <StageBuilder
+          <RouteEditor
             stages={rules.leaveDefaultStages}
             enabled={enabledModes}
+            directory={directory}
             people={people}
             invalid={stagesMark('approval.leaveDefault', rules.leaveDefaultStages)}
             onChange={(leaveDefaultStages) => {
@@ -825,7 +830,8 @@ export function ApprovalFields({ rules, people, change, fields }: Props<Approval
                 ) : (
                   <small>상한 없음</small>
                 )}
-                <StageBuilder
+                <RouteEditor
+                  directory={directory}
                   people={people}
                   enabled={enabledModes}
                   stages={route.stages}
