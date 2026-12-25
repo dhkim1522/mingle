@@ -137,9 +137,12 @@ function Editor({
         if (!valid) return
         try {
           if (record) {
-            await conflict.save({ ...record, ...params, effectiveFrom }, (body, etag) =>
-              write('/hr/records/' + person.id, body, etag, 'PATCH'),
-            )
+            await conflict.save({ ...record, ...params, effectiveFrom }, (body, etag) => {
+              // Someone may have saved the same values first, which leaves only the reason and date.
+              const { reason, effectiveFrom, ...edits } = body
+              if (!Object.keys(edits).length) throw new ApiError(422, 'NO_CHANGES')
+              return write('/hr/records/' + person.id, body, etag, 'PATCH')
+            })
           } else {
             const body: Schema['InitialHR'] = { ...params, memberId: person.id }
             await write('/hr/records', body)

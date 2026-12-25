@@ -221,7 +221,7 @@ async function product() {
   )
   await editConflicts(browser, origin, keys)
   console.log(
-    'PASS · simultaneous edits: merging, overlaps, changed audience, repeated conflicts, lost response, moved time zone and HR',
+    'PASS · simultaneous edits: merging, last save, changed audience, cancelled schedules, repeated conflicts, lost response, moved time zone and HR',
   )
   await teamOrder(browser, origin, keys)
   console.log('PASS · organization order: drag, touch, keyboard, stale lists, races and isolation')
