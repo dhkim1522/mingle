@@ -301,7 +301,7 @@ export function PeopleField({
   max?: number
   placeholder?: string
   onChange: (ids: string[]) => void
-  mark?: FieldControl & { 'data-conflict'?: boolean }
+  mark?: FieldControl
 }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
@@ -340,7 +340,6 @@ export function PeopleField({
         placeholder={placeholder}
         open={open}
         data-field={mark?.['data-field']}
-        data-conflict={mark?.['data-conflict']}
         aria-invalid={mark?.['aria-invalid']}
         aria-describedby={mark?.['aria-describedby']}
         onClick={(e) => {
