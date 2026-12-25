@@ -7,6 +7,7 @@ import {
   IconTile,
   Input,
   Modal,
+  PickFilter,
   SearchField,
   Select,
   toast,
@@ -27,8 +28,9 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useBoardMoves } from './board-moves'
-import { useCommand, alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
+import { PeopleMenu } from './people-picker'
 import { usePreferences } from './preferences'
 import { TaskBoard } from './workspace-board'
 import {
@@ -38,10 +40,10 @@ import {
   monthAt,
   monthGrid,
   type Project,
+  periodLabel,
   type Schedule,
   type Task,
   type Team,
-  periodLabel,
   useRows,
   wallClock,
   zoneLabel,
@@ -396,20 +398,21 @@ function TeamPanel({
               </option>
             ))}
           </Select>
-          <Select
-            compact
-            className="msw-assignee"
-            aria-label="담당자 필터"
-            value={assignee}
-            onChange={(e) => filterAssignee(e.target.value)}
-          >
-            <option value="">모든 담당자</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.displayName}
-              </option>
-            ))}
-          </Select>
+          <PeopleMenu
+            name="담당자 필터"
+            none="모든 담당자"
+            directory={{ ...directory, people: directory.members }}
+            candidates={people}
+            value={assignee ? [assignee] : []}
+            onChange={([id = '']) => filterAssignee(id)}
+            trigger={
+              <PickFilter
+                className="msw-assignee"
+                label="담당자 필터"
+                value={assignee ? memberLabel(directory, assignee) : '모든 담당자'}
+              />
+            }
+          />
           <IconButton label="필터 초기화" className="msw-reset" disabled={!filtered} onClick={clear}>
             <RotateCcw size={16} />
           </IconButton>

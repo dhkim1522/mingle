@@ -855,48 +855,9 @@
 .biz-form-owner .mg-btn {
   flex: none;
 }
-.biz-form-owner small,
-.biz-owner-menu small {
+.biz-form-owner small {
   color: var(--muted);
 }
-.biz-owner-menu {
-  z-index: 50;
-  width: min(300px, calc(100vw - 24px));
-  max-height: min(320px, var(--radix-dropdown-menu-content-available-height));
-  overflow-y: auto;
-  padding: 6px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.biz-owner-menu [role="menuitemradio"] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-.biz-owner-menu [role="menuitemradio"] > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.biz-owner-menu [role="menuitemradio"] > small {
-  flex: none;
-}
-.biz-owner-menu [data-highlighted] {
-  outline: none;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-.biz-owner-menu [data-highlighted] small {
-  color: inherit;
-}
-
 /* 발행 전 확인: 바뀐 항목만 기존과 변경 후를 나란히 두고, 그대로인 항목은 접는다 */
 .biz-facts {
   display: grid;

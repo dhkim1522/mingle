@@ -26,13 +26,11 @@
   white-space: pre-wrap;
 }
 .msw-forward-source small,
-.msw-pick-head,
 .msw-pick-limit {
   font-size: var(--font-caption);
   font-weight: 650;
   color: var(--muted);
 }
-.msw-pick-head,
 .msw-pick-limit {
   display: block;
   flex: none;

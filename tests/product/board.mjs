@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { loginPage } from './managed-login.mjs'
+import { peopleList } from './people.mjs'
 import { api } from './access.mjs'
 
 const button = (root, name) => root.getByRole('button', { name, exact: true })
@@ -102,22 +103,29 @@ export async function board(browser, origin, keys) {
     await expect(button(side, project)).toHaveAttribute('aria-pressed', 'true')
     await button(page, '캘린더').click()
     const term = page.getByLabel('업무 제목 또는 설명 검색')
-    const assignee = page.getByLabel('담당자 필터')
+    const assignee = button(page, /^담당자 필터, /)
     await term.fill(project)
-    await assignee.selectOption({ index: 1 })
-    const chosen = await assignee.inputValue()
+    await assignee.click()
+    const offered = peopleList(page, '담당자 필터')
+    // I come first, and nobody carries the team everyone here is in.
+    await expect(offered.getByRole('listitem').nth(0)).toHaveText('모든 담당자')
+    await expect(offered.getByRole('listitem').nth(1)).toHaveText(/ \(나\)$/)
+    await offered.getByRole('radio').nth(1).click()
+    await expect(offered).toHaveCount(0)
+    await expect(assignee).not.toHaveText('모든 담당자')
+    const chosen = await assignee.textContent()
     await button(page, '대화').click()
     await button(page, '업무').click()
     await expect(month).toHaveText(selected)
     await expect(term).toHaveValue(project)
-    await expect(assignee).toHaveValue(chosen)
+    await expect(assignee).toHaveText(chosen)
     await expect(button(side, project)).toHaveAttribute('aria-pressed', 'true')
     await side.getByRole('button', { name: /디자인팀/ }).click()
     await expect(term).toHaveValue('')
-    await expect(assignee).toHaveValue('')
+    await expect(assignee).toHaveText('모든 담당자')
     await side.getByRole('button', { name: /제품팀/ }).click()
     await expect(term).toHaveValue(project)
-    await expect(assignee).toHaveValue(chosen)
+    await expect(assignee).toHaveText(chosen)
     await button(page, '필터 초기화').click()
     await button(page, '보드').click()
     await button(side, project).click()

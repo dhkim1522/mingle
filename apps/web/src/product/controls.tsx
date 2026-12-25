@@ -97,7 +97,9 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
     </Modal>
   )
   return {
-    markEdited: () => {
+    markEdited: (event?: FormEvent) => {
+      // Looking for someone in a list changes nothing yet.
+      if (event?.target instanceof HTMLInputElement && event.target.type === 'search') return
       edited.current = true
     },
     reset,

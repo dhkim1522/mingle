@@ -4,6 +4,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { loginPage } from './managed-login.mjs'
+import { peopleField, peopleList } from './people.mjs'
 
 const timeZone = 'Asia/Seoul'
 const list = '/inactive-members?limit=100'
@@ -118,9 +119,15 @@ export async function formerNames(browser, origin, keys) {
     await button('견적 정리').click()
     await expect(dialog.locator('.mg-update-info')).toContainText('생성자: 나래')
     // The assignee stays selected by name and is not among the people offered next.
-    const assignee = dialog.getByLabel('담당자')
-    await expect(assignee).toHaveValue(held.id)
-    await expect(assignee.locator('option')).toHaveText(['미지정', '라온', '가람'])
+    const assignee = peopleField(dialog, '담당자')
+    await expect(assignee).toHaveText('라온')
+    await assignee.click()
+    await expect(peopleList(page, '담당자').getByRole('listitem')).toHaveText([
+      '미지정',
+      '라온선택 불가',
+      '가람 (나)',
+    ])
+    await page.keyboard.press('Escape')
     await button('취소', dialog).click()
 
     await button('대화').click()
@@ -150,7 +157,7 @@ export async function formerNames(browser, origin, keys) {
     await button('업무').click()
     await button('견적 정리').click()
     await expect(dialog.locator('.mg-update-info')).toContainText('생성자: 이전 구성원')
-    await expect(assignee).toHaveValue(held.id)
+    await expect(assignee).toHaveText('이전 구성원')
     await page.unroute(former)
 
     // Someone suspended while the task is open leaves the list, not the record.
@@ -158,10 +165,12 @@ export async function formerNames(browser, origin, keys) {
     await page.reload()
     await button('업무').click()
     await button('견적 정리').click()
-    await expect(assignee.locator('option')).toHaveText(['미지정', '가람', '라온'])
+    await assignee.click()
+    const offered = peopleList(page, '담당자').getByRole('listitem')
+    await expect(offered).toHaveText(['미지정', '가람 (나)', '라온'])
     await status(held.id, { status: 'suspended' })
-    await expect(assignee.locator('option')).toHaveText(['미지정', '라온', '가람'])
-    await expect(assignee).toHaveValue(held.id)
+    await expect(offered).toHaveText(['미지정', '라온선택 불가', '가람 (나)'])
+    await expect(assignee).toHaveText('라온')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

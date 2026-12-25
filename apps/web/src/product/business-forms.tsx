@@ -120,7 +120,15 @@ export function ApprovalForms({
             <dd>{(items?.length ?? 0) - active}개</dd>
           </div>
         </dl>
-        {owner && <FormOwner client={client} owner={owner} candidates={candidates} changed={state.reload} />}
+        {owner && (
+          <FormOwner
+            client={client}
+            owner={owner}
+            directory={{ people, names, teams, session }}
+            candidates={candidates}
+            changed={state.reload}
+          />
+        )}
       </section>
       {editing && editing !== 'new' && !editable && (
         <FormPreview

@@ -109,20 +109,16 @@ const menuItem = (to, icon, label) =>
 const messageMenu = `<div class="msgacts" style="position:relative"><div class="iconbtn" style="background:#ece9ff;color:#5742bd">${i('ellipsis', 19)}</div><div style="position:absolute;top:calc(100% + 4px);right:0;z-index:3;min-width:158px;padding:5px;background:#fff;border:1px solid var(--stroke);border-radius:12px;box-shadow:0 12px 30px rgba(39,45,80,.14);color:var(--ink)">${menuItem('message-reply', 'reply', '답장')}${menuItem('message-forward', 'forward', '전달')}${menuItem('notice-posted', 'megaphone', '공지로 등록')}${menuItem('from-chat', 'list-plus', '업무 만들기')}</div></div>`
 const forwardedLabel = `<span style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;opacity:.85;margin-bottom:4px">${i('forward', 14)}전달된 메시지</span>`
 function forwardTargets() {
-  const on = div('tick on', i('check', 13)),
-    off = div('tick', '')
-  const head = (t) => `<small style="display:block;font-size:12px;font-weight:650;color:var(--muted);margin:6px 0 2px">${t}</small>`
   return stack(
     `<div style="display:grid;gap:3px;padding:12px 14px;border-radius:14px;background:#f7f8fc;font-size:14px"><small style="font-size:12px;font-weight:650;color:var(--muted)">이윤서의 메시지</small><span>${forwardText}</span></div>`,
-    search('대화방 또는 이름 검색'),
-    div(
-      '',
-      head('대화방') +
-        line(flex(box('hash'), copy('디자인 리뷰', '그룹 대화 · 4명')), on) +
-        line(flex(box('hash'), copy('제품팀 주간 회의', '그룹 대화 · 6명')), off) +
-        head('동료') +
-        line(person('박솔', '디자인팀 · 디자이너', 'pink'), on) +
-        line(person('이윤서', '제품팀', 'blue'), off),
+    pickField(
+      '전달할 곳 <span class="tag lilac" style="margin-block:-4px;margin-inline-start:2px;vertical-align:top">2곳</span>',
+      '디자인 리뷰, 박솔',
+      pickList(
+        pickRow('디자인 리뷰', '대화방', true) + pickRow('제품팀 주간 회의', '대화방') + pickPeople(['박솔']),
+        false,
+        '대화방·이름 검색',
+      ),
     ),
   )
 }
@@ -1073,14 +1069,10 @@ function work(id) {
         direct ? 'direct' : 'chat',
         '참여자 초대',
         stack(
-          search('이름이나 팀으로 검색'),
-          div('chips', go(null, '정다은' + i('x', 14), 'tag lilac pickchip')),
-          div(
-            '',
-            userRows
-              .slice(3)
-              .map(([n, t, c], j) => line(person(n, t, c), i(j ? 'circle' : 'circle-check', 20)))
-              .join(''),
+          pickField(
+            counted('초대할 동료', 1),
+            '정다은',
+            pickList(pickRow('최은호', teamOf('최은호')) + pickRow('정다은', teamOf('정다은'), true)),
           ),
         ),
         direct ? footer('direct', '1명 초대', 'direct-invited') : footer('chat', '1명 초대', 'chat-people'),
@@ -1131,20 +1123,12 @@ function work(id) {
         'start',
         '새 대화',
         stack(
-          many
-            ? inp('대화방 이름 (선택)', '<span style="color:#8a90ad">박솔, 이윤서</span>')
-            : '',
-          search('이름 또는 팀 검색'),
-          div(
-            '',
-            userRows
-              .slice(1, 3)
-              .map(([n, t, c], j) =>
-                go(many || !j ? null : 'new-room-group', person(n, t, c) + flex(div('tick ' + (many || !j ? 'on' : ''), many || !j ? i('check', 13) : '')), 'listrow'),
-              )
-              .join(''),
+          pickField(
+            counted('대화 상대', many ? 2 : 1),
+            many ? '박솔, 이윤서' : '이윤서',
+            pickList(pickPeople(many ? ['박솔', '이윤서'] : ['이윤서'], { to: many ? null : 'new-room-group' })),
           ),
-          muted(many ? '2명 선택 · 그룹 대화로 시작해요' : '1명 선택 · 1:1 대화로 시작해요'),
+          many ? inp('대화방 이름 (선택)', placeholder('박솔, 이윤서')) : '',
         ),
         footer('start', many ? '그룹 대화 시작' : '1:1 대화 시작', many ? 'chat' : 'direct'),
       )

@@ -480,23 +480,6 @@
 .ma-group-list button + button {
   border-top-color: transparent;
 }
-.ma-group-pick {
-  display: grid;
-  gap: var(--space-1);
-}
-.ma-group-candidates {
-  display: grid;
-  max-height: 264px;
-  overflow-y: auto;
-  padding: var(--space-0) var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.ma-group-candidates .mg-check {
-  justify-content: flex-start;
-  min-height: 40px;
-  overflow-wrap: anywhere;
-}
 .ma-log-row time {
   font-size: var(--font-helper);
   color: var(--muted);

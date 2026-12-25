@@ -28,9 +28,9 @@ import {
   useFormColumns,
 } from './business-form-kinds'
 import {
+  DepartmentPicker,
   type DirectoryState,
   departmentsOf,
-  DepartmentPicker,
   type FormDirectory,
   followedValues,
   follows,
@@ -40,7 +40,6 @@ import {
 import { Loading } from './controls'
 import { exceeds, type FieldRule, tooLong } from './field-rules'
 import { documentAttachmentAccept, documentAttachmentHint } from './files'
-import { PeopleField } from './people-picker'
 import {
   amountIssue,
   amountRule,
@@ -50,6 +49,7 @@ import {
   numberRule,
   plainNumber,
 } from './number-input'
+import { PeopleField } from './people-picker'
 import { dayLabel } from './workspace-data'
 
 export type FormDef = Schema['FormSnapshot']
@@ -598,7 +598,7 @@ export function FormInputs({
             label={<Label field={field} />}
             name={field.label}
             multiple={field.multiple}
-            clearable={!field.required}
+            none={field.required || field.multiple ? undefined : '선택 안 함'}
             directory={directory.data}
             value={listOf(value)}
             placeholder={field.required ? '구성원을 선택해 주세요' : undefined}
