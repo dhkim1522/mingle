@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-24 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-25 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -42,7 +42,14 @@
 - PC는 종 바로 아래 좁은 카드형 목록(드롭다운)으로 열린다(스크린샷 판단). 모바일은 홈 오른쪽 위 종에서 전체 화면. — [공지](https://naver.worksmobile.com/whats-new/naver-works-users/design-change/service-notification/)
 - 최근 30일, 서비스별 필터 칩, 종에 빨간 점. 2024-05-28 V4.0 도입, 이전에는 ‘서비스 알림’ 대화방으로 받음. — [도움말](https://help.worksmobile.com/ko/use-guides/settings/notification/service-notification/), [릴리스 노트](https://naver.worksmobile.com/release-notes/core_20240528/)
 
+## 홈
+
+- PC와 모바일에 위젯을 모은 홈이 있다. ‘Today’는 오늘 일정, 오늘 마감 할 일, 안 읽은 필독 글을 모은다. — [모바일 위젯](https://help.worksmobile.com/ko/use-guides/home/mobile/widget/), [PC 홈](https://help.worksmobile.com/ko/use-guides/home/pc/)
+- 모바일 위젯에서 바로 출퇴근을 기록한다. 결재 대기 문서는 최대 4건을 보여 주고 제목을 누르면 상세를 연다. — [모바일 위젯](https://help.worksmobile.com/ko/use-guides/home/mobile/widget/)
+
 ## 확인 필요
+
+- 로그인 직후 홈이 자동으로 열리는지는 확인 못 함.
 
 - 삭제한 구성원의 프로필과 이름을 누르면 ‘삭제된 구성원’으로 표시한다는 도움말 내용은 원문과 대조하지 못했다(2026-12-25).
 - 일괄 추가 한 번의 최대 인원: 한국어 절 250명, 일본어 절 100명으로 다르다. — [일괄 가이드][bulk]
