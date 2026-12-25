@@ -11,8 +11,10 @@ export const modeLabels = {
   delegation: '대결·위임',
   amountRoute: '금액별 결재선',
 }
-export function nameOf(people: { id: string; displayName: string }[], id: string) {
-  return people.find((person) => person.id === id)?.displayName ?? '이전 구성원'
+export type PersonLabel = { id: string; displayName: string }
+/** Pass the names of everyone, those who left included. Lists to choose from hold active members only. */
+export function nameOf(names: PersonLabel[], id: string) {
+  return names.find((person) => person.id === id)?.displayName ?? '이전 구성원'
 }
 export function minutes(value: number) {
   const n = Math.abs(value)

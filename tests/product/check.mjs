@@ -18,6 +18,7 @@ import { companyLogo } from './company-logo.mjs'
 import { companyCalendar } from './company-calendar.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
+import { formerNames } from './former-names.mjs'
 import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
 import { lessInput } from './less-input.mjs'
@@ -222,6 +223,8 @@ async function product() {
   console.log(
     'PASS · last editor of tasks and schedules: operator, departed member, team, audience and company isolation',
   )
+  await formerNames(browser, origin, keys)
+  console.log('PASS · real names of departed and suspended members on what they left, company isolation')
   await editConflicts(browser, origin, keys)
   console.log(
     'PASS · simultaneous edits: merging, last save, changed audience, cancelled schedules, repeated conflicts, lost response, moved time zone and HR',

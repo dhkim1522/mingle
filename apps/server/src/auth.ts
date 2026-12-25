@@ -220,6 +220,7 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
         'listNotifications',
         'getNotificationSettings',
         'listMembers',
+        'listInactiveMembers',
         'listGroups',
         'getMyPresence',
       ].includes(ctx.op)

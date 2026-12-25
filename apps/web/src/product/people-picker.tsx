@@ -13,14 +13,20 @@ import {
 } from '@mingle/ui'
 import { ArrowDown, ArrowUp, Check, Plus, UserRoundPlus, X } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { modeLabels, nameOf } from './business-labels'
+import { modeLabels, nameOf, type PersonLabel } from './business-labels'
 import type { FieldControl } from './field-errors'
 
 type Person = Schema['PublicMember']
 type Team = Schema['Team']
 type Stage = Schema['StageInput']
 /** Everyone in the company, their teams, and who is choosing. */
-export type PeopleDirectory = { people: Person[]; teams: Team[]; session: Schema['Session'] }
+export type PeopleDirectory = {
+  people: Person[]
+  /** Those who left included, to name someone chosen earlier. */
+  names: PersonLabel[]
+  teams: Team[]
+  session: Schema['Session']
+}
 
 type Branch = { team: Team; people: Person[]; branches: Branch[]; members: Set<string> }
 const recentShown = 3
@@ -71,7 +77,7 @@ function apart({ people, teams }: PeopleDirectory, id: string) {
 /** A name that is read on its own, away from the list. */
 function fullName(directory: PeopleDirectory, id: string) {
   const more = apart(directory, id)
-  return nameOf(directory.people, id) + (more ? ` (${more})` : '')
+  return nameOf(directory.names, id) + (more ? ` (${more})` : '')
 }
 
 const recentKey = ({ membership }: Schema['Session']) =>
@@ -122,7 +128,7 @@ function PeopleList({
   mark,
   children,
 }: ListProps) {
-  const { people, teams, session } = directory
+  const { teams, session } = directory
   const [query, setQuery] = useState('')
   // Read once, so rows do not move while several people are being chosen.
   const [recent] = useState(() => readRecent(session))
@@ -226,7 +232,7 @@ function PeopleList({
             {lost.map((id) => (
               <PickPerson
                 key={id}
-                name={nameOf(people, id)}
+                name={nameOf(directory.names, id)}
                 tag="선택 불가"
                 kind={kind === 'one' ? 'many' : kind}
                 step={stepOf?.(id)}

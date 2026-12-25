@@ -45,6 +45,7 @@
 | 07 회사 계정과 최고관리자 | `/admin/members/{id}` | GET · PATCH　[25](review.html#25) · [74](review.html#74) · [퇴사](managed-accounts.html#8) |
 | 08 주소록과 첫 사용 | `/teams` | GET　[9](review.html#9) |
 | 08 주소록과 첫 사용 | `/members` | GET　[9](review.html#9) · [84](review.html#84) |
+| 08 주소록과 첫 사용 | `/inactive-members` | GET　[업무 상세](mingle-v1/index.html#detail) · [그룹 대화](mingle-v1/index.html#chat) · [결재 문서](mingle-v1/index.html#document) |
 | 08 주소록과 첫 사용 | `/members/{id}` | GET　[9](review.html#9) · [16](review.html#16) |
 | 09 관리 홈과 테마, 변경 이력 | `/admin/settings` | GET · PATCH　[11](review.html#11) · [12](review.html#12) · [17](review.html#17) · [18](review.html#18) · [41](review.html#41) · [19](review.html#19) · [42](review.html#42) · [43](review.html#43) |
 | 09 관리 홈과 테마, 변경 이력 | `/admin/overview` | GET　[49](review.html#49) |

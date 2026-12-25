@@ -921,6 +921,39 @@ paths:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+  /inactive-members:
+    get:
+      tags:
+      - 업무 공간
+      operationId: listInactiveMembers
+      summary: 이용 정지되거나 퇴사한 구성원의 이름
+      description: 남아 있는 기록에 이름을 표시할 때만 쓴다. 이메일·전화번호·소속·상태는 보내지 않는다.
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberNamePageResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
   /me/presence:
     get:
       tags:
@@ -7374,6 +7407,34 @@ components:
       required:
       - items
       - nextCursor
+    MemberName:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        displayName:
+          type: string
+          minLength: 1
+      required:
+      - id
+      - displayName
+    MemberNamePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberName'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - items
+      - nextCursor
     NotificationCategory:
       type: string
       enum: [direct, group, assigned, team, approvalRequest, approvalResult, attendance, calendar, due, policy]
@@ -13504,6 +13565,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/PublicMemberPage'
+    MemberNamePageResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberNamePage'
     MyPresenceResult:
       description: 조회 또는 처리 결과
       content:

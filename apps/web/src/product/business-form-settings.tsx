@@ -1,7 +1,7 @@
 import { Button, Checkbox, FieldError, IconButton, Input, Select, Switch, Textarea } from '@mingle/ui'
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react'
 import { useId } from 'react'
-import { nameOf, type Person } from './business-common'
+import { nameOf, type PersonLabel } from './business-common'
 import {
   columnInvalid,
   type FormDraft,
@@ -13,8 +13,8 @@ import {
 import { columnLabels, type FormColumn, type FormField, isDecoration } from './business-form-kinds'
 import { type PeopleDirectory, PeopleField } from './people-picker'
 
-export function routeLabel(people: Person[], ids: string[]) {
-  return ids.map((id) => nameOf(people, id)).join(' → ')
+export function routeLabel(names: PersonLabel[], ids: string[]) {
+  return ids.map((id) => nameOf(names, id)).join(' → ')
 }
 
 /** The description, default route and availability of the whole form. */

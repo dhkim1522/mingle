@@ -2,16 +2,24 @@ import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Notice } from '@mingle/ui'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { minutes, modeLabels, nameOf, unitLabels } from './business-labels'
+import { minutes, modeLabels, nameOf, type PersonLabel, unitLabels } from './business-labels'
 import { errorMessage } from './controls'
 import type { FieldControl, useFieldErrors } from './field-errors'
 import type { FieldRule } from './field-rules'
 import { dayLabel, periodLabel, wallClock } from './workspace-data'
 
-export { minutes, modeLabels, nameOf, unitLabels, workLabels } from './business-labels'
+export { minutes, modeLabels, nameOf, type PersonLabel, unitLabels, workLabels } from './business-labels'
 
 export type BusinessProps = { client: Client; session: Schema['Session'] }
 export type Person = Schema['PublicMember']
+/** Those who can be chosen, and the names of everyone that records may still point at. */
+export async function loadPeople(client: Client, signal?: AbortSignal) {
+  const [people, inactive] = await Promise.all([
+    client.list<Person>('/members', { signal }),
+    client.list<PersonLabel>('/inactive-members', { signal }),
+  ])
+  return { people, names: [...people, ...inactive] as PersonLabel[] }
+}
 export type Stage = Schema['StageInput']
 export type Approval = Schema['Approval']
 export type Delegation = Schema['Delegation']
@@ -187,13 +195,13 @@ export function useReaders(client: Client) {
   const result = useBusinessData(
     useCallback(
       async (signal: AbortSignal) => {
-        const [people, teams, policies, delegations] = await Promise.all([
-          client.list<Person>('/members', { signal }),
+        const [{ people, names }, teams, policies, delegations] = await Promise.all([
+          loadPeople(client, signal),
           client.list<Schema['Team']>('/teams', { signal }),
           client.request<Schema['Policies']>('/me/policies', { signal }),
           client.list<Delegation>('/me/delegations', { signal }),
         ])
-        return { people, teams, policies, delegations }
+        return { people, names, teams, policies, delegations }
       },
       [client],
     ),
@@ -203,7 +211,15 @@ export function useReaders(client: Client) {
 }
 export type Readers = NonNullable<ReturnType<typeof useReaders>['data']>
 
-export function Route({ people, stages, refs = [] }: { people: Person[]; stages: Stage[]; refs?: string[] }) {
+export function Route({
+  names,
+  stages,
+  refs = [],
+}: {
+  names: PersonLabel[]
+  stages: Stage[]
+  refs?: string[]
+}) {
   return (
     <div className="biz-stack">
       {stages.map((stage, index) => (
@@ -211,10 +227,10 @@ export function Route({ people, stages, refs = [] }: { people: Person[]; stages:
           <Badge tone="neutral">
             {index + 1} · {modeLabels[stage.mode]}
           </Badge>{' '}
-          {stage.approverIds.map((id) => nameOf(people, id)).join(', ')}
+          {stage.approverIds.map((id) => nameOf(names, id)).join(', ')}
         </p>
       ))}
-      {refs.length > 0 && <p>참조 · {refs.map((id) => nameOf(people, id)).join(', ')}</p>}
+      {refs.length > 0 && <p>참조 · {refs.map((id) => nameOf(names, id)).join(', ')}</p>}
     </div>
   )
 }
