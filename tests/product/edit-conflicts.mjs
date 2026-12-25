@@ -3,11 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
-import { fixture, loginPage } from './managed-login.mjs'
+import { loginPage } from './managed-login.mjs'
 
 const timeZone = 'Asia/Seoul'
 
-// Each case opens an editor, lets a colleague save first and then presses save.
+// Each case opens an editor, lets a colleague save first and then presses save once.
+// Nobody is asked about it: only my own edits go on top of what is saved.
 export async function editConflicts(browser, origin, keys) {
   const operator = api(origin, 'platform')
   await operator.login('owner', keys.owner)
@@ -32,26 +33,26 @@ export async function editConflicts(browser, origin, keys) {
   page.on('pageerror', (error) => errors.push(error.message))
   const dialog = page.getByRole('dialog')
   const button = (name, root = page) => root.getByRole('button', { name, exact: true })
-  // Errors and the other person's value sit inside the label, so match only how it begins.
+  // Errors sit inside the label, so match only how it begins.
   const field = (label) => dialog.getByLabel(new RegExp('^\\s*' + RegExp.escape(label)))
-  const notice = dialog.locator('.edit-notice')
-  const notes = dialog.locator('.edit-saved').filter({ visible: true })
   const toast = (text) => expect(page.locator('.mg-toast').filter({ hasText: text })).toBeVisible()
   const change = async (path, body, client = other) => client.patch(path, body, (await client.get(path)).etag)
   const year = new Date().getFullYear()
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date())
   const at = (time) => new Date(`${today}T${time}:00+09:00`).toISOString()
-  async function stopped(text, ...values) {
-    await expect(notice).toHaveText(text)
-    await expect(notes).toHaveText(values)
-    await expect(dialog.locator('[data-conflict]').filter({ visible: true })).toHaveCount(values.length)
-    // Every dialog shows the other value in the notice's colour, whatever its own small-text rule says.
-    const color = await notice.locator('span').evaluate((node) => getComputedStyle(node).color)
-    for (const note of await notes.all()) await expect(note).toHaveCSS('color', color)
-    await expect(button('다시 저장', dialog)).toBeEnabled()
-  }
-  async function saved(name = '저장') {
-    await button(name, dialog).click()
+  // The last lines of a detail: who updated it last, when, and who created it.
+  const updateInfo = (creator, by, options) =>
+    expect(dialog.locator('.mg-update-info p')).toHaveText(
+      [
+        ...(by
+          ? [new RegExp(`^최근 업데이트: ${by} \\(\\d{4}\\. \\d+\\. \\d+\\. 오[전후] \\d+:\\d{2}\\)$`)]
+          : []),
+        `생성자: ${creator}`,
+      ],
+      options,
+    )
+  async function saved() {
+    await button('저장', dialog).click()
     await expect(dialog).toHaveCount(0)
   }
   // Runs `job` for the next `times` saves of this path instead of sending them straight to the server.
@@ -87,108 +88,67 @@ export async function editConflicts(browser, origin, keys) {
     await button('업무').click()
     // The board reloads after each save. Reopen until the editor starts from the newest version.
     const open = async (title = '견적 정리') => {
-      const { description } = await me.get(taskPath)
+      const { description, updatedBy } = await me.get(taskPath)
       await expect(async () => {
         if (await dialog.count()) await button('취소', dialog).click()
         await button(title).click()
         await expect(field('설명 (선택)')).toHaveValue(description, { timeout: 500 })
+        await updateInfo('나래', updatedBy?.displayName, { timeout: 500 })
       }).toPass({ timeout: 10_000 })
     }
 
-    // Different fields: one press saves both edits and says whose change came along.
+    // Different fields: one press saves both edits, with the usual message.
     await open()
     await change(taskPath, { status: 'doing', description: '상대 설명' })
     await field('마감일').fill(`${year}-12-15`)
     await saved()
-    await toast('이윤서님이 바꾼 내용과 합쳐 저장했어요.')
+    await toast('업무를 저장했어요.')
     let row = await me.get(taskPath)
     assert.deepEqual([row.status, row.description, row.dueOn], ['doing', '상대 설명', `${year}-12-15`])
     assert.deepEqual(row.updatedBy, me.actor)
 
-    // The same field: nothing is saved until I press again, and then only my own edit is sent.
+    // The same field: the last save stays, and what they changed elsewhere is kept.
     await open()
-    row = await change(taskPath, { dueOn: `${year}-12-18`, title: '견적 정리 2차' })
+    await change(taskPath, { dueOn: `${year}-12-18`, title: '견적 정리 2차' })
     await field('마감일').fill(`${year}-12-20`)
-    await button('저장', dialog).click()
-    await stopped('이윤서님이 먼저 수정했어요. 마감일을 확인해 주세요.', '이윤서님이 저장한 값 · 12월 18일')
-    await expect(field('마감일')).toHaveValue(`${year}-12-20`)
-    await expect(field('마감일')).toHaveAccessibleDescription('이윤서님이 저장한 값 · 12월 18일')
-    await expect(field('업무 제목')).toHaveValue('견적 정리 2차')
-    assert.deepEqual(await me.get(taskPath), row)
-    await saved('다시 저장')
+    let watch = await intercept(taskPath, 'PATCH', 0)
+    await saved()
+    await watch.stop()
+    await toast('업무를 저장했어요.')
+    const dates = { startOn: `${year}-12-01`, dueOn: `${year}-12-20` }
+    assert.deepEqual(
+      watch.sent.map(({ body }) => body),
+      [dates, dates],
+    )
     row = await me.get(taskPath)
     assert.deepEqual([row.title, row.dueOn], ['견적 정리 2차', `${year}-12-20`])
 
-    // Several saves came first: one name would credit the wrong person. After a stop only newer saves count.
-    await open('견적 정리 2차')
-    await change(taskPath, { dueOn: `${year}-12-22` }, rival)
-    await change(taskPath, { description: '이어서 저장' })
-    await field('마감일').fill(`${year}-12-25`)
-    await button('저장', dialog).click()
-    await stopped('다른 사람이 먼저 수정했어요. 마감일을 확인해 주세요.', '먼저 저장된 값 · 12월 22일')
-    await change(taskPath, { dueOn: `${year}-12-23` }, rival)
-    await button('다시 저장', dialog).click()
-    await stopped('한결님이 먼저 수정했어요. 마감일을 확인해 주세요.', '한결님이 저장한 값 · 12월 23일')
-    await saved('다시 저장')
-    // The second save comes while mine is being merged.
+    // Another save comes while mine is being merged.
     await open('견적 정리 2차')
     await change(taskPath, { status: 'todo' })
     await field('마감일').fill(`${year}-12-26`)
-    let watch = await intercept(taskPath, 'PATCH', 2, async (route, nth) => {
-      if (nth === 2) await change(taskPath, { description: '합치는 사이 저장' }, rival)
+    watch = await intercept(taskPath, 'PATCH', 2, async (route, nth) => {
+      if (nth === 2) await change(taskPath, { description: '합치는 사이 저장', title: '상대 제목' }, rival)
       await route.continue()
     })
     await saved()
     await watch.stop()
     assert.equal(watch.sent.length, 3)
-    await toast('다른 사람이 바꾼 내용과 합쳐 저장했어요.')
     row = await me.get(taskPath)
-    assert.deepEqual([row.status, row.description, row.dueOn], ['todo', '합치는 사이 저장', `${year}-12-26`])
+    assert.deepEqual(
+      [row.title, row.status, row.description, row.dueOn],
+      ['상대 제목', 'todo', '합치는 사이 저장', `${year}-12-26`],
+    )
 
-    // Two or more fields. A field no one else touched still merges, and leaving asks first.
-    await open('견적 정리 2차')
-    await change(taskPath, { title: '상대 제목', status: 'done' })
-    await field('업무 제목').fill('내 제목')
+    // Several fields at once.
+    await open('상대 제목')
+    await change(taskPath, { title: '상대 제목 2', status: 'done' })
+    await field('업무 제목').fill('최종 제목')
     await field('상태').selectOption('doing')
     await field('설명 (선택)').fill('내 설명')
-    await button('저장', dialog).click()
-    await stopped(
-      '이윤서님이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.',
-      '이윤서님이 저장한 값 · 상대 제목',
-      '이윤서님이 저장한 값 · 완료',
-    )
-    await button('취소', dialog).click()
-    await button('계속 작성').click()
-    await expect(field('업무 제목')).toHaveValue('내 제목')
-    // Someone saves again while I am looking: the comparison starts over from what I saw.
-    await change(taskPath, { title: '상대 제목 2' })
-    await button('다시 저장', dialog).click()
-    await stopped(
-      '이윤서님이 먼저 수정했어요. 업무 제목을 확인해 주세요.',
-      '이윤서님이 저장한 값 · 상대 제목 2',
-    )
-    await saved('다시 저장')
+    await saved()
     row = await me.get(taskPath)
-    assert.deepEqual([row.title, row.status, row.description], ['내 제목', 'doing', '내 설명'])
-
-    // A server of the previous version leaves no name. Another field alone still merges.
-    const unnamed = (title) =>
-      fixture(origin, (db) =>
-        db.query('UPDATE tasks SET title=$3,version=version+1 WHERE tenant_id=$1 AND id=$2', [
-          admin.tenantId,
-          task.id,
-          title,
-        ]),
-      )
-    await open('내 제목')
-    await unnamed('이름 없는 수정')
-    await field('업무 제목').fill('최종 제목')
-    await button('저장', dialog).click()
-    await stopped(
-      '다른 사람이 먼저 수정했어요. 업무 제목을 확인해 주세요.',
-      '먼저 저장된 값 · 이름 없는 수정',
-    )
-    await saved('다시 저장')
+    assert.deepEqual([row.title, row.status, row.description], ['최종 제목', 'doing', '내 설명'])
 
     // The member list can change while the editor is open: the assignee stays instead of becoming nobody.
     await open('최종 제목')
@@ -204,8 +164,11 @@ export async function editConflicts(browser, origin, keys) {
     const late = await admin.colleague('daon', newcomer, [product.id])
     await change(taskPath, { assigneeId: late.id, dueOn: `${year}-12-27` })
     await field('마감일').fill(`${year}-12-28`)
+    // Losing every try keeps the editor open on the newest version.
+    watch = await intercept(taskPath, 'PATCH', 3, conflict)
     await button('저장', dialog).click()
-    await stopped('이윤서님이 먼저 수정했어요. 마감일을 확인해 주세요.', '이윤서님이 저장한 값 · 12월 27일')
+    await expect(dialog.getByRole('alert')).toContainText('다른 사람이 먼저 수정했어요.')
+    await watch.stop()
     const assignee = field('담당자').locator('option:checked')
     await expect(assignee).toHaveText('이전 구성원')
     for (const [shown, team] of [
@@ -217,7 +180,7 @@ export async function editConflicts(browser, origin, keys) {
       await expect(assignee).toHaveText(shown)
       await expect(field('담당자')).toHaveValue(late.id)
     }
-    await saved('다시 저장')
+    await saved()
     await page.unroute(people)
     row = await me.get(taskPath)
     assert.deepEqual([row.assigneeId, row.dueOn], [late.id, `${year}-12-28`])
@@ -229,7 +192,6 @@ export async function editConflicts(browser, origin, keys) {
     await button('저장', dialog).click()
     await expect(dialog.getByRole('alert')).toContainText('다른 사람이 먼저 수정했어요.')
     assert.equal(watch.sent.length, 3)
-    await expect(notice).toHaveCount(0)
     await expect(field('설명 (선택)')).toHaveValue('세 번째 설명')
     await saved()
     await watch.stop()
@@ -255,9 +217,8 @@ export async function editConflicts(browser, origin, keys) {
     assert.deepEqual(repeated, merged)
     row = await me.get(taskPath)
     assert.deepEqual([row.version, row.status, row.description], [before + 1, 'done', '응답 유실'])
-    await toast('한결님이 바꾼 내용과 합쳐 저장했어요.')
 
-    // Team schedule: start and end move together, and cancelling a changed event asks again.
+    // Team schedule: start and end move together.
     const event = await me.post(`/teams/${product.id}/events`, {
       title: '주간 회의',
       startsAt: at('10:00'),
@@ -265,25 +226,24 @@ export async function editConflicts(browser, origin, keys) {
       timeZone,
     })
     const eventPath = '/events/' + event.id
-    const openEvent = async (title) => {
-      await page.getByRole('button', { name: new RegExp('일정 · .*' + title) }).click()
+    const openEvent = async (title, by) => {
+      await expect(async () => {
+        if (await dialog.count()) await button('일정 상세 닫기', dialog).click()
+        await page.getByRole('button', { name: new RegExp('일정 · .*' + title) }).click()
+        await updateInfo('나래', by, { timeout: 500 })
+      }).toPass({ timeout: 10_000 })
       await button('일정 수정', dialog).click()
     }
     await button('캘린더').click()
     await openEvent('주간 회의')
     await change(eventPath, { startsAt: at('09:30'), timeZone: 'Asia/Tokyo' })
     await field('종료').fill(`${today}T11:30`)
-    await button('저장', dialog).click()
-    const short = `${Number(today.slice(5, 7))}월 ${Number(today.slice(8))}일`
-    await stopped(
-      '이윤서님이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.',
-      `이윤서님이 저장한 값 · ${short} 09:30`,
-      `이윤서님이 저장한 값 · ${short} 11:00`,
-    )
-    await saved('다시 저장')
+    await saved()
+    await toast('일정을 저장했어요.')
     row = await me.get(eventPath)
     assert.deepEqual([row.startsAt, row.endsAt, row.timeZone], [at('10:00'), at('11:30'), 'Asia/Tokyo'])
-    await openEvent('주간 회의')
+    // Cancelling a changed event is never repeated by itself.
+    await openEvent('주간 회의', '나래')
     await change(eventPath, { title: '월간 회의' })
     await button('일정 취소', dialog).click()
     await button('취소 확정').click()
@@ -294,6 +254,32 @@ export async function editConflicts(browser, origin, keys) {
     await button('취소 확정').click()
     await expect(dialog).toHaveCount(0)
     assert.ok((await me.get(eventPath)).cancelledAt)
+
+    // Someone cancelled it first: only who and when, over what is really saved. Nothing of mine is left to lose.
+    const cancelledFirst = async (path, title, edit, creator) => {
+      await edit()
+      await other.post(path + '/cancel', undefined, 200, { 'if-match': (await other.get(path)).etag })
+      await button('저장', dialog).click()
+      await expect(dialog.getByText(/^취소된 일정 · 이윤서 · /)).toBeVisible()
+      await expect(dialog.getByRole('alert')).toHaveCount(0)
+      await expect(dialog.getByText(/먼저 수정했어요/)).toHaveCount(0)
+      await expect(title).toBeDisabled()
+      await expect(button('저장', dialog)).toHaveCount(0)
+      if (creator) await updateInfo(creator)
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+    }
+    const planned = await me.post(`/teams/${product.id}/events`, {
+      title: '분기 회의',
+      startsAt: at('10:00'),
+      endsAt: at('11:00'),
+      timeZone,
+    })
+    await openEvent('분기 회의')
+    await cancelledFirst('/events/' + planned.id, field('일정 제목'), async () => {
+      await field('일정 제목').fill('내 회의')
+    })
+    assert.equal((await me.get('/events/' + planned.id)).title, '분기 회의')
 
     // Company schedule
     const meeting = await other.post('/company/events', {
@@ -313,12 +299,13 @@ export async function editConflicts(browser, origin, keys) {
     }
     await button('일정').click()
     await openMeeting('현장 방문')
+    await updateInfo('이윤서')
     await change(meetingPath, { location: '2층', startsAt: at('13:00') })
     await field('제목').fill('현장 점검')
     watch = await intercept(meetingPath, 'PATCH', 0)
     await saved()
     await watch.stop()
-    await toast('이윤서님이 바꾼 내용과 합쳐 저장했어요.')
+    await toast('일정을 저장했어요.')
     assert.deepEqual(
       watch.sent.map(({ body }) => body),
       [{ title: '현장 점검' }, { title: '현장 점검' }],
@@ -326,18 +313,18 @@ export async function editConflicts(browser, origin, keys) {
     row = await me.get(meetingPath)
     assert.deepEqual([row.title, row.location, row.startsAt], ['현장 점검', '2층', at('13:00')])
 
-    // A wider audience never receives my edit before I have seen it.
+    // They changed the audience: mine is saved without it, so their choice stays.
     await openMeeting('현장 점검')
-    row = await change(meetingPath, { audienceTeamIds: [product.id, design.id] })
+    await updateInfo('이윤서', '나래')
+    await change(meetingPath, { audienceTeamIds: [product.id, design.id] })
     await field('장소').fill('3층')
-    await button('저장', dialog).click()
-    await stopped('이윤서님이 공개 대상을 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 제품팀')
-    assert.deepEqual(await me.get(meetingPath), row)
-    await expect(dialog.getByRole('checkbox', { name: '디자인팀' })).toBeChecked()
     watch = await intercept(meetingPath, 'PATCH', 0)
-    await saved('다시 저장')
+    await saved()
     await watch.stop()
-    assert.deepEqual(watch.sent[0].body, { location: '3층' })
+    assert.deepEqual(
+      watch.sent.map(({ body }) => body),
+      [{ location: '3층' }, { location: '3층' }],
+    )
     row = await me.get(meetingPath)
     assert.deepEqual([row.location, row.audienceTeamIds.length], ['3층', 2])
 
@@ -354,6 +341,37 @@ export async function editConflicts(browser, origin, keys) {
     await expect(page.locator('.msw-grid .mg-schedule-item').filter({ hasText: '현장 점검' })).toHaveCount(0)
     await me.get(meetingPath, 404)
     assert.equal((await other.get(meetingPath)).location, '3층')
+
+    const outing = await other.post('/company/events', {
+      kind: 'meeting',
+      title: '견학',
+      location: '5층',
+      audienceTeamIds: [product.id],
+      attendeeIds: [],
+      startsAt: at('14:00'),
+      endsAt: at('15:00'),
+      timeZone,
+    })
+    await openMeeting('견학')
+    // The month list closes the editor once it hears about it, so let the save get there first.
+    const month = (url) => url.pathname === '/v1/company/calendar'
+    const held = Promise.withResolvers()
+    await page.route(month, async (route) => {
+      await held.promise
+      // The page may have asked again meanwhile and dropped this request.
+      await route.continue().catch(() => {})
+    })
+    await cancelledFirst(
+      '/company/events/' + outing.id,
+      field('제목'),
+      async () => {
+        await field('장소').fill('6층')
+      },
+      '이윤서',
+    )
+    held.resolve()
+    await page.unroute(month)
+    assert.equal((await me.get('/company/events/' + outing.id)).location, '5층')
 
     // The company moves to another time zone. A schedule keeps its moment until someone edits the time.
     const newYork = 'America/New_York'
@@ -433,7 +451,7 @@ export async function editConflicts(browser, origin, keys) {
     assert.deepEqual([row.startsAt, row.timeZone], [call.startsAt, timeZone])
     assert.equal(wall(row.endsAt, newYork), `${today} 06:00`)
 
-    // HR records never merge by themselves: whatever the other person changed is marked first.
+    // HR records: the history keeps both people's changes.
     const record = await me.post('/hr/records', {
       memberId: other.id,
       employeeNumber: 'QA-' + randomUUID().slice(0, 6),
@@ -461,136 +479,77 @@ export async function editConflicts(browser, origin, keys) {
     await page.reload()
     await button('인사 관리').click()
     await page.getByRole('button').filter({ hasText: record.employeeNumber }).click()
+    const history = async () => (await me.get(recordPath + '/history')).items
     const kept = async (position, department) => {
-      const { items } = await me.get(recordPath + '/history')
       row = await me.get(recordPath)
       assert.deepEqual([row.position, row.department], [position, department])
-      return items[0]
+      return history()
     }
+    const moved = (field, before, after) => ({ field, before, after })
 
-    // Different fields: my own value stays, theirs is filled in and nothing is saved until I press again.
+    // Different fields: one press, and the page behind shows both the new values and the new history.
     await openRecord()
-    row = await amend({ department: '영업' })
+    await amend({ department: '영업' })
     await field('직급').selectOption('대리')
-    await button('저장', dialog).click()
-    await stopped('한결님이 부서를 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 제품')
-    await expect(field('부서')).toHaveValue('영업')
-    await expect(field('부서')).toHaveAccessibleDescription('바꾸기 전 값 · 제품')
-    await expect(field('직급')).toHaveValue('대리')
-    await expect(field('발령 적용일')).toHaveValue(today)
-    await expect(field('변경 사유')).toHaveValue('내 정정')
-    await expect(button('최신 정보 보기', dialog)).toHaveCount(0)
-    assert.equal((await me.get(recordPath)).version, row.version)
-    await saved('다시 저장')
-    // The history credits me with my own change only.
-    const entry = await kept('대리', '영업')
-    assert.equal(entry.actorId, me.id)
-    assert.deepEqual(entry.changes, [{ field: 'position', before: '사원', after: '대리' }])
+    await saved()
+    let [mine, theirs] = await kept('대리', '영업')
+    // Each is credited with their own change only.
+    assert.deepEqual([mine.actorId, mine.changes], [me.id, [moved('position', '사원', '대리')]])
+    assert.deepEqual([theirs.actorId, theirs.changes], [rival.id, [moved('department', '제품', '영업')]])
+    const profile = page.locator('.staff-profile')
+    await expect(profile.getByText('대리', { exact: true })).toBeVisible()
+    await expect(profile.getByText('영업', { exact: true })).toBeVisible()
+    await expect(profile.getByText('사원 → 대리', { exact: true })).toBeVisible()
+    await expect(profile.getByText('제품 → 영업', { exact: true })).toBeVisible()
+    // The details refresh in place, so the keyboard is still on the button that opened the dialog.
+    await expect(button('정보 변경')).toBeFocused()
 
-    // The same field and another one, then a newer change while I look at them.
+    // The same field after two saves: the last save stays and nothing before it is lost from the history.
     await openRecord()
     await amend({ position: '사원', department: '기획' })
+    await amend({ department: '운영' }, other)
     await field('직급').selectOption('과장')
-    await button('저장', dialog).click()
-    await stopped(
-      '한결님이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.',
-      '바꾸기 전 값 · 영업',
-      '한결님이 저장한 값 · 사원',
-    )
-    await amend({ department: '운영' })
-    await button('다시 저장', dialog).click()
-    await stopped('한결님이 부서를 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 기획')
-    await expect(field('직급')).toHaveValue('과장')
-    await saved('다시 저장')
-    await kept('과장', '운영')
+    await saved()
+    ;[mine, , theirs] = await kept('과장', '운영')
+    assert.deepEqual([mine.actorId, mine.changes], [me.id, [moved('position', '사원', '과장')]])
+    assert.equal(theirs.actorId, rival.id)
+    assert.equal(theirs.changes.length, 2)
 
-    // Saved twice: nobody is named.
+    // Nothing changed, or they saved the same value first: there is nothing of mine to save.
+    const unchanged = '변경된 내용이 없어요. 수정할 항목을 확인해 주세요.'
     await openRecord()
-    await amend({ position: '사원' })
-    await amend({ department: '제품' }, me)
+    await button('저장', dialog).click()
+    await expect(dialog.getByRole('alert')).toHaveText(unchanged)
+    await amend({ position: '대리' })
     await field('직급').selectOption('대리')
+    const entries = (await history()).length
     await button('저장', dialog).click()
-    await stopped(
-      '다른 사람이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.',
-      '바꾸기 전 값 · 운영',
-      '먼저 저장된 값 · 사원',
-    )
-    await saved('다시 저장')
-    await kept('대리', '제품')
-
-    // Saved again while the editor reads the latest: still two saves, so still nobody is named.
-    await openRecord()
-    await amend({ position: '사원' })
-    await page.route(
-      '**' + recordPath + '/history*',
-      async (route) => {
-        await amend({ department: '운영' }, me)
-        await route.continue()
-      },
-      { times: 1 },
-    )
-    await field('직급').selectOption('과장')
-    await button('저장', dialog).click()
-    await stopped(
-      '다른 사람이 먼저 수정했어요. 표시한 칸 2개를 확인해 주세요.',
-      '바꾸기 전 값 · 제품',
-      '먼저 저장된 값 · 사원',
-    )
-    await field('부서').selectOption('제품')
-    await field('직급').selectOption('대리')
-    await saved('다시 저장')
-    await kept('대리', '제품')
-
-    // The same value is shown as theirs too, and leaves nothing of mine to save.
-    await openRecord()
-    await amend({ position: '과장' })
-    await field('직급').selectOption('과장')
-    await button('저장', dialog).click()
-    await stopped('한결님이 직급을 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 대리')
-    await button('다시 저장', dialog).click()
-    await expect(dialog.getByRole('alert')).toHaveText('변경된 내용이 없어요. 수정할 항목을 확인해 주세요.')
+    await expect(dialog.getByRole('alert')).toHaveText(unchanged)
+    assert.equal((await history()).length, entries)
     await button('취소', dialog).click()
     await button('나가기').click()
     await expect(dialog).toHaveCount(0)
 
-    // Changed and put back: there is nothing to look at, so my edit goes through.
-    await openRecord()
-    await amend({ department: '영업' })
-    await amend({ department: '제품' })
-    await field('직급').selectOption('사원')
-    await saved()
-    await kept('사원', '제품')
-
-    // Losing every try says so once. The next press continues from the newest version.
-    await openRecord()
-    await field('직급').selectOption('대리')
-    const lost = await intercept(recordPath, 'PATCH', 3, conflict)
-    await button('저장', dialog).click()
-    await expect(button('최신 정보 보기', dialog)).toBeVisible()
-    await expect(notice).toHaveCount(0)
-    assert.equal(lost.sent.length, 3)
-    await expect(field('직급')).toHaveValue('대리')
-    await saved()
-    await lost.stop()
-    await kept('대리', '제품')
-
-    // A rank only they changed is filled in, never the first of the list, even when the list opened without it.
+    // Losing every try says so once. A rank they changed meanwhile is filled in, never the first of the list,
+    // even when the list opened without it, and the next press continues from there.
     const { etag } = await admin.get('/catalog')
     await openRecord()
     await expect(field('직급')).toBeEnabled()
-    await expect(field('직급')).toHaveValue('대리')
     await admin.patch('/admin/catalog', { ranks: ['사원', '대리', '과장', '이사'] }, etag)
-    await amend({ position: '과장' })
-    await field('부서').selectOption('경영')
-    await button('저장', dialog).click()
-    await stopped('한결님이 직급을 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 대리')
-    await expect(field('직급')).toHaveValue('과장')
     await amend({ position: '이사' })
-    await button('다시 저장', dialog).click()
-    await stopped('한결님이 직급을 수정했어요. 확인한 뒤 다시 저장해 주세요.', '바꾸기 전 값 · 과장')
+    await field('부서').selectOption('경영')
+    const lost = await intercept(recordPath, 'PATCH', 3, conflict)
+    await button('저장', dialog).click()
+    await expect(button('최신 정보 보기', dialog)).toBeVisible()
+    assert.equal(lost.sent.length, 3)
     await expect(field('직급')).toHaveValue('이사')
-    await saved('다시 저장')
-    await kept('이사', '경영')
+    await expect(field('부서')).toHaveValue('경영')
+    await expect(field('발령 적용일')).toHaveValue(today)
+    await expect(field('변경 사유')).toHaveValue('내 정정')
+    await saved()
+    await lost.stop()
+    ;[mine] = await kept('이사', '경영')
+    assert.deepEqual(mine.changes, [moved('department', '운영', '경영')])
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

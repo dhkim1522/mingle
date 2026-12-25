@@ -8,12 +8,12 @@ import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.mjs'
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
-import { editConflictLayout } from './edit-conflict-layout.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
+import { choosePeople, peopleField, peopleList } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
 
 const logoFixture = (() => {
@@ -414,16 +414,18 @@ async function review(owner, large) {
     await box('금액별 결재선').click()
     await click('금액 구간 추가')
     await page.getByLabel('상한 미만 (원)').fill('1000000')
-    for (const approver of await page.getByLabel('1단계 결재자', { exact: true }).all())
-      await approver.selectOption({ index: 1 })
+    for (const list of await peopleList(page, '결재자').all()) await choosePeople(list, '김하늘')
+    if (!visual) await inspect('policy-approval-people')
     await open()
     await expect(dialog.getByText('100만 원 미만', { exact: false }).first()).toBeVisible()
     await inspect('policy-review-route')
-    const people = await page
-      .getByLabel('1단계 결재자', { exact: true })
-      .first()
-      .locator('option')
-      .evaluateAll((all) => all.map((option) => option.value).filter(Boolean))
+    const asked = page.waitForRequest((request) => new URL(request.url()).pathname.startsWith('/v1/'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    const headers = await (await asked).allHeaders()
+    const { items: members } = await (
+      await page.request.get(origin + '/v1/members?limit=100', { headers })
+    ).json()
+    const people = members.map((member) => member.id)
     await back()
     await leave()
     // Only the answers to this page are replaced, so nothing is published for later screens.
@@ -462,7 +464,13 @@ async function review(owner, large) {
     })
     await click('결재 정책')
     await page.getByLabel('상한 미만 (원)').fill('2000000')
-    await page.getByLabel('2단계 결재자', { exact: true }).selectOption(third)
+    const last = peopleList(page, '결재자').last()
+    const named = (id) => members.find((member) => member.id === id).displayName
+    await last
+      .getByRole('checkbox', { name: new RegExp(`^${named(second)}`), checked: true })
+      .first()
+      .uncheck()
+    await choosePeople(last, named(third))
     await open()
     await expect(dialog.getByText('금액별 결재선 · 기존 100만 원 이상', { exact: true })).toBeVisible()
     await inspect('policy-review-amount')
@@ -478,7 +486,7 @@ async function review(owner, large) {
     await click('휴가 정책')
     await page.getByRole('button', { name: '종류 삭제', exact: true }).last().click()
     await click('결재 정책')
-    await click('1단계 삭제')
+    await page.locator('.mg-pick-lines > li').first().getByRole('button', { name: /빼기$/ }).click()
     await open()
     const struck = await dialog.locator('.biz-diff-old s').allInnerTexts()
     assert.ok(struck.includes('토') && struck.includes('일'), '빠진 요일의 취소선')
@@ -2168,8 +2176,6 @@ async function review(owner, large) {
       await item('task', '새 업무', true)
       await item('project', '새 프로젝트', true)
       await item('detail', /자주 묻는 질문/, true)
-      const conflicts = editConflictLayout({ page, origin, dialog, click, width, inspect })
-      await conflicts.tasks()
       await item('calendar', '캘린더')
       await page.setViewportSize({ width: 375, height: 667 })
       await page.locator('.msw-grid [data-faded="false"] .msw-pick-day').nth(3).click()
@@ -2190,8 +2196,13 @@ async function review(owner, large) {
         assert.ok(gap <= 1, 'schedule form right edge at ' + w)
       }
       await width(1440)
+      if (!visual) {
+        await peopleField(dialog, '참석자').click()
+        await inspect('company-event-people')
+        await page.keyboard.press('Escape')
+        await expect(peopleList(dialog, '참석자')).toHaveCount(0)
+      }
       await item('company-event', null, true)
-      await conflicts.audience()
       await width(390)
       await click('새 일정')
       await expect(page.getByRole('dialog', { name: '일정 공개 대상' })).toBeVisible()
@@ -2342,6 +2353,23 @@ async function review(owner, large) {
       await click('다음', dialog)
       await dialog.getByLabel('문서 제목').waitFor()
       await inspect('compose-write')
+      if (!visual) {
+        // The approval route. The sample has two people to choose, so one step gives way to a parallel one.
+        await dialog.getByLabel('문서 제목').fill('결재선 배치 확인')
+        await dialog.getByLabel('본문').fill('사람 고르기 배치를 확인합니다.')
+        await click('결재선 확인', dialog)
+        await choosePeople(peopleList(dialog, '결재자'), '이윤서', '박솔')
+        await inspect('compose-route')
+        for (const name of ['이윤서', '박솔']) await click(`${name} 빼기`, dialog)
+        await click('병렬 합의 추가', dialog)
+        await choosePeople(peopleList(dialog, '1단계 합의자'), '이윤서', '박솔')
+        await inspect('compose-route-parallel')
+        await click('합의자 선택 완료', dialog)
+        await peopleField(dialog, '참조자').click()
+        await inspect('compose-route-reference')
+        await page.keyboard.press('Escape')
+        await expect(peopleList(dialog, '참조자')).toHaveCount(0)
+      }
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
@@ -2355,6 +2383,9 @@ async function review(owner, large) {
       await item('delegate', '위임 등록', true)
       if (!visual) {
         await click('위임 등록')
+        await peopleField(dialog, '대결자').click()
+        await inspect('delegate-people')
+        await page.keyboard.press('Escape')
         await dialog.getByLabel('위임 종료').fill('2026-12-31T18:00')
         await fieldsHold({
           page,
@@ -2469,7 +2500,6 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
       await item('hr', '인사 관리')
       await item('register', '정보 등록', true)
-      await conflicts.hr()
       await item('contracts', '계약 문서')
       await item('ledger', '휴가 원장')
       await item('correction', '근태 정정')

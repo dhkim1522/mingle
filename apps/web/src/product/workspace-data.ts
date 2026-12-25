@@ -143,6 +143,18 @@ export function autoRoomName(names: string[]) {
 export function memberLabel(directory: Directory, id: string) {
   return directory.members.find((member) => member.id === id)?.displayName ?? '이전 구성원'
 }
+/** What UpdateInfo shows for a saved item. A cancelled one already says who cancelled it and when. */
+export function updateInfo(
+  directory: Directory,
+  item: Pick<Task, 'createdBy' | 'updatedBy' | 'updatedAt'> & Pick<Schedule, 'cancelledAt'>,
+) {
+  const { createdBy, updatedBy, updatedAt, cancelledAt } = item
+  return {
+    creator: memberLabel(directory, createdBy),
+    updated:
+      updatedBy && updatedAt && !cancelledAt ? { by: updatedBy.displayName, at: updatedAt } : undefined,
+  }
+}
 export function groupsOf(directory: Directory, member: Member) {
   return member.teamIds
     .map((id) => directory.teams.find((team) => team.id === id)?.name)

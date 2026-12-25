@@ -13,6 +13,7 @@ import { board } from './board.mjs'
 import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
+import { chatImages } from './chat-images.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { companyCalendar } from './company-calendar.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
@@ -151,6 +152,8 @@ async function product() {
   )
   await workspace(browser, origin, keys)
   console.log('PASS · conversation, team board, conflicts and calendar')
+  await chatImages(browser, origin, keys)
+  console.log('PASS · images in conversation, album, viewer, retry and refused original')
   await board(browser, origin, keys)
   console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
   await companyCalendar(origin, keys)
@@ -221,7 +224,7 @@ async function product() {
   )
   await editConflicts(browser, origin, keys)
   console.log(
-    'PASS · simultaneous edits: merging, overlaps, changed audience, repeated conflicts, lost response, moved time zone and HR',
+    'PASS · simultaneous edits: merging, last save, changed audience, cancelled schedules, repeated conflicts, lost response, moved time zone and HR',
   )
   await teamOrder(browser, origin, keys)
   console.log('PASS · organization order: drag, touch, keyboard, stale lists, races and isolation')

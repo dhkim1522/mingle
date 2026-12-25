@@ -2,7 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import type { Access, Context } from './core'
 import { change, check, clean, emit, fail, tag } from './core'
 import { EventAudience, eventVisibleTo } from './event-audience'
-import { LastEditor } from './last-editor'
+import { type EditorRow, LastEditor } from './last-editor'
 
 type CompanyEvent = Schema['CompanyEvent']
 type Kind = CompanyEvent['kind']
@@ -31,7 +31,8 @@ type Row = {
   version: number
   cancelledAt: Date | null
   cancelledBy: string | null
-  updatedBy: Schema['ChangeActor'] | null
+  updatedBy: EditorRow['updatedBy']
+  updatedAt: EditorRow['updatedAt']
 }
 
 const range = (from: number, to: number) =>
@@ -55,16 +56,18 @@ async function companyRows(
       ORDER BY e.starts_at,e.id ${options.lock ? 'FOR UPDATE OF e' : ''}`,
     [ctx.tenant, options.id, options.from, options.to, ctx.member],
   )
-  return rows.map(({ cancelledAt, cancelledBy, updatedBy, location, startsAt, endsAt, ...row }) => ({
-    ...row,
-    ...(location ? { location } : {}),
-    ...(cancelledAt && cancelledBy ? { cancelledAt: cancelledAt.toISOString(), cancelledBy } : {}),
-    ...LastEditor.field(updatedBy),
-    startsAt: startsAt.toISOString(),
-    endsAt: endsAt.toISOString(),
-    etag: tag(row.version),
-    editable: !cancelledAt && companyCalendarRules.edit(row, ctx.member, ctx.roles),
-  }))
+  return rows.map(
+    ({ cancelledAt, cancelledBy, updatedBy, updatedAt, location, startsAt, endsAt, ...row }) => ({
+      ...row,
+      ...(location ? { location } : {}),
+      ...(cancelledAt && cancelledBy ? { cancelledAt: cancelledAt.toISOString(), cancelledBy } : {}),
+      ...LastEditor.fields({ updatedBy, updatedAt }),
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      etag: tag(row.version),
+      editable: !cancelledAt && companyCalendarRules.edit(row, ctx.member, ctx.roles),
+    }),
+  )
 }
 
 // Every active member's approved absence. Only the name and period leave the server:
@@ -99,10 +102,11 @@ async function teamEvents(ctx: Context, teamIds: string[], from: string, to: str
   )
   if (allowed.rowCount !== teamIds.length) fail(403, 'FORBIDDEN')
   const { rows } = await ctx.db.query<
-    Omit<Schema['Event'], 'etag' | 'startsAt' | 'endsAt' | 'updatedBy'> & {
+    Omit<Schema['Event'], 'etag' | 'startsAt' | 'endsAt' | 'updatedBy' | 'updatedAt'> & {
       startsAt: Date
       endsAt: Date
-      updatedBy: Schema['ChangeActor'] | null
+      updatedBy: EditorRow['updatedBy']
+      updatedAt: EditorRow['updatedAt']
     }
   >(
     `SELECT e.id,e.team_id AS "teamId",e.created_by AS "createdBy",e.title,e.version,
@@ -115,11 +119,11 @@ async function teamEvents(ctx: Context, teamIds: string[], from: string, to: str
       ORDER BY e.starts_at,e.id`,
     [ctx.tenant, teamIds, from, to],
   )
-  return rows.map(({ updatedBy, ...row }): Schema['CompanyCalendarItem'] => ({
+  return rows.map(({ updatedBy, updatedAt, ...row }): Schema['CompanyCalendarItem'] => ({
     type: 'team',
     event: {
       ...row,
-      ...LastEditor.field(updatedBy),
+      ...LastEditor.fields({ updatedBy, updatedAt }),
       etag: tag(row.version),
       startsAt: row.startsAt.toISOString(),
       endsAt: row.endsAt.toISOString(),

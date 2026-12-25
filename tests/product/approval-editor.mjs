@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { starterForms } from './approval-forms.mjs'
+import { chooseOne, peopleField, peopleList } from './people.mjs'
 
 const longName = '해외 전시회 참가와 협력사 방문을 함께 진행하는 부서의 출장비와 준비물 구매 통합 신청서'
 const longLabel = '행사 준비 과정에서 새로 확인된 협력사별 요청 사항과 처리 의견'
@@ -150,24 +151,24 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await button('필수 항목 확인', dialog).click()
   await expect(dialog.getByLabel('문서 제목')).toBeFocused()
   await expect(dialog.getByText(`${longLabel}`).last()).toBeVisible()
-  const person = dialog.getByRole('combobox', { name: '구성원' })
+  const person = peopleField(dialog, '구성원')
+  const list = peopleList(dialog, '구성원')
   // The writer starts in the one-person item. The department follows whoever is chosen there.
-  await expect(person).not.toHaveValue('')
+  await expect(person).not.toHaveText(/선택/)
   await expect(dialog.getByRole('combobox', { name: '부서' })).toHaveValue('')
-  await person.fill('없는 사람 이름')
-  await expect(dialog.getByText('검색 결과가 없어요.')).toBeVisible()
-  await person.fill('')
-  await expect(dialog.getByRole('listbox').getByRole('option').first()).toBeVisible()
+  await person.click()
+  const search = list.getByRole('searchbox')
+  await search.fill('없는 사람 이름')
+  await expect(list.getByText('검색 결과가 없어요.')).toBeVisible()
+  await search.fill('')
   await inspect('approval-form-preview')
-  await person.focus()
-  await page.keyboard.press('ArrowDown')
+  // Escape folds the list and leaves the window open.
+  await search.focus()
   await page.keyboard.press('Escape')
-  await expect(dialog.getByRole('listbox')).toHaveCount(0)
-  await expect(person).toBeVisible()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  await expect(dialog.getByRole('list', { name: '고른 구성원' })).toHaveCount(0)
-  await expect(person).not.toHaveValue('')
+  await expect(list).toHaveCount(0)
+  await expect(person).toBeFocused()
+  await chooseOne(dialog, '구성원', '이윤서')
+  await expect(person).toHaveText('이윤서')
   await expect(dialog.getByRole('textbox', { name: '부서' })).toHaveValue(/팀$/)
   await button('휴대폰 폭', dialog).click()
   assert.equal(Math.round((await dialog.boundingBox()).width), 406)

@@ -2,18 +2,19 @@ import type { Schema } from '@mingle/contracts'
 import { absences } from './business'
 import type { Access } from './core'
 import { audit, type Context, check, emit, fail, tag } from './core'
-import { LastEditor } from './last-editor'
+import { type EditorRow, LastEditor } from './last-editor'
 import { listTasks, nonblank, teamAccess } from './work-team'
 
 type EventRow = Omit<
   Schema['Event'],
-  'etag' | 'startsAt' | 'endsAt' | 'cancelledBy' | 'cancelledAt' | 'updatedBy'
+  'etag' | 'startsAt' | 'endsAt' | 'cancelledBy' | 'cancelledAt' | 'updatedBy' | 'updatedAt'
 > & {
   startsAt: Date
   endsAt: Date
   cancelledBy: string | null
   cancelledAt: Date | null
-  updatedBy: Schema['ChangeActor'] | null
+  updatedBy: EditorRow['updatedBy']
+  updatedAt: EditorRow['updatedAt']
 }
 
 async function eventRows(
@@ -53,10 +54,10 @@ async function eventRows(
       owner ? ctx.query.memberId : null,
     ],
   )
-  return rows.map(({ cancelledAt, cancelledBy, updatedBy, ...row }): Schema['Event'] => ({
+  return rows.map(({ cancelledAt, cancelledBy, updatedBy, updatedAt, ...row }): Schema['Event'] => ({
     ...row,
     ...(cancelledAt && cancelledBy ? { cancelledAt: cancelledAt.toISOString(), cancelledBy } : {}),
-    ...LastEditor.field(updatedBy),
+    ...LastEditor.fields({ updatedBy, updatedAt }),
     etag: tag(row.version),
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),

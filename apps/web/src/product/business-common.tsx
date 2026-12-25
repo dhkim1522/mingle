@@ -1,6 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Checkbox, IconButton, Notice, SearchField, Select } from '@mingle/ui'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { Badge, Button, Notice } from '@mingle/ui'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { minutes, modeLabels, nameOf, unitLabels } from './business-labels'
@@ -40,9 +39,6 @@ const stateTones = {
 } as const
 export function State({ state }: { state: Approval['state'] }) {
   return <Badge tone={stateTones[state]}>{stateLabels[state]}</Badge>
-}
-export function personLabel(person: Person) {
-  return [person.displayName, person.title, person.workEmail].filter(Boolean).join(' · ')
 }
 export function period(start: string, end: string, zone: string) {
   const from = wallClock(start, zone)
@@ -191,12 +187,13 @@ export function useReaders(client: Client) {
   const result = useBusinessData(
     useCallback(
       async (signal: AbortSignal) => {
-        const [people, policies, delegations] = await Promise.all([
+        const [people, teams, policies, delegations] = await Promise.all([
           client.list<Person>('/members', { signal }),
+          client.list<Schema['Team']>('/teams', { signal }),
           client.request<Schema['Policies']>('/me/policies', { signal }),
           client.list<Delegation>('/me/delegations', { signal }),
         ])
-        return { people, policies, delegations }
+        return { people, teams, policies, delegations }
       },
       [client],
     ),
@@ -206,206 +203,6 @@ export function useReaders(client: Client) {
 }
 export type Readers = NonNullable<ReturnType<typeof useReaders>['data']>
 
-export function PeoplePicker({
-  people,
-  ids,
-  onChange,
-  title,
-  invalid,
-}: {
-  people: Person[]
-  ids: string[]
-  onChange: (ids: string[]) => void
-  title: string
-  invalid?: FieldMark
-}) {
-  const [query, setQuery] = useState('')
-  const visible = people.filter(
-    (person) =>
-      ids.includes(person.id) || personLabel(person).toLowerCase().includes(query.trim().toLowerCase()),
-  )
-  return (
-    <fieldset className="biz-picker">
-      <legend>
-        {title} <Badge>{ids.length}명</Badge>
-      </legend>
-      {people.length > 6 && (
-        <SearchField label={`${title} 검색`} value={query} onChange={(e) => setQuery(e.target.value)} />
-      )}
-      <div>
-        {visible.map((person, index) => (
-          <Checkbox
-            {...(index === 0 ? invalid?.field : undefined)}
-            checked={ids.includes(person.id)}
-            key={person.id}
-            label={personLabel(person)}
-            onChange={() => onChange(toggle(ids, person.id))}
-          />
-        ))}
-        {ids
-          .filter((id) => !people.some((person) => person.id === id))
-          .map((id) => (
-            <Checkbox
-              key={id}
-              label="선택할 수 없는 구성원 · 선택 해제 필요"
-              checked
-              onChange={() => onChange(toggle(ids, id))}
-            />
-          ))}
-        {!visible.length && (
-          <p>{people.length ? '검색 결과가 없어요.' : '선택할 수 있는 구성원이 없어요.'}</p>
-        )}
-      </div>
-      {invalid?.message}
-    </fieldset>
-  )
-}
-
-/** The first problem of a route. `stage` is missing when no stage was added; `mode` blames its method. */
-export type StageIssue = { stage?: number; mode?: boolean; message: string }
-export function stageProblem(
-  stages: Stage[],
-  enabled: Schema['ApprovalMode'][],
-  people: Person[],
-): StageIssue | undefined {
-  if (!stages.length) return { message: '결재 단계를 한 개 이상 추가해 주세요.' }
-  for (const [stage, { mode, approverIds }] of stages.entries()) {
-    if (!enabled.includes(mode)) return { stage, mode: true, message: '허용된 결재 방식을 선택해 주세요.' }
-    if (approverIds.some((id) => !people.some((person) => person.id === id)))
-      return { stage, message: '선택할 수 없는 구성원을 빼고 다시 선택해 주세요.' }
-    if (mode === 'sequential' && !approverIds.length) return { stage, message: '결재자를 선택해 주세요.' }
-    if (mode === 'parallel' && approverIds.length < 2)
-      return { stage, message: '병렬 합의에는 합의자를 두 명 이상 선택해 주세요.' }
-  }
-}
-
-type StageProps = {
-  people: Person[]
-  enabled: Schema['ApprovalMode'][]
-  stages: Stage[]
-  onChange: (stages: Stage[]) => void
-  /** Marks the stage the issue blames, or the add button when there is no stage. */
-  invalid?: FieldMark & { issue?: StageIssue }
-}
-export function emptyStage(enabled: Schema['ApprovalMode'][]): Stage {
-  return { mode: enabled.includes('sequential') ? 'sequential' : 'parallel', approverIds: [] }
-}
-export function StageBuilder({ people, enabled, stages, onChange, invalid }: StageProps) {
-  const at = invalid && (invalid.issue?.stage ?? (stages.length ? 0 : undefined))
-  const mark = (index: number | undefined, mode = false) =>
-    invalid && at === index && !!invalid.issue?.mode === mode ? invalid : undefined
-  function move(index: number, offset: number) {
-    const next = [...stages]
-    const [stage] = next.splice(index, 1)
-    if (stage) {
-      next.splice(index + offset, 0, stage)
-      onChange(next)
-    }
-  }
-  const options = (['sequential', 'parallel'] as const).filter((mode) => enabled.includes(mode))
-  if (!options.length)
-    return <Notice tone="warning">순차 결재 또는 병렬 합의를 허용해야 결재선을 작성할 수 있어요.</Notice>
-  return (
-    <div className="biz-stack">
-      {stages.map((stage, index) => {
-        const step = `${index + 1}단계`
-        // With one method there is nothing to choose, unless this stage still uses one no longer allowed.
-        const fixed = options.length === 1 && enabled.includes(stage.mode)
-        return (
-          <div className="biz-inset" key={step}>
-            <div className="biz-between">
-              <b>
-                {step}
-                {fixed && ` · ${modeLabels[stage.mode]}`}
-              </b>
-              <div className="biz-inline">
-                <IconButton label={`${step} 앞으로`} disabled={!index} onClick={() => move(index, -1)}>
-                  <ArrowUp size={16} />
-                </IconButton>
-                <IconButton
-                  label={`${step} 뒤로`}
-                  disabled={index === stages.length - 1}
-                  onClick={() => move(index, 1)}
-                >
-                  <ArrowDown size={16} />
-                </IconButton>
-                <IconButton
-                  label={`${step} 삭제`}
-                  onClick={() => onChange(stages.filter((s) => s !== stage))}
-                >
-                  <Trash2 size={16} />
-                </IconButton>
-              </div>
-            </div>
-            {!fixed && (
-              <Select
-                {...mark(index, true)?.field}
-                aria-label={`${step} 결재 방식`}
-                value={stage.mode}
-                onChange={(e) =>
-                  onChange(swap(stages, index, { mode: e.target.value as Stage['mode'], approverIds: [] }))
-                }
-              >
-                {!enabled.includes(stage.mode) && (
-                  <option value={stage.mode} disabled>
-                    방식 변경 필요
-                  </option>
-                )}
-                {options.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {modeLabels[mode]}
-                  </option>
-                ))}
-              </Select>
-            )}
-            {mark(index, true)?.message}
-            {stage.mode === 'sequential' ? (
-              <Select
-                {...mark(index)?.field}
-                aria-label={`${step} 결재자`}
-                value={stage.approverIds[0] ?? ''}
-                onChange={(e) =>
-                  onChange(
-                    swap(stages, index, {
-                      mode: stage.mode,
-                      approverIds: e.target.value ? [e.target.value] : [],
-                    }),
-                  )
-                }
-              >
-                <option value="">결재자를 선택해 주세요</option>
-                {people.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {personLabel(person)}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <PeoplePicker
-                invalid={mark(index)}
-                title={`${step} 합의자`}
-                people={people}
-                ids={stage.approverIds}
-                onChange={(approverIds) => onChange(swap(stages, index, { mode: stage.mode, approverIds }))}
-              />
-            )}
-            {stage.mode === 'sequential' && mark(index)?.message}
-          </div>
-        )
-      })}
-      <Button
-        {...mark(undefined)?.field}
-        size="sm"
-        variant="secondary"
-        onClick={() => onChange([...stages, emptyStage(enabled)])}
-      >
-        <Plus size={16} />
-        결재 단계 추가
-      </Button>
-      {mark(undefined)?.message}
-    </div>
-  )
-}
 export function Route({ people, stages, refs = [] }: { people: Person[]; stages: Stage[]; refs?: string[] }) {
   return (
     <div className="biz-stack">

@@ -28,7 +28,6 @@ import {
   kindLabels,
   nameOf,
   period,
-  personLabel,
   problem,
   type Readers,
   RefreshNotice,
@@ -42,6 +41,7 @@ import { useRecovery } from './business-recovery'
 import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
+import { PeopleField } from './people-picker'
 import { instant, wallClock, zoneLabel } from './workspace-data'
 
 const boxes = {
@@ -264,7 +264,7 @@ const delegationCodes = {
 function Delegations({
   client,
   session,
-  readers: { delegations, policies, people, retryRefresh },
+  readers: { delegations, policies, people, teams, retryRefresh },
   reload,
 }: BusinessProps & { readers: Readers; reload: () => void }) {
   const me = session.membership.membershipId
@@ -276,11 +276,13 @@ function Delegations({
   const send = useWrite(client)
   const fields = useFieldErrors<'delegate' | 'from' | 'to'>('biz-delegation')
   const [opened, setOpened] = useState('')
+  const [delegateId, setDelegate] = useState('')
   function open(value: Delegation | 'new') {
     guard.reset()
     action.setError('')
     fields.clear()
     setOpened(wallClock(new Date().toISOString(), session.timeZone))
+    setDelegate('')
     show(value)
   }
   const order = endAfter('from', '위임 종료를 시작보다 늦은 시각으로 입력해 주세요.')
@@ -293,7 +295,6 @@ function Delegations({
   }
   function save(values: FormData) {
     if (!current) return
-    const delegateId = read(values, 'delegate')
     const fromTime = instant(read(values, 'from'), session.timeZone)
     const toTime = instant(read(values, 'to'), session.timeZone)
     if (
@@ -390,20 +391,23 @@ function Delegations({
           <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(save)} noValidate>
             {current === 'new' ? (
               <>
-                <label htmlFor="biz-delegate">
-                  대결자
-                  <Select id="biz-delegate" name="delegate" defaultValue="" {...fields.field('delegate')}>
-                    <option value="">선택</option>
-                    {people
-                      .filter((person) => person.id !== me)
-                      .map((person) => (
-                        <option value={person.id} key={person.id}>
-                          {personLabel(person)}
-                        </option>
-                      ))}
-                  </Select>
+                <div>
+                  <PeopleField
+                    label="대결자"
+                    name="대결자"
+                    directory={{ people, teams, session }}
+                    candidates={people.filter((person) => person.id !== me)}
+                    value={delegateId ? [delegateId] : []}
+                    placeholder="대결자를 선택해 주세요"
+                    onChange={([id = '']) => {
+                      guard.markEdited()
+                      fields.clear('delegate')
+                      setDelegate(id)
+                    }}
+                    mark={fields.field('delegate')}
+                  />
                   {fields.message('delegate')}
-                </label>
+                </div>
                 <label htmlFor="biz-scope">
                   위임 범위
                   <Select id="biz-scope" name="scope">

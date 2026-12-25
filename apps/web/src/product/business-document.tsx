@@ -7,23 +7,18 @@ import {
   type Approval,
   type BusinessProps,
   type Delegation,
-  emptyStage,
   fieldHint,
   kindLabels,
   leaveDuration,
   minutes,
   nameOf,
-  PeoplePicker,
   period,
   problem,
   type Readers,
   RefreshNotice,
   Route,
   type Stage,
-  StageBuilder,
-  type StageIssue,
   State,
-  stageProblem,
   useBusinessData,
   useWrite,
   workLabels,
@@ -38,6 +33,7 @@ import {
 } from './business-form-fields'
 import type { ApprovalForm } from './business-form-kinds'
 import { loadDirectory, useFormDirectory } from './business-form-picker'
+import { PeopleField, RouteEditor, type StageIssue, stageProblem } from './people-picker'
 import {
   type Discard,
   DraftForm,
@@ -351,7 +347,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const recovery = useRecovery(client, draft && !leave ? item.id : undefined)
   const formRetired =
     !!item.form && !!props.activeForms && !props.activeForms.some((f) => f.id === item.form?.id)
-  const directory = useFormDirectory(client, item.form?.fields)
+  const directory = useFormDirectory({ client, session }, item.form?.fields)
   const [uploadNote] = useState(() => {
     const note = uploadNotes.get(item.id)
     uploadNotes.delete(item.id)
@@ -445,7 +441,8 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
 }
 
 function SubmitRoute({
-  readers: { policies, people },
+  readers: { policies, people, teams },
+  session,
   item,
   client,
   reload,
@@ -487,7 +484,7 @@ function SubmitRoute({
       : undefined
   const suggestion = item.leave ? policy?.leaveDefault : formRoute
   const [manual, update] = useState<Stage[]>()
-  const stages = manual ?? suggestion?.stages ?? [emptyStage(modes)]
+  const stages = manual ?? suggestion?.stages ?? []
   const defaultLabel =
     suggestion &&
     {
@@ -507,6 +504,7 @@ function SubmitRoute({
     return (
       <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 회사 관리자에게 설정을 요청해 주세요.</Notice>
     )
+  const directory = { people, teams, session }
   const candidates = people.filter((p) => p.id !== item.authorId)
   const shownStages = auto ? (policyRoute.data?.stages ?? []) : stages
   const blocked = new Set(shownStages.flatMap((stage) => stage.approverIds))
@@ -556,7 +554,7 @@ function SubmitRoute({
         const code = e instanceof ApiError ? e.code : ''
         // A value saved earlier may no longer hold: open the draft at the item to fix.
         if ((code === 'INVALID_INPUT' || code === 'REQUIRED_MISSING') && item.form && fix) {
-          const directory = await loadDirectory(client).catch(() => undefined)
+          const directory = await loadDirectory({ client, session }).catch(() => undefined)
           const stale = refusedValues(
             item.form.fields,
             item.values ?? {},
@@ -697,7 +695,8 @@ function SubmitRoute({
               <Loading {...policyRoute} />
             )
           ) : (
-            <StageBuilder
+            <RouteEditor
+              directory={directory}
               enabled={modes}
               people={candidates}
               stages={stages}
@@ -713,7 +712,15 @@ function SubmitRoute({
             />
           )}
           {modes.includes('reference') && (!auto || policyRoute.data) && (
-            <PeoplePicker title="참조자" people={available} ids={references} onChange={setRefs} />
+            <PeopleField
+              label="참조자 (선택)"
+              name="참조자"
+              multiple
+              directory={directory}
+              candidates={available}
+              value={references}
+              onChange={setRefs}
+            />
           )}
         </fieldset>
       )}

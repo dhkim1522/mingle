@@ -194,7 +194,6 @@ export function AudienceList({
   change,
   disabled,
   error,
-  note,
   quick = [],
 }: {
   tree: AudienceTree
@@ -204,8 +203,6 @@ export function AudienceList({
   disabled?: boolean
   /** The save check's reason. It takes the place of the prompt and warnings that say the same thing. */
   error?: { id: string; message?: ReactNode }
-  /** What the summary replaced, when someone else changed the audience. */
-  note?: ReactNode
   /** Audiences to choose with one press. */
   quick?: { label: string; ids: string[] }[]
 }) {
@@ -250,7 +247,6 @@ export function AudienceList({
       <div className="msw-audience-note">
         {reason && !summary.length ? null : <AudienceSummary names={summary} editable={!disabled} />}
         {reason && <FieldError id={error.id}>{reason}</FieldError>}
-        {note}
       </div>
     </div>
   )
