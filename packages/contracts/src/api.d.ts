@@ -3081,8 +3081,13 @@ export interface components {
             status: "todo" | "doing" | "done";
             rank: string;
             sourceMessageId?: components["schemas"]["Id"];
-            /** @description 현재 버전을 저장한 사람. 만든 뒤 수정한 적이 없거나 기록이 없으면 생략한다. */
+            /** @description 마지막으로 수정한 사람. 만든 뒤 수정한 적이 없거나 기록이 없으면 생략한다. */
             updatedBy?: components["schemas"]["ChangeActor"];
+            /**
+             * Format: date-time
+             * @description updatedBy가 수정한 시각. updatedBy가 없거나 시각을 기록하기 전에 수정했으면 생략한다.
+             */
+            updatedAt?: string;
         };
         EventInput: {
             title: string;
@@ -3115,8 +3120,13 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
             timeZone: string;
-            /** @description 현재 버전을 저장한 사람. 만든 뒤 수정한 적이 없거나 기록이 없으면 생략한다. */
+            /** @description 마지막으로 수정한 사람. 만든 뒤 수정한 적이 없거나 기록이 없으면 생략한다. */
             updatedBy?: components["schemas"]["ChangeActor"];
+            /**
+             * Format: date-time
+             * @description updatedBy가 수정한 시각. updatedBy가 없거나 시각을 기록하기 전에 수정했으면 생략한다.
+             */
+            updatedAt?: string;
         };
         CalendarItem: {
             /** @enum {string} */
@@ -3193,8 +3203,13 @@ export interface components {
             audienceTeamIds: components["schemas"]["Id"][];
             attendeeIds: components["schemas"]["Id"][];
             timeZone: string;
-            /** @description 현재 버전을 저장한 사람. 만든 뒤 수정한 적이 없거나 기록이 없으면 생략한다. */
+            /** @description 마지막으로 수정한 사람. 만든 뒤 수정한 적이 없거나 기록이 없으면 생략한다. */
             updatedBy?: components["schemas"]["ChangeActor"];
+            /**
+             * Format: date-time
+             * @description updatedBy가 수정한 시각. updatedBy가 없거나 시각을 기록하기 전에 수정했으면 생략한다.
+             */
+            updatedAt?: string;
         };
         CompanyCalendarItem: {
             /** @enum {string} */

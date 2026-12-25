@@ -1,0 +1,15 @@
+# 협업·운영 도구
+
+조사일 2026-12-25 · 범위: 같은 자료를 다른 사람이 먼저 저장했을 때의 동작. 문서로만 확인했고 화면은 직접 보지 않았다.
+
+## 동시 수정
+
+- Figma: 다른 속성은 둘 다 남고, 같은 속성은 서버에 마지막으로 도착한 값이 남는다. 안내 창은 글에 없다. — [Figma 블로그](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)
+- Linear: 속성마다 나중 값이 남는다(2차). — [Liveblocks](https://www.liveblocks.io/blog/understanding-sync-engines-how-figma-linear-and-google-docs-work)
+- Notion 오프라인: 글은 합치고, 선택 속성처럼 글이 아닌 값은 하나만 남는다. 안내 방법은 문서에 없다. — [Notion 도움말](https://www.notion.com/help/use-pages-offline)
+- Confluence 9.0(공동 편집을 껐을 때): 겹치지 않으면 합치고, 겹치면 바뀐 위치를 알린 뒤 계속 편집·덮어쓰기·취소 중에서 고른다. 바뀌기 전 값을 보여 주는지는 문서에 없다. — [Atlassian 문서](https://confluence.atlassian.com/conf90/concurrent-editing-and-merging-changes-1425052083.html)
+- Shopify 재고 일괄 편집: 창에서 원래 값과 새 값을 나란히 보여 주고 제안 값 저장·입력한 값 저장·취소 중에서 고른다. — [Shopify 변경 기록](https://changelog.shopify.com/posts/prevent-accidental-inventory-overwrite-in-bulk-editor)
+- EspoCRM: 창에서 칸마다 내 값·저장된 값·처음 값 중 고른다. 서로 다른 칸이면 묻지 않는다. — [EspoCRM 문서](https://docs.espocrm.com/user-guide/optimistic-concurrency-control/)
+- MediaWiki: 별도 화면에 두 글을 나란히 놓고 고른다. — [MediaWiki 도움말](https://www.mediawiki.org/wiki/Help:Paragraph-based_Edit_Conflict_Interface)
+- ServiceNow: 칸 옆 아이콘으로 누가 바꿨는지 알리고 내가 쓴 값은 그대로 둔다. — [ServiceNow 문서](https://www.servicenow.com/docs/r/platform-user-interface/t_EditingInForms.html)
+- PTC RV&S: 창에 바뀐 내용을 나열하고, 편집 화면에서는 칸 옆 아이콘에 마우스를 올리면 보여 준다. — [PTC 도움말](https://support.ptc.com/help/rvs/r13.5.0.0/en/IntegrityHelp/int-user/client_items_resolving_item_edit_conflicts.mif-2.html)

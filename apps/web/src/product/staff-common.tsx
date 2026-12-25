@@ -28,16 +28,6 @@ const messages: Record<string, string> = {
   INVALID_LEAVE_PERIOD: '대상 기간과 이월 가능 여부를 확인해 주세요.',
   CONFLICT: '이미 등록된 정보이거나 현재 상태에서 처리할 수 없어요. 최신 내용을 확인해 주세요.',
 }
-/** Who made a change, for a person the company can still name. */
-export function changeActor(
-  id: string | undefined,
-  actorName: (id: string) => string,
-): Schema['ChangeActor'] | undefined {
-  if (!id || id === 'system') return
-  if (id === 'platform') return { kind: 'owner', displayName: '플랫폼 운영자' }
-  const displayName = actorName(id)
-  return displayName === formerMember ? undefined : { kind: 'member', membershipId: id, displayName }
-}
 // Rejections that one field causes are shown under that field instead (see each form's codes).
 export function problem(e: unknown) {
   return (e instanceof ApiError && messages[e.code]) || errorMessage(e)

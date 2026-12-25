@@ -31,16 +31,17 @@ import {
 import {
   type DirectoryState,
   departmentsOf,
+  DepartmentPicker,
   type FormDirectory,
   followedValues,
   follows,
   leaderOf,
-  ReferencePicker,
   referenceName,
 } from './business-form-picker'
 import { Loading } from './controls'
 import { exceeds, type FieldRule, tooLong } from './field-rules'
 import { documentAttachmentAccept, documentAttachmentHint } from './files'
+import { PeopleField } from './people-picker'
 import {
   amountIssue,
   amountRule,
@@ -594,22 +595,40 @@ export function FormInputs({
         </div>
       )
     }
-    if (field.kind === 'member' || field.kind === 'department')
+    if (field.kind === 'member')
       return (
         <div key={field.id} className="biz-form-cell">
-          <span className="biz-form-label" aria-hidden>
-            <Label field={field} />
-          </span>
-          <ReferencePicker
-            id={id}
-            field={field}
+          <PeopleField
+            label={<Label field={field} />}
+            name={field.label}
+            multiple={field.multiple}
+            clearable={!field.required}
+            directory={directory.data}
             value={listOf(value)}
-            change={(ids) => {
+            placeholder={field.required ? '구성원을 선택해 주세요' : undefined}
+            onChange={(ids) => {
               put(field.id, ids)
               // Another person starts their departments over.
               if (field === leaderOf(form.fields) && ids[0] !== listOf(value)[0])
                 for (const other of form.fields) if (follows(other, form.fields)) put(other.id, [])
             }}
+            mark={mark}
+          />
+          {directory.error && <Loading error={directory.error} reload={directory.reload} />}
+          {note}
+        </div>
+      )
+    if (field.kind === 'department')
+      return (
+        <div key={field.id} className="biz-form-cell">
+          <span className="biz-form-label" aria-hidden>
+            <Label field={field} />
+          </span>
+          <DepartmentPicker
+            id={id}
+            field={field}
+            value={listOf(value)}
+            change={(ids) => put(field.id, ids)}
             directory={directory}
             mark={mark}
           />

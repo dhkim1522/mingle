@@ -143,6 +143,8 @@ function chats(id) {
     edited = id === 'message-edited',
     refreshError = id === 'room-refresh-error',
     capturing = id === 'capture',
+    // 보낸 이미지는 첨부 파일 대신 그림으로 보인다. 여러 장은 한 묶음이다.
+    pictured = id === 'chat-image',
     captured = id === 'capture-attached',
     // 화면을 준비하는 동안 캡처 아이콘 자리에 진행 표시를 둔다.
     preparing = id === 'capture-preparing',
@@ -392,6 +394,7 @@ function chats(id) {
                 menuOpen ? messageMenu : action,
                 called && 'mention',
               ) +
+              (pictured ? sentImages(action) : '') +
               (forwarded ? bubble('', '오후 12:30', forwardedLabel + forwardText) : '')) +
           (sending
             ? `<div class="bubble own"><div class="msg"><div class="msgbody" style="background:#efedff;color:#5742bd">네, 검토한 뒤 오후에 공유드릴게요.</div><small role="img" aria-label="전송 중" style="display:flex;color:var(--muted)">${i('clock-3', 15)}</small></div></div>`
@@ -450,7 +453,7 @@ function chats(id) {
                   ? `<div class="iconbtn" role="img" aria-label="화면 준비 중"><span style="display:block;width:16px;height:16px;border:2px solid var(--violet);border-right-color:transparent;border-radius:50%"></span></div>`
                   : ic('scan', 'capture'),
             ),
-            edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal'),
+            edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : captured ? 'chat-image' : 'chat', 'send-horizontal'),
           ),
       ),
   )
@@ -482,8 +485,7 @@ const tasks = [
 ]
 function boards(id = 'board') {
   const cal = id === 'calendar',
-    empty = id === 'empty-board',
-    merged = id === 'task-merged'
+    empty = id === 'empty-board'
   const side = div(
     'teams',
     `<h2>업무</h2>` +
@@ -515,7 +517,7 @@ function boards(id = 'board') {
                   d === '17' ? 'detail' : null,
                   between(tag('홈페이지 개편', j === 2 ? 'mint' : 'lilac'), i('ellipsis', 17)) +
                     `<h4>${t}</h4>` +
-                    between(flex(i('calendar-days', 15), small(`12월 ${merged && d === '17' ? 21 : d}일`)), av(n, c)),
+                    between(flex(i('calendar-days', 15), small(`12월 ${d}일`)), av(n, c)),
                   'taskcard',
                 ),
               )
@@ -557,8 +559,7 @@ function boards(id = 'board') {
           'phone',
           row(btn('팀·프로젝트', 'teammenu', 'folder'), btn('새 프로젝트', 'project', 'plus', 'link')),
         ) +
-          body +
-          (merged ? mergedToast() : ''),
+          body,
       ),
     'boardview',
   )
@@ -674,6 +675,54 @@ function captureLayer() {
     <div>${go('chat', i('x', 20), 'captool')}${tool('download', '저장')}${go('capture-attached', i('check', 20), 'captool ok')}</div>
   </div>
 </div>`
+}
+// 대화 속 이미지 · 예시 그림 세 장. crop은 묶음 칸을 채우고, 아니면 전체를 보여 준다.
+const samples = {
+  home: [1200, 750, '<rect width="1200" height="750" fill="#fff0dd"/><rect width="1200" height="90" fill="#fff"/><rect x="60" y="32" width="190" height="26" rx="8" fill="#a45214"/><rect x="70" y="220" width="400" height="50" rx="10" fill="#222540"/><rect x="70" y="295" width="310" height="50" rx="10" fill="#222540"/><rect x="70" y="430" width="230" height="66" rx="12" fill="#a45214"/><rect x="640" y="170" width="490" height="430" rx="24" fill="#fff"/><path d="M690 260h390M690 350h390M690 440h390M690 530h250" stroke="#e3e6f1" stroke-width="34" stroke-linecap="round"/>'],
+  form: [600, 900, '<rect width="600" height="900" fill="#f7f8fc"/><circle cx="300" cy="270" r="84" fill="#dff6ee"/><path d="M260 272l30 30 54-60" fill="none" stroke="#08745f" stroke-width="15" stroke-linecap="round"/><rect x="130" y="410" width="340" height="38" rx="10" fill="#222540"/><rect x="60" y="560" width="480" height="82" rx="16" fill="#08745f"/><rect x="60" y="668" width="480" height="82" rx="16" fill="#e3e6f1"/>'],
+  mail: [1000, 700, '<rect width="1000" height="700" fill="#fff"/><rect width="260" height="700" fill="#e7f0ff"/><rect x="25" y="100" width="210" height="56" rx="12" fill="#255fbc"/><rect x="310" y="62" width="480" height="38" rx="10" fill="#222540"/><path d="M325 220h560M325 270h430" stroke="#d3d6e6" stroke-width="22" stroke-linecap="round"/><rect x="310" y="330" width="240" height="70" rx="14" fill="#255fbc"/>'],
+}
+const sample = (key, name, crop) => {
+  const [w, h, art] = samples[key]
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid ${crop ? 'slice' : 'meet'}" role="img" aria-label="${name}" style="display:block;width:100%;height:100%">${art}</svg>`
+}
+function sentImages(action) {
+  const width = scheduleMobile() ? 240 : 320
+  const tile = (key, name, style) => `<div data-to="image-view" style="overflow:hidden;${style}">${sample(key, name, true)}</div>`
+  return (
+    div(
+      'bubble',
+      av('이윤서', 'blue') +
+        div(
+          'msg',
+          b('이윤서') +
+            div('msgbody', '메일 화면도 같이 봐 주세요.') +
+            `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;width:${width}px;border-radius:4px 18px 18px;overflow:hidden;box-shadow:0 0 0 1px #e3e6f1">${tile('mail', '확인 메일.png', 'grid-column:1/-1;aspect-ratio:2/1')}${tile('home', '첫 화면.png', 'aspect-ratio:1')}${tile('form', '신청 완료 화면.png', 'aspect-ratio:1')}</div>` +
+            small('오전 11:58'),
+        ) +
+        action,
+    ) +
+    div(
+      'bubble own',
+      div(
+        'msg',
+        `<div data-to="image-view" style="width:${width}px;aspect-ratio:8/5;border-radius:18px 4px 18px 18px;overflow:hidden;box-shadow:0 0 0 1px #e3e6f1">${sample('home', '캡처 이미지', true)}</div>` +
+          small('오후 12:03'),
+      ),
+    )
+  )
+}
+function imageViewer(base) {
+  const tool = (icon, name, to) =>
+    `<div class="iconbtn" ${to ? `data-to="${to}"` : ''} role="img" aria-label="${name}" style="color:#f3f3fc;flex:none">${i(icon, 20)}</div>`
+  return div(
+    'scene',
+    div('behind', base) +
+      `<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:#151624;color:#f3f3fc">
+    <div class="flex" style="gap:6px;padding:14px 18px;flex-wrap:nowrap"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">확인 메일.png</b><span>1 / 3</span>${tool('download', '내려받기')}${tool('x', '닫기', 'chat-image')}</div>
+    <div class="flex" style="flex:1;min-height:0;gap:4px;padding:0 8px 24px;flex-wrap:nowrap">${tool('chevron-left', '이전 이미지')}<div style="flex:1;min-width:0;height:100%">${sample('mail', '확인 메일.png')}</div>${tool('chevron-right', '다음 이미지')}</div>
+  </div>`,
+  )
 }
 // 작성창 첨부 칩 · 캡처는 축소 이미지와 ‘캡처 이미지’로 표시하고 X로 뺀다.
 function captureChip() {
@@ -805,6 +854,11 @@ const audienceNames = [
 
 const QUICK_CSS = `<style>.quickpick{ display: grid; gap: 6px;} .quickpick .flex{ flex-wrap: wrap; gap: 8px;} .quickpick .btn{ justify-self: start; max-width: 100%; min-height: 36px; padding: 0 12px; font-size: 13px;}</style>`
 
+// 제품의 공통 컴포넌트 UpdateInfo와 같은 모양. 상세의 맨 아래, 버튼 바로 위에 둔다.
+const UPDATE_CSS = `<style>.updateinfo{ display: grid; gap: 4px; border-top: 1px solid var(--stroke); padding-top: 12px; color: var(--muted); font-size: 13px;} .updateinfo p{ margin: 0;}</style>`
+const updateInfo = (creator, updated) =>
+  div('updateinfo', UPDATE_CSS + `<p>최근 업데이트: ${updated}</p><p>생성자: ${creator}</p>`)
+
 function audienceSummary(expanded, next) {
   const count = audienceNames.length
   return div(
@@ -841,85 +895,6 @@ function scheduleAudience(summary, full = false, toggle = null, folded = false, 
           orgRow('영업본부', 'leaf', false),
     ),
     div('schedule-note', summary),
-  )
-}
-
-// 동시 수정 표시. 안내는 창 제목 바로 아래에, 다른 사람이 저장한 값은 겹친 칸 바로 아래에 둔다.
-const CONFLICT_CSS = `.conflictfield{ display: grid; gap: 6px; align-content: start;} .conflictfield .input, .card.conflictcard, .panel.conflictcard{ border: 1px solid #a45214;} .conflictfield > small, small.conflictsaved{ display: block; color: #a45214;} .conflictwide{ margin-bottom: 20px;} .mergetoast{ position: absolute; z-index: 3; bottom: 28px; left: 50%; translate: -50% 0; box-sizing: border-box; height: 50px; padding: 0 14px; border: 1px solid #afe3d0; border-radius: 12px; background: #dff6ee; color: #08745f; font-size: 14px; font-weight: 550; box-shadow: 0 14px 40px #2221472b; white-space: nowrap;} .mergetoast .flex{ gap: 10px; height: 100%;} .workarea:has(> .mergetoast){ position: relative;} @media (max-width: 700px){ .mergetoast{ bottom: 10px;}}`
-const conflictNote = (text) => `<style>${CONFLICT_CSS}</style>` + note(text, 'peach', 'triangle-alert')
-const conflictField = (field, saved) => div('conflictfield', field + small(saved))
-const mergedToast = () =>
-  `<style>${CONFLICT_CSS}</style>` +
-  div(
-    'mergetoast',
-    flex(i('circle-check', 18), '<span>이윤서님이 바꾼 내용과 합쳐 저장했어요.</span>', i('x', 16)),
-  )
-
-function taskConflict(id) {
-  const many = id === 'task-conflict-many'
-  const who = id === 'task-conflict-unknown' ? '다른 사람이' : '이윤서님이'
-  const saved = (value) => (who === '다른 사람이' ? '먼저 저장된 값 · ' : who + ' 저장한 값 · ') + value
-  const title = inp('업무 제목', many ? '자주 묻는 질문 12월 업데이트' : '자주 묻는 질문 업데이트')
-  return modal(
-    boards(),
-    'board',
-    '업무 상세',
-    div(
-      'stack task-fields',
-      conflictNote(
-        who + ' 먼저 수정했어요. ' + (many ? '표시한 칸 2개를' : '마감일을') + ' 확인해 주세요.',
-      ),
-      small('제품팀 구성원 2명에게 공개 · 작성자 김하늘'),
-      many ? conflictField(title, saved('자주 묻는 질문 정리')) : title,
-      inp('설명', '확인 메일과 받은편지함 안내 문구를 추가해요.', 'area'),
-      div('two task-pair', sel('상태', '할 일'), sel('담당자', '김하늘')),
-      sel('프로젝트', '홈페이지 개편'),
-      two(
-        date('시작일', '2026. 12. 15.'),
-        conflictField(date('마감일', '2026. 12. 21.'), saved('12월 18일')),
-      ),
-    ),
-    footer('board', '다시 저장', 'board'),
-  )
-}
-
-function audienceConflict() {
-  const mobile = scheduleMobile()
-  const alert = conflictNote('이윤서님이 공개 대상을 수정했어요. 확인한 뒤 다시 저장해 주세요.')
-  const summary =
-    div('schedule-summary', '경영지원본부 전체 · 디자인팀') +
-    '<small class="conflictsaved">바꾸기 전 값 · 경영지원본부 전체</small>'
-  const actions = footer('company-calendar', '다시 저장', 'company-calendar')
-  const form = stack(
-    mobile ? alert : '',
-    note('회사 행사 · 김하늘 등록', 'blue', 'calendar-days'),
-    inp('제목', '신제품 발표 준비'),
-    between(tick('하루 종일', false), small('서울 시간')),
-    two(
-      date('날짜', '2026. 12. 14.'),
-      div('schedule-times', inp('시작 시간', '14:00'), inp('종료 시간', '15:30')),
-    ),
-    inp('장소', '본관 3층 회의실'),
-    div('input', flex(i('chevron-right', 15), '참석자 · 선택')),
-    mobile
-      ? div(
-          'panel conflictcard',
-          between(b('공개 대상'), btn('변경', 'company-audience', '', 'soft')),
-          summary,
-        )
-      : actions,
-  )
-  if (mobile)
-    return modal(companyCalendar(), 'company-calendar', '일정 수정', form, actions, '', false, 'narrow')
-  return desk(
-    'company-calendar',
-    header('일정 수정', ic('x', 'company-calendar')) +
-      div('conflictwide', alert) +
-      div(
-        'split schedule-editor',
-        div('card stack conflictcard', title('network', '일정 공개 대상') + scheduleAudience(summary)),
-        div('card', form),
-      ),
   )
 }
 
@@ -972,7 +947,7 @@ function scheduleRegistration(id) {
         ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
         : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
     inp('장소', many ? '' : company ? '본사 라운지' : '3층 회의실'),
-    many ? div('input select', div('fieldval', '참석자 (선택)') + i('chevron-down', 16)) : sel('참석자', '김하늘, 이윤서 외 3명'),
+    sel(...(many ? ['참석자 (선택)', '선택 안 함'] : [counted('참석자 (선택)', 2), '이윤서, 박솔'])),
     // PC chooses and summarizes the audience in the left card, so only mobile repeats it here.
     mobile
       ? div(
@@ -1024,11 +999,10 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
+  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'chat-image', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
-  if (['board', 'empty-board', 'calendar', 'task-merged'].includes(id)) return boards(id)
-  if (id.startsWith('task-conflict')) return taskConflict(id)
-  if (id === 'event-audience-changed') return audienceConflict()
+  if (id === 'image-view') return imageViewer(chats('chat-image'))
+  if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
     desk(
       'contacts',
@@ -1317,7 +1291,7 @@ function work(id) {
           small(
             src
               ? '제품팀에 공유 · 제목과 설명에 적은 내용만 제품팀에 보여요.'
-              : '제품팀 구성원 2명에게 공개' + (detail ? ' · 작성자 김하늘' : ''),
+              : '제품팀 구성원 2명에게 공개',
           ),
           inp('업무 제목', detail ? '자주 묻는 질문 업데이트' : src ? '' : '모바일 체험 신청 흐름 점검'),
           src ? div('quickpick', QUICK_CSS + btn('메시지 첫 줄 넣기 · 모바일 체험 신청 흐름 점검', null, '', 'soft')) : '',
@@ -1331,6 +1305,7 @@ function work(id) {
           div('two task-pair', sel('상태', '할 일'), sel('담당자', detail ? '김하늘' : '이윤서')),
           sel('프로젝트', '홈페이지 개편'),
           two(date('시작일', '2026. 12. 15.'), date('마감일', detail ? '2026. 12. 17.' : '2026. 12. 16.')),
+          detail ? updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)') : '',
         ),
         footer(
           back,
@@ -1368,6 +1343,7 @@ function work(id) {
                   ['시간', '14:00 ~ 15:00'],
                   ['소속 팀', '제품팀'],
                 ]),
+                updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)'),
               )
             : stack(
                 inp('일정 제목', '팀 정기 회의'),

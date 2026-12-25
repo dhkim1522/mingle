@@ -371,6 +371,36 @@ export function Notice({ tone = 'accent', icon, children }: Slot & { tone?: Tone
     </div>
   )
 }
+/** Who last updated a record and who created it. Goes last in a detail, above its buttons. */
+export function UpdateInfo({
+  creator,
+  updated,
+  timeZone,
+}: {
+  creator: string
+  updated?: { by: string; at: string }
+  timeZone?: string
+}) {
+  return (
+    <div className="mg-update-info">
+      {updated && (
+        <p>
+          최근 업데이트: {updated.by} (
+          {new Date(updated.at).toLocaleString('ko-KR', {
+            year: 'numeric',
+            month: 'numeric',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZone,
+          })}
+          )
+        </p>
+      )}
+      <p>생성자: {creator}</p>
+    </div>
+  )
+}
 export function EmptyState({
   icon: Icon = FolderOpen,
   title,

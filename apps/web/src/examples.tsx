@@ -22,6 +22,7 @@ import {
   Textarea,
   ThemePicker,
   Tooltip,
+  UpdateInfo,
 } from '@mingle/ui'
 import { coverage } from '@mingle/ui/coverage'
 import { ApprovalLine, AttendanceCard, ManagementLayout, OrgTree } from '@mingle/ui/patterns/people'
@@ -68,6 +69,7 @@ export const categories = {
     'Composer',
     'TaskCard',
     'ScheduleItem',
+    'UpdateInfo',
     'ApprovalLine',
     'OrgTree',
     'AttendanceCard',
@@ -90,6 +92,7 @@ const titles: Record<string, string> = {
   Composer: '메시지 작성',
   TaskCard: '업무 카드',
   ScheduleItem: '일정',
+  UpdateInfo: '업데이트 정보',
   OrgTree: '조직도',
   ApprovalLine: '결재선',
   AttendanceCard: '출퇴근 카드',
@@ -438,6 +441,14 @@ export function Demo({
           <ScheduleItem title="창립기념일" kind="company" />
           <ScheduleItem title="제품팀 회고" kind="team" />
         </div>
+      )
+    case 'UpdateInfo':
+      return (
+        <UpdateInfo
+          creator="김하린"
+          updated={{ by: '한서윤', at: '2026-12-24T06:20:00Z' }}
+          timeZone="Asia/Seoul"
+        />
       )
     case 'AttendanceCard':
       return (
