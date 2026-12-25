@@ -7608,6 +7608,15 @@ components:
           description: 대화 알림이 나를 부른(@이름·@모두) 메시지에서 왔으면 true. 메시지가 삭제되면 생략한다.
           type: boolean
           const: true
+        person:
+          description: 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름.
+          type: string
+        result:
+          description: 결재가 끝난 문서의 결과. 진행 중이거나 결재 요청 알림이면 생략한다.
+          type: string
+          enum:
+          - approved
+          - rejected
         id:
           $ref: '#/components/schemas/Id'
         kind:

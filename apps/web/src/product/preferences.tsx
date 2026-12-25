@@ -231,6 +231,8 @@ function PreferencesDialog({
     )
   }
   const choices = ['default', ...themeKeys] as const
+  // Phones and tablets have no physical keys, so shortcut settings would do nothing there.
+  const keyboard = !matchMedia('(pointer: coarse)').matches
   return (
     <Modal
       title="개인 설정"
@@ -304,11 +306,15 @@ function PreferencesDialog({
             <NotificationSettings editor={editor} timeZone={timeZone} />
           ) : (
             <>
-              <h3>대화</h3>
-              {toggle(
-                'modifier',
-                'Ctrl 또는 ⌘ + Enter로 전송',
-                draft.modifier ? '줄바꿈은 Enter' : '전송은 Enter, 줄바꿈은 Shift + Enter',
+              {keyboard && (
+                <>
+                  <h3>대화</h3>
+                  {toggle(
+                    'modifier',
+                    'Ctrl 또는 ⌘ + Enter로 전송',
+                    draft.modifier ? '줄바꿈은 Enter' : '전송은 Enter, 줄바꿈은 Shift + Enter',
+                  )}
+                </>
               )}
               <h3>업무</h3>
               <label className="mp-row">
@@ -323,7 +329,7 @@ function PreferencesDialog({
                 </Select>
               </label>
               {toggle('compact', '업무 카드 간격 좁게')}
-              <p>카드 이동 단축키 · Alt + 방향키</p>
+              {keyboard && <p>카드 이동 단축키 · Alt + 방향키</p>}
             </>
           )}
         </div>
@@ -333,29 +339,24 @@ function PreferencesDialog({
             이 브라우저에 설정을 저장하지 못했어요. 사이트 데이터 저장을 허용해 주세요.
           </Notice>
         )}
-        {alerts ? (
-          <div className="mn-footer">
-            <p>이 기기에서만 적용돼요.</p>
-            <Button size="sm" variant="ghost" disabled={!editor.value || busy} onClick={editor.reset}>
-              <RotateCcw size={15} aria-hidden />
-              기본값
-            </Button>
-          </div>
-        ) : (
-          <>
-            <p>
-              {companyTheme
+        <div className="mn-footer">
+          <p>
+            {alerts
+              ? '이 기기에서만 적용돼요.'
+              : companyTheme
                 ? '이 브라우저에서 내 계정에만 적용돼요.'
                 : '이 브라우저의 플랫폼 운영 화면에만 적용돼요.'}
-            </p>
-            <div className="mp-reset">
-              <Button size="sm" variant="ghost" onClick={() => preview({ ...draft, ...displayDefaults })}>
-                <RotateCcw size={16} />
-                기본값
-              </Button>
-            </div>
-          </>
-        )}
+          </p>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy || (alerts && !editor.value)}
+            onClick={() => (alerts ? editor.reset() : preview({ ...draft, ...displayDefaults }))}
+          >
+            <RotateCcw size={15} aria-hidden />
+            기본값으로
+          </Button>
+        </div>
         <div className="mp-actions">
           <Button variant="secondary" disabled={busy} onClick={cancel}>
             취소

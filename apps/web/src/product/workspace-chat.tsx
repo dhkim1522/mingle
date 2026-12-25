@@ -49,7 +49,7 @@ import { AttachedMessage } from './chat-images'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
 import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
-import { PresenceText } from './presence'
+import { isAwayFromTalk, PresenceText } from './presence'
 import {
   autoRoomName,
   avatarTone,
@@ -245,8 +245,11 @@ function partner(room: Room, me: string) {
   return room.memberIds.find((memberId) => memberId !== me) ?? me
 }
 
+const partnerOf = (directory: Directory, room: Room) =>
+  directory.members.find((member) => member.id === partner(room, directory.me))
+
 function groupsOfPartner(directory: Directory, room: Room) {
-  const person = directory.members.find((member) => member.id === partner(room, directory.me))
+  const person = partnerOf(directory, room)
   return person ? groupsOf(directory, person) : ''
 }
 
@@ -258,10 +261,14 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
       : room.preview
   const local = preview?.at && wallClock(preview.at, session.timeZone)
   const today = local && wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
+  const presence = room.kind === 'direct' ? partnerOf(directory, room)?.presence : undefined
   return (
     <span className="msw-room-copy">
       <span>
         <b>{room.name}</b>
+        {isAwayFromTalk(presence) && (
+          <PresenceText presence={presence} timeZone={session.timeZone} message={false} />
+        )}
         <span className="msw-room-marks">
           {room.alerts === 'off' && <BellOff size={14} role="img" aria-label="알림 꺼짐" />}
           {room.pinned && <Pin size={14} role="img" aria-label="고정됨" />}
@@ -1360,10 +1367,7 @@ function Conversation({
     })
   }, [directory, last, me, messages.rows])
   const canCreate = session.menus.includes('tasks') && directory.myTeams.length > 0
-  const directPresence =
-    room.kind === 'direct'
-      ? directory.members.find((person) => person.id === partner(room, me))?.presence
-      : undefined
+  const directPresence = room.kind === 'direct' ? partnerOf(directory, room)?.presence : undefined
   const dated = messages.rows?.map((message) => ({
     message,
     local: message.deleted ? '' : wallClock(message.createdAt, session.timeZone),

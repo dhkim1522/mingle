@@ -174,7 +174,8 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
   function reset() {
     action.setError('')
     fields.clear()
-    setEdit({ enabled: false, options: defaults })
+    // Going back to the defaults never turns off the push this person opened the tab to adjust.
+    setEdit({ enabled, options: defaults })
   }
   return {
     value,
@@ -405,7 +406,7 @@ function PushTypes({ pushTypes, change }: { pushTypes: PushType[]; change: Edito
         onClick={() => setExpanded(!expanded)}
       >
         <strong>종류별 푸시 설정</strong>
-        <span>{common ? '기본값' : '직접 설정'}</span>
+        {!common && <span>직접 설정</span>}
         {expanded ? <ChevronUp size={17} aria-hidden /> : <ChevronDown size={17} aria-hidden />}
       </button>
       <div id="mn-types" hidden={!expanded}>

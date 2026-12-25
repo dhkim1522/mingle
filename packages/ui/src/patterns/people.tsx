@@ -259,12 +259,27 @@ export function AttendanceCard({
 }
 
 /**
- * A company's own logo in a fixed square. The box is reserved as soon as the
- * company has a logo, so the image arriving later never moves the layout.
+ * A company's own logo at a fixed height; a wide one keeps its shape up to the
+ * width its place allows. The stored size reserves the box, so the image
+ * arriving later never moves the layout.
  */
-export function CompanyLogo({ src, company }: { src?: string; company: string }) {
+export function CompanyLogo({
+  src,
+  company,
+  width,
+  height,
+}: {
+  src?: string
+  company: string
+  width: number
+  height: number
+}) {
   return (
-    <span className="mg-company-logo" data-loading={src ? undefined : true}>
+    <span
+      className="mg-company-logo"
+      style={{ aspectRatio: width / height }}
+      data-loading={src ? undefined : true}
+    >
       {src && <img src={src} alt={company + ' 로고'} />}
     </span>
   )

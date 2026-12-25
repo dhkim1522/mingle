@@ -2814,6 +2814,13 @@ export interface components {
              * @constant
              */
             mention?: true;
+            /** @description 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름. */
+            person?: string;
+            /**
+             * @description 결재가 끝난 문서의 결과. 진행 중이거나 결재 요청 알림이면 생략한다.
+             * @enum {string}
+             */
+            result?: "approved" | "rejected";
             id: components["schemas"]["Id"];
             /** @enum {string} */
             kind: "message" | "task" | "approval" | "calendar" | "policy" | "correction";

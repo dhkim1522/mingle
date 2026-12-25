@@ -20,6 +20,7 @@ import { alertFor, read, SettingsFields, submitted, useCommand } from './control
 import { type FieldControl, useFieldErrors } from './field-errors'
 import { accountId, emailAddress } from './field-rules'
 import { AccountName } from './issued-accounts'
+import { orgScope } from './org-scope'
 import { passwordLinksEnabled } from './password-link-mode'
 import { dayLabel, todayIn } from './workspace-data'
 import './account-forms.css'
@@ -1040,7 +1041,7 @@ export function Editor(props: EditorProps) {
               .filter((m) => m.roles.leadTeamIds.includes(team.id))
               .map((m) => m.displayName)
               .join(', ') || '없음'}{' '}
-            · 구성원 {members.filter((m) => m.teamIds.includes(team.id)).length}명
+            · 구성원 {orgScope(teams, members).members(team.id).main.length}명
           </p>
         )}
         {submit(team ? '저장' : '만들기')}

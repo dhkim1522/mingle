@@ -22,7 +22,10 @@ export async function list(ctx: Access, owner = false, id?: string) {
               WHERE mm.tenant_id=m.tenant_id AND mm.message_id=m.id AND mm.member_id=n.member_id)) THEN true END,
           'project',CASE WHEN p.id IS NOT NULL AND t.id IS NULL THEN true END,
           'subject',coalesce(t.title,p.name,CASE WHEN cancelled.id IS NOT NULL THEN '취소됨 · ' || e.title ELSE e.title END,team.name,a.title,
-             CASE WHEN m.id IS NOT NULL THEN concat_ws(' · ',r.name,person.display_name) END)
+             CASE WHEN m.id IS NOT NULL THEN concat_ws(' · ',r.name,person.display_name) END),
+          'result',CASE WHEN n.category IS DISTINCT FROM 'approvalRequest' AND a.state IN ('approved','rejected') THEN a.state END,
+          'person',CASE WHEN n.category='approvalRequest' THEN author.display_name
+            WHEN a.state IN ('approved','rejected') THEN decided.display_name END
         )) AS detail
       FROM notices n
       LEFT JOIN messages m ON n.kind='message' AND m.tenant_id=n.tenant_id AND m.id=n.target_id AND m.deleted_at IS NULL
@@ -39,6 +42,11 @@ export async function list(ctx: Access, owner = false, id?: string) {
       LEFT JOIN team_members tm ON tm.tenant_id=n.tenant_id AND tm.member_id=n.member_id
           AND tm.team_id=coalesce(t.team_id,p.team_id,e.team_id,team.id)
       LEFT JOIN approvals a ON n.kind='approval' AND a.tenant_id=n.tenant_id AND a.id=n.target_id
+      LEFT JOIN members author ON author.tenant_id=a.tenant_id AND author.id=a.author_id
+      LEFT JOIN LATERAL (SELECT actor.display_name FROM approval_steps s
+          JOIN members actor ON actor.tenant_id=s.tenant_id AND actor.id=s.actual_actor_id
+          WHERE s.tenant_id=a.tenant_id AND s.approval_id=a.id
+          ORDER BY s.decided_at DESC,s.position DESC LIMIT 1) decided ON true
       WHERE n.tenant_id=$1 AND ($2::text IS NULL OR n.member_id=$2) AND ($3::text IS NULL OR n.id=$3)
         AND ($4::boolean OR n.category IS DISTINCT FROM 'due' OR
           (t.assignee_id=n.member_id AND t.status<>'done' AND t.due_on=n.reminder_date))
