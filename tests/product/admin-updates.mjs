@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 import { activateLink } from './password-links.mjs'
+import { chooseOne, peopleField, peopleList } from './people.mjs'
 
 // A separate company keeps suspension and recovery isolated from the other suites.
 export async function adminUpdates(browser, origin, keys) {
@@ -107,13 +108,26 @@ export async function adminUpdates(browser, origin, keys) {
     const {
       accounts: [held, gone, stale],
     } = await client.post('/admin/accounts', { accounts: [issue('held'), issue('gone'), issue('stale')] })
-    for (const [id, status] of [
-      [held.id, 'suspended'],
-      [gone.id, 'departed'],
-    ]) {
-      const row = await client.get('/admin/members/' + id)
-      await client.patch('/admin/members/' + id, { status }, row.etag)
-    }
+    const heldRow = await client.get('/admin/members/' + held.id)
+    await client.patch('/admin/members/' + held.id, { status: 'suspended' }, heldRow.etag)
+    // The chosen successor is what the departure sends.
+    const goneRow = admin.locator('.ma-members > div').filter({ hasText: gone.email })
+    await button(goneRow, '계정 관리').click()
+    await button(dialog, /^퇴사/).click()
+    const successor = '미완료 업무 인계 대상'
+    await peopleField(dialog, successor).click()
+    await expect(peopleList(admin, successor)).toBeVisible()
+    // The first press outside closes the list and leaves the window open.
+    await admin.mouse.click(5, 5)
+    await expect(peopleList(admin, successor)).toHaveCount(0)
+    await expect(dialog).toBeVisible()
+    await chooseOne(dialog, successor, '신규 구성원')
+    const [departure] = await Promise.all([
+      admin.waitForRequest((r) => r.method() === 'PATCH' && r.url().endsWith('/admin/members/' + gone.id)),
+      button(dialog, /^퇴사/).click(),
+    ])
+    expect(departure.postDataJSON()).toEqual({ status: 'departed', handoverId: account.id })
+    await expect(dialog).toHaveCount(0)
     await fixture(origin, (db) =>
       db.query("UPDATE accounts SET temporary_until=now()-interval '1 hour' WHERE email=$1", [stale.email]),
     )

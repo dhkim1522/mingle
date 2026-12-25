@@ -1786,6 +1786,7 @@ async function review(owner, large) {
       await expect(dialog.getByText(/의 메시지$/)).toBeVisible()
       await expect(btn('전달', dialog)).toBeDisabled()
       const forwardSearch = dialog.getByRole('searchbox', { name: '대화방·이름 검색' })
+      await expect(forwardSearch).toBeFocused()
       await forwardSearch.fill('찾을 수 없는 이름')
       await expect(dialog.getByText('검색 결과가 없어요.')).toBeVisible()
       await forwardSearch.clear()
@@ -1794,14 +1795,25 @@ async function review(owner, large) {
       await picks.nth(1).check()
       await expect(btn('2곳에 전달', dialog)).toBeEnabled()
       await inspect('message-forward')
+      let release
+      const held = new Promise((resolve) => {
+        release = resolve
+      })
       await page.route(
         origin + '/v1/rooms/*/messages/*/forwards',
-        (route) => route.abort('internetdisconnected'),
+        async (route) => {
+          await held
+          await route.abort('internetdisconnected')
+        },
         {
           times: 1,
         },
       )
       await click('2곳에 전달', dialog)
+      // Nobody can be added to or taken off a message that is already being sent.
+      await expect(picks.nth(0)).toBeDisabled()
+      await expect(forwardSearch).toBeDisabled()
+      release()
       await expect(dialog.getByRole('alert')).toBeVisible()
       await expect(picks.nth(0)).toBeChecked()
       await expect(btn('2곳에 전달', dialog)).toBeEnabled()

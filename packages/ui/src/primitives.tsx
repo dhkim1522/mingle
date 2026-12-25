@@ -301,8 +301,15 @@ function Overlay({
       <Dialog.Portal>
         <Dialog.Overlay className="mg-overlay" />
         <Dialog.Content
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(e) => {
             opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+            // A window for choosing people starts at the search. On a touch screen the keyboard would cover it.
+            const search = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(
+              '.mg-pick-inline input',
+            )
+            if (!search || matchMedia('(pointer: coarse)').matches) return
+            e.preventDefault()
+            search.focus()
           }}
           onCloseAutoFocus={(e) => {
             if (opener.current?.isConnected) {
@@ -314,6 +321,8 @@ function Overlay({
           onInteractOutside={(e) => {
             // Reading or closing a toast must not close the dialog below it.
             if (e.target instanceof Element && e.target.closest('.mg-toaster')) e.preventDefault()
+            // The first press outside an open list closes only the list.
+            if (document.querySelector('.mg-pick-menu[data-state="open"]')) e.preventDefault()
           }}
           data-width={width}
           className={side ? 'mg-modal mg-drawer' : 'mg-modal'}

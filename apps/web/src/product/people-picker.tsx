@@ -114,12 +114,13 @@ function PeopleList({
     const names = teamNames(person)
     const tag = names.find((text) => term && text.toLowerCase().includes(term)) ?? names[0]
     const more = apart(directory, person.id)
+    const email = more === person.workEmail
     return (
       <PickPerson
         key={person.id}
         name={person.displayName + (person.id === directory.session.membership.membershipId ? ' (나)' : '')}
-        detail={more && more === person.workEmail ? more : undefined}
-        tag={oneTeam ? undefined : tag}
+        detail={email ? more : undefined}
+        tag={oneTeam && (!more || email) ? undefined : tag}
         kind={kind}
         step={checked ? stepOf?.(person.id) : undefined}
         checked={checked}
@@ -343,7 +344,11 @@ export function PeopleField({
   return (
     <div className="mg-pick-inline">
       {field}
-      {open && <div className="mg-pick-menu">{list}</div>}
+      {open && (
+        <fieldset disabled={disabled} className="mg-pick-menu">
+          {list}
+        </fieldset>
+      )}
     </div>
   )
 }
