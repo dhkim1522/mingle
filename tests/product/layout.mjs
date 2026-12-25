@@ -261,7 +261,9 @@ async function review(owner, large) {
         const logo = page.locator(w < 701 ? '.mg-management-brand' : '.mg-management-scope')
         await expect(logo.getByRole('img', { name: /로고$/ })).toBeVisible()
         const box = await logo.locator('.mg-company-logo').boundingBox()
-        assert.equal(Math.round(box.width), w < 701 ? 24 : 28)
+        // The fixture is twice as wide as it is tall and keeps that shape.
+        assert.equal(Math.round(box.height), w < 701 ? 24 : 28)
+        assert.equal(Math.round(box.width), w < 701 ? 48 : 56)
       }
       if (id === 'changes' && w < 701) {
         await expect(page.locator('.mg-management-toggle')).toHaveAttribute('data-current', 'true')
@@ -2298,6 +2300,8 @@ async function review(owner, large) {
       await width(1440)
       await item('contacts', '주소록')
       await width(390)
+      await page.locator('.msw-org-fold').click()
+      await inspect('contacts-teams')
       const branch = page.locator('.mg-org-expand').first()
       await branch.click()
       await expect(branch).toHaveAttribute('aria-expanded', 'false')
@@ -2309,7 +2313,7 @@ async function review(owner, large) {
       await item('group-room', '그룹 대화', true)
       await item('profile', /이윤서/, true)
       await click(/내 프로필/)
-      await click('내 상태', dialog)
+      await dialog.locator('.msw-mine').click()
       await dialog.getByRole('heading', { name: '내 상태' }).waitFor()
       await expect(dialog.getByRole('radio', { name: /바쁨/ })).toBeVisible()
       await expect(dialog.getByRole('radio')).toHaveCount(3)

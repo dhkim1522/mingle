@@ -210,6 +210,9 @@ export async function memberGroups(browser, origin, keys) {
     await member.route(groupList, (route) => route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }))
     await button(member, '더보기').click()
     await button(member.getByRole('dialog', { name: '더보기' }), '주소록').click()
+    // Narrow screens keep the teams and groups folded in one line.
+    const fold = member.locator('.msw-org-fold')
+    await fold.click()
     await expect(member.getByText('그룹을 불러오지 못했어요.')).toBeVisible()
     await expect(member.locator('.msw-person b', { hasText: /^다온$/ })).toBeVisible()
     await member.unroute(groupList)
@@ -217,7 +220,7 @@ export async function memberGroups(browser, origin, keys) {
     await button(member.getByRole('list', { name: '그룹' }), /신제품 TF/).click()
     await expect(member.locator('.msw-person b', { hasText: /^다온$/ })).toBeVisible()
     await expect(member.locator('.msw-person b', { hasText: /^라온$/ })).toHaveCount(0)
-    const groupAction = member.locator('.msw-group-actions')
+    const groupAction = member.locator('.msw-address-head')
     await button(groupAction, '1:1 대화').click()
     const room = member.getByRole('dialog')
     // Only one other visible member (다온) remains, so the 1:1 flow opens.
@@ -225,6 +228,7 @@ export async function memberGroups(browser, origin, keys) {
     await expect(button(room, '1:1 대화 시작')).toBeEnabled()
     await expect(room.getByLabel('대화방 이름')).toHaveCount(0)
     await button(room, '취소').click()
+    await fold.click()
     await button(member.getByRole('list', { name: '그룹' }), /보안 점검반/).click()
     await expect(button(groupAction, '1:1 대화')).toBeEnabled()
   } finally {
@@ -239,7 +243,7 @@ export async function memberGroups(browser, origin, keys) {
     await loginPage(viewer, origin, { [ga.email]: gaPassword }, ga.email)
     await button(viewer, '주소록').click()
     await button(viewer.getByRole('list', { name: '그룹' }), /세 명 모임/).click()
-    await button(viewer.locator('.msw-group-actions'), '그룹 대화').click()
+    await button(viewer.locator('.msw-address-head'), '그룹 대화').click()
     const dialog = viewer.getByRole('dialog')
     await expect(dialog.getByLabel('대화방 이름')).toHaveValue('세 명 모임')
     const chosen = dialog.getByRole('checkbox', { name: /다온/ })

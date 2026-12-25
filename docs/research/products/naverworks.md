@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-25 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 회사 로고(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-25 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 회사 로고, 회사 이름과 도메인 설정(2026-12-25). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -58,6 +58,19 @@
 
 - 관리자가 켜면 결재 대기 목록에서 여러 문서를 골라 한 번에 승인한다. — [관리자 도움말](https://help.worksmobile.com/ko/admin-guides/manage-service/manage-approval/settings/)
 
+## 주소록
+
+- 관리자가 조직도 표시 방식을 정하며 ‘하위조직포함’ 선택이 있다. — [주소록 설정](https://help.worksmobile.com/ko/admin-guides/manage-service/contacts/contacts-settings/)
+- 조직도에서 부서명을 누르면 그 부서의 구성원을 본다. — [조직도 보기](https://help.worksmobile.com/ko/use-guides/contacts/company-members/open-organization-contact/)
+- 이름, 닉네임, 이메일, 그룹명, 부서명, 담당 업무, 전화번호로 찾고 구성원·조직으로 거른다. PC 웹의 검색창은 화면 오른쪽 위에 있다. — [구성원 검색](https://help.worksmobile.com/ko/use-guides/contacts/company-members/search-organization-contact/)
+- 근태·비용 현황에서 부서를 고르면 겸직 중인 사람은 ‘겸직 포함’을 켤 때 함께 나오고, 부서 항목에 원소속 부서를 보여 준다. — [매니지먼트](https://help.worksmobile.com/ko/use-guides/my-work/management/)
+
+## 내 상태
+
+- 바쁨, 자리 비움, 퇴근, 부재를 직접 고르고 휴직, 일정 있음, 미접속은 자동으로 표시한다. 메시지는 50자, 기간은 ‘상세 설정’에서 정한다. 모바일은 내 프로필의 현재 상태를 눌러 바꾼다. — [상태 설정](https://help.worksmobile.com/ko/use-guides/settings/personal/set-my-status/)
+- 프로필, 1:1 메시지방 목록과 상단, 단체방의 대화 중·읽은·멘션할 멤버 목록, 구성원 목록에 표시한다. — [상태 설정](https://help.worksmobile.com/ko/use-guides/settings/personal/set-my-status/)
+- 유료 상품은 관리자가 상태를 20개까지 추가한다. — [관리자 도움말](https://help.worksmobile.com/ko/admin-guides/manage-members/status/)
+
 ## 회사 로고와 서비스 이름
 
 - PC 웹 상단에 회사 로고를 등록한다(2MB 미만, 120×30으로 변환). 로고를 누르면 열릴 주소도 정한다. — [PC웹 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/pc-web/)
@@ -66,7 +79,14 @@
 - 모바일 앱은 로딩 화면에만 회사 로고를 넣고 회사 이름 표시를 고른다. — [모바일앱 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/mobile-app/)
 - WORKPLACE 통합 뒤 회사 로고는 PC 웹 상단에만 나오고 로그인 화면에는 나오지 않는다. — [통합 안내](https://naver.worksmobile.com/whats-new/workplace-user-notice/change-in-screen/admin/)
 
+## 회사 이름과 도메인 설정
+
+- 이름은 ‘기본환경 > 회사 정보’의 입력란에서 바꾼다. 개설 90일 뒤부터 고칠 수 있고, 바꾸면 90일 동안 다시 바꿀 수 없다. 로고는 다른 메뉴인 ‘맞춤 설정’에 있다(유료). — [회사 정보](https://help.worksmobile.com/ko/admin-guides/settings/company-information/), [PC웹 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/pc-web/)
+- 도메인은 ‘기본환경 > 도메인’에서 10개까지 더한다. MX 또는 TXT·CNAME 값으로 확인하며 최대 72시간 걸린다. — [도메인 추가](https://help.worksmobile.com/ko/admin-guides/settings/additional-domains/additional-domains/)
+
 ## 확인 필요
+
+- ‘하위조직포함’의 기본값과 부서를 고른 채 검색할 때의 범위, 주소록 조직도의 인원에 겸직을 넣는지: 확인 못 함.
 
 - 로그인 직후 홈이 자동으로 열리는지는 확인 못 함.
 

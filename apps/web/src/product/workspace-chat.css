@@ -55,6 +55,16 @@
   line-height: 1.45;
   letter-spacing: -0.035em;
 }
+.msw-room-copy .msw-presence {
+  flex: none;
+  gap: 5px;
+  margin-inline: 8px auto;
+}
+.msw-room-copy .msw-presence-dot,
+.msw-mention-name .msw-presence-dot {
+  width: 8px;
+  height: 8px;
+}
 .msw-room-copy time,
 .msw-room-copy small {
   font-size: var(--font-caption);

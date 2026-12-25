@@ -9,6 +9,9 @@ const presence = {
 const sdot = (key) =>
   `<span style="display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px;background:${presence[key][1]}"></span>`
 const status = (key, extra = '') => `<span style="white-space:nowrap">${sdot(key)}${presence[key][0]}${extra}</span>`
+// 짧은 목록에서는 지금 답하기 어려운 상태만 이름 옆에 보인다.
+const besideName = (key) =>
+  `<small style="display:inline;font-weight:400;margin:0 auto 0 8px;white-space:nowrap">${status(key)}</small>`
 const contactStatus = { 김하늘: 'meeting', 이윤서: 'leave', 박솔: 'working' }
 // 보내지 못한 메시지는 쓴 자리의 내 말풍선에 남긴다. 실패한 말풍선 옆 아이콘이 메뉴를 열고,
 // 뒤에 쓴 메시지는 흐린 말풍선과 시계 아이콘으로 차례를 기다린다.
@@ -173,7 +176,7 @@ function chats(id) {
       key,
       flex(
         personName === groupName ? box('hash') : av(personName, c),
-        div('copy', between(b(personName), small(extra + time + after)) + between(small(info), badge ? tag(badge) : '')),
+        div('copy', between(b(personName) + (contactStatus[personName] === 'leave' ? besideName('leave') : ''), small(extra + time + after)) + between(small(info), badge ? tag(badge) : '')),
       ),
       'room ' + (key && dm === (key === 'direct') && !first && !unread && !menu && !pinned && !fromDirect ? 'picked' : ''),
     )
@@ -212,7 +215,7 @@ function chats(id) {
         small('이 대화방 참여자') +
           option('<span class="mentionall">@</span>', '모두', '이 대화방 참여자 2명에게 알려요', true) +
           option(av('박솔', 'pink'), '박솔', '디자인팀 · 디자이너') +
-          option(av('이윤서', 'blue'), '이윤서', '제품팀 · 기획자'),
+          option(av('이윤서', 'blue'), '이윤서' + besideName('leave'), '제품팀 · 기획자'),
       )
     : ''
   const mentionAlert = called
@@ -1055,7 +1058,7 @@ function work(id) {
             userRows
               .slice(0, direct ? 2 : 3)
               .map(([n, , c]) =>
-                div('listrow', flex(av(n, c), n, n === '김하늘' ? tag('나') : '')),
+                div('listrow', flex(av(n, c), n, n === '김하늘' ? tag('나') : '') + small(status(contactStatus[n]))),
               )
               .join(''),
         ),
@@ -1353,7 +1356,7 @@ function notificationPanel(count) {
   const allTab = count === 3 ? 'inbox' : 'inbox-read'
   const unreadTab = count === 3 ? 'inbox-unread' : 'inbox-unread-read'
   const rows = [
-    ['clipboard-check','mint','휴가 신청 · 연차 1일','결재 요청 · 이윤서 · 11:57','document'],
+    ['clipboard-check','mint','노트북 구매 요청','결재 반려 · 이윤서 · 11:57','document'],
     ['messages-square','lilac','신규 서비스 출시 준비','새 메시지 3개 · 11:54','chat'],
     ['square-check','blue','자주 묻는 질문 업데이트','내 업무 배정 · 11:51','detail'],
     ['calendar-days','blue','팀 정기 회의','일정 변경 · 09:40','event-detail'],

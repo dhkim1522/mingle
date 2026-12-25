@@ -17,7 +17,7 @@ import {
   Tabs,
   toast,
 } from '@mingle/ui'
-import { ManagementLayout, type OrgNode, OrgTree } from '@mingle/ui/patterns/people'
+import { ManagementLayout, OrgTree } from '@mingle/ui/patterns/people'
 import {
   ArrowRight,
   CalendarDays,
@@ -66,6 +66,7 @@ import {
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
 import { IssuedAccounts } from './issued-accounts'
+import { orgScope } from './org-scope'
 import { usePreferences } from './preferences'
 import { orderable, TeamOrder } from './team-order'
 import { dayLabel } from './workspace-data'
@@ -288,33 +289,24 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   }
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
   const current = teams.find((t) => t.id === teamId)
-  const filtered = members.filter(
-    (m) =>
-      (memberFilter === 'all' || memberState(m) === memberFilter) &&
-      (memberView !== '권한' ||
-        m.owner ||
-        m.roles.admin ||
-        m.roles.hrAll ||
-        m.roles.hrTeamIds.length > 0 ||
-        m.roles.leadTeamIds.length > 0) &&
-      (!current || m.teamIds.includes(current.id)) &&
-      [m.email, m.displayName].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
-  )
+  const scope = orgScope(teams, members)
+  const staff = current && scope.members(current.id)
+  const inView = (m: Schema['AdminMember']) =>
+    (memberFilter === 'all' || memberState(m) === memberFilter) &&
+    (memberView !== '권한' ||
+      m.owner ||
+      m.roles.admin ||
+      m.roles.hrAll ||
+      m.roles.hrTeamIds.length > 0 ||
+      m.roles.leadTeamIds.length > 0) &&
+    [m.email, m.displayName].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const filtered = (staff?.main ?? members).filter(inView)
+  const extra = staff?.extra.filter(inView) ?? []
   const editable = (m: Schema['AdminMember']) =>
     m.status !== 'departed' &&
     (m.id === me ||
       session.owner ||
       (!m.owner && !m.roles.admin && !m.roles.hrAll && !m.roles.hrTeamIds.length))
-  const tree = (parentId: string | null): OrgNode[] =>
-    teams
-      .filter((t) => t.parentId === parentId)
-      .map((t) => ({
-        id: t.id,
-        name: t.name,
-        organizationType: t.organizationType,
-        count: members.filter((m) => m.teamIds.includes(t.id)).length,
-        children: tree(t.id),
-      }))
   const sortable = memberView === '조직' && orderable(teams)
   const teamNames = new Map(teams.map((t) => [t.id, t.name]))
   const names = (ids: string[]) =>
@@ -548,7 +540,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           </div>
                           <div className="ma-tree">
                             <OrgTree
-                              nodes={[{ id: '', name, count: members.length, children: tree(null) }]}
+                              nodes={[{ id: '', name, count: members.length, children: scope.nodes(null) }]}
                               selectedId={current?.id ?? ''}
                               onSelect={selectTeam}
                             />
@@ -565,7 +557,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                                 aria-description={t.organizationType === 'division' ? '본부' : '팀'}
                                 onClick={() => selectTeam(t.id)}
                               >
-                                {t.name} {members.filter((m) => m.teamIds.includes(t.id)).length}
+                                {t.name} {scope.members(t.id).main.length}
                               </button>
                             ))}
                           </div>
@@ -634,9 +626,9 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                         ) : (
                           <Notice>조직을 먼저 만들어 주세요.</Notice>
                         ))}
-                      {filtered.length ? (
+                      {filtered.length || extra.length ? (
                         <div className="mx-list ma-members">
-                          {filtered.map((m, index) => (
+                          {[...filtered, ...extra].map((m, index) => (
                             <div key={m.id}>
                               <Avatar
                                 name={m.displayName}
@@ -645,6 +637,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                               />
                               <div className="mx-grow">
                                 <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
+                                {extra.includes(m) && <Badge>겸직</Badge>}
                                 {m.owner && <Badge>최고관리자</Badge>}
                                 {memberState(m) !== 'active' && (
                                   <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>

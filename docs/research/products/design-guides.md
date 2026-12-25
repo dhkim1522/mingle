@@ -79,6 +79,20 @@
 - **Atlassian** 라벨은 상태처럼 중요한 정보에 쓰고 색만으로 뜻을 전하지 않는다(페이지 뒷부분은 요약으로만 확인). — [Lozenge](https://atlassian.design/components/lozenge/usage)
 - **Atlassian** 아이콘 상자는 글 옆에서 아이콘을 돋보이게 할 때 쓰고, 목록·표처럼 촘촘한 곳에는 진한 색을 쓰지 않는다. — [Icon tile](https://atlassian.design/components/icon/icon-tile/usage)
 
+## 설정 저장
+
+2026-12-25 확인.
+
+- **Windows** 앱 설정은 바꾸면 바로 반영하고 확인 버튼을 두지 않는다. — [App settings](https://learn.microsoft.com/en-us/windows/apps/design/app-settings/guidelines-for-app-settings)
+
+## 목록 검색의 위치
+
+2026-12-25 확인.
+
+- **PatternFly** 카드 안의 목록·표를 거르는 도구 모음은 카드 안, 목록 위에 둔다. — [Toolbar](https://www.patternfly.org/components/toolbar/design-guidelines)
+- **IBM Carbon** 검색 위치는 찾는 범위에 따라 정한다. 전체 검색은 공통 헤더, 표 검색은 표 제목 아래에 둔다. — [Search](https://carbondesignsystem.com/patterns/search-pattern), [Data table](https://carbondesignsystem.com/components/data-table/usage/)
+- **SAP Fiori** 표 도구 모음의 왼쪽에 제목, 오른쪽에 검색을 둔다(검색 요약만 확인). — [Table toolbar](https://www.sap.com/design-system/fiori-design-web/v1-145/ui-elements/table-bar/usage)
+
 ## 확인 필요
 
 - Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.

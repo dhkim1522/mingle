@@ -1,6 +1,6 @@
 # Microsoft Teams
 
-조사일 2026-12-25 · 범위: 알림 목록(Activity, 2026-12-21), 승인 허브.
+조사일 2026-12-25 · 범위: 알림 목록(Activity, 2026-12-21), 승인 허브, 알림 문구, 내 상태.
 
 ## 알림 목록
 
@@ -11,6 +11,15 @@
 ## 승인 허브
 
 - 보내거나 받은 승인을 완료된 것까지 한곳에서 본다. — [Approvals](https://support.microsoft.com/en-us/office/what-is-approvals-a9a01c95-e0bf-4d20-9ada-f7be3fc283d3)
+
+## 알림 문구
+
+- 알림 첫 줄에 보낸 사람과 이유를 함께 쓴다(Actor + reason). — [디자인 지침](https://learn.microsoft.com/en-us/microsoftteams/platform/concepts/design/activity-feed-notifications), [Graph](https://learn.microsoft.com/en-us/graph/teams-send-activityfeednotifications)
+
+## 내 상태
+
+- 프로필 사진에서 상태 메시지를 쓰고 지울 시기를 고른다. — [상태 메시지](https://support.microsoft.com/en-us/office/set-your-status-message-in-teams-22e02023-3840-40c7-b701-6676821aeab3)
+- 직접 정한 상태와 자동 상태를 구분한다. 기간을 정하지 않으면 바쁨·방해 금지는 1일, 나머지는 7일 뒤 풀린다. 알림은 방해 금지만 막는다. — [프레즌스](https://learn.microsoft.com/en-us/microsoftteams/presence-admins)
 
 ## 확인 필요
 

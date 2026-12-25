@@ -122,11 +122,11 @@ export async function presence(origin, keys) {
   outsider.close()
 
   const seen = await find(yun, solId)
-  assert.deepEqual(
-    { ...seen.presence, until: undefined },
-    { state: 'busy', message: '오후 3시까지 외근', until: undefined },
-  )
-  assert.equal((await yun.get('/members/' + solId)).presence.state, 'busy')
+  // A colleague sees the status but never when it ends. The member sees both.
+  const visible = { state: 'busy', message: '오후 3시까지 외근' }
+  assert.deepEqual(seen.presence, visible)
+  assert.deepEqual((await yun.get('/members/' + solId)).presence, visible)
+  assert.deepEqual((await find(sol, solId)).presence, { ...visible, until: mine.until })
 
   // Another company cannot list, open or infer the member or the status.
   const outside = await moon.get('/members?limit=100')

@@ -191,7 +191,11 @@ function preferences(id) {
     togg('화면 효과 줄이기', '전환할 때 움직임을 줄여요.'),
   )
   const workForm = stack(
-    block('messages-square', '대화', togg('Ctrl 또는 ⌘ + Enter로 전송', 'Enter만 누르면 줄을 바꿔요.', true)),
+    // 단축키는 키보드를 쓰는 기기에서만 의미가 있어 휴대폰에서는 구역을 숨긴다.
+    div(
+      'pc',
+      block('messages-square', '대화', togg('Ctrl 또는 ⌘ + Enter로 전송', '줄바꿈은 Enter', true)),
+    ),
     block(
       'columns-3',
       '업무',
@@ -216,7 +220,10 @@ function preferences(id) {
             id,
           ),
       workTab ? workForm : display,
-      small('이 설정은 내 계정에만 적용돼요.'),
+      between(
+        small(ops ? '이 브라우저의 플랫폼 운영 화면에만 적용돼요.' : '이 브라우저에서 내 계정에만 적용돼요.'),
+        btn('기본값으로', null, 'history', 'link'),
+      ),
     ),
     footer(back),
   )
@@ -902,5 +909,5 @@ function notificationSettings(id) {
     div('alert-form',summary,details,
       on ? go(types?'alerts-on':'alerts-types',line('종류별 푸시 설정',flex(small('기본값'),i(types?'chevron-up':'chevron-down',17)))) : '',
       types?categories.map((name,j)=>line(name,toggle(pushes[j]),j===8?'오전 9시':'')).join(''):'',
-      between(small('이 기기에서만 적용돼요.'),btn('기본값','alerts','history','link')))),footer('leave'),'',false,'alert-dialog')
+      between(small('이 기기에서만 적용돼요.'),btn('기본값으로',null,'history','link')))),footer('leave'),'',false,'alert-dialog')
 }

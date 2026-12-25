@@ -4,6 +4,7 @@ import { UserRoundPlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { alertFor, useAction, useCommand } from './controls'
 import { PeopleField } from './people-picker'
+import { PresenceText } from './presence'
 import { avatarTone, type Directory, memberLabel, type Room } from './workspace-data'
 
 // One dialog with two steps. Anyone in the room may invite colleagues of the
@@ -55,6 +56,11 @@ export function People({
               {memberLabel(directory, id)}
               {id === me && <Badge>나</Badge>}
               {fresh.has(id) && <Badge tone="blue">새 참여자</Badge>}
+              <PresenceText
+                presence={directory.members.find((member) => member.id === id)?.presence}
+                timeZone={directory.session.timeZone}
+                message={false}
+              />
             </div>
           ))}
         </div>

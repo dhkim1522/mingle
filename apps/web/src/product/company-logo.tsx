@@ -65,7 +65,7 @@ export function ShellLogo({ client, logo, company }: { client: Client; logo?: Lo
     src === null ? (
       <Building2 size={20} aria-hidden />
     ) : (
-      <CompanyLogo src={src} company={company} />
+      <CompanyLogo src={src} company={company} width={logo.width} height={logo.height} />
     )
   ) : null
 }
