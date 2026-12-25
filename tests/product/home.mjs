@@ -330,6 +330,35 @@ async function screen({ origin, browser, admin, team }) {
   }
 }
 
+// An approved correction fills in the missing clock-out in the operator's records too.
+async function operatorRecords({ origin, browser, operator, password, admin, member }) {
+  const { name } = (await operator.get('/platform/tenants')).items.find((item) => item.id === admin.tenantId)
+  const period = new URLSearchParams({ from: seoulDay(-7), to: seoulDay(1) })
+  const { items } = await member.get('/me/shifts?' + period)
+  const { effectiveEndedAt } = items.find((item) => item.correctionId)
+  const ended = new Intl.DateTimeFormat('ko-KR', { timeZone: zone, hour: 'numeric', minute: '2-digit' })
+  const page = await browser.newPage()
+  try {
+    await loginPage(page, origin, { owner: password }, 'owner', '/admin')
+    await page.getByRole('button', { name: new RegExp(name) }).click()
+    await page.getByRole('button', { name: /회사 자료 열람/ }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('[name=reason]').fill('정정한 근무 확인')
+    await dialog.locator('[name=password]').fill(password)
+    await dialog.getByRole('button', { name: '접근 시작', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await page.getByRole('button', { name: '근태', exact: true }).click()
+    const rows = page.locator('.ma-records > div').filter({ hasText: member.actor.displayName })
+    await expect(rows).toHaveCount(3)
+    await expect(rows.filter({ hasText: '근무 중' })).toHaveCount(0)
+    await expect(rows.filter({ hasText: ended.format(new Date(effectiveEndedAt)) }).first()).toContainText(
+      '퇴근',
+    )
+  } finally {
+    await page.close()
+  }
+}
+
 // Screens the sample company does not reach by itself. Only the two responses are replaced.
 export async function homeLayout({ page, origin, inspect }) {
   const open = async (change, shown) => {
@@ -412,5 +441,6 @@ export async function homeTest(origin, keys, browser) {
   await api(origin).get('/me/home', 401, { 'X-Membership-Id': member.id })
   await screen(people)
   await missedShifts(people)
+  await operatorRecords({ ...people, operator, password: keys.owner })
   await today(people)
 }

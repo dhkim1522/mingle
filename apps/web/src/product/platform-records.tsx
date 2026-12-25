@@ -262,18 +262,16 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
         when(row.value.fromTime) + ' ~ ' + when(row.value.toTime),
         row.value.revoked ? '철회됨' : undefined,
       ]
-    case 'shifts':
+    case 'shifts': {
+      const end = row.value.effectiveEndedAt ?? row.value.endedAt
       return [
         name(row.value.memberId),
         '출근 ' +
           when(row.value.effectiveStartedAt ?? row.value.startedAt) +
           ' · ' +
-          (row.value.endedAt
-            ? '퇴근 ' + when(row.value.effectiveEndedAt ?? row.value.endedAt)
-            : row.value.missed
-              ? '퇴근 기록 없음'
-              : '근무 중'),
+          (end ? '퇴근 ' + when(end) : row.value.missed ? '퇴근 기록 없음' : '근무 중'),
       ]
+    }
     case 'corrections':
       return ['근태 정정 · ' + when(row.value.decidedAt), row.value.reason]
     case 'correctionRequests':
