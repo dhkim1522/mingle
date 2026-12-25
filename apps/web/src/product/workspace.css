@@ -646,7 +646,7 @@
 }
 .msw-status-current .mg-btn {
   flex: none;
-  min-height: 36px;
+  margin-block: -3px;
   background: var(--surface);
 }
 .msw-status-shortcuts {
@@ -654,12 +654,8 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.msw-status-shortcuts .mg-btn {
-  min-height: 40px;
-}
 /* My own line in the menu: who I am and what colleagues see, opening the status form. */
 .msw-mine.mg-btn {
-  --icon-size: 18px;
   justify-content: flex-start;
   gap: 12px;
   width: 100%;
@@ -702,11 +698,14 @@
   flex: 0 1 auto;
   color: inherit;
 }
-/* The button keeps its touch size without making the line taller. */
+/* The button keeps its touch size without making the line taller, and its icon ends where values end. */
+.msw-profile-data p:has(> .msw-contact) {
+  margin-right: -10px;
+}
 .msw-contact .mg-icon {
   --icon-size: 16px;
   flex: none;
-  margin: -11px -10px -11px 0;
+  margin-block: -11px;
 }
 /* Center the 10px dot in the width of the 32px icon tile above it. */
 .msw-status-list .msw-presence-dot {
@@ -769,7 +768,6 @@
     padding: 10px 17px;
   }
   .msw-org-fold.mg-btn {
-    --icon-size: 18px;
     display: flex;
     justify-content: flex-start;
     gap: 10px;

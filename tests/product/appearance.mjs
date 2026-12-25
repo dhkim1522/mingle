@@ -135,7 +135,7 @@ export function appearanceIssues(landing = false) {
       const control = icon.parentElement
       let size = token('icon-action')
       if (control.matches('.mg-search, .mg-btn')) size = token('icon-inline')
-      if (control.matches('.mg-tabs button')) size = 16
+      if (control.matches('.mg-tabs button, .msw-contact > .mg-icon')) size = 16
       if (control.matches('.mg-navigation > button'))
         size = control.matches('.msw-rail > button') ? 22 : token('icon-nav')
       match('width', style.width, size)

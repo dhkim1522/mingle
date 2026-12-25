@@ -7,7 +7,9 @@ import { chromium } from '@playwright/test'
 import { acquireTestLock } from '../../scripts/local-runtime.mjs'
 import { access, isolation } from './access.mjs'
 import { account } from './account.mjs'
+import { addressBook } from './address-book.mjs'
 import { approvalFormsTest } from './approval-forms.mjs'
+import { approvalNotices } from './approval-notices.mjs'
 import { attendanceNetworkTest } from './attendance-network.mjs'
 import { board } from './board.mjs'
 import { boundaries } from './boundaries.mjs'
@@ -223,6 +225,10 @@ async function product() {
   console.log(
     'PASS · last editor of tasks and schedules: operator, departed member, team, audience and company isolation',
   )
+  await addressBook(browser, origin, keys)
+  console.log('PASS · address book teams, extra posts, search, contact copy and own status')
+  await approvalNotices(browser, origin, keys)
+  console.log('PASS · approval alerts name the outcome and the person')
   await formerNames(browser, origin, keys)
   console.log('PASS · real names of departed and suspended members on what they left, company isolation')
   await editConflicts(browser, origin, keys)

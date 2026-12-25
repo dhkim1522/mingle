@@ -160,7 +160,12 @@ export async function companyLogo(browser, origin, keys) {
     await expect(card.getByRole('alert')).toContainText('PNG·JPG·WEBP 이미지만')
     // The workspace shows it beside the company name on mobile and in the rail on PC.
     await page.goto(origin + '/app')
-    await expect(page.locator('.msw-brand').getByRole('img', { name: alt })).toBeVisible()
+    await expect(page.locator('.msw-brand')).toContainText(home.name)
+    const rail = page.locator('.msw-brand').getByRole('img', { name: alt })
+    await expect(rail).toBeVisible()
+    // A wide logo keeps its own proportions.
+    const { width, height } = await rail.boundingBox()
+    assert.ok(Math.abs(width / height - 2) < 0.1, `logo ${width}×${height}`)
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.msw-mobile-bar').getByRole('img', { name: alt })).toBeVisible()
     await expect(page.locator('.msw-mobile-bar')).toContainText(home.name)
