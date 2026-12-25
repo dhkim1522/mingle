@@ -69,10 +69,12 @@ export async function painted(page, selector, text = '', navigation = false) {
 
 // A menu is ready once its heading shows and nothing on it is still loading.
 // A second request can start right after the first, so the state must hold.
+// A failed request or one that never ends is not a time, so it fails here.
 async function settled(page, heading) {
   return page.evaluate(
     (heading) =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
+        const limit = performance.now() + 8000
         const visible = (selector, text) =>
           [...document.querySelectorAll(selector)].some(
             (el) => el.checkVisibility({ visibilityProperty: true }) && el.textContent.includes(text),
@@ -82,7 +84,9 @@ async function settled(page, heading) {
           const now = performance.now()
           if (!visible('h1', heading) || visible('[role=status]', '불러오는 중')) since = undefined
           else since ??= now
-          if (since && now - since > 300) resolve(since - window.clickTime)
+          if (visible('[role=alert]', '불러오지 못했어요')) reject(new Error(`${heading}: 불러오지 못했어요`))
+          else if (now > limit) reject(new Error(`${heading}: 8초 안에 열리지 않았어요`))
+          else if (since && now - since > 300) resolve(since - window.clickTime)
           else requestAnimationFrame(frame)
         }
         requestAnimationFrame(frame)

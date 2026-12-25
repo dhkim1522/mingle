@@ -632,8 +632,10 @@ function useMessages(client: Client, room: Room, connection: number, signals: Ro
   )
   // Read the tail as soon as the room changes. The room list still decides
   // whether it may be appended, and anything missing is requested as usual.
+  // A reconnect drops a read that may have stalled with the old connection.
   type Tail = { after: number; pending: boolean; items?: Promise<Message[] | undefined> }
   const ahead = useRef<Tail>(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new connection cancels the read
   useEffect(() => {
     const rooms = signals.current
     const stop = new AbortController()
@@ -654,7 +656,7 @@ function useMessages(client: Client, room: Room, connection: number, signals: Ro
       stop.abort()
       ahead.current = undefined
     }
-  }, [id, read, signals])
+  }, [id, read, signals, connection])
   useEffect(() => {
     void enqueue(async (signal) => {
       const current = snapshot.current
