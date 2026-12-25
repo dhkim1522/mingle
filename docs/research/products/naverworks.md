@@ -79,6 +79,11 @@
 - 모바일 앱은 로딩 화면에만 회사 로고를 넣고 회사 이름 표시를 고른다. — [모바일앱 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/mobile-app/)
 - WORKPLACE 통합 뒤 회사 로고는 PC 웹 상단에만 나오고 로그인 화면에는 나오지 않는다. — [통합 안내](https://naver.worksmobile.com/whats-new/workplace-user-notice/change-in-screen/admin/)
 
+## 회사 이름과 도메인 설정
+
+- 이름은 ‘기본환경 > 회사 정보’의 입력란에서 바꾼다. 개설 90일 뒤부터 고칠 수 있고, 바꾸면 90일 동안 다시 바꿀 수 없다. 로고는 다른 메뉴인 ‘맞춤 설정’에 있다(유료). — [회사 정보](https://help.worksmobile.com/ko/admin-guides/settings/company-information/), [PC웹 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/pc-web/)
+- 도메인은 ‘기본환경 > 도메인’에서 10개까지 더한다. MX 또는 TXT·CNAME 값으로 확인하며 최대 72시간 걸린다. — [도메인 추가](https://help.worksmobile.com/ko/admin-guides/settings/additional-domains/additional-domains/)
+
 ## 확인 필요
 
 - ‘하위조직포함’의 기본값과 부서를 고른 채 검색할 때의 범위, 주소록 조직도의 인원에 겸직을 넣는지: 확인 못 함.

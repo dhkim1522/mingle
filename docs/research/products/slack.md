@@ -95,6 +95,12 @@
 - 회사가 올린 정사각 아이콘으로 워크스페이스를 구분한다. — [아이콘 등록](https://slack.com/help/articles/204379773-Upload-a-Slack-icon)
 - 왼쪽 위 워크스페이스 아이콘을 누르면 로그인한 워크스페이스 목록이 열린다. — [전환](https://slack.com/help/articles/1500002200741-Switch-between-workspaces)
 
+## 워크스페이스 이름과 도메인 설정
+
+- 이름과 주소는 소유자가 ‘Edit workspace’의 ‘Name and URL’에서 바꾼다. — [이름 변경](https://slack.com/help/articles/201663443-Change-your-workspace-or-org-name-and-URL)
+- 아이콘은 소유자와 관리자가 올리고 잘라 저장한다. Enterprise 조직은 ‘Name, domain, and icon’ 한 줄에서 함께 바꾼다. — [아이콘 등록](https://slack.com/help/articles/204379773-Upload-a-Slack-icon)
+- 이메일 도메인은 ‘Workspace settings > Security > Email domains’에서 확인한다. — [도메인 확인](https://slack.com/help/articles/5513043606547-Claim-and-verify-email-domains)
+
 ## 확인 필요
 
 - 사람 추가로 새 그룹 DM이 생겨도 원래 1:1 DM은 남는다.
