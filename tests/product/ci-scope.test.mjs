@@ -159,6 +159,8 @@ test('the dark mode, large text layout profile runs only for changes that can al
     'tests/product/form-owner.mjs',
     'tests/product/field-alignment.mjs',
     'tests/product/home.mjs',
+    'tests/product/fresh-company.mjs',
+    'tests/product/password-links.mjs',
     'tests/product/people.mjs',
     'tests/product/visual-fixture.mjs',
     '.github/workflows/product.yml',
