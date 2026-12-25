@@ -43,6 +43,7 @@ import {
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
@@ -295,6 +296,10 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
 // Scroll room added under a toast does not count as unread distance.
 const toBottom = (box: HTMLElement) => box.scrollHeight - box.clientHeight - box.scrollTop - toastSpace()
 
+// Narrower windows have no space beside the messages, so the results cover them.
+// Keep in step with .msw-room[data-finding] in workspace-chat.css.
+const FIND_COVERS = '(max-width:1120px)'
+
 export function Chat(props: ChatProps) {
   const { directory, rooms, hiddenRooms, roomId, enter, newRoom, outbox } = props
   const [query, search] = useState('')
@@ -332,14 +337,30 @@ export function Chat(props: ChatProps) {
     rooms.rows?.find((item) => item.id === roomId) ?? hiddenRooms.find((item) => item.id === roomId)
   const list = useRef<HTMLDivElement>(null)
   const listTop = useRef(0)
-  const focusSearch = useRef(false)
   useLayoutEffect(() => {
     if (!room && list.current) {
       list.current.scrollTop = listTop.current
-      if (focusSearch.current) searchInput.current?.focus({ preventScroll: true })
-      focusSearch.current = false
     }
   }, [room])
+  // Searching the open conversation. Another room closes it; the text lives only in memory.
+  const [find, setFind] = useState({ roomId: '', open: false, text: '' })
+  const findInput = useRef<HTMLInputElement>(null)
+  const findButton = useRef<HTMLButtonElement>(null)
+  const finding = find.open && find.roomId === roomId
+  const findText = find.text.trim()
+  useEffect(() => {
+    setFind((current) => (current.roomId === roomId ? current : { roomId, open: false, text: '' }))
+  }, [roomId])
+  function closeFind() {
+    setFind({ roomId, open: false, text: '' })
+    findButton.current?.focus({ preventScroll: true })
+  }
+  function toggleFind() {
+    if (finding) return closeFind()
+    // Focus inside the tap itself, or a phone keeps its keyboard closed.
+    flushSync(() => setFind((current) => ({ ...current, roomId, open: true })))
+    findInput.current?.focus({ preventScroll: true })
+  }
   // A room name search also finds hidden rooms.
   const filtered =
     (rooms.rows && keyword ? [...rooms.rows, ...hiddenRooms] : rooms.rows)?.filter(
@@ -519,18 +540,59 @@ export function Chat(props: ChatProps) {
         )}
       </aside>
       {room ? (
-        <Conversation
-          find={() => {
-            if (window.matchMedia('(max-width:700px)').matches) {
-              focusSearch.current = true
-              enter('')
-            } else searchInput.current?.focus()
-          }}
-          key={`${room.id}:${props.target ?? ''}:${visit}:${props.linkVisit}`}
-          {...props}
-          room={room}
-          jump={jump}
-        />
+        // The panel stays outside Conversation, which remounts for every jump to a message.
+        <div className="msw-room" data-finding={finding}>
+          <Conversation
+            finding={finding}
+            toggleFind={toggleFind}
+            findButton={findButton}
+            key={`${room.id}:${props.target ?? ''}:${visit}:${props.linkVisit}`}
+            {...props}
+            room={room}
+            jump={jump}
+          />
+          {finding && (
+            <aside
+              className="msw-find msw-rooms"
+              aria-label="이 대화에서 검색"
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+                e.preventDefault()
+                closeFind()
+              }}
+            >
+              <div className="msw-find-bar">
+                <SearchField
+                  ref={findInput}
+                  label="이 대화에서 검색"
+                  maxLength={100}
+                  value={find.text}
+                  autoComplete="off"
+                  onChange={(e) => setFind({ roomId, open: true, text: e.target.value })}
+                />
+                <IconButton label="검색 닫기" onClick={closeFind}>
+                  <X size={19} />
+                </IconButton>
+              </div>
+              {findText && (
+                <MessageSearch
+                  key={JSON.stringify([directory.me, props.connection, room.id, findText])}
+                  directory={directory}
+                  rooms={[room]}
+                  roomId={room.id}
+                  keyword={findText}
+                  revision={rooms.revision}
+                  jump={(id, seq) => {
+                    if (window.matchMedia(FIND_COVERS).matches)
+                      setFind((current) => ({ ...current, open: false }))
+                    jump(id, seq)
+                  }}
+                  selected={{ room: room.id, seq: props.target }}
+                />
+              )}
+            </aside>
+          )}
+        </div>
       ) : (
         <main className="msw-main msw-intro">
           {rooms.rows && (
@@ -953,9 +1015,13 @@ function Conversation({
   outbox,
   jump,
   more,
-  find,
+  finding,
+  toggleFind,
+  findButton,
 }: ChatProps & {
-  find: () => void
+  finding: boolean
+  toggleFind: () => void
+  findButton: RefObject<HTMLButtonElement | null>
   room: Room
   jump: (id: string, seq: number) => void
 }) {
@@ -1278,6 +1344,8 @@ function Conversation({
   const mark = useCallback(() => {
     if (inboxOpen || !pinned.current || document.hidden || last <= Math.max(read.current, room.readSeq))
       return
+    // Messages under the search results have not been seen yet.
+    if (finding && window.matchMedia(FIND_COVERS).matches) return
     read.current = last
     report('')
     void client
@@ -1289,7 +1357,7 @@ function Conversation({
           report(errorMessage(e))
         }
       })
-  }, [client, inboxOpen, last, acknowledgeRead, room.id, room.readSeq])
+  }, [client, inboxOpen, finding, last, acknowledgeRead, room.id, room.readSeq])
   useEffect(() => {
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)
@@ -1408,7 +1476,7 @@ function Conversation({
           <span aria-hidden>
             {room.kind === 'group' ? `참여자 ${room.memberIds.length}명` : groupsOfPartner(directory, room)}
           </span>
-          <IconButton label="메시지 검색" onClick={find}>
+          <IconButton label="메시지 검색" ref={findButton} aria-expanded={finding} onClick={toggleFind}>
             <Search size={19} />
           </IconButton>
           <IconButton label={`참여자 ${room.memberIds.length}명`} onClick={() => showPeople(true)}>

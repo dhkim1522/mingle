@@ -2977,6 +2977,8 @@ export interface components {
         };
         MessageSearch: {
             keyword: string;
+            /** @description 지정하면 이 방에서만 찾는다. 참여하지 않은 방이면 빈 결과를 반환한다. */
+            roomId?: components["schemas"]["Id"];
         };
         MessageSearchPage: {
             items: {

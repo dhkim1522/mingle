@@ -273,6 +273,22 @@ export async function access(origin, keys) {
   await staff.post(next, term, 400)
   await admin.post(next, { keyword: token + '!' }, 400)
   assert.equal((await admin.post(next, term, 200)).items[0].seq, parent.seq)
+  // One conversation: other rooms stay out, and naming a room grants nothing.
+  const inRoom = { ...term, roomId: privateRoom.id }
+  const elsewhere = (await admin.get('/rooms')).items.find((r) => r.id !== privateRoom.id)
+  const scoped = await admin.post(search, inRoom, 200)
+  assert.equal(scoped.items[0].seq, sent.seq)
+  assert.deepEqual(await admin.post(search, { ...term, roomId: elsewhere.id }, 200), {
+    items: [],
+    nextCursor: null,
+  })
+  for (const denied of [staff, second]) {
+    assert.deepEqual(await denied.post(search, inRoom, 200), { items: [], nextCursor: null })
+  }
+  const scopedNext = search + '&cursor=' + encodeURIComponent(scoped.nextCursor)
+  assert.equal((await admin.post(scopedNext, inRoom, 200)).items[0].seq, parent.seq)
+  await admin.post(scopedNext, term, 400)
+  await admin.post(next, inRoom, 400)
   const history = async () => (await admin.get(roomPath)).items.find((item) => item.seq === sent.seq)
   // Simulate a later membership start. An old position stays closed. A reply
   // posted after the start keeps its quote preview, never the original itself.
@@ -291,6 +307,7 @@ export async function access(origin, keys) {
     assert.equal((await history()).replyBeforeJoin, true)
     assert.ok(!(await admin.get(roomPath)).items.some((item) => item.seq === parent.seq))
     assert.equal((await admin.post(search, term, 200)).nextCursor, null)
+    assert.equal((await admin.post(search, inRoom, 200)).nextCursor, null)
     assert.deepEqual((await admin.post(roomPath, reply, 201, replyKey)).replyTo, sent.replyTo)
     await admin.post(roomPath, { ...reply, clientMessageId: randomUUID() }, 404)
   } finally {

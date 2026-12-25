@@ -30,8 +30,11 @@ export function MessageSearch({
   jump,
   clear,
   selected,
+  roomId,
 }: {
-  clear: () => void
+  /** Search one open conversation; its name and the clear button are already on screen. */
+  roomId?: string
+  clear?: () => void
   selected?: { room: string; seq?: number }
   directory: Directory
   rooms: Room[]
@@ -62,7 +65,7 @@ export function MessageSearch({
         const cursor = results.nextCursor
         const next = await client.request<Results>(
           '/messages/search?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
-          { method: 'POST', body: { keyword }, signal },
+          { method: 'POST', body: { keyword, roomId }, signal },
         )
         if (signal.aborted) return
         results = { items: [...results.items, ...next.items], nextCursor: next.nextCursor }
@@ -90,16 +93,18 @@ export function MessageSearch({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [keyword, client, pages, revision, retry])
+  }, [keyword, roomId, client, pages, revision, retry])
   const names = new Map(rooms.map((room) => [room.id, room.name]))
   const items = data?.items.filter((hit) => names.has(hit.roomId))
   return (
     <section className="msw-hits" aria-label="메시지 검색 결과" aria-busy={busy}>
       <header className="msw-between">
         <strong>메시지 {items && `${items.length}건${data?.nextCursor ? ' 이상' : ''}`}</strong>
-        <IconButton label="검색 지우기" onClick={clear}>
-          <X size={19} />
-        </IconButton>
+        {clear && (
+          <IconButton label="검색 지우기" onClick={clear}>
+            <X size={19} />
+          </IconButton>
+        )}
       </header>
       {!items ? (
         <Loading
@@ -119,7 +124,7 @@ export function MessageSearch({
             aria-current={selected?.room === hit.roomId && selected?.seq === hit.seq ? 'location' : undefined}
             onClick={() => jump(hit.roomId, hit.seq)}
           >
-            <b>{names.get(hit.roomId)}</b>
+            {!roomId && <b>{names.get(hit.roomId)}</b>}
             <small>
               {memberLabel(directory, hit.senderId)} ·{' '}
               <time dateTime={hit.createdAt}>{stamp(hit.createdAt, directory.session.timeZone)}</time>

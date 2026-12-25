@@ -228,14 +228,24 @@ export async function roomAccess(ctx: Context, write: boolean) {
 // Search uses a read-only POST so keywords don't end up in access logs. The
 // token points at the last row, not an offset that shifts on sends/deletions.
 export async function searchMessages(ctx: Context): Promise<Schema['MessageSearchPage']> {
-  const { keyword: raw } = ctx.body as Schema['MessageSearch']
+  const { keyword: raw, roomId } = ctx.body as Schema['MessageSearch']
   const keyword = clean(raw)
   const limit = Number(ctx.query.limit ?? 30)
   const { sid, auth } = ctx as Access
   const cursorFor = (id: string) =>
     id +
     '.' +
-    seal('message-search', sid, ctx.tenant, ctx.member, auth.permission_version, keyword, limit, id)
+    seal(
+      'message-search',
+      sid,
+      ctx.tenant,
+      ctx.member,
+      auth.permission_version,
+      keyword,
+      limit,
+      ...(roomId ? [roomId] : []),
+      id,
+    )
   const cursor = ctx.query.cursor
   const before = cursor?.slice(0, cursor.lastIndexOf('.'))
   if (cursor && (!before || cursor !== cursorFor(before))) fail(400, 'INVALID_CURSOR')
@@ -255,8 +265,9 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
       WHERE m.tenant_id=$1 AND m.deleted_at IS NULL AND m.kind='text' AND strpos(lower(m.body),lower($3))>0
         AND ($4::text IS NULL OR (m.created_at,m.id) <
           (SELECT created_at,id FROM messages WHERE tenant_id=$1 AND id=$4))
+        AND ($6::text IS NULL OR m.room_id=$6)
       ORDER BY m.created_at DESC,m.id DESC LIMIT $5`,
-    [ctx.tenant, ctx.member, keyword, before, limit + 1],
+    [ctx.tenant, ctx.member, keyword, before, limit + 1, roomId],
   )
   return {
     items: rows.slice(0, limit).map(({ room_id, seq, sender_id, excerpt, created_at }) => ({
