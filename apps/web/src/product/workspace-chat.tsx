@@ -1218,6 +1218,11 @@ function Conversation({
     ),
   )
   const pending = outbox.pending.filter((m) => m.roomId === room.id && !echoed.has(m.clientMessageId))
+  // 응답과 확인 요청을 모두 놓친 메시지가 기록에 이미 있으면 보낸 것이다. 화면에서만 숨기면 뒤 메시지를 계속 막는다.
+  const settled = outbox.pending.find((m) => m.error && echoed.has(m.clientMessageId))?.clientMessageId
+  useEffect(() => {
+    if (settled) outbox.discard(settled)
+  }, [settled])
   const outgoing = saved.length + pending.length
   const read = useRef(room.readSeq)
   const [readError, report] = useState('')
