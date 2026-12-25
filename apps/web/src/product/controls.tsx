@@ -1,8 +1,19 @@
 import { kit, wordmark } from '@mingle/assets'
 import type { Schema } from '@mingle/contracts'
 import { type Theme, themes } from '@mingle/themes'
-import { Button, EmptyState, IconTile, Input, Modal, Notice, ThemePicker, Toaster, toast } from '@mingle/ui'
-import { ChevronRight, CircleAlert, ShieldCheck } from 'lucide-react'
+import {
+  Button,
+  EmptyState,
+  IconButton,
+  IconTile,
+  Input,
+  Modal,
+  Notice,
+  ThemePicker,
+  Toaster,
+  toast,
+} from '@mingle/ui'
+import { ChevronRight, CircleAlert, Copy, ShieldCheck } from 'lucide-react'
 import {
   type ComponentProps,
   type FormEvent,
@@ -285,6 +296,23 @@ export function SettingsFields({
         ))}
       </datalist>
     </>
+  )
+}
+
+/** Copies a value shown beside it. `object` is the label with its particle: 이메일을, 전화번호를. */
+export function CopyButton({ label, object, value }: { label: string; object: string; value: string }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value)
+      toast.success(`${object} 복사했어요`)
+    } catch {
+      toast.error(`${object} 선택해 직접 복사해 주세요.`)
+    }
+  }
+  return (
+    <IconButton label={`${label} 복사`} onClick={copy}>
+      <Copy size={16} />
+    </IconButton>
   )
 }
 

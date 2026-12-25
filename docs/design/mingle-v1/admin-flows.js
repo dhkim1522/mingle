@@ -1,4 +1,26 @@
 // 관리 홈, 조직·계정, 회사 로고 및 인사 기록의 검토 단계.
+// 회사 설정 화면에서만 쓰는 모양이라 공통 스타일시트 대신 여기서 정의한다.
+const COMPANY_CSS = `
+.admin-flow .co-settings{align-items:start}
+.admin-flow .co-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.admin-flow .co-facts{display:grid;margin-bottom:-10px}
+.admin-flow .co-fact{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:0 14px;align-items:center;min-height:60px;padding:8px 0}
+.admin-flow .co-fact+.co-fact{border-top:1px solid var(--stroke)}
+.admin-flow .co-value{min-width:0;overflow-wrap:anywhere}
+.admin-flow .co-value>small{display:block;margin-top:2px}
+.admin-flow .co-acts{display:flex;gap:16px}
+.admin-flow .co-logo{display:flex;align-items:center;justify-content:center;gap:3px;flex:none;box-sizing:border-box;width:66px;height:31px;border:1px solid var(--stroke);border-radius:7px;background:white;color:#12665a;font-size:11px;font-weight:800;white-space:nowrap}
+.admin-flow .co-logo i{width:12px;height:12px;border-radius:50% 50% 50% 3px;background:#e79a33}
+.admin-flow .co-value .co-logo{gap:6px;width:112px;height:48px;border-radius:10px;font-size:20px}
+.admin-flow .co-value .co-logo i{width:20px;height:20px;border-radius:50% 50% 50% 5px}
+.admin-flow .co-mark{display:grid;place-items:center;flex:none;width:48px;height:48px;border:1px solid var(--stroke);border-radius:12px;background:var(--soft,#f5f6fa);color:var(--deep)}
+.admin-flow .co-dot{display:inline-block;width:16px;height:16px;margin-right:8px;border-radius:50%;background:#6451ce;vertical-align:-3px}
+.admin-flow .co-shells{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.admin-flow .co-shell{display:flex;align-items:center;justify-content:center;gap:10px;height:92px;margin-top:6px;border:1px solid var(--stroke);border-radius:12px;font-size:14px}
+.admin-flow .co-shell.tall{flex-direction:column;gap:6px;font-size:12px}
+.admin-flow .co-record{display:grid;gap:10px;padding:14px;border-radius:12px;background:#f5f6fa}
+.admin-flow .co-record>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center}
+.admin-flow .co-record b{font-weight:600;overflow-wrap:anywhere}`
 function adminFlow(id) {
   const at = (to, html) => go(to, html)
   const hint = (x) => '<span class="weak">' + x + '</span>'
@@ -351,49 +373,43 @@ function adminFlow(id) {
         : footer('hr-empty', '등록', 'hr'),
     )
 
-  const symbol = div('logo-sample', '모')
-  const logoPage = (hasLogo) => {
+  const symbol = '<div class="co-logo"><i></i>모래상자</div>'
+  // Facts of the company, one line each, with what changes them at the end.
+  const fact = (label, value, ...actions) =>
+    div('co-fact', muted(label) + div('co-value', value) + (actions.length ? div('co-acts', actions.join('')) : ''))
+  const change = (to, label = '변경') => btn(label, to, '', 'link')
+  const companyPage = ({ hasLogo = true, pending = false } = {}) => {
     const page = adm(
-      header('테마·시간대', main('테마·시간대 변경', 'edit-theme', 'pencil')) +
-        two(
+      header('회사 설정') +
+        `<style>${COMPANY_CSS}</style>` +
+        div(
+          'two co-settings',
           card(
-            title('image', '회사 로고', 'peach') +
-              flex(
-                hasLogo ? symbol : box('building-2'),
-                copy(
-                  hasLogo ? '모래상자 로고' : '등록된 로고가 없어요',
-                  hasLogo ? 'PNG · 120 × 120px' : '정사각형 · 120 × 120px 이상 권장',
-                ),
-              ) +
-              muted('PNG, JPG, WEBP · 1MB 이하') +
+            title('building-2', '회사 정보', 'peach') +
               div(
-                'logo-actions',
-                btn(hasLogo ? '로고 변경' : '로고 등록', 'logo-check', 'upload'),
-                hasLogo ? btn('삭제', 'logo-remove', '', 'link danger-text') : '',
-              ) +
-              small('같은 회사의 관리 메뉴와 그룹웨어에만 표시돼요.'),
+                'co-facts',
+                (hasLogo
+                  ? fact('로고', symbol, change('logo-check'), change('logo-remove', '삭제'))
+                  : fact(
+                      '로고',
+                      flex(div('co-mark', i('building-2', 24)), small('1MB 이하<br>높이 120px 이상 권장')),
+                      change('logo-check', '등록'),
+                    )) +
+                  fact('이름', '모래상자', change('company-name')) +
+                  fact(
+                    '도메인',
+                    'sand.mingle.test' + (pending ? `<small>example.org ${tag('인증 대기', 'peach')}</small>` : ''),
+                    change(pending ? 'domain-value' : 'domain', pending ? '이어서 연결' : '도메인 연결'),
+                  ),
+              ),
           ),
           card(
-            title('palette', '회사 테마'),
-            hero('현재 테마', '라일락', '모래상자'),
-            palette(),
-            flex(main('기본 버튼', 'edit-theme'), tag('선택 상태')),
+            div('co-head', title('palette', '테마·시간대') + change('edit-theme')) +
+              div('co-facts', fact('테마', '<i class="co-dot"></i>라일락') + fact('시간대', 'Asia/Seoul')),
           ),
-        ) +
-        card(
-          title('globe-2', '회사 시간대', 'mint'),
-          `<style>${readFacts('.zone-facts .facts')}</style>` +
-            div(
-              'zone-facts',
-              facts([
-                ['시간대', 'Asia/Seoul'],
-                ['회사 도메인', 'sand.mingle.test'],
-              ]),
-            ),
         ),
       'theme',
     )
-
     return hasLogo
       ? page
           .replace(box('building-2'), symbol)
@@ -402,24 +418,54 @@ function adminFlow(id) {
   }
   const logoCheck = (remove) =>
     modal(
-      logoPage(remove),
+      companyPage({ hasLogo: remove }),
       'theme',
       remove ? '회사 로고를 삭제할까요?' : '회사 로고 확인',
       stack(
-        panels(
-          flex(
-            remove ? box('building-2') : symbol,
-            copy('모래상자', remove ? '기본 회사 아이콘' : 'PNG · 120 × 120px'),
-          ),
-        ),
+        remove
+          ? panels(flex(div('co-mark', i('building-2', 24)), copy('모래상자', '기본 회사 아이콘')))
+          : div(
+              'co-shells',
+              div('', small('PC') + div('co-shell tall', symbol + b('모래상자'))) +
+                div('', small('모바일') + div('co-shell', symbol + b('모래상자'))),
+            ),
         remove
           ? muted('관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.')
           : '',
       ),
-      footer('theme', remove ? '삭제' : '로고 등록', remove ? 'logo-empty' : 'theme', '취소', remove),
+      footer('theme', remove ? '삭제' : '등록', remove ? 'logo-empty' : 'theme', '취소', remove),
       '',
       false,
       'narrow',
+    )
+  const companyName = () =>
+    modal(companyPage(), 'theme', '회사 이름 변경', stack(inp('회사 이름', '모래상자')), footer('theme'))
+  const domainStart = () =>
+    modal(
+      companyPage(),
+      'theme',
+      '회사 도메인 연결',
+      stack(inp('회사 보유 도메인', 'example.org', 'hint'), muted('인증한 도메인은 새 계정에만 적용돼요.')),
+      footer('theme', '인증 값 받기', 'domain-value'),
+    )
+  const domainValue = () =>
+    modal(
+      companyPage({ pending: true }),
+      'theme',
+      'example.org 연결',
+      stack(
+        div('', '도메인 등록 업체의 DNS 설정에 아래 TXT 레코드를 추가해 주세요.'),
+        div(
+          'co-record',
+          [
+            ['이름', '_mingle.example.org'],
+            ['값', 'mingle-verification=A1b2C3d4E5f6G7h8J9k0L1m2N3p4Q5r6S7t8U9v0'],
+          ]
+            .map(([label, value]) => div('', muted(label) + b(value) + div('iconbtn', i('copy', 16))))
+            .join(''),
+        ),
+      ),
+      footer('domain', '인증 확인', 'theme', '도메인 변경'),
     )
 
   const pages = {
@@ -434,7 +480,7 @@ function adminFlow(id) {
     'limited-check': () => reviewAccount(true, true),
     'edit-theme': () =>
       modal(
-        logoPage(true),
+        companyPage(),
         'theme',
         '테마·시간대 변경',
         stack(themeFields()),
@@ -473,8 +519,11 @@ function adminFlow(id) {
     'register-empty': () => recordForm(true),
     import: () => bulk(false),
     'import-check': () => bulk(true),
-    theme: () => logoPage(true),
-    'logo-empty': () => logoPage(false),
+    theme: () => companyPage(),
+    'logo-empty': () => companyPage({ hasLogo: false }),
+    'company-name': companyName,
+    domain: domainStart,
+    'domain-value': domainValue,
     'logo-check': () => logoCheck(false),
     'logo-remove': () => logoCheck(true),
   }

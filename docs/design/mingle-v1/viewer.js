@@ -1,7 +1,7 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
   workmenu: ['더보기', 'my-status', 'inbox', 'company-calendar', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
-  adminmenu: ['관리자 시스템', 'home', 'members', 'domain', 'theme', 'rules', 'changes', 'managermenu'],
+  adminmenu: ['관리자 시스템', 'home', 'members', 'theme', 'rules', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
   managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'start', 'login-return'],
