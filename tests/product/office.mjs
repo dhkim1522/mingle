@@ -82,6 +82,48 @@ async function delegationDraft(page) {
   await expect(panel).toHaveCount(0)
 }
 
+// Two people with one name are told apart by their team, and by their email inside one team.
+async function sameNames(page) {
+  const panel = dialog(page)
+  const field = peopleField(panel, '대결자')
+  const list = peopleList(panel, '대결자')
+  const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === '/v1/teams')
+  await page.reload()
+  await button(page, '결재').click()
+  const teams = (await (await loaded).json()).items
+  const emails = ['one@example.com', 'two@example.com']
+  let sameTeam = false
+  const members = (url) => url.pathname === '/v1/members'
+  await page.route(members, async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const [one, two] = ['김하늘', '박솔'].map((name) => body.items.find((p) => p.displayName === name))
+    two.displayName = one.displayName
+    one.teamIds = [teams[0].id]
+    two.teamIds = [teams[sameTeam ? 0 : 1].id]
+    one.workEmail = emails[0]
+    two.workEmail = emails[1]
+    await route.fulfill({ response, json: body })
+  })
+  for (sameTeam of [false, true]) {
+    await page.reload()
+    await button(page, '결재').click()
+    await button(page, '위임 관리').click()
+    await button(page, '위임 등록').click()
+    for (const at of [0, 1]) {
+      await field.click()
+      await list.getByRole('searchbox').fill('김하늘')
+      await list.getByRole('listitem').filter({ hasText: emails[at] }).getByRole('radio').click()
+      await expect(field).toHaveText(`김하늘 (${sameTeam ? emails[at] : teams[at].name})`)
+    }
+    await page.keyboard.press('Escape')
+    await button(page, '나가기').click()
+    await expect(panel).toHaveCount(0)
+  }
+  await page.unroute(members)
+  await page.reload()
+}
+
 async function nightShift(page) {
   const day = new Date()
   day.setUTCDate(day.getUTCDate() + 60)
@@ -324,6 +366,7 @@ export async function office(browser, origin, keys) {
     await loginPage(page, origin, keys, 'yun')
     await rewrite(page)
     await delegationDraft(page)
+    await sameNames(page)
     await nightShift(page)
   } finally {
     await context.close()

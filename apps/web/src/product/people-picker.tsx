@@ -58,6 +58,20 @@ function firstOpen({ people, teams, session }: PeopleDirectory, roots: Branch[])
   return open.size || !teams.length ? open : new Set(roots.map((root) => root.team.id))
 }
 
+/** What tells someone apart from a member with the same name: the team, or the email when that is the same. */
+function apart({ people, teams }: PeopleDirectory, id: string) {
+  const person = people.find((one) => one.id === id)
+  const twins = people.filter((one) => one.id !== id && one.displayName === person?.displayName)
+  if (!person || !twins.length) return
+  const team = teams.find((one) => one.id === person.teamIds[0])
+  return team && !twins.some((one) => one.teamIds.includes(team.id)) ? team.name : person.workEmail
+}
+/** A name that is read on its own, away from the list. */
+function fullName(directory: PeopleDirectory, id: string) {
+  const more = apart(directory, id)
+  return nameOf(directory.people, id) + (more ? ` (${more})` : '')
+}
+
 const recentKey = ({ membership }: Schema['Session']) =>
   `mingle.people.recent.${membership.tenantId}.${membership.membershipId}`
 function readRecent(session: Schema['Session']): string[] {
@@ -141,8 +155,9 @@ function PeopleList({
         key={person.id}
         name={person.displayName}
         detail={
-          [person.title, shared.has(person.displayName) && person.workEmail].filter(Boolean).join(' · ') ||
-          undefined
+          [person.title, shared.has(person.displayName) && person.workEmail]
+            .filter(Boolean)
+            .join('\u00a0· ') || undefined
         }
         tag={names.find((name) => term && name.toLowerCase().includes(term)) ?? names[0]}
         depth={depth}
@@ -309,15 +324,14 @@ export function PeopleField({
     // The list goes away with the focus in it.
     button.current?.focus()
   }
-  const names = value.map((id) => (directory ? nameOf(directory.people, id) : '…'))
+  const names = value.map((id) => (directory ? fullName(directory, id) : '…'))
   return (
     <div className="mg-pick-stack" ref={field}>
       <PickField
         ref={button}
         label={
           <>
-            {label}
-            {multiple && value.length > 0 && ` · ${value.length}명`}
+            {label} {multiple && value.length > 0 && <Badge>{value.length}명</Badge>}
           </>
         }
         value={names.join(ordered ? ' → ' : ', ')}
@@ -327,7 +341,11 @@ export function PeopleField({
         data-conflict={mark?.['data-conflict']}
         aria-invalid={mark?.['aria-invalid']}
         aria-describedby={mark?.['aria-describedby']}
-        onClick={() => setOpen(!open)}
+        onClick={(e) => {
+          // Safari leaves the focus behind on a press, and Escape only works from inside this field.
+          e.currentTarget.focus()
+          setOpen(!open)
+        }}
       />
       {open &&
         (directory ? (
@@ -458,8 +476,8 @@ export function RouteEditor({
         <ol className="mg-pick-lines">
           {stages.map((stage, index) => {
             const both = stage.mode === 'parallel'
-            const names = stage.approverIds.map((one) => nameOf(directory.people, one))
-            const subject = names.join(', ') || `${index + 1}단계`
+            const full = stage.approverIds.map((one) => fullName(directory, one)).join(', ')
+            const subject = full || `${index + 1}단계`
             const wrong = invalid && blamed === index ? invalid : undefined
             const only = both ? undefined : directory.people.find((p) => p.id === stage.approverIds[0])
             const usable = enabled.includes(stage.mode)
@@ -476,7 +494,12 @@ export function RouteEditor({
                 <div className="mg-pick-line">
                   <span className="mg-pick-step">{index + 1}</span>
                   <span className="mg-pick-who">
-                    <PersonName name={names.join(', ') || '합의자를 선택해 주세요'} detail={only?.title} />
+                    <PersonName
+                      name={only?.displayName || full || '합의자를 선택해 주세요'}
+                      detail={
+                        only && [only.title, apart(directory, only.id)].filter(Boolean).join('\u00a0· ')
+                      }
+                    />
                     {(both || !usable) && (
                       <Badge tone={usable ? 'neutral' : 'warning'}>{modeLabels[stage.mode]}</Badge>
                     )}

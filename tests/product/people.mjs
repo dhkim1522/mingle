@@ -5,7 +5,7 @@ export const peopleList = (scope, name) => scope.getByRole('group', { name, exac
 
 /** The folded field above that list. Its name holds the label, how many are chosen and who. */
 export const peopleField = (scope, name) =>
-  scope.getByRole('button', { name: new RegExp(`^${name}(?: \\(선택\\)| 필수| \\*)?(?: · \\d+명)? `) })
+  scope.getByRole('button', { name: new RegExp(`^${name}(?: \\(선택\\)| 필수| \\*)?(?: \\d+명)? `) })
 
 /** Finds people by name, since the team they are in may be folded, and checks each one. */
 export async function choosePeople(list, ...names) {

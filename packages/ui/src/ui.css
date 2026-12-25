@@ -1196,6 +1196,12 @@ fieldset.mg-themes {
   font-weight: var(--weight-label);
   line-height: var(--leading-label);
 }
+/* The tag takes no height of its own, so the field stays level with the fields beside it. */
+.mg-pick-label > .mg-badge {
+  margin-block: -4px;
+  margin-inline-start: 2px;
+  vertical-align: top;
+}
 .mg-pick-open {
   display: flex;
   align-items: center;
@@ -1240,6 +1246,7 @@ fieldset.mg-themes {
   background: var(--surface);
 }
 .mg-pick-scroll {
+  container-type: inline-size;
   max-height: 340px;
   overflow: auto;
   padding-inline: 8px 4px;
@@ -1274,6 +1281,27 @@ fieldset.mg-themes {
   font-size: var(--font-caption);
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+/* In a narrow field the title and the team go under the name, so a name is not cut in the middle. */
+@container (max-width: 200px) {
+  .mg-pick-box .mg-check-name {
+    word-break: keep-all;
+  }
+  .mg-pick-box .mg-check-item:has(> .mg-pick-tag) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    align-content: center;
+    padding-block: 6px;
+  }
+  .mg-pick-tag {
+    grid-area: 2 / 1;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .mg-pick-mark {
+    grid-row: 1 / span 2;
+  }
 }
 .mg-pick-group {
   width: calc(100% + 8px);

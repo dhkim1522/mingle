@@ -696,7 +696,7 @@ function people(id) {
             pickPerson('정다은', '팀장', 2),
           ),
           flex(btn('병렬 합의 추가', '', 'plus')),
-          sel('참조자 (선택) · 1명', '이윤서'),
+          sel(counted('참조자 (선택)', 1), '이윤서'),
         ),
         footer('compose', '결재 요청', 'sent', '이전'),
         flow(draftSteps, 2),

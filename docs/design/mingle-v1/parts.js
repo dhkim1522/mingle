@@ -59,6 +59,9 @@ const inp = (label, v = '', kind = '', hint = '', suffix = '') =>
       (Array.isArray(hint) ? small(hint[0] + `<span style="display:block;margin-top:2px;color:var(--muted)">${hint[1]}</span>`) : hint ? small(hint) : ''),
   )
 const sel = (label, v) => inp(label, v, 'select')
+// The label of a field that takes several people, with how many are chosen.
+const counted = (label, count) =>
+  `${label} <span class="tag lilac" style="margin-block:-4px;margin-inline-start:2px;vertical-align:top">${count}명</span>`
 const filterSelect = (value) => div('input select filter-select', div('fieldval', value) + i('chevron-down', 16))
 const date = (label, v) => inp(label, v, 'date')
 const password = (txt = '현재 비밀번호') => inp(txt, '••••••••••', 'pass')

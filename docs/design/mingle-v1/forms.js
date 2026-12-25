@@ -208,8 +208,8 @@ const canvasItem = (field, state = '', error = '') =>
 const formSettings = (fresh = false) =>
   stack(
     inp('양식 설명 (선택)', fresh ? '' : '업무에 쓴 비용을 정산해요.'),
-    sel('기본 결재자 (선택)' + (fresh ? '' : ' · 2명'), fresh ? '선택 안 함' : '정다은 → 김하늘'),
-    sel('기본 참조자 (선택)' + (fresh ? '' : ' · 1명'), fresh ? '선택 안 함' : '이윤서'),
+    sel(fresh ? '기본 결재자 (선택)' : counted('기본 결재자 (선택)', 2), fresh ? '선택 안 함' : '정다은 → 김하늘'),
+    sel(fresh ? '기본 참조자 (선택)' : counted('기본 참조자 (선택)', 1), fresh ? '선택 안 함' : '이윤서'),
     togg('새 기안에서 사용', '끄면 구성원이 이 양식을 고를 수 없어요.', true),
   )
 const orderButtons = () =>
@@ -439,7 +439,7 @@ function formComposeItems() {
         sel(required('외근자'), '김하늘'),
         div('fx-fixed', inp(required('부서'), '제품팀')),
       ),
-      sel('함께 가는 사람 (선택) · 2명', '박솔, 정다은'),
+      sel(counted('함께 가는 사람 (선택)', 2), '박솔, 정다은'),
       formRow(div('fr-2', inp(required('기간'), '2026. 12. 21. ~ 2026. 12. 23.', 'date')), inp('예상 경비 (선택)', '120,000', '', '', '원')),
       stack(b('준비물 (선택)'), div('fx-checks', tick('노트북') + tick('명함', false) + tick('제품 소개서', false))),
       div('fx-divider', '정산 정보'),

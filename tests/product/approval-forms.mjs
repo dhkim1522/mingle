@@ -893,6 +893,23 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(draft.getByRole('textbox', { name: long })).toHaveValue('제품팀')
   // Someone in two departments gets the choice between them.
   const traveller = (await admin.get('/members')).items.find((p) => p.id === boss).displayName
+  // Three items share a row here. The narrow list still keeps every name on one line.
+  await lead.click()
+  const narrow = peopleList(draft, '출장자')
+  await narrow.getByRole('searchbox').fill('팀')
+  await expect(narrow.getByRole('listitem').first()).toBeVisible()
+  const broken = await narrow
+    .locator('.mg-check-name > b')
+    .evaluateAll((names) => names.filter((e) => e.getClientRects().length > 1).map((e) => e.textContent))
+  assert.deepEqual(broken, [], '좁은 목록에서 꺾인 이름')
+  if (process.env.MINGLE_VISUAL !== '1') await inspect('compose-form-narrow')
+  // Escape right after opening closes the list, not the dialog around it.
+  await page.keyboard.press('Escape')
+  await expect(narrow).toHaveCount(0)
+  await lead.click()
+  await page.keyboard.press('Escape')
+  await expect(narrow).toHaveCount(0)
+  await expect(draft).toBeVisible()
   await chooseOne(draft, '출장자', traveller)
   await expect(lead).toHaveText(traveller)
   const team = draft.getByRole('combobox', { name: long })
