@@ -454,16 +454,16 @@ export async function workspace(browser, origin, keys) {
 
     // A read in the other view changes the room revision without invalidating its message history.
     const previousSequence = await lead.locator('.msw-history [data-seq]').last().getAttribute('data-seq')
-    const delta = lead.waitForRequest((request) => {
-      const path = new URL(request.url())
-      return request.method() === 'GET' && /\/rooms\/[^/]+\/messages$/.test(path.pathname)
+    const delta = lead.waitForResponse((response) => {
+      const path = new URL(response.url())
+      return response.request().method() === 'GET' && /\/rooms\/[^/]+\/messages$/.test(path.pathname)
     })
     const incremental = '이어서 수신 ' + suffix
     await member.getByLabel('메시지 보내기').fill(incremental)
     await button(member, '메시지 전송').click()
-    const query = new URL((await delta).url()).searchParams
-    expect(query.get('afterSeq')).toBe(previousSequence)
-    expect(query.get('limit')).toBe('1')
+    const tail = await delta
+    expect(new URL(tail.url()).searchParams.get('afterSeq')).toBe(previousSequence)
+    expect((await tail.json()).items.map((message) => message.body)).toEqual([incremental])
     await expect(lead.getByRole('article').filter({ hasText: incremental })).toHaveCount(1)
 
     // An authorization error must discard the visible snapshot even after a successful refresh.

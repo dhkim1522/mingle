@@ -282,6 +282,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const hiddenRooms = useMemo(() => roomRows?.filter((room) => room.hidden) ?? [], [roomRows])
   const visibleRooms = useMemo(() => roomRows?.filter((room) => !room.hidden), [roomRows])
   const rooms = { ...roomList, rows: visibleRooms }
+  // The open conversation reads its new messages without waiting for the room list.
+  const roomSignals = useRef(new Set<(roomId: string) => void>())
   useEffect(
     () =>
       live(
@@ -289,7 +291,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         (type, event) => {
           if (type === 'room.changed' && event?.readSeq !== undefined) {
             acknowledgeRead(event.resourceId, event.readSeq)
-          } else refresh(type)
+          } else {
+            if (type === 'room.changed' && event)
+              for (const signal of roomSignals.current) signal(event.resourceId)
+            refresh(type)
+          }
         },
         onRevoked,
       ),
@@ -753,6 +759,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 enter={enter}
                 newRoom={(person) => setRoomDialog(person ?? 'new')}
                 connection={version.directory}
+                signals={roomSignals}
                 refresh={refresh}
                 convert={setConvert}
                 created={created}

@@ -1,6 +1,6 @@
 # Slack
 
-조사일 2026-12-25 · 범위: 메신저(1:1·그룹 DM·채널), 알림 목록. [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-25 · 범위: 메신저(1:1·그룹 DM·채널), 알림 목록, 워크스페이스 아이콘. [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 사람 추가와 그룹 전환
 
@@ -76,6 +76,11 @@
 ## 날짜 칸
 
 - 빈 날짜 칸에는 형식 대신 “Select a date” 같은 문구를 두고, 고르면 날짜를 표시한다. 처음 값(`initial_date`)을 미리 넣을 수 있다(2026-12-24 확인). — [Date picker element](https://docs.slack.dev/reference/block-kit/block-elements/date-picker-element)
+
+## 워크스페이스 아이콘과 이름
+
+- 회사가 올린 정사각 아이콘으로 워크스페이스를 구분한다. — [아이콘 등록](https://slack.com/help/articles/204379773-Upload-a-Slack-icon)
+- 왼쪽 위 워크스페이스 아이콘을 누르면 로그인한 워크스페이스 목록이 열린다. — [전환](https://slack.com/help/articles/1500002200741-Switch-between-workspaces)
 
 ## 확인 필요
 

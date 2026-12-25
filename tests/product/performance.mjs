@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { address, testSite } from './managed-login.mjs'
+import { address, loginPage, testSite } from './managed-login.mjs'
 
 // Fixed lab profile. The landing page and sign-in form have separate LCP
 // samples. Time to useful content excludes neither authorization nor rendering.
@@ -15,6 +15,22 @@ const budgets = {
   board: 1000,
   room: 1000,
   save: 1000,
+  peer: 1000,
+  inbox: 1000,
+  directory: 1000,
+  approvals: 1000,
+  calendar: 1000,
+  attendance: 1000,
+  hr: 1000,
+}
+// Menu, its heading, and whether a phone keeps it under '더보기'.
+const menus = {
+  inbox: ['알림', '알림'],
+  directory: ['주소록', '주소록', true],
+  approvals: ['결재', '전자결재'],
+  calendar: ['일정', '회사 캘린더', true],
+  attendance: ['근태·휴가', '근태·휴가', true],
+  hr: ['인사 관리', '인사 관리', true],
 }
 const runs = 4
 const roomTitle = '신규 서비스 출시 준비'
@@ -51,6 +67,34 @@ export async function painted(page, selector, text = '', navigation = false) {
   )
 }
 
+// A menu is ready once its heading shows and nothing on it is still loading.
+// A second request can start right after the first, so the state must hold.
+// A failed request or one that never ends is not a time, so it fails here.
+async function settled(page, heading) {
+  return page.evaluate(
+    (heading) =>
+      new Promise((resolve, reject) => {
+        const limit = performance.now() + 8000
+        const visible = (selector, text) =>
+          [...document.querySelectorAll(selector)].some(
+            (el) => el.checkVisibility({ visibilityProperty: true }) && el.textContent.includes(text),
+          )
+        let since
+        const frame = () => {
+          const now = performance.now()
+          if (!visible('h1', heading) || visible('[role=status]', '불러오는 중')) since = undefined
+          else since ??= now
+          if (visible('[role=alert]', '불러오지 못했어요')) reject(new Error(`${heading}: 불러오지 못했어요`))
+          else if (now > limit) reject(new Error(`${heading}: 8초 안에 열리지 않았어요`))
+          else if (since && now - since > 300) resolve(since - window.clickTime)
+          else requestAnimationFrame(frame)
+        }
+        requestAnimationFrame(frame)
+      }),
+    heading,
+  )
+}
+
 export async function vitals(page) {
   await page.evaluate(async () => {
     await document.fonts.ready
@@ -74,20 +118,35 @@ export async function vitals(page) {
   )
 }
 
-async function sample(browser, origin, keys, width, index) {
+async function open(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } })
   page.setDefaultTimeout(8000)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Network.enable')
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 80,
+    downloadThroughput: 1250000,
+    uploadThroughput: 625000,
+  })
+  await page.addInitScript(observe)
+  return page
+}
+
+// The colleague who has the same conversation open while messages arrive.
+async function colleague(browser, origin, keys, width) {
+  const page = await open(browser, width)
+  await loginPage(page, origin, keys, 'yun')
+  await page.getByRole('button', { name: '대화', exact: true }).first().click()
+  await page.getByTitle(roomTitle, { exact: true }).first().click()
+  await painted(page, '.msw-history [data-seq]', '다음 주부터')
+  return page
+}
+
+async function sample(browser, origin, keys, width, index, peer) {
+  const page = await open(browser, width)
   const values = {}
   try {
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send('Network.enable')
-    await cdp.send('Network.emulateNetworkConditions', {
-      offline: false,
-      latency: 80,
-      downloadThroughput: 1250000,
-      uploadThroughput: 625000,
-    })
-    await page.addInitScript(observe)
     const button = (name) => page.getByRole('button', { name, exact: true }).first()
     await page.goto(origin + '/', { waitUntil: 'commit' })
     await page.locator('#headline').waitFor()
@@ -122,6 +181,11 @@ async function sample(browser, origin, keys, width, index) {
     values.restore = await painted(page, first, '오늘 일정', true)
     await button('업무').click()
     values.board = await painted(page, '[data-card=subject]', '확인 메일 제목 수정')
+    for (const [name, [menu, heading, more]] of Object.entries(menus)) {
+      if (more && width === 390) await button('더보기').click()
+      await page.getByRole('button', { name: menu, exact: true }).filter({ visible: true }).last().click()
+      values[name] = await settled(page, heading)
+    }
     await button('대화').click()
     await page.getByTitle(roomTitle, { exact: true }).first().click()
     values.room = await painted(page, '.msw-history [data-seq]', '다음 주부터')
@@ -131,12 +195,17 @@ async function sample(browser, origin, keys, width, index) {
       (response) =>
         response.request().method() === 'POST' && response.url() === origin + '/v1/rooms/launch/messages',
     )
+    // Both pages run on this computer, so their wall clocks are the same.
+    const arrived = painted(peer, '.msw-history [data-seq]', message).then(() =>
+      peer.evaluate(() => performance.timeOrigin + performance.now()),
+    )
     await button('메시지 전송').click()
     const response = await saved
     assert.equal(response.status(), 201)
     assert.equal((await response.json()).body, message)
     values.save = await page.evaluate(() => performance.now() - window.clickTime)
     await painted(page, '.msw-history [data-seq]', message)
+    values.peer = (await arrived) - (await page.evaluate(() => performance.timeOrigin + window.clickTime))
     return values
   } finally {
     await page.close()
@@ -150,7 +219,9 @@ export async function measurePerformance(browser, origin, startup, keys) {
   const failures = []
   for (const width of [1440, 390]) {
     const samples = []
-    for (let i = 0; i < runs; i++) samples.push(await sample(browser, origin, keys, width, i))
+    const peer = await colleague(browser, origin, keys, width)
+    for (let i = 0; i < runs; i++) samples.push(await sample(browser, origin, keys, width, i, peer))
+    await peer.close()
     for (const [name, budget] of Object.entries(budgets)) {
       const results = samples.map((s) => s[name]).sort((a, b) => a - b)
       assert.ok(
