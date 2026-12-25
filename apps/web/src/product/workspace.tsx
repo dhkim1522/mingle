@@ -301,8 +301,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const inactive = useRows<PersonLabel>(
     client,
     '/inactive-members?limit=100',
-    version.directory,
-    version.directory,
+    version.directory + version.groups,
+    version.directory + version.groups,
   )
   const [statusOpen, openStatus] = useState(false)
   // Meetings, absences and the local workday can change without any write.

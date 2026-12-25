@@ -63,6 +63,11 @@ export async function formerNames(browser, origin, keys) {
     const { etag } = await admin.get('/admin/members/' + id)
     await admin.patch('/admin/members/' + id, change, etag)
   }
+  const back = {
+    status: 'active',
+    teamIds: [team.id],
+    roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
+  }
   await status(held.id, { status: 'suspended' })
   await status(gone.id, { status: 'departed', handoverId: me.id })
   // Issued but never signed in: still unknown to colleagues.
@@ -147,16 +152,22 @@ export async function formerNames(browser, origin, keys) {
     await expect(dialog.locator('.mg-update-info')).toContainText('생성자: 이전 구성원')
     await expect(assignee).toHaveValue(held.id)
     await page.unroute(former)
+
+    // Someone suspended while the task is open leaves the list, not the record.
+    await status(held.id, back)
+    await page.reload()
+    await button('업무').click()
+    await button('견적 정리').click()
+    await expect(assignee.locator('option')).toHaveText(['미지정', '가람', '라온'])
+    await status(held.id, { status: 'suspended' })
+    await expect(assignee.locator('option')).toHaveText(['미지정', '라온', '가람'])
+    await expect(assignee).toHaveValue(held.id)
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
   }
 
   // Back at work, the person is an ordinary colleague again.
-  await status(held.id, {
-    status: 'active',
-    teamIds: [team.id],
-    roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
-  })
+  await status(held.id, back)
   assert.deepEqual((await me.get(list)).items, [former[0]])
 }
