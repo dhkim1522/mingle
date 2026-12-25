@@ -63,8 +63,10 @@ function apart({ people, teams }: PeopleDirectory, id: string) {
   const person = people.find((one) => one.id === id)
   const twins = people.filter((one) => one.id !== id && one.displayName === person?.displayName)
   if (!person || !twins.length) return
-  const team = teams.find((one) => one.id === person.teamIds[0])
-  return team && !twins.some((one) => one.teamIds.includes(team.id)) ? team.name : person.workEmail
+  const team = teams.find((one) => one.id === person.teamIds[0])?.name
+  // Teams under different parents may share a name, so the names are what is compared.
+  const same = teams.filter((one) => one.name === team).map((one) => one.id)
+  return team && !twins.some((one) => one.teamIds.some((id) => same.includes(id))) ? team : person.workEmail
 }
 /** A name that is read on its own, away from the list. */
 function fullName(directory: PeopleDirectory, id: string) {

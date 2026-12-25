@@ -92,20 +92,28 @@ async function sameNames(page) {
   await button(page, '결재').click()
   const teams = (await (await loaded).json()).items
   const emails = ['one@example.com', 'two@example.com']
-  let sameTeam = false
+  let same = ''
   const members = (url) => url.pathname === '/v1/members'
+  const listed = (url) => url.pathname === '/v1/teams'
   await page.route(members, async (route) => {
     const response = await route.fetch()
     const body = await response.json()
     const [one, two] = ['김하늘', '박솔'].map((name) => body.items.find((p) => p.displayName === name))
     two.displayName = one.displayName
     one.teamIds = [teams[0].id]
-    two.teamIds = [teams[sameTeam ? 0 : 1].id]
+    two.teamIds = [teams[same === 'team' ? 0 : 1].id]
     one.workEmail = emails[0]
     two.workEmail = emails[1]
     await route.fulfill({ response, json: body })
   })
-  for (sameTeam of [false, true]) {
+  // Two teams under different parents may share a name.
+  await page.route(listed, async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    if (same === 'name') body.items.find((t) => t.id === teams[1].id).name = teams[0].name
+    await route.fulfill({ response, json: body })
+  })
+  for (same of ['', 'name', 'team']) {
     await page.reload()
     await button(page, '결재').click()
     await button(page, '위임 관리').click()
@@ -114,13 +122,14 @@ async function sameNames(page) {
       await field.click()
       await list.getByRole('searchbox').fill('김하늘')
       await list.getByRole('listitem').filter({ hasText: emails[at] }).getByRole('radio').click()
-      await expect(field).toHaveText(`김하늘 (${sameTeam ? emails[at] : teams[at].name})`)
+      await expect(field).toHaveText(`김하늘 (${same ? emails[at] : teams[at].name})`)
     }
     await page.keyboard.press('Escape')
     await button(page, '나가기').click()
     await expect(panel).toHaveCount(0)
   }
   await page.unroute(members)
+  await page.unroute(listed)
   await page.reload()
 }
 
