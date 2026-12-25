@@ -249,8 +249,30 @@ export async function workspace(browser, origin, keys) {
     await member.locator('.msw-room-list').getByTitle('김하늘').click()
     await expect(compose).toHaveValue(draft)
     await expect(find).toHaveCount(0)
-    await member.setViewportSize({ width: 1280, height: 800 })
+    // Beside the list the results still cover the messages, so every way in closes them.
+    await member.setViewportSize({ width: 1024, height: 800 })
+    await magnifier.click()
+    await expect(compose).toBeHidden()
+    await member.locator('.msw-room-list').getByTitle('김하늘').click()
+    await expect(find).toHaveCount(0)
+    await expect(compose).toHaveValue(draft)
     await search.fill(message)
+    for (const open of [
+      () => hits.getByRole('button').filter({ hasText: message }).click(),
+      async () => {
+        await button(member, '알림').click()
+        await member.getByLabel('알림 종류').selectOption('message')
+        await member.getByRole('button', { name: /김하늘.*새 메시지/ }).click()
+      },
+    ]) {
+      await magnifier.click()
+      await expect(findField).toBeFocused()
+      await open()
+      await expect(find).toHaveCount(0)
+      await expect(selected).toBeFocused()
+      await expect(compose).toHaveValue(draft)
+    }
+    await member.setViewportSize({ width: 1280, height: 800 })
     await expect(hits.getByRole('button').filter({ hasText: message })).toHaveCount(1)
     // Deleting the chat message must revoke search hits, previews and task links.
     await button(lead, '대화').click()

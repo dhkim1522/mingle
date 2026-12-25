@@ -351,6 +351,16 @@ export function Chat(props: ChatProps) {
   useEffect(() => {
     setFind((current) => (current.roomId === roomId ? current : { roomId, open: false, text: '' }))
   }, [roomId])
+  // Results that cover the messages step aside for a message or room opened from anywhere.
+  function uncover() {
+    if (window.matchMedia(FIND_COVERS).matches) setFind((current) => ({ ...current, open: false }))
+  }
+  const spot = `${props.target ?? ''}:${visit}:${props.linkVisit}`
+  const [shownSpot, setShownSpot] = useState(spot)
+  if (spot !== shownSpot) {
+    setShownSpot(spot)
+    uncover()
+  }
   function closeFind() {
     setFind({ roomId, open: false, text: '' })
     findButton.current?.focus({ preventScroll: true })
@@ -457,6 +467,7 @@ export function Chat(props: ChatProps) {
                             }
                             onClick={() => {
                               reveal(item.id)
+                              uncover()
                               enter(item.id)
                             }}
                           >
@@ -546,7 +557,7 @@ export function Chat(props: ChatProps) {
             finding={finding}
             toggleFind={toggleFind}
             findButton={findButton}
-            key={`${room.id}:${props.target ?? ''}:${visit}:${props.linkVisit}`}
+            key={`${room.id}:${spot}`}
             {...props}
             room={room}
             jump={jump}
@@ -582,11 +593,7 @@ export function Chat(props: ChatProps) {
                   roomId={room.id}
                   keyword={findText}
                   revision={rooms.revision}
-                  jump={(id, seq) => {
-                    if (window.matchMedia(FIND_COVERS).matches)
-                      setFind((current) => ({ ...current, open: false }))
-                    jump(id, seq)
-                  }}
+                  jump={jump}
                   selected={{ room: room.id, seq: props.target }}
                 />
               )}
