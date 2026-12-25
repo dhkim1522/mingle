@@ -1,6 +1,6 @@
 # 협업·운영 도구
 
-조사일 2026-12-25 · 범위: 같은 자료를 다른 사람이 먼저 저장했을 때의 동작, 비활성 사용자의 이름, 홈과 내 할 일. 문서로만 확인했고 화면은 직접 보지 않았다.
+조사일 2026-12-25 · 범위: 같은 자료를 다른 사람이 먼저 저장했을 때의 동작, 비활성 사용자의 이름, 홈과 내 할 일, 상세 패널과 댓글, 이어서 승인. 문서로만 확인했고 화면은 직접 보지 않았다.
 
 ## 동시 수정
 
@@ -23,3 +23,12 @@
 
 - Notion: 사이드바의 홈에서 확인이 필요한 페이지와 할 일을 보여 준다. — [Notion 도움말](https://www.notion.com/help/home-and-my-tasks)
 - Asana: 홈의 ‘My tasks’에 내가 맡은 일을 모으고 예정·지남·완료로 본다. — [Asana 소개](https://asana.com/features/project-management/home)
+
+## 상세 패널과 업무 댓글
+
+- Notion: 데이터베이스 항목을 화면 오른쪽에 열고(side peek) 왼쪽 목록은 계속 보고 누를 수 있다. — [Notion 변경 기록](https://www.notion.com/releases/2022-07-20)
+- Asana: 댓글은 업무 상세 아래에 두고 협업 참여자 모두에게 알린다. 담당자는 자동으로 참여한다(검색 요약만 확인). — [Asana 도움말](https://help.asana.com/s/article/task-comments-and-attachments)
+
+## 이어서 승인
+
+- SAP Fiori 승인 앱: 처리한 문서는 목록에서 빠지고 다음 문서가 선택되며 완료 메시지가 나온다(검색 요약만 확인). — [SAP 설계 지침](https://experience.sap.com/fiori-design-web/v1-32/approval-app)
