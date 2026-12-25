@@ -525,7 +525,7 @@ function TeamPanel({
             dueOn={!board && task === 'new' ? selected : undefined}
             close={() => edit(undefined)}
             openSource={openSource}
-            saved={(item, merged) => {
+            saved={(item) => {
               if ((assignee && assignee !== item.assigneeId) || (project && project !== item.projectId))
                 clear()
               if (!match(item)) search('')
@@ -533,7 +533,7 @@ function TeamPanel({
               if (!board && !item.dueOn) show('보드')
               edit(undefined)
               refresh('task.changed')
-              toast.success(merged ?? '업무를 저장했어요.')
+              toast.success('업무를 저장했어요.')
             }}
           />
         )}
@@ -544,11 +544,11 @@ function TeamPanel({
             day={selected}
             event={event === 'new' ? undefined : event}
             close={() => schedule(undefined)}
-            saved={(item, merged) => {
+            saved={(item) => {
               move(wallClock(item.startsAt, session.timeZone).slice(0, 10))
               schedule(undefined)
               refresh('calendar.changed')
-              toast.success(item.cancelledAt ? '일정을 취소했어요.' : (merged ?? '일정을 저장했어요.'))
+              toast.success(item.cancelledAt ? '일정을 취소했어요.' : '일정을 저장했어요.')
             }}
           />
         )}
