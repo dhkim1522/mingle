@@ -1642,6 +1642,9 @@ async function review(owner, large) {
       await findText.fill('확인 메일')
       await find.getByRole('button').filter({ hasText: '확인 메일' }).first().waitFor()
       await inspect('chat-find')
+      // The panel must not squeeze the composer beside it.
+      await width(1440)
+      await expect(btn('메시지 전송')).toBeInViewport({ ratio: 1 })
       await width(390)
       await click('검색 닫기', find)
       await click('메시지 메뉴', source)

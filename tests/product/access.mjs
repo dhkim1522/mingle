@@ -275,12 +275,33 @@ export async function access(origin, keys) {
   assert.equal((await admin.post(next, term, 200)).items[0].seq, parent.seq)
   // One conversation: other rooms stay out, and naming a room grants nothing.
   const inRoom = { ...term, roomId: privateRoom.id }
-  const elsewhere = (await admin.get('/rooms')).items.find((r) => r.id !== privateRoom.id)
+  const stray = token + ' 다른 방'
+  await fixture(origin, async (db) => {
+    await db.query(
+      "INSERT INTO rooms(tenant_id,id,kind,name,last_seq,version) VALUES ('sand','elsewhere','group','다른 방',1,1)",
+    )
+    await db.query("INSERT INTO room_members(tenant_id,room_id,member_id) VALUES ('sand','elsewhere',$1)", [
+      sand,
+    ])
+    await db.query(
+      `INSERT INTO messages(tenant_id,id,room_id,seq,sender_id,client_message_id,body)
+       VALUES ('sand','stray','elsewhere',1,$1,'stray',$2)`,
+      [sand, stray],
+    )
+  })
+  assert.equal((await admin.post(search, term, 200)).items[0].excerpt, stray)
   const oneRoom = await admin.post(search, inRoom, 200)
   assert.equal(oneRoom.items[0].seq, sent.seq)
-  assert.deepEqual(await admin.post(search, { ...term, roomId: elsewhere.id }, 200), {
-    items: [],
-    nextCursor: null,
+  const strayOnly = await admin.post(search, { ...term, roomId: 'elsewhere' }, 200)
+  assert.equal(strayOnly.items[0].excerpt, stray)
+  assert.equal(strayOnly.nextCursor, null)
+  await fixture(origin, async (db) => {
+    for (const [table, key] of [
+      ['messages', 'room_id'],
+      ['room_members', 'room_id'],
+      ['rooms', 'id'],
+    ])
+      await db.query(`DELETE FROM ${table} WHERE tenant_id='sand' AND ${key}='elsewhere'`)
   })
   for (const denied of [staff, second]) {
     assert.deepEqual(await denied.post(search, inRoom, 200), { items: [], nextCursor: null })

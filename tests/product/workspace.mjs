@@ -246,10 +246,12 @@ export async function workspace(browser, origin, keys) {
     await expect(findField).toHaveValue(message)
     await button(member, '대화 목록').click()
     await expect(find).toHaveCount(0)
-    await member.goBack()
+    await member.locator('.msw-room-list').getByTitle('김하늘').click()
     await expect(compose).toHaveValue(draft)
     await expect(find).toHaveCount(0)
     await member.setViewportSize({ width: 1280, height: 800 })
+    await search.fill(message)
+    await expect(hits.getByRole('button').filter({ hasText: message })).toHaveCount(1)
     // Deleting the chat message must revoke search hits, previews and task links.
     await button(lead, '대화').click()
     const original = lead.getByRole('article', { name: '내 메시지' }).filter({ hasText: message })

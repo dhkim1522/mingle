@@ -676,7 +676,7 @@ button.msw-quote:focus-visible {
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr) 320px;
+  grid-template: auto auto auto minmax(0, 1fr) fit-content(52%) / minmax(0, 1fr) 320px;
 }
 .msw-room[data-finding="true"] > .msw-conversation {
   grid-area: 1 / 1 / -1 / -1;
@@ -700,6 +700,10 @@ button.msw-quote:focus-visible {
 }
 .msw-conversation > footer {
   grid-row: 5;
+}
+/* The row above limits the height. A percentage here would mean the footer's own row. */
+.msw-room[data-finding="true"] > .msw-conversation > footer {
+  max-height: none;
 }
 .msw-find {
   grid-area: 2 / 2 / -1 / -1;
