@@ -20,6 +20,7 @@
 | --- | --- |
 | 첫 작업, 환경 문제, 로컬에서 보여 줘 | [mingle-start](.agents/skills/mingle-start/SKILL.md) |
 | 해야 할 일, 남은 작업, 다음 작업 | [mingle-todo](.agents/skills/mingle-todo/SKILL.md) |
+| 진행 상황, 진행도, 현황 | [mingle-progress](.agents/skills/mingle-progress/SKILL.md) |
 | 화면, 문구, 정렬, 접근성, 동작 중 흔들림 | [mingle-ui](.agents/skills/mingle-ui/SKILL.md) |
 | 기능 오류, 계정·권한, 업무 규칙, API·DB 변경 | [mingle-feature](.agents/skills/mingle-feature/SKILL.md) |
 | 변경 검토, 커밋, main에 바로 반영, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·완료 처리 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |

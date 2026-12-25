@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { progress } from '../../scripts/progress.mjs'
 import { todo } from '../../scripts/todo.mjs'
 import { checkUIEvidence, fields } from '../../scripts/ui-evidence.mjs'
 
@@ -218,4 +219,81 @@ test('할 일은 기다리는 이슈가 많은 순서로 짧게 안내한다', (
   const busy = todo({ ...data, prs: [failed] })
   assert.match(busy, /\n1\. \[#1 /)
   assert.match(busy, /\*\*내 PR\*\*\n- \[#22 PR\]\(\S+\): 검사 실패/)
+})
+
+test('진행 현황은 현재 마일스톤, PR, 이 저장소의 작업 세션만 표로 보여 준다', () => {
+  const issue = (number, title, milestone, body, state = 'OPEN') => ({
+    number,
+    title,
+    body,
+    state,
+    url: 'https://example.com/' + number,
+    milestone: milestone && { title: milestone },
+    assignees: [{ login: 'dhkim1522' }],
+  })
+  const data = {
+    today: '2026-12-22',
+    current: 'me',
+    milestones: [
+      { title: '확장', due_on: null },
+      { title: '베타', due_on: '2027-01-15T08:00:00Z' },
+      { title: 'MVP', due_on: '2026-12-31T08:00:00Z' },
+      { title: '준비', due_on: '2026-12-20T08:00:00Z' },
+    ],
+    issues: [
+      issue(1, '시작 전', 'MVP', '- [ ] 첫 일\n- [ ] 둘째 일'),
+      issue(
+        2,
+        '진행 중',
+        'MVP',
+        '- [x] 끝난 일\r\n- [ ] [설치 파일](https://example.com/a) 확인\r\n  - [ ] 하위\r\n',
+      ),
+      issue(3, 'PR 있음', 'MVP', '- [ ] 일 | 하나'),
+      issue(4, '닫힘', 'MVP', '- [ ] 체크 없이 닫은 일', 'CLOSED'),
+      issue(5, '늦은 일', '준비', '- [ ] 일'),
+      issue(6, '다음 일', '베타', '- [x] 일'),
+      issue(7, '외부 제안', null, '- [ ] 일'),
+    ],
+    prs: [
+      {
+        number: 20,
+        title: '작업',
+        url: 'https://example.com/20',
+        author: { login: 'someone' },
+        body: '- 관련 이슈: #3 · 이번에 끝낸 할 일: #1과 무관',
+        isDraft: true,
+        mergeStateStatus: 'DIRTY',
+        statusCheckRollup: [],
+        headRefName: 'feat/a',
+      },
+    ],
+    sessions: [
+      { sessionId: 'me', cwd: '/work/app', name: '여기', status: 'busy' },
+      { sessionId: 'b', cwd: '/work/app/apps', name: '기다림', status: 'waiting' },
+      { sessionId: 'c', cwd: '/work/app-other', name: '다른 저장소', status: 'busy' },
+    ],
+    worktrees: [
+      { path: '/work/app', branch: 'feat/a', status: 'UU a.md\n M b.md\n' },
+      { path: '/work/b', branch: undefined, status: '' },
+    ],
+  }
+  const text = progress(data)
+  assert.match(
+    text,
+    /^## MVP · 12월 31일 마감\(9일 남음\)\n\n`███░{7}` \*\*33%\*\* · 할 일 2\/6 · 이슈 1\/4 완료\n/,
+  )
+  const order = [...text.split('## 열린 PR')[0].matchAll(/^\| \[#(\d+)/gm)].map(([, id]) => Number(id))
+  assert.deepEqual(order, [2, 3, 1])
+  assert.match(text, /\| 1\/2 \| 설치 파일 확인 \|/)
+  assert.match(text, /\| 0\/1 \| 일 \\\| 하나 · PR #20 \|/)
+  assert.match(text, /\| 0\/2 \| 첫 일 외 1개 \|/)
+  assert.match(text, /\| someone \| 초안, 충돌 해결 필요 \|/)
+  assert.match(text, /\| 여기 \(지금 대화\) \| 작업 중 \|\n\| 기다림 \| \*\*확인 기다림\*\* \|/)
+  assert.match(text, /\| feat\/a \| 2개 \(\*\*충돌 1개\*\*\) \| #20 \|\n\| 브랜치 없음 \| 없음 \| 없음 \|/)
+  assert.match(
+    text,
+    /\| 준비 \| 12월 20일 \(\*\*2일 지남\*\*\) \| 0\/1 \| 0\/1 \|\n\| 베타 \| 1월 15일 \| 0\/1 \| 1\/1 \|/,
+  )
+  assert.doesNotMatch(text, /외부 제안|다른 저장소|확장/)
+  assert.match(progress({ ...data, sessions: undefined }), /작업 세션은 확인하지 못했습니다/)
 })
