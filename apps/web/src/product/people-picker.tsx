@@ -6,13 +6,13 @@ import {
   Notice,
   PersonName,
   PickField,
-  PickGroup,
   type PickKind,
   PickPerson,
   SearchField,
 } from '@mingle/ui'
-import { ArrowDown, ArrowUp, Check, Plus, UserRoundPlus, X } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Plus, UserRoundPlus, X } from 'lucide-react'
+import { Popover } from 'radix-ui'
+import { type ReactElement, type ReactNode, useState } from 'react'
 import { modeLabels, nameOf, type PersonLabel } from './business-labels'
 import type { FieldControl } from './field-errors'
 
@@ -25,43 +25,15 @@ export type PeopleDirectory = {
   /** Those who left included, to name someone chosen earlier. */
   names: PersonLabel[]
   teams: Team[]
-  session: Schema['Session']
+  session: { membership: Pick<Schema['Session']['membership'], 'membershipId'> }
 }
 
-type Branch = { team: Team; people: Person[]; branches: Branch[]; members: Set<string> }
-const recentShown = 3
-const recentKept = 5
-
-/** The visible part of the organization: teams nobody can be chosen from are left out. */
-function organize(teams: Team[], people: Person[]) {
-  const known = new Set(teams.map((team) => team.id))
-  // A team whose parent is gone or hidden stands at the top.
-  const above = ({ parentId }: Team) => (parentId && known.has(parentId) ? parentId : '')
-  const grow = (parent: string): Branch[] =>
-    teams
-      .filter((team) => above(team) === parent)
-      .flatMap((team) => {
-        const own = people.filter((person) => person.teamIds.includes(team.id))
-        const branches = grow(team.id)
-        const members = new Set([...own.map((p) => p.id), ...branches.flatMap((b) => [...b.members])])
-        return members.size ? [{ team, people: own, branches, members }] : []
-      })
-  const roots = grow('')
-  const placed = new Set(roots.flatMap((root) => [...root.members]))
-  return { roots, rest: people.filter((person) => !placed.has(person.id)) }
-}
-
-/** My teams and what is above them, or the top level when I have no team to show. */
-function firstOpen({ people, teams, session }: PeopleDirectory, roots: Branch[]) {
-  const mine = new Set(people.find((p) => p.id === session.membership.membershipId)?.teamIds)
-  const open = new Set<string>()
-  const visit = (branch: Branch): boolean => {
-    const inside = branch.branches.map(visit).some(Boolean)
-    if (inside || mine.has(branch.team.id)) open.add(branch.team.id)
-    return open.has(branch.team.id)
-  }
-  for (const root of roots) visit(root)
-  return open.size || !teams.length ? open : new Set(roots.map((root) => root.team.id))
+/** Me first, then the people who share a team with me, or with `near`, then everyone else by name. */
+function inOrder({ people, session }: PeopleDirectory, candidates: Person[], near?: string) {
+  const me = session.membership.membershipId
+  const mine = new Set(people.find((person) => person.id === (near ?? me))?.teamIds)
+  const rank = (person: Person) => (person.id === me ? 0 : person.teamIds.some((id) => mine.has(id)) ? 1 : 2)
+  return candidates.toSorted((a, b) => rank(a) - rank(b) || a.displayName.localeCompare(b.displayName, 'ko'))
 }
 
 /** What tells someone apart from a member with the same name: the team, or the email when that is the same. */
@@ -80,140 +52,89 @@ function fullName(directory: PeopleDirectory, id: string) {
   return nameOf(directory.names, id) + (more ? ` (${more})` : '')
 }
 
-const recentKey = ({ membership }: Schema['Session']) =>
-  `mingle.people.recent.${membership.tenantId}.${membership.membershipId}`
-function readRecent(session: Schema['Session']): string[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(recentKey(session)) ?? '[]')
-    return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : []
-  } catch {
-    return []
-  }
-}
-function remember(session: Schema['Session'], id: string) {
-  const next = [id, ...readRecent(session).filter((one) => one !== id)].slice(0, recentKept)
-  try {
-    localStorage.setItem(recentKey(session), JSON.stringify(next))
-  } catch {
-    // Storage may be unavailable in a private browser window.
-  }
+/** Group rooms offered above the people, for a message that may go to both. */
+export type RoomChoices = {
+  rooms: { id: string; name: string }[]
+  value: string[]
+  max: number
+  onChange: (ids: string[]) => void
 }
 
 type ListProps = {
   /** What is being chosen, read out as the name of the list. */
-  label: string
+  name: string
   directory: PeopleDirectory
   /** Who can be chosen. Everyone unless given. */
   candidates?: Person[]
   kind: PickKind
   value: string[]
   max?: number
+  /** The first row, which chooses nobody. Left out where someone has to be chosen. */
+  none?: string
+  rooms?: RoomChoices
+  /** Whose teammates come first. Mine unless given. */
+  near?: string
   /** Place in the order, for lists where it counts. */
   stepOf?: (id: string) => number | undefined
   onPick: (id: string, chosen: boolean) => void
-  mark?: FieldControl
-  children?: ReactNode
+  onNone?: () => void
 }
 
-/** The one list people are chosen from: search, recent choices, then the organization. */
+/** The one list people are chosen from: a search and the names, each with a team at the right. */
 function PeopleList({
-  label,
+  name,
   directory,
   candidates = directory.people,
   kind,
   value,
   max = Number.POSITIVE_INFINITY,
+  none,
+  rooms,
+  near,
   stepOf,
   onPick,
-  mark,
-  children,
+  onNone,
 }: ListProps) {
-  const { teams, session } = directory
+  const { teams } = directory
   const [query, setQuery] = useState('')
-  // Read once, so rows do not move while several people are being chosen.
-  const [recent] = useState(() => readRecent(session))
-  const { roots, rest } = useMemo(() => organize(teams, candidates), [teams, candidates])
-  const [open, setOpen] = useState(() => firstOpen(directory, roots))
-  const byId = new Map(candidates.map((person) => [person.id, person]))
-  const seen = new Set<string>()
-  const shared = new Set<string>()
-  for (const { displayName } of candidates) (seen.has(displayName) ? shared : seen).add(displayName)
   const term = query.trim().toLowerCase()
+  const known = new Set(candidates.map((person) => person.id))
   const teamNames = (person: Person) =>
     person.teamIds.flatMap((id) => teams.find((team) => team.id === id)?.name ?? [])
-  const found = term
-    ? candidates.filter((person) =>
-        [person.displayName, person.title, person.workEmail, ...teamNames(person)].some((text) =>
-          text?.toLowerCase().includes(term),
-        ),
-      )
-    : []
-  const latest = recent.flatMap((id) => byId.get(id) ?? []).slice(0, recentShown)
-  const lost = value.filter((id) => !byId.has(id))
-
-  function pick(id: string, chosen: boolean) {
-    if (chosen) remember(session, id)
-    onPick(id, chosen)
-  }
-  const row = (person: Person, depth = 0, tagged = false) => {
+  // A team everyone here belongs to tells nobody apart.
+  const oneTeam = teams.some((team) => candidates.every((person) => person.teamIds.includes(team.id)))
+  const found = inOrder(directory, candidates, near).filter(
+    (person) =>
+      !term || [person.displayName, ...teamNames(person)].some((text) => text.toLowerCase().includes(term)),
+  )
+  const foundRooms = rooms?.rooms.filter((room) => !term || room.name.toLowerCase().includes(term)) ?? []
+  const lost = term ? [] : value.filter((id) => !known.has(id))
+  const row = (person: Person) => {
     const checked = value.includes(person.id)
-    const names = tagged ? teamNames(person) : []
+    const names = teamNames(person)
+    const tag = names.find((text) => term && text.toLowerCase().includes(term)) ?? names[0]
+    const more = apart(directory, person.id)
+    const email = more === person.workEmail
     return (
       <PickPerson
         key={person.id}
-        name={person.displayName}
-        detail={
-          [person.title, shared.has(person.displayName) && person.workEmail]
-            .filter(Boolean)
-            .join('\u00a0· ') || undefined
-        }
-        tag={names.find((name) => term && name.toLowerCase().includes(term)) ?? names[0]}
-        depth={depth}
+        name={person.displayName + (person.id === directory.session.membership.membershipId ? ' (나)' : '')}
+        detail={email ? more : undefined}
+        tag={oneTeam && (!more || email) ? undefined : tag}
         kind={kind}
         step={checked ? stepOf?.(person.id) : undefined}
         checked={checked}
         disabled={!checked && kind !== 'one' && value.length >= max}
-        onPick={(chosen) => pick(person.id, chosen)}
+        onPick={(chosen) => onPick(person.id, chosen)}
       />
     )
   }
-  const group = (id: string, name: string, count: number, depth: number, inside: () => ReactNode) => (
-    <PickGroup
-      key={id}
-      name={name}
-      count={count}
-      depth={depth}
-      open={open.has(id)}
-      onToggle={() => {
-        const next = new Set(open)
-        if (!next.delete(id)) next.add(id)
-        setOpen(next)
-      }}
-    >
-      {open.has(id) && inside()}
-    </PickGroup>
-  )
-  const branch = ({ team, people, branches, members }: Branch, depth = 0): ReactNode =>
-    group(team.id, team.name, members.size, depth, () => (
-      <>
-        {people.map((person) => row(person, depth + 1))}
-        {branches.map((child) => branch(child, depth + 1))}
-      </>
-    ))
-
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would need a legend repeating the field's name
-    <div
-      role="group"
-      aria-label={label}
-      className="mg-pick-box"
-      tabIndex={-1}
-      data-field={mark?.['data-field']}
-      data-invalid={mark?.['aria-invalid']}
-      aria-describedby={mark?.['aria-describedby']}
-    >
+    <div role="group" aria-label={name} className="mg-pick-box">
+      {/* Teams are searched too, though the field only asks for a name. */}
       <SearchField
-        label="이름·팀 검색"
+        label={rooms ? '대화방·이름 검색' : '이름 검색'}
         autoComplete="off"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -222,167 +143,225 @@ function PeopleList({
           // Never submits the form around it. The only match is chosen right away.
           e.preventDefault()
           const [only] = found
-          if (found.length !== 1 || value.includes(only.id)) return
-          if (kind === 'one' || value.length < max) pick(only.id, true)
+          if (found.length !== 1 || foundRooms.length || value.includes(only.id)) return
+          if (kind === 'one' || value.length < max) onPick(only.id, true)
         }}
       />
-      <div className="mg-pick-scroll">
-        {lost.length > 0 && (
-          <ul className="mg-check-list">
-            {lost.map((id) => (
+      <ul className="mg-pick-scroll">
+        {none && !term && (
+          <PickPerson name={none} kind="one" checked={!value.length} onPick={() => onNone?.()} />
+        )}
+        {lost.map((id) => (
+          <PickPerson
+            key={id}
+            name={nameOf(directory.names, id)}
+            tag="선택 불가"
+            kind={kind === 'one' ? 'many' : kind}
+            step={stepOf?.(id)}
+            checked
+            onPick={() => onPick(id, false)}
+          />
+        ))}
+        {rooms &&
+          foundRooms.map((room) => {
+            const checked = rooms.value.includes(room.id)
+            return (
               <PickPerson
-                key={id}
-                name={nameOf(directory.names, id)}
-                tag="선택 불가"
-                kind={kind === 'one' ? 'many' : kind}
-                step={stepOf?.(id)}
-                checked
-                onPick={() => onPick(id, false)}
+                key={room.id}
+                name={room.name}
+                tag="대화방"
+                kind="many"
+                checked={checked}
+                disabled={!checked && rooms.value.length >= rooms.max}
+                onPick={(chosen) =>
+                  rooms.onChange(
+                    chosen ? [...rooms.value, room.id] : rooms.value.filter((id) => id !== room.id),
+                  )
+                }
               />
-            ))}
-          </ul>
+            )
+          })}
+        {found.map(row)}
+        {!found.length && !foundRooms.length && (
+          <li className="mg-pick-empty">
+            {term ? '검색 결과가 없어요.' : '선택할 수 있는 구성원이 없어요.'}
+          </li>
         )}
-        {term ? (
-          <ul className="mg-check-list" aria-label="검색 결과">
-            {found.map((person) => row(person, 0, true))}
-          </ul>
-        ) : (
-          <>
-            {latest.length > 0 && (
-              <>
-                <h4>최근</h4>
-                <ul className="mg-check-list" aria-label="최근">
-                  {latest.map((person) => row(person, 0, true))}
-                </ul>
-                <h4>조직</h4>
-              </>
-            )}
-            <ul className="mg-check-list" aria-label="조직">
-              {roots.map((root) => branch(root))}
-              {rest.length > 0 &&
-                (roots.length
-                  ? group('', '소속 팀 없음', rest.length, 0, () => rest.map((person) => row(person, 1)))
-                  : rest.map((person) => row(person)))}
-            </ul>
-          </>
-        )}
-        {term && !found.length && <p>검색 결과가 없어요.</p>}
-        {!candidates.length && !term && <p>선택할 수 있는 구성원이 없어요.</p>}
-      </div>
-      {children}
+      </ul>
     </div>
   )
 }
 
-/**
- * A folded field that opens the list under it. Several people are checked one after another; choosing
- * one person closes the list right away.
- */
-export function PeopleField({
-  label,
+/** Floats the list over the page, so nothing under the field moves. */
+function Floating({
   name,
-  directory,
-  candidates,
-  multiple,
-  ordered,
-  clearable,
-  value,
-  max,
-  placeholder = '선택 안 함',
-  onChange,
-  mark,
+  open,
+  onOpenChange,
+  trigger,
+  align = 'end',
+  children,
 }: {
-  label: ReactNode
-  /** The label as plain text. */
   name: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  trigger: ReactElement
+  align?: 'start' | 'end'
+  children: ReactNode
+}) {
+  return (
+    <Popover.Root open={open} onOpenChange={onOpenChange}>
+      <Popover.Trigger asChild>{trigger}</Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          className="mg-pick-menu"
+          aria-label={name}
+          align={align}
+          sideOffset={6}
+          collisionPadding={12}
+          // A dialog stops scrolling outside itself, and the list is outside it in the document.
+          onWheel={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          onOpenAutoFocus={(e) => {
+            // On a touch screen the keyboard would cover the names right away.
+            if (!matchMedia('(pointer: coarse)').matches) return
+            e.preventDefault()
+            ;(e.currentTarget as HTMLElement).focus()
+          }}
+        >
+          {children}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}
+
+type ChoiceProps = Omit<ListProps, 'kind' | 'stepOf' | 'onPick' | 'onNone' | 'directory'> & {
   /** Missing while it is still loading. */
   directory?: PeopleDirectory
-  candidates?: Person[]
   multiple?: boolean
   /** The order of choosing counts, as in an approval route. */
   ordered?: boolean
-  /** Lets go of the one chosen person again. */
-  clearable?: boolean
-  value: string[]
-  max?: number
-  placeholder?: string
   onChange: (ids: string[]) => void
+}
+function Choices({
+  directory,
+  multiple,
+  ordered,
+  value,
+  onChange,
+  close,
+  ...list
+}: ChoiceProps & { close: () => void }) {
+  if (!directory)
+    return (
+      <p role="status" className="mg-pick-empty">
+        불러오는 중…
+      </p>
+    )
+  return (
+    <PeopleList
+      {...list}
+      directory={directory}
+      kind={ordered ? 'order' : multiple ? 'many' : 'one'}
+      value={value}
+      stepOf={ordered ? (id) => value.indexOf(id) + 1 : undefined}
+      onNone={() => {
+        onChange([])
+        close()
+      }}
+      onPick={(id, chosen) => {
+        if (multiple) return onChange(chosen ? [...value, id] : value.filter((one) => one !== id))
+        onChange(chosen ? [id] : [])
+        if (chosen) close()
+      }}
+    />
+  )
+}
+
+/** The list opened by any button, for a filter or a small command. */
+export function PeopleMenu({
+  trigger,
+  align,
+  ...choices
+}: ChoiceProps & { trigger: ReactElement; align?: 'start' | 'end' }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Floating name={choices.name} open={open} onOpenChange={setOpen} trigger={trigger} align={align}>
+      <Choices {...choices} close={() => setOpen(false)} />
+    </Floating>
+  )
+}
+
+/**
+ * A field that opens the list. Choosing one person closes it; several are chosen one after another.
+ * `inline` is for windows whose purpose is choosing people: the list is open from the start and takes
+ * its own place, so it never covers the button that finishes.
+ */
+export function PeopleField({
+  label,
+  placeholder,
+  inline,
+  disabled,
+  mark,
+  ...choices
+}: ChoiceProps & {
+  label: ReactNode
+  placeholder?: string
+  inline?: boolean
+  disabled?: boolean
   mark?: FieldControl
 }) {
-  const [open, setOpen] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
-  const field = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    // The dialog listens on the document, so the list has to take Escape before it gets there.
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing || !field.current?.contains(document.activeElement))
-        return
-      event.preventDefault()
-      event.stopPropagation()
-      setOpen(false)
-      button.current?.focus()
-    }
-    window.addEventListener('keydown', onEscape, true)
-    return () => window.removeEventListener('keydown', onEscape, true)
-  }, [open])
-  function finish(ids: string[]) {
-    onChange(ids)
-    setOpen(false)
-    // The list goes away with the focus in it.
-    button.current?.focus()
-  }
-  const names = value.map((id) => (directory ? fullName(directory, id) : '…'))
+  const [open, setOpen] = useState(!!inline)
+  const { directory, value, multiple, ordered, rooms, none } = choices
+  const names = [
+    ...(rooms?.value ?? []).map((id) => rooms?.rooms.find((room) => room.id === id)?.name ?? ''),
+    ...value.map((id) => (directory ? fullName(directory, id) : '…')),
+  ]
+  const field = (
+    <PickField
+      label={
+        <>
+          {label} {multiple && names.length > 0 && <Badge>{names.length + (rooms ? '곳' : '명')}</Badge>}
+        </>
+      }
+      value={names.join(ordered ? ' → ' : ', ')}
+      placeholder={placeholder ?? none ?? '선택 안 함'}
+      open={open}
+      disabled={disabled}
+      data-field={mark?.['data-field']}
+      aria-invalid={mark?.['aria-invalid']}
+      aria-describedby={mark?.['aria-describedby']}
+      onClick={inline ? () => setOpen(!open) : undefined}
+    />
+  )
+  const list = <Choices {...choices} close={() => setOpen(false)} />
+  if (!inline)
+    return (
+      <Floating name={choices.name} open={open} onOpenChange={setOpen} trigger={field}>
+        {list}
+      </Floating>
+    )
   return (
-    <div className="mg-pick-stack" ref={field}>
-      <PickField
-        ref={button}
-        label={
-          <>
-            {label} {multiple && value.length > 0 && <Badge>{value.length}명</Badge>}
-          </>
-        }
-        value={names.join(ordered ? ' → ' : ', ')}
-        placeholder={placeholder}
-        open={open}
-        data-field={mark?.['data-field']}
-        aria-invalid={mark?.['aria-invalid']}
-        aria-describedby={mark?.['aria-describedby']}
-        onClick={(e) => {
-          // Safari leaves the focus behind on a press, and Escape only works from inside this field.
-          e.currentTarget.focus()
-          setOpen(!open)
-        }}
-      />
-      {open &&
-        (directory ? (
-          <PeopleList
-            label={name}
-            directory={directory}
-            candidates={candidates}
-            kind={ordered ? 'order' : multiple ? 'many' : 'one'}
-            value={value}
-            max={max}
-            stepOf={ordered ? (id) => value.indexOf(id) + 1 : undefined}
-            onPick={(id, chosen) => {
-              if (!multiple) return chosen ? finish([id]) : onChange([])
-              onChange(chosen ? [...value, id] : value.filter((one) => one !== id))
-            }}
-          >
-            {clearable && !multiple && value.length > 0 && (
-              <div>
-                <Button size="sm" variant="ghost" onClick={() => finish([])}>
-                  선택 해제
-                </Button>
-              </div>
-            )}
-          </PeopleList>
-        ) : (
-          <small role="status">불러오는 중…</small>
-        ))}
+    <div className="mg-pick-inline">
+      {field}
+      {open && (
+        <fieldset disabled={disabled} className="mg-pick-menu">
+          {list}
+        </fieldset>
+      )}
     </div>
   )
 }
+
+/** An account as the list shows it, for the management screens. */
+export const asPerson = (member: Schema['AdminMember']) =>
+  ({
+    id: member.id,
+    displayName: member.displayName,
+    teamIds: member.teamIds,
+    title: member.contact?.title,
+    workEmail: member.email,
+  }) as Person
 
 /** The first problem of a route. `stage` is missing when nobody was chosen yet. */
 export type StageIssue = { stage?: number; message: string }
@@ -404,8 +383,8 @@ export function stageProblem(
 }
 
 /**
- * The approval route: the chosen steps on top and the list always open under them. Each person checked
- * becomes the next step. A parallel step takes everyone checked until it is finished.
+ * The approval route: a field that opens the list and the chosen steps under it. Each person chosen becomes
+ * the next step. A parallel step takes everyone chosen until the list closes.
  */
 export function RouteEditor({
   directory,
@@ -424,6 +403,7 @@ export function RouteEditor({
   invalid?: { field: FieldControl; message: ReactNode; issue?: StageIssue }
 }) {
   const [target, setTarget] = useState<number>()
+  const [shown, show] = useState(false)
   const serial = enabled.includes('sequential')
   const parallel = enabled.includes('parallel')
   if (!serial && !parallel)
@@ -475,10 +455,50 @@ export function RouteEditor({
   function addParallel() {
     const added: Stage = { mode: 'parallel', approverIds: [] }
     put([...stages, added], added)
+    show(true)
   }
-  const finishing = serial && aim !== undefined
+  function toggle(next: boolean) {
+    show(next)
+    if (next) return
+    // A parallel step nobody was chosen for goes away with the list.
+    if (empty) put(stages.filter((stage) => stage !== aimed))
+    else setTarget(undefined)
+  }
+  const chosen = [...new Set(stages.flatMap((stage) => stage.approverIds))]
+  const count = aim === undefined ? chosen.length : (stages[aim]?.approverIds.length ?? 0)
+  const naming = aim === undefined ? '결재자' : `${aim + 1}단계 합의자`
   return (
     <div className="mg-pick-stack">
+      <Floating
+        name={naming}
+        open={shown}
+        onOpenChange={toggle}
+        trigger={
+          <PickField
+            label={
+              <>
+                {naming} {count > 0 && <Badge>{count}명</Badge>}
+              </>
+            }
+            placeholder={aim !== undefined ? '합의자 추가' : count ? '결재자 추가' : '결재자를 선택해 주세요'}
+            open={shown}
+            data-field={invalid && blamed === undefined ? invalid.field['data-field'] : undefined}
+            aria-invalid={invalid && blamed === undefined ? invalid.field['aria-invalid'] : undefined}
+            aria-describedby={invalid && blamed === undefined ? invalid.field['aria-describedby'] : undefined}
+          />
+        }
+      >
+        <PeopleList
+          name={naming}
+          directory={directory}
+          candidates={people}
+          kind="order"
+          value={chosen}
+          stepOf={(one) => stages.findIndex((stage) => stage.approverIds.includes(one)) + 1}
+          onPick={pick}
+        />
+      </Floating>
+      {invalid && blamed === undefined && invalid.message}
       {stages.length > 0 && (
         <ol className="mg-pick-lines">
           {stages.map((stage, index) => {
@@ -487,6 +507,7 @@ export function RouteEditor({
             const subject = full || `${index + 1}단계`
             const wrong = invalid && blamed === index ? invalid : undefined
             const only = both ? undefined : directory.people.find((p) => p.id === stage.approverIds[0])
+            const team = directory.teams.find((one) => one.id === only?.teamIds[0])?.name
             const usable = enabled.includes(stage.mode)
             return (
               <li
@@ -501,19 +522,21 @@ export function RouteEditor({
                 <div className="mg-pick-line">
                   <span className="mg-pick-step">{index + 1}</span>
                   <span className="mg-pick-who">
-                    <PersonName
-                      name={only?.displayName || full || '합의자를 선택해 주세요'}
-                      detail={
-                        only && [only.title, apart(directory, only.id)].filter(Boolean).join('\u00a0· ')
-                      }
-                    />
+                    <PersonName name={only?.displayName || full || '합의자를 선택해 주세요'} />
+                    {team && <span className="mg-pick-tag">{team}</span>}
                     {(both || !usable) && (
                       <Badge tone={usable ? 'neutral' : 'warning'}>{modeLabels[stage.mode]}</Badge>
                     )}
                   </span>
                   <span className="mg-pick-moves">
                     {both && usable && aim !== index && (
-                      <IconButton label={`${subject} 합의자 선택`} onClick={() => setTarget(index)}>
+                      <IconButton
+                        label={`${subject} 합의자 선택`}
+                        onClick={() => {
+                          setTarget(index)
+                          show(true)
+                        }}
+                      >
                         <UserRoundPlus size={16} />
                       </IconButton>
                     )}
@@ -546,39 +569,12 @@ export function RouteEditor({
           })}
         </ol>
       )}
-      <PeopleList
-        label={aim === undefined ? '결재자' : `${aim + 1}단계 합의자`}
-        directory={directory}
-        candidates={people}
-        kind="order"
-        value={[...new Set(stages.flatMap((stage) => stage.approverIds))]}
-        stepOf={(one) => stages.findIndex((stage) => stage.approverIds.includes(one)) + 1}
-        onPick={pick}
-        mark={invalid && blamed === undefined ? invalid.field : undefined}
-      />
-      {invalid && blamed === undefined && invalid.message}
       {parallel && (serial || stages.length > 0) && (
         <div>
-          {finishing ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                // An unused step goes away. Going through `put` also settles an error on it.
-                if (empty) put(stages.filter((stage) => stage !== aimed))
-                else if (invalid) put(stages)
-                else setTarget(undefined)
-              }}
-            >
-              <Check size={16} />
-              합의자 선택 완료
-            </Button>
-          ) : (
-            <Button size="sm" variant="secondary" disabled={empty} onClick={addParallel}>
-              <Plus size={16} />
-              병렬 합의 추가
-            </Button>
-          )}
+          <Button size="sm" variant="secondary" disabled={shown} onClick={addParallel}>
+            <Plus size={16} />
+            병렬 합의 추가
+          </Button>
         </div>
       )}
     </div>

@@ -8,20 +8,17 @@ const formRows = [
 const formOwner = (name, role, body) =>
   div(
     'fo stack',
-    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f7f8fc}.fo .between{gap:8px}.fo-menu{padding:6px;border:1px solid var(--stroke);border-radius:14px;background:#fff;box-shadow:0 14px 40px #2221472e}.fo-menu>.between{padding:9px 10px;font-size:14px}</style>' +
+    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f7f8fc}.fo .between{gap:8px}.fo-menu{box-shadow:0 14px 40px #2221472e}</style>' +
       between(`<span>${b('양식 담당자')} · ${name}${role}</span>`, body) +
       small('담당자만 양식을 만들고 고칠 수 있어요.'),
   )
-const formOwnerMenu = div(
-  'fo-menu',
-  [
-    ['김하늘', '지금 담당자'],
-    ['박솔', '관리자'],
-    ['이윤서', '관리자'],
-  ]
-    .map(([name, role]) => go('approval-forms-view', name + small(role), 'between'))
-    .join(''),
-)
+const formOwnerMenu =
+  pickStyle +
+  pickList(
+    pickRow('김하늘 (나)', '제품팀', true, 'approval-forms-view') +
+      pickRow('이윤서', '제품팀', false, 'approval-forms-view') +
+      pickRow('박솔', '디자인팀', false, 'approval-forms-view'),
+  ).replace('pk-box', 'pk-box fo-menu')
 function formList(state = '') {
   const view = state === 'view'
   const list = div(

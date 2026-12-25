@@ -1190,8 +1190,7 @@ fieldset.mg-themes {
     min-height: 46px;
   }
 }
-/* Choosing people: the same tree as the check list, with the mark at the right edge. */
-/* A field with the list under it, or the chosen steps with the list under them. */
+/* Choosing people: one list everywhere, with the team and the mark at the right edge. */
 .mg-pick-stack {
   display: grid;
   gap: 10px;
@@ -1244,39 +1243,118 @@ fieldset.mg-themes {
 .mg-pick-open > [data-empty] {
   color: var(--muted);
 }
-.mg-pick-open[aria-invalid="true"],
-.mg-pick-box[data-invalid] {
+.mg-pick-open[aria-invalid="true"] {
   border-color: var(--error-line);
 }
-.mg-pick-box {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  padding: 12px;
+/* The list floats over the page; in a window for choosing people it stands under its field. */
+.mg-pick-menu {
+  z-index: 1550;
+  width: max(var(--radix-popover-trigger-width, 100%), 240px);
+  max-width: calc(100vw - 24px);
   border: 1px solid var(--line);
   border-radius: var(--group-radius);
   background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  outline: none;
+}
+.mg-pick-inline {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.mg-pick-inline > .mg-pick-menu {
+  z-index: auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.mg-pick-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(300px, var(--radix-popover-content-available-height, 300px));
+  padding: 8px;
+}
+.mg-pick-inline .mg-pick-box {
+  height: 340px;
+  max-height: none;
+}
+/* A button that opens the list where a field has no room, as in a filter. */
+.mg-pick-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-right: 8px;
+  text-align: start;
+  cursor: pointer;
+}
+.mg-pick-compact > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mg-pick-compact > svg {
+  flex: none;
+  color: var(--muted);
+}
+.mg-pick-box > .mg-search {
+  flex: none;
 }
 .mg-pick-scroll {
-  container-type: inline-size;
-  max-height: 340px;
-  overflow: auto;
-  padding-inline: 8px 4px;
-}
-.mg-pick-scroll h4 {
-  margin: 6px 0 2px;
-  color: var(--muted);
-  font-size: var(--font-caption);
-  font-weight: 600;
-}
-.mg-pick-scroll > p {
+  flex: 1;
+  min-height: 0;
   margin: 0;
-  padding: 12px 4px;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.mg-pick-empty {
+  padding: 12px 10px;
   color: var(--muted);
   font-size: var(--font-body);
 }
-.mg-pick-box .mg-check-item {
+.mg-pick-box .mg-pick-row {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  font-size: var(--font-body);
   font-weight: 500;
+  cursor: pointer;
+}
+.mg-pick-row:hover {
+  background: var(--soft);
+}
+.mg-pick-row:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.mg-pick-row:has(:focus-visible) {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -2px;
+}
+/* The whole row is the control; the mark at its end shows the state. */
+.mg-pick-row > input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.mg-pick-row > .mg-check-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .mg-pick-detail {
   color: var(--muted);
@@ -1294,71 +1372,17 @@ fieldset.mg-themes {
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-/* In a narrow field the title and the team go under the name, so a name is not cut in the middle. */
-@container (max-width: 200px) {
-  .mg-pick-box .mg-check-name {
-    word-break: keep-all;
-  }
-  .mg-pick-box .mg-check-item:has(> .mg-pick-tag) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 10px;
-    align-content: center;
-    padding-block: 6px;
-  }
-  .mg-pick-tag {
-    grid-area: 2 / 1;
-    justify-self: start;
-    max-width: 100%;
-  }
-  .mg-pick-mark {
-    grid-row: 1 / span 2;
-  }
-}
-.mg-pick-group {
-  width: calc(100% + 8px);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--ink);
-  text-align: start;
-  cursor: pointer;
-}
-.mg-pick-group:hover {
-  background: var(--soft);
-}
-.mg-pick-group:hover .mg-pick-detail {
-  color: var(--label);
-}
-.mg-pick-group > svg {
-  justify-self: center;
-  color: var(--muted);
-}
-.mg-pick-group[aria-expanded="false"] > svg {
-  transform: rotate(-90deg);
+.mg-pick-lines .mg-pick-tag {
+  background: var(--surface);
 }
 .mg-pick-mark {
-  position: relative;
   display: grid;
   flex: none;
-  place-items: center;
-}
-.mg-pick-mark[data-kind="order"] {
   width: 22px;
   height: 22px;
+  place-items: center;
+  color: var(--accent);
 }
-/* The number covers the box, which stays the real control under it. */
-.mg-pick-mark[data-step] > input {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  opacity: 0;
-}
-.mg-pick-mark[data-step]::before {
-  content: attr(data-step);
-}
-.mg-pick-mark[data-step]::before,
 .mg-pick-step {
   display: grid;
   flex: none;
@@ -1370,10 +1394,6 @@ fieldset.mg-themes {
   color: white;
   font-size: var(--font-caption);
   font-weight: 700;
-}
-.mg-pick-mark[data-step]:has(:focus-visible)::before {
-  outline: 2px solid var(--accent-ink);
-  outline-offset: 2px;
 }
 .mg-pick-lines {
   display: grid;

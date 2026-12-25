@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture } from './managed-login.mjs'
+import { peopleList } from './people.mjs'
 
 const url = '/admin/approval-forms'
 const ownerUrl = '/admin/approval-form-owner'
@@ -150,7 +151,7 @@ export async function formOwnerLayout({ page, inspect, click, origin }) {
   const box = page.locator('.biz-form-owner')
   const change = page.getByRole('button', { name: '양식 담당자 바꾸기' })
   const create = page.getByRole('button', { name: '새 양식', exact: true })
-  const choice = (name) => page.getByRole('menuitemradio', { name })
+  const choice = (name) => peopleList(page, '양식 담당자').getByRole('radio', { name })
   const reopen = async () => {
     await click('결재 정책')
     await click('결재 양식')
@@ -162,7 +163,11 @@ export async function formOwnerLayout({ page, inspect, click, origin }) {
     await expect(create).toBeVisible()
     await change.focus()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('menuitemradio')).toHaveText(['김하늘지금 담당자', '박솔관리자'])
+    await expect(peopleList(page, '양식 담당자').getByRole('listitem')).toHaveText([
+      /^김하늘 \(나\)/,
+      /^박솔/,
+    ])
+    await expect(choice(/^김하늘/)).toBeChecked()
     await inspect('approval-form-owner')
     await choice(/박솔/).click()
     await expect(page.getByText('양식 담당자를 박솔님으로 바꿨어요.')).toBeVisible()

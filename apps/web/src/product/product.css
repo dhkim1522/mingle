@@ -91,7 +91,7 @@
   gap: var(--form-gap);
   min-width: 0;
 }
-.mx-form label:not(.mg-check),
+.mx-form label:not(.mg-check, .mg-pick-row),
 .mx-options legend {
   font-weight: 700;
   color: var(--label);

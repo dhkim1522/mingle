@@ -38,6 +38,7 @@ import {
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, type Client, live } from './api'
 import { Approvals } from './business'
+import type { PersonLabel } from './business-labels'
 import { CompanyCalendar } from './company-calendar'
 import { useLogo } from './company-logo'
 import {
@@ -50,10 +51,10 @@ import {
   useCommand,
   useDiscardGuard,
 } from './controls'
-import type { PersonLabel } from './business-labels'
 import { openWindow } from './device'
 import { useFieldErrors } from './field-errors'
 import { Inbox, useInbox } from './inbox'
+import { PeopleField } from './people-picker'
 import { MyStatus, PresenceText } from './presence'
 import { Attendance, HR } from './staff'
 import { Chat, useOutbox } from './workspace-chat'
@@ -1078,7 +1079,6 @@ function NewRoom({
   enter: (id: string) => void
 }) {
   const [selection, setSelection] = useState<string[]>(preset?.memberIds ?? (initial ? [initial.id] : []))
-  const [query, search] = useState('')
   const action = useAction()
   const command = useCommand()
   const source = preset && groups?.find((item) => item.id === preset.id)
@@ -1108,15 +1108,10 @@ function NewRoom({
   const selected = members.filter((m) => !!preset !== selectedIds.has(m.id))
   // The number of people decides the kind: one is a direct room, more a group.
   const group = selected.length > 1
-  function pick(id: string, checked: boolean) {
-    if (preset) setExcluded(checked ? excluded.filter((value) => value !== id) : [...excluded, id])
-    else setSelection(checked ? [...selection, id] : selection.filter((value) => value !== id))
-  }
   const picked = new Set(selected.map((m) => m.id))
   const unsaved = preset
     ? (editedName && title !== source?.name) || excluded.length > 0
     : !!title.trim() || selection.length > (initial ? 1 : 0)
-  const results = members.filter((m) => matches(directory, m, query) || (!preset && picked.has(m.id)))
   const blocked = waiting || !selected.length
   // An unnamed group shows the other participants, as the room list will.
   const autoName = autoRoomName(selected.map((m) => m.displayName))
@@ -1130,7 +1125,7 @@ function NewRoom({
     >
       {guard.dialog}
       <form
-        className={preset ? 'msw-form msw-room-invite' : 'msw-form'}
+        className={group ? 'msw-form msw-people-first msw-named' : 'msw-form msw-people-first'}
         onSubmit={submitted((values) =>
           action.run(async () => {
             if (blocked || !fields.check({})) return
@@ -1156,6 +1151,36 @@ function NewRoom({
           }),
         )}
       >
+        {preset &&
+          (groupError ? (
+            <GroupFailure retry={retryGroups} />
+          ) : missing ? (
+            <Notice tone="danger">그룹이 삭제됐어요. 주소록에서 다른 그룹을 선택해 주세요.</Notice>
+          ) : waiting ? (
+            <Loading />
+          ) : (
+            changed && (
+              <Notice tone="warning">그룹 구성원이 바뀌었어요. 초대할 사람을 다시 확인해 주세요.</Notice>
+            )
+          ))}
+        {(!waiting || members.length > 0) && (
+          <PeopleField
+            inline
+            multiple
+            label={preset ? '초대할 구성원' : '대화 상대'}
+            name={preset ? '초대할 구성원' : '대화 상대'}
+            placeholder="대화 상대를 선택해 주세요"
+            disabled={action.busy}
+            directory={{ ...directory, people: directory.members }}
+            candidates={members}
+            value={preset ? selected.map((m) => m.id) : selection.filter((id) => picked.has(id))}
+            onChange={(ids) =>
+              preset
+                ? setExcluded(members.filter((m) => !ids.includes(m.id)).map((m) => m.id))
+                : setSelection(ids)
+            }
+          />
+        )}
         {group && (
           <label htmlFor="msw-room-name">
             대화방 이름 (선택)
@@ -1173,65 +1198,6 @@ function NewRoom({
             />
             {fields.message('name')}
           </label>
-        )}
-        {preset &&
-          (groupError ? (
-            <GroupFailure retry={retryGroups} />
-          ) : missing ? (
-            <Notice tone="danger">그룹이 삭제됐어요. 주소록에서 다른 그룹을 선택해 주세요.</Notice>
-          ) : waiting ? (
-            <Loading />
-          ) : (
-            changed && (
-              <Notice tone="warning">그룹 구성원이 바뀌었어요. 초대할 사람을 다시 확인해 주세요.</Notice>
-            )
-          ))}
-        {preset && group && (
-          <div className="msw-between">
-            <b>초대할 구성원</b>
-            <Badge>{selected.length}명 선택</Badge>
-          </div>
-        )}
-        <SearchField
-          label="구성원 검색"
-          placeholder="이름 또는 팀 검색"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        <fieldset
-          disabled={action.busy}
-          className="msw-fields msw-pick"
-          aria-label={preset ? '초대할 구성원' : '대화 상대'}
-        >
-          {results.map((member) => {
-            const details = [groupsOf(directory, member), member.title].filter(Boolean).join(' · ')
-            return (
-              <label className="mg-check" key={member.id}>
-                <Avatar name={member.displayName} tone={avatarTone(member.id)} />
-                <span>
-                  <b>{member.displayName}</b>
-                  {details && <small>{details}</small>}
-                </span>
-                <input
-                  type="checkbox"
-                  name="recipient"
-                  value={member.id}
-                  aria-label={[member.displayName, details].filter(Boolean).join(' · ')}
-                  checked={picked.has(member.id)}
-                  onChange={(e) => pick(member.id, e.target.checked)}
-                />
-              </label>
-            )
-          })}
-          {!waiting && !results.length && (
-            <p>{query ? '검색 결과가 없어요.' : '대화할 수 있는 구성원이 없어요.'}</p>
-          )}
-        </fieldset>
-        {(!preset || !group) && (
-          <small role="status" className="msw-room-count">
-            {!!selected.length &&
-              `${selected.length}명 선택 · ${group ? '그룹 대화' : '1:1 대화'}로 시작해요`}
-          </small>
         )}
         {alertFor(action.error)}
         <div className="mx-actions">

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useId } from 'react'
 
 /** Several people, one person, or several people whose order counts. */
@@ -40,11 +40,30 @@ export function PickField({
   )
 }
 
+/** The same field in a filter row: no label above it, so the name says what it filters. */
+export function PickFilter({
+  label,
+  value,
+  className = '',
+  ...props
+}: Omit<ComponentProps<'button'>, 'children' | 'value'> & { label: string; value: string }) {
+  return (
+    <button
+      type="button"
+      className={`mg-field mg-pick-compact ${className}`}
+      aria-label={`${label}, ${value}`}
+      {...props}
+    >
+      <span>{value}</span>
+      <ChevronDown size={16} aria-hidden />
+    </button>
+  )
+}
+
 export function PickPerson({
   name,
   detail,
   tag,
-  depth = 0,
   kind,
   step,
   checked,
@@ -53,9 +72,8 @@ export function PickPerson({
 }: {
   name: string
   detail?: string
-  /** Where the person belongs, for lists that are not grouped. */
+  /** The team the person belongs to. */
   tag?: string
-  depth?: number
   kind: PickKind
   /** Place in the order, shown instead of the check mark. */
   step?: number
@@ -65,24 +83,23 @@ export function PickPerson({
 }) {
   return (
     <li>
-      <div className="mg-check-row" style={indent(depth)}>
-        <label className="mg-check mg-check-item">
-          <PersonName name={name} detail={detail} />
-          {tag && <span className="mg-pick-tag">{tag}</span>}
-          <span className="mg-pick-mark" data-kind={kind} data-step={step}>
-            {/* Without a shared name, arrow keys cannot choose a person while only looking around. */}
-            <input
-              type={kind === 'one' ? 'radio' : 'checkbox'}
-              aria-description={step ? `${step}번째` : undefined}
-              checked={checked}
-              disabled={disabled}
-              onChange={(e) => onPick(e.target.checked)}
-              // Choosing the same person again changes nothing, but still ends the choice.
-              onClick={() => kind === 'one' && checked && onPick(true)}
-            />
-          </span>
-        </label>
-      </div>
+      <label className="mg-pick-row">
+        {/* Without a shared name, arrow keys cannot choose a person while only looking around. */}
+        <input
+          type={kind === 'one' ? 'radio' : 'checkbox'}
+          aria-description={step ? `${step}번째` : undefined}
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onPick(e.target.checked)}
+          // Choosing the same person again changes nothing, but still ends the choice.
+          onClick={() => kind === 'one' && checked && onPick(true)}
+        />
+        <PersonName name={name} detail={detail} />
+        {tag && <span className="mg-pick-tag">{tag}</span>}
+        <span className="mg-pick-mark">
+          {checked && (step ? <span className="mg-pick-step">{step}</span> : <Check size={18} aria-hidden />)}
+        </span>
+      </label>
     </li>
   )
 }
@@ -95,43 +112,3 @@ export function PersonName({ name, detail }: { name: string; detail?: string }) 
     </span>
   )
 }
-
-/** A team or division that opens to show its people. */
-export function PickGroup({
-  name,
-  count,
-  depth = 0,
-  open,
-  onToggle,
-  children,
-}: {
-  name: string
-  count: number
-  depth?: number
-  open: boolean
-  onToggle: () => void
-  children: ReactNode
-}) {
-  const id = useId()
-  return (
-    <li>
-      <button
-        type="button"
-        className="mg-check-row mg-pick-group"
-        style={indent(depth)}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={onToggle}
-      >
-        <ChevronDown size={17} aria-hidden />
-        <span className="mg-check mg-check-item">
-          <span className="mg-check-name">{name}</span>
-          <span className="mg-pick-detail"> {count}명</span>
-        </span>
-      </button>
-      {open && <ul id={id}>{children}</ul>}
-    </li>
-  )
-}
-
-const indent = (depth: number) => (depth ? { paddingInlineStart: Math.min(depth, 3) * 22 } : undefined)

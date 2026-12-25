@@ -4,6 +4,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { loginPage } from './managed-login.mjs'
+import { peopleField } from './people.mjs'
 
 const timeZone = 'Asia/Seoul'
 
@@ -169,7 +170,7 @@ export async function editConflicts(browser, origin, keys) {
     await button('저장', dialog).click()
     await expect(dialog.getByRole('alert')).toContainText('다른 사람이 먼저 수정했어요.')
     await watch.stop()
-    const assignee = field('담당자').locator('option:checked')
+    const assignee = peopleField(dialog, '담당자')
     await expect(assignee).toHaveText('이전 구성원')
     for (const [shown, team] of [
       [newcomer, '새 팀 1'],
@@ -178,7 +179,6 @@ export async function editConflicts(browser, origin, keys) {
       listed = shown === newcomer
       await admin.post('/admin/teams', { name: team })
       await expect(assignee).toHaveText(shown)
-      await expect(field('담당자')).toHaveValue(late.id)
     }
     // Leaving in the meantime takes the person off the list but keeps the name on the task.
     const former = (url) => url.pathname === '/v1/inactive-members'
@@ -187,7 +187,6 @@ export async function editConflicts(browser, origin, keys) {
     )
     await admin.post('/admin/teams', { name: '새 팀 3' })
     await expect(assignee).toHaveText(newcomer)
-    await expect(field('담당자')).toHaveValue(late.id)
     await saved()
     await page.unroute(former)
     await page.unroute(people)

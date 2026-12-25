@@ -1,6 +1,6 @@
 import { recoveryTest, defaultRouteTest } from './recovery.mjs'
 import { dayText, loginPage, returnToTab } from './managed-login.mjs'
-import { chooseOne, choosePeople, peopleField, peopleList, routeSteps } from './people.mjs'
+import { chooseOne, choosePeople, peopleField, routeSteps } from './people.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -42,7 +42,7 @@ async function checkPolicyReview(page) {
     await expect(page.getByRole('heading', { name: '결재 적용 대상' })).toBeVisible()
     expect(await policyTabs.boundingBox()).toEqual(start)
     await page.getByRole('checkbox', { name: '회사 기본 결재선 지정' }).check()
-    await choosePeople(peopleList(page, '결재자').first(), '김하늘')
+    await choosePeople(peopleField(page, '결재자').first(), '김하늘')
     await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
     await page.getByLabel('변경 사유').fill('변경 전후 확인 후 취소')
     await button(page, '변경 검토').click()
@@ -228,11 +228,10 @@ async function checkFirstPolicy(page) {
 
 async function submit(page, reference = false) {
   const panel = doc(page)
-  if (!(await routeSteps(panel).count())) await choosePeople(peopleList(panel, '결재자'), '김하늘')
+  if (!(await routeSteps(panel).count())) await choosePeople(peopleField(panel, '결재자'), '김하늘')
   await expect(routeSteps(panel)).toHaveText([/김하늘/])
   if (reference) {
-    await peopleField(panel, '참조자').click()
-    await choosePeople(peopleList(panel, '참조자'), '박솔')
+    await choosePeople(peopleField(panel, '참조자'), '박솔')
     await expect(peopleField(panel, '참조자')).toHaveText('박솔')
   }
   await button(panel, '결재선 검토').click()
@@ -362,7 +361,7 @@ async function checkLeave(author, lead, suffix) {
   const steps = routeSteps(panel)
   await expect(steps).toHaveText([/김하늘/])
   // The order of checking is the order of approval, and the lines on top change it.
-  await choosePeople(peopleList(panel, '결재자'), '박솔')
+  await choosePeople(peopleField(panel, '결재자'), '박솔')
   await expect(steps).toHaveText([/김하늘/, /박솔/])
   await button(panel, '박솔 앞으로').click()
   await expect(steps).toHaveText([/박솔/, /김하늘/])

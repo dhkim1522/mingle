@@ -1,10 +1,11 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, Checkbox, EmptyState, IconTile, Input, SearchField, Select } from '@mingle/ui'
+import { Avatar, Badge, Button, EmptyState, IconTile, Input, SearchField } from '@mingle/ui'
 import { ChevronRight, Pencil, Plus, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import type { Client } from './api'
 import { alertFor, read, submitted } from './controls'
 import { useFieldErrors } from './field-errors'
+import { asPerson, PeopleField } from './people-picker'
 
 type Group = Schema['MemberGroup']
 type Member = Schema['AdminMember']
@@ -155,6 +156,7 @@ export function GroupEditor({
   group,
   members,
   teams,
+  me,
   client,
   busy,
   error,
@@ -165,6 +167,7 @@ export function GroupEditor({
   group?: Group
   members: Member[]
   teams: Team[]
+  me: string
   client: Client
   busy: boolean
   error: string
@@ -174,16 +177,8 @@ export function GroupEditor({
 }) {
   const [picked, pick] = useState(group?.memberIds ?? [])
   const [leaderId, lead] = useState(group?.leaderId ?? '')
-  const [query, search] = useState('')
-  const term = query.trim().toLowerCase()
-  const names = new Map(teams.map((t) => [t.id, t.name]))
-  const details = (m: Member) => [teamNames(m, names), m.contact?.title].filter(Boolean).join(' · ')
-  const visible = members.filter(
-    (m) =>
-      m.status !== 'departed' &&
-      (!term || [m.displayName, details(m)].join(' ').toLowerCase().includes(term)),
-  )
-  const chosen = members.filter((m) => picked.includes(m.id))
+  const people = members.filter((m) => m.status !== 'departed').map(asPerson)
+  const directory = { people, names: members, teams, session: { membership: { membershipId: me } } }
   const leader = picked.includes(leaderId) ? leaderId : ''
   const fields = useFieldErrors<'name' | 'description'>('ma-group')
   return (
@@ -234,50 +229,29 @@ export function GroupEditor({
         />
         {fields.message('description')}
       </label>
-      <fieldset className="ma-membership ma-group-pick">
-        <legend>
-          구성원 <Badge>{picked.length}명 선택</Badge>
-        </legend>
-        <SearchField
-          label="구성원 검색"
-          value={query}
-          placeholder="이름 또는 팀 검색"
-          onChange={(e) => search(e.target.value)}
-        />
-        {visible.length ? (
-          <div className="ma-group-candidates">
-            {visible.map((m) => (
-              <Checkbox
-                key={m.id}
-                label={m.displayName + ' · ' + details(m)}
-                checked={picked.includes(m.id)}
-                onChange={(e) => {
-                  if (!e.target.checked && leaderId === m.id) lead('')
-                  pick(e.target.checked ? [...picked, m.id] : picked.filter((id) => id !== m.id))
-                }}
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="mx-empty">{query.trim() ? '검색 결과가 없어요.' : '구성원이 없어요.'}</p>
-        )}
-      </fieldset>
-      <label htmlFor="mx-group-leader">
-        그룹장
-        <Select
-          id="mx-group-leader"
-          value={leader}
-          onChange={(e) => lead(e.target.value)}
-          disabled={!chosen.length}
-        >
-          <option value="">지정하지 않음</option>
-          {chosen.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.displayName} · {details(m)}
-            </option>
-          ))}
-        </Select>
-      </label>
+      <PeopleField
+        label="구성원"
+        name="구성원"
+        multiple
+        directory={directory}
+        candidates={people}
+        value={picked}
+        placeholder="구성원을 선택해 주세요"
+        onChange={(ids) => {
+          if (!ids.includes(leaderId)) lead('')
+          pick(ids)
+        }}
+      />
+      <PeopleField
+        label="그룹장"
+        name="그룹장"
+        none="지정하지 않음"
+        directory={directory}
+        candidates={people.filter((person) => picked.includes(person.id))}
+        value={leader ? [leader] : []}
+        disabled={!picked.length}
+        onChange={([id = '']) => lead(id)}
+      />
       <small className="mx-muted">모든 구성원이 주소록에서 볼 수 있어요.</small>
       {alertFor(error)}
       {error && (

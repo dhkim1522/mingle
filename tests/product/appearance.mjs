@@ -2,11 +2,15 @@
 // to the product's root tokens. Avoid snapshots of messages, dates or employee data.
 export function appearanceIssues(landing = false) {
   const root = document.querySelector('dialog[open],[role="dialog"]') || document.body
+  // A list of people floats over the page, outside the window its field is in.
+  const roots = [root, ...document.querySelectorAll('.mg-pick-menu')].filter(
+    (one) => one === root || !root.contains(one),
+  )
   const tokens = getComputedStyle(document.documentElement)
   const token = (name) => parseFloat(tokens.getPropertyValue('--' + name))
   const issues = new Set()
   function inspect(selector, check) {
-    for (const element of root.querySelectorAll(selector)) {
+    for (const element of roots.flatMap((one) => [...one.querySelectorAll(selector)])) {
       const rect = element.getBoundingClientRect()
       if (!rect.width || !rect.height) continue
       const style = getComputedStyle(element)
@@ -97,7 +101,17 @@ export function appearanceIssues(landing = false) {
       match('icon-y', icon.top + icon.height / 2, box.top + box.height / 2, 1)
     }
   })
-  inspect('input[type="checkbox"]', (style, match, check, box) => {
+  // The whole row is the control. What shows the choice is the mark at its end.
+  inspect('.mg-pick-row', (_, match, row, box) => {
+    const input = row.querySelector('input').getBoundingClientRect()
+    for (const edge of ['left', 'top', 'right', 'bottom'])
+      match('선택 영역 ' + edge, input[edge], box[edge], 1)
+    if (box.height < 44) issues.add('사람 목록 · 한 줄 최소 높이 44')
+    const shown = row.querySelector('.mg-pick-mark > *')?.getBoundingClientRect()
+    if (row.querySelector('input').checked !== !!shown?.width) issues.add('사람 목록 · 선택 표시 오류')
+    if (shown && (shown.right > box.right || shown.left < box.left)) issues.add('사람 목록 · 선택 표시 잘림')
+  })
+  inspect('input[type="checkbox"]:not(.mg-pick-row > input)', (style, match, check, box) => {
     match('width', box.width, 17)
     match('height', box.height, 17)
     if (matchMedia('(forced-colors: active)').matches) return

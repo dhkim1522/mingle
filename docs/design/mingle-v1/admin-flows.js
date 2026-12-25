@@ -5,12 +5,6 @@ function adminFlow(id) {
   const panels = (s) => div('inset', s)
   const badgeName = (name, sub, color, chip) =>
     flex(av(name, color), div('copy', div('member-tag', b(name) + chip) + small(sub)))
-  const checkIcon = (on = true) => div('tick ' + (on ? 'on' : ''), on ? i('check', 13) : '')
-  const peopleList = (arr, picked = []) =>
-    div(
-      'group-dialog',
-      arr.map(([name, sub, c], j) => line(person(name, sub, c), checkIcon(picked.includes(j)))).join(''),
-    )
   const orgPage = (active, section) => adm(accountHeader() + accountTabs(active) + section, 'members')
   const stateTag = (state) =>
     tag(state, state === '재발급 필요' ? 'pink' : state === '사용 중' ? 'mint' : 'peach')
@@ -75,10 +69,8 @@ function adminFlow(id) {
       stack(
         inp('그룹 이름', '신제품 TF'),
         inp('설명', '신제품 출시 준비 · 2027년 3월까지'),
-        row(b('구성원'), tag('3명 선택')),
-        search('이름 또는 팀 검색'),
-        peopleList(userRows.slice(0, 4), [0, 1, 2]),
-        sel('그룹장', '김하늘 · 제품팀'),
+        sel(counted('구성원', 3), '김하늘, 이윤서, 박솔'),
+        sel('그룹장', '김하늘'),
         muted('모든 구성원이 주소록에서 볼 수 있어요.'),
       ),
       footer('groups', editing ? '저장' : '만들기', 'groups'),

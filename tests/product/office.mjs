@@ -8,7 +8,7 @@ const dialog = (page) => page.getByRole('dialog')
 
 async function submitAndWithdraw(page, label) {
   const panel = dialog(page)
-  if (!(await routeSteps(panel).count())) await choosePeople(peopleList(panel, '결재자'), '김하늘')
+  if (!(await routeSteps(panel).count())) await choosePeople(peopleField(panel, '결재자'), '김하늘')
   await expect(routeSteps(panel)).toHaveText([/김하늘/])
   await button(panel, '결재선 검토').click()
   await button(panel, '상신').click()
@@ -42,7 +42,7 @@ async function rewrite(page) {
   await panel.getByLabel('본문').fill('재기안한 문서')
   await button(panel, '결재선 확인').click()
   await expect(panel.getByText('재기안한 문서', { exact: true })).toBeVisible()
-  await expect(peopleList(panel, '결재자')).toBeVisible()
+  await expect(peopleField(panel, '결재자')).toBeVisible()
   await expect(routeSteps(panel)).toHaveCount(0)
   await button(panel, '닫기').click()
   await button(page, '내 기안').click()
@@ -121,8 +121,9 @@ async function sameNames(page) {
     for (const at of [0, 1]) {
       await field.click()
       await list.getByRole('searchbox').fill('김하늘')
-      await list.getByRole('listitem').filter({ hasText: emails[at] }).getByRole('radio').click()
-      await expect(field).toHaveText(`김하늘 (${same ? emails[at] : teams[at].name})`)
+      const more = same ? emails[at] : teams[at].name
+      await list.getByRole('listitem').filter({ hasText: more }).getByRole('radio').click()
+      await expect(field).toHaveText(`김하늘 (${more})`)
     }
     await page.keyboard.press('Escape')
     await button(page, '나가기').click()

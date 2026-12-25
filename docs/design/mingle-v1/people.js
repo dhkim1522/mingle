@@ -678,29 +678,27 @@ function people(id) {
         flow(draftSteps, 1),
       )
     case 'route':
+    case 'route-pick': {
+      const open = id === 'route-pick'
+      const label = counted('결재자', 2)
       return modal(
         approvals(),
-        'compose',
+        open ? 'route' : 'compose',
         '결재선 확인',
         stack(
           div('panel', copy('연말 워크숍 진행 요청', '김하늘 · 450,000원')),
           b('결재선'),
-          routeLines(['박솔', '팀장'], ['정다은', '팀장']),
-          pickList(
-            pickHead('최근'),
-            pickPerson('박솔', '팀장', 1, '디자인팀'),
-            pickHead('조직'),
-            pickGroup('디자인팀', 1),
-            pickPerson('박솔', '팀장', 1),
-            pickGroup('경영지원팀', 1),
-            pickPerson('정다은', '팀장', 2),
-          ),
+          open
+            ? pickField(label, placeholder('결재자 추가'), pickList(pickPeople(['박솔', '정다은'], { order: true }), true))
+            : go('route-pick', sel(label, placeholder('결재자 추가'))),
+          routeLines('박솔', '정다은'),
           flex(btn('병렬 합의 추가', '', 'plus')),
           sel(counted('참조자 (선택)', 1), '이윤서'),
         ),
         footer('compose', '결재 요청', 'sent', '이전'),
         flow(draftSteps, 2),
       )
+    }
     case 'document':
       return modal(
         approvals(),

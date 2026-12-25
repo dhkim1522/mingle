@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { fixture, loginPage } from './managed-login.mjs'
+import { chooseOne, peopleField } from './people.mjs'
 
 function button(parent, name) {
   return parent.getByRole('button', { name, exact: true })
@@ -78,7 +79,7 @@ export async function workspace(browser, origin, keys) {
     await expect(dialog.getByLabel('공개할 팀')).toHaveCount(0)
     await expect(dialog.getByText(/^제품팀에 공유 · /)).toBeVisible()
     await dialog.getByLabel('업무 제목').fill(title)
-    await dialog.getByLabel('담당자').selectOption({ label: '김하늘' })
+    await chooseOne(dialog, '담당자', '김하늘')
     // The due date follows the start only while it would come before it.
     await dialog.getByLabel('시작일').fill(today)
     await expect(dialog.getByLabel('마감일')).toHaveValue(today)
@@ -384,17 +385,17 @@ export async function workspace(browser, origin, keys) {
     await button(lead, '대화 목록').click()
     await lead.locator('.msw-new-room').click()
     const group = lead.getByRole('dialog')
-    // One checklist decides the kind: nobody, one person (1:1) or several (group).
-    const count = group.locator('.msw-room-count')
+    // One list decides the kind: nobody, one person (1:1) or several (group).
+    const chosen = peopleField(group, '대화 상대')
     await expect(group.getByRole('radio')).toHaveCount(0)
     await expect(button(group, '대화 시작')).toBeDisabled()
-    await expect(count).toHaveText('')
+    await expect(chosen).toHaveText('대화 상대를 선택해 주세요')
     await group.getByRole('checkbox', { name: /이윤서/ }).check()
-    await expect(count).toHaveText('1명 선택 · 1:1 대화로 시작해요')
+    await expect(chosen).toHaveText('이윤서')
     await expect(button(group, '1:1 대화 시작')).toBeEnabled()
     await expect(group.getByLabel('대화방 이름')).toHaveCount(0)
     await group.getByRole('checkbox', { name: /박솔/ }).check()
-    await expect(count).toHaveText('2명 선택 · 그룹 대화로 시작해요')
+    await expect(chosen).toHaveText('이윤서, 박솔')
     const nameField = group.getByLabel('대화방 이름')
     await expect(nameField).toHaveAttribute('placeholder', /박솔/)
     const groupName = `업무 조율 ${suffix}`

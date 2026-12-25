@@ -9,6 +9,7 @@ import { useEditConflict } from './edit-conflict'
 import { type EditPart, each } from './edit-merge'
 import { useFieldErrors } from './field-errors'
 import { endAfter, keepLength } from './field-rules'
+import { PeopleField } from './people-picker'
 import {
   canEdit,
   type Directory,
@@ -272,25 +273,15 @@ export function TaskEditor({
                 ))}
               </Select>
             </label>
-            <label htmlFor="msw-assignee">
-              담당자
-              <Select
-                id="msw-assignee"
-                name="assignee"
-                value={assignee}
-                onChange={(e) => assign(e.target.value)}
-              >
-                <option value="">미지정</option>
-                {assignee && !people.some((p) => p.id === assignee) && (
-                  <option value={assignee}>{memberLabel(directory, assignee)}</option>
-                )}
-                {people.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.displayName}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            <PeopleField
+              label="담당자"
+              name="담당자"
+              none="미지정"
+              directory={{ ...directory, people: directory.members }}
+              candidates={people}
+              value={assignee ? [assignee] : []}
+              onChange={([id = '']) => assign(id)}
+            />
           </div>
           {!projects.rows ? (
             <Loading {...projects} />

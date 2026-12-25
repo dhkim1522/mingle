@@ -40,27 +40,20 @@ function memberFlow(key) {
     )
   }
   function room(changed) {
-    const chosen = [userRows[1], userRows[changed ? 3 : 2]]
+    const chosen = ['이윤서', changed ? '정다은' : '박솔']
     return modal(
       contacts('contacts-group'),
       'contacts-group',
       '새 대화',
       stack(
-        inp('대화방 이름 (선택)', '신제품 TF'),
         changed
           ? note(
               '그룹 구성원이 바뀌었어요. 박솔 님이 빠지고 정다은 님이 추가됐어요. 초대할 사람을 다시 확인해 주세요.',
               'peach',
             )
           : '',
-        row(b('초대할 구성원'), tag('2명 선택')),
-        search('이름 또는 팀 검색'),
-        div(
-          'group-dialog',
-          chosen
-            .map(([name, team, color]) => line(person(name, team, color), div('tick on', i('check', 13))))
-            .join(''),
-        ),
+        pickField(counted('초대할 구성원', 2), chosen.join(', '), pickList(pickPeople(chosen))),
+        inp('대화방 이름 (선택)', '신제품 TF'),
       ),
       footer(
         'contacts-group',

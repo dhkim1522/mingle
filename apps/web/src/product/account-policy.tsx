@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, IconTile, Input, Notice, Select } from '@mingle/ui'
+import { Badge, Button, IconTile, Input, Notice } from '@mingle/ui'
 import {
   ChevronRight,
   Globe2,
@@ -15,6 +15,7 @@ import type { Client } from './api'
 import { alertFor, read, submitted, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
 import { cleanDomain } from './field-rules'
+import { asPerson, PeopleField } from './people-picker'
 
 export function activeDomain(overview: Schema['AdminOverview']) {
   return overview.domainVerified && overview.customDomain ? overview.customDomain : overview.domain
@@ -190,6 +191,7 @@ type ChangeProps = {
   client: Client
   member: Member
   members: Member[]
+  me: string
   owner: boolean
   save: (job: () => Promise<unknown>, message: string) => void
   busy: boolean
@@ -219,21 +221,21 @@ export function AccountChange({
   save,
   error,
   busy,
+  me,
   onAccessChange,
 }: ChangeProps) {
   const [action, setAction] = useState<Action>()
+  const [handoverId, handTo] = useState('')
   const fields = useFieldErrors<'password' | 'handoverId'>('ma-access')
   const choose = (next?: Action) => {
     fields.clear()
+    handTo('')
     setAction(next)
   }
   const reissue = member.emailDelivery ? '비밀번호 설정 링크 재발송' : labels.reissue
   const active = member.status === 'active'
   const transfer = owner && member.roles.admin && active
-  const sameTeam = (m: Member) => m.teamIds.some((id) => member.teamIds.includes(id))
-  const handover = members
-    .filter((m) => m.id !== member.id && !m.firstLogin && m.status === 'active')
-    .sort((a, b) => Number(sameTeam(b)) - Number(sameTeam(a)))
+  const handover = members.filter((m) => m.id !== member.id && !m.firstLogin && m.status === 'active')
   const desc = <MemberProfile member={member} teams={teams} />
   if (!action)
     return (
@@ -324,7 +326,7 @@ export function AccountChange({
       const body: Schema['MemberPatch'] =
         action === 'suspend'
           ? { status: 'suspended' }
-          : { status: 'departed', handoverId: read(data, 'handoverId') || undefined }
+          : { status: 'departed', handoverId: handoverId || undefined }
       save(
         guarded(() => client.request(path, { method: 'PATCH', etag, body })),
         action === 'suspend' ? '계정을 정지했어요.' : '퇴사 처리를 완료했어요.',
@@ -345,19 +347,28 @@ export function AccountChange({
             모든 기기에서 로그아웃하고 계정을 영구 비활성화해요. 이전 작성자 정보와 결재 이력은 유지돼요.
             퇴사는 되돌릴 수 없어요.
           </Notice>
-          <label htmlFor="mx-handover">
-            미완료 업무 인계 대상
-            <Select id="mx-handover" name="handoverId" {...fields.field('handoverId')}>
-              <option value="">인계할 업무 없음</option>
-              {handover.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.displayName} · {m.email}
-                  {sameTeam(m) ? ' · 같은 팀' : ''}
-                </option>
-              ))}
-            </Select>
+          <div>
+            <PeopleField
+              label="미완료 업무 인계 대상"
+              name="미완료 업무 인계 대상"
+              none="인계할 업무 없음"
+              directory={{
+                people: members.map(asPerson),
+                names: members,
+                teams,
+                session: { membership: { membershipId: me } },
+              }}
+              candidates={handover.map(asPerson)}
+              near={member.id}
+              value={handoverId ? [handoverId] : []}
+              onChange={([id = '']) => {
+                fields.clear('handoverId')
+                handTo(id)
+              }}
+              mark={fields.field('handoverId')}
+            />
             {fields.message('handoverId')}
-          </label>
+          </div>
           <p className="mx-muted">모든 미완료 업무를 맡을 수 있는 팀원에게만 인계할 수 있어요.</p>
         </>
       )}

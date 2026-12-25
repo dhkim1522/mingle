@@ -219,7 +219,7 @@
   margin-inline-start: auto;
   flex: none;
 }
-.msw-form label:not(.mg-check) {
+.msw-form label:not(.mg-check, .mg-pick-row) {
   display: grid;
   align-content: start;
   gap: 7px;
@@ -247,7 +247,7 @@
   font-weight: 500;
   line-height: var(--leading-helper);
 }
-.msw-form label:not(.mg-check) > .mg-field-error {
+.msw-form label:not(.mg-check, .mg-pick-row) > .mg-field-error {
   margin-top: 0;
 }
 .msw-pair {
@@ -636,10 +636,6 @@
   margin-top: 4px;
   color: var(--muted);
 }
-.msw-room-invite .msw-pick .mg-check {
-  padding-block: 8px;
-  min-height: 55px;
-}
 .msw-group-failure {
   display: grid;
   gap: 12px;
@@ -695,4 +691,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The name field of a group takes its place from the list, so the window keeps its height. */
+.msw-people-first.msw-named .mg-pick-box {
+  height: 252px;
 }

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { loginPage } from './managed-login.mjs'
+import { chooseOne, choosePeople, peopleField } from './people.mjs'
 import { activateIssuedAccount } from './password-links.mjs'
 import { listen } from './presence.mjs'
 
@@ -192,11 +193,9 @@ export async function memberGroups(browser, origin, keys) {
     await expect(dialog).toContainText('모든 구성원이 주소록에서 볼 수 있어요.')
     await dialog.getByLabel('그룹 이름').fill('보안 점검반')
     await dialog.getByLabel('설명').fill('분기별 점검')
-    await dialog.getByRole('searchbox', { name: '구성원 검색' }).fill('다온')
-    await dialog.getByRole('checkbox', { name: /다온/ }).check()
-    await dialog.getByRole('searchbox', { name: '구성원 검색' }).fill('')
-    await dialog.getByRole('checkbox', { name: /가람/ }).check()
-    await dialog.getByLabel('그룹장').selectOption({ label: '다온 · 제품팀' })
+    await expect(peopleField(dialog, '그룹장')).toBeDisabled()
+    await choosePeople(peopleField(dialog, '구성원'), '다온', '가람')
+    await chooseOne(dialog, '그룹장', '다온')
     await button(dialog, '만들기').click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByText('그룹을 만들었어요.')).toBeVisible()

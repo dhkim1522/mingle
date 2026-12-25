@@ -274,10 +274,11 @@ async function review(owner, large) {
       }
       const result = await page.evaluate(() => {
         const root = document.querySelector('dialog[open],[role="dialog"]') || document.body
+        const floating = [...document.querySelectorAll('.mg-pick-menu')].filter((one) => !root.contains(one))
         const clipped = [],
           tiny = [],
           escaped = []
-        for (const node of root.querySelectorAll('*')) {
+        for (const node of [root, ...floating].flatMap((one) => [...one.querySelectorAll('*')])) {
           if (
             !(node instanceof HTMLElement) ||
             !node.clientWidth ||
@@ -419,7 +420,7 @@ async function review(owner, large) {
     await box('금액별 결재선').click()
     await click('금액 구간 추가')
     await page.getByLabel('상한 미만 (원)').fill('1000000')
-    for (const list of await peopleList(page, '결재자').all()) await choosePeople(list, '김하늘')
+    for (const field of await peopleField(page, '결재자').all()) await choosePeople(field, '김하늘')
     if (!visual) await inspect('policy-approval-people')
     await open()
     await expect(dialog.getByText('100만 원 미만', { exact: false }).first()).toBeVisible()
@@ -469,13 +470,10 @@ async function review(owner, large) {
     })
     await click('결재 정책')
     await page.getByLabel('상한 미만 (원)').fill('2000000')
-    const last = peopleList(page, '결재자').last()
+    const last = page.locator('.mg-pick-stack').last()
     const named = (id) => members.find((member) => member.id === id).displayName
-    await last
-      .getByRole('checkbox', { name: new RegExp(`^${named(second)}`), checked: true })
-      .first()
-      .uncheck()
-    await choosePeople(last, named(third))
+    await last.getByRole('button', { name: new RegExp(`^${named(second)}.* 빼기$`) }).click()
+    await choosePeople(peopleField(last, '결재자'), named(third))
     await open()
     await expect(dialog.getByText('금액별 결재선 · 기존 100만 원 이상', { exact: true })).toBeVisible()
     await inspect('policy-review-amount')
@@ -1488,7 +1486,7 @@ async function review(owner, large) {
       await inspect('chat-people')
       await click('참여자 초대', dialog)
       await expect(dialog).toHaveAccessibleName('참여자 초대')
-      await expect(dialog.getByRole('searchbox', { name: '동료 검색' })).toBeFocused()
+      await expect(dialog.getByRole('searchbox', { name: '이름 검색' })).toBeFocused()
       await expect(dialog.locator('.mg-notice')).toHaveCount(0)
       await expect(btn('초대', dialog)).toBeDisabled()
       await inspect('chat-invite')
@@ -1787,7 +1785,8 @@ async function review(owner, large) {
       await dialog.waitFor()
       await expect(dialog.getByText(/의 메시지$/)).toBeVisible()
       await expect(btn('전달', dialog)).toBeDisabled()
-      const forwardSearch = dialog.getByLabel('대화방 또는 이름 검색')
+      const forwardSearch = dialog.getByRole('searchbox', { name: '대화방·이름 검색' })
+      await expect(forwardSearch).toBeFocused()
       await forwardSearch.fill('찾을 수 없는 이름')
       await expect(dialog.getByText('검색 결과가 없어요.')).toBeVisible()
       await forwardSearch.clear()
@@ -1796,14 +1795,25 @@ async function review(owner, large) {
       await picks.nth(1).check()
       await expect(btn('2곳에 전달', dialog)).toBeEnabled()
       await inspect('message-forward')
+      let release
+      const held = new Promise((resolve) => {
+        release = resolve
+      })
       await page.route(
         origin + '/v1/rooms/*/messages/*/forwards',
-        (route) => route.abort('internetdisconnected'),
+        async (route) => {
+          await held
+          await route.abort('internetdisconnected')
+        },
         {
           times: 1,
         },
       )
       await click('2곳에 전달', dialog)
+      // Nobody can be added to or taken off a message that is already being sent.
+      await expect(picks.nth(0)).toBeDisabled()
+      await expect(forwardSearch).toBeDisabled()
+      release()
       await expect(dialog.getByRole('alert')).toBeVisible()
       await expect(picks.nth(0)).toBeChecked()
       await expect(btn('2곳에 전달', dialog)).toBeEnabled()
@@ -1827,7 +1837,7 @@ async function review(owner, large) {
       await click('메시지 메뉴', own)
       await page.getByRole('menuitem', { name: '전달' }).click()
       await dialog.waitFor()
-      const roomPicks = dialog.getByRole('checkbox', { name: /· 그룹 대화$/ })
+      const roomPicks = dialog.getByRole('checkbox', { name: /대화방$/ })
       const roomLimit = dialog.getByText('대화방은 20곳까지 고를 수 있어요.')
       await expect(roomLimit).toHaveCount(0)
       for (let n = 0; n < 20; n++) await roomPicks.nth(n).check()
@@ -2363,13 +2373,20 @@ async function review(owner, large) {
         await dialog.getByLabel('문서 제목').fill('결재선 배치 확인')
         await dialog.getByLabel('본문').fill('사람 고르기 배치를 확인합니다.')
         await click('결재선 확인', dialog)
-        await choosePeople(peopleList(dialog, '결재자'), '이윤서', '박솔')
+        // The list floats: the field under it stays where it was.
+        const route = peopleField(dialog, '결재자')
+        const below = peopleField(dialog, '참조자')
+        const before = await below.boundingBox()
+        await route.click()
+        await expect(peopleList(dialog, '결재자')).toBeVisible()
+        assert.deepEqual(await below.boundingBox(), before, '목록이 아래 칸을 밀었습니다')
+        await inspect('compose-route-people')
+        await choosePeople(route, '이윤서', '박솔')
         await inspect('compose-route')
         for (const name of ['이윤서', '박솔']) await click(`${name} 빼기`, dialog)
         await click('병렬 합의 추가', dialog)
-        await choosePeople(peopleList(dialog, '1단계 합의자'), '이윤서', '박솔')
+        await choosePeople(peopleField(dialog, '1단계 합의자'), '이윤서', '박솔')
         await inspect('compose-route-parallel')
-        await click('합의자 선택 완료', dialog)
         await peopleField(dialog, '참조자').click()
         await inspect('compose-route-reference')
         await page.keyboard.press('Escape')
@@ -2528,14 +2545,17 @@ async function review(owner, large) {
       await item('groups', '그룹')
       await item('group-edit', '구성원 편집', true)
       await click('새 그룹')
+      await peopleField(dialog, '구성원').click()
       for (const w of [390, 1440]) {
         await width(w)
-        const starts = await dialog
-          .locator('.ma-group-candidates input')
+        const starts = await page
+          .locator('.mg-pick-menu .mg-check-name')
           .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().x))
         assert.ok(starts.length > 1)
         assert.ok(Math.max(...starts) - Math.min(...starts) <= 1, 'group members at ' + w)
       }
+      await page.keyboard.press('Escape')
+      await expect(peopleList(dialog, '구성원')).toHaveCount(0)
       await item('group-create', null, true)
       await item('group-delete', '삭제', true)
       await click('전체 구성원')
@@ -2702,10 +2722,8 @@ async function review(owner, large) {
       await reopen()
       await click(/^참여자 \d+명$/)
       await click('참여자 초대', dialog)
-      await dialog.locator('label.mg-check', { hasText: '남궁하늘빛나래솔다온누리' }).click()
-      await expect(dialog.getByRole('list', { name: '선택한 동료' })).toContainText(
-        '남궁하늘빛나래솔다온누리',
-      )
+      await dialog.getByRole('checkbox', { name: /^남궁하늘빛나래솔다온누리/ }).check()
+      await expect(peopleField(dialog, '초대할 동료')).toHaveText('남궁하늘빛나래솔다온누리')
       await click('1명 초대', dialog)
       await expect(dialog.getByRole('alert')).toBeVisible()
       await expect(dialog).toHaveAccessibleName('참여자 초대')

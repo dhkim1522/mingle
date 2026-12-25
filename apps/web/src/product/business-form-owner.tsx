@@ -1,9 +1,9 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, toast } from '@mingle/ui'
-import { DropdownMenu } from 'radix-ui'
 import type { Client } from './api'
 import { problem, useWrite } from './business-common'
 import { useAction } from './controls'
+import { asPerson, type PeopleDirectory, PeopleMenu } from './people-picker'
 
 type FormOwnerInfo = Schema['ApprovalFormOwner']
 
@@ -11,11 +11,13 @@ type FormOwnerInfo = Schema['ApprovalFormOwner']
 export function FormOwner({
   client,
   owner,
+  directory,
   candidates,
   changed,
 }: {
   client: Client
   owner: FormOwnerInfo
+  directory: PeopleDirectory
   candidates?: Schema['AdminMember'][]
   changed: () => void
 }) {
@@ -44,39 +46,19 @@ export function FormOwner({
           {owner.owner && ' (최고관리자)'}
         </span>
         {candidates && (
-          <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger asChild>
+          <PeopleMenu
+            name="양식 담당자"
+            align="end"
+            directory={directory}
+            candidates={candidates.map(asPerson)}
+            value={[owner.membershipId]}
+            onChange={([id]) => id && id !== owner.membershipId && choose(id)}
+            trigger={
               <Button size="sm" variant="secondary" loading={action.busy} aria-label="양식 담당자 바꾸기">
                 바꾸기
               </Button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                className="biz-owner-menu"
-                align="end"
-                sideOffset={6}
-                collisionPadding={12}
-              >
-                <DropdownMenu.RadioGroup
-                  value={owner.membershipId}
-                  onValueChange={(id) => id !== owner.membershipId && choose(id)}
-                >
-                  {candidates.map((person) => (
-                    <DropdownMenu.RadioItem key={person.id} value={person.id}>
-                      <span>{person.displayName}</span>
-                      <small>
-                        {person.id === owner.membershipId
-                          ? '지금 담당자'
-                          : person.owner
-                            ? '최고관리자'
-                            : '관리자'}
-                      </small>
-                    </DropdownMenu.RadioItem>
-                  ))}
-                </DropdownMenu.RadioGroup>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+            }
+          />
         )}
       </div>
       <small>담당자만 양식을 만들고 고칠 수 있어요.</small>

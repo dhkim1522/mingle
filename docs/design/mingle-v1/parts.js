@@ -120,43 +120,59 @@ function fileAttachment(name) {
   return div('file-attachment', picker + small('PDF · JPG · PNG · TXT · 파일당 최대 5MB') + row)
 }
 
-// 사람 고르기. 제품의 PeopleField·RouteEditor와 같은 구조로, 사람을 고르는 모든 칸이 함께 쓴다.
+// 사람 고르기. 제품의 PeopleField·PeopleMenu·RouteEditor와 같은 구조로, 사람을 고르는 모든 칸이 함께 쓴다.
 const pickStyle = `<style>
-.pk-box{border:1px solid #e3e6f1;border-radius:14px;padding:12px;background:#fff}
+.pk-field{display:grid;gap:6px;position:relative}
+.pk-field>.field .input>svg{transform:rotate(180deg)}
+.pk-box{border:1px solid #e3e6f1;border-radius:14px;padding:8px;background:#fff}
+.pk-float{position:absolute;z-index:3;top:calc(100% + 6px);left:0;right:0;box-shadow:0 14px 40px #2221472e}
 .pk-box .search{width:100%;margin:0 0 6px}
-.pk-head{color:var(--muted);font-size:12px;font-weight:600;margin:8px 8px 2px}
-.pk-row{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 4px 0 8px}
-.pk-row>svg{flex:none;color:var(--muted)}
-.pk-name{flex:1;min-width:0}
-.pk-name span{color:var(--muted);font-size:13px;font-weight:400}
-.pk-row>small{color:var(--muted)}
+.pk-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;font-size:14px}
+.pk-row>b{flex:1;min-width:0}
 .pk-tag{flex:none;padding:2px 8px;border-radius:7px;background:#f7f8fc;color:var(--muted);font-size:12px}
-.pk-mark{flex:none;width:17px;height:17px;border:1px solid #68718c;border-radius:5px;margin-right:2px}
-.pk-mark.one{border-radius:50%}
-.pk-mark.on{display:grid;place-items:center;background:var(--violet);border-color:var(--violet);color:#fff}
+.pk-mark{flex:none;display:grid;place-items:center;width:22px;height:22px;color:var(--violet)}
 .pk-step{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--violet);color:#fff;font-size:12px;font-weight:700}
 .pk-lines{border-radius:14px;background:#f7f8fc;padding:4px 6px}
 .pk-lines .pk-row{min-height:46px;gap:8px;padding:0 6px}
-.pk-lines .pk-row>.iconbtn{flex:none}
+.pk-lines .pk-row>b{flex:none}
+.pk-lines .pk-tag{background:#fff;margin-right:auto}
 </style>`
-const pickName = (name, detail) => `<span class="pk-name"><b>${name}</b>${detail ? ` <span>${detail}</span>` : ''}</span>`
-// mark: 숫자면 결재 순서, 'on'이면 선택, 그 밖에는 빈 칸. one은 한 명만 고르는 칸.
-const pickPerson = (name, detail, mark, team = '', depth = 1, one = false) =>
-  `<div class="pk-row" style="padding-left:${8 + depth * 22}px">${pickName(name, detail)}${team ? `<span class="pk-tag">${team}</span>` : ''}${
-    typeof mark === 'number'
-      ? `<span class="pk-step">${mark}</span>`
-      : `<span class="pk-mark${one ? ' one' : ''}${mark === 'on' ? ' on' : ''}">${mark === 'on' && !one ? i('check', 13) : ''}</span>`
-  }</div>`
-const pickGroup = (name, count, open = true, depth = 0) =>
-  `<div class="pk-row" style="padding-left:${8 + depth * 22}px">${i(open ? 'chevron-down' : 'chevron-right', 16)}<span class="pk-name" style="font-weight:500">${name}</span><small>${count}명</small></div>`
-const pickHead = (name) => div('pk-head', name)
-const pickList = (...rows) => pickStyle + div('pk-box', search('이름·팀 검색') + rows.join(''))
-const routeLines = (...people) =>
+const teamOf = (name) => userRows.find(([one]) => one === name)[1].split(' · ')[0]
+// mark: 숫자면 결재 순서, true면 선택.
+const pickRow = (name, tag, mark, to) =>
+  go(
+    to,
+    b(name) +
+      (tag ? `<span class="pk-tag">${tag}</span>` : '') +
+      `<span class="pk-mark">${mark === true ? i('check', 18) : mark ? `<span class="pk-step">${mark}</span>` : ''}</span>`,
+    'pk-row',
+  )
+// 나 → 같은 팀 → 나머지 이름순. 나는 고를 수 있는 곳에만 넣는다.
+const pickPeople = (chosen = [], { me = false, order = false, to } = {}) =>
+  ['김하늘', '이윤서', '최은호', '박솔', '정다은']
+    .slice(me ? 0 : 1)
+    .map((name) => {
+      const at = chosen.indexOf(name)
+      return pickRow(name + (name === '김하늘' ? ' (나)' : ''), teamOf(name), at >= 0 && (order ? at + 1 : true), to)
+    })
+    .join('')
+const pickList = (rows, float = false, label = '이름 검색') =>
+  div('pk-box' + (float ? ' pk-float' : ''), search(label) + rows)
+// 펼친 칸. float이면 목록이 아래 칸 위에 겹쳐 뜨고, 아니면 창 안에 자리를 차지한다.
+const pickField = (label, value, list) => pickStyle + div('pk-field', sel(label, value) + list)
+const placeholder = (text) => `<span style="color:#68718c">${text}</span>`
+const routeLines = (...names) =>
   pickStyle +
   div(
     'pk-lines',
-    people
-      .map(([name, detail], j) => div('pk-row', `<span class="pk-step">${j + 1}</span>` + pickName(name, detail) + ic('arrow-up') + ic('arrow-down') + ic('x')))
+    names
+      .map((name, j) =>
+        div(
+          'pk-row',
+          `<span class="pk-step">${j + 1}</span>${b(name)}<span class="pk-tag">${teamOf(name)}</span>` +
+            ic('arrow-up') + ic('arrow-down') + ic('x'),
+        ),
+      )
       .join(''),
   )
 
