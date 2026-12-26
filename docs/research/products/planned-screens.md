@@ -69,9 +69,14 @@
 
 ## 문서 첨부
 
-- **Gmail** 실행 파일은 압축 안에 있어도 차단. 첨부 합계 25MB. — [차단 형식](https://support.google.com/mail/answer/6590), [크기](https://support.google.com/mail/answer/6584)
-- **네이버웍스** 막을 형식을 관리자가 지정. — [파일 보안](https://help.worksmobile.com/ko/admin-guides/security/file-security/)
+- **Gmail** 실행 파일은 ZIP 안에 있어도 차단. 악성 매크로 문서와, 압축 파일이 또 들어 있는 암호 걸린 압축 파일도 차단. 첨부 합계 25MB. — [차단 형식](https://support.google.com/mail/answer/6590), [크기](https://support.google.com/mail/answer/6584)
+- **Google Chat** 파일당 200MB. 차단 기준은 Gmail과 거의 같음. — [파일 보내기](https://support.google.com/chat/answer/7651457?hl=en)
+- **네이버웍스** 막을 형식을 관리자가 지정. EXE·BAT 등은 이름을 바꿔도 내용으로 찾아 막고, JS·VBS 등은 확장자로 막음(요약만 봄). ZIP·암호·매크로 문서의 처리는 확인 못 함. — [파일 보안](https://help.worksmobile.com/ko/admin-guides/security/file-security/)
+- **Microsoft Teams** 대화 파일당 100MB, 메시지마다 10개. — [한도](https://learn.microsoft.com/en-us/microsoftteams/limits-specifications-teams)
+- **Outlook** 실행 파일을 확장자로 차단. — [차단된 첨부](https://support.microsoft.com/en-us/office/blocked-attachments-in-outlook-434752e1-02d3-4e90-9124-8b81e49a8519)
+- **잔디** 파일당 1GB(요약만 봄). — [파일 도움말](https://support.jandi.com/en/categories/Files-e6b7f263)
 - **Slack** 파일당 1GB까지 허용. — [파일 추가](https://slack.com/intl/ko-kr/help/articles/201330736)
+- 두레이·다우오피스·카카오워크의 첨부 크기와 차단 형식은 확인 못 함.
 
 ## 대화에서 업무 만들기
 
