@@ -295,6 +295,23 @@ export async function access(origin, keys) {
   const strayOnly = await admin.post(search, { ...term, roomId: 'elsewhere' }, 200)
   assert.equal(strayOnly.items[0].excerpt, stray)
   assert.equal(strayOnly.nextCursor, null)
+  // One line per conversation: how many match and the newest of them, only for its participants.
+  const byRoom = '/messages/search/rooms'
+  const lines = (await admin.post(byRoom, term, 200)).items
+  assert.deepEqual(
+    lines.map(({ roomId, count, seq }) => ({ roomId, count, seq })),
+    [
+      { roomId: 'elsewhere', count: 1, seq: 1 },
+      { roomId: privateRoom.id, count: 2, seq: sent.seq },
+    ],
+  )
+  assert.equal(lines[1].excerpt, reply.body)
+  assert.equal(lines[1].senderId, sand)
+  assert.equal((await admin.post(byRoom, { keyword: '답장' }, 200)).items[0].excerpt.indexOf('답장'), 9)
+  for (const denied of [staff, second]) {
+    assert.deepEqual(await denied.post(byRoom, term, 200), { items: [] })
+  }
+  await admin.post(byRoom, { keyword: '   ' }, 422)
   await fixture(origin, async (db) => {
     for (const [table, key] of [
       ['messages', 'room_id'],

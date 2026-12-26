@@ -116,6 +116,10 @@
 
 - Enterprise 요금제에서 조직 소유자와 감사 로그 관리자만 조직 설정의 ‘Security → Audit logs’에서 본다. 기간, 행동한 사람, 대상, 이벤트로 거르고 최대 2년 보관한다. — [감사 로그](https://slack.com/help/articles/360000394286-Audit-logs-in-Slack)
 
+## 대화 목록 검색
+
+- DM 목록에서 검색이나 필터로 특정 대화를 찾는다(2026-12-26). — [DM](https://slack.com/help/articles/212281468)
+
 ## 확인 필요
 
 - 사람 추가로 새 그룹 DM이 생겨도 원래 1:1 DM은 남는다.

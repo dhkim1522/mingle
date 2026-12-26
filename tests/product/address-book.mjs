@@ -41,11 +41,22 @@ async function dutyDots(page, origin, admin, garam, colleague) {
   await expect(header).toHaveAccessibleDescription('근무 중, 구성원 프로필 열기')
   await expect(page.locator('.msw-presence')).toHaveCount(0)
 
-  const search = page.getByRole('searchbox', { name: '대화방·메시지 검색' })
+  // The dot also shows in the list search, on the colleague found by name and beside each message found.
+  const search = page.getByRole('searchbox', { name: '구성원·대화방·메시지 검색' })
+  const results = page.getByRole('region', { name: '검색 결과', exact: true })
   await search.fill('견적서')
-  const hit = page.getByRole('region', { name: '메시지 검색 결과' }).getByRole('button', { name: /견적서/ })
-  await expect(hit.getByRole('img', { name: '나래 · 근무 중' })).toBeVisible()
+  const hit = results.getByRole('button').filter({ hasText: '견적서' })
+  await expect(dots(hit)).toHaveCount(1)
+  await expect(hit).toContainText('근무 중')
+  await search.fill('나래')
+  await expect(results.getByRole('img', { name: '나래 · 근무 중' })).toHaveCount(1)
   await search.fill('')
+  const magnifier = button(page, '이 대화에서 검색')
+  await magnifier.click()
+  const find = page.getByRole('complementary', { name: '이 대화에서 검색' })
+  await find.getByRole('searchbox').fill('견적서')
+  await expect(find.getByRole('img', { name: '나래 · 근무 중' })).toBeVisible()
+  await button(find, '검색 닫기').click()
 
   // The profile names the state. This conversation is already open, so its button only closes the profile.
   await header.click()

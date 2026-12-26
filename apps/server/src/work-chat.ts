@@ -281,6 +281,47 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
   }
 }
 
+// One line per conversation: how many messages match and the newest of them.
+// Visibility is the same as searchMessages, so a count never reveals more than the hits do.
+export async function searchMessageRooms(ctx: Context): Promise<Schema['MessageSearchRooms']> {
+  const keyword = clean((ctx.body as Schema['MessageSearchTerm']).keyword)
+  const { rows } = await ctx.db.query<{
+    room_id: string
+    count: number
+    seq: number
+    sender_id: string
+    excerpt: string
+    created_at: Date
+  }>(
+    // The list shows one narrow line, so the word starts near its beginning.
+    `SELECT hit.room_id, hit.count, m.seq, m.sender_id, m.created_at,
+            CASE WHEN strpos(lower(m.body), lower($3)) > 9 THEN '…' ELSE '' END ||
+            substring(m.body FROM greatest(1, strpos(lower(m.body), lower($3)) - 8) FOR 156) AS excerpt
+       FROM (
+         SELECT m.room_id, count(*)::int AS count, max(m.seq) AS seq
+           FROM messages m
+           JOIN room_members rm ON rm.tenant_id=m.tenant_id AND rm.room_id=m.room_id
+                              AND rm.member_id=$2 AND m.seq>=rm.first_seq
+          WHERE m.tenant_id=$1 AND m.deleted_at IS NULL AND m.kind='text'
+            AND strpos(lower(m.body),lower($3))>0
+          GROUP BY m.room_id
+       ) hit
+       JOIN messages m ON m.tenant_id=$1 AND m.room_id=hit.room_id AND m.seq=hit.seq
+      ORDER BY m.created_at DESC, m.id DESC`,
+    [ctx.tenant, ctx.member, keyword],
+  )
+  return {
+    items: rows.map(({ room_id, count, seq, sender_id, excerpt, created_at }) => ({
+      roomId: room_id,
+      count,
+      seq,
+      senderId: sender_id,
+      excerpt,
+      createdAt: created_at.toISOString(),
+    })),
+  }
+}
+
 // Only project one level. No quoted text or attachments are copied to the reply.
 // The source is read live, so edits and deletions follow. A reply posted after
 // the reader joined may quote an earlier message: that quote carries only the

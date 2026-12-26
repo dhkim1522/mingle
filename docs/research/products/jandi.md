@@ -9,4 +9,8 @@
 
 ## 대화방 안 검색
 
-- 오른쪽 메뉴에서 전체를 검색하고 위치·멤버·날짜로 좁힌다. 결과를 누르면 해당 대화로 이동한다. 방 안에서만 찾는 입구는 문서에 없다. — [메시지 검색](https://support.jandi.com/en/articles/messages-search-b60afee7)
+- 화면 위쪽 메뉴의 돋보기에서 메시지·투표·파일 전체를 검색하고 위치·멤버·날짜로 좁힌다. 결과를 누르면 해당 대화로 이동한다. 방 안에서만 찾는 입구는 문서에 없다. — [메시지 검색](https://support.jandi.com/ko/articles/b60afee7)
+
+## 대화방 이동
+
+- 왼쪽 위 ‘Jump’(Ctrl+J)에서 이름이 맞는 멤버와의 채팅과 참여한 토픽을 찾아 연다. 문서에 메시지 결과는 없다. — [Jump](https://support.jandi.com/en/articles/productivity-jump-room-d057001f)

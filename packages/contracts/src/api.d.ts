@@ -691,6 +691,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/search/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 검색어가 든 메시지를 대화방별로 묶어 조회
+         * @description 검색어는 본문으로만 전송한다. 참여한 방마다 현재 열람 가능한 메시지 중 검색어가 든 건수와 가장 최근 한 건을 반환한다. 맞는 메시지가 없는 방은 넣지 않는다. 인용문과 삭제된 메시지는 검색하지 않으며 읽은 위치는 변경하지 않는다.
+         */
+        post: operations["searchMessageRooms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rooms/{id}/messages": {
         parameters: {
             query?: never;
@@ -3004,6 +3024,22 @@ export interface components {
             keyword: string;
             /** @description 지정하면 이 방에서만 찾는다. 참여하지 않은 방이면 빈 결과를 반환한다. */
             roomId?: components["schemas"]["Id"];
+        };
+        MessageSearchTerm: {
+            keyword: string;
+        };
+        MessageSearchRooms: {
+            items: {
+                roomId: components["schemas"]["Id"];
+                /** @description 이 방에서 내가 열람할 수 있는 메시지 중 검색어가 든 건수 */
+                count: number;
+                /** @description 가장 최근에 맞은 메시지의 순번. 아래 값도 같은 메시지의 것이다. */
+                seq: number;
+                senderId: components["schemas"]["Id"];
+                excerpt: string;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
         };
         MessageSearchPage: {
             items: {
@@ -7607,6 +7643,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageSearchPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    searchMessageRooms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageSearchTerm"];
+            };
+        };
+        responses: {
+            /** @description 검색어가 든 메시지가 있는 대화방. 최근에 맞은 메시지가 있는 방부터 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSearchRooms"];
                 };
             };
             400: components["responses"]["Error400"];

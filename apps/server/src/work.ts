@@ -15,6 +15,7 @@ import {
   renameRoom,
   replayChat,
   rooms,
+  searchMessageRooms,
   searchMessages,
   sendMessage,
   setRoomHidden,
@@ -54,6 +55,8 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
       return leaveRoom(ctx)
     case 'searchMessages':
       return { status: 200, body: await searchMessages(ctx) }
+    case 'searchMessageRooms':
+      return { status: 200, body: await searchMessageRooms(ctx) }
     case 'listMessages':
       return { status: 200, body: page(ctx, await listMessages(ctx)) }
     case 'sendMessage':

@@ -185,9 +185,9 @@ export async function workspace(browser, origin, keys) {
     // A search hit jumps to the original. Reply selection and cancellation preserve text.
     await member.setViewportSize({ width: 390, height: 844 })
     await button(member, '대화 목록').click()
-    const search = member.getByLabel('대화방·메시지 검색')
+    const search = member.getByLabel('구성원·대화방·메시지 검색')
     await search.fill(message)
-    const hits = member.getByRole('region', { name: '메시지 검색 결과' })
+    const hits = member.getByRole('region', { name: '검색 결과', exact: true })
     await hits.getByRole('button').filter({ hasText: message }).click()
     const selected = member.locator('[data-source=true]').filter({ hasText: message })
     await expect(selected).toBeFocused()
@@ -217,7 +217,7 @@ export async function workspace(browser, origin, keys) {
     await expect(hits.getByRole('button').filter({ hasText: message })).toHaveCount(1)
     // The header search looks in this conversation only, beside it on a PC and over it on a phone.
     await search.fill('')
-    const magnifier = button(member, '메시지 검색')
+    const magnifier = button(member, '이 대화에서 검색')
     const find = member.getByRole('complementary', { name: '이 대화에서 검색' })
     const findField = find.getByLabel('이 대화에서 검색')
     const found = find.getByRole('button').filter({ hasText: message }).last()
@@ -276,6 +276,76 @@ export async function workspace(browser, origin, keys) {
     }
     await member.setViewportSize({ width: 1280, height: 800 })
     await expect(hits.getByRole('button').filter({ hasText: message })).toHaveCount(1)
+    // Several matches open that conversation's own search with the same words, and the list stays.
+    await search.fill(suffix)
+    const roomLine = hits.getByRole('button').filter({ hasText: '김하늘' })
+    await expect(roomLine).toContainText(/[2-9]건/)
+    await expect(hits.getByText('구성원')).toHaveCount(0)
+    for (const width of [1280, 390]) {
+      await member.setViewportSize({ width, height: 844 })
+      if (width === 390) await button(member, '대화 목록').click()
+      await roomLine.click()
+      await expect(findField).toHaveValue(suffix)
+      await expect(find.getByRole('button').filter({ hasText: message })).toHaveCount(1)
+      await expect(find.locator('[aria-current]')).toHaveCount(0)
+      await button(find, '검색 닫기').click()
+      await expect(compose).toHaveValue(draft)
+    }
+    await member.setViewportSize({ width: 1280, height: 800 })
+    // A colleague's name opens the direct conversation, whether or not there is one yet.
+    await search.fill('박솔')
+    const person = hits
+      .getByRole('button')
+      .filter({ has: member.getByText('박솔', { exact: true }) })
+      .first()
+    await expect(person.locator('mark')).toHaveText('박솔')
+    await expect(hits.getByRole('heading', { name: '구성원' })).toBeVisible()
+    await expect(member.getByRole('group', { name: '대화 읽음 상태' })).toHaveCount(0)
+    // A failure can be closed. A late answer never replaces the conversation opened meanwhile.
+    const make = (url) => url.pathname === '/v1/rooms'
+    const notMade = member.locator('.msw-rooms').getByRole('alert')
+    await member.route(make, (route) =>
+      route.request().method() === 'POST' ? route.abort('connectionreset') : route.fallback(),
+    )
+    await person.click()
+    await expect(notMade).toBeVisible()
+    await button(notMade, '안내 닫기').click()
+    await expect(notMade).toHaveCount(0)
+    await person.click()
+    await expect(notMade).toBeVisible()
+    await member.unroute(make)
+    const held = Promise.withResolvers()
+    await member.route(make, (route) =>
+      route.request().method() === 'POST' ? held.resolve(route) : route.fallback(),
+    )
+    await person.click()
+    const late = await held.promise
+    await expect(notMade).toHaveCount(0)
+    await search.fill(message)
+    await roomLine.click()
+    await expect(selected).toBeFocused()
+    const answered = member.waitForResponse(
+      (response) => make(new URL(response.url())) && response.status() === 201,
+    )
+    await late.fulfill({ status: 201, json: { id: 'late' } })
+    await answered
+    await member.evaluate(() => new Promise((done) => setTimeout(done, 200)))
+    await expect(member.getByRole('heading', { name: '김하늘' })).toBeVisible()
+    await expect(compose).toHaveValue(draft)
+    await member.unroute(make)
+    await search.fill('박솔')
+    await person.click()
+    await expect(member.getByRole('heading', { name: '박솔' })).toBeVisible()
+    await expect(search).toHaveValue('박솔')
+    await search.fill('김하늘')
+    await hits.getByRole('button').filter({ hasText: '김하늘' }).first().click()
+    await expect(compose).toHaveValue(draft)
+    await expect(hits.getByRole('button').filter({ hasText: '김하늘' })).toHaveCount(1)
+    await button(member, '검색 지우기').click()
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('')
+    await expect(hits).toHaveCount(0)
+    await search.fill(message)
     // Deleting the chat message must revoke search hits, previews and task links.
     await button(lead, '대화').click()
     const original = lead.getByRole('article', { name: '내 메시지' }).filter({ hasText: message })

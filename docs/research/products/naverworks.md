@@ -92,7 +92,15 @@
 
 ## 대화방 안 검색
 
-- 메시지방 안에서 그 방의 메시지를 찾는다. PC 웹과 모바일은 방의 검색 아이콘, PC 앱은 더보기 메뉴로 연다(요약으로 확인, 원문 재확인 필요). — [메시지 검색](https://help.worksmobile.com/ko/use-guides/message/search-message/)
+- 메시지방 안에서 그 방의 메시지를 찾는다. PC 웹은 방 화면 오른쪽 위 아이콘, 모바일은 방의 아이콘, PC 앱은 ‘메시지 검색’ 메뉴로 연다. 날짜로도 찾는다. — [메시지 검색](https://help.worksmobile.com/ko/use-guides/message/search-message/)
+
+## 전체 메시지 검색
+
+- 메시지방 이름, 멤버 이름, 메시지 내용, 파일명을 함께 찾는다. PC 앱은 방 목록 위, PC 웹은 메시지 화면 위의 검색창이다. 멤버 이름은 그 사람이 있는 메시지방을 찾는 데 쓴다. 아직 대화하지 않은 구성원이 나오는지는 확인 못 함. — [메시지 검색](https://help.worksmobile.com/ko/use-guides/message/search-message/)
+- PC 웹은 결과를 ‘메시지방/멤버 이름’, 메시지, 파일 탭으로 나눈다. 메시지와 파일은 최신순만, 메시지방은 정확도순도 고른다(2025-04-10). — [메시지 검색](https://help.worksmobile.com/ko/use-guides/message/search-message/), [릴리스 노트](https://naver.worksmobile.com/release-notes/core_20250410/)
+- 2020년 PC 웹은 자리가 셋이었다. 화면 오른쪽 위 ‘사원검색’은 동료, 메시지방 목록 위 ‘메시지방, 메시지 검색’은 메시지방·멤버·메시지, 방 오른쪽 위 돋보기는 그 방 안. 2025-04-10에 검색칸을 화면 맨 위로 옮겼다. — [공공용 시작 안내서 4·6쪽](https://gov-naverworks.com/wp-content/uploads/2020/08/step4-freeplan-start-guide.pdf), [릴리스 노트](https://naver.worksmobile.com/release-notes/core_20250410/)
+- 키워드 결과가 방별로 묶이는지는 국내 자료에서 확인 못 함.
+- 일본판 LINE WORKS 모바일은 키워드를 치면 메시지방마다 한 줄과 건수가 나오고, 방을 누르면 그 방의 해당 메시지 목록이 나온다. 방 안 검색은 메시지·멤버·파일 탭이다(2차, 2020년 화면, 지금도 같은지 확인 못 함). — [ASCII](https://ascii.jp/elem/000/004/006/4006193/)
 
 ## 지출결의서
 
