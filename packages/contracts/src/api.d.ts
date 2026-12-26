@@ -3807,6 +3807,8 @@ export interface components {
             sum?: boolean;
             /** @description 구성원과 부서에만 사용한다. 켜면 여러 명이나 여러 부서를 고를 수 있다. */
             multiple?: boolean;
+            /** @description 기간에만 사용한다. 켜면 시작과 종료를 시간까지 입력한다. */
+            time?: boolean;
             /** @description 안내 문구에만 사용하며 이때 반드시 보낸다. */
             text?: string;
         };

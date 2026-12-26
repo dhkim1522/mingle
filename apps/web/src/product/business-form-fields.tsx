@@ -50,7 +50,7 @@ import {
   plainNumber,
 } from './number-input'
 import { PeopleField } from './people-picker'
-import { dayLabel } from './workspace-data'
+import { dayLabel, periodLabel } from './workspace-data'
 
 export type FormDef = Schema['FormSnapshot']
 export type Values = Schema['FormValues']
@@ -85,7 +85,7 @@ export function carryValues(fields: FormField[], values: Values = {}, previous?:
     const value = values[field.id]
     if (value === undefined || field.kind === 'file' || isDecoration(field.kind)) continue
     const old = previous?.find((f) => f.id === field.id)
-    if (previous && old?.kind !== field.kind) continue
+    if (previous && (old?.kind !== field.kind || !!old.time !== !!field.time)) continue
     if (field.kind === 'table') {
       if (!Array.isArray(value)) continue
       const ids = new Set(
@@ -231,14 +231,22 @@ function tableTotals(fields: FormField[], values: Values) {
   return [...new Set(totals)].filter((total) => total > 0 && Number.isSafeInteger(total))
 }
 /** Values the server would refuse, with the way to fix each. */
+const isLate = (field: FormField, start: string, end: string) => (field.time ? start >= end : start > end)
+const lateMessage = (field: FormField) =>
+  field.time
+    ? '종료 시간을 시작 시간보다 늦게 선택해 주세요.'
+    : '종료일을 시작일과 같거나 늦게 선택해 주세요.'
 export function invalidValues(fields: FormField[], values: Values, directory?: FormDirectory) {
   const bad: Record<string, string> = {}
   for (const field of fields) {
     const value = values[field.id]
     if (field.kind === 'period') {
       const { start, end } = periodOf(value)
-      if (!start !== !end) bad[field.id] = '시작일과 종료일을 모두 선택해 주세요.'
-      else if (start > end) bad[field.id] = '종료일을 시작일과 같거나 늦게 선택해 주세요.'
+      if (!start !== !end)
+        bad[field.id] = field.time
+          ? '시작 시간과 종료 시간을 모두 선택해 주세요.'
+          : '시작일과 종료일을 모두 선택해 주세요.'
+      else if (start && isLate(field, start, end)) bad[field.id] = lateMessage(field)
     }
     if (directory && (field.kind === 'member' || field.kind === 'department')) {
       const known = new Set((field.kind === 'member' ? directory.people : directory.teams).map((x) => x.id))
@@ -335,6 +343,19 @@ export function missing(fields: FormField[], values: Values, files: number, dire
   return gaps
 }
 
+// The default forms come first, the most used ones on top. A company's own forms follow by name.
+const firstForms = [
+  '품의서',
+  '지출결의서',
+  '구매 요청서',
+  '출장 신청서',
+  '부재 일정 신청서',
+  '사유서',
+  '사직서',
+  '서약서',
+]
+const place = ({ name }: ApprovalForm) => firstForms.indexOf(name) + 1 || firstForms.length + 1
+
 export function FormPicker({
   forms,
   chosen,
@@ -346,7 +367,9 @@ export function FormPicker({
 }) {
   const [query, setQuery] = useState('')
   const term = query.trim().toLowerCase()
-  const visible = forms.filter((f) => !term || f.name.toLowerCase().includes(term))
+  const visible = forms
+    .filter((f) => !term || f.name.toLowerCase().includes(term))
+    .sort((a, b) => place(a) - place(b))
   const general = !term || '일반 기안'.includes(term)
   return (
     <>
@@ -387,7 +410,6 @@ export function FormPicker({
         ))}
       </fieldset>
       {!general && !visible.length && <p className="biz-muted">검색 결과가 없어요.</p>}
-      {!forms.length && <small className="biz-muted">사용할 수 있는 양식이 없어요</small>}
     </>
   )
 }
@@ -484,7 +506,7 @@ export function FormInputs({
     const ordered: FieldRule<never> = {
       late: () => {
         const { start, end } = periodOf(values[field.id])
-        return !!end && start > end && '종료일을 시작일과 같거나 늦게 선택해 주세요.'
+        return !!end && isLate(field, start, end) && lateMessage(field)
       },
     }
     const mark = fields.field(field.id, field.kind === 'period' ? ordered : inputRules[field.kind])
@@ -638,11 +660,11 @@ export function FormInputs({
           <span className="biz-form-label" aria-hidden>
             <Label field={field} />
           </span>
-          <div className="biz-period">
+          <div className="biz-period" data-time={field.time}>
             <Input
               {...common}
-              type="date"
-              aria-label={`${field.label} 시작일`}
+              type={field.time ? 'datetime-local' : 'date'}
+              aria-label={`${field.label} ${field.time ? '시작 시간' : '시작일'}`}
               value={start}
               onChange={(e) => put(field.id, joinPeriod(e.target.value, end))}
             />
@@ -650,9 +672,9 @@ export function FormInputs({
             <Input
               {...common}
               id={id + '-end'}
-              type="date"
+              type={field.time ? 'datetime-local' : 'date'}
               min={start || undefined}
-              aria-label={`${field.label} 종료일`}
+              aria-label={`${field.label} ${field.time ? '종료 시간' : '종료일'}`}
               value={end}
               onChange={(e) => put(field.id, joinPeriod(start, e.target.value))}
             />
@@ -915,6 +937,10 @@ function show(field: FormField, value: unknown, directory?: FormDirectory, empty
   if (field.kind === 'period') {
     // A draft may hold only one of the two days.
     const { start, end } = periodOf(value)
+    if (field.time) {
+      if (!start || !end) return `${start.replace('T', ' ')} ~ ${end.replace('T', ' ')}`.trim()
+      return (start.slice(0, 10) === end.slice(0, 10) ? `${dayLabel(start)} ` : '') + periodLabel(start, end)
+    }
     const full = !!start && !!end && start.slice(0, 4) !== end.slice(0, 4)
     return `${start && dayLabel(start, full)} ~ ${end && dayLabel(end, full)}`.trim()
   }

@@ -131,6 +131,7 @@ export function normalize(draft: FormDraft): FormDraft {
       label: f.label.trim(),
       kind: f.kind,
       required: f.kind === 'department' || (f.required && !isDecoration(f.kind)),
+      ...(f.kind === 'period' && f.time ? { time: true } : {}),
       ...(f.kind === 'choice' || f.kind === 'multiChoice' ? { options: trimmed(f.options) } : {}),
       ...(f.kind === 'table' ? { columns: f.columns?.map(normalizeColumn) } : {}),
       ...(f.kind === 'table' && f.sum ? { sum: true } : {}),

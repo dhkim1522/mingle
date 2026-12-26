@@ -91,7 +91,7 @@ function Sketch({ field }: { field: FormField }) {
       case 'date':
         return box('날짜 선택', <Icon size={17} />)
       case 'period':
-        return box('시작일 ~ 종료일', <Icon size={17} />)
+        return box(field.time ? '시작 시간 ~ 종료 시간' : '시작일 ~ 종료일', <Icon size={17} />)
       case 'choice':
         return box('선택', <ChevronDown size={16} />)
       case 'member':
