@@ -44,6 +44,7 @@
 - [동시 수정](topics/edit-conflict.md)
 - [사람 고르기](topics/people-picker.md)
 - [회사 설정](topics/company-settings.md)
+- [설정의 적용 대상 고르기](topics/settings-scope.md)
 - [주소록](topics/directory.md)
 - [내 상태](topics/presence.md)
 - [프로필](topics/profile.md)
