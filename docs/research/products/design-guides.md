@@ -1,6 +1,6 @@
 # 해외 디자인 기준
 
-조사일 2026-12-18 · 범위: GOV.UK, Apple HIG, Material 3, NN/g, WCAG 2.2, Windows UX 지침이 설명 문구를 다루는 기준.
+조사일 2026-12-26 · 범위: GOV.UK, Apple HIG, Material 3, NN/g, WCAG 2.2, Windows UX 지침이 설명 문구를 다루는 기준(2026-12-18), 메뉴의 단계와 묶음(2026-12-26).
 
 ## GOV.UK
 
@@ -35,6 +35,16 @@
 
 - “text problems often reveal design problems”. 꼭 읽혀야 하는 문구는 조작 요소(버튼)에 둔다(Windows 7 시기 지침). — [UI Text](https://learn.microsoft.com/en-us/windows/win32/uxguide/text-ui)
 - 도움말로 나쁜 UI를 고치지 않는다. 범용 “Learn more” 링크는 사용자가 무시해 쓰지 않는다. — [Help](https://learn.microsoft.com/en-us/windows/win32/uxguide/winenv-help)
+
+## 메뉴의 단계와 묶음
+
+- **Apple HIG** 사이드바의 계층은 보통 두 단계까지. 두 단계면 묶음마다 짧고 분명한 제목을 단다. — [Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars)
+- **Windows** 깊은 계층을 피한다. 한 묶음이 7개를 넘으면 더 작은 묶음으로 나누고, 두 단계를 넘으면 현재 위치를 표시한다. — [Navigation basics](https://learn.microsoft.com/en-us/windows/apps/design/basics/navigation-basics)
+- **GitLab** 사이드바는 두 단계만 두고 세 번째 단계는 없다. — [Navigation sidebar](https://design.gitlab.com/usability/navigation-sidebar)
+- **NN/g** 다른 조건이 같으면 깊은 계층이 더 쓰기 어렵다. 구분이 분명하면 얕은 구조가 맞지만 긴 목록은 놓치기 쉽다. 카드 소팅과 트리 테스트로 확인한다(2013). 범위가 넓은 메뉴를 포괄적인 이름 하나에 숨기면 찾기 어렵다. — [Flat vs. Deep](https://www.nngroup.com/articles/flat-vs-deep-hierarchy/), [Vertical Navigation](https://www.nngroup.com/articles/vertical-nav/)
+- **NN/g** 세 번 안에 닿아야 한다는 규칙은 자료로 뒷받침되지 않는다. 이름이 분명한지가 더 중요하다. — [3-Click Rule](https://www.nngroup.com/articles/3-click-rule/)
+- **Information Architecture for the World Wide Web**(Rosenfeld·Morville, 1판) 커질 사이트는 좁고 깊은 쪽보다 넓고 얕은 쪽을 택한다. 주 메뉴가 10개를 넘으면 부담이 된다. — [3장](https://files.znu.edu.ua/files/comp.books/books/information_architecture_for_WWW/infoarch/ch03_02.htm)
+- **HFI의 연구 정리** 너무 깊어도 너무 넓어도 나쁘고, 주제별로 묶으면 넓은 메뉴의 성능이 나아진다(2003). — [Breadth vs. Depth](https://www.humanfactors.com/newsletters/breadth_vs_depth_we_revisit_this_question.asp) (2차)
 
 ## 그 밖의 자료
 
