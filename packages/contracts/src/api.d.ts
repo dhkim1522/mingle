@@ -444,6 +444,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 내 프로필 사진 등록 또는 교체
+         * @description 본인 사진만 바꾼다. PNG·JPEG·WEBP를 1MB 이하, 가로·세로 16~4096px로 받아 320px 정사각 WEBP로 다시 저장하고 촬영 정보는 버린다. 같은 회사의 활성 구성원에게 공개한다.
+         */
+        put: operations["setMyPhoto"];
+        post?: never;
+        /**
+         * 내 프로필 사진을 기본 이미지로 되돌림
+         * @description 사진이 없으면 404다.
+         */
+        delete: operations["removeMyPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 내 업무 연락처 변경
+         * @description 본인 연락처만 바꾼다. null이면 지운다. 이름·직함·소속·이메일은 관리자만 바꾼다. 다른 기기의 로그인은 유지한다.
+         */
+        put: operations["setMyPhone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/member-photos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 같은 회사 구성원의 프로필 사진
+         * @description 활성 구성원의 현재 사진만 받는다. 정지된 구성원의 사진은 관리자만 받는다. 교체·삭제된 사진이나 다른 회사의 사진 ID는 404다.
+         */
+        get: operations["getMemberPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members": {
         parameters: {
             query?: never;
@@ -1224,6 +1288,26 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/members/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 구성원의 프로필 사진 삭제
+         * @description 관리자는 삭제만 할 수 있고 대신 등록할 수 없다. 관리자와 기능 담당자의 사진은 최고관리자만 삭제한다. 변경 이력에 남긴다. 사진이 없으면 404다.
+         */
+        delete: operations["removeMemberPhoto"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2711,6 +2795,8 @@ export interface components {
             /** Format: email */
             workEmail?: string;
             workPhone?: string;
+            /** @description 등록한 프로필 사진의 ID. 없으면 이름 두 글자를 보인다. 이미지는 getMemberPhoto로 받는다. */
+            photoId?: components["schemas"]["Id"];
             presence?: components["schemas"]["Presence"];
         };
         /** @description 팀과 별개로 관리자가 묶은 구성원 목록. 역할·캘린더·업무·인사 범위에 영향을 주지 않는다. */
@@ -3466,6 +3552,8 @@ export interface components {
         };
         AdminMember: {
             contact?: components["schemas"]["DirectoryCard"];
+            /** @description 등록한 프로필 사진의 ID. 없으면 이름 두 글자를 보인다. 이미지는 getMemberPhoto로 받는다. */
+            photoId?: components["schemas"]["Id"];
             id: components["schemas"]["Id"];
             version: number;
             etag: components["schemas"]["ETag"];
@@ -3512,6 +3600,13 @@ export interface components {
             mediaType: "image/png" | "image/jpeg" | "image/webp";
             width: number;
             height: number;
+        };
+        PhotoUpload: {
+            /** Format: binary */
+            file: string;
+        };
+        PhoneInput: {
+            workPhone: string | null;
         };
         LogoUpload: {
             /** Format: binary */
@@ -4679,7 +4774,7 @@ export interface components {
             txtValue?: string;
         };
         /** @enum {string} */
-        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "name" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "group" | "calendar" | "attendanceNetwork";
+        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "name" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "photo" | "group" | "calendar" | "attendanceNetwork";
         /** @description 출퇴근 제한의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기의 변경 전·후 값이다. */
         ChangeDetail: {
             /** @enum {string} */
@@ -7183,6 +7278,118 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    setMyPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PhotoUpload"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PublicMemberResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            413: components["responses"]["Error413"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    removeMyPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PublicMemberResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    setMyPhone: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PublicMemberResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getMemberPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Download"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listMembers: {
         parameters: {
             query?: {
@@ -8979,6 +9186,34 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["AdminMemberPageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    removeMemberPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AdminMemberWithTagResult"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

@@ -76,8 +76,11 @@ export const ok = (body: unknown, status = 200): Reply => ({ status, body })
 export const empty: Reply = { status: 204 }
 export const tag = (version: number) => `"v${version}"`
 export function check(ctx: Context, version: number) {
+  checkTag(ctx, tag(version))
+}
+export function checkTag(ctx: Context, etag: string) {
   if (!ctx.match) fail(428, 'PRECONDITION_REQUIRED')
-  if (ctx.match !== tag(version)) fail(412, 'VERSION_CONFLICT')
+  if (ctx.match !== etag) fail(412, 'VERSION_CONFLICT')
 }
 export function clean(text: string, max = 100) {
   const value = text.trim()

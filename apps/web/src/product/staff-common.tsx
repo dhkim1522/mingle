@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, Input, Textarea } from '@mingle/ui'
+import { Badge, Button, Input, Textarea } from '@mingle/ui'
 import type { ReactNode } from 'react'
+import { MemberAvatar } from './photos'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, stamp } from './controls'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
@@ -164,7 +165,7 @@ export function RequestCard({
     <article className="staff-panel staff-request">
       <div className="staff-row">
         <div className="staff-inline">
-          {person && <Avatar name={person} tone="blue" />}
+          {person && <MemberAvatar memberId={r.memberId} name={person} tone="blue" />}
           <strong>{person ?? '근무 시각 정정'}</strong>
         </div>
         <Badge tone={r.status === 'pending' ? 'warning' : r.status === 'approved' ? 'success' : 'danger'}>

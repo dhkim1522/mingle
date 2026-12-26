@@ -1023,6 +1023,154 @@ paths:
             schema:
               $ref: '#/components/schemas/PresenceInput'
       description: 본인 상태만 바꾼다. 근무 중·퇴근·휴가·회의 중은 근태 기록, 승인된 휴가, 일정에서 자동으로 정해 직접 고를 수 없다. choice와 message가 모두 없으면 직접 고른 상태를 해제한다. 유지 시간이 지나면 자동 상태로 돌아간다.
+  /me/photo:
+    put:
+      tags:
+      - 업무 공간
+      operationId: setMyPhoto
+      summary: 내 프로필 사진 등록 또는 교체
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicMemberResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PhotoUpload'
+      description: 본인 사진만 바꾼다. PNG·JPEG·WEBP를 1MB 이하, 가로·세로 16~4096px로 받아 320px 정사각 WEBP로 다시 저장하고 촬영 정보는 버린다. 같은 회사의 활성 구성원에게 공개한다.
+    delete:
+      tags:
+      - 업무 공간
+      operationId: removeMyPhoto
+      summary: 내 프로필 사진을 기본 이미지로 되돌림
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicMemberResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      description: 사진이 없으면 404다.
+  /me/phone:
+    put:
+      tags:
+      - 업무 공간
+      operationId: setMyPhone
+      summary: 내 업무 연락처 변경
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicMemberResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneInput'
+      description: 본인 연락처만 바꾼다. null이면 지운다. 이름·직함·소속·이메일은 관리자만 바꾼다. 다른 기기의 로그인은 유지한다.
+  /member-photos/{id}:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getMemberPhoto
+      summary: 같은 회사 구성원의 프로필 사진
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Download'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      description: 활성 구성원의 현재 사진만 받는다. 정지된 구성원의 사진은 관리자만 받는다. 교체·삭제된 사진이나 다른 회사의 사진 ID는 404다.
   /members:
     get:
       tags:
@@ -3165,6 +3313,40 @@ paths:
       - $ref: '#/components/parameters/Limit'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/teamId'
+  /admin/members/{id}/photo:
+    delete:
+      tags:
+      - 회사 관리
+      operationId: removeMemberPhoto
+      summary: 구성원의 프로필 사진 삭제
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminMemberWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      description: 관리자는 삭제만 할 수 있고 대신 등록할 수 없다. 관리자와 기능 담당자의 사진은 최고관리자만 삭제한다. 변경 이력에 남긴다. 사진이 없으면 404다.
   /admin/members/{id}:
     get:
       tags:
@@ -7262,6 +7444,9 @@ components:
         workPhone:
           type: string
           minLength: 1
+        photoId:
+          description: 등록한 프로필 사진의 ID. 없으면 이름 두 글자를 보인다. 이미지는 getMemberPhoto로 받는다.
+          $ref: '#/components/schemas/Id'
         presence:
           $ref: '#/components/schemas/Presence'
       required:
@@ -9308,6 +9493,9 @@ components:
       properties:
         contact:
           $ref: "#/components/schemas/DirectoryCard"
+        photoId:
+          description: 등록한 프로필 사진의 ID. 없으면 이름 두 글자를 보인다. 이미지는 getMemberPhoto로 받는다.
+          $ref: '#/components/schemas/Id'
         id:
           $ref: "#/components/schemas/Id"
         version:
@@ -9446,6 +9634,28 @@ components:
       - mediaType
       - width
       - height
+    PhotoUpload:
+      type: object
+      additionalProperties: false
+      properties:
+        file:
+          type: string
+          format: binary
+      required:
+      - file
+    PhoneInput:
+      type: object
+      additionalProperties: false
+      properties:
+        workPhone:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 40
+            pattern: '\S'
+          - type: 'null'
+      required:
+      - workPhone
     LogoUpload:
       type: object
       additionalProperties: false
@@ -12637,6 +12847,7 @@ components:
       - approvalPolicy
       - titles
       - logo
+      - photo
       - group
       - calendar
       - attendanceNetwork

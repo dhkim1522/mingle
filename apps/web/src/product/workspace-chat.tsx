@@ -1,7 +1,6 @@
 import { kit } from '@mingle/assets'
 import type { Schema } from '@mingle/contracts'
 import {
-  Avatar,
   Badge,
   Button,
   EmptyState,
@@ -45,6 +44,7 @@ import {
 import { DropdownMenu } from 'radix-ui'
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { MemberAvatar } from './photos'
 import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
@@ -234,7 +234,7 @@ type ChatProps = {
   target?: number
   enter: (id: string, seq?: number) => void
   newRoom: (person?: Member) => void
-  myStatus: () => void
+  myProfile: () => void
   refresh: (type: string) => void
   connection: number
   signals: RoomSignals
@@ -475,7 +475,8 @@ export function Chat(props: ChatProps) {
             <IconTile icon={Hash} />
           ) : (
             <span aria-hidden>
-              <Avatar
+              <MemberAvatar
+                memberId={partner(item, directory.me)}
                 name={item.name}
                 tone={avatarTone(partner(item, directory.me))}
                 onDuty={partnerOf(directory, item)?.presence?.onDuty}
@@ -1077,7 +1078,7 @@ function Conversation({
   target,
   enter,
   newRoom,
-  myStatus,
+  myProfile,
   created,
   convert,
   showTask,
@@ -1540,7 +1541,8 @@ function Conversation({
                   onClick={() => showProfile(counterpart)}
                 >
                   <span aria-hidden>
-                    <Avatar
+                    <MemberAvatar
+                      memberId={counterpart.id}
                       name={room.name}
                       tone={avatarTone(counterpart.id)}
                       onDuty={counterpart.presence?.onDuty}
@@ -1551,7 +1553,11 @@ function Conversation({
               ) : room.kind === 'direct' ? (
                 <span className="msw-counterpart">
                   <span aria-hidden>
-                    <Avatar name={room.name} tone={avatarTone(partner(room, me))} />
+                    <MemberAvatar
+                      memberId={partner(room, me)}
+                      name={room.name}
+                      tone={avatarTone(partner(room, me))}
+                    />
                   </span>
                   <span>{room.name}</span>
                 </span>
@@ -1687,8 +1693,14 @@ function Conversation({
                     }
                     author={memberLabel(directory, m.senderId)}
                     mine={mine}
-                    tone={avatarTone(m.senderId)}
-                    onDuty={isOnDuty(directory, m.senderId)}
+                    avatar={
+                      <MemberAvatar
+                        memberId={m.senderId}
+                        name={memberLabel(directory, m.senderId)}
+                        tone={avatarTone(m.senderId)}
+                        onDuty={isOnDuty(directory, m.senderId)}
+                      />
+                    }
                     time={shown.editedAt ? `${timeLabel(local)} · 수정됨` : timeLabel(local)}
                     actions={
                       <div className="msw-message-actions">
@@ -2110,7 +2122,7 @@ function Conversation({
           close={() => showPeople(false)}
           enter={enter}
           refresh={() => refresh('room.changed')}
-          open={showProfile}
+          open={(person) => (person.id === me ? myProfile() : showProfile(person))}
         />
       )}
       {profile && (
@@ -2120,7 +2132,6 @@ function Conversation({
           close={() => showProfile(undefined)}
           // This conversation is already open, so closing the profile is enough.
           chat={(person) => person.id !== counterpart?.id && newRoom(person)}
-          myStatus={myStatus}
         />
       )}
       {noticePanel && (

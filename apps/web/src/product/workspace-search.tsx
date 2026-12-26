@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Button } from '@mingle/ui'
+import { Button } from '@mingle/ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { MemberAvatar } from './photos'
 import { errorMessage, Loading, stamp } from './controls'
 import {
   avatarTone,
@@ -40,7 +41,12 @@ export function PersonButton({
 }) {
   return (
     <button type="button" onClick={onClick}>
-      <Avatar name={person.displayName} tone={avatarTone(person.id)} onDuty={person.presence?.onDuty} />
+      <MemberAvatar
+        memberId={person.id}
+        name={person.displayName}
+        tone={avatarTone(person.id)}
+        onDuty={person.presence?.onDuty}
+      />
       {children}
     </button>
   )
@@ -249,7 +255,8 @@ export function MessageSearch({
             aria-current={selected === hit.seq ? 'location' : undefined}
             onClick={() => jump(hit.roomId, hit.seq)}
           >
-            <Avatar
+            <MemberAvatar
+              memberId={hit.senderId}
               name={memberLabel(directory, hit.senderId)}
               tone={avatarTone(hit.senderId)}
               onDuty={isOnDuty(directory, hit.senderId)}

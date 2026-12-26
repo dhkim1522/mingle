@@ -35,7 +35,7 @@ export async function logoMultipart(req: Request): Promise<LogoInput> {
 
 // Validate the declared type before loading a decoder. Header dimensions alone
 // cannot establish that a file has a complete, renderable image.
-class LogoFile {
+export class LogoFile {
   constructor(private readonly input: LogoInput) {}
 
   async inspect(): Promise<Image> {

@@ -1,7 +1,8 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, Modal } from '@mingle/ui'
+import { Badge, Button, Modal } from '@mingle/ui'
 import { ChevronRight, UserRoundPlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { MemberAvatar } from './photos'
 import { alertFor, useAction, useCommand } from './controls'
 import { PeopleField } from './people-picker'
 import { avatarTone, type Directory, type Member, memberLabel, type Room } from './workspace-data'
@@ -57,7 +58,8 @@ export function People({
             const person = directory.members.find((member) => member.id === id)
             const line = (
               <>
-                <Avatar
+                <MemberAvatar
+                  memberId={id}
                   name={memberLabel(directory, id)}
                   tone={avatarTone(id)}
                   onDuty={person?.presence?.onDuty}

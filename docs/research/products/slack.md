@@ -86,6 +86,7 @@
 
 - 본인이 이름, 표시 이름, 직함, 전화번호, 시간대 등을 고친다. 자물쇠가 붙은 항목은 소유자나 관리자만 고친다. — [프로필 편집](https://slack.com/help/articles/204092246-Edit-your-profile)
 - 사진은 512~1024px이고 올릴 때 자른다. 지우기는 PC에서만 된다. — [프로필 사진](https://slack.com/help/articles/115005506003-Upload-a-profile-photo)
+- Enterprise는 조직 소유자가 구성원의 사진과 이름 수정을 막을 수 있다. — [조직의 프로필 설정](https://slack.com/help/articles/5836076140691-Manage-profile-settings-in-your-Enterprise-organization)
 - 접속 여부는 표시 이름 옆의 점으로, 상태 이모티콘은 따로 보여 준다. 도움말 그림에서 Active는 초록으로 채운 점, Away는 회색 빈 원이다. — [상태](https://slack.com/help/articles/201864558-Set-your-Slack-status-and-availability)
 
 ## 내 상태

@@ -26,6 +26,8 @@ export interface MessageBubbleProps {
   tone?: Tone
   /** 보낸 사람이 지금 근무 중이면 아바타에 초록 점을 붙인다. */
   onDuty?: boolean
+  /** 이름 아바타 대신 보일 아바타. 프로필 사진을 보일 때 넘긴다. */
+  avatar?: ReactNode
   actions?: ReactNode
 }
 
@@ -35,13 +37,14 @@ export function MessageBubble({
   mine,
   tone,
   onDuty,
+  avatar,
   children,
   media,
   actions,
 }: MessageBubbleProps) {
   return (
     <article className="mg-bubble" data-mine={mine || undefined} aria-label={mine ? '내 메시지' : author}>
-      {!mine && <Avatar name={author} tone={tone} onDuty={onDuty} />}
+      {!mine && (avatar ?? <Avatar name={author} tone={tone} onDuty={onDuty} />)}
       <div className="mg-bubble-main">
         <div className="mg-bubble-line">
           {!mine && <b className="mg-bubble-author">{author}</b>}
@@ -219,6 +222,8 @@ export interface TaskCardProps {
   dueDate?: string
   status: TaskStatus
   tone?: Tone
+  /** 이름 아바타 대신 보일 담당자 아바타(30px). 프로필 사진을 보일 때 넘긴다. */
+  avatar?: ReactNode
   projectTone?: Tone
   selected?: boolean
   showStatus?: boolean
@@ -235,6 +240,7 @@ export function TaskCard({
   dueDate,
   status,
   tone,
+  avatar,
   projectTone = 'lilac',
   selected,
   showStatus,
@@ -303,9 +309,7 @@ export function TaskCard({
           '날짜 미정'
         )}
         {assignee && (
-          <span title={assignee}>
-            <Avatar name={assignee} tone={tone} size={30} />
-          </span>
+          <span title={assignee}>{avatar ?? <Avatar name={assignee} tone={tone} size={30} />}</span>
         )}
       </div>
     </article>

@@ -1,5 +1,4 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar } from '@mingle/ui'
 import { Mention } from '@mingle/ui/patterns/work'
 import {
   type CSSProperties,
@@ -10,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { MemberAvatar } from './photos'
 import { avatarTone, type Directory, groupsOf, memberLabel } from './workspace-data'
 import './workspace-mention.css'
 
@@ -270,7 +270,12 @@ export function MentionPicker({
                 onMouseEnter={() => setActive(i)}
               >
                 {option.id ? (
-                  <Avatar name={option.name} tone={avatarTone(option.id)} onDuty={option.onDuty} />
+                  <MemberAvatar
+                    memberId={option.id}
+                    name={option.name}
+                    tone={avatarTone(option.id)}
+                    onDuty={option.onDuty}
+                  />
                 ) : (
                   <span className="msw-mention-all" aria-hidden>
                     @

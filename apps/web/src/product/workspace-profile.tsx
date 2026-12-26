@@ -1,6 +1,7 @@
-import { Avatar, Button, Modal } from '@mingle/ui'
+import { Button, Modal } from '@mingle/ui'
 import { useRef } from 'react'
 import { CopyButton } from './controls'
+import { MemberAvatar } from './photos'
 import { PresenceText } from './presence'
 import { avatarTone, type Directory, groupsOf, type Member } from './workspace-data'
 
@@ -20,29 +21,32 @@ export function useLeave(close: () => void) {
   }
 }
 
-// What colleagues may see of a member, opened from the address book and chats.
+// What colleagues may see of a member, opened from the address book and chats. My own line opens MyProfile.
 // This is the only place that names a colleague's state.
 export function MemberProfile({
   directory,
   person,
   close,
   chat,
-  myStatus,
 }: {
   directory: Directory
   person: Member
   close: () => void
   chat: (person: Member) => void
-  myStatus: () => void
 }) {
   const { leave, onAfterClose } = useLeave(close)
-  const { session, me } = directory
+  const { session } = directory
   const talk = session.menus.includes('chat')
   return (
     <Modal width="narrow" title="구성원 프로필" open onOpenChange={close} onAfterClose={onAfterClose}>
       <div className="msw-form">
         <div className="msw-profile">
-          <Avatar name={person.displayName} tone={avatarTone(person.id)} size={75} />
+          <MemberAvatar
+            memberId={person.id}
+            name={person.displayName}
+            tone={avatarTone(person.id)}
+            size={75}
+          />
           <h2>{person.displayName}</h2>
           {person.title && <p>{person.title}</p>}
         </div>
@@ -78,15 +82,9 @@ export function MemberProfile({
             </p>
           )}
         </div>
-        {(person.id === me || talk) && (
+        {talk && (
           <div className="mx-actions">
-            {person.id === me ? (
-              <Button variant="secondary" onClick={() => leave(myStatus)}>
-                내 상태 변경
-              </Button>
-            ) : (
-              <Button onClick={() => leave(() => chat(person))}>1:1 대화</Button>
-            )}
+            <Button onClick={() => leave(() => chat(person))}>1:1 대화</Button>
           </div>
         )}
       </div>

@@ -904,10 +904,11 @@ function admin(id) {
         'members',
         '계정 관리',
         stack(
-          memberProfile(),
+          memberProfile().replace(div('avatar pink', i('user-round', 27)), shot('박솔')),
           div(
             '',
-            shortcut('key-round', '비밀번호 설정 링크 재발송', '기존 비밀번호와 로그인 세션이 만료돼요.', 'issued') +
+            shortcut('image', '프로필 사진 삭제', '', 'members', 'blue') +
+              shortcut('key-round', '비밀번호 설정 링크 재발송', '기존 비밀번호와 로그인 세션이 만료돼요.', 'issued') +
               shortcut(
                 'circle-pause',
                 '계정 정지',

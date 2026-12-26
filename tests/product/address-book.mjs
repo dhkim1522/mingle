@@ -81,7 +81,10 @@ async function dutyDots(page, origin, admin, garam, colleague) {
   await expect(opener).toBeFocused()
   await opener.click()
   await button(dialog, /^가람/).click()
-  await button(dialog, '내 상태 변경').click()
+  // My own line opens my profile, the same window as the menu's.
+  await expect(dialog).toHaveAccessibleName('내 프로필')
+  await expect(dots(dialog)).toHaveCount(0)
+  await button(dialog, /^내 상태 (변경|설정)$/).click()
   await expect(dialog).toHaveAccessibleName('내 상태')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -171,9 +174,9 @@ export async function addressBook(browser, origin, keys) {
 
     // My status: a shortcut fills the form, applying it shows the end to me, and one press clears it.
     await button(page, /^내 프로필/).click()
-    const mine = page.locator('.msw-mine')
-    await expect(mine).toContainText('가람')
-    await mine.click()
+    const mine = page.locator('.msw-my-data')
+    await expect(dialog).toContainText('가람')
+    await button(dialog, '내 상태 설정').click()
     await expect(dialog).toHaveAccessibleName('내 상태')
     await expect(dialog.getByRole('status')).toContainText('표시 안 함')
     await expect(button(dialog, '상태 지우기')).toHaveCount(0)
@@ -187,7 +190,7 @@ export async function addressBook(browser, origin, keys) {
     assert.equal((await garam.get('/me/presence')).message, '점심')
     await button(page, /^내 프로필/).click()
     await expect(mine).toContainText(/자리 비움 · .+까지 · 점심/)
-    await mine.click()
+    await button(dialog, '내 상태 변경').click()
     await button(dialog, '상태 지우기').click()
     await expect(dialog).toHaveCount(0)
     const cleared = await garam.get('/me/presence')

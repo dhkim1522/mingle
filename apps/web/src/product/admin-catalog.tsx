@@ -1,7 +1,8 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, EmptyState, IconTile, Modal, SearchField, Tabs } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconTile, Modal, SearchField, Tabs } from '@mingle/ui'
 import { ChevronRight, Pencil, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'
+import { MemberAvatar } from './photos'
 
 type Member = Schema['AdminMember']
 type Team = Schema['Team']
@@ -133,7 +134,8 @@ export function CatalogView({
               <div className="mx-list ma-members">
                 {filtered.slice(0, limit).map((m, index) => (
                   <div key={m.id}>
-                    <Avatar
+                    <MemberAvatar
+                      memberId={m.id}
                       name={m.displayName}
                       size={39}
                       tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}
