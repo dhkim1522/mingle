@@ -21,3 +21,11 @@
 | 항목 | 네이버웍스 | flex | U+웍스 | GPRO | 밍글 현재 | 판단 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 출장 | 부재 일정 서식에서 출장을 고르고 캘린더 등록을 선택하거나 관리자가 필수로 정함. ‘연차 by 김사원’처럼 항목명과 신청자 표시 — [서식 작성](https://help.worksmobile.com/ko/use-guides/approval/pc-web/write-approval-document/) | 최종 승인된 일정 중 회사 전체 공유를 켠 외근·출장만 Google 캘린더에 표시 — [연동 설정](https://guide.flex.team/en/articles/10292776-integration-settings-slack-google-calendar) | 연차·출장을 신청하면 일정관리에 자동 등록. 승인 전인지는 적혀 있지 않음 — [기능 소개](https://www.uplusworks.co.kr/%EC%9C%A0%ED%94%8C%EB%9F%AC%EC%8A%A4-%EC%9B%8D%EC%8A%A4-%EC%97%B0%EC%B0%A8-%EC%B8%A8%EC%A7%95-%EC%8B%A0%EC%B2%AD-%ED%96%88%EB%8D%94%EB%8B%88-%EC%9D%BC%EC%A0%95%EA%B4%80%EB%A6%AC-%EB%93%B1%EB%A1%9D/) | 승인된 근태 내역과 취소 내역을 캘린더에 자동 반영. 출장이 포함되는지는 확인 못 함 — [근태관리](https://www.worknjoy.co.kr/attendance) | 승인된 휴가만 표시 | 검토 중: 최종 승인 때 이름·출장·기간만 표시 |
+
+## 출장·외근을 담는 메뉴 이름
+
+조사일 2026-12-26 · 판단은 검토 중이다.
+
+| 항목 | 네이버웍스 | 하이웍스 | flex | 밍글 현재 | 판단 |
+| --- | --- | --- | --- | --- | --- |
+| 묶는 이름 | ‘근태’ 아래 출퇴근, 휴가, 출장 관리 — [제품 소개](https://naver.worksmobile.com/products/works-support/attendance/) | ‘근무관리’에서 휴가와 출장·재택을 함께 소개 — [제품 소개](https://biz-solution.hiworks.com/product/attendance) | 외근·출장은 ‘근무(Work)’에서 등록 — [근무 등록](https://guide.flex.team/en/articles/10300703-how-do-i-register-work-business-trip-field-work-and-remote-work-schedules) | 근태·휴가 | 검토 중: ‘근태’로 줄이고 탭을 출퇴근, 휴가, 출장·외근으로 |
