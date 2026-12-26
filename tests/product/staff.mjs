@@ -60,6 +60,7 @@ async function upload(hr, version) {
 async function checkStaffForms(page, employeeNumber, title) {
   const button = (name) => page.getByRole('button', { name, exact: true })
   const panel = page.getByRole('dialog')
+  await page.goto(new URL('/admin', page.url()).href)
   await button('인사 관리').click()
   await page.getByRole('button').filter({ hasText: employeeNumber }).click()
   await button('계약 문서').click()
@@ -137,13 +138,36 @@ export async function staffTest(origin, keys, browser) {
     try {
       await loginPage(hrPage, origin, keys, 'sol')
       const button = (name) => hrPage.getByRole('button', { name, exact: true })
-      await button('인사 관리').click()
-      await expect(hrPage.getByRole('heading', { name: '담당 조직 인사' })).toBeVisible()
-      await expect(hrPage).toHaveURL(origin + '/app')
-      await expect(button('관리자')).toHaveCount(0)
-      await hrPage.goto(origin + '/admin')
-      await expect(button('돌아가기')).toBeVisible()
-      await expect(button('조직 관리')).toHaveCount(0)
+      await expect(button('인사 관리')).toHaveCount(0)
+      await button('개인 설정').click()
+      const opened = hrPage.context().waitForEvent('page')
+      await button('관리자 시스템').click()
+      const people = await opened
+      // The right to people records opens that one menu and nothing about the company.
+      await expect(people.getByRole('heading', { name: '담당 조직 인사' })).toBeVisible()
+      await expect(people).toHaveURL(origin + '/admin')
+      await expect(people.getByRole('button', { name: '인사 관리', exact: true })).toBeVisible()
+      for (const name of ['관리 홈', '회사 설정', '조직 관리', '근태 설정', '결재 설정', '보안'])
+        await expect(people.getByRole('button', { name, exact: true })).toHaveCount(0)
+      await people.close()
+      // An administrator without that right sees no people menu, even through a correction link.
+      const settingsOnly = await browser.newPage()
+      try {
+        await settingsOnly.route('**/v1/me', async (route) => {
+          const response = await route.fetch()
+          const json = await response.json()
+          if (json.menus) json.menus = json.menus.filter((menu) => menu !== 'hr')
+          await route.fulfill({ response, json })
+        })
+        await loginPage(settingsOnly, origin, keys, 'min')
+        await settingsOnly.goto(origin + '/admin#correction=linked-request')
+        const menu = (name) => settingsOnly.getByRole('button', { name, exact: true })
+        await expect(settingsOnly.getByRole('heading', { name: '관리 홈' })).toBeVisible()
+        await expect(menu('조직 관리')).toBeVisible()
+        await expect(menu('인사 관리')).toHaveCount(0)
+      } finally {
+        await settingsOnly.close()
+      }
     } finally {
       await hrPage.close()
     }
@@ -152,7 +176,8 @@ export async function staffTest(origin, keys, browser) {
     await employee.get('/hr/shift-corrections', 403)
     assert.ok(!(await restricted.get('/hr/shift-corrections')).items.some((item) => item.id === request.id))
     await restricted.post(decision, { decision: 'approve' }, 403, match(request))
-    const page = await browser.newPage()
+    const context = await browser.newContext()
+    let page = await context.newPage()
     try {
       page.setDefaultTimeout(8000)
       await loginPage(page, origin, keys, 'min')
@@ -167,7 +192,13 @@ export async function staffTest(origin, keys, browser) {
       await expect(panel.locator('.msw-notice-row').first()).toHaveAttribute('data-read', 'true')
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await panel.locator('.msw-notification').first().click()
+      const opened = page.context().waitForEvent('page')
       await btn('인사 관리 보기').click()
+      const app = page
+      page = await opened
+      page.setDefaultTimeout(8000)
+      await expect(app).toHaveURL(origin + '/app')
+      await expect(page).toHaveURL(origin + '/admin')
       await expect(page.getByLabel('근태 정정 처리 상태')).toHaveValue('linked')
       await expect(page.locator('.staff-request')).toHaveCount(1)
       await expect(page.locator('.staff-request')).toContainText('단말기 기록 확인')
@@ -179,7 +210,7 @@ export async function staffTest(origin, keys, browser) {
         '재확인',
       )
     } finally {
-      await page.close()
+      await context.close()
     }
     const phone = await browser.newPage({ viewport: { width: 390, height: 680 } })
     try {

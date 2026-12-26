@@ -233,6 +233,8 @@ const adNav = [
   ['home', '관리 홈', 'layout-dashboard'],
   ['theme', '회사 설정', 'palette'],
   ['members', '조직 관리', 'users-round'],
+  // 인사 권한을 받은 사람에게만 보인다. 인사 담당자에게는 이 메뉴 하나만 보인다.
+  ['hr', '인사 관리', 'briefcase-business'],
   ['rules', '근태 설정', 'clock-3'],
   ['approval-policy', '결재 설정', 'clipboard-check'],
   ['changes', '보안', 'shield-check'],
@@ -242,27 +244,25 @@ const workNav = [
   ['start', '대화', 'messages-square'],
   ['board', '업무', 'columns-3'],
   ['company-calendar', '일정', 'calendar-days'],
-  ['inbox', '알림', 'bell'],
   ['contacts', '주소록', 'contact-round'],
   ['approvals', '결재', 'clipboard-check'],
   ['attendance', '근태', 'clock-3'],
-  ['hr', '인사 관리', 'briefcase-business'],
-  ['home', '관리자', 'building-2'],
 ]
+// 매일 쓰는 메뉴와 신청·기록 메뉴 사이의 선.
+const RAIL_CSS = `<style>.rail-line{width:44px;height:1px;margin:7px auto;background:var(--stroke)}</style>`
 function shell(active, content, type = 'work', extra = '') {
   const ops = type === 'ops',
     desk = type === 'work',
     accessing = ops && ['data', 'data-edit'].includes(current),
-    nav = accessing ? accessNav : ops ? opNav : desk ? workNav : adNav,
-    settings = ops ? 'ops-settings' : 'settings'
+    nav = accessing ? accessNav : ops ? opNav : desk ? workNav : adNav
   const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read'].includes(current)
   const count = hasFeed && current.endsWith('-read') ? 2 : 3
   const badge = hasFeed ? div('feed-badge', count) : ''
   const item = ([id, text, key]) =>
     go(
       id,
-      i(key, desk ? 22 : 20) + text + (id === 'inbox' ? badge : ''),
-      'navitem ' + ((accessing || (hasFeed ? id === 'inbox' : (active === id || (['company-calendar', 'contacts', 'attendance', 'hr'].includes(active) && id === 'workmenu')))) ? 'active' : ''),
+      i(key, desk ? 22 : 20) + text,
+      'navitem ' + ((accessing || (!hasFeed && (active === id || (['company-calendar', 'contacts', 'attendance'].includes(active) && id === 'workmenu')))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
@@ -271,13 +271,13 @@ function shell(active, content, type = 'work', extra = '') {
       (ops ? div('orglabel', '플랫폼 운영') : '') +
       div(
         'navgroup',
-        nav.map(item).join(''),
+        nav.map((x) => (desk && x[0] === 'approvals' ? div('rail-line') : '') + item(x)).join(''),
       ) +
       div(
         'bottom',
-        (desk ? item([settings, '설정', 'settings-2']) : '') +
+        (desk ? RAIL_CSS + go(hasFeed ? 'approvals' : 'inbox', i('bell', 22) + '알림' + badge, 'navitem' + (hasFeed ? ' active' : '')) + item(['settings', '설정', 'settings']) : '') +
           go(
-            desk ? 'account' : accountMenu,
+            desk ? 'profilemenu' : accountMenu,
             desk
               ? av()
               : person(ops ? '김민준' : '김하늘', ops ? '플랫폼 운영자' : '최고관리자') +
@@ -286,7 +286,7 @@ function shell(active, content, type = 'work', extra = '') {
           ),
       ),
   )
-  const secondary = !desk && !ops && ['theme', 'changes'].includes(active)
+  const secondary = !desk && !ops && ['theme', 'hr', 'changes'].includes(active)
   const top = div(
     'mobiletop',
     (ops
@@ -300,12 +300,12 @@ function shell(active, content, type = 'work', extra = '') {
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.filter(([id]) => !['inbox', 'company-calendar', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? [...nav.filter(([id]) => !['company-calendar', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
       : accessing
         ? nav
         : ops
-          ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
-          : [...nav.filter(([id]) => !['theme', 'changes'].includes(id)), ['settings', '개인 설정', 'settings-2']]
+          ? [...nav, ['ops-settings', '개인 설정', 'settings']]
+          : [...nav.filter(([id]) => !['theme', 'hr', 'changes'].includes(id)), ['settings', '개인 설정', 'settings']]
     )
       .map(item)
       .join(''),

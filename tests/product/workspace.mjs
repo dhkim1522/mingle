@@ -50,10 +50,12 @@ export async function workspace(browser, origin, keys) {
     await expect(member.getByLabel('메시지 보내기')).toBeEnabled()
     await lead.getByLabel('메시지 보내기').fill(message)
     const desktop = lead.context().waitForEvent('page')
-    await button(lead, '관리자').click()
+    await button(lead, '개인 설정').click()
+    await button(lead.getByRole('dialog'), '관리자 시스템').click()
     const admin = await desktop
     await expect(button(admin, '조직 관리')).toBeVisible()
     await admin.close()
+    await lead.keyboard.press('Escape')
     await expect(lead.getByLabel('메시지 보내기')).toHaveValue(message)
     await button(lead, '메시지 전송').click()
     const received = member.getByRole('article').filter({ hasText: message })
