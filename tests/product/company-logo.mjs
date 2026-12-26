@@ -275,7 +275,17 @@ export async function companyLogo(browser, origin, keys) {
     const [x, y] = [area.x + area.width / 2, area.y + area.height / 2]
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(x + 80, y, { steps: 4 })
+    // A fast drag sends several moves before the next render. None of them may be lost.
+    await stage.evaluate(
+      (node, [x, clientY]) => {
+        for (const dx of [20, 40, 60, 80])
+          node.dispatchEvent(
+            new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientX: x + dx, clientY }),
+          )
+      },
+      [x, y],
+    )
+    await page.mouse.move(x + 80, y)
     await page.mouse.up()
     // The arrow keys finish the move: 2 × 4px on top of the 80px drag centres the red half.
     await stage.press('ArrowRight')

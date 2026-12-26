@@ -74,7 +74,7 @@ export function LogoCrop({
   disabled: boolean
 }) {
   const square = useRef<HTMLSpanElement>(null)
-  const last = useRef<{ x: number; y: number }>(undefined)
+  const grab = useRef<{ x: number; y: number; from: Placement }>(undefined)
   const place = box(image, value)
   const percent = (n: number) => n * 100 + '%'
   const style: CSSProperties = {
@@ -83,20 +83,20 @@ export function LogoCrop({
     width: percent(place.width),
     height: percent(place.height),
   }
-  const move = (dx: number, dy: number) => {
+  const move = (dx: number, dy: number, from = value) => {
     const side = square.current?.offsetWidth
     if (!side || disabled) return
     onChange({
       ...value,
-      x: clamp(value.x - dx / side / place.width),
-      y: clamp(value.y - dy / side / place.height),
+      x: clamp(from.x - dx / side / place.width),
+      y: clamp(from.y - dy / side / place.height),
     })
   }
   const drag = (e: PointerEvent) => {
-    if (!last.current) return
-    const { x, y } = last.current
-    last.current = { x: e.clientX, y: e.clientY }
-    move(e.clientX - x, e.clientY - y)
+    if (!grab.current) return
+    // Measured from where the drag began, so moves that arrive between two renders all count.
+    const { x, y, from } = grab.current
+    move(e.clientX - x, e.clientY - y, from)
   }
   const press = (e: KeyboardEvent) => {
     const by = arrows[e.key]
@@ -105,7 +105,7 @@ export function LogoCrop({
     move(...by)
   }
   const drop = () => {
-    last.current = undefined
+    grab.current = undefined
   }
   const icon = (
     <span className="mg-company-logo">
@@ -124,7 +124,7 @@ export function LogoCrop({
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button) return
           e.currentTarget.setPointerCapture(e.pointerId)
-          last.current = { x: e.clientX, y: e.clientY }
+          grab.current = { x: e.clientX, y: e.clientY, from: value }
         }}
         onPointerMove={drag}
         onPointerUp={drop}

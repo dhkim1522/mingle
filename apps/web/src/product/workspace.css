@@ -384,6 +384,13 @@
 .msw-person button:hover b {
   color: var(--accent-ink);
 }
+/* Every menu a manager has fits a 900px tall window, even under a two-line company name. */
+@media (min-width: 701px) and (min-height: 826px) {
+  .msw-rail > button:not(.msw-self) {
+    flex: 0 1 64px;
+    min-height: 60px;
+  }
+}
 @media (min-width: 701px) and (max-height: 825px) {
   .msw-rail {
     padding-block: 10px;

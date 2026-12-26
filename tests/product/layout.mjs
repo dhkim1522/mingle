@@ -275,6 +275,11 @@ async function review(owner, large) {
           .analyze()
         for (const v of rules.violations) problems.push([profile, id, w, v.id, v.nodes[0].target])
       }
+      if (w === 1440 && !large) {
+        const rail = page.locator('.msw-rail')
+        if ((await rail.count()) && (await rail.evaluate((node) => node.scrollHeight > node.clientHeight)))
+          problems.push([profile, id, w, 'menu scroll'])
+      }
       const result = await page.evaluate(() => {
         const root = document.querySelector('dialog[open],[role="dialog"]') || document.body
         const floating = [...document.querySelectorAll('.mg-pick-menu')].filter((one) => !root.contains(one))
