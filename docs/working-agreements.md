@@ -94,7 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
-| v1.58 | 2026-12-26 | 그룹웨어와 관리자 화면에는 [회사 아이콘과 회사 이름](design/mingle-v1/index.html#logo-work)만 보여 주고, 밍글 로고는 로그인과 플랫폼 운영에만 씁니다. 로고를 등록하지 않은 회사는 밍글 심볼과 회사 이름으로 보입니다. 로고는 [맞추기 창](design/mingle-v1/index.html#logo-check)에서 옮기고 확대해 정사각으로 등록합니다. 브라우저 탭 제목으로 회사와 관리자, 플랫폼 운영을 구분합니다. v1.53의 원래 비율 표시를 대신합니다. | PRLINK |
+| v1.58 | 2026-12-26 | 그룹웨어와 관리자 화면에는 [회사 아이콘과 회사 이름](design/mingle-v1/index.html#logo-work)만 보여 주고, 밍글 로고는 로그인과 플랫폼 운영에만 씁니다. 로고를 등록하지 않은 회사는 밍글 심볼과 회사 이름으로 보입니다. 로고는 [맞추기 창](design/mingle-v1/index.html#logo-check)에서 옮기고 확대해 정사각으로 등록합니다. 브라우저 탭 제목으로 회사와 관리자, 플랫폼 운영을 구분합니다. v1.53의 원래 비율 표시를 대신합니다. | [#220](https://github.com/dhkim1522/mingle/pull/220) |
 | v1.57 | 2026-12-26 | 정책 설정의 ‘발행 이력’과 ‘변경 이력’ 버튼, 발행 이력 창을 없앴습니다. 정책 발행과 출근 확인의 이력은 관리 메뉴의 [변경 이력](design/mingle-v1/index.html#changes) 한곳에서 봅니다. | [#219](https://github.com/dhkim1522/mingle/pull/219) |
 | v1.56 | 2026-12-26 | 대화방의 돋보기는 [열어 둔 대화](design/mingle-v1/index.html#chat-find)의 메시지만 찾습니다. PC는 대화 오른쪽에 열어 결과를 남겨 두고, 휴대폰은 대화를 덮었다가 결과를 고르면 닫습니다. 모든 대화에서 찾을 때는 대화 목록 위 검색을 씁니다. | [#217](https://github.com/dhkim1522/mingle/pull/217) |
 | v1.55 | 2026-12-26 | 로그인하면 [홈](design/mingle-v1/index.html#today)이 먼저 열립니다. 출퇴근, 할 일, 오늘 일정을 한 화면에서 보고 누르면 원래 화면이 열립니다. 전날 퇴근을 누르지 않았어도 [오늘 출근](design/mingle-v1/index.html#today-missed)을 막지 않고 퇴근 시각 정정을 요청합니다. [근무 정책](design/mingle-v1/index.html#rules)에서 관리자가 근무 형태를 하나만 정하고, 근무 장소는 묻거나 표시하지 않습니다. 시간대는 설정과 관리 화면에서만 Asia/Seoul로 적습니다. | [#215](https://github.com/dhkim1522/mingle/pull/215) |
