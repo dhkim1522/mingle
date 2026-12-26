@@ -1,9 +1,9 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, IconButton } from '@mingle/ui'
+import { Avatar, Button, IconButton } from '@mingle/ui'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage, Loading, stamp } from './controls'
-import { type Directory, memberLabel, type Room } from './workspace-data'
+import { avatarTone, type Directory, isOnDuty, memberLabel, type Room } from './workspace-data'
 
 type Results = Schema['MessageSearchPage']
 
@@ -124,13 +124,20 @@ export function MessageSearch({
             aria-current={selected?.room === hit.roomId && selected?.seq === hit.seq ? 'location' : undefined}
             onClick={() => jump(hit.roomId, hit.seq)}
           >
-            {!roomId && <b>{names.get(hit.roomId)}</b>}
-            <small>
-              {memberLabel(directory, hit.senderId)} ·{' '}
-              <time dateTime={hit.createdAt}>{stamp(hit.createdAt, directory.session.timeZone)}</time>
-            </small>
+            <Avatar
+              name={memberLabel(directory, hit.senderId)}
+              tone={avatarTone(hit.senderId)}
+              onDuty={isOnDuty(directory, hit.senderId)}
+            />
             <span>
-              <Excerpt text={hit.excerpt} keyword={keyword} />
+              {!roomId && <b>{names.get(hit.roomId)}</b>}
+              <small>
+                {memberLabel(directory, hit.senderId)} ·{' '}
+                <time dateTime={hit.createdAt}>{stamp(hit.createdAt, directory.session.timeZone)}</time>
+              </small>
+              <span className="msw-hit-text">
+                <Excerpt text={hit.excerpt} keyword={keyword} />
+              </span>
             </span>
           </button>
         ))

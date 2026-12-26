@@ -1,11 +1,11 @@
 import type { Schema } from '@mingle/contracts'
 import { Avatar, Badge, Button, Modal } from '@mingle/ui'
-import { UserRoundPlus } from 'lucide-react'
+import { ChevronRight, UserRoundPlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { alertFor, useAction, useCommand } from './controls'
 import { PeopleField } from './people-picker'
-import { PresenceText } from './presence'
-import { avatarTone, type Directory, memberLabel, type Room } from './workspace-data'
+import { avatarTone, type Directory, type Member, memberLabel, type Room } from './workspace-data'
+import { Profile, useLeave } from './workspace-profile'
 
 // One dialog with two steps. Anyone in the room may invite colleagues of the
 // same company; the server rechecks the company and decides the join point.
@@ -15,15 +15,21 @@ export function People({
   close,
   enter,
   refresh,
+  chat,
+  myStatus,
 }: {
   directory: Directory
   room: Room
   close: () => void
   enter: (roomId: string) => void
   refresh: () => void
+  chat: (person: Member) => void
+  myStatus: () => void
 }) {
   const { me } = directory
-  const [step, setStep] = useState<'list' | 'invite'>('list')
+  const [step, setStep] = useState<'list' | 'invite' | 'profile'>('list')
+  const [chosen, choose] = useState('')
+  const { leave, onAfterClose } = useLeave(close)
   const [selection, setSelection] = useState<string[]>([])
   const action = useAction()
   const command = useCommand()
@@ -32,15 +38,44 @@ export function People({
   // into the search, or the field itself where a keyboard would cover the names, and back to '참여자 초대' on return.
   const opener = useRef<HTMLButtonElement>(null)
   const form = useRef<HTMLFormElement>(null)
+  const row = useRef<HTMLButtonElement>(null)
+  const profile = useRef<HTMLDivElement>(null)
   const shown = useRef(step)
   useEffect(() => {
     if (shown.current === step) return
+    const from = shown.current
     shown.current = step
     const first = matchMedia('(pointer: coarse)').matches ? 'button' : 'input[type="search"]'
-    const next = step === 'invite' ? form.current?.querySelector<HTMLElement>(first) : opener.current
-    next?.focus()
+    const targets = {
+      list: from === 'profile' ? row.current : opener.current,
+      invite: form.current?.querySelector<HTMLElement>(first),
+      profile: profile.current?.closest('[role="dialog"]')?.querySelector<HTMLElement>('.mg-modal-back'),
+    }
+    targets[step]?.focus()
   }, [step])
-  if (step === 'list')
+  const person = step === 'profile' && directory.members.find((member) => member.id === chosen)
+  if (person)
+    return (
+      <Modal
+        open
+        width="narrow"
+        title="구성원 프로필"
+        back={{ label: '뒤로', onClick: () => setStep('list') }}
+        onOpenChange={close}
+        onAfterClose={onAfterClose}
+      >
+        <div ref={profile}>
+          <Profile
+            directory={directory}
+            person={person}
+            chat={room.kind === 'direct' ? undefined : chat}
+            myStatus={myStatus}
+            leave={leave}
+          />
+        </div>
+      </Modal>
+    )
+  if (step !== 'invite')
     return (
       <Modal open title="대화 참여자" onOpenChange={close}>
         <div className="msw-form msw-people">
@@ -50,19 +85,43 @@ export function People({
             </span>
             참여자 초대
           </button>
-          {room.memberIds.map((id) => (
-            <div key={id} className="msw-row">
-              <Avatar name={memberLabel(directory, id)} tone={avatarTone(id)} />
-              {memberLabel(directory, id)}
-              {id === me && <Badge>나</Badge>}
-              {fresh.has(id) && <Badge tone="blue">새 참여자</Badge>}
-              <PresenceText
-                presence={directory.members.find((member) => member.id === id)?.presence}
-                timeZone={directory.session.timeZone}
-                message={false}
-              />
-            </div>
-          ))}
+          {room.memberIds.map((id) => {
+            const person = directory.members.find((member) => member.id === id)
+            const line = (
+              <>
+                <Avatar
+                  name={memberLabel(directory, id)}
+                  tone={avatarTone(id)}
+                  onDuty={person?.presence?.onDuty}
+                />
+                <span>{memberLabel(directory, id)}</span>
+                {id === me && <Badge>나</Badge>}
+                {fresh.has(id) && <Badge tone="blue">새 참여자</Badge>}
+              </>
+            )
+            // Someone who left has no profile to open.
+            if (!person)
+              return (
+                <div key={id} className="msw-participant">
+                  {line}
+                </div>
+              )
+            return (
+              <Button
+                key={id}
+                variant="ghost"
+                ref={id === chosen ? row : undefined}
+                className="msw-participant"
+                onClick={() => {
+                  choose(id)
+                  setStep('profile')
+                }}
+              >
+                {line}
+                <ChevronRight size={16} aria-hidden />
+              </Button>
+            )
+          })}
         </div>
       </Modal>
     )

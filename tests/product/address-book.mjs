@@ -1,11 +1,87 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
+import { publish, workRules } from './home.mjs'
 import { loginPage } from './managed-login.mjs'
 
 const people = (page) => page.locator('.msw-person')
 const button = (root, name) => root.getByRole('button', { name, exact: typeof name === 'string' })
+
+// The green dot in chats: on from clock-in to clock-out, even while busy, and off while away.
+// The state name stays in the profile, which opens from the conversation.
+async function dutyDots(page, origin, admin, garam, colleague) {
+  const dialog = page.getByRole('dialog')
+  const dots = (root) => root.locator('.mg-avatar i')
+  // The edited contact above ended the session.
+  const narae = api(origin)
+  await narae.login(colleague.email, colleague.password)
+  await narae.post('/auth/sessions', { membershipId: colleague.id })
+  const room = await garam.post('/rooms', { kind: 'direct', otherMemberIds: [colleague.id] })
+  await narae.post('/rooms/' + room.id + '/messages', {
+    clientMessageId: randomUUID(),
+    body: '견적서 확인했어요',
+  })
+  await button(page, /^대화/).click()
+  const row = page.locator('.msw-room-list button').filter({ hasText: '나래' })
+  await row.click()
+  const header = page.locator('.msw-room-heading').getByRole('button', { name: '나래' })
+  const message = page.locator('.msw-history .mg-bubble').filter({ hasText: '견적서' })
+  await expect(message).toBeVisible()
+  // Busy without a clock-in shows nothing, not even the word.
+  await expect(dots(page)).toHaveCount(0)
+
+  await publish(admin, 'work', workRules)
+  const { work } = await narae.get('/me/policies')
+  const clock = { mode: 'fixed', location: 'office', workPolicyVersion: work.version }
+  const shift = await narae.post('/me/shifts', clock)
+  for (const place of [row, header, message]) await expect(dots(place)).toHaveCount(1)
+  await expect(row).toContainText('근무 중')
+  await expect(header).toHaveAccessibleDescription('근무 중, 구성원 프로필 열기')
+  await expect(page.locator('.msw-presence')).toHaveCount(0)
+
+  const search = page.getByRole('searchbox', { name: '대화방·메시지 검색' })
+  await search.fill('견적서')
+  const hit = page.getByRole('region', { name: '메시지 검색 결과' }).getByRole('button', { name: /견적서/ })
+  await expect(hit.getByRole('img', { name: '나래 · 근무 중' })).toBeVisible()
+  await search.fill('')
+
+  // The profile names the state. This conversation is already open, so it offers no other.
+  await header.click()
+  await expect(dialog).toHaveAccessibleName('구성원 프로필')
+  await expect(dialog.locator('.msw-presence')).toHaveText('바쁨 · 견적 검토')
+  await expect(dialog.getByRole('img', { name: '나래 · 근무 중' })).toBeVisible()
+  await expect(button(dialog, '1:1 대화')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(header).toBeFocused()
+
+  // Participants open the same profile in place and return to the same person.
+  const opener = button(page, '참여자 2명')
+  await opener.click()
+  const person = button(dialog, /^나래/)
+  await expect(dots(person)).toHaveCount(1)
+  await expect(dialog).not.toContainText('바쁨')
+  await person.click()
+  await expect(dialog).toHaveAccessibleName('구성원 프로필')
+  await button(dialog, '뒤로').click()
+  await expect(dialog).toHaveAccessibleName('대화 참여자')
+  await expect(person).toBeFocused()
+  await button(dialog, /^가람/).click()
+  await button(dialog, '내 상태 변경').click()
+  await expect(dialog).toHaveAccessibleName('내 상태')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  // Going away and clocking out both reach the open screen.
+  await narae.request('PUT', '/me/presence', { choice: 'away', keep: '1h' })
+  for (const place of [row, header, message]) await expect(dots(place)).toHaveCount(0)
+  await narae.request('PUT', '/me/presence', { choice: null, message: null, keep: 'manual' })
+  await expect(dots(header)).toHaveCount(1)
+  await narae.post('/me/shifts/' + shift.id + '/end', undefined, 200, { 'If-Match': shift.etag })
+  await expect(dots(header)).toHaveCount(0)
+}
 
 // Finding a colleague: a team counts its main members including the teams below it, people who also work
 // there are marked apart, and a status shows what matters without telling when it ends.
@@ -67,10 +143,10 @@ export async function addressBook(browser, origin, keys) {
     await search.fill('')
     await expect(head).toContainText('영업팀')
 
-    // Colleagues see the state, never its end. The message is in the profile.
+    // The list shows no state. The profile names it with the message, never its end.
     await button(tree, /^디자인팀/).click()
-    const status = people(page).filter({ hasText: '나래' }).locator('.msw-presence')
-    await expect(status).toHaveText('바쁨')
+    await expect(people(page)).toHaveCount(2)
+    await expect(people(page).locator('.msw-presence, .mg-avatar i')).toHaveCount(0)
     await button(page, /나래/).click()
     await expect(dialog).toHaveAccessibleName('구성원 프로필')
     await expect(dialog.locator('.msw-presence')).toHaveText('바쁨 · 견적 검토')
@@ -105,6 +181,9 @@ export async function addressBook(browser, origin, keys) {
     const cleared = await garam.get('/me/presence')
     assert.equal(cleared.choice, null)
     assert.equal(cleared.message, null)
+
+    await dutyDots(page, origin, admin, garam, narae)
+    await button(page, '주소록').click()
 
     // Narrow screens keep the tree in one line, and choosing a team folds it again.
     await page.setViewportSize({ width: 390, height: 844 })

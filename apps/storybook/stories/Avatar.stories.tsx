@@ -18,4 +18,5 @@ type Story = StoryObj<typeof meta>
 
 export const Initials: Story = { name: '이름 두 글자' }
 export const Compact: Story = { name: '업무 담당자', args: { name: '이준호', tone: 'blue', size: 28 } }
+export const OnDuty: Story = { name: '근무 중', args: { onDuty: true } }
 export const Image: Story = { name: '팀 로고', args: { name: '밍글', src: mark, size: 56 } }

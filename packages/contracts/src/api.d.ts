@@ -2740,6 +2740,11 @@ export interface components {
         /** @description 같은 회사의 활성 구성원에게만 공개한다. 휴가 종류·사유·기간은 포함하지 않는다. */
         Presence: {
             state?: components["schemas"]["PresenceState"];
+            /**
+             * @description 출근해서 아직 퇴근하지 않았으면 있다. 회의 중이거나 바쁨이어도 있고, 휴가·자리 비움·퇴근 기록 누락이면 없다.
+             * @enum {boolean}
+             */
+            onDuty?: true;
             message?: string;
             /**
              * Format: date-time

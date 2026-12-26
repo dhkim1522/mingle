@@ -41,7 +41,6 @@ import { CompanyCalendar } from './company-calendar'
 import { ShellLogo } from './company-logo'
 import {
   alertFor,
-  CopyButton,
   Loading,
   read,
   Starting,
@@ -71,6 +70,7 @@ import {
   useRows,
 } from './workspace-data'
 import { TaskEditor } from './workspace-editors'
+import { MemberProfile } from './workspace-profile'
 import { TeamWork, type WorkDestination, type WorkViews } from './workspace-tasks'
 import './workspace.css'
 import './workspace-chat.css'
@@ -546,7 +546,14 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               aria-description="내 상태 바꾸기"
               onClick={() => openFromMenu(() => openStatus(true))}
             >
-              {self && <Avatar name={self.displayName} tone={avatarTone(me)} size={40} />}
+              {self && (
+                <Avatar
+                  name={self.displayName}
+                  tone={avatarTone(me)}
+                  size={40}
+                  onDuty={self.presence?.onDuty}
+                />
+              )}
               <span>
                 <span>
                   <strong>{self?.displayName}</strong>
@@ -711,6 +718,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 target={target}
                 enter={enter}
                 newRoom={(person) => setRoomDialog(person ?? 'new')}
+                myStatus={() => openStatus(true)}
                 connection={version.directory}
                 signals={roomSignals}
                 refresh={refresh}
@@ -838,11 +846,6 @@ function AddressBook({
   const chat = session.menus.includes('chat')
   const [selected, choose] = useState('')
   const person = members.find((m) => m.id === selected)
-  const next = useRef<() => void>(undefined)
-  const leave = (then: () => void) => {
-    next.current = then
-    choose('')
-  }
   const scope = orgScope(teams, members)
   // A search always covers the whole company; clearing it brings the chosen team back.
   const searching = !!query.trim()
@@ -976,7 +979,6 @@ function AddressBook({
                       </small>
                     </span>
                   </button>
-                  <PresenceText presence={member.presence} timeZone={session.timeZone} message={false} />
                   <ChevronRight size={16} aria-hidden />
                 </div>
               ))}
@@ -997,81 +999,15 @@ function AddressBook({
         </div>
       </main>
       {person && (
-        <Modal
-          width="narrow"
-          title="구성원 프로필"
-          open
-          onOpenChange={() => choose('')}
-          onAfterClose={() => {
-            const then = next.current
-            next.current = undefined
-            then?.()
-          }}
-        >
-          <div className="msw-form">
-            <div className="msw-profile">
-              <Avatar name={person.displayName} tone={avatarTone(person.id)} size={75} />
-              <h2>{person.displayName}</h2>
-              {person.title && <p>{person.title}</p>}
-            </div>
-            <div className="msw-profile-data">
-              {person.presence && (
-                <p>
-                  <span>상태</span>
-                  <PresenceText presence={person.presence} timeZone={session.timeZone} />
-                </p>
-              )}
-              <p>
-                <span>소속</span>
-                <b>{groupsOf(directory, person) || '소속 팀 없음'}</b>
-              </p>
-              {person.workEmail && (
-                <p>
-                  <span>이메일</span>
-                  <Contact
-                    label="이메일"
-                    value={person.workEmail}
-                    href={`mailto:${encodeURIComponent(person.workEmail).replace('%40', '@')}`}
-                  />
-                </p>
-              )}
-              {person.workPhone && (
-                <p>
-                  <span>연락처</span>
-                  <Contact
-                    label="연락처"
-                    value={person.workPhone}
-                    href={`tel:${person.workPhone.replace(/[^\d+]/g, '')}`}
-                  />
-                </p>
-              )}
-            </div>
-            {(person.id === me || chat) && (
-              <div className="mx-actions">
-                {person.id === me ? (
-                  <Button variant="secondary" onClick={() => leave(myStatus)}>
-                    내 상태 변경
-                  </Button>
-                ) : (
-                  <Button onClick={() => leave(() => start(person))}>1:1 대화</Button>
-                )}
-              </div>
-            )}
-          </div>
-        </Modal>
+        <MemberProfile
+          directory={directory}
+          person={person}
+          close={() => choose('')}
+          chat={start}
+          myStatus={myStatus}
+        />
       )}
     </>
-  )
-}
-
-function Contact({ label, value, href }: { label: string; value: string; href: string }) {
-  return (
-    <span className="msw-contact">
-      <a className="msw-link" href={href}>
-        {value}
-      </a>
-      <CopyButton label={label} object={label + (label === '이메일' ? '을' : '를')} value={value} />
-    </span>
   )
 }
 

@@ -114,21 +114,25 @@ export function Avatar({
   size = 36,
   tone = 'lilac',
   src,
+  onDuty = false,
 }: {
   name: string
   size?: number
   tone?: 'lilac' | 'mint' | 'peach' | 'blue' | 'rose'
   src?: string
+  /** 근무 중이면 오른쪽 아래에 초록 점을 붙인다. 대화와 프로필에서만 넘긴다. */
+  onDuty?: boolean
 }) {
   return (
     <span
       role="img"
-      aria-label={name}
+      aria-label={onDuty ? `${name} · 근무 중` : name}
       data-tone={tone}
       className="mg-avatar"
       style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.34)) }}
     >
       {src ? <img src={src} alt="" /> : Array.from(name).slice(-2).join('')}
+      {onDuty && <i data-size={size < 32 ? 'small' : size > 60 ? 'large' : undefined} />}
     </span>
   )
 }
