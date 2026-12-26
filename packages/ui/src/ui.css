@@ -346,11 +346,27 @@ button svg {
   --tone-bg: var(--rose-bg);
 }
 .mg-avatar {
+  position: relative;
   border-radius: 50%;
   font-weight: 700;
   flex: none;
-  overflow: hidden;
   letter-spacing: -0.04em;
+}
+/* On duty: a dot that sits on the edge, so the avatar itself cannot clip. */
+.mg-avatar > i {
+  --dot: 10px;
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--duty);
+  box-shadow: 0 0 0 2px var(--surface);
+  forced-color-adjust: none;
+}
+.mg-avatar > i[data-size="small"] {
+  --dot: 8px;
 }
 .mg-wordmark {
   display: block;
@@ -368,6 +384,7 @@ button svg {
   height: 100%;
   width: 100%;
   object-fit: cover;
+  border-radius: inherit;
 }
 .mg-tile {
   width: 39px;

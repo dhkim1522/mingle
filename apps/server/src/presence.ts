@@ -29,8 +29,11 @@ export function automatic(facts: PresenceFacts): State | undefined {
 }
 export function resolvePresence(facts: PresenceFacts): Schema['Presence'] {
   const state = facts.leave ? 'leave' : (facts.choice ?? automatic(facts))
+  // On duty from clock-in to clock-out, whatever the calendar or "busy" says.
+  const onDuty = facts.working && !facts.leave && facts.choice !== 'away'
   return {
     ...(state ? { state } : {}),
+    ...(onDuty ? { onDuty } : {}),
     ...(facts.message ? { message: facts.message } : {}),
     ...(facts.until && (facts.choice || facts.message) ? { until: facts.until.toISOString() } : {}),
   }

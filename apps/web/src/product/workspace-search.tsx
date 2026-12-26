@@ -2,7 +2,15 @@ import type { Schema } from '@mingle/contracts'
 import { Avatar, Button } from '@mingle/ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { errorMessage, Loading, stamp } from './controls'
-import { avatarTone, type Directory, groupsOf, type Member, memberLabel, type Room } from './workspace-data'
+import {
+  avatarTone,
+  type Directory,
+  groupsOf,
+  isOnDuty,
+  type Member,
+  memberLabel,
+  type Room,
+} from './workspace-data'
 
 type Results = Schema['MessageSearchPage']
 export type RoomHit = Schema['MessageSearchRooms']['items'][number]
@@ -32,9 +40,7 @@ export function PersonButton({
 }) {
   return (
     <button type="button" onClick={onClick}>
-      <span aria-hidden>
-        <Avatar name={person.displayName} tone={avatarTone(person.id)} />
-      </span>
+      <Avatar name={person.displayName} tone={avatarTone(person.id)} onDuty={person.presence?.onDuty} />
       {children}
     </button>
   )
@@ -243,12 +249,19 @@ export function MessageSearch({
             aria-current={selected === hit.seq ? 'location' : undefined}
             onClick={() => jump(hit.roomId, hit.seq)}
           >
-            <small>
-              {memberLabel(directory, hit.senderId)} ·{' '}
-              <time dateTime={hit.createdAt}>{stamp(hit.createdAt, directory.session.timeZone)}</time>
-            </small>
+            <Avatar
+              name={memberLabel(directory, hit.senderId)}
+              tone={avatarTone(hit.senderId)}
+              onDuty={isOnDuty(directory, hit.senderId)}
+            />
             <span>
-              <Excerpt text={hit.excerpt} keyword={keyword} />
+              <small>
+                {memberLabel(directory, hit.senderId)} ·{' '}
+                <time dateTime={hit.createdAt}>{stamp(hit.createdAt, directory.session.timeZone)}</time>
+              </small>
+              <span className="msw-hit-text">
+                <Excerpt text={hit.excerpt} keyword={keyword} />
+              </span>
             </span>
           </button>
         ))

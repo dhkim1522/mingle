@@ -1,11 +1,11 @@
 import type { Schema } from '@mingle/contracts'
 import { Avatar, Badge, Button, Modal } from '@mingle/ui'
-import { UserRoundPlus } from 'lucide-react'
+import { ChevronRight, UserRoundPlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { alertFor, useAction, useCommand } from './controls'
 import { PeopleField } from './people-picker'
-import { PresenceText } from './presence'
-import { avatarTone, type Directory, memberLabel, type Room } from './workspace-data'
+import { avatarTone, type Directory, type Member, memberLabel, type Room } from './workspace-data'
+import { useLeave } from './workspace-profile'
 
 // One dialog with two steps. Anyone in the room may invite colleagues of the
 // same company; the server rechecks the company and decides the join point.
@@ -15,15 +15,18 @@ export function People({
   close,
   enter,
   refresh,
+  open,
 }: {
   directory: Directory
   room: Room
   close: () => void
   enter: (roomId: string) => void
   refresh: () => void
+  open: (person: Member) => void
 }) {
   const { me } = directory
   const [step, setStep] = useState<'list' | 'invite'>('list')
+  const { leave, onAfterClose } = useLeave(close)
   const [selection, setSelection] = useState<string[]>([])
   const action = useAction()
   const command = useCommand()
@@ -37,12 +40,12 @@ export function People({
     if (shown.current === step) return
     shown.current = step
     const first = matchMedia('(pointer: coarse)').matches ? 'button' : 'input[type="search"]'
-    const next = step === 'invite' ? form.current?.querySelector<HTMLElement>(first) : opener.current
+    const next = step === 'list' ? opener.current : form.current?.querySelector<HTMLElement>(first)
     next?.focus()
   }, [step])
-  if (step === 'list')
+  if (step !== 'invite')
     return (
-      <Modal open title="대화 참여자" onOpenChange={close}>
+      <Modal open title="대화 참여자" onOpenChange={close} onAfterClose={onAfterClose}>
         <div className="msw-form msw-people">
           <button type="button" ref={opener} className="msw-invite-open" onClick={() => setStep('invite')}>
             <span aria-hidden>
@@ -50,19 +53,39 @@ export function People({
             </span>
             참여자 초대
           </button>
-          {room.memberIds.map((id) => (
-            <div key={id} className="msw-row">
-              <Avatar name={memberLabel(directory, id)} tone={avatarTone(id)} />
-              {memberLabel(directory, id)}
-              {id === me && <Badge>나</Badge>}
-              {fresh.has(id) && <Badge tone="blue">새 참여자</Badge>}
-              <PresenceText
-                presence={directory.members.find((member) => member.id === id)?.presence}
-                timeZone={directory.session.timeZone}
-                message={false}
-              />
-            </div>
-          ))}
+          {room.memberIds.map((id) => {
+            const person = directory.members.find((member) => member.id === id)
+            const line = (
+              <>
+                <Avatar
+                  name={memberLabel(directory, id)}
+                  tone={avatarTone(id)}
+                  onDuty={person?.presence?.onDuty}
+                />
+                <span>{memberLabel(directory, id)}</span>
+                {id === me && <Badge>나</Badge>}
+                {fresh.has(id) && <Badge tone="blue">새 참여자</Badge>}
+              </>
+            )
+            // Someone who left has no profile to open.
+            if (!person)
+              return (
+                <div key={id} className="msw-participant">
+                  {line}
+                </div>
+              )
+            return (
+              <Button
+                key={id}
+                variant="ghost"
+                className="msw-participant"
+                onClick={() => leave(() => open(person))}
+              >
+                {line}
+                <ChevronRight size={16} aria-hidden />
+              </Button>
+            )
+          })}
         </div>
       </Modal>
     )

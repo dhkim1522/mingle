@@ -24,13 +24,24 @@ export interface MessageBubbleProps {
   time: ReactNode
   mine?: boolean
   tone?: Tone
+  /** 보낸 사람이 지금 근무 중이면 아바타에 초록 점을 붙인다. */
+  onDuty?: boolean
   actions?: ReactNode
 }
 
-export function MessageBubble({ author, time, mine, tone, children, media, actions }: MessageBubbleProps) {
+export function MessageBubble({
+  author,
+  time,
+  mine,
+  tone,
+  onDuty,
+  children,
+  media,
+  actions,
+}: MessageBubbleProps) {
   return (
     <article className="mg-bubble" data-mine={mine || undefined} aria-label={mine ? '내 메시지' : author}>
-      {!mine && <Avatar name={author} tone={tone} />}
+      {!mine && <Avatar name={author} tone={tone} onDuty={onDuty} />}
       <div className="mg-bubble-main">
         <div className="mg-bubble-line">
           {!mine && <b className="mg-bubble-author">{author}</b>}
