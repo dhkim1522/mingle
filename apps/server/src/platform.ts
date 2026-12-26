@@ -30,6 +30,7 @@ import { teams } from './team-order'
 import { invitations } from './invite'
 import { issueAccounts, reissue } from './managed'
 import { ownerRows } from './work'
+import { workModified } from './work-history'
 
 async function closeScope(ctx: Access) {
   const auth = ctx.auth
@@ -346,7 +347,10 @@ export async function platform(ctx: Access) {
           fail(422, 'INVALID_INPUT')
       }
       const changed = (await records(ctx)).find((r) => r.id === params.id)
-      await audit(ctx, 'modified', params.collection, params.id, 'allowed', reason)
+      // Tasks and events keep what changed, the same as when a member saves them.
+      const kind = edit.collection === 'tasks' ? 'task' : edit.collection === 'events' ? 'event' : undefined
+      const detail = kind && workModified(kind, old.value as object, changed?.value as object)
+      await audit(ctx, 'modified', params.collection, params.id, 'allowed', reason, detail)
       await record(ctx, 'modified', { reason, collection: params.collection })
       return result ?? ok({ ...changed, collection: params.collection })
     }

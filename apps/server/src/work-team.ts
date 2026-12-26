@@ -2,6 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { type Access, audit, type Context, check, emit, fail, tag } from './core'
 import { type EditorRow, LastEditor } from './last-editor'
 import { messageValue } from './work-chat'
+import { workCreated, workModified } from './work-history'
 
 type Task = Schema['Task']
 type TaskRow = Omit<Task, 'etag' | 'sourceMessageId' | 'updatedBy' | 'updatedAt'> & {
@@ -290,7 +291,9 @@ export async function createTask(ctx: Context) {
     ])
   }
   await emit(ctx, 'task.changed', id, 1, { teamId }, input.assigneeId)
-  return getTask(ctx, id)
+  const task = await getTask(ctx, id)
+  await audit(ctx as Access, 'created', 'tasks', id, 'allowed', undefined, workCreated('task', task))
+  return task
 }
 
 export async function updateTask(ctx: Context) {
@@ -348,7 +351,12 @@ export async function updateTask(ctx: Context) {
     { teamId },
     current.assigneeId !== next.assigneeId ? next.assigneeId : null,
   )
-  return getTask(ctx, id)
+  const task = await getTask(ctx, id)
+  const detail = workModified('task', current, task)
+  // The operator's edit is recorded by the platform route, together with its reason.
+  if (detail && ctx.op !== 'modifyTenantData')
+    await audit(ctx as Access, 'modified', 'tasks', id, 'allowed', undefined, detail)
+  return task
 }
 
 export async function ownerTeamRows(ctx: Context, collection: string, id?: string) {

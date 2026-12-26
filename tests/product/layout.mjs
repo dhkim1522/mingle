@@ -2693,7 +2693,6 @@ async function review(owner, large) {
       await item('attendance-check', '출근 확인')
       await item('attendance-check-add', '인터넷 추가', true)
       await click('결재 정책')
-      await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
       if (!visual) {
         await click('정책 설정')

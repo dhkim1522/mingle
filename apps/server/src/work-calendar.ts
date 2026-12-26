@@ -3,6 +3,7 @@ import { absences } from './business'
 import type { Access } from './core'
 import { audit, type Context, check, emit, fail, tag } from './core'
 import { type EditorRow, LastEditor } from './last-editor'
+import { workCreated, workModified } from './work-history'
 import { listTasks, nonblank, teamAccess } from './work-team'
 
 type EventRow = Omit<
@@ -104,8 +105,11 @@ export async function createEvent(ctx: Context) {
      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
     [ctx.tenant, teamId, ctx.member, title, input.startsAt, input.endsAt, input.timeZone],
   )
-  await emit(ctx, 'calendar.changed', rows[0].id, 1, { teamId })
-  return getEvent(ctx, rows[0].id)
+  const { id } = rows[0]
+  await emit(ctx, 'calendar.changed', id, 1, { teamId })
+  const event = await getEvent(ctx, id)
+  await audit(ctx as Access, 'created', 'event', id, 'allowed', undefined, workCreated('event', event))
+  return event
 }
 
 export async function updateEvent(ctx: Context) {
@@ -141,7 +145,12 @@ export async function updateEvent(ctx: Context) {
     [ctx.tenant, id, title, input.startsAt, input.endsAt, input.timeZone, LastEditor.id(ctx)],
   )
   await emit(ctx, 'calendar.changed', id, current.version + 1, { teamId })
-  return getEvent(ctx, id)
+  const event = await getEvent(ctx, id)
+  const detail = workModified('event', current, event)
+  // The operator's edit is recorded by the platform route, together with its reason.
+  if (detail && ctx.op !== 'modifyTenantData')
+    await audit(ctx as Access, 'modified', 'event', id, 'allowed', undefined, detail)
+  return event
 }
 
 export async function ownerEvents(ctx: Context, id?: string) {

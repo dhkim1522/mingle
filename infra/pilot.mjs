@@ -269,6 +269,11 @@ async function inspect() {
       throw Error('Missing per-day open shift indexes')
     await client.query('SELECT submitted_at FROM approvals LIMIT 0')
     console.log('PASS · 037 home')
+    if (process.argv[3] === '037') return
+    await client.query('SELECT detail FROM audit LIMIT 0')
+    const projects = await client.query("SELECT 1 FROM pg_indexes WHERE indexname='audit_projects'")
+    if (!projects.rowCount) throw Error('Missing project history index')
+    console.log('PASS · 038 work history')
   } finally {
     await client.end()
   }

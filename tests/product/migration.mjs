@@ -137,6 +137,11 @@ export async function migrateLegacy(origin) {
               ('moon','member','staff2','submitted','approvals','decided','allowed','r','2026-12-14T02:00Z'),
               ('sand','member','staff1','submitted','approvals','waiting','allowed','r','2026-12-14T03:00Z')`)
         }
+        if (version === '038') {
+          await db.query(`INSERT INTO audit(tenant_id,actor_type,actor_id,action,target_type,target_id,result,request_id)
+            VALUES ('moon','member','staff2','archiveProject','project','old','allowed','r'),
+              ('sand','member','staff1','archiveProject','project','old','allowed','r')`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -536,6 +541,20 @@ export async function migrateLegacy(origin) {
           await apply()
           assert.equal((await open()).rowCount, 3)
           assert.deepEqual(await submitted(), expected)
+        }
+        if (version === '038') {
+          // Earlier rows keep an empty detail, since what they changed was never stored.
+          const old = () =>
+            db.query(
+              "SELECT tenant_id,detail FROM audit WHERE target_type='project' AND target_id='old' ORDER BY 1",
+            )
+          const expected = [
+            { tenant_id: 'moon', detail: null },
+            { tenant_id: 'sand', detail: null },
+          ]
+          assert.deepEqual((await old()).rows, expected)
+          await apply()
+          assert.deepEqual((await old()).rows, expected)
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
