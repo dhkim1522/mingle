@@ -35,6 +35,10 @@
 
 - 자주 쓰는 앱만 왼쪽에 고정하고 나머지는 ‘View more apps’에서 연다. 끌어서 순서를 바꾼다. — [앱 고정](https://support.microsoft.com/en-us/office/pin-an-app-for-easy-access-in-microsoft-teams-3045fd44-6604-4ba7-8ecc-1c0d525e89ec)
 
+## 대화 목록 검색
+
+- 채팅 목록을 이름이나 그룹 이름으로 거른다(2026-12-26, 검색 요약만 확인). — [채팅 목록](https://support.microsoft.com/topic/d1036ef9-8295-41e4-848a-cb92e3431912)
+
 ## 확인 필요
 
 - 원문을 연 뒤 목록 칸이 유지된다는 직접 문장은 없다(‘right pane’ 표현에서 판단).

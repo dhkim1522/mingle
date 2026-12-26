@@ -27,6 +27,12 @@
 - 팝업 버튼은 1~2단어의 구체적인 동작형 레이블로 쓴다. — [Popup](https://designsystem.line.me/LDSM/components/popup-ex-en)
 - 빈 상태 설명은 기대 행동을 짧게, 버튼은 1개를 권장한다. — [Empty](https://designsystem.line.me/LDSM/components/empty-ex-en)
 
+## 검색
+
+2026-12-26 확인.
+
+- 채팅 목록 위 검색 칸에서 채팅방·메시지·친구·그룹을 함께 찾는다. 대화방 안은 방 위쪽 아이콘으로 찾는다. — [검색](https://help.line.me/line/desktop/?lang=en&contentId=20005810)
+
 ## 확인 필요
 
 - LDS Onboarding 페이지는 외부 공개본이 없어 확인 못 함.

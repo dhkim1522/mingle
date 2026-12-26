@@ -111,7 +111,7 @@ export async function run(ctx: Access, req: Request) {
   if (
     ctx.op === 'checkPasswordLink' ||
     req.method === 'GET' ||
-    ['previewLeave', 'previewApprovalRoute', 'searchMessages'].includes(ctx.op)
+    ['previewLeave', 'previewApprovalRoute', 'searchMessages', 'searchMessageRooms'].includes(ctx.op)
   )
     return dispatch(ctx, req.path)
   const actor = ctx.member || ctx.auth.account_id || ctx.sid
