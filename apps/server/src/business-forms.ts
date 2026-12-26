@@ -196,7 +196,7 @@ async function lock(ctx: Access) {
   await ctx.db.query("SELECT pg_advisory_xact_lock(hashtextextended('approval_forms:'||$1,0))", [ctx.tenant])
 }
 
-// 030-default-forms.sql adds the same forms once to companies that had none.
+// 030-default-forms.sql and 039-transfer-form.sql add the same forms once to companies created earlier.
 const defaults: Schema['ApprovalFormInput'][] = [
   {
     name: '품의서',
@@ -250,6 +250,34 @@ const defaults: Schema['ApprovalFormInput'][] = [
         options: ['대중교통', '자가용', '항공'],
       },
       { id: 'budget', label: '예상 경비', kind: 'amount', required: false },
+    ],
+    approverIds: [],
+    referenceIds: [],
+    active: true,
+  },
+  {
+    name: '이체(지급) 신청서',
+    description: '거래처에 보낼 돈을 요청해요.',
+    fields: [
+      { id: 'requester', label: '신청자', kind: 'member', required: true },
+      { id: 'team', label: '부서', kind: 'department', required: true },
+      { id: 'payInfo', label: '지급 정보', kind: 'divider', required: false },
+      { id: 'payee', label: '받는 곳', kind: 'text', required: true },
+      { id: 'due', label: '지급 희망일', kind: 'date', required: true },
+      { id: 'amount', label: '금액(VAT 포함)', kind: 'amount', required: true },
+      { id: 'accountInfo', label: '받는 계좌', kind: 'divider', required: false },
+      { id: 'bank', label: '은행', kind: 'text', required: true },
+      { id: 'account', label: '계좌번호', kind: 'text', required: true },
+      { id: 'holder', label: '예금주', kind: 'text', required: true },
+      { id: 'proofInfo', label: '증빙', kind: 'divider', required: false },
+      {
+        id: 'proof',
+        label: '증빙 종류',
+        kind: 'choice',
+        required: true,
+        options: ['세금계산서', '계산서', '현금영수증', '그 외', '나중에 제출'],
+      },
+      { id: 'receipt', label: '증빙 파일', kind: 'file', required: false },
     ],
     approverIds: [],
     referenceIds: [],

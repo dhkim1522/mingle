@@ -117,7 +117,8 @@ async function prepare() {
  INSERT INTO team_members SELECT m.tenant_id,t.id,m.id FROM members m JOIN teams t ON t.tenant_id=m.tenant_id
  WHERE m.roles->>'admin'='true' OR (t.id='design')=(m.account_id='sol');`)
   // Migrations ran before these companies existed, so fill their starter forms now.
-  sql.push(readFileSync(resolve(root, 'sql/030-default-forms.sql'), 'utf8'))
+  for (const name of ['030-default-forms', '039-transfer-form'])
+    sql.push(readFileSync(resolve(root, `sql/${name}.sql`), 'utf8'))
   sql.push(readFileSync(resolve(root, 'sample.sql'), 'utf8'))
   sql.push(`REVOKE ALL ON ALL TABLES IN SCHEMA mingle_release FROM PUBLIC,anon,authenticated;
  REVOKE ALL ON ALL FUNCTIONS IN SCHEMA mingle_release FROM PUBLIC,anon,authenticated;

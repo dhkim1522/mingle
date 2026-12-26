@@ -3,6 +3,7 @@ const formRows = [
   ['file-text', '품의서', '입력 항목 4개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'lilac'],
   ['sheet', '지출결의서', '입력 항목 5개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'mint'],
   ['briefcase-business', '출장 신청서', '입력 항목 6개 · 기본 결재선 없음', '사용 중', 'mint', 'blue'],
+  ['credit-card', '이체(지급) 신청서', '입력 항목 13개 · 기본 결재선 없음', '사용 중', 'mint', 'blue'],
   ['files', '구매 요청서', '입력 항목 3개 · 새 기안에서 숨김', '사용 안 함', 'gray', 'peach'],
 ]
 const formOwner = (name, role, body) =>
@@ -32,13 +33,13 @@ function formList(state = '') {
         'policy',
         card(
           (view ? note('결재 양식은 담당자 박솔님만 고칠 수 있어요.', 'peach') : '') +
-            row(flex(b('결재 양식'), tag('4개')), view ? '' : main('새 양식', 'approval-form-new', 'plus')),
+            row(flex(b('결재 양식'), tag('5개')), view ? '' : main('새 양식', 'approval-form-new', 'plus')),
           list,
         ) +
           card(
             title('info', '양식 안내'),
             facts([
-              ['사용 중', '3개'],
+              ['사용 중', '4개'],
               ['사용 안 함', '1개'],
             ]),
             view
@@ -359,6 +360,7 @@ function formPick(only = false, chosen = only ? 0 : 2) {
           ['file-text', '품의서', '안건과 기대 효과를 정리해 승인받아요.', 'lilac'],
           ['sheet', '지출결의서', '업무에 쓴 비용을 정산해요.', 'mint'],
           ['briefcase-business', '출장 신청서', '출장 일정과 경비를 요청해요.', 'blue'],
+          ['credit-card', '이체(지급) 신청서', '거래처에 보낼 돈을 요청해요.', 'blue'],
         ]),
   ]
   return modal(
@@ -444,6 +446,33 @@ function formComposeItems() {
     flow(draftSteps, 1),
   )
 }
+function formComposeTransfer() {
+  return modal(
+    approvals(),
+    'approvals',
+    '새 기안',
+    formRowStyle + stack(
+      between(flex(box('credit-card', 'blue', 15), b('이체(지급) 신청서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      inp(required('문서 제목'), '12월 사무용품 대금 지급'),
+      formRow(inp(required('신청자'), '김하늘'), div('fx-fixed', inp(required('부서'), '제품팀'))),
+      div('fx-divider', '지급 정보'),
+      formRow(
+        inp(required('받는 곳'), '달빛문구'),
+        date(required('지급 희망일'), '2026. 12. 28.'),
+        inp(required('금액(VAT 포함)'), '330,000', '', '', '원'),
+      ),
+      div('fx-divider', '받는 계좌'),
+      formRow(inp(required('은행'), '가상은행'), inp(required('계좌번호'), '000-0000-0000'), inp(required('예금주'), '달빛문구')),
+      div('fx-divider', '증빙'),
+      formRow(sel(required('증빙 종류'), '세금계산서')),
+      stack(b('증빙 파일 (선택)'), fileAttachment('세금계산서.pdf')),
+      inp('내용 (선택)', '', 'area'),
+      small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
+    ),
+    footer('draft', '결재선 확인', 'route-form', '임시 저장'),
+    flow(draftSteps, 1),
+  )
+}
 function formRoute() {
   return modal(
     approvals(),
@@ -497,6 +526,7 @@ function forms(id) {
     'compose-pick-change': () => formSwitch(),
     'compose-form': () => formCompose(),
     'compose-form-items': () => formComposeItems(),
+    'compose-form-transfer': () => formComposeTransfer(),
     'compose-form-missing': () => formCompose('missing'),
     'compose-form-inactive': () => formCompose('inactive'),
     'compose-form-changed': () => formChanged(),

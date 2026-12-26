@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual } from 'node:util'
-import { starterForms } from './approval-forms.mjs'
+import { starterForms, transferForm } from './approval-forms.mjs'
 import { address, fixture, localDirectory, testPort } from './managed-login.mjs'
 import { readFileSync } from 'node:fs'
 
@@ -421,7 +421,8 @@ export async function access(origin, keys) {
   assert.ok((await lead.post('/auth/sessions', { membershipId: initial.membershipId })).owner)
   assert.equal((await lead.get('/admin/overview')).domain, company.domain)
   await lead.get('/admin/members/' + sand, 404)
-  // The server gives a new company the same starter forms that 030 added to existing companies.
+  // The server gives a new company the same starter forms that 030 and 039 added to existing companies.
+  // Only the transfer form differs: 039 leaves it switched off where people already had a list.
   const definitions = async (tenant) =>
     fixture(
       origin,
@@ -435,9 +436,13 @@ export async function access(origin, keys) {
         ).rows,
     )
   const starter = await definitions(company.id)
-  assert.equal(starter.length, 3)
-  assert.deepEqual(starter, await definitions('moon'))
-  assert.equal((await lead.get('/admin/approval-forms')).items.length, 3)
+  assert.equal(starter.length, 4)
+  assert.ok(starter.every((f) => f.active))
+  assert.deepEqual(
+    starter.map((f) => ({ ...f, active: f.name !== transferForm })),
+    await definitions('moon'),
+  )
+  assert.equal((await lead.get('/admin/approval-forms')).items.length, 4)
   const active = (await owner.get('/platform/tenants')).items.find((t) => t.id === company.id)
   assert.ok(!active.issued)
   assert.equal(active.state, 'active')

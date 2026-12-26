@@ -190,7 +190,7 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   const open = (form) =>
     page
       .locator('.biz-list')
-      .getByRole('button', { name: new RegExp(`^${form}`) })
+      .getByRole('button', { name: new RegExp(`^${form.replace(/[()]/g, '\\$&')}`) })
       .first()
       .click()
   for (const form of starterForms) {
