@@ -119,6 +119,14 @@ test('복합 변경에는 관련 절차를 합치고 연결되지 않은 검사�
     assert.ok(result.skills.includes('mingle-' + name))
   assert.ok(result.tasks.includes('test:functional') && result.tasks.includes('test:rendering'))
   assert.ok(!scope(['README.md']).tasks.includes('test:functional'))
+  const mockup = 'docs/design/draft-mockups-expansion.html'
+  assert.deepEqual(scope([mockup, 'docs/handoff.md']).tasks, ['typecheck', 'lint'])
+  for (const path of [
+    'docs/design/mingle-v1/work.js',
+    'docs/design/review.html',
+    'apps/web/src/product/main.tsx',
+  ])
+    assert.ok(scope([mockup, path]).tasks.includes('test:layout'), path)
   const file = 'tests/product/business.mjs'
   assert.throws(() => checkQA([...paths, file], new Set()))
   assert.throws(() => checkQA([...paths, file], new Set([file])), /화면 동작/)
