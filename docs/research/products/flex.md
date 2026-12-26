@@ -11,6 +11,7 @@
 
 - 현재 접속한 IP를 바로 추가하고 범위(CIDR)로도 등록한다. — [가이드](https://guide.flex.team/en/articles/10289893-security-authentication-login-settings-and-audit-log)
 - IP는 ‘보안∙인증 설정 → 접근 허용IP’, GPS는 ‘근무지 → 근무지 추가’(전체·조직별, 반경 최소 100m, 고층 밀집 지역은 1km 이상 권장)에서 등록한다. 최고관리자는 기본적으로 IP 제한을 받지 않는다. — [IP·GPS 제한](https://guide.flex.team/ko/articles/10300814), [근무지](https://guide.flex.team/ko/articles/10283602)
+- IP 설정은 ‘특정 IP에서만 접근 허용’ 스위치 아래에 접근 허용 IP, 기능 제한 범위(모든 기능·근무 정책별), 최고 관리자 적용을 둔다. 꺼진 스위치의 세부 설정은 숨기지 않고 흐리게 보인다(도움말 화면 그림, 흐린 표시는 같은 화면의 2단계 인증 기준). GPS는 ‘근무지’라는 별도 메뉴에 목록으로 둔다. — [가이드](https://guide.flex.team/ko/articles/10289893), [가이드](https://guide.flex.team/ko/articles/10300814)
 - 근무 정책마다 ‘근무지 밖 근무 등록 제한’을 고른다. GPS로만 제한(모바일 앱만), IP로만 제한(앱·웹), GPS 또는 IP로 제한(하나만 맞으면 됨, PC는 IP로만 판단). — [가이드](https://guide.flex.team/ko/articles/10300814)
 - 등록한 곳 밖에서는 출근을 막고, 퇴근과 수정은 승인·참조를 지정하면 허용한다. 승인·참조자에게 근무지에서 떨어진 거리를 알린다. 비워 두면 퇴근도 막는다. — [가이드](https://guide.flex.team/ko/articles/10300814)
 - 위치 정보는 저장하지 않고 근무지 안·밖 결과만 쓴다. — [가이드](https://guide.flex.team/ko/articles/10283602)
