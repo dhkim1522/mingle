@@ -24,6 +24,7 @@
 - [근태·인사 서비스의 홈](products/hr-home.md)
 - [그룹웨어의 회사 로고와 설정](products/groupware.md)
 - [해외 디자인 기준](products/design-guides.md)
+- [남은 화면의 기업 사례](products/planned-screens.md)
 
 ## 주제
 
@@ -50,3 +51,4 @@
 - [카드와 목록의 구성](topics/list-layout.md)
 - [회사 로고와 서비스 이름](topics/branding.md)
 - [이체(지급) 신청 양식](topics/payment-request.md)
+- [남은 화면의 안 비교](topics/planned-screens.md)
