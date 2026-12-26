@@ -17,6 +17,7 @@ import {
   SearchField,
   Select,
   Skeleton,
+  Slider,
   Switch,
   Tabs,
   Textarea,
@@ -57,6 +58,7 @@ export const categories = {
     'Select',
     'Checkbox',
     'Switch',
+    'Slider',
     'SearchField',
     'ThemePicker',
     'FilePicker',
@@ -86,6 +88,7 @@ const titles: Record<string, string> = {
   Select: '선택 메뉴',
   Checkbox: '체크박스',
   Switch: '스위치',
+  Slider: '확대 막대',
   Modal: '대화상자',
   MessageBubble: '메시지',
   Mention: '멘션',
@@ -286,6 +289,8 @@ export function Demo({
       )
     case 'Switch':
       return <SettingsSample />
+    case 'Slider':
+      return <SliderSample />
     case 'SearchField':
       return (
         <div className="ex-stack">
@@ -490,6 +495,10 @@ export function Demo({
         </div>
       )
   }
+}
+function SliderSample() {
+  const [value, setValue] = useState(40)
+  return <Slider label="확대" value={value} onChange={(e) => setValue(e.currentTarget.valueAsNumber)} />
 }
 export function SettingsSample() {
   const [states, update] = useState([true, true, false])

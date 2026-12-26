@@ -9,15 +9,22 @@ const COMPANY_CSS = `
 .admin-flow .co-value{min-width:0;overflow-wrap:anywhere}
 .admin-flow .co-value>small{display:block;margin-top:2px}
 .admin-flow .co-acts{display:flex;gap:16px}
-.admin-flow .co-logo{display:flex;align-items:center;justify-content:center;gap:3px;flex:none;box-sizing:border-box;width:66px;height:31px;border:1px solid var(--stroke);border-radius:7px;background:white;color:#12665a;font-size:11px;font-weight:800;white-space:nowrap}
-.admin-flow .co-logo i{width:12px;height:12px;border-radius:50% 50% 50% 3px;background:#e79a33}
-.admin-flow .co-value .co-logo{gap:6px;width:112px;height:48px;border-radius:10px;font-size:20px}
-.admin-flow .co-value .co-logo i{width:20px;height:20px;border-radius:50% 50% 50% 5px}
-.admin-flow .co-mark{display:grid;place-items:center;flex:none;width:48px;height:48px;border:1px solid var(--stroke);border-radius:12px;background:var(--soft,#f5f6fa);color:var(--deep)}
+.admin-flow .co-value .mark{display:block;width:48px;height:48px;border-radius:30%}
+.admin-flow .inset .mark{width:48px}
 .admin-flow .co-dot{display:inline-block;width:16px;height:16px;margin-right:8px;border-radius:50%;background:#6451ce;vertical-align:-3px}
+.admin-flow .co-tile{display:block;flex:none;box-sizing:border-box;border-radius:30%;background:white;box-shadow:0 0 0 1px var(--stroke)}
+.admin-flow .co-crop{position:relative;height:216px;overflow:hidden;border-radius:16px;background:#e9ebf3}
+.admin-flow .co-crop svg{position:absolute;top:50%;left:50%;width:176px;height:176px;transform:translate(-50%,-50%)}
+.admin-flow .co-crop .co-out{overflow:visible;opacity:.38}
+.admin-flow .co-crop .co-tile{box-shadow:0 0 0 2px #6451ce}
+.admin-flow .co-zoom{display:flex;align-items:center;gap:14px;height:44px;margin-block:-10px;color:var(--muted)}
+.admin-flow .co-zoom>div{position:relative;flex:1;height:4px;border-radius:2px;background:var(--stroke)}
+.admin-flow .co-zoom>div::after{content:'';position:absolute;top:-8px;left:0;box-sizing:border-box;width:20px;height:20px;border:2px solid #6451ce;border-radius:50%;background:white}
 .admin-flow .co-shells{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.admin-flow .co-shell{display:flex;align-items:center;justify-content:center;gap:10px;height:92px;margin-top:6px;border:1px solid var(--stroke);border-radius:12px;font-size:14px}
+.admin-flow .co-shell{display:flex;align-items:center;justify-content:center;gap:10px;height:96px;margin-top:6px;border:1px solid var(--stroke);border-radius:12px;font-size:14.5px}
+.admin-flow .co-shell .co-tile{width:34px;height:34px}
 .admin-flow .co-shell.tall{flex-direction:column;gap:6px;font-size:12px}
+.admin-flow .co-shell.tall .co-tile{width:40px;height:40px}
 .admin-flow .co-record{display:grid;gap:10px;padding:14px;border-radius:12px;background:#f5f6fa}
 .admin-flow .co-record>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center}
 .admin-flow .co-record b{font-weight:600;overflow-wrap:anywhere}`
@@ -373,7 +380,9 @@ function adminFlow(id) {
         : footer('hr-empty', '등록', 'hr'),
     )
 
-  const symbol = '<div class="co-logo"><i></i>모래상자</div>'
+  // 가로로 긴 로고를 처음 열었을 때. 전체가 정사각 안에 들어온다.
+  const wide = `viewBox="-10 -114 330 330"><rect x="-10" width="330" height="102" fill="#fff"/>${drop}<text x="98" y="70" font-weight="800" font-size="52" letter-spacing="-2" fill="#14594a">모래상자</text></svg>`
+  const tile = '<svg class="co-tile" ' + wide
   // Facts of the company, one line each, with what changes them at the end.
   const fact = (label, value, ...actions) =>
     div('co-fact', muted(label) + div('co-value', value) + (actions.length ? div('co-acts', actions.join('')) : ''))
@@ -389,10 +398,10 @@ function adminFlow(id) {
               div(
                 'co-facts',
                 (hasLogo
-                  ? fact('로고', symbol, change('logo-check'), change('logo-remove', '삭제'))
+                  ? fact('로고', companyIcon, change('logo-check'), change('logo-remove', '삭제'))
                   : fact(
                       '로고',
-                      flex(div('co-mark', i('building-2', 24)), small('1MB 이하<br>높이 120px 이상 권장')),
+                      flex(mark, small('1MB 이하<br>정사각 이미지 권장')),
                       change('logo-check', '등록'),
                     )) +
                   fact('이름', '모래상자', change('company-name')) +
@@ -410,27 +419,25 @@ function adminFlow(id) {
         ),
       'theme',
     )
-    return hasLogo
-      ? page
-          .replace(box('building-2'), symbol)
-          .replace('<b>모래상자 관리</b>', b(flex(symbol, '모래상자 관리')))
-      : page
+    return hasLogo ? page.replaceAll(mark, companyIcon) : page
   }
   const logoCheck = (remove) =>
     modal(
       companyPage({ hasLogo: remove }),
       'theme',
-      remove ? '회사 로고를 삭제할까요?' : '회사 로고 확인',
+      remove ? '회사 로고를 삭제할까요?' : '회사 로고 맞추기',
       stack(
         remove
-          ? panels(flex(div('co-mark', i('building-2', 24)), copy('모래상자', '기본 회사 아이콘')))
-          : div(
+          ? panels(flex(mark, copy('모래상자', '밍글 기본 로고')))
+          : div('co-crop', '<svg class="co-out" ' + wide + tile) +
+            div('co-zoom', i('minus', 18) + '<div></div>' + i('plus', 18)) +
+            div(
               'co-shells',
-              div('', small('PC') + div('co-shell tall', symbol + b('모래상자'))) +
-                div('', small('모바일') + div('co-shell', symbol + b('모래상자'))),
+              div('', small('PC') + div('co-shell tall', tile + b('모래상자'))) +
+                div('', small('모바일') + div('co-shell', tile + b('모래상자'))),
             ),
         remove
-          ? muted('관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.')
+          ? muted('그룹웨어와 관리자 화면에 밍글 로고가 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.')
           : '',
       ),
       footer('theme', remove ? '삭제' : '등록', remove ? 'logo-empty' : 'theme', '취소', remove),

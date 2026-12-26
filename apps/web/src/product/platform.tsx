@@ -106,7 +106,7 @@ export function Platform({ onLeave, announce }: Props) {
   const client = useMemo(() => createClient('platform', undefined, onLeave), [onLeave])
   useLayoutEffect(() => () => client.close(), [client])
   useEffect(() => {
-    document.title = '관리자 시스템'
+    document.title = '플랫폼 운영'
     const verify = async () => {
       if (document.hidden) return
       try {

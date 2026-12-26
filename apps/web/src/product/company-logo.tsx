@@ -1,10 +1,10 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Notice, toast } from '@mingle/ui'
 import { CompanyLogo } from '@mingle/ui/patterns/people'
-import { Building2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Client } from './api'
 import { errorMessage } from './controls'
+import { drawIcon, LogoCrop, openImage, type Placement, whole } from './logo-crop'
 
 type Logo = Schema['CompanyLogo']
 export const logoTypes = ['image/png', 'image/jpeg', 'image/webp']
@@ -53,30 +53,10 @@ export function useLogo(client: Client, logo?: Logo) {
   }, [client, logo])
   return state?.client === client && state.id === logo?.id ? (state.url ?? null) : undefined
 }
-/** The company's logo for a shell, or nothing so the shell keeps its own mark. */
+/** The company's icon. A company without a logo, or whose logo fails to load, shows the Mingle mark. */
 export function ShellLogo({ client, logo, company }: { client: Client; logo?: Logo; company: string }) {
   const src = useLogo(client, logo)
-  return logo ? (
-    src === null ? (
-      <Building2 size={20} aria-hidden />
-    ) : (
-      <CompanyLogo src={src} company={company} width={logo.width} height={logo.height} />
-    )
-  ) : null
-}
-
-type Preview = { file: File; src: string; width: number; height: number }
-async function preview(file: File): Promise<Preview> {
-  const src = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-  const image = new Image()
-  image.src = src
-  await image.decode()
-  return { file, src, width: image.naturalWidth, height: image.naturalHeight }
+  return <CompanyLogo src={logo ? src : null} company={company} />
 }
 
 /** Tells the page a dialog is open, so a background read that fails cannot take it away. */
@@ -105,18 +85,19 @@ export function LogoRow({
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<'upload' | 'remove'>()
   const [error, setError] = useState('')
-  const [confirm, show] = useState<Preview | 'remove'>()
+  const [confirm, show] = useState<HTMLImageElement | 'remove'>()
+  const [placement, place] = useState<Placement>(whole)
   const [checking, check] = useState(false)
   const { logo } = settings
   useAsking(!!confirm, onAsking)
-  const send = async (kind: 'upload' | 'remove', file?: File) => {
+  const send = async (kind: 'upload' | 'remove', image?: HTMLImageElement) => {
     setBusy(kind)
     setError('')
     try {
       let body: FormData | undefined
-      if (file) {
+      if (image) {
         body = new FormData()
-        body.append('file', file)
+        body.append('file', await drawIcon(image, placement), 'logo.png')
       }
       const next = await client.request<Schema['Settings']>('/admin/settings/logo', {
         method: kind === 'upload' ? 'PUT' : 'DELETE',
@@ -140,9 +121,10 @@ export function LogoRow({
     if (file.size > logoLimit) return setError('1MB 이하의 이미지를 선택해 주세요.')
     check(true)
     try {
-      const image = await preview(file)
-      if ([image.width, image.height].some((n) => n < 16 || n > 4096))
+      const image = await openImage(file)
+      if ([image.naturalWidth, image.naturalHeight].some((n) => n < 16 || n > 4096))
         return setError('가로와 세로가 각각 16~4096px인 이미지를 선택해 주세요.')
+      place(whole)
       show(image)
     } catch {
       setError('이미지를 열 수 없어요. 다른 파일을 선택해 주세요.')
@@ -159,13 +141,11 @@ export function LogoRow({
           <ShellLogo client={client} logo={logo} company={company} />
         ) : (
           <span className="ma-logo-empty">
-            <span className="ma-logo-mark">
-              <Building2 size={24} aria-hidden />
-            </span>
+            <CompanyLogo src={null} company={company} />
             <small>
               1MB 이하
               <br />
-              높이 120px 이상 권장
+              정사각 이미지 권장
             </small>
           </span>
         )}
@@ -212,7 +192,7 @@ export function LogoRow({
       <Modal
         open={!!confirm}
         width="narrow"
-        title={confirm === 'remove' ? '회사 로고를 삭제할까요?' : '회사 로고 확인'}
+        title={confirm === 'remove' ? '회사 로고를 삭제할까요?' : '회사 로고 맞추기'}
         onOpenChange={(v) => {
           if (!v && !busy) {
             show(undefined)
@@ -225,35 +205,24 @@ export function LogoRow({
             {confirm === 'remove' ? (
               <>
                 <div className="ma-logo-empty ma-profile">
-                  <span className="ma-logo-mark">
-                    <Building2 size={24} aria-hidden />
-                  </span>
+                  <CompanyLogo src={null} company={company} />
                   <div>
                     <strong>{company}</strong>
-                    <small>기본 회사 아이콘</small>
+                    <small>밍글 기본 로고</small>
                   </div>
                 </div>
                 <p className="mx-muted">
-                  관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.
+                  그룹웨어와 관리자 화면에 밍글 로고가 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.
                 </p>
               </>
             ) : (
-              <div className="ma-logo-shells">
-                {(['PC', '모바일'] as const).map((device) => (
-                  <figure key={device} data-device={device === 'PC' ? 'pc' : 'mobile'}>
-                    <figcaption>{device}</figcaption>
-                    <div>
-                      <CompanyLogo
-                        src={confirm.src}
-                        company={company}
-                        width={confirm.width}
-                        height={confirm.height}
-                      />
-                      <b>{company}</b>
-                    </div>
-                  </figure>
-                ))}
-              </div>
+              <LogoCrop
+                image={confirm}
+                company={company}
+                value={placement}
+                onChange={place}
+                disabled={!!busy}
+              />
             )}
             {error && <Notice tone="danger">{error}</Notice>}
             <div className="mx-actions">
@@ -272,7 +241,7 @@ export function LogoRow({
                   삭제
                 </Button>
               ) : (
-                <Button loading={!!busy} onClick={() => void send('upload', confirm.file)}>
+                <Button loading={!!busy} onClick={() => void send('upload', confirm)}>
                   등록
                 </Button>
               )}
