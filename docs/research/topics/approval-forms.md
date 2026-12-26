@@ -14,6 +14,18 @@
 | 휴가·근무 | 있음 | 있음 | 있음 | 둘 다 있음 | 근태·휴가 기능 | 검토 중: 겹쳐서 넣지 않음 |
 | 증명서 | 있음 | 있음 | 있음 | 확인 못 함 | 없음 | 검토 중: 신청보다 발급 기능이 필요해 넣지 않음 |
 
+## 사유서·사직서·서약서의 항목
+
+조사일 2026-12-26 · 판단은 검토 중이다. 그룹웨어에서 세 양식의 항목을 모두 확인한 곳은 네뷸라뿐이고, 나머지는 양식 배포 사이트다. 다우오피스 안내는 열리지 않았고(403), 네이버웍스·flex에서는 항목을 찾지 못했다.
+
+| 양식 | 네뷸라 | 다른 양식 1 | 다른 양식 2 | 판단 |
+| --- | --- | --- | --- | --- |
+| 사유서 | 발생 일시, 장소, 경위, 피해, 재발 방지, 서명 — [시말서](https://nebulaoffice.app/forms/et-apology) | 발생 일시, 장소, 관련자, 경위, 원인, 조치, 재발 방지. 반성 문구는 요구하지 않음 — [foxcg 경위서](https://foxcg.com/incident-report-form) | 작성자, 발생 일시, 장소, 경위, 원인, 피해, 재발 방지 — [임팩트플로우 시말서](https://impactflow.kr/post/disciplinary-statement-template) | 검토 중: 발생일, 장소, 경위와 사유, 재발 방지 계획(선택), 증빙 파일 |
+| 사직서 | 퇴직 예정일, 최종 근무일, 사유 구분, 상세 사유, 인수인계 — [사직서](https://nebulaoffice.app/forms/hr-resign) | 성명, 생년월일, 소속, 직위, 입사일, 퇴사 예정일, 사유, 인수인계 — [바로양식](https://baroyangsik.com/resignation) | 성명, 부서, 직위, 사유, 희망 퇴사일, 입사일, 서명 — [폼픽](https://formpick.co.kr/blog/resign-guide) | 검토 중: 퇴직 예정일, 사직 사유, 인수인계 계획(선택). 생년월일은 받지 않음 |
+| 서약서 | 서약 구분, 서약일, 준수 사항 확인, 서명 — [정보보안 서약서](https://nebulaoffice.app/forms/it-pledge) | 성명, 생년월일, 소속, 직위, 입사일, 연락처, 서약 내용 — [바로양식](https://baroyangsik.com/security-pledge) | 소속, 직위, 성명, 생년월일, 담당 업무, 비밀정보의 범위 — [다서식](https://daseosik.com/confidentiality-pledge/) | 검토 중: 서명한 파일을 계약 문서에 보관. 네이버웍스도 결재와 [다른 기능](https://naver.worksmobile.com/products/works-support/pledge/)으로 둠 |
+
+양식을 고르는 목록의 순서를 설명한 서비스는 찾지 못했다. flex는 [검색해서 고르게](https://guide.flex.team/en/articles/10304951-creating-editing-and-deleting-workflow-approval-documents) 한다.
+
 ## 승인된 출장의 캘린더 표시
 
 조사일 2026-12-26 · 판단은 검토 중이다.
