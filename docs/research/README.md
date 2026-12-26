@@ -54,3 +54,4 @@
 - [이체(지급) 신청 양식](topics/payment-request.md)
 - [남은 화면의 안 비교](topics/planned-screens.md)
 - [역할 이름과 메뉴 위계](topics/naming-hierarchy.md)
+- [검색의 범위와 자리](topics/search.md)
