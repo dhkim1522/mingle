@@ -158,6 +158,7 @@ export async function catalogChecks(browser, origin, keys) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   try {
     await loginPage(page, origin, { [hrAccount.email]: hrPassword }, hrAccount.email)
+    await page.goto(origin + '/admin')
     await page.getByRole('button', { name: '인사 관리', exact: true }).click()
     const row = page.locator('.staff-person-list button').filter({ hasText: record.employeeNumber })
     await expect(row).toContainText('제품팀')

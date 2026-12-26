@@ -139,14 +139,17 @@ export async function phoneApp(browser, origin, keys) {
       const heading = draft.getByLabel('문서 제목')
       await heading.fill('아직 저장하지 못한 기안')
       await expect(button(draft, '다시 저장')).toBeVisible()
-      // The draft covers the menu, so the click goes straight to its button.
-      const adminButton = page.locator('.msw-admin')
-      await adminButton.dispatchEvent('click')
+      // The draft covers the menu, so the click goes straight to 더보기.
+      const leaveDraft = async () => {
+        await page.locator('.msw-more').dispatchEvent('click')
+        await button(page.getByRole('dialog', { name: '더보기' }), '관리자 시스템').click()
+      }
+      await leaveDraft()
       await button(confirm, '계속 작성').click()
       await expect(confirm).toHaveCount(0)
       await expect(page).toHaveURL(origin + '/app')
       await expect(heading).toHaveValue('아직 저장하지 못한 기안')
-      await adminButton.dispatchEvent('click')
+      await leaveDraft()
       await button(confirm, '나가기').click()
       await arrived()
       assert.equal(nativePrompts, 0)

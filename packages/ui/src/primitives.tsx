@@ -309,6 +309,8 @@ type OverlayProps = Slot & {
   illustration?: ReactNode
   /** Returns to the previous step inside the same dialog. */
   back?: { label: string; onClick: () => void }
+  /** One button beside the close button. */
+  action?: ReactNode
 }
 function Overlay({
   open,
@@ -322,6 +324,7 @@ function Overlay({
   steps,
   illustration,
   back,
+  action,
 }: OverlayProps & { side: boolean }) {
   const opener = useRef<HTMLElement | null>(null)
   return (
@@ -379,6 +382,8 @@ function Overlay({
             <Dialog.Close aria-label="닫기" className="mg-icon">
               <X size={20} />
             </Dialog.Close>
+            {/* Follows the close button so that opening the dialog never focuses it. */}
+            {action && <div className="mg-modal-action">{action}</div>}
           </div>
           {description && <Dialog.Description>{description}</Dialog.Description>}
           {children}

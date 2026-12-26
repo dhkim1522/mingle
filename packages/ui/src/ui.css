@@ -759,6 +759,13 @@ textarea.mg-field {
   align-self: flex-start;
   margin: -6px 0 0 0;
 }
+.mg-modal-action {
+  align-self: flex-start;
+  margin-top: -6px;
+}
+.mg-modal-title:has(> .mg-modal-action) > .mg-icon:not(.mg-modal-back) {
+  order: 1;
+}
 .mg-modal-title > .mg-modal-back {
   align-self: center;
   margin: 0 -4px 0 -8px;

@@ -61,6 +61,12 @@ function announce() {
   channel.postMessage('invalidate')
 }
 
+// A correction notification opens the management app on that request.
+function linkedCorrection() {
+  if (location.pathname !== '/admin') return
+  return /^#correction=([A-Za-z0-9_-]{1,128})$/.exec(location.hash)?.[1]
+}
+
 function go(path: string) {
   const notification =
     path === '/app' &&
@@ -72,15 +78,19 @@ function go(path: string) {
 type Session = Schema['Session']
 type WorkViews = import('./workspace-tasks').WorkViews
 type Member = Schema['Membership']
+// Company settings and people records are separate rights that share one app.
+const manages = (session: Session) => session.menus.includes('admin') || session.menus.includes('hr')
 type Page = 'loading' | 'workspace' | 'problem'
 
 function MemberApp({
   admin,
+  correctionId,
   initialId,
   initialSession,
   onLeave,
 }: {
   admin: boolean
+  correctionId?: string
   initialId?: string
   initialSession?: Session
   onLeave: (message?: string) => void
@@ -127,8 +137,8 @@ function MemberApp({
   )
 
   async function enter(value: Session) {
-    // A member without admin rights never loads the management chunk.
-    if (admin && !value.menus.includes('admin')) await prepareTypography(memberFonts)
+    // A member without management rights never loads the management chunk.
+    if (admin && !manages(value)) await prepareTypography(memberFonts)
     setSession(value)
     setPage('workspace')
     go(admin ? '/admin' : '/app')
@@ -246,9 +256,10 @@ function MemberApp({
       >
         <Suspense fallback={<Starting />}>
           {admin ? (
-            session.menus.includes('admin') ? (
+            manages(session) ? (
               <Admin
                 key={key}
+                correctionId={correctionId}
                 session={session}
                 client={client}
                 onExit={backToMingle}
@@ -390,6 +401,7 @@ function Root() {
     void typography.then(() => setFontsReady(true))
   }, [])
   const [admin] = useState(wantsAdmin)
+  const [correctionId, setCorrection] = useState(linkedCorrection)
   const [destination, setDestination] = useState<Destination>('checking')
   const [message, setMessage] = useState('')
   const [initialId, setInitialId] = useState<string>()
@@ -404,6 +416,7 @@ function Root() {
       go(admin ? '/login?next=admin' : '/login')
       setInitialId(undefined)
       setInitialSession(undefined)
+      setCorrection(undefined)
       setMessage(note)
       setDestination('login')
     },
@@ -519,7 +532,15 @@ function Root() {
       />
     )
   if (destination === 'platform') return <Platform onLeave={leave} announce={announce} />
-  return <MemberApp onLeave={leave} initialId={initialId} initialSession={initialSession} admin={admin} />
+  return (
+    <MemberApp
+      correctionId={correctionId}
+      onLeave={leave}
+      initialId={initialId}
+      initialSession={initialSession}
+      admin={admin}
+    />
+  )
 }
 
 // A rejected lazy import stays rejected until the document fetches a fresh

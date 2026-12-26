@@ -48,10 +48,8 @@ const stableTabs = new Map([
     {
       approvals: '결재 대기',
       sent: '내 기안',
-      draft: '임시 저장',
       history: '처리 내역',
       reference: '참조·열람',
-      delegation: '위임 관리',
     },
   ],
   ['근태 메뉴', { attendance: '내 근무', leave: '내 휴가' }],
@@ -206,7 +204,8 @@ async function review(owner, large) {
         if (w === 1440) {
           const rail = page.getByRole('navigation', { name: '주 메뉴' })
           await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('일정')
-          await expect(rail.getByRole('button').nth(4)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button').nth(7)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button')).toHaveCount(10)
           await expect(btn('새 기안')).toBeVisible()
         }
         if (w <= 700) {
@@ -2481,15 +2480,21 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
         ['sent', '내 기안'],
-        ['draft', '임시 저장'],
         ['history', '처리 내역'],
         ['reference', '참조·열람'],
-        ['delegation', '위임 관리'],
       ])
         await item(key, n)
-      await item('delegate', '위임 등록', true)
+      await click('위임 관리')
+      await dialog.getByRole('button', { name: '위임 등록', exact: true }).waitFor()
+      await inspect('delegation')
+      await item('delegate', '위임 등록')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveAccessibleName('위임 관리')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
       if (!visual) {
-        await click('위임 등록')
+        await click('위임 관리')
+        await click('위임 등록', dialog)
         await peopleField(dialog, '대결자').click()
         await inspect('delegate-people')
         await page.keyboard.press('Escape')
@@ -2507,6 +2512,8 @@ async function review(owner, large) {
         })
         await page.keyboard.press('Escape')
         await click('나가기')
+        await expect(dialog).toHaveAccessibleName('위임 관리')
+        await page.keyboard.press('Escape')
         await expect(dialog).toHaveCount(0)
       }
       await item('attendance', '근태')
@@ -2605,14 +2612,15 @@ async function review(owner, large) {
       }
       await click('취소', dialog)
       await expect(dialog).toHaveCount(0)
+      await page.goto(origin + '/admin')
+      await btn('계정 발급').waitFor()
+      await item('home')
       await item('hr', '인사 관리')
       await item('register', '정보 등록', true)
       await item('contracts', '계약 문서')
       await item('ledger', '휴가 원장')
       await item('correction', '근태 정정')
-      await page.goto(origin + '/admin')
-      await btn('계정 발급').waitFor()
-      await item('home')
+      await click('관리 홈')
       await item('members-suspended', /^이용 정지/)
       await item('members', '조직 관리')
       await item('org', '조직')

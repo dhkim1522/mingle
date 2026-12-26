@@ -18,7 +18,7 @@ export async function lessInput(browser, origin, keys) {
   try {
     await loginPage(admin, origin, keys, 'min', '/admin')
     await accountId(admin)
-    await admin.goto(origin + '/app')
+    await admin.goto(origin + '/admin')
     await balance(admin, origin, keys)
   } finally {
     await admin.close()

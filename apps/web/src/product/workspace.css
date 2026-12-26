@@ -112,7 +112,14 @@
   line-height: var(--leading-caption);
   position: relative;
 }
-.msw-rail > .msw-settings {
+.msw-rail-line {
+  flex: none;
+  width: 44px;
+  height: 1px;
+  margin: 7px 0;
+  background: var(--line);
+}
+.msw-rail > .msw-bell {
   margin-top: auto;
 }
 .msw-rail > .msw-self {
@@ -384,7 +391,7 @@
 .msw-person button:hover b {
   color: var(--accent-ink);
 }
-/* Every menu a manager has fits a 900px tall window, even under a two-line company name. */
+/* Every menu fits the window without scrolling, even under a two-line company name. */
 @media (min-width: 701px) and (min-height: 826px) {
   .msw-rail > button:not(.msw-self) {
     flex: 0 1 64px;
@@ -400,7 +407,7 @@
     margin: 0 0 3px;
   }
   .msw-rail > button:not(.msw-self) {
-    min-height: clamp(48px, calc((100dvh - 166px) / 9), 64px);
+    min-height: clamp(48px, calc((100dvh - 206px) / 9), 64px);
     gap: 3px;
   }
 }
@@ -440,6 +447,7 @@
   .msw-brand,
   .msw-rail > .msw-account,
   .msw-rail > .msw-extra,
+  .msw-rail-line,
   .msw[data-inbox="false"]:has(.msw-conversation) > :is(.msw-rail, .msw-mobile-bar) {
     display: none;
   }

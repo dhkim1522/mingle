@@ -1,6 +1,6 @@
 import { type Theme, themeKeys, themes } from '@mingle/themes'
 import { Button, Modal, Notice, Select, Switch, Tabs } from '@mingle/ui'
-import { Check, Monitor, Moon, RotateCcw, Sun } from 'lucide-react'
+import { Check, ExternalLink, Monitor, Moon, RotateCcw, Sun } from 'lucide-react'
 import {
   createContext,
   type ReactNode,
@@ -79,7 +79,8 @@ function mergeOptions(latest: Options, original: Options, edits: Options) {
 
 const PreferencesContext = createContext<{
   options: Options
-  openPreferences: (tab?: '알림') => void
+  /** The caller passes openAdmin only for someone who may enter the management app. */
+  openPreferences: (tab?: '알림', openAdmin?: () => void) => void
 } | null>(null)
 export function usePreferences() {
   const value = useContext(PreferencesContext)
@@ -103,6 +104,7 @@ export function Preferences({
   const key = 'mingle.preferences.v1.' + scope
   const [options, apply] = useState(() => readOptions(key))
   const [start, setStart] = useState('화면')
+  const [admin, setAdmin] = useState<{ open: () => void }>()
   const [draft, preview] = useState<Options>()
   const opened = useRef(options)
   const [error, setError] = useState(false)
@@ -163,8 +165,9 @@ export function Preferences({
     <PreferencesContext.Provider
       value={{
         options,
-        openPreferences: (tab) => {
+        openPreferences: (tab, openAdmin) => {
           setStart(tab ?? '화면')
+          setAdmin(openAdmin && { open: openAdmin })
           setError(false)
           opened.current = options
           preview(options)
@@ -180,6 +183,7 @@ export function Preferences({
           draft={draft}
           preview={preview}
           companyTheme={companyTheme}
+          openAdmin={admin?.open}
           failed={error}
           save={save}
           cancel={() => preview(undefined)}
@@ -195,6 +199,7 @@ type DialogProps = {
   start: string
   draft: Options
   companyTheme?: Theme
+  openAdmin?: () => void
   preview: (value: Options) => void
   cancel: () => void
   save: (notificationsSaved: boolean) => void
@@ -206,6 +211,7 @@ function PreferencesDialog({
   start,
   draft,
   companyTheme,
+  openAdmin,
   preview,
   save,
   cancel,
@@ -237,6 +243,14 @@ function PreferencesDialog({
     <Modal
       title="개인 설정"
       open
+      action={
+        openAdmin && (
+          <Button variant="ghost" className="mp-admin" onClick={openAdmin}>
+            <ExternalLink size={17} />
+            관리자 시스템
+          </Button>
+        )
+      }
       onOpenChange={(v) => {
         if (!v && !busy) cancel()
       }}

@@ -131,6 +131,14 @@ function entry(id) {
     ),
   )
 }
+const preferenceTabs = [
+  ['settings', '화면'],
+  ['settings-work', '대화와 업무'],
+  ['alerts', '알림'],
+]
+// 관리자나 인사 담당자에게만 보인다. 휴대폰은 더보기에서 연다.
+const adminLink = div('pc admin-link', btn('관리자 시스템', 'home', 'external-link', 'link')) +
+  '<style>.cap:has(.admin-link){position:relative}.admin-link{position:absolute;right:62px;top:20px}.admin-link .btn{min-height:32px}</style>'
 function preferences(id) {
   const ops = id === 'ops-settings',
     workTab = id === 'settings-work',
@@ -211,14 +219,7 @@ function preferences(id) {
     stack(
       ops
         ? ''
-        : tabs(
-            [
-              ['settings', '화면'],
-              ['settings-work', '대화와 업무'],
-              ['alerts', '알림'],
-            ],
-            id,
-          ),
+        : tabs(preferenceTabs, id),
       workTab ? workForm : display,
       between(
         small(ops ? '이 브라우저의 플랫폼 운영 화면에만 적용돼요.' : '이 브라우저에서 내 계정에만 적용돼요.'),
@@ -226,42 +227,38 @@ function preferences(id) {
       ),
     ),
     footer(back),
+    ops ? '' : adminLink,
   )
 }
 const approvalTabs = [
   ['approvals', '결재 대기'],
   ['sent', '내 기안'],
-  ['draft', '임시 저장'],
   ['history', '처리 내역'],
   ['reference', '참조·열람'],
-  ['delegation', '위임 관리'],
 ]
 function approvals(id = 'approvals') {
-  const proxy = id === 'delegation'
   const data = {
     approvals: [
       ['휴가 신청 · 연차 1일', '이윤서 · 제품팀', '결재 대기', 'lilac', 'document'],
       ['디자인 자료 구입 요청', '박솔 · 디자인팀', '결재 대기', 'lilac'],
     ],
+    // 작성 중인 문서를 맨 위에 모아 쓰다 만 기안을 바로 찾게 한다.
     sent: [
-      ['연말 워크숍 진행 요청', '김하늘 · 1단계 검토 중', '진행 중', 'blue'],
-      ['신규 입사자 장비 신청', '김하늘 · 처리 완료', '승인', 'mint'],
-    ],
-    draft: [
       ['휴가 신청 · 연차 1일', '김하늘 · 나만 볼 수 있음', '작성 중', 'gray', 'request'],
       ['연말 워크숍 진행 요청', '김하늘 · 나만 볼 수 있음', '작성 중', 'gray', 'compose'],
+      ['연말 워크숍 진행 요청', '김하늘 · 1단계 검토 중', '진행 중', 'blue'],
+      ['신규 입사자 장비 신청', '김하늘 · 처리 완료', '승인', 'mint'],
     ],
     history: [
       ['휴가 신청 · 연차 1일', '이윤서 · 제품팀', '승인', 'mint'],
       ['기획 자료 인쇄 요청', '이윤서 · 제품팀', '반려', 'pink'],
     ],
     reference: [['분기별 운영 보고서', '이윤서 · 열람 전용', '참조', 'blue']],
-    delegation: [['박솔 · 디자인팀', '12월 21일 ~ 12월 23일', '위임 예정', 'peach']],
   }
   const rows = data[id]
     .map(([t, d, status, c, to], j) =>
       shortcut(
-        proxy ? 'user-round-check' : 'file-text',
+        'file-text',
         t,
         d,
         to,
@@ -272,17 +269,25 @@ function approvals(id = 'approvals') {
     .join('')
   return desk(
     'approvals',
-    header('결재', main('새 기안', 'compose-pick', 'plus')) +
+    header('결재', flex(btn('위임 관리', 'delegation', 'user-round-check'), main('새 기안', 'compose-pick', 'plus'))) +
       tabs(approvalTabs, id) +
       card(
         row(
           flex(b(pages[id].name), tag(data[id].length + '건')),
-          proxy ? btn('위임 등록', 'delegate', 'user-round-plus') : search('제목 또는 기안자 검색'),
+          search('제목 또는 기안자 검색'),
         ),
         div('', rows),
       ),
   )
 }
+const delegationList = () =>
+  modal(
+    approvals(),
+    'approvals',
+    '위임 관리',
+    shortcut('user-round-check', '박솔 · 디자인팀', '12월 21일 ~ 12월 23일', null, 'peach', tag('위임 예정', 'peach')),
+    div('actions', btn('닫기', 'approvals', '', 'soft') + main('위임 등록', 'delegate', 'user-round-plus')),
+  )
 const TODAY_CSS = `.home{gap:20px}.home .pagehead{margin:0}
 .home .punch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:44px}
 .punch>.flex{gap:14px}.punch .ico{width:46px;height:46px}
@@ -543,8 +548,7 @@ function hr(id, empty = false) {
     flex(btn('반려', 'correction'), main('승인', 'hr')),
   )
   const reviewing = missed || id === 'correction'
-  return desk(
-    'hr',
+  return adm(
     header('인사 관리') +
       tabs(
         [
@@ -556,6 +560,7 @@ function hr(id, empty = false) {
       (reviewing
         ? corrections
         : div('split hrgrid', list + card(empty ? row(who, tag('인사 정보 미등록', 'peach')) : who, tabsHr, mainHr))),
+    'hr',
   )
 }
 icons['mail']='<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>'
@@ -748,6 +753,7 @@ function people(id) {
   if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
+  if (id === 'delegation') return delegationList()
   if (id === 'today' || id.startsWith('today-')) return today(id)
   if (['attendance', 'on-duty', 'attendance-done', 'leave', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
   if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
@@ -765,7 +771,7 @@ function people(id) {
           inp('금액 (선택)', '450,000원'),
           inp('내용', '팀 워크숍을 위한 공간 대관비와 준비물 구입비를 요청합니다.', 'area'),
         ),
-        footer('draft', '결재선 확인', 'route', '임시 저장'),
+        footer('sent', '결재선 확인', 'route', '임시 저장'),
         flow(draftSteps, 1),
       )
     case 'route':
@@ -812,7 +818,7 @@ function people(id) {
       )
     case 'delegate':
       return modal(
-        approvals('delegation'),
+        approvals(),
         'delegation',
         '위임 등록',
         stack(
@@ -842,7 +848,7 @@ function people(id) {
           ),
           note('최종 승인 후에 잔여량이 변경돼요.', 'mint'),
         ),
-        footer('leave', '초안 만들기', 'draft'),
+        footer('leave', '초안 만들기', 'sent'),
       )
     case 'register':
       return modal(
@@ -903,9 +909,9 @@ function notificationSettings(id) {
     quiet ? stack(b('시작 요일'),div('alert-week',[...'월화수목금토일'].map(day=>div('lilac',day)).join('')),
       two(inp('시작','22:00'),inp('종료','08:00')),small('Asia/Seoul 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
   return modal(approvals(),'leave','개인 설정',stack(
-    tabs([['settings','화면'],['settings-work','대화와 업무'],['alerts','알림']],'alerts'),
+    tabs(preferenceTabs,'alerts'),
     div('alert-form',summary,details,
       on ? go(types?'alerts-on':'alerts-types',line('종류별 푸시 설정',flex(small('기본값'),i(types?'chevron-up':'chevron-down',17)))) : '',
       types?categories.map((name,j)=>line(name,toggle(pushes[j]),j===8?'오전 9시':'')).join(''):'',
-      between(small('이 기기에서만 적용돼요.'),btn('기본값으로',null,'history','link')))),footer('leave'),'',false,'alert-dialog')
+      between(small('이 기기에서만 적용돼요.'),btn('기본값으로',null,'history','link')))),footer('leave'),adminLink,false,'alert-dialog')
 }

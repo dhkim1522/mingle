@@ -19,7 +19,6 @@ import { ApiError, type Client } from './api'
 import { modeLabels, unitLabels, workLabels } from './business-common'
 import { useGrantClock } from './business-document'
 import { alertFor, Loading, useAction, useLoad } from './controls'
-import { usePreferences } from './preferences'
 import { RequestCard } from './staff-common'
 import {
   type Directory,
@@ -71,6 +70,7 @@ type Props = {
   openApproval: (id: string) => void
   showWork: (destination: WorkDestination) => void
   onReview: (correctionId: string) => void
+  onSettings: () => void
 }
 type Info = { id: string } & ({ policy: Schema['Policies'] } | { correction: Schema['CorrectionRequest'] })
 
@@ -188,9 +188,17 @@ export function useInbox(client: Client, revision: number) {
   }
 }
 
-export function Inbox({ directory, revision, openRoom, openApproval, showWork, onReview, data }: Props) {
+export function Inbox({
+  directory,
+  revision,
+  openRoom,
+  openApproval,
+  showWork,
+  onReview,
+  onSettings,
+  data,
+}: Props) {
   const { client, session, me } = directory
-  const { openPreferences } = usePreferences()
   const grants = useRows<Schema['Delegation']>(
     client,
     data.rows?.some((item) => item.kind === 'approval') ? '/me/delegations' : '',
@@ -398,7 +406,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
     >
       <header>
         <h1>알림</h1>
-        <Button variant="ghost" onClick={() => openPreferences('알림')} aria-haspopup="dialog">
+        <Button variant="ghost" onClick={onSettings} aria-haspopup="dialog">
           <Settings2 size={17} />
           알림 설정
         </Button>

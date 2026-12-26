@@ -12,7 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
   ChevronUp,
-  Settings2,
+  Settings,
   UsersRound,
   WifiOff,
   X,
@@ -276,7 +276,7 @@ export type ManagementLayoutProps = {
   variant: 'admin' | 'platform'
   profile?: string
   /** The company role beside the name. */
-  role?: '최고관리자' | '관리자'
+  role?: '최고관리자' | '관리자' | '인사 담당자'
   scope: string
   /** The company icon beside its name. The Mingle mark stands in without one. */
   logo?: ReactNode
@@ -319,7 +319,12 @@ export function ManagementLayout({
   const utilities = items.filter((item) => item.utility)
   const settings = utilities.find((item) => item.id === 'preferences')
   const pages = items.filter((item) => !item.utility)
-  const primary = owner ? ['list', 'audit', 'company'] : ['home', 'members', 'attendance', 'approval']
+  // Someone with a single menu, such as an HR manager, keeps it in the phone's bottom bar.
+  const primary = owner
+    ? ['list', 'audit', 'company']
+    : pages.length > 1
+      ? ['home', 'members', 'attendance', 'approval']
+      : pages.map((item) => item.id)
   const itemButton = ({ id, label, icon, utility }: ManagementItem, shortcut = false) => (
     <button
       type="button"
@@ -332,7 +337,7 @@ export function ManagementLayout({
       aria-label={shortcut ? '개인 설정' : undefined}
       onClick={() => choose(id)}
     >
-      {shortcut ? <Settings2 size={20} /> : icon}
+      {shortcut ? <Settings size={20} /> : icon}
       {shortcut ? '개인 설정' : label}
     </button>
   )
