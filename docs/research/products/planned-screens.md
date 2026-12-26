@@ -134,8 +134,10 @@
 
 ## 통합 검색
 
-- **다우오피스** 홈 화면 검색창에서 전 메뉴를 찾음(51~52쪽, 2020년판). — [사용자 가이드](https://daouoffice.com/cloud_guide/etc/daouoffice_member.pdf)
+- **다우오피스** 홈 화면 오른쪽 위 검색창에서 전 메뉴를 찾음. 찾는 항목은 각 메뉴의 기본 검색과 같음(51~52쪽, 2020년판). — [사용자 가이드](https://daouoffice.com/cloud_guide/etc/daouoffice_member.pdf)
 - **Slack** 맨 위 검색창에서 전체 결과를 열고 종류를 바꿔 봄. — [검색](https://slack.com/help/articles/202528808-Search-in-Slack)
+- **Microsoft Teams** 맨 위 검색창에서 메시지·사람·파일을 찾고 종류로 좁힘. — [검색](https://support.microsoft.com/en-us/teams/chat/search-for-messages-and-more-in-microsoft-teams)
+- **Notion** 왼쪽 메뉴의 ‘Search’가 검색 창을 염. — [사이드바](https://www.notion.com/help/navigate-with-the-sidebar)
 - **잔디** 메시지와 파일 검색을 나눔. — [검색](https://blog.jandi.com/ko/2022/03/22/tutorial-search-function/)
 
 ## 고객사 직접 가입

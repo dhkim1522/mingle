@@ -605,6 +605,17 @@ textarea.mg-field {
   min-height: var(--control-height);
   font-size: var(--font-body);
 }
+.mg-search[data-clear="true"] .mg-field {
+  padding-right: 41px;
+}
+.mg-search[data-clear="true"] .mg-field::-webkit-search-cancel-button {
+  display: none;
+}
+.mg-search > .mg-icon {
+  --icon-size: var(--icon-action);
+  position: absolute;
+  right: 3px;
+}
 .mg-check {
   gap: 8px;
   cursor: pointer;
