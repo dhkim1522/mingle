@@ -1,5 +1,4 @@
 import type { Schema } from '@mingle/contracts'
-import {} from '@mingle/ui'
 import { Mention } from '@mingle/ui/patterns/work'
 import {
   type CSSProperties,

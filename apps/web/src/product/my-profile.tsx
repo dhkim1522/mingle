@@ -42,9 +42,16 @@ export function MyProfile({
   onLogout: () => void
   onSaved: () => void
 }) {
-  // What was just saved stands in for the member list until the next read arrives.
-  const [saved, keep] = useState<{ loaded?: Member; me: Member }>()
-  const me = saved && saved.loaded === person ? { ...person, ...saved.me } : person
+  // What was just saved stands in for the member list until a read brings something else. A read that fails
+  // returns the old values again, so the values are compared and not the objects.
+  const [saved, keep] = useState<{ before?: Member; me: Member }>()
+  const same = saved?.before?.photoId === person?.photoId && saved?.before?.workPhone === person?.workPhone
+  if (saved && !same) keep(undefined)
+  // A removed photo or number is absent from the answer, so both are taken from it even when empty.
+  const me =
+    saved && same
+      ? { ...(person ?? saved.me), photoId: saved.me.photoId, workPhone: saved.me.workPhone }
+      : person
   // 'edit' shows the photo in use. A picked file replaces it with the crop.
   const [step, show] = useState<HTMLImageElement | 'edit'>()
   const [plain, usePlain] = useState(false)
@@ -57,8 +64,13 @@ export function MyProfile({
   const src = usePhoto(client, me?.photoId)
   const has = !!me?.photoId
   const locked = busy || checking
+  // The list can be read again while a save is under way. The answer is newer than either read.
+  const latest = useRef(person)
+  useEffect(() => {
+    latest.current = person
+  }, [person])
   const accept = (next: Member) => {
-    keep({ loaded: person, me: next })
+    keep({ before: latest.current, me: next })
     onSaved()
   }
   const back = () => {

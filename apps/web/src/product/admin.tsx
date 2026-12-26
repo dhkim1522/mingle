@@ -283,6 +283,8 @@ function CompanyAdmin({
     filterMembers('all')
     navigate(id)
   }
+  const editing = !!edit || unsaved || asking > 0
+  const pendingRefresh = useRef(false)
   const {
     data,
     error: problem,
@@ -290,6 +292,8 @@ function CompanyAdmin({
   } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
+        // Until this read succeeds it is still owed, so closing an editor reads again.
+        pendingRefresh.current = true
         const [overview, teams, members, settings, changes, catalog, groups] = await Promise.all([
           client.request<Schema['AdminOverview']>('/admin/overview', { signal }),
           client.list<Schema['Team']>('/admin/teams', { signal }),
@@ -299,27 +303,28 @@ function CompanyAdmin({
           client.request<Schema['Catalog']>('/catalog', { signal }),
           client.list<Schema['MemberGroup']>('/admin/groups', { signal }),
         ])
+        pendingRefresh.current = false
         return { overview, teams, members, settings, changes: changes.items, catalog, groups }
       },
       [client],
     ),
-    // Company settings may hold a value someone is typing. Elsewhere an old list must not pass for a new one.
-    { keepOnReload: true, keepOnError: section === 'settings' },
+    // Company settings and open editors may hold a value someone is typing. Elsewhere an old list must not pass
+    // for a new one.
+    { keepOnReload: true, keepOnError: section === 'settings' || editing },
   )
   const revoked = useEffectEvent(onAccessChange)
-  const pendingRefresh = useRef(false)
   const refreshOverview = useEffectEvent(() => {
     // Defer background reads while editing. A transient failure in any of
     // the requests must not unmount the form or erase the draft.
-    if (edit || unsaved || asking) pendingRefresh.current = true
+    if (editing) pendingRefresh.current = true
     else reload()
   })
   useEffect(() => {
-    if (!edit && !unsaved && !asking && pendingRefresh.current) {
+    if (!editing && pendingRefresh.current) {
       pendingRefresh.current = false
       reload()
     }
-  }, [edit, unsaved, asking, reload])
+  }, [editing, reload])
   useEffect(() => {
     // Include reconnects so an activation during a dropped connection isn't missed.
     return live(

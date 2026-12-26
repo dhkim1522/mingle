@@ -192,6 +192,21 @@ export async function myProfile(browser, origin, keys) {
     await field.fill('')
     await field.press('Enter')
     await expect(button('연락처 등록', dialog)).toBeVisible()
+    // What was removed stays gone even when the colleague list cannot be read again.
+    await button('연락처 등록', dialog).click()
+    await field.fill('02-555-0177')
+    await field.press('Enter')
+    await expect(dialog).toContainText('02-555-0177')
+    const list = /\/v1\/members(\?|$)/
+    await page.route(list, (route) =>
+      route.fulfill({ status: 503, contentType: 'application/problem+json', body: '{}' }),
+    )
+    await button('연락처 변경', dialog).click()
+    await field.fill('')
+    await field.press('Enter')
+    await expect(button('연락처 등록', dialog)).toBeVisible()
+    await expect(dialog).not.toContainText('02-555-0177')
+    await page.unroute(list)
     await button('연락처 등록', dialog).click()
     await field.fill('02-555-0199')
     await button('저장', dialog).click()
@@ -232,6 +247,31 @@ export async function myProfile(browser, origin, keys) {
     await button('다시 시도').click()
     await expect(page.getByRole('heading', { name: '관리 홈' })).toBeVisible()
     await expect(button('다시 시도')).toHaveCount(0)
+
+    // An editor opened while that read is under way keeps what was typed. The failure shows once it is closed.
+    const asked = Promise.withResolvers()
+    const answer = Promise.withResolvers()
+    await page.route(overview, async (route) => {
+      asked.resolve()
+      await answer.promise
+      await route.fulfill({ status: 503, contentType: 'application/problem+json', body: '{}' })
+    })
+    await button('조직 관리').click()
+    await asked.promise
+    await button('계정 발급').click()
+    const typed = dialog.getByRole('textbox').first()
+    await typed.fill('작성 중')
+    const failed = page.waitForResponse((r) => r.url().includes('/v1/admin/overview'))
+    answer.resolve()
+    await failed
+    await page.waitForTimeout(500)
+    await expect(typed).toHaveValue('작성 중')
+    await page.keyboard.press('Escape')
+    await button('나가기').click()
+    await expect(button('다시 시도')).toBeVisible()
+    await page.unroute(overview)
+    await button('다시 시도').click()
+    await expect(button('계정 발급')).toBeVisible()
   } finally {
     await context.close()
     await watcher.context().close()

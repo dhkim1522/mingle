@@ -77,7 +77,7 @@ test('manual and automated design exports', async ({ page, request }) => {
   const data = JSON.parse(await readFile(await json.path(), 'utf8'))
   expect(data.themes.forest.accent).toBe('#067765')
   await visit(page, 'assets')
-  await expect(page.locator('.ds-icons button')).toHaveCount(57)
+  await expect(page.locator('.ds-icons button')).toHaveCount(58)
   const [svg] = await Promise.all([
     page.waitForEvent('download'),
     page.locator('.ds-icons button').first().click(),
