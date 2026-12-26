@@ -86,7 +86,7 @@
 
 - 본인이 이름, 표시 이름, 직함, 전화번호, 시간대 등을 고친다. 자물쇠가 붙은 항목은 소유자나 관리자만 고친다. — [프로필 편집](https://slack.com/help/articles/204092246-Edit-your-profile)
 - 사진은 512~1024px이고 올릴 때 자른다. 지우기는 PC에서만 된다. — [프로필 사진](https://slack.com/help/articles/115005506003-Upload-a-profile-photo)
-- 접속 여부는 표시 이름 옆의 점으로, 상태 이모티콘은 따로 보여 준다. 점의 색과 모양은 글로 확인 못 함. — [상태](https://slack.com/help/articles/201864558-Set-your-Slack-status-and-availability)
+- 접속 여부는 표시 이름 옆의 점으로, 상태 이모티콘은 따로 보여 준다. 도움말 그림에서 Active는 초록으로 채운 점, Away는 회색 빈 원이다. — [상태](https://slack.com/help/articles/201864558-Set-your-Slack-status-and-availability)
 
 ## 내 상태
 
