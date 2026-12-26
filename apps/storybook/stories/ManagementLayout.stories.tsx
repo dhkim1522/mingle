@@ -46,7 +46,7 @@ const meta = {
     profile: '김하늘',
     items: [
       { id: 'home', label: '관리 홈' },
-      { id: 'members', label: '조직·계정' },
+      { id: 'members', label: '조직 관리' },
     ],
     activeId: 'home',
     children: null,

@@ -64,7 +64,7 @@ async function companyCode(page, origin, keys) {
 }
 
 async function accountId(page) {
-  await button(page, '조직·계정').click()
+  await button(page, '조직 관리').click()
   await button(page, '계정 발급').click()
   const dialog = page.getByRole('dialog')
   const id = dialog.locator('[name=username]')

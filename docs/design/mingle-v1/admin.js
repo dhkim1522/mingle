@@ -299,7 +299,7 @@ function accountTabs(active) {
 }
 const accountHeader = () =>
   header(
-    '조직·계정',
+    '조직 관리',
     flex(btn('일괄 발급', 'import', 'file-spreadsheet'), main('계정 발급', 'issue', 'user-round-plus')),
   )
 // Kept with these screens so that the shared stylesheet, and every other screen, stays the same.
@@ -445,7 +445,7 @@ function memberStatus() {
     `<style>${HOME_CSS}</style>`,
     row(
       div('flex', b('구성원 40명'), small('퇴사 0명')),
-      btn('조직·계정 보기', 'members', 'arrow-right', 'link'),
+      btn('구성원 보기', 'members', 'arrow-right', 'link'),
     ),
     div(
       'metrics homemetrics',
@@ -471,13 +471,13 @@ function adminHome() {
       two(
         card(row(b('최근 변경'), btn('전체 보기', 'changes', 'arrow-right', 'link')), recentChanges()),
         card(
-        row(b('업무 정책'), btn('정책 설정', 'rules', 'arrow-right', 'link')),
+        b('업무 정책'),
         div(
           '',
-          shortcut('clock-3', '근무 정책', '월~금 · 09:00 ~ 18:00', 'rules', 'blue', tag('발행됨', 'mint')) +
+          shortcut('clock-3', '근무 시간', '월~금 · 09:00 ~ 18:00', 'rules', 'blue', tag('발행됨', 'mint')) +
             shortcut(
               'calendar-days',
-              '휴가 정책',
+              '휴가',
               '연차 · 반차 · 시간 단위',
               'leave-policy',
               'mint',
@@ -485,7 +485,7 @@ function adminHome() {
             ) +
             shortcut(
               'files',
-              '결재 정책',
+              '결재선',
               '순차 결재 · 참조',
               'approval-policy',
               'peach',
@@ -551,17 +551,24 @@ function records(ops = false) {
         .join(''),
   )
 }
-const policyTabs = [
-  ['rules', '근무 정책'],
-  ['leave-policy', '휴가 정책'],
-  ['approval-policy', '결재 정책'],
-  ['approval-forms', '결재 양식'],
-  ['attendance-check', '출근 확인'],
+// 관리자 메뉴마다 화면을 탭으로 나눈다. 근태와 결재는 따로 검토하고 발행한다.
+const settingTabs = [
+  [
+    ['rules', '근무 시간'],
+    ['leave-policy', '휴가'],
+    ['attendance-check', '출퇴근 제한'],
+  ],
+  [
+    ['approval-policy', '결재선'],
+    ['approval-forms', '결재 양식'],
+  ],
+  [['changes', '변경 이력']],
 ]
-// 탭 다섯 개를 휴대폰에서도 한 줄에 둔다. 정책 설정에서만 써서 원본 안에 둔다.
-const policyBar = (id) =>
-  tabs(policyTabs, id).replace('class="tabs"', 'class="tabs policy-tabs"') +
-  '<style>@media(max-width:700px){.policy-tabs{flex-wrap:nowrap;width:100%;gap:0}.tabs.policy-tabs>div{flex:1 1 auto;padding:5px 4px;font-size:12.5px;white-space:nowrap}}</style>'
+const settingBar = (id) =>
+  tabs(settingTabs.find((group) => group.some(([tab]) => tab === id)), id).replace(
+    'class="tabs"',
+    'class="tabs setting-tabs"',
+  ) + '<style>@media(max-width:700px){.setting-tabs{width:100%}}</style>'
 const companyNetworks = [
   ['본사', '203.0.113.10'],
   ['부산 지점', '198.51.100.0/28'],
@@ -574,8 +581,8 @@ function attendanceCheck(here = '203.0.113.10') {
     )
     .join('')
   return adm(
-    header('정책 설정') +
-      policyBar('attendance-check') +
+    header('근태 설정') +
+      settingBar('attendance-check') +
       div(
         'policy',
         card(
@@ -654,8 +661,8 @@ function policy(id) {
       ),
   ][k]
   return adm(
-    header('정책 설정') +
-      policyBar(id) +
+    header(id === 'approval-policy' ? '결재 설정' : '근태 설정') +
+      settingBar(id) +
       div(
         'policy',
         card(body) +
@@ -670,7 +677,7 @@ function policy(id) {
             main('변경 내용 검토', 'publish', 'list-checks'),
           ),
       ),
-    'rules',
+    id === 'approval-policy' ? id : 'rules',
   )
 }
 // 발행 전 확인: 바뀐 항목 표와 접힌 나머지 항목. 이 화면에서만 쓴다.
@@ -723,7 +730,7 @@ function policyReview() {
           div('', '근무 기준 정리'),
       ) +
       section(
-        '근무 정책',
+        '근무 시간',
         [
           ['근무 요일', '', '월 · 화 · 수 · 목 · 금 · <s>토</s>', '월 · 화 · 수 · 목 · 금'],
           ['출근 가능 시간', '시차·유연근무', '08:00 ~ 10:00', '07:00 ~ 10:00'],
@@ -731,7 +738,7 @@ function policyReview() {
         6,
       ) +
       section(
-        '휴가 정책',
+        '휴가',
         [
           ['휴가 중복 신청', '', '허용 안 함', '허용'],
           ['이월 상한', '연차', '8시간', '40시간'],
@@ -929,7 +936,8 @@ function admin(id) {
       )
     case 'changes':
       return adm(
-        header('변경 이력') +
+        header('보안') +
+          settingBar('changes') +
           card(row(filterSelect('전체'), btn('12월 1일 ~ 12월 15일', null, 'calendar-days')), records()),
         'changes',
       )

@@ -28,33 +28,31 @@ async function checkPolicyReview(page) {
   page.on('request', observe)
   try {
     await page.goto(new URL('/admin', page.url()).href)
-    await button(page, '정책 설정').first().click()
+    await button(page, '근태 설정').first().click()
     await expect(button(page, '변경 검토')).toBeDisabled()
-    const policyTabs = page.getByRole('group', { name: '정책 종류' })
+    const policyTabs = page.getByRole('group', { name: '근태 설정 메뉴' })
     await page.evaluate(() => document.fonts.ready)
     const start = await policyTabs.boundingBox()
     await page.getByRole('radio', { name: '교대·야간', exact: true }).check()
     // Hours typed for another work type are still there on the way back.
     await expect(page.getByLabel('근무 시작', { exact: true })).toHaveValue('22:00')
     await page.getByRole('radio', { name: '고정 출퇴근', exact: true }).check()
-    await button(page, '휴가 정책').click()
+    await button(page, '휴가').click()
     await page.getByRole('checkbox', { name: '휴가 중복 신청 허용' }).click()
     await expect(button(page, '적용 대상 변경')).toBeVisible()
-    await button(page, '결재 정책').click()
-    await expect(button(page, '적용 대상 변경')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: '결재 적용 대상' })).toBeVisible()
     expect(await policyTabs.boundingBox()).toEqual(start)
-    await page.getByRole('checkbox', { name: '회사 기본 결재선 지정' }).check()
-    await choosePeople(peopleField(page, '결재자').first(), '김하늘')
     await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
     await page.getByLabel('변경 사유').fill('변경 전후 확인 후 취소')
     await button(page, '변경 검토').click()
     // Only what changed is listed. The rest stays folded, and what was removed is named for screen readers.
-    await expect(doc(page).getByText('1개 변경', { exact: true })).toHaveCount(2)
+    await expect(doc(page).getByText('1개 변경', { exact: true })).toHaveCount(1)
+    await expect(doc(page).getByRole('heading', { name: /· 회사 전체$/ })).toHaveText([
+      '근무 시간 · 회사 전체',
+      '휴가 · 회사 전체',
+    ])
     const changed = (name) => doc(page).getByRole('listitem').filter({ hasText: name })
     await expect(changed('교대·야간')).toContainText('없음')
     await expect(changed('휴가 중복 신청')).toContainText('변경 후')
-    await expect(changed('휴가 기본 결재선')).toContainText('1. 김하늘')
     await expect(doc(page).getByText('근무 요일', { exact: true })).toBeHidden()
     await doc(page)
       .getByText(/^그대로인 항목 \d+개$/)
@@ -70,6 +68,37 @@ async function checkPolicyReview(page) {
     await button(page, /내 프로필/).click()
     await button(page, '그룹웨어로 돌아가기').click()
     await button(doc(page), '나가기').click()
+    // Approval rules are reviewed on their own, so leaving attendance edits behind asks first.
+    await page.goto(new URL('/admin', page.url()).href)
+    await button(page, '근태 설정').first().click()
+    await page.getByLabel('변경 사유').fill('근태에서 쓰던 내용')
+    await button(page, '결재 설정').first().click()
+    await button(doc(page), '계속 작성').click()
+    await expect(page.getByLabel('변경 사유')).toHaveValue('근태에서 쓰던 내용')
+    await button(page, '결재 설정').first().click()
+    await button(doc(page), '나가기').click()
+    await expect(page.getByRole('group', { name: '결재 설정 메뉴' }).getByRole('button')).toHaveText([
+      '결재선',
+      '결재 양식',
+    ])
+    await expect(page.getByLabel('변경 사유')).toHaveValue('')
+    await expect(button(page, '적용 대상 변경')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: '결재 적용 대상' })).toBeVisible()
+    await page.getByRole('checkbox', { name: '회사 기본 결재선 지정' }).check()
+    await choosePeople(peopleField(page, '결재자').first(), '김하늘')
+    await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
+    await page.getByLabel('변경 사유').fill('결재선만 확인')
+    await button(page, '변경 검토').click()
+    await expect(doc(page).getByText('1개 변경', { exact: true })).toHaveCount(1)
+    await expect(changed('휴가 기본 결재선')).toContainText('1. 김하늘')
+    await button(doc(page), '편집으로').click()
+    await button(page, '관리 홈').first().click()
+    await button(doc(page), '나가기').click()
+    // The home shortcuts open the matching tab.
+    await button(page, /^휴가 최근 발행/).click()
+    await expect(button(page, '휴가')).toHaveAttribute('aria-pressed', 'true')
+    await button(page, /내 프로필/).click()
+    await button(page, '그룹웨어로 돌아가기').click()
     expect(writes).toBe(0)
   } finally {
     page.off('request', observe)
@@ -95,7 +124,7 @@ async function checkAutomaticRules(page) {
   })
   try {
     await page.goto(new URL('/admin', page.url()).href)
-    await button(page, '정책 설정').first().click()
+    await button(page, '근태 설정').first().click()
     const fixed = page
       .locator('.biz-inset')
       .filter({ has: page.getByRole('heading', { name: '고정 출퇴근', exact: true }) })
@@ -107,7 +136,7 @@ async function checkAutomaticRules(page) {
     await fixed.getByLabel('근무 종료', { exact: true }).fill('06:00')
     await expect(fixed.getByText('다음 날 06:00에 끝나요.', { exact: true })).toBeVisible()
     await expect(fixed.getByText('하루 8시간 · 휴게 제외', { exact: true })).toBeVisible()
-    await button(page, '휴가 정책').click()
+    await button(page, '휴가').click()
     await button(page, '휴가 종류 추가').click()
     const added = page.locator('.biz-inset').last()
     await added.getByLabel('휴가 이름').fill('자동 설정 확인')
@@ -158,7 +187,7 @@ async function checkAutomaticRules(page) {
     })
     await button(page, '변경 취소').click()
     // Going back to the first work type is no edit, even after the hidden daily time was changed in between.
-    await button(page, /^근무 정책/).click()
+    await button(page, /^근무 시간/).click()
     await button(page, '변경 취소').click()
     await page.getByRole('radio', { name: '교대·야간', exact: true }).check()
     await page.getByLabel('하루 기준 근무 시간 (분)').fill('123')
@@ -206,13 +235,13 @@ async function checkFirstPolicy(page) {
   }
   try {
     await page.goto(new URL('/admin', page.url()).href)
-    await button(page, '정책 설정').first().click()
+    await button(page, '근태 설정').first().click()
     await expect(page.getByLabel('근무 시작', { exact: true })).toHaveValue('09:00')
-    await expect(page.getByText('발행 대상 · 근무 정책', { exact: true })).toBeVisible()
+    await expect(page.getByText('발행 대상 · 근무 시간', { exact: true })).toBeVisible()
     await expect(button(page, '변경 취소')).toHaveCount(0)
-    await button(page, '휴가 정책').click()
+    await button(page, '휴가').click()
     await expect(page.getByText(/^발행 대상/)).toHaveCount(0)
-    await button(page, '근무 정책').click()
+    await button(page, '근무 시간').click()
     await publish()
     expect(sent.rules).toMatchObject({
       workdays: [1, 2, 3, 4, 5],
@@ -225,7 +254,7 @@ async function checkFirstPolicy(page) {
     await doc(page).locator('.biz-picker input').first().check()
     await button(doc(page), '불러오기').click()
     await expect(doc(page)).toHaveCount(0)
-    await button(page, '휴가 정책').click()
+    await button(page, '휴가').click()
     await button(page, '휴가 종류 추가').click()
     await page.getByLabel('휴가 이름').last().fill('회사 연차')
     await publish()

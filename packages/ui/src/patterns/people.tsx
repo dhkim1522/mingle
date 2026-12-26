@@ -319,7 +319,7 @@ export function ManagementLayout({
   const utilities = items.filter((item) => item.utility)
   const settings = utilities.find((item) => item.id === 'preferences')
   const pages = items.filter((item) => !item.utility)
-  const primary = owner ? ['list', 'audit', 'company'] : ['home', 'members', 'policies']
+  const primary = owner ? ['list', 'audit', 'company'] : ['home', 'members', 'attendance', 'approval']
   const itemButton = ({ id, label, icon, utility }: ManagementItem, shortcut = false) => (
     <button
       type="button"

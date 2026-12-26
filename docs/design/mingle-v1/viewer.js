@@ -1,7 +1,7 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
   workmenu: ['더보기', 'my-status', 'inbox', 'company-calendar', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
-  adminmenu: ['관리자 시스템', 'home', 'members', 'theme', 'rules', 'changes', 'managermenu'],
+  adminmenu: ['관리자 시스템', 'home', 'theme', 'members', 'rules', 'approval-policy', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
   managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'start', 'login-return'],
@@ -72,7 +72,15 @@ function showMenu(id) {
               hr: ['briefcase-business', '인사 관리'],
               home: ['building-2', '관리자 시스템'],
             }[x]
-          const [icon, label] = workOption || menuOptions[x] || [pages[x].icon, pages[x].name]
+          const adminOption =
+            id === 'adminmenu' &&
+            {
+              theme: ['palette', '회사 설정'],
+              rules: ['clock-3', '근태 설정'],
+              'approval-policy': ['clipboard-check', '결재 설정'],
+              changes: ['shield-check', '보안'],
+            }[x]
+          const [icon, label] = workOption || adminOption || menuOptions[x] || [pages[x].icon, pages[x].name]
           const title =
             id === 'teammenu'
               ? { board: '제품팀', 'empty-board': '디자인팀', project: '새 프로젝트' }[x]

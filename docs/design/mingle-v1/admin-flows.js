@@ -1,4 +1,4 @@
-// 관리 홈, 조직·계정, 회사 로고 및 인사 기록의 검토 단계.
+// 관리 홈, 조직 관리, 회사 로고 및 인사 기록의 검토 단계.
 // 회사 설정 화면에서만 쓰는 모양이라 공통 스타일시트 대신 여기서 정의한다.
 const COMPANY_CSS = `
 .admin-flow .co-settings{align-items:start}

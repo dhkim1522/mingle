@@ -1,4 +1,4 @@
-// 결재 양식: 관리자 양식 관리(정책 설정의 네 번째 탭)와 양식으로 쓰는 새 기안.
+// 결재 양식: 관리자 양식 관리(결재 설정의 결재 양식 탭)와 양식으로 쓰는 새 기안.
 const formRows = [
   ['file-text', '품의서', '입력 항목 4개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'lilac'],
   ['sheet', '지출결의서', '입력 항목 5개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'mint'],
@@ -27,8 +27,8 @@ function formList(state = '') {
     formRows.map(([ic, t, d, s, c, bc]) => shortcut(ic, t, d, view ? 'approval-form-preview' : 'approval-form-edit', bc, tag(s, c) + (view ? tag('보기만', 'gray') : ''))).join(''),
   )
   return adm(
-    header('정책 설정') +
-      policyBar('approval-forms') +
+    header('결재 설정') +
+      settingBar('approval-forms') +
       div(
         'policy',
         card(
@@ -48,7 +48,7 @@ function formList(state = '') {
             state === 'owner' ? formOwnerMenu : '',
           ),
       ),
-    'rules',
+    'approval-policy',
   )
 }
 const formIcon = (k) => div('iconbtn', i(k, 16))

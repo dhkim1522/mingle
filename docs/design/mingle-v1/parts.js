@@ -231,10 +231,11 @@ const opNav = [
 const accessNav = [['data', '고객사 상세', 'shield-check']]
 const adNav = [
   ['home', '관리 홈', 'layout-dashboard'],
-  ['members', '조직·계정', 'users-round'],
   ['theme', '회사 설정', 'palette'],
-  ['rules', '정책 설정', 'sliders-horizontal'],
-  ['changes', '변경 이력', 'list-checks'],
+  ['members', '조직 관리', 'users-round'],
+  ['rules', '근태 설정', 'clock-3'],
+  ['approval-policy', '결재 설정', 'clipboard-check'],
+  ['changes', '보안', 'shield-check'],
 ]
 const workNav = [
   ['today', '홈', 'home'],
@@ -304,7 +305,7 @@ function shell(active, content, type = 'work', extra = '') {
         ? nav
         : ops
           ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
-          : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]
+          : [...nav.filter(([id]) => !['theme', 'changes'].includes(id)), ['settings', '개인 설정', 'settings-2']]
     )
       .map(item)
       .join(''),

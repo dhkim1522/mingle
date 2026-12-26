@@ -853,7 +853,7 @@ section > .ma-company-name {
   border-top: 1px solid var(--divider);
   padding-top: 13px;
 }
-.ma-policy-heading .mg-tabs {
+.ma-setting-tabs .mg-tabs {
   width: fit-content;
 }
 @media (max-width: 1060px) {
@@ -1000,10 +1000,9 @@ section > .ma-company-name {
   .ma-issue .mg-btn {
     padding-inline: 9px;
   }
-  .ma-policy-heading .mg-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .ma-setting-tabs .mg-tabs {
     width: 100%;
+    justify-content: flex-start;
   }
 }
 @media (max-width: 365px) {
