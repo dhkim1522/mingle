@@ -7389,6 +7389,11 @@ components:
       properties:
         state:
           $ref: '#/components/schemas/PresenceState'
+        onDuty:
+          type: boolean
+          enum:
+          - true
+          description: 출근해서 아직 퇴근하지 않았으면 있다. 회의 중이거나 바쁨이어도 있고, 휴가·자리 비움·퇴근 기록 누락이면 없다.
         message:
           type: string
           minLength: 1

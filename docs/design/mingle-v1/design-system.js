@@ -138,6 +138,7 @@ globalThis.designSystem = {
     link: ['링크 · 선택 글자', '#5742BD'],
     selected: ['선택 바탕', '#EFEDFF'],
     success: ['완료 강조', '#067765'],
+    duty: ['근무 중 초록 점', '#0B8F70'],
     danger: ['위험 동작 · 오류', '#B7304C'],
     invalidBorder: ['오류 테두리', '#D94763'],
   },

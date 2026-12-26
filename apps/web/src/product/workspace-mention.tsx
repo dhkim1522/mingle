@@ -10,12 +10,11 @@ import {
   useRef,
   useState,
 } from 'react'
-import { isAwayFromTalk, PresenceText } from './presence'
 import { avatarTone, type Directory, groupsOf, memberLabel } from './workspace-data'
 import './workspace-mention.css'
 
 type Room = Schema['Room']
-type Candidate = { id: string; name: string; detail: string; presence?: Schema['Presence'] }
+type Candidate = { id: string; name: string; detail: string; onDuty?: boolean }
 const EVERYONE = '모두'
 // 참여자 수가 이만큼 이상인 방에서는 @모두를 보내기 전에 한 번 묻는다.
 export const EVERYONE_CONFIRM_FROM = 10
@@ -96,7 +95,7 @@ export function MentionPicker({
       id: member.id,
       name: memberLabel(directory, member.id),
       detail: [groupsOf(directory, member), member.title].filter(Boolean).join(' · '),
-      presence: isAwayFromTalk(member.presence) ? member.presence : undefined,
+      onDuty: member.presence?.onDuty,
     }))
     .filter((person) => person.name.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
@@ -271,21 +270,14 @@ export function MentionPicker({
                 onMouseEnter={() => setActive(i)}
               >
                 {option.id ? (
-                  <Avatar name={option.name} tone={avatarTone(option.id)} />
+                  <Avatar name={option.name} tone={avatarTone(option.id)} onDuty={option.onDuty} />
                 ) : (
                   <span className="msw-mention-all" aria-hidden>
                     @
                   </span>
                 )}
                 <span>
-                  <span className="msw-mention-name">
-                    <b>{highlight(option.name, typed?.query ?? '')}</b>
-                    <PresenceText
-                      presence={option.presence}
-                      timeZone={directory.session.timeZone}
-                      message={false}
-                    />
-                  </span>
+                  <b>{highlight(option.name, typed?.query ?? '')}</b>
                   {option.detail && <small>{option.detail}</small>}
                 </span>
               </div>
