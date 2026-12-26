@@ -230,12 +230,12 @@ function tableTotals(fields: FormField[], values: Values) {
     })
   return [...new Set(totals)].filter((total) => total > 0 && Number.isSafeInteger(total))
 }
-/** Values the server would refuse, with the way to fix each. */
 const isLate = (field: FormField, start: string, end: string) => (field.time ? start >= end : start > end)
 const lateMessage = (field: FormField) =>
   field.time
     ? '종료 시간을 시작 시간보다 늦게 선택해 주세요.'
     : '종료일을 시작일과 같거나 늦게 선택해 주세요.'
+/** Values the server would refuse, with the way to fix each. */
 export function invalidValues(fields: FormField[], values: Values, directory?: FormDirectory) {
   const bad: Record<string, string> = {}
   for (const field of fields) {
