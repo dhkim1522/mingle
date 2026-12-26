@@ -12,11 +12,12 @@ import {
   Tabs,
   toast,
 } from '@mingle/ui'
-import { BookUser, ChevronRight, Clock3, History, PencilLine, Plus, Search, UsersRound } from 'lucide-react'
+import { BookUser, ChevronRight, Clock3, History, Plus, Search, UsersRound } from 'lucide-react'
 import { type RefObject, useCallback, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { loadPeople, useWrite } from './business-common'
 import {
+  EditButton,
   Loading,
   read,
   stamp,
@@ -322,10 +323,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
       <section className="staff-stack">
         <div className="staff-row">
           <h3>재직 정보</h3>
-          <Button variant="secondary" size="sm" onClick={edit}>
-            <PencilLine size={16} />
-            정보 변경
-          </Button>
+          <EditButton label="재직 정보 변경" onClick={edit} />
         </div>
         <Readout
           items={[

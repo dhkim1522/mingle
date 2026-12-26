@@ -1,5 +1,4 @@
 import type { Schema } from '@mingle/contracts'
-import { themes } from '@mingle/themes'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import './management.css'
 import { kit } from '@mingle/assets'
@@ -52,6 +51,7 @@ import { type Client, live } from './api'
 import { Policies } from './business'
 import { HR } from './staff-hr'
 import { LogoRow, ShellLogo } from './company-logo'
+import { NameRow, ThemeCard } from './company-settings'
 import {
   Header,
   Loading,
@@ -241,8 +241,10 @@ function CompanyAdmin({
   const [linked, link] = useState(hr ? correctionId : undefined)
   const [section, navigate] = useState(linked ? 'hr' : 'home')
   const [unsaved, setUnsaved] = useState(false)
-  // A dialog the company facts open themselves, such as the domain record someone copies to another tab.
-  const [asking, setAsking] = useState(false)
+  // How many company facts are being changed: an open dialog, such as the domain record someone copies to
+  // another tab, or a value chosen but not saved.
+  const [asking, count] = useState(0)
+  const setAsking = useCallback((open: boolean) => count((n) => n + (open ? 1 : -1)), [])
   const policies = section === 'attendance' || section === 'approval'
   const guard = useDiscardGuard(policies ? 'policy' : 'draft')
   const editorGuard = useDiscardGuard()
@@ -254,6 +256,8 @@ function CompanyAdmin({
   const [ordering, setOrdering] = useState(false)
   // The order just saved stands in for the loaded list until the next load arrives.
   const [ordered, setOrdered] = useState<{ loaded: Schema['Team'][]; teams: Schema['Team'][] }>()
+  // Saved settings, for the same reason: without them the card would show the old value for a moment.
+  const [saved, keep] = useState<{ loaded: Schema['Settings']; settings: Schema['Settings'] }>()
   const [query, search] = useState('')
   const [memberFilter, filterMembers] = useState<'all' | MemberState>('all')
   const [edit, setEdit] = useState<AdminEdit>()
@@ -298,7 +302,7 @@ function CompanyAdmin({
       },
       [client],
     ),
-    { keepOnReload: true },
+    { keepOnReload: true, keepOnError: true },
   )
   const revoked = useEffectEvent(onAccessChange)
   const pendingRefresh = useRef(false)
@@ -333,6 +337,13 @@ function CompanyAdmin({
     editorGuard.reset()
     open(undefined)
     setError('')
+  }
+  const settings = data && saved?.loaded === data.settings ? saved.settings : data?.settings
+  const changeSettings = (settings: Schema['Settings']) => {
+    if (data) keep({ loaded: data.settings, settings })
+    onSettings(settings)
+    refreshHistory((n) => n + 1)
+    reload()
   }
   const save = (job: () => Promise<unknown>, message: string, again?: AdminEdit) =>
     void run(async () => {
@@ -414,9 +425,9 @@ function CompanyAdmin({
       activeId={section}
       onSelect={(id) => {
         if (id === section) return
-        guard.request(() => go(id), unsaved && id !== preferencesTab.id)
+        guard.request(() => go(id), (unsaved || asking > 0) && id !== preferencesTab.id)
       }}
-      onExit={() => guard.request(onExit, unsaved)}
+      onExit={() => guard.request(onExit, unsaved || asking > 0)}
     >
       {guard.dialog}
       <Header title={selected?.label ?? '관리자 시스템'}>
@@ -761,7 +772,7 @@ function CompanyAdmin({
                   )}
                 </>
               )}
-              {section === 'settings' && (
+              {section === 'settings' && settings && (
                 <div className="ma-pair ma-company-settings">
                   <section className="ma-card">
                     <h2>
@@ -772,29 +783,19 @@ function CompanyAdmin({
                       <LogoRow
                         client={client}
                         company={name}
-                        settings={data.settings}
+                        settings={settings}
                         onAsking={setAsking}
-                        onChange={(settings) => {
-                          onSettings(settings)
-                          refreshHistory((n) => n + 1)
-                          reload()
-                        }}
+                        onChange={changeSettings}
                       />
-                      <div>
-                        <dt>이름</dt>
-                        <dd>{name}</dd>
-                        {session.owner && (
-                          <dd className="ma-row-actions">
-                            <Button
-                              variant="ghost"
-                              aria-label="회사 이름 변경"
-                              onClick={() => open({ kind: 'company-name' })}
-                            >
-                              변경
-                            </Button>
-                          </dd>
-                        )}
-                      </div>
+                      <NameRow
+                        client={client}
+                        settings={settings}
+                        onAsking={setAsking}
+                        onChange={changeSettings}
+                        reload={reload}
+                        company={name}
+                        owner={session.owner}
+                      />
                       <DomainRow
                         overview={data.overview}
                         client={client}
@@ -804,34 +805,13 @@ function CompanyAdmin({
                       />
                     </dl>
                   </section>
-                  <section className="ma-card">
-                    <div className="ma-card-head">
-                      <h2>
-                        <IconTile icon={Palette} size="section" />
-                        테마·시간대
-                      </h2>
-                      <Button
-                        variant="ghost"
-                        aria-label="테마·시간대 변경"
-                        onClick={() => open({ kind: 'settings' })}
-                      >
-                        변경
-                      </Button>
-                    </div>
-                    <dl className="ma-rows">
-                      <div>
-                        <dt>테마</dt>
-                        <dd>
-                          <i className="ma-theme-dot" data-theme={data.settings.theme} aria-hidden />
-                          {themes[data.settings.theme].name}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>시간대</dt>
-                        <dd>{data.settings.timeZone}</dd>
-                      </div>
-                    </dl>
-                  </section>
+                  <ThemeCard
+                    client={client}
+                    settings={settings}
+                    onAsking={setAsking}
+                    onChange={changeSettings}
+                    reload={reload}
+                  />
                 </div>
               )}
               {section === 'security' && (
@@ -904,12 +884,10 @@ function CompanyAdmin({
               owner={session.owner}
               onAccessChange={onAccessChange}
               client={client}
-              company={name}
               {...data}
               save={save}
               busy={busy}
               error={error}
-              onSettings={onSettings}
               refresh={() => {
                 close()
                 reload()

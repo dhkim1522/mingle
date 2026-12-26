@@ -219,7 +219,7 @@ const pathways = {
   roles: ['roles-single', 'single-check', 'roles-check'],
   issue: ['issue-check', 'issue-limited', 'limited-check', 'import', 'import-check'],
   catalog: ['catalog-edit', 'catalog-members', 'ranks', 'rank-edit', 'types', 'type-edit'],
-  theme: ['logo-empty', 'logo-check', 'logo-remove', 'logo-work'],
+  theme: ['company-name', 'edit-theme', 'logo-change', 'logo-empty', 'logo-check', 'logo-work'],
   register: ['register-empty'],
   board: ['task', 'detail', 'calendar', 'empty-board'],
   approvals: ['compose', 'document', 'sent', 'delegation'],

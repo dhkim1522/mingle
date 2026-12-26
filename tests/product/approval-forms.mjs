@@ -515,42 +515,8 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await button('새 기안').click()
   await draft.getByRole('group', { name: '양식', exact: true }).getByText(input.name, { exact: true }).click()
   await button('다음', draft).click()
-  // Another form is confirmed only when it would drop entered items. The title and body always stay.
-  const change = page.getByRole('dialog', { name: '양식을 변경할까요?', exact: true })
-  const pick = async (name) => {
-    await button('양식 변경', draft).click()
-    await draft.getByRole('group', { name: '양식', exact: true }).getByText(name, { exact: true }).click()
-    await button('다음', draft).click()
-  }
-  await draft.getByLabel('문서 제목').fill('양식 변경 확인')
-  await pick('지출결의서')
-  await expect(change).toHaveCount(0)
-  await expect(draft.getByLabel('문서 제목')).toHaveValue('양식 변경 확인')
-  await pick(input.name)
-  // The expense form has the same item, so its value moves over and nothing is asked.
-  await draft.getByLabel('검증 목적').fill('사라질 입력')
-  await pick('지출결의서')
-  await expect(change).toHaveCount(0)
-  await expect(draft.getByLabel('지출 목적')).toHaveValue('사라질 입력')
-  await pick(input.name)
-  await expect(draft.getByLabel('검증 목적')).toHaveValue('사라질 입력')
-  await pick('품의서')
-  await expect(change).toBeVisible()
-  await inspect('compose-pick-change')
-  await button('취소', change).click()
-  await expect(change).toHaveCount(0)
-  await draft.getByRole('group', { name: '양식', exact: true }).getByText(input.name, { exact: true }).click()
-  await button('다음', draft).click()
-  await expect(draft.getByLabel('검증 목적')).toHaveValue('사라질 입력')
-  await pick('품의서')
-  await button('변경', change).click()
-  await expect(draft.getByLabel('검증 목적')).toHaveCount(0)
-  await expect(draft.getByLabel('문서 제목')).toHaveValue('양식 변경 확인')
-  // Entering something in the new form replaces the saved copy, so the old items are gone for good.
-  await draft.getByLabel('문서 제목').fill('바꾼 양식의 제목')
-  await pick(input.name)
-  await expect(draft.getByLabel('문서 제목')).toHaveValue('바꾼 양식의 제목')
-  await expect(draft.getByLabel('검증 목적')).toHaveValue('')
+  // The form is chosen once, at the start. Closing and starting again is the way to choose another.
+  await expect(draft.getByRole('button', { name: /양식 (변경|선택)/ })).toHaveCount(0)
   const title = '양식 버전 확인용 기안'
   await draft.getByLabel('문서 제목').fill(title)
   await inspect('compose-form')
@@ -599,7 +565,32 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
     page.getByRole('button', { name: /영수증\.txt/ }).click(),
   ])
   assert.equal(saved.suggestedFilename(), '영수증.txt')
+  // Only a form that was turned off lets a written draft move to another one. Entered items are asked about.
+  const editor = page.getByRole('dialog').first()
+  const change = page.getByRole('dialog', { name: '양식을 변경할까요?', exact: true })
+  const pick = async (name) => {
+    await button('다른 양식 선택').click()
+    await page.getByRole('group', { name: '양식', exact: true }).getByText(name, { exact: true }).click()
+    await button('다음').click()
+  }
+  await button('초안 편집').click()
+  await expect(button('다른 양식 선택')).toBeVisible()
+  await inspect('compose-form-other')
+  await pick('품의서')
+  await expect(change).toBeVisible()
+  await inspect('compose-pick-change')
+  await button('취소', change).click()
+  await expect(change).toHaveCount(0)
+  await button('취소').click()
+  await expect(editor.getByLabel('바뀐 목적')).toHaveValue('기존 입력')
+  await pick('품의서')
+  await button('변경', change).click()
+  await expect(editor.getByLabel('바뀐 목적')).toHaveCount(0)
+  await expect(editor.getByLabel('문서 제목')).toHaveValue(title)
+  await expect(button('다른 양식 선택')).toHaveCount(0)
+  // Nothing was typed after the switch, so leaving asks nothing and the saved draft stays as it was.
   await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
 
   const memberForm = await admin.post(url, { ...input, name: '기본 참조자 검증' }, 201)
   const memberClient = api(origin)

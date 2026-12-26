@@ -502,7 +502,7 @@ function hr(id, empty = false) {
       : missing('계약 문서', '계약을 등록하려면 인사 정보가 필요해요')
     : id === 'hr'
       ? stack(
-          row(b('재직 정보'), btn('정보 변경', null, 'pencil')),
+          row(b('재직 정보'), pen()),
           facts([
             ['입사일', '2025년 3월 4일'],
             ['고용 형태', '정규직'],
@@ -766,7 +766,7 @@ function people(id) {
         'approvals',
         '새 기안',
         stack(
-          between(flex(box('file-text', 'lilac', 15), b('일반 기안')), btn('양식 변경', 'compose-pick', '', 'link')),
+          flex(box('file-text', 'lilac', 15), b('일반 기안')),
           inp('문서 제목', '연말 워크숍 진행 요청'),
           inp('금액 (선택)', '450,000원'),
           inp('내용', '팀 워크숍을 위한 공간 대관비와 준비물 구입비를 요청합니다.', 'area'),

@@ -2,7 +2,6 @@
 // 회사 설정 화면에서만 쓰는 모양이라 공통 스타일시트 대신 여기서 정의한다.
 const COMPANY_CSS = `
 .admin-flow .co-settings{align-items:start}
-.admin-flow .co-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .admin-flow .co-facts{display:grid;margin-bottom:-10px}
 .admin-flow .co-fact{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:0 14px;align-items:center;min-height:60px;padding:8px 0}
 .admin-flow .co-fact+.co-fact{border-top:1px solid var(--stroke)}
@@ -11,7 +10,13 @@ const COMPANY_CSS = `
 .admin-flow .co-acts{display:flex;gap:16px}
 .admin-flow .co-value .mark{display:block;width:48px;height:48px;border-radius:30%}
 .admin-flow .inset .mark{width:48px}
-.admin-flow .co-dot{display:inline-block;width:16px;height:16px;margin-right:8px;border-radius:50%;background:#6451ce;vertical-align:-3px}
+.admin-flow .co-edit{align-items:start}
+.admin-flow .co-edit>.muted{line-height:43px}
+.admin-flow .co-edit>.co-value{grid-column:2/-1;display:grid;gap:8px}
+.admin-flow .co-save{display:flex;justify-content:flex-end;gap:8px}
+.admin-flow .co-now{display:grid;place-items:center;height:180px;border-radius:15px;background:#f7f8fc}
+.admin-flow .co-now .mark{width:96px;height:96px;border-radius:30%}
+.admin-flow .co-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .admin-flow .co-tile{display:block;flex:none;box-sizing:border-box;border-radius:30%;background:white;box-shadow:0 0 0 1px var(--stroke)}
 .admin-flow .co-crop{position:relative;height:216px;overflow:hidden;border-radius:16px;background:#e9ebf3}
 .admin-flow .co-crop svg{position:absolute;top:50%;left:50%;width:176px;height:176px;transform:translate(-50%,-50%)}
@@ -387,7 +392,9 @@ function adminFlow(id) {
   const fact = (label, value, ...actions) =>
     div('co-fact', muted(label) + div('co-value', value) + (actions.length ? div('co-acts', actions.join('')) : ''))
   const change = (to, label = '변경') => btn(label, to, '', 'link')
-  const companyPage = ({ hasLogo = true, pending = false } = {}) => {
+  // 값을 바꾼 자리에서 저장한다. 창을 열지 않는다.
+  const saveHere = () => div('co-save', btn('취소', 'theme', '', 'soft') + main('저장', 'theme'))
+  const companyPage = ({ hasLogo = true, pending = false, naming = false, theme = 0 } = {}) => {
     const page = adm(
       header('회사 설정') +
         `<style>${COMPANY_CSS}</style>` +
@@ -398,13 +405,15 @@ function adminFlow(id) {
               div(
                 'co-facts',
                 (hasLogo
-                  ? fact('로고', companyIcon, change('logo-check'), change('logo-remove', '삭제'))
+                  ? fact('로고', companyIcon, pen('logo-change'))
                   : fact(
                       '로고',
                       flex(mark, small('1MB 이하<br>정사각 이미지 권장')),
                       change('logo-check', '등록'),
                     )) +
-                  fact('이름', '모래상자', change('company-name')) +
+                  (naming
+                    ? fact('이름', '<div class="input"><div class="fieldval">모래상자</div></div>' + saveHere()).replace('co-fact', 'co-fact co-edit')
+                    : fact('이름', '모래상자', pen('company-name'))) +
                   fact(
                     '도메인',
                     'sand.mingle.test' + (pending ? `<small>example.org ${tag('인증 대기', 'peach')}</small>` : ''),
@@ -413,40 +422,49 @@ function adminFlow(id) {
               ),
           ),
           card(
-            div('co-head', title('palette', '테마·시간대') + change('edit-theme')) +
-              div('co-facts', fact('테마', '<i class="co-dot"></i>라일락') + fact('시간대', 'Asia/Seoul')),
+            title('palette', '테마·시간대') +
+              stack(b('테마 색상'), go('edit-theme', palette(theme))) +
+              sel('시간대', 'Asia/Seoul') +
+              (theme ? saveHere() : ''),
           ),
         ),
       'theme',
     )
     return hasLogo ? page.replaceAll(mark, companyIcon) : page
   }
-  const logoCheck = (remove) =>
+  const logoChange = () =>
     modal(
-      companyPage({ hasLogo: remove }),
+      companyPage(),
       'theme',
-      remove ? '회사 로고를 삭제할까요?' : '회사 로고 맞추기',
+      '회사 로고 변경',
       stack(
-        remove
-          ? panels(flex(mark, copy('모래상자', '밍글 기본 로고')))
-          : div('co-crop', '<svg class="co-out" ' + wide + tile) +
-            div('co-zoom', i('minus', 18) + '<div></div>' + i('plus', 18)) +
-            div(
-              'co-shells',
-              div('', small('PC') + div('co-shell tall', tile + b('모래상자'))) +
-                div('', small('모바일') + div('co-shell', tile + b('모래상자'))),
-            ),
-        remove
-          ? muted('그룹웨어와 관리자 시스템에 밍글 로고가 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.')
-          : '',
+        div('co-now', companyIcon),
+        div('co-pick', btn('이미지 선택', 'logo-check', 'image') + btn('기본 로고 사용', null, 'rotate-ccw')),
       ),
-      footer('theme', remove ? '삭제' : '등록', remove ? 'logo-empty' : 'theme', '취소', remove),
+      footer('theme'),
       '',
       false,
       'narrow',
     )
-  const companyName = () =>
-    modal(companyPage(), 'theme', '회사 이름 변경', stack(inp('회사 이름', '모래상자')), footer('theme'))
+  const logoCheck = () =>
+    modal(
+      companyPage({ hasLogo: false }),
+      'theme',
+      '회사 로고 맞추기',
+      stack(
+        div('co-crop', '<svg class="co-out" ' + wide + tile) +
+          div('co-zoom', i('minus', 18) + '<div></div>' + i('plus', 18)) +
+          div(
+            'co-shells',
+            div('', small('PC') + div('co-shell tall', tile + b('모래상자'))) +
+              div('', small('모바일') + div('co-shell', tile + b('모래상자'))),
+          ),
+      ),
+      footer('theme', '등록'),
+      '',
+      false,
+      'narrow',
+    )
   const domainStart = () =>
     modal(
       companyPage(),
@@ -485,14 +503,7 @@ function adminFlow(id) {
     'type-edit': () => listEditor('types'),
     'single-check': () => reviewAccount(false, true),
     'limited-check': () => reviewAccount(true, true),
-    'edit-theme': () =>
-      modal(
-        companyPage(),
-        'theme',
-        '테마·시간대 변경',
-        stack(themeFields()),
-        footer('theme'),
-      ),
+    'edit-theme': () => companyPage({ theme: 1 }),
     groups: groupPage,
     'group-edit': () => groupDialog(false),
     'group-modify': () => groupDialog(true),
@@ -528,11 +539,11 @@ function adminFlow(id) {
     'import-check': () => bulk(true),
     theme: () => companyPage(),
     'logo-empty': () => companyPage({ hasLogo: false }),
-    'company-name': companyName,
+    'company-name': () => companyPage({ naming: true }),
     domain: domainStart,
     'domain-value': domainValue,
-    'logo-check': () => logoCheck(false),
-    'logo-remove': () => logoCheck(true),
+    'logo-check': logoCheck,
+    'logo-change': logoChange,
   }
   return Object.hasOwn(pages, id) ? div('admin-flow', pages[id]()) : null
 }

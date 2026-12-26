@@ -250,7 +250,7 @@ function company(id) {
         card(
           `<style>${readFacts('.company-info .facts')}
 @media(min-width:1061px){.company-info>.card:first-child{grid-template-rows:auto minmax(0,1fr);align-content:stretch}.company-info .facts{align-content:stretch;grid-auto-rows:1fr;align-items:center}}
-</style>` + between(title('building-2', '회사 정보'), btn('수정', 'company-edit', 'pencil')),
+</style>` + between(title('building-2', '회사 정보'), pen('company-edit')),
           facts([
             ['로그인 도메인', 'sand.mingle.test'],
             ['시간대', 'Asia/Seoul'],
@@ -612,8 +612,33 @@ const radios = (items) =>
     'chips',
     items.map((x, j) => flex(`<span class="tick" style="border-radius:50%${j ? '' : ';border:5px solid var(--violet)'}"></span>`, x)).join(''),
   )
-function policy(id) {
+// 근무·휴가 적용 대상. 회사 전체는 누르면 바로, 조직은 여러 개 고르고 목록을 닫으면 적용한다.
+const scopeCard = (open) =>
+  div(
+    'card stack',
+    `<style>.scope-card{overflow:visible}.scope-card .pk-field{max-width:360px}.scope-card .field>strong{display:none}${open ? '' : '.scope-card .pk-field>.field .input>svg{transform:none}'}.scope-card hr{border:0;border-top:1px solid var(--stroke);margin:4px 10px}.scope-card .pk-row>.tick{flex:none}@media(max-width:700px){.scope-card .pk-field{max-width:none}}</style>` +
+      title('sliders-horizontal', '근무·휴가 적용 대상') +
+      go(
+        open ? 'rules' : 'rules-scope',
+        pickField(
+          '',
+          open ? '제품팀, 디자인팀' : '회사 전체',
+          open
+            ? div(
+                'pk-box pk-float',
+                div('pk-row', b('회사 전체')) +
+                  '<hr>' +
+                  ['제품팀', '디자인팀', '개발팀', '경영지원팀']
+                    .map((name, j) => div('pk-row', tick('', j < 2) + b(name)))
+                    .join(''),
+              )
+            : '',
+        ),
+      ),
+  ).replace('card stack', 'card stack scope-card')
+function policy(id, open = false) {
   const k = ['rules', 'leave-policy', 'approval-policy'].indexOf(id)
+  const approval = id === 'approval-policy'
   const body = [
     block('calendar-days', '근무 요일', checks(['월', '화', '수', '목', '금', '토', '일'], 5)) +
       block(
@@ -663,13 +688,14 @@ function policy(id) {
   return adm(
     header(id === 'approval-policy' ? '결재 설정' : '근태 설정') +
       settingBar(id) +
+      (approval ? '' : scopeCard(open)) +
       div(
         'policy',
         card(body) +
           card(
-            title('building-2', '적용 범위'),
+            approval ? title('building-2', '적용 범위') : title('list-checks', '정책 발행'),
             facts([
-              ['대상', '회사 전체'],
+              ...(approval ? [['대상', '회사 전체']] : []),
               ['발행 버전', 'v1'],
               ['적용일', '2026년 12월 1일'],
             ]),
@@ -754,6 +780,7 @@ function admin(id) {
   if (['create-company', 'invalid', 'custom', 'review'].includes(id)) return registration(id)
   if (['issued', 'created'].includes(id)) return issued(id === 'created')
   if (['rules', 'leave-policy', 'approval-policy'].includes(id)) return policy(id)
+  if (id === 'rules-scope') return policy('rules', true)
   if (['members', 'org', 'org-order', 'permissions'].includes(id)) return members(id)
   if (['company', 'data'].includes(id)) return company(id)
   switch (id) {
