@@ -563,8 +563,7 @@ export async function workspace(browser, origin, keys) {
       await button(member, '메시지 전송').click()
     }
     const ack = '응답 유실 ' + suffix
-    // CI timed out here twice without a local reproduction. On failure, print
-    // this page's message requests in order with the draft and outbox state.
+    // On failure, print this page's message requests in order with the draft and outbox state.
     const trail = []
     const began = performance.now()
     const note = (event, request, detail = '') => {
@@ -580,17 +579,19 @@ export async function workspace(browser, origin, keys) {
       requestfailed: (request) => note('failed', request, request.failure()?.errorText),
     }
     for (const [event, listener] of Object.entries(watch)) member.on(event, listener)
-    await member.route(
-      endpoint,
-      async (route) => {
-        const result = await route.fetch()
-        note('upstream', route.request(), result.status())
-        // Abort first. A failed assertion must not leave the request hanging.
-        await route.abort('connectionreset')
-        expect(result.status()).toBe(201)
-      },
-      { times: 1 },
-    )
+    // Not `times: 1`: Playwright stops intercepting when the last route expires, and never
+    // reports a request sent at that very moment. The ID check follows the failure that closely.
+    let acknowledged = true
+    const loseAck = async (route) => {
+      if (!acknowledged) return route.fallback()
+      acknowledged = false
+      const result = await route.fetch()
+      note('upstream', route.request(), result.status())
+      // Abort first. A failed assertion must not leave the request hanging.
+      await route.abort('connectionreset')
+      expect(result.status()).toBe(201)
+    }
+    await member.route(endpoint, loseAck)
     const verified = member.waitForResponse((r) => r.url().includes('/messages?clientMessageId=') && r.ok())
     try {
       await send(ack)
@@ -617,6 +618,7 @@ export async function workspace(browser, origin, keys) {
       await member.screenshot({ path: 'test-results/product/ack-loss.png' }).catch(() => {})
       throw error
     } finally {
+      await member.unroute(endpoint, loseAck)
       for (const [event, listener] of Object.entries(watch)) member.off(event, listener)
     }
     await expect(lead.getByRole('article').filter({ hasText: ack })).toHaveCount(1)
