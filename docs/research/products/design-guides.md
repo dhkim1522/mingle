@@ -1,6 +1,6 @@
 # 해외 디자인 기준
 
-조사일 2026-12-26 · 범위: GOV.UK, Apple HIG, Material 3, NN/g, WCAG 2.2, Windows UX 지침이 설명 문구를 다루는 기준(2026-12-18), 메뉴의 단계와 묶음(2026-12-26).
+조사일 2026-12-26 · 범위: GOV.UK, Apple HIG, Material 3, NN/g, WCAG 2.2, Windows UX 지침이 설명 문구를 다루는 기준(2026-12-18), 메뉴의 단계와 묶음(2026-12-26), 아바타의 상태 배지(2026-12-26).
 
 ## GOV.UK
 
@@ -105,6 +105,10 @@
 - **PatternFly** 카드 안의 목록·표를 거르는 도구 모음은 카드 안, 목록 위에 둔다. — [Toolbar](https://www.patternfly.org/components/toolbar/design-guidelines)
 - **IBM Carbon** 검색 위치는 찾는 범위에 따라 정한다. 전체 검색은 공통 헤더, 표 검색은 표 제목 아래에 둔다. — [Search](https://carbondesignsystem.com/patterns/search-pattern), [Data table](https://carbondesignsystem.com/components/data-table/usage/)
 - **SAP Fiori** 표 도구 모음의 왼쪽에 제목, 오른쪽에 검색을 둔다(검색 요약만 확인). — [Table toolbar](https://www.sap.com/design-system/fiori-design-web/v1-145/ui-elements/table-bar/usage)
+
+## 아바타의 상태 배지
+
+- **Fluent 2** 아바타에 상태 배지를 붙일 수 있다. 32px 이하에서는 아이콘을 알아보기 어려우므로 툴팁처럼 상태를 글자로도 알려 준다. — [Avatar](https://fluent2.microsoft.design/components/web/react/core/avatar/usage)
 
 ## 확인 필요
 

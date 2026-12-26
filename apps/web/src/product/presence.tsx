@@ -72,34 +72,30 @@ function parts(presence: Schema['Presence'] | undefined, timeZone: string) {
   }
 }
 
-// Short lists show only the states that change whether a colleague can answer now.
-export const isAwayFromTalk = (presence?: Schema['Presence']) =>
-  !!presence?.state && presence.state !== 'working' && presence.state !== 'off'
-
-// A coloured dot never carries meaning alone: the state name is always next to it.
-// `message` hides the status message where space is short. `until` shows when a
-// chosen state ends, and only its owner sees that.
+// The state name shows in profiles only. The status form adds a coloured `dot`
+// beside it, matching its choices. `until` shows when a chosen state ends, and
+// only its owner sees that.
 export function PresenceText({
   presence,
   timeZone,
-  message = true,
+  dot = false,
   until = false,
 }: {
   presence?: Schema['Presence']
   timeZone: string
-  message?: boolean
+  dot?: boolean
   until?: boolean
 }) {
   const text = parts(presence, timeZone)
-  if (!text.name && !(message && text.message)) return null
-  const shown = { ...text, message: message ? text.message : '', until: until ? text.until : '' }
+  if (!text.name && !text.message) return null
+  const shown = { ...text, until: until ? text.until : '' }
   return (
     <span
       className="msw-presence"
       data-state={presence?.state}
       title={[shown.name, shown.until, shown.message].filter(Boolean).join(' · ')}
     >
-      {text.name && <span className="msw-presence-dot" aria-hidden />}
+      {dot && text.name && <span className="msw-presence-dot" aria-hidden />}
       <span className="msw-presence-text">
         {text.name}
         {shown.until && ` · ${shown.until}`}
@@ -196,7 +192,7 @@ export function MyStatus({
             <div role="status">
               <span className="msw-sr">지금 동료에게 보이는 상태</span>
               {now || current.presence.message ? (
-                <PresenceText presence={current.presence} timeZone={timeZone} until />
+                <PresenceText presence={current.presence} timeZone={timeZone} dot until />
               ) : (
                 '표시 안 함'
               )}

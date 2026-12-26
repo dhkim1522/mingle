@@ -43,9 +43,22 @@ function priorities() {
   }
   assert.deepEqual(resolvePresence(base), {}, 'no clock-in today shows no status')
   assert.deepEqual(resolvePresence({ ...base, off: true }), { state: 'off' })
-  assert.deepEqual(resolvePresence({ ...base, working: true }), { state: 'working' })
+  assert.deepEqual(resolvePresence({ ...base, working: true }), { state: 'working', onDuty: true })
   // The company calendar's ongoing meetings come before attendance.
-  assert.deepEqual(resolvePresence({ ...base, working: true, meeting: true }), { state: 'meeting' })
+  assert.deepEqual(resolvePresence({ ...base, working: true, meeting: true }), {
+    state: 'meeting',
+    onDuty: true,
+  })
+  // The green dot follows attendance: busy keeps it, leave and away turn it off,
+  // and nothing turns it on without a clock-in.
+  const duty = (facts) => resolvePresence({ ...base, ...facts }).onDuty
+  assert.equal(duty({ working: true, choice: 'busy' }), true)
+  assert.equal(duty({ working: true, choice: 'away' }), undefined)
+  assert.equal(duty({ working: true, leave: true }), undefined)
+  assert.equal(duty({ working: true, leave: true, choice: 'busy' }), undefined)
+  assert.equal(duty({ meeting: true }), undefined)
+  assert.equal(duty({ choice: 'busy' }), undefined)
+  assert.equal(duty({ off: true, choice: 'busy' }), undefined)
   const until = new Date('2026-12-15T06:00:00Z')
   assert.deepEqual(resolvePresence({ ...base, meeting: true, choice: 'busy', until }), {
     state: 'busy',
@@ -160,11 +173,11 @@ export async function presence(origin, keys) {
     location: 'office',
     workPolicyVersion: work.version,
   })
-  assert.equal((await find(yun, solId)).presence.state, 'working')
+  assert.deepEqual((await find(yun, solId)).presence, { state: 'working', onDuty: true })
   assert.equal((await sol.get('/me/presence')).auto, 'working')
   // An expired choice falls back to the automatic state.
   await put(sol, { choice: 'away', keep: '30m' })
-  assert.equal((await find(yun, solId)).presence.state, 'away')
+  assert.deepEqual((await find(yun, solId)).presence, { state: 'away' })
   await fixture(origin, (db) =>
     db.query(
       "UPDATE member_presence SET until=now()-interval '1 second' WHERE tenant_id='sand' AND member_id=$1",
@@ -175,7 +188,7 @@ export async function presence(origin, keys) {
     await put(sol, { choice: 'away', message: '만료 후 편집', keep: 'unchanged' }, 409),
     'PRESENCE_EXPIRED',
   )
-  assert.deepEqual((await find(yun, solId)).presence, { state: 'working' })
+  assert.deepEqual((await find(yun, solId)).presence, { state: 'working', onDuty: true })
   await sol.post('/me/shifts/' + shift.id + '/end', undefined, 200, { 'If-Match': shift.etag })
   assert.deepEqual((await find(yun, solId)).presence, { state: 'off' })
 

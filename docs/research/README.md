@@ -46,6 +46,7 @@
 - [회사 설정](topics/company-settings.md)
 - [주소록](topics/directory.md)
 - [내 상태](topics/presence.md)
+- [프로필](topics/profile.md)
 - [홈과 오늘 할 일](topics/home.md)
 - [운영자의 고객사 관리와 활동 기록](topics/operator-access.md)
 - [업무·결재 상세와 이어서 처리](topics/detail-panel.md)
