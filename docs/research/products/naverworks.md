@@ -94,6 +94,11 @@
 - 거래처와 계좌는 회계 관리자가 등록한 목록에서 고르고, 등록된 계좌가 없으면 선택할 수 없다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
 - 지출품의서와 지출결의서는 PC에서만 작성한다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
 
+## 기본 결재 서식
+
+- 일반, 부재 일정(취소), 근무 계획 및 결과 신청(취소), 연차 사용 계획, 증명서, 비용 계획 및 정산 신청, 지출품의서, 지출결의서, 급여 증명서, 프로젝트 코드 신청, 거래처 신청, 공문서 수신 신청을 기본으로 준다. — [도움말](https://help.worksmobile.com/ko/?p=34)
+- 기본 서식을 쓰지 않으려면 작성 권한 대상자를 비운다. 그러면 구성원에게 보이지 않는다. — [서식 관리](https://help.worksmobile.com/ko/admin-guides/manage-service/manage-approval/manage-forms/)
+
 ## 관리자 메뉴 구성
 
 - 관리자 화면이 둘이다. 구성원·보안 등은 Admin의 왼쪽 메뉴를 펼쳐 들어가고(보안 > 계정 보안), 근태·결재 등은 PC 웹 오른쪽 위 ‘관리자 메뉴’에서 서비스를 먼저 고른다. — [계정 보안](https://help.worksmobile.com/ko/admin-guides/security/account-security/), [근무](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
