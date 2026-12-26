@@ -64,6 +64,7 @@
 ## 화면 구성과 업무 도구
 
 - 사이드바에서 탐색 막대와 대화 목록을 구분한다. — [사이드바](https://slack.com/intl/ko-kr/help/articles/212596808-사이드바-환경설정-조정)
+- 탐색 막대에 둘 항목과 순서를 사용자가 환경설정에서 정한다. 뺀 항목은 ‘More’에 마우스를 올리면 나온다(2026-12-26 확인). — [탐색 막대](https://slack.com/help/articles/212596808-Adjust-your-sidebar-preferences)
 - 메시지 표시 방식에서 정보 밀도를 고른다. — [표시 방식](https://slack.com/intl/ko-kr/help/articles/213893898-메시지가-표시되는-방법-변경)
 - 리스트: 메시지를 항목으로 추가, 표↔보드 전환, 필터와 보드 이동. — [리스트](https://slack.com/intl/ko-kr/help/articles/27452748828179-Slack%EC%97%90%EC%84%9C-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%82%AC%EC%9A%A9)
 

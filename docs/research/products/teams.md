@@ -25,6 +25,10 @@
 
 - 채팅에서 Ctrl+F(Mac은 cmd+F)를 누르면 결과가 오른쪽 ‘Find in chat’에 나오고, 고르면 그 메시지로 이동한다. 채널은 채널 정보의 ‘Find in channel’이다. 모바일은 확인 못 함. — [메시지 검색](https://support.microsoft.com/en-us/teams/chat/search-for-messages-and-more-in-microsoft-teams)
 
+## 왼쪽 앱 바
+
+- 자주 쓰는 앱만 왼쪽에 고정하고 나머지는 ‘View more apps’에서 연다. 끌어서 순서를 바꾼다. — [앱 고정](https://support.microsoft.com/en-us/office/pin-an-app-for-easy-access-in-microsoft-teams-3045fd44-6604-4ba7-8ecc-1c0d525e89ec)
+
 ## 확인 필요
 
 - 원문을 연 뒤 목록 칸이 유지된다는 직접 문장은 없다(‘right pane’ 표현에서 판단).
