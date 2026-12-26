@@ -60,6 +60,56 @@ export function drawIcon(image: HTMLImageElement, placement: Placement) {
   })
 }
 
+/** Moves the image inside a square with a pointer or the arrow keys. */
+export function useDrag({
+  value,
+  place,
+  disabled,
+  onChange,
+}: {
+  value: Placement
+  place: { width: number; height: number }
+  disabled: boolean
+  onChange: (value: Placement) => void
+}) {
+  const square = useRef<HTMLSpanElement>(null)
+  const grab = useRef<{ x: number; y: number; from: Placement }>(undefined)
+  const move = (dx: number, dy: number, from = value) => {
+    const side = square.current?.offsetWidth
+    if (!side || disabled) return
+    onChange({
+      ...value,
+      x: clamp(from.x - dx / side / place.width),
+      y: clamp(from.y - dy / side / place.height),
+    })
+  }
+  const drop = () => {
+    grab.current = undefined
+  }
+  const stage = {
+    onKeyDown(e: KeyboardEvent) {
+      const by = arrows[e.key]
+      if (!by) return
+      e.preventDefault()
+      move(...by)
+    },
+    onPointerDown(e: PointerEvent) {
+      if (!e.isPrimary || e.button) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      grab.current = { x: e.clientX, y: e.clientY, from: value }
+    },
+    onPointerMove(e: PointerEvent) {
+      if (!grab.current) return
+      // Measured from where the drag began, so moves that arrive between two renders all count.
+      const { x, y, from } = grab.current
+      move(e.clientX - x, e.clientY - y, from)
+    },
+    onPointerUp: drop,
+    onPointerCancel: drop,
+  }
+  return { square, stage }
+}
+
 export function LogoCrop({
   image,
   company,
@@ -73,39 +123,14 @@ export function LogoCrop({
   onChange: (value: Placement) => void
   disabled: boolean
 }) {
-  const square = useRef<HTMLSpanElement>(null)
-  const grab = useRef<{ x: number; y: number; from: Placement }>(undefined)
   const place = box(image, value)
+  const { square, stage } = useDrag({ value, place, disabled, onChange })
   const percent = (n: number) => n * 100 + '%'
   const style: CSSProperties = {
     left: percent(place.left),
     top: percent(place.top),
     width: percent(place.width),
     height: percent(place.height),
-  }
-  const move = (dx: number, dy: number, from = value) => {
-    const side = square.current?.offsetWidth
-    if (!side || disabled) return
-    onChange({
-      ...value,
-      x: clamp(from.x - dx / side / place.width),
-      y: clamp(from.y - dy / side / place.height),
-    })
-  }
-  const drag = (e: PointerEvent) => {
-    if (!grab.current) return
-    // Measured from where the drag began, so moves that arrive between two renders all count.
-    const { x, y, from } = grab.current
-    move(e.clientX - x, e.clientY - y, from)
-  }
-  const press = (e: KeyboardEvent) => {
-    const by = arrows[e.key]
-    if (!by) return
-    e.preventDefault()
-    move(...by)
-  }
-  const drop = () => {
-    grab.current = undefined
   }
   const icon = (
     <span className="mg-company-logo">
@@ -120,15 +145,7 @@ export function LogoCrop({
         aria-label="로고 위치. 화살표 키로 옮기기"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys move the logo here.
         tabIndex={0}
-        onKeyDown={press}
-        onPointerDown={(e) => {
-          if (!e.isPrimary || e.button) return
-          e.currentTarget.setPointerCapture(e.pointerId)
-          grab.current = { x: e.clientX, y: e.clientY, from: value }
-        }}
-        onPointerMove={drag}
-        onPointerUp={drop}
-        onPointerCancel={drop}
+        {...stage}
       >
         <span ref={square}>
           <img src={image.src} alt="" style={style} draggable={false} />

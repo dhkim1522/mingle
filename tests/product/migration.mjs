@@ -607,6 +607,14 @@ export async function migrateLegacy(origin) {
           )
           await db.query('ROLLBACK TO SAVEPOINT transfer_form')
         }
+        if (version === '040') {
+          // Nobody has a photo yet, and the version that sign-ins depend on stays as it was.
+          const { rows } = await db.query(
+            `SELECT count(*) FILTER (WHERE contact_version<>0)::int AS changed,
+              (SELECT count(*)::int FROM member_photos) AS photos FROM members`,
+          )
+          assert.deepEqual(rows, [{ changed: 0, photos: 0 }])
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

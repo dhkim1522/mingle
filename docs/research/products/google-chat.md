@@ -1,6 +1,6 @@
 # Google Chat
 
-조사일 2026-12-26 · 범위: 내 상태(2026-12-25), 검색(2026-12-26).
+조사일 2026-12-26 · 범위: 내 상태(2026-12-25), 검색(2026-12-26), 프로필(2026-12-26).
 
 ## 내 상태
 
@@ -10,3 +10,8 @@
 ## 검색
 
 - 화면 맨 위 검색창은 참여했거나 참여할 수 있는 모든 대화의 메시지를 찾는다. 대화방 안 검색은 그 방 오른쪽 위 ‘Search in this chat’이다. — [메시지 검색](https://support.google.com/chat/answer/7655805?hl=en)
+
+## 프로필 수정 권한
+
+- 개인 계정은 ‘개인 정보’의 프로필 사진을 눌러 올리고 자른다. 사진이 없으면 이니셜이 보인다. — [계정 사진](https://support.google.com/accounts/answer/27442?hl=en)
+- Google Workspace 관리자가 사진, 이름, 전화번호 등 본인이 고칠 항목을 조직 단위나 그룹별로 정한다. — [프로필 변경 허용](https://knowledge.workspace.google.com/admin/users/allow-directory-users-to-change-their-profile-and-photo?hl=ko)

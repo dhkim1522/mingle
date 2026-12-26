@@ -150,9 +150,9 @@ function preferences(id) {
     return modal(
       base,
       back,
-      '내 계정',
+      '계정 보안',
       stack(
-        person('김하늘', 'min@sand.mingle.test'),
+        withPhotos(person('김하늘', 'min@sand.mingle.test')),
         facts([
           ['회사', '모래상자'],
           ['다른 기기 로그인', '2개'],

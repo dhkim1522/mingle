@@ -122,6 +122,7 @@ const targets: Record<string, string> = {
   approvalPolicy: '결재선',
   titles: '직책·직급',
   logo: '회사 로고',
+  photo: '프로필 사진',
   group: '그룹',
   calendar: '일정',
   attendanceNetwork: '출퇴근 제한',

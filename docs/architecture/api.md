@@ -25,7 +25,7 @@
 3. 웹은 `startSession: true`를 보낸다. 서버에서 회사 계정의 유일한 활성 소속을 확인한 뒤 회사·소속·권한 버전을 대조하고 200 응답에 `Session`을 반환한다. 임시 비밀번호 교체가 필요한 동안에는 소속 세션을 만들지 않는다. 기존 클라이언트는 이 옵션을 생략해 `Account`를 받은 후 `GET /auth/memberships`와 `POST /auth/sessions`로 소속을 선택할 수 있다. `GET /me`부터 소속이 필요한 모든 요청에 `X-Membership-Id`를 보낸다. 다른 탭에서 계정을 바꿨다면 이전 화면·소켓·대기 요청을 비운다.
 4. `DELETE /auth/sessions/current`로 현재 세션을 종료한다. 암호 분실 시 [개인 이메일 재설정 또는 관리자 복구](provisioning.md)를 따른다. 기존 자유 가입·초대·메일 복구 API는 폐쇄했다.
 
-[내 계정](../design/managed-accounts.html#6)은 직원의 `/auth/security`와 운영자의 `/platform/security`로 구분한다. GET은 `email`과 `otherSessions`만 반환한다. POST는 현재 비밀번호를 확인한 뒤 다른 세션을 종료하거나 비밀번호를 변경하고 전체 세션을 종료한다.
+[계정 보안](../design/mingle-v1/index.html#account)은 직원의 `/auth/security`와 운영자의 `/platform/security`로 구분한다. GET은 `email`과 `otherSessions`만 반환한다. POST는 현재 비밀번호를 확인한 뒤 다른 세션을 종료하거나 비밀번호를 변경하고 전체 세션을 종료한다.
 
 서버 세션 쿠키는 Secure, HttpOnly, SameSite, Path=/를 사용하며 Domain을 생략한다. 인증 값·임시 비밀번호·파일 본문을 운영 로그에 남기지 않는다. 인증 및 회사 자료 응답에는 `Cache-Control: no-store`를 적용한다.
 
@@ -36,6 +36,8 @@
 | 조직 유형 | `POST /admin/teams`와 `PATCH /admin/teams/{id}`는 선택 필드 `organizationType`에 `division` 또는 `team`을 받는다. 생략하면 생성 시 팀, 편집 시 기존 값을 쓴다. null과 미지원 값은 거절한다. 기존 권한과 버전 조건을 적용한다. Team 응답은 유형을 포함한다. |
 | 조직 순서 | `PUT /admin/teams/order`는 순서가 바뀐 상위 조직마다 화면에서 보던 순서(`previousTeamIds`)와 새 순서(`teamIds`)를 받고 204를 돌려준다. 새 순서에 빠지거나 중복되거나 다른 조직이 섞이면 422다. 보던 순서가 저장된 순서와 다르면(다른 관리자의 변경, 조직 추가·이동, 다른 상위 조직이나 다른 회사의 조직) 412이며 아무것도 저장하지 않는다. `GET /teams`와 `GET /admin/teams`는 상위 조직 바로 다음에 하위 조직이 오는 조직도 순서로 반환한다. 구성원의 `teamIds`는 주 소속 다음에 이 순서를 따른다. |
 | 조직도와 동료 찾기 | `GET /teams`, `GET /members?q=…&teamId=…`, `GET /members/{id}`는 업무용 공개 필드만 반환한다. |
+| 내 사진과 연락처 | `PUT·DELETE /me/photo`, `PUT /me/phone`은 본인 것만 바꾼다. 사진은 PNG·JPEG·WEBP 1MB까지 받아 320px WEBP로 다시 저장하고(화면은 10MB까지의 파일을 골라 잘라서 줄인 뒤 보낸다) 원본과 촬영 정보는 남기지 않는다. 바꿀 때마다 `photoId`가 새로 생기고 이전 ID는 404다. `GET /member-photos/{id}`는 같은 회사의 활성 구성원 사진만 반환하며, 정지된 구성원의 사진은 관리자만 읽는다. `workPhone`에 null을 보내면 연락처를 지운다. 연락처를 바꿔도 다른 기기의 로그인은 유지되지만 구성원의 ETag는 바뀌므로, 그 전에 연 관리자 편집은 412를 받는다. |
+| 구성원 사진 삭제 | `DELETE /admin/members/{id}/photo`는 관리자가 쓴다. 관리 권한이 있는 구성원의 사진은 최고관리자만 삭제한다. 관리자가 사진을 대신 등록하는 경로는 없다. |
 | 기록에 남은 이름 | `GET /inactive-members`는 같은 회사에서 정지되거나 퇴사한 구성원의 ID와 이름만 반환한다. 남아 있는 기록에 이름을 표시할 때만 쓰고, 사람을 고르는 목록에는 쓰지 않는다. 상태·소속·연락처는 보내지 않는다. 첫 로그인을 마치지 않은 활성 구성원은 포함하지 않는다. |
 | 대화 시작 | `GET·POST /rooms`에서 참여 방을 조회하거나 만든다. 목록의 `preview`는 본인의 참여 시작 순번 이상인 마지막 메시지의 앞 100자와 시각만 제공한다. 삭제 시 삭제 여부만, 열람 범위 밖이거나 빈 방이면 null을 반환한다. 기존 1:1 방은 200, 새 방은 201이다. [그룹 대화](../design/review.html#84)는 이름과 본인을 제외한 서로 다른 두 명 이상의 활성 소속을 지정한다. 생성 후 반환한 방 ID로 [새 그룹 대화](../design/review.html#114)를 연다. |
 | 메시지와 읽은 위치 | `GET·POST /rooms/{id}/messages`, `PUT /rooms/{id}/read`, `DELETE /rooms/{id}/messages/{messageId}`를 쓴다. 방 목록의 `messageVersion`은 글 추가·삭제와 첨부 변경에 따라 증가한다. 읽은 위치 갱신에는 증가하지 않는다. 메시지 목록에서 `includeOwnIds=true`를 요청하면 현재 참여자가 보낸 삭제되지 않은 글에만 `clientMessageId`를 포함한다. 삭제는 보낸 지 24시간 이내의 본인 글만 허용하고 지나면 409 `DELETE_EXPIRED`를 반환한다(수정과 같은 기한). 삭제한 메시지는 순번과 삭제 표시만 제공한다. 읽음 요청이 늦게 도착해도 읽은 위치를 되돌리지 않는다. |
@@ -178,7 +180,7 @@
 | `approval.changed`, `leave.changed` | 허용된 결재함·문서 또는 본인의 신청·잔액. 팀에는 휴가 이벤트를 보내지 않는다. |
 | `settings.changed`, `permissions.changed` | 메뉴·테마·정책을 다시 읽는다. 접근 회수 시 기존 데이터를 먼저 지운다. |
 | `organization.changed` | 조직 생성·수정 후 같은 회사의 활성 연결에 고정 식별자 `directory`만 전달한다. 조직도와 일정 조회를 갱신하고 현재 공개 대상에서 빠진 일정 상세는 닫는다. |
-| `presence.changed` | 같은 회사 활성 구성원의 주소록을 다시 읽는다. 상태 변경, 출퇴근, 휴가 승인·취소 시 보낸다. 프레임에는 구성원 ID만 있고 상태·메시지는 없다. 직접 고른 상태의 유지 시간이 끝날 때는 이벤트가 없다. 본인 화면은 만료 시각에, 동료 화면은 1분마다 다시 읽는다. |
+| `presence.changed` | 같은 회사 활성 구성원의 주소록을 다시 읽는다. 상태·사진·연락처 변경, 출퇴근, 휴가 승인·취소 시 보낸다. 프레임에는 구성원 ID만 있고 상태·메시지는 없다. 직접 고른 상태의 유지 시간이 끝날 때는 이벤트가 없다. 본인 화면은 만료 시각에, 동료 화면은 1분마다 다시 읽는다. |
 | `session.revoked` | 연결과 재시도를 중단하고 세션을 폐기한다. 통지가 유실돼도 서버가 다음 요청을 차단한다. |
 
 같은 이벤트 ID와 대상별 이전 버전은 버린다. 연결을 복구하면 새 티켓과 권한을 확인하고 현재 화면을 다시 읽는다. 조회 중 받은 변경은 다시 조회해 ID로 합친다. 확정되지 않은 메시지만 기존 `clientMessageId`로 재시도한다. 다른 계정으로 로그인한 뒤 이전 대기열을 자동 전송하지 않는다.

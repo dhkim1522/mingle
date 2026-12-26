@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { Avatar, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import { KeyRound, MonitorSmartphone } from 'lucide-react'
+import { usePhoto } from './photos'
 import { usePreferences } from './preferences'
 import type { Client } from './api'
 import { alertFor, Loading, submitted, useAction, useLoad } from './controls'
@@ -11,13 +12,15 @@ import { checkNewPassword, passwordCodes, passwordFieldRules } from './password-
 type Props = {
   client: Client
   name?: string
+  photoId?: string
   company?: string
   onClose: () => void
   onChanged: () => void
 }
 
-export function AccountSecurity({ client, company, name, onClose, onChanged }: Props) {
+export function AccountSecurity({ client, company, name, photoId, onClose, onChanged }: Props) {
   const { openPreferences } = usePreferences()
+  const photo = usePhoto(client, photoId)
   const path = company ? '/auth/security' : '/platform/security'
   const load = useCallback(
     (signal: AbortSignal) => client.request<Schema['AccountSecurity']>(path, { signal }),
@@ -65,7 +68,7 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
   return (
     <Modal
       open
-      title={password ? '비밀번호 변경' : action ? '다른 기기 로그아웃' : '내 계정'}
+      title={password ? '비밀번호 변경' : action ? '다른 기기 로그아웃' : '계정 보안'}
       onOpenChange={(open) => {
         if (!open && !busy) onClose()
       }}
@@ -125,7 +128,7 @@ export function AccountSecurity({ client, company, name, onClose, onChanged }: P
       ) : (
         <div className="mx-form">
           <div className="mx-inline">
-            <Avatar name={name ?? '운영자'} />
+            <Avatar name={name ?? '운영자'} src={photo} />
             <div className="mx-grow">
               <strong>{name ?? '플랫폼 운영자'}</strong>
               <small>{data.email}</small>

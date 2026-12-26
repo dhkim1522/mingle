@@ -94,6 +94,7 @@ export async function onboarding(browser, origin, keys) {
     await expect(button(member, '더보기')).toBeVisible()
     await button(member, '더보기').click()
     await expect(button(member, '관리자 시스템')).toHaveCount(0)
+    await member.locator('.msw-mine').click()
     await button(member.getByRole('dialog'), '로그아웃').click()
     // The live connection can report the ended session before the response does.
     let expiredFirst
@@ -116,8 +117,9 @@ export async function onboarding(browser, origin, keys) {
     await expect(member).toHaveURL(origin + '/app')
     await expect(button(member, '더보기')).toBeVisible()
     await button(member, '더보기').click()
+    await member.locator('.msw-mine').click()
     await button(member.getByRole('dialog'), '로그아웃').click()
-    await button(member.getByRole('dialog'), '로그아웃').click()
+    await button(member.getByRole('dialog', { name: '로그아웃' }), '로그아웃').click()
     await expect(field(member, 'email')).toHaveValue(username)
     const remember = member.getByRole('checkbox', { name: '아이디 저장' })
     await expect(remember).toBeChecked()
@@ -151,8 +153,9 @@ export async function onboarding(browser, origin, keys) {
     await login(replacement)
     await expect(member).toHaveURL(origin + '/app')
     await button(member, '더보기').click()
+    await member.locator('.msw-mine').click()
     await button(member.getByRole('dialog'), '로그아웃').click()
-    await button(member.getByRole('dialog'), '로그아웃').click()
+    await button(member.getByRole('dialog', { name: '로그아웃' }), '로그아웃').click()
     await expect(button(member, '로그인')).toBeVisible()
     // Reopening a spent link in a new page cannot create a session.
     await member.goto('about:blank')

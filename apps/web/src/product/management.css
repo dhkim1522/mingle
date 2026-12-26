@@ -735,6 +735,9 @@ section > .ma-company-name {
   width: 56px;
   height: 56px;
 }
+.ma-profile > .mg-avatar {
+  margin: 1px;
+}
 .ma-profile .mx-grow strong {
   font-size: calc(var(--font-body) + 6px);
   line-height: 1.45;

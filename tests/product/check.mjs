@@ -31,6 +31,7 @@ import { memberGroups } from './member-groups.mjs'
 import { messageForwards } from './message-forward.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
+import { myProfile } from './my-profile.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
 import { notificationPreferences, notifications } from './notifications.mjs'
 import { office } from './office.mjs'
@@ -237,6 +238,10 @@ async function product() {
   )
   await addressBook(browser, origin, keys)
   console.log('PASS · address book teams, extra posts, search, contact copy and own status')
+  await myProfile(browser, origin, keys)
+  console.log(
+    'PASS · own photo and phone number, colleagues, admin removal, other sign-ins and company isolation',
+  )
   await approvalNotices(browser, origin, keys)
   console.log('PASS · approval alerts name the outcome and the person')
   await formerNames(browser, origin, keys)

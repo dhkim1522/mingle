@@ -6,7 +6,7 @@ import { mailReceipt } from './password-links'
 import { verify } from './auth'
 import { validateMembership } from './business'
 import { CompanyCatalog } from './company-catalog'
-import { type Access, audit, change, check, clean, emit, empty, fail, ok, one, tenant } from './core'
+import { type Access, audit, change, checkTag, clean, emit, empty, fail, ok, one, tenant } from './core'
 import { primaryFirst } from './directory'
 import { groupsChanged } from './groups'
 import { LastEditor } from './last-editor'
@@ -256,7 +256,7 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
   }
 }
 export async function manageCredentials(ctx: Access, member: Member) {
-  check(ctx, member.version)
+  checkTag(ctx, member.etag)
   if (ctx.op === 'resetManagedPassword') return ok(await reissue(ctx, member), 201)
   await requireOwner(ctx)
   if (member.id === ctx.member || member.status !== 'active' || !member.roles.admin || member.firstLogin)

@@ -139,7 +139,8 @@ class ApiController {
       await db.query('BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
-      if (!authReply && ctx.op === 'uploadLogo') ctx.body = await logoMultipart(req)
+      if (!authReply && (ctx.op === 'uploadLogo' || ctx.op === 'setMyPhoto'))
+        ctx.body = await logoMultipart(req)
       const response = authReply ?? (await run(ctx, req))
       definition.assertResult(response)
       await persistEvents(db, ctx.tenant, ctx.events)
@@ -206,7 +207,7 @@ async function start() {
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq, edited_at FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
         SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0;
-        SELECT until FROM member_presence LIMIT 0; SELECT team_id FROM company_event_audiences LIMIT 0;
+        SELECT until FROM member_presence LIMIT 0; SELECT digest FROM member_photos LIMIT 0; SELECT contact_version FROM members LIMIT 0; SELECT team_id FROM company_event_audiences LIMIT 0;
         SELECT organization_type,position FROM teams LIMIT 0;
         SELECT form_values FROM approvals LIMIT 0; SELECT active FROM approval_forms LIMIT 0; SELECT member_id FROM approval_form_owners LIMIT 0;
         SELECT name_version FROM rooms LIMIT 0; SELECT pinned_at,alerts,hidden_seq FROM room_members LIMIT 0; SELECT kind,mention_all,forwarded FROM messages LIMIT 0;
@@ -253,7 +254,7 @@ async function start() {
     express.raw({ type: 'multipart/form-data', limit: '5300kb', inflate: false }),
   )
   server.put(
-    '/v1/admin/settings/logo',
+    ['/v1/admin/settings/logo', '/v1/me/photo'],
     (req: Request, res: Response, next: NextFunction) => {
       if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
         return respondError(res, new ApiFailure(403, 'CSRF'))

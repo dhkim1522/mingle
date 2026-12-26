@@ -13,7 +13,7 @@ const rules = {
     pattern: /<(?:button|input|select|textarea)(?=[\s>])(?![^>]*type="hidden")/g,
     advice: '@mingle/ui의 Button·IconButton·Input·Select·Textarea·Checkbox·Radio를 쓰세요',
     allowed: {
-      'apps/web/src/product/account-policy.tsx': 4,
+      'apps/web/src/product/account-policy.tsx': 1,
       'apps/web/src/product/account-security.tsx': 2,
       'apps/web/src/product/admin-catalog.tsx': 1,
       'apps/web/src/product/admin-groups.tsx': 1,
@@ -32,6 +32,8 @@ const rules = {
       'apps/web/src/product/files.tsx': 3,
       'apps/web/src/product/inbox.tsx': 3,
       'apps/web/src/product/issued-accounts.tsx': 1,
+      // The hidden file chooser. There is no shared file field.
+      'apps/web/src/product/my-profile.tsx': 1,
       'apps/web/src/product/notification-settings.tsx': 2,
       'apps/web/src/product/password-links.tsx': 2,
       'apps/web/src/product/platform-data.tsx': 1,

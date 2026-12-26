@@ -527,7 +527,10 @@ export async function workspace(browser, origin, keys) {
     await lead.getByLabel('메시지 보내기').fill('')
     await button(lead, '더보기').click()
     await expect(button(lead.getByRole('dialog'), '회사 전환')).toHaveCount(0)
-    await expect(button(lead.getByRole('dialog'), '로그아웃')).toBeVisible()
+    // Signing out is in my profile, one step away.
+    await expect(button(lead.getByRole('dialog'), '로그아웃')).toHaveCount(0)
+    await lead.locator('.msw-mine').click()
+    await expect(button(lead.getByRole('dialog', { name: '내 프로필' }), '로그아웃')).toBeVisible()
     await lead.keyboard.press('Escape')
     await button(lead, '대화 목록').click()
     await lead.locator('.msw-new-room').click()
