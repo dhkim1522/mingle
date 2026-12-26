@@ -680,23 +680,16 @@ export function HR(props: StaffProps & { correctionId?: string }) {
   return (
     <div className="msw-page staff-root">
       <header className="msw-top staff-header">
-        <h1>{tab === '기록' ? '인사 관리' : '근태 정정'}</h1>
-        <div className="staff-inline">
-          {hasPeople &&
-            canReview &&
-            (tab === '기록' ? (
-              <Button variant="secondary" onClick={() => chooseTab('정정')}>
-                <Clock3 size={17} />
-                근태 정정
-              </Button>
-            ) : (
-              <Button variant="secondary" onClick={() => chooseTab('기록')}>
-                <UsersRound size={17} />
-                {canRead ? '인사 정보' : '휴가 관리'}
-              </Button>
-            ))}
-        </div>
+        <h1>인사 관리</h1>
       </header>
+      {hasPeople && canReview && (
+        <Tabs
+          label="인사 관리 메뉴"
+          items={['구성원', '근태 정정']}
+          active={tab === '기록' ? '구성원' : '근태 정정'}
+          onChange={(item) => chooseTab(item === '구성원' ? '기록' : '정정')}
+        />
+      )}
       <div className="staff-content">
         {!session.hrAll && <h2 className="staff-heading">담당 조직 인사</h2>}
         {!people ? (

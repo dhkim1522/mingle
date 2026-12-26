@@ -370,16 +370,8 @@
     width: 100%;
     justify-content: flex-start;
   }
-  .biz-body > .biz-policy-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .biz-filters .mg-tabs > button {
     padding-inline: 10px;
-  }
-  .biz-policy-tabs > button {
-    padding-inline: 4px;
-    flex: 1 1 auto;
   }
   .biz-approvals .biz-tabs > button {
     padding-inline: 10px;
@@ -582,23 +574,6 @@
 .biz-values dd {
   margin: 0;
   white-space: pre-wrap;
-}
-@media (max-width: 700px) {
-  .ma-policy-heading .mg-tabs.biz-policy-tabs {
-    grid-template-columns: repeat(5, minmax(max-content, 1fr));
-  }
-  .ma-policy-heading .mg-tabs.biz-policy-tabs > button {
-    padding-inline: 2px;
-    white-space: nowrap;
-  }
-}
-@media (max-width: 365px) {
-  .ma-policy-heading .mg-tabs.biz-policy-tabs {
-    gap: 2px;
-  }
-  html[data-text-size="large"] .ma-policy-heading .mg-tabs.biz-policy-tabs {
-    grid-template-columns: repeat(3, 1fr);
-  }
 }
 .biz-network-switch {
   flex-wrap: nowrap;

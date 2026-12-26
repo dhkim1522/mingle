@@ -23,20 +23,20 @@ import {
   Building2,
   CalendarDays,
   ChevronRight,
+  ClipboardCheck,
   Clock3,
   FileSpreadsheet,
   Files,
   FileText,
   KeyRound,
   LayoutDashboard,
-  ListChecks,
   LockKeyhole,
   LogOut,
   Network,
   Palette,
   Plus,
   Settings,
-  SlidersHorizontal,
+  ShieldCheck,
   TriangleAlert,
   UserPlus,
   UserRoundCheck,
@@ -97,16 +97,17 @@ function MemberTabs({ active, onSelect }: { active: string; onSelect: (tab: stri
 
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={20} /> },
-  { id: 'members', label: '조직·계정', icon: <UsersRound size={20} /> },
   { id: 'settings', label: '회사 설정', icon: <Palette size={20} /> },
-  { id: 'policies', label: '정책 설정', icon: <SlidersHorizontal size={20} /> },
-  { id: 'changes', label: '변경 이력', icon: <ListChecks size={20} /> },
+  { id: 'members', label: '조직 관리', icon: <UsersRound size={20} /> },
+  { id: 'attendance', label: '근태 설정', icon: <Clock3 size={20} /> },
+  { id: 'approval', label: '결재 설정', icon: <ClipboardCheck size={20} /> },
+  { id: 'security', label: '보안', icon: <ShieldCheck size={20} /> },
 ]
 type PolicyKind = keyof Schema['AdminOverview']['policyVersions']
 const policyLinks = [
-  { id: 'work', title: '근무 형태', icon: Clock3 },
-  { id: 'leave', title: '휴가 기준', icon: CalendarDays },
-  { id: 'approval', title: '결재 정책', icon: Files },
+  { id: 'work', section: 'attendance', title: '근무 시간', icon: Clock3 },
+  { id: 'leave', section: 'attendance', title: '휴가', icon: CalendarDays },
+  { id: 'approval', section: 'approval', title: '결재선', icon: Files },
 ] as const
 type MemberState = 'active' | 'pending' | 'expired' | 'suspended' | 'departed'
 const memberStates = [
@@ -125,14 +126,14 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   role: '역할',
   theme: '테마',
   timeZone: '시간대',
-  workPolicy: '근무 정책',
-  leavePolicy: '휴가 정책',
-  approvalPolicy: '결재 정책',
+  workPolicy: '근무 시간',
+  leavePolicy: '휴가',
+  approvalPolicy: '결재선',
   titles: '직책·직급',
   logo: '회사 로고',
   group: '그룹',
   calendar: '일정',
-  attendanceNetwork: '출근 확인',
+  attendanceNetwork: '출퇴근 제한',
   name: '회사 이름',
 }
 const changeMark = (category: Schema['ChangeCategory']) =>
@@ -153,7 +154,7 @@ const actions = {
   deleted: '삭제',
 }
 const label = ({ category, action, detail }: Schema['AdminChange']) => {
-  if (detail?.kind === 'enabled') return `출근 확인 ${detail.after}`
+  if (detail?.kind === 'enabled') return `출퇴근 제한 ${detail.after}`
   if (detail?.kind === 'undo') return '직전 변경 되돌림'
   if (detail) return `${detail.name} 인터넷 ${!detail.before ? '추가' : detail.after ? '변경' : '삭제'}`
   return categories[category] + ' ' + actions[action]
@@ -161,7 +162,7 @@ const label = ({ category, action, detail }: Schema['AdminChange']) => {
 const detailFields = {
   enabled: '회사 인터넷에서만 출근',
   network: '회사 인터넷',
-  undo: '출근 확인',
+  undo: '출퇴근 제한',
 }
 type AdminProps = {
   session: Schema['Session']
@@ -179,10 +180,11 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const [unsaved, setUnsaved] = useState(false)
   // A dialog the company facts open themselves, such as the domain record someone copies to another tab.
   const [asking, setAsking] = useState(false)
-  const guard = useDiscardGuard(section === 'policies' ? 'policy' : 'draft')
+  const policies = section === 'attendance' || section === 'approval'
+  const guard = useDiscardGuard(policies ? 'policy' : 'draft')
   const editorGuard = useDiscardGuard()
   const [historyRevision, refreshHistory] = useState(0)
-  const [policy, setPolicy] = useState<PolicyKind>('work')
+  const [policy, setPolicy] = useState<PolicyKind>()
   const [memberView, selectView] = useState('전체 구성원')
   const [teamId, team] = useState('')
   const [groupId, pickGroup] = useState('')
@@ -200,7 +202,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const [issued, share] = useState<{ batch: Schema['IssuedBatch']; again?: AdminEdit }>()
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
-  const go = (id: string, kind: PolicyKind = 'work') => {
+  const go = (id: string, kind?: PolicyKind) => {
     if (id === logoutTab.id) return onLogout()
     if (id === preferencesTab.id) return openPreferences()
     if (id === 'home' || id === 'members') reload()
@@ -260,8 +262,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     )
   }, [client, reload])
   useReturnRefresh(() => {
-    if (section === 'changes') refreshHistory((v) => v + 1)
-    else if (section !== 'policies') refreshOverview()
+    if (section === 'security') refreshHistory((v) => v + 1)
+    else if (!policies) refreshOverview()
   })
   const close = () => {
     editorGuard.reset()
@@ -356,9 +358,15 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       <Header title={selected?.label ?? '관리자 시스템'}>
         {(section === 'home' || section === 'members') && data && issue}
       </Header>
-      <div className={section === 'policies' ? 'msw-section' : 'mx-body'} key={section}>
-        {section === 'policies' && (
-          <Policies client={client} session={session} initialKind={policy} onDirtyChange={setUnsaved} />
+      <div className={policies ? 'msw-section' : 'mx-body'} key={section}>
+        {policies && (
+          <Policies
+            area={section}
+            client={client}
+            session={session}
+            initialKind={policy}
+            onDirtyChange={setUnsaved}
+          />
         )}
         {!data ? (
           <Loading error={problem} reload={reload} />
@@ -396,7 +404,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       구성원 {total}명 <small>퇴사 {data.overview.departedMembers}명</small>
                     </h2>
                     <Button size="sm" variant="ghost" onClick={() => go('members')}>
-                      조직·계정 보기
+                      구성원 보기
                       <ArrowRight size={16} />
                     </Button>
                   </div>
@@ -422,7 +430,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                   <section className="ma-card">
                     <div className="mx-row">
                       <h2>최근 변경</h2>
-                      <Button variant="ghost" size="sm" onClick={() => go('changes')}>
+                      <Button variant="ghost" size="sm" onClick={() => go('security')}>
                         전체 보기
                         <ArrowRight size={16} />
                       </Button>
@@ -430,18 +438,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                     <History entries={changes.slice(0, 3)} zone={session.timeZone} summary />
                   </section>
                   <section className="ma-card">
-                    <div className="mx-row">
-                      <h2>업무 정책</h2>
-                      <Button variant="ghost" size="sm" onClick={() => go('policies')}>
-                        정책 설정
-                        <ArrowRight size={16} />
-                      </Button>
-                    </div>
+                    <h2>업무 정책</h2>
                     <div className="ma-shortcuts">
-                      {policyLinks.map(({ id, title, icon: Icon }) => {
+                      {policyLinks.map(({ id, section: page, title, icon: Icon }) => {
                         const version = data.overview.policyVersions[id]
                         return (
-                          <button type="button" key={id} onClick={() => go('policies', id)}>
+                          <button type="button" key={id} onClick={() => go(page, id)}>
                             <IconTile
                               icon={Icon}
                               size="section"
@@ -763,8 +765,11 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                 </section>
               </div>
             )}
-            {section === 'changes' && (
+            {section === 'security' && (
               <>
+                <div className="ma-setting-tabs">
+                  <Tabs label="보안 메뉴" items={['변경 이력']} active="변경 이력" onChange={() => {}} />
+                </div>
                 <ChangeHistory client={client} zone={session.timeZone} revision={historyRevision} />
               </>
             )}

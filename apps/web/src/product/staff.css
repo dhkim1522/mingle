@@ -376,9 +376,6 @@
   .staff-reviews > .staff-row > .staff-inline {
     gap: 4px;
   }
-  .staff-header .staff-inline .mg-btn {
-    padding-inline: 9px;
-  }
 }
 
 @media (max-width: 700px) and (max-height: 810px) {

@@ -153,7 +153,7 @@ export async function formOwnerLayout({ page, inspect, click, origin }) {
   const create = page.getByRole('button', { name: '새 양식', exact: true })
   const choice = (name) => peopleList(page, '양식 담당자').getByRole('radio', { name })
   const reopen = async () => {
-    await click('결재 정책')
+    await click('결재선')
     await click('결재 양식')
   }
   await setAdmin(true)
