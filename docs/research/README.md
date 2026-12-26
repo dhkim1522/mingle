@@ -52,5 +52,6 @@
 - [카드와 목록의 구성](topics/list-layout.md)
 - [회사 로고와 서비스 이름](topics/branding.md)
 - [이체(지급) 신청 양식](topics/payment-request.md)
+- [기본 결재 양식](topics/approval-forms.md)
 - [남은 화면의 안 비교](topics/planned-screens.md)
 - [역할 이름과 메뉴 위계](topics/naming-hierarchy.md)

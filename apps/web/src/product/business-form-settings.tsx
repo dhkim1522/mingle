@@ -145,6 +145,13 @@ export function ItemSettings({
           onChange={(e) => change({ multiple: e.target.checked })}
         />
       )}
+      {field.kind === 'period' && (
+        <Checkbox
+          label="시간까지 입력"
+          checked={!!field.time}
+          onChange={(e) => change({ time: e.target.checked || undefined })}
+        />
+      )}
       {(field.kind === 'choice' || field.kind === 'multiChoice') && (
         <div className="biz-chain">
           <strong className="biz-form-label">선택지</strong>

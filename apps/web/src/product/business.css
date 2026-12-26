@@ -724,6 +724,14 @@
 .biz-period:has([aria-invalid="true"]) {
   border-color: var(--error-line);
 }
+.biz-period[data-time] > .mg-field {
+  flex-basis: 190px;
+}
+@media (max-width: 640px) {
+  .biz-period[data-time] > span {
+    display: none;
+  }
+}
 .biz-reference {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -1,11 +1,14 @@
 // 결재 양식: 관리자 양식 관리(결재 설정의 결재 양식 탭)와 양식으로 쓰는 새 기안.
 const formRows = [
-  ['file-text', '품의서', '입력 항목 4개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'lilac'],
-  ['sheet', '지출결의서', '입력 항목 5개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'mint'],
-  ['briefcase-business', '출장 신청서', '입력 항목 6개 · 기본 결재선 없음', '사용 중', 'mint', 'blue'],
-  ['credit-card', '이체(지급) 신청서', '입력 항목 13개 · 기본 결재선 없음', '사용 중', 'mint', 'blue'],
-  ['files', '구매 요청서', '입력 항목 3개 · 새 기안에서 숨김', '사용 안 함', 'gray', 'peach'],
-]
+  ['sheet', '구매 요청서', 8],
+  ['calendar-off', '부재 일정 신청서', 6],
+  ['message-square-text', '사유서', 7],
+  ['user-round-minus', '사직서', 5],
+  ['file-check-2', '서약서', 6],
+  ['sheet', '지출결의서', 13],
+  ['briefcase-business', '출장 신청서', 8],
+  ['file-text', '품의서', 6],
+].map(([icon, name, items]) => [icon, name, `입력 항목 ${items}개 · 새 기안에서 숨김`, '사용 안 함', 'gray', 'gray'])
 const formOwner = (name, role, body) =>
   div(
     'fo stack',
@@ -33,14 +36,14 @@ function formList(state = '') {
         'policy',
         card(
           (view ? note('결재 양식은 담당자 박솔님만 고칠 수 있어요.', 'peach') : '') +
-            row(flex(b('결재 양식'), tag('5개')), view ? '' : main('새 양식', 'approval-form-new', 'plus')),
+            row(flex(b('결재 양식'), tag('8개')), view ? '' : main('새 양식', 'approval-form-new', 'plus')),
           list,
         ) +
           card(
             title('info', '양식 안내'),
             facts([
-              ['사용 중', '4개'],
-              ['사용 안 함', '1개'],
+              ['사용 중', '0개'],
+              ['사용 안 함', '8개'],
             ]),
             view
               ? formOwner('박솔', '', btn('바꾸기', 'approval-form-owner'))
@@ -66,7 +69,8 @@ const FORM_ROW_CSS = `
 .fx-checks{display:grid;gap:2px}
 .fx-checks>.flex{min-height:36px}
 .fx-fixed .input{background:#f3f4fa;border-color:#f3f4fa}
-@media(max-width:700px){.fr{flex-direction:column;gap:14px}.fr>*,.fr>.fr-2{flex:none;width:100%}.fr>.fr-ghost{display:none}}
+.fx-br{display:none}
+@media(max-width:700px){.fr{flex-direction:column;gap:14px}.fr>*,.fr>.fr-2{flex:none;width:100%}.fr>.fr-ghost,.fx-to{display:none}.fx-br{display:inline}}
 `
 const formRowStyle = `<style>${FORM_ROW_CSS}</style>`
 const formRow = (...cells) => div('fr', cells.join('') + (cells.length === 1 ? div('fr-ghost', '') : ''))
@@ -153,12 +157,33 @@ const shortKinds = ['text', 'number', 'amount', 'date', 'period', 'choice', 'mem
 const longKinds = ['longText', 'multiChoice', 'table', 'file', 'notice', 'divider']
 // 이름, 종류, 필수
 const formFields = [
+  ['신청자', 'member', true],
+  ['부서', 'department', true],
   ['지출 목적', 'text', true],
-  ['지출 일자', 'date', true],
-  ['합계 금액', 'amount', true],
-  ['지출 내역', 'table', true],
-  ['영수증', 'file', false],
+  ['지급 방법', 'choice', true],
+  ['지출일(지급 희망일)', 'date', true],
+  ['합계 금액(VAT 포함)', 'amount', true],
+  ['증빙 종류', 'choice', true],
+  ['지출 내역', 'table', false],
+  ['받는 계좌(이체할 때만)', 'divider', false],
+  ['받는 곳(예금주)', 'text', false],
+  ['은행', 'text', false],
+  ['계좌번호', 'text', false],
+  ['증빙 파일', 'file', false],
 ]
+// 이어진 짧은 항목은 한 줄에 세 칸까지, 긴 항목은 한 줄을 다 쓴다. draw는 항목 순서를 받는다.
+const fieldRows = (fields, draw) => {
+  const rows = []
+  fields.forEach(([, kind], at) => {
+    // 신청자와 부서로 시작하는 양식은 두 칸을 한 줄에 따로 둔다.
+    if (at === 2 && fields[0][1] === 'member' && fields[1][1] === 'department') rows.at(-1).short = false
+    const short = shortKinds.includes(kind)
+    const last = rows.at(-1)
+    if (short && last?.short && last.cells.length < 3) last.cells.push(draw(at))
+    else rows.push({ short, cells: [draw(at)] })
+  })
+  return rows.map(({ short, cells }) => (short || cells.length > 1 ? formRow(...cells) : div('fr', cells.join('')))).join('')
+}
 const palette14 = (long = ' · 한 줄 전체', short = ' · 자동 3칸', to, usedFile = true) =>
   [
     ['짧은 항목' + short, shortKinds],
@@ -192,7 +217,10 @@ const formControl = ([name, kind, need]) => {
   if (kind === 'file') return stack(b(label), fileAttachment())
   if (kind === 'date') return inp(label, '날짜 선택', 'date hint')
   if (kind === 'amount') return inp(label, '0', 'hint', '', '원')
-  if (kind === 'member') return sel(label, '선택 안 함')
+  if (kind === 'member') return sel(label, name === '신청자' ? '김하늘' : '선택 안 함')
+  if (kind === 'department') return div('fx-fixed', inp(label, '제품팀'))
+  if (kind === 'choice') return sel(label, '선택해 주세요')
+  if (kind === 'divider') return div('fx-divider', name)
   return inp(label, '입력해 주세요', 'hint')
 }
 const canvasItem = (field, state = '', error = '') =>
@@ -205,7 +233,7 @@ const canvasItem = (field, state = '', error = '') =>
   )
 const formSettings = (fresh = false) =>
   stack(
-    inp('양식 설명 (선택)', fresh ? '' : '업무에 쓴 비용을 정산해요.'),
+    inp('양식 설명 (선택)', fresh ? '' : '비용 정산이나 대금 지급을 요청해요.'),
     sel(fresh ? '기본 결재자 (선택)' : counted('기본 결재자 (선택)', 2), fresh ? '선택 안 함' : '정다은 → 김하늘'),
     sel(fresh ? '기본 참조자 (선택)' : counted('기본 참조자 (선택)', 1), fresh ? '선택 안 함' : '이윤서'),
     togg('새 기안에서 사용', '끄면 구성원이 이 양식을 고를 수 없어요.', true),
@@ -216,7 +244,7 @@ const removeItem = (to) => btn('이 항목 삭제', to, 'trash-2', 'fe-remove')
 const tableSettings = () =>
   stack(
     inp('항목 이름', '지출 내역'),
-    tick('필수 항목'),
+    tick('필수 항목', false),
     div(
       'stack',
       b('열') +
@@ -241,17 +269,17 @@ const panelHead = (name, kind) => `<h3>${name}</h3>` + (kind ? small(formKinds[k
 function formEditor(state = 'edit') {
   const bad = state === 'invalid'
   const fresh = state === 'new'
-  const chosen = { edit: 3, invalid: 1, item: 5 }[state]
+  const chosen = { edit: 7, invalid: 4, item: 13 }[state]
   const fields = fresh
     ? []
     : bad
-      ? [formFields[0], ['', 'date', true], formFields[2], formFields[4]]
+      ? [...formFields.slice(0, 4), ['', 'date', true], ...formFields.slice(5)]
       : state === 'item'
         ? [...formFields, ['출장자', 'member', true]]
         : formFields
   const wrong = '항목 이름을 입력해 주세요.'
   const shown = (field) => (field[0] ? field : ['이름 없는 항목', field[1], field[2]])
-  const cell = (at) => canvasItem(shown(fields[at]), bad && at === 1 ? 'wrong' : at === chosen ? 'chosen' : '', bad && at === 1 ? wrong : '')
+  const cell = (at) => canvasItem(shown(fields[at]), bad && at === 4 ? 'wrong' : at === chosen ? 'chosen' : '', bad && at === 4 ? wrong : '')
   const nameValue = bad || fresh ? '' : '지출결의서'
   const heading = fresh ? '새 양식' : '양식 편집'
   const nameHint = '<span style="color:var(--placeholder,#717a95)">양식 이름 (예: 출장 신청서)</span>'
@@ -264,10 +292,7 @@ function formEditor(state = 'edit') {
   const status = fresh ? '' : state === 'item' ? '이 기기에 임시 보관됨 · 오후 2:18' : bad ? '이 기기에 임시 보관됨 · 오후 2:18' : '모든 변경 저장됨'
   const canvas = fresh
     ? div('fe-empty', '<div>자주 쓰는 항목부터 넣어 볼까요?</div>' + quick)
-    : formRow(cell(0), cell(1), cell(2)) +
-      formRow(cell(3)).replace(div('fr-ghost', ''), '') +
-      (fields[4] ? formRow(cell(4)).replace(div('fr-ghost', ''), '') : '') +
-      (fields[5] ? formRow(cell(5)) : '')
+    : fieldRows(fields, cell)
   const panel =
     state === 'edit'
       ? panelHead('지출 내역', 'table') + tableSettings()
@@ -298,7 +323,7 @@ function formEditor(state = 'edit') {
   const line = (field, at) => {
     const [name, kind, need] = shown(field)
     return div(
-      'fe-line' + (bad && at === 1 ? ' wrong' : ''),
+      'fe-line' + (bad && at === 4 ? ' wrong' : ''),
       div('fe-grip', i('grip-vertical', 16)) +
         go('approval-form-item', name, 'fe-name') +
         (need ? tag('필수', 'pink') : '') +
@@ -343,24 +368,27 @@ function formPreview() {
     div('fe-pc', div('tabs', div('selected', i('monitor', 16) + 'PC 폭') + div('', i('smartphone', 16) + '휴대폰 폭'))) +
       stack(
         inp(required('문서 제목'), '제목을 입력해 주세요', 'hint'),
-        formRow(...formFields.slice(0, 3).map(formControl)),
-        formControl(formFields[3]),
-        formControl(formFields[4]),
+        fieldRows(formFields, (at) => formControl(formFields[at])),
         inp('내용 (선택)', '', 'area'),
       ),
     footer('approval-form-edit', '필수 항목 확인', 'approval-form-preview', '닫기'),
   )
 }
 function formPick(only = false, chosen = only ? 0 : 2) {
+  // 자주 쓰는 기본 양식부터 두고 회사가 만든 양식은 그 뒤에 이름순으로 둔다.
   const choices = [
     ['file-text', '일반 기안', '제목과 내용을 자유롭게 작성해요.', 'lilac'],
     ...(only
       ? []
       : [
           ['file-text', '품의서', '안건과 기대 효과를 정리해 승인받아요.', 'lilac'],
-          ['sheet', '지출결의서', '업무에 쓴 비용을 정산해요.', 'mint'],
-          ['briefcase-business', '출장 신청서', '출장 일정과 경비를 요청해요.', 'blue'],
-          ['credit-card', '이체(지급) 신청서', '거래처에 보낼 돈을 요청해요.', 'blue'],
+          ['sheet', '지출결의서', '비용 정산이나 대금 지급을 요청해요.', 'mint'],
+          ['sheet', '구매 요청서', '필요한 물품이나 서비스의 구매를 요청해요.', 'blue'],
+          ['briefcase-business', '출장 신청서', '출장 일정과 경비를 요청해요.', 'peach'],
+          ['calendar-off', '부재 일정 신청서', '휴가가 아닌 교육·훈련 부재를 알려요.', 'pink'],
+          ['message-square-text', '사유서', '지각·결근이나 업무 문제의 경위를 설명해요.', 'lilac'],
+          ['user-round-minus', '사직서', '퇴직 의사와 예정일을 알려요.', 'mint'],
+          ['file-check-2', '서약서', '회사가 정한 내용을 지키겠다고 확인해요.', 'blue'],
         ]),
   ]
   return modal(
@@ -377,12 +405,12 @@ function formPick(only = false, chosen = only ? 0 : 2) {
           )
           .join(''),
       ),
-      only ? small('사용할 수 있는 양식이 없어요') : '',
     ),
     footer('approvals', '다음', only ? 'compose' : 'compose-form'),
     flow(draftSteps, 0),
   )
 }
+const writerRow = () => formRow(sel(required('신청자'), '김하늘'), div('fx-fixed', inp(required('부서'), '제품팀')))
 function formCompose(state = '') {
   const miss = state === 'missing'
   const off = state === 'inactive'
@@ -390,7 +418,8 @@ function formCompose(state = '') {
     'form-table',
     div('form-tr form-th', '<span>항목</span><span class="form-num">금액</span><span></span>') +
       div('form-tr', '<span>대관비</span><span class="form-num">350,000원</span>' + formIcon('x')) +
-      div('form-tr', '<span>준비물</span><span class="form-num">100,000원</span>' + formIcon('x')),
+      div('form-tr', '<span>준비물</span><span class="form-num">100,000원</span>' + formIcon('x')) +
+      div('form-tr', b('합계') + '<b class="form-num">450,000원</b><span></span>'),
   )
   return modal(
     approvals(),
@@ -402,17 +431,24 @@ function formCompose(state = '') {
         : '',
       between(flex(box('sheet', 'mint', 15), b('지출결의서')), btn('양식 변경', 'compose-pick', '', 'link')),
       inp(required('문서 제목'), '연말 워크숍 비용 정산'),
+      writerRow(),
       formRow(
         inp(required('지출 목적'), '워크숍 대관·준비물'),
+        sel(required('지급 방법'), '개인 카드·현금'),
         miss
-          ? inp(required('지출 일자'), '날짜 선택', 'error', '지출 일자를 선택해 주세요.')
-          : date(required('지출 일자'), '2026. 12. 12.'),
+          ? inp(required('지출일(지급 희망일)'), '날짜 선택', 'error', '지출일(지급 희망일)을 선택해 주세요.')
+          : date(required('지출일(지급 희망일)'), '2026. 12. 12.'),
+      ),
+      formRow(
         miss
-          ? inp(required('합계 금액'), '', 'error', '합계 금액을 입력해 주세요.', '원')
-          : inp(required('합계 금액'), '450,000', '', '', '원'),
+          ? inp(required('합계 금액(VAT 포함)'), '', 'error', '합계 금액(VAT 포함)을 입력해 주세요.', '원')
+          : inp(required('합계 금액(VAT 포함)'), '450,000', '', '', '원'),
+        sel(required('증빙 종류'), '카드 영수증'),
       ),
       stack(between(b('지출 내역 (선택)'), btn('행 추가', 'compose-form', 'plus', 'link')), table),
-      stack(b('영수증 (선택)'), fileAttachment('영수증.txt')),
+      div('fx-divider', '받는 계좌(이체할 때만)'),
+      formRow(inp('받는 곳(예금주) (선택)'), inp('은행 (선택)'), inp('계좌번호 (선택)')),
+      stack(b('증빙 파일 (선택)'), fileAttachment('영수증.txt')),
       inp('내용 (선택)', '세부 영수증을 첨부합니다.', 'area'),
     ),
     off
@@ -446,15 +482,114 @@ function formComposeItems() {
     flow(draftSteps, 1),
   )
 }
+const PURCHASE_CSS = `
+.fp .form-tr{grid-template-columns:1fr 64px 120px 36px}
+@media(max-width:700px){.fp .form-tr{grid-template-columns:1fr 40px 92px 28px}}
+`
+function formComposePurchase() {
+  const row = (item, count, cost) =>
+    div('form-tr', `<span>${item}</span><span class="form-num">${count}</span><span class="form-num">${cost}원</span>` + formIcon('x'))
+  const table = div(
+    'form-table',
+    div('form-tr form-th', '<span>품명</span><span class="form-num">수량</span><span class="form-num">금액</span><span></span>') +
+      row('모니터 받침대', '5', '150,000') +
+      row('무선 키보드', '3', '180,000') +
+      div('form-tr', b('합계') + '<span></span><b class="form-num">330,000원</b><span></span>'),
+  )
+  return modal(
+    approvals(),
+    'approvals',
+    '새 기안',
+    `<style>${PURCHASE_CSS}</style>` + formRowStyle + stack(
+      between(flex(box('sheet', 'lilac', 15), b('구매 요청서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      inp(required('문서 제목'), '새 자리 사무용품 구매'),
+      writerRow(),
+      formRow(
+        inp(required('구매 목적'), '새 자리 준비'),
+        date(required('필요한 날'), '2026. 12. 28.'),
+        inp(required('예상 금액(VAT 포함)'), '330,000', '', '', '원'),
+      ),
+      div('stack fp', between(b(required('구매 품목')), btn('행 추가', 'compose-form-purchase', 'plus', 'link')) + table),
+      formRow(inp('구매처 (선택)', '달빛문구')),
+      stack(b('견적서 (선택)'), fileAttachment('견적서.pdf')),
+      inp('내용 (선택)', '', 'area'),
+    ),
+    footer('sent', '결재선 확인', 'route-form', '임시 저장'),
+    flow(draftSteps, 1),
+  )
+}
+// 표나 상태가 따로 없는 기본 양식. 신청자와 부서 다음 칸만 다르다.
+const composeDefault = (icon, tone, name, subject, rows) =>
+  modal(
+    approvals(),
+    'approvals',
+    '새 기안',
+    formRowStyle +
+      stack(
+        between(flex(box(icon, tone, 15), b(name)), btn('양식 변경', 'compose-pick', '', 'link')),
+        inp(required('문서 제목'), subject),
+        writerRow(),
+        ...rows,
+        inp('내용 (선택)', '', 'area'),
+      ),
+    footer('sent', '결재선 확인', 'route-form', '임시 저장'),
+    flow(draftSteps, 1),
+  )
+const composeProposal = () =>
+  composeDefault('file-text', 'peach', '품의서', '사내 교육 진행', [
+    formRow(inp(required('안건'), '새 업무 도구 교육')),
+    inp(required('추진 배경'), '새 업무 도구를 함께 익히려 합니다.', 'area'),
+    inp('기대 효과 (선택)', '', 'area'),
+    formRow(inp('예상 금액 (선택)', '300,000', '', '', '원')),
+  ])
+const composeTrip = () =>
+  composeDefault('briefcase-business', 'blue', '출장 신청서', '협력사 정기 점검', [
+    formRow(inp(required('출장지'), '부산'), date(required('출발일'), '2026. 12. 28.'), date(required('복귀일'), '2026. 12. 29.')),
+    inp(required('출장 목적'), '협력사 설비를 점검합니다.', 'area'),
+    formRow(sel('교통편 (선택)', '대중교통'), inp('예상 경비 (선택)', '240,000', '', '', '원')),
+  ])
+const composeAbsence = () =>
+  composeDefault('calendar-off', 'mint', '부재 일정 신청서', '12월 29일 외부 교육', [
+    formRow(sel(required('부재 종류'), '교육')),
+    inp(required('기간'), '2026. 12. 29. 13:00<span class="fx-to"> ~ </span><br class="fx-br">2026. 12. 29. 18:00', 'date'),
+    formRow(inp('장소 (선택)', '서울 교육장'), sel('업무 대행자 (선택)', '선택 안 함')),
+  ])
+const composeReason = () =>
+  composeDefault('message-square-text', 'mint', '사유서', '12월 24일 지각 사유', [
+    formRow(date(required('발생일'), '2026. 12. 24.'), inp('장소 (선택)')),
+    inp(required('경위와 사유'), '지하철 운행이 멈춰 오전 9시 40분에 도착했습니다.', 'area'),
+    inp('재발 방지 계획 (선택)', '', 'area'),
+    stack(b('증빙 파일 (선택)'), fileAttachment()),
+  ])
+const composeResign = () =>
+  composeDefault('user-round-minus', 'mint', '사직서', '사직서', [
+    formRow(date(required('퇴직 예정일'), '2027. 1. 31.')),
+    inp(required('사직 사유'), '개인 사정', 'area'),
+    inp('인수인계 계획 (선택)', '', 'area'),
+  ])
+const composePledge = () =>
+  composeDefault('file-check-2', 'mint', '서약서', '입사 서약', [
+    formRow(sel(required('서약 구분'), '입사')),
+    div('fx-divider', '서약 내용'),
+    div(
+      'fx-notice',
+      i('info', 17) +
+        div(
+          '',
+          '업무를 하며 알게 된 회사와 고객의 비공개 정보를 외부에 알리지 않습니다.<br>회사 자료와 계정은 업무에만 사용합니다.<br>퇴사할 때 회사 자료를 돌려주거나 삭제합니다.',
+        ),
+    ),
+    stack(b(required('확인')), div('fx-checks', tick('위 내용을 모두 읽고 지키겠습니다.'))),
+  ])
 function formComposeTransfer() {
   return modal(
     approvals(),
     'approvals',
     '새 기안',
     formRowStyle + stack(
-      between(flex(box('credit-card', 'blue', 15), b('이체(지급) 신청서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      between(flex(box('credit-card', 'pink', 15), b('이체(지급) 신청서')), btn('양식 변경', 'compose-pick', '', 'link')),
       inp(required('문서 제목'), '12월 사무용품 대금 지급'),
-      formRow(inp(required('신청자'), '김하늘'), div('fx-fixed', inp(required('부서'), '제품팀'))),
+      writerRow(),
       div('fx-divider', '지급 정보'),
       formRow(
         inp(required('받는 곳'), '달빛문구'),
@@ -526,6 +661,13 @@ function forms(id) {
     'compose-pick-change': () => formSwitch(),
     'compose-form': () => formCompose(),
     'compose-form-items': () => formComposeItems(),
+    'compose-form-purchase': () => formComposePurchase(),
+    'compose-form-proposal': () => composeProposal(),
+    'compose-form-trip': () => composeTrip(),
+    'compose-form-absence': () => composeAbsence(),
+    'compose-form-reason': () => composeReason(),
+    'compose-form-resign': () => composeResign(),
+    'compose-form-pledge': () => composePledge(),
     'compose-form-transfer': () => formComposeTransfer(),
     'compose-form-missing': () => formCompose('missing'),
     'compose-form-inactive': () => formCompose('inactive'),

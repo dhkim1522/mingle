@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual } from 'node:util'
-import { starterForms, transferForm } from './approval-forms.mjs'
+import { addedForms, starterForms, transferForm, writerItems } from './approval-forms.mjs'
 import { address, fixture, localDirectory, testPort } from './managed-login.mjs'
 import { readFileSync } from 'node:fs'
 
@@ -421,8 +421,8 @@ export async function access(origin, keys) {
   assert.ok((await lead.post('/auth/sessions', { membershipId: initial.membershipId })).owner)
   assert.equal((await lead.get('/admin/overview')).domain, company.domain)
   await lead.get('/admin/members/' + sand, 404)
-  // The server gives a new company the same starter forms that 030 and 039 added to existing companies.
-  // Only the transfer form differs: 039 leaves it switched off where people already had a list.
+  // A new company starts with the current forms, all switched off. Companies created earlier keep what 030 and
+  // 039 gave them: the older expense form and the transfer form, switched off.
   const definitions = async (tenant) =>
     fixture(
       origin,
@@ -430,19 +430,31 @@ export async function access(origin, keys) {
         (
           await db.query(
             `SELECT name,description,fields,approver_ids,reference_ids,active,version FROM approval_forms
-             WHERE tenant_id=$1 AND name=ANY($2) ORDER BY name`,
-            [tenant, starterForms],
+             WHERE tenant_id=$1 AND name=ANY($2) ORDER BY name COLLATE "C"`,
+            [tenant, [...starterForms, ...addedForms.map((f) => f.name)]],
           )
         ).rows,
     )
   const starter = await definitions(company.id)
-  assert.equal(starter.length, 4)
-  assert.ok(starter.every((f) => f.active))
+  const earlier = await definitions('moon')
   assert.deepEqual(
-    starter.map((f) => ({ ...f, active: f.name !== transferForm })),
-    await definitions('moon'),
+    earlier.map((f) => [f.name, f.active]),
+    starterForms.map((name) => [name, name !== transferForm]),
   )
-  assert.equal((await lead.get('/admin/approval-forms')).items.length, 4)
+  const stored = ({ approverIds: approver_ids, referenceIds: reference_ids, ...form }) => ({
+    ...form,
+    approver_ids,
+    reference_ids,
+    version: 1,
+  })
+  // The proposal and the business trip gain only the writer and their department.
+  const revised = earlier
+    .filter((f) => ['출장 신청서', '품의서'].includes(f.name))
+    .map((f) => ({ ...f, fields: [...writerItems, ...f.fields], active: false }))
+  const byName = (list) => Object.fromEntries(list.map((f) => [f.name, f]))
+  assert.deepEqual(byName(starter), byName([...addedForms.map(stored), ...revised]))
+  assert.equal((await lead.get('/admin/approval-forms')).items.length, 8)
+  assert.deepEqual((await lead.get('/approval-forms')).items, [])
   const active = (await owner.get('/platform/tenants')).items.find((t) => t.id === company.id)
   assert.ok(!active.issued)
   assert.equal(active.state, 'active')

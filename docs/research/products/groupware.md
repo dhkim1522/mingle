@@ -47,3 +47,14 @@
 - flex 왼쪽 메뉴 위의 아이콘과 이름이 회사 것인지 여부. [도움말](https://flex.tawk.help/article/%ED%9A%8C%EC%82%AC-%EC%A0%95%EB%B3%B4%EC%84%A4%EC%A0%95) 화면의 예시 회사가 flex라 구분되지 않는다.
 - 잔디의 팀 이름 변경 경로와 Google Workspace의 조직 이름 설정 위치.
 - 잔디, 카카오워크, flex의 회사 도메인 설정.
+
+## 기본 결재 양식
+
+조사일 2026-12-26
+
+- **네뷸라 오피스** 기본 양식 104종을 인사·총무·재무·구매·영업·IT·법무·경영·생산으로 나눠 준다. — [양식 모음](https://nebulaoffice.app/forms)
+- **네뷸라 오피스** 지출결의서는 지급처·지급 방법(계좌이체·법인카드·현금·어음)·지출 항목 표가 필수이고 지급 예정일·입금 계좌는 선택이다. — [지출결의서](https://nebulaoffice.app/forms/ga-expense)
+- **네뷸라 오피스** 거래처 대금은 지급(출금) 요청서가 따로 있다. 지급 요청일·지급 방법이 필수이고 지급 내역 표에 지급처·은행·계좌번호·내역·금액을 적는다. — [지급(출금) 요청서](https://nebulaoffice.app/forms/fn-payment)
+- **네뷸라 오피스** 구매요청서는 구매 용도·납기 희망일·구매 품목 표가 필수이고 희망 업체는 선택이다. — [구매요청서](https://nebulaoffice.app/forms/ga-purchase)
+- **하이웍스** 휴가 신청서·지출 품의서·구매 요청서 등을 기본으로 준다. 전체 목록은 확인 못 함. — [가비아 라이브러리](https://library.gabia.com/contents/groupware/15335/)
+- **Dotori** 품의서·지출결의서·휴가신청서 등을 기본으로 준다. — [소개](https://dotoriwork.com/lp_groupware.php)
