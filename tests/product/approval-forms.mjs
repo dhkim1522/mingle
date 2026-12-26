@@ -820,7 +820,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
     approver: second.membershipId,
     boss: member.membershipId,
   })
-  await absenceLayout({ page, admin, button, draft, inspect })
+  await absenceLayout({ page, admin, button, draft, route, inspect, boss: member.membershipId })
   await transferLayout({ page, admin, button, draft, route, inspect })
   await newDefaultsLayout({ page, admin, button, draft, route, inspect, large })
   await stepButtons({ page, admin, button, writer: writer.membershipId, large })
@@ -881,7 +881,7 @@ async function stepButtons({ page, admin, button, writer, large }) {
 
 // The absence form: people in a row of their own and a period with times. It comes before the company's
 // own forms, which sort by name.
-async function absenceLayout({ page, admin, button, draft, inspect }) {
+async function absenceLayout({ page, admin, button, draft, route, inspect, boss }) {
   // Forms are never deleted, so a second pass switches on the ones made by the first.
   const start = async (input) => {
     const old = (await admin.get(url)).items.find((f) => f.name === input.name)
@@ -890,7 +890,7 @@ async function absenceLayout({ page, admin, button, draft, inspect }) {
       : admin.post(url, { ...input, active: true }, 201)
   }
   const ownForm = { ...reasonForm, name: '가장 앞 이름' }
-  const form = await start(absenceForm)
+  const form = await start({ ...absenceForm, approverIds: [boss] })
   const own = await start(ownForm)
   await page.goto(page.url())
   await button('결재').click()
@@ -907,7 +907,7 @@ async function absenceLayout({ page, admin, button, draft, inspect }) {
   await draft.getByLabel('문서 제목').fill('12월 29일 외부 교육')
   const rows = await draft
     .locator('.biz-form-row')
-    .evaluateAll((all) => all.map((row) => row.querySelectorAll('.biz-form-label').length))
+    .evaluateAll((all) => all.map((row) => row.childElementCount))
   assert.deepEqual(rows, [2, 1, 1, 2])
   await draft.getByLabel('부재 종류').selectOption('교육')
   await draft.getByLabel('기간 시작 시간').fill('2026-12-29T13:00')
@@ -917,8 +917,17 @@ async function absenceLayout({ page, admin, button, draft, inspect }) {
   await draft.getByLabel('기간 종료 시간').fill('2026-12-29T18:00')
   await expect(draft.getByText('종료 시간을 시작 시간보다 늦게 선택해 주세요.')).toHaveCount(0)
   await inspect('compose-form-absence')
-  await button('임시 저장', draft).click()
+  await button('결재선 확인', draft).click()
+  await button('결재선 검토', route).click()
+  await button('상신', route).click()
+  await expect(route).toHaveCount(0)
+  await button('내 기안').click()
+  await page
+    .getByRole('button', { name: /12월 29일 외부 교육/ })
+    .first()
+    .click()
   await expect(page.getByText(/12월 29일 13:00 ~ 18:00/)).toBeVisible()
+  await inspect('compose-form-absence-filed')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await admin.request('PUT', `${url}/${form.id}`, absenceForm, 200, match(form))
