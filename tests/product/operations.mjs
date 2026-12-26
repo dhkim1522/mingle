@@ -342,6 +342,8 @@ async function reviewWithDelegate(author, lead, delegate, suffix) {
   await form.getByLabel('위임 시작').fill(localTime(-3))
   await form.getByLabel('위임 종료').fill(localTime(30))
   await button(form, '등록').click()
+  await expect(button(form, '철회')).toBeVisible()
+  await lead.keyboard.press('Escape')
   await expect(form).toHaveCount(0)
   try {
     const title = `위임 검토 ${suffix}`
@@ -362,8 +364,12 @@ async function reviewWithDelegate(author, lead, delegate, suffix) {
     await expect(doc(author).getByText('반려 사유 · 수정 후 검토')).toBeVisible()
     await button(doc(author), '닫기').click()
   } finally {
-    await button(lead, '철회').click()
+    await button(lead, '위임 관리').click()
+    await button(form, '철회').click()
     await button(form, '철회 확정').click()
+    await expect(button(form, '위임 등록')).toBeVisible()
+    await expect(button(form, '철회')).toHaveCount(0)
+    await lead.keyboard.press('Escape')
     await expect(form).toHaveCount(0)
   }
 }

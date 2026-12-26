@@ -47,10 +47,8 @@ import { instant, wallClock } from './workspace-data'
 const boxes = {
   inbox: '결재 대기',
   sent: '내 기안',
-  drafts: '임시 저장',
   history: '처리 내역',
   reference: '참조·열람',
-  delegations: '위임 관리',
 }
 type Box = keyof typeof boxes
 
@@ -88,12 +86,15 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   const [query, search] = useState('')
   const [id, open] = useState(props.initialApprovalId ?? '')
   const newCopy = useRecovery(client, !id ? 'new' : undefined)
+  const [delegating, showDelegations] = useState(false)
   const documents = useBusinessData(
     useCallback(
-      (signal: AbortSignal) =>
-        box === 'delegations'
-          ? Promise.resolve([])
-          : client.list<Approval>(`/approvals?box=${box}`, { signal }),
+      async (signal: AbortSignal) => {
+        const list = (name: string) => client.list<Approval>(`/approvals?box=${name}`, { signal })
+        // Unfinished documents come first, so a person finds what they still have to send.
+        if (box === 'sent') return (await Promise.all([list('drafts'), list('sent')])).flat()
+        return list(box)
+      },
       [box, client],
     ),
   )
@@ -119,6 +120,10 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
       <header className="msw-top">
         <h1>결재</h1>
         <div className="mx-inline">
+          <Button variant="secondary" onClick={() => showDelegations(true)} disabled={!readers.data}>
+            <UserRoundCheck size={17} />
+            위임 관리
+          </Button>
           <Button
             onClick={() => {
               open('new')
@@ -163,8 +168,6 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
       <RefreshNotice retry={readers.retryRefresh} />
       {!readers.data ? (
         <Loading {...readers} />
-      ) : box === 'delegations' ? (
-        <Delegations {...props} readers={readers.data} reload={update} />
       ) : (
         <section className="biz-card">
           <div className="biz-between biz-search">
@@ -220,6 +223,9 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           )}
         </section>
       )}
+      {delegating && readers.data && (
+        <Delegations {...props} readers={readers.data} reload={update} close={() => showDelegations(false)} />
+      )}
       {id && readers.data && (
         <DocumentDialog
           key={id}
@@ -227,14 +233,14 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           readers={readers.data}
           id={id}
           openLeaveDraft={(id) => {
-            select('drafts')
+            select('sent')
             open(id)
             update()
           }}
           close={() => open('')}
           saved={(item, closeAfterSave) => {
             const own = item.authorId === session.membership.membershipId
-            if (own) select(item.state === 'draft' ? 'drafts' : 'sent')
+            if (own) select('sent')
             if (item.state === 'draft') {
               open(closeAfterSave ? '' : item.id)
               if (closeAfterSave) toast.success('기안을 임시 저장했어요.')
@@ -266,7 +272,8 @@ function Delegations({
   session,
   readers: { delegations, policies, people, names, teams, retryRefresh },
   reload,
-}: BusinessProps & { readers: Readers; reload: () => void }) {
+  close,
+}: BusinessProps & { readers: Readers; reload: () => void; close: () => void }) {
   const me = session.membership.membershipId
   const allowed = policies.approval?.enabledModes.includes('delegation')
   const [current, show] = useState<Delegation | 'new'>()
@@ -329,136 +336,139 @@ function Delegations({
     })
   }
   return (
-    <section className="biz-card">
-      <div className="biz-between">
-        <h2 className="biz-heading">
-          위임 관리 {!!delegations.length && <Badge>{delegations.length}건</Badge>}
-        </h2>
-        {allowed && (
-          <Button variant="secondary" onClick={() => open('new')}>
-            <UserRoundPlus size={16} />
-            위임 등록
-          </Button>
-        )}
-      </div>
-      {!allowed && <Notice tone="warning">회사 정책에 따라 결재를 위임할 수 없어요.</Notice>}
-      {!delegations.length ? (
-        <EmptyState icon={UserRoundPlus} title="위임 내역이 없어요" />
-      ) : (
-        <div className="biz-list">
-          {delegations.map((d) => {
-            const own = d.grantorId === me
-            const state = grantState(d, now)
-            return (
-              <div key={d.id}>
-                <IconTile
-                  icon={UserRoundCheck}
-                  tone={state === '예정' ? 'peach' : state === '위임 중' ? 'mint' : 'gray'}
-                />
-                <div className="biz-grow">
-                  <b>
-                    {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} ·{' '}
-                    {nameOf(names, own ? d.delegateId : d.grantorId)}
-                  </b>
-                  <small>
-                    {kindLabels[d.scope]} · {period(d.fromTime, d.toTime, session.timeZone)}
-                  </small>
-                </div>
-                <Badge tone={state === '위임 중' ? 'success' : state === '예정' ? 'warning' : 'neutral'}>
-                  {state === '예정' ? '위임 예정' : state}
-                </Badge>
-                {own && (state === '예정' || state === '위임 중') && (
-                  <Button size="sm" variant="secondary" onClick={() => open(d)}>
-                    철회
-                  </Button>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-      {current && (
-        <Modal
-          open
-          title={current === 'new' ? '위임 등록' : '위임을 철회할까요?'}
-          onOpenChange={() => {
-            if (!action.busy) guard.request(() => show(undefined))
-          }}
-        >
-          {guard.dialog}
-          <RefreshNotice retry={retryRefresh} />
-          <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(save)} noValidate>
-            {current === 'new' ? (
-              <>
-                <div>
-                  <PeopleField
-                    label="대결자"
-                    name="대결자"
-                    directory={{ people, names, teams, session }}
-                    candidates={people.filter((person) => person.id !== me)}
-                    value={delegateId ? [delegateId] : []}
-                    placeholder="대결자를 선택해 주세요"
-                    onChange={([id = '']) => {
-                      guard.markEdited()
-                      fields.clear('delegate')
-                      setDelegate(id)
-                    }}
-                    mark={fields.field('delegate')}
-                  />
-                  {fields.message('delegate')}
-                </div>
-                <label htmlFor="biz-scope">
-                  위임 범위
-                  <Select id="biz-scope" name="scope">
-                    {Object.entries(kindLabels).map(([id, label]) => (
-                      <option value={id} key={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-                <div className="biz-pair">
-                  <label htmlFor="biz-from">
-                    위임 시작
-                    <Input
-                      type="datetime-local"
-                      id="biz-from"
-                      name="from"
-                      defaultValue={opened}
-                      {...fields.field('from')}
+    <Modal
+      open
+      title={current === 'new' ? '위임 등록' : current ? '위임을 철회할까요?' : '위임 관리'}
+      onOpenChange={() => {
+        if (action.busy) return
+        if (current) guard.request(() => show(undefined))
+        else close()
+      }}
+    >
+      {guard.dialog}
+      <RefreshNotice retry={retryRefresh} />
+      {!current ? (
+        <div className="biz-form">
+          {!allowed && <Notice tone="warning">회사 정책에 따라 결재를 위임할 수 없어요.</Notice>}
+          {!delegations.length ? (
+            <EmptyState icon={UserRoundPlus} title="위임 내역이 없어요" />
+          ) : (
+            <div className="biz-list">
+              {delegations.map((d) => {
+                const own = d.grantorId === me
+                const state = grantState(d, now)
+                return (
+                  <div key={d.id}>
+                    <IconTile
+                      icon={UserRoundCheck}
+                      tone={state === '예정' ? 'peach' : state === '위임 중' ? 'mint' : 'gray'}
                     />
-                    {fields.message('from')}
-                  </label>
-                  <label htmlFor="biz-to">
-                    위임 종료
-                    <Input type="datetime-local" id="biz-to" name="to" {...fields.field('to', ending)} />
-                    {fields.message('to')}
-                  </label>
-                </div>
-                <small>종료 시각 제외</small>
-              </>
-            ) : (
-              <p>
-                {nameOf(names, current.delegateId)}님의 {kindLabels[current.scope]} 대결 권한이 즉시 종료돼요.
-                이미 처리한 결재는 유지돼요.
-              </p>
-            )}
-            {alertFor(action.error)}
-            <div className="mx-actions">
-              <Button
-                variant="secondary"
-                disabled={action.busy}
-                onClick={() => guard.request(() => show(undefined))}
-              >
-                취소
-              </Button>
-              <Button loading={action.busy} variant={current === 'new' ? 'primary' : 'danger'} type="submit">
-                {current === 'new' ? '등록' : '철회 확정'}
-              </Button>
+                    <div className="biz-grow">
+                      <b>
+                        {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} ·{' '}
+                        {nameOf(names, own ? d.delegateId : d.grantorId)}
+                      </b>
+                      <small>
+                        {kindLabels[d.scope]} · {period(d.fromTime, d.toTime, session.timeZone)}
+                      </small>
+                    </div>
+                    <Badge tone={state === '위임 중' ? 'success' : state === '예정' ? 'warning' : 'neutral'}>
+                      {state === '예정' ? '위임 예정' : state}
+                    </Badge>
+                    {own && (state === '예정' || state === '위임 중') && (
+                      <Button size="sm" variant="secondary" onClick={() => open(d)}>
+                        철회
+                      </Button>
+                    )}
+                  </div>
+                )
+              })}
             </div>
-          </form>
-        </Modal>
+          )}
+          <div className="mx-actions">
+            <Button variant="secondary" onClick={close}>
+              닫기
+            </Button>
+            {allowed && (
+              <Button onClick={() => open('new')}>
+                <UserRoundPlus size={16} />
+                위임 등록
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(save)} noValidate>
+          {current === 'new' ? (
+            <>
+              <div>
+                <PeopleField
+                  label="대결자"
+                  name="대결자"
+                  directory={{ people, names, teams, session }}
+                  candidates={people.filter((person) => person.id !== me)}
+                  value={delegateId ? [delegateId] : []}
+                  placeholder="대결자를 선택해 주세요"
+                  onChange={([id = '']) => {
+                    guard.markEdited()
+                    fields.clear('delegate')
+                    setDelegate(id)
+                  }}
+                  mark={fields.field('delegate')}
+                />
+                {fields.message('delegate')}
+              </div>
+              <label htmlFor="biz-scope">
+                위임 범위
+                <Select id="biz-scope" name="scope">
+                  {Object.entries(kindLabels).map(([id, label]) => (
+                    <option value={id} key={id}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <div className="biz-pair">
+                <label htmlFor="biz-from">
+                  위임 시작
+                  <Input
+                    type="datetime-local"
+                    id="biz-from"
+                    name="from"
+                    defaultValue={opened}
+                    {...fields.field('from')}
+                  />
+                  {fields.message('from')}
+                </label>
+                <label htmlFor="biz-to">
+                  위임 종료
+                  <Input type="datetime-local" id="biz-to" name="to" {...fields.field('to', ending)} />
+                  {fields.message('to')}
+                </label>
+              </div>
+              <small>종료 시각 제외</small>
+            </>
+          ) : (
+            <p>
+              {nameOf(names, current.delegateId)}님의 {kindLabels[current.scope]} 대결 권한이 즉시 종료돼요.
+              이미 처리한 결재는 유지돼요.
+            </p>
+          )}
+          {alertFor(action.error)}
+          <div className="mx-actions">
+            <Button
+              variant="secondary"
+              disabled={action.busy}
+              onClick={() => guard.request(() => show(undefined))}
+            >
+              취소
+            </Button>
+            <Button loading={action.busy} variant={current === 'new' ? 'primary' : 'danger'} type="submit">
+              {current === 'new' ? '등록' : '철회 확정'}
+            </Button>
+          </div>
+        </form>
       )}
-    </section>
+    </Modal>
   )
 }

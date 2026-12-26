@@ -316,7 +316,7 @@ export function CopyButton({ label, object, value }: { label: string; object: st
   )
 }
 
-export function Header({ title, children }: { title: string; children: ReactNode }) {
+export function Header({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <header className="mx-header">
       <h1>{title}</h1>

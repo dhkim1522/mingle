@@ -28,7 +28,10 @@ export async function account(browser, origin, keys) {
     await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible()
     page.off('request', record)
     expect(extra).toEqual([])
-    await expect(button('관리자')).toHaveCount(0)
+    await button('개인 설정').click()
+    await expect(dialog.getByRole('heading', { name: '개인 설정' })).toBeVisible()
+    await expect(button('관리자 시스템')).toHaveCount(0)
+    await page.keyboard.press('Escape')
     await page.goto(origin + '/admin')
     await expect(page.getByRole('heading', { name: '관리 권한이 필요해요' })).toBeVisible()
     await expect(button('조직 관리')).toHaveCount(0)
@@ -57,7 +60,8 @@ export async function account(browser, origin, keys) {
     await expect(button('회사 전환')).toHaveCount(0)
     const app = page
     const opened = context.waitForEvent('page')
-    await button('관리자').click()
+    await button('개인 설정').click()
+    await button('관리자 시스템', dialog).click()
     page = await opened
     page.setDefaultTimeout(10000)
     page.on('pageerror', (error) => failures.push(error.name))

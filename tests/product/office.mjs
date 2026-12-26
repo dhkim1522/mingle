@@ -32,6 +32,8 @@ async function rewrite(page) {
   await page.keyboard.press('Escape')
   await button(page, '계속 작성').click()
   await expect(panel.getByLabel('본문')).toHaveValue('수정 전 문서')
+  // Focus returns to the field that was being written, which must not catch the amount.
+  await expect(panel.getByLabel('본문')).toBeFocused()
   await panel.getByLabel('금액').fill('1500')
   await button(panel, '결재선 확인').click()
   await submitAndWithdraw(page, title)
@@ -50,7 +52,11 @@ async function rewrite(page) {
   await search.fill(title)
   await button(page, '내 기안').click()
   await expect(search).toHaveValue(title)
-  const row = page.locator('.biz-list button').filter({ hasText: title })
+  // The new draft and the withdrawn original share one title and one list.
+  const rows = page.locator('.biz-list button').filter({ hasText: title })
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('작성 중')
+  const row = rows.filter({ hasText: '회수' })
   const screen = page.viewportSize()
   await page.setViewportSize({ width: 320, height: 720 })
   await expect(row).toBeVisible()
@@ -75,9 +81,11 @@ async function delegationDraft(page) {
   await expect(peopleField(panel, '대결자')).toHaveText('박솔')
   await button(panel, '닫기').click()
   await button(page, '나가기').click()
-  await expect(panel).toHaveCount(0)
-  await button(page, '위임 등록').click()
+  await button(panel, '위임 등록').click()
   await expect(peopleField(panel, '대결자')).toHaveText('대결자를 선택해 주세요')
+  // The first Escape returns to the list and the second closes it.
+  await page.keyboard.press('Escape')
+  await expect(button(panel, '위임 등록')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
 }
@@ -127,6 +135,8 @@ async function sameNames(page) {
     }
     await page.keyboard.press('Escape')
     await button(page, '나가기').click()
+    await expect(button(panel, '위임 등록')).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
   }
   await page.unroute(members)

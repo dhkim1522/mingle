@@ -46,6 +46,7 @@ import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
 import { dayLabel, todayIn } from './workspace-data'
 import './account-forms.css'
+import './staff.css'
 
 const labels: Record<string, string> = {
   department: '부서',
@@ -678,10 +679,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
     if (tab === '기록') reload()
   })
   return (
-    <div className="msw-page staff-root">
-      <header className="msw-top staff-header">
-        <h1>인사 관리</h1>
-      </header>
+    <div className="mx-body staff-root">
       {hasPeople && canReview && (
         <Tabs
           label="인사 관리 메뉴"

@@ -487,7 +487,7 @@ export async function editConflicts(browser, origin, keys) {
     }
     // The department is chosen from the company's teams.
     for (const name of ['제품', '경영']) await admin.post('/admin/teams', { name })
-    await page.reload()
+    await page.goto(origin + '/admin')
     await button('인사 관리').click()
     await page.getByRole('button').filter({ hasText: record.employeeNumber }).click()
     const history = async () => (await me.get(recordPath + '/history')).items

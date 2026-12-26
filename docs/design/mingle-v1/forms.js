@@ -416,8 +416,8 @@ function formCompose(state = '') {
       inp('내용 (선택)', '세부 영수증을 첨부합니다.', 'area'),
     ),
     off
-      ? footer('draft', '양식 변경', 'compose-pick', '임시 저장')
-      : footer('draft', '결재선 확인', miss ? 'compose-form-missing' : 'route-form', '임시 저장'),
+      ? footer('sent', '양식 변경', 'compose-pick', '임시 저장')
+      : footer('sent', '결재선 확인', miss ? 'compose-form-missing' : 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
 }
@@ -442,7 +442,7 @@ function formComposeItems() {
       div('fx-divider', '정산 정보'),
       inp('내용 (선택)', '', 'area'),
     ),
-    footer('draft', '결재선 확인', 'route-form', '임시 저장'),
+    footer('sent', '결재선 확인', 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
 }
@@ -469,7 +469,7 @@ function formComposeTransfer() {
       inp('내용 (선택)', '', 'area'),
       small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
     ),
-    footer('draft', '결재선 확인', 'route-form', '임시 저장'),
+    footer('sent', '결재선 확인', 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
 }
