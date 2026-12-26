@@ -1902,7 +1902,7 @@ function Conversation({
               requireModifier={options.modifier}
               tools={
                 <>
-                  <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
+                  <div className="msw-attach" title="파일 첨부 (최대 10MB)">
                     {!canAttach && (
                       <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
                         <Paperclip size={20} />

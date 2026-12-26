@@ -21,7 +21,7 @@ import { formIcon } from './business-form-kinds'
 import { leaderOf, useFormDirectory } from './business-form-picker'
 import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
-import { Files } from './files'
+import { attachmentProblem, Files } from './files'
 import { amountIssue, amountRule, groupNumber, NumberInput, plainNumber } from './number-input'
 
 type Copy = Schema['DraftRecovery']
@@ -124,6 +124,7 @@ function DraftEditor({
   })
   const valuesRef = useRef(values)
   const [files, setFiles] = useState<File[]>([])
+  const [fileProblem, setFileProblem] = useState('')
   // Keys are 'title', 'amount' and the ids of the form's own items.
   const fields = useFieldErrors<string>('biz-draft')
   const existingFiles = base?.attachmentIds.length ?? 0
@@ -520,22 +521,19 @@ function DraftEditor({
               }
               disabled={action.busy}
               directory={directory}
+              fileProblem={fileProblem}
               addFiles={(picked) => {
-                const valid = picked.filter((file) => file.size > 0 && file.size <= 5242880)
-                const invalid = picked.find((file) => !valid.includes(file))
-                action.setError(
-                  invalid
-                    ? invalid.size
-                      ? '파일은 5MB까지 첨부할 수 있어요.'
-                      : '빈 파일은 첨부할 수 없어요.'
-                    : '',
-                )
+                const valid = picked.filter((file) => !attachmentProblem(file))
+                setFileProblem(picked.map(attachmentProblem).find(Boolean) ?? '')
                 if (!valid.length) return
                 setFiles((previous) => [...previous, ...valid])
                 for (const f of form.fields) if (f.kind === 'file') fields.clear(f.id)
                 markEdited()
               }}
-              removeFile={(index) => setFiles(files.filter((_, i) => i !== index))}
+              removeFile={(index) => {
+                setFileProblem('')
+                setFiles(files.filter((_, i) => i !== index))
+              }}
             />
           </div>
         ) : (

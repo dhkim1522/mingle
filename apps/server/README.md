@@ -62,7 +62,7 @@ pnpm run test:app
 - [웹 시범판](../../infra/pilot.md)은 가상 자료와 .test 전용이다. `MINGLE_CAPACITY=1 pnpm run test:app`으로 로컬 40명·120명 동시 연결 및 중복 전송 시험을 추가한다.
 - [009](sql/009-release.sql)에서 회사별 실시간 변경 기록과 로그인 제한을 DB에 저장한다. [동시 사용과 복구 검증](../../tests/acceptance/recovery.md)은 가상 회사의 업무·파일 복구와 기존 권한·비활성 등록 정보의 보존 검사를 포함한다.
 - [로컬 추가 검사](src/screening.ts)는 선택 설정이다. `MINGLE_BLOCKLIST`에 읽기 전용 SHA-256 지문 파일의 절대 경로를 지정한다. 한 줄당 64자리 16진수, 최대 8 MiB다. 형식이 틀리면 시작하지 않는다. 새 비밀번호 전체와 정규화한 전체 값을 대조한다. 기존 로그인에는 적용하지 않는다. [NIST 차단 목록 지침](https://pages.nist.gov/800-63-4/sp800-63b.html)을 참고했다.
-- `MINGLE_CLAMD_SOCKET`에 [ClamD](https://docs.clamav.net/manual/Usage/ClamdProtocol.html)의 로컬 Unix 소켓 경로를 설정하면 저장 전과 다운로드 시 추가 검사한다. 검사기 오류·응답 지연은 503으로 중단하며 검출 파일을 배포하지 않는다. 현재 가상 시범 서버는 두 설정이 비어 있어 기본 패턴 검사와 파일 형식·크기·PDF 동작·해시 검사를 사용한다. 추가 검사기는 합성 지문 및 모의 소켓으로 시험했다. 실제 도입 시 최신 차단 목록과 검사기를 연결하고 실제 사양에서 장시간 검증한다.
+- `MINGLE_CLAMD_SOCKET`에 [ClamD](https://docs.clamav.net/manual/Usage/ClamdProtocol.html)의 로컬 Unix 소켓 경로를 설정하면 저장 전과 다운로드 시 추가 검사한다. 검사기 오류·응답 지연은 503으로 중단하며 검출 파일을 배포하지 않는다. 현재 가상 시범 서버는 두 설정이 비어 있어 기본 패턴 검사와 파일 크기·해시 검사를 사용한다. 파일 형식은 제한하지 않는다. 추가 검사기는 합성 지문 및 모의 소켓으로 시험했다. 실제 도입 시 최신 차단 목록과 검사기를 연결하고 실제 사양에서 장시간 검증한다.
 - 실제 회사 자료를 사용하기 전에는 [인수 계획](../../tests/acceptance/README.md)과 [배포 계획](../../docs/architecture/delivery.md)을 따로 확인한다.
 
 ## 비밀번호 메일

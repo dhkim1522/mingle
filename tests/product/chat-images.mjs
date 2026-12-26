@@ -158,6 +158,28 @@ export async function chatImages(browser, origin, keys) {
     await phone.getByRole('button', { name: '끊긴 화면.png 다시 시도' }).click()
     await drawn(phone, '끊긴 화면.png')
 
+    // 이름만 이미지이거나 화소가 지나치게 많은 파일은 그리지 않고 다른 파일처럼 내려받는다.
+    const huge = await png(8, 8, '#333333')
+    huge.writeUInt32BE(60000, 16)
+    huge.writeUInt32BE(60000, 20)
+    await send([
+      ['이름만 그림.png', Buffer.from('그림이 아닌 가상 자료')],
+      ['너무 큰 그림.png', huge],
+    ])
+    for (const page of [pc, phone]) {
+      for (const file of ['이름만 그림.png', '너무 큰 그림.png']) {
+        await expect(page.locator('.mf-files').getByRole('button', { name: file })).toBeVisible()
+        await expect(picture(page, file)).toHaveCount(0)
+      }
+      await expect(page.getByText('이미지를 불러오지 못했어요')).toHaveCount(0)
+      await atBottom(page)
+    }
+    const [plain] = await Promise.all([
+      phone.waitForEvent('download'),
+      phone.locator('.mf-files').getByRole('button', { name: '이름만 그림.png' }).click(),
+    ])
+    assert.equal(plain.suggestedFilename(), '이름만 그림.png')
+
     // 글 없이 보낸 이미지를 고치면 자동 문구가 아니라 빈 칸에서 글을 덧붙인다.
     const own = pc
       .getByRole('article')

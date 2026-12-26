@@ -14,6 +14,8 @@ type Store = {
   files: Map<string, FileItem>
   pictures: Map<string, Picture>
   loading: Map<string, Promise<Picture>>
+  /** 이름만 이미지이고 그림으로 열 수 없는 파일. 다른 파일처럼 내려받게 한다. */
+  unreadable: Set<string>
 }
 // 보내는 중 → 보낸 메시지로 바뀌거나 대화방을 다시 열 때 그림이 깜빡이지 않게 축소본만 기억한다.
 // 로그인·회사마다 새로 만드는 client에 묶여 있어 로그아웃하거나 회사를 바꾸면 함께 사라진다.
@@ -22,7 +24,7 @@ const KEEP = 80
 function storeOf(client: Client) {
   let store = stores.get(client)
   if (!store) {
-    store = { files: new Map(), pictures: new Map(), loading: new Map() }
+    store = { files: new Map(), pictures: new Map(), loading: new Map(), unreadable: new Set() }
     stores.set(client, store)
   }
   return store
@@ -45,8 +47,17 @@ function dataUrl(blob: Blob) {
     reader.readAsDataURL(blob)
   })
 }
+// 작은 파일이라도 화소가 지나치게 많으면 여는 사람의 기기가 멈출 수 있어 그리지 않는다.
+const maxPixels = 40000000
+class Unreadable extends Error {}
 async function shrink(blob: Blob): Promise<Picture> {
-  const image = await createImageBitmap(blob)
+  if (blob.type === 'image/png') {
+    const head = new DataView(await blob.slice(0, 24).arrayBuffer())
+    if (head.byteLength < 24 || head.getUint32(16) * head.getUint32(20) > maxPixels) throw new Unreadable()
+  }
+  const image = await createImageBitmap(blob).catch(() => {
+    throw new Unreadable()
+  })
   try {
     const { width, height } = image
     const long = Math.max(width, height)
@@ -65,7 +76,7 @@ async function shrink(blob: Blob): Promise<Picture> {
   }
 }
 function loadPicture(client: Client, file: FileItem) {
-  const { pictures, loading } = storeOf(client)
+  const { pictures, loading, unreadable } = storeOf(client)
   const known = pictures.get(file.id)
   if (known) return Promise.resolve(known)
   let task = loading.get(file.id)
@@ -79,6 +90,10 @@ function loadPicture(client: Client, file: FileItem) {
           pictures.delete(id)
         }
         return picture
+      })
+      .catch((e) => {
+        if (e instanceof Unreadable) unreadable.add(file.id)
+        throw e
       })
       .finally(() => loading.delete(file.id))
     loading.set(file.id, task)
@@ -171,7 +186,7 @@ export function AttachedMessage({
 
   const images = ids.flatMap((id) => {
     const file = store.files.get(id)
-    return file && isImage(file) ? [file] : []
+    return file && isImage(file) && !store.unreadable.has(id) ? [file] : []
   })
   const rest = ids.filter((id) => !images.some((file) => file.id === id))
   // 파일 종류를 알기 전에는 글 없이 보낸 메시지만 그림 자리를 먼저 잡아 둔다.
@@ -214,10 +229,14 @@ export function AttachedMessage({
           kept.current.set(file.id, picture)
           refresh()
         },
-        () => setFailed((old) => new Set(old).add(file.id)),
+        () => {
+          // 그림으로 열 수 없는 파일은 파일 줄로 바뀌어 메시지 높이가 달라진다.
+          if (store.unreadable.has(file.id)) refresh()
+          else setFailed((old) => new Set(old).add(file.id))
+        },
       )
     },
-    [client],
+    [client, store],
   )
   const wanted = images.map((file) => file.id).join()
   useEffect(() => {

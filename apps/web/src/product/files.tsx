@@ -10,8 +10,15 @@ import './file.css'
 export type Parent =
   | { parentType: 'approval' | 'contractVersion' | 'message'; parentId: string }
   | { parentType: 'messageDraft'; roomId: string; clientMessageId: string }
-export const documentAttachmentAccept = '.pdf,.jpg,.jpeg,.png,.txt'
-export const documentAttachmentHint = 'PDF · JPG · PNG · TXT · 파일당 최대 5MB'
+export const attachmentLimit = 10 * 1024 * 1024
+export const attachmentHint = '파일당 최대 10MB'
+/** 올리기 전에 알 수 있는 첨부 불가 이유. 첨부할 수 있으면 빈 문자열이다. */
+export const attachmentProblem = (file: File) =>
+  file.size === 0
+    ? '빈 파일은 첨부할 수 없어요.'
+    : file.size > attachmentLimit
+      ? '파일은 10MB까지 첨부할 수 있어요.'
+      : ''
 type FileItem = Schema['Attachment']
 type Props = {
   client: Client
@@ -38,20 +45,14 @@ export async function uploadAttachment(
   parent: Parent,
   file: File,
 ): Promise<{ item: FileItem; error?: undefined } | { item?: undefined; error: string }> {
-  if (file.size > 5242880 || file.size === 0)
-    return { error: file.size === 0 ? '빈 파일은 첨부할 수 없어요.' : '파일은 5MB까지 첨부할 수 있어요.' }
+  const problem = attachmentProblem(file)
+  if (problem) return { error: problem }
   const data = new FormData()
   for (const [k, v] of Object.entries(parent)) data.append(k, v)
   data.append('file', file)
   try {
     const item = await client.request<FileItem>('/attachments', { method: 'POST', body: data })
-    if (item.state !== 'clean')
-      return {
-        error:
-          item.rejectionCode === 'format'
-            ? '파일 형식과 내용을 확인해 주세요.'
-            : '안전 여부를 확인하지 못했어요. 다른 파일을 선택해 주세요.',
-      }
+    if (item.state !== 'clean') return { error: '안전 여부를 확인하지 못했어요. 다른 파일을 선택해 주세요.' }
     return { item }
   } catch (e) {
     return { error: errorMessage(e) }
@@ -167,10 +168,8 @@ export function Files({
   const [error, report] = useState('')
   async function send(file: File) {
     if (!upload || active) return
-    if (file.size > 5242880 || file.size === 0) {
-      report(file.size === 0 ? '빈 파일은 첨부할 수 없어요.' : '파일은 5MB까지 첨부할 수 있어요.')
-      return
-    }
+    const problem = attachmentProblem(file)
+    if (problem) return report(problem)
     setActive(true)
     onBusy?.(true)
     report('')
@@ -188,8 +187,7 @@ export function Files({
     <div className={block ? 'mg-attachment-list' : 'mf-files'}>
       {upload && (
         <FilePicker
-          accept={documentAttachmentAccept}
-          hint={documentAttachmentHint}
+          hint={attachmentHint}
           busy={active}
           compact={compact}
           onFiles={([file]) => {

@@ -24,7 +24,7 @@ import {
 import { logoMultipart } from './logo'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
-import { expireDrafts, multipart } from './files'
+import { expireDrafts, maxFileBytes, multipart } from './files'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
@@ -250,7 +250,8 @@ async function start() {
       })
       next()
     },
-    express.raw({ type: 'multipart/form-data', limit: '5300kb', inflate: false }),
+    // The multipart envelope adds a little to the file limit checked after parsing.
+    express.raw({ type: 'multipart/form-data', limit: maxFileBytes + 184320, inflate: false }),
   )
   server.put(
     '/v1/admin/settings/logo',

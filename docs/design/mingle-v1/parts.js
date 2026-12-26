@@ -121,7 +121,7 @@ function fileAttachment(name) {
   const row = name
     ? div('file-attachment-row', i('file-text', 16) + b(name) + small('1 KB') + i('x', 16))
     : ''
-  return div('file-attachment', picker + small('PDF · JPG · PNG · TXT · 파일당 최대 5MB') + row)
+  return div('file-attachment', picker + small('파일당 최대 10MB') + row)
 }
 
 // 사람 고르기. 제품의 PeopleField·PeopleMenu·RouteEditor와 같은 구조로, 사람을 고르는 모든 칸이 함께 쓴다.

@@ -39,7 +39,7 @@ import {
 } from './business-form-picker'
 import { Loading } from './controls'
 import { exceeds, type FieldRule, tooLong } from './field-rules'
-import { documentAttachmentAccept, documentAttachmentHint } from './files'
+import { attachmentHint } from './files'
 import {
   amountIssue,
   amountRule,
@@ -416,6 +416,7 @@ export function FormInputs({
   existingFiles,
   disabled,
   directory,
+  fileProblem,
   addFiles,
   removeFile,
   follow,
@@ -433,6 +434,8 @@ export function FormInputs({
   existingFiles: ReactNode
   disabled: boolean
   directory: DirectoryState
+  /** Why the last pick was refused, shown right under the picker. */
+  fileProblem?: string
   addFiles: (files: File[]) => void
   removeFile: (index: number) => void
 }) {
@@ -782,14 +785,18 @@ export function FormInputs({
             <Label field={field} />
           </strong>
           <FilePicker
-            accept={documentAttachmentAccept}
-            hint={documentAttachmentHint}
+            hint={attachmentHint}
             multiple
             disabled={disabled}
             invalid={mark['aria-invalid']}
             describedBy={mark['aria-describedby']}
             onFiles={addFiles}
           />
+          {fileProblem && (
+            <div className="mg-attachment-list">
+              <small role="alert">{fileProblem}</small>
+            </div>
+          )}
           {existingFiles}
           {files.length > 0 && (
             <div className="mg-attachment-list">

@@ -26,10 +26,10 @@ async function storage(method: 'GET' | 'PUT' | 'DELETE', key: string, data?: Buf
   const url = endpoint.origin + '/storage/v1/s3/mingle-files/' + key
   const res = await signer.fetch(url, {
     method,
-    body: data ? new Uint8Array(data) : undefined,
+    body: data as Uint8Array<ArrayBuffer> | undefined,
     headers: data ? { 'Content-Type': 'application/octet-stream' } : undefined,
     redirect: 'error',
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(20000),
   })
   if (!res.ok && !(method === 'DELETE' && res.status === 404)) fail(503, 'STORAGE')
   return Buffer.from(await res.arrayBuffer())
