@@ -2513,6 +2513,29 @@ async function review(owner, large) {
         await page.keyboard.press('Escape')
         await click('나가기')
         await expect(dialog).toHaveCount(0)
+        // Shown to the screen only, so the next run still starts with nothing delegated.
+        const grants = origin + '/v1/me/delegations*'
+        await page.route(grants, async (route) => {
+          const headers = route.request().headers()
+          const people = await (await route.fetch({ url: origin + '/v1/members', headers })).json()
+          const [first, second] = people.items
+          const at = (hours) => new Date(Date.now() + hours * 3_600_000).toISOString()
+          const grant = { version: 1, etag: '"1"', scope: 'all', fromTime: at(-1), toTime: at(24) }
+          const items = [
+            { ...grant, id: 'shown-1', grantorId: first.id, delegateId: second.id, revoked: false },
+            { ...grant, id: 'shown-2', grantorId: second.id, delegateId: first.id, revoked: true },
+          ]
+          await route.fulfill({ json: { items, nextCursor: null } })
+        })
+        await page.reload()
+        await click('결재')
+        await click('위임 관리')
+        await expect(dialog.locator('.biz-list > div')).toHaveCount(2)
+        await inspect('delegation')
+        await page.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
+        await page.unroute(grants)
+        await page.reload()
       }
       await item('attendance', '근태')
       await click('내 휴가')
@@ -2696,6 +2719,13 @@ async function review(owner, large) {
       await click('취소', look)
       await expect(btn('저장', look)).toHaveCount(0)
       await item('rules', '근태 설정')
+      if (!visual) {
+        // The target comes before the rules it decides, and its field stays as narrow as its names.
+        await width(1440)
+        const target = await page.locator('.ma-scope-field').boundingBox()
+        assert.ok(target.width <= 360, `적용 대상 폭 ${target.width}`)
+        assert.ok(target.y < (await page.locator('.ma-policy-editor').boundingBox()).y, '적용 대상 위치')
+      }
       await item('leave-policy', '휴가')
       await item('attendance-check', '출퇴근 제한')
       await item('attendance-check-add', '인터넷 추가', true)

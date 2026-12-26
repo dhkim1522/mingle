@@ -302,7 +302,7 @@ function CompanyAdmin({
       },
       [client],
     ),
-    { keepOnReload: true },
+    { keepOnReload: true, keepOnError: true },
   )
   const revoked = useEffectEvent(onAccessChange)
   const pendingRefresh = useRef(false)
@@ -884,7 +884,6 @@ function CompanyAdmin({
               owner={session.owner}
               onAccessChange={onAccessChange}
               client={client}
-              company={name}
               {...data}
               save={save}
               busy={busy}

@@ -688,10 +688,10 @@ function policy(id, open = false) {
   return adm(
     header(id === 'approval-policy' ? '결재 설정' : '근태 설정') +
       settingBar(id) +
+      (approval ? '' : scopeCard(open)) +
       div(
         'policy',
         card(body) +
-          (approval ? '' : '<div class="stack">' + scopeCard(open)) +
           card(
             approval ? title('building-2', '적용 범위') : title('list-checks', '정책 발행'),
             facts([
@@ -701,8 +701,7 @@ function policy(id, open = false) {
             ]),
             note('발행 전에는 구성원에게 기존 기준이 적용돼요.'),
             main('변경 내용 검토', 'publish', 'list-checks'),
-          ) +
-          (approval ? '' : '</div>'),
+          ),
       ),
     id === 'approval-policy' ? id : 'rules',
   )

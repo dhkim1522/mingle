@@ -133,6 +133,19 @@ export function ThemeCard(props: Props) {
   }
   const changed = Object.keys(changes).length > 0
   useAsking(changed, props.onAsking)
+  const form = useRef<HTMLFormElement>(null)
+  const wasChanged = useRef(false)
+  useEffect(() => {
+    if (busy) return
+    // 취소 and 저장 leave with the change, so a focus that was on them returns to the theme in use.
+    if (wasChanged.current && !changed && document.activeElement === document.body)
+      form.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+    wasChanged.current = changed
+  }, [changed, busy])
+  const pick = (value: typeof chosen) => {
+    setError('')
+    choose({ ...chosen, ...value })
+  }
   const clear = () => {
     choose({})
     setError('')
@@ -143,11 +156,11 @@ export function ThemeCard(props: Props) {
         <IconTile icon={Palette} size="section" />
         테마·시간대
       </h2>
-      <form className="mx-form" onSubmit={submitted(() => changed && save(changes, clear))}>
+      <form ref={form} className="mx-form" onSubmit={submitted(() => changed && save(changes, clear))}>
         <div className="ma-settings">
           <fieldset className="mx-options" disabled={busy}>
             <legend>테마 색상</legend>
-            <ThemePicker value={theme} onChange={(theme) => choose({ ...chosen, theme })} />
+            <ThemePicker value={theme} onChange={(theme) => pick({ theme })} />
             <div data-theme={theme} className="mx-preview">
               {themes[theme].name}
             </div>
@@ -159,7 +172,7 @@ export function ThemeCard(props: Props) {
             id="ma-zone"
             value={timeZone}
             disabled={busy}
-            onChange={(e) => choose({ ...chosen, timeZone: e.target.value })}
+            onChange={(e) => pick({ timeZone: e.target.value })}
           >
             {/* A zone saved under an older name is missing from the browser's list. */}
             {!zones.includes(settings.timeZone) && <option>{settings.timeZone}</option>}
@@ -168,7 +181,7 @@ export function ThemeCard(props: Props) {
             ))}
           </Select>
         </label>
-        {alertFor(error)}
+        {changed && alertFor(error)}
         {changed && <Actions busy={busy} cancel={clear} />}
       </form>
     </section>

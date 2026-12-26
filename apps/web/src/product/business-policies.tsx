@@ -394,7 +394,7 @@ function Editor({
       ) : extra ? (
         <ApprovalForms client={client} session={session} people={people} names={names} teams={teams} />
       ) : (
-        <div className="ma-policy">
+        <div className="ma-policy" data-choose-scope={kind === 'approval' ? undefined : ''}>
           <section className="biz-card ma-scope">
             <h2 className="ma-title">
               <IconTile icon={SlidersHorizontal} size="section" />

@@ -79,14 +79,27 @@ async function companyFacts({ page, admin, helper, outsider, home }) {
   await button('취소', look).click()
   await expect(look).toContainText('포레스트')
   await expect(button('저장', look)).toHaveCount(0)
+  // The buttons are gone, so the keyboard continues from the theme in use.
+  await expect(swatch('포레스트')).toBeFocused()
   await swatch('오션').click()
   const latest = await admin.get('/admin/settings')
   await rename(helper, { timeZone: 'Asia/Tokyo' }, latest.etag, 200)
+  // Reading the newer values fails as well: what was chosen stays, and the next save reads them again.
+  let failed = 0
+  await page.route('**/v1/admin/overview', (route) => {
+    failed++
+    return route.fulfill({ status: 503, contentType: 'application/problem+json', body: '{}' })
+  })
   await button('저장', look).click()
   await expect(look.getByRole('alert')).toBeVisible()
+  await expect.poll(() => failed).toBeGreaterThan(0)
+  await expect(swatch('오션')).toHaveAttribute('aria-pressed', 'true')
+  await page.unroute('**/v1/admin/overview')
+  await button('저장', look).click()
   await expect(look.getByLabel('시간대')).toHaveValue('Asia/Tokyo')
   await button('저장', look).click()
   await expect(button('저장', look)).toHaveCount(0)
+  await expect(swatch('오션')).toBeFocused()
   const applied = await admin.get('/admin/settings')
   assert.deepEqual([applied.theme, applied.timeZone], ['ocean', 'Asia/Tokyo'])
   await look.getByLabel('시간대').selectOption(home.timeZone ?? 'Asia/Seoul')

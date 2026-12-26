@@ -54,7 +54,6 @@ export const editTitles: Record<AdminEdit['kind'], string> = {
 }
 type EditorProps = {
   edit: AdminEdit
-  company: string
   client: Client
   teams: Team[]
   members: Member[]

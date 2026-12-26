@@ -865,7 +865,14 @@ section > .ma-company-name {
 .ma-publish {
   grid-column: 2;
 }
-.ma-scope .ma-scope-field {
+/* A target that can be chosen decides what the rules below show, so it comes before them. */
+.ma-policy[data-choose-scope] > .ma-scope {
+  grid-area: 1 / 1 / 2 / -1;
+}
+.ma-policy[data-choose-scope] > .ma-policy-editor {
+  grid-area: 2 / 1;
+}
+.ma-policy > .ma-scope .ma-scope-field {
   width: 100%;
   max-width: 360px;
   min-height: var(--field-height);
@@ -906,12 +913,11 @@ section > .ma-company-name {
   .ma-policy {
     grid-template-rows: auto;
   }
-  .ma-policy-editor,
-  .ma-scope,
-  .ma-publish {
+  .ma-policy > :is(.ma-policy-editor, .ma-scope, .ma-publish),
+  .ma-policy[data-choose-scope] > :is(.ma-policy-editor, .ma-scope) {
     grid-area: auto;
   }
-  .ma-policy-editor {
+  .ma-policy:not([data-choose-scope]) > .ma-policy-editor {
     order: -1;
   }
 }
