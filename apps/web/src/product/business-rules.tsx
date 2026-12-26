@@ -786,7 +786,7 @@ export function ApprovalFields({
         ) : (
           <small>
             {enabledModes.includes('sequential')
-              ? '소속 팀장, 휴가 담당자 순으로 추천해요.'
+              ? '소속 조직장, 휴가 담당자 순으로 추천해요.'
               : '신청자가 직접 결재자를 선택해요.'}
           </small>
         )}

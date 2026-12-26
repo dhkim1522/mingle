@@ -123,6 +123,8 @@
 - **네이버웍스** 게시판마다 목록형·미리보기형·앨범형 선택. — [게시판 관리](https://help.worksmobile.com/ko/admin-guides/manage-service/board/manage-board/)
 - **다우오피스** 클래식형과 피드형 선택(158쪽, 2020년판). — [사용자 가이드](https://daouoffice.com/cloud_guide/etc/daouoffice_member.pdf)
 - **네이버웍스** 구성원·부서마다 읽기 또는 읽기·쓰기. 만들기는 기본이 관리자만. — [게시판 관리](https://help.worksmobile.com/ko/admin-guides/manage-service/board/manage-board/), [소개](https://help.worksmobile.com/ko/use-guides/board/overview/)
+- **Jira** 관리자가 모든 화면에 공지 배너를 띄우고 사용자가 닫을 수 있게 할지 고름. 문구가 흐르는지는 확인하지 못함. — [공지 배너](https://support.atlassian.com/jira-cloud-administration/docs/configure-announcement-banners)
+- **W3C** 저절로 5초 넘게 움직이는 내용에는 멈춤·정지·숨김 수단이 필요함. — [WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide)
 
 ## 설문
 

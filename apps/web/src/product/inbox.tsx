@@ -37,7 +37,7 @@ const kinds = {
   message: { label: '대화', icon: MessagesSquare },
   task: { label: '업무', icon: SquareCheck },
   approval: { label: '결재', icon: ClipboardCheck },
-  correction: { label: '근태·휴가', icon: Clock3 },
+  correction: { label: '근태', icon: Clock3 },
   calendar: { label: '일정', icon: CalendarDays },
   policy: { label: '회사 정책', icon: SlidersHorizontal },
 }
@@ -48,7 +48,7 @@ const descriptions: Record<Schema['NotificationCategory'], string> = {
   team: '팀 업무 변경',
   approvalRequest: '결재 요청',
   approvalResult: '결재 결과',
-  attendance: '근태·휴가',
+  attendance: '근태',
   calendar: '일정 변경',
   due: '업무 마감 전날',
   policy: '회사 정책 변경',
@@ -567,7 +567,7 @@ function PolicySummary({ current }: { current: Schema['Policies'] }) {
         </p>
       </div>
       <div>
-        <strong>전자결재</strong>
+        <strong>결재</strong>
         <p>{approval ? approval.enabledModes.map((m) => modeLabels[m]).join(' · ') : '미설정'}</p>
       </div>
     </>

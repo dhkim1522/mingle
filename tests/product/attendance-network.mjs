@@ -293,7 +293,7 @@ async function employeeScreen({ browser, origin, keys, hr }) {
     const btn = (name, root = phone) => root.getByRole('button', { name, exact: true })
     const dialog = phone.getByRole('dialog')
     await btn('더보기').click()
-    await btn('근태·휴가').click()
+    await btn('근태').click()
     await btn('새 근무 시작').click()
     await btn('출근 기록').click()
     await expect(phone.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeInViewport({ ratio: 1 })

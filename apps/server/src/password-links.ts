@@ -115,13 +115,13 @@ export async function mailReceipt(
   )
   const names = new Map(rows.map((row) => [row.id, row.name]))
   const ids = sortMemberTeams([...names.keys()], rows.length > 2 ? await teamRanks(ctx) : new Map())
-  const team = ids.map((key) => names.get(key)).join(' · ') || '소속 팀 없음'
+  const team = ids.map((key) => names.get(key)).join(' · ') || '소속 조직 없음'
   const role = roles.admin
-    ? '고객사 관리자'
+    ? '관리자'
     : roles.hrAll || roles.hrTeamIds.length
       ? '인사 담당자'
       : roles.leadTeamIds.length
         ? '조직장'
-        : '일반 구성원'
+        : '구성원'
   return { id, email, displayName, team, role, ...delivery }
 }

@@ -60,7 +60,7 @@ const stableTabs = new Map([
       delegation: '위임 관리',
     },
   ],
-  ['근태·휴가 메뉴', { attendance: '내 근태', leave: '내 휴가' }],
+  ['근태 메뉴', { attendance: '내 근무', leave: '내 휴가' }],
 ])
 // CI runs each profile on its own runner and database. Unset runs both in order.
 const only = process.env.MINGLE_LAYOUT_PROFILE
@@ -2512,7 +2512,7 @@ async function review(owner, large) {
         await click('나가기')
         await expect(dialog).toHaveCount(0)
       }
-      await item('attendance', '근태·휴가')
+      await item('attendance', '근태')
       await click('내 휴가')
       const leaveTabs = page.getByRole('group', { name: '휴가 신청 분류' })
       await expect(leaveTabs).toBeVisible()
@@ -2549,7 +2549,7 @@ async function review(owner, large) {
         // A refresh still in flight when the route is removed is answered by the server instead.
         await route.fulfill({ response, json: { ...now, blockedAt: now.serverTime } }).catch(() => {})
       })
-      await click('내 근태')
+      await click('내 근무')
       await expect(page.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeVisible()
       await inspect('attendance-blocked')
       await item('attendance-request', '정정 요청', true)
@@ -2589,7 +2589,7 @@ async function review(owner, large) {
           ['팀 업무 변경', false],
           ['결재 요청', true],
           ['결재 결과', false],
-          ['근태·휴가', true],
+          ['근태', true],
           ['일정 변경', false],
           ['업무 마감 전날', false],
         ]) {
@@ -2668,7 +2668,7 @@ async function review(owner, large) {
       await width(1440)
       await click('계정 발급')
       await dialog.locator('#mx-primary-team').selectOption({ index: 1 })
-      await click('겸직 팀 추가', dialog)
+      await click('겸직 조직 추가', dialog)
       const [first, second] = await fieldEdges()
       assert.ok(Math.abs(first - second) <= 1, 'team rows share columns')
       assert.ok(first - nameEdge >= 36, 'secondary team keeps its remove button')

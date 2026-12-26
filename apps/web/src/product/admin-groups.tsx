@@ -16,7 +16,7 @@ const tones = ['lilac', 'mint', 'blue', 'peach', 'rose'] as const
 function composition(ids: string[], primaryTeams: Map<string, string>) {
   const counts = new Map<string, number>()
   for (const id of ids) {
-    const name = primaryTeams.get(id) ?? '소속 팀 없음'
+    const name = primaryTeams.get(id) ?? '소속 조직 없음'
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
   if (!counts.size) return '구성원이 없어요'
@@ -31,7 +31,7 @@ function teamNames(member: Member, names: Map<string, string>) {
     member.teamIds
       .map((id) => names.get(id))
       .filter(Boolean)
-      .join(' · ') || '소속 팀 없음'
+      .join(' · ') || '소속 조직 없음'
   )
 }
 
@@ -56,7 +56,7 @@ export function GroupsPanel({
 }) {
   const [query, search] = useState('')
   const names = new Map(teams.map((t) => [t.id, t.name]))
-  const primaryTeams = new Map(members.map((m) => [m.id, names.get(m.teamIds[0]) ?? '소속 팀 없음']))
+  const primaryTeams = new Map(members.map((m) => [m.id, names.get(m.teamIds[0]) ?? '소속 조직 없음']))
   const shown = groups.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))
   const current = shown.find((g) => g.id === selectedId) ?? shown[0]
   const included = new Set(current?.memberIds)

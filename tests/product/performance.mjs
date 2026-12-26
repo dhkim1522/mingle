@@ -27,9 +27,9 @@ const budgets = {
 const menus = {
   inbox: ['알림', '알림'],
   directory: ['주소록', '주소록', true],
-  approvals: ['결재', '전자결재'],
-  calendar: ['일정', '회사 캘린더', true],
-  attendance: ['근태·휴가', '근태·휴가', true],
+  approvals: ['결재', '결재'],
+  calendar: ['일정', '일정', true],
+  attendance: ['근태', '근태', true],
   hr: ['인사 관리', '인사 관리', true],
 }
 const runs = 4

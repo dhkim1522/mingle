@@ -178,7 +178,7 @@ export async function account(browser, origin, keys) {
     await dialog.locator('input[name=reason]').fill(reason)
     await dialog.locator('input[name=password]').fill(randomUUID())
     await button('접근 시작', dialog).click()
-    await expect(dialog.getByText('운영자 비밀번호가 맞지 않아요. 다시 입력해 주세요.')).toBeVisible()
+    await expect(dialog.getByText('플랫폼 운영자 비밀번호가 맞지 않아요. 다시 입력해 주세요.')).toBeVisible()
     await expect(dialog.locator('input[name=reason]')).toHaveValue(reason)
     await dialog.locator('input[name=password]').fill(keys.owner)
     await button('접근 시작', dialog).click()

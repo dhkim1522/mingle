@@ -15,11 +15,11 @@
 
 ## 구성원 상태 020
 
-- [020](../../apps/server/sql/020-presence.sql)의 `member_presence`는 회사·구성원별로 본인이 고른 상태(바쁨·자리 비움), 60자 이하 상태 메시지와 만료 시각만 저장한다. 근무 중·퇴근·휴가·회의 중은 저장하지 않고 조회할 때 출퇴근 기록, 승인된 휴가, 회사 캘린더에서 계산한다. 휴가 종류·사유·기간은 복사하지 않는다. 만료된 행은 조회에서 제외하고 다음 변경 때 덮어쓴다. 되돌릴 때는 `DROP TABLE member_presence`로 충분하며 다른 테이블이 참조하지 않는다.
+- [020](../../apps/server/sql/020-presence.sql)의 `member_presence`는 회사·구성원별로 본인이 고른 상태(바쁨·자리 비움), 60자 이하 상태 메시지와 만료 시각만 저장한다. 근무 중·퇴근·휴가·회의 중은 저장하지 않고 조회할 때 출퇴근 기록, 승인된 휴가, 일정에서 계산한다. 휴가 종류·사유·기간은 복사하지 않는다. 만료된 행은 조회에서 제외하고 다음 변경 때 덮어쓴다. 되돌릴 때는 `DROP TABLE member_presence`로 충분하며 다른 테이블이 참조하지 않는다.
 
-## 주 소속 팀 021
+## 주 소속 조직 021
 
-- [021](../../apps/server/sql/021-primary-team.sql)은 `team_members.is_primary`로 구성원마다 한 팀만 주 소속 팀으로 표시한다(회사·구성원별 부분 고유 색인). 발급·소속 변경 요청의 `teamIds` 첫 항목을 주 소속 팀으로 저장하고, 목록은 주 소속 팀을 먼저 반환한다. 소속 행을 지우면 표시도 함께 사라진다. 기존 구성원은 팀 ID 순서의 첫 팀을 주 소속 팀으로 채운다. 되돌릴 때는 색인과 열을 지운다.
+- [021](../../apps/server/sql/021-primary-team.sql)은 `team_members.is_primary`로 구성원마다 한 팀만 주 소속 조직으로 표시한다(회사·구성원별 부분 고유 색인). 발급·소속 변경 요청의 `teamIds` 첫 항목을 주 소속 조직으로 저장하고, 목록은 주 소속 조직을 먼저 반환한다. 소속 행을 지우면 표시도 함께 사라진다. 기존 구성원은 팀 ID 순서의 첫 팀을 주 소속 조직으로 채운다. 되돌릴 때는 색인과 열을 지운다.
 
 ## [025](../../apps/server/sql/025-approval-forms.sql) 결재 양식
 
@@ -110,7 +110,7 @@
 
 - 업무, 팀 일정, 외근·미팅을 등록·수정·취소하면 회사별 `audit`에 한 행을 남긴다. 회사 행사는 이미 회사 변경 이력에 남아 제외한다. 퇴사 인계로 담당자가 바뀐 업무도 업무마다 한 행을 남긴다.
 - `audit.detail`에는 담당자, 상태, 시작일·기한, 프로젝트, 일정 시각, 참석자, 공개 팀처럼 고른 값만 변경 전후로 담는다. 제목·설명·장소는 바뀌었다는 사실(`rewritten`)만 남기고 **내용은 담지 않는다**.
-- 바뀐 값이 없는 저장과 같은 상태 안의 순서 이동은 기록하지 않는다. 회사 관리자와 구성원 화면에는 아직 보여 주지 않으며, 조회 화면은 [#218](https://github.com/dhkim1522/mingle/issues/218)에서 다룬다.
+- 바뀐 값이 없는 저장과 같은 상태 안의 순서 이동은 기록하지 않는다. 관리자와 구성원 화면에는 아직 보여 주지 않으며, 조회 화면은 [#218](https://github.com/dhkim1522/mingle/issues/218)에서 다룬다.
 - 프로젝트의 상태와 버전도 `audit`에서 읽으므로, 기록이 늘어도 느려지지 않게 프로젝트 행만 담은 `audit_projects` 색인을 둔다.
 - 037 서버로 되돌려도 열과 색인은 그대로 둔다. 되돌린 동안의 저장은 기록되지 않는다. [전환 절차](../../infra/pilot.md#037에서-038로-전환)
 
@@ -151,7 +151,7 @@
 | members | `active`·`suspended`·`departed` 상태와 역할·권한 버전·최고관리자 여부를 관리한다. 퇴사 후에도 작성자 참조와 표시명을 보존한다. 기록에 이름을 표시할 때만 `active`가 아닌 행의 ID와 표시명을 읽는다. |
 | owner_context · tenant_actor | 운영 세션·운영자·사유·재확인·만료·종료 시각. I(owner_session_id, closed_at). 행위자는 member_id 또는 owner_id 중 하나만 가지며 각각 U(member_id), U(owner_id). 운영자 작업마다 선택 기록 ID도 남긴다. |
 | member_groups · group_members | 회사별 U(lower(name)). 그룹장은 같은 회사 구성원이며 그룹에 포함될 때만 표시한다. 권한 의미가 없다. |
-| teams · team_members · members.roles | 상위 팀은 동일 회사 팀을 참조한다. U(team_id, member_id). 조직장 권한, 기능별 허용 목록과 전사·부서별 담당 범위를 분리한다. |
+| teams · team_members · members.roles | 상위 조직은 동일 회사 팀을 참조한다. U(team_id, member_id). 조직장 권한, 기능별 허용 목록과 전사·부서별 담당 범위를 분리한다. |
 | settings · policy_release | 설정은 회사당 한 행. 정책 묶음은 발행 ID, 행위자, 시각, 변경 사유를 기록한다. 검토한 모든 종류의 버전이 일치해야 한 번에 발행한다. |
 | policy_version · policy_target | 버전은 U(kind, version), 발행 ID와 검증한 규칙(JSONB)을 보존한다. 회사 기본은 팀 ID가 비어 있을 때 U(kind, effective_at), 근무·휴가의 팀 예외는 U(kind, team_id, effective_at)로 같은 날 다른 팀 발행을 허용한다. 결재 정책에는 팀 ID를 허용하지 않는다. |
 | profile · hr_record · hr_change | 앞 두 테이블 각각 U(member_id). 공개 이름·직책과 비공개 사번·재직 이력을 분리한다. 인사 이력 I(record_id, changed_at, id). |

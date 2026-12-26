@@ -90,7 +90,7 @@ function registration(id) {
         ]),
     ),
     note('등록 직후 최고관리자의 임시 비밀번호를 한 번만 확인할 수 있어요.', 'peach', 'key-round'),
-    password('운영자 비밀번호'),
+    password('플랫폼 운영자 비밀번호'),
   )
   return modal(
     companies(),
@@ -111,7 +111,7 @@ function issued(ops) {
       'members',
       '계정 발급 완료',
       stack(
-        flex(box('circle-check', 'mint'), copy('한가람 · 제품팀', '일반 구성원')),
+        flex(box('circle-check', 'mint'), copy('한가람 · 제품팀', '구성원')),
         div(
           'panel',
           facts([
@@ -390,7 +390,7 @@ function members(id = 'members') {
       role
         ? ''
         : org
-          ? muted('팀장 미지정 · 상위 조직 모래상자')
+          ? muted('조직장 미지정 · 상위 조직 모래상자')
           : '',
       org
         ? div('center', box('users-round') + b('구성원이 없어요'))
@@ -408,7 +408,7 @@ function members(id = 'members') {
                       flex(b(n), j === 0 ? tag('최고관리자') : '') +
                         small(
                           role
-                            ? ['회사 관리 · 제품팀장', '인사 담당자', '디자인팀장'][j]
+                            ? ['관리자 · 조직장', '인사 담당자', '조직장'][j]
                             : j === 2
                               ? '디자인팀 · 제품팀 · sol@sand.mingle.test'
                               : ['min', 'yun'][j] + '@sand.mingle.test · ' + team.split(' ·')[0],
@@ -649,7 +649,7 @@ function policy(id) {
         'clipboard-check',
         '결재선 기준',
         two(inp('기준 금액', '1,000,000원'), sel('최종 결재자', '회사 대표')) +
-          togg('휴가 기본 결재선 지정', '소속 팀의 조직장을 첫 결재자로 지정해요.', true),
+          togg('휴가 기본 결재선 지정', '소속 조직의 조직장을 첫 결재자로 지정해요.', true),
         'mint',
       ),
   ][k]
@@ -788,7 +788,7 @@ function admin(id) {
             'shield-alert',
           ),
           inp('접근 사유', '업무 화면 오류 문의 확인'),
-          password('운영자 비밀번호 재확인'),
+          password('플랫폼 운영자 비밀번호 재확인'),
         ),
         footer('company', '접근 시작', 'data'),
       )
@@ -817,7 +817,7 @@ function admin(id) {
           sel('기준 시간대', 'Asia/Seoul'),
           sel('테마', '라일락'),
           inp('변경 사유', '고객사명 표기 정정'),
-          password('운영자 비밀번호 재확인'),
+          password('플랫폼 운영자 비밀번호 재확인'),
         ),
         footer('company'),
       )
@@ -838,7 +838,7 @@ function admin(id) {
             'shield-alert',
           ),
           inp('처리 사유', stop ? '계약 종료 요청' : '본인 확인 후 복구 요청'),
-          password('운영자 비밀번호 재확인'),
+          password('플랫폼 운영자 비밀번호 재확인'),
         ),
         footer('company', stop ? '운영 정지' : '최고관리자 복구', 'company', '취소', stop),
       )
@@ -856,7 +856,7 @@ function admin(id) {
           inp('조직 이름', editing ? '연구소' : '서비스기획팀'),
           sel('조직 유형', editing ? '본부' : '팀'),
           sel('상위 조직', editing ? '없음 · 회사 직속' : '경영지원본부'),
-          editing ? '팀장 없음 · 구성원 0명' : '',
+          editing ? '조직장 없음 · 구성원 0명' : '',
         ),
         footer('org', editing ? '저장' : '만들기'),
         '',

@@ -91,7 +91,7 @@ export function TeamWork(props: WorkProps) {
       <EmptyState
         icon={UsersRound}
         title="소속 팀이 없어요"
-        description="회사 관리자에게 팀 배정을 요청해 주세요."
+        description="관리자에게 팀 배정을 요청해 주세요."
       />
     </main>
   )

@@ -272,7 +272,7 @@ function approvals(id = 'approvals') {
     .join('')
   return desk(
     'approvals',
-    header('전자결재', main('새 기안', 'compose-pick', 'plus')) +
+    header('결재', main('새 기안', 'compose-pick', 'plus')) +
       tabs(approvalTabs, id) +
       card(
         row(
@@ -457,10 +457,10 @@ function attendance(id = 'attendance') {
   )
   return desk(
     'attendance',
-    header('근태·휴가', leave ? main('휴가 신청', 'request', 'plus') : '') +
+    header('근태', leave ? main('휴가 신청', 'request', 'plus') : '') +
       tabs(
         [
-          ['attendance', '내 근태', 'clock-3'],
+          ['attendance', '내 근무', 'clock-3'],
           ['leave', '내 휴가', 'calendar-days'],
         ],
         leave ? 'leave' : 'attendance',
@@ -472,7 +472,7 @@ function hr(id, empty = false) {
   const who = empty ? person('한가람', '제품팀 · 팀원', 'blue') : person('김하늘', '제품팀 · 대표')
   const list = card(
     title('users-round', '구성원'),
-    search('이름 또는 팀 검색'),
+    search('이름 또는 조직 검색'),
     div(
       '',
       userRows
@@ -501,7 +501,7 @@ function hr(id, empty = false) {
           facts([
             ['입사일', '2025년 3월 4일'],
             ['고용 형태', '정규직'],
-            ['소속 팀', '제품팀'],
+            ['소속 조직', '제품팀'],
             ['직책', '대표'],
             ['근무지', '서울 본사'],
           ]),
@@ -684,7 +684,7 @@ function passwordLink(id) {
       stack(
         muted(
           first
-            ? '회사 관리자에게 비밀번호 설정 메일을 다시 요청해 주세요.'
+            ? '관리자에게 비밀번호 설정 메일을 다시 요청해 주세요.'
             : '비밀번호 찾기에서 새 링크를 받아 주세요.',
         ),
         first ? main('로그인으로 돌아가기', 'login', 'arrow-left') : main('새 링크 요청', 'ask'),
@@ -893,7 +893,7 @@ function notificationSettings(id) {
   const quiet = id === 'alerts-quiet'
   const line = (label, action, hint) => div('alert-line',between(copy(label,hint),action))
   const toggle = (enabled) => div('switch'+(enabled?' on':''),'')
-  const categories = ['1:1 대화','그룹 대화','내 업무 배정','팀 업무 변경','결재 요청','결재 결과','근태·휴가','일정 변경','업무 마감 전날']
+  const categories = ['1:1 대화','그룹 대화','내 업무 배정','팀 업무 변경','결재 요청','결재 결과','근태','일정 변경','업무 마감 전날']
   const pushes = [true,false,true,false,true,false,true,false,false]
   const summary = go(on?'alerts':'alerts-on', i('bell',20)+copy('이 기기 푸시 알림',on?'':'켜면 알림 권한을 요청해요.')+toggle(on),'alert-push lilac')
   const details = on ? div('alert-options',

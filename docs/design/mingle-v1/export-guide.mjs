@@ -143,6 +143,11 @@ table(
   ['상태', '원칙', '사용 문구', '화면'],
   d.states.map(([name, rule, example, id]) => [name, rule, example, screen(id)]),
 )
+add('### 역할과 업무 이름')
+const names = (rows) => rows.map(([name, meaning, avoid]) => [name, meaning, avoid.join(', ') || '-'])
+table(['역할', '뜻', '쓰지 않는 말'], names(d.names.roles))
+table(['업무와 화면', '뜻', '쓰지 않는 말'], names(d.names.work))
+add('### 메뉴와 탭', d.names.rules.map((rule, i) => `${i + 1}. ${rule}`).join('\n'))
 add('### 용어와 문장', d.copy, '### 키보드와 화면 전환', d.behavior)
 if (!portable)
   add(

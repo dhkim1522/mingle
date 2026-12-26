@@ -29,7 +29,7 @@ const categories: Record<PushType, string> = {
   team: '팀 업무 변경',
   approvalRequest: '결재 요청',
   approvalResult: '결재 결과',
-  attendance: '근태·휴가',
+  attendance: '근태',
   calendar: '일정 변경',
   due: '업무 마감 전날',
 }
