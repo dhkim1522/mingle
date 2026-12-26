@@ -156,6 +156,9 @@
 - **flex** 출근할 때 고르기와 미리 등록을 모두 지원. — [근무 등록](https://guide.flex.team/en/articles/10300703-how-do-i-register-work-business-trip-field-work-and-remote-work-schedules)
 - **네이버웍스** 외근·출장·재택도 결재로 신청. — [결재 문서 작성](https://help.worksmobile.com/ko/use-guides/approval/pc-web/write-approval-document/)
 - **다우오피스** 하루 미만은 직원이 상태 변경, 하루 이상은 결재(326~327쪽, 2020년판). — [사용자 가이드](https://daouoffice.com/cloud_guide/etc/daouoffice_member.pdf)
+- **다우오피스HR** 출장·교육을 미리 결재받으면 지정한 시간에 근무상태 자동 반영. 종일 상태는 제외. 출근 기록을 생략하는지는 적혀 있지 않음. — [2026-10-27 업데이트](https://hr.daouoffice.com/blog/hr-feature-update-261027)
+- **flex** 미리 등록한 근무는 실시간 기록이 없어도 인정. 출장에만 해당하는 설명은 아님. 같은 날 실시간 기록이 있으면 그 기록이 우선. — [근무 등록](https://guide.flex.team/en/articles/10300703-how-do-i-register-work-business-trip-field-work-and-remote-work-schedules), [웹 등록](https://guide.flex.team/en/articles/10285172-how-to-register-work-schedules-on-flex-web)
+- **시프티** 외근·출장 일정을 간주근로 유형으로 두면 출퇴근 기록 없이 예정 시간을 근무로 인정. — [간주근로](https://shiftee.io/ko/help/article/deemedWork)
 
 ## GPS 출근 확인
 
