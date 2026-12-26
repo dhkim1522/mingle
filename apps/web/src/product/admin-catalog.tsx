@@ -122,7 +122,7 @@ export function CatalogView({
           <div className="mx-form">
             <SearchField
               label="구성원 검색"
-              placeholder="이름 또는 팀 검색"
+              placeholder="이름 또는 조직 검색"
               value={query}
               onChange={(e) => {
                 search(e.target.value)

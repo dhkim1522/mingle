@@ -6,7 +6,7 @@
 
 ## 1. 관리자가 팀을 만들고 구성원이 합류한다
 
-1. 고객사 관리자가 [팀을 만들고](../design/review.html#26) 희망 아이디·이름과 담당 범위를 확인한 뒤 [계정을 발급한다](../design/managed-accounts.html#2). 여러 명이면 [명단 검토](../design/managed-accounts.html#3) 후 한 번에 발급한다.
+1. 관리자가 [팀을 만들고](../design/review.html#26) 희망 아이디·이름과 담당 범위를 확인한 뒤 [계정을 발급한다](../design/managed-accounts.html#2). 여러 명이면 [명단 검토](../design/managed-accounts.html#3) 후 한 번에 발급한다.
 2. 기본 상태에서는 직원이 임시 비밀번호로 로그인한 뒤 비밀번호를 변경한다. 링크 발송을 켜면 직원은 개인 이메일의 [최초 설정 링크](../design/mingle-v1/index.html#first)에서 72시간 안에 비밀번호를 설정한 후 안내받은 아이디와 새 비밀번호로 로그인한다.
 3. 첫 로그인 후 [비어 있는 대화 목록](../design/review.html#23)에서 동료를 찾는다. [조직도](../design/review.html#9)에서 소속을 확인하고 [1:1 대화](../design/review.html#16)를 연다. 같은 동료를 다시 선택하면 기존 방이 열린다.
 
@@ -35,7 +35,7 @@
 1. [팀 보드](../design/review.html#3)에서 ‘환영 키트 시안 정리’를 찾는다. [캘린더](../design/review.html#4)에서 같은 업무와 18일 회의를 구별한다. 회의는 [별도 일정 등록](../design/review.html#30)과 [일정 상세](../design/review.html#88)에서 관리한다.
 2. 담당자는 [참여자 상세](../design/review.html#111)의 ‘마감일 수정’을 연다. [업무 편집](../design/review.html#44)에서 상태를 ‘진행 중’으로 바꾸고 마감일을 다음 주 월요일인 21일로 옮긴다. [변경 결과](../design/review.html#45)의 보드와 캘린더에서 날짜가 일치하고 회의는 18일에 남는다.
 
-**다른 시작점**　팀장은 [프로젝트](../design/review.html#28)를 만들고 구성원은 [새 업무](../design/review.html#29)를 추가한다. [빈 보드](../design/review.html#89)에서는 프로젝트 없이도 첫 업무를 만들 수 있음을 안내한다.
+**다른 시작점**　조직장은 [프로젝트](../design/review.html#28)를 만들고 구성원은 [새 업무](../design/review.html#29)를 추가한다. [빈 보드](../design/review.html#89)에서는 프로젝트 없이도 첫 업무를 만들 수 있음을 안내한다.
 
 **복구**　[동시 수정](../design/review.html#31)은 묻지 않고 각자 고친 칸만 저장하며, 같은 칸은 마지막 저장이 남는다. [알림](../design/review.html#39)을 눌렀을 때 권한이 없으면 [접근 제한](../design/review.html#32)을 안내하고 미리보기도 지운다.
 
@@ -63,7 +63,7 @@
 | [위임 신청](../design/review.html#98)과 [대결자 판단](../design/review.html#99) | 범위와 처리 시각이 맞는지 확인한다. 예시에서는 일반 기안만 처리하고 23일 오전 9시부터 원 결재자가 다시 맡는다. |
 | [미처리 결재자 정지](../design/review.html#104) | 기안자는 시스템 종료 사유를 확인하고 새 결재선을 구성한다. 이미 남긴 판단은 원문에만 보존한다. |
 
-## 6. 고객사 관리자가 설정을 바꾸고 인사 담당자가 기록을 확인한다
+## 6. 관리자가 설정을 바꾸고 인사 담당자가 기록을 확인한다
 
 1. [관리 홈](../design/review.html#49)에서 [미설정 기준](../design/review.html#113)이 있으면 먼저 등록한다. [근무표](../design/review.html#79), [휴가 단위·이월](../design/review.html#80), [금액별 결재선](../design/review.html#81)을 확인한다. [변경 검토](../design/review.html#62)에서 적용 대상과 시점을 확인한다. [다른 관리자가 먼저 저장](../design/review.html#82)하면 전체 변경을 보류하고 최신 버전과 비교한다.
 2. [라일락](../design/review.html#11), [포레스트](../design/review.html#12), [오션](../design/review.html#17), [테라코타](../design/review.html#18)를 미리 본다. 각 색상의 [라일락 결과](../design/review.html#41), [포레스트 결과](../design/review.html#19), [오션 결과](../design/review.html#42), [테라코타 결과](../design/review.html#43)를 비교한다. 적용 전에는 다른 구성원의 화면이 바뀌지 않는다.

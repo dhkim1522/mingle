@@ -288,6 +288,9 @@ importers:
       aws4fetch:
         specifier: 1.0.20
         version: 1.0.20
+      busboy:
+        specifier: 1.6.0
+        version: 1.6.0
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
@@ -319,6 +322,9 @@ importers:
       '@serve-tools/postgres':
         specifier: 0.1.0
         version: 0.1.0
+      '@types/busboy':
+        specifier: 1.5.4
+        version: 1.5.4
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -2370,6 +2376,9 @@ packages:
 
   '@types/body-parser@2.2.0':
     resolution: {integrity: sha512-2xqOfKcCjEVvPzOqRa3Db4+CzY45+urO0ib+EvtV5G8z2SRhjVsEI8C6fXZjd0gLEszk27Z3UTpSgTI5Nh5QTg==}
+
+  '@types/busboy@1.5.4':
+    resolution: {integrity: sha512-kG7WrUuAKK0NoyxfQHsVE6j1m01s6kMma64E+OZenQABMQyTJop1DumUWcLwAQ2JzpefU7PDYoRDKl8uZosFjw==}
 
   '@types/connect@3.4.38':
     resolution: {integrity: sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==}
@@ -5415,6 +5424,10 @@ snapshots:
   '@types/body-parser@2.2.0':
     dependencies:
       '@types/connect': 3.4.38
+      '@types/node': 24.19.5
+
+  '@types/busboy@1.5.4':
+    dependencies:
       '@types/node': 24.19.5
 
   '@types/connect@3.4.38':

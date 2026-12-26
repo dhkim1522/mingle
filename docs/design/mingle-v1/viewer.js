@@ -68,7 +68,7 @@ function showMenu(id) {
               'my-status': ['circle-dot', '내 상태'],
               inbox: ['bell', '알림'],
               'company-calendar': ['calendar-days', '일정'],
-              attendance: ['clock-3', '근태·휴가'],
+              attendance: ['clock-3', '근태'],
               hr: ['briefcase-business', '인사 관리'],
               home: ['building-2', '관리자 시스템'],
             }[x]

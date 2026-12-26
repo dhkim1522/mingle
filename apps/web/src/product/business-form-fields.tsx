@@ -39,7 +39,7 @@ import {
 } from './business-form-picker'
 import { Loading } from './controls'
 import { exceeds, type FieldRule, tooLong } from './field-rules'
-import { attachmentHint } from './files'
+import { attachmentHint, type RefusedFile, RefusedFiles } from './files'
 import {
   amountIssue,
   amountRule,
@@ -416,7 +416,8 @@ export function FormInputs({
   existingFiles,
   disabled,
   directory,
-  fileProblem,
+  refusedFiles = [],
+  dismissRefused,
   addFiles,
   removeFile,
   follow,
@@ -434,8 +435,9 @@ export function FormInputs({
   existingFiles: ReactNode
   disabled: boolean
   directory: DirectoryState
-  /** Why the last pick was refused, shown right under the picker. */
-  fileProblem?: string
+  /** Picked files that cannot be attached. They stay in the list with the reason until taken out. */
+  refusedFiles?: RefusedFile[]
+  dismissRefused?: (key: string) => void
   addFiles: (files: File[]) => void
   removeFile: (index: number) => void
 }) {
@@ -792,13 +794,8 @@ export function FormInputs({
             describedBy={mark['aria-describedby']}
             onFiles={addFiles}
           />
-          {fileProblem && (
-            <div className="mg-attachment-list">
-              <small role="alert">{fileProblem}</small>
-            </div>
-          )}
           {existingFiles}
-          {files.length > 0 && (
+          {files.length + refusedFiles.length > 0 && (
             <div className="mg-attachment-list">
               {files.map((file, index) => (
                 <AttachmentRow
@@ -808,6 +805,7 @@ export function FormInputs({
                   onRemove={() => removeFile(index)}
                 />
               ))}
+              <RefusedFiles files={refusedFiles} onRemove={(key) => dismissRefused?.(key)} />
             </div>
           )}
           {note}

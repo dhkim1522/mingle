@@ -89,7 +89,7 @@ const tenantCodes = {
 } as const
 // The operator's own password, asked again before sensitive actions.
 const ownerCheck = {
-  INVALID_CREDENTIALS: ['password', '운영자 비밀번호가 맞지 않아요. 다시 입력해 주세요.'],
+  INVALID_CREDENTIALS: ['password', '플랫폼 운영자 비밀번호가 맞지 않아요. 다시 입력해 주세요.'],
 } as const
 const states = { active: '운영 중', suspended: '정지', provisioning: '개설 중' }
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
@@ -337,7 +337,7 @@ function Console({
         : fields.check({
             name: panel === 'edit' && !read(values, 'name') && '고객사 이름을 입력해 주세요.',
             reason: asksReason && !reason && `${reasons[panel]}를 입력해 주세요.`,
-            password: asksPassword && !password && '운영자 비밀번호를 입력해 주세요.',
+            password: asksPassword && !password && '플랫폼 운영자 비밀번호를 입력해 주세요.',
           })
     if (ready)
       void run(async () => {
@@ -909,7 +909,7 @@ function Console({
             )}
             {asksPassword && (
               <label htmlFor="mx-check-password">
-                운영자 비밀번호 재확인
+                플랫폼 운영자 비밀번호 재확인
                 <Input
                   type="password"
                   id="mx-check-password"

@@ -15,6 +15,7 @@ function guide() {
   ) => `<table class="ds-grid ${cls}"><thead><tr>${items(headers, (h) => `<th scope="col">${h}</th>`)}</tr></thead>
     <tbody>${items(rows, (row) => `<tr>${items(row, (cell, i) => (i === 0 ? `<th scope="row">${cell}</th>` : `<td data-heading="${headers[i]}">${cell}</td>`))}</tr>`)}</tbody></table>`
   const dims = (rows, label = '구성 요소') => table([label, 'PC', '모바일', '적용 기준'], rows, 'ds-dims')
+  const names = (rows) => rows.map(([name, meaning, avoid]) => [name, meaning, avoid.join(', ') || '-'])
   const subtitle = (title, desc = '') => `<h3>${title}</h3>${desc ? `<p>${desc}</p>` : ''}`
   const section = (id, html) => {
     const idx = Object.keys(d.chapters).indexOf(id) + 1
@@ -101,7 +102,7 @@ function guide() {
     ],
     choices: [
       crop('alerts', 390, 26, 331, 338, 140, '설정 탭과 알림 스위치'),
-      crop('roles', 390, 26, 472, 338, 150, '소속 체크와 팀 내 역할'),
+      crop('roles', 390, 26, 472, 338, 150, '소속 체크와 조직 내 역할'),
     ],
     cards: [
       crop('roles', 390, 26, 118, 338, 105, '구성원 프로필과 상태'),
@@ -143,6 +144,9 @@ function guide() {
     ]),
     'ds-states',
   )}
+    ${subtitle('역할과 업무 이름')}${table(['역할', '뜻', '쓰지 않는 말'], names(d.names.roles), 'ds-states')}
+    ${table(['업무와 화면', '뜻', '쓰지 않는 말'], names(d.names.work), 'ds-states')}
+    ${subtitle('메뉴와 탭')}<ol>${items(d.names.rules, (rule) => `<li>${rule}</li>`)}</ol>
     ${subtitle('용어와 문장', d.copy)}${subtitle('키보드와 화면 전환', d.behavior)}
     <p class="ds-caption">${d.scopeNote}</p><a class="ds-up" href="#guide">처음으로 ${sym('chevron-up', 16)}</a>`
   return `<div class="guidepage" data-preview="${matchMedia('(max-width:700px)').matches ? 'mobile' : 'pc'}">

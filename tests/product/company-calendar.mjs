@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
 import { fixture } from './managed-login.mjs'
 
-// 회사 캘린더: 전 직원 부재(이름·기간만), 외근·미팅과 회사 행사의 권한, 고객사 분리,
+// 일정: 전 직원 부재(이름·기간만), 외근·미팅과 회사 행사의 권한, 고객사 분리,
 // 내 본부·팀 캘린더 겹쳐 보기에서 다른 팀 일정이 섞이지 않는지 확인한다.
 export async function companyCalendar(origin, keys) {
   const [admin, member, other, outsider] = [api(origin), api(origin), api(origin), api(origin)]

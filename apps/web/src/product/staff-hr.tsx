@@ -251,9 +251,7 @@ function Editor({
           </>
         )}
         {ranks?.length === 0 && (
-          <Notice tone="warning">
-            회사에 등록된 직급이 없어요. 조직 관리자에게 직급 등록을 요청해 주세요.
-          </Notice>
+          <Notice tone="warning">회사에 등록된 직급이 없어요. 관리자에게 직급 등록을 요청해 주세요.</Notice>
         )}
         {record && (
           <div className="staff-pair">
@@ -284,7 +282,7 @@ function Editor({
         {record ? (
           <>
             <Reason field={fields.field('reason', { limit: 1000 })} error={fields.message('reason')} />
-            <small className="mx-muted">권한과 계정 정지는 회사 관리자가 처리해요.</small>
+            <small className="mx-muted">권한과 계정 정지는 관리자가 처리해요.</small>
           </>
         ) : (
           <small className="mx-muted">입사일부터 적용돼요. 처리자가 인사 이력에 남아요.</small>
@@ -333,7 +331,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
             ['입사일', dayLabel(record.joinedOn, true)],
             ['사번', record.employeeNumber],
             ['부서', record.department],
-            ['소속 팀', person.teams],
+            ['소속 조직', person.teams],
             ['직급', record.position],
             ['퇴사일', record.endedOn ? dayLabel(record.endedOn, true) : '미등록'],
           ]}
@@ -635,7 +633,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
               m.teamIds
                 .map((id) => teamNames.get(id))
                 .filter(Boolean)
-                .join(' · ') || '소속 팀 없음',
+                .join(' · ') || '소속 조직 없음',
             record: recordsByMember.get(m.id),
           }))
         const visible = new Set(rows.map((p) => p.id))
@@ -700,7 +698,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
         </div>
       </header>
       <div className="staff-content">
-        {!session.hrAll && <h2 className="staff-heading">담당 팀 인사</h2>}
+        {!session.hrAll && <h2 className="staff-heading">담당 조직 인사</h2>}
         {!people ? (
           <Loading error={error} reload={reload} />
         ) : tab === '정정' ? (
@@ -717,7 +715,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
                 </div>
                 <SearchField
                   label="담당 구성원 찾기"
-                  placeholder={canRead ? '이름, 팀 또는 사번 검색' : '이름 또는 팀 검색'}
+                  placeholder={canRead ? '이름, 조직 또는 사번 검색' : '이름 또는 조직 검색'}
                   value={query}
                   onChange={(e) => {
                     search(e.target.value)

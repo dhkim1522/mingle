@@ -21,7 +21,7 @@ import { formIcon } from './business-form-kinds'
 import { leaderOf, useFormDirectory } from './business-form-picker'
 import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
-import { attachmentProblem, Files } from './files'
+import { Files, type RefusedFile, sortPicked } from './files'
 import { amountIssue, amountRule, groupNumber, NumberInput, plainNumber } from './number-input'
 
 type Copy = Schema['DraftRecovery']
@@ -124,7 +124,7 @@ function DraftEditor({
   })
   const valuesRef = useRef(values)
   const [files, setFiles] = useState<File[]>([])
-  const [fileProblem, setFileProblem] = useState('')
+  const [refused, setRefused] = useState<RefusedFile[]>([])
   // Keys are 'title', 'amount' and the ids of the form's own items.
   const fields = useFieldErrors<string>('biz-draft')
   const existingFiles = base?.attachmentIds.length ?? 0
@@ -521,19 +521,17 @@ function DraftEditor({
               }
               disabled={action.busy}
               directory={directory}
-              fileProblem={fileProblem}
+              refusedFiles={refused}
+              dismissRefused={(key) => setRefused((old) => old.filter((f) => f.key !== key))}
               addFiles={(picked) => {
-                const valid = picked.filter((file) => !attachmentProblem(file))
-                setFileProblem(picked.map(attachmentProblem).find(Boolean) ?? '')
+                const { valid, refused: problems } = sortPicked(picked)
+                setRefused((old) => [...old, ...problems])
                 if (!valid.length) return
                 setFiles((previous) => [...previous, ...valid])
                 for (const f of form.fields) if (f.kind === 'file') fields.clear(f.id)
                 markEdited()
               }}
-              removeFile={(index) => {
-                setFileProblem('')
-                setFiles(files.filter((_, i) => i !== index))
-              }}
+              removeFile={(index) => setFiles(files.filter((_, i) => i !== index))}
             />
           </div>
         ) : (

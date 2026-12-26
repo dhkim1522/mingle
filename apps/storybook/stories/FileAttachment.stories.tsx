@@ -8,7 +8,7 @@ const meta = {
   component: FilePicker,
   tags: ['autodocs'],
   args: {
-    hint: '파일당 최대 10MB',
+    hint: '파일당 최대 20MB',
     multiple: true,
   },
 } satisfies Meta<typeof FilePicker>

@@ -616,8 +616,8 @@ export async function migrateLegacy(origin) {
             )
           await apply()
           await db.query('SAVEPOINT file_size')
-          await add(10485760)
-          for (const bytes of [0, 10485761]) {
+          await add(20971520)
+          for (const bytes of [0, 20971521]) {
             await db.query('SAVEPOINT refused')
             await assert.rejects(add(bytes), { code: '23514', constraint: 'attachments_bytes_check' })
             await db.query('ROLLBACK TO SAVEPOINT refused')

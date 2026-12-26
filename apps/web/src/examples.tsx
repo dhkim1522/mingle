@@ -219,7 +219,7 @@ export function Demo({
       return (
         <div className="mg-attachment-list">
           <FilePicker
-            hint="파일당 최대 10MB"
+            hint="파일당 최대 20MB"
             multiple
             onFiles={(picked) => setFiles((old) => [...old, ...picked])}
           />

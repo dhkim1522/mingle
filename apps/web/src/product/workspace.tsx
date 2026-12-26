@@ -105,7 +105,7 @@ const views = [
   { id: 'calendar', text: '일정', icon: CalendarDays },
   { id: 'directory', text: '주소록', icon: ContactRound },
   { id: 'approvals', text: '결재', icon: ClipboardCheck },
-  { id: 'attendance', text: '근태·휴가', icon: Clock3 },
+  { id: 'attendance', text: '근태', icon: Clock3 },
 ] as const
 
 type Area = (typeof views)[number]['id'] | 'hr'
@@ -616,7 +616,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             {active.some((view) => view.id === 'attendance') && (
               <Button variant="secondary" onClick={() => openFromMenu(() => setArea('attendance'))}>
                 <Clock3 size={18} />
-                근태·휴가
+                근태
               </Button>
             )}
             {canReview && (
@@ -774,7 +774,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               <EmptyState
                 icon={LockKeyhole}
                 title="사용할 수 있는 메뉴가 없어요"
-                description="회사 관리자에게 권한을 요청해 주세요."
+                description="관리자에게 권한을 요청해 주세요."
               />
             )}
           </div>

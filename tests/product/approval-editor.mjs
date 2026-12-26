@@ -294,7 +294,7 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await expect(
     editor.getByText('양식이 너무 커서 저장하지 못했어요. 입력 항목이나 선택지를 줄여 주세요.'),
   ).toBeVisible()
-  await expect(editor.getByText('10MB 이하의 파일을 선택해 주세요.')).toHaveCount(0)
+  await expect(editor.getByText('20MB 이하의 파일을 선택해 주세요.')).toHaveCount(0)
   await page.unroute(forms, tooLarge)
   await description.fill(original)
   await button('저장').click()

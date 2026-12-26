@@ -434,7 +434,7 @@ export interface paths {
         get: operations["getMyPresence"];
         /**
          * 바쁨·자리 비움과 상태 메시지를 정한 시간 동안 표시
-         * @description 본인 상태만 바꾼다. 근무 중·퇴근·휴가·회의 중은 근태 기록, 승인된 휴가, 회사 캘린더에서 자동으로 정해 직접 고를 수 없다. choice와 message가 모두 없으면 직접 고른 상태를 해제한다. 유지 시간이 지나면 자동 상태로 돌아간다.
+         * @description 본인 상태만 바꾼다. 근무 중·퇴근·휴가·회의 중은 근태 기록, 승인된 휴가, 일정에서 자동으로 정해 직접 고를 수 없다. choice와 message가 모두 없으면 직접 고른 상태를 해제한다. 유지 시간이 지나면 자동 상태로 돌아간다.
          */
         put: operations["setMyPresence"];
         post?: never;
@@ -870,7 +870,7 @@ export interface paths {
         /** 팀 안의 프로젝트 조회 */
         get: operations["listProjects"];
         put?: never;
-        /** 팀장이 프로젝트 등록 */
+        /** 조직장이 프로젝트 등록 */
         post: operations["createProject"];
         delete?: never;
         options?: never;
@@ -891,7 +891,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** 팀장이 프로젝트 이름 변경 또는 보관·복원 */
+        /** 조직장이 프로젝트 이름 변경 또는 보관·복원 */
         patch: operations["updateProject"];
         trace?: never;
     };
@@ -991,7 +991,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** 작성자 또는 팀장이 일정 변경 */
+        /** 작성자 또는 조직장이 일정 변경 */
         patch: operations["updateEvent"];
         trace?: never;
     };
@@ -1004,7 +1004,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 작성자 또는 팀장이 일정 취소 후 이력 보존 */
+        /** 작성자 또는 조직장이 일정 취소 후 이력 보존 */
         post: operations["cancelEvent"];
         delete?: never;
         options?: never;
@@ -1152,7 +1152,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** 상위 팀과 이름 변경, 순환 거부 */
+        /** 상위 조직과 이름 변경, 순환 거부 */
         patch: operations["editTeam"];
         trace?: never;
     };
@@ -2146,7 +2146,7 @@ export interface paths {
         };
         /**
          * 회사 인터넷 출근 확인 설정
-         * @description 정책 설정의 출근 확인 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 고객사 관리자에게만 제공한다.
+         * @description 정책 설정의 출근 확인 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 관리자에게만 제공한다.
          */
         get: operations["getAttendanceNetwork"];
         /**
@@ -2169,7 +2169,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 고객사 관리자 전용 변경 이력
+         * 관리자 전용 변경 이력
          * @description 54번 화면. 현재 회사에 확정된 조직·권한·설정 및 정책 발행만 시각과 ID 역순으로 반환한다. 실패·취소·미리보기·업무 열람은 제외한다. 정책 종류별 한 건을 같은 트랜잭션에서 남긴다. 관리자 역할을 잃으면 커서도 무효다. 인사 역할만으로 접근할 수 없다.
          */
         get: operations["listAdminChanges"];
@@ -2537,7 +2537,7 @@ export interface components {
             personalEmail?: string;
             username: string;
             displayName: string;
-            /** @description 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다. */
+            /** @description 첫 항목이 주 소속 조직이다. 응답도 주 소속 조직을 먼저 둔다. */
             teamIds: components["schemas"]["Id"][];
             roles: components["schemas"]["Roles"];
             contact?: components["schemas"]["DirectoryCard"];
@@ -3402,7 +3402,7 @@ export interface components {
         Invitation: {
             /**
              * Format: uri
-             * @description 조직 관리자 발급·재발급 직후에만 반환한다. 목록이나 운영자 조회에는 포함하지 않는다.
+             * @description 관리자 발급·재발급 직후에만 반환한다. 목록이나 운영자 조회에는 포함하지 않는다.
              */
             readonly inviteUrl?: string;
             id: components["schemas"]["Id"];
@@ -3431,7 +3431,7 @@ export interface components {
             /** Format: email */
             email: string;
             displayName: string;
-            /** @description 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다. */
+            /** @description 첫 항목이 주 소속 조직이다. 응답도 주 소속 조직을 먼저 둔다. */
             teamIds: components["schemas"]["Id"][];
             roles: components["schemas"]["Roles"];
             /** @enum {string} */
@@ -3446,7 +3446,7 @@ export interface components {
         MemberPatch: {
             contact?: components["schemas"]["DirectoryCard"];
             roles?: components["schemas"]["Roles"];
-            /** @description 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다. */
+            /** @description 첫 항목이 주 소속 조직이다. 응답도 주 소속 조직을 먼저 둔다. */
             teamIds?: components["schemas"]["Id"][];
             /** @enum {string} */
             status?: "active" | "suspended" | "departed";
@@ -3455,7 +3455,7 @@ export interface components {
             userType?: string;
         };
         Settings: {
-            /** @description 회사 이름. 구성원과 관리자 화면에 표시한다. */
+            /** @description 회사 이름. 구성원과 관리자 시스템에 표시한다. */
             name?: string;
             /** @enum {string} */
             theme: "lilac" | "forest" | "ocean" | "terracotta";
@@ -3656,7 +3656,7 @@ export interface components {
          *     }
          */
         Balance: {
-            /** @description 오늘 적용되는 근무 정책의 하루 근무 시간(분). 인사 관리자가 구성원 잔액을 볼 때만 있고, 근무 정책이 없으면 없음 */
+            /** @description 오늘 적용되는 근무 정책의 하루 근무 시간(분). 인사 담당자가 구성원 잔액을 볼 때만 있고, 근무 정책이 없으면 없음 */
             dailyMinutes?: number;
             leaveTypeName?: string;
             leaveType: components["schemas"]["Id"];
@@ -6508,7 +6508,7 @@ export interface operations {
     getCsrf: {
         parameters: {
             query: {
-                /** @description 회사 관리자는 app 사용 */
+                /** @description 관리자는 app 사용 */
                 surface: "app" | "platform";
             };
             header?: never;

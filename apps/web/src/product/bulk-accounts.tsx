@@ -135,7 +135,7 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
       if (seen.has(username)) return '명단에 중복된 아이디'
       if (existing.has(username + '@' + domain)) return '이미 사용 중인 아이디'
       if (!displayName || displayName.length > 100) return '이름을 확인해 주세요.'
-      if (matches.length > 1) return '같은 이름의 팀은 개별 발급해 주세요.'
+      if (matches.length > 1) return '같은 이름의 조직은 개별 발급해 주세요.'
       if (!matches.length) return '등록된 부서 이름을 입력해 주세요.'
       if (!listed(catalog.userTypes, userType)) return '사용자 유형 목록에 없는 값'
       if (!listed(catalog.titles, title)) return '직책 목록에 없는 값'

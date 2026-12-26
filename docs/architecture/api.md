@@ -8,7 +8,7 @@
 
 ## 시범판에 적용한 계약
 
-세션에 최고관리자 여부 `owner`, 팀장 범위 `leadTeamIds`, 인사 담당 범위 `hrAll`·`hrTeamIds`와 허용 기능 `hrPermissions`를 담는다. 구성원 정보의 `contact`에는 관리자가 주소록에 공개하는 직책·업무 이메일·업무 전화만 입력한다. 로그인 주소와 인사 원장은 자동 공개하지 않는다. 근태 정정 알림의 종류는 `correction`이다. 첨부는 multipart 요청을 검증하고 다운로드 시 원문 권한을 다시 확인한다. [통합 시험](../../tests/product/check.mjs)은 회사 격리, 수정 버전 충돌, 동시 처리, 첨부 접근과 운영자 기록을 확인한다.
+세션에 최고관리자 여부 `owner`, 조직장 범위 `leadTeamIds`, 인사 담당 범위 `hrAll`·`hrTeamIds`와 허용 기능 `hrPermissions`를 담는다. 구성원 정보의 `contact`에는 관리자가 주소록에 공개하는 직책·업무 이메일·업무 전화만 입력한다. 로그인 주소와 인사 원장은 자동 공개하지 않는다. 근태 정정 알림의 종류는 `correction`이다. 첨부는 multipart 요청을 검증하고 다운로드 시 원문 권한을 다시 확인한다. [통합 시험](../../tests/product/check.mjs)은 회사 격리, 수정 버전 충돌, 동시 처리, 첨부 접근과 운영자 기록을 확인한다.
 
 ## 웹 경로와 세션
 
@@ -17,8 +17,8 @@
 | 웹 진입점 | 필요한 자격 | API에서 확인할 범위 |
 | --- | --- | --- |
 | `/app` | 회사 아이디·비밀번호, 활성 회사 소속 | `/me`와 업무 API. 팀·대화 참여와 문서 관계를 검사한다. 인사 담당자는 `/hr/*`에서 허용된 기능과 담당 범위 안에서만 기록을 관리한다. |
-| `/admin` | 활성 소속 중 회사 관리자 | 관리자는 `/admin/*`에서 회사 설정과 계정을 관리한다. 관리자라는 이유로 개인 대화나 인사 원문을 볼 수 없다. |
-| `/admin` | 플랫폼 슈퍼관리자 | `/platform/*`에서 회사 목록·생성·수정·상태를 관리하고, 회사 자료는 한 회사씩 사유와 비밀번호를 확인해 접근한다. 회사 세션은 접근할 수 없다. |
+| `/admin` | 활성 소속 중 관리자 | 관리자는 `/admin/*`에서 회사 설정과 계정을 관리한다. 관리자라는 이유로 개인 대화나 인사 원문을 볼 수 없다. |
+| `/admin` | 플랫폼 운영자 | `/platform/*`에서 회사 목록·생성·수정·상태를 관리하고, 회사 자료는 한 회사씩 사유와 비밀번호를 확인해 접근한다. 회사 세션은 접근할 수 없다. |
 
 1. `GET /auth/csrf?surface=app`에서 로그인 전 브라우저에 묶인 토큰을 받는다. 공통 로그인 이후 `/platform/*` 변경 요청부터 `surface=platform`을 쓴다. GET 이외 요청은 허용한 Origin, `X-CSRF-Token`과 `Idempotency-Key`를 확인한다. 인증이나 소속 변경으로 세션이 교체되면 토큰도 다시 받는다.
 2. `POST /auth/login`에 `email`(회사 아이디 또는 운영자 아이디)과 `password`를 보낸다. 유효한 임시 비밀번호를 사용하면 202와 `{"step":"change"}`를 받는다. 이때만 `newPassword`를 더해 같은 경로로 다시 제출한다. 입력은 완료 전까지 메모리에만 둔다. 성공 시 회사 계정은 200, 운영자는 201과 새 `__Host-mingle` 쿠키를 받는다. 새 탭에서는 `GET /auth/session`으로 세션을 연장하지 않고 계정 종류와 소속 선택 여부를 확인한다. `GET /auth/account`는 본인 계정 ID와 로그인 아이디만 반환한다.
@@ -42,15 +42,15 @@
 | 메시지 검색과 답장 | `POST /messages/search`에 `keyword`를 본문으로 보내 참여한 방의 메시지를 찾는다. 검색어는 1~100자다. 선택 필드 `roomId`를 보내면 그 방에서만 찾고, 참여하지 않은 방이나 없는 방이면 빈 결과를 반환한다. 대소문자를 구분하지 않고 기호를 그대로 찾는다. 결과는 방 ID, 발신자 ID, 원문 순번과 발신 시각, 발췌문을 최신순으로 제공한다. 커서는 같은 세션·소속·권한과 동일 검색 조건에만 유효하다. 답장은 전송할 때 같은 방의 원문 순번 `replyToSeq`를 지정한다. 서버는 원문 순번만 저장하고, 조회와 재시도 때 원문이 삭제됐거나 현재 열람 범위 밖이면 `replyTo`를 `null`로 반환한다. 인용문과 첨부는 본문 검색에 포함하지 않는다. |
 | 메시지 전달 | `POST /rooms/{id}/messages/{messageId}/forwards`는 `roomIds`와 `memberIds`(각각 최대 20곳)를 받아 201과 전달 ID·대상 방 ID를 반환한다. 동료 대상은 1:1 방을 재사용하거나 만든다. 다른 회사·비참여 방·첨부가 있는 메시지·시스템 메시지는 거부한다. 메시지의 `forwarded`로 전달한 사본을 표시한다. |
 | 대화방 공지 | `GET /rooms/{id}/notices`는 현재 공지와 지난 공지(최근 등록순, 20개씩, 마지막으로 받은 공지를 가리키는 서명 커서)를 반환한다. 다른 세션·방·사람의 커서나 고친 커서는 400 `INVALID_CURSOR`다. `POST /rooms/{id}/notices`는 `body` 또는 `messageId`(내가 볼 수 있는 글이 있는 메시지, 첨부는 복사하지 않음)를 받아 본문을 복사한 공지를 201로 올리고 이전 공지를 지난 공지로 옮긴다. `PATCH /rooms/{id}/notices/{noticeId}`는 현재 공지만 `version`과 함께 고치고(다르면 409 `NOTICE_CHANGED`, 지난 공지는 409 `NOTICE_ENDED`), `POST …/end`는 확인 없이 내린다. 1,000자를 넘는 메시지는 422 `NOTICE_TOO_LONG`, 다른 회사·비참여 방은 404다. 각 동작은 `system.kind: notice` 안내 줄과 `room.changed`를 남기고 `Room.notice`로 현재 공지를 보인다. |
-| 팀 프로젝트와 보드 | `GET·POST /teams/{id}/projects`, `GET·POST /teams/{id}/tasks`, `GET·PATCH /tasks/{id}`. 팀장은 프로젝트를 만들고 업무를 조정한다. 팀원은 본인이 작성하거나 맡은 업무를 바꾼다. 업무 생성 시 선택한 열의 `status`를 보낸다. 생략하면 `todo`다. 이동 시 `If-Match`와 `status`, `beforeTaskId`를 보내며 다음 업무가 없으면 `null`로 보낸다. |
-| 회사 캘린더 | `GET /company/calendar?from=…&to=…&teamIds=…`, `POST /company/events`, `GET·PATCH /company/events/{id}`, `POST /company/events/{id}/cancel`. 외근·미팅은 모든 구성원이 등록하고 작성자·관리자가 변경한다. 회사 행사는 관리자만 다룬다. 부재는 이름·기간만 반환한다. `teamIds`는 직접 소속한 팀만 허용하고 그 외 팀이 있으면 요청 전체를 거부한다. 공개 조직은 별도 필드 `audienceTeamIds`로 지정한다. 등록 시 1~500개, 수정 시 생략하면 유지한다. 열람 가능 범위 안에서만 수정할 수 있다. 관리자가 수정한 결과 본인이 공개 대상에서 제외되면 변경을 저장하고 본문 없이 204를 반환한다. 같은 요청을 재시도해도 본문은 반환하지 않는다. |
-| 달력과 일정 | `GET /teams/{id}/calendar?from=…&to=…`, `POST /teams/{id}/events`, `GET·PATCH /events/{id}`. 일정 작성자와 팀장이 일정을 편집한다. 프로젝트·담당자 필터는 업무에만 적용한다. |
+| 팀 프로젝트와 보드 | `GET·POST /teams/{id}/projects`, `GET·POST /teams/{id}/tasks`, `GET·PATCH /tasks/{id}`. 조직장은 프로젝트를 만들고 업무를 조정한다. 팀원은 본인이 작성하거나 맡은 업무를 바꾼다. 업무 생성 시 선택한 열의 `status`를 보낸다. 생략하면 `todo`다. 이동 시 `If-Match`와 `status`, `beforeTaskId`를 보내며 다음 업무가 없으면 `null`로 보낸다. |
+| 일정 | `GET /company/calendar?from=…&to=…&teamIds=…`, `POST /company/events`, `GET·PATCH /company/events/{id}`, `POST /company/events/{id}/cancel`. 외근·미팅은 모든 구성원이 등록하고 작성자·관리자가 변경한다. 회사 행사는 관리자만 다룬다. 부재는 이름·기간만 반환한다. `teamIds`는 직접 소속한 팀만 허용하고 그 외 팀이 있으면 요청 전체를 거부한다. 공개 조직은 별도 필드 `audienceTeamIds`로 지정한다. 등록 시 1~500개, 수정 시 생략하면 유지한다. 열람 가능 범위 안에서만 수정할 수 있다. 관리자가 수정한 결과 본인이 공개 대상에서 제외되면 변경을 저장하고 본문 없이 204를 반환한다. 같은 요청을 재시도해도 본문은 반환하지 않는다. |
+| 달력과 일정 | `GET /teams/{id}/calendar?from=…&to=…`, `POST /teams/{id}/events`, `GET·PATCH /events/{id}`. 일정 작성자와 조직장이 일정을 편집한다. 프로젝트·담당자 필터는 업무에만 적용한다. |
 | 결재 | `GET·POST /approvals`, `GET·PATCH /approvals/{id}`. 문서 경로 뒤에 `/route-preview`, `/submit`, `/withdraw`, `/decisions`를 붙여 POST한다. 결재함은 `box`로 지정한다. |
 | 위임 | `GET·POST /me/delegations`, `POST /me/delegations/{id}/revoke`. 범위와 시작·종료, 위임자와 실제 판단자를 구분한다. |
 | 출퇴근 | `GET·POST /me/shifts`, `GET /me/shifts/current`, `GET /me/shifts/{id}`, `POST /me/shifts/{id}/end`. PC와 휴대폰 웹에서 직접 기록한다. 서버 시각을 쓰고 자정 이후에도 같은 근무를 종료한다. |
 | 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 신청 시 연결된 결재 초안도 만든다. 반환한 `approvalId`로 원문과 ETag를 읽은 뒤 상신한다. |
 | 인사와 계약 | `GET·POST /hr/records`, `GET·PATCH /hr/records/{memberId}`, 하위 `GET /history`, `GET·POST /contracts`, `GET·POST /hr/contracts/{id}/versions`. 담당 범위에서만 열고 변경 사유와 이전 버전을 남긴다. |
-| 첨부 | `POST /attachments`에 임시 메시지·기존 메시지·결재·계약 버전 중 한 대상과 파일을 multipart로 보낸다. 형식은 제한하지 않고 10MB(10,485,760바이트)를 넘으면 413 `FILE_SIZE`로 거부한다. `GET /attachments/{id}`에서 검사 상태 확인 후 `GET /attachments/{id}/content`에서 부모 권한을 다시 확인한다. |
+| 첨부 | `POST /attachments`에 임시 메시지·기존 메시지·결재·계약 버전 중 한 대상과 파일을 multipart로 보낸다. 형식은 제한하지 않고 20MB(20,971,520바이트)를 넘으면 413 `FILE_SIZE`로 거부한다. 동시에 메모리에 담는 양은 올리기 합계 30MB, 내려받기 합계 60MB로 제한한다. 자리가 없으면 30초까지 기다렸다가 503 `UPLOAD_BUSY`나 `DOWNLOAD_BUSY`를 보낸다. `GET /attachments/{id}`에서 검사 상태 확인 후 `GET /attachments/{id}/content`에서 부모 권한을 다시 확인한다. |
 | 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. |
 
 ### 대화에서 업무 만들기
@@ -75,21 +75,21 @@
 
 - [첫 인사 등록](../design/review.html#77)은 기존 회사 소속으로 한 번만 허용한다. 발령 변경에는 적용일·사유를 남긴다. 팀 접근과 계정 상태는 관리자 경로에서 별도로 처리한다.
 - [계약 버전](../design/review.html#78)을 등록해 받은 `versionId`를 첨부의 `parentId`로 보낸다. `parentType`은 `contractVersion`이다. [검사 중](../design/review.html#85)·[반려](../design/review.html#86)는 다운로드를 막고, 반려 사유 코드만 제공한다. 재업로드는 새 파일 ID로 검사한다. 새 버전의 검사에 실패해도 기존 유효본을 유지한다.
-- 계약 열람·다운로드·교체를 감사한다. 조직 관리자나 다른 범위의 인사 담당자는 계약을 열 수 없다. 인사 권한 회수 시 열린 화면과 미리보기도 지운다.
+- 계약 열람·다운로드·교체를 감사한다. 관리자나 다른 범위의 인사 담당자는 계약을 열 수 없다. 인사 권한 회수 시 열린 화면과 미리보기도 지운다.
 
-## 회사 관리자와 정책
+## 관리자와 정책
 
 | 경로 | 동작과 검증 |
 | --- | --- |
 | `GET /admin/overview` | 사용 중인 인원, 팀, 첫 로그인 대기 인원, 테마, 정책 버전, 기본 도메인과 보유 도메인 확인 상태를 반환한다. |
 | `GET /admin/change-history` | [회사 변경 이력](../design/review.html#54)에서 이 회사에 확정한 변경만 최신순으로 확인한다. |
-| `POST /admin/accounts` | 아이디·이름·개인 이메일·팀·역할을 회사 도메인에 묶어 발급한다. 한 번에 최대 40명이며 두 명 이상이면 일반 구성원만 허용한다. 일괄 검증 후 전체를 함께 저장한다. 발송 예약 후 마스킹된 개인 이메일과 기한을 제공한다. |
+| `POST /admin/accounts` | 아이디·이름·개인 이메일·팀·역할을 회사 도메인에 묶어 발급한다. 한 번에 최대 40명이며 두 명 이상이면 구성원만 허용한다. 일괄 검증 후 전체를 함께 저장한다. 발송 예약 후 마스킹된 개인 이메일과 기한을 제공한다. |
 | `POST /admin/members/{id}/temporary-password` | 구성원 버전과 관리자 비밀번호를 확인하고 등록된 개인 이메일로 설정 링크를 다시 보낸다. 미등록 계정은 임시 비밀번호를 재발급한다. 관리·기능 담당자에게는 최고관리자만 재발급할 수 있다. |
-| `POST /admin/members/{id}/transfer` | 최고관리자의 비밀번호와 후임 버전을 확인하고 첫 로그인을 마친 다른 활성 조직 관리자에게 권한을 이관한다. 양쪽 세션을 종료한다. |
+| `POST /admin/members/{id}/transfer` | 최고관리자의 비밀번호와 후임 버전을 확인하고 첫 로그인을 마친 다른 활성 관리자에게 권한을 이관한다. 양쪽 세션을 종료한다. |
 | `POST /admin/domain`, `POST /admin/domain/verify` | 최고관리자가 회사의 보유 도메인 확인 값을 발급받고 DNS TXT 등록을 검증한다. 성공하면 신규 발급부터 해당 도메인을 쓴다. |
-| `GET·POST /admin/teams`, `PATCH /admin/teams/{id}` | 상위 팀의 회사 일치와 순환을 검사한다. |
+| `GET·POST /admin/teams`, `PATCH /admin/teams/{id}` | 상위 조직의 회사 일치와 순환을 검사한다. |
 | `PUT /admin/teams/order` | 같은 상위 조직 안의 순서를 한 번에 저장한다. 변경 이력에는 조직 변경 한 건을 남긴다. |
-| `GET /admin/members`, `GET·PATCH /admin/members/{id}` | 역할·팀·상태를 관리한다. 조직 관리자는 자신이나 다른 관리자·기능 담당자의 역할을 바꿀 수 없다. 최고관리자의 본인 소속·기능 담당 범위 설정은 허용한다. `departed`와 `handoverId`로 퇴사와 미완료 업무 인계를 함께 처리한다. |
+| `GET /admin/members`, `GET·PATCH /admin/members/{id}` | 역할·팀·상태를 관리한다. 관리자는 자신이나 다른 관리자·기능 담당자의 역할을 바꿀 수 없다. 최고관리자의 본인 소속·기능 담당 범위 설정은 허용한다. `departed`와 `handoverId`로 퇴사와 미완료 업무 인계를 함께 처리한다. |
 | `GET·PATCH /admin/settings` | 테마는 lilac, forest, ocean, terracotta 중 하나다. 미리보기에서는 저장하지 않는다. 회사 이름(`name`)은 최고관리자만 바꾸며 다른 관리자는 403(`OWNER_REQUIRED`)이다. |
 | `GET·PUT /admin/policies/work` | 고정 출퇴근, 시차·유연, 교대·야간 중 하나를 설정한다. 이전 정책에 여러 형태가 있으면 서버는 모두 받고 웹은 `enabledModes`의 첫 번째 형태로 출근한다. `enabledLocations`는 `office`로 발행한다. |
 | `GET·PUT /admin/attendance-network` | [출근 확인](../design/mingle-v1/index.html#attendance-check)의 켜짐과 회사 인터넷 목록 전체를 읽고 바꾼다. `If-Match`가 필요하다. 주소는 범위의 첫 주소로 맞춰 저장하고 내부·과도한 범위·중복 주소는 422로 거부한다. `currentAddress`는 서버가 확인한 관리자 본인의 접속 주소다. |
@@ -100,15 +100,15 @@
 
 ### 발행 전 검토와 충돌
 
-1. [근무](../design/review.html#79)·[휴가](../design/review.html#80)·[결재](../design/review.html#81)별 GET으로 최신 발행 기준을 읽는다. [미설정](../design/review.html#113)일 때는 버전 0, 초기 ETag, `rules: null`을 돌려준다. [OpenAPI 예시](openapi.yaml)의 시간표·부여량·금액 구간은 가상값이다. 관리자 화면에 실제 회사의 기본값으로 채우지 않는다.
+1. [근무](../design/review.html#79)·[휴가](../design/review.html#80)·[결재](../design/review.html#81)별 GET으로 최신 발행 기준을 읽는다. [미설정](../design/review.html#113)일 때는 버전 0, 초기 ETag, `rules: null`을 돌려준다. [OpenAPI 예시](openapi.yaml)의 시간표·부여량·금액 구간은 가상값이다. 관리자 시스템에 실제 회사의 기본값으로 채우지 않는다.
 2. 근무·휴가의 `targetTeamIds`가 비면 회사 기본값이다. 특정 팀은 `teamId`로 현재 정책을 조회한다. 팀 예외가 없으면 회사 기본 버전을 기준으로 한다. 여러 팀은 같은 기준의 ETag를 공유할 때만 한 번에 선택한다. 결재 정책은 회사 공통이다. 겸임자에게 같은 종류의 팀 예외 둘이 겹치면 발행과 팀 배정을 차단한다. 예정한 적용일도 확인한다.
 3. [검토 화면](../design/review.html#62)에서는 변경 전후와 적용 대상·시작일·사유를 비교한다. 변경이 없거나 취소하면 요청하지 않는다. 한 종류만 저장할 때는 해당 PUT과 `If-Match`를 쓴다. 여러 종류를 함께 적용할 때는 `POST /admin/policies/publish` 한 건에 각 종류의 `expectedTag`와 `policy`를 보낸다. 제출하지 않은 종류는 바뀌지 않는다.
 4. 서버는 요청한 종류 전체를 잠그고 각 기준 버전을 다시 확인한다. [충돌](../design/review.html#82)은 412, 적용일·범위 충돌은 409, 잘못된 규칙은 422다. 어느 하나라도 실패하면 새 버전과 이력을 모두 남기지 않는다. 최신 기준과 보존한 입력을 비교한 뒤 사용자가 확인한 값만 새 키로 보낸다.
 5. 성공하면 한 발행 ID에 종류별 버전과 변경 이력을 함께 남긴다. 적용일은 회사 시간대 기준이다. 직원은 `GET /me/policies`에서 현재 본인에게 허용된 선택지만 읽는다. 효력이 있는 설정이 없으면 해당 종류는 null이며 관리자 설정을 안내한다. 다른 팀의 설정, 전체 금액 구간과 결재자 목록을 넘기지 않는다.
 
-### 회사 관리자에게 보이는 변경 이력
+### 관리자에게 보이는 변경 이력
 
-`GET /admin/change-history`는 회사 관리자 전용 읽기 경로다. `category`, `from`, `to`로 범위를 좁힌다. 조직·계정 발급·소속 상태·역할·테마·시간대·출근 확인과 세 정책의 **확정된 변경**만 시각과 ID 내림차순으로 반환한다. 정책은 종류별 한 건이고 같은 `releaseId`로 묶는다. 예약 발행은 처리 시각과 효력일을 구별한다.
+`GET /admin/change-history`는 관리자 전용 읽기 경로다. `category`, `from`, `to`로 범위를 좁힌다. 조직·계정 발급·소속 상태·역할·테마·시간대·출근 확인과 세 정책의 **확정된 변경**만 시각과 ID 내림차순으로 반환한다. 정책은 종류별 한 건이고 같은 `releaseId`로 묶는다. 예약 발행은 처리 시각과 효력일을 구별한다.
 
 행마다 변경 분류·행위·처리자·시각과 해당하는 버전·효력일만 공개한다. 소속은 업무용 표시명과 회사 내 식별자를 사용하고 운영자는 ‘플랫폼 운영자’로만 표시한다. 출근 확인만 `detail`에 변경 전후 값을 담는다. 그 밖의 변경 전후 값, 대상자 식별자, 이메일, 자유 입력 사유, 메시지·결재·계약 원문과 운영자 로그인 정보는 제외한다. 미리보기·취소·실패·열람도 목록에 넣지 않는다. 인사 권한만 있거나 관리 역할을 잃은 계정은 이전 커서로도 접근할 수 없다.
 

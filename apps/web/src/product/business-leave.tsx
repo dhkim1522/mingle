@@ -93,7 +93,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             {[!policy?.work && '근무', !policy?.leave && '휴가', !policy?.approval && '결재']
               .filter(Boolean)
               .join('·')}{' '}
-            정책이 없어요. 회사 관리자에게 설정을 요청해 주세요.
+            정책이 없어요. 관리자에게 설정을 요청해 주세요.
           </Notice>
         )
       )}

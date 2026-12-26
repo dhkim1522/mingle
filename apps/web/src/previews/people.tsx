@@ -158,7 +158,7 @@ function ApprovalPreview({ go }: Pick<PreviewProps, 'go'>) {
         </button>
         <button type="button" onClick={() => go(91)}>
           <Clock3 />
-          근태·휴가
+          근태
         </button>
         <IconButton label="알림" onClick={() => show('alert')}>
           <Bell size={20} />
@@ -545,7 +545,7 @@ function AdminPreview({ go, selectedTheme, applyTheme }: Omit<PreviewProps, 'id'
           <Summary
             cards={[
               ['활성 구성원', '40명', () => open('org')],
-              ['소속 팀', '5개', () => open('org')],
+              ['소속 조직', '5개', () => open('org')],
               ['초대 대기', invites.length + '건', () => open('invite')],
               ['현재 테마', themes[theme ?? 'lilac'].name, () => open('theme')],
             ]}
@@ -661,7 +661,7 @@ function AdminPreview({ go, selectedTheme, applyTheme }: Omit<PreviewProps, 'id'
                 </div>
               ))}
               <label htmlFor={formId + '-2'}>
-                소속 팀
+                소속 조직
                 <Select
                   id={formId + '-2'}
                   value={currentTeam?.id ?? 'product'}
@@ -688,17 +688,17 @@ function AdminPreview({ go, selectedTheme, applyTheme }: Omit<PreviewProps, 'id'
             <>
               <p>이준호 · 프로덕트팀</p>
               <div className="mg-pp-toggle-row">
-                팀장
+                조직장
                 <Switch
-                  label="팀장"
+                  label="조직장"
                   checked={lead}
                   onCheckedChange={(on) => {
                     setLead(on)
-                    setLog(['팀장 권한 ' + (on ? '부여' : '해제'), ...log])
+                    setLog(['조직장 권한 ' + (on ? '부여' : '해제'), ...log])
                   }}
                 />
               </div>
-              <p>팀장 권한만 변경돼요. 인사 권한은 별도로 부여해요.</p>
+              <p>조직장 권한만 변경돼요. 인사 권한은 별도로 부여해요.</p>
             </>
           )}
           {panel === 'theme' && (
@@ -788,14 +788,14 @@ function PlatformPreview({ go }: Pick<PreviewProps, 'go'>) {
         variant="platform"
         items={platformNav}
         activeId={panel || 'list'}
-        scope="슈퍼 관리자"
+        scope="플랫폼 운영자"
         onSelect={(id) => open(id === 'list' ? '' : id)}
         onExit={() => open('exit')}
       >
         <header className="mg-pp-head">
           <h1>플랫폼 운영</h1>
           <div>
-            <Badge tone="warning">슈퍼 관리자</Badge>
+            <Badge tone="warning">플랫폼 운영자</Badge>
           </div>
         </header>
         <div className="mg-pp-console">
@@ -840,8 +840,7 @@ function PlatformPreview({ go }: Pick<PreviewProps, 'go'>) {
             ))}
           </div>
           <Notice warning>
-            고객사 관리자의 별도 승인 없이 접근할 수 있습니다. 대상과 사유, 열람·변경 내역을 운영 기록에
-            남깁니다.
+            관리자의 별도 승인 없이 접근할 수 있습니다. 대상과 사유, 열람·변경 내역을 운영 기록에 남깁니다.
           </Notice>
           <div>
             <Button variant="secondary" onClick={() => open('audit')}>
@@ -896,7 +895,7 @@ function PlatformPreview({ go }: Pick<PreviewProps, 'go'>) {
             <>
               <strong>{tenant} · 전체 접근</strong>
               <Notice warning>
-                슈퍼 관리자 본인 이름으로 기록됩니다. 다른 사람의 결재나 서명은 대신할 수 없어요.
+                플랫폼 운영자 본인 이름으로 기록됩니다. 다른 사람의 결재나 서명은 대신할 수 없어요.
               </Notice>
               {tenant === company ? (
                 <Facts
