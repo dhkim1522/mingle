@@ -545,16 +545,14 @@ function hr(id, empty = false) {
   const reviewing = missed || id === 'correction'
   return desk(
     'hr',
-    header(
-      reviewing ? '근태 정정' : '인사 관리',
-      flex(
-        btn(
-          reviewing ? '인사 정보' : '근태 정정',
-          reviewing ? 'hr' : 'correction',
-          'clock-3',
-        ),
-      ),
-    ) +
+    header('인사 관리') +
+      tabs(
+        [
+          ['hr', '구성원'],
+          ['correction', '근태 정정'],
+        ],
+        reviewing ? 'correction' : 'hr',
+      ) +
       (reviewing
         ? corrections
         : div('split hrgrid', list + card(empty ? row(who, tag('인사 정보 미등록', 'peach')) : who, tabsHr, mainHr))),

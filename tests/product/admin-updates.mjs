@@ -69,7 +69,7 @@ export async function adminUpdates(browser, origin, keys) {
       clientMessageId: randomUUID(),
       body: '소속 확인',
     })
-    await button(admin, '조직·계정').click()
+    await button(admin, '조직 관리').click()
     const dialog = admin.getByRole('dialog')
     await button(admin, '계정 관리').click()
     await button(dialog, /^계정 정지/).click()
@@ -160,7 +160,7 @@ export async function adminUpdates(browser, origin, keys) {
     }
     await button(admin, '관리 홈').click()
     await expect(admin.getByRole('heading', { name: '구성원 4명 퇴사 1명' })).toBeVisible()
-    await button(admin, '조직·계정').click()
+    await button(admin, '조직 관리').click()
 
     await loginPage(ops, origin, keys, 'owner', '/admin')
     await button(ops, new RegExp(name)).click()

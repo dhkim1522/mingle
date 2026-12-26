@@ -179,13 +179,13 @@ export async function memberGroups(browser, origin, keys) {
   const history = (await admin.get('/admin/change-history?category=group')).items.map((c) => c.action)
   assert.deepEqual([...new Set(history)].sort(), ['created', 'deleted', 'updated'])
 
-  // Admin screen: the 그룹 tab inside 조직·계정, creation and deletion.
+  // Admin screen: the 그룹 tab inside 조직 관리, creation and deletion.
   const page = await browser.newPage()
   const member = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const button = (target, name) => target.getByRole('button', { name, exact: typeof name === 'string' })
   try {
     await loginPage(page, origin, { [leader.email]: newPassword }, leader.email, '/admin')
-    await button(page, '조직·계정').click()
+    await button(page, '조직 관리').click()
     await button(page.getByRole('group', { name: '구성원 보기' }), '그룹').click()
     await expect(page.getByRole('heading', { name: '그룹 1개' })).toBeVisible()
     await button(page, '새 그룹').click()

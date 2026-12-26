@@ -35,7 +35,7 @@ export async function onboarding(browser, origin, keys) {
       await expect(member.getByRole('heading', { name: '로그인' })).toBeVisible()
     }
     await loginPage(admin, origin, keys, 'min', '/admin')
-    await button(admin, '조직·계정').click()
+    await button(admin, '조직 관리').click()
     await button(admin, '계정 발급').click()
     const dialog = admin.getByRole('dialog')
     await field(dialog, 'username').fill(username)

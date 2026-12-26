@@ -52,7 +52,7 @@ export async function workspace(browser, origin, keys) {
     const desktop = lead.context().waitForEvent('page')
     await button(lead, '관리자').click()
     const admin = await desktop
-    await expect(button(admin, '조직·계정')).toBeVisible()
+    await expect(button(admin, '조직 관리')).toBeVisible()
     await admin.close()
     await expect(lead.getByLabel('메시지 보내기')).toHaveValue(message)
     await button(lead, '메시지 전송').click()

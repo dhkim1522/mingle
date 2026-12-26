@@ -53,8 +53,8 @@
 | 관리자 | [관리 홈](../design/review.html#49)에서 활성 구성원, 팀, 첫 로그인 대기 인원, 현재 테마와 정책을 확인한다. |
 | 관리자 | 팀 생성·편집, 계정 발급·재발급·정지와 [퇴사 처리](../design/managed-accounts.html#8)를 담당한다. 구성원과 조직장의 소속을 관리한다. |
 | 최고관리자 | [도메인 확인](../design/managed-accounts.html#1), 본인 팀·담당 역할 설정, 관리자와 기능별 담당자의 권한 지정·복구와 [최고관리자 이관](../design/managed-accounts.html#7)을 담당한다. |
-| 관리자 | [근무 형태](../design/review.html#50), [휴가 기준](../design/review.html#51), [결재 정책](../design/review.html#52)에서 허용 항목과 세부 기준을 정하고 [변경 검토](../design/review.html#62)로 모은다. |
-| 관리자 | [테마](../design/review.html#11)에서 미리 보고 적용한다. [변경 이력](../design/review.html#54)에는 회사 설정과 조직·권한 등의 확정 내역만 표시한다. [가져오기](../design/review.html#60)는 이관 가능성 검토 예시다. |
+| 관리자 | [근태 설정](../design/mingle-v1/index.html#rules)의 근무 시간·휴가와 [결재 설정](../design/mingle-v1/index.html#approval-policy)의 결재선에서 허용 항목과 세부 기준을 정한다. 근태와 결재는 [변경 검토](../design/mingle-v1/index.html#publish)와 발행을 따로 한다. |
+| 관리자 | [테마](../design/review.html#11)에서 미리 보고 적용한다. 보안의 [변경 이력](../design/mingle-v1/index.html#changes)에는 회사 설정과 조직·권한 등의 확정 내역만 표시한다. [가져오기](../design/review.html#60)는 이관 가능성 검토 예시다. |
 
 ## 플랫폼 운영 · `/admin`
 
