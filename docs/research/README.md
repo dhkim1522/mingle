@@ -25,6 +25,7 @@
 - [그룹웨어의 회사 로고와 설정](products/groupware.md)
 - [해외 디자인 기준](products/design-guides.md)
 - [남은 화면의 기업 사례](products/planned-screens.md)
+- [메신저와 그룹웨어의 진입 구조](products/service-entry.md)
 
 ## 주제
 

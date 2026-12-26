@@ -116,6 +116,10 @@
 - 회사 소속 사람은 ‘구성원’, 대화방·게시판·프로젝트 참여자는 ‘멤버’, 경영지원 도움말은 ‘사원’이라고 쓴다. 직책(팀장)·직급(대리)·사용자 유형은 역할과 따로 둔다. — [직책·직급·사용자 유형](https://help.worksmobile.com/ko/admin-guides/manage-members/position-level-user-type/)
 - 판매사는 ‘파트너사’, 그 화면은 ‘파트너 콘솔’이다. 제공사 내부 운영자의 이름은 확인 못 함. — [파트너 콘솔](https://help.worksmobile.com/ko/admin-guides/audit/partnerconsole/)
 
+## 서비스 메뉴 순서
+
+- PC 앱 메뉴의 서비스 순서는 관리자가 끌어서 정한다. — [PC앱 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/pc-app/)
+
 ## 서비스별 메뉴 이름
 
 이름은 도움말 본문과 목차로 확인했다. 목차에서만 본 이름은 실제 화면과 다를 수 있다.

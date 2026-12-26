@@ -293,8 +293,20 @@ export async function workspace(browser, origin, keys) {
       await expect(lead.getByLabel('수정할 내용')).toHaveValue(message)
       await expect(lead.locator('[data-editing=true]')).toContainText(message)
     }
+    // On a slow device the next frame can come before React swaps the input. Run frames at once to get that order.
+    await lead.evaluate(() => {
+      window.nextFrame = window.requestAnimationFrame
+      window.requestAnimationFrame = (run) => {
+        queueMicrotask(() => run(performance.now()))
+        return 0
+      }
+    })
     await beginEdit()
     await lead.keyboard.press('Escape')
+    await expect(editCompose).toBeFocused()
+    await lead.evaluate(() => {
+      window.requestAnimationFrame = window.nextFrame
+    })
     await expect(editCompose).toHaveValue(unsentDraft)
     await expect(original).not.toContainText('수정됨')
     await beginEdit()
