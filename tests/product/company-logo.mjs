@@ -294,6 +294,8 @@ export async function companyLogo(browser, origin, keys) {
     assert.equal(cropped.image.width, cropped.image.height)
     assert.deepEqual(cropped.at(0.5, 0.5), [200, 30, 30, 255])
     assert.deepEqual(cropped.at(0.1, 0.5), [200, 30, 30, 255])
+    // The right edge stays white when any of the moves is lost.
+    assert.deepEqual(cropped.at(0.9, 0.5), [200, 30, 30, 255])
     // Nothing is left transparent.
     for (let i = 3; i < cropped.image.data.length; i += 4) assert.equal(cropped.image.data[i], 255)
     await expect(async () => {
