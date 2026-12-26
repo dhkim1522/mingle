@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
+import { mockups } from './ci-scope.mjs'
 import { isProductUI, isSite } from './ui-evidence.mjs'
 
 export function scope(paths) {
   const matches = (pattern) => paths.some((p) => pattern.test(p))
   const site = paths.some(isSite)
   const ui = paths.some(isProductUI) || site
-  const design = matches(
-    /^(docs\/design\/|packages\/(ui|icons|design-tokens|themes|assets)\/|apps\/(storybook|web\/src\/previews)\/|tests\/design\/|scripts\/(design-screens|png-optimize|tokens|handbook|ui-evidence)\.)/,
+  // Saved mockups are read by people only, so they need no design or screen checks.
+  const design = paths.some(
+    (p) =>
+      !mockups.test(p) &&
+      /^(docs\/design\/|packages\/(ui|icons|design-tokens|themes|assets)\/|apps\/(storybook|web\/src\/previews)\/|tests\/design\/|scripts\/(design-screens|png-optimize|tokens|handbook|ui-evidence)\.)/.test(
+        p,
+      ),
   )
   const db = matches(
     /^(apps\/server\/sql\/|infra\/(pilot\.mjs|upgrades\.json)|docs\/architecture\/(storage|migration)\.md)/,
