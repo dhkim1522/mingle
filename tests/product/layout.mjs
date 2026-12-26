@@ -221,6 +221,7 @@ async function review(owner, large) {
           assert.ok((await notice.boundingBox()).y < (await dialog.locator('#msw-title').boundingBox()).y)
         }
       }
+      if (id === 'settings') await expect(btn('관리자 시스템', dialog)).toBeVisible({ visible: w > 700 })
       if (id === 'attendance') await expect(btn('출근 기록')).toBeInViewport({ ratio: 0.99 })
       if (id === 'message-edit')
         await expect(page.locator('[data-editing=true] .mg-bubble-body')).toBeInViewport({ ratio: 0.99 })
