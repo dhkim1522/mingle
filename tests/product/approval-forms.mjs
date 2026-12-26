@@ -709,7 +709,7 @@ async function transferLayout({ page, admin, button, draft, route, inspect }) {
   await draft.getByText(transferForm, { exact: true }).click()
   await button('다음', draft).click()
   await draft.getByLabel('문서 제목').fill('12월 사무용품 대금 지급')
-  assert.ok(await draft.getByRole('combobox', { name: '신청자' }).inputValue())
+  await expect(peopleField(draft, '신청자')).not.toHaveText('구성원을 선택해 주세요')
   await button('결재선 확인', draft).click()
   await expect(draft.getByText('받는 곳을 입력해 주세요.', { exact: true })).toBeVisible()
   await expect(draft.getByLabel('받는 곳')).toBeFocused()
@@ -726,7 +726,7 @@ async function transferLayout({ page, admin, button, draft, route, inspect }) {
   await button('결재선 확인', draft).click()
   await expect(route.getByText(/330,000원/).first()).toBeVisible()
   await button('결재선 검토', route).click()
-  await button('상신하기', route).click()
+  await button('상신', route).click()
   await expect(route).toHaveCount(0)
   await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
