@@ -65,7 +65,7 @@
 | 변경 대상 | 먼저 읽을 원본 | 완료할 때 남길 근거 |
 | --- | --- | --- |
 | 신규 기능 | [요구사항](product/prd.md)과 [업무 정책](product/policies.md) | 역할, 허용 범위, 실패 시 동작과 인수 시험 |
-| 화면과 문구 | [화면 명세](design/screen-spec.md)와 [디자인 시스템](design/design-system.md) | 확정한 PC·모바일 시안, 화면 ID, 배치·접근성 검사 |
+| 화면과 문구 | [화면 명세](design/screen-spec.md)와 [디자인 시스템](design/design-system.md), 메뉴·탭·역할 이름은 [이름과 메뉴 규칙](design/design-system.md#역할과-업무-이름) | 확정한 PC·모바일 시안, 화면 ID, 배치·접근성 검사 |
 | API와 DB | [API 계약](architecture/api.md)과 [접근 권한](architecture/access.md) | 두 회사의 격리, 권한 회수, 중복 요청과 복구 검사 |
 | 인프라 | [시스템 구성](architecture/system-design.md)과 [응답 시간](product/prd.md#웹-응답-시간) | 기존·후보 실측, 실패 조건과 복귀 절차 |
 
@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.60 | 2026-12-26 | [역할과 업무 이름](design/design-system.md#역할과-업무-이름), [메뉴와 탭](design/design-system.md#메뉴와-탭) 규칙을 정했습니다. 역할은 플랫폼 운영자, 최고관리자, 관리자, 업무별 담당자, 조직장, 구성원으로 부릅니다. 구성원 메뉴는 [근태](design/mingle-v1/index.html#attendance)로 줄이고 탭은 ‘내 근무’와 ‘내 휴가’로 나누며, 화면 제목은 메뉴와 같은 [결재](design/mingle-v1/index.html#approvals)와 [일정](design/mingle-v1/index.html#company-calendar)으로 맞췄습니다. 관리자 메뉴는 관리 홈, 회사 설정, 조직 관리, 근태 설정, 결재 설정, 보안으로 확정했고 화면 반영은 다음 PR에서 합니다. 권한과 공개 범위는 그대로입니다. | [#223](https://github.com/dhkim1522/mingle/pull/223) |
 | v1.59 | 2026-12-23 | 거래처에 보낼 돈을 요청하는 ‘이체(지급) 신청서’를 기본 결재 양식에 추가했습니다. 지급 정보·받는 계좌·증빙을 구분선으로 나누고 금액은 부가세 포함으로 한 번만 적습니다. 새 고객사는 기본 양식 4개를 ‘사용 중’으로 갖고 시작하며(v1.24의 3개를 대신함), 기존 고객사에는 ‘사용 안 함’으로 추가해 양식 담당자가 켜서 씁니다. | [#177](https://github.com/dhkim1522/mingle/pull/177) |
 | v1.58 | 2026-12-26 | 그룹웨어와 관리자 화면에는 [회사 아이콘과 회사 이름](design/mingle-v1/index.html#logo-work)만 보여 주고, 밍글 로고는 로그인과 플랫폼 운영에만 씁니다. 로고를 등록하지 않은 회사는 밍글 심볼과 회사 이름으로 보입니다. 로고는 [맞추기 창](design/mingle-v1/index.html#logo-check)에서 옮기고 확대해 정사각으로 등록합니다. 브라우저 탭 제목으로 회사와 관리자, 플랫폼 운영을 구분합니다. v1.53의 원래 비율 표시를 대신합니다. | [#220](https://github.com/dhkim1522/mingle/pull/220) |
 | v1.57 | 2026-12-26 | 정책 설정의 ‘발행 이력’과 ‘변경 이력’ 버튼, 발행 이력 창을 없앴습니다. 정책 발행과 출근 확인의 이력은 관리 메뉴의 [변경 이력](design/mingle-v1/index.html#changes) 한곳에서 봅니다. | [#219](https://github.com/dhkim1522/mingle/pull/219) |

@@ -76,7 +76,7 @@ export const fieldHint = {
   INVALID_LEAVE_PERIOD: '근무일과 휴게 시간을 확인해 주세요. 선택한 휴가 단위에 맞는 근무 시간이어야 해요.',
   APPROVER_UNAVAILABLE: '결재자 또는 참조자의 소속이 바뀌었어요. 구성원을 다시 선택해 주세요.',
   LEAVE_OVERLAP: '다른 휴가와 기간이 겹쳐요. 기존 신청과 날짜를 확인해 주세요.',
-  POLICY_CONFLICT: '적용일이나 대상 팀이 다른 정책과 겹쳐요. 겸임 구성원과 예약 발행을 확인해 주세요.',
+  POLICY_CONFLICT: '적용일이나 대상 조직이 다른 정책과 겹쳐요. 겸임 구성원과 예약 발행을 확인해 주세요.',
 }
 const hints: Record<string, string> = {
   HIRE_DATE_REQUIRED: '입사일을 기준으로 계산하는 휴가예요. 인사 담당자에게 입사일 등록을 요청해 주세요.',
@@ -88,7 +88,7 @@ const hints: Record<string, string> = {
   FORM_OWNER_REQUIRED: '결재 양식은 담당자만 고칠 수 있어요.',
   FORM_OWNER_UNAVAILABLE: '활성 상태인 관리자만 담당자로 정할 수 있어요. 다시 골라 주세요.',
   REQUIRED_MISSING: '초안에서 필수 항목을 입력해 주세요.',
-  POLICY_REQUIRED: '적용 중인 정책이 없어요. 회사 관리자에게 설정을 요청해 주세요.',
+  POLICY_REQUIRED: '적용 중인 정책이 없어요. 관리자에게 설정을 요청해 주세요.',
   POLICY_CHANGED: '적용 정책이 바뀌었어요. 입력을 확인하고 다시 검토해 주세요.',
   INSUFFICIENT_BALANCE: '해당 기간의 휴가 잔액이 부족해요. 사용 기간과 잔액을 확인해 주세요.',
   ALREADY_DECIDED: '이미 처리된 결재예요. 최신 결재선을 확인해 주세요.',

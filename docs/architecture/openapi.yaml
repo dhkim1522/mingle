@@ -307,7 +307,7 @@ paths:
       parameters:
       - name: surface
         in: query
-        description: 회사 관리자는 app 사용
+        description: 관리자는 app 사용
         schema:
           type: string
           enum:
@@ -1022,7 +1022,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PresenceInput'
-      description: 본인 상태만 바꾼다. 근무 중·퇴근·휴가·회의 중은 근태 기록, 승인된 휴가, 회사 캘린더에서 자동으로 정해 직접 고를 수 없다. choice와 message가 모두 없으면 직접 고른 상태를 해제한다. 유지 시간이 지나면 자동 상태로 돌아간다.
+      description: 본인 상태만 바꾼다. 근무 중·퇴근·휴가·회의 중은 근태 기록, 승인된 휴가, 일정에서 자동으로 정해 직접 고를 수 없다. choice와 message가 모두 없으면 직접 고른 상태를 해제한다. 유지 시간이 지나면 자동 상태로 돌아간다.
   /members:
     get:
       tags:
@@ -2095,7 +2095,7 @@ paths:
       tags:
       - 팀 업무
       operationId: createProject
-      summary: 팀장이 프로젝트 등록
+      summary: 조직장이 프로젝트 등록
       security:
       - Session: []
         Csrf: []
@@ -2136,7 +2136,7 @@ paths:
       tags:
       - 팀 업무
       operationId: updateProject
-      summary: 팀장이 프로젝트 이름 변경 또는 보관·복원
+      summary: 조직장이 프로젝트 이름 변경 또는 보관·복원
       security:
       - Session: []
         Csrf: []
@@ -2451,7 +2451,7 @@ paths:
       tags:
       - 팀 업무
       operationId: updateEvent
-      summary: 작성자 또는 팀장이 일정 변경
+      summary: 작성자 또는 조직장이 일정 변경
       security:
       - Session: []
         Csrf: []
@@ -2497,7 +2497,7 @@ paths:
       tags:
       - 팀 업무
       operationId: cancelEvent
-      summary: 작성자 또는 팀장이 일정 취소 후 이력 보존
+      summary: 작성자 또는 조직장이 일정 취소 후 이력 보존
       security:
       - Session: []
         Csrf: []
@@ -2570,7 +2570,7 @@ paths:
   /company/calendar:
     get:
       tags:
-      - 회사 캘린더
+      - 일정
       operationId: getCompanyCalendar
       summary: 공개된 일정·승인 부재와 선택한 소속 팀 일정을 함께 조회
       security:
@@ -2619,7 +2619,7 @@ paths:
   /company/events:
     post:
       tags:
-      - 회사 캘린더
+      - 일정
       operationId: createCompanyEvent
       summary: 외근·미팅(모든 구성원) 또는 회사 행사(관리자) 등록
       security:
@@ -2659,7 +2659,7 @@ paths:
   /company/events/{id}:
     get:
       tags:
-      - 회사 캘린더
+      - 일정
       operationId: getCompanyEvent
       summary: 회사 일정 상세 조회
       security:
@@ -2689,7 +2689,7 @@ paths:
       - $ref: '#/components/parameters/Context'
     patch:
       tags:
-      - 회사 캘린더
+      - 일정
       operationId: updateCompanyEvent
       summary: 외근·미팅은 작성자 또는 관리자, 회사 행사는 관리자가 변경
       security:
@@ -2737,7 +2737,7 @@ paths:
   /company/events/{id}/cancel:
     post:
       tags:
-      - 회사 캘린더
+      - 일정
       operationId: cancelCompanyEvent
       summary: 변경 권한이 있는 사용자가 회사 일정 취소 후 이력 보존
       security:
@@ -2892,7 +2892,7 @@ paths:
       tags:
       - 회사 관리
       operationId: editTeam
-      summary: 상위 팀과 이름 변경, 순환 거부
+      summary: 상위 조직과 이름 변경, 순환 거부
       security:
       - Session: []
         Csrf: []
@@ -3553,7 +3553,7 @@ paths:
   /admin/approval-forms:
     get:
       tags:
-      - 전자결재
+      - 결재
       operationId: listManagedApprovalForms
       summary: 회사의 결재 양식 전체 조회
       security:
@@ -3583,7 +3583,7 @@ paths:
       description: 사용 중지한 양식을 포함해 현재 회사의 양식과 양식 담당자를 반환한다.
     post:
       tags:
-      - 전자결재
+      - 결재
       operationId: createApprovalForm
       summary: 결재 양식 만들기
       security:
@@ -3624,7 +3624,7 @@ paths:
   /admin/approval-forms/defaults:
     post:
       tags:
-      - 전자결재
+      - 결재
       operationId: addDefaultApprovalForms
       summary: 기본 양식 불러오기
       deprecated: true
@@ -3660,7 +3660,7 @@ paths:
   /admin/approval-forms/{id}:
     put:
       tags:
-      - 전자결재
+      - 결재
       operationId: replaceApprovalForm
       summary: 결재 양식 수정 또는 사용 여부 변경
       security:
@@ -3707,7 +3707,7 @@ paths:
   /admin/approval-form-owner:
     put:
       tags:
-      - 전자결재
+      - 결재
       operationId: changeApprovalFormOwner
       summary: 결재 양식 담당자 지정
       security:
@@ -3748,7 +3748,7 @@ paths:
   /approval-forms:
     get:
       tags:
-      - 전자결재
+      - 결재
       operationId: listApprovalForms
       summary: 기안에 사용할 수 있는 양식 조회
       security:
@@ -4066,7 +4066,7 @@ paths:
   /approvals/recovery/{id}:
     get:
       tags:
-      - 전자결재
+      - 결재
       operationId: getDraftRecovery
       summary: 새 기안(new) 또는 내 초안 편집 중 자동 저장된 내용 조회
       security:
@@ -4096,7 +4096,7 @@ paths:
       - $ref: '#/components/parameters/Context'
     put:
       tags:
-      - 전자결재
+      - 결재
       operationId: saveDraftRecovery
       summary: 기안 복구본 24시간 보관 또는 갱신
       security:
@@ -4141,7 +4141,7 @@ paths:
               $ref: '#/components/schemas/DraftRecoveryInput'
     delete:
       tags:
-      - 전자결재
+      - 결재
       operationId: discardDraftRecovery
       summary: 내 기안 복구본 폐기
       security:
@@ -4179,7 +4179,7 @@ paths:
   /approvals:
     get:
       tags:
-      - 전자결재
+      - 결재
       operationId: listApprovals
       summary: 본인에게 허용된 결재함 조회
       security:
@@ -4222,7 +4222,7 @@ paths:
         required: true
     post:
       tags:
-      - 전자결재
+      - 결재
       operationId: createDraft
       summary: 일반 기안 초안 생성
       security:
@@ -4262,7 +4262,7 @@ paths:
   /approvals/{id}:
     get:
       tags:
-      - 전자결재
+      - 결재
       operationId: getApproval
       summary: 문서와 결재 이력 조회
       security:
@@ -4293,7 +4293,7 @@ paths:
       description: 초안은 작성자만 읽는다. 상신 후에는 기안자, 지정 결재자, 유효한 범위의 대결자와 참조·열람 대상에게만 제공한다.
     patch:
       tags:
-      - 전자결재
+      - 결재
       operationId: editDraft
       summary: 작성 중인 일반 문서의 내용 교체
       security:
@@ -4339,7 +4339,7 @@ paths:
   /approvals/{id}/submit:
     post:
       tags:
-      - 전자결재
+      - 결재
       operationId: submitApproval
       summary: 정책과 결재선 확정
       security:
@@ -4387,7 +4387,7 @@ paths:
   /approvals/{id}/withdraw:
     post:
       tags:
-      - 전자결재
+      - 결재
       operationId: withdrawApproval
       summary: 첫 판단 이전 회수
       security:
@@ -4425,7 +4425,7 @@ paths:
   /approvals/{id}/decisions:
     post:
       tags:
-      - 전자결재
+      - 결재
       operationId: decideApproval
       summary: 현재 단계 본인 또는 유효한 대결자의 판단
       security:
@@ -4473,7 +4473,7 @@ paths:
   /me/delegations:
     get:
       tags:
-      - 전자결재
+      - 결재
       operationId: listDelegations
       summary: 본인이 부여하거나 받은 위임 조회
       security:
@@ -4504,7 +4504,7 @@ paths:
       - $ref: '#/components/parameters/Limit'
     post:
       tags:
-      - 전자결재
+      - 결재
       operationId: createDelegation
       summary: 결재 권한을 지정 기간 동안 위임
       security:
@@ -4545,7 +4545,7 @@ paths:
   /me/delegations/{id}/revoke:
     post:
       tags:
-      - 전자결재
+      - 결재
       operationId: revokeDelegation
       summary: 본인이 부여한 위임 철회
       security:
@@ -5703,7 +5703,7 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       x-access: admin
-      description: 정책 설정의 출근 확인 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 고객사 관리자에게만 제공한다.
+      description: 정책 설정의 출근 확인 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 관리자에게만 제공한다.
       parameters:
       - $ref: '#/components/parameters/Context'
     put:
@@ -5756,7 +5756,7 @@ paths:
       tags:
       - 회사 관리
       operationId: listAdminChanges
-      summary: 고객사 관리자 전용 변경 이력
+      summary: 관리자 전용 변경 이력
       security:
       - Session: []
       responses:
@@ -5884,7 +5884,7 @@ paths:
   /approvals/{id}/route-preview:
     post:
       tags:
-      - 전자결재
+      - 결재
       operationId: previewApprovalRoute
       summary: 상신 전 선택한 결재선과 적용 대상 확인
       security:
@@ -6770,7 +6770,7 @@ components:
           minLength: 1
           maxLength: 100
         teamIds:
-          description: 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다.
+          description: 첫 항목이 주 소속 조직이다. 응답도 주 소속 조직을 먼저 둔다.
           type: array
           items:
             $ref: "#/components/schemas/Id"
@@ -9152,7 +9152,7 @@ components:
           type: string
           format: uri
           readOnly: true
-          description: 조직 관리자 발급·재발급 직후에만 반환한다. 목록이나 운영자 조회에는 포함하지 않는다.
+          description: 관리자 발급·재발급 직후에만 반환한다. 목록이나 운영자 조회에는 포함하지 않는다.
         id:
           $ref: '#/components/schemas/Id'
         version:
@@ -9227,7 +9227,7 @@ components:
           type: string
           minLength: 1
         teamIds:
-          description: 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다.
+          description: 첫 항목이 주 소속 조직이다. 응답도 주 소속 조직을 먼저 둔다.
           type: array
           items:
             $ref: "#/components/schemas/Id"
@@ -9273,7 +9273,7 @@ components:
         roles:
           $ref: "#/components/schemas/Roles"
         teamIds:
-          description: 첫 항목이 주 소속 팀이다. 응답도 주 소속 팀을 먼저 둔다.
+          description: 첫 항목이 주 소속 조직이다. 응답도 주 소속 조직을 먼저 둔다.
           type: array
           items:
             $ref: "#/components/schemas/Id"
@@ -9299,7 +9299,7 @@ components:
       additionalProperties: false
       properties:
         name:
-          description: 회사 이름. 구성원과 관리자 화면에 표시한다.
+          description: 회사 이름. 구성원과 관리자 시스템에 표시한다.
           type: string
           minLength: 1
           maxLength: 100
@@ -9952,7 +9952,7 @@ components:
           type: integer
           minimum: 1
           maximum: 1440
-          description: 오늘 적용되는 근무 정책의 하루 근무 시간(분). 인사 관리자가 구성원 잔액을 볼 때만 있고, 근무 정책이 없으면 없음
+          description: 오늘 적용되는 근무 정책의 하루 근무 시간(분). 인사 담당자가 구성원 잔액을 볼 때만 있고, 근무 정책이 없으면 없음
         leaveTypeName:
           type: string
           minLength: 1
@@ -14546,7 +14546,7 @@ tags:
 - name: 회사 관리
 - name: 회사 정책
 - name: 근태와 휴가
-- name: 전자결재
+- name: 결재
 - name: 인사
 - name: 첨부
 - name: 플랫폼 관리

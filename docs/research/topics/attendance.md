@@ -4,10 +4,10 @@
 
 | 항목 | 네이버웍스 | flex | 밍글 현재 | 판단 |
 | --- | --- | --- | --- | --- |
-| 휴가 승인과 부재 표시 | 승인 후 캘린더에 부재 반영 [근거](../products/naverworks.md#근태) | — | [근태·휴가](../../product/policies.md#7-근태휴가) | 확정: 재입력 없이 반영, 팀에는 이름·기간·‘부재’만 |
-| 휴가 내역과 근태 기록 | — | 기간과 승인 상태 구분 [근거](../products/flex.md#휴가와-근태-기록) | [근태·휴가](../../product/policies.md#7-근태휴가) | 확정: 잔액·신청 기간·결재 상태 구분, 승인 상태별 필터 |
+| 휴가 승인과 부재 표시 | 승인 후 캘린더에 부재 반영 [근거](../products/naverworks.md#근태) | — | [근태·휴가](../../product/policies.md#7-근태) | 확정: 재입력 없이 반영, 팀에는 이름·기간·‘부재’만 |
+| 휴가 내역과 근태 기록 | — | 기간과 승인 상태 구분 [근거](../products/flex.md#휴가와-근태-기록) | [근태·휴가](../../product/policies.md#7-근태) | 확정: 잔액·신청 기간·결재 상태 구분, 승인 상태별 필터 |
 | 회사 밖 출근 | IP로 제한할 수 있고 기본은 모두 허용 [근거](../products/naverworks.md#근태) | 밖에서는 출근을 막고 퇴근은 조건부 허용 [근거](../products/flex.md#회사-밖-출근-제한) | [출근 확인](../../product/policies.md#출근-확인) | 확정(2026-12-26): 기본 꺼짐. 켜면 출근과 퇴근 모두 허용 IP에서만 되고, 막힌 날은 정정 요청. GPS 제한은 준비 중으로 표시. [확정 시안](../../design/confirmed-mockups.html) |
-| 퇴근 기록 누락 | 출퇴근 현황에 빈칸 [근거](https://help.worksmobile.com/ko/admin-guides/attendance/attendance-status/). 다음 날 출근 처리는 확인 못 함 | 20시간이 지나면 만료, ‘출근 기록만 남김’과 자동 퇴근 중 회사가 선택 [근거](../products/flex.md#퇴근-누락) | [퇴근 기록 누락](../../product/policies.md#7-근태휴가) | 확정: 18시간이 지나고 날이 바뀌면 누락, 본인이 정정 요청, 다음 출근은 막지 않음. 정정은 항상 승인을 받고 승인자는 조직장, 상위 조직장, 인사 담당자 순(2026-12-26). 다른 서비스는 [시프티](../products/hr-home.md#시프티)·[Toast](../products/hr-home.md#toast)·[Factorial](../products/hr-home.md#factorial) |
+| 퇴근 기록 누락 | 출퇴근 현황에 빈칸 [근거](https://help.worksmobile.com/ko/admin-guides/attendance/attendance-status/). 다음 날 출근 처리는 확인 못 함 | 20시간이 지나면 만료, ‘출근 기록만 남김’과 자동 퇴근 중 회사가 선택 [근거](../products/flex.md#퇴근-누락) | [퇴근 기록 누락](../../product/policies.md#7-근태) | 확정: 18시간이 지나고 날이 바뀌면 누락, 본인이 정정 요청, 다음 출근은 막지 않음. 정정은 항상 승인을 받고 승인자는 조직장, 상위 조직장, 인사 담당자 순(2026-12-26). 다른 서비스는 [시프티](../products/hr-home.md#시프티)·[Toast](../products/hr-home.md#toast)·[Factorial](../products/hr-home.md#factorial) |
 | 내 근무 화면 | 확인 못 함 | 한 주를 하루 한 줄 시간 막대로 보여 주고 위에 합계 하나 [근거](../products/flex.md#내-근무-화면) | 큰 시계 카드와 월별 목록 | 주간 시간 막대는 복잡해 쓰지 않음(2026-12-25). 시계 아래 진행 막대도 넣지 않고 기존 구성을 유지 |
 
 ## 근무 시간표를 정하는 사람

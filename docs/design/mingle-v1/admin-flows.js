@@ -209,7 +209,7 @@ function adminFlow(id) {
       'catalog',
       '팀원 · 27명',
       stack(
-        search('이름 또는 팀 검색'),
+        search('이름 또는 조직 검색'),
         div(
           'slim',
           [
@@ -230,8 +230,8 @@ function adminFlow(id) {
   const teamRow = (extra, add = false, alone = add) =>
     div(
       'teamsel' + (alone ? ' alone' : ''),
-      sel(extra ? '겸직 팀' : '주 소속 팀', extra || add ? '제품팀' : '디자인팀'),
-      sel('팀 내 역할', extra || add ? '일반 구성원' : '조직장'),
+      sel(extra ? '겸직 조직' : '주 소속 조직', extra || add ? '제품팀' : '디자인팀'),
+      sel('조직 내 역할', extra || add ? '구성원' : '조직장'),
       extra ? go('roles-single', i('x', 18), 'iconbtn remove') : alone ? '' : div('iconbtn off', ''),
     )
   const rolesForm = (add = false, single = false, scope = true) =>
@@ -252,10 +252,10 @@ function adminFlow(id) {
       ) +
         block(
           'network',
-          '팀과 소속',
+          '소속 조직',
           teamRow(false, add, add || single) +
             (!add && !single ? teamRow(true) : '') +
-            btn('겸직 팀 추가', single ? 'roles' : null, 'plus', 'link'),
+            btn('겸직 조직 추가', single ? 'roles' : null, 'plus', 'link'),
           'mint',
         ) +
         (add && scope
@@ -268,7 +268,7 @@ function adminFlow(id) {
           : add
             ? note('인사 정보 등록은 제품팀 인사 담당자에게 요청해 주세요.')
             : '') +
-        block('shield-check', '회사 권한', checks(['고객사 관리자', '인사 담당자'], 0), 'peach'),
+        block('shield-check', '회사 권한', checks(['관리자', '인사 담당자'], 0), 'peach'),
       footer(
         'members',
         add ? '발급 내용 확인' : '변경 내용 확인',
@@ -291,8 +291,8 @@ function adminFlow(id) {
           facts([
             ['직책', issuing ? '팀원' : '디자이너'],
             ['사용자 유형', '정규직'],
-            ['주 소속', issuing ? '제품팀 · 일반 구성원' : '디자인팀 · 조직장'],
-            ['겸직', issuing || limited ? '없음' : '제품팀 · 일반 구성원'],
+            ['주 소속', issuing ? '제품팀 · 구성원' : '디자인팀 · 조직장'],
+            ['겸직', issuing || limited ? '없음' : '제품팀 · 구성원'],
             ['회사 권한', '없음'],
           ]),
         ),
@@ -372,7 +372,7 @@ function adminFlow(id) {
         person('한가람', '제품팀 · 팀원', 'blue'),
         sel('부서', '제품팀'),
         two(sel('직급', empty ? hint('등록된 직급 없음') : '대리'), date('입사일', '2026. 12. 21.')),
-        empty ? note('회사에 등록된 직급이 없어요. 조직 관리자에게 직급 등록을 요청해 주세요.', 'peach') : '',
+        empty ? note('회사에 등록된 직급이 없어요. 관리자에게 직급 등록을 요청해 주세요.', 'peach') : '',
         small('입사일부터 적용돼요. 처리자가 인사 이력에 남아요.'),
       ),
       empty
@@ -437,7 +437,7 @@ function adminFlow(id) {
                 div('', small('모바일') + div('co-shell', tile + b('모래상자'))),
             ),
         remove
-          ? muted('그룹웨어와 관리자 화면에 밍글 로고가 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.')
+          ? muted('그룹웨어와 관리자 시스템에 밍글 로고가 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.')
           : '',
       ),
       footer('theme', remove ? '삭제' : '등록', remove ? 'logo-empty' : 'theme', '취소', remove),

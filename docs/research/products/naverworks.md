@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-26 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 회사 로고, 회사 이름과 도메인 설정(2026-12-25), 대화방 안 검색과 관리자 메뉴 구성(2026-12-26), 지출결의서(2026-12-23). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-26 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 회사 로고, 회사 이름과 도메인 설정(2026-12-25), 대화방 안 검색과 관리자 메뉴 구성(2026-12-26), 지출결의서(2026-12-23), 역할 이름과 서비스별 메뉴 이름(2026-12-26). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -100,6 +100,30 @@
 - 근태는 서비스 → 메뉴(근무, 부재, 설정) → 하위 메뉴(근무 방식 관리) → 화면 안 탭(근무 방식, 설정 수정 내역) 순서다. 탭은 업무 영역이 아니라 설정과 수정 내역을 나눈다. — [근무](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/), [부재](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/manage-absence/)
 - 출퇴근 IP·위치 제한은 근무 방식마다 정한다. 휴일은 ‘경영지원 설정 > 설정 > 회사 휴일 관리’로 근태 밖에 있다. — [근무](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
 - 메뉴 이름은 도움말의 목차와 경로로 확인했고 왼쪽 메뉴의 실제 모습은 보지 못했다. — [도움말 목차](https://help.worksmobile.com/ko/admin-guides/overview/)
+
+## 역할 이름
+
+[role]: https://help.worksmobile.com/ko/admin-guides/security/administrator-authorities/manage-administrator-authorities/
+
+- 회사 전체를 맡는 사람은 최고관리자(1명), 부관리자, 운영 관리자다. 이름을 직접 정하는 권한도 만든다. 원문은 ‘최고 관리자’와 섞어 쓴다. — [관리자 권한][role]
+- 업무별로는 인사 관리자, 결재 관리자, 근태 관리자처럼 ‘업무 + 관리자’로 부른다. — [인사](https://help.worksmobile.com/ko/admin-guides/manage-service/hr/service-summary/), [결재 관리](https://help.worksmobile.com/ko/admin-guides/manage-service/manage-approval/service-summary/)
+- 조직의 책임자는 주소록과 결재선에서 ‘조직장’, 인사의 조직·발령 화면에서 ‘부서장’이다. — [조직도](https://help.worksmobile.com/ko/use-guides/contacts/company-members/open-organization-contact/), [인사 조직](https://help.worksmobile.com/ko/admin-guides/manage-service/hr/org/)
+- 회사 소속 사람은 ‘구성원’, 대화방·게시판·프로젝트 참여자는 ‘멤버’, 경영지원 도움말은 ‘사원’이라고 쓴다. 직책(팀장)·직급(대리)·사용자 유형은 역할과 따로 둔다. — [직책·직급·사용자 유형](https://help.worksmobile.com/ko/admin-guides/manage-members/position-level-user-type/)
+- 판매사는 ‘파트너사’, 그 화면은 ‘파트너 콘솔’이다. 제공사 내부 운영자의 이름은 확인 못 함. — [파트너 콘솔](https://help.worksmobile.com/ko/admin-guides/audit/partnerconsole/)
+
+## 서비스별 메뉴 이름
+
+이름은 도움말 본문과 목차로 확인했다. 목차에서만 본 이름은 실제 화면과 다를 수 있다.
+
+- 결재 문서함은 대기, 예정, 처리, 완료, 전체이고 임시저장, 공유 문서, 열람 문서, 수신함, 발신함이 따로 있다. 양식은 ‘서식’, 참조는 ‘공유’라고 쓴다. — [문서함](https://help.worksmobile.com/ko/use-guides/approval/view-document/)
+- 본인의 근태·휴가, 급여, 비용은 ‘내 업무’에 있다. 조직장은 같은 메뉴의 ‘매니지먼트’에서 구성원 현황과 부서 부재·근무 현황을 본다. — [내 업무](https://help.worksmobile.com/ko/use-guides/my-work/service-summary/), [매니지먼트](https://help.worksmobile.com/ko/use-guides/my-work/management/)
+- 사용자 메뉴와 관리 메뉴를 나눈다. 관리 쪽 이름은 인사, 결재 관리(서식·문서함·설정), 근태(근태 현황·근무·부재·설정)이고, 업무마다 자료 처리와 설정이 한 메뉴 안에 있다. — [결재 관리](https://help.worksmobile.com/ko/admin-guides/manage-service/manage-approval/service-summary/), [근태](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/service-summary/)
+- 구성원의 ‘내 업무 > 근태 관리’는 나의 부재 일정, 부재 현황(조회 권한이 있을 때만), 출퇴근 현황, 근로 시간 현황으로 나뉜다. 아르바이트에게만 ‘나의 휴가 일정’이 있다. — [근태 관리](https://help.worksmobile.com/ko/use-guides/my-work/mobile-app/manage-atendence/)
+- 휴가는 ‘근태 관리’가 아니라 결재의 ‘부재 일정’ 서식으로 신청한다. 이 서식은 휴가, 경조사, 출장, 외근, 재택근무를 함께 다루고, 연장 근무는 ‘근무 결과 신청’ 서식을 쓴다. — [결재 문서 작성](https://help.worksmobile.com/ko/use-guides/approval/mobile-app/write-approval-document/)
+- 관리 쪽 근태의 하위 메뉴는 근태 현황(출퇴근, 근로 시간, 부재 일정, 연차 조회/수정 등), 근무(대상자, 방식, 스케줄), 부재(항목, 연차 대상자·방식·촉진, 특별 휴가, 경조·출장 기준), 설정이다. — [근태 현황](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/attendance-status/), [근무](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/), [부재](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/manage-absence/), [설정](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/attendance-settings/)
+- 캘린더, 할 일, 프로젝트는 각각 다른 서비스다. 공지는 게시글의 속성이고 별도 메뉴는 도움말에 없다. — [캘린더 타입](https://help.worksmobile.com/ko/use-guides/calendar/calendar/calendar-type/), [내 할 일](https://help.worksmobile.com/ko/use-guides/task/task-list/my-task/), [필독](https://help.worksmobile.com/ko/use-guides/board/check-post/view-must-read-post/)
+- Admin은 기본환경, 구성원(구성원·조직·그룹·직책/직급/사용자 유형), 보안(관리자 권한 포함), 서비스, 통계, 감사 등으로 나눈다. — [Admin](https://help.worksmobile.com/ko/admin-guides/overview/), [관리자 권한][role]
+- 2024년 통합 때 ‘대표 관리자’는 ‘최고 관리자’, ‘구성원 서비스’는 ‘인사’, ‘내 공간’은 ‘내 업무’로 바꿨다. — [서비스명 변경](https://naver.worksmobile.com/whats-new/workplace-user-notice/change-in-screen/service-name-change/), [최고 관리자](https://naver.worksmobile.com/whats-new/workplace-user-notice/feature-change/supreme-admin-operation-auhority-changed/)
 
 ## 확인 필요
 

@@ -248,7 +248,7 @@ export function TaskCard({
           </span>
         )}
         {readOnly && (
-          <span className="mg-task-locked" title="작성자, 담당자와 팀장만 수정할 수 있어요">
+          <span className="mg-task-locked" title="작성자, 담당자와 조직장만 수정할 수 있어요">
             읽기 전용
           </span>
         )}

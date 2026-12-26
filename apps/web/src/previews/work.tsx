@@ -429,7 +429,7 @@ export function WorkPreview({ id, go }: { id: number; go: (id: number) => void }
     { name: '업무', Icon: Columns3, target: 3 },
     { name: '구성원', Icon: UsersRound },
     { name: '결재', Icon: Files, target: 7 },
-    { name: '근태·휴가', Icon: Clock3, target: 91 },
+    { name: '근태', Icon: Clock3, target: 91 },
     { name: '인사', Icon: ContactRound },
     { name: '관리', Icon: SlidersHorizontal, target: 49 },
   ]

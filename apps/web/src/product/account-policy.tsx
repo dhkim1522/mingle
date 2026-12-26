@@ -213,7 +213,7 @@ export function MemberProfile({ member, teams }: { member: Member; teams: Schema
           </Badge>
         </div>
         <span>
-          {names || '소속 팀 없음'}
+          {names || '소속 조직 없음'}
           {member.contact?.title ? ' · ' + member.contact.title : ''}
         </span>
         <small>{member.email}</small>

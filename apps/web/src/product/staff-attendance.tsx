@@ -466,9 +466,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
                     )}
                   </div>
                 ) : (
-                  <Notice tone="warning">
-                    적용할 근무 정책이 없어요. 회사 관리자에게 설정을 요청해 주세요.
-                  </Notice>
+                  <Notice tone="warning">적용할 근무 정책이 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
                 ))}
               {action.error && (
                 <div tabIndex={-1} ref={errorNote}>
@@ -560,24 +558,24 @@ function Hours(props: StaffProps & { visible: boolean }) {
   )
 }
 export function Attendance(props: StaffProps) {
-  const [tab, select] = useState('내 근태')
+  const [tab, select] = useState('내 근무')
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   return (
     <div className="msw-page staff-root">
       <header className="msw-top staff-header">
-        <h1>근태·휴가</h1>
+        <h1>근태</h1>
         <div className="staff-inline" ref={setToolbar} />
       </header>
-      <fieldset className="mg-tabs" aria-label="근태·휴가 메뉴">
-        <button type="button" aria-pressed={tab === '내 근태'} onClick={() => select('내 근태')}>
-          <Clock3 size={16} />내 근태
+      <fieldset className="mg-tabs" aria-label="근태 메뉴">
+        <button type="button" aria-pressed={tab === '내 근무'} onClick={() => select('내 근무')}>
+          <Clock3 size={16} />내 근무
         </button>
         <button type="button" aria-pressed={tab === '내 휴가'} onClick={() => select('내 휴가')}>
           <CalendarDays size={16} />내 휴가
         </button>
       </fieldset>
-      <div hidden={tab !== '내 근태'}>
-        <Hours {...props} visible={tab === '내 근태'} />
+      <div hidden={tab !== '내 근무'}>
+        <Hours {...props} visible={tab === '내 근무'} />
       </div>
       {tab === '내 휴가' && <Leave {...props} toolbar={toolbar} />}
     </div>

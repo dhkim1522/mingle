@@ -60,9 +60,9 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Company: Story = { name: '관리자 시스템 · 조직관리자' }
+export const Company: Story = { name: '관리자 시스템 · 최고관리자' }
 export const Owner: Story = {
-  name: '관리자 시스템 · 슈퍼관리자',
+  name: '관리자 시스템 · 플랫폼 운영자',
   args: {
     variant: 'platform',
     scope: '플랫폼 운영',

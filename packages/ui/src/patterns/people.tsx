@@ -203,10 +203,10 @@ export function AttendanceCard({
   const details = attendanceStates[state]
   const Icon = details.icon
   return (
-    <section className="mg-attendance" aria-label="내 근태" data-status={state}>
+    <section className="mg-attendance" aria-label="내 근무" data-status={state}>
       <div aria-live="polite" aria-atomic="true">
         <div className="mg-attendance-label">
-          <h2>내 근태</h2>
+          <h2>내 근무</h2>
           <Badge tone={details.tone}>{details.label}</Badge>
         </div>
         <div className="mg-attendance-clock">
@@ -275,6 +275,8 @@ export type ManagementLayoutProps = {
   bodyElement?: 'main' | 'section'
   variant: 'admin' | 'platform'
   profile?: string
+  /** The company role beside the name. */
+  role?: '최고관리자' | '관리자'
   scope: string
   /** The company icon beside its name. The Mingle mark stands in without one. */
   logo?: ReactNode
@@ -291,6 +293,7 @@ export function ManagementLayout({
   scope,
   logo,
   profile,
+  role: companyRole = '관리자',
   items,
   activeId,
   onSelect,
@@ -303,7 +306,7 @@ export function ManagementLayout({
   const menuId = useId()
   const owner = variant === 'platform'
   const title = '관리자 시스템'
-  const role = owner ? '플랫폼 운영' : '고객사 관리자'
+  const role = owner ? '플랫폼 운영' : companyRole
   const user = profile || role
   const close = () => {
     if (open) (open === 'profile' ? avatar : toggle).current?.focus()

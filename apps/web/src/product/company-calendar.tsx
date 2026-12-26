@@ -355,7 +355,7 @@ export function CompanyCalendar({
       <main className="msw-main msw-team-panel msw-company-calendar">
         <header className="msw-top">
           <div>
-            <h1>회사 캘린더</h1>
+            <h1>일정</h1>
           </div>
           <Button onClick={() => edit('new')}>
             <Plus size={18} />새 일정
@@ -758,7 +758,7 @@ function CompanyEventEditor({
         <Modal
           open
           title="일정을 취소할까요?"
-          description="회사 캘린더에서 사라지고 취소 이력은 보관돼요."
+          description="일정에서 사라지고 취소 이력은 보관돼요."
           onOpenChange={() => {
             if (!action.busy) confirmCancel(false)
           }}

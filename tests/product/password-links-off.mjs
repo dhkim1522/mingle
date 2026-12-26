@@ -79,7 +79,7 @@ export async function passwordLinksOff(browser, origin, keys) {
       await expect(dialog.getByText('주소록에 공개할 업무 연락처')).toHaveCount(0)
       await dialog.locator('[name=username]').fill('legacy' + width)
       await dialog.locator('[name=displayName]').fill('가상 신입')
-      await dialog.getByLabel('주 소속 팀', { exact: true }).selectOption({ label: '제품팀' })
+      await dialog.getByLabel('주 소속 조직', { exact: true }).selectOption({ label: '제품팀' })
       await button('발급 내용 확인').click()
       await expect(dialog.getByText(/임시 비밀번호는 발급 직후/)).toBeVisible()
       await dialog.getByRole('button', { name: '발급', exact: true }).click()

@@ -1,6 +1,6 @@
 # 밍글 · Mingle
 
-대화에서 바로 업무를 만들고 보드와 캘린더로 관리하는 그룹웨어입니다. 전자결재, 근태·휴가, 인사 관리도 지원합니다.
+대화에서 바로 업무를 만들고 보드와 캘린더로 관리하는 그룹웨어입니다. 결재, 근태, 인사 관리도 지원합니다.
 
 [서비스 소개](https://mingle-staging-probe.onrender.com/) · **[로그인](https://mingle-staging-probe.onrender.com/login)** · [그룹웨어](https://mingle-staging-probe.onrender.com/app) · [관리자 시스템](https://mingle-staging-probe.onrender.com/admin)
 

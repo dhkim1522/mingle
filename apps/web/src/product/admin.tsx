@@ -131,7 +131,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   titles: '직책·직급',
   logo: '회사 로고',
   group: '그룹',
-  calendar: '회사 캘린더',
+  calendar: '일정',
   attendanceNetwork: '출근 확인',
   name: '회사 이름',
 }
@@ -313,7 +313,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     ids
       .map((id) => teamNames.get(id))
       .filter(Boolean)
-      .join(' · ') || '소속 팀 없음'
+      .join(' · ') || '소속 조직 없음'
   const ownProfile = members.find((m) => m.id === me)
   const selectTeam = (id: string) => {
     team(id)
@@ -343,6 +343,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       scope={name}
       logo={<ShellLogo client={client} logo={session.logo} company={name} />}
       profile={ownProfile?.displayName ?? '관리자'}
+      role={session.owner ? '최고관리자' : '관리자'}
       items={sections}
       activeId={section}
       onSelect={(id) => {
@@ -380,7 +381,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                   </div>
                 ) : ownProfile && !ownProfile.teamIds.length && session.owner ? (
                   <div className="mx-idcard">
-                    <strong>내 소속 팀을 선택해 주세요</strong>
+                    <strong>내 소속 조직을 선택해 주세요</strong>
                     <p className="mx-muted">소속을 변경하면 다시 로그인해야 해요.</p>
                     <div>
                       <Button onClick={() => open({ kind: 'member', member: ownProfile })}>
@@ -604,7 +605,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                       {memberView === '조직' &&
                         (current ? (
                           <p className="mx-muted">
-                            팀장{' '}
+                            조직장{' '}
                             {members
                               .filter((m) => m.roles.leadTeamIds.includes(current.id))
                               .map((m) => m.displayName)

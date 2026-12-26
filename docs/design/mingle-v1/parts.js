@@ -244,7 +244,7 @@ const workNav = [
   ['inbox', '알림', 'bell'],
   ['contacts', '주소록', 'contact-round'],
   ['approvals', '결재', 'clipboard-check'],
-  ['attendance', '근태·휴가', 'clock-3'],
+  ['attendance', '근태', 'clock-3'],
   ['hr', '인사 관리', 'briefcase-business'],
   ['home', '관리자', 'building-2'],
 ]

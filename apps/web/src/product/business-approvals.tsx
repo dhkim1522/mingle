@@ -117,7 +117,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   return (
     <section className="msw-page biz-body biz-approvals">
       <header className="msw-top">
-        <h1>전자결재</h1>
+        <h1>결재</h1>
         <div className="mx-inline">
           <Button
             onClick={() => {

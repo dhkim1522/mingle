@@ -154,10 +154,10 @@ function TeamPicker({
         return (
           <div className="ma-assignment" key={field}>
             <label htmlFor={field}>
-              {index ? '겸직 팀' : '주 소속 팀'}
+              {index ? '겸직 조직' : '주 소속 조직'}
               <Select
                 id={field}
-                aria-label={index ? '겸직 팀' : '주 소속 팀'}
+                aria-label={index ? '겸직 조직' : '주 소속 조직'}
                 value={id}
                 onChange={(e) => select(index, e.target.value)}
               >
@@ -170,10 +170,10 @@ function TeamPicker({
               </Select>
             </label>
             <label htmlFor={field + '-role'}>
-              팀 내 역할
+              조직 내 역할
               <Select
                 id={field + '-role'}
-                aria-label={(name(id) || '주 소속 팀') + ' 팀 내 역할'}
+                aria-label={(name(id) || '주 소속 조직') + ' 조직 내 역할'}
                 value={!id ? 'none' : leadTeamIds.includes(id) ? 'lead' : 'member'}
                 disabled={!id}
                 onChange={(event) =>
@@ -184,7 +184,7 @@ function TeamPicker({
                 }
               >
                 {!id && <option value="none">미소속</option>}
-                <option value="member">일반 구성원</option>
+                <option value="member">구성원</option>
                 <option value="lead">조직장</option>
               </Select>
             </label>
@@ -207,7 +207,7 @@ function TeamPicker({
           onClick={() => set([...teamIds, left[0].id])}
         >
           <Plus size={16} />
-          겸직 팀 추가
+          겸직 조직 추가
         </Button>
       )}
     </>
@@ -479,13 +479,13 @@ function MemberEditor({
           ? '아이디를 입력해 주세요.'
           : duplicate && '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.'),
       personalEmail: !member && passwordLinksEnabled && !personal && '개인 이메일을 입력해 주세요.',
-      teams: unassigned && '복직할 팀을 선택하거나 소속 팀 없이 복직을 선택해 주세요.',
+      teams: unassigned && '복직할 조직을 선택하거나 소속 조직 없이 복직을 선택해 주세요.',
       hr: incomplete && (scoped ? '담당 기능을 한 가지 이상 선택해 주세요.' : '담당 범위를 선택해 주세요.'),
       hrRecord:
         partial &&
         (canRecord
           ? '직급과 입사일을 모두 입력하거나 모두 비워 주세요.'
-          : '현재 주 소속에는 입력한 인사 정보를 등록할 수 없어요. 이전 팀을 다시 선택하거나 지워 주세요.'),
+          : '현재 주 소속에는 입력한 인사 정보를 등록할 수 없어요. 이전 조직을 다시 선택하거나 지워 주세요.'),
     })
   const names = (ids: string[]) => ids.map((id) => teams.find((t) => t.id === id)?.name).join(' · ') || '없음'
   const body = {
@@ -539,7 +539,7 @@ function MemberEditor({
   }
   const action = restoring ? '계정 재활성화' : member ? '저장' : '발급'
   const assignments = (ids: string[]) =>
-    ids.map((id) => names([id]) + ' · ' + (leadTeamIds.includes(id) ? '조직장' : '일반 구성원')).join(', ') ||
+    ids.map((id) => names([id]) + ' · ' + (leadTeamIds.includes(id) ? '조직장' : '구성원')).join(', ') ||
     '없음'
   if (review)
     return (
@@ -566,9 +566,7 @@ function MemberEditor({
           </div>
           <div>
             <dt>회사 권한</dt>
-            <dd>
-              {[admin && '고객사 관리자', scoped && '인사 담당자'].filter(Boolean).join(' · ') || '없음'}
-            </dd>
+            <dd>{[admin && '관리자', scoped && '인사 담당자'].filter(Boolean).join(' · ') || '없음'}</dd>
           </div>
           {scoped && (
             <>
@@ -761,7 +759,7 @@ function MemberEditor({
         <Notice>
           이전 소속 · {names(member.teamIds)}
           <br />
-          {member.teamIds.some((id) => teams.some((t) => t.id === id)) && '이전 팀을 채웠어요. '}
+          {member.teamIds.some((id) => teams.some((t) => t.id === id)) && '이전 조직을 채웠어요. '}
           조직장과 관리 권한은 필요하면 다시 선택해 주세요.
         </Notice>
       )}
@@ -771,7 +769,7 @@ function MemberEditor({
             <legend>
               <span className="ma-title">
                 <IconTile icon={UsersRound} size="section" tone="mint" />
-                팀과 소속
+                소속 조직
               </span>
             </legend>
             <TeamPicker
@@ -788,7 +786,7 @@ function MemberEditor({
             />
             {restoring && (
               <Checkbox
-                label="소속 팀 없이 복직"
+                label="소속 조직 없이 복직"
                 {...fields.field('teams')}
                 checked={noTeam}
                 onChange={() => {
@@ -802,7 +800,7 @@ function MemberEditor({
           </fieldset>
         </>
       ) : (
-        <Notice>등록된 팀이 없어요. 소속 팀은 나중에 지정할 수 있어요.</Notice>
+        <Notice>등록된 조직이 없어요. 소속 조직은 나중에 지정할 수 있어요.</Notice>
       )}
       {!member && teams.length > 0 && canRecord && (
         <fieldset className="mx-form ma-hr" onChangeCapture={() => fields.clear('hrRecord')}>
@@ -868,7 +866,7 @@ function MemberEditor({
           </span>
         </legend>
         <Checkbox
-          label="고객사 관리자"
+          label="관리자"
           checked={admin}
           onChange={() => setAdmin(!admin)}
           disabled={self || !owner}
@@ -920,7 +918,7 @@ function MemberEditor({
         </fieldset>
       )}
       {fields.message('hr')}
-      {selfRestricted && <p className="mx-muted">본인의 팀과 권한은 직접 변경할 수 없어요.</p>}
+      {selfRestricted && <p className="mx-muted">본인의 소속과 권한은 직접 변경할 수 없어요.</p>}
       {self && owner && <p className="mx-muted">소속이나 담당 권한을 변경하면 다시 로그인해야 해요.</p>}
       <div className="mx-actions">
         <Button variant="secondary" onClick={cancel} disabled={busy}>
@@ -1040,7 +1038,7 @@ export function Editor(props: EditorProps) {
         </label>
         {team && (
           <p>
-            팀장{' '}
+            조직장{' '}
             {members
               .filter((m) => m.roles.leadTeamIds.includes(team.id))
               .map((m) => m.displayName)

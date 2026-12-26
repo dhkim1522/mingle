@@ -1,7 +1,7 @@
 // 구성원 상태: 색 점은 항상 상태 이름과 함께 표시한다. 색은 상태 태그의 글자색을 쓴다.
 const presence = {
   working: ['근무 중', '#08745f', '출근하면 근무 중, 퇴근하면 퇴근으로 바뀌어요'],
-  meeting: ['회의 중', '#255fbc', '회사 캘린더 미팅 시간에 자동으로 바뀌어요'],
+  meeting: ['회의 중', '#255fbc', '일정의 미팅 시간에 자동으로 바뀌어요'],
   leave: ['휴가', '#a45214', '승인된 휴가 기간에 자동으로 바뀌어요'],
   busy: ['바쁨', '#b02c60', '알림을 줄이고 싶을 때'],
   away: ['자리 비움', '#566080', '잠시 자리를 비울 때'],
@@ -860,7 +860,7 @@ function companyCalendar(updated = false, folded = false) {
   return desk(
     'company-calendar',
     header(
-      '회사 캘린더',
+      '일정',
       main('새 일정', updated ? 'audience-summary' : scheduleMobile() ? 'company-audience' : 'company-event', 'plus'),
     ) + div('split', div('pc', card(title('list-filter', '캘린더'), calendarFilters(folded))), cal),
   )
@@ -1228,7 +1228,7 @@ function work(id) {
         'contacts',
         '내 상태',
         stack(
-          note('평소에는 근태 기록과 회사 캘린더를 보고 자동으로 바뀌어요. 필요할 때만 직접 골라요.', 'mint', 'sparkles'),
+          note('평소에는 근태 기록과 일정을 보고 자동으로 바뀌어요. 필요할 때만 직접 골라요.', 'mint', 'sparkles'),
           div(
             '',
             Object.entries(presence)
