@@ -41,6 +41,14 @@
 - **flex** 퇴근 누락 처리를 정시 자동 퇴근, 출근만 남김, 출입 기록 중에서 선택. — [근무 유형](https://guide.flex.team/ko/articles/10224846)
 - **시프티** ‘퇴근 누락’으로 남기고 관리자가 처리. — [출퇴근 기록](https://shiftee.io/ko/help/article/companySettingsAttendance)
 
+## 근태 정정과 누락 확인
+
+- **flex** 결재 양식이 아니라 ‘내 근무’에서 기록을 고침. 승인 없이 고칠 수 있는 기한은 1~7일 중 선택하고, 기한이 지난 기록을 고치면 승인 요청이 생김. 승인자는 ‘할 일’에서 처리하고 수정 전후를 비교. — [근무 수정 제한](https://guide.flex.team/ko/articles/10294341), [근무 정책·승인](https://guide.flex.team/ko/articles/10283516)
+- **네이버웍스** 출퇴근 현황에서 날짜를 골라 직접 수정. 변경 가능 기간 안이어도 출퇴근 기록이 전혀 없는 날은 수정할 수 없음. 기간이 지난 날은 ‘결재 홈 > 문서 작성’의 근무 결과 신청 서식으로 승인받아 변경. — [출퇴근 시간 수정](https://help.worksmobile.com/ko/use-guides/my-work/mobile-app/manage-atendence/)
+- **flex** 누락 인원과 날짜를 일·주·월 단위로 조회하고 기록 요청 알림을 전송. — [근태 대시보드](https://guide.flex.team/ko/articles/10285299)
+- **시프티** 기간과 누락 여부로 거른 뒤 대상을 골라 알림 메일 전송. — [누락 알림 메일](https://shiftee.io/ko/help/article/sendReminderForMissingClockInOrOut)
+- 관리자에게 매주 요약을 자동으로 알리는 사례는 찾지 못함.
+
 ## 공휴일과 회사 휴무일
 
 - **flex** 공휴일 자동 등록, 연도별 목록. 추가할 때 이름·대체 휴일·반복 여부 입력. — [쉬는 날](https://guide.flex.team/ko/articles/10294846)
