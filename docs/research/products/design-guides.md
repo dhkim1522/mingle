@@ -46,6 +46,9 @@
 - **Information Architecture for the World Wide Web**(Rosenfeld·Morville, 1판) 커질 사이트는 좁고 깊은 쪽보다 넓고 얕은 쪽을 택한다. 주 메뉴가 10개를 넘으면 부담이 된다. — [3장](https://files.znu.edu.ua/files/comp.books/books/information_architecture_for_WWW/infoarch/ch03_02.htm)
 - **HFI의 연구 정리** 너무 깊어도 너무 넓어도 나쁘고, 주제별로 묶으면 넓은 메뉴의 성능이 나아진다(2003). — [Breadth vs. Depth](https://www.humanfactors.com/newsletters/breadth_vs_depth_we_revisit_this_question.asp) (2차)
 
+- **Atlassian** 제품 메뉴를 위쪽 막대에서 사이드바로 옮겼다. 160명 시험에서 설정은 처음에 찾기 어려웠지만 찾은 뒤에는 위치를 이해했다. 사이드바와 본문 탭을 비교한 시험은 아니다. — [Designing the new navigation](https://www.atlassian.com/blog/design/designing-atlassians-new-navigation)
+- **Shopify** 메뉴는 사용자가 하려는 일을 중심으로 짜고 이름은 짧은 명사로 쓴다. 탭은 앱 메뉴로 부족할 때만 보조로 쓴다. — [Navigation](https://shopify.dev/docs/apps/design/navigation)
+
 ## 그 밖의 자료
 
 - “Never use a warning when you mean undo.”(Aza Raskin, 2007). — [A List Apart](https://alistapart.com/article/neveruseawarning/)
