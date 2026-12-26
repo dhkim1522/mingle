@@ -292,8 +292,6 @@ function CompanyAdmin({
   } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
-        // Until this read succeeds it is still owed, so closing an editor reads again.
-        pendingRefresh.current = true
         const [overview, teams, members, settings, changes, catalog, groups] = await Promise.all([
           client.request<Schema['AdminOverview']>('/admin/overview', { signal }),
           client.list<Schema['Team']>('/admin/teams', { signal }),
@@ -302,8 +300,11 @@ function CompanyAdmin({
           client.request<Schema['AdminChangePage']>('/admin/change-history?limit=4', { signal }),
           client.request<Schema['Catalog']>('/catalog', { signal }),
           client.list<Schema['MemberGroup']>('/admin/groups', { signal }),
-        ])
-        pendingRefresh.current = false
+        ]).catch((e) => {
+          // Still owed, so closing an editor reads again.
+          if (!signal.aborted) pendingRefresh.current = true
+          throw e
+        })
         return { overview, teams, members, settings, changes: changes.items, catalog, groups }
       },
       [client],
