@@ -76,7 +76,7 @@ export const fieldHint = {
   INVALID_LEAVE_PERIOD: '근무일과 휴게 시간을 확인해 주세요. 선택한 휴가 단위에 맞는 근무 시간이어야 해요.',
   APPROVER_UNAVAILABLE: '결재자 또는 참조자의 소속이 바뀌었어요. 구성원을 다시 선택해 주세요.',
   LEAVE_OVERLAP: '다른 휴가와 기간이 겹쳐요. 기존 신청과 날짜를 확인해 주세요.',
-  POLICY_CONFLICT: '적용일이나 대상 팀이 다른 정책과 겹쳐요. 겸임 구성원과 예약 발행을 확인해 주세요.',
+  POLICY_CONFLICT: '적용일이나 대상 조직이 다른 정책과 겹쳐요. 겸임 구성원과 예약 발행을 확인해 주세요.',
 }
 const hints: Record<string, string> = {
   HIRE_DATE_REQUIRED: '입사일을 기준으로 계산하는 휴가예요. 인사 담당자에게 입사일 등록을 요청해 주세요.',

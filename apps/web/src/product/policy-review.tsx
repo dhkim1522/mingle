@@ -62,7 +62,7 @@ export function PolicyReview({ title, original, next, names, split }: Props) {
         {!split && <Badge tone="neutral">{compared ? `${compared.changed.length}개 변경` : '첫 발행'}</Badge>}
       </div>
       {split ? (
-        <Notice tone="warning">팀별 정책이 변경됐어요. 적용 대상을 다시 선택해 주세요.</Notice>
+        <Notice tone="warning">조직별 정책이 변경됐어요. 적용 대상을 다시 선택해 주세요.</Notice>
       ) : compared ? (
         <>
           <div className="biz-diff">

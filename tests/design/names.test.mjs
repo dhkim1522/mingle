@@ -22,14 +22,20 @@ export const avoided = [...roles, ...work].flatMap(([name, , words]) =>
 // The three permissions listed together, and the public landing page, whose wording is decided separately.
 const kept = ['인사·근태·휴가', '캘린더부터 전자결재와 근태까지']
 
-export function wrongNames(source) {
+// Work is shared with a team, so '소속 팀' and '대상 팀' are right there. Screens that manage people and policies
+// deal with divisions as well, so they say '조직'.
+const managed =
+  /(?:apps\/web\/src\/product\/(?:admin|bulk-accounts|business-|policy-|staff|platform|org-scope|issued-accounts)[^/]*|docs\/design\/mingle-v1\/admin[^/]*)$/
+const unit = /(?:소속|대상|담당|같은 이름의) 팀(?!장|원)|팀별/
+
+export function wrongNames(source, file = '') {
   const text = kept.reduce((s, phrase) => s.replaceAll(phrase, ''), source)
   return text
     .split('\n')
     .flatMap((line, i) =>
       /^\s*(?:\/\/|\*|\/\*)/.test(line)
         ? []
-        : avoided
+        : [...avoided, ...(managed.test(file) ? [['팀', '조직', unit]] : [])]
             .filter(([, , pattern]) => pattern.test(line))
             .map(([word, name]) => `${i + 1}행 ‘${word}’ → ‘${name}’`),
     )
@@ -55,7 +61,7 @@ const files = execFileSync('git', [
   .filter((f) => !/(?:handbook-data|design-system)\.js$|packages\/ui\/src\/coverage\.ts$/.test(f))
 
 test('역할과 업무를 정해진 이름으로만 부른다', () => {
-  const problems = files.flatMap((f) => wrongNames(readFileSync(f, 'utf8')).map((p) => `${f} ${p}`))
+  const problems = files.flatMap((f) => wrongNames(readFileSync(f, 'utf8'), f).map((p) => `${f} ${p}`))
   assert.deepEqual(
     problems,
     [],
@@ -74,4 +80,10 @@ test('같은 말이라도 뜻이 다른 곳은 막지 않는다', () => {
     assert.deepEqual(wrongNames(text), [], text)
   for (const text of ['회사 관리자에게 문의', '운영자 비밀번호', '소속 팀장', '근태·휴가', '겸직 팀 추가'])
     assert.equal(wrongNames(text).length, 1, text)
+  const admin = 'apps/web/src/product/admin.tsx'
+  for (const text of ['대상 팀이 겹쳐요', '같은 이름의 팀은', '팀별 정책']) {
+    assert.deepEqual(wrongNames(text), [], text)
+    assert.equal(wrongNames(text, admin).length, 1, text)
+  }
+  assert.deepEqual(wrongNames('팀 업무 변경', admin), [])
 })

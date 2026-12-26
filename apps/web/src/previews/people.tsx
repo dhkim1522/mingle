@@ -545,7 +545,7 @@ function AdminPreview({ go, selectedTheme, applyTheme }: Omit<PreviewProps, 'id'
           <Summary
             cards={[
               ['활성 구성원', '40명', () => open('org')],
-              ['소속 팀', '5개', () => open('org')],
+              ['소속 조직', '5개', () => open('org')],
               ['초대 대기', invites.length + '건', () => open('invite')],
               ['현재 테마', themes[theme ?? 'lilac'].name, () => open('theme')],
             ]}
@@ -661,7 +661,7 @@ function AdminPreview({ go, selectedTheme, applyTheme }: Omit<PreviewProps, 'id'
                 </div>
               ))}
               <label htmlFor={formId + '-2'}>
-                소속 팀
+                소속 조직
                 <Select
                   id={formId + '-2'}
                   value={currentTeam?.id ?? 'product'}
