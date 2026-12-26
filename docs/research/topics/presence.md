@@ -1,6 +1,6 @@
 # 내 상태
 
-조사일 2026-12-25 · 범위: 상태를 정하고 지우는 방법, 동료의 상태를 보여 주는 위치. 밍글 현재는 [화면 명세](../../design/screen-spec.md)와 main 코드(`apps/web/src/product/presence.tsx`) 기준.
+조사일 2026-12-26 · 범위: 상태를 정하고 지우는 방법, 동료의 상태를 보여 주는 위치. 밍글 현재는 [화면 명세](../../design/screen-spec.md)와 main 코드(`apps/web/src/product/presence.tsx`) 기준.
 
 | 항목 | Slack | 네이버웍스 | Teams | 잔디 | 카카오워크 | Google Chat | 밍글 현재 | 판단 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -10,10 +10,12 @@
 | 자동 반영 | 자리 비움, 캘린더 | 휴직·일정·미접속 | 직접 정한 상태와 구분 | — | 근무 시간·휴가 | 캘린더 | 근태·회의·휴가 | 유지 |
 | 대화 목록 | 이모티콘 | 1:1만 | — | 표시 | — | — | 없음 | 확정: 1:1에 휴가·회의 중·바쁨·자리 비움 |
 | 참여자·멘션 목록 | 이모티콘 | 표시 | — | — | — | 그룹에는 캘린더 상태 숨김 | 없음 | 확정: 표시 |
+| 배지의 색과 모양 | 확인 못 함 | 확인 못 함 | 상태마다 색과 모양이 다름 | 부재 중은 비행기 | 근무 중 초록, 휴가 파라솔 | — | 색만 다른 점과 상태 이름 | 검토 중: 아바타 오른쪽 아래, 상태마다 다른 모양 |
 | 알림과의 관계 | 일시 중지를 함께 선택 | — | 방해 금지만 막음 | 부재 중 푸시 끄기 선택 | — | — | 바꾸지 않음(확정) | 유지 |
 
-근거: [Slack](../products/slack.md#내-상태), [네이버웍스](../products/naverworks.md#내-상태), [Teams](../products/teams.md#내-상태), [잔디](../products/jandi.md#내-상태), [카카오워크](../products/kakaowork.md#내-상태), [Google Chat](../products/google-chat.md#내-상태).
+근거: [Slack](../products/slack.md#내-상태), [네이버웍스](../products/naverworks.md#내-상태), [Teams](../products/teams.md#내-상태), [잔디](../products/jandi.md#내-상태), [카카오워크](../products/kakaowork.md#내-상태), [Google Chat](../products/google-chat.md#내-상태). 배지: [Teams](../products/teams.md#프로필-사진과-상태-아이콘), [Fluent 2](../products/design-guides.md#아바타의-상태-배지).
 
 ## 확인 필요
 
 - 두레이, flex의 상태 기능과 다우오피스의 설정 방법·표시 위치: 확인하지 못함.
+- 아바타에서 배지를 두는 위치: 공식 문서의 글로는 확인하지 못함.
