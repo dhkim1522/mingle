@@ -23,7 +23,7 @@
 
 ## 프로필 사진과 상태 아이콘
 
-- 본인이 프로필 사진에서 올리거나 지운다. — [사진 변경](https://support.microsoft.com/en-us/office/change-your-profile-picture-in-microsoft-teams-7a711943-9248-420e-b814-c071aa8d9b9c)
+- PC는 위쪽 내 사진을 누르고 열린 창에서 사진을 다시 누른 뒤 올리기나 지우기를 고르고 저장한다. 모바일은 프로필의 ‘Update photo’를 누른다. — [사진 변경](https://support.microsoft.com/en-us/office/change-your-profile-picture-in-microsoft-teams-7a711943-9248-420e-b814-c071aa8d9b9c)
 - 사진은 4MB까지이고 관리자가 본인 수정을 막을 수 있다. — [관리자 문서](https://learn.microsoft.com/en-us/microsoft-365/admin/add-users/change-user-profile-photos)
 - 상태마다 색과 모양이 다르다. 대화 가능은 초록 체크, 바쁨은 빨간 원, 방해 금지는 흰 줄이 있는 빨간 원, 자리 비움은 노란 시계, 오프라인은 x가 있는 회색 원, 부재는 화살표가 있는 보라 원이다. — [프레즌스](https://learn.microsoft.com/en-us/microsoftteams/presence-admins)
 
