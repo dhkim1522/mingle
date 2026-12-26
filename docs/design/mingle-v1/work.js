@@ -979,7 +979,7 @@ function scheduleRegistration(id) {
           'panel',
           between(
             b('공개 대상'),
-            btn('변경', many ? 'audience-summary' : member || company ? null : 'company-audience', '', 'soft'),
+            pen(many ? 'audience-summary' : member || company ? null : 'company-audience'),
           ),
           summary,
         )

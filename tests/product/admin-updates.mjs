@@ -184,7 +184,7 @@ export async function adminUpdates(browser, origin, keys) {
 
     // Renaming asks once more and shows at once.
     const renamed = name + ' 스튜디오'
-    await button(ops, '수정').click()
+    await button(ops, '회사 정보 수정').click()
     await modal.locator('[name=name]').fill(renamed)
     await modal.locator('[name=reason]').fill('회사 이름 변경 요청')
     await modal.locator('[name=password]').fill(keys.owner)
@@ -193,7 +193,7 @@ export async function adminUpdates(browser, origin, keys) {
     await expect(ops.locator('.ma-company-name')).toContainText(renamed)
 
     // A company changed elsewhere is reported, not overwritten.
-    await button(ops, '수정').click()
+    await button(ops, '회사 정보 수정').click()
     const latest = (await operator.get('/platform/tenants')).items.find((item) => item.id === company.id)
     await operator.patch(
       '/platform/tenants/' + company.id + '/settings',

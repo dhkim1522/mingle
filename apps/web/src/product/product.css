@@ -143,6 +143,14 @@
   flex-wrap: wrap;
   min-width: 0;
 }
+/* The pencil beside a value keeps its touch size without making the line taller, and ends where the text ends. */
+.mx-edit.mg-icon {
+  --icon-size: 16px;
+  margin-block: -8px;
+}
+:is(.mx-row, .msw-between, .staff-row):has(> .mx-edit) {
+  margin-right: -10px;
+}
 .mx-links {
   justify-content: center;
   gap: 3px;

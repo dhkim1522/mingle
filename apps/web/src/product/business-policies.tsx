@@ -1,6 +1,18 @@
 import type { Schema } from '@mingle/contracts'
-import { IconTile, Badge, Button, Checkbox, Input, Modal, Notice, Textarea, toast } from '@mingle/ui'
-import { SlidersHorizontal, Send, Check, ChevronRight, UsersRound } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  IconTile,
+  Input,
+  Modal,
+  Notice,
+  PickFilter,
+  PickPerson,
+  Textarea,
+  toast,
+} from '@mingle/ui'
+import { Check, ChevronRight, Send, SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import {
@@ -27,6 +39,7 @@ import {
 } from './business-rules'
 import { alertFor, Loading, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
+import { Floating } from './people-picker'
 import { sameRules } from './policy-changes'
 import { PolicyReview } from './policy-review'
 import { dayLabel, wallClock } from './workspace-data'
@@ -145,6 +158,56 @@ export function Policies({
   )
 }
 
+/** The teams whose policies are shown. Several are chosen one after another and read when the list closes. */
+function ScopeField({
+  teams,
+  value,
+  onChange,
+}: {
+  teams: Team[]
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
+  const [chosen, choose] = useState<string[]>()
+  const name = '근무·휴가 적용 대상'
+  const close = (ids = value) => {
+    choose(undefined)
+    if (ids.length !== value.length || ids.some((id) => !value.includes(id))) onChange(ids)
+  }
+  return (
+    <Floating
+      name={name}
+      open={!!chosen}
+      onOpenChange={(open) => (open ? choose(value) : close(chosen))}
+      align="start"
+      trigger={
+        <PickFilter className="ma-scope-field" label={name} value={scopeLabel(teams, chosen ?? value)} />
+      }
+    >
+      <div className="mg-pick-box">
+        <ul className="mg-pick-scroll ma-scope-list">
+          <PickPerson
+            name="회사 전체"
+            kind="one"
+            checked={!(chosen ?? value).length}
+            onPick={() => close([])}
+          />
+          {teams.map((team) => (
+            <li key={team.id}>
+              <Checkbox
+                label={team.name}
+                checked={(chosen ?? value).includes(team.id)}
+                onChange={() => choose((ids = value) => toggle(ids, team.id))}
+              />
+            </li>
+          ))}
+          {!teams.length && <li className="mg-pick-empty">등록된 조직이 없어요.</li>}
+        </ul>
+      </div>
+    </Floating>
+  )
+}
+
 type EditorProps = BusinessProps & {
   area: Area
   kind: Kind
@@ -178,6 +241,7 @@ function Editor({
   const [draft, setDraft] = useState<Rules>(() => formValues(base, targets))
   const [review, setReview] = useState(false)
   const [conflict, warn] = useState(false)
+  // The teams chosen while unpublished changes would be lost by reading their policies.
   const [scope, changeScope] = useState<string[]>()
   // This tab saves on its own and keeps this editor mounted, so unpublished policy changes stay intact.
   const [extra, showExtra] = useState(false)
@@ -332,21 +396,19 @@ function Editor({
       ) : (
         <div className="ma-policy">
           <section className="biz-card ma-scope">
-            <div className="biz-between">
-              <div className="biz-grow">
-                <h2 className="ma-title">
-                  <IconTile icon={SlidersHorizontal} size="section" />
-                  {kind === 'approval' ? '결재 적용 대상' : '근무·휴가 적용 대상'}
-                </h2>
-                <p>{target}</p>
-              </div>
-              {kind !== 'approval' && (
-                <Button size="sm" variant="secondary" onClick={() => changeScope(targets)}>
-                  <UsersRound size={16} />
-                  적용 대상 변경
-                </Button>
-              )}
-            </div>
+            <h2 className="ma-title">
+              <IconTile icon={SlidersHorizontal} size="section" />
+              {kind === 'approval' ? '결재 적용 대상' : '근무·휴가 적용 대상'}
+            </h2>
+            {kind === 'approval' ? (
+              <p>{target}</p>
+            ) : (
+              <ScopeField
+                teams={teams}
+                value={targets}
+                onChange={(ids) => (unsaved ? changeScope(ids) : select(ids))}
+              />
+            )}
           </section>
           <section className="biz-card ma-policy-editor">
             {!disabled && (current.rules || edited.includes(kind)) && (
@@ -451,37 +513,18 @@ function Editor({
         </div>
       )}
       {scope && (
-        <Modal open title="근무·휴가 적용 대상" onOpenChange={() => changeScope(undefined)}>
-          <div className="biz-form">
-            <Button variant={scope.length ? 'secondary' : 'primary'} onClick={() => changeScope([])}>
-              회사 전체 기본값
+        <Modal
+          open
+          width="narrow"
+          title="적용 대상을 바꿀까요?"
+          description="발행하지 않은 변경 사항이 사라져요."
+          onOpenChange={() => changeScope(undefined)}
+        >
+          <div className="mx-actions">
+            <Button variant="secondary" onClick={() => changeScope(undefined)}>
+              계속 작성
             </Button>
-            <fieldset className="biz-picker">
-              <legend>
-                조직별 예외 <Badge>{scope.length}개 조직</Badge>
-              </legend>
-              <div>
-                {teams.map((team) => (
-                  <Checkbox
-                    key={team.id}
-                    label={team.name}
-                    checked={scope.includes(team.id)}
-                    onChange={() => changeScope(toggle(scope, team.id))}
-                  />
-                ))}
-                {!teams.length && <p>등록된 조직이 없어요.</p>}
-              </div>
-            </fieldset>
-            <p>조직을 선택하지 않으면 회사 전체에 적용돼요.</p>
-            {unsaved && (
-              <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
-            )}
-            <div className="mx-actions">
-              <Button variant="secondary" onClick={() => changeScope(undefined)}>
-                취소
-              </Button>
-              <Button onClick={() => select([...scope])}>불러오기</Button>
-            </div>
+            <Button onClick={() => select(scope)}>바꾸기</Button>
           </div>
         </Modal>
       )}

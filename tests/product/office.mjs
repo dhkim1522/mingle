@@ -71,8 +71,8 @@ async function rewrite(page) {
 
 async function delegationDraft(page) {
   const panel = dialog(page)
+  // Nothing is delegated yet, so the form opens at once.
   await button(page, '위임 관리').click()
-  await button(page, '위임 등록').click()
   await chooseOne(panel, '대결자', '박솔')
   await panel.getByLabel('위임 범위').selectOption('leave')
   await page.keyboard.press('Escape')
@@ -81,11 +81,10 @@ async function delegationDraft(page) {
   await expect(peopleField(panel, '대결자')).toHaveText('박솔')
   await button(panel, '닫기').click()
   await button(page, '나가기').click()
-  await button(panel, '위임 등록').click()
+  await expect(panel).toHaveCount(0)
+  await button(page, '위임 관리').click()
   await expect(peopleField(panel, '대결자')).toHaveText('대결자를 선택해 주세요')
-  // The first Escape returns to the list and the second closes it.
-  await page.keyboard.press('Escape')
-  await expect(button(panel, '위임 등록')).toBeVisible()
+  // With no list behind the form, one Escape closes it.
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
 }
@@ -125,7 +124,6 @@ async function sameNames(page) {
     await page.reload()
     await button(page, '결재').click()
     await button(page, '위임 관리').click()
-    await button(page, '위임 등록').click()
     for (const at of [0, 1]) {
       await field.click()
       await list.getByRole('searchbox').fill('김하늘')
@@ -135,8 +133,6 @@ async function sameNames(page) {
     }
     await page.keyboard.press('Escape')
     await button(page, '나가기').click()
-    await expect(button(panel, '위임 등록')).toBeVisible()
-    await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
   }
   await page.unroute(members)

@@ -479,7 +479,7 @@ export async function editConflicts(browser, origin, keys) {
       const { department } = await me.get(recordPath)
       await expect(async () => {
         if (await dialog.count()) await button('취소', dialog).click()
-        await button('정보 변경').click()
+        await button('재직 정보 변경').click()
         await expect(field('부서')).toHaveValue(department, { timeout: 500 })
       }).toPass({ timeout: 10_000 })
       await field('발령 적용일').fill(today)
@@ -513,7 +513,7 @@ export async function editConflicts(browser, origin, keys) {
     await expect(profile.getByText('사원 → 대리', { exact: true })).toBeVisible()
     await expect(profile.getByText('제품 → 영업', { exact: true })).toBeVisible()
     // The details refresh in place, so the keyboard is still on the button that opened the dialog.
-    await expect(button('정보 변경')).toBeFocused()
+    await expect(button('재직 정보 변경')).toBeFocused()
 
     // The same field after two saves: the last save stays and nothing before it is lost from the history.
     await openRecord()

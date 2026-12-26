@@ -33,6 +33,9 @@ const orgRoot = (selected, to) =>
     div('iconbtn', i('chevron-down', 18)),
     go(to, between(flex(i('building-2', 18), '모래상자'), '3명'), 'orgname'))
 const ic = (key, to) => go(to, i(key, 19), 'iconbtn')
+// 보이는 값을 고치는 연필. 옆 글자에 맞춘 16이고 누르는 영역은 다른 아이콘 버튼과 같다.
+const pen = (to) =>
+  `<div class="iconbtn" style="margin:-10px -10px -10px 0" ${to ? `data-to="${to}"` : ''}>${i('pencil', 16)}</div>`
 const title = (key, txt, c = 'lilac') => `<h3>${box(key, c, 17)}${txt}</h3>`
 const header = (txt, actions = '', desc = '') =>
   div('pagehead', `<div><h1>${txt}</h1>${desc ? muted(desc) : ''}</div>` + actions)

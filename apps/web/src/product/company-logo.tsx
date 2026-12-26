@@ -1,9 +1,10 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Notice, toast } from '@mingle/ui'
 import { CompanyLogo } from '@mingle/ui/patterns/people'
+import { ImageIcon, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Client } from './api'
-import { errorMessage } from './controls'
+import { EditButton, errorMessage } from './controls'
 import { drawIcon, LogoCrop, openImage, type Placement, whole } from './logo-crop'
 
 type Logo = Schema['CompanyLogo']
@@ -85,11 +86,20 @@ export function LogoRow({
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<'upload' | 'remove'>()
   const [error, setError] = useState('')
-  const [confirm, show] = useState<HTMLImageElement | 'remove'>()
+  // 'edit' shows the icon in use. A picked file replaces it with the crop.
+  const [confirm, show] = useState<HTMLImageElement | 'edit'>()
+  // The Mingle mark is chosen but not saved.
+  const [plain, usePlain] = useState(false)
+  const actions = useRef<HTMLDivElement>(null)
   const [placement, place] = useState<Placement>(whole)
   const [checking, check] = useState(false)
   const { logo } = settings
   useAsking(!!confirm, onAsking)
+  const close = () => {
+    show(undefined)
+    usePlain(false)
+    setError('')
+  }
   const send = async (kind: 'upload' | 'remove', image?: HTMLImageElement) => {
     setBusy(kind)
     setError('')
@@ -104,10 +114,10 @@ export function LogoRow({
         etag: settings.etag,
         body,
       })
-      show(undefined)
+      close()
       onChange(next)
       if (kind === 'upload') toast.success('회사 로고를 변경했어요.')
-      else toast.success('회사 로고를 삭제했어요.', { description: '기본 표시로 돌아가요.' })
+      else toast.success('기본 로고로 변경했어요.')
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -125,6 +135,7 @@ export function LogoRow({
       if ([image.naturalWidth, image.naturalHeight].some((n) => n < 16 || n > 4096))
         return setError('가로와 세로가 각각 16~4096px인 이미지를 선택해 주세요.')
       place(whole)
+      usePlain(false)
       show(image)
     } catch {
       setError('이미지를 열 수 없어요. 다른 파일을 선택해 주세요.')
@@ -162,25 +173,16 @@ export function LogoRow({
         />
       </dd>
       <dd className="ma-row-actions">
-        <Button
-          variant="ghost"
-          aria-label={logo ? '로고 변경' : '로고 등록'}
-          disabled={locked}
-          onClick={() => input.current?.click()}
-        >
-          {logo ? '변경' : '등록'}
-        </Button>
-        {logo && (
+        {logo ? (
+          <EditButton label="로고 변경" disabled={locked} onClick={() => show('edit')} />
+        ) : (
           <Button
             variant="ghost"
-            aria-label="로고 삭제"
+            aria-label="로고 등록"
             disabled={locked}
-            onClick={() => {
-              setError('')
-              show('remove')
-            }}
+            onClick={() => input.current?.click()}
           >
-            삭제
+            등록
           </Button>
         )}
       </dd>
@@ -192,28 +194,41 @@ export function LogoRow({
       <Modal
         open={!!confirm}
         width="narrow"
-        title={confirm === 'remove' ? '회사 로고를 삭제할까요?' : '회사 로고 맞추기'}
+        title={logo ? '회사 로고 변경' : '회사 로고 맞추기'}
         onOpenChange={(v) => {
-          if (!v && !busy) {
-            show(undefined)
-            setError('')
-          }
+          if (!v && !busy) close()
         }}
       >
         {confirm && (
           <div className="mx-form">
-            {confirm === 'remove' ? (
+            {confirm === 'edit' ? (
               <>
-                <div className="ma-logo-empty ma-profile">
-                  <CompanyLogo src={null} company={company} />
-                  <div>
-                    <strong>{company}</strong>
-                    <small>밍글 기본 로고</small>
-                  </div>
+                <div className="ma-logo-now">
+                  {plain ? (
+                    <CompanyLogo src={null} company={company} />
+                  ) : (
+                    <ShellLogo client={client} logo={logo} company={company} />
+                  )}
                 </div>
-                <p className="mx-muted">
-                  그룹웨어와 관리자 시스템에 밍글 로고가 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.
-                </p>
+                <div className="ma-logo-choices">
+                  <Button variant="secondary" disabled={locked} onClick={() => input.current?.click()}>
+                    <ImageIcon size={16} />
+                    이미지 선택
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={locked || plain}
+                    onClick={() => {
+                      usePlain(true)
+                      setError('')
+                      // This button turns off, so the focus goes on to what comes next.
+                      actions.current?.querySelector<HTMLButtonElement>('button:last-child')?.focus()
+                    }}
+                  >
+                    <RotateCcw size={16} />
+                    기본 로고 사용
+                  </Button>
+                </div>
               </>
             ) : (
               <LogoCrop
@@ -225,26 +240,21 @@ export function LogoRow({
               />
             )}
             {error && <Notice tone="danger">{error}</Notice>}
-            <div className="mx-actions">
-              <Button
-                variant="secondary"
-                disabled={!!busy}
-                onClick={() => {
-                  show(undefined)
-                  setError('')
-                }}
-              >
+            <div className="mx-actions" ref={actions}>
+              <Button variant="secondary" disabled={!!busy} onClick={close}>
                 취소
               </Button>
-              {confirm === 'remove' ? (
-                <Button variant="danger" loading={!!busy} onClick={() => void send('remove')}>
-                  삭제
-                </Button>
-              ) : (
-                <Button loading={!!busy} onClick={() => void send('upload', confirm)}>
-                  등록
-                </Button>
-              )}
+              <Button
+                loading={!!busy}
+                disabled={checking}
+                onClick={() => {
+                  if (confirm !== 'edit') void send('upload', confirm)
+                  else if (plain) void send('remove')
+                  else close()
+                }}
+              >
+                {logo ? '저장' : '등록'}
+              </Button>
             </div>
           </div>
         )}

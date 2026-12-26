@@ -37,7 +37,6 @@ import {
   LogOut,
   Logs,
   Palette,
-  Pencil,
   Plus,
   Search,
   Settings,
@@ -49,6 +48,7 @@ import { ApiError, type Client, createClient } from './api'
 import { suggestedCode } from './company-code'
 import {
   alertFor,
+  EditButton,
   Gate,
   Header,
   Loading,
@@ -512,10 +512,7 @@ function Console({
                     회사 정보
                   </h2>
                   {tenant.state === 'active' && (
-                    <Button variant="secondary" onClick={() => open('edit')}>
-                      <Pencil size={17} />
-                      수정
-                    </Button>
+                    <EditButton label="회사 정보 수정" onClick={() => open('edit')} />
                   )}
                 </div>
                 <dl className="mx-facts mx-facts-start">

@@ -20,6 +20,8 @@ const localTime = (offset) =>
     .format(Date.now() + offset * 60_000)
     .replace(' ', 'T')
 
+const scopeField = (page) => page.getByRole('button', { name: /^근무·휴가 적용 대상/ })
+
 async function checkPolicyReview(page) {
   let writes = 0
   const observe = (request) => {
@@ -39,7 +41,7 @@ async function checkPolicyReview(page) {
     await page.getByRole('radio', { name: '고정 출퇴근', exact: true }).check()
     await button(page, '휴가').click()
     await page.getByRole('checkbox', { name: '휴가 중복 신청 허용' }).click()
-    await expect(button(page, '적용 대상 변경')).toBeVisible()
+    await expect(scopeField(page)).toHaveText('회사 전체')
     expect(await policyTabs.boundingBox()).toEqual(start)
     await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
     await page.getByLabel('변경 사유').fill('변경 전후 확인 후 취소')
@@ -82,7 +84,7 @@ async function checkPolicyReview(page) {
       '결재 양식',
     ])
     await expect(page.getByLabel('변경 사유')).toHaveValue('')
-    await expect(button(page, '적용 대상 변경')).toHaveCount(0)
+    await expect(scopeField(page)).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '결재 적용 대상' })).toBeVisible()
     await page.getByRole('checkbox', { name: '회사 기본 결재선 지정' }).check()
     await choosePeople(peopleField(page, '결재자').first(), '김하늘')
@@ -250,10 +252,33 @@ async function checkFirstPolicy(page) {
       dailyMinutes: 480,
       schedules: [{ window: { start: '09:00', end: '18:00' }, breaks: [{ start: '12:00', end: '13:00' }] }],
     })
-    await button(page, '적용 대상 변경').click()
-    await doc(page).locator('.biz-picker input').first().check()
-    await button(doc(page), '불러오기').click()
+    // Teams are read when the list closes. Unpublished changes are asked about first.
+    const day = page.getByRole('checkbox', { name: '토요일', exact: true })
+    const team = page.locator('.ma-scope-list input[type=checkbox]').first()
+    await day.check()
+    await scopeField(page).click()
+    await team.check()
+    await page.keyboard.press('Escape')
+    await expect(doc(page)).toHaveAccessibleName('적용 대상을 바꿀까요?')
+    await button(doc(page), '계속 작성').click()
+    await expect(scopeField(page)).toHaveText('회사 전체')
+    await expect(day).toBeChecked()
+    await scopeField(page).click()
+    await team.check()
+    await page.keyboard.press('Escape')
+    await button(doc(page), '바꾸기').click()
     await expect(doc(page)).toHaveCount(0)
+    await expect(scopeField(page)).not.toHaveText('회사 전체')
+    // The whole company applies at once.
+    await scopeField(page).click()
+    await page.getByRole('radio', { name: '회사 전체', exact: true }).click()
+    await expect(page.locator('.ma-scope-list')).toHaveCount(0)
+    await expect(scopeField(page)).toHaveText('회사 전체')
+    await expect(day).not.toBeChecked()
+    await scopeField(page).click()
+    await team.check()
+    await page.keyboard.press('Escape')
+    await expect(scopeField(page)).not.toHaveText('회사 전체')
     await button(page, '휴가').click()
     await button(page, '휴가 종류 추가').click()
     await page.getByLabel('휴가 이름').last().fill('회사 연차')
@@ -335,7 +360,6 @@ async function reviewWithReference(author, lead, reviewer, suffix) {
 
 async function reviewWithDelegate(author, lead, delegate, suffix) {
   await button(lead, '위임 관리').click()
-  await button(lead, '위임 등록').click()
   const form = doc(lead)
   await chooseOne(form, '대결자', '박솔')
   await form.getByLabel('위임 범위').selectOption('general')

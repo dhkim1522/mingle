@@ -13,7 +13,7 @@ import {
   Toaster,
   toast,
 } from '@mingle/ui'
-import { ChevronRight, CircleAlert, Copy, ShieldCheck } from 'lucide-react'
+import { ChevronRight, CircleAlert, Copy, Pencil, ShieldCheck } from 'lucide-react'
 import {
   type ComponentProps,
   type FormEvent,
@@ -312,6 +312,15 @@ export function CopyButton({ label, object, value }: { label: string; object: st
   return (
     <IconButton label={`${label} 복사`} onClick={copy}>
       <Copy size={16} />
+    </IconButton>
+  )
+}
+
+/** Changes the value shown beside it. The label says which value: 회사 이름 변경. */
+export function EditButton({ label, className = '', ...props }: ComponentProps<typeof IconButton>) {
+  return (
+    <IconButton label={label} className={'mx-edit ' + className} {...props}>
+      <Pencil size={16} aria-hidden />
     </IconButton>
   )
 }

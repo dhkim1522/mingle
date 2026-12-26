@@ -16,7 +16,7 @@ import { type CatalogKind, catalogLabels } from './admin-catalog'
 import { GroupDelete, GroupEditor } from './admin-groups'
 import type { Client } from './api'
 import { BulkAccounts } from './bulk-accounts'
-import { alertFor, read, SettingsFields, submitted, useCommand } from './controls'
+import { alertFor, read, submitted, useCommand } from './controls'
 import { type FieldControl, useFieldErrors } from './field-errors'
 import { accountId, emailAddress } from './field-rules'
 import { AccountName } from './issued-accounts'
@@ -35,8 +35,6 @@ export type AdminEdit =
   | { kind: 'bulk' }
   | { kind: 'member'; member: Member }
   | { kind: 'access'; member: Member }
-  | { kind: 'company-name' }
-  | { kind: 'settings' }
   | { kind: 'catalog'; list: CatalogKind }
   | { kind: 'create-group' }
   | { kind: 'group'; group: Group }
@@ -49,8 +47,6 @@ export const editTitles: Record<AdminEdit['kind'], string> = {
   bulk: '일괄 발급',
   member: '소속·역할 관리',
   access: '계정 관리',
-  'company-name': '회사 이름 변경',
-  settings: '테마·시간대 변경',
   catalog: '목록 변경',
   'create-group': '새 그룹',
   group: '그룹 편집',
@@ -70,7 +66,6 @@ type EditorProps = {
   overview: Schema['AdminOverview']
   settings: Schema['Settings']
   catalog: Schema['Catalog']
-  onSettings: (settings: Schema['Settings']) => void
   /** `again` opens the same kind of form from the result, with what the next account shares. */
   save: (job: () => Promise<unknown>, message: string, again?: AdminEdit) => void
   busy: boolean
@@ -933,12 +928,9 @@ function MemberEditor({
 }
 
 export function Editor(props: EditorProps) {
-  const { edit, client, teams, members, settings, onSettings, busy, error, save, refresh } = props
+  const { edit, client, teams, members, busy, error, save, refresh } = props
   const command = useCommand()
-  const [theme, setTheme] = useState(settings.theme)
   const teamFields = useFieldErrors<'name' | 'parentId'>('ma-team')
-  const settingsFields = useFieldErrors<'timeZone'>('ma-settings')
-  const nameFields = useFieldErrors<'name'>('ma-company-name')
   const submit = (label: string, back?: () => void) => (
     <>
       {alertFor(error)}
@@ -1050,75 +1042,5 @@ export function Editor(props: EditorProps) {
       </form>
     )
   }
-  if (edit.kind === 'company-name')
-    return (
-      <form
-        className="mx-form"
-        noValidate
-        onSubmit={submitted((values) => {
-          const name = read(values, 'name')
-          if (!nameFields.check({ name: !name && '회사 이름을 입력해 주세요.' })) return
-          save(async () => {
-            onSettings(
-              await client.request<Schema['Settings']>('/admin/settings', {
-                method: 'PATCH',
-                etag: settings.etag,
-                body: { name },
-              }),
-            )
-          }, '회사 설정을 변경했어요.')
-        })}
-      >
-        <label htmlFor="mx-company-name">
-          회사 이름
-          <Input
-            id="mx-company-name"
-            name="name"
-            autoComplete="off"
-            defaultValue={props.company}
-            {...nameFields.field('name', { limit: 100 })}
-          />
-          {nameFields.message('name')}
-        </label>
-        {submit('저장')}
-      </form>
-    )
-  if (edit.kind === 'settings')
-    return (
-      <form
-        className="mx-form"
-        noValidate
-        onSubmit={submitted((values) => {
-          const timeZone = read(values, 'timeZone')
-          if (!settingsFields.check({ timeZone: !timeZone && '시간대를 입력해 주세요.' })) return
-          save(
-            () =>
-              settingsFields.guard(
-                async () => {
-                  const result = await client.request<Schema['Settings']>('/admin/settings', {
-                    method: 'PATCH',
-                    etag: settings.etag,
-                    body: { theme, timeZone },
-                  })
-                  onSettings(result)
-                },
-                { INVALID_TIME_ZONE: ['timeZone', '시간대 목록에서 선택해 주세요. 예) Asia/Seoul'] },
-              ),
-            '회사 설정을 변경했어요.',
-          )
-        })}
-      >
-        <div className="ma-fields ma-settings">
-          <SettingsFields
-            theme={theme}
-            onTheme={setTheme}
-            zone={settings.timeZone}
-            field={settingsFields.field('timeZone', { limit: 80 })}
-            error={settingsFields.message('timeZone')}
-          />
-        </div>
-        {submit('변경 적용')}
-      </form>
-    )
   return null
 }
