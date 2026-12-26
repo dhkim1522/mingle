@@ -87,8 +87,9 @@ export function formTone(index: number) {
 
 /**
  * Lines up consecutive short items, up to three units in a row where a period takes two, or all three
- * with times. A lone last item borrows one from a full row, so four become 2+2. Long items take a row of their own. The editor, the
- * preview and the compose dialog all use this, and phones stack every row with CSS.
+ * with times. A lone last item borrows one from a full row, so four become 2+2. Long items take a row
+ * of their own. The editor, the preview and the compose dialog all use this, and phones stack every
+ * row with CSS.
  */
 export function formRows(fields: FormField[], columns: number): FormField[][] {
   const rows: FormField[][] = []
