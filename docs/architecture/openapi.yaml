@@ -1587,6 +1587,50 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MessageSearch'
+  /messages/search/rooms:
+    post:
+      tags:
+      - 대화
+      operationId: searchMessageRooms
+      summary: 검색어가 든 메시지를 대화방별로 묶어 조회
+      description: 검색어는 본문으로만 전송한다. 참여한 방마다 현재 열람 가능한 메시지 중 검색어가 든 건수와 가장 최근 한 건을 반환한다. 맞는 메시지가 없는 방은 넣지 않는다. 인용문과 삭제된 메시지는 검색하지 않으며 읽은 위치는 변경하지 않는다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          description: 검색어가 든 메시지가 있는 대화방. 최근에 맞은 메시지가 있는 방부터
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSearchRooms'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageSearchTerm'
   /rooms/{id}/messages:
     get:
       tags:
@@ -8067,6 +8111,52 @@ components:
           - $ref: '#/components/schemas/Id'
       required:
       - keyword
+    MessageSearchTerm:
+      type: object
+      additionalProperties: false
+      properties:
+        keyword:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+      - keyword
+    MessageSearchRooms:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              roomId:
+                $ref: '#/components/schemas/Id'
+              count:
+                type: integer
+                minimum: 1
+                description: 이 방에서 내가 열람할 수 있는 메시지 중 검색어가 든 건수
+              seq:
+                type: integer
+                minimum: 1
+                description: 가장 최근에 맞은 메시지의 순번. 아래 값도 같은 메시지의 것이다.
+              senderId:
+                $ref: '#/components/schemas/Id'
+              excerpt:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+            required:
+            - roomId
+            - count
+            - seq
+            - senderId
+            - excerpt
+            - createdAt
+      required:
+      - items
     MessageSearchPage:
       type: object
       additionalProperties: false

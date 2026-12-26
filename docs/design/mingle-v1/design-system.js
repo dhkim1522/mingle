@@ -244,7 +244,7 @@ globalThis.designSystem = {
       ['icon', 'buttons', '아이콘 버튼', ['rest', 'hover', 'focus', 'pressed', 'disabled'], '읽을 수 있는 이름을 지정하고 아이콘을 누르는 영역 중앙에 둡니다.'],
       ['file', 'fields', '파일 첨부', ['rest', 'focus', 'filled', 'disabled'], '블록을 눌러 파일을 선택하고 PC에서는 블록 안에 끌어 놓습니다. 선택한 파일 목록은 블록 아래에 표시합니다.'],
       ['input', 'fields', '입력창', ['rest', 'focus', 'filled', 'error', 'disabled'], '오류가 나도 입력을 보존하고 고치는 방법을 함께 표시합니다.'],
-      ['search', 'fields', '검색창', ['rest', 'focus', 'filled', 'disabled'], '돋보기가 글자나 커서와 겹치지 않도록 왼쪽을 비웁니다.'],
+      ['search', 'fields', '검색창', ['rest', 'focus', 'filled', 'disabled'], '돋보기가 글자나 커서와 겹치지 않도록 왼쪽을 비웁니다. 검색어 지우기가 필요하면 X를 칸 안 오른쪽에 둡니다.'],
       ['select', 'fields', '드롭다운', ['rest', 'focus', 'selected', 'error', 'disabled'], '목록은 기기 기본 동작을 따릅니다. 선택 전 안내와 선택값을 구분합니다. 저장된 값이 목록에 없으면 비워 두고, 목록이 늦게 와도 저장된 값을 유지합니다.'],
       ['filter', 'fields', '좁은 필터', ['rest', 'focus', 'selected', 'disabled'], '화살표 끝 여백은 약 10px입니다. 짧은 상태 이름은 전부 표시합니다.'],
       ['checkbox', 'choices', '체크박스', ['rest', 'hover', 'focus', 'selected', 'mixed', 'disabled', 'locked', 'error'], '이름을 눌러도 선택합니다. 일부 선택은 가로선, 전체 선택은 체크로 구분합니다.'],

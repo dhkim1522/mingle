@@ -89,6 +89,14 @@ export async function invitations(origin, keys) {
     nextCursor: null,
   })
   assert.equal((await min.post('/messages/search', { keyword: token }, 200)).items.length, 2)
+  // The count per conversation must not reveal earlier messages either.
+  const byRoom = async (client) =>
+    (await client.post('/messages/search/rooms', { keyword: token }, 200)).items
+  assert.deepEqual(await byRoom(sol), [])
+  assert.deepEqual(
+    (await byRoom(min)).map((line) => line.count),
+    [2],
+  )
   await sol.post(path, { clientMessageId: randomUUID(), body: '인용', replyToSeq: before.seq }, 404)
   await sol.post(
     '/teams/design/tasks',
@@ -130,6 +138,7 @@ export async function invitations(origin, keys) {
 
   // Notices are not searchable, quotable, deletable or task sources.
   assert.deepEqual((await min.post('/messages/search', { keyword: '박솔님을 초대' }, 200)).items, [])
+  assert.deepEqual((await min.post('/messages/search/rooms', { keyword: '박솔님을 초대' }, 200)).items, [])
   await min.post(path, { clientMessageId: randomUUID(), body: '안내 답장', replyToSeq: notice.seq }, 404)
   await yun.request('DELETE', path + '/' + notice.id, undefined, 403)
   await yun.post(

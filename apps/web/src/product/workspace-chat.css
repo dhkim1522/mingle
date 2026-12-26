@@ -462,9 +462,6 @@
 .msw-conversation .mg-composer-send {
   order: 1;
 }
-.msw-rooms .mg-tabs:has(> button:nth-child(3)) button {
-  padding-inline: 7px;
-}
 .msw-hits > p,
 .msw-hits > div {
   padding: 8px 10px;
@@ -505,7 +502,16 @@
   color: var(--ink);
   font-weight: 400;
 }
-.msw-hits mark {
+.msw-room-copy .msw-room-count {
+  flex: none;
+  margin-left: 4px;
+}
+.msw-results p {
+  padding: 16px 10px;
+  color: var(--muted);
+  font-size: var(--font-helper);
+}
+.msw-rooms mark {
   font-weight: 700;
   background: var(--accent-soft);
   color: var(--accent-ink);

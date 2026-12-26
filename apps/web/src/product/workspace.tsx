@@ -271,8 +271,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     [roomList.rows, readCursors],
   )
   // Hidden direct rooms stay out of the list, unread total and forward targets.
-  // The chat keeps them for search and for a room hidden while it is open.
-  const hiddenRooms = useMemo(() => roomRows?.filter((room) => room.hidden) ?? [], [roomRows])
+  // The chat still gets them for search and for a room hidden while it is open.
   const visibleRooms = useMemo(() => roomRows?.filter((room) => !room.hidden), [roomRows])
   const rooms = { ...roomList, rows: visibleRooms }
   // The open conversation reads its new messages without waiting for the room list.
@@ -705,7 +704,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 outbox={outbox}
                 directory={directory}
                 rooms={rooms}
-                hiddenRooms={hiddenRooms}
+                allRooms={roomRows ?? []}
                 acknowledgeRead={acknowledgeRead}
                 roomId={roomId}
                 target={target}

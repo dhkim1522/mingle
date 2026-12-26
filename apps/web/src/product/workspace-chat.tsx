@@ -1,4 +1,5 @@
 import { kit } from '@mingle/assets'
+import type { Schema } from '@mingle/contracts'
 import {
   Avatar,
   Badge,
@@ -47,7 +48,7 @@ import { flushSync } from 'react-dom'
 import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
-import { alertFor, errorMessage, Loading, useAction } from './controls'
+import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
 import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
 import { isAwayFromTalk, PresenceText } from './presence'
@@ -84,7 +85,7 @@ import {
   useRoomHidden,
   useRoomPreferences,
 } from './workspace-room-menu'
-import { MessageSearch } from './workspace-search'
+import { ChatSearch, Excerpt, MessageSearch, PersonButton, type RoomHit } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
 type Draft = { id: string; body: string; ids: string[]; scanning?: boolean; replyToSeq?: number }
@@ -225,8 +226,8 @@ type ChatProps = {
   more: () => void
   directory: Directory
   rooms: ReturnType<typeof useRows<Room>>
-  // Direct rooms I hid: kept out of the list, found again by search.
-  hiddenRooms: Room[]
+  // Also has the direct rooms I hid: kept out of the list, found again by search.
+  allRooms: Room[]
   acknowledgeRead: (roomId: string, seq: number) => void
   roomId: string
   target?: number
@@ -254,7 +255,17 @@ function groupsOfPartner(directory: Directory, room: Room) {
   return person ? groupsOf(directory, person) : ''
 }
 
-function RoomSummary({ directory, room }: { directory: Directory; room: Room }) {
+function RoomSummary({
+  directory,
+  room,
+  keyword = '',
+  hit,
+}: {
+  directory: Directory
+  room: Room
+  keyword?: string
+  hit?: RoomHit
+}) {
   const { session } = directory
   const preview =
     room.preview && 'deleted' in room.preview
@@ -266,7 +277,7 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
   return (
     <span className="msw-room-copy">
       <span>
-        <b>{room.name}</b>
+        <b>{keyword ? <Excerpt text={room.name} keyword={keyword} /> : room.name}</b>
         {isAwayFromTalk(presence) && (
           <PresenceText presence={presence} timeZone={session.timeZone} message={false} />
         )}
@@ -286,8 +297,19 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
         </span>
       </span>
       <span>
-        <small>{preview?.excerpt}</small>
-        {room.unreadCount > 0 && <Badge>{room.unreadCount}</Badge>}
+        {hit ? (
+          <>
+            <small>
+              <Excerpt text={hit.excerpt} keyword={keyword} />
+            </small>
+            <small className="msw-room-count">{hit.count}건</small>
+          </>
+        ) : (
+          <>
+            <small>{preview?.excerpt}</small>
+            {room.unreadCount > 0 && <Badge>{room.unreadCount}</Badge>}
+          </>
+        )}
       </span>
     </span>
   )
@@ -301,10 +323,9 @@ const toBottom = (box: HTMLElement) => box.scrollHeight - box.clientHeight - box
 const FIND_COVERS = '(max-width:1120px)'
 
 export function Chat(props: ChatProps) {
-  const { directory, rooms, hiddenRooms, roomId, enter, newRoom, outbox } = props
+  const { directory, rooms, allRooms, roomId, enter, newRoom, outbox } = props
   const [query, search] = useState('')
   const [filter, choose] = useState('전체')
-  const [scope, select] = useState('전체')
   const [visit, revisit] = useState(0)
   const [menuError, setMenuError] = useState('')
   const narrow = useNarrow()
@@ -322,7 +343,7 @@ export function Chat(props: ChatProps) {
   }
   // Opening a hidden room from search puts it back in the list.
   function reveal(id: string) {
-    const hidden = hiddenRooms.find((item) => item.id === id)
+    const hidden = allRooms.find((item) => item.id === id && item.hidden)
     if (hidden) void setHidden(hidden, false)
   }
   const keyword = query.trim()
@@ -333,8 +354,7 @@ export function Chat(props: ChatProps) {
   }
   const colleagues = directory.members.filter((member) => member.id !== directory.me).slice(0, 2)
   const searchInput = useRef<HTMLInputElement>(null)
-  const room =
-    rooms.rows?.find((item) => item.id === roomId) ?? hiddenRooms.find((item) => item.id === roomId)
+  const room = allRooms.find((item) => item.id === roomId)
   const list = useRef<HTMLDivElement>(null)
   const listTop = useRef(0)
   useLayoutEffect(() => {
@@ -371,13 +391,81 @@ export function Chat(props: ChatProps) {
     flushSync(() => setFind((current) => ({ ...current, roomId, open: true })))
     findInput.current?.focus({ preventScroll: true })
   }
-  // A room name search also finds hidden rooms.
-  const filtered =
-    (rooms.rows && keyword ? [...rooms.rows, ...hiddenRooms] : rooms.rows)?.filter(
-      (item) =>
-        (keyword ? scope !== '메시지' : filter === '전체' || item.unreadCount > 0) &&
-        item.name.toLowerCase().includes(keyword.toLowerCase()),
-    ) ?? []
+  function openRoom(id: string) {
+    reveal(id)
+    uncover()
+    enter(id)
+  }
+  // Several matches continue in that conversation's own search; a single one opens right away.
+  function openHit({ roomId: id, count, seq }: RoomHit) {
+    reveal(id)
+    if (count === 1) return jump(id, seq)
+    setFind({ roomId: id, open: true, text: keyword })
+    // These results are what was asked for, so entering must not make them step aside.
+    setShownSpot(`:${visit}:${props.linkVisit}`)
+    enter(id)
+  }
+  const starting = useAction()
+  const command = useCommand()
+  function openPerson(person: Member) {
+    setMenuError('')
+    const direct = allRooms.find((item) => item.kind === 'direct' && item.memberIds.includes(person.id))
+    if (direct) return openRoom(direct.id)
+    void starting.run(async () => {
+      const body: Schema['RoomInput'] = { kind: 'direct', otherMemberIds: [person.id] }
+      const created = await directory.client.request<Room>('/rooms', {
+        method: 'POST',
+        body,
+        key: command('/rooms', body),
+      })
+      uncover()
+      enter(created.id)
+    })
+  }
+  const filtered = rooms.rows?.filter((item) => filter === '전체' || item.unreadCount > 0) ?? []
+  function roomRow(item: Room, hit?: RoomHit) {
+    const draft = outbox.drafts.get(item.id)
+    const writing =
+      item.id !== roomId && draft && (draft.body.trim() || draft.replyToSeq || draft.ids.length > 0)
+    const failed = outbox.pending.some((m) => m.roomId === item.id && m.error)
+    const kind = item.kind
+    return (
+      <RoomMenu
+        key={item.id}
+        room={item}
+        narrow={narrow}
+        save={savePreferences}
+        open={openRoomDialog}
+        hide={hide}
+      >
+        <button
+          type="button"
+          aria-keyshortcuts={narrow ? undefined : 'Shift+F10'}
+          aria-pressed={item.id === roomId}
+          title={item.name}
+          aria-description={item.unreadCount > 0 ? `안 읽음 ${item.unreadCount}건` : undefined}
+          onClick={() => (hit ? openHit(hit) : openRoom(item.id))}
+        >
+          {kind === 'group' ? (
+            <IconTile icon={Hash} />
+          ) : (
+            <span aria-hidden>
+              <Avatar name={item.name} tone={avatarTone(partner(item, directory.me))} />
+            </span>
+          )}
+          <RoomSummary
+            key={`${item.id}:${item.version}:${item.lastSeq}`}
+            keyword={keyword}
+            hit={hit}
+            directory={directory}
+            room={item}
+          />
+          {writing && <Badge tone="neutral">작성 중</Badge>}
+          {failed && <Badge tone="danger">전송 대기</Badge>}
+        </button>
+      </RoomMenu>
+    )
+  }
   return (
     <>
       <aside className="msw-side msw-rooms" data-chosen={!!room}>
@@ -389,18 +477,17 @@ export function Chat(props: ChatProps) {
         </div>
         <SearchField
           ref={searchInput}
-          label="대화방·메시지 검색"
+          label="구성원·대화방·메시지 검색"
           maxLength={100}
           value={query}
           autoComplete="off"
-          onChange={(e) => {
-            search(e.target.value)
-            if (!e.target.value.trim()) select('전체')
+          onChange={(e) => search(e.target.value)}
+          clear={() => {
+            search('')
+            searchInput.current?.focus()
           }}
         />
-        {keyword ? (
-          <Tabs label="검색 범위" items={['전체', '대화방', '메시지']} active={scope} onChange={select} />
-        ) : (
+        {!keyword && (
           <Tabs
             label="대화 읽음 상태"
             items={['전체', '안 읽음']}
@@ -431,94 +518,38 @@ export function Chat(props: ChatProps) {
                   </IconButton>
                 </Notice>
               )}
-              {(['pinned', 'group', 'direct'] as const).map((section) => {
-                // Pinned rooms move to their own section above both kinds.
-                const group = filtered.filter((item) =>
-                  section === 'pinned' ? item.pinned : !item.pinned && item.kind === section,
-                )
-                if (!group.length) return null
-                return (
-                  <section key={section}>
-                    <h3>{section === 'pinned' ? '고정' : section === 'group' ? '그룹 대화' : '1:1 대화'}</h3>
-                    {group.map((item) => {
-                      const draft = outbox.drafts.get(item.id)
-                      const writing =
-                        item.id !== roomId &&
-                        draft &&
-                        (draft.body.trim() || draft.replyToSeq || draft.ids.length > 0)
-                      const failed = outbox.pending.some((m) => m.roomId === item.id && m.error)
-                      const kind = item.kind
-                      return (
-                        <RoomMenu
-                          key={item.id}
-                          room={item}
-                          narrow={narrow}
-                          save={savePreferences}
-                          open={openRoomDialog}
-                          hide={hide}
-                        >
-                          <button
-                            type="button"
-                            aria-keyshortcuts={narrow ? undefined : 'Shift+F10'}
-                            aria-pressed={item.id === roomId}
-                            title={item.name}
-                            aria-description={
-                              item.unreadCount > 0 ? `안 읽음 ${item.unreadCount}건` : undefined
-                            }
-                            onClick={() => {
-                              reveal(item.id)
-                              uncover()
-                              enter(item.id)
-                            }}
-                          >
-                            {kind === 'group' ? (
-                              <IconTile icon={Hash} />
-                            ) : (
-                              <span aria-hidden>
-                                <Avatar name={item.name} tone={avatarTone(partner(item, directory.me))} />
-                              </span>
-                            )}
-                            <RoomSummary
-                              key={`${item.id}:${item.version}:${item.lastSeq}`}
-                              directory={directory}
-                              room={item}
-                            />
-                            {writing && <Badge tone="neutral">작성 중</Badge>}
-                            {failed && <Badge tone="danger">전송 대기</Badge>}
-                          </button>
-                        </RoomMenu>
-                      )
-                    })}
-                  </section>
-                )
-              })}
-              {!filtered.length && (!keyword || scope === '대화방') && (
-                <p>
-                  {keyword
-                    ? '검색 결과가 없어요.'
-                    : filter !== '전체'
-                      ? '안 읽은 메시지가 없어요.'
-                      : '참여한 대화방이 없어요.'}
-                </p>
-              )}
-              {keyword && scope !== '대화방' && (
-                <MessageSearch
+              {alertFor(starting.error)}
+              {keyword ? (
+                <ChatSearch
                   key={JSON.stringify([directory.me, props.connection, keyword])}
                   directory={directory}
-                  rooms={[...rooms.rows, ...hiddenRooms]}
+                  rooms={allRooms}
                   keyword={keyword}
                   revision={rooms.revision}
-                  jump={(id, seq) => {
-                    reveal(id)
-                    jump(id, seq)
-                  }}
-                  clear={() => {
-                    search('')
-                    select('전체')
-                    searchInput.current?.focus()
-                  }}
-                  selected={{ room: roomId, seq: props.target }}
+                  openPerson={openPerson}
+                  row={roomRow}
                 />
+              ) : (
+                <>
+                  {(['pinned', 'group', 'direct'] as const).map((section) => {
+                    // Pinned rooms move to their own section above both kinds.
+                    const group = filtered.filter((item) =>
+                      section === 'pinned' ? item.pinned : !item.pinned && item.kind === section,
+                    )
+                    if (!group.length) return null
+                    return (
+                      <section key={section}>
+                        <h3>
+                          {section === 'pinned' ? '고정' : section === 'group' ? '그룹 대화' : '1:1 대화'}
+                        </h3>
+                        {group.map((item) => roomRow(item))}
+                      </section>
+                    )
+                  })}
+                  {!filtered.length && (
+                    <p>{filter !== '전체' ? '안 읽은 메시지가 없어요.' : '참여한 대화방이 없어요.'}</p>
+                  )}
+                </>
               )}
             </>
           )}
@@ -589,12 +620,11 @@ export function Chat(props: ChatProps) {
                 <MessageSearch
                   key={JSON.stringify([directory.me, props.connection, room.id, findText])}
                   directory={directory}
-                  rooms={[room]}
                   roomId={room.id}
                   keyword={findText}
                   revision={rooms.revision}
                   jump={jump}
-                  selected={{ room: room.id, seq: props.target }}
+                  selected={props.target}
                 />
               )}
             </aside>
@@ -623,17 +653,16 @@ export function Chat(props: ChatProps) {
                         (room) => room.kind === 'direct' && room.memberIds.includes(person.id),
                       )
                       return (
-                        <button
+                        <PersonButton
                           key={person.id}
-                          type="button"
+                          person={person}
                           onClick={() => (direct ? enter(direct.id) : newRoom(person))}
                         >
-                          <Avatar name={person.displayName} tone={avatarTone(person.id)} />
                           <span>
                             <b>{person.displayName}</b>
                             <small>{groupsOf(directory, person)}</small>
                           </span>
-                        </button>
+                        </PersonButton>
                       )
                     })}
                   </div>
@@ -1486,7 +1515,7 @@ function Conversation({
           <span aria-hidden>
             {room.kind === 'group' ? `참여자 ${room.memberIds.length}명` : groupsOfPartner(directory, room)}
           </span>
-          <IconButton label="메시지 검색" ref={findButton} aria-expanded={finding} onClick={toggleFind}>
+          <IconButton label="이 대화에서 검색" ref={findButton} aria-expanded={finding} onClick={toggleFind}>
             <Search size={19} />
           </IconButton>
           <IconButton label={`참여자 ${room.memberIds.length}명`} onClick={() => showPeople(true)}>

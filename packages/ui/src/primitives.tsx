@@ -394,11 +394,24 @@ function Overlay({
 }
 export const Modal = (p: OverlayProps) => <Overlay {...p} side={false} />
 export const Drawer = (p: OverlayProps) => <Overlay {...p} side />
-export function SearchField({ label, ...props }: Omit<ComponentProps<'input'>, 'type'> & { label: string }) {
+export function SearchField({
+  label,
+  clear,
+  ...props
+}: Omit<ComponentProps<'input'>, 'type'> & {
+  label: string
+  /** Shows our own clear button inside the field while it has text. */
+  clear?: () => void
+}) {
   return (
-    <div className="mg-search">
+    <div className="mg-search" data-clear={clear && !!props.value}>
       <Search size={17} aria-hidden />
       <Input type="search" aria-label={label} placeholder={label} {...props} />
+      {clear && !!props.value && (
+        <IconButton label="검색 지우기" onClick={clear}>
+          <X size={19} />
+        </IconButton>
+      )}
     </div>
   )
 }

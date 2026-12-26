@@ -47,6 +47,8 @@ const DIRECT_HIDE_CSS = `.roommenu.dmmenu{ top: 392px; left: 250px;} .hidtoast{ 
 // 멘션 목록·강조·알림도 대화 화면 몇 곳에서만 쓰므로 여기서 정의한다.
 const MENTION_CSS = `.shell.messenger{ position: relative;} .composer{ position: relative;} .mentionlist{ position: absolute; left: 8px; bottom: calc(100% + 8px); z-index: 3; width: min(320px, calc(100% - 16px)); padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .mentionlist > small{ display: block; padding: 6px 10px 4px; font-size: 12px; font-weight: 650; color: var(--muted);} .mentionlist .opt{ gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 9px;} .mentionlist .opt.sel{ background: #ece9ff;} .mentionlist .opt b{ display: block; font-size: 14px;} .mentionlist .opt small{ display: block; font-size: 12px; color: var(--muted);} .mentionall{ display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--violet); color: #fff; font-weight: 700;} .mention{ padding: 0 3px; border-radius: 5px; background: #ece9ff; color: #4736a1;} .bubble.own .mention{ background: #ffffff33; color: inherit;} .bubble.mentioned{ margin: -6px -8px; padding: 6px 8px; border-radius: 12px; background: #f2f0ff; box-shadow: inset 3px 0 0 var(--violet);} .bubble.mentioned .mention{ background: #fff;} .roomat{ display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%; background: var(--violet); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle;} .mentionalert{ position: absolute; top: 20px; right: 24px; z-index: 3; width: 360px; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px #292c5030; align-items: flex-start;} .mentionalert .copy{ display: grid; gap: 3px; min-width: 0;} .mentionalert .copy span{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px;} @media (max-width: 700px){ .mentionalert{ left: 10px; right: 10px; top: 10px; width: auto;}}`
 // 대화방 안 검색 패널은 이 화면에서만 쓴다. PC는 대화 오른쪽에, 모바일은 대화를 덮어 보여 준다.
+// 목록 위 검색 결과: 맞은 글자를 강조하고 둘째 줄 오른쪽에 건수를 둔다.
+const SEARCH_CSS = `.rooms .search .typed{ flex: 1; color: var(--ink);} .rooms .search .clear{ display: flex;} .rooms mark{ border-radius: 3px; background: #ece9ff; color: #4736a1; font-weight: 700;} .rooms .room > .flex{ width: 100%; min-width: 0;} .rooms .room .copy{ flex: 1; min-width: 0;} .rooms .room .copy small{ min-width: 0;} .rooms .hitline{ display: flex; gap: 6px;} .rooms .hitline > span:first-child{ flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;} .rooms .hitline > span:last-child{ flex: none;}`
 const FIND_CSS = `.talk{ display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 320px;} .talk > .chatheader{ grid-column: 1 / -1;} .talk > .messages, .talk > .composer{ grid-column: 1;} .findpane{ grid-area: 2 / 2 / 4 / 3; display: grid; align-content: start; gap: 14px; padding: 18px; border-left: 1px solid var(--stroke);} .findbar{ display: flex; align-items: center; gap: 6px;} .findbar > .search{ flex: 1; min-width: 0; color: var(--ink);} .findpane .result{ display: grid; gap: 4px; font-size: 14px; line-height: 1.6;} .findpane .result small{ font-size: 12px;} .findpane mark{ border-radius: 3px; background: #ece9ff; color: #4736a1; font-weight: 700;} .findhits{ display: grid; gap: 6px;} .chatheader .iconbtn.finding{ background: #ece9ff; color: #5742bd;} @media (max-width: 700px){ .talk{ grid-template-columns: minmax(0, 1fr);} .talk > .messages, .talk > .composer{ display: none;} .findpane{ grid-column: 1; padding: 12px 16px; border-left: 0;}}`
 icons['forward'] = '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'
 icons['list-plus'] =
@@ -132,6 +134,7 @@ function chats(id) {
   const first = id === 'start',
     searchMode = id === 'message-search',
     // 돋보기는 열어 둔 대화만 찾는다. 모든 대화를 찾는 message-search는 목록의 검색 칸이 연다.
+    // 목록에서 여러 건이 맞은 대화방을 누르면 같은 검색어로 chat-find가 이어진다.
     finding = id === 'chat-find',
     unread = id === 'unread',
     // 1:1 대화 메뉴는 이름 변경·멘션 없이 맨 아래가 ‘대화 숨기기’다. 숨기면 열린 대화는 그대로 두고 목록에서만 뺀다.
@@ -248,19 +251,43 @@ function chats(id) {
     : hid
     ? div('pc hidtoast at-pc', hidToast) + div('phone hidtoast at-phone', hidToast)
     : '')
+  const keyword = searchMode ? '박솔' : finding ? '메일' : ''
+  const strong = (text) => text.replace(keyword, `<mark>${keyword}</mark>`)
+  const found = (to, face, title, line, time = '', count = 0, picked = false) =>
+    go(
+      to,
+      flex(
+        face,
+        div(
+          'copy',
+          between(b(strong(title)), small(time)) +
+            small(count ? `<span class="hitline"><span>${strong(line)}</span><span>${count}건</span></span>` : line),
+        ),
+      ),
+      'room' + (picked ? ' picked' : ''),
+    )
   const list = div(
     'rooms',
     between(`<h2>대화</h2>`, ic('square-pen', 'new-room')) +
-      search(searchMode ? '확인 메일' : '대화방·메시지 검색', 'message-search') +
+      (keyword
+        ? `<style>${SEARCH_CSS}</style>` +
+          div('search', i('search', 17) + `<span class="typed">${keyword}</span>` + go('start', i('x', 16), 'clear'))
+        : search('구성원·대화방·메시지 검색', 'message-search')) +
       (searchMode
         ? stack(
-            between(b('메시지 2건'), ic('x', 'chat')),
-            go(
-              'chat',
-              copy('신규 서비스 출시 준비', '체험 신청하신 분들이 확인 메일을 어디서 찾는지…'),
-              'result picked',
-            ),
-            go('direct', copy('이윤서', '확인 메일 문구 정리했어요.'), 'result'),
+            small('구성원'),
+            found('direct', av('박솔', 'pink'), '박솔', '디자인팀 · 디자이너'),
+            small('대화방'),
+            found('chat', box('hash'), groupName, '첫 화면은 박솔님 시안으로 진행해요.', '11:57', 1),
+            found('direct', av('이윤서', 'blue'), '이윤서', '박솔님께 문구도 전달했어요.', '11:06', 1),
+            found('chat', box('hash'), '박솔, 이윤서', '회의실은 3층으로 잡았어요.', '어제'),
+          )
+        : finding
+        ? stack(
+            small('대화방'),
+            found('chat', box('hash'), '메일 문구 정리', '메일 첫 줄을 짧게 줄였어요.', mark('pin', '고정됨') + '12월 10일', 1),
+            found('chat-find', box('hash'), groupName, '…신청부터 메일 확인까지 한 번 더', '11:57', 3, true),
+            found('direct', av('이윤서', 'blue'), '이윤서', '확인 메일 문구 정리했어요.', '11:06', 1),
           )
         : stack(
             tabs(
@@ -321,8 +348,8 @@ function chats(id) {
   const originalText = '좋아요. 제가 메일 제목도 서비스 이름으로 시작하게 바꿀게요.'
   const editedText = '좋아요. 메일 제목은 서비스 이름으로 시작하게 바꾸고 오늘 오후에 공유할게요.'
   const action = div('msgacts', ic('ellipsis', 'message-menu'))
-  const hit = (who, time, text, picked = false) =>
-    go('chat', small(`${who} · 12월 14일 ${time}`) + `<span>${text.replace('메일', '<mark>메일</mark>')}</span>`, 'result' + (picked ? ' picked' : ''))
+  const hit = (who, time, text) =>
+    go('chat', small(`${who} · 12월 14일 ${time}`) + `<span>${text.replace('메일', '<mark>메일</mark>')}</span>`, 'result')
   const findPane = finding
     ? `<style>${FIND_CSS}</style>` +
       div(
@@ -333,7 +360,7 @@ function chats(id) {
             'findhits',
             hit('이윤서', '오전 11:57', forwardText) +
               hit('김하늘', '오전 11:49', originalText) +
-              hit('이윤서', '오전 11:36', '체험 신청하신 분들이 확인 메일을 어디서 찾는지 많이 물어봤어요.', true),
+              hit('이윤서', '오전 11:36', '체험 신청하신 분들이 확인 메일을 어디서 찾는지 많이 물어봤어요.'),
           ),
       )
     : ''
@@ -391,7 +418,6 @@ function chats(id) {
                 '오전 11:36',
                 '체험 신청하신 분들이 확인 메일을 어디서 찾는지 많이 물어봤어요.',
                 action,
-                searchMode || finding,
               ) +
               bubble(
                 '박솔',
