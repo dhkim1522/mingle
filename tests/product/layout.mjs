@@ -379,7 +379,7 @@ async function review(owner, large) {
   // 고객사 상세와 처리 창, 회사 자료, 정지된 회사. 회사 상태는 실제로 바꾸지 않는다.
   async function companyDetails() {
     await item('company', /모래상자/)
-    await item('company-edit', '수정', true)
+    await item('company-edit', '회사 정보 수정', true)
     await item('company-recover', /최고관리자 복구/, true)
     await item('company-stop', /운영 정지/, true)
     await click(/회사 자료 열람/)
@@ -575,11 +575,13 @@ async function review(owner, large) {
         return { version: setup.version + 1, rules: { ...rules, schedules } }
       },
     })
-    await click('적용 대상 변경')
+    await click(/^근무·휴가 적용 대상/)
+    const teamList = page.locator('.ma-scope-list')
     for (const name of ['디자인팀', '제품팀'])
-      await dialog.getByRole('checkbox', { name, exact: true }).click()
-    await click('불러오기', dialog)
-    await expect(dialog).toHaveCount(0)
+      await teamList.getByRole('checkbox', { name, exact: true }).click()
+    await inspect('rules-scope')
+    await page.keyboard.press('Escape')
+    await expect(teamList).toHaveCount(0)
     await box('금요일').uncheck()
     await open()
     await expect(dialog.getByRole('heading', { name: /^근무 시간 · .+, .+/ })).toBeVisible()
@@ -2486,16 +2488,13 @@ async function review(owner, large) {
       ])
         await item(key, n)
       await click('위임 관리')
-      await dialog.getByRole('button', { name: '위임 등록', exact: true }).waitFor()
-      await inspect('delegation')
-      await item('delegate', '위임 등록')
-      await page.keyboard.press('Escape')
-      await expect(dialog).toHaveAccessibleName('위임 관리')
+      // Nothing is delegated yet, so the form opens instead of an empty list.
+      await expect(dialog).toHaveAccessibleName('위임 등록')
+      await inspect('delegate')
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       if (!visual) {
         await click('위임 관리')
-        await click('위임 등록', dialog)
         await peopleField(dialog, '대결자').click()
         await inspect('delegate-people')
         await page.keyboard.press('Escape')
@@ -2513,9 +2512,30 @@ async function review(owner, large) {
         })
         await page.keyboard.press('Escape')
         await click('나가기')
-        await expect(dialog).toHaveAccessibleName('위임 관리')
+        await expect(dialog).toHaveCount(0)
+        // Shown to the screen only, so the next run still starts with nothing delegated.
+        const grants = origin + '/v1/me/delegations*'
+        await page.route(grants, async (route) => {
+          const headers = route.request().headers()
+          const people = await (await route.fetch({ url: origin + '/v1/members', headers })).json()
+          const [first, second] = people.items
+          const at = (hours) => new Date(Date.now() + hours * 3_600_000).toISOString()
+          const grant = { version: 1, etag: '"1"', scope: 'all', fromTime: at(-1), toTime: at(24) }
+          const items = [
+            { ...grant, id: 'shown-1', grantorId: first.id, delegateId: second.id, revoked: false },
+            { ...grant, id: 'shown-2', grantorId: second.id, delegateId: first.id, revoked: true },
+          ]
+          await route.fulfill({ json: { items, nextCursor: null } })
+        })
+        await page.reload()
+        await click('결재')
+        await click('위임 관리')
+        await expect(dialog.locator('.biz-list > div')).toHaveCount(2)
+        await inspect('delegation')
         await page.keyboard.press('Escape')
         await expect(dialog).toHaveCount(0)
+        await page.unroute(grants)
+        await page.reload()
       }
       await item('attendance', '근태')
       await click('내 휴가')
@@ -2689,10 +2709,23 @@ async function review(owner, large) {
       ])
         await item(key, n, true)
       await item('theme', '회사 설정')
-      await item('company-name', '회사 이름 변경', true)
+      await item('company-name', '회사 이름 변경')
+      await page.keyboard.press('Escape')
+      await expect(btn('회사 이름 변경')).toBeFocused()
       await item('domain', '도메인 연결', true)
-      await item('edit-theme', '테마·시간대 변경', true)
+      const look = page.locator('.ma-card', { hasText: '테마·시간대' })
+      await click('포레스트', look)
+      await inspect('edit-theme')
+      await click('취소', look)
+      await expect(btn('저장', look)).toHaveCount(0)
       await item('rules', '근태 설정')
+      if (!visual) {
+        // The target comes before the rules it decides, and its field stays as narrow as its names.
+        await width(1440)
+        const target = await page.locator('.ma-scope-field').boundingBox()
+        assert.ok(target.width <= 360, `적용 대상 폭 ${target.width}`)
+        assert.ok(target.y < (await page.locator('.ma-policy-editor').boundingBox()).y, '적용 대상 위치')
+      }
       await item('leave-policy', '휴가')
       await item('attendance-check', '출퇴근 제한')
       await item('attendance-check-add', '인터넷 추가', true)
@@ -2740,10 +2773,11 @@ async function review(owner, large) {
         await click('등록', dialog)
         await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()
         await inspect('theme-logo')
-        await click('로고 삭제', card)
-        await expect(dialog).toHaveAccessibleName('회사 로고를 삭제할까요?')
-        await inspect('logo-remove')
-        await click('삭제', dialog)
+        await click('로고 변경', card)
+        await expect(dialog).toHaveAccessibleName('회사 로고 변경')
+        await inspect('logo-change')
+        await click('기본 로고 사용', dialog)
+        await click('저장', dialog)
         await expect(btn('로고 등록', card)).toBeVisible()
         // A long record wraps beside its copy button. The company itself stays without a domain.
         const overview = '**/v1/admin/overview'

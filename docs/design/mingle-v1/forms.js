@@ -9,20 +9,20 @@ const formRows = [
   ['briefcase-business', '출장 신청서', 8],
   ['file-text', '품의서', 6],
 ].map(([icon, name, items]) => [icon, name, `입력 항목 ${items}개 · 새 기안에서 숨김`, '사용 안 함', 'gray', 'gray'])
-const formOwner = (name, role, body) =>
+const formOwner = (name, menu) =>
   div(
-    'fo stack',
-    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f7f8fc}.fo .between{gap:8px}.fo-menu{box-shadow:0 14px 40px #2221472e}</style>' +
-      between(`<span>${b('양식 담당자')} · ${name}${role}</span>`, body) +
+    'fo stack' + (menu ? '' : ' fo-shut'),
+    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f7f8fc}.fo-shut .pk-field>.field .input>svg{transform:none}</style>' +
+      pickField('양식 담당자', name, menu) +
       small('담당자만 양식을 만들고 고칠 수 있어요.'),
   )
 const formOwnerMenu =
-  pickStyle +
   pickList(
     pickRow('김하늘 (나)', '제품팀', true, 'approval-forms-view') +
       pickRow('이윤서', '제품팀', false, 'approval-forms-view') +
       pickRow('박솔', '디자인팀', false, 'approval-forms-view'),
-  ).replace('pk-box', 'pk-box fo-menu')
+    true,
+  )
 function formList(state = '') {
   const view = state === 'view'
   const list = div(
@@ -45,10 +45,10 @@ function formList(state = '') {
               ['사용 중', '0개'],
               ['사용 안 함', '8개'],
             ]),
-            view
-              ? formOwner('박솔', '', btn('바꾸기', 'approval-form-owner'))
-              : formOwner('김하늘', ' (최고관리자)', btn('바꾸기', state === 'owner' ? 'approval-forms' : 'approval-form-owner')),
-            state === 'owner' ? formOwnerMenu : '',
+            go(
+              state === 'owner' ? null : 'approval-form-owner',
+              formOwner(view ? '박솔' : '김하늘 (최고관리자)', state === 'owner' ? formOwnerMenu : ''),
+            ),
           ),
       ),
     'approval-policy',
@@ -429,7 +429,7 @@ function formCompose(state = '') {
       off
         ? note('이 양식은 사용이 중지됐어요. 결재를 요청하려면 다른 양식을 골라 주세요.', 'peach', 'triangle-alert')
         : '',
-      between(flex(box('sheet', 'mint', 15), b('지출결의서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      flex(box('sheet', 'mint', 15), b('지출결의서')),
       inp(required('문서 제목'), '연말 워크숍 비용 정산'),
       writerRow(),
       formRow(
@@ -452,7 +452,7 @@ function formCompose(state = '') {
       inp('내용 (선택)', '세부 영수증을 첨부합니다.', 'area'),
     ),
     off
-      ? footer('sent', '양식 변경', 'compose-pick', '임시 저장')
+      ? footer('sent', '다른 양식 선택', 'compose-pick', '임시 저장')
       : footer('sent', '결재선 확인', miss ? 'compose-form-missing' : 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
@@ -465,7 +465,7 @@ function formComposeItems() {
     'approvals',
     '새 기안',
     formRowStyle + stack(
-      between(flex(box('briefcase-business', 'blue', 15), b('외근 신청서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      flex(box('briefcase-business', 'blue', 15), b('외근 신청서')),
       inp(required('문서 제목'), '하반기 고객사 방문'),
       div('fx-notice', i('info', 17) + div('', '방문 3일 전까지 올려 주세요.')),
       formRow(
@@ -501,7 +501,7 @@ function formComposePurchase() {
     'approvals',
     '새 기안',
     `<style>${PURCHASE_CSS}</style>` + formRowStyle + stack(
-      between(flex(box('sheet', 'lilac', 15), b('구매 요청서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      flex(box('sheet', 'lilac', 15), b('구매 요청서')),
       inp(required('문서 제목'), '새 자리 사무용품 구매'),
       writerRow(),
       formRow(
@@ -526,7 +526,7 @@ const composeDefault = (icon, tone, name, subject, rows) =>
     '새 기안',
     formRowStyle +
       stack(
-        between(flex(box(icon, tone, 15), b(name)), btn('양식 변경', 'compose-pick', '', 'link')),
+        flex(box(icon, tone, 15), b(name)),
         inp(required('문서 제목'), subject),
         writerRow(),
         ...rows,
@@ -587,7 +587,7 @@ function formComposeTransfer() {
     'approvals',
     '새 기안',
     formRowStyle + stack(
-      between(flex(box('credit-card', 'pink', 15), b('이체(지급) 신청서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      flex(box('credit-card', 'pink', 15), b('이체(지급) 신청서')),
       inp(required('문서 제목'), '12월 사무용품 대금 지급'),
       writerRow(),
       div('fx-divider', '지급 정보'),

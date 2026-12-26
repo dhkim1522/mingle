@@ -69,7 +69,7 @@ async function checkStaffForms(page, employeeNumber, title) {
   await expect(page.getByText('버전 2 · ' + title)).toBeVisible()
   await expect(page.getByText('현재 적용', { exact: true }).first()).toBeVisible()
   await button('인사 정보').click()
-  await button('정보 변경').click()
+  await button('재직 정보 변경').click()
   // The saved rank is second in the list and must stay selected once the list arrives.
   await expect(panel.getByRole('combobox', { name: '직급' })).toBeEnabled()
   await expect(panel.getByRole('combobox', { name: '직급' })).toHaveValue(/^검토 /)

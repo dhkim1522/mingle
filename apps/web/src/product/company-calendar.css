@@ -93,7 +93,7 @@
   font-size: var(--font-section);
 }
 .msw-audience-card,
-.msw-change-targets.mg-btn {
+.msw-change-targets.mg-icon {
   display: none;
 }
 .msw-audience-quick {
@@ -174,7 +174,7 @@
   padding-inline: 4px;
 }
 @media (max-width: 900px) {
-  .msw-change-targets.mg-btn {
+  .msw-change-targets.mg-icon {
     display: inline-flex;
   }
   .msw-public-summary[data-reason="replaces-prompt"] .msw-public-names {

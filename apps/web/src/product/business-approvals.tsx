@@ -276,14 +276,18 @@ function Delegations({
 }: BusinessProps & { readers: Readers; reload: () => void; close: () => void }) {
   const me = session.membership.membershipId
   const allowed = policies.approval?.enabledModes.includes('delegation')
-  const [current, show] = useState<Delegation | 'new'>()
+  // Nothing to look at yet: start with the form instead of an empty list.
+  const [current, show] = useState<Delegation | 'new' | undefined>(() =>
+    allowed && !delegations.length ? 'new' : undefined,
+  )
   const action = useAction()
   const guard = useDiscardGuard()
   const now = useGrantClock(delegations, reload)
   const send = useWrite(client)
   const fields = useFieldErrors<'delegate' | 'from' | 'to'>('biz-delegation')
-  const [opened, setOpened] = useState('')
+  const [opened, setOpened] = useState(() => wallClock(new Date().toISOString(), session.timeZone))
   const [delegateId, setDelegate] = useState('')
+  const back = () => (delegations.length ? show(undefined) : close())
   function open(value: Delegation | 'new') {
     guard.reset()
     action.setError('')
@@ -341,7 +345,7 @@ function Delegations({
       title={current === 'new' ? '위임 등록' : current ? '위임을 철회할까요?' : '위임 관리'}
       onOpenChange={() => {
         if (action.busy) return
-        if (current) guard.request(() => show(undefined))
+        if (current) guard.request(back)
         else close()
       }}
     >
@@ -456,11 +460,7 @@ function Delegations({
           )}
           {alertFor(action.error)}
           <div className="mx-actions">
-            <Button
-              variant="secondary"
-              disabled={action.busy}
-              onClick={() => guard.request(() => show(undefined))}
-            >
+            <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(back)}>
               취소
             </Button>
             <Button loading={action.busy} variant={current === 'new' ? 'primary' : 'danger'} type="submit">

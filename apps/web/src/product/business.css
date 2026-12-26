@@ -64,7 +64,6 @@
 }
 
 .biz-stack,
-.biz-picker,
 .biz-choices {
   min-width: 0;
   border: 0;
@@ -196,7 +195,6 @@
   margin-top: 6px;
 }
 .biz-choices legend,
-.biz-picker legend,
 .biz-body label:not(.mg-check, .mf-pick, .mg-file-picker),
 .biz-form label:not(.mg-check, .mf-pick, .mg-file-picker) {
   min-width: 0;
@@ -219,24 +217,8 @@
   min-width: 0;
   max-width: 100%;
 }
-.biz-choices legend,
-.biz-picker legend {
+.biz-choices legend {
   margin-bottom: 10px;
-}
-.biz-picker > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
-  gap: 10px;
-  max-height: 178px;
-  overflow: auto;
-  padding: 8px 4px;
-}
-.biz-picker .mg-check {
-  justify-content: flex-start;
-  flex-wrap: nowrap;
-}
-.biz-picker input[type="checkbox"] {
-  flex-shrink: 0;
 }
 .biz-slots {
   display: grid;
@@ -833,18 +815,9 @@
   border-radius: 12px;
   background: var(--canvas);
 }
-.biz-form-owner > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.biz-form-owner span {
+.biz-form-owner > span {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.biz-form-owner .mg-btn {
-  flex: none;
 }
 .biz-form-owner small {
   color: var(--muted);

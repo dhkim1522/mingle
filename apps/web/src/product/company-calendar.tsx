@@ -34,6 +34,7 @@ import { AudienceList, AudienceSummary, AudienceTree, CalendarTree } from './sch
 import './company-calendar.css'
 import {
   alertFor,
+  EditButton,
   errorMessage,
   Loading,
   read,
@@ -942,16 +943,13 @@ function CompanyEventEditor({
             <div className="msw-between">
               <b>공개 대상</b>
               {editable && (
-                <Button
+                <EditButton
+                  label="공개 대상 변경"
                   className="msw-change-targets"
-                  variant="secondary"
-                  size="sm"
                   disabled={action.busy}
                   onClick={() => setPending(targets)}
                   {...fields.field('audience')}
-                >
-                  변경
-                </Button>
+                />
               )}
             </div>
             {/* Narrow screens only: the reason replaces the empty-selection prompt rather than repeating it. */}
