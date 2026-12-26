@@ -52,9 +52,11 @@
   font-size: var(--font-body);
   line-height: 1.45;
 }
+/* Side by side fields line up at the top, so an error under one never moves or stretches the others. */
 .biz-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 14px;
 }
 .biz-pair:has(input[type="datetime-local"]) {
@@ -85,6 +87,17 @@
 }
 .biz-between {
   justify-content: space-between;
+}
+/* The delete button stays level with the time inputs, even when a line of help follows one of them. */
+.biz-between > .biz-columns {
+  flex-basis: 334px;
+}
+@media (min-width: 701px) {
+  .biz-between > .biz-columns + .mg-btn {
+    align-self: flex-start;
+    min-height: var(--field-height);
+    margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
+  }
 }
 .biz-actions {
   justify-content: flex-end;
@@ -150,10 +163,6 @@
 .biz-inset .biz-inset {
   background: var(--surface);
 }
-.biz-inset.biz-next {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
 .biz-cards,
 .biz-columns {
   display: grid;
@@ -166,12 +175,8 @@
 }
 .biz-columns {
   grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  align-items: center;
+  align-items: start;
   flex: 1 1 420px;
-}
-.biz-columns .mg-check {
-  margin-top: 24px;
-  justify-self: start;
 }
 .biz-grow {
   gap: 4px;
@@ -331,8 +336,7 @@
 .biz-body .mg-search {
   max-width: 100%;
 }
-.biz-inset > .biz-stack,
-.biz-picker .mg-search {
+.biz-inset > .biz-stack {
   min-width: 0;
 }
 .biz-body .mg-notice,
@@ -388,9 +392,6 @@
   }
   .biz-choices .mg-check {
     justify-content: flex-start;
-  }
-  .biz-columns .mg-check {
-    margin-top: 0;
   }
   .biz-body .mg-search {
     width: 100%;
@@ -543,6 +544,17 @@
 .biz-table input {
   width: 100%;
 }
+.biz-table tr:has(.mg-field) td {
+  vertical-align: top;
+}
+/* The message wraps inside its column instead of widening it. */
+.biz-table td .mg-field-error {
+  width: 0;
+  min-width: 100%;
+}
+.biz-table tr:has(.mg-field) td:last-child .mg-icon {
+  height: var(--field-height);
+}
 .biz-values .biz-table td,
 .biz-values .biz-table th {
   width: auto;
@@ -573,8 +585,49 @@
 }
 @media (max-width: 700px) {
   .ma-policy-heading .mg-tabs.biz-policy-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(max-content, 1fr));
   }
+  .ma-policy-heading .mg-tabs.biz-policy-tabs > button {
+    padding-inline: 2px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 365px) {
+  .ma-policy-heading .mg-tabs.biz-policy-tabs {
+    gap: 2px;
+  }
+  html[data-text-size="large"] .ma-policy-heading .mg-tabs.biz-policy-tabs {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.biz-network-switch {
+  flex-wrap: nowrap;
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--divider);
+}
+.biz-network-switch .biz-grow {
+  gap: 4px;
+}
+.biz-networks .mx-facts dd {
+  font-variant-numeric: tabular-nums;
+}
+.biz-list > .biz-network-row {
+  justify-content: flex-start;
+  height: auto;
+  padding-inline: 0;
+  border-radius: 0;
+  color: inherit;
+  font-weight: inherit;
+}
+.biz-network-remove.mg-btn {
+  justify-self: start;
+  min-height: 44px;
+}
+.biz-total-fill {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 .biz-suffix {
   position: relative;
@@ -704,52 +757,6 @@
 .biz-reference .mg-field {
   min-height: var(--field-height);
 }
-.biz-reference-box {
-  position: relative;
-  min-width: 0;
-}
-/* Several people sit inside the search box, the way the field itself looks. */
-.biz-reference-box[data-many] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--field-height);
-  padding: 4px 8px;
-  background: var(--surface);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius);
-}
-.biz-reference-box[data-many]:focus-within {
-  border-color: var(--accent-ink);
-  outline: 3px solid var(--accent-soft);
-}
-.biz-reference-box[data-many]:has([aria-invalid="true"]) {
-  border-color: var(--error-line);
-}
-.biz-reference-box[data-many] > .biz-chips {
-  display: contents;
-}
-.biz-reference-box[data-many] .mg-field {
-  flex: 1 1 96px;
-  width: auto;
-  min-width: 0;
-  /* One line is as tall as the fields beside it: with the box's 4px padding and 1px border, the input
-     keeps the 9px top and bottom space of a field. */
-  min-height: calc(var(--field-height) - 10px);
-  padding: 5px 6px;
-  border: 0;
-  outline: 0;
-  background: none;
-}
-/* A long name or several departments wrap inside the chip instead of widening the box. */
-.biz-reference-box[data-many] .biz-chip {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.biz-chip-detail {
-  font-weight: 400;
-}
 /* What was set right on the user's behalf: plain help under the item, not an error. */
 .biz-field-note {
   color: var(--accent-ink);
@@ -793,19 +800,6 @@
 }
 .biz-options > [role="option"][aria-selected="true"] {
   background: var(--accent-soft);
-}
-.biz-options > [role="option"] > span:last-child {
-  display: grid;
-  min-width: 0;
-}
-.biz-options small {
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.biz-options > [aria-selected="true"] small {
-  color: var(--accent-ink);
 }
 .biz-options > [aria-disabled] {
   color: var(--muted);
@@ -869,44 +863,128 @@
 .biz-form-owner .mg-btn {
   flex: none;
 }
-.biz-form-owner small,
-.biz-owner-menu small {
+.biz-form-owner small {
   color: var(--muted);
 }
-.biz-owner-menu {
-  z-index: 50;
-  width: min(300px, calc(100vw - 24px));
-  max-height: min(320px, var(--radix-dropdown-menu-content-available-height));
-  overflow-y: auto;
-  padding: 6px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  color: var(--ink);
+/* 발행 전 확인: 바뀐 항목만 기존과 변경 후를 나란히 두고, 그대로인 항목은 접는다 */
+.biz-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 20px;
+  margin: 0;
 }
-.biz-owner-menu [role="menuitemradio"] {
+.biz-facts dt {
+  color: var(--muted);
+}
+.biz-facts dd {
+  margin: 0;
+}
+.biz-review {
+  display: grid;
+  gap: 12px;
+}
+.biz-review-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 44px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  cursor: pointer;
 }
-.biz-owner-menu [role="menuitemradio"] > span {
+.biz-review-title h3 {
   min-width: 0;
+  margin: 0;
   overflow-wrap: anywhere;
 }
-.biz-owner-menu [role="menuitemradio"] > small {
+.biz-review-title .mg-badge {
   flex: none;
 }
-.biz-owner-menu [data-highlighted] {
-  outline: none;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+.biz-diff {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
 }
-.biz-owner-menu [data-highlighted] small {
-  color: inherit;
+.biz-diff ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.biz-diff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) 18px minmax(0, 1.3fr);
+  align-items: center;
+  gap: 12px;
+  padding: 13px 17px;
+  overflow-wrap: anywhere;
+}
+.biz-diff-row + .biz-diff-row,
+.biz-diff-head + ul {
+  border-top: 1px solid var(--line);
+}
+.biz-diff-row > svg {
+  color: var(--muted);
+}
+.biz-diff-head {
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: var(--font-helper);
+  padding-block: 9px;
+}
+.biz-diff-name {
+  font-weight: 600;
+}
+.biz-diff-name small {
+  display: block;
+}
+.biz-diff-old {
+  color: var(--muted);
+}
+.biz-diff-old s {
+  text-decoration-thickness: 1.5px;
+}
+.biz-diff-new {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.biz-diff-line {
+  display: block;
+}
+.biz-diff-pair {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.biz-same > summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 0;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
+.biz-same .biz-diff-name {
+  color: var(--muted);
+  font-weight: 400;
+}
+@media (max-width: 600px) {
+  .biz-diff-head {
+    display: none;
+  }
+  .biz-diff-head + ul {
+    border-top: 0;
+  }
+  /* 기존 값이 길어도 변경 후 자리를 절반은 남긴다 */
+  .biz-diff-row {
+    grid-template-columns: fit-content(50%) 16px minmax(0, 1fr);
+    gap: 4px 8px;
+    padding: 12px 14px;
+  }
+  .biz-diff-name {
+    grid-column: 1 / -1;
+  }
+  .biz-diff-name small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .biz-diff-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

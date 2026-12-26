@@ -9,6 +9,9 @@ const presence = {
 const sdot = (key) =>
   `<span style="display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px;background:${presence[key][1]}"></span>`
 const status = (key, extra = '') => `<span style="white-space:nowrap">${sdot(key)}${presence[key][0]}${extra}</span>`
+// 짧은 목록에서는 지금 답하기 어려운 상태만 이름 옆에 보인다.
+const besideName = (key) =>
+  `<small style="display:inline;font-weight:400;margin:0 auto 0 8px;white-space:nowrap">${status(key)}</small>`
 const contactStatus = { 김하늘: 'meeting', 이윤서: 'leave', 박솔: 'working' }
 // 보내지 못한 메시지는 쓴 자리의 내 말풍선에 남긴다. 실패한 말풍선 옆 아이콘이 메뉴를 열고,
 // 뒤에 쓴 메시지는 흐린 말풍선과 시계 아이콘으로 차례를 기다린다.
@@ -43,6 +46,8 @@ const DIRECT_HIDE_CSS = `.roommenu.dmmenu{ top: 392px; left: 250px;} .hidtoast{ 
 
 // 멘션 목록·강조·알림도 대화 화면 몇 곳에서만 쓰므로 여기서 정의한다.
 const MENTION_CSS = `.shell.messenger{ position: relative;} .composer{ position: relative;} .mentionlist{ position: absolute; left: 8px; bottom: calc(100% + 8px); z-index: 3; width: min(320px, calc(100% - 16px)); padding: 6px; border: 1px solid var(--stroke); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px #2221472e;} .mentionlist > small{ display: block; padding: 6px 10px 4px; font-size: 12px; font-weight: 650; color: var(--muted);} .mentionlist .opt{ gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 9px;} .mentionlist .opt.sel{ background: #ece9ff;} .mentionlist .opt b{ display: block; font-size: 14px;} .mentionlist .opt small{ display: block; font-size: 12px; color: var(--muted);} .mentionall{ display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--violet); color: #fff; font-weight: 700;} .mention{ padding: 0 3px; border-radius: 5px; background: #ece9ff; color: #4736a1;} .bubble.own .mention{ background: #ffffff33; color: inherit;} .bubble.mentioned{ margin: -6px -8px; padding: 6px 8px; border-radius: 12px; background: #f2f0ff; box-shadow: inset 3px 0 0 var(--violet);} .bubble.mentioned .mention{ background: #fff;} .roomat{ display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 6px; border-radius: 50%; background: var(--violet); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle;} .mentionalert{ position: absolute; top: 20px; right: 24px; z-index: 3; width: 360px; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px #292c5030; align-items: flex-start;} .mentionalert .copy{ display: grid; gap: 3px; min-width: 0;} .mentionalert .copy span{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px;} @media (max-width: 700px){ .mentionalert{ left: 10px; right: 10px; top: 10px; width: auto;}}`
+// 대화방 안 검색 패널은 이 화면에서만 쓴다. PC는 대화 오른쪽에, 모바일은 대화를 덮어 보여 준다.
+const FIND_CSS = `.talk{ display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 320px;} .talk > .chatheader{ grid-column: 1 / -1;} .talk > .messages, .talk > .composer{ grid-column: 1;} .findpane{ grid-area: 2 / 2 / 4 / 3; display: grid; align-content: start; gap: 14px; padding: 18px; border-left: 1px solid var(--stroke);} .findbar{ display: flex; align-items: center; gap: 6px;} .findbar > .search{ flex: 1; min-width: 0; color: var(--ink);} .findpane .result{ display: grid; gap: 4px; font-size: 14px; line-height: 1.6;} .findpane .result small{ font-size: 12px;} .findpane mark{ border-radius: 3px; background: #ece9ff; color: #4736a1; font-weight: 700;} .findhits{ display: grid; gap: 6px;} .chatheader .iconbtn.finding{ background: #ece9ff; color: #5742bd;} @media (max-width: 700px){ .talk{ grid-template-columns: minmax(0, 1fr);} .talk > .messages, .talk > .composer{ display: none;} .findpane{ grid-column: 1; padding: 12px 16px; border-left: 0;}}`
 icons['forward'] = '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'
 icons['list-plus'] =
   '<path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>'
@@ -109,20 +114,16 @@ const menuItem = (to, icon, label) =>
 const messageMenu = `<div class="msgacts" style="position:relative"><div class="iconbtn" style="background:#ece9ff;color:#5742bd">${i('ellipsis', 19)}</div><div style="position:absolute;top:calc(100% + 4px);right:0;z-index:3;min-width:158px;padding:5px;background:#fff;border:1px solid var(--stroke);border-radius:12px;box-shadow:0 12px 30px rgba(39,45,80,.14);color:var(--ink)">${menuItem('message-reply', 'reply', '답장')}${menuItem('message-forward', 'forward', '전달')}${menuItem('notice-posted', 'megaphone', '공지로 등록')}${menuItem('from-chat', 'list-plus', '업무 만들기')}</div></div>`
 const forwardedLabel = `<span style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;opacity:.85;margin-bottom:4px">${i('forward', 14)}전달된 메시지</span>`
 function forwardTargets() {
-  const on = div('tick on', i('check', 13)),
-    off = div('tick', '')
-  const head = (t) => `<small style="display:block;font-size:12px;font-weight:650;color:var(--muted);margin:6px 0 2px">${t}</small>`
   return stack(
     `<div style="display:grid;gap:3px;padding:12px 14px;border-radius:14px;background:#f7f8fc;font-size:14px"><small style="font-size:12px;font-weight:650;color:var(--muted)">이윤서의 메시지</small><span>${forwardText}</span></div>`,
-    search('대화방 또는 이름 검색'),
-    div(
-      '',
-      head('대화방') +
-        line(flex(box('hash'), copy('디자인 리뷰', '그룹 대화 · 4명')), on) +
-        line(flex(box('hash'), copy('제품팀 주간 회의', '그룹 대화 · 6명')), off) +
-        head('동료') +
-        line(person('박솔', '디자인팀 · 디자이너', 'pink'), on) +
-        line(person('이윤서', '제품팀', 'blue'), off),
+    pickField(
+      '전달할 곳 <span class="tag lilac" style="margin-block:-4px;margin-inline-start:2px;vertical-align:top">2곳</span>',
+      '디자인 리뷰, 박솔',
+      pickList(
+        pickRow('디자인 리뷰', '대화방', true) + pickRow('제품팀 주간 회의', '대화방') + pickPeople(['박솔']),
+        false,
+        '대화방·이름 검색',
+      ),
     ),
   )
 }
@@ -130,6 +131,8 @@ function forwardTargets() {
 function chats(id) {
   const first = id === 'start',
     searchMode = id === 'message-search',
+    // 돋보기는 열어 둔 대화만 찾는다. 모든 대화를 찾는 message-search는 목록의 검색 칸이 연다.
+    finding = id === 'chat-find',
     unread = id === 'unread',
     // 1:1 대화 메뉴는 이름 변경·멘션 없이 맨 아래가 ‘대화 숨기기’다. 숨기면 열린 대화는 그대로 두고 목록에서만 뺀다.
     directMenu = id === 'direct-menu',
@@ -143,6 +146,8 @@ function chats(id) {
     edited = id === 'message-edited',
     refreshError = id === 'room-refresh-error',
     capturing = id === 'capture',
+    // 보낸 이미지는 첨부 파일 대신 그림으로 보인다. 여러 장은 한 묶음이다.
+    pictured = id === 'chat-image',
     captured = id === 'capture-attached',
     // 화면을 준비하는 동안 캡처 아이콘 자리에 진행 표시를 둔다.
     preparing = id === 'capture-preparing',
@@ -175,7 +180,7 @@ function chats(id) {
       key,
       flex(
         personName === groupName ? box('hash') : av(personName, c),
-        div('copy', between(b(personName), small(extra + time + after)) + between(small(info), badge ? tag(badge) : '')),
+        div('copy', between(b(personName) + (contactStatus[personName] === 'leave' ? besideName('leave') : ''), small(extra + time + after)) + between(small(info), badge ? tag(badge) : '')),
       ),
       'room ' + (key && dm === (key === 'direct') && !first && !unread && !menu && !pinned && !fromDirect ? 'picked' : ''),
     )
@@ -214,7 +219,7 @@ function chats(id) {
         small('이 대화방 참여자') +
           option('<span class="mentionall">@</span>', '모두', '이 대화방 참여자 2명에게 알려요', true) +
           option(av('박솔', 'pink'), '박솔', '디자인팀 · 디자이너') +
-          option(av('이윤서', 'blue'), '이윤서', '제품팀 · 기획자'),
+          option(av('이윤서', 'blue'), '이윤서' + besideName('leave'), '제품팀 · 기획자'),
       )
     : ''
   const mentionAlert = called
@@ -316,6 +321,22 @@ function chats(id) {
   const originalText = '좋아요. 제가 메일 제목도 서비스 이름으로 시작하게 바꿀게요.'
   const editedText = '좋아요. 메일 제목은 서비스 이름으로 시작하게 바꾸고 오늘 오후에 공유할게요.'
   const action = div('msgacts', ic('ellipsis', 'message-menu'))
+  const hit = (who, time, text, picked = false) =>
+    go('chat', small(`${who} · 12월 14일 ${time}`) + `<span>${text.replace('메일', '<mark>메일</mark>')}</span>`, 'result' + (picked ? ' picked' : ''))
+  const findPane = finding
+    ? `<style>${FIND_CSS}</style>` +
+      div(
+        'findpane',
+        div('findbar', search('메일', null) + ic('x', 'chat')) +
+          b('메시지 3건') +
+          div(
+            'findhits',
+            hit('이윤서', '오전 11:57', forwardText) +
+              hit('김하늘', '오전 11:49', originalText) +
+              hit('이윤서', '오전 11:36', '체험 신청하신 분들이 확인 메일을 어디서 찾는지 많이 물어봤어요.', true),
+          ),
+      )
+    : ''
   const talk = div(
     'talk',
     div(
@@ -327,7 +348,7 @@ function chats(id) {
       ) +
         flex(
           div('pc', dm ? '제품팀' : joined ? '참여자 4명' : callingAll ? '참여자 48명' : '참여자 3명'),
-          ic('search', 'message-search'),
+          finding ? go('chat', i('search', 19), 'iconbtn finding') : ic('search', 'chat-find'),
           ic('users-round', dm ? 'direct-people' : 'chat-people'),
           ic('info', 'room-info'),
           div('phone', ic('ellipsis', 'workmenu')),
@@ -370,7 +391,7 @@ function chats(id) {
                 '오전 11:36',
                 '체험 신청하신 분들이 확인 메일을 어디서 찾는지 많이 물어봤어요.',
                 action,
-                searchMode,
+                searchMode || finding,
               ) +
               bubble(
                 '박솔',
@@ -392,6 +413,7 @@ function chats(id) {
                 menuOpen ? messageMenu : action,
                 called && 'mention',
               ) +
+              (pictured ? sentImages(action) : '') +
               (forwarded ? bubble('', '오후 12:30', forwardedLabel + forwardText) : '')) +
           (sending
             ? `<div class="bubble own"><div class="msg"><div class="msgbody" style="background:#efedff;color:#5742bd">네, 검토한 뒤 오후에 공유드릴게요.</div><small role="img" aria-label="전송 중" style="display:flex;color:var(--muted)">${i('clock-3', 15)}</small></div></div>`
@@ -450,9 +472,10 @@ function chats(id) {
                   ? `<div class="iconbtn" role="img" aria-label="화면 준비 중"><span style="display:block;width:16px;height:16px;border:2px solid var(--violet);border-right-color:transparent;border-radius:50%"></span></div>`
                   : ic('scan', 'capture'),
             ),
-            edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : 'chat', 'send-horizontal'),
+            edit ? main('저장', 'message-edited', 'check') : main('', id === 'chat' ? 'message-sending' : captured ? 'chat-image' : 'chat', 'send-horizontal'),
           ),
-      ),
+      ) +
+      findPane,
   )
   const welcome = div(
     'welcome',
@@ -543,7 +566,7 @@ function boards(id = 'board') {
         ? div(
             'welcome',
             box('columns-3') +
-              `<h2>아직 등록된 업무가 없어요</h2>` +
+              `<h2>업무가 없어요</h2>` +
               muted('디자인팀의 첫 업무를 만들어 보세요.'),
           )
         : deck)
@@ -555,7 +578,8 @@ function boards(id = 'board') {
         div(
           'phone',
           row(btn('팀·프로젝트', 'teammenu', 'folder'), btn('새 프로젝트', 'project', 'plus', 'link')),
-        ) + body,
+        ) +
+          body,
       ),
     'boardview',
   )
@@ -605,60 +629,120 @@ function calendar() {
       ),
   )
 }
-// 영역 캡처 · 편집 화면은 실제 제품처럼 화면 전체를 덮는다. 사각형 도구와 색·굵기 줄을 펼친 상태다.
+// 영역 캡처 · 편집 화면은 실제 제품처럼 화면 전체를 덮는다. 화살표를 고르고 옵션 상자의 색상을 펼친 상태다. 도구를 골라 영역이 고정돼 손잡이가 없다.
 function captureLayer() {
-  const tool = (key, label, on) =>
-    `<div class="captool${on ? ' capon' : ''}" title="${label}">${i(key, 20)}</div>`
+  const tool = (key, label, on, tint) =>
+    `<div class="captool${on ? ' capon' : ''}" title="${label}">${i(key, 20)}${tint ? '<i class="captint"></i>' : ''}</div>`
   const dot = (c, on) => `<div class="capdot${on ? ' capon' : ''}"><i style="background:${c}"></i></div>`
-  const handle = (x, y) => `<i class="caphandle" style="left:${x}%;top:${y}%"></i>`
   return `<style>
 .caplayer{position:fixed;inset:0;z-index:1000;cursor:crosshair}
 .capsel{position:absolute;left:47%;top:30%;width:40%;height:31%;border:2px solid #5742bd;box-shadow:0 0 0 9999px rgb(20 22 40/42%)}
 .capsize{position:absolute;left:-2px;top:-30px;padding:3px 8px;border-radius:6px;background:#292c50;color:#fff;font-size:12px;white-space:nowrap}
 .capsize b{font-weight:400}
+.capagain{position:absolute;left:78px;top:-40px;display:flex;align-items:center;height:32px;box-sizing:border-box;padding:0 12px;border:1px solid #dfe2ee;border-radius:8px;background:#fff;color:#484f70;font-size:13px;font-weight:650;white-space:nowrap}
 .capphone{display:none}
-.caphandle{position:absolute;width:11px;height:11px;margin:-6.5px 0 0 -6.5px;border:2px solid #5742bd;border-radius:3px;background:#fff}
 .capblur{position:absolute;left:4%;top:12%;width:30%;height:22%;border-radius:2px;background:linear-gradient(90deg,#d9dbe8,#eceef6 40%,#d3d6e6);filter:blur(1px)}
 .caprect{position:absolute;left:3%;top:44%;width:80%;height:38%;border:4px solid #d94763;border-radius:2px}
+.capgrip{position:absolute;width:12px;height:12px;margin:-6px;border:2px solid #5742bd;border-radius:50%;background:#fff}
+.capturn{left:50%;top:-28px;width:24px;height:24px;margin:-12px;border-width:1.5px;display:grid;place-items:center;color:#5742bd}
+.caparrow{position:absolute;left:36%;top:14%;width:20%;height:18%;overflow:visible;fill:none;stroke:#d94763;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .captext{position:absolute;left:58%;top:16%;color:#d94763;font-size:20px;font-weight:700}
 .capbar{position:absolute;right:13%;top:calc(61% + 10px);display:flex;gap:8px}
 .capbar>div,.capsub{display:flex;align-items:center;background:#fff;border:1px solid #dfe2ee;border-radius:12px;padding:3px;box-shadow:0 8px 24px rgb(20 22 40/22%)}
 .captool,.capdot,.capwidth{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:#484f70}
+.captool{position:relative}
+.captint{position:absolute;right:4px;bottom:4px;width:8px;height:8px;border-radius:50%;background:#d94763;box-shadow:0 0 0 1.5px #fff}
 .captool.capon,.capwidth.capon{background:#efedff;color:#5742bd}
 .captool.off{color:#c3c8d8}
 .captool.ok{color:#6451ce}
-.capsub{position:absolute;right:13%;top:calc(61% + 62px);gap:2px;padding:3px 6px}
+.capbar>div{position:relative}
+.capbar .capsub{position:absolute;left:-1px;right:-1px;top:calc(100% + 6px);flex-direction:column;align-items:stretch}
+.caprow{display:grid;grid-template-columns:repeat(4,1fr)}
+.caprow+.caprow{border-top:1px solid #eceef5;margin-top:3px;padding-top:3px}
+.capcolor{display:flex;align-items:center;justify-content:center;gap:1px;height:100%;border-radius:9px;background:#efedff;color:#5742bd}
+.capcolor i{width:18px;height:18px;border-radius:5px;background:#d94763}
+.cappop{position:absolute;right:-1px;top:calc(100% + 6px);display:flex;gap:2px;padding:3px;border:1px solid #dfe2ee;border-radius:12px;background:#fff;box-shadow:0 8px 24px rgb(20 22 40/22%)}
+.capdot.white i{box-shadow:inset 0 0 0 1.5px #717a95}
 .capdot i{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(34 37 64/20%)}
 .capdot.capon i{box-shadow:0 0 0 2px #fff,0 0 0 4px #6451ce}
-.capwidth i{width:18px;border-radius:4px;background:currentColor}
-.capsep{width:1px;height:22px;margin:0 4px;background:#e3e6f1}
+.capwidth i{border-radius:50%;background:currentColor}
 @media (max-width:600px){
 .cappc{display:none}
 .capphone{display:inline}
 .capsel{left:4%;top:24%;width:92%;height:26%}
 .capbar{right:4%;top:calc(50% + 10px);gap:6px}
-.capsub{right:4%;top:calc(50% + 58px)}
 .captool,.capdot,.capwidth{width:32px;height:32px}
-.caphandle{width:15px;height:15px;margin:-8.5px 0 0 -8.5px}
 .captext{font-size:15px;left:52%}
 }
 </style><div class="caplayer">
   <div class="capsel">
-    <div class="capblur"></div><div class="caprect"></div><div class="captext">이 문구 확인</div>
+    <div class="capblur"></div><div class="caprect">${[[0, 0], [100, 0], [100, 100], [0, 100]].map(([x, y]) => `<i class="capgrip" style="left:${x}%;top:${y}%"></i>`).join('')}<i class="capgrip capturn" title="회전">${i('rotate-cw', 14)}</i></div><svg class="caparrow" viewBox="0 0 100 60" aria-hidden="true"><path d="M96 4 6 54M23 54H6l9-15"/></svg><div class="captext">이 문구 확인</div>
     <div class="capsize"><b class="cappc">576 × 279</b><b class="capphone">358 × 220</b></div>
-    ${handle(0, 0)}${handle(50, 0)}${handle(100, 0)}${handle(100, 50)}${handle(100, 100)}${handle(50, 100)}${handle(0, 100)}${handle(0, 50)}
+    <div class="capagain">영역 다시 고르기</div>
   </div>
   <div class="capbar">
     <div>${tool('undo-2', '실행 취소 (Ctrl+Z)')}<div class="captool off" title="다시 실행 (Ctrl+Shift+Z)">${i('redo-2', 20)}</div></div>
-    <div>${tool('mosaic', '모자이크')}${tool('square', '사각형', true)}${tool('type', '텍스트')}${tool('pencil', '펜')}</div>
+    <div>${tool('mosaic', '모자이크')}${tool('arrow-up-right', '도형', true, true)}${tool('type', '텍스트', false, true)}${tool('pencil', '펜', false, true)}
+  <div class="capsub">
+    <div class="caprow">${tool('square', '사각형')}${tool('slash', '선')}${tool('arrow-up-right', '화살표', true)}${tool('circle', '원')}</div>
+    <div class="caprow">
+      ${[4, 8, 12].map((s, n) => `<div class="capwidth${n === 1 ? ' capon' : ''}"><i style="width:${s}px;height:${s}px"></i></div>`).join('')}
+      <div class="capcolor"><i></i>${i('chevron-down', 11)}</div>
+    </div>
+    <div class="cappop">${dot('#D94763', true)}${dot('#222540')}${dot('#FFFFFF').replace('capdot', 'capdot white')}</div>
+  </div>
+    </div>
     <div>${go('chat', i('x', 20), 'captool')}${tool('download', '저장')}${go('capture-attached', i('check', 20), 'captool ok')}</div>
   </div>
-  <div class="capsub">
-    ${['#D94763', '#F08A24', '#F5C400', '#1E9E6A', '#2F6FEB', '#222540', '#FFFFFF'].map((c, n) => dot(c, !n)).join('')}
-    <span class="capsep"></span>
-    ${[2, 4, 7].map((h, n) => `<div class="capwidth${n === 1 ? ' capon' : ''}"><i style="height:${h}px"></i></div>`).join('')}
-  </div>
 </div>`
+}
+// 대화 속 이미지 · 예시 그림 세 장. crop은 묶음 칸을 채우고, 아니면 전체를 보여 준다.
+const samples = {
+  home: [1200, 750, '<rect width="1200" height="750" fill="#fff0dd"/><rect width="1200" height="90" fill="#fff"/><rect x="60" y="32" width="190" height="26" rx="8" fill="#a45214"/><rect x="70" y="220" width="400" height="50" rx="10" fill="#222540"/><rect x="70" y="295" width="310" height="50" rx="10" fill="#222540"/><rect x="70" y="430" width="230" height="66" rx="12" fill="#a45214"/><rect x="640" y="170" width="490" height="430" rx="24" fill="#fff"/><path d="M690 260h390M690 350h390M690 440h390M690 530h250" stroke="#e3e6f1" stroke-width="34" stroke-linecap="round"/>'],
+  form: [600, 900, '<rect width="600" height="900" fill="#f7f8fc"/><circle cx="300" cy="270" r="84" fill="#dff6ee"/><path d="M260 272l30 30 54-60" fill="none" stroke="#08745f" stroke-width="15" stroke-linecap="round"/><rect x="130" y="410" width="340" height="38" rx="10" fill="#222540"/><rect x="60" y="560" width="480" height="82" rx="16" fill="#08745f"/><rect x="60" y="668" width="480" height="82" rx="16" fill="#e3e6f1"/>'],
+  mail: [1000, 700, '<rect width="1000" height="700" fill="#fff"/><rect width="260" height="700" fill="#e7f0ff"/><rect x="25" y="100" width="210" height="56" rx="12" fill="#255fbc"/><rect x="310" y="62" width="480" height="38" rx="10" fill="#222540"/><path d="M325 220h560M325 270h430" stroke="#d3d6e6" stroke-width="22" stroke-linecap="round"/><rect x="310" y="330" width="240" height="70" rx="14" fill="#255fbc"/>'],
+}
+const sample = (key, name, crop) => {
+  const [w, h, art] = samples[key]
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid ${crop ? 'slice' : 'meet'}" role="img" aria-label="${name}" style="display:block;width:100%;height:100%">${art}</svg>`
+}
+function sentImages(action) {
+  const width = scheduleMobile() ? 240 : 320
+  const tile = (key, name, style) => `<div data-to="image-view" style="overflow:hidden;${style}">${sample(key, name, true)}</div>`
+  return (
+    div(
+      'bubble',
+      av('이윤서', 'blue') +
+        div(
+          'msg',
+          b('이윤서') +
+            div('msgbody', '메일 화면도 같이 봐 주세요.') +
+            `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;width:${width}px;border-radius:4px 18px 18px;overflow:hidden;box-shadow:0 0 0 1px #e3e6f1">${tile('mail', '확인 메일.png', 'grid-column:1/-1;aspect-ratio:2/1')}${tile('home', '첫 화면.png', 'aspect-ratio:1')}${tile('form', '신청 완료 화면.png', 'aspect-ratio:1')}</div>` +
+            small('오전 11:58'),
+        ) +
+        action,
+    ) +
+    div(
+      'bubble own',
+      div(
+        'msg',
+        `<div data-to="image-view" style="width:${width}px;aspect-ratio:8/5;border-radius:18px 4px 18px 18px;overflow:hidden;box-shadow:0 0 0 1px #e3e6f1">${sample('home', '캡처 이미지', true)}</div>` +
+          small('오후 12:03'),
+      ),
+    )
+  )
+}
+function imageViewer(base) {
+  const tool = (icon, name, to) =>
+    `<div class="iconbtn" ${to ? `data-to="${to}"` : ''} role="img" aria-label="${name}" style="color:#f3f3fc;flex:none">${i(icon, 20)}</div>`
+  return div(
+    'scene',
+    div('behind', base) +
+      `<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:#151624;color:#f3f3fc">
+    <div class="flex" style="gap:6px;padding:14px 18px;flex-wrap:nowrap"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">확인 메일.png</b><span>1 / 3</span>${tool('download', '내려받기')}${tool('x', '닫기', 'chat-image')}</div>
+    <div class="flex" style="flex:1;min-height:0;gap:4px;padding:0 8px 24px;flex-wrap:nowrap">${tool('chevron-left', '이전 이미지')}<div style="flex:1;min-width:0;height:100%">${sample('mail', '확인 메일.png')}</div>${tool('chevron-right', '다음 이미지')}</div>
+  </div>`,
+  )
 }
 // 작성창 첨부 칩 · 캡처는 축소 이미지와 ‘캡처 이미지’로 표시하고 X로 뺀다.
 function captureChip() {
@@ -706,7 +790,6 @@ function calendarFilters(folded = false) {
       folded ? '' : orgRow('디자인팀', 'child', true) + orgRow('개발팀', 'child', false),
     ),
     div('', small('구성원'), checkRow('내 일정만', i('user-round', 17), false)),
-    div('schedule-note', small('선택한 일정만 내 달력에 표시돼요.')),
   )
 }
 
@@ -732,8 +815,8 @@ function companyCalendar(updated = false, folded = false) {
     31: [['종무식', '회사 행사']],
   }
   const today = [
-    ['calendar-days', '주간 전체 회의', '외근·미팅 · 10:00–11:00 · 3층 회의실', 'blue', 'company-event'],
-    ['clock-3', absence, updated ? '오후 2시–6시' : '12월 15일 하루 종일', 'peach', null],
+    ['calendar-days', '주간 전체 회의', '외근·미팅 · 10:00 ~ 11:00 · 3층 회의실', 'blue', 'company-event'],
+    ['clock-3', absence, updated ? '오후 2시 ~ 6시' : '12월 15일 하루 종일', 'peach', null],
   ]
   const cal = div(
     'calendar card stack',
@@ -743,7 +826,7 @@ function companyCalendar(updated = false, folded = false) {
     ) +
       div(
         'phone',
-        between(btn('캘린더 선택 · 4', 'company-calendar-filter', 'list-filter'), small('서울 시간')),
+        btn('캘린더 선택 · 4', 'company-calendar-filter', 'list-filter'),
       ) +
       div(
         'calgrid',
@@ -789,6 +872,13 @@ const audienceNames = [
   '영업1팀', '영업2팀', '운영팀', '정보보호팀', '품질관리팀',
 ]
 
+const QUICK_CSS = `<style>.quickpick{ display: grid; gap: 6px;} .quickpick .flex{ flex-wrap: wrap; gap: 8px;} .quickpick .btn{ justify-self: start; max-width: 100%; min-height: 36px; padding: 0 12px; font-size: 13px;}</style>`
+
+// 제품의 공통 컴포넌트 UpdateInfo와 같은 모양. 상세의 맨 아래, 버튼 바로 위에 둔다.
+const UPDATE_CSS = `<style>.updateinfo{ display: grid; gap: 4px; border-top: 1px solid var(--stroke); padding-top: 12px; color: var(--muted); font-size: 13px;} .updateinfo p{ margin: 0;}</style>`
+const updateInfo = (creator, updated) =>
+  div('updateinfo', UPDATE_CSS + `<p>최근 업데이트: ${updated}</p><p>생성자: ${creator}</p>`)
+
 function audienceSummary(expanded, next) {
   const count = audienceNames.length
   return div(
@@ -806,6 +896,12 @@ function scheduleAudience(summary, full = false, toggle = null, folded = false, 
   return div(
     'stack schedule-list',
     div(
+      'quickpick',
+      QUICK_CSS +
+        small('빠른 선택') +
+        flex(btn('내 팀 · 디자인팀', null, '', 'soft'), btn('최근 · 경영지원본부 전체', null, '', 'soft')),
+    ),
+    div(
       many ? 'schedule-many' + (expanded ? ' expanded' : '') : '',
       orgRow('경영지원본부', 'branch', true),
       orgRow('인사팀', 'child', true),
@@ -818,7 +914,7 @@ function scheduleAudience(summary, full = false, toggle = null, folded = false, 
           (folded ? '' : orgRow('디자인팀', 'child', true) + orgRow('개발팀', 'child', full, toggle)) +
           orgRow('영업본부', 'leaf', false),
     ),
-    div('schedule-note', summary, small('상위 조직을 고르면 하위 조직도 포함돼요.')),
+    div('schedule-note', summary),
   )
 }
 
@@ -864,14 +960,14 @@ function scheduleRegistration(id) {
           company ? 'company-holiday' : 'company-event',
         ),
     inp('제목', many ? '' : company ? '송년회' : '주간 전체 회의'),
-    between(tick('하루 종일', company), small('서울 시간')),
+    tick('하루 종일', company),
     many
       ? two(date('날짜', '2026. 12. 16.'), div('schedule-times', inp('시작 시간', '09:00'), inp('종료 시간', '10:00')))
       : company
         ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
         : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
     inp('장소', many ? '' : company ? '본사 라운지' : '3층 회의실'),
-    many ? div('input', flex(i('chevron-right', 15), '참석자 · 선택')) : sel('참석자', '김하늘, 이윤서 외 3명'),
+    sel(...(many ? ['참석자 (선택)', '선택 안 함'] : [counted('참석자 (선택)', 2), '이윤서, 박솔'])),
     // PC chooses and summarizes the audience in the left card, so only mobile repeats it here.
     mobile
       ? div(
@@ -881,7 +977,6 @@ function scheduleRegistration(id) {
             btn('변경', many ? 'audience-summary' : member || company ? null : 'company-audience', '', 'soft'),
           ),
           summary,
-          small('등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.'),
         )
       : '',
   )
@@ -924,8 +1019,9 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
+  if (['start', 'chat', 'chat-find', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'chat-image', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
+  if (id === 'image-view') return imageViewer(chats('chat-image'))
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
     desk(
@@ -983,7 +1079,7 @@ function work(id) {
             userRows
               .slice(0, direct ? 2 : 3)
               .map(([n, , c]) =>
-                div('listrow', flex(av(n, c), n, n === '김하늘' ? tag('나') : '')),
+                div('listrow', flex(av(n, c), n, n === '김하늘' ? tag('나') : '') + small(status(contactStatus[n]))),
               )
               .join(''),
         ),
@@ -997,14 +1093,10 @@ function work(id) {
         direct ? 'direct' : 'chat',
         '참여자 초대',
         stack(
-          search('이름이나 팀으로 검색'),
-          div('chips', go(null, '정다은' + i('x', 14), 'tag lilac pickchip')),
-          div(
-            '',
-            userRows
-              .slice(3)
-              .map(([n, t, c], j) => line(person(n, t, c), i(j ? 'circle' : 'circle-check', 20)))
-              .join(''),
+          pickField(
+            counted('초대할 동료', 1),
+            '정다은',
+            pickList(pickRow('최은호', teamOf('최은호')) + pickRow('정다은', teamOf('정다은'), true)),
           ),
         ),
         direct ? footer('direct', '1명 초대', 'direct-invited') : footer('chat', '1명 초대', 'chat-people'),
@@ -1055,20 +1147,12 @@ function work(id) {
         'start',
         '새 대화',
         stack(
-          many
-            ? inp('대화방 이름 (선택)', '<span style="color:#8a90ad">박솔, 이윤서</span>')
-            : '',
-          search('이름 또는 팀 검색'),
-          div(
-            '',
-            userRows
-              .slice(1, 3)
-              .map(([n, t, c], j) =>
-                go(many || !j ? null : 'new-room-group', person(n, t, c) + flex(div('tick ' + (many || !j ? 'on' : ''), many || !j ? i('check', 13) : '')), 'listrow'),
-              )
-              .join(''),
+          pickField(
+            counted('대화 상대', many ? 2 : 1),
+            many ? '박솔, 이윤서' : '이윤서',
+            pickList(pickPeople(many ? ['박솔', '이윤서'] : ['이윤서'], { to: many ? null : 'new-room-group' })),
           ),
-          muted(many ? '2명 선택 · 그룹 대화로 시작해요' : '1명 선택 · 1:1 대화로 시작해요'),
+          many ? inp('대화방 이름 (선택)', placeholder('박솔, 이윤서')) : '',
         ),
         footer('start', many ? '그룹 대화 시작' : '1:1 대화 시작', many ? 'chat' : 'direct'),
       )
@@ -1212,12 +1296,13 @@ function work(id) {
             : detail
               ? go('chat', note('연결된 대화 · 신규 서비스 출시 준비', 'lilac', 'messages-square'))
               : '',
-          note(
-            '제품팀 구성원 2명에게 공개돼요.' + (src ? ' 대화 원문과 첨부 파일은 복사하지 않아요.' : ''),
-            'mint',
-            'users-round',
+          small(
+            src
+              ? '제품팀에 공유 · 제목과 설명에 적은 내용만 제품팀에 보여요.'
+              : '제품팀 구성원 2명에게 공개',
           ),
-          inp('업무 제목', detail ? '자주 묻는 질문 업데이트' : '모바일 체험 신청 흐름 점검'),
+          inp('업무 제목', detail ? '자주 묻는 질문 업데이트' : src ? '' : '모바일 체험 신청 흐름 점검'),
+          src ? div('quickpick', QUICK_CSS + btn('메시지 첫 줄 넣기 · 모바일 체험 신청 흐름 점검', null, '', 'soft')) : '',
           inp(
             '설명',
             detail
@@ -1228,6 +1313,7 @@ function work(id) {
           div('two task-pair', sel('상태', '할 일'), sel('담당자', detail ? '김하늘' : '이윤서')),
           sel('프로젝트', '홈페이지 개편'),
           two(date('시작일', '2026. 12. 15.'), date('마감일', detail ? '2026. 12. 17.' : '2026. 12. 16.')),
+          detail ? updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)') : '',
         ),
         footer(
           back,
@@ -1244,7 +1330,7 @@ function work(id) {
         stack(
           person('제품팀', '모래상자'),
           inp('프로젝트 이름', '홈페이지 개편'),
-          note('제품팀 구성원에게 공개돼요.'),
+          small('제품팀 구성원 2명에게 공개'),
         ),
         footer('board', '만들기'),
       )
@@ -1256,7 +1342,7 @@ function work(id) {
         'calendar',
         pages[id].name,
         stack(
-          note('제품팀 · 서울 (UTC+09:00)', 'blue', 'calendar-days'),
+          note('제품팀', 'blue', 'calendar-days'),
           read
             ? stack(
                 `<h2>팀 정기 회의</h2>`,
@@ -1265,6 +1351,7 @@ function work(id) {
                   ['시간', '14:00 ~ 15:00'],
                   ['소속 팀', '제품팀'],
                 ]),
+                updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)'),
               )
             : stack(
                 inp('일정 제목', '팀 정기 회의'),
@@ -1290,7 +1377,7 @@ function notificationPanel(count) {
   const allTab = count === 3 ? 'inbox' : 'inbox-read'
   const unreadTab = count === 3 ? 'inbox-unread' : 'inbox-unread-read'
   const rows = [
-    ['clipboard-check','mint','휴가 신청 · 연차 1일','결재 요청 · 이윤서 · 11:57','document'],
+    ['clipboard-check','mint','노트북 구매 요청','결재 반려 · 이윤서 · 11:57','document'],
     ['messages-square','lilac','신규 서비스 출시 준비','새 메시지 3개 · 11:54','chat'],
     ['square-check','blue','자주 묻는 질문 업데이트','내 업무 배정 · 11:51','detail'],
     ['calendar-days','blue','팀 정기 회의','일정 변경 · 09:40','event-detail'],

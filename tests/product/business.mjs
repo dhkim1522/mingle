@@ -365,6 +365,14 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   assert.equal(schedule.approvalId, undefined)
   assert.equal(schedule.etag, booked.etag)
   assert.deepEqual(schedule.duration, { days: 1, minutes: 240 })
+  const decisions = async () =>
+    (await employee.get('/notifications?limit=100')).items
+      .filter((item) => item.targetId === booked.approvalId && item.category === 'attendance')
+      .map(({ result, person }) => ({ result, person }))
+  const decided = await decisions()
+  assert.equal(decided.length, 1)
+  assert.equal(decided[0].result, 'approved')
+  assert.ok(decided[0].person)
   const mine = '/me/leaves/' + booked.id + '/cancel'
   const managed = scheduledPath + '/' + booked.id + '/cancel'
   await peer.post(mine, cancelBody, 404, match(booked))
@@ -395,6 +403,8 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   assert.notEqual(cancelled.etag, booked.etag)
   await employee.post(mine, cancelBody, 409, match(cancelled))
   const retained = await employee.get('/approvals/' + booked.approvalId)
+  // The cancellation notice does not read as another approval.
+  assert.deepEqual(await decisions(), [{ result: undefined, person: undefined }, ...decided])
   assert.equal(retained.state, 'approved')
   assert.equal(retained.leave.cancelledAt, cancelled.cancelledAt)
   const restored = await next()

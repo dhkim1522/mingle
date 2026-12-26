@@ -74,6 +74,8 @@ function guide() {
       ]),
       'ds-spacing',
     )}
+    ${subtitle('모서리', d.radiiRule)}
+    ${dims(Object.values(d.radii), '적용 대상')}
     ${subtitle('화면 구조', 'PC 1440px와 모바일 390px가 기준입니다. 시안은 700px 이하에서 모바일 배치를 사용합니다.')}
     ${dims(d.layouts, '영역')}
     ${subtitle('그림자')}

@@ -11,6 +11,7 @@ import {
   Notice,
   Tabs,
   toast,
+  UpdateInfo,
 } from '@mingle/ui'
 import { ScheduleItem } from '@mingle/ui/patterns/work'
 import {
@@ -27,19 +28,34 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from './api'
+import { useEditConflict } from './edit-conflict'
+import { type EditPart, each } from './edit-merge'
 import { AudienceList, AudienceSummary, AudienceTree, CalendarTree } from './schedule-audience'
 import './company-calendar.css'
-import { useCommand, alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import {
+  alertFor,
+  errorMessage,
+  Loading,
+  read,
+  stamp,
+  submitted,
+  useAction,
+  useCommand,
+  useDiscardGuard,
+} from './controls'
 import { useFieldErrors } from './field-errors'
+import { endAfter, keepLength } from './field-rules'
+import { PeopleField } from './people-picker'
 import {
   type Directory,
   dayAt,
   instant,
-  groupsOf,
   memberLabel,
   monthAt,
   monthGrid,
+  periodLabel,
   type Schedule,
+  updateInfo,
   wallClock,
 } from './workspace-data'
 import { EventEditor } from './workspace-editors'
@@ -48,7 +64,37 @@ import { type CalendarSpan, MonthView } from './workspace-tasks'
 type CompanyEvent = Schema['CompanyEvent']
 type CompanyItem = Schema['CompanyCalendarItem']
 type Kind = CompanyEvent['kind']
+const eventParts: EditPart<CompanyEvent>[] = [
+  ...each<CompanyEvent>('title', 'location', 'attendeeIds', 'audienceTeamIds'),
+  { keys: ['startsAt', 'endsAt', 'allDay'], carries: ['timeZone'] },
+]
 const kindLabel: Record<Kind, string> = { meeting: '외근·미팅', company: '회사 행사' }
+
+const recentKey = (directory: Directory) =>
+  `mingle.companyCalendar.audience.${directory.session.membership.tenantId}.${directory.me}`
+function rememberAudience(directory: Directory, ids: string[]) {
+  try {
+    localStorage.setItem(recentKey(directory), JSON.stringify(ids))
+  } catch {
+    // Storage may be unavailable in a private browser window.
+  }
+}
+/** My teams, then the audience I last shared an event with from this device. Nothing is chosen for me. */
+function quickAudiences(directory: Directory, tree: AudienceTree) {
+  const quick = directory.myTeams.map((team) => ({ label: `내 팀 · ${team.name}`, ids: [team.id] }))
+  let recent: unknown
+  try {
+    recent = JSON.parse(localStorage.getItem(recentKey(directory)) ?? 'null')
+  } catch {
+    recent = null
+  }
+  if (!Array.isArray(recent)) return quick
+  const ids = recent.filter((id) => typeof id === 'string')
+  const { summary, valid } = tree.describe(ids)
+  if (!valid || (ids.length === 1 && quick.some((one) => one.ids[0] === ids[0]))) return quick
+  const label = summary[0] + (summary.length > 1 ? ` 외 ${summary.length - 1}` : '')
+  return [...quick, { label: `최근 · ${label}`, ids }]
+}
 
 type Filters = { absence: boolean; meeting: boolean; company: boolean; teams: string[]; mine: boolean }
 
@@ -123,7 +169,6 @@ function FilterList({
           onChange={(_, mine) => change({ ...value, mine })}
         />
       </fieldset>
-      <small className="msw-audience-note">선택한 일정만 내 달력에 표시돼요.</small>
     </div>
   )
 }
@@ -135,10 +180,13 @@ export function CompanyCalendar({
   directory,
   revision,
   refresh,
+  initial,
 }: {
   directory: Directory
   revision: number
   refresh: (type: string) => void
+  /** Opens on this event's day with its detail, for a link from home. */
+  initial?: CompanyEvent
 }) {
   const { client, session, me } = directory
   const zone = session.timeZone
@@ -154,8 +202,8 @@ export function CompanyCalendar({
   )
   const filters = { ...stored, teams: tree.eligible(stored.teams) }
   const [sheet, setSheet] = useState<Filters>()
-  const [selected, select] = useState(today)
-  const [editing, edit] = useState<CompanyEvent | 'new'>()
+  const [selected, select] = useState(initial ? wallClock(initial.startsAt, zone).slice(0, 10) : today)
+  const [editing, edit] = useState<CompanyEvent | 'new' | undefined>(initial)
   const [teamEvent, openTeamEvent] = useState<Schedule>()
   const first = monthAt(selected, 0)
   const { from, to, dates } = monthGrid(first)
@@ -178,8 +226,7 @@ export function CompanyCalendar({
         if (!controller.signal.aborted) setState({ path, revision, items: result.items })
       })
       .catch((error) => {
-        if (!controller.signal.aborted)
-          setState({ path, revision, error: error instanceof Error ? error.message : '불러오지 못했어요.' })
+        if (!controller.signal.aborted) setState({ path, revision, error: errorMessage(error) })
       })
     return () => controller.abort()
   }, [client, path, revision, retry])
@@ -224,11 +271,7 @@ export function CompanyCalendar({
       item.type === 'company'
         ? item.event.allDay
         : item.type === 'absence' && start.endsWith('T00:00') && end.endsWith('T00:00')
-    const period = allDay
-      ? '하루 종일'
-      : start.slice(0, 10) === end.slice(0, 10)
-        ? `${start.slice(11)}–${end.slice(11)}`
-        : `${start.slice(5).replace('T', ' ')}–${end.slice(5).replace('T', ' ')}`
+    const period = allDay ? '하루 종일' : periodLabel(start, end)
     if (item.type === 'absence') {
       return {
         id: `absence-${index}`,
@@ -355,7 +398,6 @@ export function CompanyCalendar({
                 <Badge tone="success">회사 행사</Badge>
                 {!!filters.teams.length && <Badge>팀 일정</Badge>}
               </div>
-              <small>{zone === 'Asia/Seoul' ? '서울 시간' : zone}</small>
             </div>
             {loaded?.items ? (
               <MonthView
@@ -365,7 +407,7 @@ export function CompanyCalendar({
                 dates={dates}
                 today={today}
                 month={first.slice(0, 7)}
-                empty="등록된 일정이 없어요."
+                empty="일정이 없어요"
               />
             ) : (
               <Loading error={loaded?.error} reload={() => setRetry((n) => n + 1)} />
@@ -404,7 +446,6 @@ export function CompanyCalendar({
             admin={admin}
             day={selected}
             event={editing === 'new' ? undefined : liveEvent && !liveEvent.editable ? liveEvent : editing}
-            live={liveEvent}
             expired={() => {
               edit(undefined)
               refresh('calendar.changed')
@@ -465,7 +506,6 @@ function CompanyEventEditor({
   admin,
   day,
   event,
-  live,
   expired,
   close,
   saved,
@@ -474,14 +514,16 @@ function CompanyEventEditor({
   admin: boolean
   day: string
   event?: CompanyEvent
-  live?: CompanyEvent
   expired: () => void
   close: () => void
   saved: (event: CompanyEvent | undefined) => void
 }) {
   const { client, me } = directory
-  const zone = directory.session.timeZone
+  const companyZone = directory.session.timeZone
+  // The inputs keep the wall clock they were filled with, even when the company moves while this is open.
+  const [zone] = useState(companyZone)
   const tree = useMemo(() => new AudienceTree(directory.teams), [directory.teams])
+  const quick = useMemo(() => quickAudiences(directory, tree), [directory, tree])
   const [targets, setTargets] = useState(event?.audienceTeamIds ?? [])
   const [pending, setPending] = useState<string[] | undefined>(() =>
     !event && window.matchMedia('(max-width: 900px)').matches ? [] : undefined,
@@ -490,18 +532,6 @@ function CompanyEventEditor({
   const selection = useMemo(() => tree.describe(targets), [tree, targets])
   const { valid, summary } = selection
   const draft = useMemo(() => pending && tree.describe(pending), [tree, pending])
-  const [conflict, setLatest] = useState<CompanyEvent>()
-  const latest = live && live.version > (conflict?.version ?? event?.version ?? 0) ? live : conflict
-  const current = latest ?? event
-  const [audienceVersion, setAudienceVersion] = useState(event?.etag)
-  // A conflict may narrow disclosure. Never submit an old audience as part
-  // of retrying an unrelated title or time change.
-  if (latest && latest.etag !== audienceVersion) {
-    setAudienceVersion(latest.etag)
-    setTargets(latest.audienceTeamIds)
-    setPending(undefined)
-  }
-  const editable = !current || current.editable
   const [kind, setKind] = useState<Kind>(event?.kind ?? 'meeting')
   const [allDay, setAllDay] = useState(event?.allDay ?? false)
   const [attendees, setAttendees] = useState<string[]>(event?.attendeeIds ?? [])
@@ -509,38 +539,52 @@ function CompanyEventEditor({
   const command = useCommand()
   const guard = useDiscardGuard()
   const action = useAction()
-  const fields = useFieldErrors<'audience' | 'title' | 'date' | 'last' | 'start' | 'end'>('msw-company')
+  const fields = useFieldErrors<'audience' | 'title' | 'date' | 'last' | 'start' | 'end' | 'location'>(
+    'msw-company',
+  )
+  const dateInput = useRef<HTMLInputElement>(null)
+  const lastInput = useRef<HTMLInputElement>(null)
+  const endInput = useRef<HTMLInputElement>(null)
+  // The day picked before the end date appears, so an all-day event starts out as that one day.
+  const [picked, pick] = useState('')
   const audienceCard = useRef<HTMLElement>(null)
   function choose(ids: string[]) {
     setTargets(ids)
     fields.clear('audience')
   }
-  const start = event ? wallClock(event.startsAt, zone) : `${day}T09:00`
-  const end = event ? wallClock(event.endsAt, zone) : `${day}T10:00`
-  const lastDay = event?.allDay
-    ? wallClock(new Date(Date.parse(event.endsAt) - 1).toISOString(), zone).slice(0, 10)
-    : start.slice(0, 10)
+  const local = (iso: string) => wallClock(iso, zone)
+  // An all-day event ends at midnight after its last day.
+  const lastDate = (item: Pick<CompanyEvent, 'endsAt'>) =>
+    local(new Date(Date.parse(item.endsAt) - 1).toISOString()).slice(0, 10)
+  const conflict = useEditConflict(event, {
+    parts: eventParts,
+    reload: () => client.request<CompanyEvent>(`/company/events/${event?.id}`),
+    editable: (latest) => latest.editable,
+    adopt: (next) => {
+      setAllDay(next.allDay)
+      setAttendees(next.attendeeIds)
+      setTargets(next.audienceTeamIds)
+      setPending(undefined)
+      pick('')
+    },
+  })
+  const { current, values } = conflict
+  const editable = !current || current.editable
+  const start = values ? local(values.startsAt) : `${day}T09:00`
+  const end = values ? local(values.endsAt) : `${day}T10:00`
+  const lastDay = values?.allDay ? lastDate(values) : start.slice(0, 10)
+  function wholeDay(next: boolean) {
+    pick(dateInput.current?.value ?? '')
+    setAllDay(next)
+  }
   const people = directory.members.filter((member) => member.id !== (event?.createdBy ?? me))
-  async function send(path: string, init: { method: 'POST' | 'PATCH'; body?: unknown }) {
-    const etag = latest?.etag ?? event?.etag
+  /** The event can disappear for me at any step: while saving, cancelling or reading the newest version. */
+  async function reachable(job: () => Promise<void>) {
     try {
-      saved(
-        await client.request<CompanyEvent | undefined>(path, {
-          ...init,
-          etag,
-          key: command(path, init.body ?? null, etag),
-        }),
-      )
+      await job()
     } catch (error) {
-      if (event && error instanceof ApiError && error.status === 404) return expired()
-      if (event && error instanceof ApiError && error.status === 412) {
-        try {
-          setLatest(await client.request<CompanyEvent>(`/company/events/${event.id}`))
-        } catch (fetchError) {
-          if (fetchError instanceof ApiError && fetchError.status === 404) return expired()
-          throw fetchError
-        }
-      } else throw error
+      if (event && error instanceof ApiError && error.status === 404) expired()
+      else throw error
     }
   }
   function submit(form: FormData) {
@@ -549,22 +593,33 @@ function CompanyEventEditor({
     const date = read(form, 'date')
     const from = read(form, 'start')
     const to = read(form, 'end')
-    const startsAt = !date
+    const last = read(form, 'last')
+    // Keep the saved instants unless a time was edited: the form shows them to the minute. Edited ones are
+    // saved in the company's zone, where an all-day event has to start and end at midnight.
+    const kept =
+      values &&
+      allDay === values.allDay &&
+      date === start.slice(0, 10) &&
+      (allDay ? last === lastDay : from === start.slice(11) && to === end.slice(11))
+        ? values
+        : undefined
+    const pickedStart = !date
       ? undefined
       : allDay
-        ? instant(`${date}T00:00`, zone)
+        ? instant(`${date}T00:00`, companyZone)
         : from
           ? instant(`${date}T${from}`, zone)
           : undefined
-    const endsAt = !date
+    const pickedEnd = !date
       ? undefined
       : allDay
-        ? instant(`${dayAt(read(form, 'last') || date, 1)}T00:00`, zone)
+        ? instant(`${dayAt(last || date, 1)}T00:00`, companyZone)
         : to
           ? instant(`${date}T${to}`, zone)
           : undefined
-    const reversed = !!startsAt && !!endsAt && Date.parse(startsAt) >= Date.parse(endsAt)
-    const audience =
+    const startsAt = kept?.startsAt ?? pickedStart
+    const endsAt = kept?.endsAt ?? pickedEnd
+    const audienceError =
       !valid &&
       (!targets.length
         ? '공개 대상을 선택해 주세요.'
@@ -572,10 +627,9 @@ function CompanyEventEditor({
           ? '조직은 500개까지 선택할 수 있어요. 공개 대상을 줄여 주세요.'
           : '조직이 변경됐어요. 공개 대상을 다시 선택해 주세요.')
     const checked = fields.check({
-      audience,
+      audience: audienceError,
       title: !title && '제목을 입력해 주세요.',
       date: !date && (allDay ? '시작 날짜를 선택해 주세요.' : '날짜를 선택해 주세요.'),
-      last: allDay && reversed && '끝 날짜는 시작 날짜와 같거나 늦은 날짜로 선택해 주세요.',
       start:
         !allDay &&
         (!from
@@ -585,13 +639,11 @@ function CompanyEventEditor({
         !allDay &&
         (!to
           ? '종료 시간을 선택해 주세요.'
-          : date && !endsAt
-            ? '이 시간대에 없는 시각이에요. 다른 시간을 선택해 주세요.'
-            : reversed && '종료 시간은 시작 시간보다 늦게 선택해 주세요.'),
+          : !!date && !endsAt && '이 시간대에 없는 시각이에요. 다른 시간을 선택해 주세요.'),
     })
     if (!checked || !startsAt || !endsAt) {
       // On a wide screen the organization list beside the form is the field; the change button is hidden.
-      if (audience)
+      if (audienceError)
         requestAnimationFrame(() =>
           audienceCard.current?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus(),
         )
@@ -606,22 +658,53 @@ function CompanyEventEditor({
         location: read(form, 'location'),
         attendeeIds: attendees,
         audienceTeamIds: targets,
-        timeZone: zone,
+        timeZone: kept?.timeZone ?? companyZone,
       }
-      if (event) {
-        const body: Schema['CompanyEventPatch'] = { ...attributes }
-        await send(`/company/events/${event.id}`, { method: 'PATCH', body })
-      } else {
+      if (!event) {
+        const path = '/company/events'
         const body: Schema['CompanyEventInput'] = { kind, ...attributes }
-        await send('/company/events', { method: 'POST', body })
+        const created = await client.request<CompanyEvent>(path, {
+          method: 'POST',
+          body,
+          key: command(path, body),
+        })
+        rememberAudience(directory, targets)
+        saved(created)
+        return
       }
+      const path = `/company/events/${event.id}`
+      await reachable(async () => {
+        // A 204 leaves no item: the new audience no longer includes me.
+        const result = await conflict.save({ ...event, ...attributes }, (body, etag) =>
+          client.request<CompanyEvent | undefined>(path, {
+            method: 'PATCH',
+            body,
+            etag,
+            key: command(path, body, etag),
+          }),
+        )
+        if (result === 'unchanged') close()
+        else if (result === 'stopped') guard.reset()
+        else saved(result.item)
+      })
     })
   }
   function cancel() {
     if (!event) return
+    const path = `/company/events/${event.id}/cancel`
     void action.run(async () => {
       try {
-        await send(`/company/events/${event.id}/cancel`, { method: 'POST' })
+        await reachable(async () => {
+          const result = await conflict.act((etag) =>
+            client.request<CompanyEvent | undefined>(path, {
+              method: 'POST',
+              etag,
+              key: command(path, null, etag),
+            }),
+          )
+          if (result) saved(result.item)
+          else guard.reset()
+        })
       } finally {
         confirmCancel(false)
       }
@@ -639,7 +722,7 @@ function CompanyEventEditor({
       }}
     >
       <div className="msw-form">
-        <AudienceList tree={tree} selection={draft} value={pending} change={setPending} />
+        <AudienceList tree={tree} selection={draft} value={pending} change={setPending} quick={quick} />
         <div className="mx-actions">
           <Button variant="secondary" onClick={() => setPending([])}>
             초기화
@@ -671,7 +754,7 @@ function CompanyEventEditor({
     >
       {guard.dialog}
       {audiencePicker}
-      {confirming && event && (
+      {confirming && current && (
         <Modal
           open
           title="일정을 취소할까요?"
@@ -681,8 +764,8 @@ function CompanyEventEditor({
           }}
         >
           <div className="msw-form">
-            <strong>{event.title}</strong>
-            <div className="mx-row">
+            <strong>{current.title}</strong>
+            <div className="mx-actions">
               <Button variant="secondary" disabled={action.busy} onClick={() => confirmCancel(false)}>
                 돌아가기
               </Button>
@@ -706,10 +789,15 @@ function CompanyEventEditor({
           </h3>
           <AudienceList
             tree={tree}
+            quick={editable ? quick : undefined}
             selection={selection}
             value={targets}
             disabled={!editable || action.busy}
-            change={choose}
+            change={(ids) => {
+              choose(ids)
+              // A quick choice is a button, so the form sees no change event.
+              guard.markEdited()
+            }}
             error={{ id: 'msw-company-audience-list-error', message: fields.errors.audience }}
           />
         </aside>
@@ -717,7 +805,7 @@ function CompanyEventEditor({
           {event ? (
             <div className="msw-event-summary">
               <CalendarDays size={17} />
-              {kindLabel[event.kind]} · {memberLabel(directory, event.createdBy)} 등록
+              {kindLabel[event.kind]}
             </div>
           ) : admin ? (
             <Tabs
@@ -728,7 +816,7 @@ function CompanyEventEditor({
                 const value = next === '회사 행사' ? 'company' : 'meeting'
                 guard.markEdited()
                 setKind(value)
-                setAllDay(value === 'company')
+                wholeDay(value === 'company')
               }}
             />
           ) : null}
@@ -738,40 +826,39 @@ function CompanyEventEditor({
             </Notice>
           )}
           {!editable && !current?.cancelledAt && <Badge tone="neutral">읽기 전용</Badge>}
-          <fieldset className="msw-fields" disabled={!editable || action.busy}>
+          <fieldset key={conflict.base?.etag} className="msw-fields" disabled={!editable || action.busy}>
             <label htmlFor="msw-company-title">
               제목
               <Input
                 id="msw-company-title"
                 name="title"
-                maxLength={100}
-                defaultValue={event?.title}
-                {...fields.field('title')}
+                defaultValue={values?.title}
+                {...fields.field('title', { limit: 100 })}
               />
               {fields.message('title')}
             </label>
-            <div className="msw-between">
-              <Checkbox
-                label="하루 종일"
-                checked={allDay}
-                onChange={(e) => {
-                  setAllDay(e.target.checked)
-                  fields.clear('last')
-                  fields.clear('start')
-                  fields.clear('end')
-                }}
-              />
-              <small>{zone === 'Asia/Seoul' ? '서울 시간' : zone}</small>
-            </div>
+            <Checkbox
+              label="하루 종일"
+              checked={allDay}
+              onChange={(e) => {
+                wholeDay(e.target.checked)
+                fields.clear('last')
+                fields.clear('start')
+                fields.clear('end')
+              }}
+            />
             <div className="msw-two">
               <label htmlFor="msw-company-date">
                 {allDay ? '시작 날짜' : '날짜'}
                 <Input
+                  ref={dateInput}
                   type="date"
                   id="msw-company-date"
                   name="date"
                   defaultValue={start.slice(0, 10)}
-                  onChange={() => fields.clear('last')}
+                  onChange={(e) => {
+                    if (keepLength(e.currentTarget, lastInput.current)) fields.clear('last')
+                  }}
                   {...fields.field('date')}
                 />
                 {fields.message('date')}
@@ -780,11 +867,15 @@ function CompanyEventEditor({
                 <label htmlFor="msw-company-last">
                   끝 날짜
                   <Input
+                    ref={lastInput}
                     type="date"
                     id="msw-company-last"
                     name="last"
-                    defaultValue={lastDay}
-                    {...fields.field('last')}
+                    defaultValue={picked && picked !== start.slice(0, 10) ? picked : lastDay}
+                    {...fields.field(
+                      'last',
+                      endAfter('date', '끝 날짜는 시작 날짜와 같거나 늦은 날짜로 선택해 주세요.', true),
+                    )}
                   />
                   {fields.message('last')}
                 </label>
@@ -800,8 +891,7 @@ function CompanyEventEditor({
                     name="start"
                     defaultValue={start.slice(11)}
                     onChange={(e) => {
-                      if (e.currentTarget.form && read(new FormData(e.currentTarget.form), 'end'))
-                        fields.clear('end')
+                      if (keepLength(e.currentTarget, endInput.current)) fields.clear('end')
                     }}
                     {...fields.field('start')}
                   />
@@ -810,11 +900,15 @@ function CompanyEventEditor({
                 <label htmlFor="msw-company-end">
                   종료 시간
                   <Input
+                    ref={endInput}
                     type="time"
                     id="msw-company-end"
                     name="end"
                     defaultValue={end.slice(11)}
-                    {...fields.field('end')}
+                    {...fields.field(
+                      'end',
+                      endAfter('start', '종료 시간은 시작 시간보다 늦게 선택해 주세요.'),
+                    )}
                   />
                   {fields.message('end')}
                 </label>
@@ -825,35 +919,21 @@ function CompanyEventEditor({
               <Input
                 id="msw-company-location"
                 name="location"
-                maxLength={100}
-                defaultValue={event?.location}
+                defaultValue={values?.location}
+                {...fields.field('location', { limit: 100 })}
               />
+              {fields.message('location')}
             </label>
-            <details className="msw-attendees">
-              <summary>
-                참석자 ·{' '}
-                {attendees.length ? attendees.map((id) => memberLabel(directory, id)).join(', ') : '선택'}
-              </summary>
-              <div>
-                {people.map((person) => (
-                  <Checkbox
-                    key={person.id}
-                    label={[person.displayName, groupsOf(directory, person), person.title]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    checked={attendees.includes(person.id)}
-                    disabled={attendees.length >= 100 && !attendees.includes(person.id)}
-                    onChange={(e) =>
-                      setAttendees(
-                        e.target.checked
-                          ? [...attendees, person.id]
-                          : attendees.filter((id) => id !== person.id),
-                      )
-                    }
-                  />
-                ))}
-              </div>
-            </details>
+            <PeopleField
+              label="참석자 (선택)"
+              name="참석자"
+              multiple
+              directory={{ ...directory, people: directory.members }}
+              candidates={people}
+              value={attendees}
+              max={100}
+              onChange={setAttendees}
+            />
           </fieldset>
           <div
             className="msw-public-summary"
@@ -879,29 +959,9 @@ function CompanyEventEditor({
               <AudienceSummary names={summary} editable={editable} />
             </div>
             {fields.message('audience')}
-            <small>등록하면 선택한 조직의 구성원이 이 일정을 볼 수 있어요.</small>
           </div>
-          {latest && (
-            <Notice tone="warning">
-              <div className="msw-conflict">
-                <b>다른 사람이 먼저 수정했어요</b>
-                <p>{latest.title}</p>
-                {editable && <p>다시 저장하면 지금 입력한 내용으로 바뀌어요.</p>}
-              </div>
-            </Notice>
-          )}
           {alertFor(action.error)}
-          <div className={event ? 'mx-actions' : 'msw-register-actions'}>
-            <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
-              {editable ? '취소' : '닫기'}
-            </Button>
-            {editable && (
-              <Button type="submit" loading={action.busy}>
-                {latest ? '다시 저장' : event ? '저장' : '등록'}
-              </Button>
-            )}
-          </div>
-          {event && editable && !latest && (
+          {event && editable && (
             <Button
               type="button"
               variant="secondary"
@@ -911,6 +971,17 @@ function CompanyEventEditor({
               일정 취소
             </Button>
           )}
+          {current && <UpdateInfo {...updateInfo(directory, current)} timeZone={zone} />}
+          <div className={event ? 'mx-actions' : 'mx-actions msw-register-actions'}>
+            <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
+              {editable ? '취소' : '닫기'}
+            </Button>
+            {editable && (
+              <Button type="submit" loading={action.busy}>
+                {event ? '저장' : '등록'}
+              </Button>
+            )}
+          </div>
         </div>
       </form>
     </Modal>

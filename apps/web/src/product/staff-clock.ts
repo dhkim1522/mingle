@@ -1,0 +1,174 @@
+import type { Schema } from '@mingle/contracts'
+import { toast } from '@mingle/ui'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError } from './api'
+import { useWrite } from './business-common'
+import { stamp, useAction, useLoad } from './controls'
+import { problem, type Shift, type StaffProps } from './staff-common'
+import { wallClock } from './workspace-data'
+
+type Snapshot = Schema['CurrentShift']
+type Request = Schema['CorrectionRequest']
+type Command = { key: string; shift?: Shift; body?: Schema['ClockIn']; previous?: string }
+export function start(shift: Shift) {
+  return shift.effectiveStartedAt ?? shift.startedAt
+}
+export function end(shift: Shift) {
+  return shift.effectiveEndedAt ?? shift.endedAt
+}
+
+/** Today's shift and the clock-in and clock-out commands, shared by home and the attendance screen. */
+export function useShiftClock({
+  client,
+  session,
+  visible = true,
+  editing = false,
+  settledToo,
+}: StaffProps & { visible?: boolean; editing?: boolean; settledToo?: () => void }) {
+  const { data, error, reload, reloading } = useLoad(
+    useCallback(
+      async (signal: AbortSignal) => {
+        const [policies, requests, snapshot] = await Promise.all([
+          client.request<Schema['Policies']>('/me/policies', { signal }),
+          client.list<Request>('/me/shift-corrections', { signal }),
+          client.request<Snapshot>('/me/shifts/current', { signal }),
+        ])
+        return { work: policies.work, requests, snapshot, sync: Date.parse(snapshot.serverTime) - Date.now() }
+      },
+      [client],
+    ),
+    { keepOnReload: true },
+  )
+  const action = useAction()
+  const write = useWrite(client)
+  const [uncertain, hold] = useState<Command>()
+  const [checked, verify] = useState(false)
+  const [blocks, countBlock] = useState(0)
+  // The hours panel stays mounted under the leave tab. Fetch a fresh snapshot on return.
+  const previousVisible = useRef(visible)
+  useEffect(() => {
+    const refreshIfReady = () => {
+      if (document.hidden || !visible || editing || uncertain || action.busy) return
+      reload()
+    }
+    if (!previousVisible.current && visible) refreshIfReady()
+    previousVisible.current = visible
+    window.addEventListener('mingle:business', refreshIfReady)
+    window.addEventListener('online', refreshIfReady)
+    document.addEventListener('visibilitychange', refreshIfReady)
+    return () => {
+      window.removeEventListener('mingle:business', refreshIfReady)
+      window.removeEventListener('online', refreshIfReady)
+      document.removeEventListener('visibilitychange', refreshIfReady)
+    }
+  }, [reload, editing, uncertain, action.busy, visible])
+  const zone = session.timeZone
+  const refresh = () => {
+    action.setError('')
+    reload()
+  }
+  const settled = () => {
+    hold(undefined)
+    verify(false)
+    settledToo?.()
+    reload()
+  }
+  async function finishRequest(request: Request) {
+    try {
+      const result = await write<Request>(
+        '/me/shift-corrections/' + request.id + '/end',
+        undefined,
+        request.etag,
+      )
+      toast.success('퇴근 시각도 요청에 담았어요. ' + wallClock(result.requestedEnd ?? '', zone).slice(11))
+    } catch (e) {
+      action.setError(problem(e))
+    }
+    reload()
+  }
+  async function send(command: Command) {
+    verify(false)
+    const { key, shift, body } = command
+    try {
+      const result = await client.request<Shift>(shift ? '/me/shifts/' + shift.id + '/end' : '/me/shifts', {
+        method: 'POST',
+        key,
+        body,
+        etag: shift?.etag,
+      })
+      settled()
+      toast.success(
+        (shift ? '퇴근' : '출근') +
+          '을 기록했어요. ' +
+          stamp(shift ? (end(result) ?? result.startedAt) : result.startedAt, zone),
+      )
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status >= 500) {
+        hold(command)
+      } else if (e.code === 'OUTSIDE_OFFICE') {
+        hold(undefined)
+        reload()
+        countBlock((n) => n + 1)
+      } else {
+        hold(undefined)
+        action.setError(problem(e))
+        reload()
+      }
+    }
+  }
+  async function reconcile(command: Command) {
+    const result = await client.request<Snapshot>('/me/shifts/current')
+    const resolved = command.shift
+      ? !!end(await client.request<Shift>('/me/shifts/' + command.shift.id))
+      : !!result.active || result.latestCompleted?.id !== command.previous
+    if (resolved) {
+      settled()
+      toast.info('서버에 저장된 근무 기록을 확인했어요.')
+    } else verify(true)
+  }
+  const shared = { action, error, reload, reloading, refresh, settled, blocks, checked }
+  if (!data) return { ...shared, data: undefined }
+  const { snapshot, requests, work } = data
+  const active = snapshot.active
+  const last = snapshot.latestCompleted
+  const today = wallClock(snapshot.serverTime, zone).slice(0, 10)
+  // A request without a clock-out stands for the shift in progress, until its work day is over.
+  const waiting = active
+    ? undefined
+    : requests.find(
+        (r) =>
+          r.blockedAt &&
+          r.status === 'pending' &&
+          !r.missed &&
+          (!r.requestedEnd || wallClock(r.requestedStart, zone).startsWith(today)),
+      )
+  return {
+    ...shared,
+    data,
+    today,
+    waiting,
+    finished: last && wallClock(end(last) ?? start(last), zone).startsWith(today) ? last : null,
+    // Set while a sent command has no answer: `retry` checks the server first, then sends it again.
+    uncertain: !!uncertain,
+    retry: () => uncertain && void action.run(() => (checked ? send(uncertain) : reconcile(uncertain))),
+    abandon: () => {
+      hold(undefined)
+      refresh()
+    },
+    /** Clocks out of the shift in progress, or in under the company's work type. */
+    record: () => {
+      const key = crypto.randomUUID()
+      const mode = work?.enabledModes[0]
+      if (active) void action.run(() => send({ key, shift: active }))
+      else if (waiting && !waiting.requestedEnd) void action.run(() => finishRequest(waiting))
+      else if (work && mode)
+        void action.run(() =>
+          send({
+            key,
+            previous: last?.id,
+            body: { mode, location: 'office', workPolicyVersion: work.version },
+          }),
+        )
+    },
+  }
+}

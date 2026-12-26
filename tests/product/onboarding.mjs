@@ -64,7 +64,13 @@ export async function onboarding(browser, origin, keys) {
     await button(dialog, '발급').click()
     await expect(dialog.getByText('on******@example.com')).toBeVisible()
     await expect(field(dialog, 'temporaryPassword')).toHaveCount(0)
-    await button(dialog, '완료').click()
+    // The next account starts from the same team, with the person's own details left empty.
+    await button(dialog, '이어서 발급').click()
+    await expect(primary.locator('option:checked')).toHaveText('제품팀')
+    await expect(field(dialog, 'username')).toHaveValue('')
+    await expect(field(dialog, 'displayName')).toHaveValue('')
+    await expect(role).toHaveValue('member')
+    await admin.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     const first = await delivery(origin, email)
     await member.goto(first.url)
@@ -87,8 +93,18 @@ export async function onboarding(browser, origin, keys) {
     await button(member, '더보기').click()
     await expect(button(member, '관리자 시스템')).toHaveCount(0)
     await button(member.getByRole('dialog'), '로그아웃').click()
+    // The live connection can report the ended session before the response does.
+    let expiredFirst
+    await member.route('**/v1/auth/sessions/current', async (route) => {
+      const response = await route.fetch()
+      await new Promise((done) => setTimeout(done, 1500))
+      expiredFirst = await member.getByText('로그인 시간이 지났어요').count()
+      await route.fulfill({ response })
+    })
     await button(member.getByRole('dialog'), '로그아웃').click()
-    await expect(member.getByRole('heading', { name: '로그인' })).toBeVisible()
+    await expect(member.getByRole('heading', { name: '로그인', exact: true })).toBeVisible()
+    expect(expiredFirst).toBe(0)
+    await member.unroute('**/v1/auth/sessions/current')
     await expect(field(member, 'email')).toHaveAccessibleDescription('@sand.mingle.test')
     await expect(field(member, 'email')).toHaveValue('')
     await field(member, 'email').fill(username)
@@ -207,7 +223,7 @@ export async function onboarding(browser, origin, keys) {
         '아이디,이름,부서,개인 이메일,사용자 유형,직책,사번,직급,입사일\r\npartial,가상 입사자,제품팀,partial@example.com,,,M-1,,\r\n',
       ),
     })
-    await expect(dialog.getByText('사번, 직급, 입사일을 모두 입력하거나 모두 비워 주세요.')).toBeVisible()
+    await expect(dialog.getByText('인사 정보를 등록하려면 직급과 입사일을 모두 입력해 주세요.')).toBeVisible()
     await button(dialog, '1명 계정 발급').click()
     await expect(dialog.getByText('확인이 필요한 행을 고친 파일을 다시 선택해 주세요.')).toBeVisible()
     await file.setInputFiles({

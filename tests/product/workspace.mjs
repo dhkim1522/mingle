@@ -1,7 +1,9 @@
+import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { fixture, loginPage } from './managed-login.mjs'
+import { chooseOne, peopleField } from './people.mjs'
 
 function button(parent, name) {
   return parent.getByRole('button', { name, exact: true })
@@ -17,6 +19,7 @@ export async function workspace(browser, origin, keys) {
       page.on('pageerror', (error) => errors.push(error.name))
       await loginPage(page, origin, keys, alias)
       await expect(page).toHaveURL(/\/app$/)
+      await button(page, '대화').click()
       await expect(page.locator('.msw-new-room')).toBeVisible()
       return page
     }
@@ -69,10 +72,18 @@ export async function workspace(browser, origin, keys) {
     await messageMenu.click()
     await member.getByRole('menuitem', { name: '업무 만들기' }).click()
     await expect(dialog.getByLabel('설명')).toHaveValue('')
-    await dialog.getByLabel('공개할 팀').selectOption({ label: '제품팀' })
+    // The message goes into the shared title only when its button is pressed.
+    await button(dialog, '메시지 첫 줄 넣기 · ' + message).click()
+    await expect(dialog.getByLabel('업무 제목')).toHaveValue(message)
+    await expect(dialog.getByLabel('업무 제목')).toBeFocused()
+    // With one team there is nothing to pick. The note still names it.
+    await expect(dialog.getByLabel('공개할 팀')).toHaveCount(0)
+    await expect(dialog.getByText(/^제품팀에 공유 · /)).toBeVisible()
     await dialog.getByLabel('업무 제목').fill(title)
-    await dialog.getByLabel('담당자').selectOption({ label: '김하늘' })
-    await dialog.getByLabel('마감일').fill(today)
+    await chooseOne(dialog, '담당자', '김하늘')
+    // The due date follows the start only while it would come before it.
+    await dialog.getByLabel('시작일').fill(today)
+    await expect(dialog.getByLabel('마감일')).toHaveValue(today)
     await button(dialog, '팀에 공유').click()
     await button(member, '업무 보기').click()
     await expect(button(dialog, '원문 열기')).toBeVisible()
@@ -85,7 +96,7 @@ export async function workspace(browser, origin, keys) {
     await keyword.fill('검색 결과 없음 ' + suffix)
     await member.locator('.msw-teams button[aria-pressed=true]').first().click()
     await expect(keyword).toHaveValue('검색 결과 없음 ' + suffix)
-    await expect(member.getByText('조건에 맞는 업무가 없어요')).toBeVisible()
+    await expect(member.getByText('검색 결과가 없어요')).toBeVisible()
     await button(member, '필터 초기화').click()
     await expect(keyword).toHaveValue('')
     await expect(button(member, '새 프로젝트')).toHaveCount(0)
@@ -114,18 +125,33 @@ export async function workspace(browser, origin, keys) {
     await button(lead.getByRole('dialog'), '닫기').click()
     await button(lead, '나가기').click()
     await expect(lead.getByRole('dialog')).toHaveCount(0)
+    // The board moves the card before the server answers, so wait for the saved change itself.
+    const moved = lead.waitForResponse(
+      (response) => response.request().method() === 'PATCH' && response.url().includes('/v1/tasks/'),
+    )
     await lead.getByLabel(`${title} 상태 변경`).selectOption('doing')
+    assert.equal((await moved).status(), 200)
     await expect(button(lead.getByRole('region', { name: '진행 중' }), title)).toBeVisible()
-    // A second editor with a stale ETag must not revert a concurrent status change.
+    // A second editor with a stale ETag keeps the concurrent status change and saves its own field.
     await button(dialog, '저장').click()
-    await expect(dialog.getByText('다른 사람이 먼저 수정했어요')).toBeVisible()
-    await button(dialog, '다시 저장').click()
+    await expect(member.getByText('업무를 저장했어요.', { exact: true })).toBeVisible()
     await expect(dialog).toHaveCount(0)
     await expect(member.getByLabel(`${title} 상태 변경`)).toHaveValue('doing')
     await button(member, '캘린더').click()
     await expect(button(member, `업무 · ${title}`)).toBeVisible()
     await button(member, '새 일정').click()
     await dialog.getByLabel('일정 제목').fill(meeting)
+    // Moving the start keeps the length, so the end goes along with it.
+    const [from, to] = [
+      dialog.getByLabel('시작', { exact: true }),
+      dialog.getByLabel('종료', { exact: true }),
+    ]
+    const [starts, ends] = [await from.inputValue(), await to.inputValue()]
+    const nextDay = (value) => new Date(Date.parse(value + 'Z') + 86400000).toISOString().slice(0, 16)
+    await from.fill(nextDay(starts))
+    await expect(to).toHaveValue(nextDay(ends))
+    await from.fill(starts)
+    await expect(to).toHaveValue(ends)
     await button(dialog, '등록').click()
     await expect(member.getByRole('button', { name: new RegExp(`일정 · .*${meeting}`) })).toBeVisible()
     await button(member, '보드').click()
@@ -186,6 +212,67 @@ export async function workspace(browser, origin, keys) {
     expect(await member.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
     await member.setViewportSize({ width: 1280, height: 800 })
     await compose.fill(draft)
+    await expect(hits.getByRole('button').filter({ hasText: message })).toHaveCount(1)
+    // The header search looks in this conversation only, beside it on a PC and over it on a phone.
+    await search.fill('')
+    const magnifier = button(member, '메시지 검색')
+    const find = member.getByRole('complementary', { name: '이 대화에서 검색' })
+    const findField = find.getByLabel('이 대화에서 검색')
+    const found = find.getByRole('button').filter({ hasText: message }).last()
+    const scopedSearch = member.waitForRequest((request) => request.url().includes('/messages/search'))
+    await magnifier.click()
+    await expect(findField).toBeFocused()
+    await findField.fill(message)
+    expect((await scopedSearch).postDataJSON().roomId).toBeTruthy()
+    await found.click()
+    await expect(selected).toBeFocused()
+    await expect(findField).toHaveValue(message)
+    await expect(found).toHaveAttribute('aria-current', 'location')
+    await findField.press('Escape')
+    await expect(find).toHaveCount(0)
+    await expect(magnifier).toBeFocused()
+    await expect(compose).toHaveValue(draft)
+    await member.setViewportSize({ width: 390, height: 844 })
+    await magnifier.click()
+    await expect(findField).toHaveValue('')
+    await findField.fill(message)
+    await expect(compose).toBeHidden()
+    await found.click()
+    await expect(find).toHaveCount(0)
+    await expect(selected).toBeFocused()
+    await expect(compose).toHaveValue(draft)
+    // Leaving the conversation closes the search.
+    await magnifier.click()
+    await expect(findField).toHaveValue(message)
+    await button(member, '대화 목록').click()
+    await expect(find).toHaveCount(0)
+    await member.locator('.msw-room-list').getByTitle('김하늘').click()
+    await expect(compose).toHaveValue(draft)
+    await expect(find).toHaveCount(0)
+    // Beside the list the results still cover the messages, so every way in closes them.
+    await member.setViewportSize({ width: 1024, height: 800 })
+    await magnifier.click()
+    await expect(compose).toBeHidden()
+    await member.locator('.msw-room-list').getByTitle('김하늘').click()
+    await expect(find).toHaveCount(0)
+    await expect(compose).toHaveValue(draft)
+    await search.fill(message)
+    for (const open of [
+      () => hits.getByRole('button').filter({ hasText: message }).click(),
+      async () => {
+        await button(member, '알림').click()
+        await member.getByLabel('알림 종류').selectOption('message')
+        await member.getByRole('button', { name: /김하늘.*새 메시지/ }).click()
+      },
+    ]) {
+      await magnifier.click()
+      await expect(findField).toBeFocused()
+      await open()
+      await expect(find).toHaveCount(0)
+      await expect(selected).toBeFocused()
+      await expect(compose).toHaveValue(draft)
+    }
+    await member.setViewportSize({ width: 1280, height: 800 })
     await expect(hits.getByRole('button').filter({ hasText: message })).toHaveCount(1)
     // Deleting the chat message must revoke search hits, previews and task links.
     await button(lead, '대화').click()
@@ -309,6 +396,7 @@ export async function workspace(browser, origin, keys) {
     const later = await lead.context().newPage()
     later.on('pageerror', (error) => errors.push(error.name))
     await later.goto(origin + '/app')
+    await button(later, '대화').click()
     await later
       .getByRole('complementary')
       .getByRole('button', { name: /이윤서/ })
@@ -333,7 +421,7 @@ export async function workspace(browser, origin, keys) {
     await expect(received).toHaveCount(0)
     await expect(answer.getByText('원문을 볼 수 없어요.')).toBeVisible()
     await expect(quote).toHaveCount(0)
-    await expect(hits.getByText('일치하는 메시지가 없어요.')).toBeVisible()
+    await expect(hits.getByText('검색 결과가 없어요.')).toBeVisible()
     await search.fill('')
     await expect(compose).toHaveValue(draft)
     await button(member, '업무').click()
@@ -360,17 +448,17 @@ export async function workspace(browser, origin, keys) {
     await button(lead, '대화 목록').click()
     await lead.locator('.msw-new-room').click()
     const group = lead.getByRole('dialog')
-    // One checklist decides the kind: nobody, one person (1:1) or several (group).
-    const count = group.locator('.msw-room-count')
+    // One list decides the kind: nobody, one person (1:1) or several (group).
+    const chosen = peopleField(group, '대화 상대')
     await expect(group.getByRole('radio')).toHaveCount(0)
     await expect(button(group, '대화 시작')).toBeDisabled()
-    await expect(count).toHaveText('')
+    await expect(chosen).toHaveText('대화 상대를 선택해 주세요')
     await group.getByRole('checkbox', { name: /이윤서/ }).check()
-    await expect(count).toHaveText('1명 선택 · 1:1 대화로 시작해요')
+    await expect(chosen).toHaveText('이윤서')
     await expect(button(group, '1:1 대화 시작')).toBeEnabled()
     await expect(group.getByLabel('대화방 이름')).toHaveCount(0)
     await group.getByRole('checkbox', { name: /박솔/ }).check()
-    await expect(count).toHaveText('2명 선택 · 그룹 대화로 시작해요')
+    await expect(chosen).toHaveText('이윤서, 박솔')
     const nameField = group.getByLabel('대화방 이름')
     await expect(nameField).toHaveAttribute('placeholder', /박솔/)
     const groupName = `업무 조율 ${suffix}`
@@ -415,7 +503,7 @@ export async function workspace(browser, origin, keys) {
     )
     await button(lead, '다시 시도').click()
     try {
-      await expect(button(lead, '불러오는 중')).toBeDisabled()
+      await expect(button(lead, '불러오는 중…')).toBeDisabled()
     } finally {
       retryRooms.resolve()
     }
@@ -427,16 +515,16 @@ export async function workspace(browser, origin, keys) {
 
     // A read in the other view changes the room revision without invalidating its message history.
     const previousSequence = await lead.locator('.msw-history [data-seq]').last().getAttribute('data-seq')
-    const delta = lead.waitForRequest((request) => {
-      const path = new URL(request.url())
-      return request.method() === 'GET' && /\/rooms\/[^/]+\/messages$/.test(path.pathname)
+    const delta = lead.waitForResponse((response) => {
+      const path = new URL(response.url())
+      return response.request().method() === 'GET' && /\/rooms\/[^/]+\/messages$/.test(path.pathname)
     })
     const incremental = '이어서 수신 ' + suffix
     await member.getByLabel('메시지 보내기').fill(incremental)
     await button(member, '메시지 전송').click()
-    const query = new URL((await delta).url()).searchParams
-    expect(query.get('afterSeq')).toBe(previousSequence)
-    expect(query.get('limit')).toBe('1')
+    const tail = await delta
+    expect(new URL(tail.url()).searchParams.get('afterSeq')).toBe(previousSequence)
+    expect((await tail.json()).items.map((message) => message.body)).toEqual([incremental])
     await expect(lead.getByRole('article').filter({ hasText: incremental })).toHaveCount(1)
 
     // An authorization error must discard the visible snapshot even after a successful refresh.
@@ -447,7 +535,7 @@ export async function workspace(browser, origin, keys) {
     await button(member, '메시지 전송').click()
     await expect(leadDraft).toHaveCount(0)
     await expect(lead.getByRole('article').filter({ hasText: incremental })).toHaveCount(0)
-    await button(lead, '다시 불러오기').click()
+    await button(lead, '다시 시도').click()
     await expect(lead.getByRole('heading', { name: groupName })).toBeVisible()
 
     await lead.route(origin + '/v1/attachments/*', (route) => route.abort('connectionreset'), { times: 1 })
@@ -460,7 +548,7 @@ export async function workspace(browser, origin, keys) {
     await expect(button(member, attachment + ' 제거')).toBeVisible()
     await button(member, '메시지 전송').click()
     await expect(lead.getByText('첨부파일 1을 불러오지 못했어요.')).toBeVisible()
-    await button(lead, '다시 불러오기').click()
+    await button(lead, '다시 시도').click()
     await expect(lead.getByText(attachment, { exact: true })).toBeVisible()
     await expect(lead.getByRole('article').filter({ hasText: '첨부파일 1개' })).toHaveCount(1)
     // Lose the acknowledgement after the server has committed. No
@@ -475,8 +563,7 @@ export async function workspace(browser, origin, keys) {
       await button(member, '메시지 전송').click()
     }
     const ack = '응답 유실 ' + suffix
-    // CI timed out here twice without a local reproduction. On failure, print
-    // this page's message requests in order with the draft and outbox state.
+    // On failure, print this page's message requests in order with the draft and outbox state.
     const trail = []
     const began = performance.now()
     const note = (event, request, detail = '') => {
@@ -492,29 +579,38 @@ export async function workspace(browser, origin, keys) {
       requestfailed: (request) => note('failed', request, request.failure()?.errorText),
     }
     for (const [event, listener] of Object.entries(watch)) member.on(event, listener)
-    await member.route(
-      endpoint,
-      async (route) => {
-        const result = await route.fetch()
-        note('upstream', route.request(), result.status())
-        // Abort first. A failed assertion must not leave the request hanging.
-        await route.abort('connectionreset')
-        expect(result.status()).toBe(201)
-      },
-      { times: 1 },
-    )
+    // Not `times: 1`: Playwright stops intercepting when the last route expires, and never
+    // reports a request sent at that very moment. The ID check follows the failure that closely.
+    let acknowledged = true
+    const loseAck = async (route) => {
+      if (!acknowledged) return route.fallback()
+      acknowledged = false
+      const result = await route.fetch()
+      note('upstream', route.request(), result.status())
+      // Abort first. A failed assertion must not leave the request hanging.
+      await route.abort('connectionreset')
+      expect(result.status()).toBe(201)
+    }
+    await member.route(endpoint, loseAck)
     const verified = member.waitForResponse((r) => r.url().includes('/messages?clientMessageId=') && r.ok())
     try {
       await send(ack)
       await verified
     } catch (error) {
       const draft = await composer.inputValue().catch(() => '?')
+      const online = await member.evaluate(() => navigator.onLine).catch(() => '?')
       const outbox = await member
         .locator('.msw-outgoing')
         .allInnerTexts()
         .catch(() => [])
       console.error(
-        ['응답 유실 단계 진단', ...trail, `작성창: ${JSON.stringify(draft)}`, `전송 대기: ${outbox.length}건`]
+        [
+          '응답 유실 단계 진단',
+          ...trail,
+          `작성창: ${JSON.stringify(draft)}`,
+          `온라인: ${online}`,
+          `전송 대기: ${outbox.length}건`,
+        ]
           .concat(outbox.map((text) => text.replace(/\s+/g, ' ').slice(0, 120)))
           .join('\n'),
       )
@@ -522,11 +618,40 @@ export async function workspace(browser, origin, keys) {
       await member.screenshot({ path: 'test-results/product/ack-loss.png' }).catch(() => {})
       throw error
     } finally {
+      await member.unroute(endpoint, loseAck)
       for (const [event, listener] of Object.entries(watch)) member.off(event, listener)
     }
     await expect(lead.getByRole('article').filter({ hasText: ack })).toHaveCount(1)
     await expect(member.locator('.msw-outgoing').filter({ hasText: ack })).toHaveCount(0)
     await expect(button(member, '전송 실패, 메뉴 열기')).toHaveCount(0)
+    // The ID check can fail too. The history already shows the message, so it must not hold the next one.
+    const lost = '확인 유실 ' + suffix
+    const lookup = '**/messages?clientMessageId=*'
+    let lookups = 0
+    await member.route(lookup, async (route) => {
+      lookups++
+      await route.abort('connectionreset')
+    })
+    await member.route(
+      endpoint,
+      async (route) => {
+        await route.fetch()
+        await route.abort('connectionreset')
+      },
+      { times: 1 },
+    )
+    try {
+      await send(lost)
+      await expect.poll(() => lookups).toBeGreaterThan(0)
+      await expect(member.locator('.msw-history [data-seq]').filter({ hasText: lost })).toHaveCount(1)
+    } finally {
+      await member.unroute(lookup)
+    }
+    const next = '확인 유실 다음 ' + suffix
+    await send(next)
+    await expect(lead.getByRole('article').filter({ hasText: next })).toHaveCount(1)
+    await expect(member.locator('.msw-outgoing')).toHaveCount(0)
+    await expect(lead.getByRole('article').filter({ hasText: lost })).toHaveCount(1)
     // A slow send must hold the next request in this room.
     const gate = Promise.withResolvers()
     const started = Promise.withResolvers()
@@ -630,18 +755,18 @@ export async function workspace(browser, origin, keys) {
       const box = row.parentElement
       box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - 2
     })
+    // Row heights are fractional and scrollTop is whole. Compare with the place before the resize, unrounded.
+    const offset = () =>
+      anchor.evaluate(
+        (row) => row.getBoundingClientRect().top - row.parentElement.getBoundingClientRect().top,
+      )
+    const place = await offset()
     await expect(button(lead, '최신 메시지')).toBeVisible()
     await send(line(11))
     await expect(burstRows).toHaveCount(11)
     await expect(summary).toHaveAttribute('aria-description', '안 읽음 1건')
     await lead.setViewportSize({ width: 1440, height: 900 })
-    await expect
-      .poll(() =>
-        anchor.evaluate((row) =>
-          Math.round(row.getBoundingClientRect().top - row.parentElement.getBoundingClientRect().top),
-        ),
-      )
-      .toBeCloseTo(2, 0)
+    await expect.poll(offset).toBeCloseTo(place, 0)
     await expect(summary).toHaveAttribute('aria-description', '안 읽음 1건')
     await button(lead, '최신 메시지').click()
     await expect(summary).not.toHaveAttribute('aria-description', '안 읽음 1건')
@@ -735,7 +860,7 @@ export async function workspace(browser, origin, keys) {
     await expect(bell).toHaveAttribute('aria-description', '안 읽음 2건')
     await expect(button(panel, '안 읽음 2')).toBeFocused()
     await button(panel, '모두 읽음').click()
-    await expect(panel).toContainText('안 읽은 알림이 없어요')
+    await expect(panel).toContainText('안 읽은 대화 알림이 없어요')
     await expect(bell).not.toHaveAttribute('aria-description', /.+/)
     await button(panel, '전체 알림 보기').click()
     await notices.first().click()
@@ -750,6 +875,7 @@ export async function workspace(browser, origin, keys) {
       await dialog.accept()
     })
     await Promise.all([member.reload(), unloading])
+    await member.getByRole('button', { name: '대화', exact: true }).click()
     await expect(member.getByRole('heading', { name: '김하늘' })).toBeVisible()
     await expect(member.getByLabel('메시지 보내기')).toHaveValue('')
     expect(errors).toEqual([])

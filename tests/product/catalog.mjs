@@ -136,6 +136,24 @@ export async function catalogChecks(browser, origin, keys) {
   assert.equal(opened.joinedOn, '2026-12-21')
   assert.equal(opened.department, '제품팀')
 
+  // Without a number the company gives the next free one, also within one batch.
+  const unnumbered = { position: '사원', joinedOn: '2026-12-21' }
+  const numberOf = async ({ id }) => (await hr.get('/hr/records/' + id)).employeeNumber
+  const pair = await hr.post('/admin/accounts', {
+    accounts: ['auto-one', 'auto-two'].map((username) => ({
+      username,
+      personalEmail: username + '@example.com',
+      displayName: '사번 자동 부여',
+      teamIds: [team.id],
+      roles: none,
+      record: unnumbered,
+    })),
+  })
+  assert.deepEqual(await Promise.all(pair.accounts.map(numberOf)), ['1001', '1002'])
+  await issue(hr, { username: 'auto-taken', record: { ...unnumbered, employeeNumber: '1003' } })
+  const { accounts: afterTaken } = await issue(hr, { username: 'auto-next', record: unnumbered })
+  assert.equal(await numberOf(afterTaken[0]), '1004')
+
   assert.ok(!(await hr.get('/members')).items.some((item) => item.id === hired.id))
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   try {

@@ -13,7 +13,7 @@ import {
   toast,
   toastSpace,
 } from '@mingle/ui'
-import { Composer, MessageBubble } from '@mingle/ui/patterns/work'
+import { Composer } from '@mingle/ui/patterns/work'
 import {
   ArrowDown,
   ArrowLeft,
@@ -42,13 +42,15 @@ import {
   X,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ApiError, type Client } from './api'
+import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
+import { AttachedMessage } from './chat-images'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
-import { CaptureEditor, captureName, captureThumb, snapshotScreen } from './capture'
 import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
-import { PresenceText } from './presence'
+import { isAwayFromTalk, PresenceText } from './presence'
 import {
   autoRoomName,
   avatarTone,
@@ -63,8 +65,8 @@ import {
   type useRows,
   wallClock,
 } from './workspace-data'
-import { People } from './workspace-invite'
 import { ForwardDialog } from './workspace-forward'
+import { People } from './workspace-invite'
 import {
   callable,
   callsEveryone,
@@ -73,6 +75,7 @@ import {
   MentionText,
   mentionsMe,
 } from './workspace-mention'
+import { NoticeBar, type NoticePanel, RoomNotices } from './workspace-notice'
 import {
   type RoomDialog,
   RoomDialogs,
@@ -81,7 +84,6 @@ import {
   useRoomHidden,
   useRoomPreferences,
 } from './workspace-room-menu'
-import { NoticeBar, type NoticePanel, RoomNotices } from './workspace-notice'
 import { MessageSearch } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
@@ -216,6 +218,7 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
   return { pending, send, retry, discard, drafts, save }
 }
 
+type RoomSignals = RefObject<Set<(roomId: string) => void>>
 type ChatProps = {
   inboxOpen: boolean
   linkVisit: number
@@ -231,7 +234,8 @@ type ChatProps = {
   newRoom: (person?: Member) => void
   refresh: (type: string) => void
   connection: number
-  convert: (id: string) => void
+  signals: RoomSignals
+  convert: (message: { id: string; line: string }) => void
   created?: Task
   showTask: () => void
   showWork: (destination: WorkDestination) => void
@@ -242,8 +246,11 @@ function partner(room: Room, me: string) {
   return room.memberIds.find((memberId) => memberId !== me) ?? me
 }
 
+const partnerOf = (directory: Directory, room: Room) =>
+  directory.members.find((member) => member.id === partner(room, directory.me))
+
 function groupsOfPartner(directory: Directory, room: Room) {
-  const person = directory.members.find((member) => member.id === partner(room, directory.me))
+  const person = partnerOf(directory, room)
   return person ? groupsOf(directory, person) : ''
 }
 
@@ -255,10 +262,14 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
       : room.preview
   const local = preview?.at && wallClock(preview.at, session.timeZone)
   const today = local && wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
+  const presence = room.kind === 'direct' ? partnerOf(directory, room)?.presence : undefined
   return (
     <span className="msw-room-copy">
       <span>
         <b>{room.name}</b>
+        {isAwayFromTalk(presence) && (
+          <PresenceText presence={presence} timeZone={session.timeZone} message={false} />
+        )}
         <span className="msw-room-marks">
           {room.alerts === 'off' && <BellOff size={14} role="img" aria-label="알림 꺼짐" />}
           {room.pinned && <Pin size={14} role="img" aria-label="고정됨" />}
@@ -284,6 +295,10 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
 
 // Scroll room added under a toast does not count as unread distance.
 const toBottom = (box: HTMLElement) => box.scrollHeight - box.clientHeight - box.scrollTop - toastSpace()
+
+// Narrower windows have no space beside the messages, so the results cover them.
+// Keep in step with .msw-room[data-finding] in workspace-chat.css.
+const FIND_COVERS = '(max-width:1120px)'
 
 export function Chat(props: ChatProps) {
   const { directory, rooms, hiddenRooms, roomId, enter, newRoom, outbox } = props
@@ -322,14 +337,40 @@ export function Chat(props: ChatProps) {
     rooms.rows?.find((item) => item.id === roomId) ?? hiddenRooms.find((item) => item.id === roomId)
   const list = useRef<HTMLDivElement>(null)
   const listTop = useRef(0)
-  const focusSearch = useRef(false)
   useLayoutEffect(() => {
     if (!room && list.current) {
       list.current.scrollTop = listTop.current
-      if (focusSearch.current) searchInput.current?.focus({ preventScroll: true })
-      focusSearch.current = false
     }
   }, [room])
+  // Searching the open conversation. Another room closes it; the text lives only in memory.
+  const [find, setFind] = useState({ roomId: '', open: false, text: '' })
+  const findInput = useRef<HTMLInputElement>(null)
+  const findButton = useRef<HTMLButtonElement>(null)
+  const finding = find.open && find.roomId === roomId
+  const findText = find.text.trim()
+  useEffect(() => {
+    setFind((current) => (current.roomId === roomId ? current : { roomId, open: false, text: '' }))
+  }, [roomId])
+  // Results that cover the messages step aside for a message or room opened from anywhere.
+  function uncover() {
+    if (window.matchMedia(FIND_COVERS).matches) setFind((current) => ({ ...current, open: false }))
+  }
+  const spot = `${props.target ?? ''}:${visit}:${props.linkVisit}`
+  const [shownSpot, setShownSpot] = useState(spot)
+  if (spot !== shownSpot) {
+    setShownSpot(spot)
+    uncover()
+  }
+  function closeFind() {
+    setFind({ roomId, open: false, text: '' })
+    findButton.current?.focus({ preventScroll: true })
+  }
+  function toggleFind() {
+    if (finding) return closeFind()
+    // Focus inside the tap itself, or a phone keeps its keyboard closed.
+    flushSync(() => setFind((current) => ({ ...current, roomId, open: true })))
+    findInput.current?.focus({ preventScroll: true })
+  }
   // A room name search also finds hidden rooms.
   const filtered =
     (rooms.rows && keyword ? [...rooms.rows, ...hiddenRooms] : rooms.rows)?.filter(
@@ -426,6 +467,7 @@ export function Chat(props: ChatProps) {
                             }
                             onClick={() => {
                               reveal(item.id)
+                              uncover()
                               enter(item.id)
                             }}
                           >
@@ -453,7 +495,7 @@ export function Chat(props: ChatProps) {
               {!filtered.length && (!keyword || scope === '대화방') && (
                 <p>
                   {keyword
-                    ? '일치하는 대화방이 없어요.'
+                    ? '검색 결과가 없어요.'
                     : filter !== '전체'
                       ? '안 읽은 메시지가 없어요.'
                       : '참여한 대화방이 없어요.'}
@@ -509,18 +551,55 @@ export function Chat(props: ChatProps) {
         )}
       </aside>
       {room ? (
-        <Conversation
-          find={() => {
-            if (window.matchMedia('(max-width:700px)').matches) {
-              focusSearch.current = true
-              enter('')
-            } else searchInput.current?.focus()
-          }}
-          key={`${room.id}:${props.target ?? ''}:${visit}:${props.linkVisit}`}
-          {...props}
-          room={room}
-          jump={jump}
-        />
+        // The panel stays outside Conversation, which remounts for every jump to a message.
+        <div className="msw-room" data-finding={finding}>
+          <Conversation
+            finding={finding}
+            toggleFind={toggleFind}
+            findButton={findButton}
+            key={`${room.id}:${spot}`}
+            {...props}
+            room={room}
+            jump={jump}
+          />
+          {finding && (
+            <aside
+              className="msw-find msw-rooms"
+              aria-label="이 대화에서 검색"
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+                e.preventDefault()
+                closeFind()
+              }}
+            >
+              <div className="msw-find-bar">
+                <SearchField
+                  ref={findInput}
+                  label="이 대화에서 검색"
+                  maxLength={100}
+                  value={find.text}
+                  autoComplete="off"
+                  onChange={(e) => setFind({ roomId, open: true, text: e.target.value })}
+                />
+                <IconButton label="검색 닫기" onClick={closeFind}>
+                  <X size={19} />
+                </IconButton>
+              </div>
+              {findText && (
+                <MessageSearch
+                  key={JSON.stringify([directory.me, props.connection, room.id, findText])}
+                  directory={directory}
+                  rooms={[room]}
+                  roomId={room.id}
+                  keyword={findText}
+                  revision={rooms.revision}
+                  jump={jump}
+                  selected={{ room: room.id, seq: props.target }}
+                />
+              )}
+            </aside>
+          )}
+        </div>
       ) : (
         <main className="msw-main msw-intro">
           {rooms.rows && (
@@ -537,7 +616,7 @@ export function Chat(props: ChatProps) {
                 </>
               ) : (
                 <>
-                  <h1>{colleagues.length ? '누구와 대화할까요?' : '아직 등록된 동료가 없어요'}</h1>
+                  <h1>{colleagues.length ? '누구와 대화할까요?' : '등록된 동료가 없어요'}</h1>
                   <div className="msw-contacts">
                     {colleagues.map((person) => {
                       const direct = rooms.rows?.find(
@@ -580,7 +659,7 @@ function RoomRefreshNotice({ rooms }: { rooms: ChatProps['rooms'] }) {
       <Notice tone="warning">
         <span>{rooms.loading ? '대화 목록을 다시 불러오고 있어요.' : '대화 목록을 갱신하지 못했어요.'}</span>
         <Button size="sm" variant="secondary" disabled={rooms.loading} onClick={rooms.reload}>
-          {rooms.loading ? '불러오는 중' : '다시 시도'}
+          {rooms.loading ? '불러오는 중…' : '다시 시도'}
         </Button>
       </Notice>
     </div>
@@ -598,7 +677,7 @@ type History = {
   version?: number
   last: number
 }
-function useMessages(client: Client, room: Room, connection: number, target?: number) {
+function useMessages(client: Client, room: Room, connection: number, signals: RoomSignals, target?: number) {
   const [{ after, until }, setRange] = useState(() => {
     const focus = target ?? (room.unreadCount > 0 ? room.readSeq + 1 : room.lastSeq)
     const old = focus <= room.lastSeq - windowSize
@@ -617,6 +696,43 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
     JSON.stringify([id, after, until, retry, version === undefined ? null : version - lastSeq]),
     connection,
   )
+  const read = useCallback(
+    async (cursor: number, limit: number, signal: AbortSignal) =>
+      (
+        await client.request<{ items: Message[] }>(
+          `/rooms/${id}/messages?afterSeq=${cursor}&limit=${limit}&includeOwnIds=true`,
+          { signal },
+        )
+      ).items,
+    [client, id],
+  )
+  // Read the tail as soon as the room changes. The room list still decides
+  // whether it may be appended, and anything missing is requested as usual.
+  // A reconnect drops a read that may have stalled with the old connection.
+  type Tail = { after: number; pending: boolean; items?: Promise<Message[] | undefined> }
+  const ahead = useRef<Tail>(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new connection cancels the read
+  useEffect(() => {
+    const rooms = signals.current
+    const stop = new AbortController()
+    const start = (roomId: string) => {
+      const current = snapshot.current
+      if (roomId !== id || !current || current.through < current.last || ahead.current?.pending) return
+      const tail: Tail = { after: current.through, pending: true }
+      tail.items = read(current.through, windowSize, stop.signal)
+        .catch(() => undefined)
+        .finally(() => {
+          tail.pending = false
+        })
+      ahead.current = tail
+    }
+    rooms.add(start)
+    return () => {
+      rooms.delete(start)
+      stop.abort()
+      ahead.current = undefined
+    }
+  }, [id, read, signals, connection])
   useEffect(() => {
     void enqueue(async (signal) => {
       const current = snapshot.current
@@ -633,13 +749,15 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
         const page: Message[] = []
         const end = prepend ? current.after : through
         let cursor = append ? current.through : after
+        const fits = (m: Message) => m.seq > cursor && m.seq <= end
+        if (append && cursor < end && ahead.current?.after === cursor) {
+          const items = (await ahead.current.items)?.filter(fits) ?? []
+          if (signal.aborted) return
+          page.push(...items)
+          cursor = items.at(-1)?.seq ?? cursor
+        }
         while (cursor < end) {
-          const limit = Math.min(100, end - cursor)
-          const { items } = await client.request<{ items: Message[] }>(
-            `/rooms/${id}/messages?afterSeq=${cursor}&limit=${limit}&includeOwnIds=true`,
-            { signal },
-          )
-          const batch = items.filter((m) => m.seq > cursor && m.seq <= end)
+          const batch = (await read(cursor, Math.min(100, end - cursor), signal)).filter(fits)
           const last = batch.at(-1)?.seq
           if (!last) break
           page.push(...batch)
@@ -658,7 +776,7 @@ function useMessages(client: Client, room: Room, connection: number, target?: nu
         fail(errorMessage(e))
       }
     })
-  }, [client, id, version, lastSeq, after, until, through, connection, retry, enqueue])
+  }, [read, version, lastSeq, after, until, through, connection, retry, enqueue])
   const rows = state?.rows
   const busy = state?.after !== after || state?.through !== through
   return {
@@ -690,6 +808,8 @@ function timeLabel(local: string) {
 // An unsent message stays where it was written. A failed one opens its
 // choices from the icon beside it; later ones wait behind it.
 function PendingMessage({
+  client,
+  onResize,
   entry,
   author,
   status,
@@ -698,6 +818,8 @@ function PendingMessage({
   edit,
   focusComposer,
 }: {
+  client: Client
+  onResize: () => void
   entry: Pending
   author: string
   status: string
@@ -711,7 +833,11 @@ function PendingMessage({
   const failed = !!entry.error
   return (
     <div className="msw-outgoing" data-state={failed ? 'failed' : 'waiting'}>
-      <MessageBubble
+      <AttachedMessage
+        client={client}
+        ids={entry.attachmentIds}
+        automatic={entry.body === fileBody(entry.attachmentIds)}
+        onResize={onResize}
         mine
         author={author}
         time={
@@ -777,19 +903,20 @@ function PendingMessage({
         }
       >
         {entry.body}
-      </MessageBubble>
+      </AttachedMessage>
     </div>
   )
 }
 
 const fileBody = (ids: string[] = []) => `첨부파일 ${ids.length}개`
 
-type EditSession = { id: string; seq: number; original: string; key: string }
+type EditSession = { id: string; seq: number; original: string; source: string; key: string }
 
 function MessageEditor({
   directory,
   room,
   original,
+  source,
   requireModifier,
   cancel,
   save,
@@ -797,6 +924,7 @@ function MessageEditor({
   directory: Directory
   room: Room
   original: string
+  source: string
   requireModifier: boolean
   cancel: () => void
   save: (body: string, key: string) => Promise<void>
@@ -837,7 +965,7 @@ function MessageEditor({
                   <Pencil size={15} aria-hidden />
                   메시지 수정
                 </b>
-                <span>{original}</span>
+                <span>{source}</span>
               </div>
               <IconButton label="수정 취소" onClick={close}>
                 <X size={18} />
@@ -883,6 +1011,7 @@ function Conversation({
   rooms,
   acknowledgeRead,
   connection,
+  signals,
   refresh,
   target,
   enter,
@@ -893,15 +1022,19 @@ function Conversation({
   outbox,
   jump,
   more,
-  find,
+  finding,
+  toggleFind,
+  findButton,
 }: ChatProps & {
-  find: () => void
+  finding: boolean
+  toggleFind: () => void
+  findButton: RefObject<HTMLButtonElement | null>
   room: Room
   jump: (id: string, seq: number) => void
 }) {
   const { client, session, me } = directory
   const { options } = usePreferences()
-  const messages = useMessages(client, room, connection, target)
+  const messages = useMessages(client, room, connection, signals, target)
   const [firstUnread] = useState(room.unreadCount > 0 ? room.readSeq + 1 : undefined)
   const anchor = useRef<{ seq: number; top: number }>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
@@ -932,25 +1065,31 @@ function Conversation({
     const node = children[low] as HTMLElement | undefined
     if (node?.dataset.seq) reading.current = { node, offset: node.getBoundingClientRect().top - top }
   }
+  // Keep the reader's place when the window or a message above changes height.
+  function settle(resized = false) {
+    const box = scroll.current
+    if (!box) return
+    viewport.current = { width: box.clientWidth, height: box.clientHeight }
+    const prior = reading.current
+    if (pinned.current) box.scrollTop = box.scrollHeight
+    else if (prior && box.contains(prior.node)) {
+      const rect = prior.node.getBoundingClientRect()
+      const offset = Math.max(prior.offset, 1 - rect.height)
+      box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
+      restored.current = box.scrollTop
+    }
+    // While editing, keep the highlighted bubble in view when the width or composer changes.
+    // An image arriving must not do this: the reader may have scrolled up to look at something.
+    if (resized)
+      box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    // position() skips the scroll a resize causes, so recheck 최신 메시지 against the
+    // restored position. Reading stays where it was; only the button follows the 24px rule.
+    if (!pinned.current) setBelow(newer.current || toBottom(box) > 24)
+  }
   useLayoutEffect(() => {
     const box = scroll.current
     if (!box) return
-    const resize = new ResizeObserver(() => {
-      viewport.current = { width: box.clientWidth, height: box.clientHeight }
-      const prior = reading.current
-      if (pinned.current) box.scrollTop = box.scrollHeight
-      else if (prior && box.contains(prior.node)) {
-        const rect = prior.node.getBoundingClientRect()
-        const offset = Math.max(prior.offset, 1 - rect.height)
-        box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
-        restored.current = box.scrollTop
-      }
-      // While editing, keep the highlighted bubble in view when the width or composer changes.
-      box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      // position() skips the scroll a resize causes, so recheck 최신 메시지 against the
-      // restored position. Reading stays where it was; only the button follows the 24px rule.
-      if (!pinned.current) setBelow(newer.current || toBottom(box) > 24)
-    })
+    const resize = new ResizeObserver(() => settle(true))
     resize.observe(box)
     return () => resize.disconnect()
   }, [])
@@ -1033,7 +1172,15 @@ function Conversation({
   }
   function startEdit(message: Extract<Message, { deleted: false }>) {
     setMessageError('')
-    const session = { id: message.id, seq: message.seq, original: message.body, key: crypto.randomUUID() }
+    // 글 없이 보낸 첨부의 ‘첨부파일 N개’는 쓴 글이 아니므로 빈 칸에서 시작한다.
+    const original = message.body === fileBody(message.attachmentIds) ? '' : message.body
+    const session = {
+      id: message.id,
+      seq: message.seq,
+      original,
+      source: message.body,
+      key: crypto.randomUUID(),
+    }
     activeEdit.current = session
     setEditing(session)
     focusComposer()
@@ -1193,12 +1340,19 @@ function Conversation({
     ),
   )
   const pending = outbox.pending.filter((m) => m.roomId === room.id && !echoed.has(m.clientMessageId))
+  // 응답과 확인 요청을 모두 놓친 메시지가 기록에 이미 있으면 보낸 것이다. 화면에서만 숨기면 뒤 메시지를 계속 막는다.
+  const settled = outbox.pending.find((m) => m.error && echoed.has(m.clientMessageId))?.clientMessageId
+  useEffect(() => {
+    if (settled) outbox.discard(settled)
+  }, [settled])
   const outgoing = saved.length + pending.length
   const read = useRef(room.readSeq)
   const [readError, report] = useState('')
   const mark = useCallback(() => {
     if (inboxOpen || !pinned.current || document.hidden || last <= Math.max(read.current, room.readSeq))
       return
+    // Messages under the search results have not been seen yet.
+    if (finding && window.matchMedia(FIND_COVERS).matches) return
     read.current = last
     report('')
     void client
@@ -1210,7 +1364,7 @@ function Conversation({
           report(errorMessage(e))
         }
       })
-  }, [client, inboxOpen, last, acknowledgeRead, room.id, room.readSeq])
+  }, [client, inboxOpen, finding, last, acknowledgeRead, room.id, room.readSeq])
   useEffect(() => {
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)
@@ -1288,10 +1442,7 @@ function Conversation({
     })
   }, [directory, last, me, messages.rows])
   const canCreate = session.menus.includes('tasks') && directory.myTeams.length > 0
-  const directPresence =
-    room.kind === 'direct'
-      ? directory.members.find((person) => person.id === partner(room, me))?.presence
-      : undefined
+  const directPresence = room.kind === 'direct' ? partnerOf(directory, room)?.presence : undefined
   const dated = messages.rows?.map((message) => ({
     message,
     local: message.deleted ? '' : wallClock(message.createdAt, session.timeZone),
@@ -1332,7 +1483,7 @@ function Conversation({
           <span aria-hidden>
             {room.kind === 'group' ? `참여자 ${room.memberIds.length}명` : groupsOfPartner(directory, room)}
           </span>
-          <IconButton label="메시지 검색" onClick={find}>
+          <IconButton label="메시지 검색" ref={findButton} aria-expanded={finding} onClick={toggleFind}>
             <Search size={19} />
           </IconButton>
           <IconButton label={`참여자 ${room.memberIds.length}명`} onClick={() => showPeople(true)}>
@@ -1377,7 +1528,7 @@ function Conversation({
           {!dated ? (
             <Loading {...messages} />
           ) : !dated.length && !outgoing ? (
-            <EmptyState icon={MessagesSquare} title="아직 메시지가 없어요" />
+            <EmptyState icon={MessagesSquare} title="메시지가 없어요" />
           ) : (
             dated.map(({ message: m, local }, i) => {
               if (m.deleted)
@@ -1418,7 +1569,40 @@ function Conversation({
                 >
                   {day}
                   {firstUnread === m.seq && <div className="msw-divider">여기부터 새 메시지</div>}
-                  <MessageBubble
+                  <AttachedMessage
+                    client={directory.client}
+                    ids={m.attachmentIds}
+                    automatic={!!m.attachmentIds?.length && shown.body === fileBody(m.attachmentIds)}
+                    onResize={settle}
+                    quote={
+                      m.replyTo ? (
+                        // A quote of a message from before I joined shows its
+                        // preview, but the source itself stays closed.
+                        <button
+                          type="button"
+                          className="msw-quote"
+                          onClick={() => {
+                            if (m.replyBeforeJoin) toast.info('참여 이전 메시지라 이동할 수 없어요')
+                            else if (m.replyTo) jump(room.id, m.replyTo.seq)
+                          }}
+                        >
+                          <b>
+                            <Reply size={14} aria-hidden />
+                            {memberLabel(directory, m.replyTo.senderId)}
+                            {!m.replyBeforeJoin && <span className="msw-sr"> 원문으로 이동</span>}
+                          </b>
+                          <span>{m.replyTo.excerpt}</span>
+                          {m.replyTo.attachmentCount && <small>첨부 {m.replyTo.attachmentCount}개</small>}
+                        </button>
+                      ) : m.replyTo === null && m.replyBeforeJoin ? (
+                        <span className="msw-quote msw-quote-locked">
+                          <LockKeyhole size={14} aria-hidden />
+                          참여 이전 메시지라 볼 수 없어요
+                        </span>
+                      ) : m.replyTo === null ? (
+                        <span className="msw-quote">원문을 볼 수 없어요.</span>
+                      ) : null
+                    }
                     author={memberLabel(directory, m.senderId)}
                     mine={mine}
                     tone={avatarTone(m.senderId)}
@@ -1473,7 +1657,8 @@ function Conversation({
                               {canCreate && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
-                                    afterMenu.current = () => convert(m.id)
+                                    const line = m.body.trim().split('\n', 1)[0]
+                                    afterMenu.current = () => convert({ id: m.id, line })
                                   }}
                                 >
                                   <ListPlus size={18} />
@@ -1515,41 +1700,13 @@ function Conversation({
                         전달된 메시지
                       </span>
                     )}
-                    {m.replyTo ? (
-                      // A quote of a message from before I joined shows its
-                      // preview, but the source itself stays closed.
-                      <button
-                        type="button"
-                        className="msw-quote"
-                        onClick={() => {
-                          if (m.replyBeforeJoin) toast.info('참여 이전 메시지라 이동할 수 없어요')
-                          else if (m.replyTo) jump(room.id, m.replyTo.seq)
-                        }}
-                      >
-                        <b>
-                          <Reply size={14} aria-hidden />
-                          {memberLabel(directory, m.replyTo.senderId)}
-                          {!m.replyBeforeJoin && <span className="msw-sr"> 원문으로 이동</span>}
-                        </b>
-                        <span>{m.replyTo.excerpt}</span>
-                        {m.replyTo.attachmentCount && <small>첨부 {m.replyTo.attachmentCount}개</small>}
-                      </button>
-                    ) : m.replyTo === null && m.replyBeforeJoin ? (
-                      <span className="msw-quote msw-quote-locked">
-                        <LockKeyhole size={14} aria-hidden />
-                        참여 이전 메시지라 볼 수 없어요
-                      </span>
-                    ) : m.replyTo === null ? (
-                      <span className="msw-quote">원문을 볼 수 없어요.</span>
-                    ) : null}
                     <MentionText
                       directory={directory}
                       body={shown.body}
                       ids={shown.mentionIds}
                       all={shown.mentionAll}
                     />
-                  </MessageBubble>
-                  {m.attachmentIds?.length ? <Files client={directory.client} ids={m.attachmentIds} /> : null}
+                  </AttachedMessage>
                 </div>
               )
             })
@@ -1560,13 +1717,17 @@ function Conversation({
               (m) =>
                 !m.deleted && (
                   <div key={m.id} className="msw-outgoing">
-                    <MessageBubble
+                    <AttachedMessage
+                      client={client}
+                      ids={m.attachmentIds}
+                      automatic={!!m.attachmentIds?.length && m.body === fileBody(m.attachmentIds)}
+                      onResize={settle}
                       mine
                       author={memberLabel(directory, me)}
                       time={timeLabel(wallClock(m.createdAt, session.timeZone))}
                     >
                       {m.body}
-                    </MessageBubble>
+                    </AttachedMessage>
                   </div>
                 ),
             )}
@@ -1575,6 +1736,8 @@ function Conversation({
             pending.map((entry) => (
               <PendingMessage
                 key={entry.clientMessageId}
+                client={client}
+                onResize={settle}
                 entry={entry}
                 author={memberLabel(directory, me)}
                 status={entry !== pending[0] ? '전송 대기 중' : entry.checking ? '전송 확인 중' : '전송 중'}
@@ -1697,6 +1860,7 @@ function Conversation({
             room={room}
             key={editing.key}
             original={editing.original}
+            source={editing.source}
             requireModifier={options.modifier}
             cancel={() => closeEdit(editing)}
             save={(body, key) => saveEdit(editing, body, key)}
@@ -1775,6 +1939,8 @@ function Conversation({
                   aria-description={fileIds.length >= 5 ? '첨부는 5개까지 넣을 수 있어요.' : undefined}
                   aria-busy={preparing || undefined}
                   disabled={!canAttach || preparing || composerOff}
+                  onPointerEnter={prepareCapture}
+                  onFocus={prepareCapture}
                   onClick={(e) => void startCapture(e.detail === 0)}
                 >
                   {preparing ? <span className="msw-capture-spinner" aria-hidden /> : <Scan size={20} />}

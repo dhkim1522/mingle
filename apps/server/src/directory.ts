@@ -1,6 +1,7 @@
 import { passwordLinksEnabled } from './config'
 import type { Schema } from '@mingle/contracts'
 import { none } from './auth'
+import { attendanceNetwork, editAttendanceNetwork } from './attendance-network'
 import { policyVersions, suspended as revokeApprovals, validateMembership } from './business'
 import { CompanyCatalog, type Kind } from './company-catalog'
 import { type Access, change, check, clean, emit, fail, ok, one, page, same, seal, tag, tenant } from './core'
@@ -86,15 +87,26 @@ export async function members(ctx: Access, id?: string): Promise<Schema['AdminMe
     etag: tag(r.version),
   }))
 }
+// Records outlive the people in them. Everyone in the company may read who that was, and nothing else.
+async function inactiveMembers(ctx: Access): Promise<Schema['MemberName'][]> {
+  const { rows } = await ctx.db.query(
+    `SELECT id,display_name AS "displayName" FROM members
+     WHERE tenant_id=$1 AND status<>'active' ORDER BY display_name,id`,
+    [ctx.tenant],
+  )
+  return rows
+}
 // Presence is attached only after the active same-company filter above.
+// Only the member learns when their own status ends.
 async function withPresence(ctx: Access, people: Schema['PublicMember'][]) {
   const states = await presences(
     ctx,
     people.map((p) => p.id),
   )
   return people.map((person) => {
-    const presence = states.get(person.id)
-    return presence && Object.keys(presence).length ? { ...person, presence } : person
+    const { until, ...shown } = states.get(person.id) ?? {}
+    const presence = until && person.id === ctx.member ? { ...shown, until } : shown
+    return Object.keys(presence).length ? { ...person, presence } : person
   })
 }
 export function profile({
@@ -243,22 +255,26 @@ async function editCatalog(ctx: Access) {
   return ok(await catalog(ctx))
 }
 export async function settings(ctx: Access) {
-  const { theme, timeZone, version, etag } = await tenant(ctx)
+  const { name, theme, timeZone, version, etag } = await tenant(ctx)
   const logo = await currentLogo(ctx)
-  return { theme, timeZone, ...(logo ? { logo } : {}), version, etag }
+  return { name, theme, timeZone, ...(logo ? { logo } : {}), version, etag }
 }
-async function editSettings(ctx: Access) {
-  const old = await settings(ctx)
+export async function editSettings(ctx: Access) {
+  const old = await tenant(ctx)
   check(ctx, old.version)
-  const { theme = old.theme, timeZone = old.timeZone } = ctx.body as Schema['SettingsPatch']
+  const { name = old.name, theme = old.theme, timeZone = old.timeZone } = ctx.body as Schema['SettingsPatch']
+  // Operators rename through editTenant, which already confirmed their password.
+  if (ctx.op === 'applySettings' && name !== old.name) await requireOwner(ctx)
   zone(timeZone)
   if (!(await ctx.db.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [timeZone])).rowCount)
     fail(422, 'INVALID_TIME_ZONE')
-  await ctx.db.query('UPDATE tenants SET theme=$2,time_zone=$3,version=version+1 WHERE id=$1', [
+  await ctx.db.query('UPDATE tenants SET theme=$2,time_zone=$3,name=$4,version=version+1 WHERE id=$1', [
     ctx.tenant,
     theme,
     timeZone,
+    clean(name),
   ])
+  if (clean(name) !== old.name) await change(ctx, 'name', 'updated', old.version + 1)
   if (theme !== old.theme) await change(ctx, 'theme', 'updated', old.version + 1)
   if (timeZone !== old.timeZone) await change(ctx, 'timeZone', 'updated', old.version + 1)
   return ok(await settings(ctx))
@@ -280,6 +296,8 @@ export async function directory(ctx: Access) {
       )
       return ok({ ...listed, items: await withPresence(ctx, listed.items) })
     }
+    case 'listInactiveMembers':
+      return ok(page(ctx, await inactiveMembers(ctx)))
     case 'getMember': {
       const found = profile(
         (await members(ctx, ctx.params.id)).find((m) => m.status === 'active' && !m.firstLogin) ??
@@ -312,6 +330,10 @@ export async function directory(ctx: Access) {
       return editSettings(ctx)
     case 'getCatalog':
       return ok(await catalog(ctx))
+    case 'getAttendanceNetwork':
+      return ok(await attendanceNetwork(ctx))
+    case 'editAttendanceNetwork':
+      return editAttendanceNetwork(ctx)
     case 'applyCatalog':
       return editCatalog(ctx)
     case 'uploadLogo':
@@ -350,7 +372,7 @@ export async function directory(ctx: Access) {
       // The audit rows are immutable. Keyset pagination stays aligned even if
       // a new change arrives while reading an older page.
       const { rows } = await ctx.db.query(
-        `SELECT id,at,actor,category,action,version,release_id AS "releaseId",effective_from::text AS "effectiveFrom" FROM changes
+        `SELECT id,at,actor,category,action,version,release_id AS "releaseId",effective_from::text AS "effectiveFrom",detail FROM changes
      WHERE tenant_id=$1 AND ($2::text IS NULL OR category=$2)
      AND ($3::date IS NULL OR at>=($3::date::timestamp AT TIME ZONE $5))
      AND ($4::date IS NULL OR at<($4::date::timestamp AT TIME ZONE $5))
@@ -364,6 +386,7 @@ export async function directory(ctx: Access) {
           effectiveFrom: row.effectiveFrom ?? undefined,
           releaseId: row.releaseId ?? undefined,
           version: row.version ?? undefined,
+          detail: row.detail ?? undefined,
         })),
         nextCursor: rows.length > limit ? token(rows[limit - 1].id) : null,
       })

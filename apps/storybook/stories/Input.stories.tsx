@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { FieldError, Input } from '@mingle/ui'
-import { useId, type ComponentProps } from 'react'
+import { Button, FieldError, Input } from '@mingle/ui'
+import { useId, useRef, useState, type ComponentProps } from 'react'
 import { expect } from 'storybook/test'
 
 function EmailField(props: ComponentProps<typeof Input>) {
@@ -16,6 +16,54 @@ function EmailField(props: ComponentProps<typeof Input>) {
         </FieldError>
       </label>
     </div>
+  )
+}
+
+function Field({ label, ...props }: { label: string } & ComponentProps<typeof Input>) {
+  return (
+    <label className="ms-label">
+      {label}
+      <Input {...props} />
+    </label>
+  )
+}
+
+function DateFields() {
+  const [end, setEnd] = useState('')
+  const [sent, setSent] = useState('')
+  const start = useRef<HTMLInputElement>(null)
+  return (
+    <form
+      className="ms-stack"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const data = new FormData(event.currentTarget)
+        setSent([data.get('start'), data.get('end'), data.get('at')].join('/'))
+      }}
+    >
+      <Field label="시작일" name="start" type="date" ref={start} />
+      <Field label="마감일" name="end" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+      <Field label="위임 시작" name="at" type="datetime-local" />
+      <Field label="입사일" name="joined" type="date" defaultValue="2026-12-14" />
+      <Field label="읽기 전용" type="date" readOnly value="" />
+      <Field label="입력 잠금" type="date" disabled />
+      <Field label="오류" type="date" aria-invalid />
+      <Field label="근무 시작" type="time" />
+      <Button variant="secondary" onClick={() => setEnd('2026-12-24')}>
+        마감일 채우기
+      </Button>
+      <Button variant="secondary" onClick={() => setEnd('')}>
+        마감일 비우기
+      </Button>
+      <Button variant="secondary" onClick={() => start.current?.focus()}>
+        시작일로 이동
+      </Button>
+      <Button type="reset" variant="ghost">
+        초기화
+      </Button>
+      <Button type="submit">저장</Button>
+      <output>{sent}</output>
+    </form>
   )
 }
 
@@ -43,3 +91,4 @@ export const Disabled: Story = {
   name: '입력 잠금',
   args: { defaultValue: 'team@example.com', disabled: true },
 }
+export const Dates: Story = { name: '빈 날짜 칸', render: () => <DateFields /> }

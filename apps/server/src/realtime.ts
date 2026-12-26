@@ -146,8 +146,10 @@ function allowed(who: Scope, event: Notice) {
 // Refresh authorization in one batch while holding the same tenant lock as
 // writers. Different workers have independent cursors, never a destructive pop.
 async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat: boolean) {
-  await db.query('SELECT id FROM tenants WHERE id=$1 FOR SHARE', [tenant])
-  await db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])
+  await db.query(
+    `SELECT set_config('mingle.tenant',id,true) FROM (SELECT id FROM tenants WHERE id=$1 FOR SHARE) locked`,
+    [tenant],
+  )
   const after = peers.reduce((n, p) => (p.cursor < n ? p.cursor : n), peers[0].cursor)
   const events = await db.query<Notice & { position: string }>(
     `SELECT position, event_id AS "eventId",topic AS type,

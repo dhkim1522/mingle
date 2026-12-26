@@ -1,6 +1,7 @@
 .msw {
   width: 100%;
   height: 100dvh;
+  padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
   display: flex;
   background: var(--surface);
   overflow: hidden;
@@ -57,9 +58,6 @@
   min-height: var(--header-height);
   flex-shrink: 0;
 }
-.msw-page .msw-top .mg-search {
-  width: min(256px, 100%);
-}
 .msw-intro {
   align-items: center;
   justify-content: center;
@@ -89,11 +87,25 @@
 }
 /* Use the lettering of the shared 195 × 54 SVG at 55 × 19 below the mark. */
 .msw-brand > .mg-company-logo {
-  width: 31px;
   height: 31px;
-  border-radius: 9px;
+  min-width: 31px;
+  max-width: 66px;
 }
-.msw-brand > span:not(.mg-company-logo) {
+.msw-brand > strong {
+  display: -webkit-box;
+  width: 66px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.msw-brand[role="img"] > span {
   width: 55px;
   height: 19px;
   background: var(--ink);
@@ -138,7 +150,7 @@
 .msw-side {
   flex: 0 0 311px;
   padding: 23px 18px;
-  gap: 19px;
+  gap: 18px;
   background: color-mix(in srgb, var(--canvas) 62%, var(--surface));
   border-right: 1px solid var(--line);
   overflow: auto;
@@ -163,7 +175,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 12px;
   width: 100%;
   text-align: left;
@@ -186,7 +198,7 @@
 }
 .msw-form,
 .msw-fields {
-  gap: 13px;
+  gap: var(--form-gap);
   overflow-wrap: anywhere;
 }
 .msw-form > .mg-tabs {
@@ -218,7 +230,7 @@
   margin-inline-start: auto;
   flex: none;
 }
-.msw-form label:not(.mg-check) {
+.msw-form label:not(.mg-check, .mg-pick-row) {
   display: grid;
   align-content: start;
   gap: 7px;
@@ -246,22 +258,17 @@
   font-weight: 500;
   line-height: var(--leading-helper);
 }
-.msw-form label:not(.mg-check) > .mg-field-error {
+.msw-form label:not(.mg-check, .mg-pick-row) > .mg-field-error {
   margin-top: 0;
 }
 .msw-pair {
   display: grid;
-  gap: 18px;
+  gap: var(--column-gap);
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .msw-form .mg-field {
   min-width: 0;
   width: 100%;
-}
-.msw-conflict {
-  white-space: pre-wrap;
-  max-height: 30dvh;
-  overflow: auto;
 }
 .msw-profile {
   display: flex;
@@ -278,16 +285,16 @@
 }
 .msw-profile-data {
   display: grid;
-  gap: 14px;
-  padding: 17px;
-  border-radius: 14px;
+  gap: var(--fact-gap);
+  padding: var(--panel-pad);
+  border-radius: var(--panel-radius);
   background: var(--canvas);
 }
 .msw-profile-data p {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--fact-gap);
 }
 .msw-profile-data p > span {
   color: var(--muted);
@@ -299,7 +306,7 @@
 .msw-address {
   display: grid;
   grid-template-columns: 274px minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--column-gap);
   align-items: start;
 }
 .msw-org,
@@ -308,7 +315,7 @@
   border: 1px solid var(--line);
   box-shadow: var(--card-shadow);
   padding: var(--panel-inset);
-  border-radius: 19px;
+  border-radius: var(--card-radius);
 }
 .msw-org h2 {
   display: flex;
@@ -326,8 +333,16 @@
   padding: 0;
   border: 0;
 }
-.msw-org .mg-org-select > svg {
+.msw-org .mg-org-select > svg,
+.msw-org-fold.mg-btn {
   display: none;
+}
+/* A team without teams below it has no fold arrow, so its name starts under its parent's. */
+.msw-org .mg-org-tree ul ul .mg-org-select {
+  padding-left: 42px;
+}
+.msw-org .mg-org-tree ul ul .mg-org-expand + .mg-org-select {
+  padding-left: 6px;
 }
 .msw-org button:focus-visible {
   outline-offset: -3px;
@@ -337,12 +352,6 @@
 }
 .msw-org .mg-org-tree[aria-label="그룹"] {
   padding: 0;
-}
-.msw-group-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
 }
 .msw-group-note {
   color: var(--muted);
@@ -373,7 +382,7 @@
   gap: 10px;
   min-width: 0;
   text-align: start;
-  border-radius: 12px;
+  border-radius: var(--radius);
   overflow-wrap: anywhere;
 }
 .msw-person b,
@@ -413,6 +422,7 @@
 @media (max-width: 700px) {
   .msw {
     flex-direction: column;
+    padding-bottom: 0;
   }
   .msw-rail {
     order: 1;
@@ -445,7 +455,8 @@
     align-items: center;
     flex: none;
     gap: 8px;
-    padding: 12px 17px;
+    min-height: var(--mobile-bar);
+    padding-inline: 17px;
     border-bottom: 1px solid var(--line);
   }
   .msw-mobile-bar strong {
@@ -469,8 +480,9 @@
     text-overflow: ellipsis;
   }
   .msw-mobile-bar .mg-company-logo {
-    width: 24px;
     height: 24px;
+    min-width: 24px;
+    max-width: 72px;
     border-radius: 7px;
   }
   .msw-mobile-bar button {
@@ -478,9 +490,6 @@
   }
   .msw-top {
     gap: 8px;
-  }
-  .msw-page .msw-top .mg-search {
-    width: 100%;
   }
   .msw .msw-back {
     display: inline-flex;
@@ -496,11 +505,6 @@
   .msw-pair,
   .msw-address {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .msw-org,
-  .msw-directory {
-    border-radius: 17px;
   }
   .msw-org h2 {
     margin-bottom: 8px;
@@ -528,29 +532,6 @@
     min-height: 34px;
     font-size: var(--font-helper);
   }
-  .msw-form,
-  .msw-fields {
-    gap: 14px;
-  }
-  .msw-pick {
-    gap: 0;
-  }
-  .msw-profile-data {
-    gap: 12px;
-    padding: 14px;
-  }
-}
-
-/* Keep the task form actions in reach without hiding the last field on focus. */
-.mg-modal:has(.msw-task-form) {
-  scroll-padding-bottom: calc(var(--action-height) + 32px);
-}
-.msw-task-form > .mx-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  background: var(--surface);
-  box-shadow: 0 28px 0 var(--surface);
 }
 
 @media (max-width: 700px) {
@@ -615,7 +596,7 @@
 .msw-room-heading .msw-presence {
   display: flex;
 }
-/* The profile keeps the whole status and puts the message on its own line. */
+/* The profile keeps the whole status, message included. */
 .msw-profile-data p > .msw-presence {
   flex: 0 1 auto;
   align-items: baseline;
@@ -631,13 +612,6 @@
   overflow-wrap: anywhere;
   text-align: right;
 }
-.msw-profile-data .msw-presence-message {
-  display: block;
-  color: var(--muted);
-}
-.msw-profile-data .msw-presence-sep {
-  display: none;
-}
 .msw-status-list {
   max-height: none;
 }
@@ -650,9 +624,87 @@
   padding-block: 10px;
 }
 .msw-status-current {
-  padding: 14px 17px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 60px;
+  padding: var(--panel-pad);
   background: var(--canvas);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
+}
+.msw-status-current > div {
+  min-width: 0;
+}
+.msw-status-current .msw-presence {
+  color: var(--ink);
+  font-weight: 600;
+}
+.msw-status-current .msw-presence-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.msw-status-current .mg-btn {
+  flex: none;
+  background: var(--surface);
+}
+.msw-status-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* My own line in the menu: who I am and what colleagues see, opening the status form. */
+.msw-mine.mg-btn {
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px;
+  border-radius: var(--panel-radius);
+  background: var(--canvas);
+  color: var(--ink);
+  font-weight: inherit;
+  text-align: start;
+  white-space: normal;
+}
+.msw-mine > span:not(.mg-avatar) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.msw-mine > span > span:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  overflow-wrap: anywhere;
+}
+.msw-mine small {
+  margin: 0;
+  color: var(--muted);
+}
+.msw-people .msw-presence {
+  margin-left: auto;
+}
+.msw-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.msw-profile-data p > .msw-contact {
+  flex: 0 1 auto;
+  color: inherit;
+}
+/* The button keeps its touch size without making the line taller, and its icon ends where values end. */
+.msw-profile-data p:has(> .msw-contact) {
+  margin-right: -10px;
+}
+.msw-contact .mg-icon {
+  --icon-size: 16px;
+  flex: none;
+  margin-block: -11px;
 }
 /* Center the 10px dot in the width of the 32px icon tile above it. */
 .msw-status-list .msw-presence-dot {
@@ -666,10 +718,6 @@
   margin-top: 4px;
   color: var(--muted);
 }
-.msw-room-invite .msw-pick .mg-check {
-  padding-block: 8px;
-  min-height: 55px;
-}
 .msw-group-failure {
   display: grid;
   gap: 12px;
@@ -677,13 +725,17 @@
 }
 .msw-address-head {
   margin-bottom: 12px;
+  min-height: 41px;
   overflow-wrap: anywhere;
+}
+.msw-address-head .mg-search {
+  width: 256px;
 }
 .msw-address-head .msw-row {
   flex: 1 1 94px;
 }
 .msw-org .mg-org-tree[aria-label="그룹"] .mg-org-select {
-  min-height: 41px;
+  min-height: var(--control-height);
 }
 .msw-direct-summary {
   display: flex;
@@ -711,7 +763,60 @@
     flex-wrap: wrap;
     gap: 5px;
   }
-  .msw-person .msw-presence-until {
+  .msw-org {
+    padding: 10px 17px;
+  }
+  .msw-org-fold.mg-btn {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    color: var(--ink);
+    text-align: start;
+    white-space: normal;
+  }
+  .msw-org-fold strong {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .msw-org-fold > svg {
+    color: var(--muted);
+  }
+  .msw-org-fold[aria-expanded="true"] > svg {
+    transform: rotate(180deg);
+  }
+  .msw-org[data-open="false"] > :not(.msw-org-fold) {
     display: none;
   }
+  .msw-org[data-open="true"] {
+    padding-bottom: 20px;
+  }
+  .msw-org[data-open="true"] > h2:not(.msw-org-groups) {
+    margin-top: 10px;
+  }
+  .msw-org .mg-org-tree ul ul .mg-org-select {
+    padding-left: 7px;
+  }
+  .msw-address-head .mg-search {
+    width: 100%;
+  }
+}
+
+/* 업무 제목에 넣을 메시지 첫 줄: 길면 한 줄로 줄인다 */
+.msw-first-line {
+  justify-self: start;
+  max-width: 100%;
+}
+.msw-first-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The name field of a group takes its place from the list, so the window keeps its height. */
+.msw-people-first.msw-named .mg-pick-box {
+  height: 252px;
 }

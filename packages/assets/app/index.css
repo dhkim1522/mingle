@@ -1,0 +1,117 @@
+/* 로그인 화면의 카드와 같은 값이다. 원본은 packages/design-tokens와 apps/web/src/product/product.css. */
+@font-face {
+  font-family: "Mingle Sans";
+  src: url("./noto-sans-kr.woff2") format("woff2");
+  font-weight: 400 900;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  margin: 0;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse at 68% 28%, #f0edff, transparent 62%),
+    linear-gradient(150deg, #f7f8ff, #f0f4ff 75%, #e2f6f3);
+  color: #222540;
+  font-family: "Mingle Sans", "Malgun Gothic", sans-serif;
+  letter-spacing: -0.025em;
+  -webkit-font-smoothing: antialiased;
+}
+.status {
+  width: min(100%, 445px);
+}
+main,
+section,
+section > div {
+  display: grid;
+  justify-items: center;
+}
+main {
+  padding: 34px 38px;
+  background: #fff;
+  border-radius: 26px;
+  box-shadow: 0 17px 74px #4e39961a;
+  text-align: center;
+}
+[hidden] {
+  display: none;
+}
+.wordmark {
+  width: 119px;
+  height: calc(119px * 54 / 195);
+}
+p {
+  margin: 19px 0 0;
+  color: #5d6485;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 32px 0 14px;
+  border-radius: 18px;
+  color: #a45214;
+  background: #fff0dd;
+}
+section {
+  width: 100%;
+}
+h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.035em;
+}
+h1 + p {
+  margin-top: 8px;
+}
+button {
+  position: relative;
+  width: 100%;
+  min-height: 41px;
+  margin-top: 24px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #fff;
+  background: #6451ce;
+  box-shadow: 0 3px 10px #5742bd14;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.55;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 3px solid #5742bd;
+  outline-offset: 3px;
+}
+button:hover:enabled {
+  filter: brightness(0.9);
+}
+button:disabled {
+  opacity: 0.78;
+  cursor: progress;
+}
+@media (max-width: 700px) {
+  body {
+    padding-inline: 16px;
+  }
+  main {
+    padding: 28px 23px;
+  }
+  h1 {
+    font-size: 19px;
+  }
+  button {
+    min-height: 43px;
+  }
+}

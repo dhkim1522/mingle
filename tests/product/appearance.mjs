@@ -2,11 +2,15 @@
 // to the product's root tokens. Avoid snapshots of messages, dates or employee data.
 export function appearanceIssues(landing = false) {
   const root = document.querySelector('dialog[open],[role="dialog"]') || document.body
+  // A list of people floats over the page, outside the window its field is in.
+  const roots = [root, ...document.querySelectorAll('.mg-pick-menu')].filter(
+    (one) => one === root || !root.contains(one),
+  )
   const tokens = getComputedStyle(document.documentElement)
   const token = (name) => parseFloat(tokens.getPropertyValue('--' + name))
   const issues = new Set()
   function inspect(selector, check) {
-    for (const element of root.querySelectorAll(selector)) {
+    for (const element of roots.flatMap((one) => [...one.querySelectorAll(selector)])) {
       const rect = element.getBoundingClientRect()
       if (!rect.width || !rect.height) continue
       const style = getComputedStyle(element)
@@ -97,7 +101,17 @@ export function appearanceIssues(landing = false) {
       match('icon-y', icon.top + icon.height / 2, box.top + box.height / 2, 1)
     }
   })
-  inspect('input[type="checkbox"]', (style, match, check, box) => {
+  // The whole row is the control. What shows the choice is the mark at its end.
+  inspect('.mg-pick-row', (_, match, row, box) => {
+    const input = row.querySelector('input').getBoundingClientRect()
+    for (const edge of ['left', 'top', 'right', 'bottom'])
+      match('선택 영역 ' + edge, input[edge], box[edge], 1)
+    if (box.height < 44) issues.add('사람 목록 · 한 줄 최소 높이 44')
+    const shown = row.querySelector('.mg-pick-mark > *')?.getBoundingClientRect()
+    if (row.querySelector('input').checked !== !!shown?.width) issues.add('사람 목록 · 선택 표시 오류')
+    if (shown && (shown.right > box.right || shown.left < box.left)) issues.add('사람 목록 · 선택 표시 잘림')
+  })
+  inspect('input[type="checkbox"]:not(.mg-pick-row > input)', (style, match, check, box) => {
     match('width', box.width, 17)
     match('height', box.height, 17)
     if (matchMedia('(forced-colors: active)').matches) return
@@ -121,7 +135,7 @@ export function appearanceIssues(landing = false) {
       const control = icon.parentElement
       let size = token('icon-action')
       if (control.matches('.mg-search, .mg-btn')) size = token('icon-inline')
-      if (control.matches('.mg-tabs button')) size = 16
+      if (control.matches('.mg-tabs button, .msw-contact > .mg-icon')) size = 16
       if (control.matches('.mg-navigation > button'))
         size = control.matches('.msw-rail > button') ? 22 : token('icon-nav')
       match('width', style.width, size)
@@ -142,6 +156,61 @@ export function appearanceIssues(landing = false) {
     match('margin-top', style.marginTop, token('field-gap')),
   )
   return [...issues]
+}
+
+// Runs in the page: the title line sits at one height on every page, and every dialog keeps its
+// closing buttons whole at the bottom edge at any scroll position, with a filled cancel button.
+// Buttons that belong to one <section> of the dialog stay in place.
+export function frameIssues(titleCenter) {
+  const issues = []
+  const shown = (node) => node.checkVisibility() && node.getClientRects().length > 0
+  const dialog = [...document.querySelectorAll('.mg-modal:not(.mg-drawer)')].filter(shown).at(-1)
+  if (!dialog) {
+    // The phone work page starts with its team picker; a conversation bar names the room, not the page.
+    const title = [
+      '.msw-inbox > header h1',
+      '.msw-mobile-team',
+      '.mx-header h1',
+      ':not(.msw-conversation) > .msw-top h1',
+    ]
+      .map((selector) => [...document.querySelectorAll(selector)].filter(shown).at(-1))
+      .find(Boolean)
+    if (title && titleCenter) {
+      const { top, height } = title.getBoundingClientRect()
+      const center = top + height / 2
+      if (Math.abs(center - titleCenter) > 0.75) issues.push(['title center', center, titleCenter])
+    }
+    return issues
+  }
+  const rows = [...dialog.querySelectorAll('.mx-actions, .mp-actions')].filter(shown)
+  for (const row of rows.filter((node) => node.closest('section'))) {
+    if (getComputedStyle(row).position === 'sticky') issues.push(['section buttons', row.innerText])
+  }
+  const closing = rows.filter((node) => !node.closest('section')).at(-1)
+  if (!closing) return issues
+  const { position } = getComputedStyle(closing)
+  // The full-page schedule form registers from its heading line.
+  if (position === 'absolute') return issues
+  const panel = innerWidth > 900 ? (closing.closest('.msw-event-card') ?? dialog) : dialog
+  const start = dialog.scrollTop
+  for (const part of [0, 0.5, 1]) {
+    dialog.scrollTop = part * (dialog.scrollHeight - dialog.clientHeight)
+    // A card longer than the dialog runs past its lower edge, where the buttons stay in sight.
+    const edge = Math.min(panel.getBoundingClientRect().bottom, dialog.getBoundingClientRect().bottom)
+    const gap = edge - closing.getBoundingClientRect().bottom
+    if (position !== 'sticky' || Math.abs(gap) > 2) issues.push(['dialog buttons', position, part, gap])
+  }
+  dialog.scrollTop = start
+  const cancel = closing.querySelector(':scope > .mg-btn[data-variant="secondary"]:first-child')
+  if (cancel) {
+    const sample = document.createElement('i')
+    sample.style.background = 'var(--soft)'
+    dialog.append(sample)
+    const filled = getComputedStyle(sample).backgroundColor
+    sample.remove()
+    if (getComputedStyle(cancel).backgroundColor !== filled) issues.push(['cancel fill', filled])
+  }
+  return issues
 }
 
 // Menus may include account dialogs, sign-out or links to a different shell.

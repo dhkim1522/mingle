@@ -1,4 +1,13 @@
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
 import { Dialog, Switch as RadixSwitch, Tooltip as Tip } from 'radix-ui'
 import {
   X,
@@ -10,6 +19,7 @@ import {
   TriangleAlert,
   FolderOpen,
   type LucideIcon,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
@@ -128,18 +138,100 @@ export function Badge({ tone = 'accent', children }: Slot & { tone?: Tone }) {
     </span>
   )
 }
+const dateHints: Record<string, string | undefined> = {
+  date: '날짜 선택',
+  'datetime-local': '날짜·시간 선택',
+}
 export function Input({ className = '', ...p }: ComponentProps<'input'>) {
-  return <input className={'mg-field ' + className} {...p} />
+  const field = { className: 'mg-field ' + className, ...p }
+  const hint = dateHints[p.type ?? '']
+  return hint ? <DateInput hint={hint} {...field} /> : <input {...field} />
+}
+/** Browsers ignore `placeholder` on date fields, so ui.css draws `data-placeholder` until one is being edited. */
+function DateInput({ hint, ref, ...p }: ComponentProps<'input'> & { hint: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [empty, setEmpty] = useState(false)
+  useImperativeHandle(ref, () => input.current as HTMLInputElement, [])
+  // A half-typed date also has an empty value, but badInput tells it apart.
+  const check = useCallback(() => {
+    if (input.current) setEmpty(!input.current.value && !input.current.validity.badInput)
+  }, [])
+  // Any render may bring a new value; before paint, so the browser's own format never flashes.
+  useLayoutEffect(check)
+  useEffect(() => {
+    const field = input.current
+    if (!field) return
+    // The form restores its values only after the event has finished.
+    const reset = (event: Event) => {
+      if (event.target === field.form) setTimeout(check)
+    }
+    // Native events also cover autofill. Half-typed dates fire no input event, so look again on leaving.
+    field.addEventListener('input', check)
+    field.addEventListener('blur', check)
+    document.addEventListener('reset', reset, true)
+    return () => {
+      field.removeEventListener('input', check)
+      field.removeEventListener('blur', check)
+      document.removeEventListener('reset', reset, true)
+    }
+  }, [check])
+  return <input {...p} ref={input} data-placeholder={empty ? hint : undefined} />
 }
 export function Textarea({ className = '', ...p }: ComponentProps<'textarea'>) {
   return <textarea className={'mg-field ' + className} {...p} />
 }
+/**
+ * A browser quietly selects the first option when the saved value is not listed, or not listed yet.
+ * Saving would then replace the value nobody touched, so the saved value is reapplied when a late list
+ * arrives, and the control stays empty while the value is missing.
+ */
 export function Select({
   className = '',
   compact = false,
+  ref,
+  onChange,
   ...p
 }: ComponentProps<'select'> & { compact?: boolean }) {
-  return <select className={'mg-field ' + className} data-compact={compact || undefined} {...p} />
+  const own = useRef<HTMLSelectElement>(null)
+  const initial = useRef(p.defaultValue)
+  const touched = useRef(false)
+  useImperativeHandle(ref, () => own.current as HTMLSelectElement)
+  useLayoutEffect(() => {
+    const node = own.current
+    const saved = p.value ?? (touched.current ? undefined : initial.current)
+    if (!node || node.multiple || saved === undefined || node.value === String(saved)) return
+    if ([...node.options].some((option) => option.value === String(saved))) node.value = String(saved)
+    else if (node.value) node.selectedIndex = -1
+  })
+  return (
+    <select
+      ref={own}
+      className={'mg-field ' + className}
+      data-compact={compact || undefined}
+      onChange={(event) => {
+        touched.current = true
+        onChange?.(event)
+      }}
+      {...p}
+    />
+  )
+}
+/** A collapsible field: the name on the left and an arrow at the right edge. */
+export function Disclosure({
+  label,
+  className = '',
+  children,
+  ...p
+}: ComponentProps<'details'> & { label: ReactNode }) {
+  return (
+    <details className={`mg-disclosure ${className}`} {...p}>
+      <summary>
+        <span>{label}</span>
+        <ChevronDown size={16} aria-hidden />
+      </summary>
+      {children}
+    </details>
+  )
 }
 // One line under an invalid control. Point the control's aria-describedby at the same id.
 /**
@@ -159,6 +251,14 @@ export function Checkbox({ label, ...p }: Omit<ComponentProps<'input'>, 'type'> 
   return (
     <label className="mg-check">
       <input type="checkbox" {...p} />
+      {label}
+    </label>
+  )
+}
+export function Radio({ label, ...p }: Omit<ComponentProps<'input'>, 'type'> & { label: string }) {
+  return (
+    <label className="mg-check">
+      <input type="radio" {...p} />
       {label}
     </label>
   )
@@ -209,8 +309,15 @@ function Overlay({
       <Dialog.Portal>
         <Dialog.Overlay className="mg-overlay" />
         <Dialog.Content
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(e) => {
             opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+            // A window for choosing people starts at the search. On a touch screen the keyboard would cover it.
+            const search = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(
+              '.mg-pick-inline input',
+            )
+            if (!search || matchMedia('(pointer: coarse)').matches) return
+            e.preventDefault()
+            search.focus()
           }}
           onCloseAutoFocus={(e) => {
             if (opener.current?.isConnected) {
@@ -222,6 +329,8 @@ function Overlay({
           onInteractOutside={(e) => {
             // Reading or closing a toast must not close the dialog below it.
             if (e.target instanceof Element && e.target.closest('.mg-toaster')) e.preventDefault()
+            // The first press outside an open list closes only the list.
+            if (document.querySelector('.mg-pick-menu[data-state="open"]')) e.preventDefault()
           }}
           data-width={width}
           className={side ? 'mg-modal mg-drawer' : 'mg-modal'}
@@ -268,13 +377,44 @@ export function SearchField({ label, ...props }: Omit<ComponentProps<'input'>, '
     </div>
   )
 }
-export function Notice({ tone = 'accent', children }: Slot & { tone?: Tone }) {
+export function Notice({ tone = 'accent', icon, children }: Slot & { tone?: Tone; icon?: LucideIcon }) {
   const StatusIcon =
-    tone === 'success' ? CircleCheck : tone === 'danger' || tone === 'warning' ? TriangleAlert : Info
+    icon ??
+    (tone === 'success' ? CircleCheck : tone === 'danger' || tone === 'warning' ? TriangleAlert : Info)
   return (
     <div className="mg-notice" role={tone === 'danger' ? 'alert' : 'status'} data-tone={tone}>
       <StatusIcon size={18} aria-hidden />
       {children}
+    </div>
+  )
+}
+/** Who last updated a record and who created it. Goes last in a detail, above its buttons. */
+export function UpdateInfo({
+  creator,
+  updated,
+  timeZone,
+}: {
+  creator: string
+  updated?: { by: string; at: string }
+  timeZone?: string
+}) {
+  return (
+    <div className="mg-update-info">
+      {updated && (
+        <p>
+          최근 업데이트: {updated.by} (
+          {new Date(updated.at).toLocaleString('ko-KR', {
+            year: 'numeric',
+            month: 'numeric',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZone,
+          })}
+          )
+        </p>
+      )}
+      <p>생성자: {creator}</p>
     </div>
   )
 }

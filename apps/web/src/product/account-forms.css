@@ -11,15 +11,12 @@
   /* Reserve the remove-button column only while a secondary team is listed. */
   .ma-membership:not(:has(.ma-assignment .mg-icon)) .ma-assignment {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
+    gap: var(--column-gap);
   }
 }
 .ma-assignment .mg-field {
   width: 100%;
   min-width: 0;
-}
-.ma-assignment .mg-icon {
-  min-height: 41px;
 }
 .ma-assignment + .ma-assignment,
 .ma-account-editor .ma-team-add {
@@ -74,7 +71,7 @@
 }
 .ma-bulk-entry {
   display: grid;
-  gap: 6px;
+  gap: var(--field-gap);
   overflow-wrap: anywhere;
 }
 .ma-bulk-entry > small {
@@ -123,21 +120,4 @@
   flex-wrap: wrap;
   justify-content: space-between;
   overflow-wrap: anywhere;
-}
-.mg-modal:has(.ma-account-editor, .ma-account-review, .ma-choice-editor, .ma-staff-editor) {
-  --account-bottom: 27px;
-  scroll-padding-bottom: 96px;
-}
-:is(.ma-account-editor, .ma-account-review, .ma-choice-editor, .ma-staff-editor) .mx-actions:last-child {
-  position: sticky;
-  z-index: 1;
-  bottom: calc(-1 * var(--account-bottom));
-  margin-bottom: calc(-1 * var(--account-bottom));
-  background: var(--surface);
-  padding: 10px 0 var(--account-bottom);
-}
-@media (max-width: 700px) {
-  .mg-modal:has(.ma-account-editor, .ma-account-review, .ma-choice-editor, .ma-staff-editor) {
-    --account-bottom: 20px;
-  }
 }

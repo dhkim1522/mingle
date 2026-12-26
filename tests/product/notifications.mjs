@@ -285,7 +285,7 @@ export async function notificationPreferences(browser, origin, keys) {
     } finally {
       wait.resolve()
     }
-    const retry = button('다시 불러오기', dialog)
+    const retry = button('다시 시도', dialog)
     await expect(retry).toBeVisible()
     await page.unroute(devices, unavailable)
     await retry.click()
@@ -299,11 +299,9 @@ export async function notificationPreferences(browser, origin, keys) {
     await types.click()
     await expect(direct).toHaveAttribute('aria-checked', 'false')
     await expect(category('내 업무 배정')).toBeChecked()
-    await button('기본값', dialog).click()
-    await expect(push).toHaveAttribute('aria-checked', 'false')
-    await expect(types).toHaveCount(0)
-    await push.click()
-    await types.click()
+    // Going back to the defaults keeps the push that was just turned on.
+    await button('기본값으로', dialog).click()
+    await expect(push).toHaveAttribute('aria-checked', 'true')
     await expect(direct).toBeChecked()
     await preview.selectOption('full')
     await button('취소', dialog).click()

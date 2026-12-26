@@ -38,7 +38,7 @@
 .staff-directory,
 .staff-panel {
   flex-direction: column;
-  gap: 17px;
+  gap: var(--stack-gap);
 }
 .staff-root > .mg-tabs {
   justify-self: start;
@@ -56,7 +56,6 @@
   line-height: 1.45;
 }
 .staff-content small,
-.staff-muted,
 .staff-form small:not(.mg-field-error) {
   color: var(--muted);
   font-size: var(--font-helper);
@@ -86,7 +85,7 @@
 .staff-cards {
   display: grid;
   align-items: start;
-  gap: 18px;
+  gap: var(--column-gap);
   min-width: 0;
 }
 .staff-pair,
@@ -94,14 +93,14 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .staff-pair {
-  gap: 14px;
+  gap: var(--column-gap);
 }
 .staff-pair:has(input[type="datetime-local"]) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 262px), 1fr));
 }
 .staff-people {
   grid-template-columns: 345px minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--column-gap);
 }
 .staff-cards {
   grid-template-columns: minmax(0, 1fr);
@@ -120,7 +119,7 @@
   align-items: flex-start;
   background: var(--gray-bg);
   color: var(--gray);
-  border-radius: 13px;
+  border-radius: var(--group-radius);
   padding: 13px 15px;
   font-size: var(--font-label);
   line-height: 1.65;
@@ -146,7 +145,7 @@
 }
 .staff-summary {
   background: var(--canvas);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   padding: 17px;
   display: grid;
   gap: 4px;
@@ -159,7 +158,7 @@
   color: var(--mint);
 }
 .staff-reason {
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 9px 13px;
   border: 1px solid var(--line);
   white-space: pre-wrap;
@@ -220,7 +219,7 @@
 .staff-time {
   display: grid;
   justify-items: center;
-  border-radius: 15px;
+  border-radius: var(--panel-radius);
   background: var(--accent-soft);
   color: var(--accent-ink);
   padding: 23px 8px;
@@ -236,10 +235,13 @@
 .staff-time time {
   font-weight: 700;
   font-size: 45px;
-  margin-block: 5px;
+  margin-top: 5px;
   line-height: 1.45;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+}
+.staff-time > div {
+  margin-top: 5px;
 }
 .staff-records {
   flex: 1;
@@ -282,7 +284,7 @@
   gap: 10px;
   flex: none;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   text-align: start;
   max-width: 100%;
 }
@@ -311,7 +313,6 @@
 @media (max-width: 1040px) {
   .staff-people {
     grid-template-columns: minmax(225px, 0.5fr) minmax(0, 1fr);
-    gap: 18px;
   }
   .staff-person-list button {
     padding: 10px;
@@ -370,7 +371,7 @@
 }
 @media (max-width: 390px) {
   .staff-inline {
-    gap: 6px;
+    gap: var(--inline-gap);
   }
   .staff-reviews > .staff-row > .staff-inline {
     gap: 4px;
@@ -385,18 +386,99 @@
   .staff-clock .staff-form {
     gap: 10px;
   }
-  .staff-clock .staff-pair {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    gap: 8px;
-  }
-  .staff-clock .staff-pair .mg-field {
-    padding-inline-start: 8px;
-  }
   .staff-clock .staff-time {
     padding-block: 7px;
   }
+  .staff-clock .staff-time :is(time, div) {
+    margin-top: 0;
+  }
   .staff-clock .staff-time time {
-    margin-block: 0;
     font-size: 32px;
   }
+}
+
+/* 휴가 잔액 변경: 누구의 어떤 잔액인지 카드로 먼저 보여 준다 */
+.staff-balance {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 17px;
+  border-radius: 14px;
+  background: var(--canvas);
+}
+.staff-balance-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--divider);
+}
+.staff-balance-who strong {
+  flex: 1;
+  min-width: 0;
+}
+.staff-balance dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.staff-balance dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.staff-balance dt {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.staff-balance dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.staff-balance .staff-balance-left {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+.staff-balance-move {
+  display: grid;
+  gap: 8px;
+}
+.staff-balance-move > svg {
+  justify-self: center;
+  color: var(--muted);
+}
+.staff-balance-after {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+.staff-balance-after [data-change="minus"] {
+  color: var(--danger);
+}
+.staff-balance-after [data-change="plus"] {
+  color: var(--mint);
+}
+.staff-balance-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.staff-balance-actions .mg-btn {
+  min-height: 48px;
+  border-color: transparent;
+  box-shadow: none;
+  font-size: 16px;
+}
+.staff-balance-actions .mg-btn[data-change="minus"] {
+  background: var(--rose-bg);
+  color: var(--danger);
+}
+.staff-balance-actions .mg-btn[data-change="plus"] {
+  background: var(--mint-bg);
+  color: var(--mint);
 }

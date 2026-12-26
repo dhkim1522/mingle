@@ -33,33 +33,7 @@
 .msw-two {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px;
-}
-.msw-attendees {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.msw-attendees summary {
-  cursor: pointer;
-  padding: 11px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.msw-attendees > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 6px 12px;
-  max-height: 148px;
-  overflow: auto;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.msw-attendees .mg-check {
-  justify-content: flex-start;
-  min-width: 0;
+  gap: var(--column-gap);
 }
 @media (max-width: 900px) {
   .msw-cal-side {
@@ -89,7 +63,7 @@
   display: flex;
   align-items: flex-start;
   min-height: 0;
-  gap: 20px;
+  gap: var(--column-gap);
   margin-inline: var(--edge);
   flex: 1;
 }
@@ -101,9 +75,9 @@
 }
 .msw-cal-side,
 .msw-audience-card {
-  padding: 23px;
+  padding: var(--panel-inset);
   background: var(--surface);
-  border-radius: 19px;
+  border-radius: var(--card-radius);
   border: 1px solid var(--line);
   box-shadow: var(--card-shadow);
   overflow: auto;
@@ -122,6 +96,19 @@
 .msw-change-targets.mg-btn {
   display: none;
 }
+.msw-audience-quick {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.msw-audience-quick > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.msw-audience-quick small {
+  color: var(--muted);
+}
 .msw-audience-note {
   border-top: 1px solid var(--line);
   margin-top: 12px;
@@ -138,7 +125,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: var(--inline-gap);
 }
 .msw-audience-count strong {
   display: flex;
@@ -177,8 +164,8 @@
 }
 .msw-public-summary {
   background: var(--canvas);
-  padding: 17px;
-  border-radius: 14px;
+  padding: var(--panel-pad);
+  border-radius: var(--panel-radius);
 }
 .msw-audience-tree {
   min-height: 0;
@@ -187,16 +174,6 @@
   padding-inline: 4px;
 }
 @media (max-width: 900px) {
-  .msw-register-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: var(--action-gap);
-    padding-top: 10px;
-  }
-  .msw-register-actions .mg-btn {
-    min-height: var(--action-height);
-    font-size: var(--font-action);
-  }
   .msw-change-targets.mg-btn {
     display: inline-flex;
   }
@@ -226,7 +203,8 @@
     border-radius: 0;
     box-shadow: none;
     background: var(--canvas);
-    padding: 29px 28px;
+    --modal-bottom: var(--panel-inset);
+    padding: var(--page-spacing) 28px var(--modal-bottom);
   }
   .mg-modal:has(.msw-schedule-editor) > .mg-modal-title,
   .msw-form.msw-schedule-editor {
@@ -234,14 +212,17 @@
     margin-inline: auto;
   }
   .mg-modal:has(.msw-schedule-editor) > .mg-modal-title {
-    padding-bottom: 21px;
-    min-height: 62px;
+    padding-bottom: var(--section-gap);
+    min-height: calc(var(--header-height) + var(--section-gap));
+  }
+  .mg-modal:has(.msw-schedule-editor) > .mg-modal-title > .mg-icon {
+    margin: 0;
   }
   .msw-form.msw-schedule-editor {
     display: grid;
     align-items: start;
     grid-template-columns: 302px minmax(0, 1fr);
-    gap: 20px;
+    gap: var(--column-gap);
   }
   .msw-audience-card {
     display: block;
@@ -251,27 +232,29 @@
     display: none;
   }
   .msw-event-card {
-    padding: 23px;
-    border-radius: 19px;
+    padding: var(--panel-inset);
+    border-radius: var(--card-radius);
     background: var(--surface);
     border: 1px solid var(--line);
     box-shadow: var(--card-shadow);
   }
-  .msw-register-actions {
+  /* The full-page form registers from the heading line, beside the close button. */
+  .msw-schedule-editor .msw-event-card > .mx-actions.msw-register-actions {
     position: absolute;
-    top: 29px;
+    bottom: auto;
+    top: var(--page-spacing);
     right: max(82px, calc((100% - 1122px) / 2 + 54px));
     margin: 0;
     padding: 0;
     display: block;
     width: auto;
   }
-  .msw-register-actions .mg-btn {
-    width: auto;
-    height: auto;
-    min-height: 41px;
+  .msw-schedule-editor .msw-event-card > .msw-register-actions > .mg-btn {
+    min-height: var(--control-height);
+    font-size: var(--font-body);
+    padding: 0 var(--button-pad);
   }
-  .msw-register-actions .mg-btn[type="button"] {
+  .msw-schedule-editor .msw-event-card > .msw-register-actions > .mg-btn[type="button"] {
     display: none;
   }
 }

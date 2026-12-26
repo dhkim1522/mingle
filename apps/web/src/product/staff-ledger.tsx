@@ -1,10 +1,11 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, Input, Modal, Notice, Select, toast } from '@mingle/ui'
-import { ArrowRightLeft, CalendarDays } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { Avatar, Badge, Button, EmptyState, Modal, Notice, Select, toast } from '@mingle/ui'
+import { ArrowDown, CalendarDays, Minus, Plus } from 'lucide-react'
+import { type MouseEvent, useCallback, useState } from 'react'
 import { LeaveCancellation } from './business-cancel'
 import { leaveDuration, period, useWrite } from './business-common'
 import {
+  alertFor,
   Loading,
   read,
   stamp,
@@ -14,9 +15,10 @@ import {
   useLoad,
   useReturnRefresh,
 } from './controls'
+import { LengthInput, lengthMinutes, lengthRule, noLength } from './duration-input'
 import { useFieldErrors } from './field-errors'
 import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
-import { dayAt, wallClock } from './workspace-data'
+import { dayAt, dayLabel, wallClock } from './workspace-data'
 
 type Balance = Schema['Balance']
 type Mode = Schema['PostLeaveEntry']['kind']
@@ -44,58 +46,83 @@ function EditBalance({
   const action = useAction()
   const write = useWrite(client)
   const fields = useFieldErrors<'minutes' | 'reason'>('staff-balance')
-  const [input, setInput] = useState('')
+  const [length, setLength] = useState(noLength)
   const carrying = kind === 'carry'
-  const delta = Number(input)
-  const amountLabel = kind === 'grant' ? '부여할 시간' : '증감 시간'
-  // Server rejections that blame the minutes field.
+  const adjusting = kind === 'adjustment'
+  const minutes = lengthMinutes(length, target.dailyMinutes)
+  const amountLabel = kind === 'grant' ? '부여할 시간' : '정정할 시간'
+  // Server rejections that blame the length field.
   const balanceCodes = {
     INSUFFICIENT_BALANCE: ['minutes', '남은 휴가보다 많이 차감할 수 없어요. 최신 잔액을 확인해 주세요.'],
   } as const
-  function minutesIssue() {
+  function minutesIssue(sign: number) {
     if (carrying) return false
-    if (!input) return amountLabel + '을 입력해 주세요.'
-    if (!Number.isSafeInteger(delta) || Math.abs(delta) > 2147483647)
-      return '분 단위 정수로 입력해 주세요. 예) 8시간은 480'
-    if (kind === 'grant' && delta < 1) return '부여할 시간은 1분 이상으로 입력해 주세요.'
-    if (!delta) return '0이 아닌 값으로 입력해 주세요. 차감하려면 음수로 입력해 주세요.'
-    if (delta + target.remainingMinutes < 0)
+    if (minutes === undefined) return amountLabel + '을 입력해 주세요.'
+    if (Number.isNaN(minutes) || minutes > 2147483647) return '숫자로 입력해 주세요. 예) 4'
+    if (!minutes) return '0보다 큰 값으로 입력해 주세요.'
+    if (sign < 0 && minutes > target.remainingMinutes)
       return `남은 휴가 ${duration(target.remainingMinutes)}까지만 차감할 수 있어요.`
     return false
   }
-  const submit = submitted(
-    (values) =>
-      void action.run(async () => {
-        const reason = read(values, 'reason')
-        const valid = fields.check({
-          minutes: minutesIssue(),
-          reason: !reason && '처리 사유를 입력해 주세요.',
-        })
-        if (!valid) return
-        const { leaveType, fromDate, untilDate, etag } = target
-        const base = { leaveType, fromDate, untilDate, reason }
-        let body: Schema['PostLeaveEntry']
-        if (kind === 'carry') {
-          if (!source) {
-            action.setError('이월할 앞 기간이 없어요.')
-            return
-          }
-          body = {
-            ...base,
-            kind,
-            sourceETag: source.etag,
-            sourceFromDate: source.fromDate,
-            sourceUntilDate: source.untilDate,
-          }
-        } else {
-          body = { ...base, kind, minutes: delta }
+  const save = (values: FormData, sign = 1) =>
+    void action.run(async () => {
+      const reason = read(values, 'reason')
+      const valid = fields.check({
+        minutes: minutesIssue(sign),
+        reason: !reason && '처리 사유를 입력해 주세요.',
+      })
+      if (!valid) return
+      const { leaveType, fromDate, untilDate, etag } = target
+      const base = { leaveType, fromDate, untilDate, reason }
+      let body: Schema['PostLeaveEntry']
+      if (kind === 'carry') {
+        if (!source) {
+          action.setError('이월할 앞 기간이 없어요.')
+          return
         }
-        try {
-          saved(await write<Schema['LeaveEntry']>('/hr/records/' + person.id + '/leave-entries', body, etag))
-        } catch (e) {
-          if (!fields.fromApi(e, balanceCodes)) action.setError(problem(e))
+        body = {
+          ...base,
+          kind,
+          sourceETag: source.etag,
+          sourceFromDate: source.fromDate,
+          sourceUntilDate: source.untilDate,
         }
-      }),
+      } else {
+        body = { ...base, kind, minutes: sign * (minutes ?? 0) }
+      }
+      try {
+        saved(await write<Schema['LeaveEntry']>('/hr/records/' + person.id + '/leave-entries', body, etag))
+      } catch (e) {
+        if (!fields.fromApi(e, balanceCodes)) action.setError(problem(e))
+      }
+    })
+  // An adjustment is confirmed by its two buttons only, so Enter never picks a direction.
+  const submit = submitted((values) => {
+    if (!adjusting) save(values)
+  })
+  const adjust = (sign: number) => (e: MouseEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.form) save(new FormData(e.currentTarget.form), sign)
+  }
+  const card = (row: Balance, balanceLabel: string, named: boolean) => (
+    <div className="staff-balance">
+      {named && (
+        <div className="staff-balance-who">
+          <Avatar name={person.name} />
+          <strong>{person.name}</strong>
+          <Badge>{target.leaveTypeName ?? '이전 정책 휴가'}</Badge>
+        </div>
+      )}
+      <dl>
+        <div>
+          <dt>적용 기간</dt>
+          <dd>{dates(row.fromDate, row.untilDate)}</dd>
+        </div>
+        <div>
+          <dt>{balanceLabel}</dt>
+          <dd className="staff-balance-left">{duration(row.remainingMinutes)}</dd>
+        </div>
+      </dl>
+    </div>
   )
   return (
     <Modal
@@ -107,63 +134,69 @@ function EditBalance({
     >
       {guard.dialog}
       <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
-        <p>
-          <strong>{person.name}</strong> · {target.leaveTypeName ?? '이전 정책 휴가'}
-        </p>
-        {carrying && source && (
-          <>
-            <p>
-              이월 전 기간 · {dates(source.fromDate, source.untilDate)}
-              <br />
-              잔액 {duration(source.remainingMinutes)}
-            </p>
-            <ArrowRightLeft size={18} />
-          </>
-        )}
-        <p>
-          {carrying ? '이월할 기간' : '적용 기간'} · {dates(target.fromDate, target.untilDate)}
-          <br />
-          잔액 {duration(target.remainingMinutes)}
-        </p>
-        {carrying ? (
-          <Notice>회사 한도 내에서 이월되며 두 기간의 잔액이 동시에 바뀌어요.</Notice>
+        {carrying && source ? (
+          <div className="staff-balance-move">
+            {card(source, '이월 전 잔액', true)}
+            <ArrowDown size={18} aria-hidden />
+            {card(target, '이월할 기간 잔액', false)}
+            <small>회사 한도까지만 이월돼요.</small>
+          </div>
         ) : (
-          <>
-            <label htmlFor="staff-minutes">
-              {amountLabel} (분)
-              <Input
-                id="staff-minutes"
-                name="minutes"
-                type="number"
-                step={1}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                {...fields.field('minutes', kind === 'adjustment' ? 'staff-minutes-hint' : undefined)}
-              />
-              {fields.message('minutes')}
-            </label>
-            {kind === 'adjustment' && (
-              <small id="staff-minutes-hint">
-                차감하려면 음수를 입력해 주세요. 기존 사용 기록은 유지돼요.
-              </small>
-            )}
-            {input && Number.isSafeInteger(delta) && (
-              <p className="staff-note">변경 후 잔액 · {duration(target.remainingMinutes + delta)}</p>
-            )}
-          </>
+          card(target, '지금 잔액', true)
+        )}
+        {!carrying && (
+          <LengthInput
+            id="staff-length"
+            label={amountLabel}
+            value={length}
+            change={setLength}
+            dailyMinutes={target.dailyMinutes}
+            field={fields.field('minutes', lengthRule)}
+            error={fields.message('minutes')}
+          />
         )}
         <Reason
           label="처리 사유"
-          limit={500}
-          field={fields.field('reason')}
+          field={fields.field('reason', { limit: 500 })}
           error={fields.message('reason')}
         />
-        <Submit
-          label={labels[kind] + ' 확정'}
-          {...action}
-          cancel={() => guard.request(close)}
-          refresh={close}
-        />
+        {adjusting ? (
+          <>
+            {!!minutes && (
+              <p className="staff-balance-after" aria-live="polite">
+                {minutes <= target.remainingMinutes && (
+                  <>
+                    차감하면 <b data-change="minus">{duration(target.remainingMinutes - minutes)}</b> ·{' '}
+                  </>
+                )}
+                추가하면 <b data-change="plus">{duration(target.remainingMinutes + minutes)}</b>
+              </p>
+            )}
+            {alertFor(action.error)}
+            {action.error && (
+              <Button variant="secondary" onClick={close}>
+                최신 정보 보기
+              </Button>
+            )}
+            <div className="staff-balance-actions">
+              <Button variant="secondary" data-change="minus" disabled={action.busy} onClick={adjust(-1)}>
+                <Minus size={17} aria-hidden />
+                차감
+              </Button>
+              <Button variant="secondary" data-change="plus" disabled={action.busy} onClick={adjust(1)}>
+                <Plus size={17} aria-hidden />
+                추가
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Submit
+            label={labels[kind] + ' 확정'}
+            {...action}
+            cancel={() => guard.request(close)}
+            refresh={close}
+          />
+        )}
       </form>
     </Modal>
   )
@@ -215,7 +248,7 @@ function Entries({ client, session, person, actorName, target }: MemberProps & {
           </div>
         ))
       ) : (
-        <p className="staff-muted">선택한 기간의 원장 내역이 없어요.</p>
+        <EmptyState icon={CalendarDays} title="원장 내역이 없어요" />
       )}
     </div>
   )
@@ -338,7 +371,7 @@ export function Ledger(props: MemberProps) {
             />
             {target.carryUntil && (
               <small>
-                이월분 사용 기한 · {dayAt(target.carryUntil, -1)}까지 ·{' '}
+                이월분 사용 기한 · {dayLabel(dayAt(target.carryUntil, -1), true)}까지 ·{' '}
                 {target.expiredMinutes
                   ? `${duration(target.expiredMinutes)} 만료`
                   : `남은 이월분 ${duration(target.carryRemainingMinutes ?? 0)}`}
@@ -348,7 +381,6 @@ export function Ledger(props: MemberProps) {
               <Notice>본인의 잔액 변경은 다른 인사 담당자에게 요청해 주세요.</Notice>
             ) : (
               <>
-                <Notice>휴가 원장을 조정하면 사유와 처리자가 함께 기록돼요.</Notice>
                 <div className="staff-inline">
                   <Button onClick={() => edit('grant')}>휴가 부여</Button>
                   <Button variant="secondary" onClick={() => edit('adjustment')}>

@@ -1,9 +1,11 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, IconButton, Modal, SearchField } from '@mingle/ui'
-import { UserRoundPlus, X } from 'lucide-react'
+import { Avatar, Badge, Button, Modal } from '@mingle/ui'
+import { UserRoundPlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { alertFor, useAction, useCommand } from './controls'
-import { avatarTone, type Directory, groupsOf, matches, memberLabel, type Room } from './workspace-data'
+import { PeopleField } from './people-picker'
+import { PresenceText } from './presence'
+import { avatarTone, type Directory, memberLabel, type Room } from './workspace-data'
 
 // One dialog with two steps. Anyone in the room may invite colleagues of the
 // same company; the server rechecks the company and decides the join point.
@@ -22,20 +24,21 @@ export function People({
 }) {
   const { me } = directory
   const [step, setStep] = useState<'list' | 'invite'>('list')
-  const [query, search] = useState('')
   const [selection, setSelection] = useState<string[]>([])
   const action = useAction()
   const command = useCommand()
   const fresh = new Set(room.newMemberIds ?? [])
   // The step's own button disappears on each switch, so move focus with it:
-  // into the search field, and back to '참여자 초대' on return.
+  // into the search, or the field itself where a keyboard would cover the names, and back to '참여자 초대' on return.
   const opener = useRef<HTMLButtonElement>(null)
-  const field = useRef<HTMLInputElement>(null)
+  const form = useRef<HTMLFormElement>(null)
   const shown = useRef(step)
   useEffect(() => {
     if (shown.current === step) return
     shown.current = step
-    ;(step === 'invite' ? field : opener).current?.focus()
+    const first = matchMedia('(pointer: coarse)').matches ? 'button' : 'input[type="search"]'
+    const next = step === 'invite' ? form.current?.querySelector<HTMLElement>(first) : opener.current
+    next?.focus()
   }, [step])
   if (step === 'list')
     return (
@@ -53,6 +56,11 @@ export function People({
               {memberLabel(directory, id)}
               {id === me && <Badge>나</Badge>}
               {fresh.has(id) && <Badge tone="blue">새 참여자</Badge>}
+              <PresenceText
+                presence={directory.members.find((member) => member.id === id)?.presence}
+                timeZone={directory.session.timeZone}
+                message={false}
+              />
             </div>
           ))}
         </div>
@@ -60,9 +68,6 @@ export function People({
     )
   const candidates = directory.members.filter((m) => !room.memberIds.includes(m.id))
   const selected = candidates.filter((m) => selection.includes(m.id))
-  const results = candidates.filter((m) => matches(directory, m, query))
-  const toggle = (id: string, on: boolean) =>
-    setSelection((ids) => (on ? [...ids, id] : ids.filter((item) => item !== id)))
   return (
     <Modal
       open
@@ -78,7 +83,8 @@ export function People({
       }}
     >
       <form
-        className="msw-form msw-invite"
+        ref={form}
+        className="msw-form msw-people-first"
         onSubmit={(e) => {
           e.preventDefault()
           if (!selected.length) return
@@ -96,48 +102,18 @@ export function People({
           })
         }}
       >
-        <SearchField
-          ref={field}
-          label="동료 검색"
-          placeholder="이름이나 팀으로 검색"
-          value={query}
-          autoComplete="off"
-          onChange={(e) => search(e.target.value)}
+        <PeopleField
+          inline
+          multiple
+          label="초대할 동료"
+          name="초대할 동료"
+          placeholder="동료를 선택해 주세요"
+          disabled={action.busy}
+          directory={{ ...directory, people: directory.members }}
+          candidates={candidates}
+          value={selection.filter((id) => candidates.some((m) => m.id === id))}
+          onChange={setSelection}
         />
-        {selected.length > 0 && (
-          <ul className="msw-chips" aria-label="선택한 동료">
-            {selected.map((m) => (
-              <li key={m.id}>
-                {m.displayName}
-                <IconButton label={`${m.displayName} 선택 해제`} onClick={() => toggle(m.id, false)}>
-                  <X size={14} />
-                </IconButton>
-              </li>
-            ))}
-          </ul>
-        )}
-        <fieldset className="msw-fields msw-pick" aria-label="초대할 동료">
-          {results.map((member) => {
-            const details = [groupsOf(directory, member), member.title].filter(Boolean).join(' · ')
-            return (
-              <label className="mg-check" key={member.id}>
-                <Avatar name={member.displayName} tone={avatarTone(member.id)} />
-                <span>
-                  <b>{member.displayName}</b>
-                  {details && <small>{details}</small>}
-                </span>
-                <input
-                  type="checkbox"
-                  value={member.id}
-                  aria-label={[member.displayName, details].filter(Boolean).join(' · ')}
-                  checked={selection.includes(member.id)}
-                  onChange={(e) => toggle(member.id, e.target.checked)}
-                />
-              </label>
-            )
-          })}
-          {!results.length && <p>{query ? '찾는 동료가 없어요.' : '초대할 수 있는 동료가 없어요.'}</p>}
-        </fieldset>
         {alertFor(action.error)}
         <div className="mx-actions">
           <Button variant="secondary" disabled={action.busy} onClick={close}>

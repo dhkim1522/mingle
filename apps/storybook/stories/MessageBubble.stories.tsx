@@ -1,6 +1,24 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { MessageBubble } from '@mingle/ui/patterns/work'
 import { Mention } from '@mingle/ui/patterns/work'
+import { type MessageImage, MessageImages } from '@mingle/ui/patterns/images'
+
+const picture = (width: number, height: number, color: string) => ({
+  width,
+  height,
+  src: `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${color}"/><circle cx="50%" cy="50%" r="90" fill="white"/></svg>`,
+  )}`,
+})
+const home = { id: 'home', name: '첫 화면.png', ...picture(1200, 750, '#a45214') }
+const form = { id: 'form', name: '신청 완료 화면.png', ...picture(600, 900, '#08745f') }
+const mail = { id: 'mail', name: '확인 메일.png', ...picture(1000, 700, '#255fbc') }
+const pictured = (images: MessageImage[]) => ({
+  mine: true,
+  author: '윤하린',
+  children: undefined,
+  media: <MessageImages images={images} onOpen={() => {}} onRetry={() => {}} />,
+})
 
 const meta = {
   title: '업무 패턴/메시지 · MessageBubble',
@@ -38,4 +56,14 @@ export const Mentioned: Story = {
       <Mention name="윤하린" /> 시안을 확인해 주세요.
     </MessageBubble>
   ),
+}
+export const Image: Story = { name: '이미지 한 장', args: pictured([home]) }
+export const Album: Story = { name: '이미지 여러 장', args: pictured([mail, home, form]) }
+export const ImageWaiting: Story = {
+  name: '이미지 불러오는 중',
+  args: pictured([{ id: 'wait', name: '첫 화면.png' }]),
+}
+export const ImageFailed: Story = {
+  name: '이미지를 불러오지 못함',
+  args: pictured([{ id: 'fail', name: '첫 화면.png', failed: true }]),
 }

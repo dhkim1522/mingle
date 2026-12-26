@@ -12,19 +12,20 @@ import {
   Notice,
   SearchField,
 } from '@mingle/ui'
-import { CompanyLogo, type OrgNode, OrgTree } from '@mingle/ui/patterns/people'
+import { CompanyLogo, OrgTree } from '@mingle/ui/patterns/people'
 import {
   Bell,
   BriefcaseBusiness,
   Building2,
   CalendarDays,
+  ChevronDown,
   ChevronRight,
-  CircleDot,
   ClipboardCheck,
   Clock3,
   Columns3,
   ContactRound,
   ExternalLink,
+  House,
   LockKeyhole,
   LogOut,
   Menu,
@@ -38,19 +39,26 @@ import {
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, type Client, live } from './api'
 import { Approvals } from './business'
+import type { PersonLabel } from './business-labels'
 import { CompanyCalendar } from './company-calendar'
 import { useLogo } from './company-logo'
 import {
-  useCommand,
   alertFor,
+  CopyButton,
   Loading,
   read,
   Starting,
   submitted,
   useAction,
+  useCommand,
   useDiscardGuard,
 } from './controls'
+import { openWindow } from './device'
+import { useFieldErrors } from './field-errors'
+import { Home } from './home'
 import { Inbox, useInbox } from './inbox'
+import { orgScope } from './org-scope'
+import { PeopleField } from './people-picker'
 import { MyStatus, PresenceText } from './presence'
 import { Attendance, HR } from './staff'
 import { Chat, useOutbox } from './workspace-chat'
@@ -92,6 +100,7 @@ export function Workspace(props: WorkspaceProps) {
 const withoutPresence = (member: Member): Member => ({ ...member, presence: undefined })
 
 const views = [
+  { id: 'home', text: '홈', icon: House },
   { id: 'chat', text: '대화', icon: MessagesSquare },
   { id: 'tasks', text: '업무', icon: Columns3 },
   { id: 'calendar', text: '일정', icon: CalendarDays },
@@ -101,6 +110,8 @@ const views = [
 ] as const
 
 type Area = (typeof views)[number]['id'] | 'hr'
+// The phone's bottom bar has five places. The rest are under 더보기.
+const extras: readonly Area[] = ['calendar', 'directory', 'attendance', 'hr']
 
 // Browser history has only a per-mount nonce, step and screen type.
 // Keep room IDs in this session's memory, outside URLs and history state.
@@ -143,9 +154,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const [target, setTarget] = useState<number>()
   const [work, setWork] = useState<WorkDestination>()
   const [approval, setApproval] = useState<string>()
+  const [companyEvent, setCompanyEvent] = useState<Schema['CompanyEvent']>()
   const [team, setTeam] = useState(() => workViews.lastTeam ?? '')
   const [roomDialog, setRoomDialog] = useState<Member | 'new' | GroupRoom>()
-  const [convert, setConvert] = useState<string>()
+  const [convert, setConvert] = useState<{ id?: string; line?: string }>()
   const [created, setCreated] = useState<Schema['Task']>()
   const [version, update] = useState({ directory: 0, chat: 0, work: 0, notices: 0, presence: 0, groups: 0 })
   const refresh = useCallback((type: string) => {
@@ -206,6 +218,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       history.replaceState({ visit, area: next, step: step.current, room: !!room }, '', '/app')
       setWork(undefined)
       setApproval(undefined)
+      setCompanyEvent(undefined)
       setCorrection(undefined)
       setTarget(undefined)
       setCreated(undefined)
@@ -224,9 +237,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     setCorrection(id)
     setArea('hr')
   }
+  const adminGuard = useDiscardGuard()
   function openAdmin() {
     // Keep the conversation and any unsent attachments in this tab.
-    window.open('/admin', '_blank', 'noopener,noreferrer')
+    openWindow('/admin', adminGuard.request)
   }
   const roomList = useRows<Room>(
     client,
@@ -270,6 +284,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const hiddenRooms = useMemo(() => roomRows?.filter((room) => room.hidden) ?? [], [roomRows])
   const visibleRooms = useMemo(() => roomRows?.filter((room) => !room.hidden), [roomRows])
   const rooms = { ...roomList, rows: visibleRooms }
+  // The open conversation reads its new messages without waiting for the room list.
+  const roomSignals = useRef(new Set<(roomId: string) => void>())
   useEffect(
     () =>
       live(
@@ -277,7 +293,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         (type, event) => {
           if (type === 'room.changed' && event?.readSeq !== undefined) {
             acknowledgeRead(event.resourceId, event.readSeq)
-          } else refresh(type)
+          } else {
+            if (type === 'room.changed' && event)
+              for (const signal of roomSignals.current) signal(event.resourceId)
+            refresh(type)
+          }
         },
         onRevoked,
       ),
@@ -293,15 +313,19 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       onTransientError: withoutPresence,
     },
   )
+  // A failed read only costs the names of those who left, so it never holds the workspace back.
+  const inactive = useRows<PersonLabel>(
+    client,
+    '/inactive-members?limit=100',
+    version.directory + version.groups,
+    version.directory + version.groups,
+  )
+  const me = session.membership.membershipId
   const [statusOpen, openStatus] = useState(false)
   // Meetings, absences and the local workday can change without any write.
-  // Refresh only while a surface showing presence is visible. Manual choices
-  // also have an exact deadline, which may be before the next minute boundary.
-  const showPresence =
-    more ||
-    statusOpen ||
-    area === 'directory' ||
-    (area === 'chat' && roomRows?.some((room) => room.id === roomId && room.kind === 'direct'))
+  // Refresh only while a surface showing presence is visible. My own choice
+  // also has an exact deadline, which may be before the next minute boundary.
+  const showPresence = more || statusOpen || area === 'directory' || area === 'chat'
   useEffect(() => {
     if (!showPresence) return
     let timer: number
@@ -310,12 +334,9 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       if (document.hidden) return
       const now = Date.now()
       let next = 60_000 - (now % 60_000)
-      for (const person of members.rows ?? []) {
-        const until = person.presence?.until
-        if (!until) continue
-        const delay = Date.parse(until) - now
-        if (delay > 0) next = Math.min(next, delay)
-      }
+      const until = members.rows?.find((person) => person.id === me)?.presence?.until
+      const delay = until ? Date.parse(until) - now : 0
+      if (delay > 0) next = Math.min(next, delay)
       timer = window.setTimeout(() => {
         refresh('presence.changed')
         schedule()
@@ -331,7 +352,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [showPresence, members.rows, refresh])
+  }, [showPresence, members.rows, me, refresh])
   useEffect(() => {
     if (showPresence) refresh('presence.changed')
   }, [showPresence, refresh])
@@ -365,14 +386,14 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     mobile.addEventListener('change', sync)
     return () => mobile.removeEventListener('change', sync)
   }, [inRoom, roomId, visit, pushStep])
-  const me = session.membership.membershipId
   const self = members.rows?.find((person) => person.id === me)
   const directory =
-    members.rows && teams.rows
+    members.rows && teams.rows && (inactive.rows || inactive.error)
       ? {
           client,
           session,
           members: members.rows,
+          names: [...members.rows, ...(inactive.rows ?? [])],
           teams: teams.rows,
           me,
           myTeams: teams.rows
@@ -398,6 +419,16 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     setWork(next)
     setArea('tasks')
   }
+  function openApproval(id: string) {
+    visitLink((previous) => previous + 1)
+    setApproval(id)
+    setArea('approvals')
+  }
+  function openCalendar(event?: Schema['CompanyEvent']) {
+    visitLink((previous) => previous + 1)
+    setCompanyEvent(event)
+    setArea('calendar')
+  }
   function enter(id: string, seq?: number) {
     if (area === 'chat' && id === roomId && target === seq) {
       inbox.close()
@@ -415,7 +446,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   }
   const logoSrc = useLogo(client, session.logo)
   const companyLogo = session.logo && logoSrc !== null && (
-    <CompanyLogo src={logoSrc} company={session.membership.tenantName} />
+    <CompanyLogo
+      src={logoSrc}
+      company={session.membership.tenantName}
+      width={session.logo.width}
+      height={session.logo.height}
+    />
   )
   if (!directory && !members.error && !teams.error) return <Starting />
   return (
@@ -435,10 +471,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       </header>
       <nav className="msw-rail mg-sidebar mg-navigation" aria-label="주 메뉴">
         {companyLogo ? (
-          // The company logo takes the mark's square; the Mingle lettering stays below it.
+          // A company with its own logo reads its own name below it instead of the Mingle lettering.
           <span className="msw-brand">
             {companyLogo}
-            <span role="img" aria-label="Mingle" style={{ maskImage: `url("${wordmark}")` }} />
+            <strong title={session.membership.tenantName}>{session.membership.tenantName}</strong>
           </span>
         ) : (
           <span className="msw-brand" role="img" aria-label="Mingle">
@@ -463,12 +499,13 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             {session.menus.includes(id) && (
               <button
                 type="button"
-                className={id === 'attendance' || id === 'calendar' ? 'msw-extra' : undefined}
+                className={extras.includes(id) ? 'msw-extra' : undefined}
                 aria-current={!inbox.open && id === area ? 'page' : undefined}
                 onClick={() => {
                   if (area === id) return inbox.close()
                   setWork(undefined)
                   setApproval(undefined)
+                  setCompanyEvent(undefined)
                   setTarget(undefined)
                   setArea(id)
                 }}
@@ -485,11 +522,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
           className="msw-more"
           data-utility=""
           aria-haspopup="dialog"
-          aria-current={
-            !inbox.open && (area === 'hr' || area === 'attendance' || area === 'calendar')
-              ? 'page'
-              : undefined
-          }
+          aria-current={!inbox.open && extras.includes(area) ? 'page' : undefined}
           onClick={() => showMore(true)}
         >
           <Menu size={22} />
@@ -557,20 +590,25 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
           }}
         >
           <div className="msw-form">
-            <div className="mx-inline">
-              {self && <Avatar name={self.displayName} tone={avatarTone(me)} size={40} />}
-              <strong>{self?.displayName}</strong>
-              {session.membership.tenantName}
-            </div>
             <Button
-              variant="secondary"
-              aria-label="내 상태"
+              variant="ghost"
+              className="msw-mine"
+              aria-description="내 상태 바꾸기"
               onClick={() => openFromMenu(() => openStatus(true))}
             >
-              <CircleDot size={18} />내 상태
-              {self?.presence && (
-                <PresenceText presence={self.presence} timeZone={session.timeZone} message={false} />
-              )}
+              {self && <Avatar name={self.displayName} tone={avatarTone(me)} size={40} />}
+              <span>
+                <span>
+                  <strong>{self?.displayName}</strong>
+                  <small>{session.membership.tenantName}</small>
+                </span>
+                {self?.presence ? (
+                  <PresenceText presence={self.presence} timeZone={session.timeZone} until />
+                ) : (
+                  <small>상태 설정</small>
+                )}
+              </span>
+              <ChevronRight size={18} aria-hidden />
             </Button>
             {inRoom && !inbox.open && (
               <Button
@@ -583,9 +621,15 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               </Button>
             )}
             {active.some((view) => view.id === 'calendar') && (
-              <Button variant="secondary" onClick={() => openFromMenu(() => setArea('calendar'))}>
+              <Button variant="secondary" onClick={() => openFromMenu(() => openCalendar())}>
                 <CalendarDays size={18} />
                 일정
+              </Button>
+            )}
+            {active.some((view) => view.id === 'directory') && (
+              <Button variant="secondary" onClick={() => openFromMenu(() => setArea('directory'))}>
+                <ContactRound size={18} />
+                주소록
               </Button>
             )}
             {active.some((view) => view.id === 'attendance') && (
@@ -636,6 +680,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
           }}
         />
       )}
+      {adminGuard.dialog}
       {!directory ? (
         <main className="msw-padded">
           <Loading error={members.error || teams.error} reload={() => refresh('ready')} />
@@ -653,14 +698,22 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               }}
               showWork={showWork}
               onReview={openHR}
-              openApproval={(id) => {
-                visitLink((previous) => previous + 1)
-                setApproval(id)
-                setArea('approvals')
-              }}
+              openApproval={openApproval}
             />
           )}
           <div className="msw-content">
+            {area === 'home' && (
+              <main className="msw-section">
+                <Home
+                  client={client}
+                  session={session}
+                  revision={version.work}
+                  showWork={showWork}
+                  openApproval={openApproval}
+                  openCalendar={openCalendar}
+                />
+              </main>
+            )}
             {area === 'approvals' && (
               <main className="msw-section">
                 <Approvals key={linkVisit} client={client} session={session} initialApprovalId={approval} />
@@ -672,7 +725,13 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               </main>
             )}
             {area === 'calendar' && (
-              <CompanyCalendar directory={directory} revision={version.work} refresh={refresh} />
+              <CompanyCalendar
+                key={linkVisit}
+                directory={directory}
+                revision={version.work}
+                refresh={refresh}
+                initial={companyEvent}
+              />
             )}
             {area === 'attendance' && (
               <main className="msw-section">
@@ -705,10 +764,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 enter={enter}
                 newRoom={(person) => setRoomDialog(person ?? 'new')}
                 connection={version.directory}
+                signals={roomSignals}
                 refresh={refresh}
                 convert={setConvert}
                 created={created}
-                showTask={() => setConvert('')}
+                showTask={() => setConvert({})}
                 showWork={showWork}
               />
             )}
@@ -752,14 +812,15 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               }}
             />
           )}
-          {convert !== undefined && (
+          {convert && (
             <TaskEditor
               directory={directory}
               revision={version.work}
               sourceRevision={version.chat}
               initialTeam={directory.myTeams[0]?.id ?? ''}
-              task={convert ? undefined : created}
-              sourceId={convert || undefined}
+              task={convert.id ? undefined : created}
+              sourceId={convert.id}
+              sourceLine={convert.line}
               close={() => setConvert(undefined)}
               openSource={(room, seq) => {
                 setConvert(undefined)
@@ -813,48 +874,60 @@ function AddressBook({
   const { teams, members, session, me } = directory
   const [teamId, selectTeam] = useState('')
   const [groupId, selectGroup] = useState('')
-  const select = (id: string) => {
-    selectGroup('')
-    selectTeam(id)
+  const [query, search] = useState('')
+  // Narrow screens keep the tree in one line until it is needed.
+  const [unfolded, unfold] = useState(false)
+  const fold = useRef<HTMLButtonElement>(null)
+  const select = (next: { team?: string; group?: string }) => {
+    selectTeam(next.team ?? '')
+    selectGroup(next.group ?? '')
+    search('')
+    unfold(false)
+    fold.current?.focus()
   }
   const group = groups?.find((item) => item.id === groupId)
   const others = group ? members.filter((m) => m.id !== me && group.memberIds.includes(m.id)) : []
   const chat = session.menus.includes('chat')
-  const [query, search] = useState('')
   const [selected, choose] = useState('')
   const person = members.find((m) => m.id === selected)
-  const direct = useRef<Member | undefined>(undefined)
-  function branch(parent: string | null): OrgNode[] {
-    return teams
-      .filter((team) => team.parentId === parent)
-      .map((team) => ({
-        id: team.id,
-        name: team.name,
-        count: members.filter((person) => person.teamIds.includes(team.id)).length,
-        organizationType: team.organizationType,
-        children: branch(team.id),
-      }))
+  const next = useRef<() => void>(undefined)
+  const leave = (then: () => void) => {
+    next.current = then
+    choose('')
   }
-  const visible = members.filter(
-    (m) =>
-      (group ? group.memberIds.includes(m.id) : !teamId || m.teamIds.includes(teamId)) &&
-      matches(directory, m, query),
-  )
+  const scope = orgScope(teams, members)
+  // A search always covers the whole company; clearing it brings the chosen team back.
+  const searching = !!query.trim()
+  const shown = searching ? undefined : group
+  const team = teams.find((item) => item.id === teamId)
+  const { main, extra } = searching
+    ? { main: members.filter((m) => matches(directory, m, query)), extra: [] }
+    : group
+      ? { main: members.filter((m) => group.memberIds.includes(m.id)), extra: [] }
+      : team
+        ? scope.members(team.id)
+        : { main: members, extra: [] }
+  const visible = [...main, ...extra]
   return (
     <>
       <main className="msw-section">
         <div className="msw-page">
           <header className="msw-top">
             <h1>주소록</h1>
-            <SearchField
-              label="이름, 팀, 이메일 검색"
-              placeholder="이름 또는 팀 검색"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
           </header>
           <div className="msw-address">
-            <aside className="msw-org">
+            <aside className="msw-org" data-open={unfolded}>
+              <Button
+                ref={fold}
+                variant="ghost"
+                className="msw-org-fold"
+                aria-expanded={unfolded}
+                onClick={() => unfold(!unfolded)}
+              >
+                <IconTile icon={Network} size="section" />
+                <strong>{(!searching && (group ?? team)?.name) || session.membership.tenantName}</strong>
+                <ChevronDown size={18} aria-hidden />
+              </Button>
               <h2>
                 <IconTile icon={Network} size="section" />
                 조직도
@@ -865,11 +938,11 @@ function AddressBook({
                     id: '',
                     name: session.membership.tenantName,
                     count: members.length,
-                    children: branch(null),
+                    children: scope.nodes(null),
                   },
                 ]}
-                selectedId={group ? undefined : teamId}
-                onSelect={select}
+                selectedId={group || searching ? 'none' : teamId}
+                onSelect={(id) => select({ team: id })}
               />
               {(!groups || groups.length > 0) && (
                 <>
@@ -885,12 +958,12 @@ function AddressBook({
                     <ul className="mg-org-tree" aria-label="그룹">
                       {groups.map((item) => (
                         <li key={item.id}>
-                          <div className="mg-org-row" data-selected={item.id === groupId}>
+                          <div className="mg-org-row" data-selected={item.id === shown?.id}>
                             <button
                               type="button"
                               className="mg-org-select"
-                              aria-pressed={item.id === groupId}
-                              onClick={() => selectGroup(item.id)}
+                              aria-pressed={item.id === shown?.id}
+                              onClick={() => select({ group: item.id })}
                             >
                               <span>
                                 {item.name} · {item.memberIds.length}명
@@ -907,44 +980,47 @@ function AddressBook({
             <section className="msw-directory">
               <div className="msw-between msw-address-head">
                 <div className="msw-row">
-                  <strong>
-                    {group?.name ?? teams.find((item) => item.id === teamId)?.name ?? '전체 구성원'}
-                  </strong>
-                  <Badge>{visible.length}명</Badge>
+                  <strong>{searching ? '검색 결과' : (group?.name ?? team?.name ?? '전체 구성원')}</strong>
+                  <Badge>{main.length}명</Badge>
                 </div>
-                <span className="msw-group-actions">
-                  {group && chat && (
-                    <Button
-                      disabled={!others.length}
-                      aria-describedby={others.length ? undefined : 'msw-group-alone'}
-                      onClick={() =>
-                        startGroup({
-                          id: group.id,
-                          version: group.version,
-                          name: group.name,
-                          memberIds: others.map((m) => m.id),
-                        })
-                      }
-                    >
-                      <MessagesSquare size={16} />
-                      {others.length === 1 ? '1:1 대화' : '그룹 대화'}
-                    </Button>
-                  )}
-                </span>
+                {shown && chat && (
+                  <Button
+                    disabled={!others.length}
+                    aria-describedby={others.length ? undefined : 'msw-group-alone'}
+                    onClick={() =>
+                      startGroup({
+                        id: shown.id,
+                        version: shown.version,
+                        name: shown.name,
+                        memberIds: others.map((m) => m.id),
+                      })
+                    }
+                  >
+                    <MessagesSquare size={16} />
+                    {others.length === 1 ? '1:1 대화' : '그룹 대화'}
+                  </Button>
+                )}
+                <SearchField
+                  label="이름, 팀, 이메일 검색"
+                  placeholder="이름, 팀, 이메일 검색"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
               </div>
-              {group?.description && <p className="msw-group-note">{group.description}</p>}
-              {group && chat && !others.length && (
+              {shown?.description && <p className="msw-group-note">{shown.description}</p>}
+              {shown && chat && !others.length && (
                 <p className="msw-group-note" id="msw-group-alone">
                   대화할 다른 구성원이 아직 그룹에 없어요.
                 </p>
               )}
               {visible.map((member) => (
                 <div className="msw-person" key={member.id}>
-                  <button type="button" onClick={() => (member.id === me ? myStatus() : choose(member.id))}>
+                  <button type="button" onClick={() => choose(member.id)}>
                     <Avatar name={member.displayName} tone={avatarTone(member.id)} />
                     <span>
                       <b>{member.displayName}</b>
-                      {group?.leaderId === member.id && <Badge>그룹장</Badge>}
+                      {shown?.leaderId === member.id && <Badge>그룹장</Badge>}
+                      {extra.includes(member) && <Badge>겸직</Badge>}
                       <small>
                         {[groupsOf(directory, member) || '소속 팀 없음', member.title]
                           .filter(Boolean)
@@ -958,9 +1034,9 @@ function AddressBook({
               ))}
               {!visible.length && (
                 <EmptyState
-                  icon={query ? Search : UsersRound}
+                  icon={searching ? Search : UsersRound}
                   title={
-                    query
+                    searching
                       ? '검색 결과가 없어요'
                       : group
                         ? '이 그룹에 표시할 구성원이 없어요'
@@ -979,18 +1055,16 @@ function AddressBook({
           open
           onOpenChange={() => choose('')}
           onAfterClose={() => {
-            const next = direct.current
-            direct.current = undefined
-            if (next) start(next)
+            const then = next.current
+            next.current = undefined
+            then?.()
           }}
         >
           <div className="msw-form">
             <div className="msw-profile">
               <Avatar name={person.displayName} tone={avatarTone(person.id)} size={75} />
               <h2>{person.displayName}</h2>
-              <p>
-                {[groupsOf(directory, person) || '소속 팀 없음', person.title].filter(Boolean).join(' · ')}
-              </p>
+              {person.title && <p>{person.title}</p>}
             </div>
             <div className="msw-profile-data">
               {person.presence && (
@@ -1001,49 +1075,55 @@ function AddressBook({
               )}
               <p>
                 <span>소속</span>
-                <b>
-                  {[session.membership.tenantName, groupsOf(directory, person)].filter(Boolean).join(' · ')}
-                </b>
+                <b>{groupsOf(directory, person) || '소속 팀 없음'}</b>
               </p>
               {person.workEmail && (
                 <p>
                   <span>이메일</span>
-                  <a
-                    className="msw-link"
+                  <Contact
+                    label="이메일"
+                    value={person.workEmail}
                     href={`mailto:${encodeURIComponent(person.workEmail).replace('%40', '@')}`}
-                  >
-                    {person.workEmail}
-                  </a>
+                  />
                 </p>
               )}
               {person.workPhone && (
                 <p>
                   <span>연락처</span>
-                  <a className="msw-link" href={`tel:${person.workPhone.replace(/[^\d+]/g, '')}`}>
-                    {person.workPhone}
-                  </a>
+                  <Contact
+                    label="연락처"
+                    value={person.workPhone}
+                    href={`tel:${person.workPhone.replace(/[^\d+]/g, '')}`}
+                  />
                 </p>
               )}
             </div>
-            <div className="mx-actions">
-              <Button variant="secondary" onClick={() => choose('')}>
-                닫기
-              </Button>
-              {person.id !== me && session.menus.includes('chat') && (
-                <Button
-                  onClick={() => {
-                    direct.current = person
-                    choose('')
-                  }}
-                >
-                  1:1 대화
-                </Button>
-              )}
-            </div>
+            {(person.id === me || chat) && (
+              <div className="mx-actions">
+                {person.id === me ? (
+                  <Button variant="secondary" onClick={() => leave(myStatus)}>
+                    내 상태 변경
+                  </Button>
+                ) : (
+                  <Button onClick={() => leave(() => start(person))}>1:1 대화</Button>
+                )}
+              </div>
+            )}
           </div>
         </Modal>
       )}
     </>
+  )
+}
+
+function Contact({ label, value, href }: { label: string; value: string; href: string }) {
+  return (
+    <span className="msw-contact">
+      <a className="msw-link" href={href}>
+        {value}
+      </a>
+      <CopyButton label={label} object={label + (label === '이메일' ? '을' : '를')} value={value} />
+    </span>
   )
 }
 
@@ -1064,7 +1144,6 @@ function NewRoom({
   enter: (id: string) => void
 }) {
   const [selection, setSelection] = useState<string[]>(preset?.memberIds ?? (initial ? [initial.id] : []))
-  const [query, search] = useState('')
   const action = useAction()
   const command = useCommand()
   const source = preset && groups?.find((item) => item.id === preset.id)
@@ -1084,6 +1163,7 @@ function NewRoom({
   const missing = !!preset && !!groups && !source
   const waiting = !!preset && (!source || rejected === groups)
 
+  const fields = useFieldErrors<'name'>('msw-room')
   const [groupName, setGroupName] = useState(preset?.name ?? '')
   const guard = useDiscardGuard()
   const title = editedName ? groupName : (source?.name ?? groupName)
@@ -1093,15 +1173,10 @@ function NewRoom({
   const selected = members.filter((m) => !!preset !== selectedIds.has(m.id))
   // The number of people decides the kind: one is a direct room, more a group.
   const group = selected.length > 1
-  function pick(id: string, checked: boolean) {
-    if (preset) setExcluded(checked ? excluded.filter((value) => value !== id) : [...excluded, id])
-    else setSelection(checked ? [...selection, id] : selection.filter((value) => value !== id))
-  }
   const picked = new Set(selected.map((m) => m.id))
   const unsaved = preset
     ? (editedName && title !== source?.name) || excluded.length > 0
     : !!title.trim() || selection.length > (initial ? 1 : 0)
-  const results = members.filter((m) => matches(directory, m, query) || (!preset && picked.has(m.id)))
   const blocked = waiting || !selected.length
   // An unnamed group shows the other participants, as the room list will.
   const autoName = autoRoomName(selected.map((m) => m.displayName))
@@ -1115,10 +1190,10 @@ function NewRoom({
     >
       {guard.dialog}
       <form
-        className={preset ? 'msw-form msw-room-invite' : 'msw-form'}
+        className={group ? 'msw-form msw-people-first msw-named' : 'msw-form msw-people-first'}
         onSubmit={submitted((values) =>
           action.run(async () => {
-            if (blocked) return
+            if (blocked || !fields.check({})) return
             const otherMemberIds = selected.map((m) => m.id)
             const name = read(values, 'name')
             const body: Schema['RoomInput'] = group
@@ -1141,23 +1216,6 @@ function NewRoom({
           }),
         )}
       >
-        {group && (
-          <label htmlFor="msw-room-name">
-            대화방 이름 (선택)
-            <Input
-              value={title}
-              onChange={(e) => {
-                setEditedName(true)
-                setGroupName(e.target.value)
-              }}
-              name="name"
-              id="msw-room-name"
-              maxLength={100}
-              autoComplete="off"
-              placeholder={autoName}
-            />
-          </label>
-        )}
         {preset &&
           (groupError ? (
             <GroupFailure retry={retryGroups} />
@@ -1170,55 +1228,41 @@ function NewRoom({
               <Notice tone="warning">그룹 구성원이 바뀌었어요. 초대할 사람을 다시 확인해 주세요.</Notice>
             )
           ))}
-        {preset && group && (
-          <div className="msw-between">
-            <b>초대할 구성원</b>
-            <Badge>{selected.length}명 선택</Badge>
-          </div>
+        {(!waiting || members.length > 0) && (
+          <PeopleField
+            inline
+            multiple
+            label={preset ? '초대할 구성원' : '대화 상대'}
+            name={preset ? '초대할 구성원' : '대화 상대'}
+            placeholder="대화 상대를 선택해 주세요"
+            disabled={action.busy}
+            directory={{ ...directory, people: directory.members }}
+            candidates={members}
+            value={preset ? selected.map((m) => m.id) : selection.filter((id) => picked.has(id))}
+            onChange={(ids) =>
+              preset
+                ? setExcluded(members.filter((m) => !ids.includes(m.id)).map((m) => m.id))
+                : setSelection(ids)
+            }
+          />
         )}
-        <SearchField
-          label="구성원 검색"
-          placeholder="이름 또는 팀 검색"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        <fieldset
-          disabled={action.busy}
-          className="msw-fields msw-pick"
-          aria-label={preset ? '초대할 구성원' : '대화 상대'}
-        >
-          {results.map((member) => {
-            const details = [groupsOf(directory, member), member.title].filter(Boolean).join(' · ')
-            return (
-              <label className="mg-check" key={member.id}>
-                <Avatar name={member.displayName} tone={avatarTone(member.id)} />
-                <span>
-                  <b>{member.displayName}</b>
-                  {details && <small>{details}</small>}
-                </span>
-                <input
-                  type="checkbox"
-                  name="recipient"
-                  value={member.id}
-                  aria-label={[member.displayName, details].filter(Boolean).join(' · ')}
-                  checked={picked.has(member.id)}
-                  onChange={(e) => pick(member.id, e.target.checked)}
-                />
-              </label>
-            )
-          })}
-          {!waiting && !results.length && (
-            <p>{query ? '검색 결과가 없어요.' : '대화할 수 있는 구성원이 없어요.'}</p>
-          )}
-        </fieldset>
-        {preset && group && (
-          <small>새 대화방을 만들어요. 이후 그룹을 변경해도 대화방 참여자는 유지돼요.</small>
-        )}
-        {(!preset || !group) && (
-          <small role="status" className="msw-room-count">
-            {!!selected.length &&
-              `${selected.length}명 선택 · ${group ? '그룹 대화' : '1:1 대화'}로 시작해요`}
-          </small>
+        {group && (
+          <label htmlFor="msw-room-name">
+            대화방 이름 (선택)
+            <Input
+              value={title}
+              onChange={(e) => {
+                setEditedName(true)
+                setGroupName(e.target.value)
+              }}
+              name="name"
+              id="msw-room-name"
+              autoComplete="off"
+              placeholder={autoName}
+              {...fields.field('name', { limit: 100 })}
+            />
+            {fields.message('name')}
+          </label>
         )}
         {alertFor(action.error)}
         <div className="mx-actions">

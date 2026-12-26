@@ -228,14 +228,24 @@ export async function roomAccess(ctx: Context, write: boolean) {
 // Search uses a read-only POST so keywords don't end up in access logs. The
 // token points at the last row, not an offset that shifts on sends/deletions.
 export async function searchMessages(ctx: Context): Promise<Schema['MessageSearchPage']> {
-  const { keyword: raw } = ctx.body as Schema['MessageSearch']
+  const { keyword: raw, roomId } = ctx.body as Schema['MessageSearch']
   const keyword = clean(raw)
   const limit = Number(ctx.query.limit ?? 30)
   const { sid, auth } = ctx as Access
   const cursorFor = (id: string) =>
     id +
     '.' +
-    seal('message-search', sid, ctx.tenant, ctx.member, auth.permission_version, keyword, limit, id)
+    seal(
+      'message-search',
+      sid,
+      ctx.tenant,
+      ctx.member,
+      auth.permission_version,
+      keyword,
+      limit,
+      ...(roomId ? [roomId] : []),
+      id,
+    )
   const cursor = ctx.query.cursor
   const before = cursor?.slice(0, cursor.lastIndexOf('.'))
   if (cursor && (!before || cursor !== cursorFor(before))) fail(400, 'INVALID_CURSOR')
@@ -255,8 +265,9 @@ export async function searchMessages(ctx: Context): Promise<Schema['MessageSearc
       WHERE m.tenant_id=$1 AND m.deleted_at IS NULL AND m.kind='text' AND strpos(lower(m.body),lower($3))>0
         AND ($4::text IS NULL OR (m.created_at,m.id) <
           (SELECT created_at,id FROM messages WHERE tenant_id=$1 AND id=$4))
+        AND ($6::text IS NULL OR m.room_id=$6)
       ORDER BY m.created_at DESC,m.id DESC LIMIT $5`,
-    [ctx.tenant, ctx.member, keyword, before, limit + 1],
+    [ctx.tenant, ctx.member, keyword, before, limit + 1, roomId],
   )
   return {
     items: rows.slice(0, limit).map(({ room_id, seq, sender_id, excerpt, created_at }) => ({
@@ -355,13 +366,12 @@ export async function sendMessage(ctx: Context) {
   const ids = attachmentIds ?? []
   const next = access.last_seq + 1
   const { rows } = await db.query<MessageRow>(
-    `INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,file_ids,reply_seq)
+    `WITH room AS (
+       UPDATE rooms SET last_seq=$3,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2
+     )
+     INSERT INTO messages (tenant_id,room_id,seq,sender_id,client_message_id,body,file_ids,reply_seq)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,room_id,seq,sender_id,body,created_at,file_ids,reply_seq`,
     [tenant, roomId, next, member, clientMessageId, body, ids, replyToSeq],
-  )
-  await db.query(
-    'UPDATE rooms SET last_seq=$3,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
-    [tenant, roomId, next],
   )
   if (ids.length) {
     const result = await db.query(
@@ -378,16 +388,16 @@ export async function sendMessage(ctx: Context) {
       : { ids: [], all: false }
   // A room's own alert setting outranks the notification types in settings:
   // 'all' hears every message, 'mentions' only a call by name or @모두, 'off' nothing.
-  const targets = await db.query<{ member_id: string; alerts: string }>(
-    "SELECT member_id,alerts FROM room_members WHERE tenant_id=$1 AND room_id=$2 AND member_id<>$3 AND alerts<>'off'",
-    [tenant, roomId, member],
+  await db.query(
+    `INSERT INTO notices(tenant_id,member_id,kind,target_id,category,mention)
+     SELECT m.tenant_id,m.id,'message',$3,$4,c.called
+       FROM room_members p
+       JOIN members m ON m.tenant_id=p.tenant_id AND m.id=p.member_id AND m.status='active'
+       CROSS JOIN LATERAL (SELECT $6::boolean OR p.member_id=ANY($7::text[]) AS called) c
+      WHERE p.tenant_id=$1 AND p.room_id=$2 AND p.member_id<>$5
+        AND (p.alerts='all' OR (p.alerts='mentions' AND c.called))`,
+    [tenant, roomId, rows[0].id, access.kind, member, called.all, called.ids],
   )
-  const isCalled = (id: string) => called.all || called.ids.includes(id)
-  const plain = targets.rows.filter((r) => r.alerts === 'all' && !isCalled(r.member_id))
-  const mentioned = targets.rows.filter((r) => isCalled(r.member_id))
-  const memberIds = (list: typeof plain) => list.map((r) => r.member_id)
-  await notify(ctx as Access, 'message', rows[0].id, memberIds(plain), access.kind)
-  await notify(ctx as Access, 'message', rows[0].id, memberIds(mentioned), access.kind, [], access.kind, true)
   await emit(ctx, 'room.changed', roomId, access.version + 1, { roomId })
   return messageValue({ ...rows[0], quote, mention_ids: called.ids, mention_all: called.all })
 }

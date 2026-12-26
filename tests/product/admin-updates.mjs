@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 import { activateLink } from './password-links.mjs'
+import { chooseOne, peopleField, peopleList } from './people.mjs'
 
 // A separate company keeps suspension and recovery isolated from the other suites.
 export async function adminUpdates(browser, origin, keys) {
@@ -76,7 +77,10 @@ export async function adminUpdates(browser, origin, keys) {
     await button(admin, '재활성화').click()
     const membership = dialog.getByRole('group', { name: '팀과 소속' })
     const teamChoice = membership.getByLabel('주 소속 팀', { exact: true })
-    await expect(teamChoice).toHaveValue('')
+    // The previous team is filled in, but not the roles held there.
+    await expect(teamChoice).toHaveValue(team.id)
+    await expect(dialog.getByText('이전 팀을 채웠어요.')).toBeVisible()
+    await teamChoice.selectOption('')
     // Saving without a team names the problem under the team fields instead of blocking the button.
     const noTeam = membership.getByRole('checkbox', { name: '소속 팀 없이 복직' })
     const teamError = dialog.getByText('복직할 팀을 선택하거나 소속 팀 없이 복직을 선택해 주세요.')
@@ -104,13 +108,28 @@ export async function adminUpdates(browser, origin, keys) {
     const {
       accounts: [held, gone, stale],
     } = await client.post('/admin/accounts', { accounts: [issue('held'), issue('gone'), issue('stale')] })
-    for (const [id, status] of [
-      [held.id, 'suspended'],
-      [gone.id, 'departed'],
-    ]) {
-      const row = await client.get('/admin/members/' + id)
-      await client.patch('/admin/members/' + id, { status }, row.etag)
-    }
+    const heldRow = await client.get('/admin/members/' + held.id)
+    await client.patch('/admin/members/' + held.id, { status: 'suspended' }, heldRow.etag)
+    // The chosen successor is what the departure sends.
+    const goneRow = admin.locator('.ma-members > div').filter({ hasText: gone.email })
+    await button(goneRow, '계정 관리').click()
+    await button(dialog, /^퇴사/).click()
+    const successor = '미완료 업무 인계 대상'
+    await peopleField(dialog, successor).click()
+    await expect(peopleList(admin, successor)).toBeVisible()
+    // The list starts listening for presses outside one timer after it opens.
+    await admin.evaluate(() => new Promise((done) => setTimeout(done)))
+    // The first press outside closes the list and leaves the window open.
+    await admin.mouse.click(5, 5)
+    await expect(peopleList(admin, successor)).toHaveCount(0)
+    await expect(dialog).toBeVisible()
+    await chooseOne(dialog, successor, '신규 구성원')
+    const [departure] = await Promise.all([
+      admin.waitForRequest((r) => r.method() === 'PATCH' && r.url().endsWith('/admin/members/' + gone.id)),
+      button(dialog, /^퇴사/).click(),
+    ])
+    expect(departure.postDataJSON()).toEqual({ status: 'departed', handoverId: account.id })
+    await expect(dialog).toHaveCount(0)
     await fixture(origin, (db) =>
       db.query("UPDATE accounts SET temporary_until=now()-interval '1 hour' WHERE email=$1", [stale.email]),
     )
@@ -146,37 +165,65 @@ export async function adminUpdates(browser, origin, keys) {
     await loginPage(ops, origin, keys, 'owner', '/admin')
     await button(ops, new RegExp(name)).click()
     const modal = ops.getByRole('dialog')
-    await modal.locator('[name=reason]').fill('신규 회사 지원')
-    await modal.locator('[name=password]').fill(keys.owner)
-    await button(modal, '접근 시작').click()
-    await button(ops, '회사 자료').click()
+    async function act(label, reason, submit) {
+      await button(ops, label).click()
+      await modal.locator('[name=reason]').fill(reason)
+      await modal.locator('[name=password]').fill(keys.owner)
+      await button(modal, submit).click()
+      await expect(modal).toHaveCount(0)
+    }
+    await act(/회사 자료 열람/, '신규 회사 지원', '접근 시작')
     const kinds = ops.getByRole('combobox', { name: '자료 종류' })
     await kinds.selectOption('teams')
-    const heading = ops.getByRole('heading', { name: '팀 · 2건' })
-    await expect(heading).toBeFocused()
-    await expect(heading).toBeInViewport({ ratio: 1 })
+    await expect(ops.getByText('2건', { exact: true })).toBeVisible()
     await expect(ops.getByText('상위 팀 · 운영실')).toBeVisible()
+    await button(ops, '대화').click()
     await kinds.selectOption('messages')
     await expect(ops.getByText(/작성자 신규 구성원/)).toBeVisible()
+    await button(ops, '나가기').click()
 
-    async function changeState(label) {
-      await button(ops, new RegExp(label)).click()
-      await modal.locator('[name=reason]').fill('운영 상태 전환 확인')
-      await button(modal, '변경').click()
-    }
+    // Renaming asks once more and shows at once.
+    const renamed = name + ' 스튜디오'
+    await button(ops, '수정').click()
+    await modal.locator('[name=name]').fill(renamed)
+    await modal.locator('[name=reason]').fill('회사 이름 변경 요청')
+    await modal.locator('[name=password]').fill(keys.owner)
+    await button(modal, '저장').click()
+    await expect(modal).toHaveCount(0)
+    await expect(ops.locator('.ma-company-name')).toContainText(renamed)
+
+    // A company changed elsewhere is reported, not overwritten.
+    await button(ops, '수정').click()
+    const latest = (await operator.get('/platform/tenants')).items.find((item) => item.id === company.id)
+    await operator.patch(
+      '/platform/tenants/' + company.id + '/settings',
+      { name, timeZone: latest.timeZone, theme: 'ocean', reason: '다른 창에서 수정', password: keys.owner },
+      latest.etag,
+    )
+    await modal.locator('[name=name]').fill('덮어쓴 이름')
+    await modal.locator('[name=reason]').fill('늦은 수정')
+    await modal.locator('[name=password]').fill(keys.owner)
+    await button(modal, '저장').click()
+    await expect(modal).toHaveCount(0)
+    await expect(ops.getByRole('alert').first()).toBeVisible()
+    await expect(ops.locator('.ma-company-name strong')).toHaveText(name)
+
     await expect(admin.getByText(account.email, { exact: true })).toBeVisible()
-    await button(ops, '기본 정보').click()
-    await changeState('회사 정지')
-    await expect(button(ops, /회사 재개/)).toBeVisible()
+    await act(/운영 정지/, '운영 상태 전환 확인', '운영 정지')
+    await expect(button(ops, /운영 재개/)).toBeVisible()
+    await expect(button(ops, /회사 자료 열람/)).toHaveCount(0)
     await expect(admin).toHaveURL(origin + '/login?next=admin', { timeout: 4500 })
     await expect(admin.getByText(account.email, { exact: true })).toHaveCount(0)
     await client.get('/admin/overview', 401)
-    await changeState('회사 재개')
-    await expect(button(ops, /회사 정지/)).toBeVisible()
-    await button(ops, '나가기').click()
-    await expect(ops.getByText('회사 재개', { exact: true })).toBeVisible()
-    await expect(ops.getByText('회사 정지', { exact: true })).toBeVisible()
-    await expect(ops.getByText('운영 상태 전환 확인')).toHaveCount(0)
+    await act(/운영 재개/, '운영 상태 전환 확인', '운영 재개')
+    await expect(button(ops, /운영 정지/)).toBeVisible()
+    await button(ops, '운영 기록').click()
+    await ops.getByRole('combobox', { name: '고객사' }).selectOption(company.id)
+    for (const action of ['운영 정지', '운영 재개'])
+      await expect(ops.locator('.ma-log-row').filter({ hasText: action })).toContainText(
+        '운영 상태 전환 확인',
+      )
+    await expect(ops.locator('.ma-log-row').filter({ hasText: '늦은 수정' })).toContainText('거부')
   } finally {
     await admin.close()
     await ops.close()

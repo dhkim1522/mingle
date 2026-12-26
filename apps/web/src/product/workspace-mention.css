@@ -34,6 +34,16 @@
   display: grid;
   min-width: 0;
 }
+.msw-mention-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.msw-mention-name .msw-presence {
+  flex: none;
+  gap: 5px;
+}
 .msw-mention-list [role="option"] small {
   overflow: hidden;
   color: var(--muted);

@@ -1,6 +1,6 @@
 # 토스
 
-조사일 2026-12-18 · 범위: 설명 문구 없이 이해시키는 방법과 남기는 설명(토스·토스뱅크·토스증권·앱인토스 공개 글).
+조사일 2026-12-18 · 범위: 설명 문구 없이 이해시키는 방법과 남기는 설명(토스·토스뱅크·토스증권·앱인토스 공개 글), 입력 오류 표시 시점(2026-12-24), 오류 안내에 담을 내용(2026-12-25).
 
 ## 원칙
 
@@ -32,8 +32,21 @@
 ## 오류와 경고
 
 - “최고의 에러는 발생하지 않는 것”, 남길 때는 사용자가 해결할 수 있는지 알린다(2022-09). — [toss.tech](https://toss.tech/article/how-to-write-error-message)
+- 오류에는 상황, 이유, 해결 방법을 담는다. 토스트에 내용이 많으면 다이얼로그로 바꾼다. — [toss.tech](https://toss.tech/article/how-to-write-error-message)
+- 이미 아는 정보는 생략하고 지금 꼭 확인할 내용만 전한다. — [toss.tech](https://toss.tech/article/8-writing-principles-of-toss)
 - 경고 문구는 화면에 채우지 않고 실수했을 때만 알린다(2018). — [토스피드](https://toss.im/tossfeed/article/importance-simplicity)
 - 외국인 본인인증에서 실패 이유를 알리지 않던 문제를 고쳐 통과율이 약 15% 올랐다(2026-03). — [toss.tech](https://toss.tech/article/45787)
+
+## 입력 오류 표시 시점
+
+- 입력 중 규칙을 어긴 순간 띄운다. 첫 글자에는 뜨지 않았다(예제에 직접 입력, 문서에 정한 문장 없음). — [TDS TextField](https://tossmini-docs.toss.im/tds-mobile/components/TextField/text-field/)
+
+## 목록 행
+
+2026-12-25 확인.
+
+- 목록 행을 왼쪽(아이콘·그림), 가운데(글), 오른쪽(보조 정보·조작)으로 나누고 화살표를 켤 수 있다. — [TDS ListRow](https://tossmini-docs.toss.im/tds-mobile/components/ListRow/list-row-overview/)
+- 목록 머리는 제목이 필수이고 오른쪽에 글자나 화살표를 둔다. — [TDS ListHeader](https://tossmini-docs.toss.im/tds-react-native/components/list-header/)
 
 ## 남긴 설명
 

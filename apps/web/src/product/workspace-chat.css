@@ -24,7 +24,7 @@
 }
 .msw-room-list section > button {
   padding: 14px 10px;
-  border-radius: 15px;
+  border-radius: var(--panel-radius);
 }
 .msw-room-list .mg-badge {
   padding: 1px 6px;
@@ -55,6 +55,16 @@
   line-height: 1.45;
   letter-spacing: -0.035em;
 }
+.msw-room-copy .msw-presence {
+  flex: none;
+  gap: 5px;
+  margin-inline: 8px auto;
+}
+.msw-room-copy .msw-presence-dot,
+.msw-mention-name .msw-presence-dot {
+  width: 8px;
+  height: 8px;
+}
 .msw-room-copy time,
 .msw-room-copy small {
   font-size: var(--font-caption);
@@ -77,7 +87,7 @@
   max-width: 100%;
   display: grid;
   justify-items: center;
-  gap: 19px;
+  gap: var(--stack-gap);
   overflow: auto;
   padding: 24px;
   text-align: center;
@@ -96,7 +106,7 @@
 }
 .msw-contacts > button {
   background: var(--canvas);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   display: flex;
   align-items: center;
   text-align: left;
@@ -178,7 +188,7 @@
   transform: translateX(-50%);
   z-index: 1;
   width: max-content;
-  border-radius: 20px;
+  border-radius: 999px;
   box-shadow: var(--shadow);
 }
 .msw-history {
@@ -371,7 +381,7 @@
   font-size: 14px;
   font-weight: 550;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
 }
 .msw-message-menu [data-highlighted] {
   outline: none;
@@ -384,10 +394,31 @@
 .msw-thread [data-mine="false"] > .mf-files {
   padding-left: min(12%, 49px);
 }
+.msw-thread .mf-files:empty {
+  display: none;
+}
+.msw-images {
+  max-width: 100%;
+}
+/* A message sent as images alone has no bubble, so the images carry its marks. */
+.msw-history [data-editing="true"] .mg-images {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+.msw-history [data-source="true"] .mg-images {
+  box-shadow: 0 0 0 2px var(--peach);
+}
+.msw-outgoing[data-state] .mg-images {
+  opacity: 0.55;
+}
+.msw-outgoing[data-state="failed"] .mg-images {
+  box-shadow: 0 0 0 1px var(--rose);
+}
 .msw-thread .mf-files > span {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 6px;
 }
 .msw-thread .mf-files button > svg {
@@ -487,7 +518,7 @@
   padding: 10px 14px;
   margin-bottom: 13px;
   border-left: 3px solid var(--accent);
-  border-radius: 12px;
+  border-radius: var(--radius);
   font-size: var(--font-body);
 }
 .msw-answer > div {
@@ -549,7 +580,7 @@ button.msw-quote:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--inline-gap);
   min-width: 0;
 }
 .msw-attach-chips > .mf-files:empty {
@@ -562,7 +593,7 @@ button.msw-quote:focus-visible {
   max-width: 100%;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--rail);
   color: var(--ink);
   font-size: 13px;
@@ -574,7 +605,7 @@ button.msw-quote:focus-visible {
   height: 64px;
   object-fit: contain;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
   background: var(--surface);
 }
 .msw-capture-chip b {
@@ -606,7 +637,7 @@ button.msw-quote:focus-visible {
 .msw-quote-locked {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--icon-gap);
   opacity: 0.8;
 }
 .msw-invite-open {
@@ -614,7 +645,7 @@ button.msw-quote:focus-visible {
   align-items: center;
   gap: 10px;
   min-height: 49px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   color: var(--accent-ink);
   font-weight: 700;
   text-align: start;
@@ -634,33 +665,76 @@ button.msw-quote:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.msw-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+
+/* Search inside the open conversation. The panel shares the conversation's rows so it
+   always starts right below the header, whatever the header or text size. */
+.msw-room {
+  display: contents;
 }
-.msw-chips li {
-  display: inline-flex;
+.msw-room[data-finding="true"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template: auto auto auto minmax(0, 1fr) fit-content(52%) / minmax(0, 1fr) 320px;
+}
+.msw-room[data-finding="true"] > .msw-conversation {
+  grid-area: 1 / 1 / -1 / -1;
+  display: grid;
+  grid-template: subgrid / subgrid;
+}
+.msw-room[data-finding="true"] > .msw-conversation > * {
+  grid-column: 1;
+}
+.msw-room[data-finding="true"] > .msw-conversation > .msw-top {
+  grid-area: 1 / 1 / 2 / -1;
+}
+.msw-conversation > .msw-room-notice {
+  grid-row: 2;
+}
+.msw-conversation > .msw-room-refresh {
+  grid-row: 3;
+}
+.msw-conversation > .msw-thread {
+  grid-row: 4;
+}
+.msw-conversation > footer {
+  grid-row: 5;
+}
+/* The row above limits the height. A percentage here would mean the footer's own row. */
+.msw-room[data-finding="true"] > .msw-conversation > footer {
+  max-height: none;
+}
+.msw-find {
+  grid-area: 2 / 2 / -1 / -1;
+  z-index: 1;
+  padding: 18px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+}
+.msw-find-bar {
+  display: flex;
   align-items: center;
-  gap: 2px;
-  padding-inline-start: 12px;
-  border-radius: 999px;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.msw-find-bar > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.msw-header-tools [aria-expanded="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
-  font-size: var(--font-caption);
-  font-weight: 700;
-  max-width: 100%;
-  overflow-wrap: anywhere;
 }
-.msw-chips .mg-icon {
-  min-width: 36px;
-  min-height: 41px;
-  /* Full touch target without making the chip itself taller. */
-  margin-block: -8px;
-}
-.msw-invite .msw-pick {
-  max-height: 30dvh;
+@media (max-width: 1120px) {
+  .msw-find {
+    grid-column-start: 1;
+    padding: 12px 16px;
+    border-left: 0;
+  }
+  .msw-room[data-finding="true"] > .msw-conversation > :not(.msw-top, .msw-sr) {
+    visibility: hidden;
+  }
 }

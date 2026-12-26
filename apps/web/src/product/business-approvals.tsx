@@ -28,7 +28,6 @@ import {
   kindLabels,
   nameOf,
   period,
-  personLabel,
   problem,
   type Readers,
   RefreshNotice,
@@ -41,7 +40,9 @@ import { DocumentDialog, grantState, useGrantClock } from './business-document'
 import { useRecovery } from './business-recovery'
 import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
-import { instant } from './workspace-data'
+import { endAfter, type FieldRule } from './field-rules'
+import { PeopleField } from './people-picker'
+import { instant, wallClock } from './workspace-data'
 
 const boxes = {
   inbox: '결재 대기',
@@ -107,7 +108,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   }
   const list = readers.data
     ? documents.data?.filter((row) =>
-        [row.title, nameOf(readers.data?.people ?? [], row.authorId)]
+        [row.title, nameOf(readers.data?.names ?? [], row.authorId)]
           .join(' ')
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
@@ -205,7 +206,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                   <span className="biz-grow">
                     <strong className="biz-list-title">{item.title}</strong>
                     <small>
-                      {nameOf(readers.data?.people ?? [], item.authorId)} · {documentDescription(box, item)}
+                      {nameOf(readers.data?.names ?? [], item.authorId)} · {documentDescription(box, item)}
                       {item.amountKrw !== undefined && ` · ${item.amountKrw.toLocaleString('ko-KR')}원`}
                       {item.leave &&
                         ` · ${period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone)}`}
@@ -263,7 +264,7 @@ const delegationCodes = {
 function Delegations({
   client,
   session,
-  readers: { delegations, policies, people, retryRefresh },
+  readers: { delegations, policies, people, names, teams, retryRefresh },
   reload,
 }: BusinessProps & { readers: Readers; reload: () => void }) {
   const me = session.membership.membershipId
@@ -274,15 +275,26 @@ function Delegations({
   const now = useGrantClock(delegations, reload)
   const send = useWrite(client)
   const fields = useFieldErrors<'delegate' | 'from' | 'to'>('biz-delegation')
+  const [opened, setOpened] = useState('')
+  const [delegateId, setDelegate] = useState('')
   function open(value: Delegation | 'new') {
     guard.reset()
     action.setError('')
     fields.clear()
+    setOpened(wallClock(new Date().toISOString(), session.timeZone))
+    setDelegate('')
     show(value)
+  }
+  const order = endAfter('from', '위임 종료를 시작보다 늦은 시각으로 입력해 주세요.')
+  const ending: FieldRule<'from'> = {
+    ...order,
+    late: (value, other) =>
+      order.late?.(value, other) ||
+      (Date.parse(instant(value, session.timeZone) ?? '') <= Date.now() &&
+        '위임 종료를 현재 시각 이후로 입력해 주세요.'),
   }
   function save(values: FormData) {
     if (!current) return
-    const delegateId = read(values, 'delegate')
     const fromTime = instant(read(values, 'from'), session.timeZone)
     const toTime = instant(read(values, 'to'), session.timeZone)
     if (
@@ -290,11 +302,7 @@ function Delegations({
       !fields.check({
         delegate: !delegateId && '대결자를 선택해 주세요.',
         from: !fromTime && '위임 시작 시간을 입력해 주세요.',
-        to: !toTime
-          ? '위임 종료 시간을 입력해 주세요.'
-          : fromTime && fromTime >= toTime
-            ? '위임 종료를 시작보다 늦은 시각으로 입력해 주세요.'
-            : Date.parse(toTime) <= Date.now() && '위임 종료를 현재 시각 이후로 입력해 주세요.',
+        to: !toTime && '위임 종료 시간을 입력해 주세요.',
       })
     )
       return
@@ -350,11 +358,10 @@ function Delegations({
                 <div className="biz-grow">
                   <b>
                     {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} ·{' '}
-                    {nameOf(people, own ? d.delegateId : d.grantorId)}
+                    {nameOf(names, own ? d.delegateId : d.grantorId)}
                   </b>
                   <small>
-                    {kindLabels[d.scope]} · {period(d.fromTime, d.toTime, session.timeZone)} ·{' '}
-                    {session.timeZone}
+                    {kindLabels[d.scope]} · {period(d.fromTime, d.toTime, session.timeZone)}
                   </small>
                 </div>
                 <Badge tone={state === '위임 중' ? 'success' : state === '예정' ? 'warning' : 'neutral'}>
@@ -383,20 +390,23 @@ function Delegations({
           <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(save)} noValidate>
             {current === 'new' ? (
               <>
-                <label htmlFor="biz-delegate">
-                  대결자
-                  <Select id="biz-delegate" name="delegate" defaultValue="" {...fields.field('delegate')}>
-                    <option value="">선택</option>
-                    {people
-                      .filter((person) => person.id !== me)
-                      .map((person) => (
-                        <option value={person.id} key={person.id}>
-                          {personLabel(person)}
-                        </option>
-                      ))}
-                  </Select>
+                <div>
+                  <PeopleField
+                    label="대결자"
+                    name="대결자"
+                    directory={{ people, names, teams, session }}
+                    candidates={people.filter((person) => person.id !== me)}
+                    value={delegateId ? [delegateId] : []}
+                    placeholder="대결자를 선택해 주세요"
+                    onChange={([id = '']) => {
+                      guard.markEdited()
+                      fields.clear('delegate')
+                      setDelegate(id)
+                    }}
+                    mark={fields.field('delegate')}
+                  />
                   {fields.message('delegate')}
-                </label>
+                </div>
                 <label htmlFor="biz-scope">
                   위임 범위
                   <Select id="biz-scope" name="scope">
@@ -410,24 +420,27 @@ function Delegations({
                 <div className="biz-pair">
                   <label htmlFor="biz-from">
                     위임 시작
-                    <Input type="datetime-local" id="biz-from" name="from" {...fields.field('from')} />
+                    <Input
+                      type="datetime-local"
+                      id="biz-from"
+                      name="from"
+                      defaultValue={opened}
+                      {...fields.field('from')}
+                    />
                     {fields.message('from')}
                   </label>
                   <label htmlFor="biz-to">
                     위임 종료
-                    <Input type="datetime-local" id="biz-to" name="to" {...fields.field('to')} />
+                    <Input type="datetime-local" id="biz-to" name="to" {...fields.field('to', ending)} />
                     {fields.message('to')}
                   </label>
                 </div>
-                <small>{session.timeZone} 기준 · 종료 시각 제외</small>
-                <Notice tone="warning">
-                  위임 중에도 본인이 결재할 수 있어요. 대결자가 처리한 기록이 남아요.
-                </Notice>
+                <small>종료 시각 제외</small>
               </>
             ) : (
               <p>
-                {nameOf(people, current.delegateId)}님의 {kindLabels[current.scope]} 대결 권한이 즉시
-                종료돼요. 이미 처리한 결재는 유지돼요.
+                {nameOf(names, current.delegateId)}님의 {kindLabels[current.scope]} 대결 권한이 즉시 종료돼요.
+                이미 처리한 결재는 유지돼요.
               </p>
             )}
             {alertFor(action.error)}

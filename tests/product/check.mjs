@@ -7,15 +7,24 @@ import { chromium } from '@playwright/test'
 import { acquireTestLock } from '../../scripts/local-runtime.mjs'
 import { access, isolation } from './access.mjs'
 import { account } from './account.mjs'
+import { addressBook } from './address-book.mjs'
 import { approvalFormsTest } from './approval-forms.mjs'
+import { approvalNotices } from './approval-notices.mjs'
+import { attendanceNetworkTest } from './attendance-network.mjs'
 import { board } from './board.mjs'
 import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
+import { chatImages } from './chat-images.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { companyCalendar } from './company-calendar.mjs'
+import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
+import { formerNames } from './former-names.mjs'
+import { homeTest } from './home.mjs'
 import { invitations } from './invitations.mjs'
+import { lastEditor } from './last-editor.mjs'
+import { lessInput } from './less-input.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
 import { memberGroups } from './member-groups.mjs'
@@ -29,6 +38,7 @@ import { passwordLinksOff } from './password-links-off.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
 import { measurePerformance } from './performance.mjs'
+import { phoneApp } from './phone-app.mjs'
 import { measurePilot } from './pilot-performance.mjs'
 import { localParticipants, parallelLogin } from './pilot-concurrency.mjs'
 import { preferences } from './preferences.mjs'
@@ -46,6 +56,7 @@ import { sessionLocks } from './session-locks.mjs'
 import { staffTest } from './staff.mjs'
 import { teamOrder } from './team-order.mjs'
 import { visualInstant } from './visual-fixture.mjs'
+import { workHistory } from './work-history.mjs'
 import { workspace } from './workspace.mjs'
 
 const lock = await acquireTestLock(testPort + 3, true)
@@ -146,6 +157,8 @@ async function product() {
   )
   await workspace(browser, origin, keys)
   console.log('PASS · conversation, team board, conflicts and calendar')
+  await chatImages(browser, origin, keys)
+  console.log('PASS · images in conversation, album, viewer, retry and refused original')
   await board(browser, origin, keys)
   console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
   await companyCalendar(origin, keys)
@@ -158,8 +171,14 @@ async function product() {
   console.log('PASS · personal appearance, cross-account isolation, keyboard and default view settings')
   await navigation(browser, origin, keys)
   console.log('PASS · slow login, three screen retries, history and overlapping settings edits')
+  await phoneApp(browser, origin, keys)
+  console.log('PASS · phone app back button, saving, admin in one window and iPhone safe area')
+  await homeTest(origin, keys, browser)
+  console.log("PASS · home: clock-in, forgotten clock-out, today's work, approvals, schedule and isolation")
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
+  await attendanceNetworkTest(origin, keys, browser)
+  console.log('PASS · office clock-in by company network, forged headers, blocked-day requests and isolation')
   await operations(browser, origin, keys)
   console.log('PASS · policies, approval, attachment, delegation and mobile half-day')
   await office(browser, origin, keys)
@@ -168,6 +187,8 @@ async function product() {
   console.log('PASS · company logo upload, validation, same-company display, isolation and removal')
   await businessTest(origin, keys)
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
+  await lessInput(browser, origin, keys)
+  console.log('PASS · suggested codes, tidied input, error timing and leave adjustments')
   await approvalFormsTest(origin, keys)
   console.log('PASS · approval forms by company, required items and pinned versions')
   await formOwnerTest(origin, keys)
@@ -192,6 +213,8 @@ async function product() {
   notificationDelivery(origin)
   await securityTest(browser, origin, keys)
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
+  // The run signs in about 300 times from one address, the most the server allows in 15 minutes.
+  await fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
   await sessionLocks(origin, keys)
   console.log(
     'PASS · same-session requests in parallel, renewal without waiting, expiry, logout, rotation, password and membership races',
@@ -203,6 +226,24 @@ async function product() {
   await memberGroups(browser, origin, keys)
   console.log(
     'PASS · member groups, company isolation, departed members and group chat from the address book',
+  )
+  await lastEditor(origin, keys)
+  console.log(
+    'PASS · last editor of tasks and schedules: operator, departed member, team, audience and company isolation',
+  )
+  await workHistory(origin, keys)
+  console.log(
+    'PASS · saved tasks, schedules and meetings in the audit: values before and after, no text, handover and company isolation',
+  )
+  await addressBook(browser, origin, keys)
+  console.log('PASS · address book teams, extra posts, search, contact copy and own status')
+  await approvalNotices(browser, origin, keys)
+  console.log('PASS · approval alerts name the outcome and the person')
+  await formerNames(browser, origin, keys)
+  console.log('PASS · real names of departed and suspended members on what they left, company isolation')
+  await editConflicts(browser, origin, keys)
+  console.log(
+    'PASS · simultaneous edits: merging, last save, changed audience, cancelled schedules, repeated conflicts, lost response, moved time zone and HR',
   )
   await teamOrder(browser, origin, keys)
   console.log('PASS · organization order: drag, touch, keyboard, stale lists, races and isolation')

@@ -3,7 +3,7 @@ import { Badge, Button, IconTile, Notice, toast } from '@mingle/ui'
 import { ChevronRight, Info, Plus } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import type { Client } from './api'
-import type { Person } from './business-common'
+import type { Person, PersonLabel } from './business-common'
 import { draftOf } from './business-form-draft'
 import { FormEditor, useNarrow } from './business-form-editor'
 import { type ApprovalForm, formIcon, formTone } from './business-form-kinds'
@@ -12,8 +12,8 @@ import { FormPreview } from './business-form-preview'
 import { routeLabel } from './business-form-settings'
 import { Loading, useLoad } from './controls'
 
-function summary(people: Person[], form: ApprovalForm) {
-  const route = routeLabel(people, form.approverIds)
+function summary(names: PersonLabel[], form: ApprovalForm) {
+  const route = routeLabel(names, form.approverIds)
   return [
     `입력 항목 ${form.fields.length}개`,
     !form.active ? '새 기안에서 숨김' : route ? `기본 결재선 ${route}` : '기본 결재선 없음',
@@ -24,11 +24,13 @@ export function ApprovalForms({
   client,
   session,
   people,
+  names,
   teams,
 }: {
   client: Client
   session: Schema['Session']
   people: Person[]
+  names: PersonLabel[]
   teams: Schema['Team'][]
 }) {
   const state = useLoad(
@@ -91,7 +93,7 @@ export function ApprovalForms({
                 <IconTile icon={formIcon(form)} tone={form.active ? formTone(index) : 'gray'} />
                 <span className="biz-grow">
                   <strong className="biz-list-title">{form.name}</strong>
-                  <small>{summary(people, form)}</small>
+                  <small>{summary(names, form)}</small>
                 </span>
                 <Badge tone={form.active ? 'success' : 'neutral'}>
                   {form.active ? '사용 중' : '사용 안 함'}
@@ -118,13 +120,20 @@ export function ApprovalForms({
             <dd>{(items?.length ?? 0) - active}개</dd>
           </div>
         </dl>
-        {owner && <FormOwner client={client} owner={owner} candidates={candidates} changed={state.reload} />}
-        <Notice>양식을 고쳐도 이미 올린 기안은 올릴 때의 양식 그대로 남아요.</Notice>
+        {owner && (
+          <FormOwner
+            client={client}
+            owner={owner}
+            directory={{ people, names, teams, session }}
+            candidates={candidates}
+            changed={state.reload}
+          />
+        )}
       </section>
       {editing && editing !== 'new' && !editable && (
         <FormPreview
           draft={draftOf(editing)}
-          directory={{ people, teams }}
+          directory={{ people, names, teams, session }}
           me={session.membership.membershipId}
           narrow={narrow}
           close={() => edit(undefined)}
@@ -135,6 +144,7 @@ export function ApprovalForms({
           client={client}
           session={session}
           people={people}
+          names={names}
           teams={teams}
           form={editing === 'new' ? undefined : editing}
           close={() => {

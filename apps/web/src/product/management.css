@@ -1,6 +1,5 @@
 /* Shared surfaces for the operator console and the administration area. */
-.ma-card,
-.ma-hero {
+.ma-card {
   min-width: 0;
   padding: var(--panel-inset);
   border-radius: 19px;
@@ -41,51 +40,33 @@
   background: none;
   padding: 0;
 }
-.ma-company .mx-facts > div {
-  grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
-}
 .ma-card .mx-facts dd {
   text-align: end;
 }
+/* Wide areas keep each value next to its name instead of at the far edge. */
+.mx-facts.mx-facts-start {
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 24px;
+}
+.mx-facts-start > div {
+  display: contents;
+}
+.mx-facts.mx-facts-start dd {
+  text-align: start;
+}
+/* Side by side, the facts share the row height of the operations next to them. */
+@media (min-width: 1061px) {
+  .ma-company > .ma-card:first-child {
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .ma-company .mx-facts-start {
+    grid-auto-rows: 1fr;
+    align-items: center;
+  }
+}
 .ma-card .mx-empty {
   background: none;
-}
-.ma-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  background: linear-gradient(112deg, var(--accent-soft), var(--rail) 65%, var(--blue-bg));
-}
-.ma-hero .mx-domain-link {
-  margin-top: 0;
-  font-weight: 650;
-  color: var(--accent-ink);
-}
-.ma-hero h2 {
-  font-size: var(--font-intro);
-  margin-block: 7px 4px;
-}
-.ma-hero p,
-.ma-hero small {
-  color: var(--label);
-  font-size: var(--font-helper);
-}
-.ma-hero img {
-  width: min(26%, 236px);
-  max-height: 119px;
-  object-fit: contain;
-}
-.ma-card .ma-hero img {
-  max-width: 118px;
-}
-.ma-primary-sample {
-  display: inline-flex;
-  background: var(--accent);
-  color: white;
-  border-radius: 9px;
-  padding: 7px 13px;
-  font-weight: 650;
 }
 /* The company line belongs to the page title above it. The scroll area itself moves up, so the line is not clipped. */
 .mx-body:has(> .ma-domain) {
@@ -144,42 +125,179 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
 }
-.ma-pair > .ma-card:only-child,
-.ma-pair > .ma-wide {
+.ma-pair > .ma-card:only-child {
   grid-column: 1 / -1;
 }
-/* A fixed preview box: the image fits inside and never resizes the card. */
-.ma-logo-current {
+/* Company settings: each fact on one line, with what changes it at the end. */
+.ma-company-settings {
+  align-items: start;
+}
+.ma-card-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 10px;
   min-width: 0;
 }
-.ma-logo-current small {
+/* The space around a button's label reaches into the card's padding, so the label ends at the card's text edge. */
+.ma-card-head:has(> .mg-btn) {
+  margin-right: -12px;
+}
+.ma-card-head > .mg-btn {
+  margin-block: -8px;
+}
+.ma-rows {
+  display: grid;
+  margin: 0 -12px -10px 0;
+}
+.ma-rows > div {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 0 14px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 0;
+}
+.ma-rows > div + div {
+  background: linear-gradient(var(--line), var(--line)) 0 0 / calc(100% - 12px) 1px no-repeat;
+}
+.ma-rows dt {
+  color: var(--muted);
+}
+.ma-rows dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ma-rows small {
   display: block;
   margin-top: 3px;
   color: var(--muted);
 }
-.ma-logo-preview {
+.ma-rows .mg-badge {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.ma-rows .ma-row-actions {
+  display: flex;
+  gap: 2px;
+}
+.ma-rows .ma-row-note {
+  grid-column: 1 / -1;
+  padding: 8px 12px 8px 0;
+}
+.ma-rows .mg-company-logo {
+  height: 48px;
+  min-width: 48px;
+  max-width: min(150px, 100%);
+  border-radius: 10px;
+  vertical-align: top;
+}
+.ma-theme-dot {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: -3px;
+}
+.ma-logo-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ma-logo-empty small {
+  display: block;
+  margin-top: 0;
+  color: var(--muted);
+}
+.ma-logo-mark {
   display: inline-flex;
   flex: none;
   justify-content: center;
   align-items: center;
-  width: 64px;
-  height: 64px;
-  overflow: hidden;
-  border-radius: 16px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   background: var(--canvas);
   color: var(--accent-ink);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.ma-logo-preview > img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+/* The two places employees meet the logo, at the sizes those shells use; text stays at 12px or more. */
+.ma-logo-shells {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
-.ma-logo-guide {
+.ma-logo-shells figure {
+  min-width: 0;
+  margin: 0;
+}
+.ma-logo-shells figcaption {
+  margin-bottom: 6px;
   color: var(--muted);
+  font-size: var(--font-helper);
+}
+.ma-logo-shells figure > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 92px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ma-logo-shells b {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ma-logo-shells .mg-company-logo {
+  height: 24px;
+  min-width: 24px;
+  max-width: 72px;
+  border-radius: 7px;
+}
+.ma-logo-shells [data-device="pc"] > div {
+  flex-direction: column;
+  gap: 6px;
+}
+.ma-logo-shells [data-device="pc"] b {
+  font-size: 12px;
+}
+.ma-logo-shells [data-device="pc"] .mg-company-logo {
+  height: 31px;
+  min-width: 31px;
+  max-width: 66px;
+}
+.ma-record {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--canvas);
+}
+.ma-record > div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.ma-record dt {
+  color: var(--muted);
+}
+.ma-record dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .ma-blocks,
 .ma-block {
@@ -248,6 +366,9 @@
   max-width: 100%;
   flex-wrap: nowrap;
   gap: 10px;
+}
+section > .ma-company-name {
+  justify-self: start;
 }
 .ma-company .ma-card h2 {
   font-size: calc(var(--font-section) + 2px);
@@ -420,6 +541,8 @@
   padding-inline-start: 8px;
 }
 .ma-order[data-dragging] {
+  /* Rows change places here. The browser must not scroll to follow one of them. */
+  overflow-anchor: none;
   cursor: grabbing;
   user-select: none;
 }
@@ -478,29 +601,75 @@
 .ma-group-list button + button {
   border-top-color: transparent;
 }
-.ma-group-pick {
-  display: grid;
-  gap: var(--space-1);
-}
-.ma-group-candidates {
-  display: grid;
-  max-height: 264px;
-  overflow-y: auto;
-  padding: var(--space-0) var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.ma-group-candidates .mg-check {
-  justify-content: flex-start;
-  min-height: 40px;
-  overflow-wrap: anywhere;
-}
 .ma-log-row time {
   font-size: var(--font-helper);
   color: var(--muted);
 }
 .ma-log-row strong {
   font-weight: 650;
+}
+.ma-log-row strong small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--font-helper);
+  font-weight: 400;
+}
+.ma-log-filters > .mg-field {
+  width: auto;
+  min-width: 142px;
+  max-width: 100%;
+}
+/* The type, count and search move to the next line together, never one by one. */
+.ma-data-bar,
+.ma-data-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ma-data-bar {
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.ma-data-tabs {
+  max-width: 100%;
+}
+.ma-data-find {
+  flex: 1 1 400px;
+}
+.ma-data-find > .mg-field {
+  width: auto;
+  min-width: 0;
+}
+.ma-data-find > .mg-badge {
+  flex: none;
+}
+.ma-data-find > .mg-search {
+  width: 210px;
+  margin-inline-start: auto;
+}
+/* Record details open below the whole row, so the icon and buttons stay on the first line. */
+.ma-records > div {
+  align-items: flex-start;
+  row-gap: 6px;
+}
+.ma-records details {
+  flex-basis: 100%;
+  min-width: 0;
+  padding-inline-start: calc(32px + var(--list-gap));
+}
+.ma-records summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--accent-ink);
+  font-weight: 500;
+  font-size: var(--font-helper);
+}
+.ma-records .mx-facts {
+  width: fit-content;
+  max-width: min(100%, 640px);
+  margin-top: 10px;
 }
 .ma-log-row > svg {
   justify-self: end;
@@ -618,6 +787,10 @@
 .ma-fields .mx-id {
   --field-height: 45px;
 }
+/* 다른 칸처럼 이름표가 한 줄을 차지해야 옆 칸과 입력칸 높이가 맞는다 */
+.mx-account-input > label {
+  display: block;
+}
 .ma-fields .mx-account-input .mx-muted {
   display: block;
   font-size: var(--font-caption);
@@ -679,20 +852,14 @@
   }
 }
 @media (max-width: 700px) {
-  .ma-card,
-  .ma-hero {
+  .ma-card {
     border-radius: 17px;
     gap: 14px;
   }
   .ma-first-team img {
     width: 72px;
   }
-  .ma-hero img {
-    width: 27%;
-    max-height: 72px;
-  }
   .ma-card,
-  .ma-hero,
   .ma-profile {
     padding: 17px;
   }
@@ -977,4 +1144,34 @@ fieldset.ma-catalog {
 .mx-delivery-facts dd {
   text-align: right;
   overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .ma-data-tabs {
+    width: 100%;
+  }
+  .ma-data-tabs .mg-tabs {
+    display: grid;
+    grid-template-columns: 1.35fr repeat(6, 1fr);
+    width: 100%;
+  }
+  .ma-data-tabs .mg-tabs button {
+    min-width: 0;
+    padding-inline: 0;
+  }
+  .ma-data-find {
+    flex-basis: 100%;
+  }
+  .ma-data-find > .mg-search {
+    flex: 1 1 100px;
+  }
+  .ma-records details {
+    padding-inline-start: 42px;
+  }
+  .ma-filters-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ma-filters-line h2 {
+    grid-column: 1 / -1;
+  }
 }

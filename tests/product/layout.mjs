@@ -5,13 +5,16 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 import { PNG } from 'pngjs'
 import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
-import { appearanceIssues, recordMenuCoverage } from './appearance.mjs'
+import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.mjs'
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
+import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
+import { homeLayout } from './home.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
+import { choosePeople, peopleField, peopleList } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
 
 const logoFixture = (() => {
@@ -42,6 +45,7 @@ const stableTabs = new Map([
       'leave-policy': '휴가 정책',
       'approval-policy': '결재 정책',
       'approval-forms': '결재 양식',
+      'attendance-check': '출근 확인',
     },
   ],
   ['구성원별 인사 메뉴', { hr: '인사 정보', contracts: '계약 문서', ledger: '휴가 원장' }],
@@ -63,6 +67,42 @@ const only = process.env.MINGLE_LAYOUT_PROFILE
 assert.ok(!only || ['default', 'dark-large'].includes(only), 'MINGLE_LAYOUT_PROFILE: default | dark-large')
 const profiles = ['default', 'dark-large'].filter((profile) => !only || profile === only)
 const browser = await chromium.launch()
+// The Windows app is stood in for by its two commands: the first install fails, the retry succeeds.
+async function updateNotice(context) {
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    window.calls = []
+    window.__TAURI_INTERNALS__ = {
+      invoke: async (command) => {
+        window.calls.push(command)
+        if (command === 'check_update') return true
+        if (window.calls.length < 3) throw new Error('offline')
+      },
+    }
+  })
+  await page.goto(origin + '/app')
+  const shown = page.locator('.mg-toast')
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(shown).toHaveText('새 버전이 있어요업데이트')
+    await expect(shown).toBeInViewport()
+  }
+  // Longer than a notice with a button normally stays.
+  await page.waitForTimeout(6500)
+  await shown.getByRole('button', { name: '업데이트' }).click()
+  await expect(shown).toHaveText('업데이트하지 못했어요.다시 시도')
+  await shown.getByRole('button', { name: '다시 시도' }).click()
+  await expect(shown).toHaveCount(0)
+  assert.deepEqual(await page.evaluate(() => window.calls), [
+    'check_update',
+    'install_update',
+    'install_update',
+  ])
+  await page.close()
+}
 async function review(owner, large) {
   const tabPositions = new Map()
   const menuCoverage = new Map()
@@ -116,8 +156,10 @@ async function review(owner, large) {
       await expect(btn('대화 시작', dialog)).toBeDisabled()
     }
     if (id === 'new-room-group') await expect(dialog.getByLabel('대화방 이름')).toBeVisible()
+    // 업무 목록을 받기 전이나 받지 못한 화면을 보드로 잘못 검사하지 않는다.
+    if (id === 'board') await expect(page.locator('.msw-board')).toBeVisible()
     if (id === 'task') {
-      await expect(dialog.getByText(/공개 대상.*구성원 \d+명/)).toBeVisible()
+      await expect(dialog.getByText(/구성원 \d+명에게 공개/)).toBeVisible()
       await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
     }
     if (visual) await nextPaint()
@@ -169,8 +211,8 @@ async function review(owner, large) {
         }
         if (w === 1440) {
           const rail = page.getByRole('navigation', { name: '주 메뉴' })
-          await expect(rail.getByRole('button').nth(2)).toHaveAccessibleName('일정')
-          await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('일정')
+          await expect(rail.getByRole('button').nth(4)).toHaveAccessibleName('알림')
           await expect(btn('새 기안')).toBeVisible()
         }
         if (w <= 700) {
@@ -181,12 +223,12 @@ async function review(owner, large) {
       if (id === 'task' || id === 'detail') {
         await expect(btn(id === 'task' ? '만들기' : '저장', dialog)).toBeInViewport({ ratio: 0.99 })
         if (w <= 700) {
-          const notice = dialog.getByText(/공개 대상.*구성원 \d+명/)
+          const notice = dialog.getByText(/구성원 \d+명에게 공개/)
           await expect(notice).toBeInViewport({ ratio: 0.99 })
           assert.ok((await notice.boundingBox()).y < (await dialog.locator('#msw-title').boundingBox()).y)
         }
       }
-      if (id === 'attendance') await expect(btn('출근 기록하기')).toBeInViewport({ ratio: 0.99 })
+      if (id === 'attendance') await expect(btn('출근 기록')).toBeInViewport({ ratio: 0.99 })
       if (id === 'message-edit')
         await expect(page.locator('[data-editing=true] .mg-bubble-body')).toBeInViewport({ ratio: 0.99 })
       if (id === 'chat' || id === 'message-reply') {
@@ -219,7 +261,9 @@ async function review(owner, large) {
         const logo = page.locator(w < 701 ? '.mg-management-brand' : '.mg-management-scope')
         await expect(logo.getByRole('img', { name: /로고$/ })).toBeVisible()
         const box = await logo.locator('.mg-company-logo').boundingBox()
-        assert.equal(Math.round(box.width), w < 701 ? 24 : 28)
+        // The fixture is twice as wide as it is tall and keeps that shape.
+        assert.equal(Math.round(box.height), w < 701 ? 24 : 28)
+        assert.equal(Math.round(box.width), w < 701 ? 48 : 56)
       }
       if (id === 'changes' && w < 701) {
         await expect(page.locator('.mg-management-toggle')).toHaveAttribute('data-current', 'true')
@@ -233,10 +277,11 @@ async function review(owner, large) {
       }
       const result = await page.evaluate(() => {
         const root = document.querySelector('dialog[open],[role="dialog"]') || document.body
+        const floating = [...document.querySelectorAll('.mg-pick-menu')].filter((one) => !root.contains(one))
         const clipped = [],
           tiny = [],
           escaped = []
-        for (const node of root.querySelectorAll('*')) {
+        for (const node of [root, ...floating].flatMap((one) => [...one.querySelectorAll('*')])) {
           if (
             !(node instanceof HTMLElement) ||
             !node.clientWidth ||
@@ -271,6 +316,11 @@ async function review(owner, large) {
           tiny: [...new Set(tiny)],
         }
       })
+      for (const tabs of await page.locator('.mg-tabs:visible').all()) {
+        const over = await tabs.evaluate((el) => el.scrollWidth - el.clientWidth)
+        if (over > 0)
+          problems.push([profile, id, w, '탭 가로 넘침', await tabs.getAttribute('aria-label'), over])
+      }
       if (['members', 'org', 'org-order', 'permissions', 'catalog', 'groups'].includes(id)) {
         const tabs = page.getByRole('group', { name: '구성원 보기', exact: true })
         await expect(tabs.getByRole('button')).toHaveText(
@@ -287,6 +337,8 @@ async function review(owner, large) {
         if (!tabPositions.has(key)) tabPositions.set(key, top)
         else assert.ok(Math.abs(top - tabPositions.get(key)) <= 1, '조직·계정 탭 위치 ' + id + ' ' + w)
       }
+      const frame = await page.evaluate(frameIssues, { 1440: 56.5, 390: 105.5 }[w])
+      if (frame.length) problems.push([profile, id, w, ...frame])
       const styles = await page.evaluate(appearanceIssues, id === 'landing')
       if (styles.length) problems.push([profile, id, w, ...styles])
       for (const [group, states] of stableTabs) {
@@ -325,6 +377,232 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
     }
   }
+  // 고객사 상세와 처리 창, 회사 자료, 정지된 회사. 회사 상태는 실제로 바꾸지 않는다.
+  async function companyDetails() {
+    await item('company', /모래상자/)
+    await item('company-edit', '수정', true)
+    await item('company-recover', /최고관리자 복구/, true)
+    await item('company-stop', /운영 정지/, true)
+    await click(/회사 자료 열람/)
+    await click('접근 시작', dialog)
+    await expect(dialog.locator('[name=reason]')).toHaveAttribute('aria-invalid', 'true')
+    await inspect('company-access')
+    await dialog.locator('[name=reason]').fill('화면 배치 확인')
+    await dialog.locator('[name=password]').fill(keys.owner)
+    await click('접근 시작', dialog)
+    await expect(dialog).toHaveCount(0)
+    const first = page.locator('.mx-list > div').first()
+    await expect(first).toBeVisible()
+    await inspect('company-data', false)
+    await click('업무')
+    await first.locator('summary').click()
+    await inspect('company-record', false)
+    await page.getByRole('combobox', { name: '자료 종류' }).selectOption('events')
+    await click('수정', first)
+    await inspect('company-record-edit', false)
+    await click('취소', dialog)
+    await expect(dialog).toHaveCount(0)
+    await click('나가기')
+    await expect(btn(/회사 자료 열람/)).toBeVisible()
+    const companies = origin + '/v1/platform/tenants'
+    await page.route(companies + '*', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      await route.fulfill({
+        response,
+        json: { ...json, items: json.items.map((company) => ({ ...company, state: 'suspended' })) },
+      })
+    })
+    await page.reload()
+    await click(/모래상자/)
+    await expect(btn(/회사 자료 열람/)).toHaveCount(0)
+    await item('company-stopped')
+    await item('company-resume', /운영 재개/, true)
+    await page.unroute(companies + '*')
+    await page.reload()
+    await btn('고객사 등록').waitFor()
+  }
+  // 발행 전 확인: 한 항목(접힘·펼침), 여러 항목, 결재선, 금액과 결재자, 긴 삭제, 먼저 발행됨, 첫 발행.
+  // 실제로 발행하지 않고 나온다.
+  async function policyReview() {
+    const box = (name) => page.getByRole('checkbox', { name, exact: true })
+    const open = async () => {
+      await page.getByLabel('적용 시작일').fill('2027-03-02')
+      await page.getByLabel('변경 사유').fill('근무 기준 정리')
+      await click('변경 검토')
+      await expect(dialog).toHaveAccessibleName('발행 전 확인')
+    }
+    const back = () => click('편집으로', dialog)
+    const leave = async () => {
+      await click('회사 설정')
+      await click('나가기', dialog)
+      await expect(dialog).toHaveCount(0)
+    }
+    // Only the answers to this page are replaced, so nothing is published for later screens.
+    const setups = /\/v1\/admin\/policies\/(work|leave|approval)(?:\?|$)/
+    let published = false
+    const answer = async (edits) => {
+      await page.unroute(setups)
+      await page.route(setups, async (route) => {
+        if (route.request().method() !== 'GET') {
+          published = true
+          return route.fulfill({ status: 412, json: { code: 'VERSION_CONFLICT' } })
+        }
+        const response = await route.fetch()
+        const setup = await response.json()
+        const edit = edits[route.request().url().match(setups)[1]]
+        await route.fulfill({ response, json: edit ? { ...setup, ...edit(setup) } : setup })
+      })
+      await click('정책 설정')
+    }
+    const withRules =
+      (change) =>
+      ({ rules }) => ({ rules: { ...rules, ...change(rules) } })
+    // The sample policy still allows every work type, and any edit leaves only one of them.
+    const single = withRules(({ schedules }) => ({
+      enabledModes: ['flexible'],
+      enabledLocations: ['office'],
+      schedules: schedules.filter((s) => s.mode === 'flexible'),
+    }))
+    await click('회사 설정')
+    await answer({ work: single })
+    await click('근무 정책')
+    await box('금요일').uncheck()
+    await open()
+    await expect(dialog.getByText('2027년 3월 2일 (Asia/Seoul)', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('1개 변경', { exact: true })).toBeVisible()
+    await expect(dialog.locator('.biz-diff-old s')).toHaveText('금')
+    await inspect('policy-review-one')
+    const same = dialog.locator('.biz-same')
+    await expect(same.getByText('하루 기준 근무 시간')).toBeHidden()
+    await same.locator('summary').click()
+    await expect(same.getByText('하루 기준 근무 시간')).toBeVisible()
+    await inspect('policy-review-open')
+    await back()
+    await page.getByLabel('가장 이른 출근').fill('07:00')
+    await click('휴가 정책')
+    await page
+      .getByLabel(/이월 상한/)
+      .first()
+      .fill('5')
+    await box('휴가 중복 신청 허용').click()
+    await open()
+    await expect(dialog.getByText('2개 변경', { exact: true })).toHaveCount(2)
+    await inspect('policy-review-many')
+    await back()
+    await leave()
+    await click('정책 설정')
+    await click('결재 정책')
+    await box('금액별 결재선').click()
+    await click('금액 구간 추가')
+    await page.getByLabel('상한 미만 (원)').fill('1000000')
+    for (const field of await peopleField(page, '결재자').all()) await choosePeople(field, '김하늘')
+    if (!visual) await inspect('policy-approval-people')
+    await open()
+    await expect(dialog.getByText('100만 원 미만', { exact: false }).first()).toBeVisible()
+    await inspect('policy-review-route')
+    const asked = page.waitForRequest((request) => new URL(request.url()).pathname.startsWith('/v1/'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    const headers = await (await asked).allHeaders()
+    const { items: members } = await (
+      await page.request.get(origin + '/v1/members?limit=100', { headers })
+    ).json()
+    const people = members.map((member) => member.id)
+    await back()
+    await leave()
+    const stage = (...approverIds) => ({
+      mode: approverIds.length > 1 ? 'parallel' : 'sequential',
+      approverIds,
+    })
+    const [first, second, third] = people
+    await answer({
+      approval: withRules(({ enabledModes }) => ({
+        enabledModes: [...new Set([...enabledModes, 'amountRoute'])],
+        amountRoutes: [
+          { minKrw: 0, maxExclusiveKrw: 1_000_000, stages: [stage(first)] },
+          { minKrw: 1_000_000, maxExclusiveKrw: null, stages: [stage(first), stage(second)] },
+        ],
+      })),
+    })
+    await click('결재 정책')
+    await page.getByLabel('상한 미만 (원)').fill('2000000')
+    const last = page.locator('.mg-pick-stack').last()
+    const named = (id) => members.find((member) => member.id === id).displayName
+    await last.getByRole('button', { name: new RegExp(`^${named(second)}.* 빼기$`) }).click()
+    await choosePeople(peopleField(last, '결재자'), named(third))
+    await open()
+    await expect(dialog.getByText('금액별 결재선 · 기존 100만 원 이상', { exact: true })).toBeVisible()
+    await inspect('policy-review-amount')
+    await back()
+    await leave()
+    // 모바일에서 기존 값이 가장 길어지는 경우다. 구분점까지 그으면 줄표처럼 보인다.
+    await answer({
+      work: (setup) => {
+        const { rules } = single(setup)
+        return { rules: { ...rules, workdays: [1, 2, 3, 4, 5, 6, 7] } }
+      },
+      approval: withRules(() => ({ leaveDefaultStages: [stage(first, second, third), stage(first)] })),
+    })
+    await click('근무 정책')
+    for (const name of ['토요일', '일요일']) await box(name).click()
+    await click('휴가 정책')
+    await page.getByRole('button', { name: '종류 삭제', exact: true }).last().click()
+    await click('결재 정책')
+    await page.locator('.mg-pick-lines > li').first().getByRole('button', { name: /빼기$/ }).click()
+    await open()
+    const struck = await dialog.locator('.biz-diff-old s').allInnerTexts()
+    assert.ok(struck.includes('토') && struck.includes('일'), '빠진 요일의 취소선')
+    assert.match(struck.at(-1), /^1\. .+ \(병렬 합의\)$/, '없어진 단계는 번호부터 취소선')
+    assert.deepEqual(
+      struck.filter((value) => value.includes('·')),
+      [],
+      '구분점에는 취소선을 긋지 않는다',
+    )
+    await inspect('policy-review-long')
+    await back()
+    await leave()
+    // 두 팀의 정책을 고치는 동안 다른 관리자가 먼저 발행했다.
+    await answer({
+      work: (setup) => {
+        const { rules } = single(setup)
+        if (!published) return { rules }
+        const schedules = rules.schedules.map((s) => ({ ...s, flexStartTo: '11:00' }))
+        return { version: setup.version + 1, rules: { ...rules, schedules } }
+      },
+    })
+    await click('근무 정책')
+    await click('적용 대상 변경')
+    for (const name of ['디자인팀', '제품팀'])
+      await dialog.getByRole('checkbox', { name, exact: true }).click()
+    await click('불러오기', dialog)
+    await expect(dialog).toHaveCount(0)
+    await box('금요일').uncheck()
+    await open()
+    await expect(dialog.getByRole('heading', { name: /^근무 정책 · .+, .+/ })).toBeVisible()
+    await click('정책 발행', dialog)
+    await expect(btn('다시 발행', dialog)).toBeEnabled()
+    await expect(dialog.getByText(/^다른 관리자가 먼저 정책을 변경했어요/)).toBeVisible()
+    await expect(dialog.getByText('2개 변경', { exact: true })).toBeVisible()
+    await inspect('policy-review-conflict')
+    await back()
+    await leave()
+    const none = () => ({ rules: null })
+    await answer({ work: none, leave: none, approval: none })
+    await click('근무 정책')
+    await expect(page.getByText('정책을 발행해야 구성원이 신청할 수 있어요.')).toBeVisible()
+    // The usual office week is already filled in.
+    await expect(page.getByLabel('휴게 1 종료', { exact: true })).toHaveValue('13:00')
+    await box('토요일').click()
+    await open()
+    await expect(dialog.getByText('첫 발행', { exact: true })).toBeVisible()
+    await expect(dialog.locator('.biz-same')).toHaveCount(0)
+    await inspect('policy-review-first')
+    await back()
+    await leave()
+    await page.unroute(setups)
+    await click('정책 설정')
+    await click('결재 정책')
+  }
   // 영역 캡처: 화면 덮기 → 영역 고르기 → 도구 막대·세부 줄이 화면 안 → 키보드 → 작성창 칩
   async function checkCapture() {
     const editor = page.getByRole('dialog', { name: '영역 캡처' })
@@ -356,17 +634,69 @@ async function review(owner, large) {
       await page.mouse.move(...to, { steps: 4 })
       await page.mouse.up()
     }
-    // 좁은 휴대폰에서도 도구 막대와 색·굵기 줄이 화면 안에 들어온다.
+    // 멈추지 않고 손을 뗀다. 이동과 떼기를 화면이 다시 그려질 틈 없이 보낸다.
+    const flick = async (from, to) => {
+      await page.mouse.move(...from)
+      await page.mouse.down()
+      await editor.evaluate((node, [clientX, clientY]) => {
+        for (const type of ['pointermove', 'pointerup'])
+          node.dispatchEvent(
+            new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, clientY }),
+          )
+      }, to)
+      await page.mouse.up()
+    }
+    // 처음 캡처할 때도 화면에 쓰인 조각만 받는다(전체는 120여 조각). 버튼에 다가가며 미리 받는 것까지 센다.
+    const first = []
+    const onFirst = (request) => request.url().includes('.woff2') && first.push(request.url())
+    page.on('request', onFirst)
+    // 옵션 이름이 버튼 안에서 꺾이거나 색상 칸이 눌리지 않는다.
+    const roomy = async (scope, name) => {
+      const fits = await btn(name, scope).evaluate((node) => {
+        const swatch = node.querySelector('.mc-color')
+        return (
+          node.scrollHeight <= node.clientHeight &&
+          node.scrollWidth <= node.clientWidth &&
+          (!swatch || swatch.offsetWidth === 18)
+        )
+      })
+      assert.ok(fits, `${name} · ${page.viewportSize().width}px에서 버튼 안에 들어가지 않습니다`)
+    }
+    // 옵션 상자의 양 끝이 [모자이크·도형·텍스트·펜] 묶음과 맞는다.
+    const aligned = async (bar, box) => {
+      const group = await bar.locator('> div').nth(1).boundingBox()
+      const options = await box.boundingBox()
+      const near = (a, b) => Math.abs(a - b) < 1
+      assert.ok(
+        near(group.x, options.x) && near(group.width, options.width),
+        `옵션 상자 양 끝이 도구 묶음과 다릅니다 · ${page.viewportSize().width}px`,
+      )
+    }
+    // 좁은 휴대폰에서도 도구 막대와 옵션 상자, 펼친 색상이 화면 안에 들어온다.
     for (const w of [360, 320]) {
       await width(w)
       const view = page.viewportSize()
       await click('영역 캡처')
       await expect(editor).toBeVisible()
+      if (w === 360) {
+        page.off('request', onFirst)
+        assert.ok(first.length < 40, `처음 캡처에서 글꼴 ${first.length}조각을 받았습니다`)
+      }
       await drag([12, Math.round(view.height * 0.15)], [view.width - 12, Math.round(view.height * 0.45)])
       const bar = editor.getByRole('toolbar', { name: '캡처 편집' })
       await inside(bar, '캡처 도구 막대')
-      await click('사각형', bar)
-      await inside(editor.getByRole('group', { name: '도구 설정' }), '색·굵기 줄')
+      await click('도형', bar)
+      const box = editor.getByRole('group', { name: '도구 설정' })
+      await inside(box, '옵션 상자')
+      for (const name of ['모자이크', '텍스트', '펜', '도형']) {
+        await click(name, bar)
+        await aligned(bar, box)
+      }
+      await click('색상: 빨강', box)
+      await inside(box.locator('.mc-list'), '색상 목록')
+      // Esc는 펼친 목록부터 닫는다.
+      await page.keyboard.press('Escape')
+      await expect(box.locator('.mc-list')).toHaveCount(0)
       await page.keyboard.press('Escape')
       await expect(editor).toHaveCount(0)
     }
@@ -388,6 +718,14 @@ async function review(owner, large) {
       assert.equal(Math.round(first.width - moved.width), 10)
       await page.keyboard.press('Tab')
       await expect(btn('실행 취소 (Ctrl+Z)', editor)).toBeFocused()
+      // 키보드로 연 뒤 마우스로 새로 골라도 바로 누른 Ctrl+Z가 듣는다.
+      await area.focus()
+      const prior = await area.boundingBox()
+      assert.ok(prior.y > 45 || prior.x > 90, '영역 밖에 새로 고를 자리가 없습니다')
+      await drag([20, 10], [80, 40])
+      await expect(editor).toBeFocused()
+      await page.keyboard.press('Control+z')
+      assert.deepEqual(await area.boundingBox(), prior, '새로 고른 영역이 취소되지 않았습니다')
       await page.keyboard.press('Escape')
       await expect(editor).toHaveCount(0)
       await expect(btn('영역 캡처')).toBeFocused()
@@ -418,7 +756,7 @@ async function review(owner, large) {
           '실행 취소 (Ctrl+Z)',
           '다시 실행 (Ctrl+Shift+Z)',
           '모자이크',
-          '사각형',
+          '도형',
           '텍스트',
           '펜',
           '취소 (Esc)',
@@ -426,21 +764,140 @@ async function review(owner, large) {
           '확인 (Enter)',
         ],
       )
+      // 그린 표시가 없으면 실행 취소는 처음 고른 영역에서 멈춘다.
+      await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeDisabled()
+      // 도구를 고르기 전에는 영역을 바꿀 수 있어 '영역 다시 고르기'를 띄우지 않는다.
+      await expect(btn('영역 다시 고르기', editor)).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      await expect(editor.locator('.mc-sel')).toBeVisible()
+      await expect(bar).toBeVisible()
+      // 키보드로 끝까지 눌러도 초점은 그 버튼에 남아, 한 번 더 누른 Enter가 확인으로 이어지지 않는다.
+      await editor.locator('.mc-sel').focus()
+      await page.keyboard.press('Shift+ArrowLeft')
+      for (const name of ['실행 취소 (Ctrl+Z)', '다시 실행 (Ctrl+Shift+Z)']) {
+        await btn(name, bar).focus()
+        for (let n = 0; n < 3; n++) await page.keyboard.press('Enter')
+        await expect(btn(name, bar)).toBeDisabled()
+        await expect(btn(name, bar)).toBeFocused()
+        await expect(btn('확인 (Enter)', bar)).toBeEnabled()
+      }
+      await page.keyboard.press('Control+z')
+      // 누른 버튼이 비활성이 되어도 초점은 편집 창에 남아 단축키가 듣는다.
+      await editor.locator('.mc-sel').focus()
+      await page.keyboard.press('Shift+ArrowLeft')
+      await click('실행 취소 (Ctrl+Z)', bar)
+      await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeDisabled()
+      await expect(editor).toBeFocused()
+      await page.keyboard.press('Control+Shift+z')
       await expect(btn('실행 취소 (Ctrl+Z)', bar)).toBeEnabled()
-      await click('사각형', bar)
-      await expect(btn('사각형', bar)).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.press('Control+z')
+      await click('도형', bar)
+      await expect(btn('도형', bar)).toHaveAttribute('aria-pressed', 'true')
+      // 도구를 고르면 영역을 고정한다. 손잡이가 사라지고 화살표로도 움직이지 않는다.
+      await expect(editor.locator('.mc-handle')).toHaveCount(0)
+      await inside(btn('영역 다시 고르기', editor), '영역 다시 고르기')
+      const fixed = await editor.locator('.mc-sel').boundingBox()
+      await editor.locator('.mc-sel').focus()
+      await page.keyboard.press('ArrowUp')
+      assert.deepEqual(
+        await editor.locator('.mc-sel').boundingBox(),
+        fixed,
+        '도구를 고른 뒤 영역이 움직였습니다',
+      )
       const row = editor.getByRole('group', { name: '도구 설정' })
-      await inside(row, '색·굵기 줄')
-      await expect(row.getByRole('button')).toHaveCount(10)
+      const list = row.locator('.mc-list')
+      const labels = (scope) =>
+        scope.getByRole('button').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
+      await inside(row, '옵션 상자')
+      await aligned(bar, row)
+      assert.deepEqual(await labels(row), [
+        '사각형',
+        '선',
+        '화살표',
+        '원',
+        '가늘게',
+        '보통',
+        '굵게',
+        '색상: 빨강',
+      ])
+      await click('색상: 빨강', row)
+      assert.deepEqual(await labels(list), ['빨강', '검정', '흰색'])
+      await inside(list, '색상 목록')
+      await click('검정', list)
+      await expect(list).toHaveCount(0)
+      await click('색상: 검정', row)
+      await click('빨강', list)
       await click('텍스트', bar)
-      await expect(row.getByRole('button', { name: /^글씨/ })).toHaveCount(3)
+      await roomy(row, '글자 크기: 보통')
+      await roomy(row, '색상: 빨강')
+      await aligned(bar, row)
+      await click('글자 크기: 보통', row)
+      assert.deepEqual(await labels(list), ['작게', '보통', '크게'])
+      await inside(list, '글자 크기 목록')
+      await click('보통', list)
+      // 입력 중 Esc는 펼친 목록만 닫고 글자를 남긴다.
+      const words = editor.getByLabel('캡처에 넣을 텍스트')
+      const place = { x: from[0] + 40, y: from[1] + 40, w: 80, h: 40 }
+      const empty = await pixels(place)
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await click('글자 크기: 보통', row)
+      await expect(words).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(list).toHaveCount(0)
+      await expect(words).toHaveValue('확인')
+      await page.keyboard.press('Escape')
+      await expect(words).toHaveCount(0)
+      assert.equal(await pixels(place), empty, '취소한 글자가 남았습니다')
+      // Enter로 넣은 글자는 한 번만 남아 실행 취소 한 번으로 사라진다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.keyboard.press('Enter')
+      await expect(words).toHaveCount(0)
+      assert.notEqual(await pixels(place), empty, '글자가 들어가지 않았습니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '글자가 두 번 들어갔습니다')
+      // 다른 곳을 눌러 입력을 끝내도 바로 Ctrl+Z로 취소한다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.mouse.click(from[0] + 60, from[1] + 120)
+      await expect(words).toHaveCount(0)
+      assert.notEqual(await pixels(place), empty, '다른 곳을 누르면 글자가 들어가야 합니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '다른 곳을 눌러 끝낸 글자가 Ctrl+Z로 취소되지 않습니다')
+      // 옵션 상자로 초점을 옮긴 뒤 다른 곳을 눌러도 입력이 끝난다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.keyboard.press('Shift+Tab')
+      await expect(words).not.toBeFocused()
+      await page.mouse.click(from[0] + 60, from[1] + 120)
+      await expect(words).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '글자가 한 번만 들어가야 합니다')
+      // 옵션 상자로 초점을 옮긴 채 [영역 다시 고르기]를 눌러도 입력하던 글자를 실행 취소로 되살린다.
+      await page.mouse.click(from[0] + 60, from[1] + 60)
+      await words.fill('확인')
+      await page.keyboard.press('Shift+Tab')
+      await expect(words).not.toBeFocused()
+      await click('영역 다시 고르기', editor)
+      await expect(words).toHaveCount(0)
+      assert.equal(await pixels(place), empty)
+      await page.keyboard.press('Control+z')
+      assert.notEqual(await pixels(place), empty, '다시 고르기 전에 입력하던 글자가 돌아오지 않습니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(place), empty, '되살린 글자가 두 번 들어갔습니다')
       await click('모자이크', bar)
       await expect(btn('흐림', row)).toHaveAttribute('aria-pressed', 'true')
+      await roomy(row, '흐림')
+      await roomy(row, '모자이크')
+      await aligned(bar, row)
       await click('모자이크', bar)
       await expect(btn('모자이크', bar)).toHaveAttribute('aria-pressed', 'false')
       await expect(row).toHaveCount(0)
+      // 그린 표시 없이 도구를 끄면 다시 영역을 바꿀 수 있다.
+      await expect(editor.locator('.mc-handle')).toHaveCount(8)
+      await expect(btn('영역 다시 고르기', editor)).toHaveCount(0)
       const before = await editor.locator('.mc-sel').boundingBox()
-      // 모자이크한 뒤 영역을 옮겨도 모자이크는 화면 위 제자리에 남아 가린 내용이 드러나지 않는다.
       const spot = {
         x: Math.round(before.x + before.width / 2 - 80),
         y: Math.round(before.y + before.height / 2),
@@ -449,23 +906,279 @@ async function review(owner, large) {
       }
       const plain = await pixels(spot)
       await click('모자이크', bar)
-      await drag([spot.x - 10, spot.y - 10], [spot.x + spot.w + 10, spot.y + spot.h + 10])
+      // 끄는 동안에는 가릴 영역의 테두리만 보이고, 손을 떼면 가리며 테두리는 사라진다.
+      const guide = editor.locator('.mc-guide')
+      await page.mouse.move(spot.x - 10, spot.y - 10)
+      await page.mouse.down()
+      await page.mouse.move(spot.x + spot.w + 10, spot.y + spot.h + 10, { steps: 4 })
+      const outline = await guide.boundingBox()
+      assert.deepEqual([outline.x, outline.y, outline.width, outline.height].map(Math.round), [
+        spot.x - 10,
+        spot.y - 10,
+        spot.w + 20,
+        spot.h + 20,
+      ])
+      assert.equal(await pixels(spot), plain, '끄는 동안 테두리만 보여야 합니다')
+      // 끄는 중 누른 Enter는 확인으로 이어지지 않는다. 그리던 모자이크가 빠진 이미지가 올라가면 안 된다.
+      await page.keyboard.press('Enter')
+      await expect(editor.locator('.mc-hint')).toHaveCount(0)
+      await expect(btn('확인 (Enter)', bar)).toBeEnabled()
+      await page.mouse.up()
+      await expect(guide).toHaveCount(0)
       const covered = await pixels(spot)
       assert.notEqual(covered, plain, '모자이크가 그려지지 않았습니다')
+      // 멈추지 않고 손을 떼도 마지막 위치까지 가린다.
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), plain)
+      await flick([spot.x - 10, spot.y - 10], [spot.x + spot.w + 10, spot.y + spot.h + 10])
+      assert.equal(await pixels(spot), covered, '빠르게 떼면 모자이크가 덜 가려집니다')
       await click('모자이크', bar)
-      // 테두리를 끌면 영역만 이동하고, 실행 취소로 되돌린다.
-      // 가운데 손잡이를 피해 위 테두리의 왼쪽 4분의 1 지점을 끈다.
+      // 표시가 있으면 도구를 꺼도 영역은 고정된 채다. 테두리를 끌어도 영역이 움직이지 않는다.
+      await expect(editor.locator('.mc-handle')).toHaveCount(0)
+      await page.mouse.move(before.x + before.width / 4, before.y + 1)
+      await page.mouse.down()
+      await page.mouse.move(before.x + before.width / 4, before.y + 41, { steps: 3 })
+      await page.mouse.up()
+      assert.deepEqual(
+        await editor.locator('.mc-sel').boundingBox(),
+        before,
+        '표시를 그린 뒤 영역이 움직였습니다',
+      )
+      assert.equal(await pixels(spot), covered, '영역 밖을 끌었는데 모자이크가 바뀌었습니다')
+      // '영역 다시 고르기'는 표시를 지우고 영역을 풀며, 실행 취소 한 번으로 표시와 고정이 돌아온다.
+      await click('영역 다시 고르기', editor)
+      await expect(editor).toBeFocused()
+      assert.equal(await pixels(spot), plain, '영역 다시 고르기가 표시를 지우지 않았습니다')
+      await expect(editor.locator('.mc-handle')).toHaveCount(8)
       await page.mouse.move(before.x + before.width / 4, before.y + 1)
       await page.mouse.down()
       await page.mouse.move(before.x + before.width / 4, before.y + 41, { steps: 3 })
       await page.mouse.up()
       assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
-      assert.equal(await pixels(spot), covered, '영역을 옮기면 모자이크가 따라 움직여 가린 내용이 드러납니다')
       await page.keyboard.press('Control+z')
       assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y), Math.round(before.y))
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), covered, '실행 취소로 모자이크가 돌아오지 않습니다')
+      await expect(editor.locator('.mc-handle')).toHaveCount(0)
+      // 초점이 있던 [영역 다시 고르기]가 실행 취소로 사라져도 초점은 편집 창 안에 남는다.
+      await btn('영역 다시 고르기', editor).focus()
+      await page.keyboard.press('Control+z')
+      await expect(editor.locator('.mc-sel')).toBeFocused()
       await page.keyboard.press('Control+y')
-      assert.equal(Math.round((await editor.locator('.mc-sel').boundingBox()).y - before.y), 40)
+      assert.equal(await pixels(spot), covered)
+      const sel = await editor.locator('.mc-sel').boundingBox()
+      // 선·화살표·원을 그리고 실행 취소하면 원래대로 돌아온다.
+      const blank = { x: Math.round(sel.x + 20), y: Math.round(sel.y + 20), w: 60, h: 40 }
+      const unmarked = await pixels(blank)
+      const drawn = new Set([unmarked])
+      await click('도형', bar)
+      for (const shape of ['사각형', '선', '화살표', '원']) {
+        await click(shape, row)
+        await drag([blank.x + 6, blank.y + 6], [blank.x + 54, blank.y + 34])
+        drawn.add(await pixels(blank))
+        await page.keyboard.press('Control+z')
+        assert.equal(await pixels(blank), unmarked)
+      }
+      assert.equal(drawn.size, 5, '모양마다 다른 그림이 그려져야 합니다')
+      // 그린 표시는 도구를 끄지 않고 잡아서 옮기고, 손잡이로 크기와 각도를 바꾼다. 한 번에 하나씩 취소된다.
+      const middle = async (node) => {
+        const box = await node.boundingBox()
+        return [box.x + box.width / 2, box.y + box.height / 2]
+      }
+      const grips = editor.locator('[data-grip]')
+      const grab = (name) => editor.locator(`[data-grip="${name}"]`)
+      const step = async (from, by, name) => {
+        const was = await pixels(wide)
+        await drag(from, [from[0] + by[0], from[1] + by[1]])
+        assert.notEqual(await pixels(wide), was, name + ': 그림이 바뀌지 않았습니다')
+      }
+      const wide = { x: blank.x - 4, y: blank.y - 4, w: 130, h: 70 }
+      const clean = await pixels(wide)
+      await click('사각형', row)
+      await drag([blank.x + 6, blank.y + 6], [blank.x + 54, blank.y + 34])
+      const first1 = await pixels(wide)
+      await expect(grips).toHaveCount(0)
+      await page.mouse.click(blank.x + 30, blank.y + 6)
+      await expect(grips).toHaveCount(5)
+      assert.equal(await pixels(wide), first1, '누르기만 하면 그림이 그대로여야 합니다')
+      await drag([blank.x + 30, blank.y + 6], [blank.x + 32, blank.y + 6])
+      assert.equal(await pixels(wide), first1, '누르다 조금 떨린 것은 옮기기가 아닙니다')
+      // 돌리다 제자리로 돌아오면 그림도 실행 취소 기록도 그대로다.
+      const knob = await middle(grab('turn'))
+      await page.mouse.move(...knob)
+      await page.mouse.down()
+      await page.mouse.move(knob[0] + 30, knob[1] + 12, { steps: 3 })
+      await page.mouse.move(...knob, { steps: 3 })
+      await page.mouse.up()
+      assert.equal(await pixels(wide), first1)
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), clean, '제자리로 돌린 것이 실행 취소 기록에 남았습니다')
+      await page.keyboard.press('Control+Shift+z')
+      // 270도에서 조금 끌었다 제자리로 돌아와도 실행 취소 기록이 늘지 않는다.
+      await page.mouse.click(blank.x + 30, blank.y + 6)
+      const core = [blank.x + 30, blank.y + 20]
+      await drag(await middle(grab('turn')), [core[0] - 40, core[1]])
+      const west = await middle(grab('turn'))
+      assert.ok(west[0] < core[0] - 30 && Math.abs(west[1] - core[1]) <= 1, '270도로 맞춰지지 않았습니다')
+      for (const by of [1, -1]) {
+        await page.mouse.move(west[0], west[1] + by)
+        await page.mouse.down()
+        await page.mouse.move(west[0], west[1] - 12 * by, { steps: 3 })
+        await page.mouse.move(west[0], west[1] - by, { steps: 3 })
+        await page.mouse.up()
+      }
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), first1, '270도에서 제자리로 돌린 것이 실행 취소 기록에 남았습니다')
+      await page.mouse.click(blank.x + 30, blank.y + 6)
+      await step([blank.x + 30, blank.y + 6], [20, 8], '옮기기')
+      const held = editor.locator('.mc-held')
+      const start = await held.boundingBox()
+      await step(await middle(grab('se')), [12, 6], '크기 조절')
+      const grown = await held.boundingBox()
+      assert.deepEqual([grown.x, grown.y].map(Math.round), [start.x, start.y].map(Math.round))
+      assert.equal(Math.round(grown.width - start.width), 12)
+      const pinned = await middle(grab('nw'))
+      await step(await middle(grab('turn')), [30, 12], '회전')
+      assert.notDeepEqual((await middle(grab('nw'))).map(Math.round), pinned.map(Math.round))
+      for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), first1, '옮기기·크기·회전을 하나씩 취소하지 못했습니다')
+      await expect(grips).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      // 화살표는 양 끝의 점만 두고, 영역 밖으로는 옮겨지지 않는다.
+      await click('화살표', row)
+      await drag([blank.x + 6, blank.y + 6], [blank.x + 54, blank.y + 34])
+      await page.mouse.click(blank.x + 30, blank.y + 20)
+      await expect(grips).toHaveCount(2)
+      await step(await middle(grab('to')), [30, 0], '끝점')
+      await drag([blank.x + 30, blank.y + 14], [blank.x - 200, blank.y - 200])
+      const tip = await middle(grab('from'))
+      assert.ok(tip[0] >= sel.x && tip[1] >= sel.y, '표시가 캡처 영역을 벗어났습니다')
+      for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), clean, '화살표를 고친 뒤 되돌리지 못했습니다')
+      // 펜은 그린 표시 위에서도 잡지 않고 이어 그린다.
+      const cursor = () => editor.evaluate((node) => getComputedStyle(node).cursor)
+      await click('펜', bar)
+      await drag([blank.x + 6, blank.y + 20], [blank.x + 54, blank.y + 20])
+      const stroke = await pixels(wide)
+      await page.mouse.move(blank.x + 30, blank.y + 20)
+      await expect(editor).not.toHaveAttribute('data-grab', /.*/)
+      await step([blank.x + 30, blank.y + 20], [0, 20], '펜으로 이어 그리기')
+      await expect(grips).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), stroke, '펜으로 이어 그리다 먼저 그린 선이 바뀌었습니다')
+      // 텍스트 도구에서도 표시 위에서는 잡는 손 모양, 벗어나면 글자 커서를 보여 준다.
+      await click('텍스트', bar)
+      await page.mouse.move(blank.x + 30, blank.y + 20)
+      await expect.poll(cursor).toBe('grab')
+      await page.mouse.move(blank.x + 30, blank.y + 50)
+      await expect.poll(cursor).toBe('text')
+      // 돌린 곧은 펜 선의 한쪽 끝을 끌어도 반대쪽 끝은 제자리에 있다.
+      await click('도형', bar)
+      await page.mouse.click(blank.x + 30, blank.y + 20)
+      await step(await middle(grab('turn')), [30, 12], '펜 회전')
+      const still = await middle(grab('ne'))
+      await step(await middle(grab('sw')), [-14, 0], '펜 크기 조절')
+      for (const [n, value] of (await middle(grab('ne'))).entries())
+        assert.ok(Math.abs(value - still[n]) <= 1, '펜 선의 반대쪽 끝이 밀렸습니다')
+      for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
+      assert.equal(await pixels(wide), clean)
+      // 손잡이가 안쪽을 다 덮는 작은 표시도 안쪽을 끌면 크기가 아니라 자리가 바뀐다.
+      await click('모자이크', bar)
+      await drag([blank.x + 10, blank.y + 10], [blank.x + 34, blank.y + 30])
+      await page.mouse.click(blank.x + 22, blank.y + 20)
+      const small = await held.boundingBox()
+      await drag([blank.x + 22, blank.y + 20], [blank.x + 42, blank.y + 30])
+      const slid = await held.boundingBox()
+      assert.deepEqual(
+        [slid.x - small.x, slid.y - small.y, slid.width - small.width].map(Math.round),
+        [20, 10, 0],
+        '작은 표시를 옮기지 못했습니다',
+      )
+      await page.keyboard.press('Control+z')
+      await page.keyboard.press('Control+z')
+      await click('도형', bar)
+      // 낮은 표시도 모서리 점과 그 바깥쪽을 끌면 자리가 아니라 크기가 바뀐다.
+      await click('모자이크', bar)
+      for (const out of [0, 3]) {
+        await drag([blank.x + 10, blank.y + 20], [blank.x + 110, blank.y + 30])
+        await page.mouse.click(blank.x + 60, blank.y + 25)
+        const [cx, cy] = await middle(grab('nw'))
+        await drag([cx - out, cy - out], [cx - out - 10, cy - out - 10])
+        assert.deepEqual(
+          await held.evaluate((node) => [node.offsetWidth, node.offsetHeight]),
+          [110, 20],
+          '낮은 표시의 크기를 바꾸지 못했습니다',
+        )
+        for (let n = 0; n < 2; n++) await page.keyboard.press('Control+z')
+      }
+      await click('도형', bar)
+      // 모자이크도 옮길 수 있고, 옮긴 자리를 새로 가린다.
+      const middleOf = [spot.x + spot.w / 2, spot.y + spot.h / 2]
+      await drag(middleOf, [middleOf[0], middleOf[1] - 24])
+      await expect(grips).toHaveCount(5)
+      assert.notEqual(await pixels(spot), covered, '모자이크가 옮겨지지 않았습니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), covered)
+      // 끄는 중 누른 Enter는 확인으로 이어지지 않는다. 옮긴 자리가 가려지지 않은 이미지가 올라가면 안 된다.
+      await page.mouse.move(...middleOf)
+      await page.mouse.down()
+      await page.mouse.move(middleOf[0], middleOf[1] - 12, { steps: 3 })
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Control+z')
+      await expect(editor.locator('.mc-hint')).toHaveCount(0)
+      await expect(btn('확인 (Enter)', bar)).toBeEnabled()
+      await page.mouse.move(middleOf[0], middleOf[1] - 24, { steps: 3 })
+      await page.mouse.up()
+      assert.notEqual(await pixels(spot), covered, '끄는 중 누른 키로 옮기기가 멈췄습니다')
+      await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), covered)
+      // 돌려서 영역 밖으로 나간 모서리를 조금 끌어도 안으로 당겨져 가림이 줄지 않는다.
+      const sized = () => held.evaluate((node) => [node.offsetWidth, node.offsetHeight])
+      await click('모자이크', bar)
+      const slim = [sel.x + 4, sel.y + 60, 30, 80]
+      await drag([slim[0], slim[1]], [slim[0] + slim[2], slim[1] + slim[3]])
+      await page.mouse.click(slim[0] + 15, slim[1] + 40)
+      const [kx, ky] = await middle(grab('turn'))
+      const reach = slim[1] + 40 - ky
+      await drag([kx, ky], [kx + reach * Math.SQRT1_2, ky + reach * (1 - Math.SQRT1_2)])
+      const out = await middle(grab('sw'))
+      assert.ok(out[0] < sel.x - 10, '모서리가 영역 밖으로 나가지 않았습니다')
+      const turned = await sized()
+      await drag(out, [out[0] + 4, out[1]])
+      for (const [n, value] of (await sized()).entries())
+        assert.ok(Math.abs(value - turned[n]) <= 5, '영역 밖 모서리를 끌자 가린 자리가 크게 줄었습니다')
+      for (let n = 0; n < 3; n++) await page.keyboard.press('Control+z')
+      // 얇은 밑줄은 가로로만 늘어나고, 글자는 영역 끝에서 멈춘다.
+      await click('펜', bar)
+      await drag([blank.x + 6, blank.y + 20], [blank.x + 50, blank.y + 20])
+      await click('도형', bar)
+      await page.mouse.click(blank.x + 28, blank.y + 20)
+      const thin = await sized()
+      const tail = await middle(grab('se'))
+      await drag(tail, [tail[0] + 16, tail[1]])
+      assert.deepEqual(await sized(), [thin[0] + 16, thin[1]], '얇은 밑줄의 높이가 바뀌었습니다')
+      for (let n = 0; n < 2; n++) await page.keyboard.press('Control+z')
+      await click('텍스트', bar)
+      const word = [sel.x + sel.width - 70, sel.y + 40]
+      await page.mouse.click(...word)
+      await words.fill('확인')
+      await page.keyboard.press('Enter')
+      await page.mouse.click(word[0] + 14, word[1] + 10)
+      const foot = await middle(grab('se'))
+      await drag(foot, [foot[0], foot[1] + 200])
+      const wideText = await held.boundingBox()
+      assert.ok(wideText.x + wideText.width <= sel.x + sel.width + 1, '글자가 영역을 넘어 커졌습니다')
+      assert.ok(wideText.width > 30, '글자 크기가 바뀌지 않았습니다')
+      for (let n = 0; n < 2; n++) await page.keyboard.press('Control+z')
+      assert.equal(await pixels(spot), covered)
+      await click('도형', bar)
+      await click('도형', bar)
       if (w === 1440) {
+        // 저장 위치를 고를 수 없는 환경에서는 PNG를 바로 내려받는다.
+        await page.evaluate(() => Object.assign(window, { showSaveFilePicker: undefined }))
+        const [saved] = await Promise.all([page.waitForEvent('download'), click('저장', editor)])
+        assert.match(saved.suggestedFilename(), /\.png$/)
+        await expect(editor).toContainText('PNG로 저장했어요.')
         // 올리지 못하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
         const fail = (route) =>
           route.request().method() === 'POST' ? route.fulfill({ status: 503, body: '{}' }) : route.fallback()
@@ -491,6 +1204,96 @@ async function review(owner, large) {
         await expect(editor).toHaveCount(0)
         await expect(btn('영역 캡처')).toBeFocused()
       }
+      // 화면 끝에서 돌린 모자이크·흐림에도 원문이 비치지 않는다. 화면 왼쪽 끝에 줄무늬를 두고 확인한다.
+      const mid = Math.round(view.height / 2)
+      await page.evaluate((top) => {
+        const strip = document.createElement('div')
+        strip.id = 'capture-strip'
+        strip.style.cssText = `position:fixed;left:0;top:${top}px;width:30px;height:200px;z-index:50;pointer-events:none;background:repeating-linear-gradient(#000 0 3px,#fff 3px 6px)`
+        document.body.append(strip)
+      }, mid - 100)
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      await drag(
+        [Math.round(view.width * 0.9), Math.round(view.height * 0.8)],
+        [0, Math.round(view.height * 0.2)],
+      )
+      const stripes = () =>
+        editor.locator('canvas').evaluate((canvas, y) => {
+          const k = canvas.width / canvas.getBoundingClientRect().width
+          const { data, width, height } = canvas.getContext('2d').getImageData(0, y * k, 8 * k, 24 * k)
+          let most = 0
+          for (let n = width * 4; n < width * height * 4; n += 4)
+            most = Math.max(most, Math.abs(data[n] - data[n - width * 4]))
+          return most
+        }, mid - 12)
+      assert.ok((await stripes()) > 150, '줄무늬가 캡처되지 않았습니다')
+      await click('모자이크', bar)
+      // 화면 왼쪽 끝에 붙은 작은 표시도 회전 손잡이가 안쪽을 덮지 않아 다시 옮길 수 있다.
+      await drag([26, mid + 10], [0, mid - 10])
+      await page.mouse.click(13, mid)
+      const tight = await editor.locator('.mc-held').boundingBox()
+      await drag([13, mid], [53, mid])
+      const shiftedBox = await editor.locator('.mc-held').boundingBox()
+      assert.deepEqual([shiftedBox.x - tight.x, shiftedBox.width].map(Math.round), [
+        40,
+        Math.round(tight.width),
+      ])
+      for (let n = 0; n < 2; n++) await page.keyboard.press('Control+z')
+      // 마지막에 고른 방식을 기억하므로 기본값인 흐림으로 끝낸다.
+      for (const mode of ['모자이크', '흐림']) {
+        await click(mode, editor.getByRole('group', { name: '도구 설정' }))
+        await drag([90, mid + 50], [0, mid - 50])
+        await page.mouse.click(45, mid)
+        const knob = await middle(grab('turn'))
+        await drag(knob, [knob[0] + 40, knob[1] + 16])
+        assert.ok((await stripes()) < 40, mode + ': 돌린 표시 가장자리로 원문이 비칩니다')
+        await page.keyboard.press('Control+z')
+        await page.keyboard.press('Control+z')
+      }
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+      await page.evaluate(() => document.querySelector('#capture-strip')?.remove())
+      // 처음 영역을 고르다 바로 손을 떼도 마지막 위치까지 고른다.
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      await flick([1, 1], [view.width - 1, view.height - 1])
+      const full = await editor.locator('.mc-sel').boundingBox()
+      assert.deepEqual(
+        [full.width, full.height].map(Math.round),
+        [view.width - 2, view.height - 2],
+        '빠르게 떼면 영역이 덜 골라집니다',
+      )
+      // 위아래에 자리가 없는 긴 표시는 회전 손잡이를 왼쪽, 왼쪽도 없으면 오른쪽에 둔다.
+      await click('모자이크', bar)
+      for (const left of [250, 4]) {
+        await drag([left, 38], [left + 60, view.height - 10])
+        await page.mouse.click(left + 30, mid)
+        const [kx, ky] = await middle(grab('turn'))
+        assert.equal(Math.round(kx), left === 4 ? 90 : 224, '회전 손잡이가 빈 옆자리에 있지 않습니다')
+        assert.ok(Math.abs(ky - (view.height + 28) / 2) <= 1)
+        await page.keyboard.press('Control+z')
+      }
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+      // 도구 막대가 영역 위로 올라가면 위쪽 끝 표시의 회전 손잡이는 막대를 피해 아래에 둔다.
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      await drag([20, 260], [view.width - 20, view.height - 20])
+      await click('모자이크', bar)
+      await drag([view.width - 120, 266], [view.width - 60, 326])
+      await page.mouse.click(view.width - 90, 296)
+      const dodged = await middle(grab('turn'))
+      assert.deepEqual(dodged.map(Math.round), [view.width - 90, 352], '회전 손잡이가 도구 막대에 가려집니다')
+      const flat = await editor.locator('.mc-held').getAttribute('style')
+      await drag(dodged, [dodged[0] + 40, dodged[1] - 10])
+      assert.notEqual(
+        await editor.locator('.mc-held').getAttribute('style'),
+        flat,
+        '표시가 돌아가지 않습니다',
+      )
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
     }
   }
   // 한 번만 실패시킨다.
@@ -561,6 +1364,16 @@ async function review(owner, large) {
     await expect(editor).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
+    // 캡처할 때마다 한글 글꼴 120여 조각을 모두 받으면 느려진다. 화면에 쓰인 조각만 받고 다시 쓴다.
+    const fonts = []
+    const onFont = (request) => request.url().includes('.woff2') && fonts.push(request.url())
+    page.on('request', onFont)
+    await click('영역 캡처')
+    await expect(editor).toBeVisible()
+    page.off('request', onFont)
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    assert.deepEqual(fonts, [], '이미 받은 글꼴을 캡처할 때 다시 받았습니다')
     await breakCapture()
     await click('영역 캡처')
     await expect(failure).toHaveText('화면을 준비하지 못했어요. 다시 시도해 주세요.')
@@ -607,7 +1420,7 @@ async function review(owner, large) {
     await loginId.fill(owner && !large ? alias : address(alias))
     await page.locator('[name=password]').fill(keys[alias])
     await click('로그인')
-    await btn(owner ? '고객사 등록' : '새 대화').waitFor()
+    await btn(owner ? '고객사 등록' : '오늘 일정 전체 보기').waitFor()
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
     if (large) {
       if (owner) await click(/내 프로필/)
@@ -639,13 +1452,15 @@ async function review(owner, large) {
         await dialog.locator('[name=' + name + ']').fill(value)
       }
       await click('다음', dialog)
-      await expect(dialog.locator('[name=reason]')).toBeVisible()
+      await expect(dialog.locator('[name=password]')).toBeVisible()
+      await expect(dialog.locator('[name=reason]')).toHaveCount(0)
       await inspect('review')
       await click('이전', dialog)
       await expect(dialog.locator('[name=slug]')).toHaveValue('moa')
       await page.keyboard.press('Escape')
       await click('나가기')
       await expect(dialog).toHaveCount(0)
+      await companyDetails()
       await item('events', '운영 기록')
       await page.locator('.ma-log-row').first().click()
       await expect(dialog).toHaveAccessibleName('운영 기록 상세')
@@ -653,7 +1468,10 @@ async function review(owner, large) {
       await click(/내 프로필/)
       await item('ops-settings', '개인 설정', true)
     } else {
-      await item('start')
+      await expect(page.locator('.home-columns')).toBeVisible()
+      await item('today')
+      await homeLayout({ page, origin, inspect })
+      await item('start', '대화')
       await item('new-room', '새 대화', true)
       // One checklist decides the kind; a second person opens the optional room name.
       await click('새 대화')
@@ -727,7 +1545,7 @@ async function review(owner, large) {
       await inspect('chat-people')
       await click('참여자 초대', dialog)
       await expect(dialog).toHaveAccessibleName('참여자 초대')
-      await expect(dialog.getByRole('searchbox', { name: '동료 검색' })).toBeFocused()
+      await expect(dialog.getByRole('searchbox', { name: '이름 검색' })).toBeFocused()
       await expect(dialog.locator('.mg-notice')).toHaveCount(0)
       await expect(btn('초대', dialog)).toBeDisabled()
       await inspect('chat-invite')
@@ -815,6 +1633,20 @@ async function review(owner, large) {
       await hit.click()
       const source = page.locator('[data-source=true]').filter({ hasText: '확인 메일' })
       await expect(source).toBeFocused()
+      await click('메시지 검색')
+      const find = page.getByRole('complementary', { name: '이 대화에서 검색' })
+      const findText = find.getByLabel('이 대화에서 검색')
+      await findText.fill('찾을 수 없는 낱말')
+      await expect(find.getByText('검색 결과가 없어요.')).toBeVisible()
+      await inspect('chat-find-empty')
+      await findText.fill('확인 메일')
+      await find.getByRole('button').filter({ hasText: '확인 메일' }).first().waitFor()
+      await inspect('chat-find')
+      // The panel must not squeeze the composer beside it.
+      await width(1440)
+      await expect(btn('메시지 전송')).toBeInViewport({ ratio: 1 })
+      await width(390)
+      await click('검색 닫기', find)
       await click('메시지 메뉴', source)
       await page.getByRole('menuitem', { name: '답장' }).click()
       await btn('답장 취소').waitFor()
@@ -1026,23 +1858,35 @@ async function review(owner, large) {
       await dialog.waitFor()
       await expect(dialog.getByText(/의 메시지$/)).toBeVisible()
       await expect(btn('전달', dialog)).toBeDisabled()
-      const forwardSearch = dialog.getByLabel('대화방 또는 이름 검색')
+      const forwardSearch = dialog.getByRole('searchbox', { name: '대화방·이름 검색' })
+      await expect(forwardSearch).toBeFocused()
       await forwardSearch.fill('찾을 수 없는 이름')
-      await expect(dialog.getByText('일치하는 대화방이나 동료가 없어요.')).toBeVisible()
+      await expect(dialog.getByText('검색 결과가 없어요.')).toBeVisible()
       await forwardSearch.clear()
       const picks = dialog.getByRole('checkbox')
       await picks.nth(0).check()
       await picks.nth(1).check()
       await expect(btn('2곳에 전달', dialog)).toBeEnabled()
       await inspect('message-forward')
+      let release
+      const held = new Promise((resolve) => {
+        release = resolve
+      })
       await page.route(
         origin + '/v1/rooms/*/messages/*/forwards',
-        (route) => route.abort('internetdisconnected'),
+        async (route) => {
+          await held
+          await route.abort('internetdisconnected')
+        },
         {
           times: 1,
         },
       )
       await click('2곳에 전달', dialog)
+      // Nobody can be added to or taken off a message that is already being sent.
+      await expect(picks.nth(0)).toBeDisabled()
+      await expect(forwardSearch).toBeDisabled()
+      release()
       await expect(dialog.getByRole('alert')).toBeVisible()
       await expect(picks.nth(0)).toBeChecked()
       await expect(btn('2곳에 전달', dialog)).toBeEnabled()
@@ -1062,11 +1906,12 @@ async function review(owner, large) {
       const roomList = (url) => url.pathname === '/v1/rooms'
       await page.route(roomList, manyRooms)
       await page.reload()
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await click('메시지 메뉴', own)
       await page.getByRole('menuitem', { name: '전달' }).click()
       await dialog.waitFor()
-      const roomPicks = dialog.getByRole('checkbox', { name: /· 그룹 대화$/ })
+      const roomPicks = dialog.getByRole('checkbox', { name: /대화방$/ })
       const roomLimit = dialog.getByText('대화방은 20곳까지 고를 수 있어요.')
       await expect(roomLimit).toHaveCount(0)
       for (let n = 0; n < 20; n++) await roomPicks.nth(n).check()
@@ -1080,6 +1925,7 @@ async function review(owner, large) {
       await page.unroute(roomList, manyRooms)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       // Room notice: one line under the header, unfolded in place, and the room information
@@ -1151,6 +1997,7 @@ async function review(owner, large) {
       await page.route(roomList, withNotice)
       await page.route(noticeList, listNotices)
       await page.reload()
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       const noticeBar = page.getByRole('region', { name: '공지' })
       const noticeLine = noticeBar.locator('.msw-room-notice-line')
@@ -1227,6 +2074,7 @@ async function review(owner, large) {
       await page.unroute(noticeList, listNotices)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       await expect(page.getByRole('region', { name: '공지' })).toHaveCount(0)
@@ -1265,6 +2113,7 @@ async function review(owner, large) {
       await page.route(mentionRoutes, callAll)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(page.locator('[data-mentioned]')).toContainText('@모두 모바일에서 체험 신청부터')
       await expect(page.getByRole('img', { name: '나를 멘션한 메시지' }).first()).toBeVisible()
@@ -1275,6 +2124,7 @@ async function review(owner, large) {
       await page.unroute(mentionRoutes, callAll)
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       // 참여자 10명 이상인 방에서만 @모두를 보내기 전에 묻는다. 가상 참여자로 인원을 맞추고,
@@ -1328,6 +2178,7 @@ async function review(owner, large) {
         crowd = total
         await page.reload()
         if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+        await click('대화')
         await click(/신규 서비스 출시 준비/)
         await expect(btn(`참여자 ${total}명`)).toBeVisible()
         assert.equal(crowdError, undefined)
@@ -1372,6 +2223,7 @@ async function review(owner, large) {
       }
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
+      await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(chatDraft).toBeVisible()
       await checkCaptureReentry()
@@ -1440,6 +2292,12 @@ async function review(owner, large) {
         assert.ok(gap <= 1, 'schedule form right edge at ' + w)
       }
       await width(1440)
+      if (!visual) {
+        await peopleField(dialog, '참석자').click()
+        await inspect('company-event-people')
+        await page.keyboard.press('Escape')
+        await expect(peopleList(dialog, '참석자')).toHaveCount(0)
+      }
       await item('company-event', null, true)
       await width(390)
       await click('새 일정')
@@ -1456,6 +2314,8 @@ async function review(owner, large) {
       await width(1440)
       await item('contacts', '주소록')
       await width(390)
+      await page.locator('.msw-org-fold').click()
+      await inspect('contacts-teams')
       const branch = page.locator('.mg-org-expand').first()
       await branch.click()
       await expect(branch).toHaveAttribute('aria-expanded', 'false')
@@ -1467,7 +2327,7 @@ async function review(owner, large) {
       await item('group-room', '그룹 대화', true)
       await item('profile', /이윤서/, true)
       await click(/내 프로필/)
-      await click('내 상태', dialog)
+      await dialog.locator('.msw-mine').click()
       await dialog.getByRole('heading', { name: '내 상태' }).waitFor()
       await expect(dialog.getByRole('radio', { name: /바쁨/ })).toBeVisible()
       await expect(dialog.getByRole('radio')).toHaveCount(3)
@@ -1591,6 +2451,30 @@ async function review(owner, large) {
       await click('다음', dialog)
       await dialog.getByLabel('문서 제목').waitFor()
       await inspect('compose-write')
+      if (!visual) {
+        // The approval route. The sample has two people to choose, so one step gives way to a parallel one.
+        await dialog.getByLabel('문서 제목').fill('결재선 배치 확인')
+        await dialog.getByLabel('본문').fill('사람 고르기 배치를 확인합니다.')
+        await click('결재선 확인', dialog)
+        // The list floats: the field under it stays where it was.
+        const route = peopleField(dialog, '결재자')
+        const below = peopleField(dialog, '참조자')
+        const before = await below.boundingBox()
+        await route.click()
+        await expect(peopleList(dialog, '결재자')).toBeVisible()
+        assert.deepEqual(await below.boundingBox(), before, '목록이 아래 칸을 밀었습니다')
+        await inspect('compose-route-people')
+        await choosePeople(route, '이윤서', '박솔')
+        await inspect('compose-route')
+        for (const name of ['이윤서', '박솔']) await click(`${name} 빼기`, dialog)
+        await click('병렬 합의 추가', dialog)
+        await choosePeople(peopleField(dialog, '1단계 합의자'), '이윤서', '박솔')
+        await inspect('compose-route-parallel')
+        await peopleField(dialog, '참조자').click()
+        await inspect('compose-route-reference')
+        await page.keyboard.press('Escape')
+        await expect(peopleList(dialog, '참조자')).toHaveCount(0)
+      }
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
@@ -1602,6 +2486,27 @@ async function review(owner, large) {
       ])
         await item(key, n)
       await item('delegate', '위임 등록', true)
+      if (!visual) {
+        await click('위임 등록')
+        await peopleField(dialog, '대결자').click()
+        await inspect('delegate-people')
+        await page.keyboard.press('Escape')
+        await dialog.getByLabel('위임 종료').fill('2026-12-31T18:00')
+        await fieldsHold({
+          page,
+          root: dialog,
+          label: '위임 등록',
+          resize: width,
+          provoke: async () => {
+            await dialog.getByLabel('위임 시작').fill('')
+            await dialog.locator('button[type=submit]').click()
+            await expect(dialog.getByLabel('위임 시작')).toHaveAttribute('aria-invalid', 'true')
+          },
+        })
+        await page.keyboard.press('Escape')
+        await click('나가기')
+        await expect(dialog).toHaveCount(0)
+      }
       await item('attendance', '근태·휴가')
       await click('내 휴가')
       const leaveTabs = page.getByRole('group', { name: '휴가 신청 분류' })
@@ -1612,6 +2517,38 @@ async function review(owner, large) {
         await expect(btn(name, leaveTabs)).toHaveAttribute('aria-pressed', 'true')
       }
       await item('request', '휴가 신청', true)
+      if (!visual) {
+        await click('휴가 신청')
+        const last = dialog.locator('#biz-leave-end')
+        // The first day fills the last one, so clearing it leaves a single wrong field.
+        await dialog.locator('#biz-leave-start').fill('2026-12-28')
+        await last.fill('')
+        await fieldsHold({
+          page,
+          root: dialog,
+          label: '휴가 신청',
+          resize: width,
+          provoke: async () => {
+            await dialog.locator('button[type=submit]').click()
+            await expect(last).toHaveAttribute('aria-invalid', 'true')
+          },
+        })
+        await page.keyboard.press('Escape')
+        await click('나가기')
+        await expect(dialog).toHaveCount(0)
+      }
+      const shiftNow = origin + '/v1/me/shifts/current'
+      await page.route(shiftNow, async (route) => {
+        const response = await route.fetch()
+        const now = await response.json()
+        // A refresh still in flight when the route is removed is answered by the server instead.
+        await route.fulfill({ response, json: { ...now, blockedAt: now.serverTime } }).catch(() => {})
+      })
+      await click('내 근태')
+      await expect(page.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeVisible()
+      await inspect('attendance-blocked')
+      await item('attendance-request', '정정 요청', true)
+      await page.unroute(shiftNow)
       await click(/내 프로필/)
       await click('내 계정', dialog)
       await expect(dialog.getByRole('heading', { name: '내 계정' })).toBeVisible()
@@ -1691,14 +2628,17 @@ async function review(owner, large) {
       await item('groups', '그룹')
       await item('group-edit', '구성원 편집', true)
       await click('새 그룹')
+      await peopleField(dialog, '구성원').click()
       for (const w of [390, 1440]) {
         await width(w)
-        const starts = await dialog
-          .locator('.ma-group-candidates input')
+        const starts = await page
+          .locator('.mg-pick-menu .mg-check-name')
           .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().x))
         assert.ok(starts.length > 1)
         assert.ok(Math.max(...starts) - Math.min(...starts) <= 1, 'group members at ' + w)
       }
+      await page.keyboard.press('Escape')
+      await expect(peopleList(dialog, '구성원')).toHaveCount(0)
       await item('group-create', null, true)
       await item('group-delete', '삭제', true)
       await click('전체 구성원')
@@ -1737,25 +2677,49 @@ async function review(owner, large) {
         ['import', '일괄 발급'],
       ])
         await item(key, n, true)
-      await item('domain', '회사 도메인')
-      await item('theme', '테마·시간대')
+      await item('theme', '회사 설정')
+      await item('company-name', '회사 이름 변경', true)
+      await item('domain', '도메인 연결', true)
       await item('edit-theme', '테마·시간대 변경', true)
       await item('rules', '정책 설정')
       await item('leave-policy', '휴가 정책')
       await item('approval-policy', '결재 정책')
+      await policyReview()
       await item('approval-forms', '결재 양식')
       await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
       await inspect('approval-forms-list')
       await approvalFormEditor({ page, inspect, width, large, origin, keys })
       await formOwnerLayout({ page, inspect, click, origin })
+      await item('attendance-check', '출근 확인')
+      await item('attendance-check-add', '인터넷 추가', true)
       await click('결재 정책')
-      await item('versions', '발행 이력', true)
       await item('changes', '변경 이력')
       if (!visual) {
+        await click('정책 설정')
+        for (const tab of ['근무 정책', '휴가 정책']) {
+          await click(tab)
+          // Not by label: an error joins the label text, and the next leave type would match instead.
+          const field = page.locator('.ma-policy-editor .biz-columns input').first()
+          // Days and hours make one length, so it is only empty once both are.
+          const parts = page.locator('.ma-policy-editor .biz-columns .mx-units').first().locator('input')
+          for (const part of tab === '휴가 정책' ? await parts.all() : [field]) await part.fill('')
+          await fieldsHold({
+            page,
+            root: page.locator('main'),
+            label: tab,
+            widths: [1440, 430, 390],
+            resize: width,
+            provoke: async () => {
+              await click('변경 검토')
+              await expect(field).toHaveAttribute('aria-invalid', 'true')
+            },
+          })
+          await click('변경 취소')
+        }
         // A set logo must keep the brand row and the card stable at every width.
         // Removed again so later screens and the image baselines stay unchanged.
-        await click('테마·시간대')
-        const card = page.locator('.ma-logo')
+        await click('회사 설정')
+        const card = page.locator('.ma-card', { hasText: '회사 정보' })
         await card.locator('input[type=file]').setInputFiles({
           name: 'logo.png',
           mimeType: 'image/png',
@@ -1766,11 +2730,27 @@ async function review(owner, large) {
         await click('등록', dialog)
         await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()
         await inspect('theme-logo')
-        await click('삭제', card)
+        await click('로고 삭제', card)
         await expect(dialog).toHaveAccessibleName('회사 로고를 삭제할까요?')
         await inspect('logo-remove')
         await click('삭제', dialog)
         await expect(btn('로고 등록', card)).toBeVisible()
+        // A long record wraps beside its copy button. The company itself stays without a domain.
+        const overview = '**/v1/admin/overview'
+        await page.route(overview, async (route) => {
+          const response = await route.fetch()
+          const txtValue = 'mingle-verification=' + 'A1b2C3d4'.repeat(5)
+          await route.fulfill({
+            response,
+            json: { ...(await response.json()), customDomain: 'example.org', txtValue },
+          })
+        })
+        await click('관리 홈')
+        await click('회사 설정')
+        await expect(card).toContainText('인증 대기')
+        await inspect('domain-waiting')
+        await item('domain-record', '이어서 연결', true)
+        await page.unroute(overview)
       }
     }
 
@@ -1819,6 +2799,7 @@ async function review(owner, large) {
       const reopen = async () => {
         await width(1440)
         await page.goto(origin + '/app')
+        await click('대화')
         await click(/신규 서비스 출시 준비/)
         await expect(page.locator('.msw-top h1')).toHaveText('신규 서비스 출시 준비')
       }
@@ -1841,10 +2822,8 @@ async function review(owner, large) {
       await reopen()
       await click(/^참여자 \d+명$/)
       await click('참여자 초대', dialog)
-      await dialog.locator('label.mg-check', { hasText: '남궁하늘빛나래솔다온누리' }).click()
-      await expect(dialog.getByRole('list', { name: '선택한 동료' })).toContainText(
-        '남궁하늘빛나래솔다온누리',
-      )
+      await dialog.getByRole('checkbox', { name: /^남궁하늘빛나래솔다온누리/ }).check()
+      await expect(peopleField(dialog, '초대할 동료')).toHaveText('남궁하늘빛나래솔다온누리')
       await click('1명 초대', dialog)
       await expect(dialog.getByRole('alert')).toBeVisible()
       await expect(dialog).toHaveAccessibleName('참여자 초대')
@@ -1957,6 +2936,7 @@ async function review(owner, large) {
       await width(1440)
       await page.unroute(hiding)
       await page.unroute(roomList)
+      await updateNotice(context)
       await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()
     }

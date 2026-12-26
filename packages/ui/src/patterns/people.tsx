@@ -147,7 +147,7 @@ const attendanceStates = {
     title: '현장에서 업무를 시작해요',
     hint: '오늘 근무할 장소를 확인해 주세요.',
     icon: Clock3,
-    action: '출근 기록하기',
+    action: '출근 기록',
     alternate: '연결이 끊겼을 때',
   },
   working: {
@@ -156,7 +156,7 @@ const attendanceStates = {
     title: '오늘도 수고했어요',
     hint: '근무를 마치면 퇴근을 눌러 주세요.',
     icon: MapPin,
-    action: '퇴근 기록하기',
+    action: '퇴근 기록',
     alternate: '출근 전 예시로',
   },
   done: {
@@ -259,12 +259,27 @@ export function AttendanceCard({
 }
 
 /**
- * A company's own logo in a fixed square. The box is reserved as soon as the
- * company has a logo, so the image arriving later never moves the layout.
+ * A company's own logo at a fixed height; a wide one keeps its shape up to the
+ * width its place allows. The stored size reserves the box, so the image
+ * arriving later never moves the layout.
  */
-export function CompanyLogo({ src, company }: { src?: string; company: string }) {
+export function CompanyLogo({
+  src,
+  company,
+  width,
+  height,
+}: {
+  src?: string
+  company: string
+  width: number
+  height: number
+}) {
   return (
-    <span className="mg-company-logo" data-loading={src ? undefined : true}>
+    <span
+      className="mg-company-logo"
+      style={{ aspectRatio: width / height }}
+      data-loading={src ? undefined : true}
+    >
       {src && <img src={src} alt={company + ' 로고'} />}
     </span>
   )
@@ -337,7 +352,9 @@ export function ManagementLayout({
       <aside
         className="mg-sidebar"
         onKeyDown={(e) => {
-          if (e.key === 'Escape') close()
+          if (e.key !== 'Escape' || !open) return
+          e.preventDefault()
+          close()
         }}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setOpen(undefined)

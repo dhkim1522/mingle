@@ -1,72 +1,74 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import './management.css'
 import { kit } from '@mingle/assets'
 import {
-  Tabs,
-  IconTile,
   Avatar,
   Badge,
   Button,
+  EmptyState,
+  IconTile,
   Input,
-  Select,
   Modal,
   Notice,
   SearchField,
+  Select,
+  Tabs,
   toast,
 } from '@mingle/ui'
-import { ManagementLayout, OrgTree, type OrgNode } from '@mingle/ui/patterns/people'
+import { ManagementLayout, OrgTree } from '@mingle/ui/patterns/people'
 import {
   ArrowRight,
+  Building2,
   CalendarDays,
-  FileText,
-  KeyRound,
-  LockKeyhole,
-  Network,
-  Pencil,
   ChevronRight,
   Clock3,
+  FileSpreadsheet,
   Files,
+  FileText,
+  KeyRound,
   LayoutDashboard,
   ListChecks,
+  LockKeyhole,
   LogOut,
-  Globe2,
-  UserPlus,
-  SlidersHorizontal,
-  FileSpreadsheet,
+  Network,
   Palette,
   Plus,
   Settings,
+  SlidersHorizontal,
   TriangleAlert,
+  UserPlus,
   UserRoundCheck,
   UserRoundMinus,
   UsersRound,
 } from 'lucide-react'
-import { live, type Client } from './api'
-import { Editor, editTitles, type AdminEdit } from './admin-edit'
+import { activeDomain, DomainRow } from './account-policy'
+import { CatalogView, catalogLabels } from './admin-catalog'
+import { type AdminEdit, Editor, editTitles } from './admin-edit'
 import { GroupsPanel } from './admin-groups'
+import { type Client, live } from './api'
+import { Policies } from './business'
+import { LogoRow, ShellLogo } from './company-logo'
 import {
   Header,
   Loading,
   Metrics,
   roleLabel,
-  stamp,
   Starting,
+  stamp,
   useAction,
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
 } from './controls'
-
 import { useFieldErrors } from './field-errors'
+import { endAfter, type FieldRule } from './field-rules'
 import { IssuedAccounts } from './issued-accounts'
-import { activeDomain, CompanyDomain } from './account-policy'
+import { orgScope } from './org-scope'
 import { usePreferences } from './preferences'
-import { Policies } from './business'
-import { CatalogView, catalogLabels } from './admin-catalog'
-import { LogoCard, ShellLogo } from './company-logo'
 import { orderable, TeamOrder } from './team-order'
+import { dayLabel } from './workspace-data'
 
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const logoutTab = { id: 'logout', utility: true, label: '로그아웃', icon: <LogOut size={20} /> }
@@ -96,8 +98,7 @@ function MemberTabs({ active, onSelect }: { active: string; onSelect: (tab: stri
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={20} /> },
   { id: 'members', label: '조직·계정', icon: <UsersRound size={20} /> },
-  { id: 'domain', label: '회사 도메인', icon: <Globe2 size={20} /> },
-  { id: 'settings', label: '테마·시간대', icon: <Palette size={20} /> },
+  { id: 'settings', label: '회사 설정', icon: <Palette size={20} /> },
   { id: 'policies', label: '정책 설정', icon: <SlidersHorizontal size={20} /> },
   { id: 'changes', label: '변경 이력', icon: <ListChecks size={20} /> },
 ]
@@ -131,6 +132,8 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   logo: '회사 로고',
   group: '그룹',
   calendar: '회사 캘린더',
+  attendanceNetwork: '출근 확인',
+  name: '회사 이름',
 }
 const changeMark = (category: Schema['ChangeCategory']) =>
   ['organization', 'group', 'titles'].includes(category)
@@ -149,6 +152,17 @@ const actions = {
   published: '발행',
   deleted: '삭제',
 }
+const label = ({ category, action, detail }: Schema['AdminChange']) => {
+  if (detail?.kind === 'enabled') return `출근 확인 ${detail.after}`
+  if (detail?.kind === 'undo') return '직전 변경 되돌림'
+  if (detail) return `${detail.name} 인터넷 ${!detail.before ? '추가' : detail.after ? '변경' : '삭제'}`
+  return categories[category] + ' ' + actions[action]
+}
+const detailFields = {
+  enabled: '회사 인터넷에서만 출근',
+  network: '회사 인터넷',
+  undo: '출근 확인',
+}
 type AdminProps = {
   session: Schema['Session']
   client: Client
@@ -163,6 +177,8 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const sections = [...adminTabs, preferencesTab, logoutTab]
   const [section, navigate] = useState('home')
   const [unsaved, setUnsaved] = useState(false)
+  // A dialog the company facts open themselves, such as the domain record someone copies to another tab.
+  const [asking, setAsking] = useState(false)
   const guard = useDiscardGuard(section === 'policies' ? 'policy' : 'draft')
   const editorGuard = useDiscardGuard()
   const [historyRevision, refreshHistory] = useState(0)
@@ -181,7 +197,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     setReviewTitle(undefined)
     setEdit(next)
   }
-  const [issued, share] = useState<Schema['IssuedBatch']>()
+  const [issued, share] = useState<{ batch: Schema['IssuedBatch']; again?: AdminEdit }>()
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
   const go = (id: string, kind: PolicyKind = 'work') => {
@@ -223,15 +239,15 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   const refreshOverview = useEffectEvent(() => {
     // Defer background reads while editing. A transient failure in any of
     // the requests must not unmount the form or erase the draft.
-    if (edit || unsaved) pendingRefresh.current = true
+    if (edit || unsaved || asking) pendingRefresh.current = true
     else reload()
   })
   useEffect(() => {
-    if (!edit && !unsaved && pendingRefresh.current) {
+    if (!edit && !unsaved && !asking && pendingRefresh.current) {
       pendingRefresh.current = false
       reload()
     }
-  }, [edit, unsaved, reload])
+  }, [edit, unsaved, asking, reload])
   useEffect(() => {
     // Include reconnects so an activation during a dropped connection isn't missed.
     return live(
@@ -252,11 +268,12 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
     open(undefined)
     setError('')
   }
-  const save = (job: () => Promise<unknown>, message: string) =>
+  const save = (job: () => Promise<unknown>, message: string, again?: AdminEdit) =>
     void run(async () => {
       const result = await job()
       close()
-      if (result && typeof result === 'object' && 'accounts' in result) share(result as Schema['IssuedBatch'])
+      if (result && typeof result === 'object' && 'accounts' in result)
+        share({ batch: result as Schema['IssuedBatch'], again })
       toast.success(message)
       reload()
     })
@@ -272,33 +289,24 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
   }
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
   const current = teams.find((t) => t.id === teamId)
-  const filtered = members.filter(
-    (m) =>
-      (memberFilter === 'all' || memberState(m) === memberFilter) &&
-      (memberView !== '권한' ||
-        m.owner ||
-        m.roles.admin ||
-        m.roles.hrAll ||
-        m.roles.hrTeamIds.length > 0 ||
-        m.roles.leadTeamIds.length > 0) &&
-      (!current || m.teamIds.includes(current.id)) &&
-      [m.email, m.displayName].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
-  )
+  const scope = orgScope(teams, members)
+  const staff = current && scope.members(current.id)
+  const inView = (m: Schema['AdminMember']) =>
+    (memberFilter === 'all' || memberState(m) === memberFilter) &&
+    (memberView !== '권한' ||
+      m.owner ||
+      m.roles.admin ||
+      m.roles.hrAll ||
+      m.roles.hrTeamIds.length > 0 ||
+      m.roles.leadTeamIds.length > 0) &&
+    [m.email, m.displayName].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const filtered = (staff?.main ?? members).filter(inView)
+  const extra = staff?.extra.filter(inView) ?? []
   const editable = (m: Schema['AdminMember']) =>
     m.status !== 'departed' &&
     (m.id === me ||
       session.owner ||
       (!m.owner && !m.roles.admin && !m.roles.hrAll && !m.roles.hrTeamIds.length))
-  const tree = (parentId: string | null): OrgNode[] =>
-    teams
-      .filter((t) => t.parentId === parentId)
-      .map((t) => ({
-        id: t.id,
-        name: t.name,
-        organizationType: t.organizationType,
-        count: members.filter((m) => m.teamIds.includes(t.id)).length,
-        children: tree(t.id),
-      }))
   const sortable = memberView === '조직' && orderable(teams)
   const teamNames = new Map(teams.map((t) => [t.id, t.name]))
   const names = (ids: string[]) =>
@@ -320,7 +328,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       </Button>
       <Button
         variant={teams.length ? 'primary' : 'secondary'}
-        onClick={() => open({ kind: 'issue', teamId: current?.id ?? '' })}
+        onClick={() => open({ kind: 'issue', teamIds: current ? [current.id] : [] })}
       >
         <UserPlus size={16} />
         계정 발급
@@ -346,12 +354,6 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       {guard.dialog}
       <Header title={selected?.label ?? '관리자 시스템'}>
         {(section === 'home' || section === 'members') && data && issue}
-        {section === 'settings' && data && (
-          <Button onClick={() => open({ kind: 'settings' })}>
-            <Pencil size={17} />
-            테마·시간대 변경
-          </Button>
-        )}
       </Header>
       <div className={section === 'policies' ? 'msw-section' : 'mx-body'} key={section}>
         {section === 'policies' && (
@@ -363,14 +365,13 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
           <>
             {section === 'home' && (
               <>
-                <button type="button" className="mx-domain-link ma-domain" onClick={() => go('domain')}>
+                <button type="button" className="mx-domain-link ma-domain" onClick={() => go('settings')}>
                   {name} · {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
                 </button>
                 {teams.length === 0 ? (
                   <div className="mx-idcard ma-first-team">
                     <div>
-                      <strong>아직 등록된 조직이 없어요</strong>
-                      <p className="mx-muted">팀별로 업무 보드와 캘린더가 만들어져요.</p>
+                      <strong>등록된 조직이 없어요</strong>
                       <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
                         <Plus size={16} />첫 조직 만들기
                       </Button>
@@ -527,7 +528,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           </div>
                           <div className="ma-tree">
                             <OrgTree
-                              nodes={[{ id: '', name, count: members.length, children: tree(null) }]}
+                              nodes={[{ id: '', name, count: members.length, children: scope.nodes(null) }]}
                               selectedId={current?.id ?? ''}
                               onSelect={selectTeam}
                             />
@@ -544,7 +545,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                                 aria-description={t.organizationType === 'division' ? '본부' : '팀'}
                                 onClick={() => selectTeam(t.id)}
                               >
-                                {t.name} {members.filter((m) => m.teamIds.includes(t.id)).length}
+                                {t.name} {scope.members(t.id).main.length}
                               </button>
                             ))}
                           </div>
@@ -574,15 +575,15 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           관리자와 인사·근태·휴가 담당자 계정은 최고관리자만 수정할 수 있어요.
                         </p>
                       )}
-                      <div className="ma-filters">
+                      <div className="ma-filters ma-filters-line">
                         <h2>
-                          {current?.name ?? (memberView === '권한' ? '관리 권한' : '전체 구성원')} ·{' '}
-                          {filtered.length}명
+                          {current?.name ?? (memberView === '권한' ? '관리 권한' : '전체 구성원')}{' '}
+                          <Badge>{filtered.length}명</Badge>
                         </h2>
                         <SearchField
                           label="구성원 검색"
                           value={query}
-                          placeholder="이름 또는 아이디 검색"
+                          placeholder="이름·아이디 검색"
                           onChange={(e) => search(e.target.value)}
                         />
                         <Select
@@ -600,25 +601,22 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           ))}
                         </Select>
                       </div>
-                      {memberView === '권한' && (
-                        <Notice>회사 역할은 전체 조직에, 조직장 권한은 소속 팀에만 적용돼요.</Notice>
-                      )}
                       {memberView === '조직' &&
                         (current ? (
-                          <Notice tone="success">
+                          <p className="mx-muted">
                             팀장{' '}
                             {members
                               .filter((m) => m.roles.leadTeamIds.includes(current.id))
                               .map((m) => m.displayName)
                               .join(', ') || '미지정'}{' '}
                             · 상위 조직 {teams.find((t) => t.id === current.parentId)?.name ?? name}
-                          </Notice>
+                          </p>
                         ) : (
                           <Notice>조직을 먼저 만들어 주세요.</Notice>
                         ))}
-                      {filtered.length ? (
+                      {filtered.length || extra.length ? (
                         <div className="mx-list ma-members">
-                          {filtered.map((m, index) => (
+                          {[...filtered, ...extra].map((m, index) => (
                             <div key={m.id}>
                               <Avatar
                                 name={m.displayName}
@@ -627,6 +625,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                               />
                               <div className="mx-grow">
                                 <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
+                                {extra.includes(m) && <Badge>겸직</Badge>}
                                 {m.owner && <Badge>최고관리자</Badge>}
                                 {memberState(m) !== 'active' && (
                                   <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>
@@ -678,62 +677,88 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
                           ))}
                         </div>
                       ) : (
-                        <p className="mx-empty">해당하는 구성원이 없어요.</p>
+                        <EmptyState
+                          icon={UsersRound}
+                          title={
+                            query.trim() || memberFilter !== 'all' ? '검색 결과가 없어요' : '구성원이 없어요'
+                          }
+                        />
                       )}
                     </div>
                   </div>
                 )}
               </>
             )}
-            {section === 'domain' && (
-              <CompanyDomain overview={data.overview} client={client} reload={reload} owner={session.owner} />
-            )}
             {section === 'settings' && (
-              <div className="ma-pair">
-                <LogoCard
-                  client={client}
-                  company={name}
-                  settings={data.settings}
-                  onChange={(settings) => {
-                    onSettings(settings)
-                    refreshHistory((n) => n + 1)
-                    reload()
-                  }}
-                />
+              <div className="ma-pair ma-company-settings">
                 <section className="ma-card">
                   <h2>
-                    <IconTile icon={Palette} size="section" />
-                    회사 테마
+                    <IconTile icon={Building2} tone="peach" size="section" />
+                    회사 정보
                   </h2>
-                  <div className="ma-hero" data-theme={data.settings.theme}>
+                  <dl className="ma-rows">
+                    <LogoRow
+                      client={client}
+                      company={name}
+                      settings={data.settings}
+                      onAsking={setAsking}
+                      onChange={(settings) => {
+                        onSettings(settings)
+                        refreshHistory((n) => n + 1)
+                        reload()
+                      }}
+                    />
                     <div>
-                      <small>회사 기본색</small>
-                      <h3>{themes[data.settings.theme].name}</h3>
-                      <small>강조색 미리보기</small>
+                      <dt>이름</dt>
+                      <dd>{name}</dd>
+                      {session.owner && (
+                        <dd className="ma-row-actions">
+                          <Button
+                            variant="ghost"
+                            aria-label="회사 이름 변경"
+                            onClick={() => open({ kind: 'company-name' })}
+                          >
+                            변경
+                          </Button>
+                        </dd>
+                      )}
                     </div>
-                    <img src={kit} alt="" />
-                  </div>
-                  <div className="mx-inline" data-theme={data.settings.theme}>
-                    <Badge>선택한 메뉴</Badge>
-                    <span className="ma-primary-sample">기본 버튼</span>
-                  </div>
+                    <DomainRow
+                      overview={data.overview}
+                      client={client}
+                      reload={reload}
+                      onAsking={setAsking}
+                      owner={session.owner}
+                    />
+                  </dl>
                 </section>
-                <section className="ma-card ma-wide">
-                  <h2>
-                    <IconTile icon={Clock3} tone="mint" size="section" />
-                    회사 시간대
-                  </h2>
-                  <dl className="mx-facts">
+                <section className="ma-card">
+                  <div className="ma-card-head">
+                    <h2>
+                      <IconTile icon={Palette} size="section" />
+                      테마·시간대
+                    </h2>
+                    <Button
+                      variant="ghost"
+                      aria-label="테마·시간대 변경"
+                      onClick={() => open({ kind: 'settings' })}
+                    >
+                      변경
+                    </Button>
+                  </div>
+                  <dl className="ma-rows">
+                    <div>
+                      <dt>테마</dt>
+                      <dd>
+                        <i className="ma-theme-dot" data-theme={data.settings.theme} aria-hidden />
+                        {themes[data.settings.theme].name}
+                      </dd>
+                    </div>
                     <div>
                       <dt>시간대</dt>
                       <dd>{data.settings.timeZone}</dd>
                     </div>
-                    <div>
-                      <dt>회사 도메인</dt>
-                      <dd>{activeDomain(data.overview)}</dd>
-                    </div>
                   </dl>
-                  <Notice>근무 기록과 정책 적용일은 회사 시간대를 기준으로 해요.</Notice>
                 </section>
               </div>
             )}
@@ -745,7 +770,19 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
           </>
         )}
       </div>
-      {issued && <IssuedAccounts batch={issued} close={() => share(undefined)} />}
+      {issued && (
+        <IssuedAccounts
+          batch={issued.batch}
+          close={() => share(undefined)}
+          again={
+            issued.again &&
+            (() => {
+              share(undefined)
+              open(issued.again)
+            })
+          }
+        />
+      )}
       <Modal
         open={!!edit}
         width={
@@ -791,6 +828,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
               owner={session.owner}
               onAccessChange={onAccessChange}
               client={client}
+              company={name}
               {...data}
               save={save}
               busy={busy}
@@ -812,15 +850,16 @@ function History({
   entries,
   zone,
   summary = false,
+  filtered = false,
 }: {
   entries: Schema['AdminChange'][]
   zone: string
   summary?: boolean
+  filtered?: boolean
 }) {
   const [selected, inspect] = useState<string>()
   const detail = entries.find((item) => item.id === selected)
-  const label = (item: Schema['AdminChange']) => categories[item.category] + ' ' + actions[item.action]
-  if (!entries.length) return <p className="mx-empty">표시할 변경 이력이 없어요.</p>
+  if (!entries.length) return <EmptyState title={filtered ? '검색 결과가 없어요' : '변경 이력이 없어요'} />
   return (
     <>
       <div className={summary ? 'ma-shortcuts' : 'ma-log'}>
@@ -878,6 +917,22 @@ function History({
                 <dt>변경자</dt>
                 <dd>{detail.actor.displayName}</dd>
               </div>
+              {detail.detail && (
+                <>
+                  <div>
+                    <dt>항목</dt>
+                    <dd>{detailFields[detail.detail.kind]}</dd>
+                  </div>
+                  <div>
+                    <dt>변경 전</dt>
+                    <dd>{detail.detail.before ?? '없음'}</dd>
+                  </div>
+                  <div>
+                    <dt>변경 후</dt>
+                    <dd>{detail.detail.after ?? '없음'}</dd>
+                  </div>
+                </>
+              )}
               {detail.version && (
                 <div>
                   <dt>버전</dt>
@@ -887,7 +942,7 @@ function History({
               {detail.effectiveFrom && (
                 <div>
                   <dt>적용일</dt>
-                  <dd>{detail.effectiveFrom}부터</dd>
+                  <dd>{dayLabel(detail.effectiveFrom, true)}부터</dd>
                 </div>
               )}
               <div>
@@ -906,9 +961,12 @@ function History({
 }
 
 // Dates the change history can be filtered by; the last day is sent as the next midnight.
-function outside(date: string) {
-  return !!date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '0001-01-01' || date > '9999-12-30')
+const within: FieldRule<never> = {
+  late: (date) =>
+    (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '0001-01-01' || date > '9999-12-30') &&
+    '0001-01-01부터 9999-12-30 사이 날짜로 입력해 주세요.',
 }
+const until = endAfter('from', '마지막 날은 시작일과 같거나 이후 날짜로 선택해 주세요.', true)
 function ChangeHistory({ client, zone, revision }: { client: Client; zone: string; revision: number }) {
   const [filters, filter] = useState('')
   const [showDates, toggleDates] = useState(false)
@@ -947,14 +1005,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           const category = String(values.get('category') || '')
           const from = String(values.get('from') || '')
           const last = String(values.get('last') || '')
-          const range = '0001-01-01부터 9999-12-30 사이 날짜로 입력해 주세요.'
-          const valid = fields.check({
-            from: outside(from) && range,
-            last: outside(last)
-              ? range
-              : !!from && last < from && '마지막 날은 시작일과 같거나 이후 날짜로 선택해 주세요.',
-          })
-          if (!valid) return toggleDates(true)
+          if (!fields.check({})) return toggleDates(true)
           const next = new URLSearchParams()
           if (category) next.set('category', category)
           if (from) next.set('from', from)
@@ -964,7 +1015,13 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
             next.set('to', until.toISOString().slice(0, 10))
           }
           apply(next.toString())
-          setPeriod(from || last ? (from || '처음') + ' ~ ' + (last || '현재') : '전체 기간')
+          // An open end can reach another year.
+          const full = !from || !last || from.slice(0, 4) !== last.slice(0, 4)
+          setPeriod(
+            from || last
+              ? (from ? dayLabel(from, full) : '처음') + ' ~ ' + (last ? dayLabel(last, full) : '현재')
+              : '전체 기간',
+          )
         }}
       >
         <div className="mx-row">
@@ -988,7 +1045,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
             </Button>
           </div>
           <div className="mx-inline">
-            <small className="mx-muted">{zone} 기준</small>
+            <small className="mx-muted">{zone}</small>
             <Button type="reset" variant="ghost">
               초기화
             </Button>
@@ -998,12 +1055,27 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           <div className="mx-change-filter">
             <label>
               시작일
-              <Input name="from" type="date" min="0001-01-01" max="9999-12-30" {...fields.field('from')} />
+              <Input
+                name="from"
+                type="date"
+                min="0001-01-01"
+                max="9999-12-30"
+                {...fields.field('from', within)}
+              />
               {fields.message('from')}
             </label>
             <label>
               마지막 날
-              <Input name="last" type="date" min="0001-01-01" max="9999-12-30" {...fields.field('last')} />
+              <Input
+                name="last"
+                type="date"
+                min="0001-01-01"
+                max="9999-12-30"
+                {...fields.field('last', {
+                  ...until,
+                  late: (date, other) => within.late?.(date, () => '') || until.late?.(date, other),
+                })}
+              />
               {fields.message('last')}
             </label>
             <div className="mx-inline">
@@ -1016,7 +1088,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
       </form>
       {data ? (
         <>
-          <History entries={data.items} zone={zone} />
+          <History entries={data.items} zone={zone} filtered={!!filters} />
           {(data.nextCursor || cursors.length > 0) && (
             <div className="mx-actions">
               <Button variant="secondary" disabled={!cursor} onClick={() => move(cursors.slice(0, -1))}>

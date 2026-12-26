@@ -1,8 +1,9 @@
 import type { Request } from 'express'
+import { attendanceNetwork } from './attendance-network'
 import { memberGroups, replayGroup } from './groups'
 import { identity, security } from './auth'
 import { business, replayBusiness } from './business'
-import { type Access, empty, fail, ok, type Reply, seal, tenant } from './core'
+import { type Access, bind, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { catalog, directory, members, settings } from './directory'
 import { files } from './files'
 import { notices } from './notices'
@@ -33,7 +34,7 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (path.startsWith('/v1/platform/')) return platform(ctx)
   if (/^\/v1\/(admin\/)?groups\b/.test(path)) return memberGroups(ctx)
   if (
-    /^\/v1\/(admin|members|company\/logo)\b/.test(path) ||
+    /^\/v1\/(admin|members|inactive-members|company\/logo)\b/.test(path) ||
     path === '/v1/teams' ||
     path === '/v1/catalog' ||
     path === '/v1/me/presence'
@@ -71,6 +72,8 @@ async function replay(ctx: Access, id: string, status: number) {
       return ok(await settings(ctx))
     case 'applyCatalog':
       return ok(await catalog(ctx))
+    case 'editAttendanceNetwork':
+      return ok(await attendanceNetwork(ctx))
     case 'setMyPresence':
       return ok(await myPresence(ctx))
     case 'requestPasswordLink':
@@ -83,6 +86,8 @@ async function replay(ctx: Access, id: string, status: number) {
     case 'verifyDomain':
       return fail(409, 'ALREADY_USED')
     case 'changeTenant':
+    case 'editTenant':
+      await bind(ctx, ctx.params.id, false)
       return ok(await tenant(ctx), status)
     default:
       return status === 204 ? empty : ok(await replayWork(ctx, id), status)

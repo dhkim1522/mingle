@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
+import { isDeepStrictEqual } from 'node:util'
 import { starterForms, transferForm } from './approval-forms.mjs'
 import { address, fixture, localDirectory, testPort } from './managed-login.mjs'
 import { readFileSync } from 'node:fs'
@@ -60,6 +61,7 @@ export function api(origin, surface = 'app') {
   let cookie = ''
   let member
   let csrf
+  let issued = ''
   const request = async (method, path, body, expected = 200, extra = {}) => {
     const headers = {
       Origin: origin,
@@ -96,6 +98,7 @@ export function api(origin, surface = 'app') {
       assert.ok(/; HttpOnly/i.test(next))
       assert.ok(/; SameSite=Lax/i.test(next))
       assert.ok(!/Domain=/i.test(next))
+      issued = next
       cookie = next.split(';')[0]
       csrf = null
     }
@@ -127,7 +130,7 @@ export function api(origin, surface = 'app') {
     }
     return items
   }
-  return { get, post, patch, request, login, sessionCookie: () => cookie }
+  return { get, post, patch, request, login, sessionCookie: () => cookie, issuedCookie: () => issued }
 }
 
 async function sharedLogin(origin, keys) {
@@ -270,6 +273,43 @@ export async function access(origin, keys) {
   await staff.post(next, term, 400)
   await admin.post(next, { keyword: token + '!' }, 400)
   assert.equal((await admin.post(next, term, 200)).items[0].seq, parent.seq)
+  // One conversation: other rooms stay out, and naming a room grants nothing.
+  const inRoom = { ...term, roomId: privateRoom.id }
+  const stray = token + ' 다른 방'
+  await fixture(origin, async (db) => {
+    await db.query(
+      "INSERT INTO rooms(tenant_id,id,kind,name,last_seq,version) VALUES ('sand','elsewhere','group','다른 방',1,1)",
+    )
+    await db.query("INSERT INTO room_members(tenant_id,room_id,member_id) VALUES ('sand','elsewhere',$1)", [
+      sand,
+    ])
+    await db.query(
+      `INSERT INTO messages(tenant_id,id,room_id,seq,sender_id,client_message_id,body)
+       VALUES ('sand','stray','elsewhere',1,$1,'stray',$2)`,
+      [sand, stray],
+    )
+  })
+  assert.equal((await admin.post(search, term, 200)).items[0].excerpt, stray)
+  const oneRoom = await admin.post(search, inRoom, 200)
+  assert.equal(oneRoom.items[0].seq, sent.seq)
+  const strayOnly = await admin.post(search, { ...term, roomId: 'elsewhere' }, 200)
+  assert.equal(strayOnly.items[0].excerpt, stray)
+  assert.equal(strayOnly.nextCursor, null)
+  await fixture(origin, async (db) => {
+    for (const [table, key] of [
+      ['messages', 'room_id'],
+      ['room_members', 'room_id'],
+      ['rooms', 'id'],
+    ])
+      await db.query(`DELETE FROM ${table} WHERE tenant_id='sand' AND ${key}='elsewhere'`)
+  })
+  for (const denied of [staff, second]) {
+    assert.deepEqual(await denied.post(search, inRoom, 200), { items: [], nextCursor: null })
+  }
+  const roomNext = search + '&cursor=' + encodeURIComponent(oneRoom.nextCursor)
+  assert.equal((await admin.post(roomNext, inRoom, 200)).items[0].seq, parent.seq)
+  await admin.post(roomNext, term, 400)
+  await admin.post(next, inRoom, 400)
   const history = async () => (await admin.get(roomPath)).items.find((item) => item.seq === sent.seq)
   // Simulate a later membership start. An old position stays closed. A reply
   // posted after the start keeps its quote preview, never the original itself.
@@ -288,6 +328,7 @@ export async function access(origin, keys) {
     assert.equal((await history()).replyBeforeJoin, true)
     assert.ok(!(await admin.get(roomPath)).items.some((item) => item.seq === parent.seq))
     assert.equal((await admin.post(search, term, 200)).nextCursor, null)
+    assert.equal((await admin.post(search, inRoom, 200)).nextCursor, null)
     assert.deepEqual((await admin.post(roomPath, reply, 201, replyKey)).replyTo, sent.replyTo)
     await admin.post(roomPath, { ...reply, clientMessageId: randomUUID() }, 404)
   } finally {
@@ -325,6 +366,8 @@ export async function access(origin, keys) {
   const headers = { 'X-Tenant-Session': scopeId }
   await owner.get('/platform/data/teams', 403)
   await owner.get('/platform/data/tasks/' + task.id, 200, headers)
+  const read = await owner.get('/platform/data/tasks/' + task.id, 200, headers)
+  assert.equal(read.names[read.value.teamId], '제품팀')
   const audit = await owner.get('/platform/data/audit', 200, headers)
   assert.ok(
     audit.items.some(
@@ -336,7 +379,15 @@ export async function access(origin, keys) {
       ({ value }) => value.scopeId === scopeId && value.action === 'viewed' && value.targetId === task.id,
     ),
   )
-  await owner.patch('/platform/tenants/moon', { state: 'suspended', reason }, '"v1"', 404, headers)
+  // Access to one company confirms nothing for another, and a wrong password changes nothing.
+  const suspend = { state: 'suspended', reason }
+  await owner.patch('/platform/tenants/moon', suspend, '"v1"', 403, headers)
+  await owner.patch('/platform/tenants/moon', { ...suspend, password: randomUUID() }, '"v1"', 401)
+  await owner.patch('/platform/tenants/moon', { ...suspend, password }, '"v999"', 412)
+  await owner.patch('/platform/tenants/none', { ...suspend, password }, '"v1"', 404)
+  await admin.request('PATCH', '/platform/tenants/moon', { ...suspend, password }, 401, {
+    'If-Match': '"v1"',
+  })
   await owner.request('DELETE', '/platform/tenant-sessions/current', undefined, 204, headers)
   await owner.get('/platform/data/teams', 403, headers)
   const bootstrap = {
@@ -370,8 +421,8 @@ export async function access(origin, keys) {
   assert.ok((await lead.post('/auth/sessions', { membershipId: initial.membershipId })).owner)
   assert.equal((await lead.get('/admin/overview')).domain, company.domain)
   await lead.get('/admin/members/' + sand, 404)
-  // The server gives a new company the same starter forms that 030 and 033 added to existing companies.
-  // Only the transfer form differs: 033 leaves it switched off where people already had a list.
+  // The server gives a new company the same starter forms that 030 and 039 added to existing companies.
+  // Only the transfer form differs: 039 leaves it switched off where people already had a list.
   const definitions = async (tenant) =>
     fixture(
       origin,
@@ -398,29 +449,50 @@ export async function access(origin, keys) {
   const scope = await owner.post('/platform/tenant-sessions', { tenantId: company.id, password, reason })
   const currentScope = { 'X-Tenant-Session': scope.scopeId }
   await owner.get('/platform/data/tasks/' + task.id, 404, currentScope)
-  const paused = await owner.patch(
-    '/platform/tenants/' + company.id,
-    { state: 'suspended', reason },
+  const companyPath = '/platform/tenants/' + company.id
+  const edited = await owner.patch(
+    companyPath + '/settings',
+    {
+      name: '가상 세 번째 상점',
+      timeZone: 'America/New_York',
+      theme: 'ocean',
+      reason: '이름 변경',
+      password,
+    },
     active.etag,
-    200,
-    currentScope,
   )
-  await lead.get('/me', 401)
-  await owner.get('/platform/data/teams', 403, currentScope)
+  assert.deepEqual(
+    [edited.name, edited.timeZone, edited.theme],
+    ['가상 세 번째 상점', 'America/New_York', 'ocean'],
+  )
+  assert.equal((await lead.get('/me')).membership.tenantName, edited.name)
+  const unnamed = { timeZone: 'Asia/Seoul', theme: 'forest', reason, password }
+  await owner.patch(companyPath + '/settings', { ...unnamed, name: '덮어쓰기' }, active.etag, 412)
   await owner.patch(
-    '/platform/tenants/' + company.id,
-    { state: 'active', reason },
-    paused.etag,
-    200,
-    currentScope,
+    companyPath + '/settings',
+    { ...unnamed, name: '없는 시간대', timeZone: 'Moon/Base' },
+    edited.etag,
+    422,
   )
+  const paused = await owner.patch(companyPath, { ...suspend, password }, edited.etag)
+  await lead.get('/me', 401)
+  // An access that was already open shows nothing of a suspended company.
+  await owner.get('/platform/data/teams', 403, currentScope)
+  // Details opened before the suspension are out of date first, so the screen reads the company again.
+  await owner.patch(companyPath + '/settings', { ...unnamed, name: '정지 중 수정' }, edited.etag, 412)
+  await owner.patch(companyPath + '/settings', { ...unnamed, name: '정지 중 수정' }, paused.etag, 409)
+  await owner.post(companyPath + '/recover', { reason, password }, 409, { 'If-Match': paused.etag })
+  // A screen opened before the deployment confirms with its own access instead of a password.
+  await owner.patch(companyPath, { state: 'active', reason }, paused.etag, 403)
+  await owner.patch(companyPath, { state: 'active', reason }, paused.etag, 200, currentScope)
   await lead.get('/me', 401)
   const current = (await owner.get('/platform/tenants')).items.find((t) => t.id === company.id)
-  await owner.post('/platform/tenants/' + company.id + '/recover', { reason }, 403, {
+  await owner.post(companyPath + '/recover', { reason }, 403, { 'If-Match': current.etag })
+  await owner.request('DELETE', '/platform/tenant-sessions/current', undefined, 204, currentScope)
+  await owner.post(companyPath + '/recover', { reason, password: randomUUID() }, 401, {
     'If-Match': current.etag,
   })
-  const recovery = await owner.post('/platform/tenants/' + company.id + '/recover', { reason }, 201, {
-    ...currentScope,
+  const recovery = await owner.post(companyPath + '/recover', { reason: '비밀번호 분실', password }, 201, {
     'If-Match': current.etag,
   })
   assert.equal(recovery.accounts[0].email, issued.email)
@@ -431,4 +503,48 @@ export async function access(origin, keys) {
   await reset.get('/auth/memberships', 401)
   await reset.post('/auth/login', { ...fresh, newPassword: randomUUID() }, 200)
   assert.ok((await reset.post('/auth/sessions', { membershipId: initial.membershipId })).owner)
+  // The operator's own history keeps every action with its reason, and only what they did.
+  const day = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
+  const operations = `/platform/audit?from=${day(-1)}&to=${day(2)}&limit=100`
+  const actions = (await owner.get(operations)).items
+  // A screen opened before the deployment still sends the access it closed.
+  assert.equal((await owner.get(`${operations}&scopeId=${randomUUID()}`)).items.length, actions.length)
+  const seen = (tenantId) =>
+    actions
+      .filter((item) => item.tenantId === tenantId)
+      .map((item) => [item.action, item.result, item.reason])
+  const own = seen(company.id)
+  for (const entry of [
+    ['tenantRecovered', 'allowed', '비밀번호 분실'],
+    ['tenantRecovered', 'denied', reason],
+    ['tenantResumed', 'allowed', reason],
+    ['tenantResumed', 'denied', reason],
+    ['tenantSuspended', 'allowed', reason],
+    ['tenantEdited', 'allowed', '이름 변경'],
+    ['accessStarted', 'allowed', reason],
+    ['tenantCreated', 'allowed', reason],
+  ])
+    assert.ok(
+      own.some((item) => isDeepStrictEqual(item, entry)),
+      'Missing in the history: ' + entry,
+    )
+  assert.ok(seen('moon').length && seen('moon').every(([, result]) => result === 'denied'))
+  const opened = actions.find((item) => item.tenantId === 'sand' && item.action === 'accessStarted')
+  assert.deepEqual([opened.reason, opened.collections], [reason, ['tasks', 'audit']])
+  assert.ok(actions.every((item) => item.action !== 'viewed' && item.ownerId === opened.ownerId))
+  // The company keeps the same reason in its own audit.
+  const kept = await fixture(
+    origin,
+    async (db) =>
+      (
+        await db.query(
+          "SELECT action,reason FROM audit WHERE tenant_id=$1 AND action IN ('tenantSuspended','recoverTenant') AND result='allowed' ORDER BY action",
+          [company.id],
+        )
+      ).rows,
+  )
+  assert.deepEqual(kept, [
+    { action: 'recoverTenant', reason: '비밀번호 분실' },
+    { action: 'tenantSuspended', reason },
+  ])
 }

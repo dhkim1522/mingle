@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
+import { nameOf, type PersonLabel } from './business-labels'
 import { errorMessage } from './controls'
 
 export type Member = Schema['PublicMember']
@@ -15,6 +16,8 @@ export type Directory = {
   client: Client
   session: Schema['Session']
   members: Member[]
+  /** The members and everyone suspended or gone, to name who is behind a record. */
+  names: PersonLabel[]
   teams: Team[]
   myTeams: Team[]
   me: string
@@ -141,7 +144,19 @@ export function autoRoomName(names: string[]) {
   return names.length > 3 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}명` : names.join(', ')
 }
 export function memberLabel(directory: Directory, id: string) {
-  return directory.members.find((member) => member.id === id)?.displayName ?? '이전 구성원'
+  return nameOf(directory.names, id)
+}
+/** What UpdateInfo shows for a saved item. A cancelled one already says who cancelled it and when. */
+export function updateInfo(
+  directory: Directory,
+  item: Pick<Task, 'createdBy' | 'updatedBy' | 'updatedAt'> & Pick<Schedule, 'cancelledAt'>,
+) {
+  const { createdBy, updatedBy, updatedAt, cancelledAt } = item
+  return {
+    creator: memberLabel(directory, createdBy),
+    updated:
+      updatedBy && updatedAt && !cancelledAt ? { by: updatedBy.displayName, at: updatedAt } : undefined,
+  }
 }
 export function groupsOf(directory: Directory, member: Member) {
   return member.teamIds
@@ -172,6 +187,20 @@ export function wallClock(iso: string, zone: string) {
     formatters.set(zone, formatter)
   }
   return formatter.format(new Date(iso)).replace(' ', 'T')
+}
+export const todayIn = (zone: string) => wallClock(new Date().toISOString(), zone).slice(0, 10)
+
+// Dates read "12월 14일". Another year, or a validity period (`full`), adds the year.
+export function dayLabel(date: string, full = false) {
+  const [year, month, day] = date.slice(0, 10).split('-').map(Number)
+  return `${full || year !== new Date().getFullYear() ? `${year}년 ` : ''}${month}월 ${day}일`
+}
+
+// Wall times on one day read "09:00 ~ 18:00"; a longer period names both days.
+export function periodLabel(start: string, end: string) {
+  if (start.slice(0, 10) === end.slice(0, 10)) return `${start.slice(11)} ~ ${end.slice(11)}`
+  const full = start.slice(0, 4) !== end.slice(0, 4)
+  return `${dayLabel(start, full)} ${start.slice(11)} ~ ${dayLabel(end, full)} ${end.slice(11)}`
 }
 
 // datetime-local does not carry a time zone. Resolve the wall time in

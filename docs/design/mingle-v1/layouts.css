@@ -280,7 +280,7 @@
   font-weight: 650;
 }
 .workarea {
-  padding: 29px 28px;
+  padding: 36px 28px;
   display: flex;
   flex-direction: column;
   gap: 21px;
@@ -474,7 +474,7 @@
     padding: 12px;
   }
   .workarea {
-    padding: 18px 14px;
+    padding: 22px 14px 18px;
     gap: 15px;
   }
   .columns {

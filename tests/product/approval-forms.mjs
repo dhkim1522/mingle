@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
+import { fieldsHold } from './field-alignment.mjs'
 import { fixture } from './managed-login.mjs'
+import { chooseOne, choosePeople, peopleField, peopleList } from './people.mjs'
 
 const url = '/admin/approval-forms'
 export const transferForm = '이체(지급) 신청서'
@@ -52,7 +54,7 @@ export async function approvalFormsTest(origin, keys) {
   await employee.post(`${url}/defaults`, undefined, 403)
   const starter = (await moon.get(url)).items.filter((f) => starterForms.includes(f.name))
   assert.deepEqual(starter.map((f) => f.name).sort(), starterForms)
-  // 033 adds the transfer form switched off to a company that already had forms.
+  // 039 adds the transfer form switched off to a company that already had forms.
   assert.ok(starter.every((f) => f.active === (f.name !== transferForm)))
   await moon.post(`${url}/defaults`, undefined, 409)
   assert.ok(!(await admin.get(url)).items.some((f) => starter.some((s) => s.id === f.id)))
@@ -584,7 +586,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await expect(route.getByText('지정된 참조자가 없어요.', { exact: true })).toBeVisible()
   await inspect('route-form')
   await button('결재선 검토', route).click()
-  await expect(button('상신하기', route)).toBeVisible()
+  await expect(button('상신', route)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(route).toHaveCount(0)
   await admin.request('PUT', `${url}/${form.id}`, { ...updatedInput, active: false }, 200, match(updated))
@@ -592,11 +594,16 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await page.getByRole('button', { name: new RegExp(title) }).click()
   await expect(page.getByText(/이 양식은 사용이 중지/)).toBeVisible()
   await inspect('compose-form-inactive')
+  const [saved] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /영수증\.txt/ }).click(),
+  ])
+  assert.equal(saved.suggestedFilename(), '영수증.txt')
   await page.keyboard.press('Escape')
 
   const memberForm = await admin.post(url, { ...input, name: '기본 참조자 검증' }, 201)
   const memberClient = api(origin)
-  await memberClient.login('yun', keys.yun, 'sand')
+  const [writer] = await memberClient.login('yun', keys.yun, 'sand')
   const savedTitle = '기본 참조자 검증 기안'
   await memberClient.post(
     '/approvals',
@@ -619,8 +626,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await button('결재').click()
   await button('임시 저장').click()
   await page.getByRole('button', { name: new RegExp(savedTitle) }).click()
-  const references = route.getByText('참조자', { exact: true }).locator('..')
-  await expect(references.getByText('김하늘', { exact: true })).toBeVisible()
+  await expect(route.getByText('참조자', { exact: true }).locator('..')).toContainText('김하늘')
   await page.unroute(formList)
   await page.keyboard.press('Escape')
   await newKindsLayout({
@@ -635,7 +641,60 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
     boss: member.membershipId,
   })
   await transferLayout({ page, admin, button, draft, route, inspect })
+  await stepButtons({ page, admin, button, writer: writer.membershipId, large })
   await staleLayout({ page, origin, keys, admin, button, route, boss: member.membershipId })
+}
+
+// Answering a document asks its question at the end of a long dialog. The buttons of that step stay
+// below the question and the reason, and only the buttons of a whole dialog stick to its edge.
+async function stepButtons({ page, admin, button, writer, large }) {
+  const title = `버튼 위치 확인 문서${large ? ' 큰 글자' : ''}`
+  const body = Array.from({ length: 30 }, (_, i) => `${i + 1}번째 준비 항목을 확인합니다.`).join('\n')
+  const { approval } = await admin.get('/me/policies')
+  const filed = await act(admin, await admin.post('/approvals', { title, body }, 201), 'submit', {
+    policyVersion: approval.version,
+    stages: [seq(writer)],
+  })
+  const dialog = page.getByRole('dialog').last()
+  const steps = [
+    ['결재 대기', title, '승인', '이 문서를 승인할까요?'],
+    ['결재 대기', title, '반려', '문서를 반려할까요?'],
+    ['내 기안', '새 항목 화면 검증', '회수', '상신한 문서를 회수할까요?'],
+  ]
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    for (const [list, name, action, question] of steps) {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await button(list).click()
+      await page
+        .getByRole('button', { name: new RegExp(name) })
+        .first()
+        .click()
+      await expect(button(action, dialog)).toBeVisible()
+      await page.setViewportSize({ width, height })
+      // Someone who read to the end presses the button there.
+      await dialog.evaluate((node) => node.scrollTo(0, node.scrollHeight))
+      await button(action, dialog).click()
+      await expect(dialog.getByText(question, { exact: true })).toBeVisible()
+      const covered = await dialog.evaluate((node) => {
+        const form = [...node.querySelectorAll('form')].at(-1)
+        const top = form.querySelector('.mx-actions').getBoundingClientRect().top
+        return [...form.querySelectorAll('b, textarea')]
+          .map((part) => [part.tagName, part.getBoundingClientRect().bottom - top])
+          .filter(([, over]) => over > 0)
+      })
+      assert.deepEqual(covered, [], `${action} 확인의 질문과 사유가 버튼에 가립니다 (${width}px)`)
+      await button('취소', dialog).click()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await act(admin, filed, 'withdraw')
 }
 
 // The starter transfer form: the writer and department are filled in, the rest is required but the file.
@@ -673,7 +732,8 @@ async function transferLayout({ page, admin, button, draft, route, inspect }) {
 }
 
 // A saved draft whose department no longer fits the writer goes back to the item to fix. A draft
-// left without a department for someone in several says it was not chosen.
+// left without a department for someone in several says it was not chosen, while a document filed for
+// someone who had none keeps saying so after they join one.
 async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
   const writer = api(origin)
   const yunId = (await writer.login('yun', keys.yun, 'sand')).find((m) => m.tenantId === 'sand').membershipId
@@ -706,6 +766,27 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
         member,
       ]),
     )
+  const filed = '부서 없이 올린 기안'
+  const teams = await fixture(origin, (db) =>
+    db.query(
+      `DELETE FROM team_members WHERE tenant_id='sand' AND member_id=$1
+       RETURNING tenant_id,team_id,member_id,is_primary`,
+      [solId],
+    ),
+  )
+  try {
+    const none = await writer.post('/approvals', { ...data, title: filed, values: { lead: [solId] } }, 201)
+    const { version } = await admin.get('/admin/policies/approval')
+    await act(writer, none, 'submit', { policyVersion: version, stages: [seq(boss)] })
+  } finally {
+    await fixture(origin, async (db) => {
+      for (const row of teams.rows)
+        await db.query(
+          'INSERT INTO team_members(tenant_id,team_id,member_id,is_primary) VALUES ($1,$2,$3,$4)',
+          [row.tenant_id, row.team_id, row.member_id, row.is_primary],
+        )
+    })
+  }
   await join('design')
   await join('product', solId)
   const settled = '부서가 하나로 바뀐 기안'
@@ -746,9 +827,16 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     ).toBeVisible()
     await team.selectOption({ label: '제품팀' })
     await expect(editor.getByText(/부서를 다시 골라 주세요/)).toHaveCount(0)
+    // The document just saved is used at once, even while it is still being read again.
+    const slow = /\/v1\/approvals\/[0-9a-f-]{36}$/
+    await page.route(slow, async (call) => {
+      if (call.request().method() === 'GET') await new Promise((done) => setTimeout(done, 2000))
+      await call.continue().catch(() => {})
+    })
     await button('결재선 확인', editor).click()
     await button('결재선 검토', route).click()
-    await button('상신하기', route).click()
+    await button('상신', route).click()
+    await page.unroute(slow)
     await expect(route).toHaveCount(0)
     // With one department left there is nothing to choose: it is set right and said plainly.
     await button('임시 저장').click()
@@ -763,13 +851,68 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await expect(fixed).not.toHaveAttribute('aria-invalid', 'true')
     await button('결재선 확인', editor).click()
     await button('결재선 검토', route).click()
-    await button('상신하기', route).click()
+    await button('상신', route).click()
     await expect(route).toHaveCount(0)
+    // A required item left empty in a draft leads back to it. A single department is filled in and said.
+    const gap = '부서를 비워 둔 기안'
+    await writer.post('/approvals', { ...data, title: gap, values: { lead: [solId] } }, 201)
+    await page.goto(page.url())
+    await button('결재').click()
+    await button('임시 저장').click()
+    await page.getByRole('button', { name: new RegExp(gap) }).click()
+    await button('결재선 검토', route).click()
+    await expect(fixed).toHaveValue('디자인팀')
+    await expect(editor.getByText('박솔님의 부서를 디자인팀으로 채웠어요.')).toBeVisible()
+    await expect(fixed).not.toHaveAttribute('aria-invalid', 'true')
+    await button('결재선 확인', editor).click()
+    await button('결재선 검토', route).click()
+    await button('상신', route).click()
+    await expect(route).toHaveCount(0)
+    // The same holds for a form that names no one, where there is no directory to wait for.
+    const plain = await admin.post(
+      url,
+      {
+        ...input,
+        name: '빈칸 이어 주기 검증',
+        fields: [{ id: 'why', label: '사유', kind: 'text', required: true }],
+      },
+      201,
+    )
+    const blank = '사유를 비워 둔 기안'
+    await writer.post(
+      '/approvals',
+      { body: '', formId: plain.id, formVersion: plain.version, title: blank, values: {} },
+      201,
+    )
+    await page.goto(page.url())
+    await button('결재').click()
+    await button('임시 저장').click()
+    await page.getByRole('button', { name: new RegExp(blank) }).click()
+    await button('결재선 검토', route).click()
+    const why = editor.getByLabel('사유')
+    await expect(why).toBeFocused()
+    await expect(why).toHaveAttribute('aria-invalid', 'true')
+    await why.fill('행사 준비')
+    await button('결재선 확인', editor).click()
+    await button('결재선 검토', route).click()
+    await button('상신', route).click()
+    await expect(route).toHaveCount(0)
+    await admin.request(
+      'PUT',
+      `${url}/${plain.id}`,
+      { ...input, name: plain.name, fields: plain.fields, active: false },
+      200,
+      match(plain),
+    )
     // Once the form is retired the draft shows its values; the missing choice is not a lack of one.
     await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
     await button('임시 저장').click()
     await page.getByRole('button', { name: /부서를 고르지 않은 기안/ }).click()
     await expect(page.getByText('선택하지 않음', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await button('내 기안').click()
+    await page.getByRole('button', { name: new RegExp(filed) }).click()
+    await expect(page.getByText('소속 부서 없음', { exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
   } finally {
     await leave('design')
@@ -801,8 +944,10 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
         columns: [
           { id: 'type', label: '구분', kind: 'choice', options: ['교통', '숙박'] },
           { id: 'cost', label: '금액', kind: 'amount' },
+          { id: 'count', label: '수량', kind: 'number' },
         ],
       },
+      { id: 'total', label: '신청 금액', kind: 'amount', required: true },
     ],
     active: true,
     approverIds: [approver],
@@ -822,16 +967,30 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(draft.getByLabel('출장 기간 시작일')).toBeFocused()
   await draft.getByLabel('출장 기간 종료일').fill('2026-12-24')
   // The writer starts as 출장자, and the department follows whoever is chosen there.
-  const lead = draft.getByRole('combobox', { name: '출장자' })
-  assert.ok(await lead.inputValue())
-  await expect(draft.getByRole('list', { name: '고른 출장자' })).toHaveCount(0)
+  const lead = peopleField(draft, '출장자')
+  await expect(lead).not.toHaveText('구성원을 선택해 주세요')
   await expect(draft.getByRole('textbox', { name: long })).toHaveValue('제품팀')
   // Someone in two departments gets the choice between them.
   const traveller = (await admin.get('/members')).items.find((p) => p.id === boss).displayName
-  await lead.fill(traveller)
-  await expect(draft.getByRole('listbox').getByRole('option')).toHaveCount(1)
-  await page.keyboard.press('Enter')
-  await expect(lead).toHaveValue(traveller)
+  // Three items share a row here. The narrow list still keeps every name on one line.
+  await lead.click()
+  const narrow = peopleList(draft, '출장자')
+  await narrow.getByRole('searchbox').fill('팀')
+  await expect(narrow.getByRole('listitem').first()).toBeVisible()
+  const broken = await narrow
+    .locator('.mg-check-name > b')
+    .evaluateAll((names) => names.filter((e) => e.getClientRects().length > 1).map((e) => e.textContent))
+  assert.deepEqual(broken, [], '좁은 목록에서 꺾인 이름')
+  if (process.env.MINGLE_VISUAL !== '1') await inspect('compose-form-narrow')
+  // Escape right after opening closes the list, not the dialog around it.
+  await page.keyboard.press('Escape')
+  await expect(narrow).toHaveCount(0)
+  await lead.click()
+  await page.keyboard.press('Escape')
+  await expect(narrow).toHaveCount(0)
+  await expect(draft).toBeVisible()
+  await chooseOne(draft, '출장자', traveller)
+  await expect(lead).toHaveText(traveller)
   const team = draft.getByRole('combobox', { name: long })
   await expect(team.getByRole('option')).toHaveCount(3)
   await expect(team).toHaveValue('')
@@ -839,34 +998,36 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await button('결재선 확인', draft).click()
   await expect(draft.getByText(`${long}를 선택해 주세요.`)).toBeVisible()
   await team.selectOption({ label: '디자인팀' })
-  const people = draft.getByRole('combobox', { name: '동행자' })
-  // Several people sit in a box as tall as the fields beside it while it holds one line.
-  const box = await draft.locator('.biz-reference-box[data-many]').boundingBox()
-  assert.equal(Math.round(box.height), Math.round((await lead.boundingBox()).height))
-  // People are found by name only.
-  await people.fill('제품팀')
-  await expect(draft.getByRole('listbox').getByText('찾는 결과가 없어요.')).toBeVisible()
-  for (const name of ['이윤서', '박솔']) {
-    await people.fill(name)
-    await expect(draft.getByRole('listbox').getByRole('option')).toHaveCount(1)
-    await page.keyboard.press('Enter')
-  }
-  // Chosen people sit inside the box with their departments.
-  await expect(draft.getByRole('list', { name: '고른 동행자' }).getByRole('listitem')).toHaveText([
-    /이윤서 · 제품팀/,
-    /박솔 · 디자인팀/,
-  ])
+  const people = peopleField(draft, '동행자')
+  // The folded field is as tall as the fields beside it.
+  assert.equal(Math.round((await people.boundingBox()).height), Math.round((await lead.boundingBox()).height))
+  await people.click()
+  const list = peopleList(draft, '동행자')
+  const search = list.getByRole('searchbox')
+  await search.fill('없는 사람')
+  await expect(list.getByText('검색 결과가 없어요.')).toBeVisible()
+  // A team name finds its people, and Enter takes the only match without submitting the form.
+  await search.fill('제품팀')
+  await expect(list.getByRole('listitem').filter({ hasText: '이윤서' })).toContainText('제품팀')
+  await search.fill('이윤서')
+  await search.press('Enter')
+  await expect(people).toHaveText('이윤서')
+  await choosePeople(people, '박솔')
+  await expect(people).toHaveText('이윤서, 박솔')
+  await people.click()
+  if (process.env.MINGLE_VISUAL !== '1') await inspect('compose-form-people')
   await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
   await draft.getByLabel('명함').check()
   await button('행 추가', draft).click()
   await draft.getByLabel('1행 구분').selectOption('교통')
-  // The total says at once that a wrong amount cannot add up. Saving marks the cell and stops there.
+  // An amount that can never be right is marked as it is typed, and the total says it cannot add up.
   const cost = draft.getByLabel('1행 금액')
   const issue = draft.getByText('0 이상의 원 단위 숫자로 입력해 주세요.', { exact: true })
   await cost.fill('1.5')
   await expect(draft.locator('tfoot')).toHaveText(/합계.*금액을 확인해 주세요/)
-  await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
-  await expect(issue).toHaveCount(0)
+  await expect(cost).toHaveAttribute('aria-invalid', 'true')
+  await expect(issue).toBeVisible()
   await cost.fill('-500')
   await draft.getByLabel('명함').focus()
   await button('결재선 확인', draft).click()
@@ -874,28 +1035,66 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(cost).toHaveAttribute('aria-invalid', 'true')
   await expect(issue).toBeVisible()
   await expect(draft).toBeVisible()
-  // Editing clears the item's error, but the cell stays marked until its amount is right.
+  // The cell stays marked until its amount is right.
   await cost.fill('-5')
   await expect(cost).toHaveAttribute('aria-invalid', 'true')
   await cost.fill('30000')
   await expect(issue).toHaveCount(0)
-  // A fixed cell is forgotten: typing a wrong amount again stays quiet until the next save.
-  await cost.fill('1.5')
-  await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
-  await cost.fill('30000')
+  // Copied amounts lose their unit and gain commas.
+  await cost.fill('30,000원')
+  await expect(cost).toHaveValue('30,000')
   await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
   await expect(draft.locator('tfoot')).toHaveText(/합계.*30,000원/)
+  // Each wrong cell says its own reason, and the cells beside it stay where they were.
+  const count = draft.getByLabel('1행 수량')
+  await expect(cost).toHaveAttribute('inputmode', 'numeric')
+  await expect(count).toHaveAttribute('inputmode', 'decimal')
+  await fieldsHold({
+    page,
+    root: draft,
+    label: '결재 양식 표',
+    provoke: async () => {
+      await count.fill('두 장')
+      await expect(draft.getByText('숫자로 입력해 주세요.', { exact: true })).toBeVisible()
+      await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
+    },
+  })
+  await button('결재선 확인', draft).click()
+  await expect(count).toBeFocused()
+  await count.fill('1.5')
+  await expect(count).not.toHaveAttribute('aria-invalid', 'true')
+  // Marks follow their row: removing a row takes its marks away and moves the ones below up.
+  await button('행 추가', draft).click()
+  await button('행 추가', draft).click()
+  await draft.getByLabel('3행 금액').fill('-7')
+  await button('결재선 확인', draft).click()
+  await expect(draft.getByLabel('3행 금액')).toBeFocused()
+  await draft.getByLabel('2행 수량').fill('2')
+  await button('2행 삭제', draft).click()
+  await expect(draft.getByLabel('2행 금액')).toHaveValue('-7')
+  await expect(draft.getByLabel('2행 금액')).toHaveAttribute('aria-invalid', 'true')
+  await expect(issue).toHaveCount(1)
+  await button('2행 삭제', draft).click()
+  await expect(issue).toHaveCount(0)
+  await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
+  // The total is offered beside the amount and goes in only when pressed.
+  const total = draft.getByLabel('신청 금액')
+  await expect(total).toHaveValue('')
+  await button('표 합계 30,000원 넣기', draft).click()
+  await expect(total).toHaveValue('30,000')
+  await expect(button('표 합계 30,000원 넣기', draft)).toHaveCount(0)
   await inspect('compose-form-items')
   await button('결재선 확인', draft).click()
   await button('결재선 검토', route).click()
-  await button('상신하기', route).click()
+  await button('상신', route).click()
   await expect(route).toHaveCount(0)
   await button('내 기안').click()
   await page
     .getByRole('button', { name: new RegExp(input.name) })
     .first()
     .click()
-  await expect(page.getByText('2026-12-23 ~ 2026-12-24')).toBeVisible()
+  // The year shows once these days are no longer in the current year.
+  await expect(page.getByText(/^(2026년 )?12월 23일 ~ (2026년 )?12월 24일$/)).toBeVisible()
   await expect(page.getByText('이윤서, 박솔')).toBeVisible()
   await expect(page.getByText(traveller, { exact: true }).first()).toBeVisible()
   await expect(page.getByText('디자인팀', { exact: true }).first()).toBeVisible()

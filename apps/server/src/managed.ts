@@ -9,6 +9,7 @@ import { CompanyCatalog } from './company-catalog'
 import { type Access, audit, change, check, clean, emit, empty, fail, ok, one, tenant } from './core'
 import { primaryFirst } from './directory'
 import { groupsChanged } from './groups'
+import { LastEditor } from './last-editor'
 import { hashPassword, secret } from './password'
 import { openRecord } from './staff-records'
 
@@ -144,9 +145,11 @@ export async function issueAccounts(
       )
         fail(403, 'FORBIDDEN')
       await catalog.requireChoice('ranks', input.record.position)
-      const number = clean(input.record.employeeNumber)
-      if (employeeNumbers.has(number)) fail(409, 'EMPLOYEE_NUMBER_TAKEN')
-      employeeNumbers.add(number)
+      if (input.record.employeeNumber !== undefined) {
+        const number = clean(input.record.employeeNumber)
+        if (employeeNumbers.has(number)) fail(409, 'EMPLOYEE_NUMBER_TAKEN')
+        employeeNumbers.add(number)
+      }
     }
   }
   if (
@@ -191,7 +194,7 @@ export async function issueAccounts(
     await ctx.db.query(primaryFirst, [ctx.tenant, teamIds, id])
     await validateMembership(ctx, id)
     if (input.record) {
-      await openRecord(ctx, id, input.record, teams.name(teamIds[0]), catalog)
+      await openRecord(ctx, id, input.record, teams.name(teamIds[0]), catalog, [...employeeNumbers])
     }
     await change(ctx, 'membership', 'created', 1, id)
     if (mail) {
@@ -221,7 +224,7 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
     if (member.id === ctx.member || member.owner) fail(403, 'FORBIDDEN')
     if (privileged(member.roles)) await requireOwner(ctx)
     await verify(ctx, (ctx.body as Schema['ReissueInput']).password)
-  } else if (!ctx.scope || !member.owner) fail(403, 'FORBIDDEN')
+  } else if (ctx.op !== 'recoverTenant' || !member.owner) fail(403, 'FORBIDDEN')
   const mail = passwordLinksEnabled && ctx.surface === 'app' && member.emailDelivery
   const password = mail ? undefined : secret(18)
   const row = await one<{ id: string; temporary_until: Date }>(
@@ -287,9 +290,13 @@ export async function handover(ctx: Access, old: string, next?: string) {
   )
   if (!valid.rowCount) fail(409, 'HANDOVER_REQUIRED')
   const { rows } = await ctx.db.query(
-    `UPDATE tasks SET assignee_id=$3,version=version+1 WHERE tenant_id=$1 AND status<>'done' AND assignee_id=$2 RETURNING team_id,id,version`,
-    [ctx.tenant, old, next],
+    `UPDATE tasks SET assignee_id=$3,${LastEditor.save('$4')} WHERE tenant_id=$1 AND status<>'done' AND assignee_id=$2 RETURNING team_id,id,version`,
+    [ctx.tenant, old, next, LastEditor.id(ctx)],
   )
-  for (const task of rows) await emit(ctx, 'task.changed', task.id, task.version, { teamId: task.team_id })
+  const detail = { before: { assigneeId: old }, after: { assigneeId: next } }
+  for (const task of rows) {
+    await emit(ctx, 'task.changed', task.id, task.version, { teamId: task.team_id })
+    await audit(ctx, 'modified', 'tasks', task.id, 'allowed', undefined, detail)
+  }
   await audit(ctx, 'workTransferred', 'membership', old, 'allowed', next)
 }

@@ -18,7 +18,7 @@ import {
 import { DocumentDialog } from './business-document'
 import { LeaveForm } from './business-request'
 import { Loading, stamp } from './controls'
-import { dayAt, wallClock } from './workspace-data'
+import { dayAt, dayLabel, wallClock } from './workspace-data'
 
 const leaveGroups = ['전체', '진행 중', '완료'] as const
 function groupFor(status: string) {
@@ -134,7 +134,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                       부여 {minutes(entry.grantedMinutes)} · 사용 {minutes(entry.usedMinutes)}
                     </div>
                     <small>
-                      {entry.fromDate} – {dayAt(entry.untilDate, -1)}까지
+                      {dayLabel(entry.fromDate, true)} ~ {dayLabel(dayAt(entry.untilDate, -1), true)}
                     </small>
                     {entry.carryUntil && (
                       <small>
@@ -142,7 +142,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                           ? `이월분 ${minutes(entry.expiredMinutes)} 만료`
                           : `남은 이월분 ${minutes(entry.carryRemainingMinutes ?? 0)}`}
                         {' · '}
-                        {dayAt(entry.carryUntil, -1)}까지
+                        {dayLabel(dayAt(entry.carryUntil, -1), true)}까지
                       </small>
                     )}
                     {!!entry.carriedMinutes && <small>이월 {minutes(entry.carriedMinutes)}</small>}
@@ -158,10 +158,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             ) : (
               <p>이 기간에 부여된 휴가가 없어요.</p>
             )}
-            <div className="biz-between">
-              {!!visible.length && <small>최종 승인 시 차감돼요.</small>}
-              {!!noDeduction?.length && <small>잔액 차감 없음 · {noDeduction.join(', ')}</small>}
-            </div>
+            {!!noDeduction?.length && <small>잔액 차감 없음 · {noDeduction.join(', ')}</small>}
           </section>
           <section className="biz-card">
             <div className="biz-history-filter">
@@ -196,7 +193,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             {!matches.length ? (
               <EmptyState
                 icon={status ? Search : CalendarDays}
-                title={status ? '해당하는 신청이 없어요' : '신청한 휴가가 없어요'}
+                title={status ? '검색 결과가 없어요' : '신청한 휴가가 없어요'}
               >
                 {status && (
                   <Button variant="secondary" onClick={() => filter('')}>

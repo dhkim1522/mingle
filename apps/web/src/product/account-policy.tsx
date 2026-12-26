@@ -1,148 +1,188 @@
 import type { Schema } from '@mingle/contracts'
-import { IconTile, Badge, Button, Input, Notice, Select } from '@mingle/ui'
+import { Badge, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
+import { ChevronRight, KeyRound, PauseCircle, ShieldCheck, UserMinus, UserRound } from 'lucide-react'
 import { useState } from 'react'
-import {
-  ChevronRight,
-  UserRound,
-  Globe2,
-  Shield,
-  KeyRound,
-  ShieldCheck,
-  PauseCircle,
-  UserMinus,
-} from 'lucide-react'
-import { alertFor, read, submitted, useAction } from './controls'
 import type { Client } from './api'
+import { useAsking } from './company-logo'
+import { alertFor, CopyButton, read, submitted, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
+import { cleanDomain } from './field-rules'
+import { asPerson, PeopleField } from './people-picker'
 
 export function activeDomain(overview: Schema['AdminOverview']) {
   return overview.domainVerified && overview.customDomain ? overview.customDomain : overview.domain
 }
 
-export function CompanyDomain({
+/** The domain line of the company facts. Only the owner connects one, in a dialog that waits for DNS. */
+export function DomainRow({
   overview,
   owner,
   client,
   reload,
+  onAsking,
 }: {
   overview: Schema['AdminOverview']
   owner: boolean
   client: Client
   reload: () => void
+  onAsking: (open: boolean) => void
 }) {
-  const { domain, customDomain, domainVerified, txtValue } = overview
-  const { run, busy, error } = useAction()
+  const [connecting, connect] = useState(false)
+  const { domain, customDomain, domainVerified } = overview
+  useAsking(connecting, onAsking)
+  return (
+    <div>
+      <dt>도메인</dt>
+      <dd>
+        {domainVerified && customDomain ? (
+          <>
+            {customDomain} <Badge tone="success">인증 완료</Badge>
+          </>
+        ) : (
+          <>
+            {domain}
+            {customDomain && (
+              <small>
+                {customDomain} <Badge tone="warning">인증 대기</Badge>
+              </small>
+            )}
+          </>
+        )}
+      </dd>
+      {owner && !domainVerified && (
+        <dd className="ma-row-actions">
+          <Button variant="ghost" onClick={() => connect(true)}>
+            {customDomain ? '이어서 연결' : '도메인 연결'}
+          </Button>
+          {connecting && (
+            <DomainDialog overview={overview} client={client} reload={reload} close={() => connect(false)} />
+          )}
+        </dd>
+      )}
+    </div>
+  )
+}
+
+function DomainDialog({
+  overview,
+  client,
+  reload,
+  close,
+}: {
+  overview: Schema['AdminOverview']
+  client: Client
+  reload: () => void
+  close: () => void
+}) {
+  const { run, busy, error, setError } = useAction()
   const fields = useFieldErrors<'domain'>('ma-domain')
-  const save = (value?: string) =>
+  // The answer to a request shows its record at once. The page behind reloads when the dialog closes.
+  const [answer, setAnswer] = useState(overview)
+  const [changing, change] = useState(false)
+  const { customDomain, txtValue } = answer
+  const waiting = !changing && customDomain && txtValue
+  const request = (domain: string) =>
     void run(async () => {
-      await fields.guard(
-        () =>
-          client.request(value ? '/admin/domain' : '/admin/domain/verify', {
-            method: 'POST',
-            body: value ? { domain: value } : undefined,
-          }),
-        value ? { INVALID_DOMAIN: ['domain', '회사 보유 도메인만 입력해 주세요. 예) example.org'] } : {},
+      const next = await fields.guard(
+        () => client.request<Schema['AdminOverview']>('/admin/domain', { method: 'POST', body: { domain } }),
+        { INVALID_DOMAIN: ['domain', '회사 보유 도메인만 입력해 주세요. 예) example.org'] },
       )
+      setAnswer(next)
+      change(false)
+    })
+  const leave = () => {
+    close()
+    if (answer !== overview) reload()
+  }
+  const verify = () =>
+    void run(async () => {
+      await client.request('/admin/domain/verify', { method: 'POST' })
+      close()
+      toast.success('회사 설정을 변경했어요.')
       reload()
     })
   return (
-    <div className="ma-pair">
-      <section className="ma-card">
-        <h2>
-          <IconTile icon={Globe2} size="section" />
-          기본 도메인
-        </h2>
-        <dl className="mx-facts">
-          <div>
-            <dt>기본 도메인</dt>
-            <dd>{domain}</dd>
-          </div>
-          <div>
-            <dt>새 계정 예시</dt>
-            <dd>yun@{activeDomain(overview)}</dd>
-          </div>
-          {customDomain && (
-            <div>
-              <dt>회사 도메인</dt>
-              <dd>
-                {customDomain}{' '}
-                <Badge tone={domainVerified ? 'success' : 'warning'}>
-                  {domainVerified ? '인증 완료' : '인증 대기'}
-                </Badge>
-              </dd>
-            </div>
-          )}
-        </dl>
-        <Notice>새 계정의 아이디 뒤에 도메인이 붙어요.</Notice>
-      </section>
-      <section className="ma-card">
-        <h2>
-          <IconTile icon={Shield} size="section" tone="mint" />
-          회사 도메인 확인
-        </h2>
-        {!owner ? (
-          <Notice>도메인 등록과 인증은 최고관리자만 할 수 있어요.</Notice>
-        ) : domainVerified ? (
-          <p className="mx-muted">인증한 도메인은 새 계정에만 적용돼요.</p>
-        ) : (
-          <>
-            {customDomain && txtValue && (
-              <div className="mx-form">
-                <h3>소유권 확인</h3>
-                <p>도메인 등록 업체의 DNS 설정에 아래 TXT 레코드를 추가해 주세요.</p>
-                <dl className="mx-facts">
-                  <div>
-                    <dt>이름</dt>
-                    <dd>_mingle.{customDomain}</dd>
-                  </div>
-                  <div>
-                    <dt>값</dt>
-                    <dd>{txtValue}</dd>
-                  </div>
-                </dl>
-                <div>
-                  <Button loading={busy} onClick={() => save()}>
-                    인증 확인
-                  </Button>
-                </div>
+    <Modal
+      open
+      title={waiting ? customDomain + ' 연결' : '회사 도메인 연결'}
+      onOpenChange={(open) => {
+        if (!open && !busy) leave()
+      }}
+    >
+      {waiting ? (
+        <div className="mx-form">
+          <p>도메인 등록 업체의 DNS 설정에 아래 TXT 레코드를 추가해 주세요.</p>
+          <dl className="ma-record">
+            {[
+              { label: '이름', value: '_mingle.' + customDomain },
+              { label: '값', value: txtValue },
+            ].map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+                <dd>
+                  <CopyButton label={label} object={label + '을'} value={value} />
+                </dd>
               </div>
-            )}
-            {alertFor(error)}
-            <form
-              className="mx-form mx-stack"
-              noValidate
-              onSubmit={submitted((data) => {
-                const value = read(data, 'domain').toLowerCase()
-                if (fields.check({ domain: !value && '도메인을 입력해 주세요.' })) save(value)
-              })}
+            ))}
+          </dl>
+          {alertFor(error)}
+          <div className="mx-actions">
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                setError('')
+                change(true)
+              }}
             >
-              <label htmlFor="mx-domain">
-                {customDomain ? '인증할 도메인 변경' : '회사 보유 도메인'}
-                <Input
-                  id="mx-domain"
-                  name="domain"
-                  maxLength={190}
-                  autoComplete="off"
-                  placeholder="example.org"
-                  spellCheck={false}
-                  autoCapitalize="none"
-                  {...fields.field('domain')}
-                />
-                {fields.message('domain')}
-              </label>
-              <p className="mx-muted">
-                인증 전에는 기본 도메인을 사용해요. {customDomain ? '변경하면 이전 인증 값은 만료돼요.' : ''}
-              </p>
-              <div>
-                <Button type="submit" variant={customDomain ? 'secondary' : 'primary'} disabled={busy}>
-                  인증 값 받기
-                </Button>
-              </div>
-            </form>
-          </>
-        )}
-      </section>
-    </div>
+              도메인 변경
+            </Button>
+            <Button loading={busy} onClick={verify}>
+              인증 확인
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="mx-form"
+          noValidate
+          onSubmit={submitted((data) => {
+            const value = cleanDomain(read(data, 'domain'))
+            if (fields.check({ domain: !value && '도메인을 입력해 주세요.' })) request(value)
+          })}
+        >
+          <label htmlFor="mx-domain">
+            회사 보유 도메인
+            <Input
+              id="mx-domain"
+              name="domain"
+              autoComplete="off"
+              placeholder="example.org"
+              spellCheck={false}
+              autoCapitalize="none"
+              onBlur={(e) => {
+                e.currentTarget.value = cleanDomain(e.currentTarget.value)
+              }}
+              {...fields.field('domain', { limit: 190 })}
+            />
+            {fields.message('domain')}
+          </label>
+          <p className="mx-muted">
+            {changing ? '변경하면 이전 인증 값은 만료돼요.' : '인증한 도메인은 새 계정에만 적용돼요.'}
+          </p>
+          {alertFor(error)}
+          <div className="mx-actions">
+            <Button variant="secondary" disabled={busy} onClick={leave}>
+              취소
+            </Button>
+            <Button type="submit" loading={busy}>
+              인증 값 받기
+            </Button>
+          </div>
+        </form>
+      )}
+    </Modal>
   )
 }
 
@@ -188,6 +228,7 @@ type ChangeProps = {
   client: Client
   member: Member
   members: Member[]
+  me: string
   owner: boolean
   save: (job: () => Promise<unknown>, message: string) => void
   busy: boolean
@@ -217,21 +258,21 @@ export function AccountChange({
   save,
   error,
   busy,
+  me,
   onAccessChange,
 }: ChangeProps) {
   const [action, setAction] = useState<Action>()
+  const [handoverId, handTo] = useState('')
   const fields = useFieldErrors<'password' | 'handoverId'>('ma-access')
   const choose = (next?: Action) => {
     fields.clear()
+    handTo('')
     setAction(next)
   }
   const reissue = member.emailDelivery ? '비밀번호 설정 링크 재발송' : labels.reissue
   const active = member.status === 'active'
   const transfer = owner && member.roles.admin && active
-  const sameTeam = (m: Member) => m.teamIds.some((id) => member.teamIds.includes(id))
-  const handover = members
-    .filter((m) => m.id !== member.id && !m.firstLogin && m.status === 'active')
-    .sort((a, b) => Number(sameTeam(b)) - Number(sameTeam(a)))
+  const handover = members.filter((m) => m.id !== member.id && !m.firstLogin && m.status === 'active')
   const desc = <MemberProfile member={member} teams={teams} />
   if (!action)
     return (
@@ -322,7 +363,7 @@ export function AccountChange({
       const body: Schema['MemberPatch'] =
         action === 'suspend'
           ? { status: 'suspended' }
-          : { status: 'departed', handoverId: read(data, 'handoverId') || undefined }
+          : { status: 'departed', handoverId: handoverId || undefined }
       save(
         guarded(() => client.request(path, { method: 'PATCH', etag, body })),
         action === 'suspend' ? '계정을 정지했어요.' : '퇴사 처리를 완료했어요.',
@@ -343,19 +384,28 @@ export function AccountChange({
             모든 기기에서 로그아웃하고 계정을 영구 비활성화해요. 이전 작성자 정보와 결재 이력은 유지돼요.
             퇴사는 되돌릴 수 없어요.
           </Notice>
-          <label htmlFor="mx-handover">
-            미완료 업무 인계 대상
-            <Select id="mx-handover" name="handoverId" {...fields.field('handoverId')}>
-              <option value="">인계할 업무 없음</option>
-              {handover.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.displayName} · {m.email}
-                  {sameTeam(m) ? ' · 같은 팀' : ''}
-                </option>
-              ))}
-            </Select>
+          <div>
+            <PeopleField
+              label="미완료 업무 인계 대상"
+              name="미완료 업무 인계 대상"
+              none="인계할 업무 없음"
+              directory={{
+                people: members.map(asPerson),
+                names: members,
+                teams,
+                session: { membership: { membershipId: me } },
+              }}
+              candidates={handover.map(asPerson)}
+              near={member.id}
+              value={handoverId ? [handoverId] : []}
+              onChange={([id = '']) => {
+                fields.clear('handoverId')
+                handTo(id)
+              }}
+              mark={fields.field('handoverId')}
+            />
             {fields.message('handoverId')}
-          </label>
+          </div>
           <p className="mx-muted">모든 미완료 업무를 맡을 수 있는 팀원에게만 인계할 수 있어요.</p>
         </>
       )}

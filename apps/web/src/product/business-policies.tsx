@@ -1,34 +1,35 @@
 import type { Schema } from '@mingle/contracts'
-import {
-  IconTile,
-  Badge,
-  Button,
-  Checkbox,
-  EmptyState,
-  Input,
-  Modal,
-  Notice,
-  Select,
-  Textarea,
-  toast,
-} from '@mingle/ui'
-import { SlidersHorizontal, Send, Check, ChevronRight, History, UsersRound } from 'lucide-react'
+import { IconTile, Badge, Button, Checkbox, Input, Modal, Notice, Textarea, toast } from '@mingle/ui'
+import { SlidersHorizontal, Send, Check, ChevronRight, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { type BusinessProps, fieldHint, type Person, problem, toggle, useWrite } from './business-common'
+import {
+  type BusinessProps,
+  fieldHint,
+  loadPeople,
+  type Person,
+  type PersonLabel,
+  problem,
+  toggle,
+  useWrite,
+} from './business-common'
 import { ApprovalForms } from './business-forms'
+import { AttendanceNetworks } from './business-network'
 import {
   ApprovalFields,
+  completed,
+  continued,
   initial,
   LeaveFields,
   type Rules,
-  Summary,
   validation,
   WorkFields,
 } from './business-rules'
-import { alertFor, Loading, stamp, useAction, useLoad } from './controls'
+import { alertFor, Loading, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
-import { wallClock } from './workspace-data'
+import { sameRules } from './policy-changes'
+import { PolicyReview } from './policy-review'
+import { dayLabel, wallClock } from './workspace-data'
 
 type Kind = keyof Rules
 const kinds: Kind[] = ['work', 'leave', 'approval']
@@ -38,11 +39,13 @@ type Versions = {
   work: Schema['WorkSetup'][]
   leave: Schema['LeaveSetup'][]
   approval: Schema['ApprovalSetup'][]
+  /** The company's own leave policy, read beside a team's. */
+  company?: Schema['LeaveSetup']
 }
 const endpoint = '/admin/policies/'
 async function fetchLatest(client: Client, targets: string[], signal?: AbortSignal): Promise<Versions> {
   const scopes = targets.length ? targets.map((id) => `?teamId=${encodeURIComponent(id)}`) : ['']
-  const [work, leave, approval] = await Promise.all([
+  const [work, leave, approval, company] = await Promise.all([
     Promise.all(
       scopes.map((scope) => client.request<Schema['WorkSetup']>(`${endpoint}work${scope}`, { signal })),
     ),
@@ -50,8 +53,9 @@ async function fetchLatest(client: Client, targets: string[], signal?: AbortSign
       scopes.map((scope) => client.request<Schema['LeaveSetup']>(`${endpoint}leave${scope}`, { signal })),
     ),
     client.request<Schema['ApprovalSetup']>(`${endpoint}approval`, { signal }),
+    targets.length ? client.request<Schema['LeaveSetup']>(`${endpoint}leave`, { signal }) : undefined,
   ])
-  return { work, leave, approval: [approval] }
+  return { work, leave, approval: [approval], company }
 }
 function mixed(versions: Versions, kind: Kind) {
   return versions[kind].some((row) => row.etag !== versions[kind][0].etag)
@@ -71,8 +75,16 @@ function scopeLabel(teams: Team[], ids: string[]) {
         .join(', ')
     : '회사 전체'
 }
-function differs(before: Rules, after: Rules) {
-  return kinds.filter((kind) => JSON.stringify(before[kind]) !== JSON.stringify(after[kind]))
+/** The rules as they are published, with what the form does not ask for filled in. */
+const published = (rules: Rules, versions: Versions): Rules => ({
+  ...rules,
+  work: completed(rules.work),
+  leave: continued(rules.leave, versions.leave[0].rules, versions.company?.rules),
+})
+/** Compares what would be published, so filled-in values never count as an edit without a row to show. */
+function differs(before: Rules, after: Rules, versions: Versions) {
+  const [old, next] = [published(before, versions), published(after, versions)]
+  return kinds.filter((kind) => !sameRules(old[kind], next[kind]))
 }
 
 export function Policies({
@@ -80,19 +92,21 @@ export function Policies({
   session,
   initialKind = 'work',
   onDirtyChange,
-}: BusinessProps & { initialKind?: Kind; onDirtyChange: (dirty: boolean) => void }) {
+}: BusinessProps & {
+  initialKind?: Kind
+  onDirtyChange: (dirty: boolean) => void
+}) {
   const [kind, setKind] = useState<Kind>(initialKind)
   const [targets, select] = useState<string[]>([])
-  const [history, showHistory] = useState(false)
   const state = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
-        const [teams, people, versions] = await Promise.all([
+        const [teams, { people, names }, versions] = await Promise.all([
           client.list<Team>('/admin/teams', { signal }),
-          client.list<Person>('/members', { signal }),
+          loadPeople(client, signal),
           fetchLatest(client, targets, signal),
         ])
-        return { teams, people, versions, targets }
+        return { teams, people, names, versions, targets }
       },
       [client, targets],
     ),
@@ -106,7 +120,6 @@ export function Policies({
             onDirtyChange={onDirtyChange}
             kind={kind}
             setKind={setKind}
-            history={() => showHistory(true)}
             client={client}
             session={session}
             select={(ids) => {
@@ -118,7 +131,6 @@ export function Policies({
           <Loading {...state} />
         )}
       </div>
-      {history && <HistoryDialog client={client} session={session} close={() => showHistory(false)} />}
     </div>
   )
 }
@@ -129,9 +141,9 @@ type EditorProps = BusinessProps & {
   setKind: (kind: Kind) => void
   versions: Versions
   people: Person[]
+  names: PersonLabel[]
   teams: Team[]
   targets: string[]
-  history: () => void
   select: (targets: string[]) => void
   done: () => void
 }
@@ -141,10 +153,10 @@ function Editor({
   targets,
   versions,
   people,
+  names,
   teams,
   select,
   done,
-  history,
   kind,
   setKind,
   onDirtyChange,
@@ -154,8 +166,8 @@ function Editor({
   const [review, setReview] = useState(false)
   const [conflict, warn] = useState(false)
   const [scope, changeScope] = useState<string[]>()
-  // The form tab keeps this editor mounted so unpublished policy changes stay intact.
-  const [forms, showForms] = useState(false)
+  // These tabs save on their own and keep this editor mounted, so unpublished policy changes stay intact.
+  const [extra, showExtra] = useState<'forms' | 'network'>()
   const [date, setDate] = useState('')
   const [reason, setReason] = useState('')
   const save = useAction()
@@ -165,8 +177,13 @@ function Editor({
   // A field the server blamed, shown once the review dialog has closed and returned its focus.
   const blamed = useRef<[string, string]>(undefined)
   const before = formValues(base, targets)
-  const dirty = differs(before, draft)
-  const unsaved = !!(dirty.length || date || reason)
+  const edited = differs(before, draft, base)
+  // The first work policy starts filled in, so it can be published as it stands from its own tab.
+  const dirty = kinds.filter(
+    (key) => edited.includes(key) || (key === 'work' && key === kind && !base.work[0].rules),
+  )
+  const next = published(draft, base)
+  const unsaved = !!(edited.length || date || reason)
   useEffect(() => {
     onDirtyChange(unsaved)
     return () => onDirtyChange(false)
@@ -204,9 +221,12 @@ function Editor({
       const attributes = { effectiveFrom: date, reason: reason.trim() }
       const payload: Schema['PublishBatch'] = {}
       if (dirty.includes('work'))
-        payload.work = { expectedTag: base.work[0].etag, policy: { ...attributes, rules: draft.work } }
+        payload.work = {
+          expectedTag: base.work[0].etag,
+          policy: { ...attributes, rules: next.work },
+        }
       if (dirty.includes('leave'))
-        payload.leave = { expectedTag: base.leave[0].etag, policy: { ...attributes, rules: draft.leave } }
+        payload.leave = { expectedTag: base.leave[0].etag, policy: { ...attributes, rules: next.leave } }
       if (dirty.includes('approval'))
         payload.approval = {
           expectedTag: base.approval[0].etag,
@@ -225,13 +245,13 @@ function Editor({
       } catch (e) {
         if (e instanceof ApiError && e.status === 412) {
           const latest = await fetchLatest(client, targets)
-          const next = formValues(latest, targets)
+          const saved = formValues(latest, targets)
           // Keep user changes for review, but never write an untouched policy.
           rebase(latest)
           setDraft({
-            work: dirty.includes('work') ? draft.work : next.work,
-            leave: dirty.includes('leave') ? draft.leave : next.leave,
-            approval: dirty.includes('approval') ? draft.approval : next.approval,
+            work: dirty.includes('work') ? draft.work : saved.work,
+            leave: dirty.includes('leave') ? draft.leave : saved.leave,
+            approval: dirty.includes('approval') ? draft.approval : saved.approval,
           })
           warn(true)
         } else if (
@@ -273,31 +293,31 @@ function Editor({
             <button
               type="button"
               key={key}
-              aria-pressed={!forms && key === kind}
+              aria-pressed={!extra && key === kind}
               onClick={() => {
-                showForms(false)
+                showExtra(undefined)
                 setKind(key)
               }}
             >
               {labels[key]}
-              {dirty.includes(key) && (
+              {edited.includes(key) && (
                 <span className="biz-edited">
                   <span className="msw-sr">변경</span>
                 </span>
               )}
             </button>
           ))}
-          <button type="button" aria-pressed={forms} onClick={() => showForms(true)}>
-            결재 양식
-          </button>
+          {(['forms', 'network'] as const).map((key) => (
+            <button type="button" key={key} aria-pressed={extra === key} onClick={() => showExtra(key)}>
+              {key === 'forms' ? '결재 양식' : '출근 확인'}
+            </button>
+          ))}
         </fieldset>
-        <Button variant="secondary" onClick={history}>
-          <History size={17} />
-          발행 이력
-        </Button>
       </div>
-      {forms ? (
-        <ApprovalForms client={client} session={session} people={people} teams={teams} />
+      {extra === 'network' ? (
+        <AttendanceNetworks client={client} />
+      ) : extra === 'forms' ? (
+        <ApprovalForms client={client} session={session} people={people} names={names} teams={teams} />
       ) : (
         <div className="ma-policy">
           <section className="biz-card ma-scope">
@@ -316,17 +336,17 @@ function Editor({
                 </Button>
               )}
             </div>
-            {kind !== 'approval' && <small>팀별 정책이 회사 기본 정책보다 우선해요.</small>}
           </section>
           <section className="biz-card ma-policy-editor">
-            {!disabled && (current.rules || dirty.includes(kind)) && (
+            {!disabled && (current.rules || edited.includes(kind)) && (
               <div className="biz-between">
                 {current.rules ? (
                   <Badge tone="neutral">
-                    {inherited ? '회사 기본' : '최신 발행'} v{current.version} · {current.effectiveFrom}부터
+                    {inherited ? '회사 기본' : '최신 발행'} v{current.version} ·{' '}
+                    {dayLabel(current.effectiveFrom, true)}부터
                   </Badge>
                 ) : null}
-                {dirty.includes(kind) && (
+                {edited.includes(kind) && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -353,13 +373,14 @@ function Editor({
                 ) : kind === 'leave' ? (
                   <LeaveFields
                     rules={draft.leave}
+                    dailyMinutes={next.work.dailyMinutes}
                     fields={fields}
                     change={(leave) => setDraft({ ...draft, leave })}
                   />
                 ) : (
                   <ApprovalFields
                     rules={draft.approval}
-                    people={people}
+                    directory={{ people, names, teams, session }}
                     fields={fields}
                     change={(approval) => setDraft({ ...draft, approval })}
                   />
@@ -385,7 +406,9 @@ function Editor({
                   value={date}
                   min={today}
                   onChange={(e) => setDate(e.target.value)}
-                  {...fields.field('effective')}
+                  {...fields.field('effective', {
+                    late: (value) => value < today && '오늘 또는 이후 날짜를 선택해 주세요.',
+                  })}
                 />
                 {fields.message('effective')}
               </label>
@@ -395,9 +418,8 @@ function Editor({
                   id="biz-policy-reason"
                   value={reason}
                   rows={2}
-                  maxLength={500}
                   onChange={(e) => setReason(e.target.value)}
-                  {...fields.field('reason')}
+                  {...fields.field('reason', { limit: 500 })}
                 />
                 {fields.message('reason')}
               </label>
@@ -424,7 +446,9 @@ function Editor({
               회사 전체 기본값
             </Button>
             <fieldset className="biz-picker">
-              <legend>팀별 예외 · {scope.length}개 팀</legend>
+              <legend>
+                팀별 예외 <Badge>{scope.length}개 팀</Badge>
+              </legend>
               <div>
                 {teams.map((team) => (
                   <Checkbox
@@ -437,10 +461,7 @@ function Editor({
                 {!teams.length && <p>등록된 팀이 없어요.</p>}
               </div>
             </fieldset>
-            <p>
-              팀을 선택하지 않으면 회사 전체에 적용돼요. 여러 팀에 속한 구성원에게는 정책별로 한 팀의 예외만
-              적용할 수 있어요.
-            </p>
+            <p>팀을 선택하지 않으면 회사 전체에 적용돼요.</p>
             {unsaved && (
               <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
             )}
@@ -467,13 +488,14 @@ function Editor({
           }}
         >
           <div className="biz-form">
-            <p>
-              적용 시작일 · {date} ({session.timeZone})
-            </p>
-            <p className="biz-text">변경 사유 · {reason}</p>
-            {dirty.length > 1 && (
-              <Notice>한 건이라도 저장에 실패하면 모든 정책을 기존 상태로 유지해요.</Notice>
-            )}
+            <dl className="biz-facts">
+              <dt>적용 시작일</dt>
+              <dd>
+                {dayLabel(date, true)} ({session.timeZone})
+              </dd>
+              <dt>변경 사유</dt>
+              <dd className="biz-text">{reason}</dd>
+            </dl>
             {conflict && (
               <Notice tone="warning">
                 다른 관리자가 먼저 정책을 변경했어요. 최신 정책과 비교한 뒤 내 수정안으로 교체할지 결정해
@@ -481,33 +503,16 @@ function Editor({
               </Notice>
             )}
             {!dirty.length && <Notice>현재 정책과 달라진 내용이 없어요.</Notice>}
-            {dirty.map((key) => {
-              const original = base[key][0]
-              return (
-                <section className="biz-stack biz-separator" key={key}>
-                  <h3>
-                    {labels[key]} · {key === 'approval' ? '회사 전체' : label}
-                  </h3>
-                  {mixed(base, key) ? (
-                    <Notice tone="warning">팀별 정책이 변경됐어요. 적용 대상을 다시 선택해 주세요.</Notice>
-                  ) : (
-                    <>
-                      <div className="biz-inset">
-                        <strong>
-                          최신 발행{' '}
-                          {original.rules ? `v${original.version} · ${original.effectiveFrom}부터` : ''}
-                        </strong>
-                        <Summary rules={original.rules} people={people} />
-                      </div>
-                      <div className="biz-inset biz-next">
-                        <strong>변경 후</strong>
-                        <Summary rules={draft[key]} people={people} />
-                      </div>
-                    </>
-                  )}
-                </section>
-              )
-            })}
+            {dirty.map((key) => (
+              <PolicyReview
+                key={key}
+                title={`${labels[key]} · ${key === 'approval' ? '회사 전체' : label}`}
+                original={base[key][0]}
+                next={next[key]}
+                names={names}
+                split={mixed(base, key)}
+              />
+            ))}
             {alertFor(save.error)}
             <div className="mx-actions">
               <Button variant="secondary" disabled={save.busy} onClick={() => setReview(false)}>
@@ -522,55 +527,5 @@ function Editor({
         </Modal>
       )}
     </>
-  )
-}
-
-function HistoryDialog({ client, session, close }: BusinessProps & { close: () => void }) {
-  const [kind, choose] = useState('')
-  const history = useLoad(
-    useCallback(
-      (signal: AbortSignal) => client.list<Schema['AdminChange']>('/admin/change-history', { signal }),
-      [client],
-    ),
-  )
-  const groups = new Map<string, Schema['AdminChange'][]>()
-  for (const row of history.data ?? []) {
-    if (!kinds.some((k) => row.category === `${k}Policy`) || (kind && row.category !== `${kind}Policy`))
-      continue
-    const id = row.releaseId ?? row.id
-    groups.set(id, [...(groups.get(id) ?? []), row])
-  }
-  return (
-    <Modal open width="narrow" title="정책 발행 이력" onOpenChange={close}>
-      <div className="biz-form">
-        <Select compact value={kind} onChange={(e) => choose(e.target.value)} aria-label="발행 종류">
-          <option value="">모든 정책</option>
-          {kinds.map((k) => (
-            <option value={k} key={k}>
-              {labels[k]}
-            </option>
-          ))}
-        </Select>
-        {!history.data ? (
-          <Loading {...history} />
-        ) : !groups.size ? (
-          <EmptyState icon={History} title="발행 이력이 없어요" />
-        ) : (
-          Array.from(groups, ([id, rows]) => (
-            <div key={id} className="biz-inset">
-              <strong>
-                {rows[0].actor.displayName} · {stamp(rows[0].at, session.timeZone)}
-              </strong>
-              {rows.map((row) => (
-                <p key={row.id}>
-                  {labels[row.category.replace('Policy', '') as Kind]} v{row.version} · {row.effectiveFrom}
-                  부터
-                </p>
-              ))}
-            </div>
-          ))
-        )}
-      </div>
-    </Modal>
   )
 }

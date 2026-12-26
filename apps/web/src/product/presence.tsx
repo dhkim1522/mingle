@@ -1,9 +1,9 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, IconTile, Input, Modal, Notice, Select } from '@mingle/ui'
+import { Button, IconTile, Input, Modal, Notice, Select } from '@mingle/ui'
 import { Clock3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { useCommand, alertFor, errorMessage, Loading, useAction } from './controls'
+import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
 import { useFieldErrors } from './field-errors'
 
 type State = Schema['PresenceState']
@@ -28,6 +28,12 @@ const keeps: [Keep, string][] = [
   ['1h', '1시간'],
   ['today', '오늘 하루'],
   ['manual', '해제할 때까지'],
+]
+// Fills the form only; everything can still be changed before 적용.
+const shortcuts: { message: string; choice: Choice | null; keep: Keep }[] = [
+  { message: '외근', choice: null, keep: 'today' },
+  { message: '재택근무', choice: null, keep: 'today' },
+  { message: '점심', choice: 'away', keep: '1h' },
 ]
 
 // "오후 3시까지", "오늘까지" or "12월 16일 오전 9시까지" in the company time zone.
@@ -65,26 +71,28 @@ function parts(presence: Schema['Presence'] | undefined, timeZone: string) {
     message: presence?.message ?? '',
   }
 }
-export function presenceSummary(presence: Schema['Presence'] | undefined, timeZone: string) {
-  const { name, until, message } = parts(presence, timeZone)
-  return [name, until, message].filter(Boolean).join(' · ')
-}
+
+// Short lists show only the states that change whether a colleague can answer now.
+export const isAwayFromTalk = (presence?: Schema['Presence']) =>
+  !!presence?.state && presence.state !== 'working' && presence.state !== 'off'
 
 // A coloured dot never carries meaning alone: the state name is always next to it.
-// `message` hides the status message where space is short. The address book row
-// also drops the end time on narrow screens; the profile shows everything.
+// `message` hides the status message where space is short. `until` shows when a
+// chosen state ends, and only its owner sees that.
 export function PresenceText({
   presence,
   timeZone,
   message = true,
+  until = false,
 }: {
   presence?: Schema['Presence']
   timeZone: string
   message?: boolean
+  until?: boolean
 }) {
   const text = parts(presence, timeZone)
   if (!text.name && !(message && text.message)) return null
-  const shown = message ? text : { ...text, message: '' }
+  const shown = { ...text, message: message ? text.message : '', until: until ? text.until : '' }
   return (
     <span
       className="msw-presence"
@@ -94,7 +102,7 @@ export function PresenceText({
       {text.name && <span className="msw-presence-dot" aria-hidden />}
       <span className="msw-presence-text">
         {text.name}
-        {text.until && <span className="msw-presence-until">{(text.name ? ' · ' : '') + text.until}</span>}
+        {shown.until && ` · ${shown.until}`}
         {shown.message && text.name && <span className="msw-presence-sep"> · </span>}
         {shown.message && <span className="msw-presence-message">{shown.message}</span>}
       </span>
@@ -124,7 +132,7 @@ export function MyStatus({
   const edited = useRef(false)
   const action = useAction()
   const command = useCommand()
-  const fields = useFieldErrors<'keep'>('msw-status')
+  const fields = useFieldErrors<'keep' | 'message'>('msw-status')
   useEffect(() => {
     const controller = new AbortController()
     setFailure('')
@@ -145,6 +153,20 @@ export function MyStatus({
     return () => controller.abort()
   }, [client, revision, retry])
   const now = current?.presence.state
+  const save = (body: Schema['PresenceInput']) =>
+    void action.run(async () => {
+      try {
+        const result = await client.request<Schema['MyPresence']>('/me/presence', {
+          method: 'PUT',
+          body,
+          key: command('/me/presence', body),
+        })
+        saved(result)
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== 'PRESENCE_EXPIRED') throw error
+        setRetry((n) => n + 1)
+      }
+    })
   const expired = keep === 'unchanged' && !current?.until && !!(choice || message.trim())
   return (
     <Modal
@@ -167,39 +189,45 @@ export function MyStatus({
             event.preventDefault()
             if (!fields.check({ keep: expired && '기존 상태가 만료됐어요. 유지 시간을 선택해 주세요.' }))
               return
-            void action.run(async () => {
-              const body: Schema['PresenceInput'] = { choice, message: message.trim() || null, keep }
-              try {
-                const result = await client.request<Schema['MyPresence']>('/me/presence', {
-                  method: 'PUT',
-                  body,
-                  key: command('/me/presence', body),
-                })
-                saved(result)
-              } catch (error) {
-                if (!(error instanceof ApiError) || error.code !== 'PRESENCE_EXPIRED') throw error
-                setRetry((n) => n + 1)
-              }
-            })
+            save({ choice, message: message.trim() || null, keep })
           }}
         >
-          <div className="msw-between msw-status-current" role="status">
-            <b>지금 동료에게 보이는 상태</b>
-            <Badge
-              tone={
-                now === 'working'
-                  ? 'success'
-                  : now === 'leave'
-                    ? 'warning'
-                    : now === 'busy'
-                      ? 'rose'
-                      : now === 'meeting'
-                        ? 'blue'
-                        : 'neutral'
-              }
-            >
-              {now ? presenceNames[now] : '표시 안 함'}
-            </Badge>
+          <div className="msw-status-current">
+            <div role="status">
+              <span className="msw-sr">지금 동료에게 보이는 상태</span>
+              {now || current.presence.message ? (
+                <PresenceText presence={current.presence} timeZone={timeZone} until />
+              ) : (
+                '표시 안 함'
+              )}
+            </div>
+            {(current.choice || current.message) && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={action.busy}
+                onClick={() => save({ choice: null, message: null, keep: 'manual' })}
+              >
+                상태 지우기
+              </Button>
+            )}
+          </div>
+          <div className="msw-status-shortcuts">
+            {shortcuts.map((item) => (
+              <Button
+                key={item.message}
+                variant="secondary"
+                onClick={() => {
+                  edited.current = true
+                  setChoice(item.choice)
+                  setMessage(item.message)
+                  setKeep(item.keep)
+                  fields.clear()
+                }}
+              >
+                {item.message}
+              </Button>
+            ))}
           </div>
           {now === 'leave' && choice && (
             <Notice tone="warning">
@@ -238,13 +266,12 @@ export function MyStatus({
             <Input
               id="msw-status-message"
               name="message"
-              maxLength={60}
               placeholder="예) 오후 3시까지 외근"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              aria-describedby="msw-status-message-help"
+              {...fields.field('message', { limit: 60 })}
             />
-            <small id="msw-status-message-help">주소록과 대화에서 동료에게 보여요.</small>
+            {fields.message('message')}
           </label>
           {(choice || message.trim()) && (
             <label htmlFor="msw-status-keep">

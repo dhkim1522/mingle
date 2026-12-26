@@ -37,6 +37,8 @@ test('only regular changes to documentation, agent guidance and its tools qualif
     '.agents/skills/mingle-review/notes.mjs',
     '.claude/hooks/run.sh',
     'scripts/ci-scope.mjs',
+    'scripts/copy-rules.mjs',
+    'scripts/mockup-check.mjs',
     'scripts/merge-checked.mjs',
     'scripts/db-release.mjs',
     'docs/guide.md\napps/server/src/index.ts',
@@ -88,6 +90,7 @@ test('changes that cannot affect the product skip its checks, and the design gui
   const tools =
     diff('.agents/skills/mingle-todo/SKILL.md') +
     diff('scripts/todo.mjs', 'A', '000000') +
+    diff('scripts/progress.mjs', 'A', '000000') +
     diff('tests/product/agent-instructions.test.mjs')
   const skipped = { product: false, performance: false, image: false, ui: false }
   assert.deepEqual(scope(handbook), { docsOnly: false, ...skipped })
@@ -154,6 +157,11 @@ test('the dark mode, large text layout profile runs only for changes that can al
     'tests/product/approval-forms.mjs',
     'tests/product/approval-editor.mjs',
     'tests/product/form-owner.mjs',
+    'tests/product/field-alignment.mjs',
+    'tests/product/home.mjs',
+    'tests/product/fresh-company.mjs',
+    'tests/product/password-links.mjs',
+    'tests/product/people.mjs',
     'tests/product/visual-fixture.mjs',
     '.github/workflows/product.yml',
   ])

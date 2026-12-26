@@ -40,6 +40,59 @@
 
 - “Never use a warning when you mean undo.”(Aza Raskin, 2007). — [A List Apart](https://alistapart.com/article/neveruseawarning/)
 
+## 날짜 입력
+
+2026-12-24 확인.
+
+- **Chrome** 기본 날짜 칸에 직접 입력할 수 있고 형식은 칸 안에 회색으로 보인다. 형식은 운영체제 설정을 따르며 웹 페이지가 바꿀 수 없다(Chrome 20 무렵의 오래된 글). — [input type=date FAQ](https://developer.chrome.com/blog/quick-faqs-on-input-type-date-in-google-chrome)
+- **MDN** 표시 형식은 사용자 브라우저의 언어·지역을 따르고, `date`가 지원하는 속성에 `placeholder`가 없다. — [input type=date](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/date)
+- **Android** 누르면 달력 창이 열리는 칸의 예시 코드가 “MM/DD/YYYY”를 보여 준다. 달력 창의 제목은 “Select Date”다. — [Compose](https://developer.android.com/develop/ui/compose/components/datepickers), [Material Android](https://github.com/material-components/material-components-android/blob/master/docs/components/DatePicker.md)
+- **Atlassian** 고정 형식보다 사용자 언어·지역에 익숙한 형식을 쓴다. — [Date time picker](https://atlassian.design/components/datetime-picker/usage)
+- **GOV.UK** 형식 예시를 칸 안이 아니라 칸 밖 힌트로 둔다. — [Date input](https://design-system.service.gov.uk/components/date-input/)
+- **KRDS** 칸 안에 ‘YYYY-MM-DD’를 두되, 입력하면 사라지므로 형식은 칸 아래 도움말로 안내한다. — [날짜 입력](https://www.krds.go.kr/html/site/component/component_09_01.html)
+- **원티드 Montage** 직접 입력하거나 달력에서 고른다. 칸 안 문구나 제목으로 형식을 알리고, 디자인 기준 형식은 ‘YYYY. MM. DD’다. — [Date picker](https://montage.wanted.co.kr/docs/components/selection-and-input/date-picker/design)
+
+## 입력 오류 표시 시점
+
+2026-12-24 확인.
+
+- **IBM Carbon** 칸을 벗어날 때. — [Forms](https://carbondesignsystem.com/patterns/forms-pattern/)
+- **Microsoft** 쓸 수 없는 글자는 즉시, 형식은 칸을 벗어날 때(Windows 7 시기 지침). — [Text boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-text-boxes)
+- **NN/g** 칸을 벗어난 뒤, 새 비밀번호는 입력 중. — [Errors in forms](https://www.nngroup.com/articles/errors-forms-design-guidelines/)
+- **Baymard** 칸을 벗어날 때, 고치면 바로 지움. — [Inline validation](https://baymard.com/blog/inline-form-validation)
+- **GOV.UK** 제출할 때만. — [Validation](https://design-system.service.gov.uk/patterns/validation/)
+- **A List Apart** 22명 실험에서 칸을 벗어난 뒤가 입력 중보다 7~10초 빨랐다(2009). — [Inline validation](https://alistapart.com/article/inline-validation-in-web-forms/)
+
+## 입력 오류 줄이기
+
+2026-12-24 확인.
+
+- **NN/g** 규칙이 분명할 때만 입력을 제한하고, 실제 목적에 맞을 만한 값을 기본값으로 두며, 형식은 너그럽게 받는다(2015). — [Preventing User Errors](https://www.nngroup.com/articles/slips/)
+- **Baymard** 입력 형식 자동 적용은 형식을 미리 보여 줘 도움이 되지만 완벽하게 동작하지 않으면 오히려 해롭다. 형식을 확인하지 못한 값에는 제한을 두지 않는다(2017). — [Input masks](https://baymard.com/blog/input-masking-form-field)
+- **GOV.UK** 숫자는 `type="number"` 대신 글자 입력칸에 `inputmode`(정수 `numeric`, 소수 `decimal`)를 쓴다. 복사·붙여넣기를 막지 않고, 알리지 않은 채 입력을 자르지 않는다. — [Text input](https://design-system.service.gov.uk/components/text-input/)
+- **GOV.UK** `type="number"`는 Chrome에서 `e`를 뺀 글자를 알림 없이 버리고, 스크롤로 값이 바뀔 수 있다(2020). — [Input type for numbers](https://technology.blog.gov.uk/2020/02/24/why-the-gov-uk-design-system-team-changed-the-input-type-for-numbers/)
+
+## 상태 라벨과 아이콘 상자
+
+2026-12-25 확인.
+
+- **Atlassian** 라벨은 상태처럼 중요한 정보에 쓰고 색만으로 뜻을 전하지 않는다(페이지 뒷부분은 요약으로만 확인). — [Lozenge](https://atlassian.design/components/lozenge/usage)
+- **Atlassian** 아이콘 상자는 글 옆에서 아이콘을 돋보이게 할 때 쓰고, 목록·표처럼 촘촘한 곳에는 진한 색을 쓰지 않는다. — [Icon tile](https://atlassian.design/components/icon/icon-tile/usage)
+
+## 설정 저장
+
+2026-12-25 확인.
+
+- **Windows** 앱 설정은 바꾸면 바로 반영하고 확인 버튼을 두지 않는다. — [App settings](https://learn.microsoft.com/en-us/windows/apps/design/app-settings/guidelines-for-app-settings)
+
+## 목록 검색의 위치
+
+2026-12-25 확인.
+
+- **PatternFly** 카드 안의 목록·표를 거르는 도구 모음은 카드 안, 목록 위에 둔다. — [Toolbar](https://www.patternfly.org/components/toolbar/design-guidelines)
+- **IBM Carbon** 검색 위치는 찾는 범위에 따라 정한다. 전체 검색은 공통 헤더, 표 검색은 표 제목 아래에 둔다. — [Search](https://carbondesignsystem.com/patterns/search-pattern), [Data table](https://carbondesignsystem.com/components/data-table/usage/)
+- **SAP Fiori** 표 도구 모음의 왼쪽에 제목, 오른쪽에 검색을 둔다(검색 요약만 확인). — [Table toolbar](https://www.sap.com/design-system/fiori-design-web/v1-145/ui-elements/table-bar/usage)
+
 ## 확인 필요
 
 - Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.

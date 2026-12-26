@@ -196,7 +196,7 @@ async function lock(ctx: Access) {
   await ctx.db.query("SELECT pg_advisory_xact_lock(hashtextextended('approval_forms:'||$1,0))", [ctx.tenant])
 }
 
-// 030-default-forms.sql and 033-transfer-form.sql add the same forms once to companies created earlier.
+// 030-default-forms.sql and 039-transfer-form.sql add the same forms once to companies created earlier.
 const defaults: Schema['ApprovalFormInput'][] = [
   {
     name: '품의서',

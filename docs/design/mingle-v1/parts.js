@@ -59,6 +59,9 @@ const inp = (label, v = '', kind = '', hint = '', suffix = '') =>
       (Array.isArray(hint) ? small(hint[0] + `<span style="display:block;margin-top:2px;color:var(--muted)">${hint[1]}</span>`) : hint ? small(hint) : ''),
   )
 const sel = (label, v) => inp(label, v, 'select')
+// The label of a field that takes several people, with how many are chosen.
+const counted = (label, count) =>
+  `${label} <span class="tag lilac" style="margin-block:-4px;margin-inline-start:2px;vertical-align:top">${count}명</span>`
 const filterSelect = (value) => div('input select filter-select', div('fieldval', value) + i('chevron-down', 16))
 const date = (label, v) => inp(label, v, 'date')
 const password = (txt = '현재 비밀번호') => inp(txt, '••••••••••', 'pass')
@@ -117,6 +120,62 @@ function fileAttachment(name) {
   return div('file-attachment', picker + small('PDF · JPG · PNG · TXT · 파일당 최대 5MB') + row)
 }
 
+// 사람 고르기. 제품의 PeopleField·PeopleMenu·RouteEditor와 같은 구조로, 사람을 고르는 모든 칸이 함께 쓴다.
+const pickStyle = `<style>
+.pk-field{display:grid;gap:6px;position:relative}
+.pk-field>.field .input>svg{transform:rotate(180deg)}
+.pk-box{border:1px solid #e3e6f1;border-radius:14px;padding:8px;background:#fff}
+.pk-float{position:absolute;z-index:3;top:calc(100% + 6px);left:0;right:0;box-shadow:0 14px 40px #2221472e}
+.pk-box .search{width:100%;margin:0 0 6px}
+.pk-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;font-size:14px}
+.pk-row>b{flex:1;min-width:0}
+.pk-tag{flex:none;padding:2px 8px;border-radius:7px;background:#f7f8fc;color:var(--muted);font-size:12px}
+.pk-mark{flex:none;display:grid;place-items:center;width:22px;height:22px;color:var(--violet)}
+.pk-step{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--violet);color:#fff;font-size:12px;font-weight:700}
+.pk-lines{border-radius:14px;background:#f7f8fc;padding:4px 6px}
+.pk-lines .pk-row{min-height:46px;gap:8px;padding:0 6px}
+.pk-lines .pk-row>b{flex:none}
+.pk-lines .pk-tag{background:#fff;margin-right:auto}
+</style>`
+const teamOf = (name) => userRows.find(([one]) => one === name)[1].split(' · ')[0]
+// mark: 숫자면 결재 순서, true면 선택.
+const pickRow = (name, tag, mark, to) =>
+  go(
+    to,
+    b(name) +
+      (tag ? `<span class="pk-tag">${tag}</span>` : '') +
+      `<span class="pk-mark">${mark === true ? i('check', 18) : mark ? `<span class="pk-step">${mark}</span>` : ''}</span>`,
+    'pk-row',
+  )
+// 나 → 같은 팀 → 나머지 이름순. 나는 고를 수 있는 곳에만 넣는다.
+const pickPeople = (chosen = [], { me = false, order = false, to } = {}) =>
+  ['김하늘', '이윤서', '최은호', '박솔', '정다은']
+    .slice(me ? 0 : 1)
+    .map((name) => {
+      const at = chosen.indexOf(name)
+      return pickRow(name + (name === '김하늘' ? ' (나)' : ''), teamOf(name), at >= 0 && (order ? at + 1 : true), to)
+    })
+    .join('')
+const pickList = (rows, float = false, label = '이름 검색') =>
+  div('pk-box' + (float ? ' pk-float' : ''), search(label) + rows)
+// 펼친 칸. float이면 목록이 아래 칸 위에 겹쳐 뜨고, 아니면 창 안에 자리를 차지한다.
+const pickField = (label, value, list) => pickStyle + div('pk-field', sel(label, value) + list)
+const placeholder = (text) => `<span style="color:#68718c">${text}</span>`
+const routeLines = (...names) =>
+  pickStyle +
+  div(
+    'pk-lines',
+    names
+      .map((name, j) =>
+        div(
+          'pk-row',
+          `<span class="pk-step">${j + 1}</span>${b(name)}<span class="pk-tag">${teamOf(name)}</span>` +
+            ic('arrow-up') + ic('arrow-down') + ic('x'),
+        ),
+      )
+      .join(''),
+  )
+
 const draftSteps = ['양식 선택', '문서 작성', '결재선 확인']
 const footer = (to, label = '저장', target, back = '취소', danger = false) =>
   div(
@@ -159,20 +218,22 @@ function palette(active = 0) {
   )
 }
 const themeFields = (idx = 0) =>
-  two(stack(b('테마 색상'), palette(idx)), sel('시간대', idx ? '도쿄 (UTC+09:00)' : '서울 (UTC+09:00)'))
+  two(stack(b('테마 색상'), palette(idx)), sel('시간대', idx ? 'Asia/Tokyo' : 'Asia/Seoul'))
 const opNav = [
   ['ops', '고객사 목록', 'building-2'],
   ['events', '운영 기록', 'logs'],
 ]
+// While a company's records are open there is nowhere else to go but out.
+const accessNav = [['data', '고객사 상세', 'shield-check']]
 const adNav = [
   ['home', '관리 홈', 'layout-dashboard'],
   ['members', '조직·계정', 'users-round'],
-  ['domain', '회사 도메인', 'globe-2'],
-  ['theme', '테마·시간대', 'palette'],
+  ['theme', '회사 설정', 'palette'],
   ['rules', '정책 설정', 'sliders-horizontal'],
   ['changes', '변경 이력', 'list-checks'],
 ]
 const workNav = [
+  ['today', '홈', 'home'],
   ['start', '대화', 'messages-square'],
   ['board', '업무', 'columns-3'],
   ['company-calendar', '일정', 'calendar-days'],
@@ -186,9 +247,9 @@ const workNav = [
 function shell(active, content, type = 'work', extra = '') {
   const ops = type === 'ops',
     desk = type === 'work',
-    nav = ops ? opNav : desk ? workNav : adNav,
+    accessing = ops && ['data', 'data-edit'].includes(current),
+    nav = accessing ? accessNav : ops ? opNav : desk ? workNav : adNav,
     settings = ops ? 'ops-settings' : 'settings'
-  const accessing = ops && ['company', 'company-edit', 'status', 'recover', 'data'].includes(current)
   const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read'].includes(current)
   const count = hasFeed && current.endsWith('-read') ? 2 : 3
   const badge = hasFeed ? div('feed-badge', count) : ''
@@ -196,57 +257,55 @@ function shell(active, content, type = 'work', extra = '') {
     go(
       id,
       i(key, desk ? 22 : 20) + text + (id === 'inbox' ? badge : ''),
-      'navitem ' + ((accessing ? current === id : hasFeed ? id === 'inbox' : (active === id || (active === 'company-calendar' && id === 'workmenu'))) ? 'active' : ''),
+      'navitem ' + ((accessing || (hasFeed ? id === 'inbox' : (active === id || (['company-calendar', 'contacts', 'attendance', 'hr'].includes(active) && id === 'workmenu')))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
     'side',
-    go(accessing ? null : ops ? 'ops' : desk ? 'start' : 'home', desk ? mark + div('brand-name', logo) : logo, 'brand') +
+    go(accessing ? null : ops ? 'ops' : desk ? 'today' : 'home', desk ? mark + div('brand-name', logo) : logo, 'brand') +
       (desk
         ? ''
         : div('orglabel', ops ? '플랫폼 운영' : flex(box('building-2'), copy('모래상자', '관리자 시스템')))) +
       div(
         'navgroup',
-        accessing
-          ? item(['company', '고객사 상세', 'building-2']) + item(['data', '회사 자료', 'files'])
-          : nav.map(item).join(''),
+        nav.map(item).join(''),
       ) +
       div(
         'bottom',
         (desk ? item([settings, '설정', 'settings-2']) : '') +
           go(
-            desk ? 'account' : accessing ? null : accountMenu,
+            desk ? 'account' : accountMenu,
             desk
               ? av()
               : person(ops ? '김민준' : '김하늘', ops ? '플랫폼 운영자' : '최고관리자') +
-                  (accessing ? '' : i('chevron-up', 17)),
+                  i('chevron-up', 17),
             'me',
           ),
       ),
   )
-  const secondary = !desk && !ops && ['domain', 'theme', 'changes'].includes(active)
+  const secondary = !desk && !ops && ['theme', 'changes'].includes(active)
   const top = div(
     'mobiletop',
     flex(mark, b(ops ? '플랫폼 운영' : desk ? '모래상자' : '모래상자 관리')) +
-      (accessing
-        ? tag('회사 자료 열람 중', 'peach')
-        : flex(
-            desk ? go(hasFeed ? 'approvals' : 'inbox', i('bell') + badge, 'iconbtn' + (hasFeed ? ' active' : '')) : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
-            desk ? '' : go(ops ? 'opsmenu' : 'adminmenu', i('menu'), secondary ? 'iconbtn active' : 'iconbtn'),
-          )),
+      flex(
+        desk ? go(hasFeed ? 'approvals' : 'inbox', i('bell') + badge, 'iconbtn' + (hasFeed ? ' active' : '')) : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
+        desk ? '' : go(ops ? 'opsmenu' : 'adminmenu', i('menu'), secondary ? 'iconbtn active' : 'iconbtn'),
+      ),
   )
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.filter(([id]) => id !== 'inbox' && id !== 'company-calendar').slice(0, 4), ['workmenu', '더보기', 'menu']]
-      : ops
-        ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
-        : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]
+      ? [...nav.filter(([id]) => !['inbox', 'company-calendar', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
+      : accessing
+        ? nav
+        : ops
+          ? [...nav, ['ops-settings', '개인 설정', 'settings-2']]
+          : [...nav.slice(0, 2), ['rules', '정책 설정', 'sliders-horizontal'], ['settings', '개인 설정', 'settings-2']]
     )
       .map(item)
       .join(''),
   )
-  return div('shell ' + type + ' ' + extra, side + top + (hasFeed ? notificationPanel(count) : '') + div('body', content) + (accessing ? '' : bottom))
+  return div('shell ' + type + ' ' + extra, side + top + (hasFeed ? notificationPanel(count) : '') + div('body', content) + bottom)
 }
 const opsPage = (x, id = 'ops') => shell(id, x, 'ops')
 const adm = (x, id = 'home') => shell(id, x, 'admin')

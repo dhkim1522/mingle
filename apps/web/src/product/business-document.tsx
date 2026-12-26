@@ -7,23 +7,18 @@ import {
   type Approval,
   type BusinessProps,
   type Delegation,
-  emptyStage,
   fieldHint,
   kindLabels,
   leaveDuration,
   minutes,
   nameOf,
-  PeoplePicker,
   period,
   problem,
   type Readers,
   RefreshNotice,
   Route,
   type Stage,
-  StageBuilder,
-  type StageIssue,
   State,
-  stageProblem,
   useBusinessData,
   useWrite,
   workLabels,
@@ -34,10 +29,11 @@ import {
   FormValuesView,
   formSteps,
   snapshotOf,
-  staleValues,
+  refusedValues,
 } from './business-form-fields'
 import type { ApprovalForm } from './business-form-kinds'
 import { loadDirectory, useFormDirectory } from './business-form-picker'
+import { PeopleField, RouteEditor, type StageIssue, stageProblem } from './people-picker'
 import {
   type Discard,
   DraftForm,
@@ -170,7 +166,7 @@ export function DocumentDialog(props: DocumentProps) {
     edit(false)
     copy(false)
     props.saved(next, closeAfterSave)
-    if (!creating) doc.reload()
+    if (next.id === id) doc.replace(next)
   }
   return (
     <Modal
@@ -336,7 +332,7 @@ type Lock = { lock: (busy: boolean) => void }
 function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const {
     item,
-    readers: { people },
+    readers: { names },
     session,
     client,
     reload,
@@ -350,7 +346,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const recovery = useRecovery(client, draft && !leave ? item.id : undefined)
   const formRetired =
     !!item.form && !!props.activeForms && !props.activeForms.some((f) => f.id === item.form?.id)
-  const directory = useFormDirectory(client, item.form?.fields)
+  const directory = useFormDirectory({ client, session }, item.form?.fields)
   const [uploadNote] = useState(() => {
     const note = uploadNotes.get(item.id)
     uploadNotes.delete(item.id)
@@ -368,9 +364,9 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
     <>
       <div className="biz-between">
         <div className="biz-person">
-          <Avatar name={nameOf(people, item.authorId)} tone="blue" />
+          <Avatar name={nameOf(names, item.authorId)} tone="blue" />
           <div className="biz-grow">
-            <strong>{nameOf(people, item.authorId)}</strong>
+            <strong>{nameOf(names, item.authorId)}</strong>
             <small>{item.form?.name ?? kindLabels[item.kind]}</small>
           </div>
         </div>
@@ -385,7 +381,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           </strong>
           <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>
           <small>
-            {zone} · {leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '잔액 차감 없음'}
+            {leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '잔액 차감 없음'}
           </small>
           {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
           {leave.cancelledAt && <Notice>취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.</Notice>}
@@ -399,7 +395,12 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           )}
           {item.form ? (
             <>
-              <FormValuesView form={item.form} values={item.values} directory={directory.data} />
+              <FormValuesView
+                form={item.form}
+                values={item.values}
+                directory={directory.data}
+                draft={draft}
+              />
               {directory.error && <Loading error={directory.error} reload={directory.reload} />}
             </>
           ) : (
@@ -438,7 +439,8 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
 }
 
 function SubmitRoute({
-  readers: { policies, people },
+  readers: { policies, people, names, teams },
+  session,
   item,
   client,
   reload,
@@ -480,7 +482,7 @@ function SubmitRoute({
       : undefined
   const suggestion = item.leave ? policy?.leaveDefault : formRoute
   const [manual, update] = useState<Stage[]>()
-  const stages = manual ?? suggestion?.stages ?? [emptyStage(modes)]
+  const stages = manual ?? suggestion?.stages ?? []
   const defaultLabel =
     suggestion &&
     {
@@ -500,6 +502,7 @@ function SubmitRoute({
     return (
       <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 회사 관리자에게 설정을 요청해 주세요.</Notice>
     )
+  const directory = { people, names, teams, session }
   const candidates = people.filter((p) => p.id !== item.authorId)
   const shownStages = auto ? (policyRoute.data?.stages ?? []) : stages
   const blocked = new Set(shownStages.flatMap((stage) => stage.approverIds))
@@ -521,7 +524,7 @@ function SubmitRoute({
       loading={flow.busy}
       disabled={uploading || (auto && !policyRoute.data && !policyRoute.error)}
     >
-      {preview ? '상신하기' : '결재선 검토'}
+      {preview ? '상신' : '결재선 검토'}
       <ChevronRight size={16} />
     </Button>
   )
@@ -548,10 +551,15 @@ function SubmitRoute({
       } catch (e) {
         const code = e instanceof ApiError ? e.code : ''
         // A value saved earlier may no longer hold: open the draft at the item to fix.
-        if (code === 'INVALID_INPUT' && item.form && fix) {
-          const directory = await loadDirectory(client).catch(() => undefined)
-          const stale = directory && staleValues(item.form.fields, item.values ?? {}, directory)
-          if (stale && Object.keys({ ...stale.errors, ...stale.notes }).length) {
+        if ((code === 'INVALID_INPUT' || code === 'REQUIRED_MISSING') && item.form && fix) {
+          const directory = await loadDirectory({ client, session }).catch(() => undefined)
+          const stale = refusedValues(
+            item.form.fields,
+            item.values ?? {},
+            item.attachmentIds.length,
+            directory,
+          )
+          if (Object.keys({ ...stale.errors, ...stale.notes }).length) {
             staleNotes.set(item.id, stale)
             setPreview(undefined)
             return fix()
@@ -579,7 +587,7 @@ function SubmitRoute({
           <small>
             {[
               item.form?.name,
-              nameOf(people, item.authorId),
+              nameOf(names, item.authorId),
               amount !== undefined ? `${amount.toLocaleString('ko-KR')}원` : undefined,
             ]
               .filter(Boolean)
@@ -602,9 +610,9 @@ function SubmitRoute({
         {shownStages.flatMap((stage, index) =>
           stage.approverIds.map((id) => (
             <div className="biz-person" key={`${index}-${id}`}>
-              <Avatar name={nameOf(people, id)} />
+              <Avatar name={nameOf(names, id)} />
               <div className="biz-grow">
-                <strong>{nameOf(people, id)}</strong>
+                <strong>{nameOf(names, id)}</strong>
                 <small>
                   {index + 1}단계{stage.mode === 'parallel' ? ' · 병렬 합의' : ''}
                 </small>
@@ -621,7 +629,7 @@ function SubmitRoute({
             <strong>참조자</strong>
             <small>
               {references.length
-                ? references.map((id) => nameOf(people, id)).join(', ')
+                ? references.map((id) => nameOf(names, id)).join(', ')
                 : '지정된 참조자가 없어요.'}
             </small>
           </div>
@@ -656,7 +664,7 @@ function SubmitRoute({
                   ? defaultLabel
                   : '직접 지정한 결재선'}
             </strong>
-            <Route people={people} stages={preview.stages} refs={preview.referenceIds} />
+            <Route names={names} stages={preview.stages} refs={preview.referenceIds} />
           </div>
           <Notice>
             상신 후에는 본문과 결재선을 수정할 수 없어요. 첫 결재자가 처리하기 전까지 회수할 수 있어요.
@@ -680,12 +688,13 @@ function SubmitRoute({
           )}
           {auto ? (
             policyRoute.data ? (
-              <Notice>금액에 따라 결재선이 자동으로 정해져요.</Notice>
+              <small>금액에 따라 결재선이 자동으로 정해져요.</small>
             ) : (
               <Loading {...policyRoute} />
             )
           ) : (
-            <StageBuilder
+            <RouteEditor
+              directory={directory}
               enabled={modes}
               people={candidates}
               stages={stages}
@@ -701,14 +710,15 @@ function SubmitRoute({
             />
           )}
           {modes.includes('reference') && (!auto || policyRoute.data) && (
-            <PeoplePicker title="참조자" people={available} ids={references} onChange={setRefs} />
-          )}
-          {!auto && stages.some((step) => step.mode === 'parallel') && (
-            <small>병렬 합의는 전원이 승인해야 완료돼요.</small>
-          )}
-          {references.length > 0 && <small>참조자는 문서만 열람할 수 있어요.</small>}
-          {suggestion?.source === 'form' && !manual && (
-            <Notice>양식에 지정된 결재선이에요. 필요하면 변경할 수 있어요.</Notice>
+            <PeopleField
+              label="참조자 (선택)"
+              name="참조자"
+              multiple
+              directory={directory}
+              candidates={available}
+              value={references}
+              onChange={setRefs}
+            />
           )}
         </fieldset>
       )}
@@ -781,7 +791,7 @@ function DecisionPanel({
   item,
   session,
   client,
-  readers: { people, delegations },
+  readers: { names, delegations },
   saved,
   reload,
   lock,
@@ -863,7 +873,6 @@ function DecisionPanel({
           결재자의 계정이 정지돼 결재가 종료됐어요.{author && ' 결재자를 변경해 다시 기안해 주세요.'}
         </Notice>
       )}
-      {reference && <Notice>참조자는 문서만 열람할 수 있어요.</Notice>}
       {item.steps.map((step) => {
         const actor = currentActor(step)
         const grant = actor?.grant
@@ -871,7 +880,7 @@ function DecisionPanel({
           <div key={step.id} className="biz-inset">
             <div className="biz-between">
               <b>
-                {step.order}단계 · {nameOf(people, step.approverId)}
+                {step.order}단계 · {nameOf(names, step.approverId)}
               </b>
               <Badge
                 tone={
@@ -893,13 +902,13 @@ function DecisionPanel({
             </small>
             {step.actualActorId && (
               <p>
-                {step.delegationId ? '대결자' : '처리자'} · {nameOf(people, step.actualActorId)}
+                {step.delegationId ? '대결자' : '처리자'} · {nameOf(names, step.actualActorId)}
               </p>
             )}
             {step.reason && <p className="biz-text">반려 사유 · {step.reason}</p>}
             {grant && (
               <Notice>
-                {nameOf(people, grant.grantorId)}님을 대신해 결재해요. {stamp(grant.toTime, session.timeZone)}
+                {nameOf(names, grant.grantorId)}님을 대신해 결재해요. {stamp(grant.toTime, session.timeZone)}
                 에 끝나요.
               </Notice>
             )}
@@ -921,7 +930,7 @@ function DecisionPanel({
         )
       })}
       {!!item.referenceIds.length && (
-        <p>참조 · {item.referenceIds.map((id) => nameOf(people, id)).join(', ')}</p>
+        <p>참조 · {item.referenceIds.map((id) => nameOf(names, id)).join(', ')}</p>
       )}
       {pending && !actionable && !reference && !author && (
         <small>아직 내 결재 차례가 아니거나 이미 처리한 문서예요.</small>
@@ -944,13 +953,13 @@ function DecisionPanel({
           </b>
           {choice.type !== 'withdraw' && choice.grant && (
             <p>
-              원 결재자 · {nameOf(people, choice.grant.grantorId)} / 대결자 · {nameOf(people, me)}
+              원 결재자 · {nameOf(names, choice.grant.grantorId)} / 대결자 · {nameOf(names, me)}
             </p>
           )}
           {choice.type === 'reject' && (
             <label htmlFor="biz-reason">
               반려 사유
-              <Textarea id="biz-reason" name="reason" maxLength={2000} rows={3} {...fields.field('reason')} />
+              <Textarea id="biz-reason" name="reason" rows={3} {...fields.field('reason', { limit: 2000 })} />
               {fields.message('reason')}
             </label>
           )}

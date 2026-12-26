@@ -74,7 +74,7 @@ function entry(id) {
               'smartphone',
               '모바일에서도 사용할 수 있나요?',
               '모바일 웹에서 대화와 업무, 출퇴근을 이용할 수 있어요.',
-              'start',
+              'today',
               'mint',
             ) +
             muted('도입 문의는 준비 중이에요.'),
@@ -90,7 +90,7 @@ function entry(id) {
     ? stack(
         accountField(returning),
         inp('비밀번호', '비밀번호 입력', 'pass hint'),
-        main('로그인', 'start'),
+        main('로그인', 'today'),
         between(tick('아이디 저장', false), btn('비밀번호 찾기', returning ? 'remembered' : 'ask', '', 'link')),
       )
     : first
@@ -99,13 +99,13 @@ function entry(id) {
           note('yun@sand.mingle.test', 'lilac', 'user-round'),
           password('새 비밀번호'),
           password('새 비밀번호 확인'),
-          main('설정하고 시작하기', 'start'),
+          main('비밀번호 설정', 'today'),
         )
       : stack(
           muted(expired ? '계속하려면 다시 로그인해 주세요.' : '관리 권한이 있는 구성원만 들어올 수 있어요.'),
           main(
             expired ? i('arrow-right', 17) + '다시 로그인' : i('arrow-left', 17) + '돌아가기',
-            expired ? 'login-return' : 'start',
+            expired ? 'login-return' : 'today',
           ),
         )
   return div(
@@ -152,7 +152,7 @@ function preferences(id) {
         div(
           '',
           shortcut('key-round', '비밀번호 변경', '모든 기기에서 다시 로그인해야 해요.', 'password') +
-            shortcut('monitor', '다른 기기 로그아웃', '현재 기기의 로그인만 유지해요.', null, 'blue'),
+            shortcut('monitor', '다른 기기 로그아웃', '', null, 'blue'),
         ),
       ),
       footer(back, '개인 설정', 'settings', '닫기'),
@@ -191,7 +191,11 @@ function preferences(id) {
     togg('화면 효과 줄이기', '전환할 때 움직임을 줄여요.'),
   )
   const workForm = stack(
-    block('messages-square', '대화', togg('Ctrl 또는 ⌘ + Enter로 전송', 'Enter만 누르면 줄을 바꿔요.', true)),
+    // 단축키는 키보드를 쓰는 기기에서만 의미가 있어 휴대폰에서는 구역을 숨긴다.
+    div(
+      'pc',
+      block('messages-square', '대화', togg('Ctrl 또는 ⌘ + Enter로 전송', '줄바꿈은 Enter', true)),
+    ),
     block(
       'columns-3',
       '업무',
@@ -216,7 +220,10 @@ function preferences(id) {
             id,
           ),
       workTab ? workForm : display,
-      small('이 설정은 내 계정에만 적용돼요.'),
+      between(
+        small(ops ? '이 브라우저의 플랫폼 운영 화면에만 적용돼요.' : '이 브라우저에서 내 계정에만 적용돼요.'),
+        btn('기본값으로', null, 'history', 'link'),
+      ),
     ),
     footer(back),
   )
@@ -249,7 +256,7 @@ function approvals(id = 'approvals') {
       ['기획 자료 인쇄 요청', '이윤서 · 제품팀', '반려', 'pink'],
     ],
     reference: [['분기별 운영 보고서', '이윤서 · 열람 전용', '참조', 'blue']],
-    delegation: [['박솔 · 디자인팀', '2026. 12. 21. ~ 12. 23.', '위임 예정', 'peach']],
+    delegation: [['박솔 · 디자인팀', '12월 21일 ~ 12월 23일', '위임 예정', 'peach']],
   }
   const rows = data[id]
     .map(([t, d, status, c, to], j) =>
@@ -276,22 +283,125 @@ function approvals(id = 'approvals') {
       ),
   )
 }
+const TODAY_CSS = `.home{gap:20px}.home .pagehead{margin:0}
+.home .punch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:44px}
+.punch>.flex{gap:14px}.punch .ico{width:46px;height:46px}
+.punch .copy>b{font-size:17px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.punch>.btn{min-width:136px;min-height:46px}
+.meter{display:grid;gap:8px}.meter>i{display:block;height:8px;border-radius:99px;background:#eceef5;overflow:hidden}
+.meter em{display:block;height:100%;border-radius:99px;background:#6451ce}
+.ends{display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}.ends small{font-size:12px}.ends b{font-size:13px;font-weight:600}
+.blocked{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:46px;margin-top:-24px;padding:5px 6px 5px 15px;border-radius:14px;background:#fff0dd;color:#9d4d0f;font-size:14px;font-weight:600}
+.blocked>svg{flex:none}.blocked>.btn{margin-left:auto;min-height:36px;padding:0 13px;border:0;color:#9d4d0f}
+.wide{display:grid;grid-template-columns:1.65fr minmax(0,1fr);gap:20px}.wide>.card{align-content:start}
+.wide .row{min-height:27px}.wide .row>.link{min-height:24px}
+.listrow.past .copy b{font-weight:500;color:#68718c}
+.daybar{width:4px;height:38px;border-radius:99px;background:#255fbc;flex:none}.past .daybar{background:#cdd2e0}
+.nothing{display:grid;justify-items:center;align-content:center;gap:12px;min-height:190px;font-size:15px}.nothing b{font-weight:600}
+@media(max-width:700px){.home,.wide{gap:14px}.wide{grid-template-columns:minmax(0,1fr)}.wide .row>.link{margin-right:-8px}
+.home .punch{grid-template-columns:minmax(0,1fr) auto;gap:16px}.punch>.flex{gap:10px}.punch .ico{width:39px;height:39px}.punch .copy>b{font-size:16px}
+.punch>.meter{grid-row:2;grid-column:1/-1}.blocked{margin-top:0}.punch>.btn{min-width:0}.nothing{min-height:132px}}`
+function today(id) {
+  const on = id === 'today-on',
+    empty = id === 'today-empty',
+    late = id === 'today-missed',
+    many = id === 'today-many',
+    done = id === 'today-done',
+    blocked = id === 'today-blocked'
+  const all = btn('전체 보기', 'company-calendar', 'arrow-right', 'link')
+  const head = (name, count, end = '') => row(flex(b(name), count ? tag(count + '건', 'gray') : ''), end)
+  const work = (name, end) => line(flex(box('square-check', 'lilac'), copy(name, '업무 · 홈페이지 개편')), end, 'task')
+  const paper = (name, about, end) => line(flex(box('clipboard-check', 'mint'), copy(name, '결재 · ' + about)), end, 'document')
+  const event = (name, about, past) => {
+    const item = line(flex(div('daybar'), copy(name, about)), '', 'company-event')
+    return past ? item.replace('listrow', 'listrow past') : item
+  }
+  const nothing = (key, tone, text) => div('nothing', box(key, tone, 22) + b(text))
+  const rows = [
+    late ? line(flex(box('clock-3', 'peach'), copy('어제 퇴근 시각 입력', '근태 · 12월 14일 09:00 출근')), '', 'correct-request') : '',
+    work('체험 안내 문구 교정', tag('3일 지남', 'pink')),
+    work('확인 메일 제목 수정', '오늘까지'),
+    ...(many ? [work('신청 흐름 점검', '오늘까지'), work('체험 화면 캡처', '오늘까지')] : []),
+    paper('디자인 자료 구입 요청', '박솔 · 320,000원', '2일 전 요청'),
+    many ? '' : paper('휴가 신청 · 연차 1일', '이윤서 · 12월 22일', '어제 요청'),
+  ]
+  const bar = (width, from, text, to) =>
+    div('meter', `<i><em style="width:${width}%"></em></i>` + div('ends', small(from) + b(text) + small(to)))
+  const punch = div(
+    'card punch',
+    flex(
+      box('clock-3', 'lilac', 22),
+      div(
+        'copy',
+        b(
+          (on ? '09:00 출근' : '오늘의 근무') +
+            tag(on ? '근무 중' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : done ? 'gray' : 'lilac'),
+        ),
+      ),
+    ) +
+      (done
+        ? bar(100, '08:58', '8시간 7분 근무', '18:05')
+        : bar(on ? 33.3 : 0, '09:00', on ? '퇴근까지 6시간' : blocked ? '시작 시각 5분 지남' : '시작까지 8분', '18:00')) +
+      (done ? '' : on ? btn('퇴근하기', 'today-done', 'log-out') : main('출근하기', 'today-on', 'log-in')) +
+      (blocked
+        ? div(
+            'blocked',
+            i('wifi-off', 18) +
+              '<span>회사 인터넷에 연결해야 출근할 수 있어요.</span>' +
+              btn('정정 요청', 'attendance-request'),
+          )
+        : ''),
+  )
+  const todo = empty
+    ? card(head('할 일'), nothing('square-check', 'lilac', '할 일이 없어요'))
+    : card(head('할 일', many ? 12 : late ? 5 : 4), div('', rows.join('')), many ? btn('7건 더 보기', null, 'chevron-down') : '')
+  const events = empty
+    ? card(head('오늘 일정', 0, all), nothing('calendar-days', 'blue', '오늘 일정이 없어요'))
+    : card(
+        head('오늘 일정', 2, all),
+        div('', event('주간 전체 회의', '10:00 ~ 11:00 · 3층 회의실', on || done) + event('팀 정기 회의', '14:00 ~ 15:00 · 제품팀', done)),
+      )
+  return desk('today', div('stack home', header('홈', '', '12월 15일 화요일') + punch + div('wide', todo + events))) + `<style>${TODAY_CSS}</style>`
+}
 function attendance(id = 'attendance') {
   const leave = id === 'leave',
-    on = id === 'on-duty'
+    on = id === 'on-duty',
+    blocked = id === 'attendance-blocked',
+    waiting = id === 'attendance-waiting',
+    done = id === 'attendance-done'
   const timeBox = card(
-    row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : '출근 전', on ? 'mint' : 'lilac')),
+    row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : waiting ? '승인 대기' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'lilac')),
     div(
       'clockface ' + (on ? 'mint' : 'lilac'),
       b('12월 15일 화요일') +
         '<h1>' +
-        (on ? '12:00:00' : '08:52:00') +
+        (on ? '12:00:00' : done ? '18:30:00' : '08:52:00') +
         '</h1>' +
-        div('', on ? '09:00 출근 · 3시간 경과' : '서울 (UTC+09:00)'),
+        (on || waiting ? div('', on ? '09:00 출근 · 3시간 경과' : '08:52 출근 요청') : ''),
     ),
-    two(sel('근무 형태', '고정 출퇴근'), sel('근무 장소', '사무실')),
-    note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
-    main(on ? '퇴근 기록하기' : '출근 기록하기', on ? 'attendance' : 'on-duty', on ? 'log-out' : 'log-in'),
+    done
+      ? facts([
+          ['출근', '12월 15일 오전 8:58'],
+          ['퇴근', '12월 15일 오후 6:05'],
+        ])
+      : note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
+    blocked
+      ? stack(
+          note(
+            '<b>회사 인터넷에 연결해야 출근할 수 있어요.</b><br>회사 와이파이나 사무실 인터넷에 연결한 뒤 다시 눌러 주세요.',
+            'pink',
+            'wifi-off',
+          ),
+          btn('정정 요청', 'attendance-request', 'pencil'),
+        )
+      : '',
+    done
+      ? btn('새 근무 시작', 'attendance')
+      : main(
+          on || waiting ? '퇴근 기록' : '출근 기록',
+          on ? 'attendance-done' : waiting ? null : 'on-duty',
+          on || waiting ? 'log-out' : 'log-in',
+        ),
   )
   const records = card(
     between(b('근무 기록'), flex(ic('chevron-left'), '2026년 12월', ic('chevron-right'))),
@@ -303,14 +413,22 @@ function attendance(id = 'attendance') {
             'clock-3',
             '12월 ' + d + '일 ' + ['월', '금', '목', '수'][j] + '요일',
             '09:0' + j + ' ~ 18:0' + j,
-            j ? null : 'correct-request',
-            j ? 'gray' : 'mint',
-            tag('8시간', 'gray'),
+            'correct-request',
+            'gray',
+
           ),
         )
         .join(''),
     ),
     small('근무 기록을 선택하면 정정을 요청할 수 있어요.'),
+  )
+  const mine = card(
+    between(b('내 정정 요청'), tag('검토 대기', 'peach')),
+    two(
+      div('panel', copy('12월 15일 출근 기록 없음', '08:52에 회사 밖이라 막힘')),
+      div('panel mint', copy('정정 요청', '08:52 출근')),
+    ),
+    small('사무실 와이파이가 끊겨 휴대폰 데이터로 접속했어요.'),
   )
   const balance = card(
     title('calendar-check', '휴가 잔여량', 'mint'),
@@ -347,7 +465,7 @@ function attendance(id = 'attendance') {
         ],
         leave ? 'leave' : 'attendance',
       ) +
-      (leave ? leavePanel : two(timeBox, records)),
+      (leave ? leavePanel : two(timeBox, waiting ? stack(records, mine) : records)),
   )
 }
 function hr(id, empty = false) {
@@ -381,26 +499,20 @@ function hr(id, empty = false) {
       ? stack(
           row(b('재직 정보'), btn('정보 변경', null, 'pencil')),
           facts([
-            ['입사일', '2025. 03. 04.'],
+            ['입사일', '2025년 3월 4일'],
             ['고용 형태', '정규직'],
             ['소속 팀', '제품팀'],
             ['직책', '대표'],
             ['근무지', '서울 본사'],
           ]),
-          note('인사 담당자만 열람할 수 있는 정보예요.', 'peach', 'lock-keyhole'),
         )
       : id === 'contracts'
         ? stack(
-            // 390px에서 한 줄에 겨우 들어가 운영체제마다 줄 수가 달라지므로 줄바꿈을 고정한다.
-            note(
-              '계약 문서를 열람하거나 내려받으면 기록이' + (innerWidth <= 700 ? '<br>' : ' ') + '남아요.',
-              'peach',
-              'shield-check',
-            ),
+            small('열람과 내려받기는 기록돼요.'),
             shortcut(
               'file-text',
               '근로계약서',
-              '2025. 03. 04. ~ 기간 제한 없음',
+              '2025년 3월 4일 ~ 기간 제한 없음',
               null,
               'blue',
               tag('파일 대기', 'peach'),
@@ -409,7 +521,7 @@ function hr(id, empty = false) {
             btn('계약 등록', null, 'plus'),
           )
         : stack(
-            sel('휴가 종류와 사용 기간', '연차 · 2026-01-01 – 12-31'),
+            sel('휴가 종류와 사용 기간', '연차 · 2026년 1월 1일 ~ 2026년 12월 31일'),
             div('balance lilac', b('남은 연차') + '<h2>120시간</h2>'),
             facts([
               ['부여', '120시간'],
@@ -417,32 +529,33 @@ function hr(id, empty = false) {
               ['조정', '0시간'],
               ['이월', '0시간'],
             ]),
-            note('휴가 원장 조정 시 사유와 처리자를 함께 기록해요.'),
           )
+  const missed = id === 'correction-blocked'
   const corrections = card(
-    row(b('정정 요청 1건'), filterSelect('검토 대기')),
-    person('이윤서', '제품팀 · 12월 14일 월요일', 'blue'),
+    row(flex(b('정정 요청'), tag('1건')), filterSelect('검토 대기')),
+    person('이윤서', missed ? '제품팀 · 12월 15일 화요일' : '제품팀 · 12월 14일 월요일', 'blue'),
     two(
-      div('panel', copy('기존 기록', '09:00 ~ 18:00')),
-      div('panel mint', copy('정정 요청', '09:00 ~ 18:30')),
+      div('panel', missed ? copy('12월 15일 출근 기록 없음', '08:52에 회사 밖이라 막힘') : copy('기존 기록', '09:00 ~ 18:00')),
+      div('panel mint', copy('정정 요청', missed ? '08:52 출근' : '09:00 ~ 18:30')),
     ),
-    inp('정정 사유', '고객사 회의 종료 시간이 연장되었어요.'),
+    inp('정정 사유', missed ? '사무실 와이파이가 끊겨 휴대폰 데이터로 접속했어요.' : '고객사 회의 종료 시간이 연장되었어요.'),
     inp('처리 의견', '처리 사유 입력', 'hint'),
     flex(btn('반려', 'correction'), main('승인', 'hr')),
   )
+  const reviewing = missed || id === 'correction'
   return desk(
     'hr',
     header(
-      id === 'correction' ? '근태 정정' : '인사 관리',
+      reviewing ? '근태 정정' : '인사 관리',
       flex(
         btn(
-          id === 'correction' ? '인사 정보' : '근태 정정',
-          id === 'correction' ? 'hr' : 'correction',
+          reviewing ? '인사 정보' : '근태 정정',
+          reviewing ? 'hr' : 'correction',
           'clock-3',
         ),
       ),
     ) +
-      (id === 'correction'
+      (reviewing
         ? corrections
         : div('split hrgrid', list + card(empty ? row(who, tag('인사 정보 미등록', 'peach')) : who, tabsHr, mainHr))),
   )
@@ -598,7 +711,36 @@ function passwordLink(id) {
   }
 }
 
+// 앱 전용 화면: 여는 중·연결 안내 카드와 새 버전 토스트(공통 기본 토스트의 정적 표현).
+icons['wifi'] =
+  '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>'
+icons['wifi-off'] =
+  '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>'
+const APP_UPDATE_CSS = `.shell{ position: relative;} .apptoast{ position: absolute; z-index: 3; height: 50px; padding: 0 10px 0 14px; border-radius: 12px; background: #222540; color: #fff; font-size: 14px; font-weight: 550; box-shadow: 0 14px 40px #2221472b;} .apptoast > .flex{ gap: 10px; height: 100%;} .apptoast span{ flex: 1; white-space: nowrap;} .apptoast b{ display: block; padding: 5px 9px; border-radius: 8px; background: #ffffff1a; color: #c9c2ee; font-size: 13.5px; font-weight: 750;} .apptoast.at-pc{ left: calc(50% + 47px); bottom: 28px; transform: translateX(-50%);} .apptoast.at-phone{ left: 16px; right: 16px; bottom: 100px;}`
+function appScreen(id) {
+  if (id === 'app-loading') return div('entry', div('entrycard', div('center', logo + muted('불러오는 중…')))) + '<style>.entrycard .muted{margin-top:4px;font-size:14px;font-weight:400;color:#5d6485}</style>'
+  if (id === 'app-offline')
+    return div(
+      'entry',
+      div('entrycard', div('center', logo + box('wifi-off', 'peach', 22) + '<h2>인터넷에 연결되지 않았어요</h2>') + main('다시 시도', 'today')),
+    )
+  if (id === 'app-error')
+    return (
+      div(
+        'entry',
+        div(
+          'entrycard',
+          div('center', logo + box('circle-alert', 'peach', 22) + '<h2>밍글에 연결하지 못했어요</h2>' + muted('잠시 후 다시 시도해 주세요.')) +
+            main('다시 시도', 'today'),
+        ),
+      ) + '<style>.entrycard .muted{margin-top:-6px;font-size:14px;font-weight:400;color:#5d6485}</style>'
+    )
+  const toast = flex(i('info', 18), '<span>새 버전이 있어요</span>', go('app-offline', b('업데이트')), i('x', 16))
+  return attendance().replace(/<\/div>$/, div('pc apptoast at-pc', toast) + div('phone apptoast at-phone', toast) + '</div>') + `<style>${APP_UPDATE_CSS}</style>`
+}
+
 function people(id) {
+  if (id.startsWith('app-')) return appScreen(id)
   const link = passwordLink(id)
   if (link) return link + passwordStyles
   if (['login', 'login-return'].includes(id)) return entry(id) +
@@ -608,8 +750,9 @@ function people(id) {
   if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
-  if (['attendance', 'on-duty', 'leave'].includes(id)) return attendance(id)
-  if (['hr', 'contracts', 'ledger', 'correction'].includes(id)) return hr(id)
+  if (id === 'today' || id.startsWith('today-')) return today(id)
+  if (['attendance', 'on-duty', 'attendance-done', 'leave', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
+  if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
   if (id === 'hr-empty') return hr('hr', true)
   if (id === 'contracts-empty') return hr('contracts', true)
   switch (id) {
@@ -623,26 +766,32 @@ function people(id) {
           inp('문서 제목', '연말 워크숍 진행 요청'),
           inp('금액 (선택)', '450,000원'),
           inp('내용', '팀 워크숍을 위한 공간 대관비와 준비물 구입비를 요청합니다.', 'area'),
-          small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
         ),
         footer('draft', '결재선 확인', 'route', '임시 저장'),
         flow(draftSteps, 1),
       )
     case 'route':
+    case 'route-pick': {
+      const open = id === 'route-pick'
+      const label = counted('결재자', 2)
       return modal(
         approvals(),
-        'compose',
+        open ? 'route' : 'compose',
         '결재선 확인',
         stack(
           div('panel', copy('연말 워크숍 진행 요청', '김하늘 · 450,000원')),
-          title('workflow', '순차 결재'),
-          person('박솔', '디자인팀 · 결재자', 'pink'),
-          sel('참조자', '이윤서 · 제품팀'),
-          note('제출하면 결재자와 참조자가 문서를 열람할 수 있어요.'),
+          b('결재선'),
+          open
+            ? pickField(label, placeholder('결재자 추가'), pickList(pickPeople(['박솔', '정다은'], { order: true }), true))
+            : go('route-pick', sel(label, placeholder('결재자 추가'))),
+          routeLines('박솔', '정다은'),
+          flex(btn('병렬 합의 추가', '', 'plus')),
+          sel(counted('참조자 (선택)', 1), '이윤서'),
         ),
         footer('compose', '결재 요청', 'sent', '이전'),
         flow(draftSteps, 2),
       )
+    }
     case 'document':
       return modal(
         approvals(),
@@ -653,7 +802,7 @@ function people(id) {
           div(
             'panel',
             facts([
-              ['기간', '2026. 12. 22. (화)'],
+              ['기간', '12월 22일'],
               ['차감 예정', '8시간'],
               ['결재선', '이윤서 → 김하늘'],
             ]),
@@ -669,10 +818,9 @@ function people(id) {
         'delegation',
         '위임 등록',
         stack(
-          sel('대리 결재자', '박솔 · 디자인팀'),
+          sel('대결자', '박솔'),
           two(date('시작일', '2026. 12. 21.'), date('종료일', '2026. 12. 23.')),
           inp('사유', '연차 사용', 'area'),
-          note('위임 기간에 대리 결재자가 처리한 기록이 남아요.', 'peach'),
         ),
         footer('delegation', '등록'),
       )
@@ -683,7 +831,7 @@ function people(id) {
         '휴가 신청',
         stack(
           two(sel('휴가 종류', '연차 · 잔여 120시간'), sel('신청 단위', '하루')),
-          sel('기준 근무표', '고정 출퇴근 · 09:00 ~ 18:00'),
+          small('근무 요일 월·화·수·목·금 · 휴게 12:00 ~ 13:00'),
           two(date('시작일', '2026. 12. 22.'), date('마지막 날', '2026. 12. 22.')),
           inp('신청 사유 (선택)', '개인 일정'),
           div(
@@ -705,12 +853,23 @@ function people(id) {
         '인사 정보 등록',
         stack(
           person('김하늘', '제품팀 · 대표'),
-          two(date('적용 시작일', '2025. 03. 04.'), sel('고용 형태', '정규직')),
+          sel('고용 형태', '정규직'),
           two(inp('직책', '대표'), inp('근무지', '서울 본사')),
-          inp('등록 사유', '최초 인사 정보 등록', 'area'),
-          note('변경 내역에 등록 사유와 처리자가 기록돼요.', 'peach'),
         ),
         footer('hr-empty', '등록', 'hr'),
+      )
+    case 'attendance-request':
+      return modal(
+        attendance('attendance-blocked'),
+        'attendance-blocked',
+        '근태 정정 요청',
+        stack(
+          div('panel', copy('12월 15일 화요일', '출근 기록 없음 · 08:52에 막힘')),
+          inp('출근 시각', '08:52'),
+          inp('정정 사유', '예) 사무실 와이파이가 끊겼어요.', 'area hint'),
+          small('인사 담당자가 승인하면 출근으로 기록돼요.'),
+        ),
+        footer('attendance-blocked', '정정 요청', 'attendance-waiting'),
       )
     case 'correct-request':
       return modal(
@@ -721,7 +880,7 @@ function people(id) {
           div('panel', copy('12월 14일 월요일', '기존 기록 · 09:00 ~ 18:00')),
           two(inp('출근 시각', '09:00'), inp('퇴근 시각', '18:30')),
           inp('정정 사유', '회의 종료 시간 연장', 'area'),
-          note('인사 담당자가 승인한 후 기록이 변경돼요.'),
+          small('인사 담당자가 승인하면 바뀌어요.'),
         ),
         footer('attendance', '정정 요청'),
       )
@@ -740,15 +899,15 @@ function notificationSettings(id) {
   const details = on ? div('alert-options',
     line('메시지 미리보기',filterSelect('모두 숨김')),
     div('alert-sample',mark,copy('밍글','새 메시지가 도착했어요.'),small('지금')),
-    between(flex(i('lock-keyhole',14),small('이름과 내용을 숨겨요.')),btn('테스트 알림',null,'','link')),
+    between('<span></span>',btn('테스트 알림',null,'','link')),
     line('알림음',toggle(true)),
-    go(quiet?'alerts-on':'alerts-quiet',line('방해 금지',toggle(quiet),quiet?'푸시와 알림음을 멈춰요.':'')),
+    go(quiet?'alerts-on':'alerts-quiet',line('방해 금지',toggle(quiet))),
     quiet ? stack(b('시작 요일'),div('alert-week',[...'월화수목금토일'].map(day=>div('lilac',day)).join('')),
-      two(inp('시작','22:00'),inp('종료','08:00')),small('서울 시간 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
+      two(inp('시작','22:00'),inp('종료','08:00')),small('Asia/Seoul 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
   return modal(approvals(),'leave','개인 설정',stack(
     tabs([['settings','화면'],['settings-work','대화와 업무'],['alerts','알림']],'alerts'),
     div('alert-form',summary,details,
       on ? go(types?'alerts-on':'alerts-types',line('종류별 푸시 설정',flex(small('기본값'),i(types?'chevron-up':'chevron-down',17)))) : '',
       types?categories.map((name,j)=>line(name,toggle(pushes[j]),j===8?'오전 9시':'')).join(''):'',
-      between(small('이 기기에서만 적용돼요.'),btn('기본값','alerts','history','link')))),footer('leave'),'',false,'alert-dialog')
+      between(small('이 기기에서만 적용돼요.'),btn('기본값으로',null,'history','link')))),footer('leave'),'',false,'alert-dialog')
 }

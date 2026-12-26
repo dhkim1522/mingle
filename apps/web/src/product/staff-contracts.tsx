@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
-import { FileText, Files as Copies, Plus } from 'lucide-react'
+import { Files as Copies, FileText, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useWrite } from './business-common'
 import {
@@ -14,9 +14,10 @@ import {
   useReturnRefresh,
 } from './controls'
 import { useFieldErrors } from './field-errors'
+import { endAfter } from './field-rules'
 import { Files } from './files'
 import { DateField, type MemberProps, problem, Reason, Submit } from './staff-common'
-import { wallClock } from './workspace-data'
+import { dayLabel, wallClock } from './workspace-data'
 
 type Contract = Schema['Contract']
 const states = {
@@ -41,9 +42,10 @@ function Editor({
   client,
   person,
   previous,
+  first,
   close,
   saved,
-}: MemberProps & { previous?: Contract; close: () => void; saved: () => void }) {
+}: MemberProps & { previous?: Contract; first: boolean; close: () => void; saved: () => void }) {
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
@@ -60,7 +62,6 @@ function Editor({
         const valid = fields.check({
           title: !body.title && '계약 제목을 입력해 주세요.',
           validFrom: !body.validFrom && '시작일을 선택해 주세요.',
-          validTo: !!body.validFrom && !!body.validTo && body.validFrom > body.validTo && endOrder,
           reason: !body.reason && '등록 사유를 입력해 주세요.',
         })
         if (!valid) return
@@ -96,9 +97,8 @@ function Editor({
           <Input
             id="staff-title"
             name="title"
-            maxLength={200}
             defaultValue={previous?.title}
-            {...fields.field('title')}
+            {...fields.field('title', { limit: 200 })}
           />
           {fields.message('title')}
         </label>
@@ -106,7 +106,7 @@ function Editor({
           <DateField
             label="시작일"
             name="validFrom"
-            value={previous?.validFrom}
+            value={previous?.validFrom ?? (first ? person.record?.joinedOn : undefined)}
             field={fields.field('validFrom')}
             error={fields.message('validFrom')}
           />
@@ -114,12 +114,15 @@ function Editor({
             label="종료일 (선택)"
             name="validTo"
             value={previous?.validTo}
-            field={fields.field('validTo')}
+            field={fields.field('validTo', endAfter('validFrom', endOrder, true))}
             error={fields.message('validTo')}
           />
         </div>
-        <Reason label="등록 사유" field={fields.field('reason')} error={fields.message('reason')} />
-        <Notice>등록 후 첨부한 파일이 검사를 통과해야 적용돼요. 계약 서명은 별도예요.</Notice>
+        <Reason
+          label="등록 사유"
+          field={fields.field('reason', { limit: 1000 })}
+          error={fields.message('reason')}
+        />
         <Submit label="등록" cancel={() => guard.request(close)} refresh={close} {...action} />
       </form>
     </Modal>
@@ -140,7 +143,7 @@ function VersionInfo({ row, session, actorName }: Registration & { row: Contract
         <Badge tone={tones[row.status]}>{states[row.status]}</Badge>
       </div>
       <small>
-        {row.validFrom} – {row.validTo ?? '종료일 미정'}
+        {dayLabel(row.validFrom, true)} ~ {row.validTo ? dayLabel(row.validTo, true) : '종료일 미정'}
       </small>
       {row.createdAt && row.actorId && (
         <small>
@@ -177,7 +180,7 @@ function Versions({
       ))}
     </div>
   ) : (
-    <p className="staff-muted">이전 버전이 없어요.</p>
+    <EmptyState icon={Copies} title="이전 버전이 없어요" />
   )
 }
 
@@ -226,12 +229,12 @@ export function Contracts(props: MemberProps) {
           </Button>
         </div>
       </div>
-      <Notice tone="warning">계약 문서를 열람하거나 내려받으면 기록이 남아요.</Notice>
+      <small className="mx-muted">열람과 내려받기는 기록돼요.</small>
       {feedback && <Notice tone="success">{feedback}</Notice>}
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
-        <EmptyState icon={Copies} title="등록된 계약이 없어요" />
+        <EmptyState icon={Copies} title="계약이 없어요" />
       ) : (
         data.map((row) => (
           <article key={row.versionId} className="staff-stack staff-contract">
@@ -289,6 +292,7 @@ export function Contracts(props: MemberProps) {
         <Editor
           {...props}
           previous={editor === 'new' ? undefined : editor}
+          first={!data?.length}
           close={refresh}
           saved={() => {
             refresh()

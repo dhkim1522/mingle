@@ -1,7 +1,7 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
   workmenu: ['더보기', 'my-status', 'inbox', 'company-calendar', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
-  adminmenu: ['관리자 시스템', 'home', 'members', 'domain', 'theme', 'rules', 'changes', 'managermenu'],
+  adminmenu: ['관리자 시스템', 'home', 'members', 'theme', 'rules', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
   managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'start', 'login-return'],
@@ -28,22 +28,25 @@ function eventBadge(status) {
   return `<span class="ds-tag" style="color:${text};background:${background}">${status}</span>`
 }
 function recordBody({ row, ops }) {
-  const [time, scope, action, actor, field, oldValue, newValue] = row
-  const data = [
-    ['일시', '2026.' + time + (ops ? ' UTC' : '')],
-    [ops ? '고객사' : '구분', scope],
-    ['작업자', actor],
-    ...(ops
-      ? [
-          ['결과', eventBadge(field)],
-          ['처리 내용', oldValue],
-        ]
-      : [
-          ['항목', field],
-          ['변경 전', oldValue],
-          ['변경 후', newValue],
-        ]),
-  ]
+  const [time, scope, action] = row
+  const [, , , status, reason] = row
+  const [, , , actor, field, oldValue, newValue] = row
+  const data = ops
+    ? [
+        ['처리 일시', time + ' (Asia/Seoul)'],
+        ['고객사', scope],
+        ['처리자', '본인 · 플랫폼 운영자'],
+        ['처리 결과', eventBadge(status)],
+        ...(reason ? [['사유', reason]] : []),
+      ]
+    : [
+        ['일시', time],
+        ['구분', scope],
+        ['작업자', actor],
+        ['항목', field],
+        ['변경 전', oldValue],
+        ['변경 후', newValue],
+      ]
   return (
     '<section class="record-detail"><h3>' +
     action +
@@ -163,9 +166,10 @@ function destinationName(id) {
   return pages[id]?.name || sheets[id][0]
 }
 const pathways = {
-  ops: ['create-company', 'access', 'events'],
+  ops: ['create-company', 'company', 'events'],
+  company: ['access', 'company-edit', 'recover', 'status'],
   'create-company': ['invalid', 'custom', 'review'],
-  access: ['company', 'data'],
+  access: ['data', 'data-edit'],
   home: ['members', 'issue', 'rules'],
   members: ['members-expired', 'groups', 'catalog', 'org', 'permissions', 'roles', 'manage', 'issue', 'import'],
   org: ['org-order', 'team-edit', 'team'],
@@ -176,14 +180,16 @@ const pathways = {
   reset: ['mismatch', 'done', 'expire'],
   invite: ['first', 'expired-invite'],
   login: ['ask', 'login-return', 'first-login', 'start', 'ops', 'expired', 'loading', 'no-access'],
-  chat: ['message-menu', 'message-search', 'message-reply', 'message-edit', 'chat-people', 'message-forward', 'message-sending', 'send-error', 'mention-pick'],
+  chat: ['message-menu', 'chat-find', 'message-reply', 'message-edit', 'chat-people', 'message-forward', 'message-sending', 'send-error', 'mention-pick'],
+  'chat-find': ['chat', 'message-search'],
+  'chat-image': ['image-view', 'message-menu'],
   'message-menu': ['message-reply', 'message-forward', 'from-chat'],
   'message-forward': ['message-forwarded', 'chat'],
   'message-edit': ['message-edited', 'chat'],
   'mention-pick': ['mention-shown', 'mention-all-confirm'],
   'chat-people': ['chat-invite', 'chat'],
   'chat-invite': ['chat-people', 'chat-joined'],
-  'chat-joined': ['chat-people', 'message-search', 'message-reply'],
+  'chat-joined': ['chat-people', 'chat-find', 'message-reply'],
   'direct-people': ['direct-invite', 'direct'],
   'direct-invite': ['direct-people', 'direct-invited'],
   'direct-invited': ['chat-people', 'direct'],
@@ -193,7 +199,8 @@ const pathways = {
   'new-room': ['new-room-group', 'direct'],
   'room-menu': ['room-pinned', 'room-rename', 'room-leave'],
   'room-rename': ['room-renamed'],
-  contacts: ['profile', 'my-status', 'direct'],
+  contacts: ['contacts-team', 'profile', 'profile-me', 'direct'],
+  'profile-me': ['my-status'],
   'company-calendar': ['company-calendar-filter', 'company-event', 'member-event', 'company-holiday', 'calendar-updated'],
   'company-event': ['company-audience', 'company-holiday'],
   'company-audience': ['company-event'],
@@ -207,7 +214,10 @@ const pathways = {
   register: ['register-empty'],
   board: ['task', 'detail', 'calendar', 'empty-board'],
   approvals: ['compose', 'document', 'delegation'],
-  attendance: ['on-duty', 'correct-request', 'leave'],
+  'attendance-check': ['attendance-check-add', 'attendance-check-edit', 'attendance-check-confirm', 'changes', 'attendance-blocked'],
+  'attendance-blocked': ['attendance-request', 'attendance-waiting', 'correction-blocked'],
+  'attendance-waiting': ['correction-blocked', 'attendance'],
+  attendance: ['on-duty', 'attendance-blocked', 'correct-request', 'leave'],
   hr: ['hr-empty', 'register', 'ledger', 'correction'],
   request: ['draft', 'document', 'calendar'],
   account: ['password', 'settings'],
@@ -218,6 +228,10 @@ const pathways = {
   settings: ['settings-work', 'alerts', 'account'],
   landing: ['board', 'login', 'chat'],
   loading: ['login'],
+  'app-loading': ['app-offline', 'app-error', 'login', 'start'],
+  'app-offline': ['app-error', 'login', 'start'],
+  'app-error': ['app-offline', 'login', 'start'],
+  'app-update': ['attendance', 'app-offline'],
   review: ['create-company', 'created'],
 }
 function notes(s) {

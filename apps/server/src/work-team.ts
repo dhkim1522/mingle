@@ -1,9 +1,15 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, type Context, check, emit, fail, tag } from './core'
+import { type EditorRow, LastEditor } from './last-editor'
 import { messageValue } from './work-chat'
+import { workCreated, workModified } from './work-history'
 
 type Task = Schema['Task']
-type TaskRow = Omit<Task, 'etag' | 'sourceMessageId'> & { sourceMessageId: string | null }
+type TaskRow = Omit<Task, 'etag' | 'sourceMessageId' | 'updatedBy' | 'updatedAt'> & {
+  sourceMessageId: string | null
+  updatedBy: EditorRow['updatedBy']
+  updatedAt: EditorRow['updatedAt']
+}
 type Filters = { projectId?: string | null; assigneeId?: string | null }
 type Range = { from: string; to: string }
 
@@ -140,7 +146,8 @@ async function taskRows(
   const { rows } = await ctx.db.query<TaskRow>(
     `SELECT t.id,t.version,t.title,t.description,t.team_id AS "teamId",t.created_by AS "createdBy",
             t.project_id AS "projectId",t.assignee_id AS "assigneeId",t.start_on::text AS "startOn",
-            t.due_on::text AS "dueOn",t.status,trim_scale(t.rank)::text AS rank,m.id AS "sourceMessageId"
+            t.due_on::text AS "dueOn",t.status,trim_scale(t.rank)::text AS rank,m.id AS "sourceMessageId",
+            ${LastEditor.projection('t')}
        FROM tasks t
        LEFT JOIN task_sources s ON s.tenant_id=t.tenant_id AND s.task_id=t.id
        LEFT JOIN messages m ON m.tenant_id=s.tenant_id AND m.id=s.message_id AND m.deleted_at IS NULL
@@ -166,13 +173,14 @@ async function taskRows(
       owner ? ctx.query.memberId : null,
     ],
   )
-  return rows.map(({ sourceMessageId, rank, ...row }): Task => {
+  return rows.map(({ sourceMessageId, updatedBy, updatedAt, rank, ...row }): Task => {
     const [whole, decimal] = rank.split('.')
     return {
       ...row,
       rank: whole.padStart(20, '0') + (decimal ? `.${decimal}` : ''),
       etag: tag(row.version),
       ...(sourceMessageId ? { sourceMessageId } : {}),
+      ...LastEditor.fields({ updatedBy, updatedAt }),
     }
   })
 }
@@ -283,7 +291,9 @@ export async function createTask(ctx: Context) {
     ])
   }
   await emit(ctx, 'task.changed', id, 1, { teamId }, input.assigneeId)
-  return getTask(ctx, id)
+  const task = await getTask(ctx, id)
+  await audit(ctx as Access, 'created', 'tasks', id, 'allowed', undefined, workCreated('task', task))
+  return task
 }
 
 export async function updateTask(ctx: Context) {
@@ -308,9 +318,15 @@ export async function updateTask(ctx: Context) {
     input.beforeTaskId !== undefined || current.status !== next.status
       ? await nextRank(ctx, teamId, next.status, input.beforeTaskId, id)
       : current.rank
+  // Moving a card within its column changes the order only, not the task.
+  const edited =
+    title !== current.title ||
+    (['description', 'projectId', 'assigneeId', 'startOn', 'dueOn', 'status'] as const).some(
+      (key) => next[key] !== current[key],
+    )
   const change = await ctx.db.query(
     `UPDATE tasks SET title=$3,description=$4,project_id=$5,assignee_id=$6,start_on=$7,due_on=$8,
-            status=$9,rank=$10,version=version+1 WHERE tenant_id=$1 AND id=$2 AND version=$11`,
+            status=$9,rank=$10,${edited ? LastEditor.save('$12') : LastEditor.keep} WHERE tenant_id=$1 AND id=$2 AND version=$11`,
     [
       ctx.tenant,
       id,
@@ -323,6 +339,7 @@ export async function updateTask(ctx: Context) {
       next.status,
       rank,
       current.version,
+      ...(edited ? [LastEditor.id(ctx)] : []),
     ],
   )
   if (!change.rowCount) fail(412, 'VERSION_CONFLICT')
@@ -334,7 +351,12 @@ export async function updateTask(ctx: Context) {
     { teamId },
     current.assigneeId !== next.assigneeId ? next.assigneeId : null,
   )
-  return getTask(ctx, id)
+  const task = await getTask(ctx, id)
+  const detail = workModified('task', current, task)
+  // The operator's edit is recorded by the platform route, together with its reason.
+  if (detail && ctx.op !== 'modifyTenantData')
+    await audit(ctx as Access, 'modified', 'tasks', id, 'allowed', undefined, detail)
+  return task
 }
 
 export async function ownerTeamRows(ctx: Context, collection: string, id?: string) {

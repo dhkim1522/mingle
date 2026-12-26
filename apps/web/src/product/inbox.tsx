@@ -24,6 +24,7 @@ import { RequestCard } from './staff-common'
 import {
   type Directory,
   dayAt,
+  dayLabel,
   memberLabel,
   type Schedule,
   type Task,
@@ -52,6 +53,7 @@ const descriptions: Record<Schema['NotificationCategory'], string> = {
   due: '업무 마감 전날',
   policy: '회사 정책 변경',
 }
+const results = { approved: '결재 승인', rejected: '결재 반려' }
 const tones = {
   message: 'lilac',
   approval: 'mint',
@@ -253,8 +255,10 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
         !event.isComposing &&
         !event.defaultPrevented &&
         !document.querySelector('[role="dialog"],[role="alertdialog"]')
-      )
+      ) {
+        event.preventDefault()
         dismiss()
+      }
     }
     document.addEventListener('keydown', handleEscape)
     return () => {
@@ -371,6 +375,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
   const showDetail = detail && list.some((item) => item.id === detail.id)
   const visible = list.filter(({ kind }) => !filter || filter === kind)
   const filtered = visible.filter((item) => !unread || !item.read)
+  const chosen = Object.entries(kinds).find(([kind]) => kind === filter)?.[1]
   const unreadLabel = data.count ? `안 읽음 ${data.count}` : '안 읽음'
   const positions = messagePositions(list)
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
@@ -425,7 +430,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
       ) : !filtered.length ? (
         <EmptyState
           icon={unread ? CircleCheck : Bell}
-          title={unread ? '안 읽은 알림이 없어요' : '표시할 알림이 없어요'}
+          title={`${unread ? '안 읽은 ' : ''}${chosen ? chosen.label + ' ' : ''}알림이 없어요`}
         >
           {(filter || unread) && (
             <Button
@@ -442,23 +447,21 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
         </EmptyState>
       ) : (
         <div aria-busy={action.busy}>
-          {Array.from(byDay, ([date, items], index) => (
+          <div className="msw-notice-actions">
+            <Button
+              variant="ghost"
+              disabled={!visible.some((item) => !item.read)}
+              aria-disabled={action.busy}
+              onClick={readAll}
+            >
+              <ListChecks size={17} />
+              모두 읽음
+            </Button>
+          </div>
+          {Array.from(byDay, ([date, items]) => (
             <div key={date}>
               <div className="msw-notice-day">
-                <strong>
-                  {date === today ? '오늘' : date === yesterday ? '어제' : date.replaceAll('-', '.')}
-                </strong>
-                {index === 0 && (
-                  <Button
-                    variant="ghost"
-                    disabled={!visible.some((item) => !item.read)}
-                    aria-disabled={action.busy}
-                    onClick={readAll}
-                  >
-                    <ListChecks size={17} />
-                    모두 읽음
-                  </Button>
-                )}
+                <strong>{date === today ? '오늘' : date === yesterday ? '어제' : dayLabel(date)}</strong>
               </div>
               {items.map((item) => {
                 const { icon: Icon, label } = kinds[item.kind]
@@ -467,9 +470,11 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                   ? '프로젝트 변경'
                   : item.mention
                     ? '회원님을 멘션했어요'
-                    : item.category
-                      ? descriptions[item.category]
-                      : label
+                    : item.result
+                      ? results[item.result]
+                      : item.category
+                        ? descriptions[item.category]
+                        : label
                 return (
                   <div className="msw-notice-row" key={item.id} data-read={item.read}>
                     <button
@@ -485,6 +490,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                         <strong>{title}</strong>
                         <small>
                           {subtitle !== title && `${subtitle} · `}
+                          {item.person && `${item.person} · `}
                           <time dateTime={item.createdAt}>
                             {wallClock(item.createdAt, session.timeZone).slice(11)}
                           </time>
@@ -530,7 +536,7 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
                   detail.correction.memberId !== me &&
                   detail.correction.status === 'pending' && (
                     <Button variant="secondary" onClick={() => onReview(detail.correction.id)}>
-                      인사 관리에서 검토하기
+                      인사 관리 보기
                     </Button>
                   )}
               </RequestCard>
@@ -544,19 +550,11 @@ export function Inbox({ directory, revision, openRoom, openApproval, showWork, o
 
 function PolicySummary({ current }: { current: Schema['Policies'] }) {
   const { work, leave, approval } = current
-  const locations = { office: '사무실', remote: '재택', field: '외근' }
   return (
     <>
       <div>
         <strong>근무</strong>
-        <p>
-          {work
-            ? [
-                ...work.enabledModes.map((m) => workLabels[m]),
-                ...work.enabledLocations.map((l) => locations[l]),
-              ].join(' · ')
-            : '미설정'}
-        </p>
+        <p>{work ? workLabels[work.enabledModes[0]] : '미설정'}</p>
       </div>
       <div>
         <strong>휴가</strong>
@@ -572,7 +570,6 @@ function PolicySummary({ current }: { current: Schema['Policies'] }) {
         <strong>전자결재</strong>
         <p>{approval ? approval.enabledModes.map((m) => modeLabels[m]).join(' · ') : '미설정'}</p>
       </div>
-      <small>예약한 정책은 시행일부터 표시돼요.</small>
     </>
   )
 }

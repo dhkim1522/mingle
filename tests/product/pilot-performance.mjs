@@ -62,7 +62,7 @@ async function sample(browser, target, width, cold) {
     assert.equal(response.status(), 200, 'Pilot login failed')
     signedIn = true
     const roomTitle = '신규 서비스 출시 준비'
-    const signIn = await painted(page, '.msw-room-copy', roomTitle)
+    const signIn = await painted(page, '.home-columns', '오늘 일정')
     const loginApi = await page.evaluate(() => {
       const entry = performance.getEntriesByName(location.origin + '/v1/auth/login').at(-1)
       return entry && entry.responseEnd - entry.requestStart

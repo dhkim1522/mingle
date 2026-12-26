@@ -102,6 +102,46 @@ export async function migrateLegacy(origin) {
           await db.query(`INSERT INTO approval_forms(tenant_id,id,name,fields,active,created_by)
             VALUES ('moon','own','우리 양식','[{"id":"a","label":"내용","kind":"text","required":true}]',false,'staff2')`)
         }
+        if (version === '033') {
+          // One waiting correction of a recorded shift in each company.
+          await db.query(`INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
+              time_zone,work_date,started_at,ended_at,effective_start,effective_end)
+            SELECT t,'before',m,'fixed','office',1,'{}','Asia/Seoul','2026-12-14',s,e,s,e
+            FROM (VALUES ('moon','staff3'),('sand','staff1')) p(t,m),
+              (VALUES ('2026-12-14T00:00Z'::timestamptz,'2026-12-14T09:00Z'::timestamptz)) w(s,e);
+            INSERT INTO staff_requests(tenant_id,id,member_id,shift_id,shift_version,original_start,original_end,
+              requested_start,requested_end,reason)
+            SELECT tenant_id,'before',member_id,id,1,started_at,ended_at,started_at,ended_at,'기존 요청' FROM staff_shifts`)
+        }
+        if (version === '034') {
+          // Both companies already hold edited schedules, so the upgrade meets versions above 1.
+          await db.query(`INSERT INTO events(tenant_id,id,team_id,created_by,title,starts_at,ends_at,time_zone,version)
+              VALUES ('moon','existing','app','staff2','기존 일정',now(),now()+interval '1 hour','Asia/Seoul',3),
+                ('sand','existing','app','staff1','기존 일정',now(),now()+interval '1 hour','Asia/Seoul',3);
+            INSERT INTO company_events(tenant_id,id,kind,title,created_by,starts_at,ends_at,time_zone,version)
+              VALUES ('moon','existing','meeting','기존 미팅','staff2',now(),now()+interval '1 hour','Asia/Seoul',3),
+                ('sand','existing','meeting','기존 미팅','staff1',now(),now()+interval '1 hour','Asia/Seoul',3)`)
+        }
+        if (version === '037') {
+          // Each company has an unended shift and a document waiting for a decision.
+          await db.query(`INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
+              time_zone,work_date,started_at,effective_start)
+            SELECT t,'open',m,'fixed','office',1,'{}','Asia/Seoul','2026-12-15',s,s
+            FROM (VALUES ('moon','staff3'),('sand','staff1')) p(t,m),(VALUES ('2026-12-15T00:00Z'::timestamptz)) w(s);
+            INSERT INTO approvals(tenant_id,id,author_id,kind,title,body,state,policy_version) VALUES
+              ('moon','waiting','staff2','general','기다리는 결재','본문','pending',1),
+              ('moon','decided','staff2','general','끝난 결재','본문','approved',1),
+              ('sand','waiting','staff1','general','기다리는 결재','본문','pending',1);
+            INSERT INTO audit(tenant_id,actor_type,actor_id,action,target_type,target_id,result,request_id,at) VALUES
+              ('moon','member','staff2','submitted','approvals','waiting','allowed','r','2026-12-14T01:00Z'),
+              ('moon','member','staff2','submitted','approvals','decided','allowed','r','2026-12-14T02:00Z'),
+              ('sand','member','staff1','submitted','approvals','waiting','allowed','r','2026-12-14T03:00Z')`)
+        }
+        if (version === '038') {
+          await db.query(`INSERT INTO audit(tenant_id,actor_type,actor_id,action,target_type,target_id,result,request_id)
+            VALUES ('moon','member','staff2','archiveProject','project','old','allowed','r'),
+              ('sand','member','staff1','archiveProject','project','old','allowed','r')`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -335,6 +375,188 @@ export async function migrateLegacy(origin) {
           await db.query('ROLLBACK TO SAVEPOINT invalid_position')
         }
         if (version === '033') {
+          const { rows } =
+            await db.query(`SELECT tenant_id,shift_id,requested_end IS NOT NULL AS ended,blocked_at
+            FROM staff_requests ORDER BY tenant_id`)
+          assert.deepEqual(
+            rows,
+            ['moon', 'sand'].map((tenant_id) => ({
+              tenant_id,
+              shift_id: 'before',
+              ended: true,
+              blocked_at: null,
+            })),
+          )
+          assert.equal((await db.query('SELECT 1 FROM attendance_networks')).rowCount, 0)
+          // Relaxed columns stay required for corrections, and a limit without an address cannot be on.
+          for (const text of [
+            "UPDATE staff_requests SET shift_id=NULL WHERE tenant_id='sand'",
+            "UPDATE staff_requests SET requested_end=NULL WHERE tenant_id='sand'",
+            "UPDATE staff_requests SET blocked_at=now() WHERE tenant_id='sand'",
+            "INSERT INTO attendance_networks(tenant_id,enabled) VALUES('sand',true)",
+          ]) {
+            await db.query('SAVEPOINT refused')
+            await assert.rejects(db.query(text), { code: '23514' }, text)
+            await db.query('ROLLBACK TO SAVEPOINT refused')
+          }
+        }
+        if (version === '034') {
+          // Nobody knows who saved the existing rows, so they stay untouched without an editor.
+          const editors = async () =>
+            (
+              await db.query(`SELECT 'tasks' AS source,tenant_id,version,updated_by,updated_version FROM tasks
+                UNION ALL SELECT 'events',tenant_id,version,updated_by,updated_version FROM events
+                UNION ALL SELECT 'company_events',tenant_id,version,updated_by,updated_version FROM company_events
+                ORDER BY source,tenant_id`)
+            ).rows
+          const row = (source, tenant_id, version) => ({
+            source,
+            tenant_id,
+            version,
+            updated_by: null,
+            updated_version: null,
+          })
+          const expected = [
+            row('company_events', 'moon', 3),
+            row('company_events', 'sand', 3),
+            row('events', 'moon', 3),
+            row('events', 'sand', 3),
+            row('tasks', 'moon', 1),
+          ]
+          assert.deepEqual(await editors(), expected)
+          for (const table of ['tasks', 'events', 'company_events']) {
+            for (const [change, code] of [
+              // staff1 belongs to the other company.
+              ["updated_by='staff1',updated_version=version", '23503'],
+              ["updated_by='staff2'", '23514'],
+            ]) {
+              await db.query('SAVEPOINT invalid_editor')
+              await assert.rejects(db.query(`UPDATE ${table} SET ${change} WHERE tenant_id='moon'`), { code })
+              await db.query('ROLLBACK TO SAVEPOINT invalid_editor')
+            }
+            await db.query(
+              `UPDATE ${table} SET version=version+1,updated_version=version+1,updated_by='staff2' WHERE tenant_id='moon'`,
+            )
+          }
+          // A second run keeps the recorded editors.
+          const recorded = await editors()
+          assert.equal(recorded.filter((item) => item.updated_by === 'staff2').length, 3)
+          await apply()
+          assert.deepEqual(await editors(), recorded)
+        }
+        if (version === '035') {
+          // The editors recorded by 034 stay without a time, and a time needs a recorded save.
+          for (const table of ['tasks', 'events', 'company_events']) {
+            const saved = async () =>
+              (await db.query(`SELECT tenant_id,updated_by,updated_at FROM ${table} ORDER BY tenant_id`)).rows
+            assert.deepEqual(
+              (await saved()).filter((item) => item.tenant_id === 'moon'),
+              [{ tenant_id: 'moon', updated_by: 'staff2', updated_at: null }],
+            )
+            assert.ok((await saved()).every((item) => item.updated_at === null))
+            await db.query('SAVEPOINT invalid_time')
+            await assert.rejects(
+              db.query(`UPDATE ${table} SET updated_version=NULL,updated_by=NULL,updated_at=now()`),
+              {
+                code: '23514',
+              },
+            )
+            await db.query('ROLLBACK TO SAVEPOINT invalid_time')
+            await db.query(`UPDATE ${table} SET updated_at=now() WHERE tenant_id='moon'`)
+            const recorded = await saved()
+            await apply()
+            assert.deepEqual(await saved(), recorded)
+          }
+          // What the operator had recorded before 036.
+          await db.query(
+            "INSERT INTO accounts(id,email,display_name,password_hash,surface) VALUES('owner','owner@mingle.test','운영자','!owner','platform')",
+          )
+          await db.query(
+            "INSERT INTO global_activity(owner_id,action,result,tenant_id) VALUES('owner','login','allowed',NULL),('owner','tenantCreated','allowed','moon'),('owner','tenantCreated','allowed','sand')",
+          )
+        }
+        if (version === '036') {
+          const activity = async () =>
+            (
+              await db.query(
+                'SELECT action,result,tenant_id,reason,scope_id,collection FROM global_activity ORDER BY action,tenant_id,scope_id,collection',
+              )
+            ).rows
+          const row = (action, tenant_id, more) => ({
+            action,
+            result: 'allowed',
+            tenant_id,
+            reason: null,
+            scope_id: null,
+            collection: null,
+            ...more,
+          })
+          const before = [row('login', null), row('tenantCreated', 'moon'), row('tenantCreated', 'sand')]
+          assert.deepEqual(await activity(), before)
+          // One access remembers a kind of data once; other actions may repeat.
+          const view = (scope) =>
+            db.query(
+              "INSERT INTO global_activity(owner_id,action,result,tenant_id,scope_id,collection) VALUES('owner','viewed','allowed','moon',$1,'tasks') ON CONFLICT DO NOTHING",
+              [scope],
+            )
+          for (const scope of ['one', 'one', 'two']) await view(scope)
+          const recorded = await activity()
+          assert.equal(recorded.length, before.length + 2)
+          await apply()
+          assert.deepEqual(await activity(), recorded)
+        }
+        if (version === '037') {
+          // The same document ID in two companies keeps its own time; finished documents stay empty.
+          const submitted = async () =>
+            (
+              await db.query(`SELECT tenant_id,id,submitted_at FROM approvals
+                WHERE state<>'draft' ORDER BY tenant_id,id`)
+            ).rows
+          const row = (tenant_id, id, at) => ({ tenant_id, id, submitted_at: at && new Date(at) })
+          const expected = [
+            row('moon', 'decided', null),
+            row('moon', 'waiting', '2026-12-14T01:00Z'),
+            row('sand', 'waiting', '2026-12-14T03:00Z'),
+          ]
+          assert.deepEqual(await submitted(), expected)
+          const open = () =>
+            db.query('SELECT tenant_id,id FROM staff_shifts WHERE effective_end IS NULL ORDER BY 1,2')
+          assert.deepEqual((await open()).rows, [
+            { tenant_id: 'moon', id: 'open' },
+            { tenant_id: 'sand', id: 'open' },
+          ])
+          // One unended shift for each work day.
+          const add = (id, day) =>
+            db.query(
+              `INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
+                time_zone,work_date,started_at,effective_start)
+              SELECT tenant_id,$1,member_id,mode,location,work_policy_version,policy,time_zone,$2,
+                started_at,effective_start FROM staff_shifts WHERE tenant_id='sand' AND id='open'`,
+              [id, day],
+            )
+          await db.query('SAVEPOINT same_day')
+          await assert.rejects(add('again', '2026-12-15'), { code: '23505' })
+          await db.query('ROLLBACK TO SAVEPOINT same_day')
+          await add('next', '2026-12-16')
+          await apply()
+          assert.equal((await open()).rowCount, 3)
+          assert.deepEqual(await submitted(), expected)
+        }
+        if (version === '038') {
+          // Earlier rows keep an empty detail, since what they changed was never stored.
+          const old = () =>
+            db.query(
+              "SELECT tenant_id,detail FROM audit WHERE target_type='project' AND target_id='old' ORDER BY 1",
+            )
+          const expected = [
+            { tenant_id: 'moon', detail: null },
+            { tenant_id: 'sand', detail: null },
+          ]
+          assert.deepEqual((await old()).rows, expected)
+          await apply()
+          assert.deepEqual((await old()).rows, expected)
+        }
+        if (version === '039') {
           // The transfer form arrives switched off. Existing forms and a company's own form of that name stay.
           const forms = async () =>
             (

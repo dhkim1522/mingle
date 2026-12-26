@@ -1,50 +1,61 @@
-import { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import {
+  type ComponentProps,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import './management.css'
 import { kit } from '@mingle/assets'
+import type { Schema } from '@mingle/contracts'
+import { type Theme, themes } from '@mingle/themes'
 import {
-  Steps,
-  Tabs,
-  IconTile,
   Badge,
   Button,
+  EmptyState,
+  IconTile,
   Input,
   Modal,
   Notice,
   SearchField,
   Select,
+  Steps,
   toast,
 } from '@mingle/ui'
 import { ManagementLayout } from '@mingle/ui/patterns/people'
-import type { Schema } from '@mingle/contracts'
-import { themes, type Theme } from '@mingle/themes'
 import {
+  ArrowLeft,
+  ArrowRight,
   Building2,
   ChevronRight,
-  Clock3,
-  UserRound,
   CirclePause,
+  CirclePlay,
+  Clock3,
   KeyRound,
-  ArrowRight,
-  ArrowLeft,
-  Palette,
-  Pencil,
   LogOut,
   Logs,
+  Palette,
+  Pencil,
   Plus,
+  Search,
   Settings,
   ShieldCheck,
+  UserRound,
 } from 'lucide-react'
-import { ApiError, createClient, type Client } from './api'
+import { AccountSecurity } from './account-security'
+import { ApiError, type Client, createClient } from './api'
+import { suggestedCode } from './company-code'
 import {
   alertFor,
   Gate,
   Header,
   Loading,
-  Starting,
   Metrics,
   read,
   SettingsFields,
-  stamp,
+  Starting,
   submitted,
   Toasts,
   useAction,
@@ -53,20 +64,19 @@ import {
   useReturnRefresh,
 } from './controls'
 import { FieldRejected, useFieldErrors } from './field-errors'
-import { AccountName, IssuedAccounts, usernameIssue } from './issued-accounts'
-import { AccountSecurity } from './account-security'
-import { OwnerEditor } from './platform-edit'
+import { accountId, companyCode } from './field-rules'
+import { AccountName, IssuedAccounts } from './issued-accounts'
 import { Activity, ScopedData } from './platform-data'
 import { Preferences, usePreferences } from './preferences'
 
 type Tenant = Schema['Tenant']
-type Access = { tenant: Tenant; scope: Schema['Scope'] }
 type Props = { onLeave: () => void; announce: () => void }
-type Dialog = 'new' | 'scope' | 'state' | 'reissue' | 'logout'
+type Dialog = 'new' | 'scope' | 'edit' | 'state' | 'reissue' | 'logout'
 const titles = {
   new: '고객사 등록',
   scope: '회사 자료 접근',
-  state: '운영 상태 변경',
+  edit: '고객사 수정',
+  state: '운영 정지',
   reissue: '최고관리자 복구',
   logout: '로그아웃',
 }
@@ -88,6 +98,9 @@ const menu = [
   { id: 'list', label: '고객사 목록', icon: <Building2 size={20} /> },
   { id: 'audit', label: '운영 기록', icon: <Logs size={20} /> },
 ]
+
+const version = (tenant: Tenant) => Number(tenant.etag.replace(/\D/g, ''))
+const reasons = { scope: '접근 사유', edit: '변경 사유', state: '처리 사유', reissue: '처리 사유' }
 
 export function Platform({ onLeave, announce }: Props) {
   const client = useMemo(() => createClient('platform', undefined, onLeave), [onLeave])
@@ -122,6 +135,29 @@ export function Platform({ onLeave, announce }: Props) {
       />
       <Toasts />
     </Preferences>
+  )
+}
+
+/** One thing an operator can do to the open company. */
+function Operation({
+  name,
+  effect,
+  onClick,
+  ...tile
+}: Pick<ComponentProps<typeof IconTile>, 'icon' | 'tone'> & {
+  name: string
+  effect: string
+  onClick: () => void
+}) {
+  return (
+    <button type="button" onClick={onClick}>
+      <IconTile {...tile} size="section" />
+      <span className="mx-grow">
+        <strong>{name}</strong>
+        <small>{effect}</small>
+      </span>
+      <ChevronRight size={16} />
+    </button>
   )
 }
 
@@ -167,11 +203,13 @@ function Console({
   const [activityRevision, refreshActivity] = useState(0)
   const registrationGuard = useDiscardGuard()
   const [panel, show] = useState<Dialog>()
-  const [tenant, choose] = useState<Tenant>()
+  // The company whose details are open. Its values always come from the latest list.
+  const [selected, choose] = useState<string>()
   const [security, showSecurity] = useState(false)
-  const [editing, setEditing] = useState<Schema['OwnerRecord']>()
-  const [access, activate] = useState<Access>()
-  const [previous, remember] = useState<string>()
+  // The version a window was opened for. A newer one is reported instead of overwritten.
+  const [target, aim] = useState<Tenant>()
+  const [saved, hold] = useState<Tenant>()
+  const [access, activate] = useState<Schema['Scope']>()
   const [issued, share] = useState<Schema['IssuedBatch']>()
   const [review, confirm] = useState(false)
   const [company, nameCompany] = useState('')
@@ -187,25 +225,30 @@ function Console({
     'name' | 'slug' | 'displayName' | 'username' | 'timeZone' | 'reason' | 'password'
   >('ma-tenant')
   const [slug, setSlug] = useState('')
+  // Once the code is typed by hand, the company name no longer changes it.
+  const [ownCode, keepCode] = useState(false)
   const [username, setUsername] = useState('')
   const [theme, pick] = useState<Theme>('lilac')
   const [query, search] = useState('')
   const [state, filter] = useState<Tenant['state']>()
   const { run, busy, error, setError } = useAction()
   const {
-    data: tenants,
+    data: loaded,
     error: problem,
     reload,
   } = useLoad(
     useCallback((signal: AbortSignal) => client.list<Tenant>('/platform/tenants', { signal }), [client]),
-    { keepOnReload: true },
+    { keepOnReload: true, keepOnError: true },
   )
+  // A change shows at once: the list that follows it may still be on its way.
+  const tenants = loaded?.map((t) => (saved?.id === t.id && version(saved) > version(t) ? saved : t))
+  const tenant = tenants?.find((t) => t.id === selected)
   useReturnRefresh(() => {
     if (access) return
     if (section === 'list') reload()
     else refreshActivity((v) => v + 1)
   })
-  const open = (dialog: Dialog, target?: Tenant) => {
+  const open = (dialog: Dialog) => {
     if (busy) return
     confirm(false)
     fields.clear()
@@ -214,8 +257,9 @@ function Console({
     nameOwner('')
     setZone('Asia/Seoul')
     setSlug('')
+    keepCode(false)
     setUsername('')
-    choose(target)
+    aim(tenant)
     show(dialog)
     setError('')
     pick('lilac')
@@ -225,23 +269,17 @@ function Console({
     setReasonDraft('')
     show(undefined)
     setError('')
-    choose(undefined)
   }
   const expired = useCallback(() => {
     activate(undefined)
     setReasonDraft('')
-    share(undefined)
-    setEditing(undefined)
-    remember(undefined)
     show(undefined)
-    choose(undefined)
-    navigate('list')
-    setError('열람 시간이 끝났어요. 필요하면 회사를 다시 선택해 주세요.')
+    setError('열람 시간이 끝났어요. 필요하면 다시 열람해 주세요.')
     reload()
   }, [reload, setError])
   useEffect(() => {
     if (!access) return
-    const time = Date.parse(access.scope.expiresAt) - Date.now()
+    const time = Date.parse(access.expiresAt) - Date.now()
     const id = window.setTimeout(expired, Math.max(0, time))
     return () => clearTimeout(id)
   }, [access, expired])
@@ -252,12 +290,13 @@ function Console({
       (!state || state === t.state) &&
       [t.name, t.domain].some((value) => value.toLowerCase().includes(query.trim().toLowerCase())),
   )
-  const nextState = access?.tenant.state === 'suspended' ? 'active' : 'suspended'
+  const nextState = target?.state === 'suspended' ? 'active' : 'suspended'
   function go(id: string) {
-    if (busy && access && id !== 'recent') return
+    if (access) return
     if (id === accountTab.id) return showSecurity(true)
     if (id === preferencesTab.id) return openPreferences()
-    if (id === section) return
+    if (busy || (id === section && !tenant)) return
+    choose(undefined)
     navigate(id)
     filter(undefined)
     search('')
@@ -271,40 +310,18 @@ function Console({
       throw e
     }
   }
-  const refreshTenant = async (context: Access) => {
-    const updated = (await client.list<Tenant>('/platform/tenants')).find((t) => t.id === context.tenant.id)
-    if (updated)
-      activate((current) =>
-        current?.scope.scopeId === context.scope.scopeId ? { ...current, tenant: updated } : current,
-      )
-  }
-  function editSettings(context: Access) {
-    void run(async () => {
-      const rows = await within(() =>
-        client.list<Schema['OwnerRecord']>('/platform/data/settings', { scope: context.scope.scopeId }),
-      )
-      const settings = rows.find((row) => row.collection === 'settings')
-      if (!settings) {
-        setError('회사 설정을 찾을 수 없어요.')
-        return
-      }
-      if (Date.parse(context.scope.expiresAt) > Date.now()) setEditing(settings)
-    })
-  }
   function end() {
     if (!access) return
-    const scope = access.scope.scopeId
     void run(async () => {
-      await within(() => client.request('/platform/tenant-sessions/current', { method: 'DELETE', scope }))
+      await within(() =>
+        client.request('/platform/tenant-sessions/current', { method: 'DELETE', scope: access.scopeId }),
+      )
       activate(undefined)
-      setEditing(undefined)
-      remember(scope)
-      go('recent')
       reload()
     })
   }
-  const asksReason = !!panel && panel !== 'logout' && (panel !== 'new' || review)
-  const asksPassword = (panel === 'new' && review) || panel === 'scope'
+  const asksReason = !!panel && panel !== 'logout' && panel !== 'new'
+  const asksPassword = asksReason || (panel === 'new' && review)
   const submit = submitted((values) => {
     const reason = read(values, 'reason')
     const password = String(values.get('password') ?? '')
@@ -312,19 +329,14 @@ function Console({
       panel === 'new' && !review
         ? fields.check({
             name: !company.trim() && '고객사 이름을 입력해 주세요.',
-            slug: !slug
-              ? '회사 코드를 입력해 주세요.'
-              : !/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(slug) &&
-                '영문 소문자로 시작해 3~32자로 입력해 주세요. 하이픈은 중간에만 쓸 수 있어요.',
+            slug: !slug && '회사 코드를 입력해 주세요.',
             displayName: !ownerName.trim() && '최고관리자 이름을 입력해 주세요.',
-            username: usernameIssue(username),
+            username: !username && '아이디를 입력해 주세요.',
             timeZone: !read(values, 'timeZone') && '시간대를 입력해 주세요.',
           })
         : fields.check({
-            reason:
-              asksReason &&
-              !reason &&
-              (panel === 'scope' ? '접근 사유를 입력해 주세요.' : '처리 사유를 입력해 주세요.'),
+            name: panel === 'edit' && !read(values, 'name') && '고객사 이름을 입력해 주세요.',
+            reason: asksReason && !reason && `${reasons[panel]}를 입력해 주세요.`,
             password: asksPassword && !password && '운영자 비밀번호를 입력해 주세요.',
           })
     if (ready)
@@ -347,7 +359,7 @@ function Console({
             displayName: ownerName.trim(),
             timeZone: zone,
             theme,
-            reason,
+            reason: '고객사 등록',
             password,
           }
           const registered = await client
@@ -362,60 +374,53 @@ function Console({
           go('list')
           if (!registered.issued) reload()
           toast.success('고객사를 등록하고 계정을 발급했어요.')
-        } else if (panel === 'scope' && tenant) {
-          const scope = await fields.guard(
-            () =>
-              client.request<Schema['Scope']>('/platform/tenant-sessions', {
-                method: 'POST',
-                body: { tenantId: tenant.id, password, reason },
-              }),
-            ownerCheck,
-          )
-          if (scope.tenantId !== tenant.id) {
-            expired()
-            return
-          }
-          close()
-          remember(undefined)
-          activate({ tenant, scope })
-          navigate('company')
-          announce()
-        } else if (access) {
-          const {
-            tenant: t,
-            scope: { scopeId: scope },
-          } = access
-          const path = '/platform/tenants/' + t.id
-          if (panel === 'state') {
-            const updated = await within(() =>
-              client.request<Tenant>(path, {
-                method: 'PATCH',
-                scope,
-                etag: t.etag,
-                body: { state: nextState, reason },
-              }),
+        } else if (target) {
+          const path = '/platform/tenants/' + target.id
+          const change = <T,>(url: string, method: 'PATCH' | 'POST', body: object) =>
+            fields
+              .guard(() => client.request<T>(url, { method, etag: target.etag, body }), {
+                ...ownerCheck,
+                INVALID_TIME_ZONE: tenantCodes.INVALID_TIME_ZONE,
+              })
+              .catch((e: unknown) => {
+                // Someone else changed the company. Its details show the result before anything is retried.
+                if (e instanceof ApiError && e.status === 412) {
+                  close()
+                  reload()
+                }
+                throw e
+              })
+          if (panel === 'scope') {
+            const scope = await fields.guard(
+              () =>
+                client.request<Schema['Scope']>('/platform/tenant-sessions', {
+                  method: 'POST',
+                  body: { tenantId: target.id, password, reason },
+                }),
+              ownerCheck,
             )
-            if (Date.parse(access.scope.expiresAt) <= Date.now()) return expired()
-            activate((current) =>
-              current?.scope.scopeId === scope ? { ...current, tenant: updated } : current,
-            )
-            toast.success('회사 운영 상태를 변경했어요.')
+            if (scope.tenantId !== target.id) return expired()
+            activate(scope)
+            announce()
+          } else if (panel === 'edit') {
+            const body: Schema['TenantEdit'] = {
+              name: read(values, 'name'),
+              timeZone: read(values, 'timeZone'),
+              theme: read(values, 'theme') as Theme,
+              reason,
+              password,
+            }
+            hold(await change<Tenant>(path + '/settings', 'PATCH', body))
+            toast.success('고객사 정보를 변경했어요.')
+          } else if (panel === 'state') {
+            hold(await change<Tenant>(path, 'PATCH', { state: nextState, reason, password }))
+            toast.success(nextState === 'active' ? '회사를 다시 열었어요.' : '회사 이용을 정지했어요.')
           } else if (panel === 'reissue') {
-            const result = await within(() =>
-              client.request<Schema['IssuedBatch']>(path + '/recover', {
-                method: 'POST',
-                scope,
-                etag: t.etag,
-                body: { reason },
-              }),
-            )
-            if (Date.parse(access.scope.expiresAt) <= Date.now()) return expired()
-            share(result)
-            close()
+            share(await change<Schema['IssuedBatch']>(path + '/recover', 'POST', { reason, password }))
             toast.success('최고관리자 계정의 임시 비밀번호를 발급했어요.')
-            await refreshTenant(access)
           }
           close()
+          reload()
         }
       })
   })
@@ -426,43 +431,51 @@ function Console({
         <Loading error={problem} reload={reload} />
       </Gate>
     )
-  const nav = access
-    ? [{ id: 'company', label: '고객사 상세', icon: <ShieldCheck size={20} /> }]
-    : previous
-      ? [...menu, { id: 'recent', label: '직전 접근 기록', icon: <ShieldCheck size={20} /> }]
-      : menu
   return (
     <ManagementLayout
       bodyElement="main"
       variant="platform"
       profile="운영자"
-      items={access ? nav : [...nav, accountTab, preferencesTab]}
+      items={
+        access
+          ? [{ id: 'company', label: '고객사 상세', icon: <ShieldCheck size={20} /> }]
+          : [...menu, accountTab, preferencesTab]
+      }
       activeId={access ? 'company' : section}
       onSelect={go}
       onExit={() => open('logout')}
-      scope={access?.tenant.name ?? '플랫폼 운영자'}
+      scope={(access && tenant?.name) ?? '플랫폼 운영자'}
     >
       <Header
         title={
           access
-            ? section === 'data'
-              ? '회사 자료'
-              : '고객사 상세'
-            : section === 'recent'
-              ? '직전 접근 기록'
-              : (nav.find((item) => item.id === section)?.label ?? '플랫폼 운영')
+            ? '회사 자료'
+            : tenant
+              ? '고객사 상세'
+              : (menu.find((item) => item.id === section)?.label ?? '플랫폼 운영')
         }
       >
-        {section === 'list' && (
-          <Button onClick={() => open('new')}>
-            <Plus size={17} />
-            고객사 등록
-          </Button>
-        )}
-        {access && (
+        {access ? (
           <Button variant="secondary" onClick={end} loading={busy}>
             <LogOut size={17} /> 나가기
           </Button>
+        ) : tenant ? (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              choose(undefined)
+              setError('')
+            }}
+          >
+            <ArrowLeft size={17} /> 고객사 목록
+          </Button>
+        ) : (
+          section === 'list' && (
+            <Button onClick={() => open('new')}>
+              <Plus size={17} />
+              고객사 등록
+            </Button>
+          )
         )}
       </Header>
       {security && (
@@ -470,125 +483,102 @@ function Console({
       )}
       <section
         className="mx-body"
-        key={section}
-        aria-label={access ? '고객사 자료' : section === 'list' ? '고객사 목록' : '운영 기록'}
+        key={section + (selected ?? '') + (access?.scopeId ?? '')}
+        aria-label={
+          access ? '회사 자료' : tenant ? '고객사 상세' : section === 'list' ? '고객사 목록' : '운영 기록'
+        }
       >
         {!panel && alertFor(error)}
-        {access ? (
+        {tenant && access ? (
           <>
             <Notice tone="warning">
               <span>
-                플랫폼 운영자 · {access.tenant.name} 열람 중 ·{' '}
-                <RemainingTime until={access.scope.expiresAt} /> ·{' '}
-                {stamp(access.scope.expiresAt, access.tenant.timeZone)} ({access.tenant.timeZone})까지
+                플랫폼 운영자 · {tenant.name} 열람 중 · <RemainingTime until={access.expiresAt} />
               </span>
             </Notice>
-            <div className="mx-row">
-              <CompanyName tenant={access.tenant} />
-              <Tabs
-                label="고객사 보기"
-                items={['기본 정보', '회사 자료']}
-                active={section === 'data' ? '회사 자료' : '기본 정보'}
-                onChange={(label) => go(label === '회사 자료' ? 'data' : 'company')}
-              />
-            </div>
-            {section === 'company' ? (
-              <div className="ma-pair ma-company">
-                <section className="ma-card">
-                  <div className="mx-row">
-                    <h2>
-                      <IconTile icon={Building2} size="section" />
-                      회사 정보
-                    </h2>
-                    {access.tenant.state === 'active' && (
-                      <Button variant="secondary" loading={busy} onClick={() => editSettings(access)}>
-                        <Pencil size={17} />
-                        수정
-                      </Button>
-                    )}
-                  </div>
-                  <dl className="mx-facts">
-                    <div>
-                      <dt>로그인 도메인</dt>
-                      <dd>{access.tenant.domain}</dd>
-                    </div>
-                    <div>
-                      <dt>시간대</dt>
-                      <dd>{access.tenant.timeZone}</dd>
-                    </div>
-                    <div>
-                      <dt>회사 테마</dt>
-                      <dd>{themes[access.tenant.theme].name}</dd>
-                    </div>
-                  </dl>
-                </section>
-                <section className="ma-card">
-                  <h2>
-                    <IconTile icon={ShieldCheck} size="section" />
-                    운영 관리
-                  </h2>
-                  <div className="ma-shortcuts">
-                    {access.tenant.state === 'active' && (
-                      <button type="button" disabled={busy} onClick={() => open('reissue')}>
-                        <IconTile icon={KeyRound} size="section" tone="peach" />
-                        <span className="mx-grow">
-                          <strong>최고관리자 복구</strong>
-                          <small>로그인 정보 재발급</small>
-                        </span>
-                        <ChevronRight size={16} />
-                      </button>
-                    )}
-                    {access.tenant.state !== 'provisioning' && (
-                      <button type="button" disabled={busy} onClick={() => open('state')}>
-                        <IconTile icon={CirclePause} size="section" tone="rose" />
-                        <span className="mx-grow">
-                          <strong>운영 상태 변경</strong>
-                          <small>{nextState === 'active' ? '회사 재개' : '회사 정지'}</small>
-                        </span>
-                        <ChevronRight size={16} />
-                      </button>
-                    )}
-                    {access.tenant.state === 'provisioning' && (
-                      <p className="mx-muted">개설 중에는 운영 상태를 변경할 수 없어요.</p>
-                    )}
-                  </div>
-                </section>
-              </div>
-            ) : access.tenant.state === 'active' ? (
+            <CompanyName tenant={tenant} />
+            <section className="ma-card">
+              <ScopedData client={client} scope={access.scopeId} expired={expired} zone={tenant.timeZone} />
+            </section>
+          </>
+        ) : tenant ? (
+          <>
+            <CompanyName tenant={tenant} />
+            <div className="ma-pair ma-company">
               <section className="ma-card">
-                <Notice>조회와 변경 내역은 운영자 이름으로 기록돼요.</Notice>
-                <ScopedData
-                  client={client}
-                  key={access.scope.scopeId}
-                  scope={access.scope.scopeId}
-                  expired={expired}
-                  zone={access.tenant.timeZone}
-                  settingsChanged={() => void run(() => refreshTenant(access))}
-                />
+                <div className="mx-row">
+                  <h2>
+                    <IconTile icon={Building2} size="section" />
+                    회사 정보
+                  </h2>
+                  {tenant.state === 'active' && (
+                    <Button variant="secondary" onClick={() => open('edit')}>
+                      <Pencil size={17} />
+                      수정
+                    </Button>
+                  )}
+                </div>
+                <dl className="mx-facts mx-facts-start">
+                  <div>
+                    <dt>로그인 도메인</dt>
+                    <dd>{tenant.domain}</dd>
+                  </div>
+                  <div>
+                    <dt>시간대</dt>
+                    <dd>{tenant.timeZone}</dd>
+                  </div>
+                  <div>
+                    <dt>회사 테마</dt>
+                    <dd>{themes[tenant.theme].name}</dd>
+                  </div>
+                </dl>
               </section>
-            ) : (
-              <p className="mx-empty">
-                {access.tenant.state === 'provisioning'
-                  ? '개설이 완료되면 자료를 열람할 수 있어요.'
-                  : '정지된 회사의 자료는 열람할 수 없어요.'}
-              </p>
-            )}
-            {editing && (
-              <OwnerEditor
-                client={client}
-                scope={access.scope.scopeId}
-                row={editing}
-                target={access.tenant.name + ' · ' + access.tenant.domain}
-                title="고객사"
-                expired={expired}
-                close={() => setEditing(undefined)}
-                saved={() => {
-                  setEditing(undefined)
-                  toast.success('회사 설정을 변경했어요.')
-                  void run(() => refreshTenant(access))
-                }}
-              />
-            )}
+              <section className="ma-card">
+                <h2>
+                  <IconTile icon={ShieldCheck} size="section" />
+                  운영 관리
+                </h2>
+                {tenant.state === 'provisioning' ? (
+                  <p className="mx-muted">개설 중에는 운영 상태를 변경할 수 없어요.</p>
+                ) : (
+                  <div className="ma-shortcuts">
+                    {tenant.state === 'active' ? (
+                      <>
+                        <Operation
+                          icon={Building2}
+                          tone="blue"
+                          name="회사 자료 열람"
+                          effect="10분 동안 열람"
+                          onClick={() => open('scope')}
+                        />
+                        <Operation
+                          icon={KeyRound}
+                          tone="peach"
+                          name="최고관리자 복구"
+                          effect="로그인 정보 재발급"
+                          onClick={() => open('reissue')}
+                        />
+                        <Operation
+                          icon={CirclePause}
+                          tone="rose"
+                          name="운영 정지"
+                          effect="모든 구성원 접속 종료"
+                          onClick={() => open('state')}
+                        />
+                      </>
+                    ) : (
+                      <Operation
+                        icon={CirclePlay}
+                        tone="mint"
+                        name="운영 재개"
+                        effect="업무 공간 다시 열기"
+                        onClick={() => open('state')}
+                      />
+                    )}
+                  </div>
+                )}
+              </section>
+            </div>
           </>
         ) : section === 'list' ? (
           <>
@@ -618,7 +608,7 @@ function Console({
               ]}
             />
             <div className="ma-card">
-              <div className="ma-filters">
+              <div className="ma-filters ma-filters-line">
                 <h2>
                   {state || query.trim() ? '검색 결과' : '전체 고객사'} <Badge>{matches?.length}곳</Badge>
                 </h2>
@@ -645,7 +635,7 @@ function Console({
               {matches?.length ? (
                 <div className="ma-shortcuts ma-tenants">
                   {matches.map((t, index) => (
-                    <button type="button" key={t.id} title="고객사 선택" onClick={() => open('scope', t)}>
+                    <button type="button" key={t.id} onClick={() => choose(t.id)}>
                       <span className="ma-mark" data-mint={index % 2 === 0}>
                         {Array.from(t.name)[0]}
                       </span>
@@ -666,20 +656,15 @@ function Console({
                   ))}
                 </div>
               ) : (
-                <p className="mx-empty">
-                  {tenants.length ? '일치하는 고객사가 없어요.' : '등록한 고객사가 없어요.'}
-                </p>
+                <EmptyState
+                  icon={tenants.length ? Search : Building2}
+                  title={tenants.length ? '검색 결과가 없어요' : '고객사가 없어요'}
+                />
               )}
             </div>
           </>
         ) : (
-          <Activity
-            key={section}
-            client={client}
-            tenants={tenants}
-            revision={activityRevision}
-            scope={section === 'recent' ? previous : undefined}
-          />
+          <Activity client={client} tenants={tenants} revision={activityRevision} />
         )}
       </section>
       <Modal
@@ -693,7 +678,7 @@ function Console({
           ) : undefined
         }
         illustration={panel === 'new' ? <img src={kit} alt="" className="ma-kit" /> : undefined}
-        title={panel ? titles[panel] : ''}
+        title={panel === 'state' && nextState === 'active' ? '운영 재개' : panel ? titles[panel] : ''}
         onOpenChange={(v) => {
           if (!v && !busy) registrationGuard.request(close)
         }}
@@ -716,16 +701,55 @@ function Console({
           >
             {panel === 'logout' && <p>{access ? '고객사에서 나가고 로그아웃할까요?' : '로그아웃할까요?'}</p>}
 
-            {panel === 'scope' && tenant && (
+            {asksReason && target && <CompanyName tenant={target} />}
+            {panel === 'scope' && (
+              <Notice tone="warning">
+                1:1 대화와 인사 기록을 포함한 회사 자료를 고객사 승인 없이 열람할 수 있어요. 사유와 모든
+                접근·변경을 기록해요.
+              </Notice>
+            )}
+            {panel === 'edit' && target && (
               <>
-                <CompanyName tenant={tenant} />
-                <Notice tone="warning">
-                  1:1 대화와 인사 기록을 포함한 회사 자료를 고객사 승인 없이 열람할 수 있어요. 사유와 모든
-                  접근·변경을 기록해요.
-                </Notice>
+                <label htmlFor="mx-tenant">
+                  고객사 이름
+                  <Input
+                    id="mx-tenant"
+                    name="name"
+                    defaultValue={target.name}
+                    {...fields.field('name', { limit: 100 })}
+                  />
+                  {fields.message('name')}
+                </label>
+                <label htmlFor="mx-zone">
+                  기준 시간대
+                  <Select
+                    id="mx-zone"
+                    name="timeZone"
+                    defaultValue={target.timeZone}
+                    {...fields.field('timeZone')}
+                  >
+                    {[...new Set([target.timeZone, ...Intl.supportedValuesOf('timeZone')])]
+                      .sort()
+                      .map((key) => (
+                        <option key={key} value={key}>
+                          {key}
+                        </option>
+                      ))}
+                  </Select>
+                  {fields.message('timeZone')}
+                </label>
+                <label htmlFor="mx-theme">
+                  테마
+                  <Select id="mx-theme" name="theme" defaultValue={target.theme}>
+                    {Object.entries(themes).map(([key, { name }]) => (
+                      <option key={key} value={key}>
+                        {name}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
               </>
             )}
-            {(panel === 'state' || panel === 'reissue') && access && <CompanyName tenant={access.tenant} />}
             {panel === 'new' && (
               <>
                 {review ? (
@@ -774,10 +798,15 @@ function Console({
                           <Input
                             id="mx-tenant"
                             name="name"
-                            maxLength={100}
                             value={company}
-                            onChange={(e) => nameCompany(e.target.value)}
-                            {...fields.field('name')}
+                            onChange={(e) => {
+                              nameCompany(e.target.value)
+                              if (ownCode) return
+                              const used = tenants?.map((t) => t.domain.split('.')[0]) ?? []
+                              setSlug(suggestedCode(e.target.value, used))
+                              fields.clear('slug')
+                            }}
+                            {...fields.field('name', { limit: 100 })}
                           />
                           {fields.message('name')}
                         </label>
@@ -787,19 +816,19 @@ function Console({
                             <Input
                               id="mx-code"
                               name="slug"
-                              maxLength={32}
                               value={slug}
-                              onChange={(e) => setSlug(e.target.value.toLowerCase())}
+                              onChange={(e) => {
+                                const code = e.target.value.replace(/\s/g, '').toLowerCase()
+                                setSlug(code)
+                                keepCode(!!code)
+                              }}
                               autoCapitalize="none"
                               placeholder="sand"
-                              {...fields.field('slug', 'mx-code-info')}
+                              {...fields.field('slug', companyCode)}
                             />
                             <span>.mingle.test</span>
                           </div>
                           {fields.message('slug')}
-                          <small id="mx-code-info" className="mx-muted">
-                            영문 소문자로 시작하는 3~32자
-                          </small>
                         </div>
                       </div>
                     </section>
@@ -815,10 +844,9 @@ function Console({
                             id="mx-name"
                             name="displayName"
                             aria-label="최고관리자 이름"
-                            maxLength={100}
                             value={ownerName}
                             onChange={(e) => nameOwner(e.target.value)}
-                            {...fields.field('displayName')}
+                            {...fields.field('displayName', { limit: 100 })}
                           />
                           {fields.message('displayName')}
                         </label>
@@ -826,7 +854,7 @@ function Console({
                           domain={(slug || '회사코드') + '.mingle.test'}
                           username={username}
                           update={setUsername}
-                          field={fields.field('username')}
+                          field={fields.field('username', accountId((slug || '회사코드') + '.mingle.test'))}
                           error={fields.message('username')}
                         />
                       </div>
@@ -844,7 +872,7 @@ function Console({
                             pick(value)
                           }}
                           zone={zone}
-                          field={fields.field('timeZone')}
+                          field={fields.field('timeZone', { limit: 80 })}
                           error={fields.message('timeZone')}
                         />
                       </div>
@@ -853,29 +881,28 @@ function Console({
                 )}
               </>
             )}
-            {panel === 'state' && access && (
+            {panel === 'state' && target && (
               <Notice tone={nextState === 'active' ? 'warning' : 'danger'}>
                 {nextState === 'active'
-                  ? access.tenant.name + '의 업무 공간을 다시 열어요.'
+                  ? target.name + '의 업무 공간을 다시 열어요.'
                   : '이용을 정지하면 현재 모든 구성원의 접속이 종료되고 재개할 때까지 로그인할 수 없어요.'}
               </Notice>
             )}
-            {panel === 'reissue' && access && (
+            {panel === 'reissue' && target && (
               <Notice tone="warning">
-                {access.tenant.name} 최고관리자의 비밀번호를 초기화하고 모든 기기에서 로그아웃해요. 본인임을
-                확인한 뒤 진행해 주세요.
+                {target.name} 최고관리자의 비밀번호를 초기화하고 모든 기기에서 로그아웃해요. 본인임을 확인한
+                뒤 진행해 주세요.
               </Notice>
             )}
             {asksReason && (
               <label htmlFor="mx-reason">
-                {panel === 'scope' ? '접근 사유' : '처리 사유'}
+                {reasons[panel]}
                 <Input
                   id="mx-reason"
                   name="reason"
-                  maxLength={500}
                   value={reasonDraft}
                   onChange={(e) => setReasonDraft(e.target.value)}
-                  {...fields.field('reason')}
+                  {...fields.field('reason', { limit: 500 })}
                 />
                 {fields.message('reason')}
               </label>
@@ -931,7 +958,13 @@ function Console({
                 ) : panel === 'scope' ? (
                   '접근 시작'
                 ) : panel === 'state' ? (
-                  '변경'
+                  nextState === 'active' ? (
+                    '운영 재개'
+                  ) : (
+                    '운영 정지'
+                  )
+                ) : panel === 'edit' ? (
+                  '저장'
                 ) : panel === 'reissue' ? (
                   '최고관리자 복구'
                 ) : (
@@ -945,10 +978,10 @@ function Console({
       {issued && (
         <IssuedAccounts
           batch={issued}
-          registration={!access}
+          registration={!target}
           close={() => {
             share(undefined)
-            if (!access) reload()
+            reload()
           }}
         />
       )}

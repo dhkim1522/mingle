@@ -14,14 +14,17 @@ import {
 import { Dialog } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, type Client } from './api'
-import { type Person, problem, useWrite } from './business-common'
+import { type Person, type PersonLabel, problem, useWrite } from './business-common'
 import { FormCanvas, itemName, KindPalette } from './business-form-canvas'
 import {
   copyField,
   countIssues,
   type DraftIssues,
+  descriptionLength,
   type FormDraft,
   issuesOf,
+  lengthIssue,
+  nameLength,
   newField,
   normalize,
   useFormDraft,
@@ -49,6 +52,7 @@ export function FormEditor({
   client,
   session,
   people,
+  names,
   teams,
   form,
   close,
@@ -57,6 +61,7 @@ export function FormEditor({
   client: Client
   session: Schema['Session']
   people: Person[]
+  names: PersonLabel[]
   teams: Schema['Team'][]
   form?: ApprovalForm
   close: () => void
@@ -70,6 +75,8 @@ export function FormEditor({
   const [sheet, openSheet] = useState<'form' | 'add' | 'item'>()
   const [preview, setPreview] = useState(false)
   const [issues, setIssues] = useState<DraftIssues>(noIssues)
+  // A too long text is marked while typing. Only a refused save says that saving failed.
+  const [refused, setRefused] = useState(false)
   const [focusIssue, setFocusIssue] = useState(0)
   const action = useAction()
   const write = useWrite(client)
@@ -82,6 +89,7 @@ export function FormEditor({
   const full = fields.length >= MAX_FIELDS
   const used = fields.some((f) => f.kind === 'file')
   const problems = countIssues(issues)
+  if (refused && !problems) setRefused(false)
   const locked = !!kept.found || action.busy
   const change = (patch: Partial<FormDraft>) => setDraft((current) => ({ ...current, ...patch }))
   const clear = (id: string) =>
@@ -143,11 +151,17 @@ export function FormEditor({
   }
   function show(found: DraftIssues) {
     setIssues(found)
+    setRefused(true)
     canvas.current?.scrollTo({ top: 0 })
     requestAnimationFrame(() => jump.current?.focus())
   }
   function goToFirst() {
     if (issues.name) return nameField.current?.focus()
+    if (issues.description) {
+      select(undefined)
+      if (narrow) openSheet('form')
+      return setFocusIssue((n) => n + 1)
+    }
     if (issues.fields)
       return canvas.current?.querySelector<HTMLElement>('.bfe-empty button, [data-form-item] button')?.focus()
     const bad = fields.find((f) => issues.items[f.id])
@@ -200,20 +214,34 @@ export function FormEditor({
         aria-label="양식 이름"
         placeholder={form ? '양식 이름' : '양식 이름 (예: 출장 신청서)'}
         value={draft.name}
-        maxLength={60}
         disabled={locked}
         aria-invalid={!!issues.name || undefined}
         aria-describedby={issues.name ? 'bfe-name-error' : undefined}
         onChange={(e) => {
           change({ name: e.target.value })
-          setIssues((current) => ({ ...current, name: undefined }))
+          setIssues((current) => ({ ...current, name: nameLength(e.target.value) }))
         }}
       />
       <FieldError id="bfe-name-error">{issues.name}</FieldError>
     </>
   )
   let banner: ReactNode = alertFor(action.error)
-  if (kept.found)
+  if (kept.found && kept.stale)
+    banner = (
+      <div className="bfe-bar" role="status">
+        <CircleAlert size={18} aria-hidden />
+        <p>
+          <b>보관한 수정을 이어서 할 수 없어요.</b>
+          <span>
+            {stamp(kept.found.savedAt, session.timeZone)}에 보관한 뒤 다른 곳에서 이 양식을 먼저 변경했어요.
+          </span>
+        </p>
+        <Button variant="secondary" onClick={kept.discard}>
+          확인
+        </Button>
+      </div>
+    )
+  else if (kept.found)
     banner = (
       <div className="bfe-bar" role="status">
         <RotateCcw size={18} aria-hidden />
@@ -224,10 +252,10 @@ export function FormEditor({
         <Button variant="secondary" onClick={kept.discard}>
           버리기
         </Button>
-        <Button onClick={kept.resume}>이어서 하기</Button>
+        <Button onClick={kept.resume}>이어 쓰기</Button>
       </div>
     )
-  else if (problems)
+  else if (refused && problems)
     banner = (
       <div className="bfe-bar" data-tone="danger" role="alert">
         <CircleAlert size={18} aria-hidden />
@@ -247,14 +275,27 @@ export function FormEditor({
       issue={issues.items[field.id]}
       change={(patch) => {
         change({ fields: fields.map((f) => (f.id === field.id ? { ...f, ...patch } : f)) })
-        clear(field.id)
+        const long = lengthIssue({ ...field, ...patch })
+        if (!long) return clear(field.id)
+        setIssues((current) => ({ ...current, items: { ...current.items, [field.id]: long } }))
       }}
       up={index > 0 ? () => move(-1) : undefined}
       down={index < fields.length - 1 ? () => move(1) : undefined}
       remove={() => remove(field)}
     />
   )
-  const formSettings = <FormSettings draft={draft} people={people} change={change} />
+  const formSettings = (
+    <FormSettings
+      draft={draft}
+      issue={issues.description}
+      directory={{ people, names, teams, session }}
+      change={(patch) => {
+        change(patch)
+        if ('description' in patch)
+          setIssues((current) => ({ ...current, description: descriptionLength(patch.description) }))
+      }}
+    />
+  )
   const fieldsError = issues.fields && <small className="mg-field-error">{issues.fields}</small>
   const empty = (text: ReactNode) => (
     <div className="bfe-empty" data-invalid={!!issues.fields || undefined}>
@@ -447,13 +488,7 @@ export function FormEditor({
                       {fieldsError}
                     </>
                   ) : (
-                    empty(
-                      <>
-                        왼쪽에서 항목을 누르거나 끌어다 놓아 추가해요.
-                        <br />
-                        자주 쓰는 항목부터 넣어 볼까요?
-                      </>,
-                    )
+                    empty('자주 쓰는 항목부터 넣어 볼까요?')
                   )}
                 </section>
               </div>
@@ -489,7 +524,7 @@ export function FormEditor({
           {preview && (
             <FormPreview
               draft={draft}
-              directory={{ people, teams }}
+              directory={{ people, names, teams, session }}
               me={session.membership.membershipId}
               narrow={narrow}
               close={() => setPreview(false)}

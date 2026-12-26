@@ -4,10 +4,12 @@ import { Button, Notice } from '@mingle/ui'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { alertFor } from './controls'
+import { saveFile } from './device'
 import './file.css'
 import type { Client } from './api'
 import { useFieldErrors } from './field-errors'
-import { usernamePattern } from './issued-accounts'
+import { accountId, broken, cleanAccountId, emailAddress } from './field-rules'
+import { dayLabel } from './workspace-data'
 
 type Props = {
   onReviewTitle: (title?: string) => void
@@ -28,6 +30,7 @@ const basic = ['아이디', '이름', '부서']
 if (passwordLinksEnabled) basic.push('개인 이메일')
 const extra = ['사용자 유형', '직책', '사번', '직급', '입사일']
 const header = [...basic, ...extra].join(',')
+const template = '\ufeff' + header + '\r\n'
 function isDate(v: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith('0000')) return false
   const parsed = new Date(v + 'T00:00:00Z')
@@ -36,7 +39,6 @@ function isDate(v: string) {
 // Spreadsheet date cells arrive as Date objects; keep them as calendar dates.
 const cell = (value: unknown) =>
   value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '').trim()
-const pattern = new RegExp('^(?:' + usernamePattern + ')$')
 
 type SourceRow = { row: number; values: string[] }
 function parseCsv(source: string) {
@@ -113,21 +115,23 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
     const [userType = '', title = '', employeeNumber = '', position = '', joinedOn = ''] = values.slice(
       basic.length,
     )
-    const username = id.toLowerCase()
+    const username = cleanAccountId(id, domain)
     const matches = teams.filter((t) => t.name === team)
-    const hr = [employeeNumber, position, joinedOn]
-    const record = hr.every(Boolean) ? { employeeNumber, position, joinedOn } : undefined
+    const record =
+      position && joinedOn ? { position, joinedOn, ...(employeeNumber && { employeeNumber }) } : undefined
     const scoped = records && !!mine && (mine.hrAll || matches.some((t) => mine.hrTeamIds.includes(t.id)))
     function validate() {
       if (values.slice(columns).some(Boolean)) return '열 개수를 확인해 주세요.'
       if (
         passwordLinksEnabled &&
-        (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(personalEmail) ||
-          personalEmail.length > 254 ||
+        (!personalEmail ||
+          broken(emailAddress, personalEmail, true) ||
           personalEmail.toLowerCase() === username + '@' + domain)
       )
         return '개인 이메일을 확인해 주세요.'
-      if (!pattern.test(username)) return '아이디 형식 오류'
+      if (!username) return '아이디를 입력해 주세요.'
+      const malformed = broken(accountId(domain), username, true)
+      if (malformed) return '아이디 · ' + malformed
       if (seen.has(username)) return '명단에 중복된 아이디'
       if (existing.has(username + '@' + domain)) return '이미 사용 중인 아이디'
       if (!displayName || displayName.length > 100) return '이름을 확인해 주세요.'
@@ -135,11 +139,12 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
       if (!matches.length) return '등록된 부서 이름을 입력해 주세요.'
       if (!listed(catalog.userTypes, userType)) return '사용자 유형 목록에 없는 값'
       if (!listed(catalog.titles, title)) return '직책 목록에 없는 값'
-      if (hr.some(Boolean) && !record) return '사번, 직급, 입사일을 모두 입력하거나 모두 비워 주세요.'
+      if ((employeeNumber || position || joinedOn) && !record)
+        return '인사 정보를 등록하려면 직급과 입사일을 모두 입력해 주세요.'
       if (!record) return ''
       if (!scoped) return '인사 정보는 이 부서의 인사 담당자만 입력할 수 있어요.'
       if (employeeNumber.length > 100) return '사번은 100자 이내로 입력해 주세요.'
-      if (numbers.has(employeeNumber)) return '명단에 중복된 사번'
+      if (employeeNumber && numbers.has(employeeNumber)) return '명단에 중복된 사번'
       if (!isDate(joinedOn)) return '입사일은 실제 날짜로 입력해 주세요. 예) 2026-03-02'
       if (!listed(catalog.ranks, position)) return '직급 목록에 없는 값'
       return ''
@@ -169,11 +174,13 @@ export function BulkAccounts(props: Props) {
   const [rows, load] = useState<Entry[]>([])
   const [filename, setFilename] = useState('')
   const [reading, wait] = useState(false)
+  const [templateError, setTemplateError] = useState('')
   const fields = useFieldErrors<'file'>('ma-bulk')
   async function preview(file?: File) {
     props.onReviewTitle()
     setFilename(file?.name ?? '')
     fields.clear()
+    setTemplateError('')
     load([])
     if (!file) return
     wait(true)
@@ -210,8 +217,15 @@ export function BulkAccounts(props: Props) {
             </div>
             <a
               className="mx-download"
-              href={'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + header + '\r\n')}
+              href={'data:text/csv;charset=utf-8,' + encodeURIComponent(template)}
               download="밍글-구성원.csv"
+              onClick={(event) => {
+                event.preventDefault()
+                setTemplateError('')
+                saveFile(new Blob([template], { type: 'text/csv' }), '밍글-구성원.csv').catch(() =>
+                  setTemplateError('저장하지 못했어요. 다시 시도해 주세요.'),
+                )
+              }}
             >
               <Download size={16} />
               CSV 양식 받기
@@ -223,17 +237,18 @@ export function BulkAccounts(props: Props) {
               <dd>{basic.join(', ')}</dd>
             </div>
             <div>
-              <dt>선택 2열</dt>
-              <dd>사용자 유형, 직책</dd>
+              <dt>선택 3열</dt>
+              <dd>사용자 유형, 직책, 사번</dd>
             </div>
             <div>
-              <dt>인사 3열</dt>
-              <dd>사번, 직급, 입사일</dd>
+              <dt>인사 2열</dt>
+              <dd>직급, 입사일</dd>
             </div>
           </dl>
-          <Notice>
-            필수 열만 있는 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 세 항목을 함께 입력해 주세요.
-          </Notice>
+          <small className="mx-muted">
+            필수 열만 있는 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 직급과 입사일을 함께 입력해
+            주세요.
+          </small>
         </>
       )}
       <div className={rows.length ? 'ma-bulk-change mx-inline' : 'mx-stack ma-upload'}>
@@ -242,7 +257,7 @@ export function BulkAccounts(props: Props) {
           {filename ? '파일 다시 선택' : '파일 선택'}
           <input
             aria-label="구성원 명단"
-            {...fields.field('file', 'mx-file-formats')}
+            {...fields.field('file', { describedBy: 'mx-file-formats' })}
             type="file"
             disabled={reading || busy}
             accept=".csv,.xlsx"
@@ -282,7 +297,11 @@ export function BulkAccounts(props: Props) {
                         account.contact?.title,
                         account.record?.position,
                         account.record?.employeeNumber,
-                        account.record?.joinedOn,
+                        // A date that failed the check stays as typed so it can be found in the file.
+                        account.record &&
+                          (isDate(account.record.joinedOn)
+                            ? dayLabel(account.record.joinedOn, true)
+                            : account.record.joinedOn),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -304,7 +323,7 @@ export function BulkAccounts(props: Props) {
           )}
         </>
       )}
-      {alertFor(error)}
+      {alertFor(error || templateError)}
       <div className="mx-actions">
         <Button variant="secondary" onClick={props.cancel} disabled={busy}>
           취소

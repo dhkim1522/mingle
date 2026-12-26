@@ -1,19 +1,31 @@
+import { kit, wordmark } from '@mingle/assets'
+import type { Schema } from '@mingle/contracts'
+import { type Theme, themes } from '@mingle/themes'
 import {
+  Button,
+  EmptyState,
+  IconButton,
+  IconTile,
+  Input,
+  Modal,
+  Notice,
+  ThemePicker,
+  Toaster,
+  toast,
+} from '@mingle/ui'
+import { ChevronRight, CircleAlert, Copy, ShieldCheck } from 'lucide-react'
+import {
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useEffectEvent,
   useRef,
   useState,
-  type ComponentProps,
-  type ReactNode,
-  type FormEvent,
 } from 'react'
-import type { Schema } from '@mingle/contracts'
-import { ChevronRight, ShieldCheck } from 'lucide-react'
-import { wordmark, kit } from '@mingle/assets'
-import { themes, type Theme } from '@mingle/themes'
-import { Button, Input, IconTile, Modal, Notice, ThemePicker, Toaster } from '@mingle/ui'
 import { ApiError } from './api'
+import { findUpdate } from './device'
 import { FieldRejected } from './field-errors'
 
 export function errorMessage(error: unknown) {
@@ -96,7 +108,9 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
     </Modal>
   )
   return {
-    markEdited: () => {
+    markEdited: (event?: FormEvent) => {
+      // Looking for someone in a list changes nothing yet.
+      if (event?.target instanceof HTMLInputElement && event.target.type === 'search') return
       edited.current = true
     },
     reset,
@@ -163,13 +177,14 @@ export function Starting() {
 
 export function Loading({ error, reload }: { error?: string; reload?: () => void }) {
   return error ? (
-    <div className="mx-form">
-      <Notice tone="danger">{error}</Notice>
-      {reload && (
-        <Button variant="secondary" onClick={reload}>
-          다시 불러오기
-        </Button>
-      )}
+    <div role="alert">
+      <EmptyState icon={CircleAlert} title="불러오지 못했어요" description={error}>
+        {reload && (
+          <Button variant="secondary" onClick={reload}>
+            다시 시도
+          </Button>
+        )}
+      </EmptyState>
     </div>
   ) : (
     <p className="mx-muted" role="status">
@@ -221,8 +236,18 @@ export function submitted(handler: (values: FormData) => void) {
     handler(new FormData(event.currentTarget))
   }
 }
-export function stamp(iso: string, timeZone?: string) {
-  return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone })
+// "12월 14일 오전 3:00". Another year adds the year.
+export function stamp(iso: string, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  const at = new Date(iso)
+  const year = (date: Date) => date.toLocaleDateString('en', { year: 'numeric', timeZone })
+  return at.toLocaleString('ko-KR', {
+    year: year(at) === year(new Date()) ? undefined : 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone,
+  })
 }
 
 export function roleLabel(roles: Schema['Roles']) {
@@ -262,7 +287,7 @@ export function SettingsFields({
       </fieldset>
       <label htmlFor="mx-zone">
         시간대
-        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" maxLength={80} {...field} />
+        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" {...field} />
         {error}
       </label>
       <datalist id="mx-zones">
@@ -271,6 +296,23 @@ export function SettingsFields({
         ))}
       </datalist>
     </>
+  )
+}
+
+/** Copies a value shown beside it. `object` is the label with its particle: 이메일을, 전화번호를. */
+export function CopyButton({ label, object, value }: { label: string; object: string; value: string }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value)
+      toast.success(`${object} 복사했어요`)
+    } catch {
+      toast.error(`${object} 선택해 직접 복사해 주세요.`)
+    }
+  }
+  return (
+    <IconButton label={`${label} 복사`} onClick={copy}>
+      <Copy size={16} />
+    </IconButton>
   )
 }
 
@@ -315,4 +357,16 @@ const fixedControls = [
   '.msw-new-room',
   '.mg-modal :is(.mx-actions, .biz-actions, .mp-actions)',
 ].join()
-export const Toasts = () => <Toaster above={fixedControls} />
+export function Toasts() {
+  useEffect(() => {
+    void findUpdate().then((install) => {
+      if (!install) return
+      const start = () =>
+        void install().catch(() =>
+          toast.error('업데이트하지 못했어요.', { action: { label: '다시 시도', onClick: start } }),
+        )
+      toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: start } })
+    })
+  }, [])
+  return <Toaster above={fixedControls} />
+}

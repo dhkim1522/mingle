@@ -19,6 +19,7 @@ import {
   root,
   runtimeDb,
   release as revision,
+  clientAddress,
 } from './config'
 import { logoMultipart } from './logo'
 import { route } from './contract'
@@ -27,6 +28,7 @@ import { expireDrafts, multipart } from './files'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
+import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
 
@@ -64,11 +66,8 @@ async function denied(ctx: Access) {
     return
   }
   const { db, auth } = ctx
-  if (ctx.op === 'selectTenant') {
-    await db.query(
-      "INSERT INTO global_activity(owner_id,action,result) VALUES ($1,'tenantSelectionDenied','denied')",
-      [auth.account_id],
-    )
+  if (['selectTenant', 'changeTenant', 'editTenant', 'recoverTenant'].includes(ctx.op)) {
+    await recordDenied(ctx)
   } else if (auth.scope_id && auth.tenant_id) {
     ctx.scope = auth.scope_id
     await db.query('BEGIN')
@@ -130,11 +129,9 @@ class ApiController {
       member: '',
       roles: none,
       requestId: res.locals.requestId,
+      nativeApp: /\bMingleApp\/\d/.test(req.get('user-agent') ?? ''),
       events: [],
-      source:
-        (pilot ? req.get('x-forwarded-for')?.split(',').at(-1)?.trim() : undefined) ??
-        req.socket.remoteAddress ??
-        host,
+      source: clientAddress(pilot, req.get('x-forwarded-for'), req.socket.remoteAddress),
       sid: '',
       auth: undefined as unknown as Login,
     }
@@ -169,7 +166,7 @@ class ApiController {
           httpOnly: true,
           sameSite: 'lax',
           path: '/',
-          ...(ctx.cookie ? {} : { maxAge: 0 }),
+          ...(ctx.cookie ? (ctx.cookieUntil ? { expires: ctx.cookieUntil } : {}) : { maxAge: 0 }),
         })
       const etag = (response.body as { etag?: string } | undefined)?.etag
       if (etag) res.setHeader('ETag', etag)
@@ -177,7 +174,7 @@ class ApiController {
     } catch (error) {
       await db.query('ROLLBACK')
       if (ctx.onRollback)
-        await ctx.onRollback().catch(() => console.error('Pending object cleanup', ctx.requestId))
+        await ctx.onRollback().catch(() => console.error('Follow-up after rollback', ctx.op, ctx.requestId))
       if (error instanceof ApiFailure && (ctx.surface === 'platform' || error.status === 403))
         try {
           await denied(ctx)
@@ -214,7 +211,13 @@ async function start() {
         SELECT form_values FROM approvals LIMIT 0; SELECT active FROM approval_forms LIMIT 0; SELECT member_id FROM approval_form_owners LIMIT 0;
         SELECT name_version FROM rooms LIMIT 0; SELECT pinned_at,alerts,hidden_seq FROM room_members LIMIT 0; SELECT kind,mention_all,forwarded FROM messages LIMIT 0;
         SELECT member_id FROM message_mentions LIMIT 0; SELECT mention FROM notices LIMIT 0;
-        SELECT ended_at FROM room_notices LIMIT 0`)
+        SELECT ended_at FROM room_notices LIMIT 0;
+        SELECT enabled FROM attendance_networks LIMIT 0; SELECT detail FROM changes LIMIT 0;
+        SELECT reason,scope_id,collection FROM global_activity LIMIT 0;
+        SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
+        SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;
+        SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
+        SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })
@@ -276,6 +279,9 @@ async function start() {
       },
     }),
   )
+  // Installed apps check mingle.svg from another origin to see whether the server works. It must stay an image
+  // here, and without `Cross-Origin-Resource-Policy: same-origin`: with that header a server error looks to
+  // the apps like a lost internet connection (`packages/assets/app/index.js`).
   for (const file of ['notification-worker.js', 'app.webmanifest', 'mingle.svg']) {
     server.get('/' + file, (_req: Request, res: Response) => res.sendFile(file, { root: web }))
   }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { starterForms } from './approval-forms.mjs'
+import { chooseOne, peopleField, peopleList } from './people.mjs'
 
 const longName = '해외 전시회 참가와 협력사 방문을 함께 진행하는 부서의 출장비와 준비물 구매 통합 신청서'
 const longLabel = '행사 준비 과정에서 새로 확인된 협력사별 요청 사항과 처리 의견'
@@ -93,7 +94,7 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await expect(editor.getByText('저장하지 않은 수정이 있어요.')).toBeVisible()
   await expect(button('저장')).toBeDisabled()
   await inspect('approval-form-draft')
-  await button('이어서 하기').click()
+  await button('이어 쓰기').click()
   await expect(items).toHaveCount(15)
   await expect(editor.getByText(/이 기기에 임시 보관됨 · /)).toBeVisible()
   const stored = await page.evaluate(() =>
@@ -147,28 +148,27 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   // The preview takes input the way members will see it, and drops it on close.
   await button('미리 보기').click()
   await expect(dialog).toHaveAccessibleName(await name.inputValue().catch(() => /통합 신청서/))
-  await expect(dialog.getByText('미리 보기에서 입력한 내용은 저장되지 않아요.')).toBeVisible()
   await button('필수 항목 확인', dialog).click()
   await expect(dialog.getByLabel('문서 제목')).toBeFocused()
   await expect(dialog.getByText(`${longLabel}`).last()).toBeVisible()
-  const person = dialog.getByRole('combobox', { name: '구성원' })
+  const person = peopleField(dialog, '구성원')
+  const list = peopleList(dialog, '구성원')
   // The writer starts in the one-person item. The department follows whoever is chosen there.
-  await expect(person).not.toHaveValue('')
+  await expect(person).not.toHaveText(/선택/)
   await expect(dialog.getByRole('combobox', { name: '부서' })).toHaveValue('')
-  await person.fill('없는 사람 이름')
-  await expect(dialog.getByText('찾는 결과가 없어요.')).toBeVisible()
-  await person.fill('')
-  await expect(dialog.getByRole('listbox').getByRole('option').first()).toBeVisible()
+  await person.click()
+  const search = list.getByRole('searchbox')
+  await search.fill('없는 사람 이름')
+  await expect(list.getByText('검색 결과가 없어요.')).toBeVisible()
+  await search.fill('')
   await inspect('approval-form-preview')
-  await person.focus()
-  await page.keyboard.press('ArrowDown')
+  // Escape folds the list and leaves the window open.
+  await search.focus()
   await page.keyboard.press('Escape')
-  await expect(dialog.getByRole('listbox')).toHaveCount(0)
-  await expect(person).toBeVisible()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  await expect(dialog.getByRole('list', { name: '고른 구성원' })).toHaveCount(0)
-  await expect(person).not.toHaveValue('')
+  await expect(list).toHaveCount(0)
+  await expect(person).toBeFocused()
+  await chooseOne(dialog, '구성원', '이윤서')
+  await expect(person).toHaveText('이윤서')
   await expect(dialog.getByRole('textbox', { name: '부서' })).toHaveValue(/팀$/)
   await button('휴대폰 폭', dialog).click()
   assert.equal(Math.round((await dialog.boundingBox()).width), 406)
@@ -240,6 +240,48 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
     }
     expect(now).toBe('먼저 저장한 설명')
   }).toPass()
+
+  // The same happens while an edit is only kept. Resuming could never be saved, so it is not offered.
+  await description.fill('보관한 설명')
+  await expect(editor.getByText(/이 기기에 임시 보관됨 · /)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  // Another tab may keep an edit of a newer version than this list shows. That edit can still be saved.
+  const shift = (by) =>
+    page.evaluate((by) => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('mingle.approvalForm.'))
+      const value = JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({ ...value, version: value.version + by }))
+    }, by)
+  for (const by of [1, -1]) {
+    await shift(by)
+    await open('출장 신청서')
+    await expect(button('이어 쓰기')).toBeVisible()
+    if (by > 0) {
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
+  }
+  await theirs('그사이 저장한 설명')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  const stale = editor.getByText('보관한 수정을 이어서 할 수 없어요.')
+  await expect(async () => {
+    await open('출장 신청서')
+    const seen = await stale.isVisible()
+    if (!seen) {
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
+    expect(seen).toBe(true)
+  }).toPass()
+  await expect(editor.getByText(/에 보관한 뒤 다른 곳에서 이 양식을 먼저 변경했어요\.$/)).toBeVisible()
+  await expect(button('이어 쓰기')).toHaveCount(0)
+  await expect(button('저장')).toBeDisabled()
+  await button('확인').click()
+  await expect(stale).toHaveCount(0)
+  await expect(description).toHaveValue('그사이 저장한 설명')
+
   // A form too large for the server says so, not the attachment limit.
   const forms = '**/v1/admin/approval-forms/**'
   const tooLarge = (request) =>

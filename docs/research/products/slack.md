@@ -1,6 +1,6 @@
 # Slack
 
-조사일 2026-12-21 · 범위: 메신저(1:1·그룹 DM·채널), 알림 목록. [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-26 · 범위: 메신저(1:1·그룹 DM·채널), 대화방 안 검색(2026-12-26), 알림 목록, 사람 찾기, 내 상태, 워크스페이스 아이콘·이름·도메인 설정, 관리자 감사 로그(2026-12-26). [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 사람 추가와 그룹 전환
 
@@ -23,7 +23,7 @@
 
 ## 퇴사와 비활성 사용자
 
-- 비활성화해도 메시지·이름을 지우지 않고 모든 채널에서 뺀다. — [비활성화](https://slack.com/help/articles/204475027-Deactivate-a-member)
+- 비활성화해도 메시지와 이름·표시 이름·프로필 사진을 지우지 않고 모든 채널에서 뺀다(2026-12-25 재확인). — [비활성화](https://slack.com/help/articles/204475027-Deactivate-a-member)
 - 비활성 상대와의 1:1 화면, 그 방에서 초대할 때의 동작은 확인 못 함.
 
 ## 공지와 고정
@@ -72,6 +72,42 @@
 - PC는 탐색 막대의 Activity를 누르면 대화 목록 자리에 알림 목록이 나오고, 항목을 열면 목록은 그대로 두고 오른쪽에 원문이 열린다. — [화면 읽기 프로그램](https://slack.com/help/articles/360000411963-Use-Slack-with-a-screen-reader)
 - 개별 읽음(R)·지우기(C), 여러 개 선택해 모두 읽음, Unreads·Mentions 등 필터. 모바일은 하단 Activity 탭. — [Activity](https://slack.com/help/articles/19693583638803-Get-your-work-done-from-the-Activity-view)
 - 2023-08 재설계로 Activity 탭 신설, 2026-05 ‘피드가 아니라 인박스’로 개편. — [재설계](https://slack.com/blog/productivity/a-redesigned-slack-built-for-focus), [인박스 개편](https://slack.com/blog/news/slack-activity-triage-for-notifications)
+
+## 날짜 칸
+
+- 빈 날짜 칸에는 형식 대신 “Select a date” 같은 문구를 두고, 고르면 날짜를 표시한다. 처음 값(`initial_date`)을 미리 넣을 수 있다(2026-12-24 확인). — [Date picker element](https://docs.slack.dev/reference/block-kit/block-elements/date-picker-element)
+
+## 사람 찾기
+
+- People 탭에서 이름, 직함, 팀, 이메일로 찾는다. — [Browse people](https://slack.com/help/articles/360003534892)
+
+## 내 상태
+
+[status]: https://slack.com/intl/ko-kr/help/articles/201864558-Slack-상태-및-대화-가능-여부-설정
+[ooo]: https://slack.com/intl/ko-kr/help/articles/20584016893843-부재-중-상태-설정
+
+- 프로필 사진에서 상태를 바로 쓰거나 제안된 상태를 고르고, 지울 시기를 정한다. 지금 상태는 ‘상태 지우기’로 없앤다. — [상태][status]
+- 이모티콘은 이름이 보이는 곳마다 붙고, 전체 내용은 프로필이나 커서를 올렸을 때 보인다. 데스크톱은 30분 동안 쓰지 않으면 자리 비움이 된다. — [상태][status]
+- 부재 중이면 이름 옆 표시와 DM 입력칸 위 안내가 나오고, 멘션한 사람에게 부재 메시지를 보여 준다. — [부재 중][ooo]
+
+## 워크스페이스 아이콘과 이름
+
+- 회사가 올린 정사각 아이콘으로 워크스페이스를 구분한다. — [아이콘 등록](https://slack.com/help/articles/204379773-Upload-a-Slack-icon)
+- 왼쪽 위 워크스페이스 아이콘을 누르면 로그인한 워크스페이스 목록이 열린다. — [전환](https://slack.com/help/articles/1500002200741-Switch-between-workspaces)
+
+## 워크스페이스 이름과 도메인 설정
+
+- 이름과 주소는 소유자가 ‘Edit workspace’의 ‘Name and URL’에서 바꾼다. — [이름 변경](https://slack.com/help/articles/201663443-Change-your-workspace-or-org-name-and-URL)
+- 아이콘은 소유자와 관리자가 올리고 잘라 저장한다. Enterprise 조직은 ‘Name, domain, and icon’ 한 줄에서 함께 바꾼다. — [아이콘 등록](https://slack.com/help/articles/204379773-Upload-a-Slack-icon)
+- 이메일 도메인은 ‘Workspace settings > Security > Email domains’에서 확인한다. — [도메인 확인](https://slack.com/help/articles/5513043606547-Claim-and-verify-email-domains)
+
+## 대화방 안 검색
+
+- 열어 둔 대화에서 ⌘F(Windows는 Ctrl+F)로 그 대화 안을 찾는다. 전체 검색에서는 `in:`으로 좁힌다. 모바일 방법과 결과 위치는 확인 못 함. — [Slack 검색](https://slack.com/help/articles/202528808-Search-in-Slack)
+
+## 관리자 감사 로그
+
+- Enterprise 요금제에서 조직 소유자와 감사 로그 관리자만 조직 설정의 ‘Security → Audit logs’에서 본다. 기간, 행동한 사람, 대상, 이벤트로 거르고 최대 2년 보관한다. — [감사 로그](https://slack.com/help/articles/360000394286-Audit-logs-in-Slack)
 
 ## 확인 필요
 

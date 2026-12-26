@@ -7,7 +7,7 @@ import {
   IconTile,
   Input,
   Modal,
-  Notice,
+  PickFilter,
   SearchField,
   Select,
   toast,
@@ -15,7 +15,6 @@ import {
 import { ScheduleItem, type TaskStatus } from '@mingle/ui/patterns/work'
 import {
   CalendarDays,
-  CalendarPlus,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -29,8 +28,9 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useBoardMoves } from './board-moves'
-import { useCommand, alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
+import { PeopleMenu } from './people-picker'
 import { usePreferences } from './preferences'
 import { TaskBoard } from './workspace-board'
 import {
@@ -40,6 +40,7 @@ import {
   monthAt,
   monthGrid,
   type Project,
+  periodLabel,
   type Schedule,
   type Task,
   type Team,
@@ -330,7 +331,7 @@ function TeamPanel({
           <div className="msw-row">
             {!board && (
               <Button onClick={() => schedule('new')}>
-                <CalendarPlus size={18} />새 일정
+                <Plus size={18} />새 일정
               </Button>
             )}
             <Button variant={board ? 'primary' : 'secondary'} onClick={() => add()}>
@@ -370,6 +371,7 @@ function TeamPanel({
             ref={searchBox}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && searchToggle.current?.offsetWidth && !query) {
+                e.preventDefault()
                 setSearchOpen(false)
                 searchToggle.current.focus()
               }
@@ -395,20 +397,21 @@ function TeamPanel({
               </option>
             ))}
           </Select>
-          <Select
-            compact
-            className="msw-assignee"
-            aria-label="담당자 필터"
-            value={assignee}
-            onChange={(e) => filterAssignee(e.target.value)}
-          >
-            <option value="">모든 담당자</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.displayName}
-              </option>
-            ))}
-          </Select>
+          <PeopleMenu
+            name="담당자 필터"
+            none="모든 담당자"
+            directory={{ ...directory, people: directory.members }}
+            candidates={people}
+            value={assignee ? [assignee] : []}
+            onChange={([id = '']) => filterAssignee(id)}
+            trigger={
+              <PickFilter
+                className="msw-assignee"
+                label="담당자 필터"
+                value={assignee ? memberLabel(directory, assignee) : '모든 담당자'}
+              />
+            }
+          />
           <IconButton label="필터 초기화" className="msw-reset" disabled={!filtered} onClick={clear}>
             <RotateCcw size={16} />
           </IconButton>
@@ -442,7 +445,7 @@ function TeamPanel({
             <Loading {...tasks} />
           ) : (assignee || term) && !results.length ? (
             <div className="msw-intro msw-panel-empty">
-              <EmptyState icon={Search} title="조건에 맞는 업무가 없어요">
+              <EmptyState icon={Search} title="검색 결과가 없어요">
                 <Button variant="secondary" onClick={clear}>
                   모든 업무 보기
                 </Button>
@@ -452,7 +455,7 @@ function TeamPanel({
             <div className="msw-intro msw-panel-empty">
               <EmptyState
                 icon={Columns3}
-                title="아직 등록된 업무가 없어요"
+                title="업무가 없어요"
                 description={team.name + '의 첫 업무를 만들어 보세요.'}
               />
             </div>
@@ -486,10 +489,7 @@ function TeamPanel({
                 <Badge tone="blue">일정</Badge>
                 <Badge tone="warning">부재</Badge>
               </div>
-              <small>
-                {session.timeZone}
-                {filtered && ' · 필터는 업무에만 적용돼요.'}
-              </small>
+              {filtered && <small>필터는 업무에만 적용돼요.</small>}
             </div>
             {items.rows ? (
               <Calendar
@@ -619,15 +619,7 @@ function TeamPanel({
                   </Button>
                 </div>
               )}
-              {!editingProject && <Notice>{team.name} 구성원에게 공개해요.</Notice>}
-              <div className="mx-actions">
-                <Button variant="secondary" onClick={closeProject} disabled={action.busy}>
-                  취소
-                </Button>
-                <Button loading={action.busy} type="submit">
-                  {editingProject ? '변경' : '만들기'}
-                </Button>
-              </div>
+              {!editingProject && <small>{`${team.name} 구성원 ${people.length}명에게 공개`}</small>}
               {editingProject && (
                 <>
                   <p>
@@ -652,6 +644,14 @@ function TeamPanel({
                   </Button>
                 </>
               )}
+              <div className="mx-actions">
+                <Button variant="secondary" onClick={closeProject} disabled={action.busy}>
+                  취소
+                </Button>
+                <Button loading={action.busy} type="submit">
+                  {editingProject ? '변경' : '만들기'}
+                </Button>
+              </div>
             </form>
           </Modal>
         )}
@@ -721,10 +721,7 @@ function Calendar({
     const value = item.type === 'event' ? item.event : item
     const start = wallClock(value.startsAt, zone)
     const end = wallClock(value.endsAt, zone)
-    const period =
-      start.slice(0, 10) === end.slice(0, 10)
-        ? `${start.slice(11)}–${end.slice(11)}`
-        : `${start.slice(5).replace('T', ' ')}–${end.slice(5).replace('T', ' ')}`
+    const period = periodLabel(start, end)
     // Subtract a millisecond because midnight belongs to the following day.
     const through = wallClock(new Date(Date.parse(value.endsAt) - 1).toISOString(), zone).slice(0, 10)
     return {
@@ -771,7 +768,7 @@ function Calendar({
       dates={dates}
       today={today}
       month={month}
-      empty="등록된 업무나 일정이 없어요."
+      empty="업무나 일정이 없어요"
     />
   )
 }
@@ -814,7 +811,7 @@ export function MonthView({
       const list = agendaRef.current
       const calendar = list?.closest('.msw-calendar')
       if (!list?.offsetHeight || !calendar) return
-      const first = list.querySelector('.msw-agenda-line, p') ?? list
+      const first = list.querySelector('.msw-agenda-line, .mg-empty') ?? list
       const delta = first.getBoundingClientRect().bottom - calendar.getBoundingClientRect().bottom
       if (delta > 0) calendar.scrollTop += delta + 8
     })
@@ -876,7 +873,7 @@ export function MonthView({
             </div>
           ))
         ) : (
-          <p>{empty}</p>
+          <EmptyState icon={CalendarDays} title={empty} />
         )}
       </div>
     </>

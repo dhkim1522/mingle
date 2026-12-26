@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
 import { appSecrets } from './config'
+import type { WorkDetail } from './work-history'
 
 export type Notice = {
   tenant: string
@@ -35,8 +36,14 @@ export interface Access extends Context {
   auth: Login
   surface: 'app' | 'platform'
   scope?: string
+  // The company access an operator's screen says it is in; see confirm() in platform.ts.
+  claimed?: string
+  // What the operator gave for this request; kept with the company's audit.
+  reason?: string
   events: Notice[]
   cookie?: string
+  cookieUntil?: Date
+  nativeApp?: boolean
   mail?: boolean
   onRollback?: () => Promise<void>
 }
@@ -163,11 +170,12 @@ export async function audit(
   id?: string,
   result = 'allowed',
   reason?: string,
+  detail?: WorkDetail,
 ) {
   const owner = ctx.surface === 'platform'
   await ctx.db.query(
-    `INSERT INTO audit(tenant_id,actor_type,actor_id,scope_id,action,target_type,target_id,reason,result,request_id)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    `INSERT INTO audit(tenant_id,actor_type,actor_id,scope_id,action,target_type,target_id,reason,result,request_id,detail)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
     [
       ctx.tenant,
       owner ? 'owner' : 'member',
@@ -176,9 +184,10 @@ export async function audit(
       action,
       target,
       id,
-      reason ?? (owner ? ctx.auth.scope_reason : null),
+      reason ?? ctx.reason ?? (ctx.scope ? ctx.auth.scope_reason : null),
       result,
       ctx.requestId,
+      detail,
     ],
   )
 }
@@ -188,6 +197,7 @@ export async function change(
   action: Schema['AdminChange']['action'],
   version: number | null,
   id?: string,
+  detail?: Schema['ChangeDetail'],
 ) {
   const actor =
     ctx.surface === 'platform'
@@ -203,13 +213,10 @@ export async function change(
             )
           ).display_name,
         }
-  await ctx.db.query('INSERT INTO changes(tenant_id,category,actor,action,version) VALUES($1,$2,$3,$4,$5)', [
-    ctx.tenant,
-    category,
-    actor,
-    action,
-    version,
-  ])
+  await ctx.db.query(
+    'INSERT INTO changes(tenant_id,category,actor,action,version,detail) VALUES($1,$2,$3,$4,$5,$6)',
+    [ctx.tenant, category, actor, action, version, detail],
+  )
   await audit(ctx, ctx.op, category, id)
 }
 

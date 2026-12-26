@@ -1,16 +1,32 @@
 // 관리 홈, 조직·계정, 회사 로고 및 인사 기록의 검토 단계.
+// 회사 설정 화면에서만 쓰는 모양이라 공통 스타일시트 대신 여기서 정의한다.
+const COMPANY_CSS = `
+.admin-flow .co-settings{align-items:start}
+.admin-flow .co-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.admin-flow .co-facts{display:grid;margin-bottom:-10px}
+.admin-flow .co-fact{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:0 14px;align-items:center;min-height:60px;padding:8px 0}
+.admin-flow .co-fact+.co-fact{border-top:1px solid var(--stroke)}
+.admin-flow .co-value{min-width:0;overflow-wrap:anywhere}
+.admin-flow .co-value>small{display:block;margin-top:2px}
+.admin-flow .co-acts{display:flex;gap:16px}
+.admin-flow .co-logo{display:flex;align-items:center;justify-content:center;gap:3px;flex:none;box-sizing:border-box;width:66px;height:31px;border:1px solid var(--stroke);border-radius:7px;background:white;color:#12665a;font-size:11px;font-weight:800;white-space:nowrap}
+.admin-flow .co-logo i{width:12px;height:12px;border-radius:50% 50% 50% 3px;background:#e79a33}
+.admin-flow .co-value .co-logo{gap:6px;width:112px;height:48px;border-radius:10px;font-size:20px}
+.admin-flow .co-value .co-logo i{width:20px;height:20px;border-radius:50% 50% 50% 5px}
+.admin-flow .co-mark{display:grid;place-items:center;flex:none;width:48px;height:48px;border:1px solid var(--stroke);border-radius:12px;background:var(--soft,#f5f6fa);color:var(--deep)}
+.admin-flow .co-dot{display:inline-block;width:16px;height:16px;margin-right:8px;border-radius:50%;background:#6451ce;vertical-align:-3px}
+.admin-flow .co-shells{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.admin-flow .co-shell{display:flex;align-items:center;justify-content:center;gap:10px;height:92px;margin-top:6px;border:1px solid var(--stroke);border-radius:12px;font-size:14px}
+.admin-flow .co-shell.tall{flex-direction:column;gap:6px;font-size:12px}
+.admin-flow .co-record{display:grid;gap:10px;padding:14px;border-radius:12px;background:#f5f6fa}
+.admin-flow .co-record>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center}
+.admin-flow .co-record b{font-weight:600;overflow-wrap:anywhere}`
 function adminFlow(id) {
   const at = (to, html) => go(to, html)
   const hint = (x) => '<span class="weak">' + x + '</span>'
   const panels = (s) => div('inset', s)
   const badgeName = (name, sub, color, chip) =>
     flex(av(name, color), div('copy', div('member-tag', b(name) + chip) + small(sub)))
-  const checkIcon = (on = true) => div('tick ' + (on ? 'on' : ''), on ? i('check', 13) : '')
-  const peopleList = (arr, picked = []) =>
-    div(
-      'group-dialog',
-      arr.map(([name, sub, c], j) => line(person(name, sub, c), checkIcon(picked.includes(j)))).join(''),
-    )
   const orgPage = (active, section) => adm(accountHeader() + accountTabs(active) + section, 'members')
   const stateTag = (state) =>
     tag(state, state === '재발급 필요' ? 'pink' : state === '사용 중' ? 'mint' : 'peach')
@@ -18,7 +34,7 @@ function adminFlow(id) {
     orgPage(
       'members',
       card(
-        row(b('구성원 1명'), search('이름 또는 아이디 검색'), at('members', filterSelect('재발급 필요'))),
+        memberFilters('전체 구성원', '1명', at('members', filterSelect('재발급 필요'))),
         div(
           'memberrow',
           badgeName('한가람', '제품팀 · garam@sand.mingle.test', 'blue', stateTag('재발급 필요')) +
@@ -32,7 +48,7 @@ function adminFlow(id) {
       div(
         'split group-layout',
         card(
-          row(b('그룹 · 3개'), btn('새 그룹', 'group-edit', 'plus')),
+          row(flex(b('그룹'), tag('3개')), btn('새 그룹', 'group-edit', 'plus')),
           search('그룹 검색'),
           div(
             '',
@@ -75,11 +91,9 @@ function adminFlow(id) {
       stack(
         inp('그룹 이름', '신제품 TF'),
         inp('설명', '신제품 출시 준비 · 2027년 3월까지'),
-        row(b('구성원'), tag('3명 선택')),
-        search('이름 또는 팀 검색'),
-        peopleList(userRows.slice(0, 4), [0, 1, 2]),
-        sel('그룹장', '김하늘 · 제품팀'),
-        note('모든 구성원이 주소록에서 이 그룹을 볼 수 있어요. 소속과 권한은 그대로 유지돼요.'),
+        sel(counted('구성원', 3), '김하늘, 이윤서, 박솔'),
+        sel('그룹장', '김하늘'),
+        muted('모든 구성원이 주소록에서 볼 수 있어요.'),
       ),
       footer('groups', editing ? '저장' : '만들기', 'groups'),
     )
@@ -175,7 +189,6 @@ function adminFlow(id) {
             )
             .join(''),
         ),
-        note('목록에서 삭제해도 기존 구성원의 기록은 유지돼요.'),
       ),
       footer(kind, '저장'),
       '',
@@ -242,9 +255,7 @@ function adminFlow(id) {
           ? block(
               'briefcase-business',
               '인사 정보 · 선택',
-              two(inp('사번', 'M-2026-041'), sel('직급', '대리')) +
-                date('입사일', '2026. 12. 21.') +
-                small('세 항목을 모두 입력하면 제품팀으로 첫 인사 기록을 만들어요.'),
+              two(sel('직급', '대리'), date('입사일', '2026. 12. 21.')),
               'blue',
             )
           : add
@@ -280,9 +291,8 @@ function adminFlow(id) {
         ),
         issuing && !limited
           ? facts([
-              ['사번', 'M-2026-041'],
               ['직급', '대리'],
-              ['입사일', '2026. 12. 21.'],
+              ['입사일', '2026년 12월 21일'],
             ])
           : '',
         issuing
@@ -290,7 +300,7 @@ function adminFlow(id) {
               '임시 비밀번호는 발급 직후 한 번만 표시돼요. 72시간 안에 새 비밀번호를 설정해야 해요.',
               'peach',
             )
-          : note('소속이나 권한이 바뀌면 해당 구성원은 다시 로그인해야 해요.'),
+          : muted('저장하면 구성원이 다시 로그인해야 해요.'),
       ),
       footer(back, issuing ? '계정 발급' : '저장', issuing ? 'issued' : 'members', '이전'),
       '',
@@ -309,13 +319,13 @@ function adminFlow(id) {
             panels(
               stack(
                 copy('2행 · 한가람', '제품팀 · 팀원 · 정규직'),
-                small('M-2026-041 · 대리 · 2026. 12. 21.'),
+                small('대리 · 2026년 12월 21일'),
               ),
             ),
             panels(
               stack(
                 copy('3행 · 송지수', '디자인팀 · 팀원 · 정규직'),
-                div('danger-text', '사번과 직급을 입력했어요. 입사일도 입력해 주세요.'),
+                div('danger-text', '인사 정보를 등록하려면 직급과 입사일을 모두 입력해 주세요.'),
               ),
             ),
             note('오류를 수정한 파일을 다시 선택해 주세요. 아직 발급된 계정은 없어요.', 'peach'),
@@ -331,11 +341,11 @@ function adminFlow(id) {
             ),
             facts([
               ['필수 3열', '아이디, 이름, 부서'],
-              ['선택 2열', '사용자 유형, 직책'],
-              ['인사 3열', '사번, 직급, 입사일'],
+              ['선택 3열', '사용자 유형, 직책, 사번'],
+              ['인사 2열', '직급, 입사일'],
             ]),
-            note(
-              '기존 3열 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 세 항목을 함께 입력해 주세요.',
+            muted(
+              '필수 열만 있는 양식도 사용할 수 있어요. 인사 정보는 담당 부서에 한해 직급과 입사일을 함께 입력해 주세요.',
             ),
             at(
               'import-check',
@@ -353,59 +363,53 @@ function adminFlow(id) {
       '인사 정보 등록',
       stack(
         person('한가람', '제품팀 · 팀원', 'blue'),
-        two(inp('사번', 'M-2026-041'), inp('부서', '제품팀')),
+        sel('부서', '제품팀'),
         two(sel('직급', empty ? hint('등록된 직급 없음') : '대리'), date('입사일', '2026. 12. 21.')),
         empty ? note('회사에 등록된 직급이 없어요. 조직 관리자에게 직급 등록을 요청해 주세요.', 'peach') : '',
-        date('적용 시작일', '2026. 12. 21.'),
-        inp('등록 사유', '최초 인사 정보 등록', 'area'),
-        small('등록 사유와 처리자가 인사 이력에 남아요.'),
+        small('입사일부터 적용돼요. 처리자가 인사 이력에 남아요.'),
       ),
       empty
         ? div('actions', btn('취소', 'hr-empty', '', 'soft'), btn('등록', null, '', 'soft weak'))
         : footer('hr-empty', '등록', 'hr'),
     )
 
-  const symbol = div('logo-sample', '모')
-  const logoPage = (hasLogo) => {
+  const symbol = '<div class="co-logo"><i></i>모래상자</div>'
+  // Facts of the company, one line each, with what changes them at the end.
+  const fact = (label, value, ...actions) =>
+    div('co-fact', muted(label) + div('co-value', value) + (actions.length ? div('co-acts', actions.join('')) : ''))
+  const change = (to, label = '변경') => btn(label, to, '', 'link')
+  const companyPage = ({ hasLogo = true, pending = false } = {}) => {
     const page = adm(
-      header('테마·시간대', main('테마·시간대 변경', 'edit-theme', 'pencil')) +
-        two(
+      header('회사 설정') +
+        `<style>${COMPANY_CSS}</style>` +
+        div(
+          'two co-settings',
           card(
-            title('image', '회사 로고', 'peach') +
-              flex(
-                hasLogo ? symbol : box('building-2'),
-                copy(
-                  hasLogo ? '모래상자 로고' : '등록된 로고가 없어요',
-                  hasLogo ? 'PNG · 120 × 120px' : '정사각형 · 120 × 120px 이상 권장',
-                ),
-              ) +
-              muted('PNG, JPG, WEBP · 1MB 이하') +
+            title('building-2', '회사 정보', 'peach') +
               div(
-                'logo-actions',
-                btn(hasLogo ? '로고 변경' : '로고 등록', 'logo-check', 'upload'),
-                hasLogo ? btn('삭제', 'logo-remove', '', 'link danger-text') : '',
-              ) +
-              small('같은 회사의 관리 메뉴와 그룹웨어에만 표시돼요.'),
+                'co-facts',
+                (hasLogo
+                  ? fact('로고', symbol, change('logo-check'), change('logo-remove', '삭제'))
+                  : fact(
+                      '로고',
+                      flex(div('co-mark', i('building-2', 24)), small('1MB 이하<br>높이 120px 이상 권장')),
+                      change('logo-check', '등록'),
+                    )) +
+                  fact('이름', '모래상자', change('company-name')) +
+                  fact(
+                    '도메인',
+                    'sand.mingle.test' + (pending ? `<small>example.org ${tag('인증 대기', 'peach')}</small>` : ''),
+                    change(pending ? 'domain-value' : 'domain', pending ? '이어서 연결' : '도메인 연결'),
+                  ),
+              ),
           ),
           card(
-            title('palette', '회사 테마'),
-            hero('현재 테마', '라일락', '모래상자'),
-            palette(),
-            flex(main('기본 버튼', 'edit-theme'), tag('선택 상태')),
+            div('co-head', title('palette', '테마·시간대') + change('edit-theme')) +
+              div('co-facts', fact('테마', '<i class="co-dot"></i>라일락') + fact('시간대', 'Asia/Seoul')),
           ),
-        ) +
-        card(
-          title('globe-2', '회사 시간대', 'mint'),
-          facts([
-            ['지역', '대한민국 · 서울'],
-            ['표준 시간', 'UTC+09:00'],
-            ['시간대 이름', 'Asia/Seoul'],
-          ]),
-          note('근태 기록과 일정, 정책 적용일에 이 시간대를 사용해요.'),
         ),
       'theme',
     )
-
     return hasLogo
       ? page
           .replace(box('building-2'), symbol)
@@ -414,26 +418,54 @@ function adminFlow(id) {
   }
   const logoCheck = (remove) =>
     modal(
-      logoPage(remove),
+      companyPage({ hasLogo: remove }),
       'theme',
       remove ? '회사 로고를 삭제할까요?' : '회사 로고 확인',
       stack(
-        panels(
-          flex(
-            remove ? box('building-2') : symbol,
-            copy('모래상자', remove ? '기본 회사 아이콘' : 'PNG · 120 × 120px'),
-          ),
-        ),
-        muted(
-          remove
-            ? '관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.'
-            : '관리 메뉴와 그룹웨어에 표시돼요. 로그인 화면에는 표시되지 않아요.',
-        ),
+        remove
+          ? panels(flex(div('co-mark', i('building-2', 24)), copy('모래상자', '기본 회사 아이콘')))
+          : div(
+              'co-shells',
+              div('', small('PC') + div('co-shell tall', symbol + b('모래상자'))) +
+                div('', small('모바일') + div('co-shell', symbol + b('모래상자'))),
+            ),
+        remove
+          ? muted('관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.')
+          : '',
       ),
-      footer('theme', remove ? '삭제' : '로고 등록', remove ? 'logo-empty' : 'theme', '취소', remove),
+      footer('theme', remove ? '삭제' : '등록', remove ? 'logo-empty' : 'theme', '취소', remove),
       '',
       false,
       'narrow',
+    )
+  const companyName = () =>
+    modal(companyPage(), 'theme', '회사 이름 변경', stack(inp('회사 이름', '모래상자')), footer('theme'))
+  const domainStart = () =>
+    modal(
+      companyPage(),
+      'theme',
+      '회사 도메인 연결',
+      stack(inp('회사 보유 도메인', 'example.org', 'hint'), muted('인증한 도메인은 새 계정에만 적용돼요.')),
+      footer('theme', '인증 값 받기', 'domain-value'),
+    )
+  const domainValue = () =>
+    modal(
+      companyPage({ pending: true }),
+      'theme',
+      'example.org 연결',
+      stack(
+        div('', '도메인 등록 업체의 DNS 설정에 아래 TXT 레코드를 추가해 주세요.'),
+        div(
+          'co-record',
+          [
+            ['이름', '_mingle.example.org'],
+            ['값', 'mingle-verification=A1b2C3d4E5f6G7h8J9k0L1m2N3p4Q5r6S7t8U9v0'],
+          ]
+            .map(([label, value]) => div('', muted(label) + b(value) + div('iconbtn', i('copy', 16))))
+            .join(''),
+        ),
+      ),
+      footer('domain', '인증 확인', 'theme', '도메인 변경'),
     )
 
   const pages = {
@@ -448,10 +480,10 @@ function adminFlow(id) {
     'limited-check': () => reviewAccount(true, true),
     'edit-theme': () =>
       modal(
-        logoPage(true),
+        companyPage(),
         'theme',
         '테마·시간대 변경',
-        stack(themeFields(), note('개인 강조색을 설정한 구성원은 선택한 색상을 유지해요.')),
+        stack(themeFields()),
         footer('theme'),
       ),
     groups: groupPage,
@@ -487,8 +519,11 @@ function adminFlow(id) {
     'register-empty': () => recordForm(true),
     import: () => bulk(false),
     'import-check': () => bulk(true),
-    theme: () => logoPage(true),
-    'logo-empty': () => logoPage(false),
+    theme: () => companyPage(),
+    'logo-empty': () => companyPage({ hasLogo: false }),
+    'company-name': companyName,
+    domain: domainStart,
+    'domain-value': domainValue,
     'logo-check': () => logoCheck(false),
     'logo-remove': () => logoCheck(true),
   }

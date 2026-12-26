@@ -89,7 +89,7 @@ async function seed(db: Client) {
     }
   }
   // Migrations ran before these companies existed, so fill their starter forms now.
-  for (const name of ['030-default-forms', '033-transfer-form'])
+  for (const name of ['030-default-forms', '039-transfer-form'])
     await db.query(readFileSync(resolve(root, `sql/${name}.sql`), 'utf8'))
   if (!test) await db.query(readFileSync(resolve(root, 'sample.sql'), 'utf8'))
   writeFileSync(resolve(local, 'accounts.md'), lines.join('\n'), { mode: 0o600 })

@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, IconTile, Modal, Notice, toast } from '@mingle/ui'
+import { Button, Modal, Notice, toast } from '@mingle/ui'
 import { CompanyLogo } from '@mingle/ui/patterns/people'
-import { Building2, ImageIcon, Upload } from 'lucide-react'
+import { Building2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Client } from './api'
 import { errorMessage } from './controls'
@@ -9,11 +9,6 @@ import { errorMessage } from './controls'
 type Logo = Schema['CompanyLogo']
 export const logoTypes = ['image/png', 'image/jpeg', 'image/webp']
 export const logoLimit = 1048576
-const kinds: Record<Logo['mediaType'], string> = {
-  'image/png': 'PNG',
-  'image/jpeg': 'JPG',
-  'image/webp': 'WEBP',
-}
 
 // The page's security policy allows data: images, not blob: ones. A logo ID
 // never changes its bytes, so one read serves every shell in this tab.
@@ -65,12 +60,12 @@ export function ShellLogo({ client, logo, company }: { client: Client; logo?: Lo
     src === null ? (
       <Building2 size={20} aria-hidden />
     ) : (
-      <CompanyLogo src={src} company={company} />
+      <CompanyLogo src={src} company={company} width={logo.width} height={logo.height} />
     )
   ) : null
 }
 
-type Preview = { file: File; src: string; width: number; height: number; format: string }
+type Preview = { file: File; src: string; width: number; height: number }
 async function preview(file: File): Promise<Preview> {
   const src = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -81,23 +76,30 @@ async function preview(file: File): Promise<Preview> {
   const image = new Image()
   image.src = src
   await image.decode()
-  return {
-    file,
-    src,
-    width: image.naturalWidth,
-    height: image.naturalHeight,
-    format: file.type === 'image/jpeg' ? 'JPG' : file.type.slice(6).toUpperCase(),
-  }
+  return { file, src, width: image.naturalWidth, height: image.naturalHeight }
 }
-export function LogoCard({
+
+/** Tells the page a dialog is open, so a background read that fails cannot take it away. */
+export function useAsking(open: boolean, onAsking: (open: boolean) => void) {
+  useEffect(() => {
+    if (!open) return
+    onAsking(true)
+    return () => onAsking(false)
+  }, [open, onAsking])
+}
+
+/** The logo line of the company facts, with the dialogs that change it. */
+export function LogoRow({
   client,
   company,
   settings,
+  onAsking,
   onChange,
 }: {
   client: Client
   company: string
   settings: Schema['Settings']
+  onAsking: (open: boolean) => void
   onChange: (settings: Schema['Settings']) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -106,7 +108,7 @@ export function LogoCard({
   const [confirm, show] = useState<Preview | 'remove'>()
   const [checking, check] = useState(false)
   const { logo } = settings
-  const src = useLogo(client, logo)
+  useAsking(!!confirm, onAsking)
   const send = async (kind: 'upload' | 'remove', file?: File) => {
     setBusy(kind)
     setError('')
@@ -148,56 +150,65 @@ export function LogoCard({
       check(false)
     }
   }
+  const locked = !!busy || checking
   return (
-    <section className="ma-card ma-logo" aria-busy={busy ? true : undefined}>
-      <h2>
-        <IconTile icon={ImageIcon} tone="peach" size="section" />
-        회사 로고
-      </h2>
-      <div className="ma-logo-current">
-        <span className="ma-logo-preview">
-          {src ? <img src={src} alt={company + ' 로고'} /> : <Building2 size={26} aria-hidden />}
-        </span>
-        <div>
-          <strong>{logo ? company + ' 로고' : '등록된 로고가 없어요'}</strong>
-          <small>
-            {logo
-              ? `${kinds[logo.mediaType]} · ${logo.width}×${logo.height}px`
-              : '정사각형 · 120×120px 이상 권장'}
-          </small>
-        </div>
-      </div>
-      <p className="ma-logo-guide">PNG, JPG, WEBP · 1MB 이하</p>
-      <input
-        ref={input}
-        type="file"
-        hidden
-        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-        aria-label="회사 로고 파일"
-        onChange={(e) => {
-          void pick(e.currentTarget.files?.[0])
-          e.currentTarget.value = ''
-        }}
-      />
-      <div className="mx-inline">
-        <Button disabled={!!busy || checking} onClick={() => input.current?.click()}>
-          <Upload size={16} />
-          {busy === 'upload' ? '올리는 중…' : logo ? '로고 변경' : '로고 등록'}
+    <div aria-busy={busy ? true : undefined}>
+      <dt>로고</dt>
+      <dd>
+        {logo ? (
+          <ShellLogo client={client} logo={logo} company={company} />
+        ) : (
+          <span className="ma-logo-empty">
+            <span className="ma-logo-mark">
+              <Building2 size={24} aria-hidden />
+            </span>
+            <small>
+              1MB 이하
+              <br />
+              높이 120px 이상 권장
+            </small>
+          </span>
+        )}
+        <input
+          ref={input}
+          type="file"
+          hidden
+          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+          aria-label="회사 로고 파일"
+          onChange={(e) => {
+            void pick(e.currentTarget.files?.[0])
+            e.currentTarget.value = ''
+          }}
+        />
+      </dd>
+      <dd className="ma-row-actions">
+        <Button
+          variant="ghost"
+          aria-label={logo ? '로고 변경' : '로고 등록'}
+          disabled={locked}
+          onClick={() => input.current?.click()}
+        >
+          {logo ? '변경' : '등록'}
         </Button>
         {logo && (
           <Button
             variant="ghost"
-            disabled={!!busy || checking}
+            aria-label="로고 삭제"
+            disabled={locked}
             onClick={() => {
               setError('')
               show('remove')
             }}
           >
-            {busy === 'remove' ? '삭제하는 중…' : '삭제'}
+            삭제
           </Button>
         )}
-      </div>
-      {error && !confirm && <Notice tone="danger">{error}</Notice>}
+      </dd>
+      {error && !confirm && (
+        <dd className="ma-row-note">
+          <Notice tone="danger">{error}</Notice>
+        </dd>
+      )}
       <Modal
         open={!!confirm}
         width="narrow"
@@ -211,28 +222,39 @@ export function LogoCard({
       >
         {confirm && (
           <div className="mx-form">
-            <div className="ma-logo-current ma-profile">
-              <span className="ma-logo-preview">
-                {confirm === 'remove' ? (
-                  <Building2 size={26} aria-hidden />
-                ) : (
-                  <img src={confirm.src} alt={company + ' 로고 미리보기'} />
-                )}
-              </span>
-              <div>
-                <strong>{company}</strong>
-                <small>
-                  {confirm === 'remove'
-                    ? '기본 회사 아이콘'
-                    : `${confirm.format} · ${confirm.width} × ${confirm.height}px`}
-                </small>
+            {confirm === 'remove' ? (
+              <>
+                <div className="ma-logo-empty ma-profile">
+                  <span className="ma-logo-mark">
+                    <Building2 size={24} aria-hidden />
+                  </span>
+                  <div>
+                    <strong>{company}</strong>
+                    <small>기본 회사 아이콘</small>
+                  </div>
+                </div>
+                <p className="mx-muted">
+                  관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.
+                </p>
+              </>
+            ) : (
+              <div className="ma-logo-shells">
+                {(['PC', '모바일'] as const).map((device) => (
+                  <figure key={device} data-device={device === 'PC' ? 'pc' : 'mobile'}>
+                    <figcaption>{device}</figcaption>
+                    <div>
+                      <CompanyLogo
+                        src={confirm.src}
+                        company={company}
+                        width={confirm.width}
+                        height={confirm.height}
+                      />
+                      <b>{company}</b>
+                    </div>
+                  </figure>
+                ))}
               </div>
-            </div>
-            <p className="mx-muted">
-              {confirm === 'remove'
-                ? '관리 메뉴와 그룹웨어에 기본 아이콘이 표시돼요. 다시 사용하려면 로고를 새로 등록해 주세요.'
-                : '관리 메뉴와 그룹웨어에 표시돼요. 로그인 화면에는 표시되지 않아요.'}
-            </p>
+            )}
             {error && <Notice tone="danger">{error}</Notice>}
             <div className="mx-actions">
               <Button
@@ -258,6 +280,6 @@ export function LogoCard({
           </div>
         )}
       </Modal>
-    </section>
+    </div>
   )
 }

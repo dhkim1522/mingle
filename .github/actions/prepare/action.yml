@@ -10,6 +10,10 @@ inputs:
 runs:
   using: composite
   steps:
+    # Linux hands out 32768-60999 to outgoing connections, so one could take a port the checks listen on.
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=49825-49859
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
       with:
         node-version-file: .node-version

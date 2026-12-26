@@ -9,20 +9,17 @@ const formRows = [
 const formOwner = (name, role, body) =>
   div(
     'fo stack',
-    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f7f8fc}.fo .between{gap:8px}.fo-menu{padding:6px;border:1px solid var(--stroke);border-radius:14px;background:#fff;box-shadow:0 14px 40px #2221472e}.fo-menu>.between{padding:9px 10px;font-size:14px}</style>' +
+    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f7f8fc}.fo .between{gap:8px}.fo-menu{box-shadow:0 14px 40px #2221472e}</style>' +
       between(`<span>${b('양식 담당자')} · ${name}${role}</span>`, body) +
       small('담당자만 양식을 만들고 고칠 수 있어요.'),
   )
-const formOwnerMenu = div(
-  'fo-menu',
-  [
-    ['김하늘', '지금 담당자'],
-    ['박솔', '관리자'],
-    ['이윤서', '관리자'],
-  ]
-    .map(([name, role]) => go('approval-forms-view', name + small(role), 'between'))
-    .join(''),
-)
+const formOwnerMenu =
+  pickStyle +
+  pickList(
+    pickRow('김하늘 (나)', '제품팀', true, 'approval-forms-view') +
+      pickRow('이윤서', '제품팀', false, 'approval-forms-view') +
+      pickRow('박솔', '디자인팀', false, 'approval-forms-view'),
+  ).replace('pk-box', 'pk-box fo-menu')
 function formList(state = '') {
   const view = state === 'view'
   const list = div(
@@ -30,8 +27,8 @@ function formList(state = '') {
     formRows.map(([ic, t, d, s, c, bc]) => shortcut(ic, t, d, view ? 'approval-form-preview' : 'approval-form-edit', bc, tag(s, c) + (view ? tag('보기만', 'gray') : ''))).join(''),
   )
   return adm(
-    header('정책 설정', btn('발행 이력', 'versions', 'history')) +
-      tabs(policyTabs, 'approval-forms') +
+    header('정책 설정') +
+      policyBar('approval-forms') +
       div(
         'policy',
         card(
@@ -49,7 +46,6 @@ function formList(state = '') {
               ? formOwner('박솔', '', btn('바꾸기', 'approval-form-owner'))
               : formOwner('김하늘', ' (최고관리자)', btn('바꾸기', state === 'owner' ? 'approval-forms' : 'approval-form-owner')),
             state === 'owner' ? formOwnerMenu : '',
-            note('양식을 고쳐도 이미 올린 기안은 올릴 때의 양식 그대로 남아요.'),
           ),
       ),
     'rules',
@@ -69,16 +65,7 @@ const FORM_ROW_CSS = `
 .fx-divider:after{content:"";flex:1;height:1px;background:#eceef5}
 .fx-checks{display:grid;gap:2px}
 .fx-checks>.flex{min-height:36px}
-.fx-chips{display:flex;flex-wrap:wrap;gap:6px}
-.fx-chip{display:inline-flex;align-items:center;gap:4px;background:var(--wash);color:#5742bd;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:600}
-.fx-pick{position:relative}
 .fx-fixed .input{background:#f3f4fa;border-color:#f3f4fa}
-.fx-box .fieldval{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.fx-box .fx-chip{white-space:nowrap}
-.fx-box .fx-chip small{font-weight:400;color:#5b4bb8;font-size:13px}
-.fx-list{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #e3e6f1;border-radius:12px;box-shadow:0 10px 30px #1e1a5a1f;padding:4px;min-width:200px}
-.fx-list>.flex{padding:8px 9px;border-radius:9px}
-.fx-list>.flex:first-child{background:#f7f8fc}
 @media(max-width:700px){.fr{flex-direction:column;gap:14px}.fr>*,.fr>.fr-2{flex:none;width:100%}.fr>.fr-ghost{display:none}}
 `
 const formRowStyle = `<style>${FORM_ROW_CSS}</style>`
@@ -205,7 +192,7 @@ const formControl = ([name, kind, need]) => {
   if (kind === 'file') return stack(b(label), fileAttachment())
   if (kind === 'date') return inp(label, '날짜 선택', 'date hint')
   if (kind === 'amount') return inp(label, '0', 'hint', '', '원')
-  if (kind === 'member') return inp(label, '이름으로 검색', 'hint')
+  if (kind === 'member') return sel(label, '선택 안 함')
   return inp(label, '입력해 주세요', 'hint')
 }
 const canvasItem = (field, state = '', error = '') =>
@@ -219,8 +206,8 @@ const canvasItem = (field, state = '', error = '') =>
 const formSettings = (fresh = false) =>
   stack(
     inp('양식 설명 (선택)', fresh ? '' : '업무에 쓴 비용을 정산해요.'),
-    sel('기본 결재자 (선택)', fresh ? '선택 안 함' : '정다은 → 김하늘'),
-    sel('기본 참조자 (선택)', fresh ? '선택 안 함' : '이윤서'),
+    sel(fresh ? '기본 결재자 (선택)' : counted('기본 결재자 (선택)', 2), fresh ? '선택 안 함' : '정다은 → 김하늘'),
+    sel(fresh ? '기본 참조자 (선택)' : counted('기본 참조자 (선택)', 1), fresh ? '선택 안 함' : '이윤서'),
     togg('새 기안에서 사용', '끄면 구성원이 이 양식을 고를 수 없어요.', true),
   )
 const orderButtons = () =>
@@ -272,11 +259,11 @@ function formEditor(state = 'edit') {
   const bar = bad
     ? div('fe-bar stop', i('circle-alert', 18) + copy('저장하지 못했어요.', '고칠 곳 2개를 빨간색으로 표시했어요.') + btn('첫 번째로 이동', 'approval-form-invalid'))
     : state === 'draft'
-      ? div('fe-bar keep', i('rotate-ccw', 18) + copy('저장하지 않은 수정이 있어요.', '오후 2:18') + btn('버리기', 'approval-form-edit') + main('이어서 하기', 'approval-form-edit'))
+      ? div('fe-bar keep', i('rotate-ccw', 18) + copy('저장하지 않은 수정이 있어요.', '오후 2:18') + btn('버리기', 'approval-form-edit') + main('이어 쓰기', 'approval-form-edit'))
       : ''
   const status = fresh ? '' : state === 'item' ? '이 기기에 임시 보관됨 · 오후 2:18' : bad ? '이 기기에 임시 보관됨 · 오후 2:18' : '모든 변경 저장됨'
   const canvas = fresh
-    ? div('fe-empty', '<div>왼쪽에서 항목을 누르거나 끌어다 놓아 추가해요.<br>자주 쓰는 항목부터 넣어 볼까요?</div>' + quick)
+    ? div('fe-empty', '<div>자주 쓰는 항목부터 넣어 볼까요?</div>' + quick)
     : formRow(cell(0), cell(1), cell(2)) +
       formRow(cell(3)).replace(div('fr-ghost', ''), '') +
       (fields[4] ? formRow(cell(4)).replace(div('fr-ghost', ''), '') : '') +
@@ -360,7 +347,6 @@ function formPreview() {
         formControl(formFields[3]),
         formControl(formFields[4]),
         inp('내용 (선택)', '', 'area'),
-        note('미리 보기에서 입력한 내용은 저장되지 않아요.', 'gray'),
       ),
     footer('approval-form-edit', '필수 항목 확인', 'approval-form-preview', '닫기'),
   )
@@ -391,9 +377,7 @@ function formPick(only = false, chosen = only ? 0 : 2) {
           )
           .join(''),
       ),
-      only
-        ? note('회사에서 만든 양식이 아직 없어요. 일반 기안으로 작성할 수 있어요.', 'gray')
-        : small('회사에서 사용 중인 양식만 보여요.'),
+      only ? small('사용할 수 있는 양식이 없어요') : '',
     ),
     footer('approvals', '다음', only ? 'compose' : 'compose-form'),
     flow(draftSteps, 0),
@@ -430,7 +414,6 @@ function formCompose(state = '') {
       stack(between(b('지출 내역 (선택)'), btn('행 추가', 'compose-form', 'plus', 'link')), table),
       stack(b('영수증 (선택)'), fileAttachment('영수증.txt')),
       inp('내용 (선택)', '세부 영수증을 첨부합니다.', 'area'),
-      small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
     ),
     off
       ? footer('draft', '양식 변경', 'compose-pick', '임시 저장')
@@ -441,7 +424,6 @@ function formCompose(state = '') {
 // 구성원·부서 검색과 여러 개 선택, 안내 문구, 구분선이 들어간 양식.
 function formComposeItems() {
   // 한 명 칸은 작성자 본인을 값으로 미리 넣고, 부서 칸은 그 사람의 부서를 따라가요.
-  const chip = (name, team) => div('fx-chip', name + (team ? small(' · ' + team) : '') + i('x', 13))
   return modal(
     approvals(),
     'approvals',
@@ -451,10 +433,10 @@ function formComposeItems() {
       inp(required('문서 제목'), '하반기 고객사 방문'),
       div('fx-notice', i('info', 17) + div('', '방문 3일 전까지 올려 주세요.')),
       formRow(
-        inp(required('외근자'), '김하늘'),
+        sel(required('외근자'), '김하늘'),
         div('fx-fixed', inp(required('부서'), '제품팀')),
       ),
-      div('fx-box', inp('함께 가는 사람 (선택)', chip('박솔', '디자인팀') + chip('정다은', '경영지원팀') + '<span class="hint">이름으로 검색</span>')),
+      sel(counted('함께 가는 사람 (선택)', 2), '박솔, 정다은'),
       formRow(div('fr-2', inp(required('기간'), '2026. 12. 21. ~ 2026. 12. 23.', 'date')), inp('예상 경비 (선택)', '120,000', '', '', '원')),
       stack(b('준비물 (선택)'), div('fx-checks', tick('노트북') + tick('명함', false) + tick('제품 소개서', false))),
       div('fx-divider', '정산 정보'),

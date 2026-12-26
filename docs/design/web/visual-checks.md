@@ -21,11 +21,11 @@
 
 ## 웹 응답 시간 검사
 
-`pnpm run test:performance`는 배포용 빌드와 가상 회사의 임시 PostgreSQL을 사용한다. 기능·배치·화면 검사와 같은 포트를 사용하므로 순서대로 실행한다. PR의 `rendering` 작업에서 [시간 상한](../../product/prd.md#웹-응답-시간)을 초과하면 실패한다. 기준값을 높이기 전에 서버와 브라우저에서 어느 구간이 늘었는지 확인한다.
+`pnpm run test:performance`는 배포용 빌드와 가상 회사의 임시 PostgreSQL을 사용한다. 기능·배치·화면 검사와 같은 포트를 사용하므로 순서대로 실행한다. PR의 `rendering` 작업에서 [시간 상한](../../product/prd.md#웹-응답-시간)을 초과하면 실패한다. 기준값을 높이기 전에 서버와 브라우저에서 어느 구간이 늘었는지 확인한다. 로그의 `login.timing`에서 비밀번호 계산 시간(`hashMs`)이 평소보다 크게 늘었으면 컴퓨터에 다른 부하가 있던 측정이므로 비교에 쓰지 않는다.
 
 - 앱 프로세스 시작부터 첫 로그인 HTML 응답까지 150ms 간격으로 확인한다. DB와 가상 데이터 준비 후 시작하며 한 번의 측정이 2,500ms를 넘으면 실패한다. 클라우드가 컨테이너를 깨우는 시간은 포함하지 않는다.
 - Chromium에서 1440×900, 390×844 각각 네 번 새 브라우저 컨텍스트를 연다. 브라우저에 지연 80ms와 내려받기 10Mbps·올리기 5Mbps를 적용한다. 별도 테스트 프로세스에서 실제 PostgreSQL 쿼리 결과 전달마다 25ms를 더해 순차 요청이 늘면 측정에 반영한다. 시범판의 실측 지연과는 구분한다.
-- 소개·로그인의 첫 바이트와 LCP, 아이디 입력 가능 시점, 로그인 처리 표시, 첫 대화방 목록, 새로고침 뒤 세션 복구, 보드 카드와 대화 본문, 전송 후 서버 저장 응답을 측정한다. 가상 메시지 본문이 대화 이력에 나타나야 하며 결과 누락과 시간 초과도 실패다.
+- 소개·로그인의 첫 바이트와 LCP, 아이디 입력 가능 시점, 로그인 처리 표시, 로그인 뒤 홈, 새로고침 뒤 세션 복구, 보드 카드와 대화 본문, 전송 후 서버 저장 응답, 같은 대화를 연 상대방 화면 표시, 알림·주소록·결재·캘린더·근태·인사 화면을 측정한다. 메뉴는 '불러오는 중' 표시가 없는 상태가 300ms 이어질 때 그 시작 시각을 표시 시각으로 본다. 가상 메시지 본문이 대화 이력에 나타나야 하며 결과 누락과 시간 초과도 실패다.
 - 시범판에서만 오래 걸리면 첫 HTML 응답과 같은 주소의 연속 요청을 비교한다. [Render 무료 웹 서비스](https://render.com/docs/free)는 요청이 없는 상태가 15분 지속되면 휴면에 들어가고 다시 시작하는 데 약 1분이 걸릴 수 있다. 상시 가동이나 정적 호스팅 분리는 별도의 운영 결정이다.
 
 ## 스크린샷 비교 켜고 끄기
@@ -80,11 +80,11 @@ pnpm run test:visual
 
 ## 병합 절차
 
-공개 저장소의 [main 보호 규칙](../../../.github/main-checks.json)은 PR과 최신 기준 반영, 필수 검사 4종을 요구한다. 별도의 [승인 규칙](../../../.github/main-approval.json)은 최신 커밋에 대한 [코드 소유자](../../../.github/CODEOWNERS) 승인을 요구한다. 두 규칙은 유일한 저장소 관리자인 소유자만 우회해 본인 PR을 병합하거나 [main에 바로 반영](../../../.agents/skills/mingle-pr/SKILL.md#main에-바로-반영)할 수 있다. [이력 규칙](../../../.github/main-history.json)은 강제 푸시와 삭제를 막고 우회 대상이 없다. 관리자를 추가하면 그 계정도 직접 푸시할 수 있으므로 먼저 규칙을 바꾼다. 세 파일은 GitHub 저장소 규칙의 원본이다. 바꿀 때는 파일을 고쳐 main에 반영한 뒤 소유자가 `gh api --method PUT repos/dhkim1522/mingle/rulesets/<규칙 ID> --input <파일>`로 적용하고, 다시 조회해 값이 같은지 확인한다. 새 규칙은 `POST repos/dhkim1522/mingle/rulesets`로 만든다. 병합 도구는 검사 출처와 실제 성공 여부, 협업자 PR의 소유자 승인까지 확인한다. 공개 범위나 요금제를 바꾸면 [보호 규칙 지원 범위](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)를 확인한다.
+공개 저장소의 [main 보호 규칙](../../../.github/main-checks.json)은 PR과 최신 기준 반영, 필수 검사 4종을 요구한다. 별도의 [소유자 규칙](../../../.github/main-owner.json)은 `main` 변경 자체를 막는다. 두 규칙은 유일한 저장소 관리자인 소유자만 우회해 PR을 병합하거나 [main에 바로 반영](../../../.agents/skills/mingle-pr/SKILL.md#main에-바로-반영)할 수 있다. [이력 규칙](../../../.github/main-history.json)은 강제 푸시와 삭제를 막고 우회 대상이 없다. 관리자를 추가하면 그 계정도 병합하고 직접 푸시할 수 있으므로 먼저 규칙을 바꾼다. 세 파일은 GitHub 저장소 규칙의 원본이다. 바꿀 때는 파일을 고쳐 main에 반영한 뒤 소유자가 `gh api --method PUT repos/dhkim1522/mingle/rulesets/<규칙 ID> --input <파일>`로 적용하고, 다시 조회해 값이 같은지 확인한다. 새 규칙은 `POST repos/dhkim1522/mingle/rulesets`로 만든다. 병합 도구는 검사 출처와 실제 성공 여부, 소유자 계정인지를 확인한다. 협업자 PR은 소유자가 작업 대화에서 승인한 커밋과 최신 커밋이 같은지도 확인한다. 대화에서 승인했는지는 GitHub가 확인할 수 없으므로 에이전트가 [병합 절차](../../../.agents/skills/mingle-pr/SKILL.md#승인과-병합)로 지킨다. 공개 범위나 요금제를 바꾸면 [보호 규칙 지원 범위](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)를 확인한다.
 
 1. 새 복제본마다 루트에서 `pnpm run guard:install`을 한 번 실행한다. [Git 훅](../../../scripts/git/pre-push)이 원격 `main`에 푸시하기 전에 소유자 계정인지, 최신 main에서 이어지는지, DB·로그인·권한·배포 검사 변경이 없는지, [푸시 명령](../../../scripts/push-main.mjs)(`pnpm run push:main`)의 검사를 통과한 커밋인지 확인한다. 하나라도 실패하거나 강제 푸시·삭제이면 막는다. 설치할 때 복사한 훅은 브랜치를 바꿔도 유지된다. 예전에 설치한 이 저장소의 훅은 다시 설치하면 새 훅으로 바뀐다. 기존에 다른 훅이나 별도 경로를 쓰고 있으면 설치를 중단한다.
 2. 작업 브랜치를 푸시하고 `main` 대상 PR을 연다. 같은 PR에 새 커밋이 올라오면 이전에 실행 중이던 검사를 취소한다. 수동 실행은 유지한다.
 3. GitHub CLI에 로그인한 상태에서 `pnpm run pr:check <PR 번호>`로 확인한다. [병합 도구](../../../scripts/merge-checked.mjs)가 실행 출처, PR, 커밋, 네 검사 결과와 최신 `main` 반영 여부를 점검한다. 검사가 없거나 대기·실패·취소 상태면 중단한다. 기준 브랜치가 앞서 있으면 먼저 반영하고 다시 검사한다.
-4. 협업자는 `@dhkim1522`에게 리뷰를 요청하고 직접 병합하지 않는다. 추가 커밋 후에는 다시 검토를 요청한다. 소유자는 GitHub에서 직접 승인하고, 병합 도구는 협업자 PR에 대해 최신 커밋의 소유자 승인을 다시 확인한다. 소유자 본인 PR은 관리자 권한으로 병합한다. [협업 절차](../../../.agents/skills/mingle-pr/SKILL.md)에 따라 소유자 또는 소유자 세션의 에이전트가 최신 변경과 승인 여부를 확인한 뒤 `pnpm run pr:merge <PR 번호>`를 실행한다. 같은 조건을 다시 검증하고 확인한 커밋 SHA를 지정해 squash 병합한다. 병합 요청은 PR의 커밋만 고정하므로 마지막 조회 직후 `main`이 바뀌는 상황까지 막을 수는 없다. 두 명령의 `<PR 번호>` 자리에 숫자만 넣는다.
+4. 협업자는 `@dhkim1522`에게 리뷰를 요청하고 직접 병합하지 않는다. 소유자 세션의 에이전트는 [병합 절차](../../../.agents/skills/mingle-pr/SKILL.md#승인과-병합)에 따라 소유자 본인 PR은 `pnpm run pr:merge <PR 번호>`로, 협업자 PR은 소유자의 승인을 받은 뒤 `pnpm run pr:merge <PR 번호> <승인받은 커밋의 전체 SHA>`로 병합한다. 같은 조건을 다시 검증하고 확인한 커밋 SHA를 지정해 squash 병합한다. 병합 요청은 PR의 커밋만 고정하므로 마지막 조회 직후 `main`이 바뀌는 상황까지 막을 수는 없다. `<PR 번호>` 자리에는 숫자만 넣는다.
 
 `pnpm run test:guards`로 임시 저장소와 가상 PR에서 차단 동작을 확인한다. 훅을 해제할 때는 `pnpm run guard:remove`를 쓴다. 설치본과 원본이 다르면 삭제하지 않는다.

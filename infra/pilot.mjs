@@ -117,7 +117,7 @@ async function prepare() {
  INSERT INTO team_members SELECT m.tenant_id,t.id,m.id FROM members m JOIN teams t ON t.tenant_id=m.tenant_id
  WHERE m.roles->>'admin'='true' OR (t.id='design')=(m.account_id='sol');`)
   // Migrations ran before these companies existed, so fill their starter forms now.
-  for (const name of ['030-default-forms', '033-transfer-form'])
+  for (const name of ['030-default-forms', '039-transfer-form'])
     sql.push(readFileSync(resolve(root, `sql/${name}.sql`), 'utf8'))
   sql.push(readFileSync(resolve(root, 'sample.sql'), 'utf8'))
   sql.push(`REVOKE ALL ON ALL TABLES IN SCHEMA mingle_release FROM PUBLIC,anon,authenticated;
@@ -244,6 +244,37 @@ async function inspect() {
     if (['029', '030', '031'].includes(process.argv[3])) return
     await client.query('SELECT position FROM teams LIMIT 0')
     console.log('PASS · 032 organization order')
+    if (process.argv[3] === '032') return
+    await client.query('SELECT enabled,networks,version FROM attendance_networks LIMIT 0')
+    await client.query('SELECT blocked_at,blocked_shift FROM staff_requests LIMIT 0')
+    console.log('PASS · 033 attendance network')
+    if (process.argv[3] === '033') return
+    for (const table of ['tasks', 'events', 'company_events'])
+      await client.query(`SELECT updated_by,updated_version FROM ${table} LIMIT 0`)
+    console.log('PASS · 034 last editors')
+    if (process.argv[3] === '034') return
+    for (const table of ['tasks', 'events', 'company_events'])
+      await client.query(`SELECT updated_at FROM ${table} LIMIT 0`)
+    console.log('PASS · 035 last updates')
+    if (process.argv[3] === '035') return
+    await client.query('SELECT reason,scope_id,collection FROM global_activity LIMIT 0')
+    const viewed = await client.query("SELECT 1 FROM pg_indexes WHERE indexname='global_activity_viewed'")
+    if (!viewed.rowCount) throw Error('Missing operator activity index')
+    console.log('PASS · 036 operator activity')
+    if (process.argv[3] === '036') return
+    const { rows: open } = await client.query(
+      `SELECT indexname FROM pg_indexes WHERE schemaname=current_schema() AND indexname IN
+        ('staff_open_shift','staff_open_shift_day','staff_one_unfinished','staff_one_unfinished_day') ORDER BY 1`,
+    )
+    if (open.map((row) => row.indexname).join() !== 'staff_one_unfinished_day,staff_open_shift_day')
+      throw Error('Missing per-day open shift indexes')
+    await client.query('SELECT submitted_at FROM approvals LIMIT 0')
+    console.log('PASS · 037 home')
+    if (process.argv[3] === '037') return
+    await client.query('SELECT detail FROM audit LIMIT 0')
+    const projects = await client.query("SELECT 1 FROM pg_indexes WHERE indexname='audit_projects'")
+    if (!projects.rowCount) throw Error('Missing project history index')
+    console.log('PASS · 038 work history')
   } finally {
     await client.end()
   }

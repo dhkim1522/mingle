@@ -11,8 +11,8 @@ const guidance = new RegExp(
       String.raw`(?!apps/web/(?:src|product-public)/|sites/landing/)(?:[\w.-]+/)*[\w.-]+\.md`,
       String.raw`\.claude/settings\.json`,
       String.raw`\.github/CODEOWNERS`,
-      String.raw`scripts/(?:push-guard|quality|quality-rules|review-hook|todo)\.mjs`,
-      String.raw`tests/product/(?:agent-instructions|guards|quality)\.test\.mjs`,
+      String.raw`scripts/(?:progress|push-guard|quality|quality-rules|review-hook|todo)\.mjs`,
+      String.raw`tests/product/(?:agent-instructions|guards|mockup-check|quality)\.test\.mjs`,
     ].join('|') +
     ')$',
 )
@@ -49,7 +49,7 @@ const image =
 // its data and contracts (the layout run starts the real app), dependencies, and the layout run with
 // every module it imports. Only these need the second (dark mode, large text) layout profile.
 const ui =
-  /^(?:apps\/web\/|apps\/server\/(?:src\/|sql\/|sample\.sql$|package\.json$|tsconfig[\w.-]*\.json$)|sites\/landing\/|packages\/(?:ui|themes|icons|assets|design-tokens|contracts)\/|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|tests\/product\/(?:layout|visual[\w-]*|check|appearance|approval-(?:forms|editor)|form-owner|access|managed-login|landing|notifications)\.mjs$|scripts\/(?:ci-scope|local-runtime)\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
+  /^(?:apps\/web\/|apps\/server\/(?:src\/|sql\/|sample\.sql$|package\.json$|tsconfig[\w.-]*\.json$)|sites\/landing\/|packages\/(?:ui|themes|icons|assets|design-tokens|contracts)\/|package\.json$|pnpm-(?:lock|workspace)\.yaml$|tsconfig\.json$|tests\/product\/(?:layout|visual[\w-]*|check|appearance|approval-(?:forms|editor)|form-owner|field-alignment|access|managed-login|landing|notifications|people|home|fresh-company|password-links)\.mjs$|scripts\/(?:ci-scope|local-runtime)\.mjs$|\.github\/(?:workflows\/product\.yml|actions\/))/
 
 // Which optional checks a list of changed paths needs. An unknown change list needs all of them.
 export function scope(diff) {

@@ -64,16 +64,13 @@ function initialOptions(settings: Settings, old: Legacy): Options {
 }
 
 type QuietField = 'days' | 'start' | 'end'
+const sameTime = '종료 시간을 시작 시간과 다르게 선택해 주세요.'
 function validate(options: Options): Partial<Record<QuietField, string>> | undefined {
   if (!options.quiet) return
   const found = {
     days: !options.days.length ? '시작 요일을 하나 이상 선택해 주세요.' : undefined,
     start: !options.start ? '시작 시간을 선택해 주세요.' : undefined,
-    end: !options.end
-      ? '종료 시간을 선택해 주세요.'
-      : options.start === options.end
-        ? '종료 시간을 시작 시간과 다르게 선택해 주세요.'
-        : undefined,
+    end: !options.end ? '종료 시간을 선택해 주세요.' : options.start === options.end ? sameTime : undefined,
   }
   return Object.values(found).some(Boolean) ? found : undefined
 }
@@ -119,8 +116,6 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
     action.setError('')
     if (next.quiet !== undefined) fields.clear()
     if (next.days) fields.clear('days')
-    // A new start time can settle an end time that matched it.
-    if (next.start !== undefined && value.options.end) fields.clear('end')
     setEdit({ enabled, options: { ...value.options, ...next } })
   }
   function toggle(next: boolean) {
@@ -179,7 +174,8 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
   function reset() {
     action.setError('')
     fields.clear()
-    setEdit({ enabled: false, options: defaults })
+    // Going back to the defaults never turns off the push this person opened the tab to adjust.
+    setEdit({ enabled, options: defaults })
   }
   return {
     value,
@@ -224,11 +220,7 @@ function Device({ editor }: { editor: Editor }) {
         <Bell size={20} aria-hidden />
         <div>
           <strong>{label}</strong>
-          {!enabled && (
-            <p>
-              {permission === 'default' ? '켜면 알림 권한을 요청해요.' : '푸시를 꺼도 알림 목록에 남아요.'}
-            </p>
-          )}
+          {!enabled && permission === 'default' && <p>켜면 알림 권한을 요청해요.</p>}
         </div>
         <Switch label={label} checked={enabled} onCheckedChange={toggle} />
       </div>
@@ -307,14 +299,17 @@ function QuietHours({
             aria-label="종료 시간"
             value={end}
             onChange={(e) => change({ end: e.target.value })}
-            {...fields.field('end')}
+            {...fields.field('end', {
+              with: ['start'],
+              late: (value, other) => value === other('start') && sameTime,
+            })}
           />
           {fields.message('end')}
         </label>
       </div>
       {!validate(options) && (
         <p>
-          {timeZone === 'Asia/Seoul' ? '서울' : timeZone} 시간 기준으로 {end < start ? '다음 날 ' : ''}
+          {timeZone} 기준으로 {end < start ? '다음 날 ' : ''}
           {end}에 푸시를 다시 받아요.
         </p>
       )}
@@ -364,14 +359,14 @@ function Delivery({
         <span>지금</span>
       </div>
       <div className="mn-privacy">
-        <p>
-          <LockKeyhole size={14} aria-hidden />
-          {preview === 'hidden'
-            ? '이름과 내용을 숨겨요.'
-            : preview === 'sender'
+        {preview !== 'hidden' && (
+          <p>
+            <LockKeyhole size={14} aria-hidden />
+            {preview === 'sender'
               ? '잠금 화면에 이름이 보일 수 있어요.'
               : '잠금 화면에 이름과 내용이 보일 수 있어요.'}
-        </p>
+          </p>
+        )}
         <Button variant="ghost" size="sm" onClick={() => void action.run(() => testNotification(options))}>
           테스트 알림
         </Button>
@@ -381,10 +376,7 @@ function Delivery({
         <Switch label="알림음" checked={sound} onCheckedChange={(sound) => change({ sound })} />
       </div>
       <div className="mp-row" ref={row}>
-        <div>
-          <strong>방해 금지</strong>
-          {quiet && <p>푸시와 알림음을 멈춰요.</p>}
-        </div>
+        <strong>방해 금지</strong>
         <Switch label="방해 금지" checked={quiet} onCheckedChange={(quiet) => change({ quiet })} />
       </div>
       {quiet && <QuietHours options={options} change={change} fields={fields} timeZone={timeZone} />}
@@ -414,7 +406,7 @@ function PushTypes({ pushTypes, change }: { pushTypes: PushType[]; change: Edito
         onClick={() => setExpanded(!expanded)}
       >
         <strong>종류별 푸시 설정</strong>
-        <span>{common ? '기본값' : '직접 설정'}</span>
+        {!common && <span>직접 설정</span>}
         {expanded ? <ChevronUp size={17} aria-hidden /> : <ChevronDown size={17} aria-hidden />}
       </button>
       <div id="mn-types" hidden={!expanded}>

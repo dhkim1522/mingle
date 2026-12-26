@@ -1,12 +1,29 @@
 # Microsoft Teams
 
-조사일 2026-12-21 · 범위: 알림 목록(Activity).
+조사일 2026-12-26 · 범위: 알림 목록(Activity, 2026-12-21), 승인 허브, 알림 문구, 내 상태, 대화방 안 검색(2026-12-26).
 
 ## 알림 목록
 
 - PC 왼쪽 앱 바의 Activity. 목록 칸(Activity Feed pane)에 알림을 두고 누르면 오른쪽 칸에 원문이 열린다. — [공지 MC704955](https://techcommunity.microsoft.com/blog/publicsectorblog/january-2025---microsoft-365-us-public-sector-roadmap-newsletter/4370791), [화면 읽기 프로그램](https://support.microsoft.com/en-us/office/use-a-screen-reader-to-check-recent-activity-in-microsoft-teams-8290757e-789d-4e5a-a2ac-9ae4a07d55c2)
 - 개별 읽음·안 읽음, 모두 읽음, Unread·@Mentions 필터, 30일 보관. — [Activity](https://support.microsoft.com/en-us/office/explore-the-activity-feed-in-microsoft-teams-91c635a1-644a-4c60-9c98-233db3e13a56)
 - 모바일은 하단 Activity. — [모바일](https://support.microsoft.com/en-us/office/activity-feed-on-the-go-f9a524fa-c7a2-41ee-9961-6d8d16f5550e)
+
+## 승인 허브
+
+- 보내거나 받은 승인을 완료된 것까지 한곳에서 본다. — [Approvals](https://support.microsoft.com/en-us/office/what-is-approvals-a9a01c95-e0bf-4d20-9ada-f7be3fc283d3)
+
+## 알림 문구
+
+- 알림 첫 줄에 보낸 사람과 이유를 함께 쓴다(Actor + reason). — [디자인 지침](https://learn.microsoft.com/en-us/microsoftteams/platform/concepts/design/activity-feed-notifications), [Graph](https://learn.microsoft.com/en-us/graph/teams-send-activityfeednotifications)
+
+## 내 상태
+
+- 프로필 사진에서 상태 메시지를 쓰고 지울 시기를 고른다. — [상태 메시지](https://support.microsoft.com/en-us/office/set-your-status-message-in-teams-22e02023-3840-40c7-b701-6676821aeab3)
+- 직접 정한 상태와 자동 상태를 구분한다. 기간을 정하지 않으면 바쁨·방해 금지는 1일, 나머지는 7일 뒤 풀린다. 알림은 방해 금지만 막는다. — [프레즌스](https://learn.microsoft.com/en-us/microsoftteams/presence-admins)
+
+## 대화방 안 검색
+
+- 채팅에서 Ctrl+F(Mac은 cmd+F)를 누르면 결과가 오른쪽 ‘Find in chat’에 나오고, 고르면 그 메시지로 이동한다. 채널은 채널 정보의 ‘Find in channel’이다. 모바일은 확인 못 함. — [메시지 검색](https://support.microsoft.com/en-us/teams/chat/search-for-messages-and-more-in-microsoft-teams)
 
 ## 확인 필요
 

@@ -9,7 +9,7 @@
   max-width: 70%;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--inline-gap);
 }
 .mg-bubble-line {
   display: flex;
@@ -76,7 +76,7 @@
 .mg-composer {
   border: 1px solid var(--line);
   background: var(--surface);
-  border-radius: 19px;
+  border-radius: var(--card-radius);
   padding: 16px 17px 10px;
   box-shadow: var(--card-shadow);
   position: relative;
@@ -126,7 +126,7 @@
   box-shadow: var(--shadow);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   display: flex;
   flex-wrap: wrap;
 }
@@ -136,10 +136,10 @@
 }
 .mg-composer-emoji button:hover {
   background: var(--soft);
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
 }
 .mg-composer-send {
-  border-radius: 10px;
+  border-radius: var(--item-radius);
   background: var(--accent);
   color: white;
   display: grid;
@@ -150,7 +150,7 @@
 }
 .mg-composer-send[data-label] {
   display: flex;
-  gap: 6px;
+  gap: var(--icon-gap);
   width: auto;
   padding-inline: 14px;
   font-size: 14px;
@@ -214,7 +214,7 @@
 .mg-schedule-item {
   color: var(--accent-ink);
   background: var(--accent-soft);
-  border-radius: 7px;
+  border-radius: var(--tag-radius);
   line-height: 20px;
   padding: 4px 10px;
   font-size: 12px;
@@ -268,7 +268,7 @@ button.mg-task-title::after {
   width: 30px;
   height: 30px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: var(--tag-radius);
 }
 .mg-task-status:focus-within,
 .mg-task-status:hover {

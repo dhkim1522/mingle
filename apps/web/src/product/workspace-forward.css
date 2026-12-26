@@ -2,7 +2,7 @@
 .msw-forwarded {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--icon-gap);
   margin-bottom: 4px;
   font-size: var(--font-caption);
   font-weight: 600;
@@ -12,7 +12,7 @@
   display: grid;
   gap: 3px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   background: var(--canvas);
   font-size: var(--font-body);
   color: var(--ink);
@@ -26,13 +26,11 @@
   white-space: pre-wrap;
 }
 .msw-forward-source small,
-.msw-pick-head,
 .msw-pick-limit {
   font-size: var(--font-caption);
   font-weight: 650;
   color: var(--muted);
 }
-.msw-pick-head,
 .msw-pick-limit {
   display: block;
   flex: none;

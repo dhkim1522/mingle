@@ -11,8 +11,8 @@
 ## 요청을 받으면
 
 - 한국어로 사용자가 보게 될 변화와 확인 방법을 설명한다. 화면 이름·증상·스크린샷만으로도 관련 경로를 먼저 찾고, 결과를 바꾸는 결정이 필요할 때만 묻는다.
-- 확정된 기준에 답이 없어 결정이 애매하거나 확신이 없으면, 묻거나 추천하기 전에 다른 서비스의 동작을 [조사](.agents/skills/mingle-research/SKILL.md)한다. 조사 근거와 함께 추천안 하나를 제시하고 확인하지 못한 것은 따로 밝힌다. 추천안은 사용자 확정을 대신하지 않는다.
-- 설명·검토 요청은 읽기만 한다. 수정 요청은 준비·구현·검사까지 맡고 "로컬에서만", "PR까지" 같은 범위를 지킨다.
+- 추천안을 제시하거나 결정을 묻기 전에는 [저장소의 사례](docs/research/README.md)를 먼저 찾고, 없거나 부족하면 여러 선진 플랫폼·서비스 기업의 동작을 [조사](.agents/skills/mingle-research/SKILL.md#결정-전-조사)해 사례에 추가한다. 추천안 하나와 함께 어느 기업의 사례인지, 어떻게 동작하는지, 출처를 적고 확인하지 못한 것은 따로 밝힌다. 추천안은 사용자 확정을 대신하지 않는다.
+- 설명·검토 요청은 읽기만 한다. 새로 조사한 사례의 기록만 예외다. 수정 요청은 준비·구현·검사까지 맡고 "로컬에서만", "PR까지" 같은 범위를 지킨다.
 - 처음 받은 수정·실행 요청은 [mingle-start](.agents/skills/mingle-start/SKILL.md)부터 한다. 로컬 앱과 제품 검사는 Docker 없이 프로젝트 전용 PostgreSQL로 실행한다(`pnpm run app:dev`).
 - 아래 표에서 해당하는 절차를 모두 읽는다. 자동으로 선택되지 않아도 링크를 직접 연다. 스킬명이나 터미널 명령을 사용자에게 요구하지 않는다.
 
@@ -20,6 +20,7 @@
 | --- | --- |
 | 첫 작업, 환경 문제, 로컬에서 보여 줘 | [mingle-start](.agents/skills/mingle-start/SKILL.md) |
 | 해야 할 일, 남은 작업, 다음 작업 | [mingle-todo](.agents/skills/mingle-todo/SKILL.md) |
+| 진행 상황, 진행도, 현황 | [mingle-progress](.agents/skills/mingle-progress/SKILL.md) |
 | 화면, 문구, 정렬, 접근성, 동작 중 흔들림 | [mingle-ui](.agents/skills/mingle-ui/SKILL.md) |
 | 기능 오류, 계정·권한, 업무 규칙, API·DB 변경 | [mingle-feature](.agents/skills/mingle-feature/SKILL.md) |
 | 변경 검토, 커밋, main에 바로 반영, PR, 검사 실패, 리뷰 반영, 병합, 이슈 연결·완료 처리 | [mingle-pr](.agents/skills/mingle-pr/SKILL.md) |
@@ -30,7 +31,7 @@
 | PR 생성·푸시 직후 자동 리뷰 | [mingle-review](.agents/skills/mingle-review/SKILL.md) |
 | 작업 재개, main·열린 PR과 겹친 변경 통합 | [mingle-integration](.agents/skills/mingle-integration/SKILL.md) |
 | 인프라, 성능, 배포 준비와 장애 복구 | [mingle-infra](.agents/skills/mingle-infra/SKILL.md) |
-| 경쟁사·비교 제품 조사, 결정이 애매해 추천 근거가 필요할 때 | [mingle-research](.agents/skills/mingle-research/SKILL.md) |
+| 경쟁사·비교 제품 조사, 추천안을 제시하거나 결정을 묻기 전 | [mingle-research](.agents/skills/mingle-research/SKILL.md) |
 
 수정 중에는 `pnpm run scope:check`가 제시하는 절차도 확인한다. 검수 기준은 [quality.md](docs/quality.md)를 따른다.
 
@@ -41,8 +42,8 @@
 1. **브랜치** 수정 전 `git status -sb`를 확인한다. 새 작업은 최신 `origin/main`에서 `feat/...`, `fix/...`, `docs/...` 브랜치를 만들고(바로 푸시할 작업은 `main`에서 해도 된다), 같은 작업은 기존 브랜치에서 이어 간다. 다른 사람의 미완성 변경을 지우거나 함께 커밋하지 않는다.
 2. **main 보호** 새 복제본은 첫 수정 때 푸시 검사 훅을 설치한다([mingle-start](.agents/skills/mingle-start/SKILL.md)). `main` 강제 푸시·삭제, 훅 우회, 검사 생략으로 해결하지 않는다.
 3. **범위와 보안** 요청한 변경만 넣는다. 실사용 데이터, 비밀번호, 토큰, `.env`, `.local` 내용을 채팅·로그·캡처·Git에 남기지 않는다. 표준 시범판 배포 외의 배포, 운영 DB, 요금제, 공개 범위, 계정·저장소 권한 변경은 별도 요청이 있어야 한다.
-4. **공유** 이슈에 있는 작업은 작업 브랜치로 `main` 대상 PR을 만들거나 갱신한다. PR은 이슈의 할 일 단위로 작게 나누고 본문에 관련 이슈를 적는다. 로컬 한정 요청은 푸시하지 않는다. PR을 만들거나 열린 PR에 푸시한 직후 [자동 리뷰](.agents/skills/mingle-review/SKILL.md)를 실행한다.
-5. **승인과 병합** 승인과 필수 검사(`design`, `product`, `visual`, `rendering`)는 GitHub 저장소 규칙이 소유자 외 모든 계정에 강제하고, 소유자 PR은 병합 명령이 확인한다. 승인은 소유자 `@dhkim1522`가 직접 하고 에이전트가 대신 등록하지 않는다. 병합은 [병합 절차](.agents/skills/mingle-pr/SKILL.md#승인과-병합)를 따른다. 작업 계정이 소유자이면 리뷰 통과와 필수 검사 성공 뒤 묻지 않고 병합한다.
+4. **공유** 이슈에 있는 작업은 작업 브랜치로 `main` 대상 PR을 만들거나 갱신한다. PR은 이슈의 할 일 단위로 작게 나누고 본문에 관련 이슈를 적는다. 작업 중인 PR은 초안으로 두고 작업을 마쳤을 때만 [리뷰를 연다](.agents/skills/mingle-pr/SKILL.md#초안과-리뷰-열기). 로컬 한정 요청은 푸시하지 않는다. 리뷰를 열거나 리뷰가 열린 PR에 푸시한 직후 [자동 리뷰](.agents/skills/mingle-review/SKILL.md)를 실행한다.
+5. **승인과 병합** `main` 병합은 GitHub 저장소 규칙이 소유자 `@dhkim1522` 계정에만 허용하고, 필수 검사(`design`, `product`, `visual`, `rendering`)는 병합 명령이 확인한다. 소유자 PR은 리뷰 통과와 필수 검사 성공 뒤 묻지 않고 병합한다. 다른 계정의 PR은 소유자가 작업 대화에서 그 PR의 병합을 승인한 뒤에만 병합하고, 승인 뒤 커밋이 바뀌면 다시 묻는다. [병합 절차](.agents/skills/mingle-pr/SKILL.md#승인과-병합)를 따른다.
 6. **보고** 변경점, 직접 확인할 위치, 통과한 검사와 미확인 항목, 리뷰 판정과 다음 검토자를 구분해 알린다.
 
 ## 작업 재개와 통합
