@@ -26,6 +26,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { saveFile } from './device'
+import { attachmentLimit } from './files'
 import './capture.css'
 
 /** 화면 좌표(CSS px) 기준 사각형 */
@@ -406,9 +407,6 @@ function paint(
   ctx.restore()
 }
 
-/** 첨부 한도(5MB) */
-const captureLimit = 5242880
-
 function renderPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mark[], factor: number) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(sel.w * scale * factor))
@@ -430,8 +428,8 @@ function renderPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mar
 async function exportPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mark[], fit: boolean) {
   let blob = await renderPng(base, scale, sel, marks, 1)
   let factor = 1
-  for (let tries = 0; fit && blob.size > captureLimit && tries < 3; tries++) {
-    factor *= Math.sqrt(captureLimit / blob.size) * 0.9
+  for (let tries = 0; fit && blob.size > attachmentLimit && tries < 3; tries++) {
+    factor *= Math.sqrt(attachmentLimit / blob.size) * 0.9
     blob = await renderPng(base, scale, sel, marks, factor)
   }
   return blob

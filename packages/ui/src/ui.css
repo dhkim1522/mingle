@@ -1593,6 +1593,10 @@ button.mg-attachment-file:not(:disabled):hover {
 .mg-attachment-list [role="alert"] {
   color: var(--danger);
 }
+.mg-attachment-file small[role="alert"] {
+  flex: none;
+  color: var(--muted);
+}
 .mg-attachment-file svg {
   flex: none;
 }

@@ -30,5 +30,6 @@
   "036": ["036-operator-activity.sql"],
   "037": ["037-home.sql"],
   "038": ["038-work-history.sql"],
-  "039": ["039-transfer-form.sql"]
+  "039": ["039-transfer-form.sql"],
+  "040": ["040-attachment-size.sql"]
 }

@@ -48,7 +48,7 @@ import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
-import { Files, uploadAttachment } from './files'
+import { Files, type RefusedFile, RefusedFiles, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
 import { isAwayFromTalk, PresenceText } from './presence'
 import {
@@ -1233,6 +1233,7 @@ function Conversation({
   }
   const scanning = draft.scanning ?? false
   const canAttach = fileIds.length < 5 && !scanning
+  const [refused, setRefused] = useState<RefusedFile[]>([])
   // 작성창을 쓸 수 없으면(불러오기 전, 파일 확인 중, 답장 원문을 볼 수 없음) 캡처도 잠근다.
   const composerOff = !messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))
   const [capture, setCapture] = useState<{
@@ -1323,6 +1324,7 @@ function Conversation({
       replyToSeq,
     })
     for (const id of fileIds) captureThumbs.delete(id)
+    setRefused([])
     const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
     outbox.save(room.id, draft, () => fresh)
   }
@@ -1828,7 +1830,7 @@ function Conversation({
             </span>
           </Notice>
         )}
-        {!editing && !!fileIds.length && (
+        {!editing && fileIds.length + refused.length > 0 && (
           <div className="msw-attach-chips">
             {fileIds
               .filter((id) => captureThumbs.has(id))
@@ -1852,6 +1854,15 @@ function Conversation({
               ids={fileIds.filter((id) => !captureThumbs.has(id))}
               onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
             />
+            {refused.length > 0 && (
+              <div className="mf-files">
+                <RefusedFiles
+                  files={refused}
+                  compact
+                  onRemove={(key) => setRefused((old) => old.filter((f) => f.key !== key))}
+                />
+              </div>
+            )}
           </div>
         )}
         {editing ? (
@@ -1902,7 +1913,7 @@ function Conversation({
               requireModifier={options.modifier}
               tools={
                 <>
-                  <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
+                  <div className="msw-attach" title="파일 첨부 (최대 20MB)">
                     {!canAttach && (
                       <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
                         <Paperclip size={20} />
@@ -1920,6 +1931,7 @@ function Conversation({
                           ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
                           : undefined
                       }
+                      onRefused={(items) => setRefused((old) => [...old, ...items])}
                       onUploaded={(file) => setFiles((old) => [...old, file.id])}
                     />
                   </div>

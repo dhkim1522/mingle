@@ -240,12 +240,8 @@ export function Contracts(props: MemberProps) {
           <article key={row.versionId} className="staff-stack staff-contract">
             <small>최신 등록본</small>
             <VersionInfo row={row} session={session} actorName={actorName} />
-            {row.status === 'pendingFile' && (
-              <p className="staff-note">
-                {row.version > 1
-                  ? '새 파일이 검사를 통과하면 계약 기간에 따라 적용돼요.'
-                  : '검사를 통과한 파일만 등록돼요.'}
-              </p>
+            {row.status === 'pendingFile' && row.version > 1 && (
+              <p className="staff-note">새 파일이 검사를 통과하면 계약 기간에 따라 적용돼요.</p>
             )}
             <Files
               client={client}

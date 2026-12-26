@@ -607,6 +607,23 @@ export async function migrateLegacy(origin) {
           )
           await db.query('ROLLBACK TO SAVEPOINT transfer_form')
         }
+        if (version === '040') {
+          const add = (bytes) =>
+            db.query(
+              `INSERT INTO attachments(tenant_id,uploaded_by,filename,bytes,digest,state,approval_id)
+                VALUES('sand','staff1','크기.bin',$1,'digest','clean','existing')`,
+              [bytes],
+            )
+          await apply()
+          await db.query('SAVEPOINT file_size')
+          await add(20971520)
+          for (const bytes of [0, 20971521]) {
+            await db.query('SAVEPOINT refused')
+            await assert.rejects(add(bytes), { code: '23514', constraint: 'attachments_bytes_check' })
+            await db.query('ROLLBACK TO SAVEPOINT refused')
+          }
+          await db.query('ROLLBACK TO SAVEPOINT file_size')
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

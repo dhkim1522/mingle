@@ -1,12 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
-import type { Request } from 'express'
+import busboy from 'busboy'
+import type { NextFunction, Request, Response } from 'express'
 import { type Access, audit, emit, fail, ok, one, tag } from './core'
 import { approvalFile } from './business'
 import { record } from './platform'
 import { contractFile } from './staff'
 import { safeContent } from './screening'
 import { getObject, putObject, removeObject } from './objects'
+import { releaseAfter, TransferBudget } from './transfers'
 
 type Upload = {
   parentType: 'message' | 'approval' | 'contractVersion' | 'messageDraft'
@@ -14,7 +16,6 @@ type Upload = {
   roomId?: string
   clientMessageId?: string
   name: string
-  mime: string
   file: Buffer
   digest: string
 }
@@ -32,99 +33,103 @@ type Row = {
   contract_version?: string
   created_at: Date
 }
+/** The same limit is a CHECK on attachments.bytes. */
+export const maxFileBytes = 20 * 1024 * 1024
 const digest = (buf: Buffer) => createHash('sha256').update(buf).digest('hex')
-export async function multipart(req: Request): Promise<Upload> {
-  if (!Buffer.isBuffer(req.body) || !req.is('multipart/form-data')) fail(415, 'UNSUPPORTED_MEDIA')
-  const form = await new Response(new Uint8Array(req.body), {
-    headers: { 'content-type': req.get('content-type') ?? '' },
+// The multipart envelope adds a little to the file itself.
+const maxUploadBytes = maxFileBytes + 184320
+const megabytes = (n: number) => n * 1024 * 1024
+// At most three uploads at once, and never two of the largest files together.
+const uploads = new TransferBudget(megabytes(30))
+const slotBytes = megabytes(10)
+
+type Received = { fields: [string, string][]; name: string; file: Buffer; tooLarge: boolean }
+class Form {
+  constructor(readonly received: Received | undefined) {}
+}
+/** Copies the file straight into one buffer. Joining and parsing the whole body would hold it several times. */
+function read(req: Request, size: number) {
+  return new Promise<Received | undefined>((resolve) => {
+    const received: Received = { fields: [], name: '', file: Buffer.alloc(0), tooLarge: false }
+    let parser: busboy.Busboy
+    try {
+      parser = busboy({
+        headers: req.headers,
+        defParamCharset: 'utf8',
+        preservePath: true,
+        limits: { fileSize: maxFileBytes, files: 1, fields: 4, fieldSize: 1024 },
+      })
+    } catch {
+      return resolve(undefined)
+    }
+    const invalid = () => {
+      req.unpipe(parser)
+      req.resume()
+      resolve(undefined)
+    }
+    parser.on('field', (name, value) => received.fields.push([name, value]))
+    parser.on('file', (field, stream, info) => {
+      if (field !== 'file') return invalid()
+      // Browsers escape these three characters in the file name.
+      received.name = (info.filename ?? '').replace(/%0A/gi, '\n').replace(/%0D/gi, '\r').replace(/%22/g, '"')
+      const bytes = Buffer.allocUnsafeSlow(Math.min(size, maxFileBytes))
+      let end = 0
+      stream.on('data', (chunk: Buffer) => {
+        end += chunk.copy(bytes, end)
+      })
+      stream.on('limit', () => {
+        received.tooLarge = true
+      })
+      // A request cut off inside the file fails here as well as on the parser.
+      stream.on('error', invalid)
+      stream.on('end', () => {
+        received.file = bytes.subarray(0, end)
+      })
+    })
+    for (const limit of ['filesLimit', 'fieldsLimit', 'partsLimit'] as const) parser.on(limit, invalid)
+    parser.on('error', invalid)
+    parser.on('close', () => resolve(received))
+    req.pipe(parser)
   })
-    .formData()
-    .catch(() => fail(400, 'BAD_REQUEST'))
+}
+/** Reads an upload before a database connection is taken. What was read is judged after signing in. */
+export async function receiveUpload(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.is('multipart/form-data') || req.headers['content-encoding']) fail(415, 'UNSUPPORTED_MEDIA')
+    const size = Number(req.headers['content-length'] ?? maxUploadBytes)
+    if (!(size <= maxUploadBytes)) fail(413, 'FILE_SIZE')
+    const release = await uploads.take(Math.max(slotBytes, Math.min(size, maxFileBytes)), 30000)
+    if (!release) fail(503, 'UPLOAD_BUSY')
+    releaseAfter(res, release)
+    if (res.closed || res.destroyed) return
+    req.body = new Form(await read(req, size))
+    next()
+  } catch (error) {
+    next(error)
+  }
+}
+export async function multipart(req: Request): Promise<Upload> {
+  if (!(req.body instanceof Form)) fail(415, 'UNSUPPORTED_MEDIA')
+  const { received } = req.body
+  if (!received) fail(400, 'BAD_REQUEST')
+  const { fields: sent, name, file } = received
+  const form = new Map(sent)
   const target = String(form.get('parentType'))
   const fields = target === 'messageDraft' ? ['roomId', 'clientMessageId'] : ['parentId']
   if (
     !['message', 'approval', 'contractVersion', 'messageDraft'].includes(target) ||
-    Array.from(form.keys()).length !== fields.length + 2 ||
-    fields.some((k) => typeof form.get(k) !== 'string' || !/^[-\w]{1,128}$/.test(String(form.get(k))))
+    sent.length !== fields.length + 1 ||
+    fields.some((k) => !/^[-\w]{1,128}$/.test(form.get(k) ?? ''))
   )
     fail(422, 'INVALID_INPUT')
-  const bin = form.get('file')
-  if (
-    !bin ||
-    typeof bin === 'string' ||
-    !bin.name ||
-    bin.name.length > 180 ||
-    /[\\/\p{Cc}\p{Cf}]/u.test(bin.name) ||
-    !bin.size
-  )
+  if (!name || name.length > 180 || /[\\/\p{Cc}\p{Cf}]/u.test(name) || !file.length)
     fail(422, 'INVALID_INPUT')
-  if (bin.size > 5242880) fail(413, 'FILE_SIZE')
-  const file = Buffer.from(await bin.arrayBuffer())
-  return { ...Object.fromEntries(form), name: bin.name, mime: bin.type, file, digest: digest(file) } as Upload
+  if (received.tooLarge) fail(413, 'FILE_SIZE')
+  return { ...Object.fromEntries(form), name, file, digest: digest(file) } as Upload
 }
-async function inspect({ name, mime, file }: Upload): Promise<Schema['Attachment']['rejectionCode']> {
-  const ext = name.split('.').pop()?.toLowerCase()
-  const match = (type: string) => !mime || mime === type || mime === 'application/octet-stream'
-  if (file.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE')) return 'unsafe'
-  if (ext === 'txt' && match('text/plain')) {
-    try {
-      new TextDecoder('utf-8', { fatal: true }).decode(file)
-      return file.includes(0) ? 'format' : undefined
-    } catch {
-      return 'format'
-    }
-  }
-  if (
-    ext === 'png' &&
-    match('image/png') &&
-    file.length >= 57 &&
-    file.toString('ascii', 12, 16) === 'IHDR' &&
-    file.readUInt32BE(8) === 13 &&
-    file.readUInt32BE(16) > 0 &&
-    file.readUInt32BE(20) > 0 &&
-    file.readUInt32BE(16) * file.readUInt32BE(20) <= 40000000 &&
-    file.includes('IDAT') &&
-    file.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' &&
-    file.subarray(-8).toString('hex') === '49454e44ae426082'
-  )
-    return
-  if (
-    (ext === 'jpeg' || ext === 'jpg') &&
-    match('image/jpeg') &&
-    file.length >= 100 &&
-    file.includes(Buffer.from([255, 218])) &&
-    (file.includes(Buffer.from([255, 192])) ||
-      file.includes(Buffer.from([255, 194])) ||
-      file.includes(Buffer.from([255, 193]))) &&
-    file.subarray(0, 3).toString('hex') === 'ffd8ff' &&
-    file.subarray(-2).toString('hex') === 'ffd9'
-  )
-    return
-  if (ext === 'pdf' && match('application/pdf') && file.subarray(0, 5).toString() === '%PDF-') {
-    try {
-      const { PDFDocument } = await import('pdf-lib')
-      const pdf = await PDFDocument.load(new Uint8Array(file), {
-        throwOnInvalidObject: true,
-        updateMetadata: false,
-      })
-      if (!pdf.getPageCount()) return 'format'
-      for (const [, obj] of pdf.context.enumerateIndirectObjects()) {
-        const body = ('dict' in obj ? String(obj.dict) : String(obj)).replace(/#([0-9a-f]{2})/gi, (_, v) =>
-          String.fromCharCode(parseInt(v, 16)),
-        )
-        if (
-          /\/(?:JS|JavaScript|Launch|RichMedia|EmbeddedFiles?|OpenAction|AA|XFA|SubmitForm|GoToR)\b/i.test(
-            body,
-          )
-        )
-          return 'unsafe'
-      }
-      return
-    } catch {
-      return 'scanFailed'
-    }
-  }
-  return 'format'
+// Every format is accepted. Recognising malware is left to the scanner in screening.ts.
+async function safe(file: Buffer) {
+  return !file.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE') && (await safeContent(file))
 }
 function item(row: Row): Schema['Attachment'] {
   return {
@@ -171,7 +176,7 @@ async function upload(ctx: Access) {
   if (type === 'messageDraft') await room(ctx, input.roomId ?? '')
   if (type === 'approval') await approvalFile(ctx, parent)
   if (type === 'contractVersion') await contractFile(ctx, parent)
-  const code = (await inspect(input)) ?? ((await safeContent(input.file)) ? undefined : 'unsafe')
+  const code = (await safe(input.file)) ? undefined : 'unsafe'
   const row = await one<Row>(
     ctx.db,
     `INSERT INTO attachments
@@ -238,6 +243,7 @@ export async function files(ctx: Access) {
   if (ctx.surface !== 'platform') await authorize(ctx, row)
   if (ctx.op === 'getFileStatus') return ok(item(row))
   if (row.state !== 'clean') fail(409, 'FILE_BLOCKED')
+  ctx.hold?.(row.bytes)
   const bytes = await getObject(ctx.tenant, id)
   if (bytes.length !== row.bytes || digest(bytes) !== row.digest) fail(503, 'CORRUPT_OBJECT')
   if (!(await safeContent(bytes))) fail(409, 'FILE_BLOCKED')

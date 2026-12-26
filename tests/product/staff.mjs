@@ -353,7 +353,11 @@ export async function staffTest(origin, keys, browser) {
     const invalid = new FormData()
     invalid.set('parentType', 'contractVersion')
     invalid.set('parentId', next.versionId)
-    invalid.set('file', new Blob(['파일 형식 오류'], { type: 'text/plain' }), 'invalid.csv')
+    invalid.set(
+      'file',
+      new Blob(['EICAR-STANDARD-ANTIVIRUS-TEST-FILE'], { type: 'text/plain' }),
+      'invalid.csv',
+    )
     const blocked = await hr.post('/attachments', invalid)
     assert.equal(blocked.state, 'rejected')
     await hr.get('/attachments/' + blocked.id + '/content', 409)

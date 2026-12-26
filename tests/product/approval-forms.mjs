@@ -560,6 +560,23 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await inspect('compose-form-missing')
   await draft.getByLabel('검증 목적').fill('기존 입력')
   await draft.getByLabel('검증 금액').fill('450000')
+  // Files that cannot be attached stay in the list with their reasons; the ones picked with them are kept.
+  const picker = draft.getByLabel('파일 첨부')
+  await expect(draft.getByText('파일당 최대 20MB', { exact: true })).toBeVisible()
+  await picker.setInputFiles([
+    { name: '넘친 자료.zip', mimeType: 'application/zip', buffer: Buffer.alloc(20 * 1024 * 1024 + 1) },
+    { name: '빈 문서.xlsx', mimeType: '', buffer: Buffer.alloc(0) },
+    { name: '자동 집계.xlsm', mimeType: '', buffer: Buffer.from('가상 매크로 문서') },
+  ])
+  const refused = draft.locator('.mg-attachment-list [role=alert]')
+  await expect(refused).toHaveText(['20MB까지 첨부할 수 있어요', '빈 파일은 첨부할 수 없어요'])
+  await expect(draft.getByText('넘친 자료.zip', { exact: true })).toBeVisible()
+  await inspect('compose-form-file-refused')
+  await button('자동 집계.xlsm 제거', draft).click()
+  await button('넘친 자료.zip 제거', draft).click()
+  await expect(refused).toHaveText(['빈 파일은 첨부할 수 없어요'])
+  await button('빈 문서.xlsx 제거', draft).click()
+  await expect(refused).toHaveCount(0)
   await draft.getByLabel('파일 첨부').setInputFiles({
     name: '영수증.txt',
     mimeType: 'text/plain',

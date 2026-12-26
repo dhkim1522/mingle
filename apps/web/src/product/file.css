@@ -61,3 +61,13 @@
   white-space: normal;
   color: var(--danger);
 }
+.mf-files > .mf-refused {
+  padding-left: 7px;
+}
+.mf-refused svg {
+  flex: none;
+}
+.mf-files .mf-refused [role="alert"] {
+  flex: none;
+  color: inherit;
+}

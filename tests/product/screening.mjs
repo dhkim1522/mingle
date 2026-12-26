@@ -5,10 +5,50 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
+import { receiveUpload } from '../../apps/server/dist/files.js'
 import { hashPassword, hashSlots, matches } from '../../apps/server/dist/password.js'
 import { listed, loadBlocklist, safeContent } from '../../apps/server/dist/screening.js'
+import { TransferBudget } from '../../apps/server/dist/transfers.js'
+
+/** An upload that stops halfway is answered, and its share is free for the next one. */
+async function cutOff() {
+  const start =
+    '--cut\r\nContent-Disposition: form-data; name="file"; filename="가상.bin"\r\n\r\n' + 'x'.repeat(70000)
+  for (let turn = 0; turn < 4; turn++) {
+    const req = Object.assign(new PassThrough(), {
+      headers: { 'content-type': 'multipart/form-data; boundary=cut', 'content-length': '20000000' },
+      is: () => true,
+    })
+    const res = new PassThrough()
+    const answered = new Promise((resolve) => receiveUpload(req, res, resolve))
+    req.end(start)
+    assert.equal(await answered, undefined)
+    assert.equal(req.body.received, undefined)
+    res.destroy()
+    await once(res, 'close')
+  }
+}
+async function transfers() {
+  const budget = new TransferBudget(30)
+  const first = budget.tryTake(20)
+  assert.equal(budget.tryTake(20), undefined)
+  const large = budget.take(20, 5000)
+  // A smaller transfer that fits does not queue behind the large one.
+  const small = await budget.take(10, 5000)
+  assert.equal(await budget.take(1, 20), undefined)
+  first()
+  first()
+  const second = await large
+  assert.equal(budget.tryTake(1), undefined)
+  small()
+  second()
+  assert.ok(budget.tryTake(30))
+  await cutOff()
+}
 
 export async function screening() {
+  await transfers()
   assert.equal(hashSlots(512, 8), 1)
   assert.equal(hashSlots(1024, 1), 1)
   assert.equal(hashSlots(768, 8), 2)

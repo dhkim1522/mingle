@@ -24,13 +24,14 @@ import {
 import { logoMultipart } from './logo'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
-import { expireDrafts, multipart } from './files'
+import { expireDrafts, multipart, receiveUpload } from './files'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
 import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
+import { DownloadWait, releaseAfter, TransferBudget } from './transfers'
 
 const pool = new Pool({
   ...runtimeDb(),
@@ -82,6 +83,7 @@ async function denied(ctx: Access) {
     await db.query('COMMIT')
   }
 }
+const downloads = new TransferBudget(60 * 1024 * 1024)
 @Controller('v1')
 class ApiController {
   @All('*route')
@@ -99,6 +101,15 @@ class ApiController {
           return await traceLogin(res, runRequest)
         return await runRequest()
       } catch (error) {
+        if (error instanceof DownloadWait) {
+          const free = await downloads.take(error.bytes, 30000)
+          if (!free) return respondError(res, error)
+          releaseAfter(res, free)
+          if (res.closed || res.destroyed) return
+          res.locals.held = true
+          attempt--
+          continue
+        }
         // A PostgreSQL deadlock rolls the transaction back. No response or event has been sent.
         if ((error as { code?: string }).code !== '40P01' || attempt === 2) return respondError(res, error)
       }
@@ -134,6 +145,13 @@ class ApiController {
       source: clientAddress(pilot, req.get('x-forwarded-for'), req.socket.remoteAddress),
       sid: '',
       auth: undefined as unknown as Login,
+      hold(bytes) {
+        if (res.locals.held) return
+        const free = downloads.tryTake(bytes)
+        if (!free) throw new DownloadWait(bytes)
+        res.locals.held = true
+        releaseAfter(res, free)
+      },
     }
     try {
       await db.query('BEGIN')
@@ -175,7 +193,11 @@ class ApiController {
       await db.query('ROLLBACK')
       if (ctx.onRollback)
         await ctx.onRollback().catch(() => console.error('Follow-up after rollback', ctx.op, ctx.requestId))
-      if (error instanceof ApiFailure && (ctx.surface === 'platform' || error.status === 403))
+      if (
+        error instanceof ApiFailure &&
+        !(error instanceof DownloadWait) &&
+        (ctx.surface === 'platform' || error.status === 403)
+      )
         try {
           await denied(ctx)
         } catch {
@@ -237,20 +259,14 @@ async function start() {
       return respondError(res, new ApiFailure(403, 'FORBIDDEN'))
     next()
   })
-  let uploading = 0
   server.post(
     '/v1/attachments',
     (req: Request, res: Response, next: NextFunction) => {
       if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
         return respondError(res, new ApiFailure(403, 'CSRF'))
-      if (uploading >= 3) return respondError(res, new ApiFailure(503, 'UPLOAD_BUSY'))
-      uploading++
-      res.once('close', () => {
-        uploading--
-      })
       next()
     },
-    express.raw({ type: 'multipart/form-data', limit: '5300kb', inflate: false }),
+    receiveUpload,
   )
   server.put(
     '/v1/admin/settings/logo',
@@ -264,6 +280,7 @@ async function start() {
   )
   app.use(express.json({ limit: '128kb' }))
   app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+    if (error instanceof ApiFailure) return respondError(res, error)
     respondError(res, new ApiFailure(error.status === 413 ? 413 : 400, 'BAD_REQUEST'))
   })
   // Only fingerprinted build files are public and immutable. The HTML,

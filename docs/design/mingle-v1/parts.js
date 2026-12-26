@@ -111,7 +111,7 @@ const flow = (names, at) =>
       .join('<hr>'),
   )
 // File-upload fields reuse this block in the screen specifications.
-function fileAttachment(name) {
+function fileAttachment(name, refused) {
   const picker = div(
     'file-attachment-block',
     i('paperclip', 17) + div('file-attachment-copy', b('파일 첨부') +
@@ -121,7 +121,11 @@ function fileAttachment(name) {
   const row = name
     ? div('file-attachment-row', i('file-text', 16) + b(name) + small('1 KB') + i('x', 16))
     : ''
-  return div('file-attachment', picker + small('PDF · JPG · PNG · TXT · 파일당 최대 5MB') + row)
+  // 첨부할 수 없는 파일은 크기 자리에 이유를 적는다.
+  const blocked = refused
+    ? div('file-attachment-row', i('file-text', 16) + b(refused[0]) + small(refused[1]) + i('x', 16))
+    : ''
+  return div('file-attachment', picker + small('파일당 최대 20MB') + row + blocked)
 }
 
 // 사람 고르기. 제품의 PeopleField·PeopleMenu·RouteEditor와 같은 구조로, 사람을 고르는 모든 칸이 함께 쓴다.

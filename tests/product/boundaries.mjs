@@ -42,8 +42,59 @@ export async function boundaries(origin, keys) {
   // 작성창 캡처도 같은 경로로 올린다. 그 대화방 참여자가 아니거나 다른 고객사면 올릴 수 없다.
   await other.post('/attachments', draft(direct.id, randomUUID(), bytes, '캡처.png'), 404)
   await moon.post('/attachments', draft(direct.id, randomUUID(), bytes, '캡처.png'), 404)
-  const failfile = await sender.post('/attachments', draft(direct.id, randomUUID(), bytes, '금지.png'))
-  assert.equal(failfile.state, 'rejected')
+  // Any format is accepted, whatever its name says, and comes back as a download with the same bytes.
+  for (const [name, body] of [
+    ['자동 집계.xlsm', Buffer.from('PK\u0003\u0004xl/vbaProject.bin')],
+    ['설치 프로그램.exe', Buffer.from('MZ synthetic, not a program')],
+    ['잠긴 자료.zip', Buffer.from('PK\u0003\u0004 synthetic locked')],
+    ['주소 목록.csv', Buffer.from('이름,번호')],
+    ['그림 아님.png', Buffer.from(bytes)],
+  ]) {
+    const key = randomUUID()
+    const kept = await sender.post('/attachments', draft(direct.id, key, body, name))
+    assert.deepEqual([kept.name, kept.state, kept.sizeBytes], [name, 'clean', body.length])
+    const own = '/attachments/' + kept.id + '/content'
+    assert.deepEqual(await sender.get(own), body)
+    await admin.get(own, 404)
+    await moon.get(own, 404)
+  }
+  // 20 MB is the last size that fits.
+  const largest = Buffer.alloc(20 * 1024 * 1024, 7)
+  const full = await sender.post('/attachments', draft(direct.id, randomUUID(), largest, '가득 찬 자료.bin'))
+  assert.deepEqual([full.state, full.sizeBytes], ['clean', largest.length])
+  assert.deepEqual(await sender.get('/attachments/' + full.id + '/content'), largest)
+  const over = Buffer.alloc(largest.length + 1, 7)
+  await sender.post('/attachments', draft(direct.id, randomUUID(), over, '넘친 자료.bin'), 413)
+  // Large files take turns instead of being refused, and a small one still goes through beside them.
+  const together = await Promise.all(
+    [largest, largest, Buffer.from('작은 자료')].map((body, n) =>
+      sender.post('/attachments', draft(direct.id, randomUUID(), body, `함께 ${n}.bin`)),
+    ),
+  )
+  assert.deepEqual(
+    together.map((f) => f.sizeBytes),
+    [largest.length, largest.length, 13],
+  )
+  const again = await Promise.all(
+    [full, full, full, full, together[1]].map((f) => sender.get('/attachments/' + f.id + '/content')),
+  )
+  for (const body of again) assert.ok(body.equals(largest))
+  // A name keeps what the browser escaped; a body that ends early or has no file is refused.
+  const quoted = await sender.post(
+    '/attachments',
+    draft(direct.id, randomUUID(), '가상', '견적 "최종" 100%.txt'),
+  )
+  assert.equal(quoted.name, '견적 "최종" 100%.txt')
+  await sender.post('/attachments', draft(direct.id, randomUUID(), '가상', 'a/b.txt'), 422)
+  await sender.post('/attachments', draft(direct.id, randomUUID(), '', '빈 파일.txt'), 422)
+  await sender.post('/attachments', draft(direct.id, randomUUID(), '가상'), 400, {
+    'Content-Type': 'multipart/form-data; boundary=other',
+  })
+  const failfile = await sender.post(
+    '/attachments',
+    draft(direct.id, randomUUID(), 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE', '금지.txt'),
+  )
+  assert.deepEqual([failfile.state, failfile.rejectionCode], ['rejected', 'unsafe'])
   await sender.get('/attachments/' + failfile.id + '/content', 409)
   const send = () => draft(direct.id, code, bytes)
   const same = { 'Idempotency-Key': randomUUID() }
