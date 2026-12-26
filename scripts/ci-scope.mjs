@@ -2,6 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
+// Saved mockup collections: standalone pages for people to open. Nothing builds, serves or links them in the app.
+export const mockups = /^docs\/design\/(?:confirmed-mockups|draft-mockups-[a-z0-9-]+)\.html$/
+
 // Documentation, agent guidance and the tools behind it: none is part of the product build or runtime.
 // The product job still runs test:guards and handbook:check for them. Markdown that the pilot image could
 // serve needs full checks. List a tool only if no product check, build or deployment uses it.
@@ -20,6 +23,8 @@ const guidance = new RegExp(
 const design =
   /^(?:docs\/design\/mingle-v1\/[\w./-]+|scripts\/(?:capture|design-screens|handbook|png-optimize|preview)\.mjs)$/
 
+const documentation = (path) => guidance.test(path) || mockups.test(path)
+
 function every(diff, allowed) {
   const records = diff.split('\0')
   if (records.pop() !== '' || records.length === 0 || records.length % 2 !== 0) return false
@@ -36,7 +41,7 @@ function every(diff, allowed) {
   return true
 }
 
-export const isDocumentationOnly = (diff) => every(diff, (path) => guidance.test(path))
+export const isDocumentationOnly = (diff) => every(diff, documentation)
 
 // Changes that can move the latency budgets: the app, its packages and dependencies, the measurement.
 const performance =
@@ -55,7 +60,7 @@ const ui =
 export function scope(diff) {
   if (diff === undefined) return { docsOnly: false, product: true, performance: true, image: true, ui: true }
   const docsOnly = isDocumentationOnly(diff)
-  const product = !every(diff, (path) => guidance.test(path) || design.test(path))
+  const product = !every(diff, (path) => documentation(path) || design.test(path))
   const records = diff.split('\0')
   const paths = records.filter((_, i) => i % 2 === 1)
   return {

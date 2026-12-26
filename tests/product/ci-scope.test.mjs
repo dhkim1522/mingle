@@ -20,6 +20,8 @@ test('only regular changes to documentation, agent guidance and its tools qualif
     '.github/pull_request_template.md',
     'apps/server/README.md',
     'apps/AGENTS.md',
+    'docs/design/confirmed-mockups.html',
+    'docs/design/draft-mockups-expansion.html',
     'scripts/review-hook.mjs',
     'tests/product/guards.test.mjs',
   ])
@@ -27,6 +29,8 @@ test('only regular changes to documentation, agent guidance and its tools qualif
   for (const path of [
     'docs/design/mingle-v1/handbook-data.js',
     'docs/design/mingle-v1/screens/login-390.png',
+    'docs/design/review.html',
+    'docs/design/mingle-v1/draft-mockups-expansion.html',
     'docs/architecture/openapi.yaml',
     'apps/web/src/notes.md',
     'apps/web/product-public/notes.md',
