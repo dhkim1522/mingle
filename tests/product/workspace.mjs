@@ -301,6 +301,39 @@ export async function workspace(browser, origin, keys) {
     await expect(person.locator('mark')).toHaveText('박솔')
     await expect(hits.getByRole('heading', { name: '구성원' })).toBeVisible()
     await expect(member.getByRole('group', { name: '대화 읽음 상태' })).toHaveCount(0)
+    // A failure can be closed. A late answer never replaces the conversation opened meanwhile.
+    const make = (url) => url.pathname === '/v1/rooms'
+    const notMade = member.locator('.msw-rooms').getByRole('alert')
+    await member.route(make, (route) =>
+      route.request().method() === 'POST' ? route.abort('connectionreset') : route.fallback(),
+    )
+    await person.click()
+    await expect(notMade).toBeVisible()
+    await button(notMade, '안내 닫기').click()
+    await expect(notMade).toHaveCount(0)
+    await person.click()
+    await expect(notMade).toBeVisible()
+    await member.unroute(make)
+    const held = Promise.withResolvers()
+    await member.route(make, (route) =>
+      route.request().method() === 'POST' ? held.resolve(route) : route.fallback(),
+    )
+    await person.click()
+    const late = await held.promise
+    await expect(notMade).toHaveCount(0)
+    await search.fill(message)
+    await roomLine.click()
+    await expect(selected).toBeFocused()
+    const answered = member.waitForResponse(
+      (response) => make(new URL(response.url())) && response.status() === 201,
+    )
+    await late.fulfill({ status: 201, json: { id: 'late' } })
+    await answered
+    await member.evaluate(() => new Promise((done) => setTimeout(done, 200)))
+    await expect(member.getByRole('heading', { name: '김하늘' })).toBeVisible()
+    await expect(compose).toHaveValue(draft)
+    await member.unroute(make)
+    await search.fill('박솔')
     await person.click()
     await expect(member.getByRole('heading', { name: '박솔' })).toBeVisible()
     await expect(search).toHaveValue('박솔')

@@ -392,13 +392,29 @@ export function Chat(props: ChatProps) {
     flushSync(() => setFind((current) => ({ ...current, roomId, open: true })))
     findInput.current?.focus({ preventScroll: true })
   }
+  // A new direct room opens only if nothing else was opened while it was being made.
+  const latest = useRef(0)
+  const starting = useRef<{ person: string; turn: number }>(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: moving anywhere, or leaving the chat, ends the wait.
+  useEffect(
+    () => () => {
+      latest.current++
+    },
+    [roomId, spot],
+  )
+  function leaveWait() {
+    latest.current++
+    setMenuError('')
+  }
   function openRoom(id: string) {
+    leaveWait()
     reveal(id)
     uncover()
     enter(id)
   }
   // Several matches continue in that conversation's own search; a single one opens right away.
   function openHit({ roomId: id, count, seq }: RoomHit) {
+    leaveWait()
     reveal(id)
     if (count === 1) return jump(id, seq)
     setFind({ roomId: id, open: true, text: keyword })
@@ -406,22 +422,30 @@ export function Chat(props: ChatProps) {
     setShownSpot(`:${visit}:${props.linkVisit}`)
     enter(id)
   }
-  const starting = useAction()
   const command = useCommand()
-  function openPerson(person: Member) {
-    setMenuError('')
+  async function openPerson(person: Member) {
     const direct = allRooms.find((item) => item.kind === 'direct' && item.memberIds.includes(person.id))
     if (direct) return openRoom(direct.id)
-    void starting.run(async () => {
-      const body: Schema['RoomInput'] = { kind: 'direct', otherMemberIds: [person.id] }
+    // A second tap on the same colleague waits for the first.
+    if (starting.current?.person === person.id && starting.current.turn === latest.current) return
+    leaveWait()
+    const turn = latest.current
+    starting.current = { person: person.id, turn }
+    const body: Schema['RoomInput'] = { kind: 'direct', otherMemberIds: [person.id] }
+    try {
       const created = await directory.client.request<Room>('/rooms', {
         method: 'POST',
         body,
         key: command('/rooms', body),
       })
+      if (turn !== latest.current) return rooms.reload()
       uncover()
       enter(created.id)
-    })
+    } catch (error) {
+      if (turn === latest.current) setMenuError(errorMessage(error))
+    } finally {
+      if (starting.current?.turn === turn) starting.current = undefined
+    }
   }
   const filtered = rooms.rows?.filter((item) => filter === '전체' || item.unreadCount > 0) ?? []
   function roomRow(item: Room, hit?: RoomHit) {
@@ -486,9 +510,13 @@ export function Chat(props: ChatProps) {
           maxLength={100}
           value={query}
           autoComplete="off"
-          onChange={(e) => search(e.target.value)}
+          onChange={(e) => {
+            search(e.target.value)
+            setMenuError('')
+          }}
           clear={() => {
             search('')
+            setMenuError('')
             searchInput.current?.focus()
           }}
         />
@@ -523,7 +551,6 @@ export function Chat(props: ChatProps) {
                   </IconButton>
                 </Notice>
               )}
-              {alertFor(starting.error)}
               {keyword ? (
                 <ChatSearch
                   key={JSON.stringify([directory.me, props.connection, keyword])}
