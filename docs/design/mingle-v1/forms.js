@@ -1,10 +1,10 @@
 // 결재 양식: 관리자 양식 관리(정책 설정의 네 번째 탭)와 양식으로 쓰는 새 기안.
 const formRows = [
-  ['file-text', '품의서', '입력 항목 4개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'lilac'],
-  ['sheet', '지출결의서', '입력 항목 5개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'mint'],
+  ['sheet', '구매 요청서', '입력 항목 6개 · 기본 결재선 없음', '사용 중', 'mint', 'lilac'],
+  ['sheet', '지출결의서', '입력 항목 11개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'mint'],
   ['briefcase-business', '출장 신청서', '입력 항목 6개 · 기본 결재선 없음', '사용 중', 'mint', 'blue'],
-  ['credit-card', '이체(지급) 신청서', '입력 항목 13개 · 기본 결재선 없음', '사용 중', 'mint', 'blue'],
-  ['files', '구매 요청서', '입력 항목 3개 · 새 기안에서 숨김', '사용 안 함', 'gray', 'peach'],
+  ['file-text', '품의서', '입력 항목 4개 · 기본 결재선 정다은 → 김하늘', '사용 중', 'mint', 'peach'],
+  ['credit-card', '이체(지급) 신청서', '입력 항목 13개 · 새 기안에서 숨김', '사용 안 함', 'gray', 'pink'],
 ]
 const formOwner = (name, role, body) =>
   div(
@@ -154,11 +154,28 @@ const longKinds = ['longText', 'multiChoice', 'table', 'file', 'notice', 'divide
 // 이름, 종류, 필수
 const formFields = [
   ['지출 목적', 'text', true],
-  ['지출 일자', 'date', true],
-  ['합계 금액', 'amount', true],
-  ['지출 내역', 'table', true],
-  ['영수증', 'file', false],
+  ['지급 방법', 'choice', true],
+  ['지출일(지급 희망일)', 'date', true],
+  ['합계 금액(VAT 포함)', 'amount', true],
+  ['증빙 종류', 'choice', true],
+  ['지출 내역', 'table', false],
+  ['받는 계좌(이체할 때만)', 'divider', false],
+  ['받는 곳(예금주)', 'text', false],
+  ['은행', 'text', false],
+  ['계좌번호', 'text', false],
+  ['증빙 파일', 'file', false],
 ]
+// 이어진 짧은 항목은 한 줄에 세 칸까지, 긴 항목은 한 줄을 다 쓴다. draw는 항목 순서를 받는다.
+const fieldRows = (fields, draw) => {
+  const rows = []
+  fields.forEach(([, kind], at) => {
+    const short = shortKinds.includes(kind)
+    const last = rows.at(-1)
+    if (short && last?.short && last.cells.length < 3) last.cells.push(draw(at))
+    else rows.push({ short, cells: [draw(at)] })
+  })
+  return rows.map(({ short, cells }) => (short ? formRow(...cells) : div('fr', cells.join('')))).join('')
+}
 const palette14 = (long = ' · 한 줄 전체', short = ' · 자동 3칸', to, usedFile = true) =>
   [
     ['짧은 항목' + short, shortKinds],
@@ -193,6 +210,8 @@ const formControl = ([name, kind, need]) => {
   if (kind === 'date') return inp(label, '날짜 선택', 'date hint')
   if (kind === 'amount') return inp(label, '0', 'hint', '', '원')
   if (kind === 'member') return sel(label, '선택 안 함')
+  if (kind === 'choice') return sel(label, '선택해 주세요')
+  if (kind === 'divider') return div('fx-divider', name)
   return inp(label, '입력해 주세요', 'hint')
 }
 const canvasItem = (field, state = '', error = '') =>
@@ -205,7 +224,7 @@ const canvasItem = (field, state = '', error = '') =>
   )
 const formSettings = (fresh = false) =>
   stack(
-    inp('양식 설명 (선택)', fresh ? '' : '업무에 쓴 비용을 정산해요.'),
+    inp('양식 설명 (선택)', fresh ? '' : '비용 정산이나 대금 지급을 요청해요.'),
     sel(fresh ? '기본 결재자 (선택)' : counted('기본 결재자 (선택)', 2), fresh ? '선택 안 함' : '정다은 → 김하늘'),
     sel(fresh ? '기본 참조자 (선택)' : counted('기본 참조자 (선택)', 1), fresh ? '선택 안 함' : '이윤서'),
     togg('새 기안에서 사용', '끄면 구성원이 이 양식을 고를 수 없어요.', true),
@@ -216,7 +235,7 @@ const removeItem = (to) => btn('이 항목 삭제', to, 'trash-2', 'fe-remove')
 const tableSettings = () =>
   stack(
     inp('항목 이름', '지출 내역'),
-    tick('필수 항목'),
+    tick('필수 항목', false),
     div(
       'stack',
       b('열') +
@@ -241,17 +260,17 @@ const panelHead = (name, kind) => `<h3>${name}</h3>` + (kind ? small(formKinds[k
 function formEditor(state = 'edit') {
   const bad = state === 'invalid'
   const fresh = state === 'new'
-  const chosen = { edit: 3, invalid: 1, item: 5 }[state]
+  const chosen = { edit: 5, invalid: 2, item: 11 }[state]
   const fields = fresh
     ? []
     : bad
-      ? [formFields[0], ['', 'date', true], formFields[2], formFields[4]]
+      ? [...formFields.slice(0, 2), ['', 'date', true], ...formFields.slice(3)]
       : state === 'item'
         ? [...formFields, ['출장자', 'member', true]]
         : formFields
   const wrong = '항목 이름을 입력해 주세요.'
   const shown = (field) => (field[0] ? field : ['이름 없는 항목', field[1], field[2]])
-  const cell = (at) => canvasItem(shown(fields[at]), bad && at === 1 ? 'wrong' : at === chosen ? 'chosen' : '', bad && at === 1 ? wrong : '')
+  const cell = (at) => canvasItem(shown(fields[at]), bad && at === 2 ? 'wrong' : at === chosen ? 'chosen' : '', bad && at === 2 ? wrong : '')
   const nameValue = bad || fresh ? '' : '지출결의서'
   const heading = fresh ? '새 양식' : '양식 편집'
   const nameHint = '<span style="color:var(--placeholder,#717a95)">양식 이름 (예: 출장 신청서)</span>'
@@ -264,10 +283,7 @@ function formEditor(state = 'edit') {
   const status = fresh ? '' : state === 'item' ? '이 기기에 임시 보관됨 · 오후 2:18' : bad ? '이 기기에 임시 보관됨 · 오후 2:18' : '모든 변경 저장됨'
   const canvas = fresh
     ? div('fe-empty', '<div>자주 쓰는 항목부터 넣어 볼까요?</div>' + quick)
-    : formRow(cell(0), cell(1), cell(2)) +
-      formRow(cell(3)).replace(div('fr-ghost', ''), '') +
-      (fields[4] ? formRow(cell(4)).replace(div('fr-ghost', ''), '') : '') +
-      (fields[5] ? formRow(cell(5)) : '')
+    : fieldRows(fields, cell)
   const panel =
     state === 'edit'
       ? panelHead('지출 내역', 'table') + tableSettings()
@@ -298,7 +314,7 @@ function formEditor(state = 'edit') {
   const line = (field, at) => {
     const [name, kind, need] = shown(field)
     return div(
-      'fe-line' + (bad && at === 1 ? ' wrong' : ''),
+      'fe-line' + (bad && at === 2 ? ' wrong' : ''),
       div('fe-grip', i('grip-vertical', 16)) +
         go('approval-form-item', name, 'fe-name') +
         (need ? tag('필수', 'pink') : '') +
@@ -343,9 +359,7 @@ function formPreview() {
     div('fe-pc', div('tabs', div('selected', i('monitor', 16) + 'PC 폭') + div('', i('smartphone', 16) + '휴대폰 폭'))) +
       stack(
         inp(required('문서 제목'), '제목을 입력해 주세요', 'hint'),
-        formRow(...formFields.slice(0, 3).map(formControl)),
-        formControl(formFields[3]),
-        formControl(formFields[4]),
+        fieldRows(formFields, (at) => formControl(formFields[at])),
         inp('내용 (선택)', '', 'area'),
       ),
     footer('approval-form-edit', '필수 항목 확인', 'approval-form-preview', '닫기'),
@@ -357,10 +371,10 @@ function formPick(only = false, chosen = only ? 0 : 2) {
     ...(only
       ? []
       : [
-          ['file-text', '품의서', '안건과 기대 효과를 정리해 승인받아요.', 'lilac'],
-          ['sheet', '지출결의서', '업무에 쓴 비용을 정산해요.', 'mint'],
+          ['sheet', '구매 요청서', '필요한 물품이나 서비스의 구매를 요청해요.', 'lilac'],
+          ['sheet', '지출결의서', '비용 정산이나 대금 지급을 요청해요.', 'mint'],
           ['briefcase-business', '출장 신청서', '출장 일정과 경비를 요청해요.', 'blue'],
-          ['credit-card', '이체(지급) 신청서', '거래처에 보낼 돈을 요청해요.', 'blue'],
+          ['file-text', '품의서', '안건과 기대 효과를 정리해 승인받아요.', 'peach'],
         ]),
   ]
   return modal(
@@ -390,7 +404,8 @@ function formCompose(state = '') {
     'form-table',
     div('form-tr form-th', '<span>항목</span><span class="form-num">금액</span><span></span>') +
       div('form-tr', '<span>대관비</span><span class="form-num">350,000원</span>' + formIcon('x')) +
-      div('form-tr', '<span>준비물</span><span class="form-num">100,000원</span>' + formIcon('x')),
+      div('form-tr', '<span>준비물</span><span class="form-num">100,000원</span>' + formIcon('x')) +
+      div('form-tr', b('합계') + '<b class="form-num">450,000원</b><span></span>'),
   )
   return modal(
     approvals(),
@@ -404,15 +419,21 @@ function formCompose(state = '') {
       inp(required('문서 제목'), '연말 워크숍 비용 정산'),
       formRow(
         inp(required('지출 목적'), '워크숍 대관·준비물'),
+        sel(required('지급 방법'), '개인 카드·현금'),
         miss
-          ? inp(required('지출 일자'), '날짜 선택', 'error', '지출 일자를 선택해 주세요.')
-          : date(required('지출 일자'), '2026. 12. 12.'),
+          ? inp(required('지출일(지급 희망일)'), '날짜 선택', 'error', '지출일(지급 희망일)을 선택해 주세요.')
+          : date(required('지출일(지급 희망일)'), '2026. 12. 12.'),
+      ),
+      formRow(
         miss
-          ? inp(required('합계 금액'), '', 'error', '합계 금액을 입력해 주세요.', '원')
-          : inp(required('합계 금액'), '450,000', '', '', '원'),
+          ? inp(required('합계 금액(VAT 포함)'), '', 'error', '합계 금액(VAT 포함)을 입력해 주세요.', '원')
+          : inp(required('합계 금액(VAT 포함)'), '450,000', '', '', '원'),
+        sel(required('증빙 종류'), '카드 영수증'),
       ),
       stack(between(b('지출 내역 (선택)'), btn('행 추가', 'compose-form', 'plus', 'link')), table),
-      stack(b('영수증 (선택)'), fileAttachment('영수증.txt')),
+      div('fx-divider', '받는 계좌(이체할 때만)'),
+      formRow(inp('받는 곳(예금주) (선택)'), inp('은행 (선택)'), inp('계좌번호 (선택)')),
+      stack(b('증빙 파일 (선택)'), fileAttachment('영수증.txt')),
       inp('내용 (선택)', '세부 영수증을 첨부합니다.', 'area'),
     ),
     off
@@ -446,13 +467,48 @@ function formComposeItems() {
     flow(draftSteps, 1),
   )
 }
+const PURCHASE_CSS = `
+.fp .form-tr{grid-template-columns:1fr 64px 120px 36px}
+@media(max-width:700px){.fp .form-tr{grid-template-columns:1fr 40px 92px 28px}}
+`
+function formComposePurchase() {
+  const row = (item, count, cost) =>
+    div('form-tr', `<span>${item}</span><span class="form-num">${count}</span><span class="form-num">${cost}원</span>` + formIcon('x'))
+  const table = div(
+    'form-table',
+    div('form-tr form-th', '<span>품명</span><span class="form-num">수량</span><span class="form-num">금액</span><span></span>') +
+      row('모니터 받침대', '5', '150,000') +
+      row('무선 키보드', '3', '180,000') +
+      div('form-tr', b('합계') + '<span></span><b class="form-num">330,000원</b><span></span>'),
+  )
+  return modal(
+    approvals(),
+    'approvals',
+    '새 기안',
+    `<style>${PURCHASE_CSS}</style>` + formRowStyle + stack(
+      between(flex(box('sheet', 'lilac', 15), b('구매 요청서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      inp(required('문서 제목'), '새 자리 사무용품 구매'),
+      formRow(
+        inp(required('구매 목적'), '새 자리 준비'),
+        date(required('필요한 날'), '2026. 12. 28.'),
+        inp(required('예상 금액(VAT 포함)'), '330,000', '', '', '원'),
+      ),
+      div('stack fp', between(b(required('구매 품목')), btn('행 추가', 'compose-form-purchase', 'plus', 'link')) + table),
+      formRow(inp('구매처 (선택)', '달빛문구')),
+      stack(b('견적서 (선택)'), fileAttachment('견적서.pdf')),
+      inp('내용 (선택)', '', 'area'),
+    ),
+    footer('draft', '결재선 확인', 'route-form', '임시 저장'),
+    flow(draftSteps, 1),
+  )
+}
 function formComposeTransfer() {
   return modal(
     approvals(),
     'approvals',
     '새 기안',
     formRowStyle + stack(
-      between(flex(box('credit-card', 'blue', 15), b('이체(지급) 신청서')), btn('양식 변경', 'compose-pick', '', 'link')),
+      between(flex(box('credit-card', 'pink', 15), b('이체(지급) 신청서')), btn('양식 변경', 'compose-pick', '', 'link')),
       inp(required('문서 제목'), '12월 사무용품 대금 지급'),
       formRow(inp(required('신청자'), '김하늘'), div('fx-fixed', inp(required('부서'), '제품팀'))),
       div('fx-divider', '지급 정보'),
@@ -526,6 +582,7 @@ function forms(id) {
     'compose-pick-change': () => formSwitch(),
     'compose-form': () => formCompose(),
     'compose-form-items': () => formComposeItems(),
+    'compose-form-purchase': () => formComposePurchase(),
     'compose-form-transfer': () => formComposeTransfer(),
     'compose-form-missing': () => formCompose('missing'),
     'compose-form-inactive': () => formCompose('inactive'),

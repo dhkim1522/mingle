@@ -196,7 +196,8 @@ async function lock(ctx: Access) {
   await ctx.db.query("SELECT pg_advisory_xact_lock(hashtextextended('approval_forms:'||$1,0))", [ctx.tenant])
 }
 
-// 030-default-forms.sql and 039-transfer-form.sql add the same forms once to companies created earlier.
+// Only new companies get these. Companies created earlier keep the forms that 030-default-forms.sql and
+// 039-transfer-form.sql gave them, so changing this list needs no migration.
 const defaults: Schema['ApprovalFormInput'][] = [
   {
     name: '품의서',
@@ -213,22 +214,67 @@ const defaults: Schema['ApprovalFormInput'][] = [
   },
   {
     name: '지출결의서',
-    description: '업무에 쓴 비용을 정산해요.',
+    description: '비용 정산이나 대금 지급을 요청해요.',
     fields: [
       { id: 'purpose', label: '지출 목적', kind: 'text', required: true },
-      { id: 'spentOn', label: '지출 일자', kind: 'date', required: true },
-      { id: 'total', label: '합계 금액', kind: 'amount', required: true },
+      {
+        id: 'method',
+        label: '지급 방법',
+        kind: 'choice',
+        required: true,
+        options: ['계좌이체', '법인카드', '개인 카드·현금'],
+      },
+      { id: 'spentOn', label: '지출일(지급 희망일)', kind: 'date', required: true },
+      { id: 'total', label: '합계 금액(VAT 포함)', kind: 'amount', required: true },
+      {
+        id: 'proof',
+        label: '증빙 종류',
+        kind: 'choice',
+        required: true,
+        options: ['세금계산서', '계산서', '카드 영수증', '현금영수증', '그 외', '나중에 제출'],
+      },
       {
         id: 'items',
         label: '지출 내역',
         kind: 'table',
         required: false,
+        sum: true,
         columns: [
           { id: 'item', label: '항목', kind: 'text' },
           { id: 'cost', label: '금액', kind: 'amount' },
         ],
       },
-      { id: 'receipt', label: '영수증', kind: 'file', required: false },
+      { id: 'accountInfo', label: '받는 계좌(이체할 때만)', kind: 'divider', required: false },
+      { id: 'payee', label: '받는 곳(예금주)', kind: 'text', required: false },
+      { id: 'bank', label: '은행', kind: 'text', required: false },
+      { id: 'account', label: '계좌번호', kind: 'text', required: false },
+      { id: 'receipt', label: '증빙 파일', kind: 'file', required: false },
+    ],
+    approverIds: [],
+    referenceIds: [],
+    active: true,
+  },
+  {
+    name: '구매 요청서',
+    description: '필요한 물품이나 서비스의 구매를 요청해요.',
+    fields: [
+      { id: 'purpose', label: '구매 목적', kind: 'text', required: true },
+      { id: 'due', label: '필요한 날', kind: 'date', required: true },
+      { id: 'amount', label: '예상 금액(VAT 포함)', kind: 'amount', required: true },
+      {
+        id: 'items',
+        label: '구매 품목',
+        kind: 'table',
+        required: true,
+        sum: true,
+        columns: [
+          { id: 'item', label: '품명', kind: 'text' },
+          { id: 'count', label: '수량', kind: 'number' },
+          { id: 'cost', label: '금액', kind: 'amount' },
+        ],
+      },
+      { id: 'vendor', label: '구매처', kind: 'text', required: false },
+      { id: 'quote', label: '견적서', kind: 'file', required: false },
     ],
     approverIds: [],
     referenceIds: [],
@@ -250,34 +296,6 @@ const defaults: Schema['ApprovalFormInput'][] = [
         options: ['대중교통', '자가용', '항공'],
       },
       { id: 'budget', label: '예상 경비', kind: 'amount', required: false },
-    ],
-    approverIds: [],
-    referenceIds: [],
-    active: true,
-  },
-  {
-    name: '이체(지급) 신청서',
-    description: '거래처에 보낼 돈을 요청해요.',
-    fields: [
-      { id: 'requester', label: '신청자', kind: 'member', required: true },
-      { id: 'team', label: '부서', kind: 'department', required: true },
-      { id: 'payInfo', label: '지급 정보', kind: 'divider', required: false },
-      { id: 'payee', label: '받는 곳', kind: 'text', required: true },
-      { id: 'due', label: '지급 희망일', kind: 'date', required: true },
-      { id: 'amount', label: '금액(VAT 포함)', kind: 'amount', required: true },
-      { id: 'accountInfo', label: '받는 계좌', kind: 'divider', required: false },
-      { id: 'bank', label: '은행', kind: 'text', required: true },
-      { id: 'account', label: '계좌번호', kind: 'text', required: true },
-      { id: 'holder', label: '예금주', kind: 'text', required: true },
-      { id: 'proofInfo', label: '증빙', kind: 'divider', required: false },
-      {
-        id: 'proof',
-        label: '증빙 종류',
-        kind: 'choice',
-        required: true,
-        options: ['세금계산서', '계산서', '현금영수증', '그 외', '나중에 제출'],
-      },
-      { id: 'receipt', label: '증빙 파일', kind: 'file', required: false },
     ],
     approverIds: [],
     referenceIds: [],

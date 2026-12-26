@@ -8,7 +8,57 @@ import { chooseOne, choosePeople, peopleField, peopleList } from './people.mjs'
 
 const url = '/admin/approval-forms'
 export const transferForm = '이체(지급) 신청서'
+// What 030 and 039 gave the companies created earlier.
 export const starterForms = [transferForm, '지출결의서', '출장 신청서', '품의서']
+const item = (id, label, kind, required = false, more = {}) => ({ id, label, kind, required, ...more })
+const base = { approverIds: [], referenceIds: [], active: true }
+// What a company created now starts with, besides the two forms that stayed the same.
+export const expenseForm = {
+  ...base,
+  name: '지출결의서',
+  description: '비용 정산이나 대금 지급을 요청해요.',
+  fields: [
+    item('purpose', '지출 목적', 'text', true),
+    item('method', '지급 방법', 'choice', true, { options: ['계좌이체', '법인카드', '개인 카드·현금'] }),
+    item('spentOn', '지출일(지급 희망일)', 'date', true),
+    item('total', '합계 금액(VAT 포함)', 'amount', true),
+    item('proof', '증빙 종류', 'choice', true, {
+      options: ['세금계산서', '계산서', '카드 영수증', '현금영수증', '그 외', '나중에 제출'],
+    }),
+    item('items', '지출 내역', 'table', false, {
+      sum: true,
+      columns: [
+        { id: 'item', label: '항목', kind: 'text' },
+        { id: 'cost', label: '금액', kind: 'amount' },
+      ],
+    }),
+    item('accountInfo', '받는 계좌(이체할 때만)', 'divider'),
+    item('payee', '받는 곳(예금주)', 'text'),
+    item('bank', '은행', 'text'),
+    item('account', '계좌번호', 'text'),
+    item('receipt', '증빙 파일', 'file'),
+  ],
+}
+export const purchaseForm = {
+  ...base,
+  name: '구매 요청서',
+  description: '필요한 물품이나 서비스의 구매를 요청해요.',
+  fields: [
+    item('purpose', '구매 목적', 'text', true),
+    item('due', '필요한 날', 'date', true),
+    item('amount', '예상 금액(VAT 포함)', 'amount', true),
+    item('items', '구매 품목', 'table', true, {
+      sum: true,
+      columns: [
+        { id: 'item', label: '품명', kind: 'text' },
+        { id: 'count', label: '수량', kind: 'number' },
+        { id: 'cost', label: '금액', kind: 'amount' },
+      ],
+    }),
+    item('vendor', '구매처', 'text'),
+    item('quote', '견적서', 'file'),
+  ],
+}
 const match = (item) => ({ 'If-Match': item.etag })
 const seq = (member) => ({ mode: 'sequential', approverIds: [member] })
 const act = (client, doc, action, body, status = 200) =>
@@ -231,6 +281,7 @@ export async function approvalFormsTest(origin, keys) {
 
   await formItemKinds({ origin, admin, employee, moon, adminId, moonId, yunId, solId, token, route })
   await transferRequest({ admin, employee, yunId, token, route })
+  await newDefaults({ admin, employee, token, route })
 
   // A retired approver must not prevent deactivating an unchanged form.
   const colleague = api(origin)
@@ -258,6 +309,60 @@ export async function approvalFormsTest(origin, keys) {
     )
   } finally {
     await setAvailable('active')
+  }
+}
+
+// The forms a new company starts with (access.mjs checks that it gets exactly these). Everything marked
+// required blocks the request, the account and the files do not, and the first amount is the document's.
+async function newDefaults({ admin, employee, token, route }) {
+  const cases = [
+    [
+      expenseForm,
+      330000,
+      {
+        purpose: '사무용품 대금',
+        method: '계좌이체',
+        spentOn: '2026-12-28',
+        total: 330000,
+        proof: '나중에 제출',
+      },
+      { proof: '영수증' },
+    ],
+    [
+      purchaseForm,
+      450000,
+      {
+        purpose: '새 자리 준비',
+        due: '2026-12-28',
+        amount: 450000,
+        items: [{ item: '모니터 받침대', count: 3, cost: 450000 }],
+      },
+      { items: [{ item: '모니터 받침대', count: 3, cost: '450000' }] },
+    ],
+  ]
+  for (const [input, amount, values, wrong] of cases) {
+    const form = await admin.post(url, { ...input, name: `${input.name} 기본 ${token}` }, 201)
+    const data = { title: `${input.name} ${token}`, body: '', formId: form.id, formVersion: form.version }
+    assert.deepEqual(
+      Object.keys(values),
+      input.fields.filter((f) => f.required).map((f) => f.id),
+    )
+    for (const id of Object.keys(values)) {
+      const { [id]: _, ...rest } = values
+      const missing = await employee.post('/approvals', { ...data, values: rest }, 201)
+      assert.equal(await act(employee, missing, 'route-preview', route, 422), 'REQUIRED_MISSING')
+    }
+    await employee.post('/approvals', { ...data, values: { ...values, ...wrong } }, 422)
+    const written = await employee.post('/approvals', { ...data, values }, 201)
+    assert.equal(written.amountKrw, amount)
+    assert.equal((await act(employee, written, 'submit', route)).state, 'pending')
+    await admin.request(
+      'PUT',
+      `${url}/${form.id}`,
+      { ...input, name: form.name, active: false },
+      200,
+      match(form),
+    )
   }
 }
 
@@ -641,6 +746,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
     boss: member.membershipId,
   })
   await transferLayout({ page, admin, button, draft, route, inspect })
+  await newDefaultsLayout({ page, admin, button, draft, route, inspect, large })
   await stepButtons({ page, admin, button, writer: writer.membershipId, large })
   await staleLayout({ page, origin, keys, admin, button, route, boss: member.membershipId })
 }
@@ -729,6 +835,60 @@ async function transferLayout({ page, admin, button, draft, route, inspect }) {
   await button('상신', route).click()
   await expect(route).toHaveCount(0)
   await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
+}
+
+// The expense and purchase forms of a new company. The table's total fills the amount with one press.
+async function newDefaultsLayout({ page, admin, button, draft, route, inspect, large }) {
+  const suffix = large ? ' 큰 글자' : ''
+  const write = async (input, scene, title, fill, total) => {
+    const name = `새 ${input.name}${suffix}`
+    const form = await admin.post(url, { ...input, name }, 201)
+    await page.goto(page.url())
+    await button('결재').click()
+    await button('새 기안').click()
+    await draft.getByText(name, { exact: true }).click()
+    await button('다음', draft).click()
+    await draft.getByLabel('문서 제목').fill(title)
+    await fill()
+    await button(`표 합계 ${total} 넣기`, draft).click()
+    await inspect(scene)
+    await button('결재선 확인', draft).click()
+    await expect(route.getByText(new RegExp(total)).first()).toBeVisible()
+    await button('결재선 검토', route).click()
+    await button('상신', route).click()
+    await expect(route).toHaveCount(0)
+    await admin.request('PUT', `${url}/${form.id}`, { ...input, name, active: false }, 200, match(form))
+  }
+  const cell = (label) => draft.getByLabel(label, { exact: true })
+  await write(
+    expenseForm,
+    'compose-form-expense',
+    '연말 워크숍 비용 정산',
+    async () => {
+      await draft.getByLabel('지출 목적').fill('워크숍 대관')
+      await draft.getByLabel('지급 방법').selectOption('개인 카드·현금')
+      await draft.getByLabel('지출일(지급 희망일)').fill('2026-12-12')
+      await draft.getByLabel('증빙 종류').selectOption('카드 영수증')
+      await button('행 추가', draft).click()
+      await cell('1행 항목').fill('대관비')
+      await cell('1행 금액').fill('350000')
+    },
+    '350,000원',
+  )
+  await write(
+    purchaseForm,
+    'compose-form-purchase',
+    '새 자리 사무용품 구매',
+    async () => {
+      await draft.getByLabel('구매 목적').fill('새 자리 준비')
+      await draft.getByLabel('필요한 날').fill('2026-12-28')
+      await button('행 추가', draft).click()
+      await cell('1행 품명').fill('모니터 받침대')
+      await cell('1행 수량').fill('5')
+      await cell('1행 금액').fill('150000')
+    },
+    '150,000원',
+  )
 }
 
 // A saved draft whose department no longer fits the writer goes back to the item to fix. A draft
