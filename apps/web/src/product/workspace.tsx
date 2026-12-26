@@ -1,4 +1,3 @@
-import { mark, wordmark } from '@mingle/assets'
 import type { Schema } from '@mingle/contracts'
 import {
   Avatar,
@@ -12,7 +11,7 @@ import {
   Notice,
   SearchField,
 } from '@mingle/ui'
-import { CompanyLogo, OrgTree } from '@mingle/ui/patterns/people'
+import { OrgTree } from '@mingle/ui/patterns/people'
 import {
   Bell,
   BriefcaseBusiness,
@@ -41,7 +40,7 @@ import { ApiError, type Client, live } from './api'
 import { Approvals } from './business'
 import type { PersonLabel } from './business-labels'
 import { CompanyCalendar } from './company-calendar'
-import { useLogo } from './company-logo'
+import { ShellLogo } from './company-logo'
 import {
   alertFor,
   CopyButton,
@@ -444,24 +443,14 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     setCreated(undefined)
     if (id) refresh('room.changed')
   }
-  const logoSrc = useLogo(client, session.logo)
-  const companyLogo = session.logo && logoSrc !== null && (
-    <CompanyLogo
-      src={logoSrc}
-      company={session.membership.tenantName}
-      width={session.logo.width}
-      height={session.logo.height}
-    />
-  )
+  const company = session.membership.tenantName
+  const companyLogo = <ShellLogo client={client} logo={session.logo} company={company} />
   if (!directory && !members.error && !teams.error) return <Starting />
   return (
     <div className="msw" data-inbox={inbox.open}>
       <header className="msw-mobile-bar">
-        <img src={mark} width={31} height={31} alt="Mingle" />
-        <strong title={session.membership.tenantName}>
-          {companyLogo}
-          <span>{session.membership.tenantName}</span>
-        </strong>
+        {companyLogo}
+        <strong title={company}>{company}</strong>
         <div className="msw-bell-anchor">
           <IconButton label="알림" className="msw-bell" {...bell}>
             <Bell size={19} />
@@ -470,18 +459,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         </div>
       </header>
       <nav className="msw-rail mg-sidebar mg-navigation" aria-label="주 메뉴">
-        {companyLogo ? (
-          // A company with its own logo reads its own name below it instead of the Mingle lettering.
-          <span className="msw-brand">
-            {companyLogo}
-            <strong title={session.membership.tenantName}>{session.membership.tenantName}</strong>
-          </span>
-        ) : (
-          <span className="msw-brand" role="img" aria-label="Mingle">
-            <img src={mark} width={31} height={31} alt="" />
-            <span style={{ maskImage: `url("${wordmark}")` }} />
-          </span>
-        )}
+        <span className="msw-brand">
+          {companyLogo}
+          <strong title={company}>{company}</strong>
+        </span>
         {views.map(({ id, text, icon: Icon }) => (
           <Fragment key={id}>
             {id === 'directory' && (

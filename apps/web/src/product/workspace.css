@@ -81,37 +81,23 @@
 .msw-brand {
   display: grid;
   justify-items: center;
-  gap: 3px;
+  gap: 6px;
   flex: none;
-  margin: -7px 0 7px;
-}
-/* Use the lettering of the shared 195 × 54 SVG at 55 × 19 below the mark. */
-.msw-brand > .mg-company-logo {
-  height: 31px;
-  min-width: 31px;
-  max-width: 66px;
+  margin: -3px 0 7px;
 }
 .msw-brand > strong {
   display: -webkit-box;
-  width: 66px;
+  width: 78px;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.3;
   text-align: center;
   word-break: keep-all;
   overflow-wrap: anywhere;
-}
-.msw-brand[role="img"] > span {
-  width: 55px;
-  height: 19px;
-  background: var(--ink);
-  mask-size: 80px auto;
-  mask-position: right center;
-  mask-repeat: no-repeat;
 }
 .msw-rail > button {
   --icon-size: 22px;
@@ -407,7 +393,7 @@
     margin: 0 0 3px;
   }
   .msw-rail > button:not(.msw-self) {
-    min-height: clamp(48px, calc((100dvh - 150px) / 9), 64px);
+    min-height: clamp(48px, calc((100dvh - 166px) / 9), 64px);
     gap: 3px;
   }
 }
@@ -454,36 +440,23 @@
     display: flex;
     align-items: center;
     flex: none;
-    gap: 8px;
+    gap: 10px;
     min-height: var(--mobile-bar);
     padding-inline: 17px;
     border-bottom: 1px solid var(--line);
   }
   .msw-mobile-bar strong {
     flex: 1;
-    margin-left: 3px;
-    padding-left: 11px;
-    border-left: 1px solid var(--line);
-    line-height: 1.25;
+    min-width: 0;
+    font-size: 14.5px;
+    line-height: 1.3;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .msw-mobile-bar strong:has(> .mg-company-logo) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .msw-mobile-bar strong > span:not(.mg-company-logo) {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .msw-mobile-bar .mg-company-logo {
-    height: 24px;
-    min-width: 24px;
-    max-width: 72px;
-    border-radius: 7px;
+    width: 34px;
+    height: 34px;
   }
   .msw-mobile-bar button {
     position: relative;

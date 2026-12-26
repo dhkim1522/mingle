@@ -259,28 +259,14 @@ export function AttendanceCard({
 }
 
 /**
- * A company's own logo at a fixed height; a wide one keeps its shape up to the
- * width its place allows. The stored size reserves the box, so the image
- * arriving later never moves the layout.
+ * The company's square icon. The whole logo fits inside, so a wide one is never cut.
+ * `src` is undefined while the logo loads, and null shows the Mingle mark for a
+ * company without one. The box keeps its size, so nothing moves when the image arrives.
  */
-export function CompanyLogo({
-  src,
-  company,
-  width,
-  height,
-}: {
-  src?: string
-  company: string
-  width: number
-  height: number
-}) {
+export function CompanyLogo({ src, company }: { src?: string | null; company: string }) {
   return (
-    <span
-      className="mg-company-logo"
-      style={{ aspectRatio: width / height }}
-      data-loading={src ? undefined : true}
-    >
-      {src && <img src={src} alt={company + ' 로고'} />}
+    <span className="mg-company-logo" data-empty={src === null || undefined}>
+      {src === null ? <img src={mark} alt="Mingle" /> : src && <img src={src} alt={company + ' 로고'} />}
     </span>
   )
 }
@@ -290,7 +276,7 @@ export type ManagementLayoutProps = {
   variant: 'admin' | 'platform'
   profile?: string
   scope: string
-  /** Shown beside the company name in place of the company icon. */
+  /** The company icon beside its name. The Mingle mark stands in without one. */
   logo?: ReactNode
   items: readonly ManagementItem[]
   activeId: string
@@ -360,21 +346,27 @@ export function ManagementLayout({
           if (!e.currentTarget.contains(e.relatedTarget)) setOpen(undefined)
         }}
       >
-        <div className="mg-management-brand">
-          <img src={wordmark} className="mg-wordmark" alt="Mingle" width={119} />
-          <img src={mark} className="mg-mark" alt="Mingle" width={31} height={31} />
-          <strong>
-            {!owner && logo}
-            <span>{owner ? role : scope + ' 관리'}</span>
-          </strong>
-        </div>
-        <div className="mg-management-scope">
-          {owner ? <ShieldCheck size={20} aria-hidden /> : (logo ?? <Building2 size={20} aria-hidden />)}
-          <div>
-            {owner ? role : scope}
-            {!owner && <small>{role}</small>}
+        {owner ? (
+          <>
+            <div className="mg-management-brand">
+              <img src={wordmark} className="mg-wordmark" alt="Mingle" width={119} />
+              <img src={mark} className="mg-mark" alt="Mingle" width={31} height={31} />
+              <strong>{role}</strong>
+            </div>
+            <div className="mg-management-scope">
+              <ShieldCheck size={20} aria-hidden />
+              <div>{role}</div>
+            </div>
+          </>
+        ) : (
+          <div className="mg-management-company">
+            {logo ?? <CompanyLogo src={null} company={scope} />}
+            <div>
+              <strong title={scope}>{scope}</strong>
+              <small>{title}</small>
+            </div>
           </div>
-        </div>
+        )}
         <nav className="mg-navigation" aria-label={title}>
           {pages.map((item) => itemButton(item))}
           {settings && itemButton(settings, true)}

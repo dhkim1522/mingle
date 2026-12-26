@@ -55,7 +55,7 @@ async function companyFacts({ page, admin, helper, outsider, home }) {
   await expect(dialog).toHaveCount(0)
   // The page and the shell around it follow at once.
   await expect(card).toContainText(renamed)
-  await expect(page.locator('.mg-management-scope')).toContainText(renamed)
+  await expect(page.locator('.mg-management-company')).toContainText(renamed)
   assert.equal((await admin.get('/admin/settings')).name, renamed)
   assert.equal((await helper.get('/me')).membership.tenantName, renamed)
   assert.notEqual((await outsider.get('/me')).membership.tenantName, renamed)
@@ -223,27 +223,72 @@ export async function companyLogo(browser, origin, keys) {
   try {
     await loginPage(page, origin, { [home.leader.email]: newPassword }, home.leader.email, '/admin')
     const alt = home.name + ' 로고'
-    await expect(page.locator('.mg-management-scope').getByRole('img', { name: alt })).toBeVisible()
+    await expect(page.locator('.mg-management-company').getByRole('img', { name: alt })).toBeVisible()
     await page.getByRole('button', { name: '회사 설정' }).click()
     const card = page.locator('.ma-card', { hasText: '회사 정보' })
     await expect(card.getByRole('img', { name: alt })).toBeVisible()
     await expect(card.getByRole('button', { name: '로고 변경' })).toBeVisible()
-    // Replace through the card, then remove it and fall back to the company icon.
+    // Replace through the card, then remove it and fall back to the Mingle mark.
     await card.locator('input[type=file]').setInputFiles({
       name: 'next.png',
       mimeType: 'image/png',
       buffer: png(240, 120, [40, 160, 120]),
     })
     const dialog = page.getByRole('dialog')
-    await expect(dialog).toHaveAccessibleName('회사 로고 확인')
+    await expect(dialog).toHaveAccessibleName('회사 로고 맞추기')
     // The preview shows both shells: beside the name on mobile and above it on PC.
     await expect(dialog.getByRole('img', { name: alt })).toHaveCount(2)
     assert.equal((await admin.get('/admin/settings')).logo.id, saved.logo.id)
-    await dialog.getByRole('button', { name: '등록', exact: true }).click()
-    await expect(page.locator('.mg-toast')).toHaveText('회사 로고를 변경했어요.')
+    const upload = async () => {
+      await dialog.getByRole('button', { name: '등록', exact: true }).click()
+      await expect(page.locator('.mg-toast').last()).toHaveText('회사 로고를 변경했어요.')
+      await expect(dialog).toHaveCount(0)
+      const { logo } = await admin.get('/admin/settings')
+      const image = PNG.sync.read(await admin.get('/company/logo/' + logo.id))
+      const at = (x, y) => [
+        ...image.data.subarray(
+          ...[0, 4].map(
+            (n) => (Math.floor(y * image.height) * image.width + Math.floor(x * image.width)) * 4 + n,
+          ),
+        ),
+      ]
+      return { image, at }
+    }
+    const white = [255, 255, 255, 255]
+    // Untouched, the whole wide logo sits on white inside a square.
+    const fitted = await upload()
+    assert.deepEqual([fitted.image.width, fitted.image.height], [240, 240])
+    assert.deepEqual(fitted.at(0.5, 0.1), white)
+    assert.deepEqual(fitted.at(0.5, 0.9), white)
+    assert.deepEqual(fitted.at(0.02, 0.5), [40, 160, 120, 255])
+    assert.deepEqual(fitted.at(0.98, 0.5), [40, 160, 120, 255])
+    // A see-through logo with a red left half: zooming and moving keep only that half, on white.
+    const halves = new PNG({ width: 240, height: 120 })
+    for (let i = 0; i < 240 * 120; i++) if (i % 240 < 120) halves.data.set([200, 30, 30, 255], i * 4)
+    await card
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'halves.png', mimeType: 'image/png', buffer: PNG.sync.write(halves) })
+    const zoom = dialog.getByRole('slider', { name: '로고 확대' })
+    await zoom.fill('50')
+    const stage = dialog.getByRole('application')
+    const area = await stage.boundingBox()
+    const [x, y] = [area.x + area.width / 2, area.y + area.height / 2]
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 80, y, { steps: 4 })
+    await page.mouse.up()
+    // The arrow keys finish the move: 2 × 4px on top of the 80px drag centres the red half.
+    await stage.press('ArrowRight')
+    await stage.press('ArrowRight')
+    const cropped = await upload()
+    assert.equal(cropped.image.width, cropped.image.height)
+    assert.deepEqual(cropped.at(0.5, 0.5), [200, 30, 30, 255])
+    assert.deepEqual(cropped.at(0.1, 0.5), [200, 30, 30, 255])
+    // Nothing is left transparent.
+    for (let i = 3; i < cropped.image.data.length; i += 4) assert.equal(cropped.image.data[i], 255)
     await expect(async () => {
       const box = await card.getByRole('img', { name: alt }).boundingBox()
-      assert.ok(Math.abs(box.width / box.height - 2) < 0.1, `card logo ${box.width}×${box.height}`)
+      assert.deepEqual([box.width, box.height], [48, 48])
     }).toPass()
     await card.locator('input[type=file]').setInputFiles({
       name: 'notes.txt',
@@ -256,9 +301,9 @@ export async function companyLogo(browser, origin, keys) {
     await expect(page.locator('.msw-brand')).toContainText(home.name)
     const rail = page.locator('.msw-brand').getByRole('img', { name: alt })
     await expect(rail).toBeVisible()
-    // A wide logo keeps its own proportions.
     const { width, height } = await rail.boundingBox()
-    assert.ok(Math.abs(width / height - 2) < 0.1, `logo ${width}×${height}`)
+    assert.deepEqual([width, height], [40, 40])
+    await expect(page).toHaveTitle(home.name)
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.msw-mobile-bar').getByRole('img', { name: alt })).toBeVisible()
     await expect(page.locator('.msw-mobile-bar')).toContainText(home.name)
@@ -266,17 +311,18 @@ export async function companyLogo(browser, origin, keys) {
     try {
       await offline.route('**/company/logo/*', (route) => route.fulfill({ status: 503 }))
       await Promise.all([offline.waitForResponse('**/company/logo/*'), offline.goto(origin + '/app')])
-      await expect(offline.locator('.msw-brand img[width="31"]')).toBeVisible()
+      await expect(offline.locator('.msw-brand').getByRole('img', { name: 'Mingle' })).toBeVisible()
+      await expect(offline.locator('.msw-brand')).toContainText(home.name)
       await offline.setViewportSize({ width: 390, height: 844 })
       await expect(offline.locator('.msw-mobile-bar')).toContainText(home.name)
-      await expect(
-        offline.locator('.msw-mobile-bar strong svg, .msw-mobile-bar .mg-company-logo'),
-      ).toHaveCount(0)
+      await expect(offline.locator('.msw-mobile-bar').getByRole('img', { name: 'Mingle' })).toBeVisible()
+      await expect(offline.getByRole('img', { name: alt })).toHaveCount(0)
     } finally {
       await offline.close()
     }
     await page.goto(origin + '/admin')
-    await expect(page.locator('.mg-management-brand').getByRole('img', { name: alt })).toBeVisible()
+    await expect(page).toHaveTitle(home.name + ' · 관리자 시스템')
+    await expect(page.locator('.mg-management-company').getByRole('img', { name: alt })).toBeVisible()
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('button', { name: '회사 설정' }).click()
     await card.getByRole('button', { name: '로고 삭제' }).click()
@@ -287,7 +333,7 @@ export async function companyLogo(browser, origin, keys) {
     await dialog.getByRole('button', { name: '삭제', exact: true }).click()
     await expect(page.locator('.mg-toast', { hasText: '회사 로고를 삭제했어요.' })).toBeVisible()
     await expect(card.getByRole('button', { name: '로고 등록' })).toBeVisible()
-    await expect(page.locator('.mg-management-scope .mg-company-logo')).toHaveCount(0)
+    await expect(page.locator('.mg-management-company').getByRole('img', { name: 'Mingle' })).toBeVisible()
     await companyFacts({ page, admin, helper, outsider, home })
   } finally {
     await context.close()
@@ -313,6 +359,6 @@ export async function companyLogo(browser, origin, keys) {
   )
   assert.deepEqual(
     (await admin.get('/admin/change-history?category=logo')).items.map((item) => item.action),
-    ['revoked', 'updated', 'updated'],
+    ['revoked', 'updated', 'updated', 'updated'],
   )
 }

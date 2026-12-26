@@ -153,6 +153,7 @@ export const coverage: Screen[] = [
     'mapped',
     'ManagementLayout',
     'ThemePicker',
+    'Slider',
     'MessageBubble',
     'TaskCard',
     'Badge',

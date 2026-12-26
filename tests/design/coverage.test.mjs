@@ -18,6 +18,7 @@ const componentNames = new Set([
   'Select',
   'Checkbox',
   'Switch',
+  'Slider',
   'Modal',
   'MessageBubble',
   'Mention',

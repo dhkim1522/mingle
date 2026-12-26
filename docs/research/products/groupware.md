@@ -25,6 +25,22 @@
 
 - 설정의 ‘General’ 한 화면에서 소유자가 워크스페이스 이름과 아이콘을 바꾼다. — [워크스페이스 설정](https://www.notion.com/help/workspace-settings)
 
+## 메뉴 안의 회사 아이콘
+
+조사일 2026-12-26 · 문서로만 확인했다.
+
+- Mattermost: 왼쪽 팀 메뉴에 팀 아이콘을 둔다. 배경이 채워진 정사각 이미지를 권하고, 등록하지 않으면 팀 이름의 첫 두 글자가 나온다. — [팀 설정](https://docs.mattermost.com/end-user-guide/collaborate/team-settings.html)
+- Linear: 왼쪽 위에 워크스페이스 이름이 있고 누르면 메뉴가 열린다. 로고와 이름은 설정에서 바꾼다. — [워크스페이스](https://linear.app/docs/workspaces)
+- GitLab: 왼쪽 메뉴 위의 GitLab 로고를 높이 24px의 회사 이미지로 바꾼다. — [모양 설정](https://docs.gitlab.com/administration/appearance/)
+- Jira: 왼쪽 위 로고는 높이 30px, 폭 57px을 권하고 사이트 이름을 옆에 붙일지 고른다. — [모양 설정](https://support.atlassian.com/jira-cloud-administration/docs/configure-the-look-and-feel-of-jira-applications/)
+
+## 이미지 맞추기
+
+조사일 2026-12-26 · 문서로만 확인했다.
+
+- LinkedIn: 페이지의 대표 이미지는 끌어서 위치를 옮기고 슬라이더로 확대한다. — [이미지 편집](https://www.linkedin.com/help/linkedin/answer/99782)
+- LinkedIn: 그룹 로고는 편집 창에서 자르고 위치와 크기를 바꾼다. 정사각 이미지를 권하고 투명한 로고는 흰 배경에 보인다. — [그룹 로고](https://www.linkedin.com/help/linkedin/answer/a7790749)
+
 ## 확인 필요
 
 - 두레이의 회사 로고 설정과 표시 위치.

@@ -235,18 +235,48 @@
   border-radius: var(--panel-radius);
   font-weight: 700;
 }
-.mg-company-logo {
-  display: inline-flex;
-  flex: none;
-  justify-content: center;
+.mg-management-company {
+  display: flex;
   align-items: center;
-  height: 28px;
-  min-width: 28px;
-  max-width: 84px;
+  flex: none;
+  gap: 12px;
+  margin: -3px 0 12px;
+  padding-left: 12px;
+}
+.mg-management-company > div {
+  min-width: 0;
+}
+.mg-management-company :is(strong, small) {
+  display: block;
   overflow: hidden;
-  border-radius: var(--tag-radius);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mg-management-company strong {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.mg-management-company small {
+  color: var(--muted);
+  font-size: var(--font-helper);
+  font-weight: 480;
+  line-height: 1.4;
+}
+/* Logos are drawn for white paper, so the box stays white in dark mode too. */
+.mg-company-logo {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 30%;
+  background: white;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.mg-company-logo[data-empty] {
+  background: none;
+  box-shadow: none;
 }
 .mg-company-logo > img {
   display: block;
@@ -257,7 +287,6 @@
 .mg-management-scope > svg {
   color: var(--accent-ink);
 }
-.mg-management-scope small,
 .mg-profile small {
   display: block;
   color: var(--muted);
@@ -360,22 +389,24 @@
   .mg-management .mg-mark {
     display: block;
   }
-  /* The company logo sits after the divider, right before the company name. */
-  .mg-management-brand strong:has(> .mg-company-logo) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .mg-management-brand strong > span {
+  .mg-management-company {
+    flex: 1;
+    gap: 10px;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    margin: 0;
+    padding: 0;
   }
-  .mg-management-brand .mg-company-logo {
-    height: 24px;
-    min-width: 24px;
-    max-width: 72px;
-    border-radius: 7px;
+  .mg-management-company .mg-company-logo {
+    width: 34px;
+    height: 34px;
+  }
+  .mg-management-company strong {
+    font-size: 14.5px;
+    line-height: 1.3;
+  }
+  .mg-management-company small {
+    font-size: 12px;
+    line-height: 1.3;
   }
   .mg-management-brand .mg-wordmark,
   .mg-management-scope,

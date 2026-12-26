@@ -90,6 +90,10 @@ const shortcut = (key, label, desc, to, c = 'lilac', end = '') =>
 const kit = `<img class="kit" alt="" src="assets/mingle-kit.svg">`
 const logo = `<img class="logo" alt="Mingle" src="assets/wordmark.svg">`
 const mark = `<img class="mark" alt="Mingle" src="assets/mark.svg">`
+// 가상 회사의 로고. box는 정사각 틀이 담는 자리다.
+const drop = '<path fill="#f0a23a" d="M30 62C22 40 36 24 54 24c18 0 28 13 26 30-2 17-14 24-28 24-10 0-19-6-22-16Z"/>'
+const squareLogo = `<rect width="106" height="106" fill="#14594a"/><g transform="translate(0 2)">${drop}</g>`
+const companyIcon = `<svg class="mark" role="img" aria-label="모래상자 로고" viewBox="0 0 106 106">${squareLogo}</svg>`
 const steps = (a = '정보 입력', z = '등록 확인', next = false) =>
   div(
     'steps',
@@ -262,10 +266,8 @@ function shell(active, content, type = 'work', extra = '') {
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
     'side',
-    go(accessing ? null : ops ? 'ops' : desk ? 'today' : 'home', desk ? mark + div('brand-name', logo) : logo, 'brand') +
-      (desk
-        ? ''
-        : div('orglabel', ops ? '플랫폼 운영' : flex(box('building-2'), copy('모래상자', '관리자 시스템')))) +
+    go(accessing ? null : ops ? 'ops' : desk ? 'today' : 'home', ops ? logo : mark + (desk ? '<strong>모래상자</strong>' : copy('모래상자', '관리자 시스템')), ops ? 'brand' : 'brand company') +
+      (ops ? div('orglabel', '플랫폼 운영') : '') +
       div(
         'navgroup',
         nav.map(item).join(''),
@@ -286,7 +288,9 @@ function shell(active, content, type = 'work', extra = '') {
   const secondary = !desk && !ops && ['theme', 'changes'].includes(active)
   const top = div(
     'mobiletop',
-    flex(mark, b(ops ? '플랫폼 운영' : desk ? '모래상자' : '모래상자 관리')) +
+    (ops
+      ? flex(mark, b('플랫폼 운영'))
+      : div('flex company', mark + (desk ? b('모래상자') : copy('모래상자', '관리자 시스템')))) +
       flex(
         desk ? go(hasFeed ? 'approvals' : 'inbox', i('bell') + badge, 'iconbtn' + (hasFeed ? ' active' : '')) : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
         desk ? '' : go(ops ? 'opsmenu' : 'adminmenu', i('menu'), secondary ? 'iconbtn active' : 'iconbtn'),

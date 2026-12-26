@@ -258,12 +258,12 @@ async function review(owner, large) {
         }
       }
       if (id === 'theme-logo') {
-        const logo = page.locator(w < 701 ? '.mg-management-brand' : '.mg-management-scope')
+        const logo = page.locator('.mg-management-company')
         await expect(logo.getByRole('img', { name: /로고$/ })).toBeVisible()
         const box = await logo.locator('.mg-company-logo').boundingBox()
-        // The fixture is twice as wide as it is tall and keeps that shape.
-        assert.equal(Math.round(box.height), w < 701 ? 24 : 28)
-        assert.equal(Math.round(box.width), w < 701 ? 48 : 56)
+        // The fixture is twice as wide as it is tall and still takes the same square.
+        const side = w < 701 ? 34 : 40
+        assert.deepEqual([box.width, box.height], [side, side])
       }
       if (id === 'changes' && w < 701) {
         await expect(page.locator('.mg-management-toggle')).toHaveAttribute('data-current', 'true')
@@ -2725,7 +2725,7 @@ async function review(owner, large) {
           mimeType: 'image/png',
           buffer: logoFixture,
         })
-        await expect(dialog).toHaveAccessibleName('회사 로고 확인')
+        await expect(dialog).toHaveAccessibleName('회사 로고 맞추기')
         await inspect('logo-check')
         await click('등록', dialog)
         await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()

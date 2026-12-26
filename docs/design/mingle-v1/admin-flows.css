@@ -132,36 +132,6 @@
 .admin-flow .group-layout .row .btn {
   padding-inline: 10px;
 }
-.admin-flow .logo-sample {
-  background: var(--wash);
-  color: var(--deep);
-  font-size: 26px;
-  font-weight: 700;
-  width: 60px;
-  height: 60px;
-  border-radius: 17px;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.admin-flow .brand .logo-sample {
-  width: 38px;
-  height: 38px;
-  font-size: 18px;
-  border-radius: 12px;
-}
-.admin-flow .orglabel .logo-sample {
-  width: 39px;
-  height: 39px;
-  font-size: 18px;
-  border-radius: 12px;
-}
-.admin-flow .mobiletop .logo-sample {
-  width: 25px;
-  height: 25px;
-  border-radius: 8px;
-  font-size: 13px;
-}
 .admin-flow .group-dialog .listrow {
   min-height: 55px;
   padding: 8px 0;
