@@ -47,17 +47,16 @@ async function dutyDots(page, origin, admin, garam, colleague) {
   await expect(hit.getByRole('img', { name: '나래 · 근무 중' })).toBeVisible()
   await search.fill('')
 
-  // The profile names the state. This conversation is already open, so it offers no other.
+  // The profile names the state. This conversation is already open, so its button only closes the profile.
   await header.click()
   await expect(dialog).toHaveAccessibleName('구성원 프로필')
   await expect(dialog.locator('.msw-presence')).toHaveText('바쁨 · 견적 검토')
-  await expect(dialog.getByRole('img', { name: '나래 · 근무 중' })).toBeVisible()
-  await expect(button(dialog, '1:1 대화')).toHaveCount(0)
-  await page.keyboard.press('Escape')
+  await expect(dots(dialog)).toHaveCount(0)
+  await button(dialog, '1:1 대화').click()
   await expect(dialog).toHaveCount(0)
   await expect(header).toBeFocused()
 
-  // Participants open the same profile in place and return to the same person.
+  // Participants open the same profile.
   const opener = button(page, '참여자 2명')
   await opener.click()
   const person = button(dialog, /^나래/)
@@ -65,9 +64,11 @@ async function dutyDots(page, origin, admin, garam, colleague) {
   await expect(dialog).not.toContainText('바쁨')
   await person.click()
   await expect(dialog).toHaveAccessibleName('구성원 프로필')
-  await button(dialog, '뒤로').click()
-  await expect(dialog).toHaveAccessibleName('대화 참여자')
-  await expect(person).toBeFocused()
+  await expect(button(dialog, '뒤로')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(opener).toBeFocused()
+  await opener.click()
   await button(dialog, /^가람/).click()
   await button(dialog, '내 상태 변경').click()
   await expect(dialog).toHaveAccessibleName('내 상태')

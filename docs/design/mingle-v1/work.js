@@ -11,11 +11,11 @@ const sdot = (key) =>
 const status = (key, extra = '') => `<span style="white-space:nowrap">${presence[key][0]}${extra}</span>`
 const dotStatus = (key, extra = '') => `<span style="white-space:nowrap">${sdot(key)}${presence[key][0]}${extra}</span>`
 const contactStatus = { 김하늘: 'meeting', 이윤서: 'leave', 박솔: 'working' }
-// 대화와 프로필의 아바타에는 근무 중일 때만 초록 점을 붙인다. 회의 중이거나 바쁨이어도 근무 중이면 붙는다.
-const face = (name, c = 'lilac', size = 10) =>
+// 대화의 아바타에는 근무 중일 때만 초록 점을 붙인다. 회의 중이거나 바쁨이어도 근무 중이면 붙는다.
+const face = (name, c = 'lilac') =>
   `<div class="avatar ${c}" style="position:relative">${name.slice(-2)}${
     ['working', 'meeting', 'busy'].includes(contactStatus[name])
-      ? `<span role="img" aria-label="근무 중" style="position:absolute;right:${size > 10 ? 3 : -1}px;bottom:${size > 10 ? 3 : -1}px;width:${size}px;height:${size}px;border-radius:50%;background:${presence.working[1]};box-shadow:0 0 0 ${size > 10 ? 3 : 2}px #fff"></span>`
+      ? `<span role="img" aria-label="근무 중" style="position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#0b8f70;box-shadow:0 0 0 2px #fff"></span>`
       : ''
   }</div>`
 // 보내지 못한 메시지는 쓴 자리의 내 말풍선에 남긴다. 실패한 말풍선 옆 아이콘이 메뉴를 열고,

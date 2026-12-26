@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { alertFor, useAction, useCommand } from './controls'
 import { PeopleField } from './people-picker'
 import { avatarTone, type Directory, type Member, memberLabel, type Room } from './workspace-data'
-import { Profile, useLeave } from './workspace-profile'
+import { useLeave } from './workspace-profile'
 
 // One dialog with two steps. Anyone in the room may invite colleagues of the
 // same company; the server rechecks the company and decides the join point.
@@ -15,20 +15,17 @@ export function People({
   close,
   enter,
   refresh,
-  chat,
-  myStatus,
+  open,
 }: {
   directory: Directory
   room: Room
   close: () => void
   enter: (roomId: string) => void
   refresh: () => void
-  chat: (person: Member) => void
-  myStatus: () => void
+  open: (person: Member) => void
 }) {
   const { me } = directory
-  const [step, setStep] = useState<'list' | 'invite' | 'profile'>('list')
-  const [chosen, choose] = useState('')
+  const [step, setStep] = useState<'list' | 'invite'>('list')
   const { leave, onAfterClose } = useLeave(close)
   const [selection, setSelection] = useState<string[]>([])
   const action = useAction()
@@ -38,46 +35,17 @@ export function People({
   // into the search, or the field itself where a keyboard would cover the names, and back to '참여자 초대' on return.
   const opener = useRef<HTMLButtonElement>(null)
   const form = useRef<HTMLFormElement>(null)
-  const row = useRef<HTMLButtonElement>(null)
-  const profile = useRef<HTMLDivElement>(null)
   const shown = useRef(step)
   useEffect(() => {
     if (shown.current === step) return
-    const from = shown.current
     shown.current = step
     const first = matchMedia('(pointer: coarse)').matches ? 'button' : 'input[type="search"]'
-    const targets = {
-      list: from === 'profile' ? row.current : opener.current,
-      invite: form.current?.querySelector<HTMLElement>(first),
-      profile: profile.current?.closest('[role="dialog"]')?.querySelector<HTMLElement>('.mg-modal-back'),
-    }
-    targets[step]?.focus()
+    const next = step === 'list' ? opener.current : form.current?.querySelector<HTMLElement>(first)
+    next?.focus()
   }, [step])
-  const person = step === 'profile' && directory.members.find((member) => member.id === chosen)
-  if (person)
-    return (
-      <Modal
-        open
-        width="narrow"
-        title="구성원 프로필"
-        back={{ label: '뒤로', onClick: () => setStep('list') }}
-        onOpenChange={close}
-        onAfterClose={onAfterClose}
-      >
-        <div ref={profile}>
-          <Profile
-            directory={directory}
-            person={person}
-            chat={room.kind === 'direct' ? undefined : chat}
-            myStatus={myStatus}
-            leave={leave}
-          />
-        </div>
-      </Modal>
-    )
   if (step !== 'invite')
     return (
-      <Modal open title="대화 참여자" onOpenChange={close}>
+      <Modal open title="대화 참여자" onOpenChange={close} onAfterClose={onAfterClose}>
         <div className="msw-form msw-people">
           <button type="button" ref={opener} className="msw-invite-open" onClick={() => setStep('invite')}>
             <span aria-hidden>
@@ -110,12 +78,8 @@ export function People({
               <Button
                 key={id}
                 variant="ghost"
-                ref={id === chosen ? row : undefined}
                 className="msw-participant"
-                onClick={() => {
-                  choose(id)
-                  setStep('profile')
-                }}
+                onClick={() => leave(() => open(person))}
               >
                 {line}
                 <ChevronRight size={16} aria-hidden />

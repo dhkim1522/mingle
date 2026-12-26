@@ -546,14 +546,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               aria-description="내 상태 바꾸기"
               onClick={() => openFromMenu(() => openStatus(true))}
             >
-              {self && (
-                <Avatar
-                  name={self.displayName}
-                  tone={avatarTone(me)}
-                  size={40}
-                  onDuty={self.presence?.onDuty}
-                />
-              )}
+              {self && <Avatar name={self.displayName} tone={avatarTone(me)} size={40} />}
               <span>
                 <span>
                   <strong>{self?.displayName}</strong>

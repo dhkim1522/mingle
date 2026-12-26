@@ -1106,7 +1106,7 @@ function Conversation({
   }, [])
   const jumped = useRef<number>(undefined)
   const [participants, showPeople] = useState(false)
-  const [profile, showProfile] = useState(false)
+  const [profile, showProfile] = useState<Member>()
   const [removing, remove] = useState<string>()
   const [forwarding, forward] = useState<Extract<Message, { deleted: false }>>()
   const [noticePanel, showNotice] = useState<NoticePanel>()
@@ -1485,7 +1485,7 @@ function Conversation({
                   aria-description={
                     counterpart.presence?.onDuty ? '근무 중, 구성원 프로필 열기' : '구성원 프로필 열기'
                   }
-                  onClick={() => showProfile(true)}
+                  onClick={() => showProfile(counterpart)}
                 >
                   <span aria-hidden>
                     <Avatar
@@ -2058,15 +2058,16 @@ function Conversation({
           close={() => showPeople(false)}
           enter={enter}
           refresh={() => refresh('room.changed')}
-          chat={newRoom}
-          myStatus={myStatus}
+          open={showProfile}
         />
       )}
-      {profile && counterpart && (
+      {profile && (
         <MemberProfile
           directory={directory}
-          person={counterpart}
-          close={() => showProfile(false)}
+          person={directory.members.find((member) => member.id === profile.id) ?? profile}
+          close={() => showProfile(undefined)}
+          // This conversation is already open, so closing the profile is enough.
+          chat={(person) => person.id !== counterpart?.id && newRoom(person)}
           myStatus={myStatus}
         />
       )}

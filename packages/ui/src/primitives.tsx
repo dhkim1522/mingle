@@ -132,7 +132,7 @@ export function Avatar({
       style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.34)) }}
     >
       {src ? <img src={src} alt="" /> : Array.from(name).slice(-2).join('')}
-      {onDuty && <i data-size={size < 32 ? 'small' : size > 60 ? 'large' : undefined} />}
+      {onDuty && <i data-size={size < 32 ? 'small' : undefined} />}
     </span>
   )
 }

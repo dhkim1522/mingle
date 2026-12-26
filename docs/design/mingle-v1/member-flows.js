@@ -77,7 +77,7 @@ function memberFlow(key) {
       'contacts',
       '구성원 프로필',
       stack(
-        div('center', face(name, color, 16), `<h2>${name}</h2>`, muted(me ? '대표' : '기획자')),
+        div('center', av(name, color), `<h2>${name}</h2>`, muted(me ? '대표' : '기획자')),
         div(
           'panel',
           facts([

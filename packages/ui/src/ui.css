@@ -361,18 +361,12 @@ button svg {
   width: var(--dot);
   height: var(--dot);
   border-radius: 50%;
-  background: var(--mint);
+  background: var(--duty);
   box-shadow: 0 0 0 2px var(--surface);
   forced-color-adjust: none;
 }
 .mg-avatar > i[data-size="small"] {
   --dot: 8px;
-}
-.mg-avatar > i[data-size="large"] {
-  --dot: 16px;
-  right: 3px;
-  bottom: 3px;
-  box-shadow: 0 0 0 3px var(--surface);
 }
 .mg-wordmark {
   display: block;
