@@ -62,7 +62,7 @@ function observePaint() {
       const submit = document.querySelector('.mx-card button[type=submit]')
       if (!submit?.disabled && submit?.getAttribute('aria-busy') !== 'true') sample('submit', submit)
     }
-    sample('admin', document.querySelector('.mg-management-scope div'))
+    sample('admin', document.querySelector(':is(.mg-management-scope, .mg-management-company) > div'))
     const nav = document.querySelector('.mg-navigation')
     if (nav) {
       const key = rail ? 'member' : 'management'
@@ -235,7 +235,7 @@ async function roleEntry(browser, origin, keys, alias, path, screen, tab) {
     await loginPage(page, origin, keys, alias, path)
     await expect(button(page, screen)).toBeVisible()
     if (alias !== 'yun')
-      await expect(page.locator('.mg-management-scope')).toContainText(
+      await expect(page.locator('.mg-management-scope, .mg-management-company')).toContainText(
         alias === 'owner' ? '플랫폼 운영' : '모래상자',
       )
     await checkFrames(page, alias + ' sign-in', ['login', ...anchors])

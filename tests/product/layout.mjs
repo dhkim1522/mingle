@@ -258,12 +258,12 @@ async function review(owner, large) {
         }
       }
       if (id === 'theme-logo') {
-        const logo = page.locator(w < 701 ? '.mg-management-brand' : '.mg-management-scope')
+        const logo = page.locator('.mg-management-company')
         await expect(logo.getByRole('img', { name: /로고$/ })).toBeVisible()
         const box = await logo.locator('.mg-company-logo').boundingBox()
-        // The fixture is twice as wide as it is tall and keeps that shape.
-        assert.equal(Math.round(box.height), w < 701 ? 24 : 28)
-        assert.equal(Math.round(box.width), w < 701 ? 48 : 56)
+        // The fixture is twice as wide as it is tall and still takes the same square.
+        const side = w < 701 ? 34 : 40
+        assert.deepEqual([box.width, box.height], [side, side])
       }
       if (id === 'changes' && w < 701) {
         await expect(page.locator('.mg-management-toggle')).toHaveAttribute('data-current', 'true')
@@ -274,6 +274,11 @@ async function review(owner, large) {
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
           .analyze()
         for (const v of rules.violations) problems.push([profile, id, w, v.id, v.nodes[0].target])
+      }
+      if (w === 1440 && !large) {
+        const rail = page.locator('.msw-rail')
+        if ((await rail.count()) && (await rail.evaluate((node) => node.scrollHeight > node.clientHeight)))
+          problems.push([profile, id, w, 'menu scroll'])
       }
       const result = await page.evaluate(() => {
         const root = document.querySelector('dialog[open],[role="dialog"]') || document.body
@@ -2725,7 +2730,7 @@ async function review(owner, large) {
           mimeType: 'image/png',
           buffer: logoFixture,
         })
-        await expect(dialog).toHaveAccessibleName('회사 로고 확인')
+        await expect(dialog).toHaveAccessibleName('회사 로고 맞추기')
         await inspect('logo-check')
         await click('등록', dialog)
         await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()

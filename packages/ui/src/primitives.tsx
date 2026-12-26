@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
   type ReactNode,
 } from 'react'
 import { Dialog, Switch as RadixSwitch, Tooltip as Tip } from 'radix-ui'
@@ -276,6 +277,25 @@ export function Switch({
     <RadixSwitch.Root {...p} aria-label={label} className="mg-switch">
       <RadixSwitch.Thumb />
     </RadixSwitch.Root>
+  )
+}
+/** A value on a line. The label is for screen readers, so show what changes beside it. */
+export function Slider({
+  label,
+  className = '',
+  style,
+  ...p
+}: Omit<ComponentProps<'input'>, 'type' | 'value'> & { label: string; value: number }) {
+  const min = Number(p.min ?? 0)
+  const filled = ((p.value - min) / (Number(p.max ?? 100) - min)) * 100
+  return (
+    <input
+      {...p}
+      type="range"
+      aria-label={label}
+      className={'mg-slider ' + className}
+      style={{ ...style, '--filled': filled + '%' } as CSSProperties}
+    />
   )
 }
 type OverlayProps = Slot & {

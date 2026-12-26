@@ -178,7 +178,8 @@ function MemberApp({
   }, [run])
 
   useLayoutEffect(() => {
-    document.title = admin ? '관리자 시스템' : (session?.membership.tenantName ?? '그룹웨어')
+    const company = session?.membership.tenantName
+    document.title = admin ? [company, '관리자 시스템'].filter(Boolean).join(' · ') : (company ?? '그룹웨어')
   }, [session, admin, page])
   useEffect(() => {
     if (!client || !session) return

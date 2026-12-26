@@ -1,5 +1,5 @@
 // 이 화면들에서만 쓰는 모양이라 공통 스타일시트 대신 여기서 정의한다.
-const ADDRESS_CSS = `.member-flow .logo-wide { display: flex; align-items: center; justify-content: center; gap: 3px; flex: none; box-sizing: border-box; width: 66px; height: 31px; border: 1px solid var(--stroke); border-radius: 7px; background: white; color: #12665a; font-size: 11px; font-weight: 800;} .member-flow .logo-wide i { width: 12px; height: 12px; border-radius: 50% 50% 50% 3px; background: #e79a33;} .member-flow .mobiletop .logo-wide { height: 25px;} .member-flow .mobiletop .flex .brand-line { padding-left: 11px; margin-left: 3px; border-left: 1px solid var(--stroke);} .member-flow .mobiletop .flex .brand-line b { padding: 0; margin: 0; border: 0;} .member-flow .brand-company { width: 66px; color: var(--ink); font-size: 11px; line-height: 1.3; text-align: center;} .member-flow .address-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;} .member-flow .address-head > .search { flex: 0 1 260px; margin-left: auto;} .member-flow .address-head > .btn { order: 1;} .member-flow .orgtree .treerow > .between { width: 100%;} .member-flow .status-quick { display: flex; flex-wrap: wrap; gap: 8px;} .member-flow .inset .btn, .member-flow .status-quick .btn { min-height: 36px; padding: 7px 12px; font-size: 13px;} .member-flow .contact-link { color: var(--deep); text-decoration: underline; text-underline-offset: 3px;} @media (max-width: 700px){ .member-flow .status-now .row { flex-wrap: nowrap;} .member-flow .status-now b { font-size: 12px;} .member-flow .address { gap: 14px;} .member-flow .org-fold { padding: 14px 16px;} .member-flow .address-head > .search { flex: 1 0 100%; order: 2; margin-left: 0;} .member-flow .address-head > .btn { margin-left: auto;}}`
+const ADDRESS_CSS = `.member-flow .address-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;} .member-flow .address-head > .search { flex: 0 1 260px; margin-left: auto;} .member-flow .address-head > .btn { order: 1;} .member-flow .orgtree .treerow > .between { width: 100%;} .member-flow .status-quick { display: flex; flex-wrap: wrap; gap: 8px;} .member-flow .inset .btn, .member-flow .status-quick .btn { min-height: 36px; padding: 7px 12px; font-size: 13px;} .member-flow .contact-link { color: var(--deep); text-decoration: underline; text-underline-offset: 3px;} @media (max-width: 700px){ .member-flow .status-now .row { flex-wrap: nowrap;} .member-flow .status-now b { font-size: 12px;} .member-flow .address { gap: 14px;} .member-flow .org-fold { padding: 14px 16px;} .member-flow .address-head > .search { flex: 1 0 100%; order: 2; margin-left: 0;} .member-flow .address-head > .btn { margin-left: auto;}}`
 // 동료에게 공개되는 상태와 직접 설정한 상태를 구분한다.
 function memberFlow(key) {
   function contacts(mode = 'contacts') {
@@ -210,13 +210,9 @@ function memberFlow(key) {
         return innerWidth <= 700
           ? chats('direct').replace(status('leave'), status('leave') + ' · 제품팀')
           : chats('direct')
-      case 'logo-work': {
-        // 등록한 로고는 원래 비율로 보이고, PC에서는 Mingle 글자 자리에 회사 이름이 온다.
-        const symbol = `<div class="logo-wide"><i></i>모래상자</div>`
-        return contacts()
-          .replace(mark + div('brand-name', logo), symbol + '<strong class="brand-company">모래상자</strong>')
-          .replace('<b>모래상자</b>', div('flex brand-line', symbol + b('모래상자')))
-      }
+      case 'logo-work':
+        // 등록한 로고는 밍글 심볼 자리에 정사각 아이콘으로 보인다.
+        return contacts().replaceAll(mark, companyIcon)
     }
   }
   const frame = render()
