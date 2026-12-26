@@ -56,6 +56,7 @@ import { sessionLocks } from './session-locks.mjs'
 import { staffTest } from './staff.mjs'
 import { teamOrder } from './team-order.mjs'
 import { visualInstant } from './visual-fixture.mjs'
+import { workHistory } from './work-history.mjs'
 import { workspace } from './workspace.mjs'
 
 const lock = await acquireTestLock(testPort + 3, true)
@@ -229,6 +230,10 @@ async function product() {
   await lastEditor(origin, keys)
   console.log(
     'PASS · last editor of tasks and schedules: operator, departed member, team, audience and company isolation',
+  )
+  await workHistory(origin, keys)
+  console.log(
+    'PASS · saved tasks, schedules and meetings in the audit: values before and after, no text, handover and company isolation',
   )
   await addressBook(browser, origin, keys)
   console.log('PASS · address book teams, extra posts, search, contact copy and own status')

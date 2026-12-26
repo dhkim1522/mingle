@@ -26,7 +26,7 @@ function formList(state = '') {
     formRows.map(([ic, t, d, s, c, bc]) => shortcut(ic, t, d, view ? 'approval-form-preview' : 'approval-form-edit', bc, tag(s, c) + (view ? tag('보기만', 'gray') : ''))).join(''),
   )
   return adm(
-    header('정책 설정', btn('발행 이력', 'versions', 'history')) +
+    header('정책 설정') +
       policyBar('approval-forms') +
       div(
         'policy',

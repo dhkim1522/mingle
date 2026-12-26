@@ -1,18 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import {
-  IconTile,
-  Badge,
-  Button,
-  Checkbox,
-  EmptyState,
-  Input,
-  Modal,
-  Notice,
-  Select,
-  Textarea,
-  toast,
-} from '@mingle/ui'
-import { SlidersHorizontal, Send, Check, ChevronRight, History, UsersRound } from 'lucide-react'
+import { IconTile, Badge, Button, Checkbox, Input, Modal, Notice, Textarea, toast } from '@mingle/ui'
+import { SlidersHorizontal, Send, Check, ChevronRight, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import {
@@ -37,7 +25,7 @@ import {
   validation,
   WorkFields,
 } from './business-rules'
-import { alertFor, Loading, stamp, useAction, useLoad } from './controls'
+import { alertFor, Loading, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
 import { sameRules } from './policy-changes'
 import { PolicyReview } from './policy-review'
@@ -104,15 +92,12 @@ export function Policies({
   session,
   initialKind = 'work',
   onDirtyChange,
-  onHistory,
 }: BusinessProps & {
   initialKind?: Kind
   onDirtyChange: (dirty: boolean) => void
-  onHistory: () => void
 }) {
   const [kind, setKind] = useState<Kind>(initialKind)
   const [targets, select] = useState<string[]>([])
-  const [history, showHistory] = useState(false)
   const state = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
@@ -135,8 +120,6 @@ export function Policies({
             onDirtyChange={onDirtyChange}
             kind={kind}
             setKind={setKind}
-            history={() => showHistory(true)}
-            onHistory={onHistory}
             client={client}
             session={session}
             select={(ids) => {
@@ -148,7 +131,6 @@ export function Policies({
           <Loading {...state} />
         )}
       </div>
-      {history && <HistoryDialog client={client} session={session} close={() => showHistory(false)} />}
     </div>
   )
 }
@@ -162,8 +144,6 @@ type EditorProps = BusinessProps & {
   names: PersonLabel[]
   teams: Team[]
   targets: string[]
-  history: () => void
-  onHistory: () => void
   select: (targets: string[]) => void
   done: () => void
 }
@@ -177,8 +157,6 @@ function Editor({
   teams,
   select,
   done,
-  history,
-  onHistory,
   kind,
   setKind,
   onDirtyChange,
@@ -335,10 +313,6 @@ function Editor({
             </button>
           ))}
         </fieldset>
-        <Button variant="secondary" onClick={extra === 'network' ? onHistory : history}>
-          <History size={17} />
-          {extra === 'network' ? '변경 이력' : '발행 이력'}
-        </Button>
       </div>
       {extra === 'network' ? (
         <AttendanceNetworks client={client} />
@@ -553,55 +527,5 @@ function Editor({
         </Modal>
       )}
     </>
-  )
-}
-
-function HistoryDialog({ client, session, close }: BusinessProps & { close: () => void }) {
-  const [kind, choose] = useState('')
-  const history = useLoad(
-    useCallback(
-      (signal: AbortSignal) => client.list<Schema['AdminChange']>('/admin/change-history', { signal }),
-      [client],
-    ),
-  )
-  const groups = new Map<string, Schema['AdminChange'][]>()
-  for (const row of history.data ?? []) {
-    if (!kinds.some((k) => row.category === `${k}Policy`) || (kind && row.category !== `${kind}Policy`))
-      continue
-    const id = row.releaseId ?? row.id
-    groups.set(id, [...(groups.get(id) ?? []), row])
-  }
-  return (
-    <Modal open width="narrow" title="정책 발행 이력" onOpenChange={close}>
-      <div className="biz-form">
-        <Select compact value={kind} onChange={(e) => choose(e.target.value)} aria-label="발행 종류">
-          <option value="">모든 정책</option>
-          {kinds.map((k) => (
-            <option value={k} key={k}>
-              {labels[k]}
-            </option>
-          ))}
-        </Select>
-        {!history.data ? (
-          <Loading {...history} />
-        ) : !groups.size ? (
-          <EmptyState icon={History} title="발행 이력이 없어요" />
-        ) : (
-          Array.from(groups, ([id, rows]) => (
-            <div key={id} className="biz-inset">
-              <strong>
-                {rows[0].actor.displayName} · {stamp(rows[0].at, session.timeZone)}
-              </strong>
-              {rows.map((row) => (
-                <p key={row.id}>
-                  {labels[row.category.replace('Policy', '') as Kind]} v{row.version}
-                  {row.effectiveFrom && ` · ${dayLabel(row.effectiveFrom, true)}부터`}
-                </p>
-              ))}
-            </div>
-          ))
-        )}
-      </div>
-    </Modal>
   )
 }

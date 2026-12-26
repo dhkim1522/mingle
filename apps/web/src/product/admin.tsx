@@ -357,13 +357,7 @@ export function Admin({ session, client, onExit, onLogout, onAccessChange, onSet
       </Header>
       <div className={section === 'policies' ? 'msw-section' : 'mx-body'} key={section}>
         {section === 'policies' && (
-          <Policies
-            client={client}
-            session={session}
-            initialKind={policy}
-            onDirtyChange={setUnsaved}
-            onHistory={() => guard.request(() => go('changes'), unsaved)}
-          />
+          <Policies client={client} session={session} initialKind={policy} onDirtyChange={setUnsaved} />
         )}
         {!data ? (
           <Loading error={problem} reload={reload} />

@@ -28,5 +28,6 @@
   "034": ["034-last-editor.sql"],
   "035": ["035-last-update.sql"],
   "036": ["036-operator-activity.sql"],
-  "037": ["037-home.sql"]
+  "037": ["037-home.sql"],
+  "038": ["038-work-history.sql"]
 }

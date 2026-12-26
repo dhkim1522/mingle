@@ -293,6 +293,10 @@ export async function handover(ctx: Access, old: string, next?: string) {
     `UPDATE tasks SET assignee_id=$3,${LastEditor.save('$4')} WHERE tenant_id=$1 AND status<>'done' AND assignee_id=$2 RETURNING team_id,id,version`,
     [ctx.tenant, old, next, LastEditor.id(ctx)],
   )
-  for (const task of rows) await emit(ctx, 'task.changed', task.id, task.version, { teamId: task.team_id })
+  const detail = { before: { assigneeId: old }, after: { assigneeId: next } }
+  for (const task of rows) {
+    await emit(ctx, 'task.changed', task.id, task.version, { teamId: task.team_id })
+    await audit(ctx, 'modified', 'tasks', task.id, 'allowed', undefined, detail)
+  }
   await audit(ctx, 'workTransferred', 'membership', old, 'allowed', next)
 }

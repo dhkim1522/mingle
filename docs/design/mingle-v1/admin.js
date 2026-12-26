@@ -574,7 +574,7 @@ function attendanceCheck(here = '203.0.113.10') {
     )
     .join('')
   return adm(
-    header('정책 설정', btn('변경 이력', 'changes', 'history')) +
+    header('정책 설정') +
       policyBar('attendance-check') +
       div(
         'policy',
@@ -654,7 +654,7 @@ function policy(id) {
       ),
   ][k]
   return adm(
-    header('정책 설정', btn('발행 이력', 'versions', 'history')) +
+    header('정책 설정') +
       policyBar(id) +
       div(
         'policy',
@@ -738,7 +738,7 @@ function policyReview() {
         ],
         5,
       ),
-    footer('rules', '정책 발행', 'versions', '편집으로'),
+    footer('rules', '정책 발행', 'rules', '편집으로'),
   )
 }
 const operated = () =>
@@ -888,25 +888,6 @@ function admin(id) {
         '',
         false,
         'manage-account',
-      )
-    case 'versions':
-      return modal(
-        policy('rules'),
-        'rules',
-        '정책 발행 이력',
-        stack(
-          sel('정책 종류', '근무 정책'),
-          div(
-            'panel stack',
-            between(b('v1 · 회사 전체'), tag('적용 중', 'mint')) +
-              facts([
-                ['발행자', '김하늘'],
-                ['적용일', '2026년 12월 1일'],
-                ['사유', '기본 근무표 적용'],
-              ]),
-          ),
-        ),
-        footer('rules', '정책 보기'),
       )
     case 'publish':
       return policyReview()

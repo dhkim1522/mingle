@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
 import { appSecrets } from './config'
+import type { WorkDetail } from './work-history'
 
 export type Notice = {
   tenant: string
@@ -169,11 +170,12 @@ export async function audit(
   id?: string,
   result = 'allowed',
   reason?: string,
+  detail?: WorkDetail,
 ) {
   const owner = ctx.surface === 'platform'
   await ctx.db.query(
-    `INSERT INTO audit(tenant_id,actor_type,actor_id,scope_id,action,target_type,target_id,reason,result,request_id)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    `INSERT INTO audit(tenant_id,actor_type,actor_id,scope_id,action,target_type,target_id,reason,result,request_id,detail)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
     [
       ctx.tenant,
       owner ? 'owner' : 'member',
@@ -185,6 +187,7 @@ export async function audit(
       reason ?? ctx.reason ?? (ctx.scope ? ctx.auth.scope_reason : null),
       result,
       ctx.requestId,
+      detail,
     ],
   )
 }

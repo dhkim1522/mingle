@@ -1,8 +1,9 @@
 import type { Schema } from '@mingle/contracts'
 import type { Access, Context } from './core'
-import { change, check, clean, emit, fail, tag } from './core'
+import { audit, change, check, clean, emit, fail, tag } from './core'
 import { EventAudience, eventVisibleTo } from './event-audience'
 import { type EditorRow, LastEditor } from './last-editor'
+import { workCreated, workModified } from './work-history'
 
 type CompanyEvent = Schema['CompanyEvent']
 type Kind = CompanyEvent['kind']
@@ -253,9 +254,12 @@ export async function createCompanyEvent(ctx: Context) {
   )
   const { id } = rows[0]
   await audience.save(ctx, id)
-  if (input.kind === 'company') await change(ctx as Access, 'calendar', 'created', 1, id)
   await emit(ctx, 'calendar.changed', 'schedule', Date.now(), { company: true })
-  return getCompanyEvent(ctx, id)
+  const saved = await getCompanyEvent(ctx, id)
+  if (input.kind === 'company') await change(ctx as Access, 'calendar', 'created', 1, id)
+  else
+    await audit(ctx as Access, 'created', 'calendar', id, 'allowed', undefined, workCreated('meeting', saved))
+  return saved
 }
 
 export async function updateCompanyEvent(ctx: Context) {
@@ -272,6 +276,7 @@ export async function updateCompanyEvent(ctx: Context) {
       [ctx.tenant, id, ctx.member, LastEditor.id(ctx)],
     )
     if (current.kind === 'company') await change(ctx as Access, 'calendar', 'revoked', version, id)
+    else await audit(ctx as Access, 'cancelled', 'calendar', id)
   } else {
     const patch = ctx.body as Schema['CompanyEventPatch']
     const next = await validate(ctx, { ...current, ...patch }, patch)
@@ -298,6 +303,19 @@ export async function updateCompanyEvent(ctx: Context) {
       ],
     )
     if (current.kind === 'company') await change(ctx as Access, 'calendar', 'updated', version, id)
+    else {
+      // Built from the saved values: a new audience may already hide the row from its editor.
+      const detail = workModified('meeting', current, {
+        ...current,
+        ...patch,
+        title: next.title,
+        location: next.location,
+        startsAt: next.startsAt.toISOString(),
+        endsAt: next.endsAt.toISOString(),
+        attendeeIds: next.attendees,
+      })
+      if (detail) await audit(ctx as Access, 'modified', 'calendar', id, 'allowed', undefined, detail)
+    }
   }
   await emit(ctx, 'calendar.changed', 'schedule', Date.now(), { company: true })
   // The locked row was visible before the edit. A new audience can legitimately
