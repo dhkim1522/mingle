@@ -56,7 +56,7 @@ function memberFlow(key) {
             )
             return line(
               flex(av(name, color), div('copy', label, small(belongs))),
-              small(status(contactStatus[name])),
+              '',
               name === '김하늘' ? 'profile-me' : 'profile',
             )
           })
@@ -77,7 +77,7 @@ function memberFlow(key) {
       'contacts',
       '구성원 프로필',
       stack(
-        div('center', av(name, color), `<h2>${name}</h2>`, muted(me ? '대표' : '기획자')),
+        div('center', face(name, color, 16), `<h2>${name}</h2>`, muted(me ? '대표' : '기획자')),
         div(
           'panel',
           facts([
@@ -124,12 +124,12 @@ function memberFlow(key) {
       away = key === 'status-away'
     const chosen = busy || away
     const now = leave
-      ? status('leave')
+      ? dotStatus('leave')
       : key === 'status-off'
         ? '퇴근'
         : chosen
-          ? status(busy ? 'busy' : 'away', ' · 오후 3시까지 · 견적 검토 중')
-          : status('working')
+          ? dotStatus(busy ? 'busy' : 'away', ' · 오후 3시까지 · 견적 검토 중')
+          : dotStatus('working')
     const choice = (to, icon, label, desc, selected) =>
       go(to, flex(icon, copy(label, desc)) + div('radio' + (selected ? ' on' : '')), 'listrow')
     const choose = div(
@@ -207,9 +207,7 @@ function memberFlow(key) {
       case 'profile-me':
         return profile(key === 'profile-me')
       case 'direct':
-        return innerWidth <= 700
-          ? chats('direct').replace(status('leave'), status('leave') + ' · 제품팀')
-          : chats('direct')
+        return chats('direct')
       case 'logo-work':
         // 등록한 로고는 밍글 심볼 자리에 정사각 아이콘으로 보인다.
         return contacts().replaceAll(mark, companyIcon)

@@ -50,12 +50,12 @@ import { AttachedMessage } from './chat-images'
 import { alertFor, errorMessage, Loading, useAction } from './controls'
 import { Files, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
-import { isAwayFromTalk, PresenceText } from './presence'
 import {
   autoRoomName,
   avatarTone,
   type Directory,
   groupsOf,
+  isOnDuty,
   type Member,
   type Message,
   memberLabel,
@@ -76,6 +76,7 @@ import {
   mentionsMe,
 } from './workspace-mention'
 import { NoticeBar, type NoticePanel, RoomNotices } from './workspace-notice'
+import { MemberProfile } from './workspace-profile'
 import {
   type RoomDialog,
   RoomDialogs,
@@ -232,6 +233,7 @@ type ChatProps = {
   target?: number
   enter: (id: string, seq?: number) => void
   newRoom: (person?: Member) => void
+  myStatus: () => void
   refresh: (type: string) => void
   connection: number
   signals: RoomSignals
@@ -262,14 +264,13 @@ function RoomSummary({ directory, room }: { directory: Directory; room: Room }) 
       : room.preview
   const local = preview?.at && wallClock(preview.at, session.timeZone)
   const today = local && wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
-  const presence = room.kind === 'direct' ? partnerOf(directory, room)?.presence : undefined
+  // The avatar beside this text is hidden from screen readers.
+  const onDuty = room.kind === 'direct' && partnerOf(directory, room)?.presence?.onDuty
   return (
     <span className="msw-room-copy">
       <span>
         <b>{room.name}</b>
-        {isAwayFromTalk(presence) && (
-          <PresenceText presence={presence} timeZone={session.timeZone} message={false} />
-        )}
+        {onDuty && <span className="msw-sr">근무 중</span>}
         <span className="msw-room-marks">
           {room.alerts === 'off' && <BellOff size={14} role="img" aria-label="알림 꺼짐" />}
           {room.pinned && <Pin size={14} role="img" aria-label="고정됨" />}
@@ -475,7 +476,11 @@ export function Chat(props: ChatProps) {
                               <IconTile icon={Hash} />
                             ) : (
                               <span aria-hidden>
-                                <Avatar name={item.name} tone={avatarTone(partner(item, directory.me))} />
+                                <Avatar
+                                  name={item.name}
+                                  tone={avatarTone(partner(item, directory.me))}
+                                  onDuty={partnerOf(directory, item)?.presence?.onDuty}
+                                />
                               </span>
                             )}
                             <RoomSummary
@@ -628,7 +633,11 @@ export function Chat(props: ChatProps) {
                           type="button"
                           onClick={() => (direct ? enter(direct.id) : newRoom(person))}
                         >
-                          <Avatar name={person.displayName} tone={avatarTone(person.id)} />
+                          <Avatar
+                            name={person.displayName}
+                            tone={avatarTone(person.id)}
+                            onDuty={person.presence?.onDuty}
+                          />
                           <span>
                             <b>{person.displayName}</b>
                             <small>{groupsOf(directory, person)}</small>
@@ -1015,6 +1024,8 @@ function Conversation({
   refresh,
   target,
   enter,
+  newRoom,
+  myStatus,
   created,
   convert,
   showTask,
@@ -1095,6 +1106,7 @@ function Conversation({
   }, [])
   const jumped = useRef<number>(undefined)
   const [participants, showPeople] = useState(false)
+  const [profile, showProfile] = useState(false)
   const [removing, remove] = useState<string>()
   const [forwarding, forward] = useState<Extract<Message, { deleted: false }>>()
   const [noticePanel, showNotice] = useState<NoticePanel>()
@@ -1445,7 +1457,8 @@ function Conversation({
     })
   }, [directory, last, me, messages.rows])
   const canCreate = session.menus.includes('tasks') && directory.myTeams.length > 0
-  const directPresence = room.kind === 'direct' ? partnerOf(directory, room)?.presence : undefined
+  // Someone who left has no profile to open.
+  const counterpart = room.kind === 'direct' ? partnerOf(directory, room) : undefined
   const dated = messages.rows?.map((message) => ({
     message,
     local: message.deleted ? '' : wallClock(message.createdAt, session.timeZone),
@@ -1457,29 +1470,43 @@ function Conversation({
           <IconButton className="msw-back" label="대화 목록" onClick={() => enter('')}>
             <ArrowLeft size={20} />
           </IconButton>
-          {room.kind === 'group' ? (
+          {room.kind === 'group' && (
             <span className="msw-room-hash">
               <IconTile icon={Hash} />
             </span>
-          ) : (
-            <Avatar name={room.name} tone={avatarTone(partner(room, me))} />
           )}
           <div className="msw-room-heading">
             <h1 title={room.name} data-direct={room.kind === 'direct'}>
-              {room.name}
+              {counterpart ? (
+                <Button
+                  variant="ghost"
+                  className="msw-counterpart"
+                  aria-haspopup="dialog"
+                  aria-description={
+                    counterpart.presence?.onDuty ? '근무 중, 구성원 프로필 열기' : '구성원 프로필 열기'
+                  }
+                  onClick={() => showProfile(true)}
+                >
+                  <span aria-hidden>
+                    <Avatar
+                      name={room.name}
+                      tone={avatarTone(counterpart.id)}
+                      onDuty={counterpart.presence?.onDuty}
+                    />
+                  </span>
+                  <span>{room.name}</span>
+                </Button>
+              ) : room.kind === 'direct' ? (
+                <span className="msw-counterpart">
+                  <span aria-hidden>
+                    <Avatar name={room.name} tone={avatarTone(partner(room, me))} />
+                  </span>
+                  <span>{room.name}</span>
+                </span>
+              ) : (
+                room.name
+              )}
             </h1>
-            {room.kind === 'direct' && (
-              <span className="msw-direct-summary">
-                {directPresence ? (
-                  <PresenceText presence={directPresence} timeZone={session.timeZone} />
-                ) : (
-                  <small>1:1 대화</small>
-                )}
-                {groupsOfPartner(directory, room) && (
-                  <small className="msw-direct-team"> · {groupsOfPartner(directory, room)}</small>
-                )}
-              </span>
-            )}
           </div>
         </div>
         <div className="msw-header-tools">
@@ -1609,6 +1636,7 @@ function Conversation({
                     author={memberLabel(directory, m.senderId)}
                     mine={mine}
                     tone={avatarTone(m.senderId)}
+                    onDuty={isOnDuty(directory, m.senderId)}
                     time={shown.editedAt ? `${timeLabel(local)} · 수정됨` : timeLabel(local)}
                     actions={
                       <div className="msw-message-actions">
@@ -2030,6 +2058,16 @@ function Conversation({
           close={() => showPeople(false)}
           enter={enter}
           refresh={() => refresh('room.changed')}
+          chat={newRoom}
+          myStatus={myStatus}
+        />
+      )}
+      {profile && counterpart && (
+        <MemberProfile
+          directory={directory}
+          person={counterpart}
+          close={() => showProfile(false)}
+          myStatus={myStatus}
         />
       )}
       {noticePanel && (

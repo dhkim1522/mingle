@@ -55,16 +55,6 @@
   line-height: 1.45;
   letter-spacing: -0.035em;
 }
-.msw-room-copy .msw-presence {
-  flex: none;
-  gap: 5px;
-  margin-inline: 8px auto;
-}
-.msw-room-copy .msw-presence-dot,
-.msw-mention-name .msw-presence-dot {
-  width: 8px;
-  height: 8px;
-}
 .msw-room-copy time,
 .msw-room-copy small {
   font-size: var(--font-caption);
@@ -135,6 +125,35 @@
 }
 .msw-room-heading h1[data-direct="true"] {
   font-size: var(--font-name);
+}
+.msw-room-heading:has(.msw-counterpart) {
+  flex: 1;
+}
+.msw-counterpart {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+.msw-counterpart.mg-btn {
+  justify-content: flex-start;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.msw-counterpart > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.msw-counterpart:hover {
+  background: transparent;
+  color: var(--accent-ink);
+}
+/* The heading clips long names, which would also cut the dot and the focus ring. */
+.msw-room-heading h1:has(.msw-counterpart) {
+  overflow: visible;
 }
 .msw-room-heading small {
   font-size: var(--font-helper);
@@ -473,8 +492,9 @@
 }
 .msw-rooms .msw-hits > button {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
   padding: 11px 10px;
   font-size: var(--font-body);
   line-height: var(--leading-body);
@@ -496,7 +516,12 @@
   color: var(--button-ink);
   font-size: var(--font-caption);
 }
-.msw-hits > button > span {
+.msw-hits > button > span:last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.msw-hit-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -657,6 +682,31 @@ button.msw-quote:focus-visible {
   height: 36px;
   border-radius: 50%;
   background: var(--accent-soft);
+}
+.msw-participant {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 49px;
+}
+.msw-participant.mg-btn {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  white-space: normal;
+}
+.msw-participant > span:not(.mg-avatar, .mg-badge) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.msw-participant > svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
 }
 .msw-invite-open:hover {
   background: var(--accent-soft);

@@ -534,7 +534,7 @@
   }
 }
 
-/* Member status: a 10px dot always next to the state name. Colours reuse the status tones. */
+/* Member status. The status form adds a 10px dot beside the name, in the status tones. */
 .msw-presence {
   display: inline-flex;
   align-items: center;
@@ -577,23 +577,12 @@
   background: transparent;
   box-shadow: inset 0 0 0 2px var(--gray);
 }
-.msw-person > .msw-presence {
-  flex: 0 1 auto;
-  max-width: 45%;
-}
-.msw-room-heading .msw-presence {
-  display: flex;
-}
 /* The profile keeps the whole status, message included. */
 .msw-profile-data p > .msw-presence {
   flex: 0 1 auto;
   align-items: baseline;
   color: var(--ink);
   font-size: inherit;
-}
-.msw-profile-data .msw-presence-dot {
-  align-self: flex-start;
-  margin-top: 6px;
 }
 .msw-profile-data .msw-presence-text {
   white-space: normal;
@@ -672,9 +661,6 @@
   margin: 0;
   color: var(--muted);
 }
-.msw-people .msw-presence {
-  margin-left: auto;
-}
 .msw-contact {
   display: inline-flex;
   align-items: center;
@@ -724,23 +710,6 @@
 }
 .msw-org .mg-org-tree[aria-label="그룹"] .mg-org-select {
   min-height: var(--control-height);
-}
-.msw-direct-summary {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.msw-direct-team {
-  display: none;
-}
-@media (max-width: 1000px) {
-  .msw-direct-team {
-    display: block;
-    white-space: nowrap;
-    max-width: 48%;
-    text-overflow: ellipsis;
-    overflow: hidden;
-  }
 }
 .msw-status-list .mg-check input {
   margin-inline-start: 0;
