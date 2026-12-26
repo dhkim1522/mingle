@@ -29,3 +29,20 @@
 | 항목 | 네이버웍스 | 하이웍스 | flex | 밍글 현재 | 판단 |
 | --- | --- | --- | --- | --- | --- |
 | 묶는 이름 | ‘근태’ 아래 출퇴근, 휴가, 출장 관리 — [제품 소개](https://naver.worksmobile.com/products/works-support/attendance/) | ‘근무관리’에서 휴가와 출장·재택을 함께 소개 — [제품 소개](https://biz-solution.hiworks.com/product/attendance) | 외근·출장은 ‘근무(Work)’에서 등록 — [근무 등록](https://guide.flex.team/en/articles/10300703-how-do-i-register-work-business-trip-field-work-and-remote-work-schedules) | 근태·휴가 | 검토 중: ‘근태’로 줄이고 탭을 출퇴근, 휴가, 출장·외근으로 |
+
+## 출장·외근 장소의 주소 검색
+
+조사일 2026-12-26 · 판단은 검토 중이다.
+
+| 항목 | 네이버웍스 캘린더 | Google 캘린더 | 카카오 우편번호 서비스 | 밍글 현재 | 판단 |
+| --- | --- | --- | --- | --- | --- |
+| 장소 입력 | 장소는 글자로 적고 위치는 지도로 따로 첨부 — [일정 만들기](https://help.worksmobile.com/ko/use-guides/calendar/create-event/new-event/) | 일정 세부정보에 위치를 추가. 주소 검색 방식은 이 문서에서 확인 못 함 — [일정 만들기](https://support.google.com/calendar/answer/72143?hl=ko) | 해당 없음 | 글자로만 입력 | 검토 중: 장소 이름은 직접 적고 주소는 선택으로 첨부 |
+| 주소 찾기 | 확인 못 함 | 확인 못 함 | 도로명·지번 주소를 검색. 키 발급과 사용량 제한이 없고 기업용도 무료 — [이용 안내](https://postcode.map.daum.net/guide) | 없음 | 검토 중: 카카오 우편번호 서비스를 화면 안에 표시. 외부 스크립트 허용과 검색어의 외부 전달을 보안 검토해야 함 |
+
+## 결재 문서의 작성자 부서
+
+조사일 2026-12-26 · 판단은 검토 중이다.
+
+| 항목 | 네이버웍스 | 밍글 현재 | 판단 |
+| --- | --- | --- | --- |
+| 기안 부서 | 문서를 기안한 시점의 소속 부서로 검색. 문서 상단 표시는 확인 못 함 — [문서 조회](https://help.worksmobile.com/ko/use-guides/approval/view-document/) | 문서 상단에 작성자 이름과 양식 이름만 표시 | 검토 중: 신청할 때의 부서를 이름 아래에 표시 |
