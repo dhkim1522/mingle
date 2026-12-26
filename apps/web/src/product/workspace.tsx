@@ -1,6 +1,5 @@
 import type { Schema } from '@mingle/contracts'
 import {
-  Avatar,
   Badge,
   Button,
   EmptyState,
@@ -24,7 +23,6 @@ import {
   ExternalLink,
   House,
   LockKeyhole,
-  LogOut,
   Menu,
   MessagesSquare,
   Network,
@@ -34,6 +32,8 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { MyProfile } from './my-profile'
+import { MemberAvatar, PhotoProvider } from './photos'
 import { ApiError, type Client, live } from './api'
 import { Approvals } from './business'
 import type { PersonLabel } from './business-labels'
@@ -84,7 +84,7 @@ type WorkspaceProps = {
   session: Schema['Session']
   onLogout: () => void
   onRevoked: () => void
-  onAccount: (name?: string) => void
+  onAccount: (person?: Member) => void
 }
 
 export function Workspace(props: WorkspaceProps) {
@@ -139,6 +139,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   function openFromMenu(next: () => void) {
     afterMore.current = next
     showMore(undefined)
+  }
+  function afterClose() {
+    const next = afterMore.current
+    afterMore.current = undefined
+    next?.()
   }
   const roomScope = JSON.stringify([
     session.membership.membershipId,
@@ -438,352 +443,351 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const companyLogo = <ShellLogo client={client} logo={session.logo} company={company} />
   if (!directory && !members.error && !teams.error) return <Starting />
   return (
-    <div className="msw" data-inbox={inbox.open}>
-      <header className="msw-mobile-bar">
-        {companyLogo}
-        <strong title={company}>{company}</strong>
-        <div className="msw-bell-anchor">
-          <IconButton label="알림" className="msw-bell" {...bell}>
-            <Bell size={19} />
-          </IconButton>
-          {indicator}
-        </div>
-      </header>
-      <nav className="msw-rail mg-sidebar mg-navigation" aria-label="주 메뉴">
-        <span className="msw-brand">
+    <PhotoProvider client={client} people={members.rows}>
+      <div className="msw" data-inbox={inbox.open}>
+        <header className="msw-mobile-bar">
           {companyLogo}
           <strong title={company}>{company}</strong>
-        </span>
-        {views.map(({ id, text, icon: Icon }) => (
-          <Fragment key={id}>
-            {id === 'approvals' && <span className="msw-rail-line" aria-hidden />}
-            {session.menus.includes(id) && (
-              <button
-                type="button"
-                className={extras.includes(id) ? 'msw-extra' : undefined}
-                aria-current={!inbox.open && id === area ? 'page' : undefined}
-                onClick={() => {
-                  if (area === id) return inbox.close()
-                  setWork(undefined)
-                  setApproval(undefined)
-                  setCompanyEvent(undefined)
-                  setTarget(undefined)
-                  setArea(id)
-                }}
-              >
-                <Icon size={24} />
-                {text}
-                {id === 'chat' && !!unread && <span aria-hidden="true" className="msw-dot" />}
-              </button>
+          <div className="msw-bell-anchor">
+            <IconButton label="알림" className="msw-bell" {...bell}>
+              <Bell size={19} />
+            </IconButton>
+            {indicator}
+          </div>
+        </header>
+        <nav className="msw-rail mg-sidebar mg-navigation" aria-label="주 메뉴">
+          <span className="msw-brand">
+            {companyLogo}
+            <strong title={company}>{company}</strong>
+          </span>
+          {views.map(({ id, text, icon: Icon }) => (
+            <Fragment key={id}>
+              {id === 'approvals' && <span className="msw-rail-line" aria-hidden />}
+              {session.menus.includes(id) && (
+                <button
+                  type="button"
+                  className={extras.includes(id) ? 'msw-extra' : undefined}
+                  aria-current={!inbox.open && id === area ? 'page' : undefined}
+                  onClick={() => {
+                    if (area === id) return inbox.close()
+                    setWork(undefined)
+                    setApproval(undefined)
+                    setCompanyEvent(undefined)
+                    setTarget(undefined)
+                    setArea(id)
+                  }}
+                >
+                  <Icon size={24} />
+                  {text}
+                  {id === 'chat' && !!unread && <span aria-hidden="true" className="msw-dot" />}
+                </button>
+              )}
+            </Fragment>
+          ))}
+          <button
+            type="button"
+            className="msw-more"
+            data-utility=""
+            aria-haspopup="dialog"
+            aria-current={!inbox.open && extras.includes(area) ? 'page' : undefined}
+            onClick={() => showMore('menu')}
+          >
+            <Menu size={22} />
+            더보기
+          </button>
+          <button
+            type="button"
+            className="msw-account msw-bell"
+            aria-label="알림"
+            aria-current={inbox.open ? 'page' : undefined}
+            {...bell}
+          >
+            <Bell size={22} />
+            알림{indicator}
+          </button>
+          <button
+            type="button"
+            className="msw-settings msw-account"
+            aria-haspopup="dialog"
+            aria-label="개인 설정"
+            onClick={() => settings()}
+          >
+            <Settings size={22} />
+            설정
+          </button>
+          <button
+            type="button"
+            className="msw-self msw-account"
+            title={[self?.displayName, session.membership.tenantName].filter(Boolean).join(' · ')}
+            aria-label={
+              self?.displayName
+                ? `내 프로필 · ${Array.from(self.displayName).slice(-2).join('')}`
+                : '내 프로필'
+            }
+            aria-haspopup="dialog"
+            onClick={() => showMore('profile')}
+          >
+            {self ? (
+              <MemberAvatar memberId={me} name={self.displayName} tone={avatarTone(me)} size={39} />
+            ) : (
+              <UserRound size={22} aria-hidden />
             )}
-          </Fragment>
-        ))}
-        <button
-          type="button"
-          className="msw-more"
-          data-utility=""
-          aria-haspopup="dialog"
-          aria-current={!inbox.open && extras.includes(area) ? 'page' : undefined}
-          onClick={() => showMore('menu')}
-        >
-          <Menu size={22} />
-          더보기
-        </button>
-        <button
-          type="button"
-          className="msw-account msw-bell"
-          aria-label="알림"
-          aria-current={inbox.open ? 'page' : undefined}
-          {...bell}
-        >
-          <Bell size={22} />
-          알림{indicator}
-        </button>
-        <button
-          type="button"
-          className="msw-settings msw-account"
-          aria-haspopup="dialog"
-          aria-label="개인 설정"
-          onClick={() => settings()}
-        >
-          <Settings size={22} />
-          설정
-        </button>
-        <button
-          type="button"
-          className="msw-self msw-account"
-          title={[self?.displayName, session.membership.tenantName].filter(Boolean).join(' · ')}
-          aria-label={
-            self?.displayName ? `내 프로필 · ${Array.from(self.displayName).slice(-2).join('')}` : '내 프로필'
-          }
-          aria-haspopup="dialog"
-          onClick={() => showMore('profile')}
-        >
-          {self ? (
-            <Avatar name={self.displayName} tone={avatarTone(me)} size={39} />
-          ) : (
-            <UserRound size={22} aria-hidden />
-          )}
-        </button>
-      </nav>
-      {more && (
-        <Modal
-          open
-          onOpenChange={() => showMore(undefined)}
-          title={more === 'menu' ? '더보기' : '내 프로필'}
-          width="narrow"
-          onAfterClose={() => {
-            const next = afterMore.current
-            afterMore.current = undefined
-            next?.()
-          }}
-        >
-          <div className="msw-form">
-            <Button
-              variant="ghost"
-              className="msw-mine"
-              aria-description="내 상태 바꾸기"
-              onClick={() => openFromMenu(() => openStatus(true))}
-            >
-              {self && <Avatar name={self.displayName} tone={avatarTone(me)} size={40} />}
-              <span>
+          </button>
+        </nav>
+        {more === 'profile' && (
+          <MyProfile
+            client={client}
+            timeZone={session.timeZone}
+            person={self}
+            belongs={(directory && self && groupsOf(directory, self)) || '소속 팀 없음'}
+            close={() => showMore(undefined)}
+            leave={openFromMenu}
+            onAfterClose={afterClose}
+            onStatus={() => openStatus(true)}
+            onAccount={() => onAccount(self)}
+            onLogout={onLogout}
+            onSaved={() => refresh('presence.changed')}
+          />
+        )}
+        {more === 'menu' && (
+          <Modal
+            open
+            onOpenChange={() => showMore(undefined)}
+            title="더보기"
+            width="narrow"
+            onAfterClose={afterClose}
+          >
+            <div className="msw-form">
+              <Button
+                variant="ghost"
+                className="msw-mine"
+                onClick={() => openFromMenu(() => showMore('profile'))}
+              >
+                {self && (
+                  <MemberAvatar memberId={me} name={self.displayName} tone={avatarTone(me)} size={40} />
+                )}
                 <span>
                   <strong>{self?.displayName}</strong>
-                  <small>{session.membership.tenantName}</small>
+                  <small>내 프로필</small>
                 </span>
-                {self?.presence ? (
-                  <PresenceText presence={self.presence} timeZone={session.timeZone} until />
-                ) : (
-                  <small>상태 설정</small>
-                )}
-              </span>
-              <ChevronRight size={18} aria-hidden />
-            </Button>
-            {more === 'menu' && (
-              <>
-                {inRoom && !inbox.open && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => openFromMenu(inbox.toggle)}
-                    aria-description={bell['aria-description']}
-                  >
-                    <Bell size={18} />
-                    알림
-                  </Button>
-                )}
-                {active.some((view) => view.id === 'calendar') && (
-                  <Button variant="secondary" onClick={() => openFromMenu(() => openCalendar())}>
-                    <CalendarDays size={18} />
-                    일정
-                  </Button>
-                )}
-                {active.some((view) => view.id === 'directory') && (
-                  <Button variant="secondary" onClick={() => openFromMenu(() => setArea('directory'))}>
-                    <ContactRound size={18} />
-                    주소록
-                  </Button>
-                )}
-                {active.some((view) => view.id === 'attendance') && (
-                  <Button variant="secondary" onClick={() => openFromMenu(() => setArea('attendance'))}>
-                    <Clock3 size={18} />
-                    근태
-                  </Button>
-                )}
-                {canManage && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      openAdmin()
-                      showMore(undefined)
-                    }}
-                  >
-                    <ExternalLink size={18} /> 관리자 시스템
-                  </Button>
-                )}
-                <Button variant="secondary" onClick={() => openFromMenu(() => settings())}>
-                  <Settings size={18} />
-                  개인 설정
+                <PresenceText presence={self?.presence} timeZone={session.timeZone} />
+                <ChevronRight size={18} aria-hidden />
+              </Button>
+              {inRoom && !inbox.open && (
+                <Button
+                  variant="secondary"
+                  onClick={() => openFromMenu(inbox.toggle)}
+                  aria-description={bell['aria-description']}
+                >
+                  <Bell size={18} />
+                  알림
                 </Button>
-              </>
-            )}
-            <Button variant="secondary" onClick={() => openFromMenu(() => onAccount(self?.displayName))}>
-              <UserRound size={18} />내 계정
-            </Button>
-            <Button variant="ghost" onClick={() => openFromMenu(onLogout)}>
-              <LogOut size={18} />
-              로그아웃
-            </Button>
-          </div>
-        </Modal>
-      )}
-      {statusOpen && (
-        <MyStatus
-          client={client}
-          timeZone={session.timeZone}
-          revision={version.presence + version.directory}
-          close={() => openStatus(false)}
-          saved={() => {
-            openStatus(false)
-            update((v) => ({ ...v, presence: v.presence + 1 }))
-          }}
-        />
-      )}
-      {adminGuard.dialog}
-      {!directory ? (
-        <main className="msw-padded">
-          <Loading error={members.error || teams.error} reload={() => refresh('ready')} />
-        </main>
-      ) : (
-        <>
-          {inbox.open && (
-            <Inbox
-              directory={directory}
-              revision={version.notices}
-              data={inbox}
-              openRoom={(id, seq) => {
-                visitLink((previous) => previous + 1)
-                enter(id, seq)
-              }}
-              showWork={showWork}
-              onReview={(id) => {
-                inbox.close()
-                openAdmin(id)
-              }}
-              openApproval={openApproval}
-              onSettings={() => settings('알림')}
-            />
-          )}
-          <div className="msw-content">
-            {area === 'home' && (
-              <main className="msw-section">
-                <Home
-                  client={client}
-                  session={session}
-                  revision={version.work}
-                  showWork={showWork}
-                  openApproval={openApproval}
-                  openCalendar={openCalendar}
-                />
-              </main>
-            )}
-            {area === 'approvals' && (
-              <main className="msw-section">
-                <Approvals key={linkVisit} client={client} session={session} initialApprovalId={approval} />
-              </main>
-            )}
-            {area === 'calendar' && (
-              <CompanyCalendar
-                key={linkVisit}
+              )}
+              {active.some((view) => view.id === 'calendar') && (
+                <Button variant="secondary" onClick={() => openFromMenu(() => openCalendar())}>
+                  <CalendarDays size={18} />
+                  일정
+                </Button>
+              )}
+              {active.some((view) => view.id === 'directory') && (
+                <Button variant="secondary" onClick={() => openFromMenu(() => setArea('directory'))}>
+                  <ContactRound size={18} />
+                  주소록
+                </Button>
+              )}
+              {active.some((view) => view.id === 'attendance') && (
+                <Button variant="secondary" onClick={() => openFromMenu(() => setArea('attendance'))}>
+                  <Clock3 size={18} />
+                  근태
+                </Button>
+              )}
+              {canManage && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    openAdmin()
+                    showMore(undefined)
+                  }}
+                >
+                  <ExternalLink size={18} /> 관리자 시스템
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => openFromMenu(() => settings())}>
+                <Settings size={18} />
+                개인 설정
+              </Button>
+            </div>
+          </Modal>
+        )}
+        {statusOpen && (
+          <MyStatus
+            client={client}
+            timeZone={session.timeZone}
+            revision={version.presence + version.directory}
+            close={() => openStatus(false)}
+            saved={() => {
+              openStatus(false)
+              update((v) => ({ ...v, presence: v.presence + 1 }))
+            }}
+          />
+        )}
+        {adminGuard.dialog}
+        {!directory ? (
+          <main className="msw-padded">
+            <Loading error={members.error || teams.error} reload={() => refresh('ready')} />
+          </main>
+        ) : (
+          <>
+            {inbox.open && (
+              <Inbox
                 directory={directory}
-                revision={version.work}
-                refresh={refresh}
-                initial={companyEvent}
+                revision={version.notices}
+                data={inbox}
+                openRoom={(id, seq) => {
+                  visitLink((previous) => previous + 1)
+                  enter(id, seq)
+                }}
+                showWork={showWork}
+                onReview={(id) => {
+                  inbox.close()
+                  openAdmin(id)
+                }}
+                openApproval={openApproval}
+                onSettings={() => settings('알림')}
               />
             )}
-            {area === 'attendance' && (
-              <main className="msw-section">
-                <Attendance client={client} session={session} />
-              </main>
-            )}
-            {area === 'directory' && (
-              <AddressBook
+            <div className="msw-content">
+              {area === 'home' && (
+                <main className="msw-section">
+                  <Home
+                    client={client}
+                    session={session}
+                    revision={version.work}
+                    showWork={showWork}
+                    openApproval={openApproval}
+                    openCalendar={openCalendar}
+                  />
+                </main>
+              )}
+              {area === 'approvals' && (
+                <main className="msw-section">
+                  <Approvals key={linkVisit} client={client} session={session} initialApprovalId={approval} />
+                </main>
+              )}
+              {area === 'calendar' && (
+                <CompanyCalendar
+                  key={linkVisit}
+                  directory={directory}
+                  revision={version.work}
+                  refresh={refresh}
+                  initial={companyEvent}
+                />
+              )}
+              {area === 'attendance' && (
+                <main className="msw-section">
+                  <Attendance client={client} session={session} />
+                </main>
+              )}
+              {area === 'directory' && (
+                <AddressBook
+                  directory={directory}
+                  start={setRoomDialog}
+                  startGroup={setRoomDialog}
+                  myProfile={() => showMore('profile')}
+                  groups={memberGroups.rows}
+                  groupError={!!memberGroups.error}
+                  retryGroups={retryGroups}
+                />
+              )}
+              {area === 'chat' && (
+                <Chat
+                  linkVisit={linkVisit}
+                  inboxOpen={inbox.open}
+                  more={() => showMore('menu')}
+                  outbox={outbox}
+                  directory={directory}
+                  rooms={rooms}
+                  allRooms={roomRows ?? []}
+                  acknowledgeRead={acknowledgeRead}
+                  roomId={roomId}
+                  target={target}
+                  enter={enter}
+                  newRoom={(person) => setRoomDialog(person ?? 'new')}
+                  myProfile={() => showMore('profile')}
+                  connection={version.directory}
+                  signals={roomSignals}
+                  refresh={refresh}
+                  convert={setConvert}
+                  created={created}
+                  showTask={() => setConvert({})}
+                  showWork={showWork}
+                />
+              )}
+              {area === 'tasks' && (
+                <TeamWork
+                  key={linkVisit}
+                  memory={workViews}
+                  directory={directory}
+                  revision={version.work}
+                  sourceRevision={version.chat}
+                  refresh={refresh}
+                  openSource={enter}
+                  initial={work}
+                  teamId={team}
+                  selectTeam={(id) => {
+                    setWork(undefined)
+                    setTeam(id)
+                  }}
+                />
+              )}
+              {!area && (
+                <EmptyState
+                  icon={LockKeyhole}
+                  title="사용할 수 있는 메뉴가 없어요"
+                  description="관리자에게 권한을 요청해 주세요."
+                />
+              )}
+            </div>
+            {roomDialog && (
+              <NewRoom
                 directory={directory}
-                start={setRoomDialog}
-                startGroup={setRoomDialog}
-                myStatus={() => openStatus(true)}
+                initial={roomDialog === 'new' || 'memberIds' in roomDialog ? undefined : roomDialog}
                 groups={memberGroups.rows}
                 groupError={!!memberGroups.error}
                 retryGroups={retryGroups}
-              />
-            )}
-            {area === 'chat' && (
-              <Chat
-                linkVisit={linkVisit}
-                inboxOpen={inbox.open}
-                more={() => showMore('menu')}
-                outbox={outbox}
-                directory={directory}
-                rooms={rooms}
-                allRooms={roomRows ?? []}
-                acknowledgeRead={acknowledgeRead}
-                roomId={roomId}
-                target={target}
-                enter={enter}
-                newRoom={(person) => setRoomDialog(person ?? 'new')}
-                myStatus={() => openStatus(true)}
-                connection={version.directory}
-                signals={roomSignals}
-                refresh={refresh}
-                convert={setConvert}
-                created={created}
-                showTask={() => setConvert({})}
-                showWork={showWork}
-              />
-            )}
-            {area === 'tasks' && (
-              <TeamWork
-                key={linkVisit}
-                memory={workViews}
-                directory={directory}
-                revision={version.work}
-                sourceRevision={version.chat}
-                refresh={refresh}
-                openSource={enter}
-                initial={work}
-                teamId={team}
-                selectTeam={(id) => {
-                  setWork(undefined)
-                  setTeam(id)
+                preset={roomDialog !== 'new' && 'memberIds' in roomDialog ? roomDialog : undefined}
+                close={() => setRoomDialog(undefined)}
+                enter={(id) => {
+                  setRoomDialog(undefined)
+                  enter(id)
                 }}
               />
             )}
-            {!area && (
-              <EmptyState
-                icon={LockKeyhole}
-                title="사용할 수 있는 메뉴가 없어요"
-                description="관리자에게 권한을 요청해 주세요."
+            {convert && (
+              <TaskEditor
+                directory={directory}
+                revision={version.work}
+                sourceRevision={version.chat}
+                initialTeam={directory.myTeams[0]?.id ?? ''}
+                task={convert.id ? undefined : created}
+                sourceId={convert.id}
+                sourceLine={convert.line}
+                close={() => setConvert(undefined)}
+                openSource={(room, seq) => {
+                  setConvert(undefined)
+                  enter(room, seq)
+                }}
+                saved={(task) => {
+                  setCreated(task)
+                  setConvert(undefined)
+                  refresh('task.changed')
+                }}
               />
             )}
-          </div>
-          {roomDialog && (
-            <NewRoom
-              directory={directory}
-              initial={roomDialog === 'new' || 'memberIds' in roomDialog ? undefined : roomDialog}
-              groups={memberGroups.rows}
-              groupError={!!memberGroups.error}
-              retryGroups={retryGroups}
-              preset={roomDialog !== 'new' && 'memberIds' in roomDialog ? roomDialog : undefined}
-              close={() => setRoomDialog(undefined)}
-              enter={(id) => {
-                setRoomDialog(undefined)
-                enter(id)
-              }}
-            />
-          )}
-          {convert && (
-            <TaskEditor
-              directory={directory}
-              revision={version.work}
-              sourceRevision={version.chat}
-              initialTeam={directory.myTeams[0]?.id ?? ''}
-              task={convert.id ? undefined : created}
-              sourceId={convert.id}
-              sourceLine={convert.line}
-              close={() => setConvert(undefined)}
-              openSource={(room, seq) => {
-                setConvert(undefined)
-                enter(room, seq)
-              }}
-              saved={(task) => {
-                setCreated(task)
-                setConvert(undefined)
-                refresh('task.changed')
-              }}
-            />
-          )}
-        </>
-      )}
-    </div>
+          </>
+        )}
+      </div>
+    </PhotoProvider>
   )
 }
 
@@ -810,12 +814,12 @@ function AddressBook({
   groups,
   groupError,
   retryGroups,
-  myStatus,
+  myProfile,
   start,
   startGroup,
 }: GroupList & {
   directory: Directory
-  myStatus: () => void
+  myProfile: () => void
   start: (person: Member) => void
   startGroup: (preset: GroupRoom) => void
 }) {
@@ -958,8 +962,12 @@ function AddressBook({
               )}
               {visible.map((member) => (
                 <div className="msw-person" key={member.id}>
-                  <button type="button" onClick={() => choose(member.id)}>
-                    <Avatar name={member.displayName} tone={avatarTone(member.id)} />
+                  <button type="button" onClick={() => (member.id === me ? myProfile() : choose(member.id))}>
+                    <MemberAvatar
+                      memberId={member.id}
+                      name={member.displayName}
+                      tone={avatarTone(member.id)}
+                    />
                     <span>
                       <b>{member.displayName}</b>
                       {shown?.leaderId === member.id && <Badge>그룹장</Badge>}
@@ -991,13 +999,7 @@ function AddressBook({
         </div>
       </main>
       {person && (
-        <MemberProfile
-          directory={directory}
-          person={person}
-          close={() => choose('')}
-          chat={start}
-          myStatus={myStatus}
-        />
+        <MemberProfile directory={directory} person={person} close={() => choose('')} chat={start} />
       )}
     </>
   )

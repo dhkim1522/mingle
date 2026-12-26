@@ -97,7 +97,7 @@ function MemberApp({
 }) {
   const [page, setPage] = useState<Page>('loading')
   const [session, setSession] = useState<Session>()
-  const [security, showSecurity] = useState<string>()
+  const [security, showSecurity] = useState<{ displayName: string; photoId?: string }>()
   const [confirm, setConfirm] = useState(false)
   const account = useMemo(() => createClient('app'), [])
   const restore = useMemo(() => (initialId ? createClient('app', initialId) : undefined), [initialId])
@@ -296,7 +296,7 @@ function MemberApp({
               onRevoked={leave}
               session={session}
               client={client}
-              onAccount={(name) => showSecurity(name ?? '내 계정')}
+              onAccount={(person) => showSecurity(person ?? { displayName: '내 계정' })}
               {...actions}
             />
           )}
@@ -304,7 +304,8 @@ function MemberApp({
             <AccountSecurity
               client={client}
               company={session.membership.tenantName}
-              name={security}
+              name={security.displayName}
+              photoId={security.photoId}
               onClose={() => showSecurity(undefined)}
               onChanged={() => quit('비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.')}
             />

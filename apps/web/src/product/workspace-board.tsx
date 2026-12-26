@@ -2,6 +2,7 @@ import { Badge, IconButton } from '@mingle/ui'
 import { TaskCard, type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { CircleCheck, CircleDashed, CircleDot, GripVertical, Plus, X } from 'lucide-react'
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
+import { MemberAvatar } from './photos'
 import { useBoardDrag } from './board-drag'
 import { columns, type Target, type useBoardMoves } from './board-moves'
 import { avatarTone, canEdit, type Directory, memberLabel, type Project, type Task } from './workspace-data'
@@ -123,7 +124,16 @@ export function TaskBoard({ directory, projects, results, changes, create, edit 
                       project={projects[project]?.name}
                       projectTone={status === 'done' ? 'mint' : 'lilac'}
                       assignee={item.assigneeId ? memberLabel(directory, item.assigneeId) : undefined}
-                      tone={item.assigneeId ? avatarTone(item.assigneeId) : undefined}
+                      avatar={
+                        item.assigneeId && (
+                          <MemberAvatar
+                            memberId={item.assigneeId}
+                            name={memberLabel(directory, item.assigneeId)}
+                            tone={avatarTone(item.assigneeId)}
+                            size={30}
+                          />
+                        )
+                      }
                       onOpen={() => {
                         if (changes.pending.has(item.id)) requestEdit(item.id)
                         else {

@@ -630,35 +630,158 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-/* My own line in the menu: who I am and what colleagues see, opening the status form. */
+/* My own line in the menu, opening my profile. */
 .msw-mine.mg-btn {
   justify-content: flex-start;
   gap: 12px;
   width: 100%;
   min-height: 60px;
-  padding: 10px 12px;
-  border-radius: var(--panel-radius);
-  background: var(--canvas);
+  padding: 10px 0;
   color: var(--ink);
   font-weight: inherit;
   text-align: start;
   white-space: normal;
 }
-.msw-mine > span:not(.mg-avatar) {
+.msw-mine > span:not(.mg-avatar, .msw-presence) {
   display: grid;
   flex: 1;
   gap: 2px;
   min-width: 0;
-}
-.msw-mine > span > span:first-child {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 6px;
   overflow-wrap: anywhere;
+}
+.msw-mine > .msw-presence {
+  max-width: 45%;
 }
 .msw-mine small {
   margin: 0;
+  color: var(--muted);
+}
+/* My profile: the whole photo is the button, and the camera says that it can change. */
+.msw-photo,
+.msw-photo-stage {
+  --dim: var(--ink);
+  --ring: var(--surface);
+}
+[data-mode="dark"] :is(.msw-photo, .msw-photo-stage) {
+  --dim: var(--canvas);
+  --ring: var(--ink);
+}
+.msw-photo.mg-btn {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  line-height: 1;
+}
+.msw-photo > span:last-child {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--dim) 14%, transparent);
+  color: var(--accent-ink);
+}
+.msw-photo:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.msw-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+/* Every value ends at the same point: the pencil takes no width of its own height, and lines without one keep its place. */
+.msw-my-data .msw-line {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.msw-my-data .msw-line > i {
+  flex: none;
+  width: 16px;
+}
+.msw-my-data .msw-line > .mx-edit {
+  flex: none;
+  margin-inline: -10px;
+}
+.msw-my-data .msw-line > .mg-btn {
+  margin-block: -8px;
+  margin-right: -10px;
+}
+.msw-my-data .msw-presence {
+  color: var(--ink);
+  font-size: inherit;
+}
+.msw-my-data form {
+  display: grid;
+  gap: 8px;
+}
+.msw-my-data form label {
+  font-weight: 650;
+}
+.msw-my-data form > div:last-child {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.msw-photo-now {
+  display: grid;
+  place-items: center;
+  height: 180px;
+  border-radius: 15px;
+  background: var(--canvas);
+}
+.msw-photo-crop {
+  display: grid;
+  gap: 8px;
+}
+.msw-photo-stage {
+  position: relative;
+  height: 260px;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--tab-bg);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.msw-photo-stage:active {
+  cursor: grabbing;
+}
+.msw-photo-stage > span {
+  position: absolute;
+  inset: 24px calc(50% - 106px);
+}
+/* Everything outside the circle is dimmed. */
+.msw-photo-stage > span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 400px color-mix(in srgb, var(--dim) 50%, transparent),
+    inset 0 0 0 2px var(--ring);
+}
+.msw-photo-stage img {
+  position: absolute;
+  max-width: none;
+}
+.msw-photo-zoom {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   color: var(--muted);
 }
 .msw-contact {

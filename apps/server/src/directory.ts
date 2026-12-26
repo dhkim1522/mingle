@@ -4,7 +4,23 @@ import { none } from './auth'
 import { attendanceNetwork, editAttendanceNetwork } from './attendance-network'
 import { policyVersions, suspended as revokeApprovals, validateMembership } from './business'
 import { CompanyCatalog, type Kind } from './company-catalog'
-import { type Access, change, check, clean, emit, fail, ok, one, page, same, seal, tag, tenant } from './core'
+import {
+  type Access,
+  change,
+  check,
+  checkTag,
+  clean,
+  emit,
+  fail,
+  ok,
+  one,
+  page,
+  type Reply,
+  same,
+  seal,
+  tag,
+  tenant,
+} from './core'
 import { groupsChanged } from './groups'
 import { currentLogo, logoContent, removeLogo, uploadLogo } from './logo'
 import {
@@ -19,6 +35,7 @@ import {
   updateDomain,
 } from './managed'
 import { myPresence, presences, setPresence } from './presence'
+import { deletePhoto, photoContent, savePhone, savePhoto } from './member-profile'
 import { orderTeams, placeLast, sortMemberTeams, teamRanks, teams } from './team-order'
 
 export function zone(input: string) {
@@ -67,10 +84,11 @@ async function editTeam(ctx: Access) {
 export async function members(ctx: Access, id?: string): Promise<Schema['AdminMember'][]> {
   const { teamId, q } = ctx.query
   const { rows } = await ctx.db.query(
-    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,a.email,m.contact,m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",${passwordLinksEnabled ? 'a.personal_email IS NOT NULL' : 'false'} AS "emailDelivery",m.user_type AS "userType",
+    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,m.contact_version AS "contactVersion",a.email,m.contact,p.id AS "photoId",m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",${passwordLinksEnabled ? 'a.personal_email IS NOT NULL' : 'false'} AS "emailDelivery",m.user_type AS "userType",
  COALESCE(a.temporary_until<=statement_timestamp(),false) AS "temporaryExpired",
  ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY tm.is_primary DESC,team_id) AS "teamIds"
  FROM members m JOIN accounts a ON a.id=m.account_id
+ LEFT JOIN member_photos p ON p.tenant_id=m.tenant_id AND p.member_id=m.id
  WHERE m.tenant_id=$1 AND ($2::text IS NULL OR m.id=$2)
  AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id AND tm.team_id=$3))
  AND ($4::text IS NULL OR ($5 AND strpos(lower(a.email),lower($4))>0) OR strpos(lower(m.display_name),lower($4))>0 OR EXISTS (
@@ -81,10 +99,12 @@ export async function members(ctx: Access, id?: string): Promise<Schema['AdminMe
   )
   // One or two teams are already in order: the main team, then the other.
   const ranks = rows.some((r) => r.teamIds.length > 2) ? await teamRanks(ctx) : undefined
-  return rows.map((r) => ({
+  return rows.map(({ contactVersion, ...r }) => ({
     ...r,
+    photoId: r.photoId ?? undefined,
     teamIds: ranks ? sortMemberTeams(r.teamIds, ranks) : r.teamIds,
-    etag: tag(r.version),
+    // A number the member changed counts as an edit here, without touching the version sign-ins depend on.
+    etag: contactVersion ? `"${r.version}.${contactVersion}"` : tag(r.version),
   }))
 }
 // Records outlive the people in them. Everyone in the company may read who that was, and nothing else.
@@ -114,6 +134,7 @@ export function profile({
   displayName,
   teamIds,
   contact,
+  photoId,
 }: Schema['AdminMember']): Schema['PublicMember'] {
   return {
     id,
@@ -122,6 +143,7 @@ export function profile({
     title: contact?.title,
     workEmail: contact?.workEmail,
     workPhone: contact?.workPhone,
+    photoId,
   }
 }
 // The first team in the request is the member's main team (주 소속 팀).
@@ -134,7 +156,7 @@ async function editMember(ctx: Access) {
     params: { id },
   } = ctx
   const old = (await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
-  check(ctx, old.version)
+  checkTag(ctx, old.etag)
   const patch = ctx.body as Schema['MemberPatch']
   const status = patch.status ?? old.status
   if (old.status === 'departed') fail(409, 'CONFLICT')
@@ -179,6 +201,7 @@ async function editMember(ctx: Access) {
   const keepSession = id === ctx.member && !patch.roles && !patch.teamIds
   await invalidate(ctx, id, keepSession)
   if (status === 'departed') {
+    await db.query('DELETE FROM member_photos WHERE tenant_id=$1 AND member_id=$2', [org, id])
     // A rollback to OFF must still erase a previously collected recovery address on 013.
     const hasAddress =
       passwordLinksEnabled ||
@@ -206,6 +229,20 @@ async function editMember(ctx: Access) {
           : 'updated'
   await change(ctx, patch.roles && action === 'updated' ? 'role' : 'membership', action, old.version + 1, id)
   if (status !== old.status) await groupsChanged(ctx)
+  return ok((await members(ctx, id))[0])
+}
+async function publicMember(ctx: Access, id: string) {
+  const found = profile(
+    (await members(ctx, id)).find((m) => m.status === 'active' && !m.firstLogin) ?? fail(404, 'NOT_FOUND'),
+  )
+  return ok((await withPresence(ctx, [found]))[0])
+}
+// Admins may take a photo down, never put one up. The same people whose account needs the owner need them here.
+async function removeMemberPhoto(ctx: Access) {
+  const { id } = ctx.params
+  const old = (await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
+  if (id !== ctx.member && privileged(old.roles)) await requireOwner(ctx)
+  await deletePhoto(ctx, id)
   return ok((await members(ctx, id))[0])
 }
 export async function catalog(ctx: Access): Promise<Schema['Catalog']> {
@@ -279,7 +316,7 @@ export async function editSettings(ctx: Access) {
   if (timeZone !== old.timeZone) await change(ctx, 'timeZone', 'updated', old.version + 1)
   return ok(await settings(ctx))
 }
-export async function directory(ctx: Access) {
+export async function directory(ctx: Access): Promise<Reply> {
   switch (ctx.op) {
     case 'listTeams':
     case 'listAdminTeams':
@@ -298,13 +335,21 @@ export async function directory(ctx: Access) {
     }
     case 'listInactiveMembers':
       return ok(page(ctx, await inactiveMembers(ctx)))
-    case 'getMember': {
-      const found = profile(
-        (await members(ctx, ctx.params.id)).find((m) => m.status === 'active' && !m.firstLogin) ??
-          fail(404, 'NOT_FOUND'),
-      )
-      return ok((await withPresence(ctx, [found]))[0])
-    }
+    case 'getMember':
+      return publicMember(ctx, ctx.params.id)
+    case 'setMyPhoto':
+      await savePhoto(ctx)
+      return publicMember(ctx, ctx.member)
+    case 'removeMyPhoto':
+      await deletePhoto(ctx, ctx.member)
+      return publicMember(ctx, ctx.member)
+    case 'setMyPhone':
+      await savePhone(ctx)
+      return publicMember(ctx, ctx.member)
+    case 'getMemberPhoto':
+      return photoContent(ctx)
+    case 'removeMemberPhoto':
+      return removeMemberPhoto(ctx)
     case 'getMyPresence':
       return ok(await myPresence(ctx))
     case 'setMyPresence':

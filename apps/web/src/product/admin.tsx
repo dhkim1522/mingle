@@ -3,7 +3,6 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import './management.css'
 import { kit } from '@mingle/assets'
 import {
-  Avatar,
   Badge,
   Button,
   EmptyState,
@@ -43,6 +42,7 @@ import {
   UserRoundMinus,
   UsersRound,
 } from 'lucide-react'
+import { MemberAvatar, PhotoProvider } from './photos'
 import { activeDomain, DomainRow } from './account-policy'
 import { CatalogView, catalogLabels } from './admin-catalog'
 import { type AdminEdit, Editor, editTitles } from './admin-edit'
@@ -134,6 +134,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   approvalPolicy: '결재선',
   titles: '직책·직급',
   logo: '회사 로고',
+  photo: '프로필 사진',
   group: '그룹',
   calendar: '일정',
   attendanceNetwork: '출퇴근 제한',
@@ -142,7 +143,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
 const changeMark = (category: Schema['ChangeCategory']) =>
   ['organization', 'group', 'titles'].includes(category)
     ? ({ icon: UsersRound, tone: 'blue' } as const)
-    : ['membership', 'invitation', 'role'].includes(category)
+    : ['membership', 'invitation', 'role', 'photo'].includes(category)
       ? ({ icon: KeyRound, tone: 'lilac' } as const)
       : ({ icon: FileText, tone: 'peach' } as const)
 const actions = {
@@ -302,7 +303,8 @@ function CompanyAdmin({
       },
       [client],
     ),
-    { keepOnReload: true, keepOnError: true },
+    // Company settings may hold a value someone is typing. Elsewhere an old list must not pass for a new one.
+    { keepOnReload: true, keepOnError: section === 'settings' },
   )
   const revoked = useEffectEvent(onAccessChange)
   const pendingRefresh = useRef(false)
@@ -414,489 +416,494 @@ function CompanyAdmin({
   )
   if (!data && !problem) return <Starting />
   return (
-    <ManagementLayout
-      bodyElement="main"
-      variant="admin"
-      scope={name}
-      logo={<ShellLogo client={client} logo={session.logo} company={name} />}
-      profile={ownProfile?.displayName ?? '관리자'}
-      role={session.owner ? '최고관리자' : '관리자'}
-      items={sections}
-      activeId={section}
-      onSelect={(id) => {
-        if (id === section) return
-        guard.request(() => go(id), (unsaved || asking > 0) && id !== preferencesTab.id)
-      }}
-      onExit={() => guard.request(onExit, unsaved || asking > 0)}
-    >
-      {guard.dialog}
-      <Header title={selected?.label ?? '관리자 시스템'}>
-        {(section === 'home' || section === 'members') && data && issue}
-      </Header>
-      {section === 'hr' ? (
-        <HR client={client} session={session} correctionId={linked} />
-      ) : (
-        <div className={policies ? 'msw-section' : 'mx-body'} key={section}>
-          {policies && (
-            <Policies
-              area={section}
-              client={client}
-              session={session}
-              initialKind={policy}
-              onDirtyChange={setUnsaved}
-            />
-          )}
-          {!data ? (
-            <Loading error={problem} reload={reload} />
-          ) : (
-            <>
-              {section === 'home' && (
-                <>
-                  <button type="button" className="mx-domain-link ma-domain" onClick={() => go('settings')}>
-                    {name} · {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
-                  </button>
-                  {teams.length === 0 ? (
-                    <div className="mx-idcard ma-first-team">
-                      <div>
-                        <strong>등록된 조직이 없어요</strong>
-                        <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
-                          <Plus size={16} />첫 조직 만들기
-                        </Button>
+    <PhotoProvider client={client} people={data?.members}>
+      <ManagementLayout
+        bodyElement="main"
+        variant="admin"
+        scope={name}
+        logo={<ShellLogo client={client} logo={session.logo} company={name} />}
+        profile={ownProfile?.displayName ?? '관리자'}
+        role={session.owner ? '최고관리자' : '관리자'}
+        items={sections}
+        activeId={section}
+        onSelect={(id) => {
+          if (id === section) return
+          guard.request(() => go(id), (unsaved || asking > 0) && id !== preferencesTab.id)
+        }}
+        onExit={() => guard.request(onExit, unsaved || asking > 0)}
+      >
+        {guard.dialog}
+        <Header title={selected?.label ?? '관리자 시스템'}>
+          {(section === 'home' || section === 'members') && data && issue}
+        </Header>
+        {section === 'hr' ? (
+          <HR client={client} session={session} correctionId={linked} />
+        ) : (
+          <div className={policies ? 'msw-section' : 'mx-body'} key={section}>
+            {policies && (
+              <Policies
+                area={section}
+                client={client}
+                session={session}
+                initialKind={policy}
+                onDirtyChange={setUnsaved}
+              />
+            )}
+            {!data ? (
+              <Loading error={problem} reload={reload} />
+            ) : (
+              <>
+                {section === 'home' && (
+                  <>
+                    <button type="button" className="mx-domain-link ma-domain" onClick={() => go('settings')}>
+                      {name} · {activeDomain(data.overview)} <ChevronRight size={14} aria-hidden />
+                    </button>
+                    {teams.length === 0 ? (
+                      <div className="mx-idcard ma-first-team">
+                        <div>
+                          <strong>등록된 조직이 없어요</strong>
+                          <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
+                            <Plus size={16} />첫 조직 만들기
+                          </Button>
+                        </div>
+                        <img src={kit} alt="" />
                       </div>
-                      <img src={kit} alt="" />
-                    </div>
-                  ) : ownProfile && !ownProfile.teamIds.length && session.owner ? (
-                    <div className="mx-idcard">
-                      <strong>내 소속 조직을 선택해 주세요</strong>
-                      <p className="mx-muted">소속을 변경하면 다시 로그인해야 해요.</p>
-                      <div>
-                        <Button onClick={() => open({ kind: 'member', member: ownProfile })}>
-                          내 소속 설정
-                        </Button>
+                    ) : ownProfile && !ownProfile.teamIds.length && session.owner ? (
+                      <div className="mx-idcard">
+                        <strong>내 소속 조직을 선택해 주세요</strong>
+                        <p className="mx-muted">소속을 변경하면 다시 로그인해야 해요.</p>
+                        <div>
+                          <Button onClick={() => open({ kind: 'member', member: ownProfile })}>
+                            내 소속 설정
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  ) : null}
-                  <div className="ma-member-stats">
-                    <div className="mx-row">
-                      <h2>
-                        구성원 {total}명 <small>퇴사 {data.overview.departedMembers}명</small>
-                      </h2>
-                      <Button size="sm" variant="ghost" onClick={() => go('members')}>
-                        구성원 보기
-                        <ArrowRight size={16} />
-                      </Button>
-                    </div>
-                    <Metrics
-                      items={memberStates.flatMap(({ id, label, icon, tone }) =>
-                        id === 'departed'
-                          ? []
-                          : {
-                              label,
-                              icon,
-                              tone,
-                              value: counts[id] + '명',
-                              note: id === 'expired' ? '임시 비밀번호 만료' : undefined,
-                              onClick: () => {
-                                go('members')
-                                filterMembers(id)
-                              },
-                            },
-                      )}
-                    />
-                  </div>
-                  <div className="ma-pair">
-                    <section className="ma-card">
+                    ) : null}
+                    <div className="ma-member-stats">
                       <div className="mx-row">
-                        <h2>최근 변경</h2>
-                        <Button variant="ghost" size="sm" onClick={() => go('security')}>
-                          전체 보기
+                        <h2>
+                          구성원 {total}명 <small>퇴사 {data.overview.departedMembers}명</small>
+                        </h2>
+                        <Button size="sm" variant="ghost" onClick={() => go('members')}>
+                          구성원 보기
                           <ArrowRight size={16} />
                         </Button>
                       </div>
-                      <History entries={changes.slice(0, 3)} zone={session.timeZone} summary />
-                    </section>
-                    <section className="ma-card">
-                      <h2>업무 정책</h2>
-                      <div className="ma-shortcuts">
-                        {policyLinks.map(({ id, section: page, title, icon: Icon }) => {
-                          const version = data.overview.policyVersions[id]
-                          return (
-                            <button type="button" key={id} onClick={() => go(page, id)}>
-                              <IconTile
-                                icon={Icon}
-                                size="section"
-                                tone={id === 'work' ? 'blue' : id === 'leave' ? 'mint' : 'peach'}
-                              />
-                              <span className="mx-grow">
-                                <strong>{title}</strong>
-                                {version && <small>최근 발행 v{version}</small>}
-                              </span>
-                              <Badge tone={version ? 'success' : 'warning'}>
-                                {version ? '발행됨' : '미설정'}
-                              </Badge>
-                              <ChevronRight size={18} aria-hidden />
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </section>
-                  </div>
-                </>
-              )}
-              {section === 'members' && (
-                <>
-                  <div className="ma-member-tabs">
-                    <MemberTabs
-                      active={memberView}
-                      onSelect={(next) =>
-                        guard.request(() => {
-                          setOrdering(false)
-                          selectView(next)
-                          team(next === '조직' ? (current?.id ?? teams[0]?.id ?? '') : '')
-                          search('')
-                          filterMembers('all')
-                        }, unsaved)
-                      }
-                    />
-                  </div>
-                  {memberView === catalogTab ? (
-                    <CatalogView
-                      catalog={data.catalog}
-                      members={members}
-                      teams={teams}
-                      onEdit={(list) => open({ kind: 'catalog', list })}
-                      onMember={(member) => open({ kind: 'access', member })}
-                    />
-                  ) : memberView === '그룹' ? (
-                    <GroupsPanel
-                      groups={groups}
-                      members={members}
-                      teams={teams}
-                      selectedId={groupId}
-                      onSelect={pickGroup}
-                      onCreate={() => open({ kind: 'create-group' })}
-                      onEdit={(group) => open({ kind: 'group', group })}
-                      onDelete={(group) => open({ kind: 'delete-group', group })}
-                    />
-                  ) : (
-                    <div className="mx-organization ma-organization">
-                      <div className="ma-card">
-                        {ordering ? (
-                          <TeamOrder
-                            client={client}
-                            teams={teams}
-                            onDirtyChange={setUnsaved}
-                            onClose={(saved) => {
-                              if (saved && data) setOrdered({ loaded: data.teams, teams: saved })
-                              setOrdering(false)
-                            }}
-                            reload={reload}
-                          />
-                        ) : (
-                          <>
-                            <div className="mx-row">
-                              <h2>
-                                <IconTile icon={Network} size="section" />
-                                조직
-                              </h2>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
-                              >
-                                <Plus size={16} />새 조직
-                              </Button>
-                            </div>
-                            <div className="ma-tree">
-                              <OrgTree
-                                nodes={[{ id: '', name, count: members.length, children: scope.nodes(null) }]}
-                                selectedId={current?.id ?? ''}
-                                onSelect={selectTeam}
-                              />
-                            </div>
-                            <div className="ma-team-list">
-                              <button type="button" aria-pressed={!current} onClick={() => selectTeam('')}>
-                                {name} {members.length}
-                              </button>
-                              {teams.map((t) => (
-                                <button
-                                  type="button"
-                                  key={t.id}
-                                  aria-pressed={t.id === current?.id}
-                                  aria-description={t.organizationType === 'division' ? '본부' : '팀'}
-                                  onClick={() => selectTeam(t.id)}
-                                >
-                                  {t.name} {scope.members(t.id).main.length}
-                                </button>
-                              ))}
-                            </div>
-                            {(current || sortable) && (
-                              <div className="ma-tree-actions">
-                                {current && (
-                                  <Button
-                                    variant="secondary"
-                                    onClick={() => open({ kind: 'team', team: current })}
-                                  >
-                                    조직 편집
-                                  </Button>
-                                )}
-                                {sortable && (
-                                  <Button variant="secondary" onClick={() => setOrdering(true)}>
-                                    순서 바꾸기
-                                  </Button>
-                                )}
-                              </div>
-                            )}
-                          </>
+                      <Metrics
+                        items={memberStates.flatMap(({ id, label, icon, tone }) =>
+                          id === 'departed'
+                            ? []
+                            : {
+                                label,
+                                icon,
+                                tone,
+                                value: counts[id] + '명',
+                                note: id === 'expired' ? '임시 비밀번호 만료' : undefined,
+                                onClick: () => {
+                                  go('members')
+                                  filterMembers(id)
+                                },
+                              },
                         )}
-                      </div>
-                      <div className="ma-card">
-                        {!session.owner && (
-                          <p className="mx-muted">
-                            관리자와 인사·근태·휴가 담당자 계정은 최고관리자만 수정할 수 있어요.
-                          </p>
-                        )}
-                        <div className="ma-filters ma-filters-line">
-                          <h2>
-                            {current?.name ?? (memberView === '권한' ? '관리 권한' : '전체 구성원')}{' '}
-                            <Badge>{filtered.length}명</Badge>
-                          </h2>
-                          <SearchField
-                            label="구성원 검색"
-                            value={query}
-                            placeholder="이름·아이디 검색"
-                            onChange={(e) => search(e.target.value)}
-                          />
-                          <Select
-                            compact
-                            aria-label="계정 상태"
-                            className="mx-member-filter"
-                            value={memberFilter}
-                            onChange={(e) => filterMembers(e.target.value as typeof memberFilter)}
-                          >
-                            <option value="all">모든 상태</option>
-                            {memberStates.map(({ id, label }) => (
-                              <option key={id} value={id}>
-                                {label}
-                              </option>
-                            ))}
-                          </Select>
+                      />
+                    </div>
+                    <div className="ma-pair">
+                      <section className="ma-card">
+                        <div className="mx-row">
+                          <h2>최근 변경</h2>
+                          <Button variant="ghost" size="sm" onClick={() => go('security')}>
+                            전체 보기
+                            <ArrowRight size={16} />
+                          </Button>
                         </div>
-                        {memberView === '조직' &&
-                          (current ? (
-                            <p className="mx-muted">
-                              조직장{' '}
-                              {members
-                                .filter((m) => m.roles.leadTeamIds.includes(current.id))
-                                .map((m) => m.displayName)
-                                .join(', ') || '미지정'}{' '}
-                              · 상위 조직 {teams.find((t) => t.id === current.parentId)?.name ?? name}
-                            </p>
-                          ) : (
-                            <Notice>조직을 먼저 만들어 주세요.</Notice>
-                          ))}
-                        {filtered.length || extra.length ? (
-                          <div className="mx-list ma-members">
-                            {[...filtered, ...extra].map((m, index) => (
-                              <div key={m.id}>
-                                <Avatar
-                                  name={m.displayName}
-                                  size={39}
-                                  tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}
+                        <History entries={changes.slice(0, 3)} zone={session.timeZone} summary />
+                      </section>
+                      <section className="ma-card">
+                        <h2>업무 정책</h2>
+                        <div className="ma-shortcuts">
+                          {policyLinks.map(({ id, section: page, title, icon: Icon }) => {
+                            const version = data.overview.policyVersions[id]
+                            return (
+                              <button type="button" key={id} onClick={() => go(page, id)}>
+                                <IconTile
+                                  icon={Icon}
+                                  size="section"
+                                  tone={id === 'work' ? 'blue' : id === 'leave' ? 'mint' : 'peach'}
                                 />
-                                <div className="mx-grow">
-                                  <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
-                                  {extra.includes(m) && <Badge>겸직</Badge>}
-                                  {m.owner && <Badge>최고관리자</Badge>}
-                                  {memberState(m) !== 'active' && (
-                                    <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>
-                                      {memberStates.find((state) => state.id === memberState(m))?.label}
-                                    </Badge>
-                                  )}
-                                  <small>
-                                    {memberView === '권한' ? (
-                                      <>
-                                        {roleLabel(m.roles)}
-                                        {m.roles.leadTeamIds.length
-                                          ? ' · ' + names(m.roles.leadTeamIds) + ' 조직장'
-                                          : ''}
-                                      </>
-                                    ) : (
-                                      <>
-                                        <span>{m.email}</span> · {names(m.teamIds)}
-                                      </>
-                                    )}
-                                  </small>
-                                </div>
-                                {editable(m) && (
-                                  <div className="mx-inline">
+                                <span className="mx-grow">
+                                  <strong>{title}</strong>
+                                  {version && <small>최근 발행 v{version}</small>}
+                                </span>
+                                <Badge tone={version ? 'success' : 'warning'}>
+                                  {version ? '발행됨' : '미설정'}
+                                </Badge>
+                                <ChevronRight size={18} aria-hidden />
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </section>
+                    </div>
+                  </>
+                )}
+                {section === 'members' && (
+                  <>
+                    <div className="ma-member-tabs">
+                      <MemberTabs
+                        active={memberView}
+                        onSelect={(next) =>
+                          guard.request(() => {
+                            setOrdering(false)
+                            selectView(next)
+                            team(next === '조직' ? (current?.id ?? teams[0]?.id ?? '') : '')
+                            search('')
+                            filterMembers('all')
+                          }, unsaved)
+                        }
+                      />
+                    </div>
+                    {memberView === catalogTab ? (
+                      <CatalogView
+                        catalog={data.catalog}
+                        members={members}
+                        teams={teams}
+                        onEdit={(list) => open({ kind: 'catalog', list })}
+                        onMember={(member) => open({ kind: 'access', member })}
+                      />
+                    ) : memberView === '그룹' ? (
+                      <GroupsPanel
+                        groups={groups}
+                        members={members}
+                        teams={teams}
+                        selectedId={groupId}
+                        onSelect={pickGroup}
+                        onCreate={() => open({ kind: 'create-group' })}
+                        onEdit={(group) => open({ kind: 'group', group })}
+                        onDelete={(group) => open({ kind: 'delete-group', group })}
+                      />
+                    ) : (
+                      <div className="mx-organization ma-organization">
+                        <div className="ma-card">
+                          {ordering ? (
+                            <TeamOrder
+                              client={client}
+                              teams={teams}
+                              onDirtyChange={setUnsaved}
+                              onClose={(saved) => {
+                                if (saved && data) setOrdered({ loaded: data.teams, teams: saved })
+                                setOrdering(false)
+                              }}
+                              reload={reload}
+                            />
+                          ) : (
+                            <>
+                              <div className="mx-row">
+                                <h2>
+                                  <IconTile icon={Network} size="section" />
+                                  조직
+                                </h2>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => open({ kind: 'create-team', parentId: current?.id ?? '' })}
+                                >
+                                  <Plus size={16} />새 조직
+                                </Button>
+                              </div>
+                              <div className="ma-tree">
+                                <OrgTree
+                                  nodes={[
+                                    { id: '', name, count: members.length, children: scope.nodes(null) },
+                                  ]}
+                                  selectedId={current?.id ?? ''}
+                                  onSelect={selectTeam}
+                                />
+                              </div>
+                              <div className="ma-team-list">
+                                <button type="button" aria-pressed={!current} onClick={() => selectTeam('')}>
+                                  {name} {members.length}
+                                </button>
+                                {teams.map((t) => (
+                                  <button
+                                    type="button"
+                                    key={t.id}
+                                    aria-pressed={t.id === current?.id}
+                                    aria-description={t.organizationType === 'division' ? '본부' : '팀'}
+                                    onClick={() => selectTeam(t.id)}
+                                  >
+                                    {t.name} {scope.members(t.id).main.length}
+                                  </button>
+                                ))}
+                              </div>
+                              {(current || sortable) && (
+                                <div className="ma-tree-actions">
+                                  {current && (
                                     <Button
-                                      size="sm"
                                       variant="secondary"
-                                      onClick={() => open({ kind: 'member', member: m })}
+                                      onClick={() => open({ kind: 'team', team: current })}
                                     >
-                                      {m.id === me
-                                        ? session.owner
-                                          ? '내 정보·역할'
-                                          : '내 정보'
-                                        : m.status === 'active'
-                                          ? '역할 관리'
-                                          : '재활성화'}
+                                      조직 편집
                                     </Button>
-                                    {m.id !== me && !m.owner && (
+                                  )}
+                                  {sortable && (
+                                    <Button variant="secondary" onClick={() => setOrdering(true)}>
+                                      순서 바꾸기
+                                    </Button>
+                                  )}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                        <div className="ma-card">
+                          {!session.owner && (
+                            <p className="mx-muted">
+                              관리자와 인사·근태·휴가 담당자 계정은 최고관리자만 수정할 수 있어요.
+                            </p>
+                          )}
+                          <div className="ma-filters ma-filters-line">
+                            <h2>
+                              {current?.name ?? (memberView === '권한' ? '관리 권한' : '전체 구성원')}{' '}
+                              <Badge>{filtered.length}명</Badge>
+                            </h2>
+                            <SearchField
+                              label="구성원 검색"
+                              value={query}
+                              placeholder="이름·아이디 검색"
+                              onChange={(e) => search(e.target.value)}
+                            />
+                            <Select
+                              compact
+                              aria-label="계정 상태"
+                              className="mx-member-filter"
+                              value={memberFilter}
+                              onChange={(e) => filterMembers(e.target.value as typeof memberFilter)}
+                            >
+                              <option value="all">모든 상태</option>
+                              {memberStates.map(({ id, label }) => (
+                                <option key={id} value={id}>
+                                  {label}
+                                </option>
+                              ))}
+                            </Select>
+                          </div>
+                          {memberView === '조직' &&
+                            (current ? (
+                              <p className="mx-muted">
+                                조직장{' '}
+                                {members
+                                  .filter((m) => m.roles.leadTeamIds.includes(current.id))
+                                  .map((m) => m.displayName)
+                                  .join(', ') || '미지정'}{' '}
+                                · 상위 조직 {teams.find((t) => t.id === current.parentId)?.name ?? name}
+                              </p>
+                            ) : (
+                              <Notice>조직을 먼저 만들어 주세요.</Notice>
+                            ))}
+                          {filtered.length || extra.length ? (
+                            <div className="mx-list ma-members">
+                              {[...filtered, ...extra].map((m, index) => (
+                                <div key={m.id}>
+                                  <MemberAvatar
+                                    memberId={m.id}
+                                    name={m.displayName}
+                                    size={39}
+                                    tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}
+                                  />
+                                  <div className="mx-grow">
+                                    <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
+                                    {extra.includes(m) && <Badge>겸직</Badge>}
+                                    {m.owner && <Badge>최고관리자</Badge>}
+                                    {memberState(m) !== 'active' && (
+                                      <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>
+                                        {memberStates.find((state) => state.id === memberState(m))?.label}
+                                      </Badge>
+                                    )}
+                                    <small>
+                                      {memberView === '권한' ? (
+                                        <>
+                                          {roleLabel(m.roles)}
+                                          {m.roles.leadTeamIds.length
+                                            ? ' · ' + names(m.roles.leadTeamIds) + ' 조직장'
+                                            : ''}
+                                        </>
+                                      ) : (
+                                        <>
+                                          <span>{m.email}</span> · {names(m.teamIds)}
+                                        </>
+                                      )}
+                                    </small>
+                                  </div>
+                                  {editable(m) && (
+                                    <div className="mx-inline">
                                       <Button
                                         size="sm"
-                                        variant="ghost"
-                                        onClick={() => open({ kind: 'access', member: m })}
+                                        variant="secondary"
+                                        onClick={() => open({ kind: 'member', member: m })}
                                       >
-                                        계정 관리
+                                        {m.id === me
+                                          ? session.owner
+                                            ? '내 정보·역할'
+                                            : '내 정보'
+                                          : m.status === 'active'
+                                            ? '역할 관리'
+                                            : '재활성화'}
                                       </Button>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <EmptyState
-                            icon={UsersRound}
-                            title={
-                              query.trim() || memberFilter !== 'all'
-                                ? '검색 결과가 없어요'
-                                : '구성원이 없어요'
-                            }
-                          />
-                        )}
+                                      {m.id !== me && !m.owner && (
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => open({ kind: 'access', member: m })}
+                                        >
+                                          계정 관리
+                                        </Button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <EmptyState
+                              icon={UsersRound}
+                              title={
+                                query.trim() || memberFilter !== 'all'
+                                  ? '검색 결과가 없어요'
+                                  : '구성원이 없어요'
+                              }
+                            />
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </>
-              )}
-              {section === 'settings' && settings && (
-                <div className="ma-pair ma-company-settings">
-                  <section className="ma-card">
-                    <h2>
-                      <IconTile icon={Building2} tone="peach" size="section" />
-                      회사 정보
-                    </h2>
-                    <dl className="ma-rows">
-                      <LogoRow
-                        client={client}
-                        company={name}
-                        settings={settings}
-                        onAsking={setAsking}
-                        onChange={changeSettings}
-                      />
-                      <NameRow
-                        client={client}
-                        settings={settings}
-                        onAsking={setAsking}
-                        onChange={changeSettings}
-                        reload={reload}
-                        company={name}
-                        owner={session.owner}
-                      />
-                      <DomainRow
-                        overview={data.overview}
-                        client={client}
-                        reload={reload}
-                        onAsking={setAsking}
-                        owner={session.owner}
-                      />
-                    </dl>
-                  </section>
-                  <ThemeCard
-                    client={client}
-                    settings={settings}
-                    onAsking={setAsking}
-                    onChange={changeSettings}
-                    reload={reload}
-                  />
-                </div>
-              )}
-              {section === 'security' && (
-                <>
-                  <div className="ma-setting-tabs">
-                    <Tabs label="보안 메뉴" items={['변경 이력']} active="변경 이력" onChange={() => {}} />
+                    )}
+                  </>
+                )}
+                {section === 'settings' && settings && (
+                  <div className="ma-pair ma-company-settings">
+                    <section className="ma-card">
+                      <h2>
+                        <IconTile icon={Building2} tone="peach" size="section" />
+                        회사 정보
+                      </h2>
+                      <dl className="ma-rows">
+                        <LogoRow
+                          client={client}
+                          company={name}
+                          settings={settings}
+                          onAsking={setAsking}
+                          onChange={changeSettings}
+                        />
+                        <NameRow
+                          client={client}
+                          settings={settings}
+                          onAsking={setAsking}
+                          onChange={changeSettings}
+                          reload={reload}
+                          company={name}
+                          owner={session.owner}
+                        />
+                        <DomainRow
+                          overview={data.overview}
+                          client={client}
+                          reload={reload}
+                          onAsking={setAsking}
+                          owner={session.owner}
+                        />
+                      </dl>
+                    </section>
+                    <ThemeCard
+                      client={client}
+                      settings={settings}
+                      onAsking={setAsking}
+                      onChange={changeSettings}
+                      reload={reload}
+                    />
                   </div>
-                  <ChangeHistory client={client} zone={session.timeZone} revision={historyRevision} />
-                </>
-              )}
-            </>
-          )}
-        </div>
-      )}
-      {issued && (
-        <IssuedAccounts
-          batch={issued.batch}
-          close={() => share(undefined)}
-          again={
-            issued.again &&
-            (() => {
-              share(undefined)
-              open(issued.again)
-            })
-          }
-        />
-      )}
-      <Modal
-        open={!!edit}
-        width={
-          edit?.kind === 'access'
-            ? 'account'
-            : edit?.kind === 'team' || edit?.kind === 'create-team' || edit?.kind === 'delete-group'
-              ? 'narrow'
-              : 'default'
-        }
-        onOpenChange={(v) => {
-          if (!v && !busy) editorGuard.request(close)
-        }}
-        title={
-          reviewTitle ??
-          (edit?.kind === 'catalog'
-            ? catalogLabels[edit.list] + ' 목록 변경'
-            : edit
-              ? editTitles[edit.kind]
-              : '')
-        }
-      >
-        {editorGuard.dialog}
-        {edit && data && (
-          <div
-            onChangeCapture={
-              edit.kind === 'issue' ||
-              edit.kind === 'create-team' ||
-              edit.kind === 'team' ||
-              edit.kind === 'create-group' ||
-              edit.kind === 'group'
-                ? editorGuard.markEdited
-                : undefined
-            }
-          >
-            <Editor
-              onReviewTitle={setReviewTitle}
-              onEdited={editorGuard.markEdited}
-              edit={edit}
-              cancel={() => {
-                if (!busy) editorGuard.request(close)
-              }}
-              me={me}
-              owner={session.owner}
-              onAccessChange={onAccessChange}
-              client={client}
-              {...data}
-              save={save}
-              busy={busy}
-              error={error}
-              refresh={() => {
-                close()
-                reload()
-              }}
-            />
+                )}
+                {section === 'security' && (
+                  <>
+                    <div className="ma-setting-tabs">
+                      <Tabs label="보안 메뉴" items={['변경 이력']} active="변경 이력" onChange={() => {}} />
+                    </div>
+                    <ChangeHistory client={client} zone={session.timeZone} revision={historyRevision} />
+                  </>
+                )}
+              </>
+            )}
           </div>
         )}
-      </Modal>
-    </ManagementLayout>
+        {issued && (
+          <IssuedAccounts
+            batch={issued.batch}
+            close={() => share(undefined)}
+            again={
+              issued.again &&
+              (() => {
+                share(undefined)
+                open(issued.again)
+              })
+            }
+          />
+        )}
+        <Modal
+          open={!!edit}
+          width={
+            edit?.kind === 'access'
+              ? 'account'
+              : edit?.kind === 'team' || edit?.kind === 'create-team' || edit?.kind === 'delete-group'
+                ? 'narrow'
+                : 'default'
+          }
+          onOpenChange={(v) => {
+            if (!v && !busy) editorGuard.request(close)
+          }}
+          title={
+            reviewTitle ??
+            (edit?.kind === 'catalog'
+              ? catalogLabels[edit.list] + ' 목록 변경'
+              : edit
+                ? editTitles[edit.kind]
+                : '')
+          }
+        >
+          {editorGuard.dialog}
+          {edit && data && (
+            <div
+              onChangeCapture={
+                edit.kind === 'issue' ||
+                edit.kind === 'create-team' ||
+                edit.kind === 'team' ||
+                edit.kind === 'create-group' ||
+                edit.kind === 'group'
+                  ? editorGuard.markEdited
+                  : undefined
+              }
+            >
+              <Editor
+                onReviewTitle={setReviewTitle}
+                onEdited={editorGuard.markEdited}
+                edit={edit}
+                cancel={() => {
+                  if (!busy) editorGuard.request(close)
+                }}
+                me={me}
+                owner={session.owner}
+                onAccessChange={onAccessChange}
+                client={client}
+                {...data}
+                save={save}
+                busy={busy}
+                error={error}
+                refresh={() => {
+                  close()
+                  reload()
+                }}
+              />
+            </div>
+          )}
+        </Modal>
+      </ManagementLayout>
+    </PhotoProvider>
   )
 }
 

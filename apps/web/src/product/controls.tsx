@@ -126,6 +126,8 @@ export function useLoad<T>(
   const [result, setResult] = useState<{ load: typeof load; serial: number; data?: T; error?: string }>()
   const [serial, setSerial] = useState(0)
   const reload = useCallback(() => setSerial((x) => x + 1), [])
+  // Read when a load fails, so that a change of screen alone never loads again.
+  const keepsOnError = useEffectEvent(() => keepOnError)
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
@@ -139,14 +141,15 @@ export function useLoad<T>(
       .catch((e) => {
         if (signal.aborted) return
         // A failed background refresh keeps the shown list so open editors below it stay mounted.
+        const keep = keepsOnError()
         setResult((previous) =>
-          keepOnError && previous?.load === load && previous.data !== undefined
+          keep && previous?.load === load && previous.data !== undefined
             ? { ...previous, serial }
             : { load, serial, error: errorMessage(e) },
         )
       })
     return () => controller.abort()
-  }, [load, serial, keepOnReload, keepOnError, revision])
+  }, [load, serial, keepOnReload, revision])
   // Never retain the previous view for a new company, permission scope or query.
   const current = result?.load === load ? result : undefined
   return {

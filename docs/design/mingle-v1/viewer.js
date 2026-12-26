@@ -1,7 +1,7 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'my-status', 'company-calendar', 'contacts', 'attendance', 'home', 'settings', 'account', 'login-return'],
-  profilemenu: ['내 프로필', 'my-status', 'account', 'login-return'],
+  workmenu: ['더보기', 'profile-me', 'company-calendar', 'contacts', 'attendance', 'home', 'settings'],
+  profilemenu: ['내 프로필', 'profile-me', 'account', 'login-return'],
   adminmenu: ['관리자 시스템', 'home', 'theme', 'members', 'hr', 'rules', 'approval-policy', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
@@ -17,7 +17,8 @@ const sheets = {
 const menuOptions = {
   login: ['log-out', '로그아웃'],
   'login-return': ['log-out', '로그아웃'],
-  account: ['user-round', '내 계정'],
+  account: ['lock-keyhole', '계정 보안'],
+  'profile-me': ['user-round', '내 프로필'],
   'my-status': ['circle-dot', '내 상태'],
   start: ['messages-square', '그룹웨어로 이동'],
   settings: ['settings', '개인 설정'],
@@ -209,7 +210,9 @@ const pathways = {
   'room-menu': ['room-pinned', 'room-rename', 'room-leave'],
   'room-rename': ['room-renamed'],
   contacts: ['contacts-team', 'profile', 'profile-me', 'direct'],
-  'profile-me': ['my-status'],
+  'profile-me': ['my-status', 'profile-phone', 'photo-change', 'profile-empty', 'account'],
+  'profile-empty': ['photo-check'],
+  'photo-change': ['photo-check', 'photo-default'],
   'company-calendar': ['company-calendar-filter', 'company-event', 'member-event', 'company-holiday', 'calendar-updated'],
   'company-event': ['company-audience', 'company-holiday'],
   'company-audience': ['company-event'],

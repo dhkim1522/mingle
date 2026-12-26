@@ -1,7 +1,8 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, Modal, Notice, Steps, Textarea } from '@mingle/ui'
+import { Badge, Button, Modal, Notice, Steps, Textarea } from '@mingle/ui'
 import { Check, ChevronRight, FilePenLine, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { MemberAvatar } from './photos'
 import { ApiError } from './api'
 import {
   type Approval,
@@ -364,7 +365,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
     <>
       <div className="biz-between">
         <div className="biz-person">
-          <Avatar name={nameOf(names, item.authorId)} tone="blue" />
+          <MemberAvatar memberId={item.authorId} name={nameOf(names, item.authorId)} tone="blue" />
           <div className="biz-grow">
             <strong>{nameOf(names, item.authorId)}</strong>
             <small>{item.form?.name ?? kindLabels[item.kind]}</small>
@@ -608,7 +609,7 @@ function SubmitRoute({
         {shownStages.flatMap((stage, index) =>
           stage.approverIds.map((id) => (
             <div className="biz-person" key={`${index}-${id}`}>
-              <Avatar name={nameOf(names, id)} />
+              <MemberAvatar memberId={id} name={nameOf(names, id)} />
               <div className="biz-grow">
                 <strong>{nameOf(names, id)}</strong>
                 <small>
