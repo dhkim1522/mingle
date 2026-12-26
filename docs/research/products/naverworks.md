@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-26 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 회사 로고, 회사 이름과 도메인 설정(2026-12-25), 대화방 안 검색(2026-12-26), 지출결의서(2026-12-23). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-26 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 회사 로고, 회사 이름과 도메인 설정(2026-12-25), 대화방 안 검색과 관리자 메뉴 구성(2026-12-26), 지출결의서(2026-12-23). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -93,6 +93,13 @@
 - 지출 내역마다 증빙 유형(세금계산서·법인 카드·개인 카드 등), 증빙일, 거래처, 계좌 번호, 공급가액과 부가세액, 증빙 자료, 내용을 적는다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
 - 거래처와 계좌는 회계 관리자가 등록한 목록에서 고르고, 등록된 계좌가 없으면 선택할 수 없다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
 - 지출품의서와 지출결의서는 PC에서만 작성한다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
+
+## 관리자 메뉴 구성
+
+- 관리자 화면이 둘이다. 구성원·보안 등은 Admin의 왼쪽 메뉴를 펼쳐 들어가고(보안 > 계정 보안), 근태·결재 등은 PC 웹 오른쪽 위 ‘관리자 메뉴’에서 서비스를 먼저 고른다. — [계정 보안](https://help.worksmobile.com/ko/admin-guides/security/account-security/), [근무](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
+- 근태는 서비스 → 메뉴(근무, 부재, 설정) → 하위 메뉴(근무 방식 관리) → 화면 안 탭(근무 방식, 설정 수정 내역) 순서다. 탭은 업무 영역이 아니라 설정과 수정 내역을 나눈다. — [근무](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/), [부재](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/manage-absence/)
+- 출퇴근 IP·위치 제한은 근무 방식마다 정한다. 휴일은 ‘경영지원 설정 > 설정 > 회사 휴일 관리’로 근태 밖에 있다. — [근무](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
+- 메뉴 이름은 도움말의 목차와 경로로 확인했고 왼쪽 메뉴의 실제 모습은 보지 못했다. — [도움말 목차](https://help.worksmobile.com/ko/admin-guides/overview/)
 
 ## 확인 필요
 
