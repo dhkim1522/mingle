@@ -12,7 +12,7 @@ type Of<C extends Schema['Collection']> = Extract<Row, { collection: C }>['value
 export const collections = {
   members: '구성원',
   profiles: '프로필',
-  teams: '팀',
+  teams: '조직',
   invitations: '이전 초대 기록',
   rooms: '대화방',
   messages: '메시지',
@@ -81,7 +81,7 @@ const notices = {
   team: '팀 업무 변경',
   approvalRequest: '결재 요청',
   approvalResult: '결재 결과',
-  attendance: '근태·휴가',
+  attendance: '근태',
   calendar: '일정 변경',
   due: '업무 마감 전날',
   policy: '정책',
@@ -123,7 +123,7 @@ const targets: Record<string, string> = {
   titles: '직책·직급',
   logo: '회사 로고',
   group: '그룹',
-  calendar: '회사 캘린더',
+  calendar: '일정',
   attendanceNetwork: '출근 확인',
 }
 const verbs: Record<string, string> = {
@@ -215,7 +215,7 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
     case 'profiles':
       return [row.value.displayName, row.value.title, row.value.workEmail]
     case 'teams':
-      return [row.value.name, row.value.parentId ? '상위 팀 · ' + name(row.value.parentId) : '회사 직속']
+      return [row.value.name, row.value.parentId ? '상위 조직 · ' + name(row.value.parentId) : '회사 직속']
     case 'invitations':
       return [
         row.value.email,
@@ -327,7 +327,7 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
           : {
               message: '대화',
               task: '업무',
-              approval: '전자결재',
+              approval: '결재',
               calendar: '일정',
               policy: '정책',
               correction: '근태 정정',
@@ -388,7 +388,7 @@ export function facts(row: Row, zone: string): Fact[] {
   switch (row.collection) {
     case 'members':
       return [
-        ['소속 팀', many(row.value.teamIds)],
+        ['소속 조직', many(row.value.teamIds)],
         ['사용자 유형', row.value.userType],
         ['직책', row.value.contact?.title],
         ['업무 이메일', row.value.contact?.workEmail],
@@ -396,14 +396,14 @@ export function facts(row: Row, zone: string): Fact[] {
       ]
     case 'profiles':
       return [
-        ['소속 팀', many(row.value.teamIds)],
+        ['소속 조직', many(row.value.teamIds)],
         ['업무 전화', row.value.workPhone],
         ['상태 메시지', row.value.presence?.message],
       ]
     case 'teams':
       return [['조직 유형', { division: '본부', team: '팀' }[row.value.organizationType]]]
     case 'invitations':
-      return [['소속 팀', many(row.value.teamIds)]]
+      return [['소속 조직', many(row.value.teamIds)]]
     case 'settings':
       return [['회사 로고', row.value.logo ? '등록됨' : undefined]]
     case 'rooms':

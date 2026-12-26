@@ -20,7 +20,7 @@
     "build:storybook": "pnpm --filter @mingle/storybook build",
     "build": "pnpm run typecheck && pnpm run build:ui && pnpm run build:storybook",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:coverage": "node --test tests/design/coverage.test.mjs tests/design/component-usage.test.mjs tests/design/copy.test.mjs",
+    "test:coverage": "node --test tests/design/coverage.test.mjs tests/design/component-usage.test.mjs tests/design/copy.test.mjs tests/design/names.test.mjs",
     "test:ui": "playwright test --config tests/design/playwright.config.ts",
     "preview": "node scripts/preview.mjs",
     "handbook:write": "node scripts/handbook.mjs --write",

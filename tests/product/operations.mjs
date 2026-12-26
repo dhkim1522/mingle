@@ -343,7 +343,7 @@ async function checkLeave(author, lead, suffix) {
   const day = new Date(`${localTime(0).slice(0, 10)}T00:00:00Z`)
   await author.setViewportSize({ width: 390, height: 844 })
   await button(author, '더보기').click()
-  await button(author, '근태·휴가').click()
+  await button(author, '근태').click()
   await button(author, '내 휴가').click()
   await author.getByRole('heading', { name: '신청 내역' }).waitFor()
   const previous = await author.getByRole('button').allTextContents()

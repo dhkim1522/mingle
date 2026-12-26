@@ -27,8 +27,8 @@
 | 시작·개인 설정 | [서비스 소개](index.html#landing) · [로그인](index.html#login) · [다시 로그인](index.html#login-return) · [최초 설정 메일](index.html#invite) · [비밀번호 찾기](index.html#ask) · [발송 결과](index.html#reset-sent) · [화면 설정](index.html#settings) |
 | 대화·주소록 | [대화 시작](index.html#start) · [그룹 대화](index.html#chat) · [주소록](index.html#contacts) |
 | 업무·캘린더 | [업무 보드](index.html#board) · [팀 캘린더](index.html#calendar) · [일정](index.html#company-calendar) · [공개 대상](index.html#company-audience) |
-| 전자결재 | [결재 대기](index.html#approvals) · [새 기안](index.html#compose) |
-| 근태·휴가·인사 | [내 근태](index.html#attendance) · [내 휴가](index.html#leave) · [인사 정보](index.html#hr) |
+| 결재 | [결재 대기](index.html#approvals) · [새 기안](index.html#compose) |
+| 근태·인사 | [내 근무](index.html#attendance) · [내 휴가](index.html#leave) · [인사 정보](index.html#hr) |
 
 [화면 목록](screens.csv)에 화면 번호, 설계 의도, 기기별 PNG 경로를 담았습니다. 모든 이미지는 라이트 모드 기준입니다. 로고, 심볼, 일러스트는 밍글 자산이며 Noto Sans KR과 Lucide의 라이선스는 assets 폴더에 있습니다.
 

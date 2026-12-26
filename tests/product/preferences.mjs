@@ -106,7 +106,7 @@ export async function preferences(browser, origin, keys) {
     await button('처리 내역').click()
     await page.mouse.move(1, 1)
     assert.deepEqual(await box.boundingBox(), position)
-    await button('근태·휴가').click()
+    await button('근태').click()
     const clock = page.locator('.staff-time')
     await expect(clock).toBeVisible()
     await button('이전 달').click()

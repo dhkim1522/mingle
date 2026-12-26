@@ -187,7 +187,7 @@ export function SetPassword({
         <div className="mx-form">
           <p className="mx-gate-copy mx-link-copy">
             {first
-              ? '회사 관리자에게 비밀번호 설정 메일을 다시 요청해 주세요.'
+              ? '관리자에게 비밀번호 설정 메일을 다시 요청해 주세요.'
               : '비밀번호 찾기에서 새 링크를 받아 주세요.'}
           </p>
           <Button size="lg" onClick={() => finish(!first)}>

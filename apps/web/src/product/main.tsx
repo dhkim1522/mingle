@@ -158,7 +158,7 @@ function MemberApp({
       const list = await account.list<Member>('/auth/memberships')
       if (list.length !== 1) {
         setPage('problem')
-        setError('사용할 수 있는 소속을 확인하지 못했어요. 회사 관리자에게 문의해 주세요.')
+        setError('사용할 수 있는 소속을 확인하지 못했어요. 관리자에게 문의해 주세요.')
         return
       }
       const id = list[0].membershipId

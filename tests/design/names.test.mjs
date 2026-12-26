@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import '../../docs/design/mingle-v1/design-system.js'
+
+// One name per role, job and screen (docs/design/design-system.md#역할과-업무-이름). The words to avoid are read
+// from the same table people read, so a new name is added in one place: design-system.js.
+const { roles, work } = globalThis.designSystem.names
+
+// Words that are also correct somewhere else. Each is checked only in the form that is always wrong.
+const inContext = {
+  // '플랫폼 운영자' is right. A company may also call a profile '운영자'.
+  운영자: /(?<!플랫폼 )운영자(?= 비밀번호|에게)/,
+  // A job title a company chose stays, e.g. '디자인팀 · 팀장' or a list of titles.
+  팀장: /(?:소속|상위|하위|담당|해당) 팀장|팀장(?=[이가은는을를에의]| (?:미지정|없음|지정|표시|권한))/,
+}
+export const avoided = [...roles, ...work].flatMap(([name, , words]) =>
+  words.map((word) => [word, name, inContext[word] ?? new RegExp(word)]),
+)
+
+// The three permissions listed together, and the public landing page, whose wording is decided separately.
+const kept = ['인사·근태·휴가', '캘린더부터 전자결재와 근태까지']
+
+export function wrongNames(source) {
+  const text = kept.reduce((s, phrase) => s.replaceAll(phrase, ''), source)
+  return text
+    .split('\n')
+    .flatMap((line, i) =>
+      /^\s*(?:\/\/|\*|\/\*)/.test(line)
+        ? []
+        : avoided
+            .filter(([, , pattern]) => pattern.test(line))
+            .map(([word, name]) => `${i + 1}행 ‘${word}’ → ‘${name}’`),
+    )
+}
+
+// The product, shared UI and the source of the design book. History, research and public pages are not included.
+const files = execFileSync('git', [
+  'ls-files',
+  '--cached',
+  '--others',
+  '--exclude-standard',
+  'apps/web/src',
+  'apps/server/src',
+  'packages/ui/src',
+  'docs/design/mingle-v1/*.js',
+  'docs/architecture/openapi.yaml',
+  'docs/product/*.md',
+])
+  .toString()
+  .split('\n')
+  .filter((f) => /\.(?:tsx?|js|yaml|md)$/.test(f))
+  // Generated text, the table itself, and titles copied from the first review book.
+  .filter((f) => !/(?:handbook-data|design-system)\.js$|packages\/ui\/src\/coverage\.ts$/.test(f))
+
+test('역할과 업무를 정해진 이름으로만 부른다', () => {
+  const problems = files.flatMap((f) => wrongNames(readFileSync(f, 'utf8')).map((p) => `${f} ${p}`))
+  assert.deepEqual(
+    problems,
+    [],
+    '이름을 바꾸세요. docs/design/design-system.md#역할과-업무-이름\n' + problems.join('\n'),
+  )
+})
+
+test('같은 말이라도 뜻이 다른 곳은 막지 않는다', () => {
+  for (const text of [
+    '플랫폼 운영자 비밀번호',
+    '디자인팀 · 팀장',
+    '관리자 및 인사·근태·휴가 담당 권한',
+    '팀 업무',
+    '소속 팀 없음',
+  ])
+    assert.deepEqual(wrongNames(text), [], text)
+  for (const text of ['회사 관리자에게 문의', '운영자 비밀번호', '소속 팀장', '근태·휴가', '겸직 팀 추가'])
+    assert.equal(wrongNames(text).length, 1, text)
+})

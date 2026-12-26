@@ -38,14 +38,14 @@ function fields(row: Row, zone: string): Field[] {
                 choices: {
                   '': '소속을 선택해 주세요',
                   ...(previous.length ? { previous: '이전 소속 · ' + previous.join(', ') } : {}),
-                  none: '소속 팀 없이 복직',
+                  none: '소속 조직 없이 복직',
                 },
               },
             ]
           : []),
         {
           key: 'admin',
-          label: '고객사 관리자',
+          label: '관리자',
           type: 'choice',
           value: String(row.value.roles.admin),
           choices: { true: '부여', false: '미부여' },
@@ -53,7 +53,7 @@ function fields(row: Row, zone: string): Field[] {
       ]
     }
     case 'teams':
-      return [{ key: 'name', label: '팀 이름', value: row.value.name }]
+      return [{ key: 'name', label: '조직 이름', value: row.value.name }]
     case 'tasks':
       return [
         { key: 'title', label: '업무 제목', value: row.value.title },

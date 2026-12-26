@@ -359,7 +359,7 @@ function Editor({
             )}
             {disabled ? (
               <Notice tone="warning">
-                대상 팀의 기준 버전이 달라요. 같은 버전인 팀만 선택하거나 팀별로 설정해 주세요.
+                대상 조직의 기준 버전이 달라요. 같은 버전인 조직만 선택하거나 조직별로 설정해 주세요.
               </Notice>
             ) : (
               <>
@@ -426,7 +426,7 @@ function Editor({
             </div>
             {split.map((key) => (
               <Notice key={key} tone="warning">
-                {labels[key]} · 팀마다 정책 버전이 달라요. 한 팀씩 선택해 발행해 주세요.
+                {labels[key]} · 조직마다 정책 버전이 달라요. 한 조직씩 선택해 발행해 주세요.
               </Notice>
             ))}
             {dirty.length > 0 && <p>발행 대상 · {dirty.map((key) => labels[key]).join(', ')}</p>}
@@ -447,7 +447,7 @@ function Editor({
             </Button>
             <fieldset className="biz-picker">
               <legend>
-                팀별 예외 <Badge>{scope.length}개 팀</Badge>
+                조직별 예외 <Badge>{scope.length}개 조직</Badge>
               </legend>
               <div>
                 {teams.map((team) => (
@@ -458,10 +458,10 @@ function Editor({
                     onChange={() => changeScope(toggle(scope, team.id))}
                   />
                 ))}
-                {!teams.length && <p>등록된 팀이 없어요.</p>}
+                {!teams.length && <p>등록된 조직이 없어요.</p>}
               </div>
             </fieldset>
-            <p>팀을 선택하지 않으면 회사 전체에 적용돼요.</p>
+            <p>조직을 선택하지 않으면 회사 전체에 적용돼요.</p>
             {unsaved && (
               <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
             )}

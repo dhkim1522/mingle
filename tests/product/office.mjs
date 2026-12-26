@@ -151,7 +151,7 @@ async function nightShift(page) {
   const next = day.toISOString().slice(0, 10)
   await page.setViewportSize({ width: 390, height: 844 })
   await button(page, '더보기').click()
-  await button(page, '근태·휴가').click()
+  await button(page, '근태').click()
   await button(page, '내 휴가').click()
   await button(page, '휴가 신청').click()
   const panel = dialog(page)

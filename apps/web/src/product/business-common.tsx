@@ -88,7 +88,7 @@ const hints: Record<string, string> = {
   FORM_OWNER_REQUIRED: '결재 양식은 담당자만 고칠 수 있어요.',
   FORM_OWNER_UNAVAILABLE: '활성 상태인 관리자만 담당자로 정할 수 있어요. 다시 골라 주세요.',
   REQUIRED_MISSING: '초안에서 필수 항목을 입력해 주세요.',
-  POLICY_REQUIRED: '적용 중인 정책이 없어요. 회사 관리자에게 설정을 요청해 주세요.',
+  POLICY_REQUIRED: '적용 중인 정책이 없어요. 관리자에게 설정을 요청해 주세요.',
   POLICY_CHANGED: '적용 정책이 바뀌었어요. 입력을 확인하고 다시 검토해 주세요.',
   INSUFFICIENT_BALANCE: '해당 기간의 휴가 잔액이 부족해요. 사용 기간과 잔액을 확인해 주세요.',
   ALREADY_DECIDED: '이미 처리된 결재예요. 최신 결재선을 확인해 주세요.',

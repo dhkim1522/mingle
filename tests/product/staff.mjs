@@ -138,7 +138,7 @@ export async function staffTest(origin, keys, browser) {
       await loginPage(hrPage, origin, keys, 'sol')
       const button = (name) => hrPage.getByRole('button', { name, exact: true })
       await button('인사 관리').click()
-      await expect(hrPage.getByRole('heading', { name: '담당 팀 인사' })).toBeVisible()
+      await expect(hrPage.getByRole('heading', { name: '담당 조직 인사' })).toBeVisible()
       await expect(hrPage).toHaveURL(origin + '/app')
       await expect(button('관리자')).toHaveCount(0)
       await hrPage.goto(origin + '/admin')
@@ -187,7 +187,7 @@ export async function staffTest(origin, keys, browser) {
       await loginPage(phone, origin, keys, 'yun')
       const button = (name) => phone.getByRole('button', { name, exact: true })
       await button('더보기').click()
-      await button('근태·휴가').click()
+      await button('근태').click()
       const card = phone.locator('.staff-request').filter({ hasText: '단말기 기록 확인' }).first()
       await expect(card).toContainText('검토 대기')
       // Approval by HR should update both the request and the original shift without a reload.
@@ -197,7 +197,7 @@ export async function staffTest(origin, keys, browser) {
       await expect(phone.getByText(/^원본 ·/).first()).toBeVisible()
       await button('내 휴가').click()
       const refreshed = phone.waitForResponse((r) => r.url().includes('/me/shift-corrections') && r.ok())
-      await button('내 근태').click()
+      await button('내 근무').click()
       await refreshed
       await button('새 근무 시작').click()
       // Reproduce a time-window rejection at any hour without actually recording another shift.

@@ -487,7 +487,7 @@ function SubmitRoute({
     suggestion &&
     {
       company: '회사 기본 결재선',
-      teamLead: '소속 팀장 추천',
+      teamLead: '소속 조직장 추천',
       hr: '휴가 담당자 추천',
       form: '양식 기본 결재선',
     }[suggestion.source]
@@ -499,9 +499,7 @@ function SubmitRoute({
   const fields = useFieldErrors<'route'>('biz-route')
   const [routeIssue, setRouteIssue] = useState<StageIssue>()
   if (!policy)
-    return (
-      <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 회사 관리자에게 설정을 요청해 주세요.</Notice>
-    )
+    return <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
   const directory = { people, names, teams, session }
   const candidates = people.filter((p) => p.id !== item.authorId)
   const shownStages = auto ? (policyRoute.data?.stages ?? []) : stages
