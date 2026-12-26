@@ -1182,7 +1182,8 @@ function Conversation({
       key: crypto.randomUUID(),
     }
     activeEdit.current = session
-    setEditing(session)
+    // On a slow device the next frame can come before React swaps the input.
+    flushSync(() => setEditing(session))
     focusComposer()
     // The edit banner grows the composer. Keep the highlighted bubble visible above it.
     requestAnimationFrame(() =>
@@ -1203,8 +1204,10 @@ function Conversation({
   function closeEdit(target: EditSession, error = '') {
     if (activeEdit.current !== target) return
     activeEdit.current = undefined
-    setEditing(undefined)
-    setMessageError(error)
+    flushSync(() => {
+      setEditing(undefined)
+      setMessageError(error)
+    })
     focusComposer()
   }
   async function saveEdit(target: EditSession, body: string, key: string) {
