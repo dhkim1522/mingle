@@ -120,7 +120,7 @@ export async function myProfile(browser, origin, keys) {
     await expect(dialog).toHaveAccessibleName('내 프로필')
     await expect(dialog.getByRole('link')).toHaveCount(0)
     const chooser = page.waitForEvent('filechooser')
-    await button('프로필 사진 등록', dialog).click()
+    await button('프로필 사진 등록 · 가람', dialog).click()
     await (await chooser).setFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.alloc(10485761) })
     await expect(dialog.getByRole('alert')).toHaveText('10MB 이하의 이미지를 선택해 주세요.')
     const file = dialog.locator('input[type=file]')
@@ -130,7 +130,7 @@ export async function myProfile(browser, origin, keys) {
     // Escape goes one step back, not out of the window.
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveAccessibleName('내 프로필')
-    await expect(button('프로필 사진 등록', dialog)).toBeFocused()
+    await expect(button('프로필 사진 등록 · 가람', dialog)).toBeFocused()
 
     const photoOf = async () => {
       const { photoId } = await garam.get('/members/' + garam.id)
@@ -142,7 +142,7 @@ export async function myProfile(browser, origin, keys) {
     await expect(toast).toHaveText('프로필 사진을 변경했어요.')
     await expect(dialog).toHaveAccessibleName('내 프로필')
     await expect(dialog.locator('.msw-photo img')).toBeVisible()
-    await expect(button('프로필 사진 변경', dialog)).toBeFocused()
+    await expect(button('프로필 사진 변경 · 가람', dialog)).toBeFocused()
     let image = await photoOf()
     near(image.at(8, 8), red)
     near(image.at(311, 311), green)
@@ -151,7 +151,7 @@ export async function myProfile(browser, origin, keys) {
     await expect(row.locator('.mg-avatar img')).toHaveCount(1)
 
     // Dragging far to the right stops at the edge of the picture.
-    await button('프로필 사진 변경', dialog).click()
+    await button('프로필 사진 변경 · 가람', dialog).click()
     await expect(dialog).toHaveAccessibleName('사진 변경')
     await file.setInputFiles(wide)
     const stage = dialog.getByRole('application')
@@ -167,16 +167,16 @@ export async function myProfile(browser, origin, keys) {
     near(image.at(311, 160), red)
 
     // The default image is previewed and changes nothing until it is saved.
-    await button('프로필 사진 변경', dialog).click()
+    await button('프로필 사진 변경 · 가람', dialog).click()
     await button('기본 이미지 사용', dialog).click()
     await expect(dialog.locator('.msw-photo-now')).toHaveText('가람')
     await expect(button('기본 이미지 사용', dialog)).toBeDisabled()
     await button('취소', dialog).click()
     await expect(dialog.locator('.msw-photo img')).toBeVisible()
-    await button('프로필 사진 변경', dialog).click()
+    await button('프로필 사진 변경 · 가람', dialog).click()
     await button('기본 이미지 사용', dialog).click()
     await button('저장', dialog).click()
-    await expect(button('프로필 사진 등록', dialog)).toBeVisible()
+    await expect(button('프로필 사진 등록 · 가람', dialog)).toBeVisible()
     await expect(row.locator('.mg-avatar img')).toHaveCount(0)
     assert.equal((await garam.get('/members/' + garam.id)).photoId, undefined)
 

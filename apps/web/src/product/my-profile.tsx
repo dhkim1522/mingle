@@ -177,7 +177,8 @@ export function MyProfile({
                   ref={photo}
                   variant="ghost"
                   className="msw-photo"
-                  aria-label={has ? '프로필 사진 변경' : '프로필 사진 등록'}
+                  // The initials are visible text, so the name has to contain them.
+                  aria-label={`프로필 사진 ${has ? '변경' : '등록'} · ${Array.from(me.displayName).slice(-2).join('')}`}
                   aria-busy={checking || undefined}
                   disabled={checking}
                   onClick={() => {
@@ -203,7 +204,11 @@ export function MyProfile({
                       <PresenceText presence={me.presence} timeZone={timeZone} until />
                     )
                   }
-                  edit={{ label: '내 상태 변경', empty: '설정', onClick: () => leave(onStatus) }}
+                  edit={{
+                    label: me.presence?.state || me.presence?.message ? '내 상태 변경' : '내 상태 설정',
+                    empty: '설정',
+                    onClick: () => leave(onStatus),
+                  }}
                 />
                 <Line label="소속" value={<b>{belongs}</b>} />
                 {me.workEmail && <Line label="이메일" value={<b>{me.workEmail}</b>} />}

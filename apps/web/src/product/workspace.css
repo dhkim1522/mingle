@@ -652,6 +652,9 @@
 .msw-mine > .msw-presence {
   max-width: 45%;
 }
+.msw-mine > svg {
+  color: var(--muted);
+}
 .msw-mine small {
   margin: 0;
   color: var(--muted);
@@ -669,7 +672,8 @@
 .msw-photo.mg-btn {
   position: relative;
   min-height: 0;
-  padding: 0;
+  margin: -4px;
+  padding: 4px;
   border: 0;
   border-radius: 50%;
   background: none;
@@ -677,8 +681,8 @@
 }
 .msw-photo > span:last-child {
   position: absolute;
-  right: -4px;
-  bottom: -3px;
+  right: 0;
+  bottom: 1px;
   display: grid;
   place-items: center;
   width: 30px;
@@ -698,7 +702,14 @@
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 10px;
 }
-/* Every value ends at the same point: the pencil takes no width of its own height, and lines without one keep its place. */
+/* Every value ends at the same point: each row reaches 10px into the panel for the pencil's touch area,
+   and lines without a pencil keep its place. */
+.msw-my-data > * {
+  margin-right: -10px;
+}
+.msw-my-data form {
+  margin-right: 10px;
+}
 .msw-my-data .msw-line {
   display: inline-flex;
   flex: 0 1 auto;
@@ -711,14 +722,15 @@
 .msw-my-data .msw-line > i {
   flex: none;
   width: 16px;
+  margin-right: 10px;
 }
 .msw-my-data .msw-line > .mx-edit {
   flex: none;
-  margin-inline: -10px;
+  margin-left: -10px;
 }
 .msw-my-data .msw-line > .mg-btn {
   margin-block: -8px;
-  margin-right: -10px;
+  padding-inline: 10px;
 }
 .msw-my-data .msw-presence {
   color: var(--ink);

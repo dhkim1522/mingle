@@ -84,7 +84,7 @@ async function dutyDots(page, origin, admin, garam, colleague) {
   // My own line opens my profile, the same window as the menu's.
   await expect(dialog).toHaveAccessibleName('내 프로필')
   await expect(dots(dialog)).toHaveCount(0)
-  await button(dialog, '내 상태 변경').click()
+  await button(dialog, /^내 상태 (변경|설정)$/).click()
   await expect(dialog).toHaveAccessibleName('내 상태')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -176,7 +176,7 @@ export async function addressBook(browser, origin, keys) {
     await button(page, /^내 프로필/).click()
     const mine = page.locator('.msw-my-data')
     await expect(dialog).toContainText('가람')
-    await button(dialog, '내 상태 변경').click()
+    await button(dialog, '내 상태 설정').click()
     await expect(dialog).toHaveAccessibleName('내 상태')
     await expect(dialog.getByRole('status')).toContainText('표시 안 함')
     await expect(button(dialog, '상태 지우기')).toHaveCount(0)
