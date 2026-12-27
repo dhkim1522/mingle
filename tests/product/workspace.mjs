@@ -428,11 +428,13 @@ export async function workspace(browser, origin, keys) {
       lead.getByRole('article', { name: '내 메시지' }).filter({ hasText: `마지막 ${suffix}` }),
     ).toBeVisible()
     const days = await lead.locator('.msw-day').count()
+    const removed = lead.getByText('삭제된 메시지예요.')
+    const removedBefore = await removed.count()
     await button(middle, '메시지 메뉴').click()
     await lead.getByRole('menuitem', { name: '메시지 삭제' }).click()
     await button(lead.getByRole('dialog'), '삭제').click()
     await expect(middle).toHaveCount(0)
-    await expect(lead.getByText('삭제된 메시지예요.')).toHaveCount(1)
+    await expect(removed).toHaveCount(removedBefore + 1)
     await expect(lead.locator('.msw-day')).toHaveCount(days)
     await editCompose.fill(unsentDraft)
     // Leaving the screen or replying gives the composer back. The unfinished edit returns with the next edit.
