@@ -118,6 +118,21 @@ test('빈 날짜 칸 · 화면이 넣은 값, 저장, 초기화와 ref를 그대
   await expect(field(page, '입사일')).toHaveValue('2026-12-14')
 })
 
+test('빈 날짜 칸 · 화면이 값을 관리하는 칸도 키보드로 입력한 날짜를 지우지 않음', async ({
+  page,
+  request,
+}) => {
+  await open(page, request)
+  const due = field(page, '마감일')
+  await due.focus()
+  await page.keyboard.type('12212026')
+  await expect(due).toHaveValue('2026-12-21')
+  await shows(due, '')
+  // Years stop at four digits, so a fifth starts the year again instead of making the year 20261.
+  await page.keyboard.type('2027')
+  await expect(due).toHaveValue('2027-12-21')
+})
+
 test('빈 날짜 칸 · 좁은 칸에서 아이콘을 덮지 않고 고대비에서도 겹치지 않음', async ({ page, request }) => {
   await page.emulateMedia({ forcedColors: 'active' })
   await open(page, request)

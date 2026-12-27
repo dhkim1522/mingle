@@ -170,17 +170,24 @@ function DateInput({ hint, ref, ...p }: ComponentProps<'input'> & { hint: string
     const reset = (event: Event) => {
       if (event.target === field.form) setTimeout(check)
     }
-    // Native events also cover autofill. Half-typed dates fire no input event, so look again on leaving.
-    field.addEventListener('input', check)
+    // Native events also cover autofill. Listening on the document lets onChange take the new value first;
+    // a render before that would put the old one back.
+    const typed = (event: Event) => {
+      if (event.target === field) check()
+    }
+    document.addEventListener('input', typed)
+    // Half-typed dates fire no input event, so look again on leaving.
     field.addEventListener('blur', check)
     document.addEventListener('reset', reset, true)
     return () => {
-      field.removeEventListener('input', check)
+      document.removeEventListener('input', typed)
       field.removeEventListener('blur', check)
       document.removeEventListener('reset', reset, true)
     }
   }, [check])
-  return <input {...p} ref={input} data-placeholder={empty ? hint : undefined} />
+  // Without a limit the year takes six digits.
+  const max = p.type === 'date' ? '9999-12-31' : '9999-12-31T23:59'
+  return <input max={max} {...p} ref={input} data-placeholder={empty ? hint : undefined} />
 }
 export function Textarea({ className = '', ...p }: ComponentProps<'textarea'>) {
   return <textarea className={'mg-field ' + className} {...p} />
