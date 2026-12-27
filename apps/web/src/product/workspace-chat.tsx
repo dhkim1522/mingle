@@ -49,7 +49,7 @@ import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
 import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
-import { Files, uploadAttachment } from './files'
+import { Files, type RefusedFile, RefusedFiles, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
 import {
   autoRoomName,
@@ -1108,6 +1108,7 @@ function Conversation({
   const reading = useRef<{ node: HTMLElement; offset: number }>(undefined)
   const viewport = useRef({ width: 0, height: 0 })
   const restored = useRef<number>(undefined)
+  const lastTop = useRef(0)
   const [below, setBelow] = useState(false)
   const newer = useRef(false)
   useLayoutEffect(() => {
@@ -1133,6 +1134,16 @@ function Conversation({
   function settle(resized = false) {
     const box = scroll.current
     if (!box) return
+    // The scroll event comes a frame late. A reader who has just moved up must not be pulled back down.
+    if (
+      pinned.current &&
+      box.clientHeight === viewport.current.height &&
+      box.scrollTop < lastTop.current &&
+      toBottom(box) > 24
+    ) {
+      pinned.current = false
+      remember(box)
+    }
     viewport.current = { width: box.clientWidth, height: box.clientHeight }
     const prior = reading.current
     if (pinned.current) box.scrollTop = box.scrollHeight
@@ -1146,6 +1157,7 @@ function Conversation({
     // An image arriving must not do this: the reader may have scrolled up to look at something.
     if (resized)
       box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    lastTop.current = box.scrollTop
     // position() skips the scroll a resize causes, so recheck 최신 메시지 against the
     // restored position. Reading stays where it was; only the button follows the 24px rule.
     if (!pinned.current) setBelow(newer.current || toBottom(box) > 24)
@@ -1301,6 +1313,7 @@ function Conversation({
   }
   const scanning = draft.scanning ?? false
   const canAttach = fileIds.length < 5 && !scanning
+  const [refused, setRefused] = useState<RefusedFile[]>([])
   // 작성창을 쓸 수 없으면(불러오기 전, 파일 확인 중, 답장 원문을 볼 수 없음) 캡처도 잠근다.
   const composerOff = !messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))
   const [capture, setCapture] = useState<{
@@ -1391,6 +1404,7 @@ function Conversation({
       replyToSeq,
     })
     for (const id of fileIds) captureThumbs.delete(id)
+    setRefused([])
     const fresh = { id: crypto.randomUUID(), body: '', ids: [] }
     outbox.save(room.id, draft, () => fresh)
   }
@@ -1440,6 +1454,7 @@ function Conversation({
   function position(explicit = false) {
     const box = scroll.current
     if (!box) return
+    lastTop.current = box.scrollTop
     const { width, height } = viewport.current
     if (
       !explicit &&
@@ -1488,6 +1503,7 @@ function Conversation({
       box.scrollTop = box.scrollHeight
       setBelow(false)
     } else setBelow(true)
+    lastTop.current = box.scrollTop
     if (pinned.current || prior || !reading.current?.node.isConnected) remember(box)
     mark()
   }, [messages.rows, target, firstUnread, !!messages.newer, mark, outgoing, !!pending[0]?.error])
@@ -1923,7 +1939,7 @@ function Conversation({
             </span>
           </Notice>
         )}
-        {!editing && !!fileIds.length && (
+        {!editing && fileIds.length + refused.length > 0 && (
           <div className="msw-attach-chips">
             {fileIds
               .filter((id) => captureThumbs.has(id))
@@ -1947,6 +1963,15 @@ function Conversation({
               ids={fileIds.filter((id) => !captureThumbs.has(id))}
               onRemove={(id) => setFiles((old) => old.filter((f) => f !== id))}
             />
+            {refused.length > 0 && (
+              <div className="mf-files">
+                <RefusedFiles
+                  files={refused}
+                  compact
+                  onRemove={(key) => setRefused((old) => old.filter((f) => f.key !== key))}
+                />
+              </div>
+            )}
           </div>
         )}
         {editing ? (
@@ -1997,7 +2022,7 @@ function Conversation({
               requireModifier={options.modifier}
               tools={
                 <>
-                  <div className="msw-attach" title="파일 첨부 (PDF, JPG, PNG, TXT · 최대 5MB)">
+                  <div className="msw-attach" title="파일 첨부 (최대 20MB)">
                     {!canAttach && (
                       <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
                         <Paperclip size={20} />
@@ -2015,6 +2040,7 @@ function Conversation({
                           ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
                           : undefined
                       }
+                      onRefused={(items) => setRefused((old) => [...old, ...items])}
                       onUploaded={(file) => setFiles((old) => [...old, file.id])}
                     />
                   </div>

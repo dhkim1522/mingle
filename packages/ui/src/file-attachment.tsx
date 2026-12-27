@@ -106,18 +106,21 @@ export function AttachmentRow({
   onDownload,
   onRemove,
   disabled,
+  problem,
 }: {
   name: string
   sizeBytes: number
   onDownload?: () => void
   onRemove?: () => void
   disabled?: boolean
+  /** 첨부하지 못한 이유. 크기 자리에 보여 준다. */
+  problem?: string
 }) {
   const content = (
     <>
       {onDownload ? <Download size={16} aria-hidden /> : <FileText size={16} aria-hidden />}
       <b title={name}>{name}</b>
-      <small>{fileSize(sizeBytes)}</small>
+      {problem ? <small role="alert">{problem}</small> : <small>{fileSize(sizeBytes)}</small>}
     </>
   )
   return (

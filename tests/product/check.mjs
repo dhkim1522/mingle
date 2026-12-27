@@ -52,6 +52,7 @@ import { roomNotices } from './room-notices.mjs'
 import { scheduleUI } from './schedule-ui.mjs'
 import { schedulePerformance } from './schedule-performance.mjs'
 import { screening } from './screening.mjs'
+import { executables } from './executable.mjs'
 import { securityTest } from './security.mjs'
 import { sessionLocks } from './session-locks.mjs'
 import { staffTest } from './staff.mjs'
@@ -124,6 +125,7 @@ async function sampleApp() {
 
 async function product() {
   await screening()
+  await executables()
   console.log('PASS · local denylist and antivirus interface, unavailable and rejected responses')
   local('up')
   await start(false)

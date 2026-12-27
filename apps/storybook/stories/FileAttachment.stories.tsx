@@ -8,8 +8,7 @@ const meta = {
   component: FilePicker,
   tags: ['autodocs'],
   args: {
-    accept: '.pdf,.jpg,.jpeg,.png,.txt',
-    hint: 'PDF · JPG · PNG · TXT · 파일당 최대 5MB',
+    hint: '파일당 최대 20MB',
     multiple: true,
   },
 } satisfies Meta<typeof FilePicker>

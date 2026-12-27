@@ -127,6 +127,11 @@
 - `members.contact_version`은 본인이 연락처를 바꾼 횟수다. 구성원 ETag에 함께 넣어, 먼저 열어 둔 관리자 편집이 새 연락처를 예전 값으로 되돌리지 못하게 한다.
 - 039 서버로 되돌려도 표와 열은 그대로 둔다. [전환 절차](../../infra/pilot.md#039에서-040으로-전환)
 
+## [041](../../apps/server/sql/041-attachment-size.sql) 첨부 크기
+
+- `attachments.bytes`의 상한을 5MB에서 20MB(20,971,520바이트)로 늘린다. 기존 행은 고치지 않는다.
+- 040 서버로 되돌려도 제약과 행은 그대로 둔다. 직전 서버는 5MB가 넘는 새 파일만 거부하고, 이미 올린 파일은 계속 내려받을 수 있다. [전환 절차](../../infra/pilot.md#040에서-041로-전환)
+
 [논리 모델·ERD](domain-model.md) · [권한](access.md) · [계정](provisioning.md) · [동시성 처리](sequences.md)
 
 [마이그레이션 SQL](../../apps/server/sql)이 시범판의 실제 스키마다. 아래 계정 관련 제약은 [008-managed.sql](../../apps/server/sql/008-managed.sql)을 기준으로 한다. 나머지 표에는 정식 출시를 위한 제안도 포함한다.

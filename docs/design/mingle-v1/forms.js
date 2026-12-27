@@ -448,7 +448,7 @@ function formCompose(state = '') {
       stack(between(b('지출 내역 (선택)'), btn('행 추가', 'compose-form', 'plus', 'link')), table),
       div('fx-divider', '받는 계좌(이체할 때만)'),
       formRow(inp('받는 곳(예금주) (선택)'), inp('은행 (선택)'), inp('계좌번호 (선택)')),
-      stack(b('증빙 파일 (선택)'), fileAttachment('영수증.txt')),
+      stack(b('증빙 파일 (선택)'), fileAttachment('영수증.txt', ['자료 모음.zip', '압축 안에 실행 파일이 있어요'])),
       inp('내용 (선택)', '세부 영수증을 첨부합니다.', 'area'),
     ),
     off

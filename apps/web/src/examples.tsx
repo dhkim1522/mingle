@@ -219,8 +219,7 @@ export function Demo({
       return (
         <div className="mg-attachment-list">
           <FilePicker
-            accept=".pdf,.jpg,.jpeg,.png,.txt"
-            hint="PDF · JPG · PNG · TXT · 파일당 최대 5MB"
+            hint="파일당 최대 20MB"
             multiple
             onFiles={(picked) => setFiles((old) => [...old, ...picked])}
           />

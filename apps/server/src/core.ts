@@ -46,6 +46,8 @@ export interface Access extends Context {
   nativeApp?: boolean
   mail?: boolean
   onRollback?: () => Promise<void>
+  /** Counts a file that is about to be held in memory; throws when it has to wait. */
+  hold?: (bytes: number) => void
 }
 export interface Login {
   surface: 'app' | 'platform'

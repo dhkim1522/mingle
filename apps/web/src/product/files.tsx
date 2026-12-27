@@ -1,7 +1,8 @@
 import type { Schema } from '@mingle/contracts'
 import { AttachmentRow, FilePicker } from '@mingle/ui'
-import { Download, X } from 'lucide-react'
+import { Download, FileText, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { findProgram } from '../../../server/src/executable'
 import type { Client } from './api'
 import { errorMessage } from './controls'
 import { saveFile } from './device'
@@ -10,8 +11,66 @@ import './file.css'
 export type Parent =
   | { parentType: 'approval' | 'contractVersion' | 'message'; parentId: string }
   | { parentType: 'messageDraft'; roomId: string; clientMessageId: string }
-export const documentAttachmentAccept = '.pdf,.jpg,.jpeg,.png,.txt'
-export const documentAttachmentHint = 'PDF · JPG · PNG · TXT · 파일당 최대 5MB'
+export const attachmentLimit = 20 * 1024 * 1024
+export const attachmentHint = '파일당 최대 20MB'
+/** 올리기 전에 알 수 있는 첨부 불가 이유. 첨부할 수 있으면 빈 문자열이다. */
+export async function attachmentProblem(file: File) {
+  if (file.size === 0) return '빈 파일은 첨부할 수 없어요'
+  if (file.size > attachmentLimit) return '20MB까지 첨부할 수 있어요'
+  const read = async (start: number, end: number) =>
+    new Uint8Array(await file.slice(start, end).arrayBuffer())
+  // 읽지 못한 파일은 올릴 때 서버가 같은 기준으로 다시 확인한다.
+  const found = await findProgram(file.name, file.size, read).catch(() => undefined)
+  if (found === 'zip') return '압축 안에 실행 파일이 있어요'
+  return found ? '실행 파일은 첨부할 수 없어요' : ''
+}
+export type RefusedFile = { key: string; name: string; sizeBytes: number; problem: string }
+/** 고른 파일을 첨부할 수 있는 것과 없는 것으로 나눈다. 없는 것도 이유와 함께 목록에 남긴다. */
+export async function sortPicked(picked: File[]) {
+  const valid: File[] = []
+  const refused: RefusedFile[] = []
+  for (const file of picked) {
+    const problem = await attachmentProblem(file)
+    if (problem) refused.push({ key: crypto.randomUUID(), name: file.name, sizeBytes: file.size, problem })
+    else valid.push(file)
+  }
+  return { valid, refused }
+}
+function Remove({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={name + ' 제거'} onClick={onClick}>
+      <X size={16} />
+    </button>
+  )
+}
+export function RefusedFiles({
+  files,
+  onRemove,
+  compact,
+}: {
+  files: RefusedFile[]
+  onRemove: (key: string) => void
+  compact?: boolean
+}) {
+  return files.map(({ key, name, sizeBytes, problem }) =>
+    compact ? (
+      <span key={key} className="mf-refused">
+        <FileText size={16} aria-hidden />
+        <b title={name}>{name}</b>
+        <small role="alert">{problem}</small>
+        <Remove name={name} onClick={() => onRemove(key)} />
+      </span>
+    ) : (
+      <AttachmentRow
+        key={key}
+        name={name}
+        sizeBytes={sizeBytes}
+        problem={problem}
+        onRemove={() => onRemove(key)}
+      />
+    ),
+  )
+}
 type FileItem = Schema['Attachment']
 type Props = {
   client: Client
@@ -20,6 +79,8 @@ type Props = {
   onUploaded?: (file: FileItem) => void
   onRemove?: (id: string) => void
   onBusy?: (active: boolean) => void
+  /** 첨부하지 못한 파일을 다른 곳에 보여 줄 때 쓴다. 없으면 이 목록에 보여 준다. */
+  onRefused?: (files: RefusedFile[]) => void
   /** 파일 정보를 알게 되면 부른다. 불러오지 못하면 file 없이 부른다. */
   onFile?: (id: string, file?: FileItem) => void
   compact?: boolean
@@ -38,20 +99,14 @@ export async function uploadAttachment(
   parent: Parent,
   file: File,
 ): Promise<{ item: FileItem; error?: undefined } | { item?: undefined; error: string }> {
-  if (file.size > 5242880 || file.size === 0)
-    return { error: file.size === 0 ? '빈 파일은 첨부할 수 없어요.' : '파일은 5MB까지 첨부할 수 있어요.' }
+  const problem = await attachmentProblem(file)
+  if (problem) return { error: problem + '.' }
   const data = new FormData()
   for (const [k, v] of Object.entries(parent)) data.append(k, v)
   data.append('file', file)
   try {
     const item = await client.request<FileItem>('/attachments', { method: 'POST', body: data })
-    if (item.state !== 'clean')
-      return {
-        error:
-          item.rejectionCode === 'format'
-            ? '파일 형식과 내용을 확인해 주세요.'
-            : '안전 여부를 확인하지 못했어요. 다른 파일을 선택해 주세요.',
-      }
+    if (item.state !== 'clean') return { error: '안전 여부를 확인하지 못했어요. 다른 파일을 선택해 주세요.' }
     return { item }
   } catch (e) {
     return { error: errorMessage(e) }
@@ -140,15 +195,7 @@ function Attachment({
           다시 시도
         </button>
       )}
-      {onRemove && (
-        <button
-          type="button"
-          aria-label={(row?.name ?? `첨부파일 ${index + 1}`) + ' 제거'}
-          onClick={() => onRemove(id)}
-        >
-          <X size={16} />
-        </button>
-      )}
+      {onRemove && <Remove name={row?.name ?? `첨부파일 ${index + 1}`} onClick={() => onRemove(id)} />}
     </span>
   )
 }
@@ -159,22 +206,26 @@ export function Files({
   onUploaded,
   onRemove,
   onBusy,
+  onRefused,
   onFile,
   compact,
   block = !!upload && !compact,
 }: Props) {
   const [active, setActive] = useState(false)
   const [error, report] = useState('')
+  const [refused, setRefused] = useState<RefusedFile[]>([])
   async function send(file: File) {
     if (!upload || active) return
-    if (file.size > 5242880 || file.size === 0) {
-      report(file.size === 0 ? '빈 파일은 첨부할 수 없어요.' : '파일은 5MB까지 첨부할 수 있어요.')
-      return
-    }
     setActive(true)
     onBusy?.(true)
     report('')
     try {
+      const picked = await sortPicked([file])
+      if (picked.refused.length) {
+        if (onRefused) onRefused(picked.refused)
+        else setRefused((old) => [...old, ...picked.refused])
+        return
+      }
       const result = await uploadAttachment(client, upload, file)
       if (result.error !== undefined) report(result.error)
       else onUploaded?.(result.item)
@@ -188,8 +239,7 @@ export function Files({
     <div className={block ? 'mg-attachment-list' : 'mf-files'}>
       {upload && (
         <FilePicker
-          accept={documentAttachmentAccept}
-          hint={documentAttachmentHint}
+          hint={attachmentHint}
           busy={active}
           compact={compact}
           onFiles={([file]) => {
@@ -208,6 +258,13 @@ export function Files({
           block={block}
         />
       ))}
+      {upload && (
+        <RefusedFiles
+          files={refused}
+          compact={!block}
+          onRemove={(key) => setRefused((old) => old.filter((f) => f.key !== key))}
+        />
+      )}
       {error && <small role="alert">{error}</small>}
     </div>
   )
