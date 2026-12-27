@@ -452,17 +452,19 @@ function Delegations({
                       tone={state === '예정' ? 'peach' : state === '위임 중' ? 'mint' : 'gray'}
                     />
                     <div className="biz-grow">
-                      <b>
-                        {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} ·{' '}
-                        {nameOf(names, own ? d.delegateId : d.grantorId)}
-                      </b>
+                      <span className="biz-named">
+                        <b>{nameOf(names, own ? d.delegateId : d.grantorId)}</b>
+                        <Badge
+                          tone={state === '위임 중' ? 'success' : state === '예정' ? 'warning' : 'neutral'}
+                        >
+                          {state === '예정' ? '위임 예정' : state}
+                        </Badge>
+                      </span>
                       <small>
-                        {kindLabels[d.scope]} · {period(d.fromTime, d.toTime, session.timeZone)}
+                        {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} · {kindLabels[d.scope]}
                       </small>
+                      <small>{period(d.fromTime, d.toTime, session.timeZone)}</small>
                     </div>
-                    <Badge tone={state === '위임 중' ? 'success' : state === '예정' ? 'warning' : 'neutral'}>
-                      {state === '예정' ? '위임 예정' : state}
-                    </Badge>
                     {own && (state === '예정' || state === '위임 중') && (
                       <Button size="sm" variant="secondary" onClick={() => open(d)}>
                         철회
