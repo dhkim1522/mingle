@@ -389,7 +389,9 @@ function today(id) {
     late = id === 'today-missed',
     many = id === 'today-many',
     done = id === 'today-done',
-    blocked = id === 'today-blocked'
+    blocked = id === 'today-blocked',
+    reviewing = id === 'today-review',
+    gaps = id === 'today-gaps'
   const all = btn('전체 보기', 'company-calendar', 'arrow-right', 'link')
   const head = (name, count, end = '') => row(flex(b(name), count ? tag(count + '건', 'gray') : ''), end)
   const work = (name, end) => line(flex(box('square-check', 'lilac'), copy(name, '업무 · 홈페이지 개편')), end, 'task')
@@ -400,12 +402,14 @@ function today(id) {
   }
   const nothing = (key, tone, text) => div('nothing', box(key, tone, 22) + b(text))
   const rows = [
+    gaps ? line(flex(box('clock-3', 'peach'), copy('지난주 출퇴근 누락', '근태 · 12월 7일 ~ 13일')), '3명', 'shift-gaps') : '',
     late ? line(flex(box('clock-3', 'peach'), copy('어제 퇴근 시각 입력', '근태 · 12월 14일 09:00 출근')), '', 'correct-request') : '',
     work('체험 안내 문구 교정', tag('3일 지남', 'pink')),
     work('확인 메일 제목 수정', '오늘까지'),
     ...(many ? [work('신청 흐름 점검', '오늘까지'), work('체험 화면 캡처', '오늘까지')] : []),
     paper('디자인 자료 구입 요청', '박솔 · 320,000원', '2일 전 요청'),
     many ? '' : paper('휴가 신청 · 연차 1일', '이윤서 · 12월 22일', '어제 요청'),
+    reviewing ? line(flex(box('clock-3', 'peach'), copy('근태 정정 요청', '근태 · 이윤서 · 12월 14일')), '오늘 요청', 'shift-review') : '',
   ]
   const bar = (width, from, text, to) =>
     div('meter', `<i><em style="width:${width}%"></em></i>` + div('ends', small(from) + b(text) + small(to)))
@@ -436,7 +440,7 @@ function today(id) {
   )
   const todo = empty
     ? card(head('할 일'), nothing('square-check', 'lilac', '할 일이 없어요'))
-    : card(head('할 일', many ? 12 : late ? 5 : 4), div('', rows.join('')), many ? btn('7건 더 보기', null, 'chevron-down') : '')
+    : card(head('할 일', many ? 12 : late || reviewing || gaps ? 5 : 4), div('', rows.join('')), many ? btn('7건 더 보기', null, 'chevron-down') : '')
   const events = empty
     ? card(head('오늘 일정', 0, all), nothing('calendar-days', 'blue', '오늘 일정이 없어요'))
     : card(
@@ -452,7 +456,8 @@ function attendance(id = 'attendance') {
     on = id === 'on-duty',
     blocked = id === 'attendance-blocked',
     waiting = id === 'attendance-waiting',
-    done = id === 'attendance-done'
+    done = id === 'attendance-done',
+    missed = id === 'attendance-missed'
   const timeBox = card(
     row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : waiting ? '승인 대기' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'lilac')),
     div(
@@ -493,15 +498,16 @@ function attendance(id = 'attendance') {
       '',
       [14, 11, 10, 9]
         .map((d, j) =>
-          shortcut(
-            'clock-3',
-            '12월 ' + d + '일 ' + ['월', '금', '목', '수'][j] + '요일',
-            '09:0' + j + ' ~ 18:0' + j,
-            'correct-request',
-            'gray',
-
-          ),
-        )
+{
+          const mark = !missed ? '' : j === 0 ? tag('퇴근 누락', 'peach') : j === 2 ? tag('출근 누락', 'pink') : ''
+          const note = mark ? (j ? '출근 기록 없음' : '09:00 출근') : '09:0' + j + ' ~ 18:0' + j
+          return go(
+            mark && !j ? 'correct-missed' : 'correct-request',
+            flex(box('clock-3', 'gray'), copy('12월 ' + d + '일 ' + ['월', '금', '목', '수'][j] + '요일', note)) +
+              flex(mark || i('chevron-right', 16)),
+            'listrow',
+          )
+        })
         .join(''),
     ),
     small('근무 기록을 선택하면 정정을 요청할 수 있어요.'),
@@ -962,7 +968,7 @@ function people(id) {
   if (id === 'approvals-refused') return approvalsRefused()
   if (id === 'delegation') return delegationList()
   if (id === 'today' || id.startsWith('today-')) return today(id)
-  if (['attendance', 'on-duty', 'attendance-done', 'leave', 'leave-changing', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
+  if (['attendance', 'on-duty', 'attendance-done', 'leave', 'leave-changing', 'attendance-blocked', 'attendance-waiting', 'attendance-missed'].includes(id)) return attendance(id)
   if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
   if (id === 'hr-empty') return hr('hr', true)
   if (id === 'contracts-empty') return hr('contracts', true)
@@ -1076,7 +1082,7 @@ function people(id) {
           div('panel', copy('12월 15일 화요일', '출근 기록 없음 · 08:52에 막힘')),
           inp('출근 시각', '08:52'),
           inp('정정 사유', '예) 사무실 와이파이가 끊겼어요.', 'area hint'),
-          small('인사 담당자가 승인하면 출근으로 기록돼요.'),
+          small('서지안 조직장이 승인하면 출근으로 기록돼요.'),
         ),
         footer('attendance-blocked', '정정 요청', 'attendance-waiting'),
       )
@@ -1089,9 +1095,87 @@ function people(id) {
           div('panel', copy('12월 14일 월요일', '기존 기록 · 09:00 ~ 18:00')),
           two(inp('출근 시각', '09:00'), inp('퇴근 시각', '18:30')),
           inp('정정 사유', '회의 종료 시간 연장', 'area'),
-          small('인사 담당자가 승인하면 바뀌어요.'),
+          small('서지안 조직장이 승인하면 바뀌어요.'),
         ),
         footer('attendance', '정정 요청'),
+      )
+    case 'correct-missed':
+      return modal(
+        attendance('attendance-missed'),
+        'attendance-missed',
+        '근태 정정 요청',
+        stack(
+          div('panel', copy('12월 14일 월요일', '기존 기록 · 09:00 출근 · 퇴근 누락')),
+          two(inp('출근 시각', '09:00'), inp('퇴근 시각', '18:00')),
+          inp('정정 사유', '퇴근 버튼을 누르지 않고 퇴근', 'area'),
+          small('서지안 조직장이 승인하면 바뀌어요.'),
+        ),
+        footer('attendance-missed', '정정 요청'),
+      )
+    case 'shift-review':
+      return modal(
+        today('today-review'),
+        'today-review',
+        '근태 정정 요청',
+        stack(
+          person('이윤서', '제품팀 · 12월 14일 월요일', 'blue'),
+          two(
+            div('panel', copy('기존 기록', '09:00 출근 · 퇴근 누락')),
+            div('panel mint', copy('정정 요청', '09:00 ~ 18:00')),
+          ),
+          div('panel', copy('정정 사유', '퇴근 버튼을 누르지 않고 퇴근')),
+          inp('처리 의견', '처리 사유 입력', 'hint'),
+        ),
+        footer('today', '승인', 'today', '반려'),
+      )
+    case 'shift-gaps':
+      return modal(
+        today('today-gaps'),
+        'today-gaps',
+        '지난주 출퇴근 누락',
+        stack(
+          between(b('12월 7일 ~ 13일'), tag('3명', 'gray')),
+          div(
+            '',
+            [
+              ['정다온', '디자인팀 · 12월 10일', '출근 누락', 'pink', 'shift-gap-start'],
+              ['한가람', '제품팀 · 12월 9일', '퇴근 누락', 'peach', 'shift-gap-end'],
+              ['이도윤', '제품팀 · 12월 8일', '퇴근 누락', 'peach', 'shift-gap-end'],
+            ]
+              .map(([name, day, kind, tone, to]) => shortcut('clock-3', name, day, to, tone, tag(kind, tone)))
+              .join(''),
+          ),
+        ),
+        footer('today-gaps', '정정 요청 알림 전송', 'today-gaps', '닫기'),
+      )
+    case 'shift-gap-end':
+      return modal(
+        today('today-gaps'),
+        'shift-gaps',
+        '퇴근 누락 처리',
+        stack(
+          person('한가람', '12월 9일 수요일 · 09:00 출근', 'blue'),
+          inp('퇴근 시각', '18:00'),
+          inp('사유', '퇴근 버튼을 누르지 않고 퇴근'),
+        ),
+        footer('shift-gaps', '저장'),
+      )
+    case 'shift-gap-start':
+      return modal(
+        today('today-gaps'),
+        'shift-gaps',
+        '출근 누락 처리',
+        stack(
+          person('정다온', '12월 10일 목요일', 'blue'),
+          stack(
+            ...['근무', '결근'].map((name, at) =>
+              flex(`<span class="tick" style="border-radius:50%${at ? '' : ';border:5px solid var(--violet)'}"></span>`, name),
+            ),
+          ),
+          two(inp('출근', '09:00'), inp('퇴근', '18:00')),
+          inp('사유', '출근 버튼을 누르지 않고 근무'),
+        ),
+        footer('shift-gaps', '저장'),
       )
     case 'correct-start':
       return modal(
@@ -1099,10 +1183,10 @@ function people(id) {
         'on-duty',
         '근태 정정 요청',
         stack(
-          div('panel', copy('현재 기록 · 근무 정책 1', '12월 15일 09:00 ~ 근무 중')),
-          inp('출근 시각', '2026. 12. 15.　08:52'),
+          div('panel', copy('12월 15일 화요일', '기존 기록 · 09:00 출근 · 근무 중')),
+          inp('출근 시각', '08:52'),
           inp('정정 사유', '출근을 늦게 눌렀어요.', 'area'),
-          small('인사 담당자가 승인하면 바뀌어요.'),
+          small('서지안 조직장이 승인하면 바뀌어요.'),
         ),
         footer('on-duty', '요청 완료'),
       )

@@ -157,6 +157,42 @@
   background: var(--mint-bg);
   color: var(--mint);
 }
+.staff-plain {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.staff-person-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.staff-person-head small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.staff-choices {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.staff-original {
+  display: block;
+}
+.staff-gaps > button {
+  width: 100%;
+  text-align: left;
+}
+.staff-gaps .staff-grow {
+  flex: 1 1 110px;
+}
+.staff-gaps .staff-inline {
+  flex-wrap: nowrap;
+}
 .staff-reason {
   border-radius: var(--radius);
   padding: 9px 13px;

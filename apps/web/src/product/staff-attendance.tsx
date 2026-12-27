@@ -1,3 +1,4 @@
+import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import {
   CalendarDays,
@@ -9,25 +10,27 @@ import {
   PencilLine,
   WifiOff,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Leave } from './business'
 import { scheduleOf, useWrite } from './business-common'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
-import { type FieldRule } from './field-rules'
 import { end, start, useShiftClock } from './staff-clock'
 import {
+  clockedIn,
+  dayName,
   duration,
-  noClockOut,
   problem,
   Readout,
   Reason,
+  recorded,
   RequestCard,
   type Shift,
   type StaffProps,
   Submit,
   shiftTimes,
 } from './staff-common'
+import { reviewedBy, useWorkTimes } from './staff-times'
 import { instant, monthAt, wallClock } from './workspace-data'
 import './staff.css'
 
@@ -71,50 +74,54 @@ const startCodes = {
   SHIFT_OVERLAP: correctionCodes.SHIFT_OVERLAP,
 } as const
 
+export type Correctable = { shift: Shift } | { day: Schema['MissingDay'] }
 export function CorrectionEditor({
   client,
   session,
-  shift,
+  target,
+  reviewer,
   saved,
   close,
-}: { shift: Shift; saved: () => void; close: () => void } & StaffProps) {
+}: {
+  target: Correctable
+  reviewer: Schema['ShiftReviewer']
+  saved: () => void
+  close: () => void
+} & StaffProps) {
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
   const fields = useFieldErrors<'start' | 'end' | 'reason'>('staff-correction')
   const zone = session.timeZone
-  const before = start(shift),
-    after = end(shift)
+  const shift = 'shift' in target ? target.shift : undefined
+  const missing = 'day' in target ? target.day : undefined
+  const before = shift && start(shift)
+  const after = shift && end(shift)
   // Work in progress has no clock-out to correct yet.
-  const working = !after && !shift.missed
-  const original = (value: string, iso: string | null) =>
-    iso && value === wallClock(iso, zone) ? iso : instant(value, zone)
-  const ending: FieldRule<'start'> = {
-    with: ['start'],
-    late: (value, other) => {
-      const from = Date.parse(original(other('start'), before) ?? '')
-      const until = Date.parse(original(value, after) ?? '')
-      if (from >= until) return '퇴근 시각은 출근 시각보다 늦게 입력해 주세요.'
-      return until > Date.now() && '퇴근 시각은 지금보다 이른 시각으로 입력해 주세요.'
-    },
-  }
+  const working = !!shift && !after && !shift.missed
+  const day = missing?.date ?? wallClock(before ?? '', zone).slice(0, 10)
+  const planned = missing && wallClock(missing.endsAt, zone)
+  const times = useWorkTimes({
+    fields,
+    zone,
+    day,
+    nightEnd: planned && planned.slice(0, 10) > day ? planned.slice(11) : undefined,
+    startsAt: before,
+    endsAt: after,
+    ask: working ? 'start' : 'both',
+  })
   const submit = submitted(
     (values) =>
       void action.run(async () => {
-        const requestedStart = original(read(values, 'start'), before)
-        const requestedEnd = original(read(values, 'end'), after)
         const reason = read(values, 'reason')
-        const valid = fields.check({
-          start: !requestedStart && '출근 시각을 입력해 주세요.',
-          end: !working && !requestedEnd && '퇴근 시각을 입력해 주세요.',
-          reason: !reason && '정정 사유를 입력해 주세요.',
-        })
-        if (!valid || !requestedStart) return
+        if (!fields.check({ ...times.empty, reason: !reason && '정정 사유를 입력해 주세요.' })) return
         try {
           await write(
-            '/me/shifts/' + shift.id + '/correction-requests',
-            { requestedStart, ...(requestedEnd ? { requestedEnd } : {}), reason },
-            shift.etag,
+            shift
+              ? `/me/shifts/${shift.id}/correction-requests`
+              : `/me/shift-days/${missing?.id}/correction-requests`,
+            { requestedStart: times.start, ...(working ? {} : { requestedEnd: times.end }), reason },
+            shift?.etag ?? missing?.etag,
           )
           saved()
         } catch (e) {
@@ -122,6 +129,13 @@ export function CorrectionEditor({
         }
       }),
   )
+  const record = !before
+    ? missing?.state === 'absent'
+      ? '결근'
+      : '출근 누락'
+    : working
+      ? `${clockedIn(before, zone, false)} · 근무 중`
+      : recorded(before, after ?? null, zone, false)
   return (
     <Modal
       open
@@ -133,42 +147,17 @@ export function CorrectionEditor({
       {guard.dialog}
       <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
         <div className="staff-summary">
-          <strong>현재 기록 · 근무 정책 {shift.workPolicyVersion}</strong>
-          <small>{shiftTimes(before, after, zone, true, shift.missed ? noClockOut : undefined)}</small>
+          <strong>{dayName(day)}</strong>
+          <small>기존 기록 · {record}</small>
         </div>
-        <div className="staff-pair">
-          <label htmlFor="staff-begin">
-            출근 시각
-            <Input
-              type="datetime-local"
-              id="staff-begin"
-              name="start"
-              defaultValue={wallClock(before, zone)}
-              {...fields.field('start')}
-            />
-            {fields.message('start')}
-          </label>
-          {!working && (
-            <label htmlFor="staff-finish">
-              퇴근 시각
-              <Input
-                type="datetime-local"
-                id="staff-finish"
-                name="end"
-                defaultValue={after ? wallClock(after, zone) : ''}
-                {...fields.field('end', ending)}
-              />
-              {fields.message('end')}
-            </label>
-          )}
-        </div>
+        {times.inputs}
         <Reason
           label="정정 사유"
           field={fields.field('reason', { limit: 1000 })}
           error={fields.message('reason')}
         />
-        <small className="mx-muted">인사 담당자가 승인하면 바뀌어요.</small>
-        <Submit label="요청 완료" {...action} refresh={close} cancel={() => guard.request(close)} />
+        <small className="mx-muted">{reviewedBy(reviewer)} 승인하면 바뀌어요.</small>
+        <Submit label="정정 요청" {...action} refresh={close} cancel={() => guard.request(close)} />
       </form>
     </Modal>
   )
@@ -178,9 +167,15 @@ export function BlockedEditor({
   client,
   session,
   blockedAt,
+  reviewer,
   saved,
   close,
-}: { blockedAt: string; saved: () => void; close: () => void } & StaffProps) {
+}: {
+  blockedAt: string
+  reviewer: Schema['ShiftReviewer']
+  saved: () => void
+  close: () => void
+} & StaffProps) {
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
@@ -218,14 +213,7 @@ export function BlockedEditor({
       {guard.dialog}
       <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
         <div className="staff-summary">
-          <strong>
-            {new Date(blockedAt).toLocaleDateString('ko-KR', {
-              month: 'long',
-              day: 'numeric',
-              weekday: 'long',
-              timeZone: zone,
-            })}
-          </strong>
+          <strong>{dayName(day)}</strong>
           <small>출근 기록 없음 · {time}에 막힘</small>
         </div>
         <label htmlFor="staff-blocked-start">
@@ -248,10 +236,80 @@ export function BlockedEditor({
           field={fields.field('reason', { limit: 1000 })}
           error={fields.message('reason')}
         />
-        <small className="mx-muted">인사 담당자가 승인하면 출근으로 기록돼요.</small>
+        <small className="mx-muted">{reviewedBy(reviewer)} 승인하면 출근으로 기록돼요.</small>
         <Submit label="정정 요청" {...action} refresh={close} cancel={() => guard.request(close)} />
       </form>
     </Modal>
+  )
+}
+
+/** One pressable line about a person's work: an icon, two lines of text and a mark at the end. */
+export function WorkRow({
+  tone,
+  title,
+  note,
+  end,
+  ...button
+}: {
+  tone: 'gray' | 'mint' | 'peach' | 'rose'
+  title: string
+  note: ReactNode
+  end: ReactNode
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button type="button" className="staff-row" {...button}>
+      <IconTile icon={Clock3} tone={tone} />
+      <span className="staff-grow">
+        <strong>{title}</strong>
+        <small>{note}</small>
+      </span>
+      <span className="staff-inline">{end}</span>
+    </button>
+  )
+}
+
+function Record({
+  date,
+  note,
+  original,
+  tone = 'gray',
+  waiting,
+  mark,
+  open,
+}: {
+  date: string
+  note: ReactNode
+  original?: string
+  tone?: 'gray' | 'mint'
+  waiting: boolean
+  mark?: ReactNode
+  open: () => void
+}) {
+  return (
+    <WorkRow
+      tone={tone}
+      title={date}
+      note={
+        <>
+          {note}
+          {original && <span className="staff-original">원본 · {original}</span>}
+        </>
+      }
+      disabled={waiting}
+      onClick={open}
+      end={
+        waiting ? (
+          <Badge tone="warning">정정 검토 중</Badge>
+        ) : (
+          <>
+            {mark ?? <ChevronRight size={16} />}
+            <span className="msw-sr">정정 요청</span>
+          </>
+        )
+      }
+    />
   )
 }
 
@@ -259,14 +317,22 @@ type TimelineProps = StaffProps & {
   initial: string
   revision: string
   pending: string[]
-  correct: (item: Shift) => void
+  correct: (item: Correctable) => void
 }
 function Timeline({ client, session, initial, revision, pending, correct }: TimelineProps) {
   const [month, move] = useState(initial)
   const next = monthAt(month, 1)
   const { data, error, reload } = useLoad(
     useCallback(
-      (signal: AbortSignal) => client.list<Shift>('/me/shifts?from=' + month + '&to=' + next, { signal }),
+      async (signal: AbortSignal) => {
+        const range = `?from=${month}&to=${next}`
+        const [shifts, days] = await Promise.all([
+          client.list<Shift>('/me/shifts' + range, { signal }),
+          client.list<Schema['MissingDay']>('/me/shift-days' + range, { signal }),
+        ])
+        const at = (row: Shift | Schema['MissingDay']) => ('date' in row ? row.startsAt : start(row))
+        return [...shifts, ...days].sort((a, b) => Date.parse(at(b)) - Date.parse(at(a)))
+      },
       [client, month, next],
     ),
     { keepOnReload: true, revision },
@@ -295,58 +361,47 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
         <>
           <div className="staff-list">
             {data.map((row) => {
-              const waiting = pending.includes(row.id)
+              const zone = session.timeZone
+              if ('date' in row)
+                return (
+                  <Record
+                    key={row.id}
+                    date={dayName(row.date)}
+                    note={row.reason ?? '출근 기록 없음'}
+                    waiting={row.state === 'requested'}
+                    mark={
+                      row.state === 'absent' ? (
+                        <Badge tone="neutral">결근</Badge>
+                      ) : (
+                        <Badge tone="rose">출근 누락</Badge>
+                      )
+                    }
+                    open={() => correct({ day: row })}
+                  />
+                )
               const from = start(row)
               const until = end(row)
-              const zone = session.timeZone
-              const date = new Date(from).toLocaleDateString('ko-KR', {
-                month: 'long',
-                day: 'numeric',
-                weekday: 'long',
-                timeZone: zone,
-              })
               return (
-                <button
-                  type="button"
+                <Record
                   key={row.id}
-                  className="staff-row"
-                  disabled={waiting}
-                  onClick={() => correct(row)}
-                >
-                  <IconTile
-                    icon={Clock3}
-                    tone={row.missed ? 'peach' : !until || row.correctionId ? 'mint' : 'gray'}
-                  />
-                  <span className="staff-grow">
-                    <strong>{date}</strong>
-                    <small>
-                      {shiftTimes(from, until, zone, false, row.missed ? noClockOut : undefined)}
+                  date={dayName(wallClock(from, zone))}
+                  note={
+                    <>
+                      {row.missed ? clockedIn(from, zone, false) : shiftTimes(from, until, zone, false)}
                       <span className="msw-sr"> · 근무 정책 {row.workPolicyVersion}</span>
-                    </small>
-                    {row.correctionId && (
-                      <small>
-                        원본 ·{' '}
-                        {shiftTimes(
-                          row.startedAt,
-                          row.endedAt,
-                          zone,
-                          true,
-                          until || row.missed ? noClockOut : undefined,
-                        )}
-                      </small>
-                    )}
-                  </span>
-                  <span className="staff-inline">
-                    {waiting ? (
-                      <Badge tone="warning">정정 검토 중</Badge>
-                    ) : (
-                      <>
-                        <span className="msw-sr">정정 요청</span>
-                        <ChevronRight size={16} />
-                      </>
-                    )}
-                  </span>
-                </button>
+                    </>
+                  }
+                  original={
+                    row.correctionId &&
+                    (row.endedAt || !(until || row.missed)
+                      ? shiftTimes(row.startedAt, row.endedAt, zone)
+                      : recorded(row.startedAt, null, zone))
+                  }
+                  tone={!row.missed && (!until || row.correctionId) ? 'mint' : 'gray'}
+                  waiting={pending.includes(row.id)}
+                  mark={row.missed && <Badge tone="warning">퇴근 누락</Badge>}
+                  open={() => correct({ shift: row })}
+                />
               )
             })}
           </div>
@@ -359,7 +414,7 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
 
 function Hours(props: StaffProps & { visible: boolean }) {
   const { session } = props
-  const [correction, correct] = useState<Shift>()
+  const [correction, correct] = useState<Correctable>()
   const [another, prepare] = useState(false)
   const [asking, ask] = useState(false)
   const clock = useShiftClock({
@@ -543,6 +598,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
         <BlockedEditor
           {...props}
           blockedAt={snapshot.blockedAt}
+          reviewer={snapshot.reviewer}
           close={() => {
             ask(false)
             refresh()
@@ -550,14 +606,15 @@ function Hours(props: StaffProps & { visible: boolean }) {
           saved={() => {
             ask(false)
             settled()
-            toast.success('인사 담당자에게 정정을 요청했어요.')
+            toast.success('정정을 요청했어요.')
           }}
         />
       )}
       {correction && (
         <CorrectionEditor
           {...props}
-          shift={correction}
+          target={correction}
+          reviewer={snapshot.reviewer}
           close={() => {
             correct(undefined)
             refresh()
@@ -565,7 +622,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
           saved={() => {
             correct(undefined)
             settled()
-            toast.success('인사 담당자에게 근무 시각 정정을 요청했어요.')
+            toast.success('정정을 요청했어요.')
           }}
         />
       )}

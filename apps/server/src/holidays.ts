@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import {
   type Access,
+  type Company,
   type Context,
   change,
   check,
@@ -31,7 +32,7 @@ function inYear(date: string, year: number) {
     : moved.slice(0, 8) + '28'
 }
 
-async function closures(ctx: Context, id?: string): Promise<Closure[]> {
+async function closures(ctx: Company, id?: string): Promise<Closure[]> {
   const { rows } = await ctx.db.query<Omit<Closure, 'etag'>>(
     `SELECT id,version,name,starts_on::text AS "startsOn",ends_on::text AS "endsOn",yearly
        FROM company_closures WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) ORDER BY starts_on,id`,
@@ -54,7 +55,7 @@ function spans(closure: Closure, from: string, through: string): Span[] {
   return found
 }
 
-async function worked(ctx: Context, from: string, through: string) {
+async function worked(ctx: Company, from: string, through: string) {
   const { rows } = await ctx.db.query<{ day: string }>(
     'SELECT day::text FROM holiday_workdays WHERE tenant_id=$1 AND day BETWEEN $2::date AND $3::date',
     [ctx.tenant, from, through],
@@ -66,7 +67,7 @@ async function worked(ctx: Context, from: string, through: string) {
  * The days the company is closed between two dates, both included. The calendar, the scheduled hours and
  * the leave deduction all read this one list. Dates are calendar days in the company's own time zone.
  */
-export async function daysOff(ctx: Context, from: string, through: string): Promise<Schema['DayOff'][]> {
+export async function daysOff(ctx: Company, from: string, through: string): Promise<Schema['DayOff'][]> {
   const working = await worked(ctx, from, through)
   const days: Schema['DayOff'][] = publicHolidays(from, through).filter(({ date }) => !working.has(date))
   for (const closure of await closures(ctx))

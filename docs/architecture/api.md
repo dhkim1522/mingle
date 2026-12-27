@@ -50,7 +50,7 @@
 | 결재 | `GET·POST /approvals`, `GET·PATCH /approvals/{id}`. 문서 경로 뒤에 `/route-preview`, `/submit`, `/withdraw`, `/decisions`를 붙여 POST한다. 결재함은 `box`로 지정한다. |
 | 위임 | `GET·POST /me/delegations`, `POST /me/delegations/{id}/revoke`. 범위와 시작·종료, 위임자와 실제 판단자를 구분한다. |
 | 출퇴근 | `GET·POST /me/shifts`, `GET /me/shifts/current`, `GET /me/shifts/{id}`, `POST /me/shifts/{id}/end`. PC와 휴대폰 웹에서 직접 기록한다. 서버 시각을 쓰고 자정 이후에도 같은 근무를 종료한다. |
-| 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 신청 시 연결된 결재 초안도 만든다. 상신하지 못한 초안의 `approvalId`를 `draft`로 보내면 새로 만들지 않고 그 초안의 내용을 바꾸며 `attachmentIds`에 없는 파일은 뺀다. 증빙이 필수인 종류는 파일 없이 상신하면 422 `REQUIRED_MISSING`이다. 승인된 휴가의 날짜를 바꿀 때는 미리보기와 신청에 그 휴가의 ID를 `replacesId`로 보내고 `reason`을 채운다. 본인 휴가가 아니면 404, 시작했거나 취소됐으면 409 `LEAVE_NOT_CHANGEABLE`, 다른 변경 요청이 결재 중이면 409 `LEAVE_CHANGE_PENDING`, 종류가 다르거나 기간이 같으면 422 `INVALID_LEAVE_PERIOD`다. 최종 승인도 같은 조건을 다시 검사한다. 반환한 `approvalId`로 원문과 ETag를 읽은 뒤 상신한다. |
+| 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 신청 시 연결된 결재 초안도 만든다. 상신하지 못한 초안의 `approvalId`를 `draft`로 보내면 새로 만들지 않고 그 초안의 내용을 바꾸며 `attachmentIds`에 없는 파일은 뺀다. 증빙이 필수인 종류는 파일 없이 상신하면 422 `REQUIRED_MISSING`이다. 휴가 한 건은 최대 3년(1,098일)이다. 승인된 휴가의 날짜를 바꿀 때는 미리보기와 신청에 그 휴가의 ID를 `replacesId`로 보내고 `reason`을 채운다. 본인 휴가가 아니면 404, 시작했거나 취소됐으면 409 `LEAVE_NOT_CHANGEABLE`, 다른 변경 요청이 결재 중이면 409 `LEAVE_CHANGE_PENDING`, 종류가 다르거나 기간이 같으면 422 `INVALID_LEAVE_PERIOD`다. 최종 승인도 같은 조건을 다시 검사한다. 반환한 `approvalId`로 원문과 ETag를 읽은 뒤 상신한다. |
 | 인사와 계약 | `GET·POST /hr/records`, `GET·PATCH /hr/records/{memberId}`, 하위 `GET /history`, `GET·POST /contracts`, `PATCH /hr/contracts/{id}`, `GET·POST /hr/contracts/{id}/versions`. 계약은 파일을 올리기 전에만 고친다. 담당 범위에서만 열고 변경 사유와 이전 버전을 남긴다. |
 | 첨부 | `POST /attachments`에 임시 메시지·기존 메시지·결재·계약 버전 중 한 대상과 파일을 multipart로 보낸다. 실행 파일과 실행 파일이 든 ZIP은 `rejected`(`rejectionCode`: `format`)로 저장해 내려받지 못하게 하고, 20MB(20,971,520바이트)를 넘으면 413 `FILE_SIZE`로 거부한다. 동시에 메모리에 담는 양은 올리기 합계 30MB, 내려받기 합계 60MB로 제한한다. 자리가 없으면 30초까지 기다렸다가 503 `UPLOAD_BUSY`나 `DOWNLOAD_BUSY`를 보낸다. `GET /attachments/{id}`에서 검사 상태 확인 후 `GET /attachments/{id}/content`에서 부모 권한을 다시 확인한다. |
 | 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. |
@@ -140,8 +140,11 @@
 | [신청자](../design/review.html#107) | `GET /me/shift-corrections`, `POST /me/shifts/{id}/correction-requests` | 본인 근무의 ETag와 변경 시각·사유가 필요하다. 근무 중이면 `requestedEnd`를 생략할 수 있고, 퇴근 기록이 있거나 누락한 근무에서 생략하면 422 `INVALID_SHIFT`다. 같은 근무에 미처리 요청은 한 건만 둔다. |
 | [출근이 막힌 신청자](../design/mingle-v1/index.html#attendance-request) | `POST /me/shift-corrections`, `POST /me/shift-corrections/{id}/end` | 당일 막힌 기록이 있어야 하며 없으면 409 `NO_BLOCKED_SHIFT`다. 막힌 날의 현재 이전 시각만 받는다. 처리 전 퇴근 시각은 요청에 담는다. 퇴근 시각이 없는 요청이 있으면 새 출근은 409 `SHIFT_REQUESTED`다. |
 | [인사 담당자](../design/review.html#108) | `GET /hr/shift-corrections`, `POST /hr/shift-corrections/{id}/decisions` | 본인 처리를 막고 담당 범위, 요청 ETag와 기준 근무 버전, 시간 순서·겹침을 다시 검사한다. |
+| [출근을 누락한 신청자](../design/mingle-v1/index.html#correct-missed) | `GET /me/shift-days`, `POST /me/shift-days/{id}/correction-requests` | 본인의 출근 누락일만 나온다. 휴일이나 승인된 휴가가 생기면 목록에서 빠지고 요청은 404다. 출근과 퇴근 시각이 모두 필요하다. |
+| [승인자](../design/mingle-v1/index.html#shift-review) | `GET /me/shift-reviews/{id}`, `POST /me/shift-reviews/{id}/decisions` | 승인 차례이거나 담당 범위의 인사 담당자가 아니면 조회는 404, 처리는 403이다. 승인 순서는 [근태 정책](../product/policies.md#7-근태)을 따르고 처리할 때 다시 계산한다. |
+| [누락을 처리하는 인사 담당자](../design/mingle-v1/index.html#shift-gaps) | `GET /me/shift-gaps`, `POST /me/shift-gaps/reminders`, `POST /me/shift-gaps/{id}/resolution` | 회사 시간대의 지난주 월~일만 다룬다. 근태 정정 권한과 담당 범위를 확인하고 본인은 제외한다. 알림은 한 사람에게 하루 한 번이다. 처리에는 `If-Match`와 사유가 필요하다. |
 
-승인하면 정정 이력을 별도로 추가하고 근무 버전을 높인다. 최초 출퇴근은 보존한다. 막힌 출근은 막힌 당시의 근무 정책과 요청한 시각으로 근무를 만들고 요청에 연결한다. 반려하면 사유를 남기고 표시값은 유지한다. 원본이 바뀌면 이전 요청을 적용하지 않는다. 출근 시각만 요청한 뒤 본인이 퇴근한 것은 예외로, 승인하면 기록된 퇴근 시각을 보존한다. 열람과 결정의 실제 처리자를 기록한다.
+승인하면 정정 이력을 별도로 추가하고 근무 버전을 높인다. 최초 출퇴근은 보존한다. 막힌 출근은 막힌 당시의 근무 정책과 요청한 시각으로 근무를 만들고 요청에 연결한다. 반려하면 사유를 남기고 표시값은 유지한다. 원본이 바뀌면 이전 요청을 적용하지 않는다. 출근 시각만 요청한 뒤 본인이 퇴근한 것은 예외로, 승인하면 기록된 퇴근 시각을 보존한다. 열람과 결정의 실제 처리자를 기록한다. 홈의 `shiftReviews`와 `shiftGaps`, 정정 창의 `reviewer`도 같은 승인 순서를 쓴다. 날짜와 기간을 도는 계산은 횟수로 끝내고 사용자가 보낸 기간에는 상한을 둔다.
 
 ## 결재 검토와 판단
 

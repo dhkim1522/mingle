@@ -1,13 +1,15 @@
 import type { Schema } from '@mingle/contracts'
 import { eligibleDelegate } from './business-documents'
 import { dayEvents } from './company-calendar'
-import type { Context } from './core'
+import type { Access } from './core'
+import { gapSummary } from './shift-gaps'
+import { myReviews } from './staff-hours'
 
 type Home = Schema['Home']
 
 // What the member has to do today, from the records they may already open elsewhere.
 // Nothing is cut off here: the screen shows a few rows and the exact number of the rest.
-export async function home(ctx: Context): Promise<Home> {
+export async function home(ctx: Access): Promise<Home> {
   const day = await ctx.db.query<{ today: string; tomorrow: string; now: Date }>(
     `SELECT day::text AS today,(day+1)::text AS tomorrow,now() AS now
        FROM (SELECT (now() AT TIME ZONE time_zone)::date AS day FROM tenants WHERE id=$1) t`,
@@ -48,8 +50,11 @@ export async function home(ctx: Context): Promise<Home> {
       ORDER BY "submittedAt",a.id`,
     [ctx.tenant, ctx.member],
   )
+  const gaps = await gapSummary(ctx)
   return {
     today,
+    ...(gaps ? { shiftGaps: gaps } : {}),
+    shiftReviews: await myReviews(ctx),
     serverTime: now.toISOString(),
     tasks: tasks.rows.map(({ projectName, ...task }) => ({
       ...task,

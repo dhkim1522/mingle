@@ -3,6 +3,7 @@ import type { Schema } from '@mingle/contracts'
 import { none } from './auth'
 import { attendanceNetwork, editAttendanceNetwork } from './attendance-network'
 import { holidays } from './holidays'
+import { settleDays } from './missing-days'
 import { policyVersions, suspended as revokeApprovals, validateMembership } from './business'
 import { CompanyCatalog, type Kind } from './company-catalog'
 import {
@@ -386,10 +387,13 @@ export async function directory(ctx: Access): Promise<Reply> {
     case 'editAttendanceNetwork':
       return editAttendanceNetwork(ctx)
     case 'getHolidays':
+      return holidays(ctx)
     case 'editHoliday':
     case 'createClosure':
     case 'editClosure':
     case 'deleteClosure':
+      // Days already over are closed with the holidays they had.
+      await settleDays(ctx)
       return holidays(ctx)
     case 'applyCatalog':
       return editCatalog(ctx)
