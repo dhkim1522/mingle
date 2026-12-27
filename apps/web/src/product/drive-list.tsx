@@ -107,7 +107,7 @@ export function DriveList({ items, timeZone, middle, open, actions, restore }: L
         <span>이름</span>
         {middle && <span>{middle.title}</span>}
         <span>{restore ? '삭제' : '수정'}</span>
-        <span>크기</span>
+        <span className="drive-size">크기</span>
       </div>
       <ul>
         {items.map((item) => {
@@ -138,7 +138,9 @@ export function DriveList({ items, timeZone, middle, open, actions, restore }: L
               )}
               {middle && <span className="drive-cell">{between}</span>}
               <span className="drive-cell">{day}</span>
-              <span className="drive-cell">{item.sizeBytes === null ? '—' : sizeText(item.sizeBytes)}</span>
+              <span className="drive-cell drive-size">
+                {item.sizeBytes === null ? '—' : sizeText(item.sizeBytes)}
+              </span>
               {restore ? (
                 <IconButton label={`${item.name} 복원`} className="drive-more" onClick={() => restore(item)}>
                   <Undo2 size={18} aria-hidden />

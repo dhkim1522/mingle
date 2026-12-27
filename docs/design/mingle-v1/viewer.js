@@ -1,6 +1,6 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'profile-me', 'company-calendar', 'contacts', 'attendance', 'home', 'settings'],
+  workmenu: ['더보기', 'profile-me', 'company-calendar', 'drive', 'contacts', 'attendance', 'home', 'settings'],
   profilemenu: ['내 프로필', 'profile-me', 'account', 'login-return'],
   adminmenu: ['관리자 시스템', 'home', 'theme', 'members', 'hr', 'rules', 'approval-policy', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
@@ -217,6 +217,8 @@ const pathways = {
   'profile-empty': ['photo-check'],
   'photo-change': ['photo-check', 'photo-default'],
   'company-calendar': ['company-calendar-filter', 'company-event', 'member-event', 'company-holiday', 'calendar-updated'],
+  drive: ['drive-cards', 'drive-empty', 'drive-menu', 'drive-upload', 'drive-search', 'drive-move', 'drive-shared', 'drive-trash'],
+  'drive-shared': ['drive-shared-folder', 'drive-share-new', 'drive-share-edit'],
   'company-event': ['company-audience', 'company-holiday'],
   'company-audience': ['company-event'],
   'my-status': ['status-busy', 'status-away', 'status-leave', 'status-off'],

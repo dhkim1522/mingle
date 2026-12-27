@@ -14,36 +14,31 @@ import {
   Search,
   Trash2,
   Upload,
+  UsersRound,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Client } from './api'
 import { errorMessage, Loading, useLoad, useReturnRefresh } from './controls'
 import { saveFile } from './device'
-import { type DriveItem, sizeText } from './drive-data'
+import { type DriveItem, grantNames, peopleCount, placeOf, sizeText } from './drive-data'
 import { EmptyTrashDialog, MoveDialog, NameDialog } from './drive-dialogs'
 import { DriveCards, DriveList, type ItemAction } from './drive-list'
+import { ShareDialog } from './drive-share'
 import { type DriveUploads, UploadBox } from './drive-upload'
-import { useRows } from './workspace-data'
+import { type Directory, useRows } from './workspace-data'
 import './workspace-room-menu.css'
 import './drive.css'
 
-type Place = 'mine' | 'trash'
+type Place = 'mine' | 'shared' | 'trash'
 const places = [
   { id: 'mine', text: '내 드라이브', icon: FolderClosed },
+  { id: 'shared', text: '공유 폴더', icon: UsersRound },
   { id: 'trash', text: '휴지통', icon: Trash2 },
 ] as const
 const storedView = 'mingle.driveView'
-type Dialog = { kind: 'folder' | 'empty' } | { kind: 'rename' | 'move'; item: DriveItem }
+type Dialog = { kind: 'folder' | 'empty' | 'share' } | { kind: 'rename' | 'move' | 'people'; item: DriveItem }
 
-export function Drive({
-  client,
-  session,
-  uploads,
-}: {
-  client: Client
-  session: Schema['Session']
-  uploads: DriveUploads
-}) {
+export function Drive({ directory, uploads }: { directory: Directory; uploads: DriveUploads }) {
+  const { client, session, me } = directory
   const { timeZone } = session
   const [place, setPlace] = useState<Place>('mine')
   const [folderId, setFolder] = useState<string>()
@@ -61,7 +56,9 @@ export function Drive({
   const path =
     place === 'trash'
       ? '/drive/trash?limit=100'
-      : '/drive/items?limit=100' + (folderId ? '&folderId=' + folderId : '')
+      : place === 'shared' && !folderId
+        ? '/drive/shares?limit=100'
+        : '/drive/items?limit=100' + (folderId ? '&folderId=' + folderId : '')
   const list = useRows<DriveItem>(client, path, revision)
   const found = useLoad(
     useCallback(
@@ -112,7 +109,7 @@ export function Drive({
   const restore = (item: DriveItem) =>
     run(async () => {
       const back = await client.request<DriveItem>(`/drive/items/${item.id}/restore`, { method: 'POST' })
-      toast.success(`${back.parentName ?? '내 드라이브'}에 복원했어요`)
+      toast.success(`${placeOf(back)}에 복원했어요`)
     })
   const remove = (item: DriveItem) =>
     run(async () => {
@@ -125,13 +122,23 @@ export function Drive({
     run(async () => {
       await saveFile(await client.request<Blob>(`/drive/files/${item.id}/content`), item.name)
     })
-  const openItem = (item: DriveItem) => (item.kind === 'folder' ? go('mine', item.id) : void download(item))
-  const actions = (item: DriveItem): ItemAction[] => [
-    ...(item.kind === 'file' ? [{ text: '내려받기', icon: Download, run: () => void download(item) }] : []),
-    { text: '이름 변경', icon: Pencil, run: () => open({ kind: 'rename', item }) },
-    { text: '이동', icon: FolderInput, run: () => open({ kind: 'move', item }) },
-    { text: '삭제', icon: Trash2, danger: true, run: () => void remove(item) },
-  ]
+  const openItem = (item: DriveItem) =>
+    item.kind === 'folder' ? go(item.shared ? 'shared' : 'mine', item.id) : void download(item)
+  const actions = (item: DriveItem): ItemAction[] => {
+    const change = item.access !== 'view'
+    return [
+      ...(item.kind === 'file' ? [{ text: '내려받기', icon: Download, run: () => void download(item) }] : []),
+      ...(change ? [{ text: '이름 변경', icon: Pencil, run: () => open({ kind: 'rename', item }) }] : []),
+      ...(item.sharedWith
+        ? [{ text: '함께 쓰는 사람', icon: UsersRound, run: () => open({ kind: 'people', item }) }]
+        : change
+          ? [{ text: '이동', icon: FolderInput, run: () => open({ kind: 'move', item }) }]
+          : []),
+      ...(change ? [{ text: '삭제', icon: Trash2, danger: true, run: () => void remove(item) }] : []),
+    ]
+  }
+  const nameOf = (id: string) =>
+    directory.names.find((person) => person.id === id)?.displayName ?? '확인 불가'
 
   const crumbs: { id?: string; name: string }[] = [
     { name: places.find((one) => one.id === place)?.text ?? '' },
@@ -140,8 +147,13 @@ export function Drive({
   const here = crumbs[crumbs.length - 1]
   const parent = crumbs[crumbs.length - 2]
   const pick = () => picker.current?.click()
+  // The first screen of the shared folders and the trash hold no files of their own, so they go to my drive.
+  const target = place === 'trash' || !folderId ? undefined : folderId
+  const current = folder.data?.id === folderId ? folder.data : undefined
+  const canAdd = place === 'mine' || !!current?.canEdit
+  const share = current?.share
   const uploadButton = (
-    <Button className="drive-upload" onClick={pick}>
+    <Button className="drive-upload" disabled={!!target && !canAdd} onClick={pick}>
       <Upload size={17} aria-hidden />
       올리기
     </Button>
@@ -186,8 +198,8 @@ export function Drive({
           hidden
           aria-label="올릴 파일"
           onChange={(event) => {
-            uploads.add(Array.from(event.target.files ?? []), place === 'mine' ? folderId : undefined)
-            if (place === 'trash') go('mine')
+            uploads.add(Array.from(event.target.files ?? []), target)
+            if (!target) go('mine')
             event.target.value = ''
           }}
         />
@@ -264,10 +276,33 @@ export function Drive({
                     </IconButton>
                   ))}
                 </fieldset>
-                <Button variant="secondary" className="drive-new" onClick={() => open({ kind: 'folder' })}>
-                  <FolderPlus size={18} aria-hidden />
-                  <span>새 폴더</span>
-                </Button>
+                {share && (
+                  <Button
+                    variant="secondary"
+                    className="drive-new"
+                    onClick={() => open({ kind: 'people', item: share })}
+                  >
+                    <UsersRound size={18} aria-hidden />
+                    <span>함께 쓰는 사람 {peopleCount(directory, share)}명</span>
+                  </Button>
+                )}
+                {place === 'shared' && !folderId ? (
+                  <Button variant="secondary" className="drive-new" onClick={() => open({ kind: 'share' })}>
+                    <FolderPlus size={18} aria-hidden />
+                    <span>공유 폴더 만들기</span>
+                  </Button>
+                ) : (
+                  canAdd && (
+                    <Button
+                      variant="secondary"
+                      className="drive-new"
+                      onClick={() => open({ kind: 'folder' })}
+                    >
+                      <FolderPlus size={18} aria-hidden />
+                      <span>새 폴더</span>
+                    </Button>
+                  )
+                )}
               </div>
             )}
           </header>
@@ -293,11 +328,17 @@ export function Drive({
               items={rows}
               middle={
                 searching || place === 'trash'
-                  ? {
-                      title: searching ? '위치' : '원래 위치',
-                      of: (item) => item.parentName ?? '내 드라이브',
-                    }
-                  : undefined
+                  ? { title: searching ? '위치' : '원래 위치', of: placeOf }
+                  : place === 'mine'
+                    ? undefined
+                    : folderId
+                      ? { title: '올린 사람', of: (item) => nameOf(item.createdById) }
+                      : {
+                          title: '함께 쓰는 사람',
+                          of: (item) =>
+                            grantNames(directory, item.sharedWith) ||
+                            (item.createdById === me ? '나' : nameOf(item.createdById)),
+                        }
               }
               restore={!searching && place === 'trash' ? (item) => void restore(item) : undefined}
             />
@@ -305,16 +346,20 @@ export function Drive({
             <EmptyState icon={Search} title="검색 결과가 없어요" />
           ) : place === 'trash' ? (
             <EmptyState icon={Trash2} title="휴지통이 비어 있어요" />
+          ) : place === 'shared' && !folderId ? (
+            <EmptyState icon={UsersRound} title="공유 폴더가 없어요" />
           ) : (
             <EmptyState icon={HardDrive} title="파일이 없어요">
-              <Button className="drive-wide" onClick={pick}>
-                <Upload size={17} aria-hidden />
-                올리기
-              </Button>
+              {canAdd && (
+                <Button className="drive-wide" onClick={pick}>
+                  <Upload size={17} aria-hidden />
+                  올리기
+                </Button>
+              )}
             </EmptyState>
           )}
         </div>
-        {place === 'mine' && !searching && <div className="drive-float">{uploadButton}</div>}
+        {canAdd && !searching && <div className="drive-float">{uploadButton}</div>}
         <UploadBox uploads={uploads} />
       </main>
       {dialog?.kind === 'folder' && (
@@ -324,7 +369,15 @@ export function Drive({
         <NameDialog client={client} item={dialog.item} close={() => open(undefined)} done={refresh} />
       )}
       {dialog?.kind === 'move' && (
-        <MoveDialog client={client} item={dialog.item} close={() => open(undefined)} done={refresh} />
+        <MoveDialog directory={directory} item={dialog.item} close={() => open(undefined)} done={refresh} />
+      )}
+      {(dialog?.kind === 'share' || dialog?.kind === 'people') && (
+        <ShareDialog
+          directory={directory}
+          folder={dialog.kind === 'people' ? dialog.item : undefined}
+          close={() => open(undefined)}
+          done={(saved) => (dialog.kind === 'share' ? go('shared', saved.id) : refresh())}
+        />
       )}
       {dialog?.kind === 'empty' && (
         <EmptyTrashDialog client={client} close={() => open(undefined)} done={refresh} />

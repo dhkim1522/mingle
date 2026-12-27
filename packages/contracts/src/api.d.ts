@@ -2129,7 +2129,7 @@ export interface paths {
         put?: never;
         /**
          * 다른 폴더로 이동
-         * @description 폴더는 안에 든 것까지 한 번에 옮긴다. 자기 자신이나 하위 폴더로 옮기면 422 DRIVE_LOOP다. 같은 이름이 있으면 이름 뒤에 (1)을 붙인다.
+         * @description 폴더는 안에 든 것까지 한 번에 옮긴다. 자기 자신이나 하위 폴더로 옮기면 422 DRIVE_LOOP다. 공유 폴더로 옮길 때 화면이 보여 준 공유 대상의 shareEtag가 달라졌으면 409 DRIVE_SHARE_CHANGED다. 공유 폴더 자체는 옮기지 못한다. 같은 이름이 있으면 이름 뒤에 (1)을 붙인다.
          */
         post: operations["moveDriveItem"];
         delete?: never;
@@ -2172,6 +2172,47 @@ export interface paths {
          * @description 검색어는 본문으로만 전송한다.
          */
         post: operations["searchDrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내가 열 수 있는 공유 폴더 */
+        get: operations["listDriveShares"];
+        put?: never;
+        /**
+         * 공유 폴더 만들기
+         * @description 만든 사람이 관리한다. 이름이 같은 공유 폴더가 있어도 만든다.
+         */
+        post: operations["createDriveShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/shares/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 함께 쓰는 사람 변경
+         * @description 보낸 목록으로 바꾼다. 빠진 사람은 다음 요청부터 열 수 없다. 만든 사람만 바꾸며, 그 사람이 정지되거나 퇴사했으면 편집할 수 있는 사람이 바꾼다.
+         */
+        put: operations["updateDriveShare"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4600,6 +4641,15 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             hasPreview: boolean;
+            /** @description 공유 폴더에 있으면 true */
+            shared: boolean;
+            /**
+             * @description 공유 폴더 자체는 manage일 때만 이름 변경·삭제·함께 쓰는 사람 변경을 할 수 있다.
+             * @enum {string}
+             */
+            access: "view" | "edit" | "manage";
+            /** @description 공유 폴더 자체에만 있다. 만든 사람은 넣지 않는다. */
+            sharedWith?: components["schemas"]["DriveGrant"][];
             /** Format: date-time */
             trashedAt?: string;
         };
@@ -4615,10 +4665,31 @@ export interface components {
         DriveSearch: {
             query: string;
         };
+        /** @description 팀은 하위 조직까지 포함한다. everyone은 전체 구성원이며 id가 null이다. */
+        DriveGrant: {
+            /** @enum {string} */
+            kind: "everyone" | "team" | "member";
+            id: components["schemas"]["Id"] | null;
+            /** @enum {string} */
+            role: "edit" | "view";
+        };
+        DriveShareInput: {
+            name: string;
+            sharedWith: components["schemas"]["DriveGrant"][];
+        };
+        DriveShareUpdate: {
+            sharedWith: components["schemas"]["DriveGrant"][];
+        };
         DriveTarget: {
             id: components["schemas"]["Id"];
             name: string;
             parentId: components["schemas"]["Id"] | null;
+            /** @description 공유 폴더 자체에만 있다. 옮기기 전에 보여 줄 공유 대상과 그 버전 */
+            share?: {
+                etag: components["schemas"]["ETag"];
+                createdById: components["schemas"]["Id"];
+                sharedWith: components["schemas"]["DriveGrant"][];
+            };
         };
         DriveTargetPage: {
             items: components["schemas"]["DriveTarget"][];
@@ -4630,6 +4701,8 @@ export interface components {
                 id: components["schemas"]["Id"];
                 name: string;
             }[];
+            canEdit: boolean;
+            share?: components["schemas"]["DriveItem"];
         };
         /** @description folderId를 비우면 내 드라이브의 맨 위에 만든다. */
         DriveFolderInput: {
@@ -4642,6 +4715,7 @@ export interface components {
         /** @description folderId가 null이면 내 드라이브의 맨 위로 옮긴다. */
         DriveMoveInput: {
             folderId: components["schemas"]["Id"] | null;
+            shareEtag?: components["schemas"]["ETag"];
         };
         /** @description folderId를 비우면 내 드라이브의 맨 위에 올린다. */
         DriveUpload: {
@@ -11654,6 +11728,125 @@ export interface operations {
             409: components["responses"]["Error409"];
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listDriveShares: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이름순 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItemPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createDriveShare: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveShareInput"];
+            };
+        };
+        responses: {
+            /** @description 만든 폴더 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateDriveShare: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveShareUpdate"];
+            };
+        };
+        responses: {
+            /** @description 바꾼 공유 폴더 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

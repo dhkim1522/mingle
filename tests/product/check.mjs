@@ -20,7 +20,7 @@ import { capacity } from './capacity.mjs'
 import { chatImages } from './chat-images.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { companyCalendar } from './company-calendar.mjs'
-import { driveScreens, driveTest } from './drive.mjs'
+import { driveScreens, driveShareScreens, driveShareTest, driveTest } from './drive.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { formerNames } from './former-names.mjs'
@@ -258,6 +258,11 @@ async function product() {
   await driveScreens(browser, origin, keys)
   console.log(
     'PASS · drive: files, folders, refused programs and macros, company limit, trash, cleanup, isolation and screens',
+  )
+  await driveShareTest(origin, keys)
+  await driveShareScreens(browser, origin, keys)
+  console.log(
+    'PASS · shared folders: view and edit, teams below, revoked access, moving with its audience, departures and screens',
   )
   await approvalNotices(browser, origin, keys)
   console.log('PASS · approval alerts name the outcome and the person')

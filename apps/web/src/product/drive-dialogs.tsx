@@ -1,11 +1,12 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, IconTile, Input, Modal, toast } from '@mingle/ui'
-import { Check, FolderClosed, HardDrive, type LucideIcon } from 'lucide-react'
+import { Check, FolderClosed, HardDrive, type LucideIcon, UsersRound } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import type { Client } from './api'
+import { ApiError, type Client } from './api'
 import { alertFor, Loading, useAction, useCommand, useDiscardGuard, useLoad } from './controls'
-import { type DriveItem, itemLook } from './drive-data'
+import { type DriveItem, grantNames, itemLook } from './drive-data'
 import { useFieldErrors } from './field-errors'
+import type { Directory } from './workspace-data'
 
 type Target = Schema['DriveTarget']
 type DialogProps = { client: Client; close: () => void; done: () => void }
@@ -86,7 +87,15 @@ export function NameDialog({
   )
 }
 
-type Line = { id: string | null; name: string; depth: number; icon: LucideIcon }
+type Line = {
+  id: string | null
+  name: string
+  depth: number
+  icon: LucideIcon
+  /** The shared folder it is in. */
+  top?: Target
+}
+const shares = 'shares'
 /** The folders as lines in tree order, without `moving` and what is inside it. */
 function lines(targets: Target[], moving: string): Line[] {
   const known = new Set(targets.map((one) => one.id))
@@ -95,16 +104,35 @@ function lines(targets: Target[], moving: string): Line[] {
     const parent = one.parentId && known.has(one.parentId) ? one.parentId : null
     below.set(parent, [...(below.get(parent) ?? []), one])
   }
-  const walk = (parent: string | null, depth: number): Line[] =>
-    (below.get(parent) ?? [])
+  const walk = (folders: Target[] = [], depth = 1, top?: Target): Line[] =>
+    folders
       .filter((one) => one.id !== moving)
-      .flatMap((one) => [
-        { id: one.id, name: one.name, depth, icon: FolderClosed },
-        ...walk(one.id, depth + 1),
-      ])
-  return [{ id: null, name: '내 드라이브', depth: 0, icon: HardDrive }, ...walk(null, 1)]
+      .flatMap((one) => {
+        const share = top ?? (one.share ? one : undefined)
+        return [
+          { id: one.id, name: one.name, depth, icon: FolderClosed, top: share },
+          ...walk(below.get(one.id), depth + 1, share),
+        ]
+      })
+  const tops = below.get(null) ?? []
+  const shared = walk(tops.filter((one) => one.share))
+  return [
+    { id: null, name: '내 드라이브', depth: 0, icon: HardDrive },
+    ...walk(tops.filter((one) => !one.share)),
+    // The heading of the shared folders. Nothing can be put there itself.
+    ...(shared.length ? [{ id: shares, name: '공유 폴더', depth: 0, icon: UsersRound }, ...shared] : []),
+  ]
 }
-export function MoveDialog({ client, item, close, done }: DialogProps & { item: DriveItem }) {
+export function MoveDialog({
+  directory,
+  item,
+  close,
+  done,
+}: Omit<DialogProps, 'client'> & {
+  directory: Directory
+  item: DriveItem
+}) {
+  const { client } = directory
   const action = useAction()
   const command = useCommand()
   const targets = useLoad(
@@ -112,6 +140,22 @@ export function MoveDialog({ client, item, close, done }: DialogProps & { item: 
   )
   const [chosen, choose] = useState<string | null>(item.parentId)
   const path = `/drive/items/${item.id}/move`
+  const folders = targets.data && lines(targets.data, item.id)
+  const topOf = (id: string | null) => folders?.find((one) => one.id === id)?.top
+  const top = topOf(chosen)
+  // Said before moving, whenever other people will see it afterwards than now.
+  const audience =
+    chosen === item.parentId || top?.id === topOf(item.parentId)?.id
+      ? ''
+      : top?.share
+        ? grantNames(
+            directory,
+            [
+              { kind: 'member' as const, id: top.share.createdById, role: 'edit' as const },
+              ...top.share.sharedWith,
+            ].filter((grant) => grant.id !== directory.me),
+          ) || '나'
+        : '나'
   return (
     <Modal title="이동" open onOpenChange={() => !action.busy && close()}>
       <div className="msw-form">
@@ -119,26 +163,36 @@ export function MoveDialog({ client, item, close, done }: DialogProps & { item: 
           <IconTile {...itemLook(item)} size="section" />
           <b>{item.name}</b>
         </p>
-        {!targets.data ? (
+        {!folders ? (
           <Loading error={targets.error} reload={targets.reload} />
         ) : (
           <ul className="drive-folders" aria-label="옮길 폴더">
-            {lines(targets.data, item.id).map(({ id, name, depth, icon: Icon }) => (
+            {folders.map(({ id, name, depth, icon: Icon }) => (
               <li key={id ?? 'top'}>
-                <Button
-                  variant="ghost"
-                  aria-pressed={chosen === id}
-                  style={{ paddingInlineStart: 12 + Math.min(depth, 6) * 26 }}
-                  onClick={() => choose(id)}
-                >
-                  <Icon size={18} aria-hidden />
-                  <span>{name}</span>
-                  {chosen === id && <Check size={17} aria-hidden />}
-                </Button>
+                {id === shares ? (
+                  <strong className="drive-folders-title">
+                    <Icon size={18} aria-hidden />
+                    {name}
+                  </strong>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    aria-pressed={chosen === id}
+                    style={{ paddingInlineStart: 12 + Math.min(depth, 6) * 26 }}
+                    onClick={() => choose(id)}
+                  >
+                    <Icon size={18} aria-hidden />
+                    <span>{name}</span>
+                    {chosen === id && <Check size={17} aria-hidden />}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         )}
+        <p role="status" className="drive-audience">
+          {audience && `공개 대상: ${audience}`}
+        </p>
         {alertFor(action.error)}
         <div className="mx-actions">
           <Button variant="secondary" disabled={action.busy} onClick={close}>
@@ -146,16 +200,21 @@ export function MoveDialog({ client, item, close, done }: DialogProps & { item: 
           </Button>
           <Button
             loading={action.busy}
-            disabled={!targets.data || chosen === item.parentId}
+            disabled={!folders || chosen === item.parentId}
             onClick={() =>
               action.run(async () => {
-                const body: Schema['DriveMoveInput'] = { folderId: chosen }
-                await client.request<DriveItem>(path, {
-                  method: 'POST',
-                  body,
-                  etag: item.etag,
-                  key: command(path, body, item.etag),
-                })
+                const body: Schema['DriveMoveInput'] = { folderId: chosen, shareEtag: top?.share?.etag }
+                try {
+                  await client.request<DriveItem>(path, {
+                    method: 'POST',
+                    body,
+                    etag: item.etag,
+                    key: command(path, body, item.etag),
+                  })
+                } catch (error) {
+                  if (error instanceof ApiError && error.code === 'DRIVE_SHARE_CHANGED') targets.reload()
+                  throw error
+                }
                 toast.success('옮겼어요')
                 done()
                 close()

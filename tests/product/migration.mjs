@@ -650,6 +650,10 @@ export async function migrateLegacy(origin) {
           )
           assert.deepEqual(rows, [{ limit: 107374182400, items: 0 }])
         }
+        if (version === '048') {
+          const { rows } = await db.query('SELECT count(*)::int AS shares FROM drive_shares')
+          assert.deepEqual(rows, [{ shares: 0 }])
+        }
         if (version === '044') {
           const { rows } = await db.query(
             `SELECT count(*)::int AS changed FROM hr_contract_versions WHERE edits<>0`,

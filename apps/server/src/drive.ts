@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import sharp from 'sharp'
 import { type Access, audit, check, empty, fail, ok, one, page, type Reply, tag } from './core'
+import { createShare, listShares, shares, updateShare } from './drive-share'
 import { emptyTrash, restore, trash, trashList } from './drive-trash'
 import { findProgram, hasMacro } from './executable'
 import { isUnsafe } from './files'
@@ -10,11 +11,17 @@ import { digest, type DriveUpload, validName } from './uploads'
 
 // Every read and write starts from the spaces the caller may open now, so a folder that was
 // never theirs answers exactly like one that does not exist.
-export type Space = { id: string; edit: boolean }
+export type Space = { id: string; edit: boolean; manage: boolean }
 export async function spaces(ctx: Access): Promise<Space[]> {
-  return [{ id: mine(ctx), edit: true }]
+  return [{ id: mine(ctx), edit: true, manage: false }, ...(await shares(ctx))]
 }
 export const mine = (ctx: Access) => 'my:' + ctx.member
+export const isShare = (space: string) => space.startsWith('share:')
+/** What stands at the top of a space: nothing in my drive, the shared folder itself in its own. */
+export const topOf = (space: string) => (isShare(space) ? space.slice(6) : null)
+const ownerOf = (space: string) => (isShare(space) ? null : space.slice(3))
+
+type Grant = Schema['DriveGrant']
 
 export type Row = {
   id: string
@@ -31,16 +38,30 @@ export type Row = {
   trash_id: string | null
   trashed_at: Date | null
   preview: boolean
+  shared_with: Grant[] | null
 }
-// Bind $1 to the authenticated tenant.
+// Bind $1 to the authenticated tenant. Everyone first, then teams, then people.
+const grantsOf = (folder: string) => `(SELECT coalesce(json_agg(json_build_object(
+    'kind',CASE WHEN g.team_id IS NOT NULL THEN 'team' WHEN g.member_id IS NOT NULL THEN 'member' ELSE 'everyone' END,
+    'id',coalesce(g.team_id,g.member_id),'role',g.role)
+    ORDER BY num_nonnulls(g.team_id,g.member_id),g.team_id IS NULL,t.name,m.display_name,g.member_id),'[]')
+  FROM drive_shares g LEFT JOIN teams t ON t.tenant_id=g.tenant_id AND t.id=g.team_id
+  LEFT JOIN members m ON m.tenant_id=g.tenant_id AND m.id=g.member_id
+  WHERE g.tenant_id=$1 AND g.folder_id=${folder} AND m.status IS DISTINCT FROM 'departed')`
 export const select = `SELECT i.*,p.name AS parent_name,
-  EXISTS (SELECT 1 FROM drive_previews v WHERE v.tenant_id=i.tenant_id AND v.item_id=i.id) AS preview
+  EXISTS (SELECT 1 FROM drive_previews v WHERE v.tenant_id=i.tenant_id AND v.item_id=i.id) AS preview,
+  CASE WHEN i.space='share:'||i.id THEN ${grantsOf('i.id')} END AS shared_with
   FROM drive_items i LEFT JOIN drive_items p ON p.tenant_id=i.tenant_id AND p.id=i.parent_id
   WHERE i.tenant_id=$1`
 // Folders first, then what changed last.
 const order = `ORDER BY i.kind DESC,i.updated_at DESC,i.name,i.id`
 
-export function view(row: Row): Schema['DriveItem'] {
+/** The top of a shared folder is changed only by those who manage it; what is inside by everyone who may edit. */
+function access(row: Row, space?: Space): Schema['DriveItem']['access'] {
+  if (row.space === 'share:' + row.id) return space?.manage ? 'manage' : 'view'
+  return space?.edit ? 'edit' : 'view'
+}
+export function view(row: Row, open: Space[]): Schema['DriveItem'] {
   return {
     id: row.id,
     etag: tag(row.version),
@@ -52,16 +73,28 @@ export function view(row: Row): Schema['DriveItem'] {
     createdById: row.created_by,
     updatedAt: row.updated_at.toISOString(),
     hasPreview: row.preview,
+    shared: isShare(row.space),
+    access: access(
+      row,
+      open.find((space) => space.id === row.space),
+    ),
+    ...(row.shared_with ? { sharedWith: row.shared_with } : {}),
     ...(row.trashed_at ? { trashedAt: row.trashed_at.toISOString() } : {}),
   }
 }
 
+/** The item as the caller sees it now. */
+export async function shown(ctx: Access, id: string) {
+  return view(await item(ctx, id), await spaces(ctx))
+}
 /** An item that is not in the trash, in a space the caller may open, or change when `edit` is set. */
 export async function item(ctx: Access, id: string, edit = false, kind?: Row['kind']) {
   const row = await one<Row>(ctx.db, `${select} AND i.id=$2 AND i.trash_id IS NULL`, [ctx.tenant, id])
   const space = (await spaces(ctx)).find((one) => one.id === row.space)
   if (!space || (kind && row.kind !== kind)) fail(404, 'NOT_FOUND')
   if (edit && !space.edit) fail(403, 'FORBIDDEN')
+  // Only opening the folder and adding to it, never the folder itself, is up to those who may edit.
+  if (edit && kind !== 'folder' && row.space === 'share:' + row.id && !space.manage) fail(403, 'FORBIDDEN')
   return row
 }
 /** Where something new goes: a folder, or the top of my drive. */
@@ -125,11 +158,11 @@ async function createFolder(ctx: Access) {
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO drive_items(tenant_id,space,owner_id,parent_id,kind,name,created_by)
-     VALUES($1,$2,$3,$4,'folder',$5,$3) RETURNING id`,
-    [ctx.tenant, at.space, ctx.member, at.parent, name],
+     VALUES($1,$2,$3,$4,'folder',$5,$6) RETURNING id`,
+    [ctx.tenant, at.space, ownerOf(at.space), at.parent, name, ctx.member],
   )
   await audit(ctx, 'created', 'drive', id)
-  return ok(view(await item(ctx, id)), 201)
+  return ok(await shown(ctx, id), 201)
 }
 
 async function usage(ctx: Access): Promise<Schema['DriveUsage']> {
@@ -164,8 +197,8 @@ async function upload(ctx: Access) {
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO drive_items(tenant_id,space,owner_id,parent_id,kind,name,bytes,digest,created_by)
-     VALUES($1,$2,$3,$4,'file',$5,$6,$7,$3) RETURNING id`,
-    [ctx.tenant, at.space, ctx.member, at.parent, name, input.file.length, input.digest],
+     VALUES($1,$2,$3,$4,'file',$5,$6,$7,$8) RETURNING id`,
+    [ctx.tenant, at.space, ownerOf(at.space), at.parent, name, input.file.length, input.digest, ctx.member],
   )
   const preview = await thumbnail(input)
   if (preview && preview.length <= 262144)
@@ -177,7 +210,7 @@ async function upload(ctx: Access) {
   ctx.onRollback = () => removeObject(ctx.tenant, id)
   await putObject(ctx.tenant, id, input.file)
   await audit(ctx, 'uploaded', 'drive', id)
-  return ok(view(await item(ctx, id)), 201)
+  return ok(await shown(ctx, id), 201)
 }
 async function download(ctx: Access): Promise<Reply> {
   const row = await item(ctx, ctx.params.id, false, 'file')
@@ -209,14 +242,20 @@ async function rename(ctx: Access) {
     [ctx.tenant, row.id, name],
   )
   await audit(ctx, 'renamed', 'drive', row.id)
-  return ok(view(await item(ctx, row.id)))
+  return ok(await shown(ctx, row.id))
 }
 async function move(ctx: Access) {
   const row = await item(ctx, ctx.params.id, true)
   check(ctx, row.version)
+  // A shared folder is a place of its own, not something that can be put inside another.
+  if (row.space === 'share:' + row.id) fail(403, 'FORBIDDEN')
   const input = ctx.body as Schema['DriveMoveInput']
   const at = await place(ctx, input.folderId)
-  if (at.space === row.space && at.parent === row.parent_id) return ok(view(row))
+  // The person was told who will see it. When that has changed since, they decide again.
+  const top = topOf(at.space)
+  if (top && at.space !== row.space && input.shareEtag !== tag((await item(ctx, top)).version))
+    fail(409, 'DRIVE_SHARE_CHANGED')
+  if (at.space === row.space && at.parent === row.parent_id) return ok(await shown(ctx, row.id))
   const { rows } = await ctx.db.query<{ id: string }>(`${tree} SELECT id FROM tree`, [ctx.tenant, row.id])
   const ids = rows.map((one) => one.id)
   if (at.parent && ids.includes(at.parent)) fail(422, 'DRIVE_LOOP')
@@ -224,19 +263,19 @@ async function move(ctx: Access) {
   // What was deleted from inside stays where it was deleted, out of sight of the new place.
   if (at.space !== row.space)
     await ctx.db.query(
-      `UPDATE drive_items SET parent_id=NULL
+      `UPDATE drive_items SET parent_id=$3
        WHERE tenant_id=$1 AND trash_id=id AND parent_id=ANY($2::text[])`,
-      [ctx.tenant, ids],
+      [ctx.tenant, ids, topOf(row.space)],
     )
   // One statement for the whole folder: no part of it can stay behind in the old space.
   await ctx.db.query(
     `UPDATE drive_items SET space=$3,owner_id=$4,version=version+1,
        parent_id=CASE WHEN id=$5 THEN $6 ELSE parent_id END,name=CASE WHEN id=$5 THEN $7 ELSE name END
      WHERE tenant_id=$1 AND id=ANY($2::text[])`,
-    [ctx.tenant, ids, at.space, ctx.member, row.id, at.parent, name],
+    [ctx.tenant, ids, at.space, ownerOf(at.space), row.id, at.parent, name],
   )
   await audit(ctx, 'moved', 'drive', row.id)
-  return ok(view(await item(ctx, row.id)))
+  return ok(await shown(ctx, row.id))
 }
 
 async function list(ctx: Access) {
@@ -246,17 +285,25 @@ async function list(ctx: Access) {
     `${select} AND i.space=$2 AND i.parent_id IS NOT DISTINCT FROM $3 AND i.trash_id IS NULL ${order}`,
     [ctx.tenant, folder?.space ?? mine(ctx), folder?.id ?? null],
   )
-  return ok(page(ctx, rows.map(view)))
+  const open = await spaces(ctx)
+  return ok(
+    page(
+      ctx,
+      rows.map((row) => view(row, open)),
+    ),
+  )
 }
 async function search(ctx: Access) {
   const { query } = ctx.body as Schema['DriveSearch']
   const term = query.normalize('NFC').trim()
   if (!term) fail(422, 'INVALID_INPUT')
+  const open = await spaces(ctx)
   const { rows } = await ctx.db.query<Row>(
     `${select} AND i.space=ANY($2::text[]) AND i.trash_id IS NULL AND strpos(lower(i.name),lower($3))>0 ${order}`,
-    [ctx.tenant, (await spaces(ctx)).map((space) => space.id), term],
+    [ctx.tenant, open.map((space) => space.id), term],
   )
-  return ok({ items: rows.slice(0, 200).map(view), total: rows.length } satisfies Schema['DriveResults'])
+  const items = rows.slice(0, 200).map((row) => view(row, open))
+  return ok({ items, total: rows.length } satisfies Schema['DriveResults'])
 }
 async function folder(ctx: Access): Promise<Schema['DriveFolder']> {
   const row = await item(ctx, ctx.params.id, false, 'folder')
@@ -268,16 +315,24 @@ async function folder(ctx: Access): Promise<Schema['DriveFolder']> {
      SELECT id,name FROM path ORDER BY depth DESC`,
     [ctx.tenant, row.id],
   )
-  return { id: row.id, path }
+  const top = topOf(row.space)
+  const canEdit = !!(await spaces(ctx)).find((space) => space.id === row.space)?.edit
+  return { id: row.id, path, canEdit, ...(top ? { share: await shown(ctx, top) } : {}) }
 }
 /** Folders something can be moved to. */
 async function targets(ctx: Access): Promise<Schema['DriveTarget'][]> {
-  const { rows } = await ctx.db.query(
-    `SELECT id,name,parent_id AS "parentId" FROM drive_items
-     WHERE tenant_id=$1 AND space=ANY($2::text[]) AND kind='folder' AND trash_id IS NULL ORDER BY lower(name),id`,
+  const { rows } = await ctx.db.query<Row>(
+    `${select} AND i.space=ANY($2::text[]) AND i.kind='folder' AND i.trash_id IS NULL ORDER BY lower(i.name),i.id`,
     [ctx.tenant, (await spaces(ctx)).filter((space) => space.edit).map((space) => space.id)],
   )
-  return rows
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    parentId: row.parent_id,
+    ...(row.shared_with
+      ? { share: { etag: tag(row.version), createdById: row.created_by, sharedWith: row.shared_with } }
+      : {}),
+  }))
 }
 
 export async function drive(ctx: Access): Promise<Reply> {
@@ -310,15 +365,21 @@ export async function drive(ctx: Access): Promise<Reply> {
     case 'listDriveTrash':
       return ok(page(ctx, await trashList(ctx)))
     case 'restoreDriveItem':
-      return ok(view(await restore(ctx)))
+      return ok(await restore(ctx))
     case 'emptyDriveTrash':
       await emptyTrash(ctx)
       return empty
+    case 'listDriveShares':
+      return ok(page(ctx, await listShares(ctx)))
+    case 'createDriveShare':
+      return ok(await createShare(ctx), 201)
+    case 'updateDriveShare':
+      return ok(await updateShare(ctx))
     default:
       return fail(404, 'NOT_FOUND')
   }
 }
 /** The same command again answers with the item as it is now, if the caller may still open it. */
 export async function replayDrive(ctx: Access, id: string, status: number) {
-  return ok(view(await item(ctx, id)), status)
+  return ok(await shown(ctx, id), status)
 }

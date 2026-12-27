@@ -1,8 +1,43 @@
 import type { Schema } from '@mingle/contracts'
 import { File, FileImage, FileSpreadsheet, FileText, FolderClosed, type LucideIcon } from 'lucide-react'
+import type { Directory } from './workspace-data'
 import { findProgram, hasMacro } from '../../../server/src/executable'
 
 export type DriveItem = Schema['DriveItem']
+
+export type Grant = Schema['DriveGrant']
+export const everyone = '전체 구성원'
+/** Where an item is, for lists that mix several places. */
+export const placeOf = (item: DriveItem) => item.parentName ?? (item.shared ? '공유 폴더' : '내 드라이브')
+export function grantName({ teams, names }: Directory, { kind, id }: Grant) {
+  if (kind === 'everyone') return everyone
+  const name =
+    kind === 'team'
+      ? teams.find((team) => team.id === id)?.name
+      : names.find((person) => person.id === id)?.displayName
+  return name ?? '확인 불가'
+}
+export const grantNames = (directory: Directory, grants: Grant[] = []) =>
+  grants.map((grant) => grantName(directory, grant)).join(', ')
+/** The people a team stands for, those of the teams below it included. */
+export function teamPeople({ teams, members }: Directory, id: string) {
+  const ids = new Set([id])
+  for (const known of ids) for (const team of teams) if (team.parentId === known) ids.add(team.id)
+  return members.filter((person) => person.teamIds.some((team) => ids.has(team))).map((person) => person.id)
+}
+/** How many people use a shared folder now, the one who made it included. */
+export function peopleCount(directory: Directory, folder: DriveItem) {
+  const { members } = directory
+  const ids = (folder.sharedWith ?? []).flatMap(({ kind, id }) =>
+    kind === 'everyone'
+      ? members.map((person) => person.id)
+      : kind === 'team'
+        ? teamPeople(directory, id ?? '')
+        : [id],
+  )
+  const here = new Set([folder.createdById, ...ids])
+  return members.filter((person) => here.has(person.id)).length
+}
 
 type Look = { icon: LucideIcon; tone: 'lilac' | 'blue' | 'mint' | 'rose' | 'gray' }
 const looks: [RegExp, Look][] = [

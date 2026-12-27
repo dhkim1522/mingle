@@ -699,7 +699,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   <Attendance client={client} session={session} />
                 </main>
               )}
-              {area === 'drive' && <Drive client={client} session={session} uploads={uploads} />}
+              {area === 'drive' && <Drive directory={directory} uploads={uploads} />}
               {area === 'directory' && (
                 <AddressBook
                   directory={directory}

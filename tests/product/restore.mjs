@@ -149,6 +149,7 @@ const tables = [
   'staff_corrections',
   'drive_items',
   'drive_previews',
+  'drive_shares',
 ]
 async function simulate(target) {
   // A later suspension and an update belonging to another company must survive.
@@ -178,6 +179,7 @@ async function simulate(target) {
     "DELETE FROM tasks WHERE tenant_id='sand'",
     "DELETE FROM leave_entries WHERE tenant_id='sand'",
     "DELETE FROM drive_previews WHERE tenant_id='sand'",
+    "DELETE FROM drive_shares WHERE tenant_id='sand'",
     "DELETE FROM drive_items WHERE tenant_id='sand'",
     "UPDATE messages SET body='손상' WHERE tenant_id='sand' AND body IS NOT NULL",
     "UPDATE staff_corrections SET reason='손상' WHERE tenant_id='sand'",
@@ -199,7 +201,14 @@ async function recover(target, backup, objects, dir, verify) {
   for (const [id, data] of restored) await writeFile(join(dir, id), data, { mode: 0o600, flag: 'wx' })
   await target.query('BEGIN')
   try {
-    for (const name of ['tasks', 'task_sources', 'leave_entries', 'drive_items', 'drive_previews']) {
+    for (const name of [
+      'tasks',
+      'task_sources',
+      'leave_entries',
+      'drive_items',
+      'drive_previews',
+      'drive_shares',
+    ]) {
       const data = await rows(backup, name, 'sand')
       await target.query(
         `INSERT INTO ${name} SELECT * FROM json_populate_recordset(NULL::${name},$1)

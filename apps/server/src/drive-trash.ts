@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg'
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, check, fail, one } from './core'
-import { freeName, item, type Place, type Row, select, spaces, tree, view } from './drive'
+import { freeName, item, type Place, type Row, select, shown, spaces, topOf, tree, view } from './drive'
 import { removeObject } from './objects'
 
 export const trashDays = 30
@@ -10,14 +10,16 @@ export const trashDays = 30
 async function trashed(ctx: Access, id?: string) {
   const open = (await spaces(ctx)).filter((space) => space.edit).map((space) => space.id)
   const { rows } = await ctx.db.query<Row>(
-    `${select} AND i.trash_id=i.id AND i.trashed_by=$2 AND i.space=ANY($3::text[])
+    `${select} AND i.trash_id=i.id AND i.trashed_by=$2
+       AND (i.space=ANY($3::text[]) OR i.space='share:'||i.id)
        AND ($4::text IS NULL OR i.id=$4) ORDER BY i.trashed_at DESC,i.id`,
     [ctx.tenant, ctx.member, open, id],
   )
   return rows
 }
 export async function trashList(ctx: Access): Promise<Schema['DriveItem'][]> {
-  return (await trashed(ctx)).map(view)
+  const open = await spaces(ctx)
+  return (await trashed(ctx)).map((row) => view(row, open))
 }
 
 export async function trash(ctx: Access) {
@@ -38,7 +40,8 @@ async function origin(ctx: Access, row: Row): Promise<Place> {
     'SELECT 1 FROM drive_items WHERE tenant_id=$1 AND id=$2 AND trash_id IS NULL',
     [ctx.tenant, row.parent_id],
   )
-  return { space: row.space, parent: rowCount ? row.parent_id : null }
+  const top = topOf(row.space)
+  return { space: row.space, parent: rowCount ? row.parent_id : top === row.id ? null : top }
 }
 export async function restore(ctx: Access) {
   const [row] = await trashed(ctx, ctx.params.id)
@@ -52,22 +55,26 @@ export async function restore(ctx: Access) {
     [ctx.tenant, row.id, at.parent, name],
   )
   await audit(ctx, 'restored', 'drive', row.id)
-  return item(ctx, row.id)
+  return shown(ctx, row.id)
 }
 
 /** Deletes for good. The files themselves are removed after this commits. */
 async function purge(db: PoolClient, tenant: string, ids: string[]) {
   if (!ids.length) return
   // What someone deleted separately from inside is still theirs to restore, so it moves to the top.
+  // A shared folder takes everything inside with it: without the folder there is no place to restore to.
+  const spaces = ids.map((id) => 'share:' + id)
   await db.query(
-    `UPDATE drive_items SET parent_id=NULL WHERE tenant_id=$1 AND trash_id=id AND id<>ALL($2::text[])
+    `UPDATE drive_items SET parent_id=CASE WHEN owner_id IS NULL THEN substr(space,7) END
+     WHERE tenant_id=$1 AND trash_id=id AND id<>ALL($2::text[]) AND space<>ALL($3::text[])
        AND parent_id IN (SELECT id FROM drive_items WHERE tenant_id=$1 AND trash_id=ANY($2::text[]))`,
-    [tenant, ids],
+    [tenant, ids, spaces],
   )
   await db.query(
-    `WITH gone AS (DELETE FROM drive_items WHERE tenant_id=$1 AND trash_id=ANY($2::text[]) RETURNING id,kind)
+    `WITH gone AS (DELETE FROM drive_items WHERE tenant_id=$1
+       AND (trash_id=ANY($2::text[]) OR space=ANY($3::text[])) RETURNING id,kind)
      INSERT INTO drive_purges(tenant_id,id) SELECT $1,id FROM gone WHERE kind='file'`,
-    [tenant, ids],
+    [tenant, ids, spaces],
   )
 }
 export async function emptyTrash(ctx: Access) {

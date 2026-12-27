@@ -177,6 +177,7 @@ function memberFlow(key) {
           'between',
         ),
         btn('일정', 'company-calendar', 'calendar-days'),
+        btn('드라이브', 'drive', 'hard-drive'),
         btn('주소록', 'contacts', 'contact-round'),
         btn('근태', 'attendance', 'clock-3'),
         btn('관리자 시스템', 'home', 'external-link'),

@@ -85,6 +85,10 @@ export function driveCalls(client) {
     trashed: async () => (await each('/drive/trash')).items,
     empty: () => client.request('DELETE', '/drive/trash', undefined, 204),
     find: (query) => client.request('POST', '/drive/search', { query }, 200),
+    share: (name, sharedWith, status = 201) => client.post('/drive/shares', { name, sharedWith }, status),
+    people: (item, sharedWith, status = 200) =>
+      client.request('PUT', '/drive/shares/' + item.id, { sharedWith }, status, { 'If-Match': item.etag }),
+    shares: async () => (await each('/drive/shares')).items,
     content: (item, status) => client.get(`/drive/files/${item.id}/content`, status),
   }
 }
@@ -261,6 +265,319 @@ export async function driveTest(origin, keys) {
   const { upload, folder } = driveCalls(min)
   const shelf = await folder('복구 확인')
   await upload('복구.png', picture, shelf.id)
+}
+const team = (id, role = 'view') => ({ kind: 'team', id, role })
+const member = (id, role = 'view') => ({ kind: 'member', id, role })
+export async function driveShareTest(origin, keys) {
+  const {
+    leader,
+    people,
+    team: design,
+  } = await driveCompany(origin, keys, [
+    ['ga', '박솔', true],
+    ['na', '이윤서', false],
+    ['da', '정다은', false],
+    ['ra', '최은호', false],
+  ])
+  const [ga, na, da, ra] = people
+  const { leader: outsider, team: otherTeam } = await driveCompany(origin, keys, [])
+  const patch = async (id, body) => {
+    const { etag } = await leader.get('/admin/members/' + id)
+    return leader.patch('/admin/members/' + id, body, etag)
+  }
+  const signIn = async (who) => {
+    const client = api(origin)
+    await client.post('/auth/login', { email: who.email, password: who.password }, 200)
+    await client.post('/auth/sessions', { membershipId: who.id })
+    Object.assign(who, client, driveCalls(client))
+  }
+  const closed = async (who, folder, file) => {
+    assert.ok(!(await who.shares()).some((one) => one.id === folder.id))
+    await who.get('/drive/folders/' + folder.id, 404)
+    await who.get('/drive/items?folderId=' + folder.id, 404)
+    await who.content(file, 404)
+    await who.get(`/drive/files/${file.id}/preview`, 404)
+    await who.rename(file, '훔침.png', 404)
+    await who.trash(file, 404)
+    await who.move(file, null, 404)
+    await who.upload('넣기.txt', text(), folder.id, 404)
+    assert.ok(!(await who.find('시안')).items.some((one) => one.id === file.id))
+  }
+
+  // A team below the shared one is included. Everyone else, another company too, sees nothing.
+  const below = await leader.post('/admin/teams', { name: '브랜드팀', parentId: design.id })
+  await patch(da.id, { teamIds: [below.id] })
+  await signIn(da)
+  let folder = await leader.share('디자인 자료', [team(design.id, 'edit'), member(na.id)])
+  assert.deepEqual([folder.access, folder.shared, folder.parentId], ['manage', true, null])
+  assert.deepEqual(folder.sharedWith, [team(design.id, 'edit'), member(na.id)])
+  const draft = await ga.upload('첫 화면 시안.png', picture, folder.id)
+  assert.deepEqual([draft.createdById, draft.access, draft.shared], [ga.id, 'edit', true])
+  assert.deepEqual(await da.names(folder.id), ['첫 화면 시안.png'])
+  assert.deepEqual(await na.content(draft), picture)
+  await closed(ra, folder, draft)
+  await closed(outsider, folder, draft)
+
+  // Looking on is not changing, and editing inside is not managing the folder.
+  assert.equal((await na.shares())[0].access, 'view')
+  await na.upload('넣기.txt', text(), folder.id, 403)
+  await na.folder('넣기', folder.id, 403)
+  await na.rename(draft, '바꿈.png', 403)
+  await na.move(draft, null, 403)
+  await na.trash(draft, 403)
+  await na.move(await na.upload('내 것.txt'), folder.id, 403)
+  assert.ok(!(await na.get('/drive/folders')).items.some((one) => one.id === folder.id))
+  for (const who of [ga, na]) {
+    await who.people(folder, [], 403)
+    await who.rename(folder, '바꿈', 403)
+    await who.trash(folder, 403)
+  }
+  await ga.move(folder, null, 403)
+  await leader.move(folder, null, 403)
+  const inside = await ga.folder('로고', folder.id)
+  await leader.people(inside, [], 404)
+  await outsider.people(folder, [], 404)
+
+  // Only people and teams of this company, each once.
+  for (const wrong of [
+    [member(outsider.id)],
+    [team(otherTeam.id)],
+    [member(ga.id), member(ga.id, 'edit')],
+    [{ kind: 'everyone', id: ga.id, role: 'view' }],
+    [{ kind: 'team', id: null, role: 'view' }],
+    [{ kind: 'member', id: design.id, role: 'view' }],
+  ]) {
+    await leader.share('틀림', wrong, 422)
+    await leader.people(folder, wrong, 422)
+  }
+  assert.equal((await leader.shares()).length, 1)
+
+  // Moving in shows it to the folder's people, but only when the mover saw who they are now.
+  const mine = await ga.folder('초안')
+  const secret = await ga.upload('비공개 시안.txt', text(), mine.id)
+  const thrown = await ga.upload('버린 시안.txt', text(), mine.id)
+  await ga.trash(thrown)
+  await na.content(secret, 404)
+  assert.equal(await ga.move(mine, folder.id, 409), 'DRIVE_SHARE_CHANGED')
+  const seen = (await ga.get('/drive/folders')).items.find((one) => one.id === folder.id).share
+  assert.deepEqual(seen.sharedWith, folder.sharedWith)
+  folder = await leader.people(folder, [team(design.id, 'edit'), member(na.id), member(ra.id)])
+  assert.equal(await leader.people({ ...folder, etag: seen.etag }, [], 412), 'VERSION_CONFLICT')
+  assert.equal(await ga.move(mine, folder.id, 409, { shareEtag: seen.etag }), 'DRIVE_SHARE_CHANGED')
+  let moved = await ga.move(mine, folder.id, 200, { shareEtag: folder.etag })
+  await na.content(secret)
+  // What was thrown away before stays with the one who did, out of the shared folder.
+  assert.deepEqual(
+    (await ga.trashed()).map((one) => [one.name, one.shared]),
+    [['버린 시안.txt', false]],
+  )
+  assert.equal((await ga.restore(thrown)).shared, false)
+  // Inside the same shared folder nothing changes for anyone, so nothing has to be confirmed.
+  moved = await ga.move(moved, inside.id)
+  assert.equal(
+    await ga.move(await ga.get('/drive/folders/' + inside.id).then(() => inside), moved.id, 422),
+    'DRIVE_LOOP',
+  )
+  moved = await ga.move(moved, null)
+  assert.equal(moved.shared, false)
+  await na.content(secret, 404)
+  await leader.content(secret, 404)
+
+  // A folder moved to another shared folder follows the people of that one, all the way down.
+  const second = await leader.share('디자인 자료', [member(ra.id)])
+  const sub = await leader.folder('하위', inside.id)
+  const deep = await leader.upload('깊은 시안.txt', text(), sub.id)
+  await na.content(deep)
+  const insideNow = (await leader.get('/drive/items?folderId=' + folder.id)).items.find(
+    (one) => one.id === inside.id,
+  )
+  await leader.move(insideNow, second.id, 200, { shareEtag: second.etag })
+  await na.content(deep, 404)
+  await na.get('/drive/folders/' + sub.id, 404)
+  await ra.content(deep)
+
+  // Taken off the folder: closed from the next request, without signing out.
+  folder = await leader.people(folder, [team(design.id, 'edit')])
+  await closed(na, folder, draft)
+  // Everyone: the one who was nowhere on the list can look too.
+  folder = await leader.people(folder, [
+    { kind: 'everyone', id: null, role: 'view' },
+    team(design.id, 'edit'),
+  ])
+  await ra.content(draft)
+  await na.trash(draft, 403)
+  await outsider.content(draft, 404)
+  assert.equal((await da.shares()).length, 1)
+  folder = await leader.people(folder, [team(design.id, 'edit')])
+
+  // Leaving the team closes the folder, also for what they had thrown away there.
+  const old = await da.upload('옛 시안.txt', text(), folder.id)
+  await da.trash(old)
+  assert.equal((await leader.trashed()).length, 0)
+  assert.equal((await da.trashed())[0].parentName, '디자인 자료')
+  await patch(da.id, { teamIds: [] })
+  await signIn(da)
+  await closed(da, folder, draft)
+  assert.deepEqual(await da.trashed(), [])
+  await da.restore(old, 404)
+  await patch(da.id, { teamIds: [below.id] })
+  await signIn(da)
+  assert.equal((await da.restore(old)).parentId, folder.id)
+
+  // Thrown away whole: gone for everyone, back as it was.
+  await leader.trash(folder)
+  await closed(ga, folder, draft)
+  await closed(leader, folder, draft)
+  await ga.restore(folder, 404)
+  folder = await leader.restore(folder)
+  assert.deepEqual(folder.sharedWith, [team(design.id, 'edit')])
+  await ga.content(draft)
+
+  // The one who left takes nothing along, and those who may edit look after their folder.
+  const theirs = await ga.share('팀 양식', [member(na.id, 'edit'), member(ra.id)])
+  const form = await ga.upload('양식 시안.txt', text(), theirs.id)
+  await na.people(theirs, [], 403)
+  await patch(ga.id, { status: 'departed', handoverId: leader.id })
+  assert.deepEqual(await leader.content(draft), picture)
+  assert.deepEqual(await na.content(form), text())
+  assert.equal((await ra.shares()).find((one) => one.id === theirs.id).access, 'view')
+  const taken = (await na.shares())[0]
+  assert.equal(taken.access, 'manage')
+  await ra.people(taken, [], 403)
+  await na.people(taken, [member(na.id, 'edit')])
+  await ra.content(form, 404)
+  assert.equal(await leader.people(folder, [member(ga.id)], 422), 'INVALID_INPUT')
+
+  // Emptying the trash after deleting a shared folder removes everything that was in it.
+  const { tenant } = await fixture(
+    origin,
+    async (db) => (await db.query('SELECT tenant_id AS tenant FROM members WHERE id=$1', [na.id])).rows[0],
+  )
+  const stored = (id) => existsSync(join(localDirectory('test'), 'assets', tenant, id))
+  await da.trash(await da.upload('따로 버림.txt', text(), folder.id))
+  await leader.trash(folder)
+  await leader.empty()
+  for (let n = 0; n < 40 && stored(draft.id); n++) await pause(50)
+  assert.ok(!stored(draft.id) && stored(form.id) && stored(deep.id))
+  assert.deepEqual(await da.trashed(), [])
+
+  // For the recovery rehearsal.
+  const min = api(origin)
+  await min.login('min', keys.min, 'sand')
+  await driveCalls(min).share('복구 확인', [{ kind: 'everyone', id: null, role: 'view' }])
+}
+export async function driveShareScreens(browser, origin, keys) {
+  const {
+    leader: me,
+    people: [sol, yun],
+  } = await driveCompany(origin, keys, [
+    ['sol', '박솔', true],
+    ['yun', '이윤서', false],
+  ])
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const button = (name, root = page) => root.getByRole('button', { name, exact: typeof name === 'string' })
+  const main = page.locator('main.drive')
+  const dialog = page.getByRole('dialog')
+  const places = page.getByRole('navigation', { name: '드라이브' })
+  const row = (name) =>
+    main
+      .locator('.drive-body')
+      .getByRole('listitem')
+      .filter({ has: page.getByText(name, { exact: true }) })
+  const menuOf = async (name) => {
+    await button(name + ' 메뉴', main).click()
+    return page.getByRole('menuitem')
+  }
+  try {
+    await loginPage(page, origin, { [me.email]: me.password }, me.email)
+    await button('드라이브').click()
+    await button('공유 폴더', places).click()
+    await expect(main.getByText('공유 폴더가 없어요')).toBeVisible()
+    await button('공유 폴더 만들기', main).click()
+    await dialog.getByLabel('폴더 이름').fill('디자인 자료')
+    await button(/^함께 쓰는 사람/, dialog).click()
+    const list = page.getByRole('group', { name: '함께 쓰는 사람', exact: true })
+    await expect(list.getByRole('checkbox', { name: /김하늘/ })).toHaveCount(0)
+    await list.getByRole('searchbox', { name: '팀·이름 검색' }).fill('디자인팀')
+    await list.getByRole('checkbox', { name: /^디자인팀/ }).check()
+    await list.getByRole('searchbox').fill('이윤서')
+    await list.getByRole('checkbox', { name: /이윤서/ }).check()
+    await page.keyboard.press('Escape')
+    // Someone new may only look until told otherwise.
+    await expect(button('디자인팀 권한 보기', dialog)).toBeVisible()
+    await button('디자인팀 권한 보기', dialog).click()
+    await page.getByRole('menuitemradio', { name: '편집' }).click()
+    await expect(button('디자인팀 권한 편집', dialog)).toBeVisible()
+    await button('만들기', dialog).click()
+    // It opens right away, so the first file goes there.
+    await expect(main.getByRole('heading', { level: 1 })).toContainText('디자인 자료')
+    await expect(button('함께 쓰는 사람 3명', main)).toBeVisible()
+    await page
+      .locator('main.drive input[type=file]')
+      .setInputFiles({ name: '공개.txt', mimeType: 'text/plain', buffer: text() })
+    await expect(row('공개.txt')).toContainText('김하늘')
+    const [folder] = await yun.shares()
+    assert.deepEqual(folder.sharedWith, [team((await me.get('/teams')).items[0].id, 'edit'), member(yun.id)])
+
+    // Who will see it is said before moving.
+    await button('내 드라이브', places).click()
+    await page
+      .locator('main.drive input[type=file]')
+      .setInputFiles({ name: '초안.txt', mimeType: 'text/plain', buffer: text() })
+    await expect(row('초안.txt')).toBeVisible()
+    await (await menuOf('초안.txt')).filter({ hasText: '이동' }).click()
+    await button('디자인 자료', dialog).click()
+    await expect(dialog.getByRole('status')).toHaveText('공개 대상: 디자인팀, 이윤서')
+    // Changed meanwhile: nothing moves, and the new people are shown.
+    const now = await me.people(folder, [member(sol.id)])
+    await button('이동', dialog).click()
+    await expect(dialog.getByText('함께 쓰는 사람이 바뀌었어요. 확인하고 다시 옮겨 주세요.')).toBeVisible()
+    await expect(dialog.getByRole('status')).toHaveText('공개 대상: 박솔')
+    await button('이동', dialog).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(row('초안.txt')).toHaveCount(0)
+
+    // Taking someone off.
+    await button('공유 폴더', places).click()
+    await expect(row('디자인 자료')).toContainText('박솔')
+    await (await menuOf('디자인 자료')).filter({ hasText: '함께 쓰는 사람' }).click()
+    await expect(dialog).toHaveAccessibleName('디자인 자료 공유')
+    await button('박솔 권한 보기', dialog).click()
+    await page.getByRole('menuitem', { name: '공유 해제' }).click()
+    await button('저장', dialog).click()
+    await expect(dialog).toHaveCount(0)
+    assert.deepEqual(await sol.shares(), [])
+    const [open] = await me.shares()
+    assert.notEqual(open.etag, now.etag)
+
+    // The one who may only look gets nothing to change with.
+    await me.people(open, [member(yun.id)])
+    const other = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+    other.setDefaultTimeout(10000)
+    await loginPage(other, origin, { [yun.email]: yun.password }, yun.email)
+    await button('더보기', other).click()
+    await button('드라이브', other.getByRole('dialog')).click()
+    const phone = other.locator('main.drive')
+    await button('공유 폴더', phone).click()
+    await phone.getByRole('listitem').getByRole('button').first().click()
+    await expect(phone.getByText('초안.txt')).toBeVisible()
+    await expect(button('올리기', phone)).toHaveCount(0)
+    await expect(button('새 폴더', phone)).toHaveCount(0)
+    await button('초안.txt 메뉴', phone).click()
+    await expect(other.getByRole('dialog').getByRole('button')).toHaveText(['내려받기'])
+    await other.keyboard.press('Escape')
+    await button('함께 쓰는 사람 2명', phone).click()
+    await expect(button('저장', other.getByRole('dialog'))).toHaveCount(0)
+    await expect(other.getByRole('dialog').getByRole('listitem')).toHaveCount(2)
+    await other.context().close()
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
 }
 export async function driveScreens(browser, origin, keys) {
   const { leader: me } = await driveCompany(origin, keys, [])

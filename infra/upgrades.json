@@ -38,5 +38,6 @@
   "044": ["044-contract-edit.sql"],
   "045": ["045-operator-otp.sql"],
   "046": ["046-recovery-email.sql"],
-  "047": ["047-drive.sql"]
+  "047": ["047-drive.sql"],
+  "048": ["048-drive-share.sql"]
 }

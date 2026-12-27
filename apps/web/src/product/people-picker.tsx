@@ -52,9 +52,11 @@ function fullName(directory: PeopleDirectory, id: string) {
   return nameOf(directory.names, id) + (more ? ` (${more})` : '')
 }
 
-/** Group rooms offered above the people, for a message that may go to both. */
+/** Group rooms or teams offered above the people, for what may go to both. */
 export type RoomChoices = {
-  rooms: { id: string; name: string }[]
+  rooms: { id: string; name: string; tag?: string }[]
+  /** What they are, at the right of each without one of its own. */
+  tag?: string
   value: string[]
   max: number
   onChange: (ids: string[]) => void
@@ -134,7 +136,7 @@ function PeopleList({
     <div role="group" aria-label={name} className="mg-pick-box">
       {/* Teams are searched too, though the field only asks for a name. */}
       <SearchField
-        label={rooms ? '대화방·이름 검색' : '이름 검색'}
+        label={rooms ? `${rooms.tag ?? '대화방'}·이름 검색` : '이름 검색'}
         autoComplete="off"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -169,7 +171,7 @@ function PeopleList({
               <PickPerson
                 key={room.id}
                 name={room.name}
-                tag="대화방"
+                tag={room.tag ?? rooms.tag ?? '대화방'}
                 kind="many"
                 checked={checked}
                 disabled={!checked && rooms.value.length >= rooms.max}
@@ -377,7 +379,10 @@ export function PeopleField({
     <PickField
       label={
         <>
-          {label} {multiple && names.length > 0 && <Badge>{names.length + (rooms ? '곳' : '명')}</Badge>}
+          {label}{' '}
+          {multiple && display === undefined && names.length > 0 && (
+            <Badge>{names.length + (rooms ? '곳' : '명')}</Badge>
+          )}
         </>
       }
       value={display ?? names.join(ordered ? ' → ' : ', ')}
