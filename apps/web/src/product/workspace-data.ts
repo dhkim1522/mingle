@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, type Client } from './api'
+import { toast } from '@mingle/ui'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { type Client, isTransient } from './api'
 import { nameOf, type PersonLabel } from './business-labels'
 import { errorMessage } from './controls'
 
@@ -107,8 +108,7 @@ export function useRows<T>(
         })
         .catch((e) => {
           if (signal.aborted) return
-          const transient =
-            e instanceof TypeError || (e instanceof ApiError && (e.status >= 500 || e.status === 429))
+          const transient = isTransient(e)
           setState((previous) => ({
             client,
             path,
@@ -137,6 +137,59 @@ export function useRows<T>(
     loading: result?.loading ?? false,
     reload,
   }
+}
+
+/**
+ * The newest version of the event open in a detail, taken from the list behind it. A list can miss it just
+ * because it failed to load or the event moved to another month, so the event itself is read before the
+ * detail is closed. A temporary failure keeps what is open until the next read of the list.
+ */
+export function useLatestEvent<T extends { id: string }>(
+  client: Client,
+  opened: T | undefined,
+  {
+    path,
+    listed,
+    read,
+    ended = () => false,
+    close,
+  }: {
+    path: string
+    listed?: T
+    /** Identifies the last finished read of the list. Empty while there is none for the current revision. */
+    read: unknown
+    ended?: (item: T) => boolean
+    close: () => void
+  },
+) {
+  const [seen, see] = useState<T>()
+  useEffect(() => {
+    if (listed) see(listed)
+  }, [listed])
+  const missing = read && !listed ? opened?.id : undefined
+  const settle = useEffectEvent((item?: T) => {
+    if (item && !ended(item)) {
+      see(item)
+      return
+    }
+    close()
+    toast.info('일정이 변경되었거나 더 이상 볼 수 없어요.')
+  })
+  useEffect(() => {
+    if (!missing || !read) return
+    const controller = new AbortController()
+    const { signal } = controller
+    client
+      .request<T>(`${path}/${missing}`, { signal })
+      .then((item) => {
+        if (!signal.aborted) settle(item)
+      })
+      .catch((error) => {
+        if (!signal.aborted && !isTransient(error)) settle()
+      })
+    return () => controller.abort()
+  }, [client, path, missing, read])
+  return listed ?? (seen?.id === opened?.id ? seen : undefined) ?? opened
 }
 
 // An unnamed group shows up to three others by name, as the server lists it.

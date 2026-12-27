@@ -45,6 +45,7 @@ import {
   type Schedule,
   type Task,
   type Team,
+  useLatestEvent,
   useRows,
   wallClock,
 } from './workspace-data'
@@ -183,6 +184,14 @@ function TeamPanel({
   params.set('to', to)
   params.set('includeCancelled', 'true')
   const items = useRows<Item>(client, board ? '' : `${base}/calendar?${params}`, revision)
+  const openedEvent = event === 'new' ? undefined : event
+  const currentEvent = items.rows?.find((item) => item.type === 'event' && item.event.id === openedEvent?.id)
+  const latestEvent = useLatestEvent(client, openedEvent, {
+    path: '/events',
+    listed: currentEvent?.type === 'event' ? currentEvent.event : undefined,
+    read: !board && items.revision === revision && (items.rows ?? items.error),
+    close: () => schedule(undefined),
+  })
   const cancelled =
     items.rows?.flatMap((item) => (item.type === 'event' && item.event.cancelledAt ? [item.event] : [])) ?? []
   const selectedProject = projects.rows?.find((p) => p.id === project)
@@ -542,7 +551,7 @@ function TeamPanel({
             directory={directory}
             teamId={team.id}
             day={selected}
-            event={event === 'new' ? undefined : event}
+            event={latestEvent}
             close={() => schedule(undefined)}
             saved={(item) => {
               move(wallClock(item.startsAt, session.timeZone).slice(0, 10))
