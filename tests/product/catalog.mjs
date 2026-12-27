@@ -285,7 +285,13 @@ export async function catalogChecks(browser, origin, keys) {
       status,
     )
   assert.equal(await correct('2099-03-03', 422), 'FUTURE_EFFECTIVE_DATE')
-  assert.equal((await correct(joinedOn)).department, '고객지원팀')
+  const moved = await correct(joinedOn)
+  assert.equal(moved.department, '고객지원팀')
+  // A joining day that already passed can be put off, and brought back again.
+  const put = (joinedOn, effectiveFrom, etag) =>
+    hr.patch('/hr/records/' + waiting.id, { joinedOn, effectiveFrom, reason: '입사일 정정' }, etag)
+  const past = await put(record.joinedOn, record.joinedOn, moved.etag)
+  assert.equal((await put(joinedOn, joinedOn, past.etag)).joinedOn, joinedOn)
 
   const leaderId = (await leader.get('/admin/members?q=leader')).items[0].id
   const ownerPath = '/admin/members/' + leaderId

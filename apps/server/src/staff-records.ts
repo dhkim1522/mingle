@@ -77,10 +77,10 @@ async function saveRecord(
   const endedOn = value.endedOn === undefined ? (existing?.endedOn ?? null) : value.endedOn
   if (endedOn && endedOn < joinedOn) fail(422, 'INVALID_DATES')
   const effectiveFrom = 'effectiveFrom' in value ? value.effectiveFrom : joinedOn
-  // A change takes effect as soon as it is saved. Only someone who has not joined yet has a later date: the joining day.
+  // A change takes effect as soon as it is saved. Only someone who joins later has a later date: the joining day.
   if (existing) {
     const now = await today(ctx)
-    const joining = existing.joinedOn > now && effectiveFrom === joinedOn
+    const joining = joinedOn > now && effectiveFrom === joinedOn
     if (effectiveFrom > now && !joining) fail(422, 'FUTURE_EFFECTIVE_DATE')
   }
   if (effectiveFrom < joinedOn || (endedOn && effectiveFrom > endedOn)) fail(422, 'INVALID_EFFECTIVE_DATE')
