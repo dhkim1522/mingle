@@ -34,6 +34,7 @@ import { PeopleMenu } from './people-picker'
 import { usePreferences } from './preferences'
 import { TaskBoard } from './workspace-board'
 import {
+  dayInMonth,
   type Directory,
   type Item,
   memberLabel,
@@ -44,6 +45,7 @@ import {
   type Schedule,
   type Task,
   type Team,
+  useLatestEvent,
   useRows,
   wallClock,
 } from './workspace-data'
@@ -182,6 +184,14 @@ function TeamPanel({
   params.set('to', to)
   params.set('includeCancelled', 'true')
   const items = useRows<Item>(client, board ? '' : `${base}/calendar?${params}`, revision)
+  const openedEvent = event === 'new' ? undefined : event
+  const currentEvent = items.rows?.find((item) => item.type === 'event' && item.event.id === openedEvent?.id)
+  const latestEvent = useLatestEvent(client, openedEvent, {
+    path: '/events',
+    listed: currentEvent?.type === 'event' ? currentEvent.event : undefined,
+    read: !board && items.revision === revision && (items.rows ?? items.error),
+    close: () => schedule(undefined),
+  })
   const cancelled =
     items.rows?.flatMap((item) => (item.type === 'event' && item.event.cancelledAt ? [item.event] : [])) ?? []
   const selectedProject = projects.rows?.find((p) => p.id === project)
@@ -472,13 +482,13 @@ function TeamPanel({
         ) : (
           <div className="msw-scroll msw-calendar">
             <div className="msw-month">
-              <IconButton label="이전 달" onClick={() => move(monthAt(first, -1))}>
+              <IconButton label="이전 달" onClick={() => move(dayInMonth(first, -1, today))}>
                 <ChevronLeft size={18} />
               </IconButton>
               <h2>
                 {first.slice(0, 4)}년 {Number(first.slice(5, 7))}월
               </h2>
-              <IconButton label="다음 달" onClick={() => move(monthAt(first, 1))}>
+              <IconButton label="다음 달" onClick={() => move(dayInMonth(first, 1, today))}>
                 <ChevronRight size={18} />
               </IconButton>
               <Button variant="secondary" size="sm" onClick={() => move(today)}>
@@ -541,7 +551,7 @@ function TeamPanel({
             directory={directory}
             teamId={team.id}
             day={selected}
-            event={event === 'new' ? undefined : event}
+            event={latestEvent}
             close={() => schedule(undefined)}
             saved={(item) => {
               move(wallClock(item.startsAt, session.timeZone).slice(0, 10))

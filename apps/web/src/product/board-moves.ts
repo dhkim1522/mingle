@@ -7,6 +7,27 @@ export const columns = Object.keys(taskLabels) as TaskStatus[]
 export type Target = { status: TaskStatus; beforeTaskId: string | null }
 type Move = { item: Task; target: Target; saved?: Task }
 
+const attempts = 3
+
+// A move changes the column and order only, so it goes on top of whatever others
+// saved meanwhile. When the card it was dropped above has left the column, it goes
+// to the bottom. Anything else, or losing every try, is for the caller to report.
+async function save({ client }: Directory, id: string, target: Target, etag: string) {
+  const path = `/tasks/${id}`
+  let body = target
+  let stale = 0
+  for (;;) {
+    try {
+      return await client.request<Task>(path, { method: 'PATCH', body, etag })
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : 0
+      if (status === 412 && ++stale < attempts) etag = (await client.request<Task>(path)).etag
+      else if (status === 422 && body.beforeTaskId) body = { ...body, beforeTaskId: null }
+      else throw e
+    }
+  }
+}
+
 // A socket notification and the PATCH response can arrive in either order.
 // Keep the drop visible until a list at least as recent as its receipt arrives.
 function preview(rows: Task[], changes: Move[]) {
@@ -54,11 +75,7 @@ export function useBoardMoves(
         const previous = versions.get(item.id)
         const etag = previous && previous.version > item.version ? previous.etag : item.etag
         try {
-          const saved = await directory.client.request<Task>(`/tasks/${item.id}`, {
-            method: 'PATCH',
-            body: target,
-            etag,
-          })
+          const saved = await save(directory, item.id, target, etag)
           versions.set(item.id, saved)
           setChanges((list) => list.map((m) => (m === op ? { ...m, saved } : m)))
           queue.current.shift()

@@ -80,6 +80,7 @@ export async function board(browser, origin, keys) {
     await page.mouse.up()
     await expect(dialog).toHaveCount(0)
   }
+  const peer = api(origin)
   try {
     await loginPage(page, origin, keys, 'min')
     await open()
@@ -95,6 +96,13 @@ export async function board(browser, origin, keys) {
     await expect(otherTeam).toHaveAttribute('aria-pressed', 'true')
     await expect(month).toHaveText(selected)
     await side.getByRole('button', { name: /제품팀/ }).click()
+    await expect(month).toHaveText(selected)
+    // Another month opens on its first day; coming back to this one selects today, not the first.
+    const picked = page.locator('.msw-pick-day[aria-pressed=true]')
+    await expect(picked.locator('.msw-date')).toHaveText('1')
+    await button(page, '이전 달').click()
+    await expect(picked).toHaveAttribute('aria-current', 'date')
+    await button(page, '다음 달').click()
     await expect(month).toHaveText(selected)
     await button(page, '보드').click()
     await button(side, '새 프로젝트').click()
@@ -159,7 +167,6 @@ export async function board(browser, origin, keys) {
       await expect(dialog.locator('select[name=project]')).toBeVisible()
       await dialog.getByLabel('업무 제목').fill(title)
       if (title === a) {
-        const peer = api(origin)
         await peer.login('min', keys.min, 'sand')
         const second = await peer.post('/teams/product/projects', { name: project + ' 임시' })
         const choice = dialog.locator('select[name=project]')
@@ -232,6 +239,84 @@ export async function board(browser, origin, keys) {
     assert.equal(task.version, 7)
     await member.patch(path, { status: 'done' }, task.etag, 403)
     await member.request('DELETE', '/auth/sessions/current', undefined, 204)
+
+    // Someone saves while I move a card: both changes stay, and nobody is asked to move it again.
+    const problem = page.locator('.msw-move-error')
+    const choice = page.getByLabel(a + ' 상태 변경')
+    async function intercept(job) {
+      const sent = []
+      const url = origin + '/v1' + path
+      await page.route(url, async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        sent.push(route.request().postDataJSON())
+        await job(route, sent.length)
+      })
+      return { sent, stop: () => page.unroute(url) }
+    }
+    const change = async (id, body) => peer.patch('/tasks/' + id, body, (await peer.get('/tasks/' + id)).etag)
+    const moving = Promise.withResolvers()
+    let watch = await intercept(async (route, nth) => {
+      if (nth === 1) {
+        await moving.promise
+        await change(id, { description: '동료가 고친 설명' })
+      }
+      await route.continue()
+    })
+    // The second move waits behind the first one, which has to be sent again.
+    await button(page, a).press('Alt+ArrowRight')
+    await order('doing', [b, a])
+    await button(page, a).press('Alt+ArrowRight')
+    await order('done', [c, a])
+    moving.resolve()
+    await saved()
+    await expect(problem).toHaveCount(0)
+    await watch.stop()
+    assert.deepEqual(
+      watch.sent.map(({ status }) => status),
+      ['doing', 'doing', 'done'],
+    )
+    const kept = await peer.get(path)
+    assert.deepEqual([kept.status, kept.description], ['done', '동료가 고친 설명'])
+    await order('done', [c, a])
+
+    // The card I dropped it above leaves the column first: mine goes to the bottom of that column.
+    const d = project + ' 배포'
+    await peer.post('/teams/product/tasks', { title: d, projectId: kept.projectId, status: 'doing' })
+    await order('doing', [b, d])
+    const anchor = await card(b).getAttribute('data-card')
+    watch = await intercept(async (route, nth) => {
+      if (nth === 1) await change(anchor, { status: 'todo' })
+      await route.continue()
+    })
+    await drag(0.25)
+    await order('todo', [b])
+    await order('doing', [d, a])
+    await saved()
+    await expect(problem).toHaveCount(0)
+    await watch.stop()
+    assert.deepEqual(watch.sent, [
+      { status: 'doing', beforeTaskId: anchor },
+      { status: 'doing', beforeTaskId: null },
+    ])
+
+    // Refusals that another try cannot settle are still reported, after a limited number of tries.
+    for (const [status, tries, message] of [
+      [412, 3, '다른 사람이 이 업무를 수정했어요.'],
+      [422, 1, '이동 결과를 확인할 수 없어요.'],
+      [403, 1, '업무를 옮길 권한이 없어요.'],
+      [0, 1, '이동 결과를 확인할 수 없어요.'],
+    ]) {
+      watch = await intercept((route) =>
+        status
+          ? route.fulfill({ status, json: { code: 'REFUSED', requestId: randomUUID() } })
+          : route.abort('connectionreset'),
+      )
+      await choice.selectOption('done')
+      await expect(problem).toContainText(message)
+      await order('doing', [d, a])
+      await watch.stop()
+      assert.equal(watch.sent.length, tries)
+    }
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.msw-board')).toBeVisible()
