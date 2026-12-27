@@ -5,6 +5,8 @@ import { loginPage } from './managed-login.mjs'
 import { peopleList } from './people.mjs'
 import { api } from './access.mjs'
 
+const seoulDay = (offset = 0) =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(Date.now() + offset * 86_400_000)
 const button = (root, name) => root.getByRole('button', { name, exact: true })
 
 async function verifyProjectAndEvent(origin, keys, project, taskId) {
@@ -86,7 +88,11 @@ export async function board(browser, origin, keys) {
     await open()
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
     await expect(page.getByLabel('프로젝트 필터')).toBeHidden()
+    // Each column has one way to add a task, and the calendar's heading adds events only.
+    await expect(page.getByRole('button', { name: '업무 추가' })).toHaveCount(3)
     await button(page, '캘린더').click()
+    await expect(button(page, '새 일정')).toBeVisible()
+    await expect(button(page, '새 업무')).toHaveCount(0)
     await button(page, '다음 달').click()
     const month = page.locator('.msw-month h2')
     const selected = await month.innerText()
@@ -191,6 +197,24 @@ export async function board(browser, origin, keys) {
     await drag(0.25)
     await order('doing', [a, b])
     await saved()
+    // The line shows where the card lands, also below the last one.
+    {
+      const from = await button(page, a).boundingBox()
+      const to = await card(b).boundingBox()
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height * 0.75, { steps: 8 })
+      const line = column('doing').locator('[data-before]')
+      await expect(line).toHaveCount(1)
+      const drawn = await line.evaluate((el) => {
+        const { height, content } = getComputedStyle(el, '::before')
+        return { height, content, top: el.getBoundingClientRect().top }
+      })
+      assert.deepEqual([drawn.height, drawn.content], ['3px', '""'])
+      assert.ok(drawn.top >= to.y + to.height, 'the line is below the last card')
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+    }
     await drag(0.75)
     await order('doing', [b, a])
     await saved()
@@ -317,6 +341,55 @@ export async function board(browser, origin, keys) {
       await watch.stop()
       assert.equal(watch.sent.length, tries)
     }
+
+    // An unfinished task past its date says for how long, like home. A finished one does not.
+    const late = card(a).getByText(/일 지남$/)
+    await expect(late).toHaveCount(0)
+    await change(id, { dueOn: seoulDay(-3) })
+    await expect(late).toHaveText('3일 지남')
+    // The column colours its own badges, never this one.
+    const ink = (badge) => badge.evaluate((el) => getComputedStyle(el).color)
+    const count = column('doing').locator('h2 .mg-badge')
+    assert.notEqual(await ink(late), await ink(count))
+    await choice.selectOption('done')
+    await saved()
+    await expect(late).toHaveCount(0)
+    await choice.selectOption('doing')
+    await saved()
+    await expect(late).toHaveText('3일 지남')
+    await change(id, { dueOn: seoulDay() })
+    await expect(late).toHaveCount(0)
+    // Saving keeps the filters, even when the task no longer fits them.
+    const term2 = page.getByLabel('업무 제목 또는 설명 검색')
+    await term2.fill(a)
+    await button(page, a).click()
+    await dialog.locator('select[name=project]').selectOption('')
+    await dialog.getByLabel('업무 제목').fill(a.replace('접수', '등록'))
+    await button(dialog, '저장').click()
+    await expect(dialog).toHaveCount(0)
+    await expect(term2).toHaveValue(a)
+    await expect(button(side, project)).toHaveAttribute('aria-pressed', 'true')
+    await expect(card(a.replace('접수', '등록'))).toHaveCount(0)
+    await change(id, { title: a, projectId: kept.projectId })
+    await order('doing', [a])
+    // The calendar stays on its date when a task moves to another month or loses its date.
+    await button(page, '캘린더').click()
+    await button(page, '오늘').click()
+    const shownDay = page.locator('.msw-pick-day[aria-pressed=true]')
+    for (const due of [seoulDay(70), '']) {
+      await page
+        .getByRole('button', { name: `업무 · ${a}` })
+        .first()
+        .click()
+      await dialog.getByLabel('마감일').fill(due)
+      await button(dialog, '저장').click()
+      await expect(dialog).toHaveCount(0)
+      await expect(shownDay).toHaveAttribute('aria-current', 'date')
+      await expect(button(page, '캘린더')).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByRole('button', { name: `업무 · ${a}` })).toHaveCount(0)
+      await change(id, { dueOn: seoulDay() })
+    }
+    await button(page, '보드').click()
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.msw-board')).toBeVisible()

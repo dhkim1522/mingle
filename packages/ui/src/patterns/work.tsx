@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ChevronDown, CircleCheck, Ellipsis, SendHorizontal, Smile } from 'lucide-react'
 import { type DragEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { Avatar, IconButton } from '../primitives'
+import { Avatar, Badge, IconButton } from '../primitives'
 import './work.css'
 
 export type TaskStatus = 'todo' | 'doing' | 'done'
@@ -220,6 +220,8 @@ export interface TaskCardProps {
   project?: string
   assignee?: string
   dueDate?: string
+  /** 마감이 지난 날수. 끝난 업무에는 넘기지 않는다. */
+  daysLate?: number
   status: TaskStatus
   tone?: Tone
   /** 이름 아바타 대신 보일 담당자 아바타(30px). 프로필 사진을 보일 때 넘긴다. */
@@ -238,6 +240,7 @@ export function TaskCard({
   project,
   assignee,
   dueDate,
+  daysLate = 0,
   status,
   tone,
   avatar,
@@ -308,6 +311,7 @@ export function TaskCard({
         ) : (
           '날짜 미정'
         )}
+        {daysLate > 0 && <Badge tone="rose">{daysLate}일 지남</Badge>}
         {assignee && (
           <span title={assignee}>{avatar ?? <Avatar name={assignee} tone={tone} size={30} />}</span>
         )}

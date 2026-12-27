@@ -529,7 +529,7 @@ function chats(id) {
   )
 }
 const tasks = [
-  ['모바일 체험 신청 흐름 점검', '이윤서', '16', 'blue', 0],
+  ['모바일 체험 신청 흐름 점검', '이윤서', '12', 'blue', 0],
   ['자주 묻는 질문 업데이트', '김하늘', '17', 'lilac', 0],
   ['확인 메일 제목 수정', '김하늘', '15', 'lilac', 1],
   ['체험 고객 의견 정리', '이윤서', '14', 'blue', 2],
@@ -568,12 +568,15 @@ function boards(id = 'board') {
                   d === '17' ? 'detail' : null,
                   between(tag('홈페이지 개편', j === 2 ? 'mint' : 'lilac'), i('ellipsis', 17)) +
                     `<h4>${t}</h4>` +
-                    between(flex(i('calendar-days', 15), small(`12월 ${d}일`)), av(n, c)),
+                    between(
+                      // 오늘은 12월 15일이다. 끝내지 않은 지난 업무에만 홈과 같은 라벨을 붙인다.
+                      flex(i('calendar-days', 15), small(`12월 ${d}일`), j < 2 && d < 15 ? tag(15 - d + '일 지남', 'pink') : ''),
+                      av(n, c),
+                    ),
                   'taskcard',
                 ),
               )
-              .join('') +
-            btn('업무 추가', 'task', 'plus', 'ghost'),
+              .join(''),
         )
       })
       .join(''),
@@ -619,9 +622,9 @@ function calendar() {
   const events = {
     2: ['기획 회의', 'blue'],
     8: ['구성 검토', 'blue'],
+    12: ['신청 흐름 점검', 'lilac'],
     14: ['고객 의견 정리', 'mint'],
     15: ['메일 제목 수정', 'lilac'],
-    16: ['신청 흐름 점검', 'lilac'],
     17: ['FAQ 업데이트', 'lilac'],
     18: ['출시 회의', 'blue'],
     22: ['이윤서 부재', 'peach'],
@@ -892,7 +895,7 @@ function companyCalendar(updated = false, folded = false) {
     'company-calendar',
     header(
       '일정',
-      main('새 일정', updated ? 'audience-summary' : scheduleMobile() ? 'company-audience' : 'company-event', 'plus'),
+      main('새 일정', updated ? 'audience-summary' : 'company-event', 'plus'),
     ) + div('split', div('pc', card(title('list-filter', '캘린더'), calendarFilters(folded))), cal),
   )
 }
@@ -973,7 +976,7 @@ function scheduleRegistration(id) {
       'company-calendar',
       '일정 공개 대상',
       audience,
-      footer(null, '선택 적용', many ? 'audience-applied' : 'company-event', '초기화'),
+      footer(null, '선택 적용', 'audience-applied', '초기화'),
       '',
       false,
       'narrow',
@@ -998,7 +1001,9 @@ function scheduleRegistration(id) {
         ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
         : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
     inp('장소', many ? '' : company ? '본사 라운지' : '3층 회의실'),
-    sel(...(many ? ['참석자 (선택)', '선택 안 함'] : [counted('참석자 (선택)', 2), '이윤서, 박솔'])),
+    sel(...(many ? ['참석자 (선택)', '선택 안 함'] : [counted('참석자 (선택)', 2), member ? '박솔, 최은호' : '이윤서, 박솔'])),
+    // 제품팀은 공개 대상에 없다. 참석자로 골라도 일정을 볼 수 없다고 알린다.
+    member ? `<div style="margin-top:-8px">${small('최은호님은 공개 대상이 아니어서 이 일정을 볼 수 없어요.')}</div>` : '',
     // PC chooses and summarizes the audience in the left card, so only mobile repeats it here.
     mobile
       ? div(
@@ -1007,7 +1012,8 @@ function scheduleRegistration(id) {
             b('공개 대상'),
             pen(many ? 'audience-summary' : member || company ? null : 'company-audience'),
           ),
-          summary,
+          // 모바일은 입력 화면부터 열고 공개 대상은 그 안에서 고른다.
+          id === 'company-event' ? div('schedule-summary', '공개할 조직을 선택해 주세요.') : summary,
         )
       : '',
   )

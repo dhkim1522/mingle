@@ -42,7 +42,6 @@ const rules = {
       'apps/web/src/product/presence.tsx': 1,
       'apps/web/src/product/staff-attendance.tsx': 3,
       'apps/web/src/product/staff-hr.tsx': 1,
-      'apps/web/src/product/workspace-board.tsx': 1,
       'apps/web/src/product/workspace-chat.tsx': 3,
       'apps/web/src/product/workspace-invite.tsx': 1,
       'apps/web/src/product/workspace-notice.tsx': 3,

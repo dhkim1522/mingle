@@ -30,7 +30,6 @@ type TaskProps = EditorProps & {
   revision: number
   sourceRevision: number
   initialTeam: string
-  dueOn?: string
   projectId?: string
   assigneeId?: string
   task?: Task
@@ -53,7 +52,6 @@ export function TaskEditor({
   revision,
   sourceRevision,
   initialTeam,
-  dueOn,
   projectId,
   assigneeId,
   task,
@@ -83,7 +81,7 @@ export function TaskEditor({
   const guard = useDiscardGuard()
   const action = useAction()
   const [start, setStart] = useState(task?.startOn ?? '')
-  const [due, setDue] = useState(task ? (task.dueOn ?? '') : (dueOn ?? ''))
+  const [due, setDue] = useState(task?.dueOn ?? '')
   const [titled, setTitled] = useState(false)
   const titleInput = useRef<HTMLInputElement>(null)
   const conflict = useEditConflict(task, {

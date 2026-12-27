@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { loginPage } from './managed-login.mjs'
+import { choosePeople, peopleField } from './people.mjs'
 
 function organizationFixture(name, organizationType, parentId = null) {
   return { id: `preview-${randomUUID()}`, version: 1, name, organizationType, parentId }
@@ -204,6 +205,31 @@ export async function scheduleUI(browser, origin, keys) {
     await listSummary('디자인팀', '제품팀')
     await check('디자인팀', dialog).uncheck()
     await dialog.locator('[name=title]').fill(title)
+    // Someone outside the audience can be invited, and I am told they will not see the event.
+    const staff = api(origin)
+    await staff.login('min', keys.min, 'sand')
+    const { items: members } = await staff.get('/members')
+    await staff.request('DELETE', '/auth/sessions/current', undefined, 204)
+    const only = (id, not) =>
+      members.find((m) => m.id !== 'min' && m.teamIds.includes(id) && !m.teamIds.includes(not))
+    const [inside, outside] = [only('product', 'design'), only('design', 'product')]
+    const unseen = dialog.locator('.msw-unseen')
+    await choosePeople(peopleField(dialog, '참석자'), inside.displayName)
+    await expect(unseen).toHaveText('')
+    await choosePeople(peopleField(dialog, '참석자'), outside.displayName)
+    await expect(unseen).toHaveText(`${outside.displayName}님은 공개 대상이 아니어서 이 일정을 볼 수 없어요.`)
+    // Sharing with the division above reaches both teams; sharing with nobody yet says nothing.
+    await root.check()
+    await expect(unseen).toHaveText('')
+    await root.uncheck()
+    await expect(unseen).toHaveText('')
+    await check('연구소', dialog).check()
+    await expect(unseen).toHaveText(
+      `${inside.displayName}님, ${outside.displayName}님은 공개 대상이 아니어서 이 일정을 볼 수 없어요.`,
+    )
+    await check('연구소', dialog).uncheck()
+    await check('제품팀', dialog).check()
+    await expect(unseen).toContainText(outside.displayName)
     const creating = page.waitForRequest(
       (req) => req.method() === 'POST' && req.url() === `${origin}/v1/company/events`,
     )
@@ -253,6 +279,22 @@ export async function scheduleUI(browser, origin, keys) {
     await page.setViewportSize({ width: 390, height: 844 })
     await button('새 일정').click()
     const chooser = page.getByRole('dialog', { name: '일정 공개 대상' })
+    // The form comes first. Without an audience nothing is saved, and the reason is said once.
+    await expect(dialog.getByLabel('제목', { exact: true })).toBeVisible()
+    await expect(chooser).toHaveCount(0)
+    await expect(summary).toContainText('공개할 조직을 선택해 주세요.')
+    await dialog.locator('[name=title]').fill('공개 대상 없는 일정')
+    const refused = []
+    const posted = (req) =>
+      req.method() === 'POST' && req.url().endsWith('/company/events') && refused.push(1)
+    page.on('request', posted)
+    await button('등록', dialog).click()
+    await expect(summary).toContainText('공개 대상을 선택해 주세요.')
+    await expect(shown('공개할 조직을 선택해 주세요.')).toHaveCount(0)
+    await expect(button('공개 대상 변경', dialog)).toBeFocused()
+    page.off('request', posted)
+    expect(refused).toEqual([])
+    await button('공개 대상 변경', dialog).click()
     await expect(button('적용', chooser)).toBeDisabled()
     await check('제품팀', chooser).check()
     await button('적용', chooser).click()
@@ -311,6 +353,7 @@ export async function scheduleUI(browser, origin, keys) {
     await button('일정').click()
     await page.setViewportSize({ width: 390, height: 844 })
     await button('새 일정').click()
+    await button('공개 대상 변경', dialog).click()
     const apply = button('적용', chooser)
     const warning = chooser.getByText('조직은 500개까지 선택할 수 있어요.', { exact: true })
     const pending = chooser.locator('.msw-audience-note')
