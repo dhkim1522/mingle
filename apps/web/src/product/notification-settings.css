@@ -68,6 +68,9 @@
 .mn-device:only-child {
   margin-bottom: 4px;
 }
+.mn-device + .mg-notice {
+  margin-top: 4px;
+}
 .mn-device > svg {
   color: var(--accent-ink);
 }

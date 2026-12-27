@@ -1,6 +1,6 @@
 import { mark } from '@mingle/assets'
 import type { Schema } from '@mingle/contracts'
-import { Button, Input, Modal, Select, Switch } from '@mingle/ui'
+import { Button, Input, Modal, Notice, Select, Switch } from '@mingle/ui'
 import { Bell, ChevronDown, ChevronUp, LockKeyhole, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Client } from './api'
@@ -193,11 +193,6 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
 }
 type Editor = ReturnType<typeof useNotificationEditor>
 const messages = {
-  denied: [
-    '브라우저 알림이 차단됐어요',
-    '주소창의 사이트 설정에서 알림을 허용해 주세요.',
-    '주소창 왼쪽의 사이트 설정에서 알림을 허용한 뒤 밍글을 다시 열어 주세요.',
-  ],
   ios: [
     '홈 화면에서 푸시를 켤 수 있어요',
     'Safari 공유 메뉴에서 홈 화면에 추가한 뒤 밍글을 열어 주세요.',
@@ -210,20 +205,37 @@ const messages = {
   ],
 }
 
+// A page cannot ask again once blocked, and each browser keeps the setting somewhere else.
+function blockedHelp() {
+  const agent = navigator.userAgent
+  if (/iPhone|iPad|iPod/.test(agent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+    return '알림이 막혀 있어요. 기기 설정의 알림에서 밍글을 허용해 주세요.'
+  if (/Safari\//.test(agent) && !/Chrome|Chromium|Android/.test(agent))
+    return '브라우저에서 알림이 막혀 있어요. Safari 설정의 웹사이트에서 알림을 허용해 주세요.'
+  return '브라우저에서 알림이 막혀 있어요. 주소창 왼쪽의 아이콘을 눌러 알림을 허용해 주세요.'
+}
+
 function Device({ editor }: { editor: Editor }) {
   const { permission, enabled, toggle } = editor
   const [help, show] = useState(false)
   const label = '이 기기 푸시 알림'
-  if (permission === 'granted' || permission === 'default')
+  if (permission !== 'ios' && permission !== 'unsupported')
     return (
-      <div className="mn-device">
-        <Bell size={20} aria-hidden />
-        <div>
-          <strong>{label}</strong>
-          {!enabled && permission === 'default' && <p>켜면 알림 권한을 요청해요.</p>}
+      <>
+        <div className="mn-device">
+          <Bell size={20} aria-hidden />
+          <div>
+            <strong>{label}</strong>
+            {!enabled && permission === 'default' && <p>켜면 알림 권한을 요청해요.</p>}
+          </div>
+          <Switch label={label} checked={enabled} onCheckedChange={toggle} />
         </div>
-        <Switch label={label} checked={enabled} onCheckedChange={toggle} />
-      </div>
+        {permission === 'denied' && (
+          <Notice tone="warning">
+            <span>{blockedHelp()}</span>
+          </Notice>
+        )}
+      </>
     )
   const [title, hint, body] = messages[permission]
   return (
@@ -234,7 +246,7 @@ function Device({ editor }: { editor: Editor }) {
         <p>{hint}</p>
       </div>
       <Button size="sm" variant="ghost" onClick={() => show(true)}>
-        {permission === 'denied' ? '설정 방법' : '자세히'}
+        자세히
       </Button>
       <Modal open={help} onOpenChange={show} title="알림 권한 확인" width="narrow">
         <div className="mx-form">
@@ -412,10 +424,7 @@ function PushTypes({ pushTypes, change }: { pushTypes: PushType[]; change: Edito
       <div id="mn-types" hidden={!expanded}>
         {types.map((type) => (
           <div key={type} className="mp-row">
-            <div>
-              <strong>{categories[type]}</strong>
-              {type === 'due' && <p>오전 9시</p>}
-            </div>
+            <strong>{categories[type]}</strong>
             <Switch
               label={categories[type]}
               checked={pushTypes.includes(type)}

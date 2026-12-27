@@ -79,6 +79,11 @@
   - **AWS** IAM 사용자는 관리자가 기기를 해제하고, 루트는 이메일·전화 확인이나 고객 지원으로 복구. — [MFA 복구](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa_lost-or-broken.html)
   - **Google Workspace** 다른 최고 관리자가 먼저 도움. 관리자를 둘 이상 두도록 권함. — [로그인 문제](https://support.google.com/a/answer/10710447)
 
+## 알림이 막혔을 때 푸는 곳
+
+- **Chrome** 주소창 왼쪽의 ‘사이트 정보 보기’ 아이콘에서 알림을 켬. — [알림 사용](https://support.google.com/chrome/answer/3220216)
+- **Safari(Mac)** Safari 설정의 웹사이트 탭 → 알림. — [웹사이트 알림](https://support.apple.com/guide/safari/customize-website-notifications-sfri40734/mac)
+
 ## 문서 첨부
 
 - **Gmail** 실행 파일은 ZIP 안에 있어도 차단. 악성 매크로 문서와, 압축 파일이 또 들어 있는 암호 걸린 압축 파일도 차단. 첨부 합계 25MB. — [차단 형식](https://support.google.com/mail/answer/6590), [크기](https://support.google.com/mail/answer/6584)
