@@ -165,9 +165,10 @@ export async function chatImages(browser, origin, keys) {
     await send([
       ['이름만 그림.png', Buffer.from('그림이 아닌 가상 자료')],
       ['너무 큰 그림.png', huge],
+      ['이름을 바꾼 큰 그림.jpg', huge],
     ])
     for (const page of [pc, phone]) {
-      for (const file of ['이름만 그림.png', '너무 큰 그림.png']) {
+      for (const file of ['이름만 그림.png', '너무 큰 그림.png', '이름을 바꾼 큰 그림.jpg']) {
         await expect(page.locator('.mf-files').getByRole('button', { name: file })).toBeVisible()
         await expect(picture(page, file)).toHaveCount(0)
       }

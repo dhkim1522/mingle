@@ -51,10 +51,11 @@ function dataUrl(blob: Blob) {
 const maxPixels = 40000000
 class Unreadable extends Error {}
 async function shrink(blob: Blob): Promise<Picture> {
-  if (blob.type === 'image/png') {
-    const head = new DataView(await blob.slice(0, 24).arrayBuffer())
-    if (head.byteLength < 24 || head.getUint32(16) * head.getUint32(20) > maxPixels) throw new Unreadable()
-  }
+  // 브라우저는 이름과 관계없이 내용대로 열므로 PNG인지도 내용으로 확인한다.
+  const head = new DataView(await blob.slice(0, 24).arrayBuffer())
+  if (head.byteLength < 24) throw new Unreadable()
+  if (head.getUint32(0) === 0x89504e47 && head.getUint32(16) * head.getUint32(20) > maxPixels)
+    throw new Unreadable()
   const image = await createImageBitmap(blob).catch(() => {
     throw new Unreadable()
   })
