@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Input, Modal, Notice, Select, Textarea, UpdateInfo } from '@mingle/ui'
 import { type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
-import { CalendarDays, MessageSquareText } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronUp, MessageSquareText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDiscardGuard } from './controls'
@@ -30,7 +30,6 @@ type TaskProps = EditorProps & {
   revision: number
   sourceRevision: number
   initialTeam: string
-  dueOn?: string
   projectId?: string
   assigneeId?: string
   task?: Task
@@ -53,7 +52,6 @@ export function TaskEditor({
   revision,
   sourceRevision,
   initialTeam,
-  dueOn,
   projectId,
   assigneeId,
   task,
@@ -83,7 +81,7 @@ export function TaskEditor({
   const guard = useDiscardGuard()
   const action = useAction()
   const [start, setStart] = useState(task?.startOn ?? '')
-  const [due, setDue] = useState(task ? (task.dueOn ?? '') : (dueOn ?? ''))
+  const [due, setDue] = useState(task?.dueOn ?? '')
   const [titled, setTitled] = useState(false)
   const titleInput = useRef<HTMLInputElement>(null)
   const conflict = useEditConflict(task, {
@@ -103,6 +101,11 @@ export function TaskEditor({
   const [hidden, hide] = useState(false)
   const sourced = !!task?.sourceMessageId && session.menus.includes('chat') && !hidden
   const fields = useFieldErrors<'title' | 'project' | 'due'>('msw-task')
+  // Creating shows only what most tasks need. Values filled in from the board start in view.
+  const [detailed, setDetailed] = useState(!!projectId || (!!initialStatus && initialStatus !== 'todo'))
+  // A folded field never holds the reason for a problem, and stays open once that is solved.
+  const troubled = !!projects.error || fields.has('project') || (fields.has('due') && !!start)
+  if (troubled && !detailed) setDetailed(true)
   // A message may disappear while its task is being edited. Keep the
   // user's draft but remove the link immediately when access is revoked.
   useEffect(() => {
@@ -167,6 +170,106 @@ export function TaskEditor({
       }
     })
   }
+  const titleField = (
+    <label htmlFor="msw-title">
+      업무 제목
+      <Input
+        ref={titleInput}
+        id="msw-title"
+        name="title"
+        defaultValue={values?.title}
+        onChange={(e) => setTitled(!!e.target.value.trim())}
+        {...fields.field('title')}
+      />
+      {fields.message('title')}
+    </label>
+  )
+  const statusField = (
+    <label htmlFor="msw-status">
+      상태
+      <Select id="msw-status" name="status" defaultValue={values?.status ?? initialStatus ?? 'todo'}>
+        {states.map((key) => (
+          <option key={key} value={key}>
+            {taskLabels[key]}
+          </option>
+        ))}
+      </Select>
+    </label>
+  )
+  const assigneeField = (
+    <PeopleField
+      label="담당자"
+      name="담당자"
+      none="미지정"
+      directory={{ ...directory, people: directory.members }}
+      candidates={people}
+      value={assignee ? [assignee] : []}
+      onChange={([id = '']) => assign(id)}
+    />
+  )
+  const projectField = !projects.rows ? (
+    <Loading {...projects} />
+  ) : (
+    <label htmlFor="msw-project">
+      프로젝트
+      <Select
+        id="msw-project"
+        name="project"
+        value={project}
+        onChange={(e) => selectProject(e.target.value)}
+        {...fields.field('project')}
+      >
+        <option value="">미지정</option>
+        {projects.rows
+          .filter((p) => !p.archived || p.id === task?.projectId || p.id === project)
+          .map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.archived ? `보관 · ${project.name}` : project.name}
+            </option>
+          ))}
+      </Select>
+      {fields.message('project')}
+    </label>
+  )
+  const startField = (
+    <label htmlFor="msw-start">
+      시작일
+      <Input
+        type="date"
+        id="msw-start"
+        value={start}
+        onChange={(e) => {
+          const next = e.target.value
+          setStart(next)
+          // The due date can never be earlier, so it follows only when it would be.
+          if (next && due < next) setDue(next)
+          fields.clear('due')
+        }}
+      />
+    </label>
+  )
+  const dueField = (
+    <label htmlFor="msw-due">
+      마감일
+      <Input
+        type="date"
+        id="msw-due"
+        name="due"
+        value={due}
+        onChange={(e) => setDue(e.target.value)}
+        {...fields.field('due', {
+          late: (value) => !!start && value < start && '마감일은 시작일과 같거나 늦은 날짜로 선택해 주세요.',
+        })}
+      />
+      {fields.message('due')}
+    </label>
+  )
+  const descriptionField = (
+    <label htmlFor="msw-description">
+      {task ? '설명 (선택)' : '설명'}
+      <Textarea name="description" id="msw-description" rows={3} defaultValue={values?.description} />
+    </label>
+  )
   return (
     <Modal
       title={task ? '업무 상세' : '새 업무'}
@@ -200,144 +303,87 @@ export function TaskEditor({
         )}
         {!editable && <Badge tone="neutral">읽기 전용</Badge>}
         <fieldset key={conflict.base?.etag} className="msw-fields" disabled={!editable || action.busy}>
-          {sourceId && !(destination && myTeams.length === 1) && (
-            <label htmlFor="msw-target">
-              공개할 팀
-              <Select
-                id="msw-target"
-                value={teamId}
-                onChange={(e) => {
-                  selectProject('')
-                  assign('')
-                  fields.clear('project')
-                  setTeamId(e.target.value)
-                }}
-              >
-                {myTeams.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          )}
-          {destination && !task && (
-            <small>
-              {sourceId
-                ? `${destination.name}에 공유 · 제목과 설명에 적은 내용만 ${destination.name}에 보여요.`
-                : audience}
-            </small>
-          )}
-          <label htmlFor="msw-title">
-            업무 제목
-            <Input
-              ref={titleInput}
-              id="msw-title"
-              name="title"
-              defaultValue={values?.title}
-              onChange={(e) => setTitled(!!e.target.value.trim())}
-              {...fields.field('title')}
-            />
-            {fields.message('title')}
-          </label>
-          {sourceLine && !titled && (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="msw-first-line"
-              onClick={() => {
-                if (!titleInput.current) return
-                titleInput.current.value = sourceLine
-                titleInput.current.focus()
-                setTitled(true)
-                fields.clear('title')
-                guard.markEdited()
-              }}
-            >
-              <span>메시지 첫 줄 넣기 · {sourceLine}</span>
-            </Button>
-          )}
-          <label htmlFor="msw-description">
-            설명 (선택)
-            <Textarea name="description" id="msw-description" rows={3} defaultValue={values?.description} />
-          </label>
-          <div className="msw-pair">
-            <label htmlFor="msw-status">
-              상태
-              <Select id="msw-status" name="status" defaultValue={values?.status ?? initialStatus ?? 'todo'}>
-                {states.map((key) => (
-                  <option key={key} value={key}>
-                    {taskLabels[key]}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <PeopleField
-              label="담당자"
-              name="담당자"
-              none="미지정"
-              directory={{ ...directory, people: directory.members }}
-              candidates={people}
-              value={assignee ? [assignee] : []}
-              onChange={([id = '']) => assign(id)}
-            />
-          </div>
-          {!projects.rows ? (
-            <Loading {...projects} />
+          {task ? (
+            <>
+              {titleField}
+              {descriptionField}
+              <div className="msw-pair">
+                {statusField}
+                {assigneeField}
+              </div>
+              {projectField}
+              <div className="msw-pair">
+                {startField}
+                {dueField}
+              </div>
+            </>
           ) : (
-            <label htmlFor="msw-project">
-              프로젝트
-              <Select
-                id="msw-project"
-                name="project"
-                value={project}
-                onChange={(e) => selectProject(e.target.value)}
-                {...fields.field('project')}
+            <>
+              {titleField}
+              {sourceLine && !titled && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="msw-first-line"
+                  onClick={() => {
+                    if (!titleInput.current) return
+                    titleInput.current.value = sourceLine
+                    titleInput.current.focus()
+                    setTitled(true)
+                    fields.clear('title')
+                    guard.markEdited()
+                  }}
+                >
+                  <span>메시지 첫 줄 사용 · {sourceLine}</span>
+                </Button>
+              )}
+              <div className="msw-pair">
+                {assigneeField}
+                {dueField}
+              </div>
+              {sourceId && !(destination && myTeams.length === 1) && (
+                <label htmlFor="msw-target">
+                  공개할 팀
+                  <Select
+                    id="msw-target"
+                    value={teamId}
+                    onChange={(e) => {
+                      selectProject('')
+                      assign('')
+                      fields.clear('project')
+                      setTeamId(e.target.value)
+                    }}
+                  >
+                    {myTeams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
+              {audience && <small>{audience}</small>}
+              <Button
+                variant="ghost"
+                className="msw-more-fields"
+                aria-expanded={detailed}
+                aria-controls="msw-task-more"
+                onClick={() => setDetailed(!detailed)}
               >
-                <option value="">미지정</option>
-                {projects.rows
-                  .filter((p) => !p.archived || p.id === task?.projectId || p.id === project)
-                  .map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.archived ? `보관 · ${project.name}` : project.name}
-                    </option>
-                  ))}
-              </Select>
-              {fields.message('project')}
-            </label>
+                {detailed ? <ChevronUp size={17} aria-hidden /> : <ChevronDown size={17} aria-hidden />}
+                상세 설정
+              </Button>
+              {/* Stays in the form while folded, so what was typed is kept and saved. */}
+              <div id="msw-task-more" className="msw-fields" hidden={!detailed}>
+                {descriptionField}
+                {projectField}
+                <div className="msw-pair">
+                  {statusField}
+                  {startField}
+                </div>
+              </div>
+            </>
           )}
-          <div className="msw-pair">
-            <label htmlFor="msw-start">
-              시작일
-              <Input
-                type="date"
-                id="msw-start"
-                value={start}
-                onChange={(e) => {
-                  const next = e.target.value
-                  setStart(next)
-                  // The due date can never be earlier, so it follows only when it would be.
-                  if (next && due < next) setDue(next)
-                  fields.clear('due')
-                }}
-              />
-            </label>
-            <label htmlFor="msw-due">
-              마감일
-              <Input
-                type="date"
-                id="msw-due"
-                name="due"
-                value={due}
-                onChange={(e) => setDue(e.target.value)}
-                {...fields.field('due', {
-                  late: (value) =>
-                    !!start && value < start && '마감일은 시작일과 같거나 늦은 날짜로 선택해 주세요.',
-                })}
-              />
-              {fields.message('due')}
-            </label>
-          </div>
         </fieldset>
         {alertFor(action.error)}
         {conflict.current && (
@@ -362,18 +408,21 @@ export function EventEditor({
   directory,
   teamId,
   day,
-  event,
+  event: latest,
   saved,
   close,
 }: EditorProps & {
   teamId: string
   day: string
+  /** Followed while it is only read. Editing starts from the version shown then and keeps to it. */
   event?: Schedule
   saved: (event: Schedule) => void
 }) {
   const { client } = directory
   const [confirming, confirmCancel] = useState(false)
-  const [editing, edit] = useState(!event)
+  const [editing, edit] = useState(!latest)
+  const [editedFrom, startFrom] = useState(latest)
+  const event = editing ? editedFrom : latest
   const teamName = directory.teams.find((team) => team.id === teamId)?.name
   const canSave = (item: Schedule) => !item.cancelledAt && canEdit(directory, item)
   const conflict = useEditConflict(event, {
@@ -381,7 +430,7 @@ export function EventEditor({
     reload: () => client.request<Schedule>(`/events/${event?.id}`),
     editable: canSave,
   })
-  const { current, values } = conflict
+  const { current, values } = editing ? conflict : { current: latest, values: latest }
   const zone = values?.timeZone ?? directory.session.timeZone
   const editable = !current || canSave(current)
   const command = useCommand()
@@ -529,7 +578,14 @@ export function EventEditor({
                 닫기
               </Button>
               {editable && (
-                <Button type="button" onClick={() => edit(true)}>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    startFrom(event)
+                    conflict.restart(event)
+                    edit(true)
+                  }}
+                >
                   일정 수정
                 </Button>
               )}

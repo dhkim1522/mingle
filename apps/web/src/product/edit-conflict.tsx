@@ -42,6 +42,8 @@ export function useEditConflict<T extends Versioned>(
     base,
     current,
     values,
+    /** Starts over from a newer version, before anything was edited. */
+    restart: (latest: T) => settle(latest, latest),
     /**
      * 'stopped' means the item can no longer be edited, and the form shows what is really saved.
      * 'unchanged' means there was nothing to save.

@@ -150,9 +150,12 @@ async function review(owner, large) {
     if (id === 'new-room-group') await expect(dialog.getByLabel('대화방 이름')).toBeVisible()
     // 업무 목록을 받기 전이나 받지 못한 화면을 보드로 잘못 검사하지 않는다.
     if (id === 'board') await expect(page.locator('.msw-board')).toBeVisible()
-    if (id === 'task') {
+    if (['task', 'task-more', 'from-chat', 'from-chat-more'].includes(id)) {
+      await expect(dialog.locator('#msw-task-more')).toBeVisible({ visible: id.endsWith('-more') })
       await expect(dialog.getByText(/구성원 \d+명에게 공개/)).toBeVisible()
-      await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
+      await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(
+        id.startsWith('from-chat') ? 1 : 0,
+      )
     }
     if (visual) await nextPaint()
     else await page.waitForTimeout(165)
@@ -213,9 +216,19 @@ async function review(owner, large) {
           await expect(btn('새 기안')).toBeHidden()
         }
       }
-      if (id === 'task' || id === 'detail') {
-        await expect(btn(id === 'task' ? '만들기' : '저장', dialog)).toBeInViewport({ ratio: 0.99 })
-        if (w <= 700) {
+      if (/^(task|from-chat)/.test(id) || id === 'detail') {
+        const save = id === 'detail' ? '저장' : id.startsWith('task') ? '만들기' : '팀에 공유'
+        await expect(btn(save, dialog)).toBeInViewport({ ratio: 0.99 })
+        // The short form fits without scrolling, and each pair keeps one line.
+        if (id === 'task' && w >= 390 && !large)
+          await expect(btn('상세 설정', dialog)).toBeInViewport({ ratio: 0.99 })
+        if (id !== 'detail' && w >= 390) {
+          const rows = await dialog
+            .locator('.msw-pair:visible')
+            .evaluateAll((all) => all.map((row) => new Set([...row.children].map((x) => x.offsetTop)).size))
+          assert.deepEqual(rows, id.endsWith('-more') ? [1, 1] : [1])
+        }
+        if (id === 'detail' && w <= 700) {
           const notice = dialog.getByText(/구성원 \d+명에게 공개/)
           await expect(notice).toBeInViewport({ ratio: 0.99 })
           assert.ok((await notice.boundingBox()).y < (await dialog.locator('#msw-title').boundingBox()).y)
@@ -375,6 +388,39 @@ async function review(owner, large) {
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
     }
+  }
+  // 오늘 뒤의 발령 적용일. 시험 회사에는 인사 기록이 없어 응답만 채우고 저장하지 않는다.
+  async function futureChange() {
+    const sample = {
+      id: 'sample',
+      memberId: 'sample',
+      version: 1,
+      etag: '"v1"',
+      employeeNumber: '9001',
+      department: '제품팀',
+      position: '팀장',
+      joinedOn: '2025-03-04',
+      endedOn: null,
+    }
+    const records = /\/v1\/hr\/records(\/sample(\/history)?)?(\?.*)?$/
+    await page.route(records, (route) => {
+      const { pathname } = new URL(route.request().url())
+      if (pathname.endsWith('/sample')) return route.fulfill({ json: sample })
+      const items = pathname.endsWith('/history') ? [] : [sample]
+      return route.fulfill({ json: { items, nextCursor: null } })
+    })
+    await click('관리 홈')
+    await click('인사 관리')
+    await click(/9001/)
+    await click('재직 정보 변경')
+    await dialog.getByLabel('발령 적용일').fill('2099-01-01')
+    await dialog.getByLabel('변경 사유').focus()
+    await expect(dialog.getByText('오늘까지의 날짜를 선택해 주세요.')).toBeVisible()
+    await inspect('hr-future')
+    await page.keyboard.press('Escape')
+    await click('나가기')
+    await expect(dialog).toHaveCount(0)
+    await page.unroute(records)
   }
   // 고객사 상세와 처리 창, 회사 자료, 정지된 회사. 회사 상태는 실제로 바꾸지 않는다.
   async function companyDetails() {
@@ -1369,6 +1415,32 @@ async function review(owner, large) {
     await expect(editor).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
+    // 편집 창이 보이기 전에 초점을 옮겨야 뜨자마자 누른 Esc가 사라지지 않는다.
+    // 늦게 옮겨도 대부분은 티가 나지 않으므로, 화면을 처음 그리는 순간에 이미 옮겼는지 확인한다.
+    for (const size of [390, 1440]) {
+      await width(size)
+      await page.evaluate(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext
+        window.__captureFocused = undefined
+        HTMLCanvasElement.prototype.getContext = function (...args) {
+          const dialog = this.closest('[role="dialog"]')
+          if (dialog) {
+            HTMLCanvasElement.prototype.getContext = getContext
+            window.__captureFocused = dialog.contains(document.activeElement)
+          }
+          return getContext.apply(this, args)
+        }
+      })
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      assert.equal(
+        await page.evaluate(() => window.__captureFocused),
+        true,
+        `${size}px: 캡처 편집 창을 그릴 때 초점이 창 밖에 있습니다`,
+      )
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
     // 캡처할 때마다 한글 글꼴 120여 조각을 모두 받으면 느려진다. 화면에 쓰인 조각만 받고 다시 쓴다.
     const fonts = []
     const onFont = (request) => request.url().includes('.woff2') && fonts.push(request.url())
@@ -1847,6 +1919,15 @@ async function review(owner, large) {
         await expect(page.getByRole('menuitem', { name: '메시지 삭제' })).toBeInViewport()
       }
       await page.keyboard.press('Escape')
+      if (!visual) {
+        await width(1440)
+        await click('메시지 메뉴', source)
+        await page.getByRole('menuitem', { name: '업무 만들기' }).click()
+        await inspect('from-chat')
+        await click('상세 설정', dialog)
+        await item('from-chat-more', undefined, true)
+        await width(390)
+      }
       // The menu clicks above leave the list where each menu opened, and a wider
       // window keeps that reading position. Return with 최신 메시지 from the top so
       // the conversation behind the forward dialog is the latest message in every run.
@@ -2235,6 +2316,24 @@ async function review(owner, large) {
       await width(1440)
       await item('unread', '안 읽음')
       await item('board', '업무')
+      if (!visual) {
+        // The label for a long overdue task has to fit beside the date and the assignee.
+        const allTasks = '**/v1/teams/*/tasks'
+        await page.route(allTasks, async (route) => {
+          const response = await route.fetch()
+          const list = await response.json()
+          const items = list.items.map((task) => ({ ...task, startOn: null, dueOn: '2026-01-05' }))
+          await route.fulfill({ response, json: { ...list, items } })
+        })
+        await click('대화')
+        await click('업무')
+        await expect(page.getByText(/^\d{3,}일 지남$/).first()).toBeVisible()
+        await inspect('board-late')
+        await page.unroute(allTasks)
+        await click('대화')
+        await click('업무')
+        await expect(page.getByText(/^\d{3,}일 지남$/)).toHaveCount(0)
+      }
       for (const [w, tall] of [
         [1440, false],
         [1440, true],
@@ -2275,6 +2374,26 @@ async function review(owner, large) {
       await expect(taskSearch).toBeHidden()
       await width(1440)
       await item('task', '새 업무', true)
+      if (!visual) {
+        await click('새 업무')
+        await click('상세 설정', dialog)
+        await item('task-more')
+        await dialog.getByLabel('시작일').fill('2027-01-04')
+        await fieldsHold({
+          page,
+          root: dialog,
+          label: '새 업무',
+          resize: width,
+          provoke: async () => {
+            await dialog.getByLabel('마감일').fill('')
+            await click('만들기', dialog)
+            await expect(dialog.getByLabel('마감일')).toHaveAttribute('aria-invalid', 'true')
+          },
+        })
+        await page.keyboard.press('Escape')
+        await click('나가기')
+        await expect(dialog).toHaveCount(0)
+      }
       await item('project', '새 프로젝트', true)
       await item('detail', /자주 묻는 질문/, true)
       await item('calendar', '캘린더')
@@ -2302,12 +2421,22 @@ async function review(owner, large) {
         await inspect('company-event-people')
         await page.keyboard.press('Escape')
         await expect(peopleList(dialog, '참석자')).toHaveCount(0)
+        await choosePeople(peopleField(dialog, '참석자'), '박솔')
+        await dialog.getByRole('checkbox', { name: '제품팀' }).check()
+        await expect(dialog.getByText('박솔님은 공개 대상이 아니어서 이 일정을 볼 수 없어요.')).toBeVisible()
+        await inspect('company-event-unseen')
+        await page.keyboard.press('Escape')
+        await click('나가기')
+        await expect(dialog).toHaveCount(0)
+        await click('새 일정')
       }
       await item('company-event', null, true)
       await width(390)
       await click('새 일정')
+      await click('공개 대상 변경', dialog)
       await expect(page.getByRole('dialog', { name: '일정 공개 대상' })).toBeVisible()
       await inspect('company-audience')
+      await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       await width(390)
@@ -2820,6 +2949,7 @@ async function review(owner, large) {
       await item('contracts', '계약 문서')
       await item('ledger', '휴가 원장')
       await item('correction', '근태 정정')
+      if (!visual) await futureChange()
       await click('관리 홈')
       await item('members-suspended', /^이용 정지/)
       await item('members', '조직 관리')
@@ -2832,6 +2962,8 @@ async function review(owner, large) {
       await item('org-order', '순서 바꾸기')
       await click('취소')
       await click('전체 구성원')
+      // The list above was opened from 이용 정지 and is empty. This one has people in it.
+      if (!visual) await inspect('members-rows')
       await item('permissions', '권한')
       await item('catalog', '직책·직급·유형')
       await item('catalog-edit', '목록 변경', true)
@@ -2881,12 +3013,14 @@ async function review(owner, large) {
       await click('나가기')
       await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
-        ['roles', '역할 관리'],
-        ['manage', '계정 관리'],
+        ['manage', /sol@sand/],
         ['team', '새 조직'],
         ['import', '일괄 발급'],
       ])
         await item(key, n, true)
+      await click(/sol@sand/)
+      await click(/^소속·역할/, dialog)
+      await item('roles', null, true)
       await item('theme', '회사 설정')
       await item('company-name', '회사 이름 변경')
       await page.keyboard.press('Escape')
@@ -3010,15 +3144,17 @@ async function review(owner, large) {
       await click('일정')
       await width(390)
       await click('새 일정')
+      await click('공개 대상 변경', dialog)
+      const chooser = page.getByRole('dialog', { name: '일정 공개 대상' })
       for (const name of ['경영지원본부', '고객성공팀', '구매팀', '법무팀'])
-        await dialog.getByRole('checkbox', { name, exact: true }).check()
-      await expect(dialog.locator('.msw-audience-note strong')).toHaveText('경영지원본부 전체 외 3개')
+        await chooser.getByRole('checkbox', { name, exact: true }).check()
+      await expect(chooser.locator('.msw-audience-note strong')).toHaveText('경영지원본부 전체 외 3개')
       await inspect('audience-summary')
-      await click('전체 보기', dialog)
-      await expect(btn('접기', dialog)).toHaveAttribute('aria-expanded', 'true')
+      await click('전체 보기', chooser)
+      await expect(btn('접기', chooser)).toHaveAttribute('aria-expanded', 'true')
       await inspect('audience-expanded')
       await width(390)
-      await click('적용', dialog)
+      await click('적용', chooser)
       await expect(dialog.locator('.msw-public-summary strong')).toHaveText('경영지원본부 전체 외 3개')
       await inspect('audience-applied')
       // The box under the form is for phones; wide screens summarize beside the form.

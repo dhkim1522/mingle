@@ -30,7 +30,7 @@ html[data-cards="compact"] .msw-board .mg-task-card {
   padding-block: 8px;
 }
 html[data-cards="compact"] .msw-board > section {
-  gap: 8px;
+  --lane-gap: 8px;
 }
 html[data-cards="compact"] .msw-board [data-before]::before {
   top: -5px;

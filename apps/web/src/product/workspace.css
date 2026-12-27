@@ -194,7 +194,8 @@
   gap: var(--form-gap);
   overflow-wrap: anywhere;
 }
-.msw-form > .mg-tabs {
+.msw-form > .mg-tabs,
+.msw-fields > .mg-check {
   align-self: flex-start;
 }
 .msw-fields {
@@ -523,7 +524,8 @@
 }
 
 @media (max-width: 700px) {
-  .msw-task-form .msw-pair:has(#msw-status) {
+  .msw-task-form .msw-pair:has(#msw-status),
+  .msw-task-form .msw-pair:has(.mg-pick-field) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
@@ -898,14 +900,29 @@
 }
 
 /* 업무 제목에 넣을 메시지 첫 줄: 길면 한 줄로 줄인다 */
-.msw-first-line {
-  justify-self: start;
+.msw-task-form .msw-first-line {
+  align-self: flex-start;
   max-width: 100%;
+  min-height: 36px;
+  border-color: transparent;
+  background: var(--soft);
 }
 .msw-first-line > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 한 칸에 오류가 떠도 옆 칸은 늘어나지 않는다 */
+.msw-task-form .msw-pair {
+  align-items: start;
+}
+/* 업무를 만들 때 덜 쓰는 칸을 펼치는 버튼 */
+.msw-more-fields {
+  align-self: center;
+}
+.msw-fields[hidden] {
+  display: none;
 }
 
 /* The name field of a group takes its place from the list, so the window keeps its height. */

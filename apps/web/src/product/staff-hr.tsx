@@ -58,12 +58,15 @@ const labels: Record<string, string> = {
 }
 type RecordField = 'department' | 'position' | 'joinedOn' | 'effectiveFrom' | 'endedOn' | 'reason'
 const effectiveRange = '발령 적용일은 입사일부터 퇴사일 사이로 선택해 주세요.'
+const notYet = '오늘까지의 날짜를 선택해 주세요.'
+const onJoining = '입사일과 같은 날짜를 선택해 주세요.'
 const endOrder = '퇴사일은 입사일과 같거나 이후로 선택해 주세요.'
 // Server rejections that blame one field of the record form.
 const recordCodes = {
   INVALID_RANK: ['position', '목록에 없는 직급이에요. 다시 선택해 주세요.'],
   INVALID_DATES: ['endedOn', endOrder],
   INVALID_EFFECTIVE_DATE: ['effectiveFrom', effectiveRange],
+  FUTURE_EFFECTIVE_DATE: ['effectiveFrom', notYet],
 } as const
 // The saved record has no reason or date for the next change, so those two always go along.
 type EditedRecord = Schema['HRRecord'] &
@@ -170,6 +173,20 @@ function Editor({
         className="staff-form ma-staff-editor"
         noValidate
         onChangeCapture={guard.markEdited}
+        onChange={({ target, currentTarget }) => {
+          // Someone who joins later can only have changes from the joining day, so that date goes along.
+          const from = currentTarget.elements.namedItem('effectiveFrom')
+          if (
+            target instanceof HTMLInputElement &&
+            target.name === 'joinedOn' &&
+            target.value > todayIn(session.timeZone) &&
+            from instanceof HTMLInputElement
+          ) {
+            from.value = target.value
+            // The empty hint of a date field listens to this.
+            from.dispatchEvent(new Event('input', { bubbles: true }))
+          }
+        }}
         onSubmit={submit}
       >
         <div className="staff-inline">
@@ -260,11 +277,16 @@ function Editor({
             <DateField
               name="effectiveFrom"
               label="발령 적용일"
+              value={shown && shown.joinedOn > today ? shown.joinedOn : undefined}
               field={fields.field('effectiveFrom', {
                 with: ['joinedOn', 'endedOn'],
                 late: (from, other) =>
-                  (from < other('joinedOn') || (!!other('endedOn') && from > other('endedOn'))) &&
-                  effectiveRange,
+                  // Read again each time: the form may stay open past midnight.
+                  (from > todayIn(session.timeZone) &&
+                    from !== other('joinedOn') &&
+                    (other('joinedOn') > todayIn(session.timeZone) ? onJoining : notYet)) ||
+                  ((from < other('joinedOn') || (!!other('endedOn') && from > other('endedOn'))) &&
+                    effectiveRange),
               })}
               error={fields.message('effectiveFrom')}
             />

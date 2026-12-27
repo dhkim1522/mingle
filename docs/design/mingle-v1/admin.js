@@ -399,8 +399,8 @@ function members(id = 'members') {
             userRows
               .slice(0, 3)
               .map(([n, team, c], j) =>
-                div(
-                  'memberrow',
+                go(
+                  j === 2 ? 'manage' : null,
                   flex(
                     av(n, c),
                     div(
@@ -415,10 +415,8 @@ function members(id = 'members') {
                         ),
                     ),
                   ) +
-                    flex(
-                      btn('소속·역할', j === 2 ? 'roles' : null, '', 'soft'),
-                      j ? btn('계정 관리', j === 2 ? 'manage' : null, '', 'link') : '',
-                    ),
+                    i('chevron-right', 16),
+                  'memberrow',
                 ),
               )
               .join(''),
@@ -922,12 +920,13 @@ function admin(id) {
       return modal(
         members(),
         'members',
-        '계정 관리',
+        '구성원 관리',
         stack(
           memberProfile().replace(div('avatar pink', i('user-round', 27)), shot('박솔')),
           div(
             '',
-            shortcut('image', '프로필 사진 삭제', '', 'members', 'blue') +
+            shortcut('network', '소속·역할', '디자인팀 조직장 · 제품팀', 'roles', 'mint') +
+              shortcut('image', '프로필 사진 삭제', '', 'members', 'blue') +
               shortcut('key-round', '비밀번호 설정 링크 재발송', '기존 비밀번호와 로그인 세션이 만료돼요.', 'issued') +
               shortcut(
                 'circle-pause',

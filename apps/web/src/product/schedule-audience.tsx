@@ -106,6 +106,16 @@ export class AudienceTree extends OrganizationTree {
     }
   }
 
+  /** Whether someone in these teams sees what is shared with `ids`: a team reaches every team below it. */
+  reaches(ids: string[], teamIds: string[]) {
+    const shared = new Set(ids)
+    return teamIds.some((id) => {
+      for (let team = this.byId.get(id); team; team = this.byId.get(team.parentId ?? ''))
+        if (shared.has(team.id)) return true
+      return false
+    })
+  }
+
   toggle(ids: string[], id: string, checked: boolean) {
     const team = this.byId.get(id)
     if (!team) return ids

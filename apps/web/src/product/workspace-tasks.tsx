@@ -34,6 +34,7 @@ import { PeopleMenu } from './people-picker'
 import { usePreferences } from './preferences'
 import { TaskBoard } from './workspace-board'
 import {
+  dayInMonth,
   type Directory,
   type Item,
   memberLabel,
@@ -44,6 +45,7 @@ import {
   type Schedule,
   type Task,
   type Team,
+  useLatestEvent,
   useRows,
   wallClock,
 } from './workspace-data'
@@ -182,6 +184,14 @@ function TeamPanel({
   params.set('to', to)
   params.set('includeCancelled', 'true')
   const items = useRows<Item>(client, board ? '' : `${base}/calendar?${params}`, revision)
+  const openedEvent = event === 'new' ? undefined : event
+  const currentEvent = items.rows?.find((item) => item.type === 'event' && item.event.id === openedEvent?.id)
+  const latestEvent = useLatestEvent(client, openedEvent, {
+    path: '/events',
+    listed: currentEvent?.type === 'event' ? currentEvent.event : undefined,
+    read: !board && items.revision === revision && (items.rows ?? items.error),
+    close: () => schedule(undefined),
+  })
   const cancelled =
     items.rows?.flatMap((item) => (item.type === 'event' && item.event.cancelledAt ? [item.event] : [])) ?? []
   const selectedProject = projects.rows?.find((p) => p.id === project)
@@ -329,14 +339,15 @@ function TeamPanel({
         <header className="msw-top">
           <h1 title={team.name}>{team.name}</h1>
           <div className="msw-row">
-            {!board && (
+            {board ? (
+              <Button onClick={() => add()}>
+                <Plus size={18} />새 업무
+              </Button>
+            ) : (
               <Button onClick={() => schedule('new')}>
                 <Plus size={18} />새 일정
               </Button>
             )}
-            <Button variant={board ? 'primary' : 'secondary'} onClick={() => add()}>
-              <Plus size={18} />새 업무
-            </Button>
           </div>
         </header>
         <div
@@ -462,6 +473,7 @@ function TeamPanel({
           ) : (
             <TaskBoard
               directory={directory}
+              today={today}
               results={results}
               projects={projects.rows ?? []}
               changes={changes}
@@ -472,13 +484,13 @@ function TeamPanel({
         ) : (
           <div className="msw-scroll msw-calendar">
             <div className="msw-month">
-              <IconButton label="이전 달" onClick={() => move(monthAt(first, -1))}>
+              <IconButton label="이전 달" onClick={() => move(dayInMonth(first, -1, today))}>
                 <ChevronLeft size={18} />
               </IconButton>
               <h2>
                 {first.slice(0, 4)}년 {Number(first.slice(5, 7))}월
               </h2>
-              <IconButton label="다음 달" onClick={() => move(monthAt(first, 1))}>
+              <IconButton label="다음 달" onClick={() => move(dayInMonth(first, 1, today))}>
                 <ChevronRight size={18} />
               </IconButton>
               <Button variant="secondary" size="sm" onClick={() => move(today)}>
@@ -521,15 +533,10 @@ function TeamPanel({
             initialStatus={initialStatus}
             projectId={selectedProject?.archived ? undefined : project}
             assigneeId={assignee}
-            dueOn={!board && task === 'new' ? selected : undefined}
             close={() => edit(undefined)}
             openSource={openSource}
-            saved={(item) => {
-              if ((assignee && assignee !== item.assigneeId) || (project && project !== item.projectId))
-                clear()
-              if (!match(item)) search('')
-              if (!board && item.dueOn) move(item.dueOn)
-              if (!board && !item.dueOn) show('보드')
+            saved={() => {
+              // The filters and the date stay as they were, even when the task no longer fits them.
               edit(undefined)
               refresh('task.changed')
               toast.success('업무를 저장했어요.')
@@ -541,7 +548,7 @@ function TeamPanel({
             directory={directory}
             teamId={team.id}
             day={selected}
-            event={event === 'new' ? undefined : event}
+            event={latestEvent}
             close={() => schedule(undefined)}
             saved={(item) => {
               move(wallClock(item.startsAt, session.timeZone).slice(0, 10))

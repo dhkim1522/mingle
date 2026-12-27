@@ -72,6 +72,9 @@ async function companyFacts({ page, admin, helper, outsider, home }) {
   const look = page.locator('.ma-card', { hasText: '테마·시간대' })
   const swatch = (name) => look.getByRole('button', { name })
   await expect(button('저장', look)).toHaveCount(0)
+  // The name is only shown. What is saved stays the standard one, as Tokyo below.
+  await expect(look.getByLabel('시간대')).toHaveValue('Asia/Seoul')
+  await expect(look.getByLabel('시간대').locator('option:checked')).toHaveText('서울 (한국 표준시)')
   await swatch('오션').click()
   await button('조직 관리').click()
   await expect(dialog).toHaveAccessibleName('저장하지 않고 나갈까요?')

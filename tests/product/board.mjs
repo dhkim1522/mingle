@@ -5,6 +5,8 @@ import { loginPage } from './managed-login.mjs'
 import { peopleList } from './people.mjs'
 import { api } from './access.mjs'
 
+const seoulDay = (offset = 0) =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(Date.now() + offset * 86_400_000)
 const button = (root, name) => root.getByRole('button', { name, exact: true })
 
 async function verifyProjectAndEvent(origin, keys, project, taskId) {
@@ -80,12 +82,17 @@ export async function board(browser, origin, keys) {
     await page.mouse.up()
     await expect(dialog).toHaveCount(0)
   }
+  const peer = api(origin)
   try {
     await loginPage(page, origin, keys, 'min')
     await open()
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
     await expect(page.getByLabel('프로젝트 필터')).toBeHidden()
+    // Each column has one way to add a task, and the calendar's heading adds events only.
+    await expect(page.getByRole('button', { name: '업무 추가' })).toHaveCount(3)
     await button(page, '캘린더').click()
+    await expect(button(page, '새 일정')).toBeVisible()
+    await expect(button(page, '새 업무')).toHaveCount(0)
     await button(page, '다음 달').click()
     const month = page.locator('.msw-month h2')
     const selected = await month.innerText()
@@ -95,6 +102,13 @@ export async function board(browser, origin, keys) {
     await expect(otherTeam).toHaveAttribute('aria-pressed', 'true')
     await expect(month).toHaveText(selected)
     await side.getByRole('button', { name: /제품팀/ }).click()
+    await expect(month).toHaveText(selected)
+    // Another month opens on its first day; coming back to this one selects today, not the first.
+    const picked = page.locator('.msw-pick-day[aria-pressed=true]')
+    await expect(picked.locator('.msw-date')).toHaveText('1')
+    await button(page, '이전 달').click()
+    await expect(picked).toHaveAttribute('aria-current', 'date')
+    await button(page, '다음 달').click()
     await expect(month).toHaveText(selected)
     await button(page, '보드').click()
     await button(side, '새 프로젝트').click()
@@ -128,6 +142,25 @@ export async function board(browser, origin, keys) {
     await expect(assignee).toHaveText(chosen)
     await button(page, '필터 초기화').click()
     await button(page, '보드').click()
+    // A plain new task starts folded, a column other than 할 일 fills in a value and shows it.
+    await button(page, '새 업무').click()
+    await expect(dialog.locator('#msw-task-more')).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await button(column('doing'), '진행 중에 업무 추가').click()
+    await expect(dialog.locator('select[name=status]')).toBeVisible()
+    await expect(dialog.locator('select[name=status]')).toHaveValue('doing')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    // A project list that fails to load is told inside the fold, so the fold opens by itself.
+    await page.route('**/v1/teams/*/projects*', (route) => route.abort())
+    await button(page, '새 업무').click()
+    await expect(button(dialog, '다시 시도')).toBeVisible()
+    await page.unroute('**/v1/teams/*/projects*')
+    await button(dialog, '다시 시도').click()
+    await expect(dialog.locator('select[name=project]')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
     await button(side, project).click()
     for (const [name, status, title] of [
       ['할 일', 'todo', a],
@@ -137,9 +170,9 @@ export async function board(browser, origin, keys) {
       await button(column(status), name + '에 업무 추가').click()
       await expect(dialog.locator('select[name=status]')).toHaveValue(status)
       await expect(dialog.locator('select[name=project] option:checked')).toHaveText(project)
+      await expect(dialog.locator('select[name=project]')).toBeVisible()
       await dialog.getByLabel('업무 제목').fill(title)
       if (title === a) {
-        const peer = api(origin)
         await peer.login('min', keys.min, 'sand')
         const second = await peer.post('/teams/product/projects', { name: project + ' 임시' })
         const choice = dialog.locator('select[name=project]')
@@ -147,6 +180,8 @@ export async function board(browser, origin, keys) {
         await peer.patch('/projects/' + second.id, { archived: true }, second.etag)
         await expect(choice.locator('option:checked')).toHaveText(/^보관 · /)
         await expect(choice).toHaveValue(second.id)
+        await button(dialog, '상세 설정').click()
+        await expect(choice).toBeHidden()
         await button(dialog, '만들기').click()
         await expect(dialog.locator('.mg-field-error')).toHaveText(
           '선택한 프로젝트가 보관됐어요. 프로젝트를 다시 선택해 주세요.',
@@ -162,6 +197,24 @@ export async function board(browser, origin, keys) {
     await drag(0.25)
     await order('doing', [a, b])
     await saved()
+    // The line shows where the card lands, also below the last one.
+    {
+      const from = await button(page, a).boundingBox()
+      const to = await card(b).boundingBox()
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height * 0.75, { steps: 8 })
+      const line = column('doing').locator('[data-before]')
+      await expect(line).toHaveCount(1)
+      const drawn = await line.evaluate((el) => {
+        const { height, content } = getComputedStyle(el, '::before')
+        return { height, content, top: el.getBoundingClientRect().top }
+      })
+      assert.deepEqual([drawn.height, drawn.content], ['3px', '""'])
+      assert.ok(drawn.top >= to.y + to.height, 'the line is below the last card')
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+    }
     await drag(0.75)
     await order('doing', [b, a])
     await saved()
@@ -210,6 +263,133 @@ export async function board(browser, origin, keys) {
     assert.equal(task.version, 7)
     await member.patch(path, { status: 'done' }, task.etag, 403)
     await member.request('DELETE', '/auth/sessions/current', undefined, 204)
+
+    // Someone saves while I move a card: both changes stay, and nobody is asked to move it again.
+    const problem = page.locator('.msw-move-error')
+    const choice = page.getByLabel(a + ' 상태 변경')
+    async function intercept(job) {
+      const sent = []
+      const url = origin + '/v1' + path
+      await page.route(url, async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        sent.push(route.request().postDataJSON())
+        await job(route, sent.length)
+      })
+      return { sent, stop: () => page.unroute(url) }
+    }
+    const change = async (id, body) => peer.patch('/tasks/' + id, body, (await peer.get('/tasks/' + id)).etag)
+    const moving = Promise.withResolvers()
+    let watch = await intercept(async (route, nth) => {
+      if (nth === 1) {
+        await moving.promise
+        await change(id, { description: '동료가 고친 설명' })
+      }
+      await route.continue()
+    })
+    // The second move waits behind the first one, which has to be sent again.
+    await button(page, a).press('Alt+ArrowRight')
+    await order('doing', [b, a])
+    await button(page, a).press('Alt+ArrowRight')
+    await order('done', [c, a])
+    moving.resolve()
+    await saved()
+    await expect(problem).toHaveCount(0)
+    await watch.stop()
+    assert.deepEqual(
+      watch.sent.map(({ status }) => status),
+      ['doing', 'doing', 'done'],
+    )
+    const kept = await peer.get(path)
+    assert.deepEqual([kept.status, kept.description], ['done', '동료가 고친 설명'])
+    await order('done', [c, a])
+
+    // The card I dropped it above leaves the column first: mine goes to the bottom of that column.
+    const d = project + ' 배포'
+    await peer.post('/teams/product/tasks', { title: d, projectId: kept.projectId, status: 'doing' })
+    await order('doing', [b, d])
+    const anchor = await card(b).getAttribute('data-card')
+    watch = await intercept(async (route, nth) => {
+      if (nth === 1) await change(anchor, { status: 'todo' })
+      await route.continue()
+    })
+    await drag(0.25)
+    await order('todo', [b])
+    await order('doing', [d, a])
+    await saved()
+    await expect(problem).toHaveCount(0)
+    await watch.stop()
+    assert.deepEqual(watch.sent, [
+      { status: 'doing', beforeTaskId: anchor },
+      { status: 'doing', beforeTaskId: null },
+    ])
+
+    // Refusals that another try cannot settle are still reported, after a limited number of tries.
+    for (const [status, tries, message] of [
+      [412, 3, '다른 사람이 이 업무를 수정했어요.'],
+      [422, 1, '이동 결과를 확인할 수 없어요.'],
+      [403, 1, '업무를 옮길 권한이 없어요.'],
+      [0, 1, '이동 결과를 확인할 수 없어요.'],
+    ]) {
+      watch = await intercept((route) =>
+        status
+          ? route.fulfill({ status, json: { code: 'REFUSED', requestId: randomUUID() } })
+          : route.abort('connectionreset'),
+      )
+      await choice.selectOption('done')
+      await expect(problem).toContainText(message)
+      await order('doing', [d, a])
+      await watch.stop()
+      assert.equal(watch.sent.length, tries)
+    }
+
+    // An unfinished task past its date says for how long, like home. A finished one does not.
+    const late = card(a).getByText(/일 지남$/)
+    await expect(late).toHaveCount(0)
+    await change(id, { dueOn: seoulDay(-3) })
+    await expect(late).toHaveText('3일 지남')
+    // The column colours its own badges, never this one.
+    const ink = (badge) => badge.evaluate((el) => getComputedStyle(el).color)
+    const count = column('doing').locator('h2 .mg-badge')
+    assert.notEqual(await ink(late), await ink(count))
+    await choice.selectOption('done')
+    await saved()
+    await expect(late).toHaveCount(0)
+    await choice.selectOption('doing')
+    await saved()
+    await expect(late).toHaveText('3일 지남')
+    await change(id, { dueOn: seoulDay() })
+    await expect(late).toHaveCount(0)
+    // Saving keeps the filters, even when the task no longer fits them.
+    const term2 = page.getByLabel('업무 제목 또는 설명 검색')
+    await term2.fill(a)
+    await button(page, a).click()
+    await dialog.locator('select[name=project]').selectOption('')
+    await dialog.getByLabel('업무 제목').fill(a.replace('접수', '등록'))
+    await button(dialog, '저장').click()
+    await expect(dialog).toHaveCount(0)
+    await expect(term2).toHaveValue(a)
+    await expect(button(side, project)).toHaveAttribute('aria-pressed', 'true')
+    await expect(card(a.replace('접수', '등록'))).toHaveCount(0)
+    await change(id, { title: a, projectId: kept.projectId })
+    await order('doing', [a])
+    // The calendar stays on its date when a task moves to another month or loses its date.
+    await button(page, '캘린더').click()
+    await button(page, '오늘').click()
+    const shownDay = page.locator('.msw-pick-day[aria-pressed=true]')
+    for (const due of [seoulDay(70), '']) {
+      await page
+        .getByRole('button', { name: `업무 · ${a}` })
+        .first()
+        .click()
+      await dialog.getByLabel('마감일').fill(due)
+      await button(dialog, '저장').click()
+      await expect(dialog).toHaveCount(0)
+      await expect(shownDay).toHaveAttribute('aria-current', 'date')
+      await expect(button(page, '캘린더')).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByRole('button', { name: `업무 · ${a}` })).toHaveCount(0)
+      await change(id, { dueOn: seoulDay() })
+    }
+    await button(page, '보드').click()
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.msw-board')).toBeVisible()

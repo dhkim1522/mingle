@@ -289,7 +289,7 @@ button.mg-task-title::after {
   color: var(--muted);
   min-height: 30px;
 }
-.mg-task-meta > span {
+.mg-task-meta > span:not(.mg-badge) {
   margin-left: auto;
 }
 .mg-schedule-item {

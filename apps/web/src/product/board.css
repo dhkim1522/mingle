@@ -51,7 +51,6 @@
 }
 .msw-column-heading,
 .msw-column-heading h2,
-.msw-add-card,
 .msw-filters .mg-tabs button {
   display: flex;
   align-items: center;
@@ -130,7 +129,8 @@
   padding: var(--panel-pad);
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  --lane-gap: 13px;
+  gap: var(--lane-gap);
 }
 .msw-board > [data-column="doing"] {
   background: color-mix(in srgb, var(--lilac-bg) 74%, var(--surface));
@@ -154,21 +154,15 @@
 .msw-board [data-column="done"] h2 {
   color: var(--success);
 }
-.msw-board [data-column="doing"] .mg-badge {
+.msw-board [data-column="doing"] .mg-badge:not([data-tone="rose"]) {
   color: var(--lilac);
   background: var(--lilac-bg);
 }
-.msw-add-card {
-  min-height: var(--control-height);
-  justify-content: center;
-  color: var(--button-ink);
-  font-weight: 650;
-  font-size: var(--font-body);
-  border-radius: var(--radius);
-  gap: 7px;
+/* Takes no room: the line for the bottom shows in the gap the column would have there. */
+.msw-column-end {
   position: relative;
+  margin-bottom: calc(-1 * var(--lane-gap));
 }
-.msw-add-card:hover,
 .msw-column-heading button:hover:enabled {
   background: var(--surface);
   color: var(--accent-ink);

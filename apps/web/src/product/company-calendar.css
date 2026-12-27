@@ -268,3 +268,11 @@
     grid-column: 1 / -1;
   }
 }
+
+/* 공개 대상이 아닌 참석자 안내: 참석자 칸 바로 아래에 붙고, 없을 때는 자리를 차지하지 않는다 */
+.msw-form .msw-unseen {
+  margin-top: -8px;
+}
+.msw-unseen:empty {
+  position: absolute;
+}

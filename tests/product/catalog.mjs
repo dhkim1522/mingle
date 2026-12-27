@@ -271,6 +271,28 @@ export async function catalogChecks(browser, origin, keys) {
   assert.equal(accepted.accounts.length, 2)
   assert.equal((await limited.get('/hr/records/' + accepted.accounts[1].id)).department, '제품팀')
 
+  // Someone who has not joined yet can still be corrected, but only from the joining day.
+  const joinedOn = '2099-03-02'
+  const {
+    accounts: [waiting],
+  } = await issue(hr, { username: 'joins-later', record: { ...record, employeeNumber: 'LATER', joinedOn } })
+  const later = await hr.get('/hr/records/' + waiting.id)
+  const correct = (effectiveFrom, status) =>
+    hr.patch(
+      '/hr/records/' + waiting.id,
+      { department: '고객지원팀', effectiveFrom, reason: '입사 전 정정' },
+      later.etag,
+      status,
+    )
+  assert.equal(await correct('2099-03-03', 422), 'FUTURE_EFFECTIVE_DATE')
+  const moved = await correct(joinedOn)
+  assert.equal(moved.department, '고객지원팀')
+  // A joining day that already passed can be put off, and brought back again.
+  const put = (joinedOn, effectiveFrom, etag) =>
+    hr.patch('/hr/records/' + waiting.id, { joinedOn, effectiveFrom, reason: '입사일 정정' }, etag)
+  const past = await put(record.joinedOn, record.joinedOn, moved.etag)
+  assert.equal((await put(joinedOn, joinedOn, past.etag)).joinedOn, joinedOn)
+
   const leaderId = (await leader.get('/admin/members?q=leader')).items[0].id
   const ownerPath = '/admin/members/' + leaderId
   const owner = await leader.get(ownerPath)
