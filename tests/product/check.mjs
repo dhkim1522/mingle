@@ -29,6 +29,7 @@ import { lastEditor } from './last-editor.mjs'
 import { lessInput } from './less-input.mjs'
 import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
+import { mailTest } from './mail.mjs'
 import { memberGroups } from './member-groups.mjs'
 import { messageForwards } from './message-forward.mjs'
 import { migrateLegacy } from './migration.mjs'
@@ -219,6 +220,10 @@ async function product() {
   )
   await roomNotices(origin, keys)
   console.log('PASS · room notices: one current notice, copies, versions, join point and isolation')
+  await mailTest(origin, keys)
+  console.log(
+    'PASS · company mail: delivery once, blind copies, own mailbox, search, moves, failures and isolation',
+  )
   await notifications(origin, keys)
   await notificationPreferences(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')

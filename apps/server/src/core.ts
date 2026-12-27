@@ -45,6 +45,8 @@ export interface Access extends Context {
   cookieUntil?: Date
   nativeApp?: boolean
   mail?: boolean
+  /** A company mail was queued; its delivery starts right after the commit. */
+  companyMail?: boolean
   /** Runs in its own transaction once the reply is sent, so its work cannot be timed. */
   after?: (ctx: Access) => Promise<void>
   onRollback?: () => Promise<void>

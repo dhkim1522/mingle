@@ -37,5 +37,6 @@
   "043": ["043-start-correction.sql"],
   "044": ["044-contract-edit.sql"],
   "045": ["045-operator-otp.sql"],
-  "046": ["046-recovery-email.sql"]
+  "046": ["046-recovery-email.sql"],
+  "047": ["047-mail.sql"]
 }

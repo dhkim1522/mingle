@@ -129,6 +129,15 @@
 - `members.contact_version`은 본인이 연락처를 바꾼 횟수다. 구성원 ETag에 함께 넣어, 먼저 열어 둔 관리자 편집이 새 연락처를 예전 값으로 되돌리지 못하게 한다.
 - 039 서버로 되돌려도 표와 열은 그대로 둔다. [전환 절차](../../infra/pilot.md#039에서-040으로-전환)
 
+## [047](../../apps/server/sql/047-mail.sql) 회사 메일
+
+- `mail_messages`는 메일 한 통의 제목·본문, `mail_recipients`는 받는 사람과 전달 결과, `mail_entries`는 구성원의 메일함에 놓인 한 통, `mail_files`는 첨부 정보다. 여러 명이 받아도 본문은 한 번만 저장하고, 이동·삭제는 본인의 `mail_entries`만 바꾼다. 첨부 원본은 파일 저장소에 둔다.
+- **행 보안을 한 단계 더 둔다.** 회사 조건에 더해 트랜잭션의 `mingle.mailbox`가 본인 소속 ID일 때만 읽고 쓴다. 값이 없으면 한 행도 보이지 않는다. 숨은 참조 행은 보낸 사람에게만 보인다. 전달 작업만 `*`를 쓴다.
+- 보내면 `state='queued'`와 `due_at`으로 저장하고, 전달 작업이 회사 행을 잠근 뒤 메일함에 넣고 `sent`로 바꾸는 일을 한 트랜잭션에서 한다. `(member_id, message_id, origin)` 고유 제약이 중복 전달을 막는다. 한 통이 실패하면 1분 미루고 다음 메일을 먼저 전달한다. 정지된 회사의 메일은 재개할 때까지 기다린다.
+- 전달하지 못한 수신자는 `reason`에 `notFound`(회사 도메인에 받을 구성원이 없음)나 `externalOff`(외부 발송이 연결되지 않음)를 남긴다. 외부 발송은 [한 함수](../../apps/server/src/mail-outbound.ts)만 거치며 아직 항상 실패한다.
+- `drafts` 폴더와 `draft` 상태, `version`은 임시 저장에 쓴다. `html`은 외부에서 받은 메일의 원문이며 정화하지 않는다.
+- 046 서버로 되돌려도 표를 그대로 둔다. [전환 절차](../../infra/pilot.md#046에서-047로-전환)
+
 ## [044](../../apps/server/sql/044-contract-edit.sql) 파일을 올리기 전 계약 수정
 
 - `hr_contract_versions.edits`는 파일을 올리기 전에 제목·기간·사유를 고친 횟수다. 계약 ETag에 함께 넣어, 먼저 열어 둔 수정이 다른 담당자의 수정을 덮지 못하게 한다. 기존 행은 0이고 ETag가 그대로다.
@@ -196,6 +205,7 @@
 | message | U(room_id, seq), U(room_id, sender_id, client_message_id). 방 잠금 안에서 순번을 배정한다. sender_id는 회사별 행위자다. |
 | project · task · task_source | 프로젝트 U(team_id, id)를 업무의 (team_id, project_id)가 참조한다. 상태·순서 조회 I(team_id, status, rank, id), 달력 I(team_id, due_on). 시작일이 있으면 같은 날이나 이후의 마감일이 필요하다. 원문 연결은 U(task_id). |
 | calendar_event | I(team_id, starts_at, id). ends_at은 starts_at보다 늦어야 한다. 기간 조회는 시작이 조회 종료보다 빠르고 종료가 조회 시작보다 늦은 일정만 포함한다. |
+| mail_messages · mail_recipients · mail_entries · mail_files | 메일함 항목 U(member_id, message_id, origin), 목록 I(member_id, folder, at, id). 수신자 U(message_id, address). 전달 대기 부분 색인 I(due_at). 본인 메일함만 여는 행 보안을 더한다. |
 
 **대화·업무 복구**　메시지 전송 결과가 불확실하면 참여 권한을 확인한 뒤 방과 본인 발신자 ID, `client_message_id`로 이미 처리된 메시지를 조회한다. 재시도 시 동일한 식별자를 사용한다.
 

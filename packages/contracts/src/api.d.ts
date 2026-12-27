@@ -778,6 +778,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 메일함 한 곳의 목록
+         * @description 본인 메일만 최신순으로 반환한다. 받은 메일에는 숨은 참조 수신자가 있다는 사실도 담지 않는다.
+         */
+        get: operations["listMail"];
+        put?: never;
+        /**
+         * 메일 전송
+         * @description 보낸 메일함에 저장하고 전달을 시작한다. 같은 회사의 첫 로그인을 마친 활성 구성원에게는 밍글 안에서 전달한다. 전달하지 못한 주소는 보낸 사람의 failures에만 남는다. 외부 발송이 연결되지 않은 동안 회사 밖 주소는 externalOff로 실패한다. 받는 사람이 없으면 422 NO_RECIPIENT, 받는 사람·참조·숨은 참조를 합쳐 100명을 넘으면 422 TOO_MANY_RECIPIENTS다. 여러 칸에 적힌 같은 주소는 한 번만 보낸다. 같은 Idempotency-Key 재전송은 처음 보낸 메일을 반환한다.
+         */
+        post: operations["sendMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 안 읽은 받은 메일과 임시 저장 건수
+         * @description 본인 메일함만 센다.
+         */
+        get: operations["getMailCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 내 모든 메일함에서 검색
+         * @description 검색어는 본문으로만 전송한다. 제목·본문·보낸 사람·받는 사람·참조에서 찾고 읽음 상태는 바꾸지 않는다. 숨은 참조는 본인이 보낸 메일에서만 찾는다.
+         */
+        post: operations["searchMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 고른 메일의 읽음 표시·이동·삭제·복원
+         * @description 고른 메일을 모두 바꾸거나 하나도 바꾸지 않는다. 내 메일이 아닌 ID가 하나라도 있으면 404다. 본인이 보낸 메일은 받은 메일함이나 스팸으로 옮길 수 없어 422 INVALID_MOVE다. trash는 휴지통으로 옮기고 restore는 옮기기 전 메일함으로 되돌린다.
+         */
+        post: operations["changeMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 메일 한 통 읽기
+         * @description 본인 메일함에 있는 메일만 연다. 읽음 표시는 바꾸지 않는다. bcc, delivering, failures는 보낸 메일에만 있다. html은 정화하지 않은 원문이므로 스크립트와 외부 요청을 막은 틀 안에서만 표시한다.
+         */
+        get: operations["getMail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/search": {
         parameters: {
             query?: never;
@@ -3205,6 +3309,103 @@ export interface components {
             /** @description 메시지를 받은 방 */
             roomIds: components["schemas"]["Id"][];
         };
+        /** @enum {string} */
+        MailFolder: "inbox" | "sent" | "drafts" | "spam" | "trash";
+        MailAddress: {
+            /** Format: email */
+            address: string;
+            /** @description 회사 밖 주소에만 쓴다. 같은 회사 구성원은 서버가 아는 이름으로 바꾼다. */
+            name?: string;
+        };
+        MailInput: {
+            to: components["schemas"]["MailAddress"][];
+            cc?: components["schemas"]["MailAddress"][];
+            bcc?: components["schemas"]["MailAddress"][];
+            subject: string;
+            body: string;
+        };
+        MailPerson: {
+            /** @description 보낼 때의 이름. 이름이 없는 외부 주소는 주소와 같다. */
+            name: string;
+            address: string;
+            /** @description 같은 회사 구성원일 때만 있다. */
+            memberId?: components["schemas"]["Id"];
+        };
+        MailFailure: {
+            address: string;
+            /**
+             * @description notFound는 회사 도메인에 받을 수 있는 구성원이 없음, externalOff는 외부 발송이 연결되지 않음.
+             * @enum {string}
+             */
+            reason: "notFound" | "externalOff";
+        };
+        MailFile: {
+            id: components["schemas"]["Id"];
+            name: string;
+            sizeBytes: number;
+        };
+        MailItem: {
+            id: components["schemas"]["Id"];
+            folder: components["schemas"]["MailFolder"];
+            /** @description 본인이 쓴 메일이면 true. 휴지통과 검색 결과에서 받은 메일과 구분한다. */
+            sent: boolean;
+            from: components["schemas"]["MailPerson"];
+            /** @description 받는 사람부터 최대 3명. 받은 메일에는 숨은 참조를 넣지 않는다. */
+            to: components["schemas"]["MailPerson"][];
+            /** @description 볼 수 있는 수신자 수. 받은 메일에는 숨은 참조를 세지 않는다. */
+            recipientCount: number;
+            subject: string;
+            /** Format: date-time */
+            at: string;
+            read: boolean;
+            hasFiles: boolean;
+            /** @description 본인이 보낸 메일 가운데 전달하지 못한 주소가 있으면 true. */
+            failed: boolean;
+        };
+        MailPage: {
+            items: components["schemas"]["MailItem"][];
+            nextCursor: string | null;
+        };
+        MailSearch: {
+            keyword: string;
+        };
+        MailSearchPage: {
+            items: components["schemas"]["MailItem"][];
+            nextCursor: string | null;
+            total: number;
+        };
+        MailCounts: {
+            unread: number;
+            drafts: number;
+        };
+        MailChange: {
+            ids: components["schemas"]["Id"][];
+            /** @enum {string} */
+            action: "read" | "unread" | "inbox" | "spam" | "trash" | "restore";
+        };
+        Mail: {
+            id: components["schemas"]["Id"];
+            folder: components["schemas"]["MailFolder"];
+            /** @description 본인이 쓴 메일이면 true. */
+            sent: boolean;
+            from: components["schemas"]["MailPerson"];
+            to: components["schemas"]["MailPerson"][];
+            cc: components["schemas"]["MailPerson"][];
+            /** @description 본인이 보낸 메일에만 있다. */
+            bcc?: components["schemas"]["MailPerson"][];
+            /** @description 전달을 기다리는 동안 true. 본인이 보낸 메일에만 있다. */
+            delivering?: boolean;
+            /** @description 전달하지 못한 주소와 이유. 본인이 보낸 메일에만 있다. */
+            failures?: components["schemas"]["MailFailure"][];
+            subject: string;
+            body: string;
+            /** @description 회사 밖에서 받은 메일의 원문. 정화하지 않았다. */
+            html?: string;
+            files: components["schemas"]["MailFile"][];
+            /** Format: date-time */
+            at: string;
+            read: boolean;
+        };
         MessageSearch: {
             keyword: string;
             /** @description 지정하면 이 방에서만 찾는다. 참여하지 않은 방이면 빈 결과를 반환한다. */
@@ -4888,7 +5089,7 @@ export interface components {
         PresenceEvent: {
             eventId: components["schemas"]["Id"];
             /** @enum {string} */
-            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "organization.changed" | "session.revoked";
+            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "organization.changed" | "mail.changed" | "session.revoked";
             resourceId: components["schemas"]["Id"];
             version: number;
             /** @description 읽은 위치 갱신 이벤트에서만 해당 구성원의 세션에 전달하는 순번. */
@@ -8057,6 +8258,220 @@ export interface operations {
             409: components["responses"]["Error409"];
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listMail: {
+        parameters: {
+            query: {
+                folder: components["schemas"]["MailFolder"];
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 메일 목록과 다음 페이지 커서 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    sendMail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailInput"];
+            };
+        };
+        responses: {
+            /** @description 보낸 메일 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mail"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getMailCounts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 메일함 옆에 표시할 건수 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailCounts"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    searchMail: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSearch"];
+            };
+        };
+        responses: {
+            /** @description 찾은 메일과 전체 건수 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSearchPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    changeMail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailChange"];
+            };
+        };
+        responses: {
+            /** @description 변경 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getMail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 메일 내용 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mail"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

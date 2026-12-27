@@ -6,6 +6,7 @@ import { business, replayBusiness } from './business'
 import { type Access, bind, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { catalog, directory, members, settings } from './directory'
 import { files } from './files'
+import { mail } from './mail'
 import { notices } from './notices'
 import { passwordLink } from './password-links'
 import { platform } from './platform'
@@ -31,6 +32,7 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   const handler = service(path)
   if (handler) return handler(ctx)
   if (path.startsWith('/v1/notifications')) return notices(ctx)
+  if (/^\/v1\/mail\b/.test(path)) return mail(ctx)
   if (path.startsWith('/v1/attachments') || ctx.op === 'downloadAsOwner') return files(ctx)
   if (ctx.op === 'loginOwner' || /^\/v1\/(auth|me$|realtime)\b/.test(path)) return identity(ctx)
   if (path.startsWith('/v1/platform/')) return platform(ctx)
@@ -48,6 +50,8 @@ async function replay(ctx: Access, id: string, status: number) {
   switch (ctx.op) {
     case 'upload':
       return ok((await files({ ...ctx, op: 'getFileStatus', params: { id } })).body, 201)
+    case 'sendMail':
+      return ok((await mail({ ...ctx, op: 'getMail', params: { id } })).body, 201)
     case 'readNotifications':
       return ok({ count: Number(id) })
     case 'saveNotificationSettings':
@@ -119,7 +123,9 @@ export async function run(ctx: Access, req: Request) {
   if (
     ctx.op === 'checkPasswordLink' ||
     req.method === 'GET' ||
-    ['previewLeave', 'previewApprovalRoute', 'searchMessages', 'searchMessageRooms'].includes(ctx.op)
+    ['previewLeave', 'previewApprovalRoute', 'searchMessages', 'searchMessageRooms', 'searchMail'].includes(
+      ctx.op,
+    )
   )
     return dispatch(ctx, req.path)
   const actor = ctx.member || ctx.auth.account_id || ctx.sid
