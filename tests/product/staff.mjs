@@ -57,7 +57,11 @@ async function upload(hr, version) {
   return attachment.id
 }
 
-async function checkStaffForms(page, employeeNumber, title) {
+// The company starts without ranks. Only the answer is changed, so the company's own list stays.
+const noRanks = (route) =>
+  route.fulfill({ json: { titles: [], ranks: [], userTypes: [], version: 1, etag: '"v1"' } })
+
+async function checkStaffForms(page, employeeNumber, title, fresh, attach) {
   const button = (name) => page.getByRole('button', { name, exact: true })
   const panel = page.getByRole('dialog')
   await page.goto(new URL('/admin', page.url()).href)
@@ -68,6 +72,31 @@ async function checkStaffForms(page, employeeNumber, title) {
   await expect(page.getByText('적용 예정', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('버전 2 · ' + title)).toBeVisible()
   await expect(page.getByText('현재 적용', { exact: true }).first()).toBeVisible()
+  // Only the contract without a file has the pencil, and it opens with what was entered.
+  await expect(button('계약 수정')).toHaveCount(1)
+  await button('계약 수정').click()
+  await expect(panel.getByLabel('계약 제목')).toHaveValue(fresh.title)
+  await expect(panel.getByLabel('시작일')).toHaveValue(fresh.validFrom)
+  await expect(panel.getByLabel('종료일 (선택)')).toHaveValue('')
+  await expect(panel.getByLabel('등록 사유')).toHaveValue(fresh.reason)
+  await panel.getByLabel('계약 제목').fill('')
+  await button('저장').click()
+  await expect(panel.getByText('계약 제목을 입력해 주세요.')).toBeVisible()
+  await panel.getByLabel('계약 제목').fill('바로잡은 계약')
+  await panel.getByLabel('종료일 (선택)').fill('2099-12-31')
+  await button('저장').click()
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByText('버전 1 · 바로잡은 계약')).toBeVisible()
+  // A file that arrives while the form is open wins, and the form says so.
+  await button('계약 수정').click()
+  await panel.getByLabel('계약 제목').fill('늦은 수정')
+  await attach()
+  await button('저장').click()
+  await expect(panel.getByText('이미 파일을 등록한 버전이에요. 최신 버전을 확인해 주세요.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await button('나가기').click()
+  await expect(button('계약 수정')).toHaveCount(0)
+  await expect(page.getByText('버전 1 · 바로잡은 계약')).toBeVisible()
   await button('인사 정보').click()
   await button('재직 정보 변경').click()
   // The saved rank is second in the list and must stay selected once the list arrives.
@@ -114,6 +143,20 @@ async function checkStaffForms(page, employeeNumber, title) {
   await expect(panel.getByText('입사일을 선택해 주세요.')).toBeVisible()
   await expect(panel.getByLabel('입사일')).toBeFocused()
   await expect(panel.getByLabel('직급')).toHaveValue('디자이너')
+  await page.keyboard.press('Escape')
+  await button('나가기').click()
+  // An administrator goes straight to the rank list. What was entered is not dropped without asking.
+  await page.route('**/v1/catalog', noRanks)
+  await button('정보 등록').click()
+  await expect(panel.getByText('회사에 등록된 직급이 없어요.', { exact: true })).toBeVisible()
+  await panel.getByLabel('입사일').fill('2025-05-08')
+  await button('직급 등록').click()
+  await button('계속 작성').click()
+  await expect(panel.getByLabel('입사일')).toHaveValue('2025-05-08')
+  await button('직급 등록').click()
+  await button('나가기').click()
+  await expect(page.getByRole('heading', { name: '직책·직급·유형' })).toBeVisible()
+  await expect(button('직급')).toHaveAttribute('aria-pressed', 'true')
 }
 
 export async function staffTest(origin, keys, browser) {
@@ -149,6 +192,14 @@ export async function staffTest(origin, keys, browser) {
       await expect(people.getByRole('button', { name: '인사 관리', exact: true })).toBeVisible()
       for (const name of ['관리 홈', '회사 설정', '조직 관리', '근태 설정', '결재 설정', '보안'])
         await expect(people.getByRole('button', { name, exact: true })).toHaveCount(0)
+      // Nor can this person fill an empty rank list, so the form only says whom to ask.
+      await people.route('**/v1/catalog', noRanks)
+      await people.locator('.staff-person-list button').filter({ hasText: '박솔' }).click()
+      await people.getByRole('button', { name: '정보 등록', exact: true }).click()
+      await expect(
+        people.getByText('회사에 등록된 직급이 없어요. 관리자에게 직급 등록을 요청해 주세요.'),
+      ).toBeVisible()
+      await expect(people.getByRole('button', { name: '직급 등록', exact: true })).toHaveCount(0)
       await people.close()
       // An administrator without that right sees no people menu, even through a correction link.
       const settingsOnly = await browser.newPage()
@@ -375,7 +426,32 @@ export async function staffTest(origin, keys, browser) {
     assert.ok(Number.isFinite(Date.parse(pending.createdAt)))
     await hr.post(path, input, 409, match(pending))
     await restricted.get(path, 403)
-    const file = await upload(hr, pending)
+    const contract = '/hr/contracts/' + pending.id
+    const fixed = { ...input, title: '고친 계약 ' + suffix, validTo: '2099-12-31' }
+    await restricted.patch(contract, fixed, pending.etag, 403)
+    await employee.patch(contract, fixed, pending.etag, 403)
+    const outsider = api(origin)
+    await outsider.login('jin', keys.jin, 'moon')
+    await outsider.patch(contract, fixed, pending.etag, 403)
+    await hr.patch('/hr/contracts/' + randomUUID(), fixed, pending.etag, 404)
+    assert.equal(
+      await hr.patch(contract, { ...fixed, validTo: '2023-03-05' }, pending.etag, 422),
+      'INVALID_DATES',
+    )
+    assert.equal(await hr.patch(contract, input, pending.etag, 422), 'NO_CHANGES')
+    assert.deepEqual((await hr.get(path)).items, [pending])
+    const corrected = await hr.patch(contract, fixed, pending.etag)
+    assert.deepEqual(corrected, { ...pending, ...fixed, etag: corrected.etag })
+    // Someone who opened the form earlier does not overwrite this, nor do two people saving at once.
+    await hr.patch(contract, input, pending.etag, 412)
+    const both = await Promise.allSettled(
+      ['가', '나'].map((name) => hr.patch(contract, { ...input, title: name }, corrected.etag)),
+    )
+    assert.deepEqual(both.map((result) => result.status).sort(), ['fulfilled', 'rejected'])
+    const kept = (await hr.get(path)).items[0]
+    const restored = await hr.patch(contract, input, kept.etag)
+    const file = await upload(hr, restored)
+    assert.equal(await hr.patch(contract, fixed, restored.etag, 409), 'CONTRACT_CLOSED')
     const active = (await hr.get(path)).items[0]
     assert.equal(active.status, 'active')
     assert.equal(active.attachmentId, file)
@@ -418,11 +494,14 @@ export async function staffTest(origin, keys, browser) {
     )
     assert.equal(scheduled[1].attachmentId, second)
     assert.equal(scheduled[1].etag, history[0].etag)
+    assert.equal(await hr.patch(contract, fixed, scheduled[0].etag, 409), 'CONTRACT_CLOSED')
+    assert.deepEqual((await hr.get(path)).items, scheduled)
+    const fresh = await hr.post(member + '/contracts', { ...input, title: '파일 없는 계약' }, 201)
     const forms = await browser.newPage()
     try {
       forms.setDefaultTimeout(8000)
       await loginPage(forms, origin, keys, 'min')
-      await checkStaffForms(forms, created.employeeNumber, input.title)
+      await checkStaffForms(forms, created.employeeNumber, input.title, fresh, () => upload(hr, fresh))
     } finally {
       await forms.close()
     }

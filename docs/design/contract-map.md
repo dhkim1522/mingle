@@ -87,6 +87,7 @@
 | 17 인사 정보와 계약 | `/hr/records/{memberId}` | GET · PATCH　[10](review.html#10) · [27](review.html#27) |
 | 17 인사 정보와 계약 | `/hr/records/{memberId}/history` | GET　[27](review.html#27) |
 | 17 인사 정보와 계약 | `/hr/records/{memberId}/contracts` | GET · POST　[53](review.html#53) · [78](review.html#78) |
+| 17 인사 정보와 계약 | `/hr/contracts/{id}` | PATCH　[53](review.html#53) |
 | 17 인사 정보와 계약 | `/hr/contracts/{id}/versions` | GET · POST　[53](review.html#53) · [78](review.html#78) |
 | 18 출퇴근과 재접속 | `/me/shifts` | GET · POST　[33](review.html#33) · [5](review.html#5) · [91](review.html#91) |
 | 18 출퇴근과 재접속 | `/me/shifts/{id}/end` | POST　[47](review.html#47) · [93](review.html#93) |

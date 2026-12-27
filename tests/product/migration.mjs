@@ -643,6 +643,20 @@ export async function migrateLegacy(origin) {
           }
           await db.query('ROLLBACK TO SAVEPOINT file_size')
         }
+        if (version === '043') {
+          const { rows } = await db.query(
+            `SELECT count(*)::int AS changed FROM hr_contract_versions WHERE edits<>0`,
+          )
+          assert.deepEqual(rows, [{ changed: 0 }])
+          const allowed = await db.query(
+            `SELECT DISTINCT column_name AS name FROM information_schema.column_privileges
+             WHERE table_name='hr_contract_versions' AND grantee='mingle_runtime' AND privilege_type='UPDATE' ORDER BY 1`,
+          )
+          assert.deepEqual(
+            allowed.rows.map((row) => row.name),
+            ['attachment_id', 'edits', 'reason', 'status', 'title', 'valid_from', 'valid_to'],
+          )
+        }
         if (version === '042') {
           const { rows } = await db.query(
             `SELECT (SELECT count(*)::int FROM leave_requests WHERE replaces_id IS NULL AND cancelled_at IS NULL) AS leaves,

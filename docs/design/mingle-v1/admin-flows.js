@@ -378,7 +378,13 @@ function adminFlow(id) {
         person('한가람', '제품팀 · 팀원', 'blue'),
         sel('부서', '제품팀'),
         two(sel('직급', empty ? hint('등록된 직급 없음') : '대리'), date('입사일', '2026. 12. 21.')),
-        empty ? note('회사에 등록된 직급이 없어요. 관리자에게 직급 등록을 요청해 주세요.', 'peach') : '',
+        empty
+          ? note('회사에 등록된 직급이 없어요.', 'peach').replace('">', '" style="align-items:center">').replace(
+              /<\/div>$/,
+              btn('직급 등록', 'ranks').replace('class="btn', 'style="margin-left:auto;background:var(--surface)" class="btn') +
+                '</div>',
+            )
+          : '',
         small('입사일부터 적용돼요. 처리자가 인사 이력에 남아요.'),
       ),
       empty

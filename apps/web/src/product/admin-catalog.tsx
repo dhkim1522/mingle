@@ -29,6 +29,7 @@ function holders(kind: CatalogKind, value: string, members: Member[]) {
 
 export function CatalogView({
   catalog,
+  initialKind,
   members,
   teams,
   onEdit,
@@ -36,13 +37,14 @@ export function CatalogView({
   onMember,
 }: {
   catalog: Schema['Catalog']
+  initialKind: CatalogKind
   members: Member[]
   teams: Team[]
   onEdit: (list: CatalogKind) => void
   editable: (member: Member) => boolean
   onMember: (member: Member) => void
 }) {
-  const [kind, setKind] = useState<CatalogKind>('titles')
+  const [kind, setKind] = useState(initialKind)
   const [open, setOpen] = useState<string>()
   const label = catalogLabels[kind]
   const list = catalog[kind]

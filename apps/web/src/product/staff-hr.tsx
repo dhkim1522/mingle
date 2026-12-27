@@ -13,7 +13,6 @@ import {
 } from '@mingle/ui'
 import { BookUser, ChevronRight, Clock3, History, Plus, Search, UsersRound } from 'lucide-react'
 import { type RefObject, useCallback, useRef, useState } from 'react'
-import { MemberAvatar, PhotoProvider } from './photos'
 import { ApiError } from './api'
 import { loadPeople, useWrite } from './business-common'
 import {
@@ -30,6 +29,7 @@ import {
 import { useEditConflict } from './edit-conflict'
 import { each, type Versioned } from './edit-merge'
 import { useFieldErrors } from './field-errors'
+import { MemberAvatar, PhotoProvider } from './photos'
 import {
   type Correction,
   DateField,
@@ -86,11 +86,13 @@ function Editor({
   client,
   session,
   departments,
+  addRank,
   saved,
   close,
 }: MemberProps & {
   person: Person & { primaryTeam?: string }
   departments: string[]
+  addRank?: () => void
   saved: () => void
   close: () => void
 }) {
@@ -270,7 +272,18 @@ function Editor({
           </>
         )}
         {ranks?.length === 0 && (
-          <Notice tone="warning">회사에 등록된 직급이 없어요. 관리자에게 직급 등록을 요청해 주세요.</Notice>
+          <Notice tone="warning">
+            {addRank ? (
+              <div className="biz-between">
+                <span>회사에 등록된 직급이 없어요.</span>
+                <Button variant="secondary" size="sm" onClick={() => guard.request(addRank)}>
+                  직급 등록
+                </Button>
+              </div>
+            ) : (
+              '회사에 등록된 직급이 없어요. 관리자에게 직급 등록을 요청해 주세요.'
+            )}
+          </Notice>
         )}
         {record && (
           <div className="staff-pair">
@@ -397,6 +410,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
 function Profile(
   props: MemberProps & {
     departments: string[]
+    addRank?: () => void
     reload: () => void
     saved: () => void
     heading: RefObject<HTMLHeadingElement | null>
@@ -622,7 +636,8 @@ function Reviews(props: StaffProps & { correctionId?: string; actorName: MemberP
   )
 }
 
-export function HR(props: StaffProps & { correctionId?: string }) {
+/** `addRank` opens the company's rank list. Only administrators can change it, so only they get it. */
+export function HR(props: StaffProps & { correctionId?: string; addRank?: () => void }) {
   const { client, session } = props
   const canRead = session.hrPermissions.includes('records')
   const canReview = session.hrPermissions.includes('attendance')

@@ -14,7 +14,7 @@ import { homeLayout } from './home.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
-import { choosePeople, peopleField, peopleList, leaveForm } from './people.mjs'
+import { choosePeople, leaveForm, peopleField, peopleList } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
 
 const logoFixture = (() => {
@@ -421,6 +421,40 @@ async function review(owner, large) {
     await page.keyboard.press('Escape')
     await click('나가기')
     await expect(dialog).toHaveCount(0)
+    // A contract that still waits for its file, and the form that corrects it.
+    const contract = {
+      id: 'sample',
+      versionId: 'sample',
+      memberId: 'sample',
+      version: 1,
+      etag: '"v5"',
+      title: '근로계약서',
+      validFrom: '2025-03-04',
+      validTo: null,
+      reason: '신규 입사',
+      status: 'pendingFile',
+      actorId: 'sample',
+      createdAt: '2026-12-15T01:24:00.000Z',
+    }
+    const contracts = /\/v1\/hr\/records\/sample\/contracts(\?.*)?$/
+    await page.route(contracts, (route) => route.fulfill({ json: { items: [contract], nextCursor: null } }))
+    await item('contracts-pending', '계약 문서')
+    await item('contract-edit', '계약 수정', true)
+    await page.unroute(contracts)
+    // No ranks yet: an administrator gets a way to the rank list.
+    const catalog = /\/v1\/catalog(\?.*)?$/
+    await page.route(catalog, async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...(await response.json()), ranks: [] } })
+    })
+    await click('인사 정보')
+    await page.locator('.staff-person-list button').filter({ hasText: '미등록' }).first().click()
+    await click('정보 등록')
+    await expect(btn('직급 등록', dialog)).toBeVisible()
+    await inspect('register-empty')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await page.unroute(catalog)
     await page.unroute(records)
   }
   // 고객사 상세와 처리 창, 회사 자료, 정지된 회사. 회사 상태는 실제로 바꾸지 않는다.

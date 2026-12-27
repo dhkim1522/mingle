@@ -175,10 +175,21 @@
   padding: 0;
 }
 .staff-reviews .staff-request + .staff-request,
+.staff-form .mg-notice:has(> .biz-between) {
+  align-items: center;
+}
+.staff-form .mg-notice > .biz-between {
+  flex: 1;
+}
+/* Room for the pencil, whose icon lines up with the labels below while its button reaches past them. */
+.staff-contract,
+.staff-stack:has(> .staff-contract) {
+  margin-right: -10px;
+  padding-right: 10px;
+}
 .staff-contract + .staff-contract {
-  border-radius: 0;
-  border-top: 1px solid var(--divider);
-  padding-top: 17px;
+  padding-top: 18px;
+  background: linear-gradient(var(--divider), var(--divider)) no-repeat 0 0 / calc(100% - 10px) 1px;
 }
 .staff-list {
   display: grid;
@@ -331,7 +342,8 @@
     scroll-margin-block-start: 24px;
   }
   .staff-person-list {
-    max-height: 144px;
+    /* Half a row shows that the list goes on. */
+    max-height: 304px;
   }
 }
 @media (max-width: 700px) {
